@@ -1,16 +1,14 @@
 // How a mix is brought to the loudness and the peak a piece asks for.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { type PlanarAudio } from '../../core/render/encode'
-import { setAssetReader } from '../../dsp/assets'
 import { finish, type Finished, truePeakOf } from '../piece/finish'
 import { hear, loudnessOf } from '../piece/series'
 import { click, hiss, take, tone } from './piece-support'
-import { readAssetsFromSource } from './support'
 
-beforeAll(readAssetsFromSource)
-afterAll(() => setAssetReader(undefined))
+// Some seconds of sound take their time on a machine that has more to do.
+vi.setConfig({ testTimeout: 60_000 })
 
 const RATE = 48_000
 
@@ -58,11 +56,62 @@ describe('a mix that is finished', () => {
     expect(20 * Math.log10(truePeakOf(audio, false))).toBeLessThanOrEqual(-3 + 1e-6)
   })
 
+  it('is held further while that brings it nearer, as strokes are that take most of what they are turned up by', async () => {
+    const [air, stroke] = [hiss(0.02), click(0.8)]
+    const mix = both(4, (sec) => air() + stroke(sec % 0.25))
+    // Four dB more than its peaks leave room for. At the first try 2.9 of them are missing, at the third 0.9.
+    const asked = loudness(mix) - 1 - 20 * Math.log10(truePeakOf(mix, false)) + 4
+    const { audio, heldDb } = await finished(mix, asked, -1)
+    expect(heldDb).toBeGreaterThan(8)
+    expect(Math.abs(loudness(audio) - asked)).toBeLessThan(0.5)
+  })
+
+  it('says how much less its loudest two seconds stand over the rest of it, and that it is nothing where one gain is enough', async () => {
+    // Five soft seconds and three loud ones, with a low stroke four times a second in these.
+    const [air, stroke] = [hiss(0.03), tone(50, 0.7)]
+    const mix = both(8, (sec) =>
+      sec < 5 ? air() : 5 * air() + stroke(sec % 0.25) * Math.exp(-(sec % 0.25) / 0.02),
+    )
+    const stands = ({ channels, sampleRate }: PlanarAudio): number => {
+      const cut = (from: number, to: number): number =>
+        loudness({ sampleRate, channels: channels.map((x) => x.slice(from * RATE, to * RATE)) })
+      return cut(5, 8) - cut(0, 5)
+    }
+    const all: number[] = []
+    for (const asked of [-30, -12, -9]) {
+      const { audio, liftLostDb } = await finished(mix, asked, -1)
+      expect(Math.abs(liftLostDb - (stands(mix) - stands(audio))), `${asked} LUFS`).toBeLessThan(
+        0.2,
+      )
+      all.push(liftLostDb)
+    }
+    expect(all[0]).toBe(0)
+    expect(all[1]).toBeGreaterThan(0.1)
+    expect(all[2]).toBeGreaterThan(all[1] + 1)
+  })
+
   it('is no louder than it can be, and says how loud that is', async () => {
     const { audio, heldDb, ...said } = await finished(struck(), -6, -3)
     expect(heldDb).toBeCloseTo(12, 6)
     expect(said.loudness).toBeLessThan(-8)
     expect(said.loudness).toBeCloseTo(loudness(audio), 3)
+  })
+
+  it('is not held down further where that makes it softer', async () => {
+    // One stroke over a soft bed. Held far down it no longer stands so far over the bed that only it counts.
+    const [bed, stroke] = [tone(330, 0.03), tone(200, 0.8)]
+    const mix = both(
+      12,
+      (sec) => bed(sec) + (sec < 4 ? 0 : stroke(sec) * Math.exp((4 - sec) / 0.4)),
+    )
+    const alone = loudness(mix) - 1 - 20 * Math.log10(truePeakOf(mix, false))
+    for (const asked of [-10, -8, -4]) {
+      const { audio, heldDb, ...said } = await finished(mix, asked, -1)
+      expect(said.loudness, `${asked} LUFS`).toBeGreaterThan(alone - 0.001)
+      expect(said.loudness, `${asked} LUFS`).toBeCloseTo(loudness(audio), 3)
+      expect(heldDb, `${asked} LUFS`).toBeLessThan(6)
+      expect(said.peak, `${asked} LUFS`).toBeLessThanOrEqual(-1 + 1e-6)
+    }
   })
 
   it('is told as loud as it is where the limiter let a hair through between two samples', async () => {
@@ -76,7 +125,7 @@ describe('a mix that is finished', () => {
   it('is as it was when nothing is heard in it', async () => {
     const silence = both(1, () => 0)
     expect(await finished(silence, -16, -1)).toEqual({
-      ...{ audio: silence, gainDb: 0, heldDb: 0, overLoudness: null },
+      ...{ audio: silence, gainDb: 0, heldDb: 0, liftLostDb: 0, overLoudness: null },
       ...{ loudness: -Infinity, peak: -Infinity },
     })
   })

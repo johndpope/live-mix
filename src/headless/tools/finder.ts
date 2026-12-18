@@ -23,6 +23,7 @@ import { nearestNames, plainName } from '../names'
 import {
   type AskingPart,
   type FoundSound,
+  type Made,
   type PartSound,
   presetSound,
   shelfSound,
@@ -30,22 +31,18 @@ import {
 } from '../piece'
 import { bankSound } from '../piece/sounds'
 import { messageOf, quoted } from '../say'
-import {
-  isCymbal,
-  readRecipe,
-  recipeNamed,
-  ringsOn,
-  type StartingRecipe,
-  strokesOf,
-} from '../sound'
+import { readRecipe, recipeNamed, type StartingRecipe, strokesOf } from '../sound'
 import { writtenOf } from './bank-names'
 import {
+  GOES_ON,
   heardOnce,
+  heardRecipe,
   heardSound,
   type HeardTakes,
   heardTakes,
   type KnownFacts,
   type KnownSound,
+  ringsAs,
 } from './heard-sound'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
@@ -188,6 +185,17 @@ async function byWork(asked: string, host: FinderHost): Promise<FoundSound | und
   const wrong = whyUnmeasured(work)
   if (wrong !== undefined) return { wrong }
   const id = variation === undefined ? work.name : `${work.name}-${variation}`
+  const sound = await playedWork(work, id, { works, workers })
+  if ('wrong' in sound) return sound
+  return { sound, ...(version === undefined && { said: `${quoted(asked)} is ${id}` }) }
+}
+
+/** Something that was made here, or the one of its variations with this name, as a part plays it. */
+async function playedWork(
+  work: KeptWork,
+  id: string,
+  { works, workers }: Pick<FinderHost, 'works' | 'workers'>,
+): Promise<PartSound | { readonly wrong: string }> {
   const read = (): Promise<readonly PlanarAudio[]> => works.audio(id)
   let heard: HeardTakes
   try {
@@ -196,10 +204,23 @@ async function byWork(asked: string, host: FinderHost): Promise<FoundSound | und
     return { wrong: messageOf(error) }
   }
   const { title, report } = work
-  const known = { id, path: title, facts: factsOf(work, heard.seconds), struck: ringsIn(work) }
+  const known = { id, path: title, facts: factsOf(work, heard.seconds), made: madeFrom(work) }
   const credit = report.credits?.join('; ')
-  const sound = await heardSound(heard, { ...known, credit }, read)
-  return { sound, ...(version === undefined && { said: `${quoted(asked)} is ${id}` }) }
+  return heardSound(heard, { ...known, credit, struck: ringsIn(work) }, read)
+}
+
+/**
+ * Which notes a part can ask for of a sound that was made here: those the piece
+ * itself holds it to. Nothing for one with no note, for what goes round, and
+ * where its file is gone. No tune is played on a piece.
+ */
+export async function notesOfMade(
+  work: KeptWork,
+  host: Pick<FinderHost, 'works' | 'workers'>,
+): Promise<PartSound['range']> {
+  if (work.kind !== 'sound' || work.document.loop === true) return undefined
+  const sound = await playedWork(work, work.name, host)
+  return 'wrong' in sound ? undefined : sound.range
 }
 
 /**
@@ -208,11 +229,7 @@ async function byWork(asked: string, host: FinderHost): Promise<FoundSound | und
  */
 function ringsIn({ kind, document }: KeptWork): KnownSound['struck'] {
   const { value: recipe } = kind === 'sound' ? readRecipe(document) : {}
-  if (!recipe) return undefined
-  return {
-    ...(!recipe.loop && ringsOn(recipe) && { ringsOn: true }),
-    ...(isCymbal(recipe) && { isCymbal: true }),
-  }
+  return recipe ? ringsAs(recipe) : undefined
 }
 
 /** Why there is nothing under the name of a version. A sound can have a name that ends like one, so it is said last. */
@@ -243,8 +260,13 @@ function factsOf({ document, report: { piece } }: KeptWork, seconds: number): Kn
   }
 }
 
-/** A sound effect that loops goes on as rain does. It has no beat. */
-const GOES_ON: KnownFacts = { loop: true, family: 'ambience' }
+/** What it is, and whether something that was recorded plays in it, as far as its version tells. */
+function madeFrom({ kind, recordings = [], report: { unseen = [] } }: KeptWork): Made {
+  if (kind === 'sound') return { as: 'sound effect', ofRecordings: recordings.length > 0 }
+  if (kind === 'rehearsal') return { as: 'rehearsal', ofRecordings: recordings.length > 0 }
+  // What a piece plays is kept with it whether it was recorded or computed, and its report tells them apart.
+  return { as: 'piece', ofRecordings: unseen.some(({ code }) => code === 'material') }
+}
 
 // --- A recipe that ships ---------------------------------------------------------------------
 
@@ -257,9 +279,10 @@ async function byRecipe(asked: string, { workers }: FinderHost): Promise<FoundSo
 }
 
 async function ofRecipe(
-  { id, recipe }: StartingRecipe,
+  starting: StartingRecipe,
   workers: FinderHost['workers'],
 ): Promise<PartSound> {
+  const { id, recipe } = starting
   const goesOn = recipe.loop === true
   const count = goesOn ? 1 : Math.min(MOST_TAKES, Math.max(TAKES, recipe.variations ?? 1))
   // What rings on is struck as its recipe says, softly and fully. No two of those are one variation, or
@@ -275,13 +298,10 @@ async function ofRecipe(
     const made = later.map((each) => workers.run('sound', { ...each, first }))
     return [first, ...(await Promise.all(made))]
   }
-  const struck = {
-    ...(strokes.length > 0 && {
-      struck: strokes.flatMap(({ strength }) => Array<number>(count).fill(strength)),
-    }),
-    ...(ringsOn(recipe) && { ringsOn: true }),
-    ...(isCymbal(recipe) && { isCymbal: true }),
-  }
+  const struck =
+    strokes.length === 0
+      ? undefined
+      : strokes.flatMap(({ strength }) => Array<number>(count).fill(strength))
   let made: readonly PlanarAudio[] | undefined
   const hear = async (): Promise<HeardTakes> => {
     made = await render()
@@ -290,10 +310,11 @@ async function ofRecipe(
   const heard = heardRecipes.get(id) ?? hear()
   heardRecipes.set(id, heard)
   try {
-    return await heardSound(
+    return await heardRecipe(
       await heard,
-      { id, path: recipe.title, facts: goesOn ? GOES_ON : { loop: false }, struck },
+      starting,
       () => (made ? Promise.resolve(made) : render()),
+      struck,
     )
   } catch (error) {
     heardRecipes.delete(id)

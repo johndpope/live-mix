@@ -157,7 +157,7 @@ describe('a whole document', () => {
     expect(made).toEqual([9])
   })
 
-  it('says what is as usual after all the rest, so that a long list of it hides nothing', async () => {
+  it('says what is as usual after all the rest and once, so that a lot of it hides nothing', async () => {
     const again: Issue[] = Array.from({ length: 14 }, (_, i) => ({
       ...{ kind: 'mended', path: `bar ${i + 1}`, message: 'comes again', usual: true },
     }))
@@ -173,9 +173,12 @@ describe('a whole document', () => {
     const lines = text.split('\n')
     const from = lines.indexOf('filled in or mended:')
     expect(lines.slice(from + 1, from + 4)).toEqual([
-      ...['- walk: leaves six bars empty', '- bar 1: comes again', '- bar 2: comes again'],
+      ...[
+        '- walk: leaves six bars empty',
+        '- bar 1, bar 2, bar 3, bar 4 and 10 more: comes again',
+        '',
+      ],
     ])
-    expect(lines[from + 13]).toBe('- and 3 more')
   })
 
   it('is the next version of its title, set against the one before', async () => {
@@ -234,11 +237,19 @@ describe('a whole document', () => {
     by('1.3.0')
     expect(await done({ from: 'rain@1', change: { number: 3 } })).toMatch(/^rain@2 is made\./)
     expect(await done({ tune: RAIN })).toMatch(/^It is the same as rain@2/)
-    // One is told again by its name, whoever made it.
+    // One is told again by its name, whoever made it, and whose report it is then.
+    expect(await done({ from: 'rain' })).not.toContain('live-mix 1.3.0')
     by('1.4.0')
-    expect(await done({ from: 'rain' })).toMatch(/^This is rain@2\./)
+    const again = await done({ from: 'rain' })
+    expect(again).toMatch(/^This is rain@2\./)
+    const older =
+      'Its report is that of live-mix 1.3.0, and this is 1.4.0: {"from":"rain@2","change":{}} makes it anew, with what is known today.'
+    expect(again.split('\n')).toContain(older)
+    expect(await done({ from: 'rain@2', check: true })).toContain(older)
     by(undefined)
     expect(await done({ tune: RAIN })).toMatch(/^It is the same as rain@2/)
+    by('1.4.0')
+    expect(await done({ from: 'rain@2', change: {} })).toMatch(/^rain@3 is made\./)
   })
 
   it('is taken for one that was kept before it was written down who made it and of what', async () => {
@@ -471,7 +482,11 @@ describe('a document with something wrong', () => {
         Promise.resolve({
           thing: kind === 'wrong' ? null : 1,
           document,
-          issues: Array.from({ length: 30 }, (_, i) => ({ kind, path: `n${i}`, message: 'is so' })),
+          issues: Array.from({ length: 30 }, (_, i) => ({
+            kind,
+            path: `n${i}`,
+            message: `is ${i}`,
+          })),
         }),
     })
     for (const [kind, told] of [
@@ -746,6 +761,118 @@ describe('a check', () => {
     )
     expect(made).toEqual([3])
     expect((await keptAs('rain')).document).toEqual(RAIN)
+  })
+
+  it('reads a version anew, says which one, and leaves all that is kept as it is', async () => {
+    await done({ tune: { title: 'Rain', number: 12 } })
+    await done({ tune: RAIN })
+    await done({ from: 'rain@2', change: { number: 6 }, check: true })
+    const text = await done({ from: 'rain@1', check: true })
+    expect(text).toBe(
+      [
+        'rain@1 was checked anew, by what live-mix knows today. Nothing is wrong with it, and nothing was made.',
+        '',
+        'filled in or mended:',
+        '- number: is 12, so it is 9',
+        '',
+        'It comes to 9.',
+        '',
+        'What was measured of its sound is in its report, which {"from":"rain@1"} answers with. A change to it is sent as {"from": "rain@1", "change": {…}}.',
+      ].join('\n'),
+    )
+    expect(made).toEqual([9, 3])
+    // Without a version it is the newest, and the change to that one is still there to be made.
+    expect(await done({ from: 'rain', check: true })).toMatch(/^rain@2 was checked anew, /)
+    expect(await host.works.open('rain@draft')).toMatchObject({
+      draft: { document: { number: 6 } },
+    })
+  })
+
+  it('tells of a new one and of a version first what does not go together in it, which says what it comes to', async () => {
+    const rubbing: Craft<number> = {
+      ...tunes,
+      before: () =>
+        Promise.resolve({
+          ...{ wrong: 'two of its notes rub', lines: ['1. B3 beside C4'] },
+          outline: 'It comes to 3, less those two.',
+        }),
+    }
+    const asked = async (args: JsonObject): Promise<string> =>
+      (await makeWith(rubbing, { ...args, check: true }, host, {})).text
+    expect(await asked({ tune: RAIN })).toBe(
+      [
+        'It can be made, but two of its notes rub. It was only checked, and nothing was made.',
+        '',
+        '1. B3 beside C4',
+        '',
+        'It comes to 3, less those two.',
+        '',
+        'It is kept as rain@draft, and {"from":"rain@draft"} makes it.',
+      ].join('\n'),
+    )
+    await done({ tune: RAIN })
+    expect(await asked({ from: 'rain@1' })).toBe(
+      [
+        'rain@1 was checked anew, by what live-mix knows today. Two of its notes rub, and nothing was made.',
+        '',
+        '1. B3 beside C4',
+        '',
+        'It comes to 3, less those two.',
+        '',
+        'What was measured of its sound is in its report, which {"from":"rain@1"} answers with. A change to it is sent as {"from": "rain@1", "change": {…}}.',
+      ].join('\n'),
+    )
+  })
+
+  it('finds in a version what was not known when it was made', async () => {
+    await done({ tune: RAIN })
+    await done({ from: 'rain@1', change: { number: 6 }, check: true })
+    const stricter: Craft<number> = {
+      ...tunes,
+      read: async (...its) => ({
+        ...(await tunes.read(...its)),
+        ...{ thing: null, issues: [{ kind: 'wrong', path: 'number', message: 'is too few' }] },
+      }),
+    }
+    const { text, failed } = await makeWith(stricter, { from: 'rain', check: true }, host, {})
+    expect(failed).toBe(true)
+    expect(text).toBe(
+      [
+        'rain@1 was checked anew, by what live-mix knows today.',
+        'Nothing was made: one thing is wrong.',
+        '- number: is too few',
+        '',
+        'It is kept as rain@1. Send only what puts it right, and null for a field that should not be there: {"from": "rain@1", "change": {…}}',
+      ].join('\n'),
+    )
+    expect(await host.works.open('rain@draft')).toMatchObject({
+      draft: { document: { number: 6 } },
+    })
+  })
+
+  it('waits for nothing that is being made, and is of the version that is there', async () => {
+    await done({ tune: RAIN })
+    host = hostOf(host.works, 1)
+    let open = (): void => undefined
+    gate = new Promise((resolve) => {
+      open = resolve
+    })
+    await done({ from: 'rain@1', change: { number: 5 } })
+    expect(await done({ from: 'rain', check: true })).toMatch(/^rain@1 was checked anew, /)
+    open()
+    expect(await done({ from: 'rain' })).toMatch(/^rain@2 is made\./)
+  })
+
+  it('of a version whose sound is gone says how it is made again', async () => {
+    await done({ tune: RAIN })
+    const gone = {
+      ...(await keptAs('rain@1')),
+      files: { audio: [], document: '/made/rain@1.json' },
+    }
+    host = { ...host, works: { ...host.works, open: () => Promise.resolve({ work: gone }) } }
+    expect(await done({ from: 'rain@1', check: true })).toMatch(
+      /^Nothing is wrong with it\.[^]*\{"from":"rain@draft"\} makes it\.$/,
+    )
   })
 })
 

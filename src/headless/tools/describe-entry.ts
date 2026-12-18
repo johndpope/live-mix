@@ -18,7 +18,7 @@ import {
 } from '../../library/types'
 import { readKey } from '../music'
 import { speedFor } from '../piece/cut-plan'
-import { noteOf } from '../piece/shelf'
+import { noteOf, tuneOf } from '../piece/shelf'
 import { drumsOf } from '../piece/shelf-kit'
 import { settlesKey } from '../piece/takes'
 import { listedShort, percent } from '../report/say'
@@ -31,6 +31,7 @@ import {
   awaySaid,
   fitSaid,
   type ForPiece,
+  notesSaid,
   orKind,
   playedOnce,
   RUN,
@@ -259,13 +260,17 @@ function howPlayed(sound: LibrarySound, placed: Placed | undefined): string {
   }
   const own = noteOf(sound)
   const note = own === null || isDrum(sound) ? undefined : noteName(Math.round(own))
-  if (isHeld(sound)) return `notes, each held for as long as it lasts: "${note ?? 'C4'}:4"`
+  const tune = tuneOf(sound)
+  const notes = tune ? `notes from ${notesSaid(tune)}` : 'notes'
+  if (isHeld(sound)) return `${notes}, each held for as long as it lasts: "${note ?? 'C4'}:4"`
   const isStruck = isDrum(sound) || playedOnce(sound.heard.seconds) === STRUCK
   return [
     isStruck
       ? `${STRUCK} to strike it as it was recorded`
       : `${RUN} to play it once from its start, or {"cut":"0s-2s"} for a piece of it`,
-    ...(note === undefined ? [] : [`notes to play it higher and lower than its own "${note}:2"`]),
+    ...(note === undefined
+      ? []
+      : [`${notes} to play it higher and lower than its own "${note}:2"`]),
   ].join(', or ')
 }
 
@@ -301,7 +306,7 @@ function instrumentTold(library: ToolLibrary, instrument: LibraryInstrument): st
     ...(drums
       ? [`drums: ${Object.keys(drums).join(', ')}`]
       : [
-          `notes: ${noteName(lowNote)} to ${noteName(highNote)}`,
+          `notes: ${notesSaid([lowNote, highNote])}`,
           ...lastsSaid(instrument, heardIn),
           ...rangeSaid(instrument, heardIn),
         ]),

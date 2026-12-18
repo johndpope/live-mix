@@ -11,6 +11,7 @@ import { hear, HOP_SEC } from '../piece/series'
 import { loudestPower } from '../sound/loudness'
 import { type Ring, ringsIn } from './rings'
 import { type Stillness, stillNoiseIn } from './still-noise'
+import { MIDDLE, strengthIn } from './strength'
 
 export interface MeasureJob {
   /** In one channel or two. */
@@ -19,6 +20,8 @@ export interface MeasureJob {
   readonly round?: boolean
   /** Set for a piece: what a listener takes for a slip is looked for as well. In any other sound a tick can be all it is. */
   readonly closely?: boolean
+  /** Set for a groove: the strength of its middle is measured too, in steps short enough for what lies between two strokes. */
+  readonly middle?: boolean
 }
 
 export interface SoundMeasures {
@@ -46,6 +49,8 @@ export interface SoundMeasures {
   readonly rings?: readonly Ring[]
   /** The noise in it that stands still. Absent as well. */
   readonly noise?: Stillness
+  /** How strong its middle is in each `STEP_SEC`. Absent where nobody asked for it. */
+  readonly middle?: Float32Array
 }
 
 /** What is softer than this is silence, in LUFS: a recording of silence has a little noise. */
@@ -72,7 +77,12 @@ const FLAT_SAMPLES = 3
 const FULL = 0.99
 
 /** Measures a sound. */
-export function measureSound({ audio, round = false, closely = false }: MeasureJob): SoundMeasures {
+export function measureSound({
+  audio,
+  round = false,
+  closely = false,
+  middle = false,
+}: MeasureJob): SoundMeasures {
   const { channels, sampleRate } = audio
   const [left, right = new Float32Array(left.length)] = channels
   const both = { sampleRate, channels: [left, right] }
@@ -95,12 +105,18 @@ export function measureSound({ audio, round = false, closely = false }: MeasureJ
     flatAt: inTenths(flats, sampleRate),
     over: (whole.truePeakDbtp ?? 0) > 0 ? peaksOver(audio, 1, round) : [],
     ...(closely && { rings: ringsIn(both, bands), noise: stillNoiseIn(both, bands) }),
+    ...(middle && { middle: strengthIn(audio, MIDDLE) }),
   }
 }
 
-const peakIn = (channel: Float32Array): number => {
+/** The highest sample of a channel from one frame up to another. It is asked for every frame of a piece, so nothing is called for each of them. */
+export function peakIn(channel: Float32Array, from = 0, to = channel.length): number {
+  const end = Math.min(to, channel.length)
   let most = 0
-  for (const x of channel) most = Math.max(most, Math.abs(x))
+  for (let at = from; at < end; at += 1) {
+    const its = Math.abs(channel[at])
+    if (its > most) most = its
+  }
   return most
 }
 

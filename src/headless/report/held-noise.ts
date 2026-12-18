@@ -9,7 +9,7 @@ import { type PatchDevice } from '../../core/devices/patch'
 import { type PreparedPiece } from '../piece/prepare'
 import { groupOf } from '../piece/roles'
 import { HOP_SEC } from '../piece/series'
-import { STOCK_DEVICES } from '../piece/sounds'
+import { recordingSaid, STOCK_DEVICES } from '../piece/sounds'
 import { quoted } from '../say'
 import { isColour } from './crowd'
 import { type HeardPiece } from './heard'
@@ -107,14 +107,14 @@ export function heldNoise(heard: HeardPiece): Found<Remark>[] {
 
 /** What takes a noise out of a part: one that is nothing else is let go, and out of a recording of something else it is cleaned, unless an effect of the part adds it. */
 function mendOf(rows: PartRows, most: number): string {
-  const { name, role, effects } = rows.part.part
+  const { name, role, effects, sound } = rows.part.part
   const down = Math.ceil(most - NOTICED + UNDER)
   if (isColour(role)) {
     return `play ${quoted(name)} in no more than a third of the piece, or turn it down to ${lessLevel(rows, down)}`
   }
   return (
     noiseOff(effects, quoted(name)) ??
-    `${effectSaid('de-noise', { reduction: down })} at the start of the "effects" of ${quoted(name)} takes it out, or another recording`
+    `${effectSaid('de-noise', { reduction: down })} at the start of the "effects" of ${quoted(name)} takes it out, or another ${recordingSaid(sound)}`
   )
 }
 

@@ -14,7 +14,7 @@ import {
   dataOfMade,
   findMade,
   leftOfMade,
-  listedLine,
+  listedLines,
   madeLeftOut,
   madeSounds,
   newestOf,
@@ -372,7 +372,8 @@ async function findSounds(
   if (!isElsewhere) await library?.refresh()
   const rejected = await rejectedIn(host)
   if (asked.from === 'made') {
-    const found = await findMade(host.works, asked.text, asked.limit ?? LIMIT, rejected)
+    const { works, workers } = host
+    const found = await findMade(works, asked.text, asked.limit ?? LIMIT, rejected, workers)
     return { ...found, text: [...rejected.unread, found.text].join('\n\n') }
   }
   const named = await namedIn(asked, library, rejected)
@@ -404,7 +405,7 @@ async function findSounds(
   } else if (own && made.length + told.bank.length > 0) {
     said.push(`Nothing${own.out.size > 0 ? ' else' : ''} in the library is that.`)
   }
-  if (made.length > 0) said.push(headed('Made here before:', told.made.map(listedLine)))
+  if (made.length > 0) said.push(headed('Made here before:', await listedLines(told.made, host)))
   if (told.bank.length > 0) said.push(headed('What comes with Live Mix:', told.bank.map(bankLine)))
   let without: readonly string[] = []
   if (isList) {

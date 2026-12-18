@@ -8,6 +8,7 @@ export { checkPiece, type CheckedPiece, type CheckOptions } from './check'
 export { type Finished } from './finish'
 export {
   type InstrumentSound,
+  type Made,
   LONGEST_PIECE,
   type PartSound,
   type Piece,

@@ -14,7 +14,7 @@ import { type Issue } from '../issues'
 import { listed } from '../names'
 import { listedShort } from '../report/say'
 import { counted, quoted, sizeSaid } from '../say'
-import { mendedLines } from './make'
+import { mendedLines } from './issue-lines'
 
 /** How many things are named in a row, and how many get a line of their own. */
 const NAMED = 12

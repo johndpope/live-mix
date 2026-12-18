@@ -44,9 +44,15 @@ describe('one line about a sound', () => {
       'Kicks/Dusty Kick 01.wav',
       { seconds: 0.456 },
     ],
-    ['"Pluck C2": bass, one-shot at C2, 0.5 s, in "Bass"', 'Bass/Pluck C2.wav', { seconds: 0.5 }],
+    // A tune meets the ends of what has a note. A drum is struck, and a loop runs.
     [
-      '"E-Piano Dm": keys, one-shot in D minor, 3 s, in "Keys"',
+      '"Pluck C2": bass, one-shot at C2, 0.5 s, plays C0 to C4, in "Bass"',
+      'Bass/Pluck C2.wav',
+      { seconds: 0.5 },
+    ],
+    ['"Crash C3": cymbal, one-shot at C3, 7 s, in "Drums"', 'Drums/Crash C3.wav', { seconds: 7 }],
+    [
+      '"E-Piano Dm": keys, one-shot in D minor, 3 s, plays D2 to D6, in "Keys"',
       'Keys/E-Piano Dm.wav',
       { seconds: 3 },
     ],
@@ -56,7 +62,7 @@ describe('one line about a sound', () => {
       { seconds: 78.4 },
     ],
     [
-      '"Viola A3": strings, a note that can be held at A3, 6 s, in "Held"',
+      '"Viola A3": strings, a note that can be held at A3, 6 s, plays A1 to A5, in "Held"',
       'Held/Viola A3.wav',
       { seconds: 6, facts: { rootNote: 57, loop: { startFrame: 40_000, endFrame: 200_000 } } },
     ],

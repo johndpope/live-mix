@@ -374,6 +374,8 @@ describe('the bars of a text', () => {
     const reading = readNotes('C4:4 | D4:4~ | D4:4', section(5))
     expect(reading.issues).toHaveLength(1)
     expect(said(reading)).toMatch(/3 bars repeat to fill 5, .*cut off after 2$/)
+    // A bar can be missing there, so it is told with all that matters, and not as what is usual.
+    expect(reading.issues[0]).not.toHaveProperty('usual')
     expect(laid(reading)).toEqual([
       [60, 0, 4],
       [62, 4, 8],

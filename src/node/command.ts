@@ -15,7 +15,7 @@ import { callTool, type HeadlessTool } from '../headless/tools/tool'
 import { readArguments } from './command/arguments'
 import { programHelp, toolHelp } from './command/help'
 import { type ErrorStream, progressOn } from './command/progress'
-import { NotRead, readTyped, toolNamed } from './command/typed'
+import { helpAskedOf, NotRead, readTyped, toolNamed } from './command/typed'
 import { type NodeHost, nodeHost, type NodeHostOptions, wholeFrom } from './host'
 import { codeOf } from './library/lock'
 import { serveStdio } from './mcp'
@@ -71,10 +71,9 @@ export async function command(options: CommandOptions = {}): Promise<number> {
       print(version, stdout)
       return DONE
     }
-    if (asked.help || name === 'help') {
-      const [about = 'help'] = name === 'help' ? rest : words
-      const isProgram = about === 'help' || about === 'mcp'
-      const help = isProgram ? programHelp(tools, instructions) : toolHelp(toolNamed(tools, about))
+    if (asked.help || name === 'help' || rest[0] === 'help') {
+      const about = helpAskedOf(words)
+      const help = about ? toolHelp(toolNamed(tools, about)) : programHelp(tools, instructions)
       print(help, stdout)
       return DONE
     }

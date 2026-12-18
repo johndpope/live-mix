@@ -24,8 +24,8 @@ import { kitPlanned, notesPlanned, type Plan, type PlannedTake } from './instrum
 import { type Finding, measured } from './instrument-recordings'
 import { assembledInRounds, halvesOf } from './instrument-round'
 import { strokesTaken, takeNamed, takeWord } from './instrument-take'
+import { mendedLines, wrongLines } from './issue-lines'
 import { type KeptVersion, type OwnInstruments } from './library'
-import { listOf, mendedLines, MOST_WRONG } from './make'
 import { type HowFar } from './making'
 import {
   changeOf,
@@ -38,6 +38,7 @@ import {
   takenBy,
 } from './own-named'
 import { type Rejected, rejectedIn } from './rejected'
+import { awaySaid } from './say-entry'
 import { noFolders } from './say-folders'
 import { instrumentLines, sizeSaid, staySaid } from './say-instrument'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
@@ -120,7 +121,9 @@ async function make(sent: Asked, host: ToolHost, run: ToolRun): Promise<ToolAnsw
       ? undefined
       : await ownCalled(asked.from, library, own, leftBy(place.rejected))
   if (typeof base === 'string') return refused(base)
-  if (base && asked.change === undefined && asked.name === undefined) return told(place, base)
+  if (base && asked.change === undefined && asked.name === undefined && !asked.check) {
+    return told(place, base)
+  }
   const name = await nameFor(asked, base, place, reader)
   const outcome = await host.making.order(
     {
@@ -357,23 +360,28 @@ const withMended = (lines: readonly string[], issues: readonly Issue[]): string 
 function notMade(issues: readonly Issue[]): ToolAnswer {
   const wrong = issues.filter(({ kind }) => kind === 'wrong')
   const many = wrong.length === 1 ? 'one thing is' : `${wrong.length} things are`
-  const lines = [`Nothing was made: ${many} wrong.`, ...listOf(wrong, MOST_WRONG)]
+  const lines = [`Nothing was made: ${many} wrong.`, ...wrongLines(issues)]
   return refused(withMended(lines, issues))
 }
 
 async function answered(
   made: Exclude<Made, { readonly wrong: unknown }>,
-  { host, library, own }: Place,
+  { host, library, own, rejected }: Place,
 ): Promise<ToolAnswer> {
   const { name: asked, base, issues, changed, instrument, kept, isLookedAt, isAskedFor } = made
   const { works } = host
   const size = sizeSaid(instrument)
   const different = changed.length === 0 ? [] : [`changed: ${changed.join(', ')}`]
   if (!kept) {
-    const head = `${quoted(asked)} would be ${size}. It was only checked, and nothing was kept: the same call without "check" makes it.`
+    // One that is there and stays as it is.
+    const looked = base?.name === asked && changed.length === 0 ? base : undefined
+    const head = looked
+      ? `${looked.called} was checked anew, by what live-mix knows today, and nothing was kept: it is ${size}.`
+      : `${quoted(asked)} would be ${size}. It was only checked, and nothing was kept: the same call without "check" makes it.`
+    const away = looked ? await awaySaid(library, looked.entry.id, leftBy(rejected)) : []
     // One that is not kept has no id that a part could play it by where its name is another's.
     const played = (await takenBy(asked, works)) === undefined ? asked : undefined
-    const lines = [head, ...different, ...instrumentLines(instrument, played)].join('\n- ')
+    const lines = [head, ...different, ...instrumentLines(instrument, played), ...away].join('\n- ')
     return {
       text: withMended([lines], issues),
       data: { name: asked, checked: true },

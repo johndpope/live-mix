@@ -4,11 +4,10 @@
 import { type JsonSchema } from '../../agent/jsonSchema'
 import { listed } from '../../headless/names'
 import { type HeadlessTool } from '../../headless/tools/tool'
-import { dashed } from './typed'
+import { dashed, toolLines } from './typed'
 
 /** What the program is, which tools it has, and how one is called. */
 export function programHelp(tools: readonly HeadlessTool[], about: string): string {
-  const width = Math.max(...tools.map(({ name }) => name.length))
   return [
     about,
     '',
@@ -19,7 +18,7 @@ export function programHelp(tools: readonly HeadlessTool[], about: string): stri
     'live-mix --version            says which version this is',
     '',
     'The tools:',
-    ...tools.map(({ name, title }) => `  ${dashed(name).padEnd(width)}   ${title}`),
+    ...toolLines(tools),
     '',
     'The name of a tool is written with dashes or with underscores. Its arguments are written in one of these ways:',
     `  '{"name": "value"}'   one JSON object, between single quotes`,

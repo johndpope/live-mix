@@ -15,7 +15,7 @@ import { type Unseen } from './unseen'
  * What form a report is in. It goes up by one when a report can say something that
  * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
  */
-export const REPORT_FORMAT = 5
+export const REPORT_FORMAT = 6
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -106,6 +106,8 @@ export const REMARKS = {
   one_touch: 'A part strikes all of its notes about as hard.',
   no_figure: 'Over drums that go round, the chords never settle on a rhythm that comes back.',
   bare: 'Over drums that go round, hardly anybody joins the beat, the bass and the chords.',
+  hollow: 'Between the strokes of a groove the middle of the mix falls away.',
+  bare_tone: 'A tune from C5 up has next to nothing over the first partial of its notes.',
   limited: 'Its peaks are held far down to make it as loud as was asked.',
   too_peaky:
     'Before its last limiter its peaks are too high to make it as loud as was asked and as dense as the recordings it is read beside.',
@@ -127,6 +129,7 @@ export const REMARKS = {
   held_noise: 'A noise stands still under most of it.',
   ringing_stroke: 'A stroke up high that is one short tone comes back all through it, as a tick.',
   off_the_beat: 'The strokes of a recording stray from the beat that a drum keeps.',
+  low_note_stops: 'The low note of the last chord stops while the rest of it rings on.',
   as_made:
     'Something in the bank or the script of a game came out otherwise than it is written there.',
 } as const
@@ -216,11 +219,23 @@ export interface PieceReport extends PieceOutline {
   /** How far its peaks were held down. */
   readonly limited: number
   /**
+   * How much less its loudest two seconds stand over the softer half of it
+   * than before they were, in dB. Absent in a report from before this was kept.
+   */
+  readonly liftLost?: number
+  /**
    * How far its highest peak lay over its loudness before they were, in dB.
    * Null when nothing is heard, and absent in a report from before this was
    * kept: the finished file does not tell it.
    */
   readonly overLoudness?: number | null
+  /**
+   * How far the kick stands over what lies between its strokes from 30 to 120
+   * Hz, in dB, before the effects of a group and of the mix. Absent where no
+   * kick strikes or nothing else is down there, and in a report from before
+   * this was kept.
+   */
+  readonly kickOver?: number
   readonly sections: readonly SectionReport[]
   readonly parts: readonly PartReport[]
   /** How much of what is heard each of the twelve notes has, from C to B, in percent. */
@@ -247,6 +262,23 @@ export interface SectionReport extends SectionOutline {
    * with nothing of what the spaces give back of it.
    */
   readonly levels: Readonly<Record<string, number | null>>
+  /** How deep the hole is between the strokes of its chords. Absent where those do not go round with its drums. */
+  readonly hole?: HoleReport
+  /**
+   * How strong it is over 200 Hz beside the loudest tenth of the piece there,
+   * in dB: what a small speaker leaves of it. Absent in a report from before
+   * this was kept.
+   */
+  readonly small?: number
+}
+
+/** Where the middle of a groove falls away furthest, 250 to 2500 Hz, for two sixteenths in every two bars. */
+export interface HoleReport {
+  /** How far under the strokes of those two bars it lies there, in dB. */
+  readonly deep: number
+  /** In which of the two that is, 1 or 2, and on which beat of it. */
+  readonly bar: number
+  readonly beat: number
 }
 
 export interface PartOutline {
@@ -313,11 +345,28 @@ export interface PartReport extends PartOutline {
    */
   readonly heard: number
   /**
+   * Of a part of ticks, whose loudness says little of its strokes: the section
+   * in which they peak over all that sounds with them by most, and by how much,
+   * in dB. Left out where they stand out of none.
+   */
+  readonly peaks?: { readonly section: string; readonly over: number }
+  /**
+   * What the kick of a kit rings on in each section, note after note where that
+   * changes within one, and once more for a section that is not the same each
+   * time it is played. Left out where no move changes that note or the
+   * character of the kit.
+   */
+  readonly kick?: readonly { readonly section: string; readonly on: readonly string[] }[]
+  /**
    * How many of its pieces begin in the middle of a phrase of the recording,
    * where it is a `lead` or a `voice`. Absent for any other part, and where the
    * recording could not be read again.
    */
   readonly inside?: number
+  /** How much of its power lies under 250 Hz, in per cent, where most of its notes lie under C3. A small speaker leaves that out. */
+  readonly low?: number
+  /** Who strikes half of those notes and more an octave or two higher with it, where anybody does. */
+  readonly higher?: readonly string[]
 }
 
 /** A written note, and where to find it in the document. */

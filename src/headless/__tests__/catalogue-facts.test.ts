@@ -11,7 +11,9 @@ import { asKept, factsOf, rowOf } from '../catalogue/facts'
 import { factsOfEffect, factsOfNotes, factsOfRecipe, notesThatSpeak } from '../catalogue/hear'
 import { measureEntry } from '../catalogue/measure'
 import { type CatalogueFacts } from '../catalogue/types'
-import { type Jobs, type Workers } from '../jobs'
+import { inline, type Jobs, type Workers } from '../jobs'
+import { soundFinder } from '../tools/finder'
+import { memoryWorks } from '../tools/memory-works'
 import { readAssetsFromSource } from './support'
 
 // Some things are rendered here, and the machine may have more to do.
@@ -224,6 +226,28 @@ describe('the figures of a recipe', () => {
   })
 })
 
+describe('the notes of a recipe', () => {
+  const [clink, flick, beep] = ['glass-clink', 'switch-flick', 'alarm-beep'].map((id) =>
+    catalogueEntries().find((entry) => entry.kind === 'recipe' && entry.id === id),
+  )
+
+  it('are those that a part is given of it, which refuses all others', async () => {
+    const found = await soundFinder({ workers: inline, works: memoryWorks() }).find('glass-clink')
+    const range = 'sound' in found ? found.sound.range : undefined
+    // The two glasses have their note at G6, and a sound goes two octaves either way.
+    expect(range).toEqual([67, 115])
+    expect(clink && (await measureEntry(clink))).toMatchObject({ lowest: 67, highest: 115 })
+    expect(clink?.facts).toMatchObject({ lowest: 67, highest: 115 })
+  })
+
+  it('are none where no note was found in it, and where it goes round, which is held and has no tune', () => {
+    for (const entry of [flick, beep]) {
+      expect(entry?.facts).toBeDefined()
+      expect(entry?.facts).not.toHaveProperty('lowest')
+    }
+  })
+})
+
 describe('what is kept of them', () => {
   it('is there for everything that ships', () => {
     const lacking = catalogueEntries().filter((entry) => factsOf(entry) === undefined)
@@ -245,6 +269,8 @@ describe('what is kept of them', () => {
     expect(asKept('sound', { ...heard, ...range })).toEqual({ ...told, ...range })
     expect(asKept('sound', heard)).toStrictEqual(told)
     expect(asKept('recipe', heard)).toEqual(told)
+    expect(rowOf('recipe', { ...heard, ...range })).toBe('-20 1200 .012 .5 4.6 24 96')
+    expect(asKept('recipe', { ...heard, ...range })).toEqual({ ...told, ...range })
 
     const round = { loudness: -19.6, brightness: 1234, seconds: 4.56 }
     expect(asKept('recipe', round)).toEqual({ loudness: -20, brightness: 1200, seconds: 4.6 })

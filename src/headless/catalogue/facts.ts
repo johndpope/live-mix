@@ -28,6 +28,7 @@ export function rowOf(kind: CatalogueKind, facts: CatalogueFacts): string {
     case 'recipe':
       if (attack !== undefined && tail !== undefined) figures.push(short(attack), short(tail))
       figures.push(short(seconds))
+      if (lowest !== undefined && highest !== undefined) figures.push(`${lowest}`, `${highest}`)
       break
   }
   return figures.join(' ')
@@ -48,8 +49,9 @@ function read(kind: CatalogueKind, row: string): CatalogueFacts {
     }
     case 'recipe': {
       if (rest.length === 1) return { loudness, brightness, seconds: rest[0] }
-      const [attack, tail, seconds] = rest
-      return { loudness, brightness, attack, tail, seconds }
+      const [attack, tail, seconds, lowest, highest] = rest
+      const facts = { loudness, brightness, attack, tail, seconds }
+      return lowest === undefined ? facts : { ...facts, lowest, highest }
     }
   }
 }

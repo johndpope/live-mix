@@ -16,12 +16,16 @@ import { clearnessOf } from './crowd'
 import { drawnOf } from './drawn'
 import { type Harmony, harmonyOf } from './harmony'
 import { heardPiece, type HeardPiece } from './heard'
+import { kicksIn } from './kicks'
+import { type Left, leftOf } from './left'
 import { isSilent, type MeasureJob, type SoundMeasures } from './measure'
 import { type Claims, type Found, heardIn, withSections, withTimes, type Wrong } from './moments'
 import { outlineOf } from './outline'
+import { peaksOver } from './peaks'
 import { pictureOf } from './picture'
 import { problemsOf, soundProblems } from './problems'
 import { remarksOf, soundRemarks } from './remarks'
+import { hasRounds } from './rounds'
 import { rounded, roundedOr } from './say'
 import { toldIn, UNTOLD } from './told'
 import { type PieceReport, type Remark, type Report, REPORT_FORMAT } from './types'
@@ -103,7 +107,7 @@ export async function reportEverywhere(
   const { title, loop } = asked
   const measured = workers.run(
     'measure',
-    { audio: rendered.audio, round: loop, closely: true },
+    { audio: rendered.audio, round: loop, closely: true, middle: hasRounds(rendered) },
     run,
   )
   // Measuring takes one thread. The tones are heard on the others meanwhile.
@@ -114,7 +118,7 @@ export async function reportEverywhere(
   const measures = await measured
   const heard = heardPiece(rendered, document, measures)
   const whole = wholeOf(measures)
-  const piece = pieceOf(heard, await begunInside(heard))
+  const piece = pieceOf(heard, await begunInside(heard), leftOf(heard))
   const harmony = isSilent(measures) ? undefined : await (listening ?? listen())
   const claims = claimsOf(
     measures,
@@ -211,15 +215,20 @@ export function creditsOf(sounds: Iterable<{ readonly credit?: string }>): Pick<
 }
 
 function pieceOf(
-  { rendered, measures, masking, places, crowds }: HeardPiece,
+  heard: HeardPiece,
   inside: readonly (number | undefined)[],
+  left: Left,
 ): PieceReport {
-  const { prepared, parts, heldDb, overLoudness } = rendered
+  const { rendered, measures, masking, places, crowds } = heard
+  const { prepared, parts, heldDb, liftLostDb, overLoudness } = rendered
+  const [peaks, kicks] = [peaksOver(heard), kicksIn(heard)]
   const outline = outlineOf(prepared.piece, prepared.timeline, parts)
   return {
     ...outline,
     limited: rounded(heldDb),
+    liftLost: rounded(liftLostDb),
     overLoudness: overLoudness === null ? null : rounded(overLoudness),
+    ...left.piece,
     sections: outline.sections.map((section, index) => {
       const { from, to } = places[index]
       const whole = loudnessOf(measures.power, from, to)
@@ -228,13 +237,19 @@ function pieceOf(
           ? [[part.name, roundedOr(loudnessOf(power, from, to) - whole)] as const]
           : [],
       )
-      return { ...section, loudness: roundedOr(whole), levels: Object.fromEntries(levels) }
+      return {
+        ...{ ...section, loudness: roundedOr(whole), levels: Object.fromEntries(levels) },
+        ...left.sections[index],
+      }
     }),
     parts: outline.parts.map((part, index) => ({
       ...part,
       loudness: roundedOr(loudnessOf(masking.parts[index].power)),
       heard: rounded(clearnessOf(crowds, index)),
+      ...(peaks[index] && { peaks: peaks[index] }),
+      ...(kicks[index] && { kick: kicks[index] }),
       ...(inside[index] !== undefined && { inside: inside[index] }),
+      ...left.parts[index],
     })),
   }
 }

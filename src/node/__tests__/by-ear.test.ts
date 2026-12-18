@@ -268,7 +268,7 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   expect(first).toMatch(
     /; (?:at -9 LUFS )?its last limiter [^;]*makes it [\d.]+ dB denser[^;]*: leave /,
   )
-  const next = await call('make_music', { from: 'late-light', ...louder(-9.5) })
+  const next = await call('make_music', { from: 'late-light', ...louder(-8.5) })
   expect(next).toContain(beside)
   expect(next).toContain('\nsince late-light@1: ')
 

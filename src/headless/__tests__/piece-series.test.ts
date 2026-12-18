@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LoudnessAnalyzer } from '../../core/analysis/loudness'
 import { seededRandom } from '../../core/clips/chance'
-import { addTo, dbOf, gainOf, hear, loudnessOf, pannedPower } from '../piece/series'
+import { addTo, dbOf, gainOf, hear, liftOf, loudnessOf, pannedPower } from '../piece/series'
 import { contextOf, playing, rendered } from './context-support'
 
 const RATE = 48000
@@ -85,6 +85,20 @@ describe('loudness over time', () => {
     const round = new Float64Array(5)
     addTo(round, [1, 2, 3], 0.3, 2, true)
     expect([...round]).toEqual([12, 0, 0, 4, 8])
+  })
+
+  it('knows how far the loudest two seconds stand over the softer half of what is heard', () => {
+    const row = (...stretches: readonly (readonly [tenths: number, power: number])[]): number[] =>
+      stretches.flatMap(([tenths, power]) => new Array<number>(tenths).fill(power))
+    // Four soft seconds and two that are ten times as strong: of the 41 stretches of two seconds 21 are soft.
+    expect(liftOf(row([40, 1], [20, 10]))).toBeCloseTo(10, 9)
+    expect(liftOf(row([20, 10], [40, 1]))).toBeCloseTo(10, 9)
+    expect(liftOf(row([60, 0.3]))).toBeCloseTo(0, 9)
+    // What is a thousandth of the loudest or less is not heard beside it, so a long hush is no soft half.
+    expect(liftOf(row([40, 1], [20, 10], [100, 0.001]))).toBeLessThan(11)
+    expect(liftOf(row([8, 0.2], [3, 0.4]))).toBeCloseTo(0, 9)
+    expect(liftOf(row([30, 0]))).toBe(0)
+    expect(liftOf([])).toBe(0)
   })
 
   it('knows gains from decibels and back', () => {

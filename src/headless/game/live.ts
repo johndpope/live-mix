@@ -20,7 +20,7 @@ import { type PreparedPiece } from '../piece/prepare'
 import { renderPiece } from '../piece/render'
 import { type Key, ringsIn, underFoot } from '../piece/ringing'
 import { dbOf, gainOf, loudnessOf } from '../piece/series'
-import { STOCK_DEVICES } from '../piece/sounds'
+import { recordingSaid, STOCK_DEVICES } from '../piece/sounds'
 import { workOf } from '../piece/work'
 import { listed } from '../names'
 import { quoted } from '../say'
@@ -51,10 +51,11 @@ export interface LiveMusicOptions extends JobRun {
 }
 
 /** Why a game can not play a part while it runs, and what to do then. Nothing for one that it can. */
-export function whyNotLive({ sound: { name, plays } }: PiecePart): string | undefined {
+export function whyNotLive({ sound }: PiecePart): string | undefined {
+  const { name, plays } = sound
   const why =
     plays.kind === 'recording'
-      ? `plays the recording ${quoted(name)}`
+      ? `plays the ${recordingSaid(sound)} ${quoted(name)}`
       : plays.zones || plays.ready
         ? `plays the recordings of ${quoted(name)}`
         : plays.patch.maker

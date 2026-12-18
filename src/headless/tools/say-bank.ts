@@ -3,13 +3,12 @@
 // to whoever writes for it. A sound of a person's own has its line in
 // `say-entry.ts`.
 
-import { noteName } from '../../library/entry'
 import { type CatalogueEntry, type CatalogueFacts, type CatalogueKind } from '../catalogue'
 import { plainName } from '../names'
 import { listedShort } from '../report/say'
 import { amount, quoted } from '../say'
 import { recipeNamed } from '../sound'
-import { DRUMS_NAMED, secondsSaid } from './say-entry'
+import { DRUMS_NAMED, notesSaid, secondsSaid, tuneSaid } from './say-entry'
 
 /** What each is to a piece. */
 const THINGS: Readonly<Record<CatalogueKind, string>> = {
@@ -61,7 +60,8 @@ function shortened(text: string): string {
 function figuresSaid({ kind, id, words = [], family, facts }: CatalogueEntry): string[] {
   if (kind === 'recipe') {
     const goesRound = recipeNamed(id)?.recipe.loop === true
-    return goesRound ? ['goes round'] : facts ? [secondsSaid(facts.seconds)] : []
+    if (goesRound || !facts) return goesRound ? ['goes round'] : []
+    return [secondsSaid(facts.seconds), ...tuneSaid(rangeOf(facts))]
   }
   if (kind === 'effect') return facts ? ofEffect(facts) : []
   // A kit has drums where others have notes.
@@ -72,13 +72,19 @@ function figuresSaid({ kind, id, words = [], family, facts }: CatalogueEntry): s
 const ringsOn = (tail: number): string =>
   `rings on for ${secondsSaid(tail)}${tail < LISTENED_SEC ? '' : ' or more'}`
 
+/** From which note to which it goes, where that is known of it. */
+export const rangeOf = ({
+  lowest,
+  highest,
+}: Pick<CatalogueFacts, 'lowest' | 'highest'>): readonly [number, number] | undefined =>
+  lowest === undefined || highest === undefined ? undefined : [lowest, highest]
+
 function ofSound(facts: CatalogueFacts, hasMiddle: boolean): string[] {
-  const { lowest, highest, attack = 0, tail = 0, brightness } = facts
+  const { attack = 0, tail = 0, brightness } = facts
+  const range = rangeOf(facts)
   const [dark, bright] = MIDDLE
   return [
-    ...(lowest === undefined || highest === undefined
-      ? []
-      : [`${noteName(lowest)} to ${noteName(highest)}`]),
+    ...(range ? [notesSaid(range)] : []),
     ...(attack < SLOW_SEC ? [] : [`comes in over ${secondsSaid(attack)}`]),
     ...(tail < RINGS_SEC ? [] : [ringsOn(tail)]),
     ...(hasMiddle && brightness < dark ? ['dark'] : []),

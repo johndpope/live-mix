@@ -46,7 +46,7 @@ One and a half to four seconds:
 - Its body lies between 400 Hz and 3 kHz. The low note is only an extra, and at the same loudness it takes from the rest: with `low` at -4 the stroke was 1 dB softer on a phone, without it 1 dB louder.
 - Write the last note two beats long or more: a single beat was gone after half a second. With the pedal down ([pedal](pedal.md)) the notes before it ring along, and its second half came 2 to 4 dB louder. Without its `decay` the low note hums on and then breaks off.
 - A knock or a hit has a pitch too. Give it a note of the chord: one that `make_sound` makes takes a `pitch` in its layer, a recorded one is moved with `semitones` ([lining-up](lining-up.md)).
-- On the whole lies _Bright and short_, a ready chain of [mastering](mastering.md). The limiter held nothing of this down, and 4.5 dB without its effects.
+- On the whole lies _Bright and short_, a ready chain of [mastering](mastering.md). The limiter held nothing of this down, and 3.6 dB without its effects.
 
 Wrong: a whole tune, a bell that never dies away and so becomes an organ, a whoosh whose top comes before the hit.
 

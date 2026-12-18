@@ -1255,8 +1255,12 @@ piece round and round, and there [the same is so of all that moves](./game-audio
 | `moves`    | what changes over the whole piece, [as of a part](#over-the-whole-piece)  | none                  | refused      | Everything through a filter that opens, or one setting of an effect made another                                                                                                                                     |
 
 The whole is turned up or down to its loudness once it is mixed. Where peaks would then
-go over the ceiling a limiter holds them down, by up to 12 dB. Music with sharp peaks may come
-out softer than it was asked to be: the report says what was asked and what it came to.
+go over the ceiling a limiter holds them down, by up to 12 dB. The whole piece is there before
+it begins, so it turns the piece down for about a tenth of a second at each of them, and cuts off
+the little that is still over. A big section then still stands over a soft one. Music with sharp
+peaks may come out softer than it was asked to be: the report says what was asked and what it came
+to, and [what a big section lost](./report.md#what-being-loud-takes-from-a-big-section) where that
+is 1.5 dB and more.
 
 With no fade a piece ends where it has died away to 60 dB under its loudest, be that after
 its last bar or before it: bars of rest at the end are not in the file. A piece that goes
@@ -1439,8 +1443,9 @@ And these are texts for one bar of 4/4:
 | `Dm9:2`     | `bar 1: the chords take 2 beats where the bar has 4, so "Dm9" lasts 2 longer`                                                                                  |
 | `Dm9 \| G7` | `2 bars of chords stand where the section has 1`                                                                                                               |
 
-In a tool's answer the wrong ones come first, and the others under "filled in or mended". Last
-of those come the texts that are repeated to fill their section, since nearly every piece has some.
+In a tool's answer the wrong ones come first, and the others under "filled in or mended". What is
+the same of several parts or bars is one line there, and so are the texts that are repeated to
+fill their section, which stand last since nearly every piece has some.
 `checkPiece` gives both as `issues`, and `issueLine` prints one as above.
 
 The two answer differently to a `sound` that has no such name. `checkPiece`, which knows
@@ -1536,9 +1541,9 @@ stand here, and whether one is missing is not looked at. The figures between the
 as how far a level is turned up on its way through the mix, were read in the code.
 
 All four were rendered whole in Node 22 on a Linux container with 4 processors. `two-dusty-bars`
-came to 5.1 s and -14.8 LUFS, with its peaks held down by 5.7 dB, `kettle-on-the-stove` to 47.2 s
+came to 5.1 s and -14.4 LUFS, with its peaks held down by 3.6 dB, `kettle-on-the-stove` to 47.2 s
 and -18.0 LUFS, its change to 47.4 s and -20.0 LUFS, and `dusty-bars-cut-up` to 21.0 s and -14.4
-LUFS, with 5.2 dB held down. The report found no problem in any of them. The first and the last
+LUFS, with 4.7 dB held down. The report found no problem in any of them. The first and the last
 say nothing of a mix: with the [chain](#a-chain-by-name) `Breaks with strings` on theirs, nothing
 was held down in either. What the engine does with a document is held by the `piece-*` and
 `music-*` tests in `src/headless/__tests__`.

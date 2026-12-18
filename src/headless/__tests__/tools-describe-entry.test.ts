@@ -361,7 +361,7 @@ describe('how it is played', () => {
     // A cymbal rings for long, and is struck all the same. No drum has a note to be played at.
     ['"x... x..." to strike it as it was recorded', 'Crash C3.wav', { seconds: 7 }],
     [
-      '"x... x..." to strike it as it was recorded, or notes to play it higher and lower than its own "C2:2"',
+      '"x... x..." to strike it as it was recorded, or notes from C0 to C4 to play it higher and lower than its own "C2:2"',
       'Pluck C2.wav',
       { seconds: 0.5 },
     ],
@@ -375,7 +375,7 @@ describe('how it is played', () => {
       'Field/Rain.wav',
       { seconds: 78 },
     ],
-    ['notes, each held for as long as it lasts: "A3:4"', 'Held/Viola A3.wav', held],
+    ['notes from A1 to A5, each held for as long as it lasts: "A3:4"', 'Held/Viola A3.wav', held],
     [
       '{"hold":true} to let it run, or {"cut":"0-1 0-1 1-2"} for pieces of it by its beats',
       'Drum loop 120bpm.wav',

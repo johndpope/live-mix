@@ -158,6 +158,10 @@ const reporter = new Reporter(
   held('noisy keys', 'chords', () => together(keys(0.2), hiss(0.12))),
   held('noisy drums', 'drums', () => together(keys(0.2), hiss(0.12))),
   held('brushes', 'drums', () => stirred(0.2)),
+  {
+    ...held('engine', 'drums', () => together(keys(0.2), hiss(0.12))),
+    made: { as: 'sound effect', ofRecordings: false },
+  },
   // A hiss is never quite even. This one goes up and down by a little more than most.
   held('uneven drums', 'drums', () => together(keys(0.2), stirred(0.12, 4))),
   // They are stirred for the first of its sixteen seconds, and what is left is what came with them.
@@ -356,6 +360,8 @@ describe('a piece with a noise that never moves', () => {
         /^"drums" holds a noise .* at the start of the "effects" of "drums" takes it out, or another recording$/,
       )
     }
+    const engine = await saidOf(over({ drums: { sound: 'engine', level: 6 } }, 'A A A A'))
+    expect(engine).toMatch(/ takes it out, or another sound effect$/)
   })
 
   it('is told nothing of a cymbal that rings on under its strokes: that is its wash', async () => {

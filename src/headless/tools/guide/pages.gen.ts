@@ -304,7 +304,7 @@ This is 15.000 seconds long:
 - The full part is 6.5 dB louder than the hook, and 5 on a phone. The tune goes up by 2 there, to lie over the drums. Make the copy for a phone of the first version already, or nobody may hear the hook: the list in topic "checking" says how far it may lie under the rest.
 - Before the last hit comes what nobody expects: the tune stops on a note that wants to go on, and one beat is empty but for the room. One is enough.
 - The last hit falls at 12 seconds: the kick, then the deep note, and both die away until the end. A \`decay\` of 5 seconds takes 12 dB a second. In 30 seconds it falls at 27.
-- The ready chain on the whole is _Bright and short_ of topic "mastering": the limiter held 0.5 dB down. Without its effects it held 12, the most that it does, and of the 6.5 dB 1 was left.
+- The ready chain on the whole is _Bright and short_ of topic "mastering": the limiter held 0.5 dB down. Without its effects it held 9.2, and of the 6.5 dB 4.1 were left.
 
 Wrong: a slow start before the hook, a full part that brings only bass and drums, a full part as narrow as what was before it, the same clap twenty times, a low note that hums on after the last chord.
 
@@ -378,7 +378,7 @@ One and a half to four seconds:
 - Its body lies between 400 Hz and 3 kHz. The low note is only an extra, and at the same loudness it takes from the rest: with \`low\` at -4 the stroke was 1 dB softer on a phone, without it 1 dB louder.
 - Write the last note two beats long or more: a single beat was gone after half a second. With the pedal down (topic "pedal") the notes before it ring along, and its second half came 2 to 4 dB louder. Without its \`decay\` the low note hums on and then breaks off.
 - A knock or a hit has a pitch too. Give it a note of the chord: one that \`make_sound\` makes takes a \`pitch\` in its layer, a recorded one is moved with \`semitones\` (topic "lining-up").
-- On the whole lies _Bright and short_, a ready chain of topic "mastering". The limiter held nothing of this down, and 4.5 dB without its effects.
+- On the whole lies _Bright and short_, a ready chain of topic "mastering". The limiter held nothing of this down, and 3.6 dB without its effects.
 
 Wrong: a whole tune, a bell that never dies away and so becomes an organ, a whoosh whose top comes before the hit.
 
@@ -492,7 +492,7 @@ What one hears in front is played by the person's own recorded instruments, each
 - **One tune.** In \`fog\` it is low and alone. \`climb\` has only its first bar, each time higher and never home. In \`top\` it is whole, in the home key.
 - **A climb** is made of players and height: a new one every two bars, the light ones first, then horns, then drums. Long notes become eighths. It grows by 5 dB and still lies 4 under what comes, and a beat of rest at its end lets the hall ring. So \`top\` is 5 dB louder than the bars before it, on a phone too. With the climb at its full level it was 1.
 - **Hold back** what makes the top: the lowest note, the crash, the tune in two octaves. The second octave gave 1 dB of the step on a phone.
-- **A light low end.** With \`low\` and \`drum\` at their own level the top was 1 dB softer on a phone, and at -14 the limiter held twice as much.
+- **A light low end.** With \`low\` and \`drum\` at their own level the top was 1 dB softer on a phone, and at -14 half as much again had to be held.
 - **A tune that several play has one leader.** The others take another octave and stay behind. At the same pitch and as loud they only thicken it. The report counts parts and not voices: it may call each of them hidden while the tune is clear.
 - **Bows and horns speak late**, by half a second and more as they come. A short \`attack\` lets them play a line, and \`"late": -50\` sends them ahead: the first stroke of the top came out 2 dB louder on a phone. It has a strength of its own too, \`@120\`.
 - **Seats** stay where they are: high strings on the left, low ones on the right, horns behind. One hall of two seconds holds them all, and who sits further back sends more into it.
@@ -1011,7 +1011,7 @@ Ask of each eight bars:
 
 With two or fewer it is bare, unless one holds and the other moves: \`"check": true\` counts that and says \`bare\`. The first three are in within half a minute.
 
-It counts notes and hears none, and it let two hollow grooves pass. So measure a hole, in a copy with two \`filter\`s on the \`mix\`, each \`"type": "Band pass", "frequency": 400, "q": 2\`: \`measure_audio\` gives the \`peak\` of a stroke, and of the sixteenth with least in it. In those two it was 14 dB deep. Here it is 35 while the groove is bare, and 10 filled. Over 12, turn up who holds.
+That counts notes. The report measures the hole \`between the strokes of the chords\`, in dB: \`one 35, two 40\`. Filled as below it is 7 and 6. From 10 on, for sixteen bars in four-four, \`bare\` or \`hollow\` says where it lies and what fills it: who has to come up and to which \`level\`, or a left hand that holds the two lowest notes of each chord to the next stroke, 4 dB under the chords, with a \`duck\` under the kick.
 
 ## Four who fill
 
@@ -1116,7 +1116,7 @@ Filled:
 }
 \`\`\`
 
-- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 dB under the keys in the last table of the report. Strings cut at 900 lay 12 under, and left a hole of 19.
+- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 dB under the keys in the last table of the report.
 - **A shaker moves**, left, in three strengths: 10 dB under.
 - **A plucked string answers**, right, twice in eight bars, at the same place: 13 dB under.
 - **Flutes go on**, in a line that falls over the other four bars: 12 dB under.
@@ -1125,7 +1125,7 @@ Filled:
 
 The figure stays in front. Filled for the first time, two grooves lost theirs: most strokes rose 3 dB or less out of what lay before them, not 4 to 18.
 
-To see it, set both filters to 1300, and measure the tenth of a second before a stroke and the one from it on. Here they lie 9 to 17 dB apart, in the bare one 11 to 38. So:
+To see it, measure a copy with two \`filter\`s on the \`mix\`, each \`"type": "Band pass", "frequency": 1300, "q": 2\`: the tenth of a second before a stroke and the one from it on. Here they lie 9 to 17 dB apart, in the bare one 11 to 38. So:
 
 - **What is held is dark**, or has a dip of 4 dB around 1300 Hz. Over an organ in the hum's place the strokes rose by 2 to 11.
 - **It bows to the hand** that plays the figure, not to the kick alone: \`duck\` by the keys, or by \`["keys", "drums.kick"]\`, 8 dB with a \`back\` of half the hole, here a beat. The line: 5 dB, 2 beats.
@@ -1446,7 +1446,7 @@ Then hold each for three beats. One piano lost 9 dB in a second at A#3 and 21 at
 
 **Then strike one \`@30\`, \`@75\` and \`@120\`**, and measure each. Where it gets louder and its balance stands still, no strengths make a line live. \`tine-piano\` "Dark felt" came 12 dB louder at E4, its upper mids moved by 7. Open it: \`"hardness": 1, "bark": 0.6, "tone": 0.5, "drive": 0\` moved them by 22.
 
-**Then its overtones**, for a tune over C5, or it whistles. From G5 to D6 the upper mids of \`tine-piano\` lay at -24 dB, "Bell tines" -29, "Vibraphone" -28, the choir's "Soloist" -15, \`felt-piano\` -7, \`clarinet\` -1, \`organ\` +1. Under -12 another leads.
+**Then its overtones**, for a tune over C5. \`bare_tone\` in the report says where eight notes of it or more are nearly plain sines, as on \`tine-piano\`, and names what has more: a preset, an instrument, a drive, or the filter that is closed on it.
 
 What is bowed or blown ends with its recording unless it goes round: see \`describe_sounds\`. A note that rings into the next needs a \`release\` in \`params\`, such as 0.25.
 
@@ -1998,9 +1998,9 @@ Write the notes alone, and set it on the piece, or on each part that a hand play
 }
 \`\`\`
 
-That sound is a clean electric piano that opens up where it is struck harder, over a quiet felt piano. Any other that answers to a hand will do.
+That sound is a clean electric piano that opens up where it is struck harder, over a quiet felt piano. Any that answers to a hand will do.
 
-Both hands of one player are one part, as two texts of its list: so it is known which note is the tune. A left hand in a part of its own is another player. Give that one a lower \`level\` and \`"feel": { "late": 18 }\`. A sound in unison is a second part with the same text and hand, at a lower \`level\`, and with \`loose\` and \`touch\` at 0 in both.
+Both hands of one player are one part, as two texts of its list: so the tune is known. A left hand in a part of its own is another player. Give that one a lower \`level\` and \`"feel": { "late": 18 }\`. A sound in unison is a second part with the same text and hand, at a lower \`level\`, and with \`loose\` and \`touch\` at 0 in both.
 
 Whose hand it is comes from the sound: its instrument, or for a recording what it was heard to be, its name and its tags. \`"performing": "piano"\` names one for all but the drums (\`keys\`, \`strings\`, \`winds\`, \`guitar\`, \`plucked\`, \`drums\`), and \`false\` leaves a part to its \`feel\`, which still strays and lets a phrase grow. A machine needs \`loose\`, \`touch\` and \`shape\` at 0 there as well.
 
@@ -2051,13 +2051,13 @@ Leave out \`roll\` and how hard each note is struck: the hand adds its own. Writ
 - **Rests.** Phrases are found by them.
 - **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. But over a drum machine one figure of one or two bars repeats to the end (topic "grooves"), and what changes is the layers (topic "layers"), the filter and the hook.
 - **A note held on purpose**, past the next chord, and the last chord until it has died away.
-- **An accent or an echo**, with \`@\` on that note. Keep every other step small: from note to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
+- **An accent or an echo**, with \`@\` on that note. Keep every other step small: from note to note pianists move by 4 of 127, nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar, and over drums that go round \`one_touch\` asks for that.
 - **Where a section goes**: \`"keys.dynamics": ["p", "ff"]\`.
 - **What is different when a tune comes back.** The same notes are played nearly the same way.
 
-The report says \`one_touch\` of a part that strikes all of its notes about as hard. With a hand on it that is a tune that stays where it is, and never a bass.
+The report says \`one_touch\` of a part that strikes all of its notes about as hard: with a hand on it a tune that stays where it is, and never a bass.
 
-It writes no music and no topic "pedal", and nothing that it does is left to chance.`,
+It writes no music and no topic "pedal", and leaves nothing to chance.`,
   },
   {
     topic: 'mixing',
@@ -2134,7 +2134,7 @@ Who leads, one low end, one room, and how dirty is dirty.
 }
 \`\`\`
 
-Last comes a ready chain on the whole (topic "mastering"): without it the limiter held 4.4 dB of this, with it nothing.
+Last comes a ready chain on the whole (topic "mastering"): without it the limiter held 3.5 dB of this, with it nothing.
 
 ## Who leads
 
@@ -2154,7 +2154,7 @@ Under 120 Hz one thing sounds at a time, in the middle. Under 150 Hz the strokes
 
 A \`duck\` in their place changed neither number: it is for what is held, a pad, a loop.
 
-Of kick against bass the report says nothing. Make a copy at \`"loudness": -30\`, without the ready chain ("House and garage" made 4 dB of 9), with a \`filter\` on the \`mix\`, \`"type": "Low pass", "frequency": 150\`. \`measure_audio\` gives the \`peak\` of 0.2 s of a stroke and of the bass behind it. Here the stroke lies 4 to 10 dB over. Under 4, or 6 for a dance floor, turn up the kick.
+The report has the kick against the bass in one line, where the kick strikes more than eight times: \`kick over what plays between its strokes\`. It is measured before the ready chain, which presses the two together: "House and garage" made 4 dB of 9. Twice through, with \`"form": "A A"\`, this piece has 5.2 dB there, and 9.2 with the kick 4 dB up. Under 4, turn up the kick.
 
 ## One room
 
@@ -2201,7 +2201,7 @@ In the picture look for a lane that never rests, and a straight right edge: a so
 
 ## Where notes rub
 
-\`"check": true\` tells most of it before a sound is made (topic "lining-up"): send it before every render. These are faults and not taste: mend each, by its change or its words:
+\`"check": true\` tells most of it before a sound is made (topic "lining-up"): send it before each render. These are faults and not taste: mend each, by its change or its words:
 
 - \`clash\`, \`clash_in_part\`: notes a half step apart, in whichever octave, of two parts or, low down, of one.
 - \`chord_rings_on\`: a low note of the chord before lies over the new one. \`overtone_clash\`: an overtone rubs.
@@ -2235,7 +2235,7 @@ Two can be meant: a colour of a chord, not told once \`chords\` has it, unless i
 }
 \`\`\`
 
-No problem is found, and B stands 0.9 dB over A. More level in B is no help: the whole is brought to one loudness. So A gives something away, and B opens to the sides:
+B stands 0.9 dB over A. More level in B is no help: all is brought to one loudness. So A gives something away, and B opens to the sides:
 
 \`\`\`json change
 {
@@ -2249,7 +2249,7 @@ No problem is found, and B stands 0.9 dB over A. More level in B is no help: the
 }
 \`\`\`
 
-Now it is 6 dB. What a phone plays tells a copy with a title of its own, and there it is 5:
+Now it is 6 dB. \`on a small speaker\` names a section or a bass that a phone loses. A copy with a title of its own tells what it plays: there it is 5:
 
 \`\`\`json change
 {
@@ -2264,7 +2264,7 @@ Now it is 6 dB. What a phone plays tells a copy with a title of its own, and the
 }
 \`\`\`
 
-The line \`since second-bridge@1\` tells what moved. What moved unmeant is the next round.
+\`since second-bridge@1\` tells what moved. What moved unmeant is the next round.
 
 ## Before the last render
 
@@ -2276,7 +2276,7 @@ Go through it all at the final loudness. Only the copy for a phone stays at -24,
 4. Where something opens, \`highs\` rise from section to section (topic "movement").
 5. It does not enter small: in its first ten seconds \`over time\` begins no softer than it goes on, nor than another scene begins, or its first note gets a strength (topic "notation").
 6. Nobody waits over eight seconds for the tune or a person. Single notes that look for something are neither. Where nobody comes or goes, \`over time\` moves by 3 dB, or nothing happens there.
-7. For a dance floor the kick lies 6 dB over the bass, without the ready chain (topic "mixing").
+7. For a dance floor \`kick over\` in the report is 4 dB or more (topic "mixing").
 8. In its longest rest something rings on, no half second under -60, yet one second lies 30 dB under the whole, or noise runs under all of it.
 9. A player ends it, and the last ten seconds fall evenly, on a phone too (topic "composing"). One last piano chord loses 10 dB in its first second: leave it so.
 10. The notes once more: nothing rubs, and what \`notes heard\` names outside the key is meant.
@@ -2327,17 +2327,17 @@ It is the last tenth: an arrival is written (topic "composing"), a balance made 
 }
 \`\`\`
 
-It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 4 dB, and \`out\` stood 2.4 dB over \`quay\`, not 4.
+It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 3.4, and \`out\` stood 3.1 dB over \`quay\`, not 4.
 
 | \`preset\`              | for                                                 | held down here |
 | --------------------- | --------------------------------------------------- | -------------- |
-| \`Quiet acoustic\`      | a piano, a guitar, a few players, and no drums      | 4.4 dB         |
+| \`Quiet acoustic\`      | a piano, a guitar, a few players, and no drums      | 3.6 dB         |
 | \`Slow and wide\`       | slow scenes, pads, strings, long rooms              | 0              |
 | \`Breaks with strings\` | broken beats under strings, a small band with drums | 0              |
 | \`House and garage\`    | music to dance to: dense, with its \`peak\` at -4     | 0.2 dB         |
 | \`Bright and short\`    | a spot, a jingle, a sound logo: its \`peak\` is -3    | 0.2 dB         |
 
-\`ambient-eq\` sets the tone, \`compressor\` holds it together, \`tape\` rounds the tips, \`stereo-widener\` takes 3 dB off the sides of the bass, and \`saturator\` cuts tips off, so the limiter need not pump. The price is dirt, the most with the last two chains: not for one piano alone. \`Quiet acoustic\` has no clip, and with drums the limiter then held up to 8 dB. All of it comes out up to 4 dB narrower. A mix meets the chain at -20 LUFS (\`into\`), whatever its levels, moves and rooms do.
+\`ambient-eq\` sets the tone, \`compressor\` holds it together, \`tape\` rounds the tips, \`stereo-widener\` takes 3 dB off the sides of the bass, and \`saturator\` cuts tips off, so the limiter has less to do. The price is dirt, the most with the last two chains: not for one piano alone. \`Quiet acoustic\` has no clip, and with drums the limiter then held up to 8 dB. All of it comes out up to 4 dB narrower. A mix meets the chain at -20 LUFS (\`into\`), whatever its levels, moves and rooms do.
 
 ## One knob
 
@@ -2349,10 +2349,10 @@ A value under \`moves\` is where the knob stands from start to end, and not how 
 
 ## How loud
 
-Online players bring all to about -14. What that costs your piece, the answer has as "peaks held down", or no line:
+Online players bring all to about -14. What that costs, the answer has as "peaks held down", or no line:
 
-- **With a beat** 1 dB at most, or it pumps: the second take.
-- **Quiet**, a piano alone or a scene, 3 dB at most. Where it is more, \`"loudness": -16\` goes beside the \`preset\`, or -18. One piano alone had 5.8 dB held at -14, 2.1 at -16 and 0.1 at -18.
+- **With a beat** 3 dB at most, or kicks lose their edge: the second take.
+- **Quiet**, a piano alone or a scene, 3 dB at most. Where it is more, \`"loudness": -16\` goes beside the \`preset\`, or -18. What is asked 2 dB softer has about 2 dB less to hold.
 
 ## Three takes
 
@@ -2368,7 +2368,7 @@ One or two bands are often left: stop.
 - Boomy: \`body\` 2 lower, and for too much bass a \`parametric-eq\` with \`band1Freq\` 110, \`band1Gain\` -4 and \`band1Q\` 0.7.
 - Harsh: one stroke of one part (topic "glue"), then \`presence\` 2 lower, then the clip 1 dB less.
 - Narrow, the sides over 16 dB under the middle: pan the parts first, then \`stereo-widener.width\` 0.56.
-- It pumps, or soft scenes come too near: the second take again, then \`compressor.ratio\` 1.
+- It pumps, or a line \`lift:\` is there: the second take again, then \`compressor.ratio\` 1.
 - The big section is small, or two came close: the tone takes low mids and gives bass, and once left 0.3 dB of 2.1. \`"mix.level": 1.5\` in one gave 1.4 dB.
 
 ## Before it goes out

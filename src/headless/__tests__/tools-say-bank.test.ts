@@ -73,6 +73,17 @@ describe('the figures of an instrument', () => {
   })
 })
 
+describe('the figures of a sound effect', () => {
+  it('are how long it lasts, and the notes a tune can ask it for where it has one of its own', () => {
+    const ofRecipe = (facts: Partial<CatalogueFacts>): string =>
+      bankLine(entry({ kind: 'recipe', family: 'objects', facts: { ...PLAIN, ...facts } }))
+    expect(ofRecipe({ seconds: 0.58, lowest: 67, highest: 115 })).toBe(
+      'old-upright: sound effect (objects), 0.58 s, plays G4 to G8. A piano.',
+    )
+    expect(ofRecipe({})).toBe('old-upright: sound effect (objects), 2 s. A piano.')
+  })
+})
+
 describe('the figures of an effect', () => {
   const ofEffect = (facts: Partial<CatalogueFacts>): string =>
     figures(facts, { kind: 'effect', family: 'space' })

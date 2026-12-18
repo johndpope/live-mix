@@ -29,7 +29,7 @@ Then hold each for three beats. One piano lost 9 dB in a second at A#3 and 21 at
 
 **Then strike one `@30`, `@75` and `@120`**, and measure each. Where it gets louder and its balance stands still, no strengths make a line live. `tine-piano` "Dark felt" came 12 dB louder at E4, its upper mids moved by 7. Open it: `"hardness": 1, "bark": 0.6, "tone": 0.5, "drive": 0` moved them by 22.
 
-**Then its overtones**, for a tune over C5, or it whistles. From G5 to D6 the upper mids of `tine-piano` lay at -24 dB, "Bell tines" -29, "Vibraphone" -28, the choir's "Soloist" -15, `felt-piano` -7, `clarinet` -1, `organ` +1. Under -12 another leads.
+**Then its overtones**, for a tune over C5. `bare_tone` in the report says where eight notes of it or more are nearly plain sines, as on `tine-piano`, and names what has more: a preset, an instrument, a drive, or the filter that is closed on it.
 
 What is bowed or blown ends with its recording unless it goes round: see `describe_sounds`. A note that rings into the next needs a `release` in `params`, such as 0.25.
 

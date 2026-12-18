@@ -38,6 +38,7 @@ import {
   readVelocity,
 } from './play-fields'
 import { readCut } from './read-cut'
+import { recordingSaid } from './sounds'
 import { holdsSpan, isOnePiece, namesNote } from './spans'
 import { loopSaid, planLoop } from './takes'
 
@@ -241,7 +242,7 @@ class PlayReader {
     const text = typeof written === 'string' ? written : undefined
     if (sound.plays.kind === 'recording' && text && holdsSpan(text) && !namesNote(text)) {
       const cut = `and they are written as in {"cut": ${quoted(text)}}`
-      reader.wrong(at, `holds pieces of a recording and no notes, ${cut}`)
+      reader.wrong(at, `holds pieces of a ${recordingSaid(sound)} and no notes, ${cut}`)
       return []
     }
     const read =

@@ -4,6 +4,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
+import { dying, hertz, RATE, shaped, tone } from '../../library/__tests__/fixtures/made-audio'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { dataOfMade, findMade, listedLine, madeSounds } from '../tools/find-made'
 import { findSoundsTool } from '../tools/find-sounds'
@@ -258,6 +259,32 @@ describe('a search for a sound', () => {
     const many = await worksOf(...Array.from({ length: 9 }, (_, i) => [`Gate ${i + 1}`] as const))
     expect((await find({ from: 'made' }, many)).text).toContain('Made here, 8 of 9,')
     expect((await find({ from: 'made', limit: 9 }, many)).text).toContain('Made here, the last')
+  })
+
+  it('says which notes a part can ask a sound for that has one of its own', async () => {
+    const works = memoryWorks()
+    const rung = { channels: [shaped(tone(0.5, hertz(69)), dying(0.5))], sampleRate: RATE }
+    const goesRound = workOf('Bowl that sings', 1, 'sound')
+    // One whose file is gone is told of all the same.
+    await works.keep(workOf('Bowl that is gone', 1, 'sound'), [])
+    await works.keep({ ...goesRound, document: { ...goesRound.document, loop: true } }, [rung])
+    await works.keep(workOf('Bowl of grit', 1, 'sound'), [soundOf(1)])
+    await works.keep(workOf('Bowl', 1, 'sound'), [rung])
+    const newestFirst = [
+      '- bowl@1 "Bowl": a sound that was made here, 0.01 s, plays A2 to A6',
+      '- bowl-of-grit@1 "Bowl of grit": a sound that was made here, 0.01 s',
+      '- bowl-that-sings@1 "Bowl that sings": a sound that was made here, 0.01 s',
+      '- bowl-that-is-gone@1 "Bowl that is gone": a sound that was made here, 0.01 s',
+    ]
+    // Beside what ships, a search tells of the three newest.
+    for (const [asked, told] of [
+      [{ text: 'bowl' }, 3],
+      [{ from: 'made' }, 4],
+    ] as const) {
+      const { text } = await callTool(findSoundsTool, asked, hostOf({ works }))
+      const said = text.split('\n').filter((line) => line.includes('that was made here, '))
+      expect(said, JSON.stringify(asked)).toEqual(newestFirst.slice(0, told))
+    }
   })
 
   it('refuses what says nothing of it', async () => {

@@ -135,6 +135,9 @@ const QUESTIONS = {
     `Do you hear a short tick in ${oneOf(parts)} that sticks out here?`,
   held_noise: () => 'Is there a noise under it here that you would rather not hear?',
   off_the_beat: ({ parts }) => `Does ${oneOf(parts)} come too early or too late here?`,
+  hollow: ({ parts }) => `Is it empty here each time between the chords of ${oneOf(parts)}?`,
+  bare_tone: ({ parts }) => `Is ${oneOf(parts)} as plain as a whistle to you here?`,
+  low_note_stops: ({ parts }) => `Does ${oneOf(parts)} stop too early here, before the rest?`,
   // A rehearsal is one take of what a game does. What is said of it names its seconds in words, and none that a reel could cut out.
   missing: { ofAll: () => 'Do you miss a sound in it that should be there?' },
   never_heard: { ofAll: () => 'Do you miss a sound in it that should be there?' },

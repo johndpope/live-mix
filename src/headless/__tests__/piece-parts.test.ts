@@ -179,6 +179,21 @@ describe('what plays a part', () => {
     expect(said).toEqual([expect.stringContaining('is a recording, and has no params')])
   })
 
+  it('is called what it is where it was made here, and has none to set either', async () => {
+    const made = { as: 'sound effect', ofRecordings: false } as const
+    const flick = recording('switch-flick', { seconds: 0.3 }, { name: 'Switch flick', made })
+    const { issues } = await checkPiece(
+      {
+        ...{ title: 'A test', tempo: 100, parts: { it: { sound: 'the switch', preset: 'Warm' } } },
+        sections: { A: { bars: 1, play: { it: 'C4:4' } } },
+      },
+      { finder: { find: () => Promise.resolve({ sound: flick }) } },
+    )
+    expect(issues.map(issueLine)).toEqual([
+      'parts.it.preset: "Switch flick" is a sound effect, and has no preset',
+    ])
+  })
+
   it('has to be named', async () => {
     const { said } = await read({ level: -3 })
     expect(said).toEqual([expect.stringContaining('names no sound, as in {"sound": "felt-piano"}')])

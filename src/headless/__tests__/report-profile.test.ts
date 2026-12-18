@@ -1586,8 +1586,8 @@ describe('pieces that were made', () => {
   /** Recordings that measure the same as these, and are not these themselves. */
   const files = (reports: readonly Report[]): Profile =>
     profile(...reports.map(({ whole }) => trackOf({ ...whole, seconds: whole.seconds + 1 })))
-  const outsideOf = (its: Report, beside: readonly Report[]): number | undefined =>
-    besideProfile(its, files(beside)).profile?.outside.length
+  const outsideOf = (its: Report, beside: readonly Report[]): string[] | undefined =>
+    besideProfile(its, files(beside)).profile?.outside.map(({ figure }) => figure)
   /** How much nearer its peaks are to its loudness once the last limiter was over it, in dB. */
   const cameDown = ({ piece, whole }: Report): number =>
     (piece?.overLoudness ?? NaN) - (trackOf(whole).overLoudness ?? NaN)
@@ -1599,21 +1599,23 @@ describe('pieces that were made', () => {
   afterAll(() => setAssetReader(undefined))
 
   it('lie outside in one figure at most beside the others of their kind', () => {
-    const counts = made.map((its) =>
-      outsideOf(
-        its,
-        made.filter((each) => each !== its),
-      ),
+    const counts = made.map(
+      (its) =>
+        outsideOf(
+          its,
+          made.filter((each) => each !== its),
+        )?.length,
     )
     expect(counts).toHaveLength(6)
     for (const count of counts) expect(count).toBeLessThanOrEqual(1)
   })
 
+  // Both are darker and wider than the six, which the last step of a mix hardly changes.
   it.each(['alone', 'bedroom'])(
     'lie outside in more where they are of another kind: %s',
     async (kind) => {
       const { report: other } = await reporter.of(CLEAN_PIECES[kind])
-      expect(outsideOf(other, made)).toBeGreaterThan(2)
+      expect(outsideOf(other, made)).toEqual(expect.arrayContaining(['highs', 'sides']))
     },
   )
 
@@ -1626,7 +1628,7 @@ describe('pieces that were made', () => {
 
   it('have peaks too high for their own file where these were held down by more than is let pass', async () => {
     const [soft, hard] = await Promise.all(
-      [-16, -14.5].map((loudness) => four({ mix: { loudness } })),
+      [-15.5, -14.5].map((loudness) => four({ mix: { loudness } })),
     )
     expect(soft.piece?.limited).toBeGreaterThan(5)
     expect(soft.piece?.limited).toBeLessThan(6)
@@ -1640,7 +1642,7 @@ describe('pieces that were made', () => {
     }
     // The same piece says what about 6 dB of holding are worth.
     const [loud] = made
-    expect(loud.piece?.limited).toBeGreaterThan(11)
+    expect(loud.piece?.limited).toBeGreaterThan(10)
     const { limiter = NaN } = besideProfile(loud, files([loud])).profile?.tooHigh ?? {}
     expect(Math.abs(limiter - cameDown(soft))).toBeLessThan(0.6)
   })

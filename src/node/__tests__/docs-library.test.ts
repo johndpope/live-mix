@@ -67,7 +67,7 @@ async function answered(tool: HeadlessTool, name: string, more: JsonObject = {})
 
 it('window.json plays an instrument and a loop, which is cut to the tempo of the piece', async () => {
   expect(await answered(makeMusic, 'window', { check: true })).toContain(
-    '- sections.A.play.break: "Dusty break 92 bpm" is a loop: it holds 8 beats at 92 BPM and is cut at its hits to play at 88\n',
+    '- sections.A.play.break and sections.B.play.break: "Dusty break 92 bpm" is a loop: it holds 8 beats at 92 BPM and is cut at its hits to play at 88\n',
   )
 })
 

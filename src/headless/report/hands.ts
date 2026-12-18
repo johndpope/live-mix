@@ -7,7 +7,8 @@
 // Where a hand performs a part, how far apart it strikes a chord is said there.
 // How hard it strikes is heard step by step, so less of that is enough, and a
 // bass is steady under it on purpose. What goes round with the drums is to come
-// the same each time, so no hand is offered to that. Both are habits, and true
+// the same each time, so no hand is offered to that, and what is asked of it is
+// only whether the strokes of its figure are all alike. Both are habits, and true
 // of all that a part plays, so neither has a time.
 
 import { depthOf } from '../piece/depth'
@@ -66,14 +67,16 @@ interface Struck {
   readonly isDeep: boolean
   /** Whether it is a bass that a hand performs, which goes less far than the rest so that they can stand on it. */
   readonly isSteady: boolean
-  /** Whether it goes round with the drums. */
+  /** Whether it goes round with the drums, */
   readonly isLocked: boolean
+  /** and how many strokes its figure has then, where they are all struck alike. */
+  readonly alike: number | undefined
 }
 
-/** What shows in the notes of a piece that no hand played them. Those that are locked, by their names, go round with the drums. */
+/** What shows in the notes of a piece that no hand played them. Those that are locked, by their names, go round with the drums, and some of those with all the strokes of their figure alike. */
 export function handsIn(
   parts: readonly PlayedPart[],
-  locked: ReadonlySet<string>,
+  locked: ReadonlyMap<string, number | undefined>,
 ): Found<Remark>[] {
   const struck = parts.filter(isStruck).map((played): Struck => {
     const { name, role, performing } = played.part
@@ -81,7 +84,7 @@ export function handsIn(
     return {
       ...{ name, strikes: strikesOf(played), isByHand },
       ...{ isDeep: depthOf(played) > 0, isSteady: isByHand && role === 'bass' },
-      isLocked: locked.has(name),
+      ...{ isLocked: locked.has(name), alike: locked.get(name) },
     }
   })
   const chordsOf = ({ strikes, ...part }: Struck): Struck => ({
@@ -94,6 +97,9 @@ export function handsIn(
   })
   const even = struck.filter((part) => {
     if (part.isSteady || part.strikes.length < STRIKES) return false
+    if (part.isLocked && part.alike === undefined) return false
+    // A hand strikes a figure another way each time, so it is counted like all else that a hand plays as well.
+    if (part.isLocked && !part.isByHand) return true
     const [least, most] = strengthsOf(part)
     return most < least * UNEVEN && (!part.isDeep || most - least < APART)
   })
@@ -118,9 +124,18 @@ export function handsIn(
     ...says('one_touch', even, (named) => {
       const range = (part: Struck): string =>
         [...new Set(strengthsOf(part).map((strength) => rounded(strength, 0)))].join(' to ')
+      const how = `${handFor(even, ', ')}"@" behind a note, or X, x and o in a "rhythm", say how hard it is struck`
+      const [{ name, alike }] = even
+      if (even.length === 1 && alike !== undefined) {
+        return `${quoted(name)} strikes all ${alike} strokes of its figure about as hard: ${how}`
+      }
       const its = even.length === 1 ? 'strikes all of its notes' : 'each strike all of their notes'
-      const move = JSON.stringify(`${even[0].name}.dynamics`)
-      return `${named((part) => `${range(part)} of ${HARDEST}`)} ${its} about as hard: ${handFor(even, ', ')}"@" behind a note, or X, x and o in a "rhythm", say how hard it is struck, and a move of ${move} lets a stretch grow or fall`
+      const which = (part: Struck): string =>
+        part.alike === undefined ? `${range(part)} of ${HARDEST}` : 'in its figure'
+      // A stretch that grows leaves the strokes inside of a figure as they are to each other.
+      const grows = even.find((part) => part.alike === undefined)
+      const move = grows && JSON.stringify(`${grows.name}.dynamics`)
+      return `${named(which)} ${its} about as hard: ${how}${move ? `, and a move of ${move} lets a stretch grow or fall` : ''}`
     }),
   ]
 }
@@ -135,10 +150,14 @@ function handFor(those: readonly Struck[], behind: string): string {
   return `"performing": true has a hand play ${whom}${behind}`
 }
 
+/** Whether it is one that is followed note by note: no drum, and nothing that lies behind the others. */
+export const isInFront = ({ part: { role, sound } }: PlayedPart): boolean =>
+  sound.drums === undefined && groupOf(role) !== 'drums' && !BEHIND.includes(role)
+
 /** Whether somebody could be heard to strike it. */
-export function isStruck({ part: { role, sound } }: PlayedPart): boolean {
-  if (sound.drums !== undefined || groupOf(role) === 'drums' || BEHIND.includes(role)) return false
-  return sound.plays.kind !== 'instrument' || sound.plays.swells === undefined
+export function isStruck(played: PlayedPart): boolean {
+  const { plays } = played.part.sound
+  return isInFront(played) && (plays.kind !== 'instrument' || plays.swells === undefined)
 }
 
 /** What a part strikes, a beat at a time. A piece of a recording was never struck here. */

@@ -126,6 +126,13 @@ export interface RecordedSound {
   readonly isCymbal?: boolean
 }
 
+/** What something is that was made here. It is played as a recording is, and is none. */
+export interface Made {
+  readonly as: 'sound effect' | 'piece' | 'rehearsal'
+  /** Whether something that was recorded plays in it. All else of it was computed. */
+  readonly ofRecordings: boolean
+}
+
 /** Something a part can play, as whoever found it hands it over. */
 export interface PartSound {
   /** What finds it again: this is what the kept document says. */
@@ -145,6 +152,8 @@ export interface PartSound {
   readonly content?: string
   /** What its licence asks to be said where it is used. */
   readonly credit?: string
+  /** What it is, where it was made here. Absent for an instrument, and for a file of somebody's. */
+  readonly made?: Made
   readonly plays: InstrumentSound | RecordedSound
 }
 

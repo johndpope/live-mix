@@ -360,7 +360,7 @@ describe('a part that no pedal can do anything for', () => {
       {
         kind: 'mended',
         path: 'sections.A.pedal.rain',
-        message: expect.stringMatching(/recording/),
+        message: 'does nothing: a recording that is held or cut has no pedal',
       },
     ])
   })

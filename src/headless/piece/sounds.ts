@@ -8,7 +8,7 @@ import { defaultPreset, listPresets, presetParams } from '../../core/devices/pre
 import { describeStockWasmDevice, STOCK_WASM_DEVICES } from '../../dsp/registry'
 import { FACTORY_PRESETS, factoryPreset } from '../../dsp/factory'
 import { type KnownDevices } from '../devices'
-import { nearestNames, plainName } from '../names'
+import { listed, nearestNames, plainName } from '../names'
 import { quoted } from '../say'
 import { kitDrums } from './drums'
 import { type InstrumentSound, type PartSound } from './format'
@@ -40,6 +40,16 @@ export interface SoundFinder {
    * so a part says that it is one. No part is given for a sound that is to be heard alone.
    */
   find(asked: string, part?: AskingPart): Promise<FoundSound>
+}
+
+/** What to call a sound that is played as a recording is: many a one was computed here. */
+export const recordingSaid = ({ made }: PartSound): string => made?.as ?? 'recording'
+
+/** The same of several, each kind once: `a recording and sound effects`. */
+export function recordingsSaid(sounds: readonly string[]): string {
+  const kinds = [...new Set(sounds)]
+  const isOne = (kind: string): boolean => sounds.indexOf(kind) === sounds.lastIndexOf(kind)
+  return listed(kinds.map((kind) => (isOne(kind) ? `a ${kind}` : `${kind}s`)))
 }
 
 /** Every device there is, the browser's own nodes among them. */

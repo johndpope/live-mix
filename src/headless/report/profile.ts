@@ -122,9 +122,9 @@ export const BANDS: readonly string[] = BALANCE_BANDS.map(([name]) => name)
 
 /**
  * The loudness that a limiter takes along with the peaks grows faster than how
- * far it holds them down: with this power of it. Eleven pieces were held down by
+ * far it holds them down: with this power of it. Twelve mixes were held down by
  * 6 to 12 dB, and what 6 dB make of each was worked out from that with it. It
- * lay within a dB of what was measured, which was 2.4 to 5.0 dB.
+ * lay within half a dB of what was measured, which was 4.1 to 5.5 dB.
  */
 const LOSS_GROWS = 1.5
 
