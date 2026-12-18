@@ -29,11 +29,12 @@ to a tenth of a second. `bar` is counted from 1 over the whole piece, as the
 table of sections counts, and what is struck on a beat has its `beat` too. A
 sound that is no piece has seconds alone. Where a remark names some parts and not
 all of them are meant at one of its times, that time has those that are, as
-`parts`. A remark has all the sections that it is heard in as `sections`, so also
-those that none of its times is in, but for `same_again`, which is said of a
-section. The words of a report say the worst time of each problem that they tell
-in full, `at 0:20 (bar 11)`, or `worst at` where there are more, and no time of a
-remark.
+`parts`. A remark has every section that it is heard in as `sections`, and so has
+a problem of a part: also those that none of its times is in. `same_again` has
+none, since it is said of a section, and neither has `loudness_missed`, which is
+said of the whole piece. The words of a report say the worst time of each problem
+that they tell in full, `at 0:20 (bar 11)`, or `worst at` where there are more,
+and no time of a remark.
 
 A time is found by what found the problem, from the figures it had already. In a
 piece that is done bar by bar. Bars that follow on each other are told as one
@@ -1049,8 +1050,10 @@ the report says of which of these they did, `that this is fine at 0:43 (bar 17)`
 report keeps three times of a thing and no two in one bar, and no reel asks about more.
 So what is heard in four sections stays open in one of them until its code comes in
 `fine`, and so does a second wrong note in one bar where another part plays it, or
-`one_bar` where a part comes in after its three times. The outline of a piece that is
-not made yet says nothing of all this, and neither does the report on a stretch.
+`one_bar` where a part comes in after its three times. `loudness_missed` is of the whole
+piece and names no section, so there a no to each of its times is enough. The outline of
+a piece that is not made yet says nothing of all this, and neither does the report on a
+stretch.
 
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and

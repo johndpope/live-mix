@@ -213,11 +213,14 @@ export function withTimes<Its extends Problem | Remark | Close>(
 }
 
 /**
- * The same of a remark, with every section that it is heard in, one after another:
- * there can be more of those than it has times. What comes too often is said of a
- * section, and of no other thing in there.
+ * The same of a remark or of what is wrong with a part, with every section that it
+ * is heard in, one after another: there can be more of those than it has times. What
+ * comes too often is said of a section, and of no other thing in there.
  */
-export function withSections(found: Found<Remark>, timeline?: Timeline): Remark {
+export function withSections<Its extends Problem | Remark>(
+  found: Found<Its>,
+  timeline?: Timeline,
+): Its {
   const its = withTimes(found, timeline)
   if (its.sections || its.code === 'same_again') return its
   const sections = [...found.where]
