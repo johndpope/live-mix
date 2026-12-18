@@ -982,6 +982,39 @@ Nobody has listened. That two notes a half step apart in the lows are mud to a p
 said of finished pieces by whoever asked for this check, and the figures above say how often
 such places are found. They do not say how often a person minds them.
 
+## What being loud takes from a big section
+
+A piece that is asked to be loud has its peaks held down by [a last limiter](./headless.md#how-it-renders).
+It turns the piece down for about a tenth of a second at each of them. In a big section with
+a stroke on each beat that comes up often, and in a soft one never, so what is loud loses more
+of itself than what is soft.
+
+`liftLost` in the `piece` of a report says how much that was. It is how far the loudest two
+seconds stood over the rest before the peaks were held, less how far they do now, in dB. A
+stretch of two seconds is taken at each tenth of a second. What lies 30 dB and more under the
+loudest of them is not counted, and the rest is the softer half of the others. Where one gain
+was enough it is 0.
+
+From 1.5 dB on the text has a line for it, with what gives it back:
+
+```
+lift: holding its peaks down took 1.8 dB from how far its loudest two seconds stand over the rest: ask for a lower "mix.loudness", or hold them down in the parts they come from
+```
+
+Seventeen finished mixes of 4 to 52 seconds were brought to three loudnesses with their peaks
+under -1 dBTP. At -16 LUFS none of them lost more than 0.9 dB, and at -14 none more than 1.3.
+At -12 one of them had the line, for 1.5 dB. One more was a low stroke alone over a soft bed,
+and had it at -16 already, for 1.8 dB. One that came with a
+[ready chain](./pieces.md#a-chain-by-name) had nothing to hold, and lost nothing.
+
+What it does not know:
+
+- What a big section lost before that, in the effects of the mix. It begins at the last limiter.
+- Much of a piece that is loud for more than half of the time. The softer half of that is loud
+  as well. In one that was asked to be at -9 LUFS the loudest section came 1.6 dB nearer to the
+  softest, and the figure was 0.3. How loud each section is stands in the table of them.
+- Anything of a report from before it was kept. There the figure is absent, and nothing is said.
+
 ## The seconds in doubt
 
 `make_reel` cuts the seconds that a report is in doubt about out of the finished
@@ -1396,10 +1429,10 @@ missed that, as here, where -12 LUFS were asked. A piece that is denser than eac
 of the recordings is told nothing of this.
 
 The limiter takes less than it holds, because loudness goes along with the
-peaks. Held down by 6 dB, eleven pieces came out 2.4 to 5.0 dB denser. How much
+peaks. Held down by 6 dB, twelve mixes came out 4.1 to 5.5 dB denser. How much
 it is for a piece is worked out from what the limiter did to that very piece.
-Where it held the peaks down by 6 to 12 dB, that was within 1 dB of what was
-measured. Where it held them by less, it was up to 2.4 dB too much, so a little
+Where it held the peaks down by 6 to 12 dB, that was within half a dB of what was
+measured. Where it held them by less, it was up to 1.3 dB too much, so a little
 that is missing can go unsaid there.
 
 Drive and tape bring the peaks nearer to the loudness. The compressor does so

@@ -245,6 +245,20 @@ const clacks = (level: number, loudness: number, more: JsonObject = {}): JsonObj
   return tones(parts, asked(loudness), { play })
 }
 
+/** Four soft seconds of a tone, and four loud ones that have a clack on each beat as well. */
+const arrival = (loudness: number): JsonObject =>
+  tones(
+    { ...LEAD, clacks: { sound: 'clack', level: 0 } },
+    {
+      ...asked(loudness),
+      sections: {
+        A: { bars: 2, play: { lead: 'C4:8' }, moves: { 'mix.level': -8 } },
+        B: { bars: 2, play: { lead: 'C4:8', clacks: ON_EACH_BEAT } },
+      },
+      form: 'A B',
+    },
+  )
+
 /** A tone with six ticks in its two bars, so far from where their role has them, or with fewer. */
 const ticks = (level: number): JsonObject =>
   tones(
@@ -683,12 +697,12 @@ export const CLAIMS = {
   ],
   loudness_missed: [
     {
-      // With 12 dB taken off its clacks, which is the most there is, it comes to -22.3 however
+      // With 12 dB taken off its clacks, which is the most there is, it comes to -19.5 however
       // loud it is asked.
-      ...piece(clacks(0, -21), asked(-21.7)),
+      ...piece(clacks(0, -18.2), asked(-18.9)),
       when: 'a piece that comes to 1.3 LU under what was asked, and not to 0.6',
-      said: /^it came to -22\.\d LUFS where -21 was asked/,
-      measured: [-23, -22],
+      said: /^it came to -19\.\d LUFS where -18\.2 was asked/,
+      measured: [-20, -19],
     },
   ],
   clipped: [
@@ -940,16 +954,16 @@ export const CLAIMS = {
   ],
   limited: [
     {
-      ...piece(clacks(-10, -17), asked(-18)),
+      ...piece(clacks(-10, -15), asked(-16)),
       when: 'peaks that are held down by more than 6 dB, and not by less',
       said: /^its peaks are held down by 6(\.\d)? dB to make it this loud/,
     },
   ],
   too_peaky: [
     {
-      ...besideDense(16, piece(clacks(-9.5, -17), level('clacks', -11))),
-      when: 'peaks that are held down by 6.7 dB to be as dense as a recording, and not by 4.8',
-      said: /^at -17 LUFS its last limiter holds 6\.\d dB and makes it 3\.\d dB denser, nearly as dense as that of "some": leave 3\.\d dB of that to the limiter, and 0\.\d dB to drive /,
+      ...besideDense(15, piece(clacks(-9, -16), level('clacks', -11))),
+      when: 'peaks that are held down by 6.7 dB to be as dense as a recording, and not by 4.7',
+      said: /^at -16 LUFS its last limiter holds 6\.\d dB and makes it 5\.\d dB denser, nearly as dense as that of "some": leave [45](\.\d)? dB of that to the limiter, and 0\.\d dB to drive /,
     },
   ],
   lopsided: [
@@ -1363,6 +1377,16 @@ export const CLAIMS = {
       read: ({ piece }) => piece?.limited,
       // Every decibel it is turned up less is one less that lies over where its peaks may be.
       moves: -3.9,
+    },
+  ],
+  'piece.liftLost': [
+    {
+      ...piece(arrival(-14), asked(-34)),
+      when: 'the piece is asked so softly that no peak of it has to be held',
+      read: ({ piece }) => piece?.liftLost,
+      // To hold a clack 12 dB down the tone under it goes down by half and more for a twentieth of a
+      // second. With one in each half second a tenth of the time has a quarter of its power at most.
+      moves: -0.3,
     },
   ],
   'piece.overLoudness': [

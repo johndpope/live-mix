@@ -71,7 +71,7 @@ Who leads, one low end, one room, and how dirty is dirty.
 }
 ```
 
-Last comes a ready chain on the whole ([mastering](mastering.md)): without it the limiter held 4.4 dB of this, with it nothing.
+Last comes a ready chain on the whole ([mastering](mastering.md)): without it the limiter held 3.5 dB of this, with it nothing.
 
 ## Who leads
 

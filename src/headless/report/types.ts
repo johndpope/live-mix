@@ -219,6 +219,11 @@ export interface PieceReport extends PieceOutline {
   /** How far its peaks were held down. */
   readonly limited: number
   /**
+   * How much less its loudest two seconds stand over the softer half of it
+   * than before they were, in dB. Absent in a report from before this was kept.
+   */
+  readonly liftLost?: number
+  /**
    * How far its highest peak lay over its loudness before they were, in dB.
    * Null when nothing is heard, and absent in a report from before this was
    * kept: the finished file does not tell it.

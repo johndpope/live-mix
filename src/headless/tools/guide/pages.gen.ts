@@ -304,7 +304,7 @@ This is 15.000 seconds long:
 - The full part is 6.5 dB louder than the hook, and 5 on a phone. The tune goes up by 2 there, to lie over the drums. Make the copy for a phone of the first version already, or nobody may hear the hook: the list in topic "checking" says how far it may lie under the rest.
 - Before the last hit comes what nobody expects: the tune stops on a note that wants to go on, and one beat is empty but for the room. One is enough.
 - The last hit falls at 12 seconds: the kick, then the deep note, and both die away until the end. A \`decay\` of 5 seconds takes 12 dB a second. In 30 seconds it falls at 27.
-- The ready chain on the whole is _Bright and short_ of topic "mastering": the limiter held 0.5 dB down. Without its effects it held 12, the most that it does, and of the 6.5 dB 1 was left.
+- The ready chain on the whole is _Bright and short_ of topic "mastering": the limiter held 0.5 dB down. Without its effects it held 9.2, and of the 6.5 dB 4.1 were left.
 
 Wrong: a slow start before the hook, a full part that brings only bass and drums, a full part as narrow as what was before it, the same clap twenty times, a low note that hums on after the last chord.
 
@@ -378,7 +378,7 @@ One and a half to four seconds:
 - Its body lies between 400 Hz and 3 kHz. The low note is only an extra, and at the same loudness it takes from the rest: with \`low\` at -4 the stroke was 1 dB softer on a phone, without it 1 dB louder.
 - Write the last note two beats long or more: a single beat was gone after half a second. With the pedal down (topic "pedal") the notes before it ring along, and its second half came 2 to 4 dB louder. Without its \`decay\` the low note hums on and then breaks off.
 - A knock or a hit has a pitch too. Give it a note of the chord: one that \`make_sound\` makes takes a \`pitch\` in its layer, a recorded one is moved with \`semitones\` (topic "lining-up").
-- On the whole lies _Bright and short_, a ready chain of topic "mastering". The limiter held nothing of this down, and 4.5 dB without its effects.
+- On the whole lies _Bright and short_, a ready chain of topic "mastering". The limiter held nothing of this down, and 3.6 dB without its effects.
 
 Wrong: a whole tune, a bell that never dies away and so becomes an organ, a whoosh whose top comes before the hit.
 
@@ -492,7 +492,7 @@ What one hears in front is played by the person's own recorded instruments, each
 - **One tune.** In \`fog\` it is low and alone. \`climb\` has only its first bar, each time higher and never home. In \`top\` it is whole, in the home key.
 - **A climb** is made of players and height: a new one every two bars, the light ones first, then horns, then drums. Long notes become eighths. It grows by 5 dB and still lies 4 under what comes, and a beat of rest at its end lets the hall ring. So \`top\` is 5 dB louder than the bars before it, on a phone too. With the climb at its full level it was 1.
 - **Hold back** what makes the top: the lowest note, the crash, the tune in two octaves. The second octave gave 1 dB of the step on a phone.
-- **A light low end.** With \`low\` and \`drum\` at their own level the top was 1 dB softer on a phone, and at -14 the limiter held twice as much.
+- **A light low end.** With \`low\` and \`drum\` at their own level the top was 1 dB softer on a phone, and at -14 half as much again had to be held.
 - **A tune that several play has one leader.** The others take another octave and stay behind. At the same pitch and as loud they only thicken it. The report counts parts and not voices: it may call each of them hidden while the tune is clear.
 - **Bows and horns speak late**, by half a second and more as they come. A short \`attack\` lets them play a line, and \`"late": -50\` sends them ahead: the first stroke of the top came out 2 dB louder on a phone. It has a strength of its own too, \`@120\`.
 - **Seats** stay where they are: high strings on the left, low ones on the right, horns behind. One hall of two seconds holds them all, and who sits further back sends more into it.
@@ -2134,7 +2134,7 @@ Who leads, one low end, one room, and how dirty is dirty.
 }
 \`\`\`
 
-Last comes a ready chain on the whole (topic "mastering"): without it the limiter held 4.4 dB of this, with it nothing.
+Last comes a ready chain on the whole (topic "mastering"): without it the limiter held 3.5 dB of this, with it nothing.
 
 ## Who leads
 
@@ -2327,17 +2327,17 @@ It is the last tenth: an arrival is written (topic "composing"), a balance made 
 }
 \`\`\`
 
-It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 4 dB, and \`out\` stood 2.4 dB over \`quay\`, not 4.
+It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 3.4, and \`out\` stood 3.1 dB over \`quay\`, not 4.
 
 | \`preset\`              | for                                                 | held down here |
 | --------------------- | --------------------------------------------------- | -------------- |
-| \`Quiet acoustic\`      | a piano, a guitar, a few players, and no drums      | 4.4 dB         |
+| \`Quiet acoustic\`      | a piano, a guitar, a few players, and no drums      | 3.6 dB         |
 | \`Slow and wide\`       | slow scenes, pads, strings, long rooms              | 0              |
 | \`Breaks with strings\` | broken beats under strings, a small band with drums | 0              |
 | \`House and garage\`    | music to dance to: dense, with its \`peak\` at -4     | 0.2 dB         |
 | \`Bright and short\`    | a spot, a jingle, a sound logo: its \`peak\` is -3    | 0.2 dB         |
 
-\`ambient-eq\` sets the tone, \`compressor\` holds it together, \`tape\` rounds the tips, \`stereo-widener\` takes 3 dB off the sides of the bass, and \`saturator\` cuts tips off, so the limiter need not pump. The price is dirt, the most with the last two chains: not for one piano alone. \`Quiet acoustic\` has no clip, and with drums the limiter then held up to 8 dB. All of it comes out up to 4 dB narrower. A mix meets the chain at -20 LUFS (\`into\`), whatever its levels, moves and rooms do.
+\`ambient-eq\` sets the tone, \`compressor\` holds it together, \`tape\` rounds the tips, \`stereo-widener\` takes 3 dB off the sides of the bass, and \`saturator\` cuts tips off, so the limiter has less to do. The price is dirt, the most with the last two chains: not for one piano alone. \`Quiet acoustic\` has no clip, and with drums the limiter then held up to 8 dB. All of it comes out up to 4 dB narrower. A mix meets the chain at -20 LUFS (\`into\`), whatever its levels, moves and rooms do.
 
 ## One knob
 
@@ -2349,10 +2349,10 @@ A value under \`moves\` is where the knob stands from start to end, and not how 
 
 ## How loud
 
-Online players bring all to about -14. What that costs your piece, the answer has as "peaks held down", or no line:
+Online players bring all to about -14. What that costs, the answer has as "peaks held down", or no line:
 
-- **With a beat** 1 dB at most, or it pumps: the second take.
-- **Quiet**, a piano alone or a scene, 3 dB at most. Where it is more, \`"loudness": -16\` goes beside the \`preset\`, or -18. One piano alone had 5.8 dB held at -14, 2.1 at -16 and 0.1 at -18.
+- **With a beat** 3 dB at most, or kicks lose their edge: the second take.
+- **Quiet**, a piano alone or a scene, 3 dB at most. Where it is more, \`"loudness": -16\` goes beside the \`preset\`, or -18. What is asked 2 dB softer has about 2 dB less to hold.
 
 ## Three takes
 
@@ -2368,7 +2368,7 @@ One or two bands are often left: stop.
 - Boomy: \`body\` 2 lower, and for too much bass a \`parametric-eq\` with \`band1Freq\` 110, \`band1Gain\` -4 and \`band1Q\` 0.7.
 - Harsh: one stroke of one part (topic "glue"), then \`presence\` 2 lower, then the clip 1 dB less.
 - Narrow, the sides over 16 dB under the middle: pan the parts first, then \`stereo-widener.width\` 0.56.
-- It pumps, or soft scenes come too near: the second take again, then \`compressor.ratio\` 1.
+- It pumps, or a line \`lift:\` is there: the second take again, then \`compressor.ratio\` 1.
 - The big section is small, or two came close: the tone takes low mids and gives bass, and once left 0.3 dB of 2.1. \`"mix.level": 1.5\` in one gave 1.4 dB.
 
 ## Before it goes out

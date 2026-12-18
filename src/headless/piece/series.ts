@@ -17,6 +17,10 @@ import { type PlanarAudio } from '../../core/render/encode'
 export const HOP_SEC = GATING_HOP_SECONDS
 /** Loudness is heard over this many of them: 400 ms. */
 const WINDOW = 4
+/** And the lift of a piece over this many: two seconds. */
+const LONG_WINDOW = 20
+/** What has this little of the power of the loudest is not heard beside it: 30 dB under it. */
+const HARDLY_HEARD = 0.001
 
 export const gainOf = (db: number): number => 10 ** (db / 20)
 /** A gain in dB: -Infinity for none. */
@@ -99,6 +103,25 @@ export function loudnessOf(power: ArrayLike<number>, from = 0, to = power.length
   if (ungated === 0) return -Infinity
   const relative = meanSquareAt(loudnessFrom(ungated) + RELATIVE_GATE_LU)
   return loudnessFrom(meanOver(Math.max(relative, meanSquareAt(ABSOLUTE_GATE_LUFS))))
+}
+
+/**
+ * How far the loudest two seconds of such a row stand over the softer half of
+ * what is heard in it, in dB: what a big section lifts by. 0 when nothing is
+ * heard, and in a row that is not longer than that.
+ */
+export function liftOf(power: ArrayLike<number>): number {
+  const width = Math.min(LONG_WINDOW, power.length)
+  const windows = new Float64Array(power.length - width + 1)
+  for (let n = 0; n < windows.length; n += 1) {
+    for (let i = 0; i < width; i += 1) windows[n] += power[n + i]
+  }
+  windows.sort()
+  const loudest = windows[windows.length - 1]
+  if (loudest === 0) return 0
+  const heard = windows.filter((each) => each > loudest * HARDLY_HEARD)
+  const softer = heard.subarray(0, Math.ceil(heard.length / 2))
+  return softer.reduce((sum, each) => sum + 10 * Math.log10(loudest / each), 0) / softer.length
 }
 
 /** Adds `power`, which begins at `atSec`, to a row of a whole piece. One that goes round takes what is past its end at its start. */

@@ -147,6 +147,19 @@ describe('a report as text', () => {
     expect(line('Harbour', report({ loop: true }))).toMatch(/96 BPM, D minor, goes round$/)
   })
 
+  it('says that a big section lost its lift where that is 1.5 dB and more, and what gives it back', () => {
+    const lift = (liftLost?: number): string[] =>
+      reportText(report({ liftLost }))
+        .split('\n')
+        .filter((each) => /lift|loudest two/.test(each))
+    expect(lift(1.5)).toEqual([
+      'lift: holding its peaks down took 1.5 dB from how far its loudest two seconds stand over the rest: ask for a lower "mix.loudness", or hold them down in the parts they come from',
+    ])
+    expect(lift(1.4)).toEqual([])
+    // A report from before this was kept does not know it.
+    expect(lift()).toEqual([])
+  })
+
   it('says right under it what it goes through, where that is anything', () => {
     const under = (through?: PieceReport['through']): string | undefined => {
       const lines = reportText(report({ through })).split('\n')

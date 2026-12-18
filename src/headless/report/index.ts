@@ -220,12 +220,13 @@ function pieceOf(
   left: Left,
 ): PieceReport {
   const { rendered, measures, masking, places, crowds } = heard
-  const { prepared, parts, heldDb, overLoudness } = rendered
+  const { prepared, parts, heldDb, liftLostDb, overLoudness } = rendered
   const [peaks, kicks] = [peaksOver(heard), kicksIn(heard)]
   const outline = outlineOf(prepared.piece, prepared.timeline, parts)
   return {
     ...outline,
     limited: rounded(heldDb),
+    liftLost: rounded(liftLostDb),
     overLoudness: overLoudness === null ? null : rounded(overLoudness),
     ...left.piece,
     sections: outline.sections.map((section, index) => {

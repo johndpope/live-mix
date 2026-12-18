@@ -100,7 +100,7 @@ What one hears in front is played by the person's own recorded instruments, each
 - **One tune.** In `fog` it is low and alone. `climb` has only its first bar, each time higher and never home. In `top` it is whole, in the home key.
 - **A climb** is made of players and height: a new one every two bars, the light ones first, then horns, then drums. Long notes become eighths. It grows by 5 dB and still lies 4 under what comes, and a beat of rest at its end lets the hall ring. So `top` is 5 dB louder than the bars before it, on a phone too. With the climb at its full level it was 1.
 - **Hold back** what makes the top: the lowest note, the crash, the tune in two octaves. The second octave gave 1 dB of the step on a phone.
-- **A light low end.** With `low` and `drum` at their own level the top was 1 dB softer on a phone, and at -14 the limiter held twice as much.
+- **A light low end.** With `low` and `drum` at their own level the top was 1 dB softer on a phone, and at -14 half as much again had to be held.
 - **A tune that several play has one leader.** The others take another octave and stay behind. At the same pitch and as loud they only thicken it. The report counts parts and not voices: it may call each of them hidden while the tune is clear.
 - **Bows and horns speak late**, by half a second and more as they come. A short `attack` lets them play a line, and `"late": -50` sends them ahead: the first stroke of the top came out 2 dB louder on a phone. It has a strength of its own too, `@120`.
 - **Seats** stay where they are: high strings on the left, low ones on the right, horns behind. One hall of two seconds holds them all, and who sits further back sends more into it.

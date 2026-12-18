@@ -49,6 +49,8 @@ const BEHIND = 1.4
 const AS_LOUD = 1.5
 /** What a problem of the tones says names its worst place itself: `in A, bar 3, beat 1 (0:12)`. */
 const HAS_TIME = /\(\d+:\d\d\)/
+/** From how much on the lift of a piece that its last step took is told, in dB. */
+const LIFT_LOST = 1.5
 
 /**
  * What is said last of a sound that was not made here. A finished mix in which
@@ -235,6 +237,7 @@ function wholeLines(report: Report, besideThem: string | undefined): string[] {
   ]
   return [
     ...(figures.length > 0 ? [`whole: ${figures.join(', ')}`] : []),
+    ...liftLine(piece?.liftLost),
     ...(piece?.through ? [`mix: ${throughSaid(piece.through)}`] : []),
     ...(besideThem === undefined ? [] : [besideThem]),
     ...(known.length > 1
@@ -246,6 +249,14 @@ function wholeLines(report: Report, besideThem: string | undefined): string[] {
 /** How far the limiter at the end holds the peaks down. That it holds none is told too: nobody has to wonder whether it was measured. */
 const heldDownSaid = (limited: number): string =>
   limited > 0 ? `peaks held down ${limited.toFixed(1)} dB` : 'peaks held down: none'
+
+/** What the last step took from its big sections, where that is much, and what gives it back. */
+const liftLine = (lost = 0): string[] =>
+  lost < LIFT_LOST
+    ? []
+    : [
+        `lift: holding its peaks down took ${lost.toFixed(1)} dB from how far its loudest two seconds stand over the rest: ask for a lower "mix.loudness", or hold them down in the parts they come from`,
+      ]
 
 const stretchLine = ({ stretches = [] }: Report): string[] =>
   stretches.length === 0

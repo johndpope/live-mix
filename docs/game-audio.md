@@ -1138,12 +1138,13 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   [ready chain](./pieces.md#a-chain-by-name) its EQ and its width are left then, and
   music in one layer keeps all of it. The limiter at the end of a piece is in no file,
   and what it held down stands out again in the game. So the piece above asks for -16
-  LUFS: without that limiter it is 0.3 dB louder, where at -14 it was 2.2, which is
-  told. A section that comes again unchanged is one file, played as it was the first
-  time. It is another one where the sections around it do something else to it: to a
-  note that is written on into the next one, to an open hat that a closed one ends
-  there, or with strokes that a part of it has a `duck` for. What only a room, an echo
-  or a slow release has left of it by then is moved as it was after the first of them.
+  LUFS: the louder it is asked, the more that limiter holds, and the louder it is in
+  the game without it. More than 2 dB of that is told. A section that comes again
+  unchanged is one file, played as it was the first time. It is another one where the
+  sections around it do something else to it: to a note that is written on into the
+  next one, to an open hat that a closed one ends there, or with strokes that a part of
+  it has a `duck` for. What only a room, an echo or a slow release has left of it by
+  then is moved as it was after the first of them.
   In a piece with `"performing"` most of its returns are takes of their own, each with a
   file. What a hand plays goes as deep there as it does in the piece, and in live music
   the `velocity` of each note has it.

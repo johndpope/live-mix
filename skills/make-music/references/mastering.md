@@ -34,17 +34,17 @@ It is the last tenth: an arrival is written ([composing](composing.md)), a balan
 }
 ```
 
-It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 4 dB, and `out` stood 2.4 dB over `quay`, not 4.
+It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 3.4, and `out` stood 3.1 dB over `quay`, not 4.
 
 | `preset`              | for                                                 | held down here |
 | --------------------- | --------------------------------------------------- | -------------- |
-| `Quiet acoustic`      | a piano, a guitar, a few players, and no drums      | 4.4 dB         |
+| `Quiet acoustic`      | a piano, a guitar, a few players, and no drums      | 3.6 dB         |
 | `Slow and wide`       | slow scenes, pads, strings, long rooms              | 0              |
 | `Breaks with strings` | broken beats under strings, a small band with drums | 0              |
 | `House and garage`    | music to dance to: dense, with its `peak` at -4     | 0.2 dB         |
 | `Bright and short`    | a spot, a jingle, a sound logo: its `peak` is -3    | 0.2 dB         |
 
-`ambient-eq` sets the tone, `compressor` holds it together, `tape` rounds the tips, `stereo-widener` takes 3 dB off the sides of the bass, and `saturator` cuts tips off, so the limiter need not pump. The price is dirt, the most with the last two chains: not for one piano alone. `Quiet acoustic` has no clip, and with drums the limiter then held up to 8 dB. All of it comes out up to 4 dB narrower. A mix meets the chain at -20 LUFS (`into`), whatever its levels, moves and rooms do.
+`ambient-eq` sets the tone, `compressor` holds it together, `tape` rounds the tips, `stereo-widener` takes 3 dB off the sides of the bass, and `saturator` cuts tips off, so the limiter has less to do. The price is dirt, the most with the last two chains: not for one piano alone. `Quiet acoustic` has no clip, and with drums the limiter then held up to 8 dB. All of it comes out up to 4 dB narrower. A mix meets the chain at -20 LUFS (`into`), whatever its levels, moves and rooms do.
 
 ## One knob
 
@@ -56,10 +56,10 @@ A value under `moves` is where the knob stands from start to end, and not how fa
 
 ## How loud
 
-Online players bring all to about -14. What that costs your piece, the answer has as "peaks held down", or no line:
+Online players bring all to about -14. What that costs, the answer has as "peaks held down", or no line:
 
-- **With a beat** 1 dB at most, or it pumps: the second take.
-- **Quiet**, a piano alone or a scene, 3 dB at most. Where it is more, `"loudness": -16` goes beside the `preset`, or -18. One piano alone had 5.8 dB held at -14, 2.1 at -16 and 0.1 at -18.
+- **With a beat** 3 dB at most, or kicks lose their edge: the second take.
+- **Quiet**, a piano alone or a scene, 3 dB at most. Where it is more, `"loudness": -16` goes beside the `preset`, or -18. What is asked 2 dB softer has about 2 dB less to hold.
 
 ## Three takes
 
@@ -75,7 +75,7 @@ One or two bands are often left: stop.
 - Boomy: `body` 2 lower, and for too much bass a `parametric-eq` with `band1Freq` 110, `band1Gain` -4 and `band1Q` 0.7.
 - Harsh: one stroke of one part ([glue](glue.md)), then `presence` 2 lower, then the clip 1 dB less.
 - Narrow, the sides over 16 dB under the middle: pan the parts first, then `stereo-widener.width` 0.56.
-- It pumps, or soft scenes come too near: the second take again, then `compressor.ratio` 1.
+- It pumps, or a line `lift:` is there: the second take again, then `compressor.ratio` 1.
 - The big section is small, or two came close: the tone takes low mids and gives bass, and once left 0.3 dB of 2.1. `"mix.level": 1.5` in one gave 1.4 dB.
 
 ## Before it goes out
