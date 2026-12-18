@@ -576,6 +576,8 @@ describe('what they did not like in a trial', () => {
     expect(await before('Rain', keys({ preset: 'Felt' }))).toContain(line)
     expect(await before('Rain', keys({ preset: 'Hall' }))).not.toContain('did not like')
     expect(await before('Rain', keys({ role: 'pad' }))).not.toContain('did not like')
+    const beside = { ...keys({ role: 'pad' }), chords: { sound: 'organ', role: 'chords' } }
+    expect(await before('Rain', beside)).not.toContain('did not like')
     expect(await before('Rain', keys({ role: 'bass' }))).toContain('too thin')
     // It is no rejection. Once it is one, that is told in its place.
     expect(text).not.toContain('never to hear')
@@ -586,7 +588,8 @@ describe('what they did not like in a trial', () => {
   })
 
   it('is told of three at most, the newest first, and how many more there are', async () => {
-    const { trial, hears, before } = studio()
+    const its = studio()
+    const { trial, hears, before } = its
     const names = ['Felt', 'Bare', 'Intimate', 'Hall', 'Lean']
     const presets = names.map((preset, n) => ({ number: n + 1, id: 'felt-piano', preset }))
     await trial({ ...TRIAL, sounds: presets.map((its) => ({ ...its, name: its.preset })) })
@@ -596,11 +599,13 @@ describe('what they did not like in a trial', () => {
     )
     const lines = (await before('Rain', parts)).split('\n')
     const from = lines.findIndex((line) => line.startsWith('They did not like'))
+    const newest = ['Lean', 'Hall', 'Intimate'].map((name) => inTrial(name))
     expect(lines.slice(from, from + 5)).toEqual([
-      ...['Lean', 'Hall', 'Intimate'].map((name) => `They did not like ${inTrial(name)}`),
+      ...newest.map((each) => `They did not like ${each}`),
       '- and 2 more',
       '',
     ])
+    expect(await disliked(its)).toEqual([...newest.map((each) => `- ${each}`), '- and 2 more'])
   })
 })
 

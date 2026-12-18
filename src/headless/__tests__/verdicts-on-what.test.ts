@@ -133,6 +133,23 @@ describe('an answer to a reel of one variation of a sound', () => {
     expect(said).toEqual([['clipped', 'cut_ending'], ['cut_ending']])
   })
 
+  it('is kept with no report once the file of that one is gone, and not with that on the first', async () => {
+    const before = studio()
+    await sound(before, 'Fire', [hiss(14, 1), hiss(16, 5)])
+    const of = await reelOf(before, 'fire@1-2')
+    const { works } = before.host
+    const audio: typeof works.audio = (name) =>
+      name === 'fire@1-2' ? Promise.reject(new Error('its file is gone')) : works.audio(name)
+    const its = studio({ ...before.host, works: { ...works, audio } })
+    expect(await its.hears({ of, no: [1] })).toEqual([
+      `Kept for ${of}, which was cut from fire@1-2. No report of that is here, so none is kept beside it.`,
+      'They did not hear cut_ending (place 1), which the report said.',
+    ])
+    const [kept] = await its.kept()
+    expect(kept.reel?.of).toBe('fire@1-2')
+    expect(kept).not.toHaveProperty('report')
+  })
+
   it('counts for it also where a reel does not say which one of its name that was', async () => {
     const its = studio()
     // Both stop while they are loud, and seven seconds lie between that and that.
