@@ -1140,8 +1140,9 @@ takes either back. So does `label_sound` with `"rejected": null`, and with
 down without a word what a model had labelled, the reason of the model does not
 become theirs. Where `label_sound` turns down an instrument of which they had
 allowed something by itself, that is still offered, and the answer says what it
-is. The library has the first 200 letters of a long reason, and here all of it
-is kept and told.
+is. What they allowed by its own name no model turns down: the answer says that
+it stays on offer. The library has the first 200 letters of a long reason, and
+here all of it is kept and told.
 
 Where the library cannot be written to, since a newer live-mix wrote it, what
 the person said is kept all the same and counts. The answer says then that the

@@ -31,7 +31,7 @@ import {
   sourceOf,
   wordsOf,
 } from './label-fields'
-import { keepLabelled, type SaidOfUse, withKeptNo } from './labelled'
+import { isAskedFor, keepLabelled, type SaidOfUse, withKeptNo } from './labelled'
 import { namedFolders, type ToolLibrary } from './library'
 import { WELL } from './look'
 import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
@@ -151,6 +151,8 @@ interface Outcome extends Pick<ReadLabel, 'said' | 'notes'> {
   readonly whole: readonly string[]
   /** That it is left out all the same, where somebody said that it can be used. And that a no may not last. */
   readonly still: readonly string[]
+  /** Whether a model turned down what the person had asked for out of something else, which does not count. */
+  readonly isWanted: boolean
 }
 
 /** What is something else in an entry than was said of it. */
@@ -162,8 +164,10 @@ function otherIn(entry: LibraryEntry, said: Kept): Field[] {
 const isTime = (field: string): boolean => field === 'tempo' || field === 'beats'
 
 /** What a model says without what a person has said otherwise. Its tempo and its beats count together or not at all. */
-function withoutTheirs(said: Kept, entry: LibraryEntry): Kept {
-  const theirs = otherIn(entry, said).filter((field) => sourceOf(entry, field) === 'person')
+function withoutTheirs(said: Kept, entry: LibraryEntry, isWanted: boolean): Kept {
+  const theirs = otherIn(entry, said).filter(
+    (field) => sourceOf(entry, field) === 'person' || (isWanted && field === 'rejected'),
+  )
   const isOut = (field: string): boolean =>
     theirs.some((each) => each === field || (isTime(each) && isTime(field)))
   return Object.fromEntries(Object.entries(said).filter(([field]) => !isOut(field)))
@@ -239,7 +243,7 @@ function soBefore({ asked, said, before, after, still }: Outcome): string[] {
  * who gave a name or a tag. So it is read off the entry afterwards: nothing but
  * the word of a person keeps that of a model from counting.
  */
-function overruled({ asked, said, after }: Outcome): {
+function overruled({ asked, said, after, isWanted }: Outcome): {
   readonly fields: readonly string[]
   readonly told: readonly string[]
 } {
@@ -255,9 +259,13 @@ function overruled({ asked, said, after }: Outcome): {
       .filter((each) => after.tags.includes(each))
       .map((each) => `${quoted(each)} is a tag of it`),
   ]
-  // Whoever said a tempo has said no beats, and where there are some they follow from it.
+  // Whoever said a tempo has said no beats, and where there are some they follow from it. That they
+  // asked for it is told by itself.
   const isTold = (field: Field): boolean =>
-    field !== 'beats' || (isAsked(field) && (is.beats !== undefined || !other.includes('tempo')))
+    field === 'rejected'
+      ? !isWanted
+      : field !== 'beats' ||
+        (isAsked(field) && (is.beats !== undefined || !other.includes('tempo')))
   return {
     fields: [...other.filter(isAsked), ...(tags.length === 0 ? [] : ['tags'])],
     told: [...other.filter(isTold).map((field) => clauseOf(field, is[field])), ...tags],
@@ -369,7 +377,8 @@ async function label(
   }
   if (Object.keys(said).length === 0) return refused(nothingSaid(before, library))
 
-  const counts = person ? said : withoutTheirs(said, before)
+  const isWanted = !person && typeof said.rejected === 'string' && (await isAskedFor(before, host))
+  const counts = person ? said : withoutTheirs(said, before, isWanted)
   const isKept = Object.keys(counts).length > 0
   // Nothing but its note says where it belongs among others.
   const hasNote = counts.note !== undefined
@@ -397,7 +406,7 @@ async function label(
     rejected === null
       ? await stillSaid(after, inTheWay, host, person)
       : [...inTheWay.map(notBesideSaid), ...leftInSaid(after, left, person)]
-  return outcomeSaid({ asked, said, notes, before, after, whole, still }, library, {
+  return outcomeSaid({ asked, said, notes, before, after, whole, still, isWanted }, library, {
     isKept,
     whose: person ? 'the word of the person' : 'your word',
   })
@@ -464,13 +473,17 @@ function outcomeSaid(
   const changes = changesIn(outcome)
   const same = soBefore(outcome)
   const { fields, told } = overruled(outcome)
-  const theirs =
-    told.length === 0
+  const { still, isWanted } = outcome
+  const over = [
+    ...(isWanted ? ['The person asked for this one, so it stays on offer.'] : []),
+    ...(told.length === 0
       ? []
-      : [
-          `The person has said that ${listed(told)}, and their word stands over yours. If they say otherwise now, send it again with "person": true.`,
-        ]
-  const { still } = outcome
+      : [`The person has said that ${listed(told)}, and their word stands over yours.`]),
+  ]
+  const theirs =
+    over.length === 0
+      ? []
+      : [[...over, 'If they say otherwise now, send it again with "person": true.'].join(' ')]
   if (changes.told.length + same.length + still.length === 0) {
     return refused(['Nothing was changed.', ...theirs].join(' '))
   }
