@@ -729,6 +729,11 @@ describe('the places of a reel', () => {
       expect(by(['hidden_part pad A'], 40)).toEqual([[40], []])
       expect(by(['hidden_part A'], 40)).toEqual([[40], []])
       expect(by(['hidden_part pad', 'hidden_part A'], 40)).toEqual([[40, 60, 120], []])
+      // Beside a name that asks about it everywhere, the section brings back what is in there alone.
+      expect(by(['hidden_part pad', 'hidden_part A'], 40, 60)).toEqual([
+        [40, 120],
+        [[60, undefined]],
+      ])
       // Something is left to ask in B, by the pad at first and then by the choir, which has that name too.
       expect(by(['hidden_part pad B'], 60)).toEqual([[120], [[60, undefined]]])
       expect(by(['hidden_part pad B'], 60, 120)).toEqual([[60, 120], []])
@@ -766,6 +771,12 @@ describe('the places of a reel', () => {
         asking(saying(its), source, { only, noTo: noAt([120]) }).denied.map((each) => each.name)
       expect(named(later, more)).toEqual(['hidden_part A'])
       expect(named(later, more, harp)).toEqual(['hidden_part pad A'])
+      // What was asked for in one section goes by no name of another, which would ask there.
+      const twin = { ...pad, at: [when(120, 'B')] }
+      const inB = { only: ['hidden_part B'], noTo: noAt([40, 60]) }
+      expect(asking(saying([pad, twin]), source, inB).denied).toEqual([
+        { claim: pad, at: when(60, 'B'), of: 'piece@60' },
+      ])
     })
 
     it('are not asked about by the name that is offered for another time of the same thing', () => {
@@ -776,7 +787,7 @@ describe('the places of a reel', () => {
         low([when(20, 'A'), when(30, 'B')], 'pad', 'bass'),
         low([when(60, 'A'), when(70, 'B')], 'bass', 'keys'),
       ]
-      /** The name of the third pair, of which they said no to the worst time, and what a call with it asks about. */
+      /** The name of the third pair, of which they said no to one time, and what a call with it asks about. */
       const offered = (its: Claim, seconds: number): readonly unknown[] => {
         const report = saying([one, two, its])
         const more = { noTo: noAt([140]) }
@@ -790,9 +801,10 @@ describe('the places of a reel', () => {
         ...['crowded_low_end C', [100]],
       ])
       // Where the others have every name of it, one that asks about as little else as can be.
-      expect(offered(pair(when(140, 'D'), when(100, 'B')), 12)).toEqual([
-        ...['crowded_low_end keys B', [70, 100]],
-      ])
+      const [open, closed] = [when(100, 'B'), when(140, 'D')]
+      for (const its of [pair(closed, open), pair(open, closed)]) {
+        expect(offered(its, 12)).toEqual(['crowded_low_end keys B', [70, 100]])
+      }
     })
 
     it('are none of what is true of all of it either', () => {
