@@ -8,6 +8,7 @@
 // rest at a number of places that does not grow with its length.
 
 import { LoudnessAnalyzer } from '../../core/analysis/loudness'
+import { counted, oneChannel } from '../one-channel'
 import { type HeardSound } from '../types'
 import { familyOf } from './family'
 import { keyOf } from './key'
@@ -19,14 +20,12 @@ import { spectrumOf } from './spectrum'
 import { hitsOf, roundOf, tempoOf } from './tempo'
 
 /** Goes up when a figure's meaning or method changes, so that what was kept is heard again. */
-export const HEARING_VERSION = 3
+export const HEARING_VERSION = 4
 
 /** A sound that never gets over this is silent: 80 dB under full scale, or three steps of 16 bits. */
 const SILENT_PEAK = 1e-4
 /** Loudness is not defined for less than one of its blocks. */
 const LOUDNESS_SEC = 0.4
-/** A mix of the channels with less than this of their power has lost them: one is the other turned over. */
-const CANCELLED = 0.1
 /** How many places of a sound are asked for its note, and how many for its key. */
 const NOTE_PLACES = 8
 const KEY_PLACES = 24
@@ -45,8 +44,9 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
   const frames = audio.reduce((least, { length }) => Math.min(least, length), audio[0]?.length ?? 0)
   const seconds = frames / sampleRate
   const about = { version: HEARING_VERSION, seconds, channels: audio.length, sampleRate }
-  const channels = audio.map((channel) => atRest(channel, sampleRate))
-  if (peakOf(channels, frames) < SILENT_PEAK) {
+  const channels = audio.map((channel) => atRest(counted(channel), sampleRate))
+  const peak = peakOf(channels, frames)
+  if (peak < SILENT_PEAK) {
     return {
       ...about,
       silent: true,
@@ -69,7 +69,8 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
     }
   }
 
-  const samples = mixOf(channels, frames)
+  const isAsGiven = channels.every((channel, i) => channel === audio[i])
+  const { samples, of: sides } = oneChannel(channels)
   const levels = levelsOf(channels, frames, sampleRate)
   const shape = shapeOf(levels, seconds)
   // Silence before and after would count for nothing, but of a long sound only so many moments are
@@ -84,7 +85,8 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
   const places = placesOf(NOTE_PLACES)
   const clear = places.reduce((sum, { inPeaks }) => sum + inPeaks, 0) / Math.max(1, places.length)
 
-  const hits = hitsOf(channels, sampleRate)
+  // They are looked for in the sum of what is handed on, so not in sides that cancel.
+  const hits = hitsOf(sides, sampleRate)
   const round = roundOf(hits, seconds)
   const loop = loopOf(samples, sampleRate, levels, seconds, round)
   const tempo = tempoOf(hits, seconds, loop.value ? round : undefined)
@@ -98,7 +100,7 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
     lufs: seconds < LOUDNESS_SEC ? null : loudnessOf(channels, frames, sampleRate),
     loudestDb: inDb(loudestPower(levels)),
     // As the file has it: this is what a gain would bring over full scale.
-    peakDb: inDb(peakOf(audio, frames) ** 2),
+    peakDb: inDb((isAsGiven ? peak : peakOf(audio, frames)) ** 2),
     brightnessHz: spectrum.brightnessHz,
     shares: spectrum.shares,
     tonal: tonalOf(places),
@@ -115,41 +117,16 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
   return { ...heard, family: familyOf(heard) }
 }
 
-/** The largest sample of any channel. */
+/** The largest sample of any channel, of those that are a number. */
 function peakOf(channels: readonly Float32Array[], frames: number): number {
   let peak = 0
   for (const channel of channels) {
     for (let i = 0; i < frames; i += 1) {
       const size = Math.abs(channel[i])
-      if (size > peak) peak = size
+      if (size > peak && size < Infinity) peak = size
     }
   }
   return peak
-}
-
-/** All channels as one, or the loudest of them where together they cancel. */
-function mixOf(audio: readonly Float32Array[], frames: number): Float32Array {
-  if (audio.length === 1) return audio[0]
-  const mix = new Float32Array(frames)
-  let loudest = audio[0]
-  let most = -1
-  let all = 0
-  for (const channel of audio) {
-    let power = 0
-    for (let i = 0; i < frames; i += 1) {
-      const value = channel[i]
-      power += value * value
-      mix[i] += value / audio.length
-    }
-    all += power / audio.length
-    if (power > most) {
-      most = power
-      loudest = channel
-    }
-  }
-  let mixed = 0
-  for (let i = 0; i < frames; i += 1) mixed += mix[i] * mix[i]
-  return mixed < CANCELLED * all ? loudest.subarray(0, frames) : mix
 }
 
 /** The loudness of the whole in LUFS, or null where all of it is under the gate of the standard. */

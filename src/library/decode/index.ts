@@ -18,6 +18,13 @@ export { type OpenFile, stretchOf } from './pcm'
 // An hour and a half in stereo, and two gigabytes once it is read.
 const MOST_SAMPLES = 2 ** 29
 
+/**
+ * The most samples of one sound that a library takes, those of every channel
+ * counted: half a gigabyte of them. Several threads hear at once, and a small
+ * file of silence can hold hours of it.
+ */
+export const MOST_OF_A_SOUND = 2 ** 27
+
 const tagAt = (bytes: Uint8Array, at: number): string =>
   String.fromCharCode(...bytes.subarray(at, at + 4))
 

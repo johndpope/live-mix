@@ -462,7 +462,7 @@ export const trySounds: HeadlessTool = {
       key: { type: 'string', description: 'For loops: the key to fit them to, such as "A minor".' },
       title: {
         type: 'string',
-        description: 'What it is kept under. "Trial of chords" unless given.',
+        description: 'What it is kept under. Unless given it says the role: "Trial of chords".',
       },
     },
     required: ['sounds'],

@@ -169,10 +169,36 @@ describe('a piece with a slip in it', () => {
     ])
   })
 
+  it('has a motif that goes on where its section ends, whatever sum the beats came from', async () => {
+    const document = changed({
+      motifs: { run: '(C4:2/3 D4 E4)*8 G5:4' },
+      sections: { A: { play: { keys: { motif: 'run' } } }, B: null },
+      form: 'A',
+    })
+    const { piece, issues } = await checkPiece(document)
+    expect(issues.map(issueLine)).toEqual([
+      'sections.A.play.keys: goes on past the end of the section, where it is cut off after 16 beats',
+    ])
+    const [line] = piece?.form[0].lines.get('keys') ?? []
+    expect(line?.kind === 'notes' && line.notes.some(({ note }) => note === 79)).toBe(false)
+  })
+
   it('follows chords where there are none', async () => {
     expect(await told(changed({ sections: { A: { chords: null } } }))).toEqual([
       'wrong: sections.A.play.bass: follows the chords, and the section has none: "chords": "Dm9 | G7"',
     ])
+  })
+
+  it('follows chords in a range that has no note of some of them', async () => {
+    const within = (follow: string, range: JsonValue): JsonValue =>
+      changed({ sections: { A: { play: { bass: { follow, range } } }, B: null }, form: 'A' })
+    expect(await told(within('bass', ['A#1', 'D2']))).toEqual([
+      'mended: sections.A.play.bass.range: nothing is played on F6, with no bass note from A#1 to D2',
+    ])
+    expect(await told(within('chords', ['D#2', 'E2']))).toEqual([
+      'mended: sections.A.play.bass.range: nothing is played on Bbmaj7 and F6, with no note from D#2 to E2',
+    ])
+    expect(await told(within('bass', ['A1', 'A2']))).toEqual([])
   })
 
   it('moves a control that is not there', async () => {
@@ -304,6 +330,22 @@ describe('how long notes last', () => {
     expect(await told(document)).toEqual([])
     const [line] = (await read(document)).form[0].lines.get('bass') ?? []
     expect(line).toMatchObject({ notes: [{ beats: 0.25 }, { beats: 0.25 }] })
+  })
+
+  it('is said of what is written as steps and is none, where a step lasts nothing', async () => {
+    const steps = (its: JsonObject): JsonValue =>
+      changed({ sections: { A: { play: { keys: its } }, B: null }, form: 'A' })
+    const written = 'C4:1 E4:1 G4:2 | r:4 | r:4 | r:4'
+    const lengths = async (document: JsonValue): Promise<number[]> => {
+      const { piece } = await checkPiece(document)
+      const [line] = piece?.form[0].lines.get('keys') ?? []
+      return line?.kind === 'notes' ? line.notes.map(({ beats }) => beats) : []
+    }
+    expect(await lengths(steps({ steps: written }))).toEqual([1, 1, 2])
+    expect(await lengths(steps({ steps: written, hold: 0.5 }))).toEqual([0.5, 0.5, 1])
+    expect(await told(steps({ steps: written, step: 0.5 }))).toEqual([
+      'mended: sections.A.play.keys.step: is how long a step lasts, and there are none here, so it is left out',
+    ])
   })
 
   it.each([2, 1.8, '1.6'])('is brought to the most there can be: %j', async (hold) => {
@@ -710,6 +752,8 @@ describe('the whole of it', () => {
       form: 'B',
     })
     expect(await told(document)).toEqual([
+      'mended: sections.A.play.bass.range: nothing is played on Bbmaj7, F6 and C6/9, with no bass note from C#2 to D#2',
+      'mended: sections.B.play.bass.range: as A has it, nothing is played on Gm9, Bbmaj7 and A7, with no bass note from C#2 to D#2',
       'mended: form: does not name "A", so that is not heard',
       'mended: parts.keys.duck: clap in "drums" never strikes, so there is nothing to make room for',
       'mended: parts.bass.duck: kick in "drums" never strikes, so there is nothing to make room for',

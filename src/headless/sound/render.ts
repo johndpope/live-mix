@@ -3,13 +3,14 @@
 // length and to its peak. The same recipe gives the same samples on every run,
 // since all chance in it is drawn from its seed.
 
+import { truePeakOf } from '../../core/analysis/loudness'
 import { type PlanarAudio } from '../../core/render/encode'
 import { FieldReader } from '../fields'
 import { issueLine } from '../issues'
 import { Bus } from './bus'
 import { throughEffects } from './effects'
 import { KINDS } from './kinds'
-import { factor, loudestPower, scaled, truePeakOf } from './loudness'
+import { factor, loudestPower, scaled } from './loudness'
 import { type Job, makeLayer } from './make-layer'
 import { closeAround, inPlace, USUAL_WET } from './place'
 import { plain } from './plain'
@@ -21,6 +22,12 @@ import { type SoundRecipe } from './types'
 export interface RenderSoundOptions {
   /** Which of its variations, from 0, which is the recipe as it is written. */
   variation?: number
+  /**
+   * The first of its variations, from whoever has rendered it: a later one is
+   * brought to the loudness of it. Left out, it is rendered again for that,
+   * with the sounds that are handed in for the later one.
+   */
+  first?: PlanarAudio
   /** 48000 unless given. */
   sampleRate?: number
   /** The sound behind a `recorded` layer's reference. */
@@ -44,7 +51,7 @@ export async function renderSound(
   recipe: SoundRecipe,
   options: RenderSoundOptions = {},
 ): Promise<PlanarAudio> {
-  const { variation = 0, sampleRate = 48_000, sounds, sliceMs = 12, signal } = options
+  const { variation = 0, first, sampleRate = 48_000, sounds, sliceMs = 12, signal } = options
   if (!Number.isInteger(variation) || variation < 0) {
     throw new Error(`live-mix: a variation is a whole number from 0, not ${variation}`)
   }
@@ -72,12 +79,16 @@ export async function renderSound(
   const round = read.loop === true
   const peak = factor(read.level ?? USUAL_LEVEL)
   if (variation === 0) toPeak(sound, peak, sampleRate, round)
-  else {
-    const first = await mixed(job(0))
-    toPeak(first, peak, sampleRate, round)
-    await asLoudAs(first, sound, peak, asked)
-  }
+  else await asLoudAs(await loudnessOfFirst(), sound, peak, asked)
   return { channels: [...sound], sampleRate }
+
+  async function loudnessOfFirst(): Promise<number> {
+    const [left, right = left] = first?.channels ?? []
+    if (first && left) return loudestPower([left, right], first.sampleRate, round)
+    const made = await mixed(job(0))
+    toPeak(made, peak, sampleRate, round)
+    return loudestPower(made, sampleRate, round)
+  }
 }
 
 /** Gives the thread back when a slice is over, and ends a render that was called off. */
@@ -162,19 +173,18 @@ const TURNS = 12
 const CLOSE = 1.01
 
 /**
- * Brings a variation to the loudness of the first. One with sharper peaks
- * would pass the level of the file, so they are held down, and the rest of it
- * left alone. That takes some loudness with it, so the whole is brought up
- * again until it comes out right.
+ * Brings a variation to the loudness of the first, the power of its loudest
+ * moment. One with sharper peaks would pass the level of the file, so they are
+ * held down, and the rest of it left alone. That takes some loudness with it,
+ * so the whole is brought up again until it comes out right.
  */
 async function asLoudAs(
-  first: Sides,
+  goal: number,
   sound: Sides,
   peak: number,
   { recipe, rate, breathe }: Job,
 ): Promise<void> {
   const round = recipe.loop === true
-  const goal = loudestPower(first, rate, round)
   // What lies between two samples stands higher than they do, so they are held a little lower.
   let most = peak
   for (let turn = 0; ; turn += 1) {

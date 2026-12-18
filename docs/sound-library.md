@@ -116,7 +116,12 @@ commands beside it. The paths are shortened, and `…` stands for lines that are
 - **It can be broken off.** What was read is kept, and the same command goes on from
   there.
 - **It is not watched.** Name the folder again when there is something new in it. A
-  file whose size and time are the same is not opened again.
+  file whose size and time are the same is not opened again, and nor is one that a folder
+  above or below this one has brought already.
+- **A new version can read it once more.** Where it hears sounds or reads instruments in
+  another way than the one before, it opens those files again when their folder is named the
+  next time, and every `credit.txt` with them. That takes as long as at first, and the answer
+  says how many files it was. What was said of a sound stays.
 - **A disk that is not connected takes nothing with it.** Its sounds stay in the
   library and are played again once it is back.
 - **A folder that was moved** is recognized when it is named at its new place, where 90
@@ -197,7 +202,9 @@ outside the folders you named is ever opened.
 - In WAV and AIFF files, whole numbers of 8 to 32 bits and floats of 32 or 64 are read.
   In WAV files A-law and mu-law are too, and RF64 and BW64 count as WAV.
 - A sound has up to 32 channels and a rate from 1,000 to 1,048,575 Hz, and lasts ten
-  minutes at most. A file takes 500 MB at most, and that of an instrument 5 MB.
+  minutes at most. One with many channels or a high rate has to be shorter: 466 seconds in
+  six channels at 48,000 Hz, 349 in eight, and 349 in stereo at 192,000 Hz. A file takes
+  500 MB at most, and that of an instrument 5 MB.
 - What a file says of itself is read too: root notes, loop points, tempo, beats, key,
   and the texts beside them. [Instrument file formats](./instrument-formats.md) has the
   details.
@@ -225,6 +232,7 @@ To hear of others, name the folder that they lie in: it gets an answer of its ow
 | A file over the size above                                                   | These are too large: the most is 500 MB for a sound and 5 MB for an instrument.                                                                                                                                                         |
 | A link that leads out, or an `.sfz` or `.dspreset` that names a file outside | These lead out of the folder, or are SFZ or DSPRESET files that name a file outside it or by its whole path, and none of that is opened. Name a folder that holds both, and have such a file name its sounds from where it lies itself. |
 | A file that is damaged or cut off, or an instrument with nothing to play     | These could not be read. Each has its own reason beside it.                                                                                                                                                                             |
+| A file or a folder whose name is not in UTF-8                                | Its name is not in UTF-8, as older programs leave one, so it cannot be opened here. Give it another name.                                                                                                                               |
 | A file that went away meanwhile                                              | These went away or were changed while the folder was looked through. Look through it again.                                                                                                                                             |
 | A name that begins with a dot                                                | These are hidden: their names begin with a dot, or a Mac has packed them beside the others.                                                                                                                                             |
 | Anything else                                                                | These are neither sounds nor instruments of a kind that is read here.                                                                                                                                                                   |
@@ -279,7 +287,7 @@ and of that the line says how far:
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | kind            | Its family, one of those below                                                                                                                                                                                      |
 | plays           | Once, as a loop, or as a note that can be held, where its file has a loop in it. An ambience, a texture or a noise of 4 s or more goes on for as long as it is wanted, with no beat                                 |
-| beats, tempo    | How many beats a loop holds, and how many of them go into a minute. What is played once, such as a line that is sung, has a tempo too where its name or somebody says one, and then no beats                        |
+| beats, tempo    | How many beats are in a loop, and how many go into a minute. What is played once, such as a line that is sung, has a tempo if its name or somebody says one, and beats if somebody says them                        |
 | key             | A root, and major or minor: of a sound with several notes, and of a loop that is named for one. Drums have a key only where their file or their name writes it in full                                              |
 | note            | Of a sound with one pitch. C4 is the middle C, the MIDI note 60                                                                                                                                                     |
 | length          | In seconds, with the channels, the rate, the bits and the format. Of a single sound also when it is loudest, and when it is gone (40 dB down)                                                                       |
@@ -410,7 +418,7 @@ as files with a number for a name, read as any folder is, and held to what had b
 | Note of a pitched sound that is played once, within 50 cents             | 96.6 percent  | 116 |
 | Tempo of a drum loop, within 2 percent, half and double counted as right | 100.0 percent | 53  |
 | Tempo of a loop with notes, the same way                                 | 92.3 percent  | 13  |
-| Key of a loop with several notes                                         | 72.2 percent  | 18  |
+| Key of a loop with several notes                                         | 83.3 percent  | 18  |
 | Family                                                                   | 44.9 percent  | 247 |
 | Family, where it is told without `perhaps`                               | 80.0 percent  | 15  |
 
@@ -873,7 +881,8 @@ tempo of the piece either way:
   stretched whole.
 - **Its key** is brought to that of the piece the shortest way, by six semitones at most.
   A minor and C major have the same notes and count as one. Drums stay as they are. Where
-  the key of a loop is not known its pitch is left, and that is said.
+  the key of a loop is not known, or was only heard and is told with `perhaps`, its pitch is
+  left, and that is said.
 - **Without a tempo** it is taken to hold as many beats as fit the piece best, and that is
   said.
 
@@ -898,12 +907,15 @@ same. This is the loop of 92 beats a minute in a piece at 140:
 | `library`               | `true` for an archive: `.zip`, `.7z`, `.tar`, `.tar.gz` or `.tar.xz`                                       |
 | `page`                  | The page where its makers publish it                                                                       |
 | `credit`                | What they ask to be said, 500 letters at most. Every report of something that is made with it repeats that |
+| `stop`                  | `true` ends the download that is going on under this `name`. The rest is sent as it was                    |
 
 - **Where it goes**: into `Fetched sounds` or `Fetched libraries/<name>` in the output
   folder ([what is kept, and where](./headless.md#what-is-kept-and-where)). Those are folders
   of the library like any other. Nothing there is written over.
-- **How much**: 100 MB and ten minutes for a sound. 4 GB for an archive, with 100,000 files at
-  most. Unpacked it can be ten times as large as it is, and 1 GB in any case.
+- **How much**: 100 MB and ten minutes for a sound, or
+  [less where it has many channels or a high rate](#what-is-read). 4 GB for an archive, with
+  100,000 files at most. Unpacked it can be ten times as large as it is, and 1 GB in any case.
+  A server that sends less than 60,000 bytes in a minute is not waited for.
 - **Only the public internet.** A link that leads to this computer or its network is
   refused. It may be sent on five times. No proxy is used, so behind one it reaches nothing.
 - **A page that needs a sign-in** is no such link. Save the file with a browser, and add the
@@ -919,7 +931,8 @@ same. This is the loop of 92 beats a minute in a piece at 140:
   What is to be said stands on one line that begins with `Wherever it is heard, say: `, word
   for word. A file without such a line asks for nothing, and no answer tells of that.
 
-Through the server it goes on after 40 seconds, as reading a folder does.
+Through the server it goes on after 40 seconds, as reading a folder does. The same call with
+`"stop": true` ends it.
 
 ## Sounds from Splice
 
@@ -1014,7 +1027,7 @@ try {
 | Method                                 | What it takes and gives                                                                                                                                                                                                                                                       |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DiskLibrary.open(options?)`           | Opens the library of this computer, or begins it. `home` is where it is kept, `workers` who reads the files, `ffmpeg` its whole path, or `null` to start no other program                                                                                                     |
-| `add(folder, { onProgress, signal }?)` | Reads a folder. Gives a `ScanReport`: `folder`, `sounds`, `loops`, `families`, `instruments`, `away`, `known`, `read`, `passed`, `seconds`                                                                                                                                    |
+| `add(folder, { onProgress, signal }?)` | Reads a folder. Gives a `ScanReport`: `folder`, `sounds`, `loops`, `families`, `instruments`, `away`, `known`, `read`, `again`, `passed`, `seconds`                                                                                                                           |
 | `folders()`                            | Each folder with how much is in it, whether it is `there`, and how many files are `waiting` to be read                                                                                                                                                                        |
 | `roots()`                              | The same folders by their `id`, `path` and `name` alone. It looks at nothing on the disk, and counts nothing                                                                                                                                                                  |
 | `forget(folder)`                       | Takes one out                                                                                                                                                                                                                                                                 |
@@ -1103,8 +1116,12 @@ that somebody dropped on it:
 - **The labels.** All of that library, 20,868 sounds by then, was labelled again before the rules were
   mended for the last time, and this version has not run over it. It has judged the 434 sounds above.
   Both went by what had been kept of each sound: its path, its length, what its file says and what was
-  heard in it. The files have not been read again since. Judging 20,000 sounds took 1.3 s of processor
-  time on a Linux container, once for each time that a folder is read.
+  heard in it. The files have not been read again since, and this version hears keys, notes and hits in
+  another way. Judging 20,000 sounds took 1.3 s of processor time on a Linux container, once for each
+  time that a folder is read.
+- **A library of the version before.** That version had read 43 files that were made for this, and kept
+  two instruments that were made with one call and what was said of seven entries. This one read all 43
+  files once more and none of them after that, and all that had been said still held.
 - **Unpacking.** ffmpeg 8.1 and `afconvert` were held to each other on a Mac over ten real
   files: three `.mp3`, one `.m4a` and six `.caf`. They gave the same number of frames. The `.m4a`
   was the same in both, eight lay 62 to 137 dB apart, and one `.caf` came out a frame later and

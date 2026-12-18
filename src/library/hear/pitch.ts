@@ -260,7 +260,8 @@ export function pitchOf(places: readonly Place[], rate: number): Heard<number> |
     })
     if (!best || candidate.worth > best.worth) best = candidate
   }
-  if (!best) return null
+  // Over the highest note there is, no place takes any of them for its own, and one is as bad as another.
+  if (!best || best.worth === 0) return null
   let draw = 0
   for (;;) {
     const share = shareBetween(best, weights)

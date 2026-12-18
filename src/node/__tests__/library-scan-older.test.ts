@@ -188,13 +188,13 @@ describe('a library that an older version has kept', () => {
     const library = await opening()
     expect(rootsOf(library, id)).toEqual([60, 64, 67])
     await library.correct(id, { by: 'person', name: 'Mine' })
-    let again = first
-    expect(await openedBy(async () => (again = await library.add(samples)))).toEqual(IN_QUESTION)
+    let next = first
+    expect(await openedBy(async () => (next = await library.add(samples)))).toEqual(IN_QUESTION)
+    // What was made of the instrument is all that had been read of these.
+    expect(next).toMatchObject({ known: RECORDINGS.length, read: 1, again: 1 })
     // All of it is now as this version has it, and as a folder that is new would have been read.
-    expect({ ...again, ...{ known: 0, read: 0, seconds: 0 } }).toEqual({
-      ...first,
-      ...{ known: 0, read: 0, seconds: 0 },
-    })
+    const counts = { known: 0, read: 0, again: 0, seconds: 0 }
+    expect({ ...next, ...counts }).toEqual({ ...first, ...counts })
     expect(rootsOf(library, id)).toEqual(SOUNDING)
     expect(library.get(id)).toMatchObject({ name: 'Mine', places: [{ path: 'Keys.sfz' }] })
     expect(await readIndex()).toEqual(now)

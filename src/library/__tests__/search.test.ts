@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { seededRandom } from '../../core/clips/chance'
 import { SoundLibrary } from '../library'
 import { searchLibrary, type SoundQuery } from '../search'
-import { findInstruments } from '../sets'
 import { SOUND_FAMILIES, type LibraryEntry, type LibrarySound, type SoundFamily } from '../types'
 import { stem } from '../words'
-import { madeFile, madeId, madeShelf, madeSound, type Making } from './made-sounds'
+import { findInstruments, madeFile, madeId, madeShelf, madeSound, type Making } from './made-sounds'
 
 /** A library of these sounds and the instruments they make. */
 function shelf(sounds: readonly LibrarySound[] = madeShelf()) {
@@ -156,9 +155,11 @@ describe('a search in words', () => {
     expect(names('dark e-piano')[0]).toBe('E-Piano Warm C4')
     expect(names('boomy kick')[0]).toMatch(/Dusty Kick/)
     expect([names('low kick')[0], names('high kick')[0]]).toEqual(['Kick Deeper', 'Kick Click'])
-    // A sound too short to have a loudness has the level of its loudest moment.
-    const loud = (lufs: number | null, loudestDb: number): Making => ({
-      heard: { lufs, loudestDb },
+  })
+
+  it('goes by the loudest moment of each for what is loud or quiet, however long it lasts', () => {
+    const loud = (lufs: number | null, loudestDb: number, seconds = 2): Making => ({
+      heard: { lufs, loudestDb, seconds },
     })
     const drones: [string, Making][] = [
       ['Drone Alder.wav', loud(-30, -5)],
@@ -166,8 +167,16 @@ describe('a search in words', () => {
       ['Drone Cedar.wav', loud(null, -20)],
       ['Drone Dogwood.wav', loud(null, -8)],
     ]
-    expect(among('loud drone', ...drones)[0]).toBe('Drone Dogwood')
-    expect(among('quiet drone', ...drones)[0]).toBe('Drone Alder')
+    expect(among('loud drone', ...drones)[0]).toBe('Drone Alder')
+    expect(among('quiet drone', ...drones)[0]).toBe('Drone Cedar')
+    // The short one is too short to have a loudness. By its loudest moment it is 12 dB softer, and yet its figure is
+    // the higher one beside the loudness of the other.
+    const kicks: [string, Making][] = [
+      ['Kick Short.wav', loud(null, -21.7, 0.35)],
+      ['Kick Long.wav', loud(-22.6, -9.7, 0.8)],
+    ]
+    expect(among('loud kick', ...kicks)[0]).toBe('Kick Long')
+    expect(among('quiet kick', ...kicks)[0]).toBe('Kick Short')
   })
 
   /** What is measured of three sounds that differ in one thing, from the least of it to the most. */

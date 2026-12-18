@@ -35,10 +35,28 @@ function lackingIn({ text = '', kind, family }: CatalogueQuery): string[][] {
     })
 }
 
-/** Whether a text has a word in any of its forms. Only the words that begin like it are cut back, since there is much to read. */
-function hasWord(stem: string): (text: string) => boolean {
-  const likely = new RegExp(`\\b${stem.slice(0, 3)}[\\p{L}\\p{N}]*`, 'giu')
-  return (text) => (text.match(likely) ?? []).some((word) => stemOf(word.toLowerCase()) === stem)
+/** How a word begins in most of its forms. */
+const beginsOf = (word: string): string => word.slice(0, 3)
+
+/**
+ * Which of some words a text has, in any of their forms. A text is gone over
+ * once for all of them, and only what begins like one is cut back, since there
+ * is much to read.
+ */
+function wordsIn(stems: ReadonlySet<string>): (text: string) => ReadonlySet<string> {
+  const begins = [...new Set([...stems].map(beginsOf))]
+  // One can begin inside another: "no vibrato" is looked for as it stands, and "vibrato" as well.
+  const likely = new RegExp(`\\b(?=((?:${begins.join('|')})[\\p{L}\\p{N}]*))`, 'giu')
+  const known = new Map<string, string | undefined>()
+  const stemIn = (word: string): string | undefined => {
+    if (!known.has(word)) {
+      const stem = stemOf(word)
+      known.set(word, stems.has(stem) && word.startsWith(beginsOf(stem)) ? stem : undefined)
+    }
+    return known.get(word)
+  }
+  return (text) =>
+    new Set([...text.matchAll(likely)].flatMap(([, word]) => stemIn(word.toLowerCase()) ?? []))
 }
 
 /** The presets of the packs that have what a request asks for and nothing else has. */
@@ -47,10 +65,10 @@ export async function packedFor(query: CatalogueQuery): Promise<readonly Factory
   const inPacks = kind === 'sound' && (family === undefined || isPlayedFamily(family))
   const lacking = inPacks ? lackingIn(query) : []
   if (lacking.length === 0) return []
-  const has = lacking.map((stems) => stems.map(hasWord))
+  const wordsOf = wordsIn(new Set(lacking.flat()))
   return (await loadFactoryPacks()).filter(({ name, description }) => {
-    const text = `${name} ${description}`
-    return has.some((all) => all.every((is) => is(text)))
+    const has = wordsOf(`${name} ${description}`)
+    return has.size > 0 && lacking.some((stems) => stems.every((stem) => has.has(stem)))
   })
 }
 

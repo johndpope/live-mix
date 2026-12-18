@@ -2,15 +2,18 @@
 // and what is not, what is done with whatever comes, and that the link itself is
 // told to nobody. The network is one of the test's own, behind the checks.
 
+import { randomUUID } from 'node:crypto'
 import { type LookupAddress } from 'node:dns'
 import { EventEmitter } from 'node:events'
 import {
+  mkdir,
   mkdtemp,
   open,
   readdir,
   readFile,
   readlink,
   rm,
+  utimes,
   writeFile,
   type FileHandle,
 } from 'node:fs/promises'
@@ -30,9 +33,12 @@ import { inspect } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { encodeWav } from '../../core/render/encode'
+import { inline, type Workers } from '../../headless/jobs'
 import { fromBase64 } from '../../library/__tests__/fixtures/base64'
+import { joinBytes } from '../../library/__tests__/fixtures/byte-writer'
 import { cafFile } from '../../library/__tests__/fixtures/caf-writer'
 import { AIFF_16_STEREO, FLAC_16_MONO } from '../../library/__tests__/fixtures/ffmpeg-files'
+import { flacFile } from '../../library/__tests__/fixtures/flac-writer'
 import { download, isPublic, type Internet, type Request } from '../library/download'
 import { takeIn } from '../library/take-in'
 
@@ -321,6 +327,33 @@ describe('taking in a link', () => {
     expect(await readdir(into)).toEqual([])
   })
 
+  it('has the threads it is given read it, and stops while they are at it', async () => {
+    const asked: string[] = []
+    const reading = (run: Workers['run']): Pick<Workers, 'run'> => ({
+      run: (name, job, how) => {
+        asked.push(name)
+        return run(name, job, how)
+      },
+    })
+    const { request } = network({ [HERE]: { body: [wav()] } })
+    const own = { into, name: 'kick', request, workers: reading(inline.run) }
+    expect(await takeIn(LINK, own)).toMatchObject({ format: 'wav', seconds: 0.5 })
+    expect(asked).toEqual(['open'])
+
+    const stop = new AbortController()
+    const never = ((_name, _job, how) =>
+      new Promise((_done, off) => {
+        how?.signal?.addEventListener('abort', () => off(new Error('It was let go.')))
+      })) as Workers['run']
+    const { signal } = stop
+    const taking = takeIn(LINK, { into, name: 'snare', request, signal, workers: reading(never) })
+    const ended = expect(taking).rejects.toThrow(/^Called off\.$/)
+    while (asked.length < 2) await new Promise((go) => setImmediate(go))
+    stop.abort(new Error('Called off.'))
+    await ended
+    expect(await readdir(into)).toEqual(['kick.wav'])
+  })
+
   it('has a hidden name for what is not all there, which a walk through the folder passes over', async () => {
     const bytes = wav()
     let meanwhile: string[] = []
@@ -332,6 +365,37 @@ describe('taking in a link', () => {
     const { request } = network({ [HERE]: { body: Readable.from(arriving()) } })
     await takeIn(LINK, { into, name: 'kick', request })
     expect(meanwhile).toEqual([expect.stringMatching(/^\./)])
+  })
+
+  it('clears what was broken off long ago, and nothing that may still be on its way', async () => {
+    await mkdir(into)
+    const put = async (name: string, hoursAgo: number, inner?: number) => {
+      const path = join(into, name)
+      const at = (hours: number) => new Date(Date.now() - hours * 3_600_000)
+      if (inner === undefined) await writeFile(path, 'half')
+      else {
+        await mkdir(path)
+        await writeFile(join(path, 'kick.wav'), 'half')
+        await utimes(join(path, 'kick.wav'), at(inner), at(inner))
+      }
+      await utimes(path, at(hoursAgo), at(hoursAgo))
+      return name
+    }
+    const part = () => `.${randomUUID()}.part`
+    await put(part(), 2)
+    await put(part(), 30, 30)
+    const stay = [
+      await put(part(), 0.5),
+      // What its makers are named beside is put together in a folder, which is as old as its first file.
+      await put(part(), 2, 0.5),
+      // And these are of no fetch: another program's half file, a person's folder, and a file of theirs.
+      await put(`.${randomUUID()}.part.txt`, 90),
+      await put('.kettle.part', 90, 90),
+      await put('old.wav', 90),
+    ]
+    const { request } = network({ [HERE]: { body: [wav()] } })
+    await takeIn(LINK, { into, name: 'kick', request })
+    expect((await readdir(into)).sort()).toEqual([...stay, 'kick.wav'].sort())
   })
 })
 
@@ -545,6 +609,19 @@ describe('what comes', () => {
     )
   })
 
+  it('is refused by what it says of itself when no library would take it, however small it is', async () => {
+    // Six minutes of silence in eight channels: a few thousand bytes, and half a gigabyte once read.
+    const block = { channels: Array.from({ length: 8 }, () => new Array<number>(4096).fill(0)) }
+    const start = flacFile({
+      ...{ bits: 16, rate: 48_000, total: 360 * 48_000 },
+      blocks: [{ ...block, codings: [{ kind: 'constant' }] }],
+    })
+    const { said } = await refused({ [HERE]: { body: [joinBytes(start, new Uint8Array(1e5))] } })
+    expect(said).toBe(
+      'The file from files.example was not kept. This sound is 360 seconds long, and 349 is the most that is read.',
+    )
+  })
+
   it.each([
     [403, /^files\.example answered 403.*short time/],
     [404, /^files\.example answered 404.*short time/],
@@ -630,6 +707,38 @@ describe('a place that says nothing', () => {
     }
     vi.advanceTimersByTime(1)
     await ended
+  })
+
+  /** Has some bytes come every so many seconds, as often as it is asked, and says what became of them. */
+  async function trickling(bytes: number, everySec: number, times: number, all?: number) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    const body = new PassThrough()
+    const headers: Record<string, string> =
+      all === undefined ? {} : { 'content-length': String(all) }
+    const { request } = network({ [HERE]: { headers, body } })
+    const { file, to } = counted()
+    let said: string | undefined
+    const taking = download(LINK, to, { maxBytes: 1e6, request }).then(
+      (came) => (said = `${came.bytes} bytes have come`),
+      (error: Error) => (said = error.message),
+    )
+    for (let i = 1; i <= times && said === undefined; i += 1) {
+      body.write(new Uint8Array(bytes))
+      await until(() => file.bytes === i * bytes)
+      await new Promise((go) => setImmediate(go))
+      vi.advanceTimersByTime(everySec * 1000)
+    }
+    body.end()
+    return taking
+  }
+
+  it('is not waited for either where it sends a byte now and then, and is never silent', async () => {
+    expect(await trickling(1, 5, 1000)).toBe(
+      'files.example sends less than 60,000 bytes in 60 seconds, which is too slow to be waited for. Try it again later.',
+    )
+    // A slow line, and a small file that is all there by then.
+    expect(await trickling(20_000, 15, 40)).toBe('800000 bytes have come')
+    expect(await trickling(10, 21, 4, 40)).toBe('40 bytes have come')
   })
 })
 

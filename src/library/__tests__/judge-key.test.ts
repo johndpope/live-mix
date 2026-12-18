@@ -63,7 +63,7 @@ describe('the letter in the name of a loop', () => {
     expect(keyOfLoop('Drum Loop Dusty A.wav')).toBeNull()
     expect(keyOfLoop('Drum Loop Dusty F# 92bpm.wav', inKey(6, 'minor'))).toBeNull()
     expect(keyOfLoop('Drum Loop Dusty Gm.wav')).toBe('G minor')
-    expect(keyOfLoop('Kick Loop Dusty Abm.wav')).toBe('Ab minor')
+    expect(keyOfLoop('Kick Loop Dusty Abm.wav')).toBe('G# minor')
   })
 })
 

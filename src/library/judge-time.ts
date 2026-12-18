@@ -470,15 +470,30 @@ function tempoOf(
   return { ...tempo, also: { value: double, from: 'sound', sure: GUESS } }
 }
 
+/**
+ * What people and models said of the beats. A model counts them at a tempo. Where a person says
+ * that there is none, or one that makes another number of beats, its count is of nothing any more.
+ */
+function toldBeats(evidence: Evidence): Claim<number | null>[] {
+  const said = told(evidence.corrections, 'beats')
+  const persons = told(evidence.corrections, 'tempo').find(({ from }) => from === 'person')
+  if (!persons || said.at(0)?.from !== 'model' || said[0].value === null) return said
+  if (persons.value === null) return []
+  if (Math.round((evidence.heard.seconds * persons.value) / 60) === said[0].value) return said
+  // At one tempo both are right, and the sound rings on after the last beat.
+  const models = toldTempo(evidence).find(({ from }) => from === 'model')?.value ?? null
+  return models !== null && near(models, persons.value) ? said : []
+}
+
 function beatsOf(
   evidence: Evidence,
   loop: boolean,
   tempo: Fact<number> | null,
   spoken: Claim<number> | null,
 ): Fact<number> | null {
-  const { header, heard, corrections } = evidence
+  const { header, heard } = evidence
   const { facts } = header
-  const claims: Claim<number | null>[] = told(corrections, 'beats')
+  const claims = toldBeats(evidence)
   if (loop && tempo) {
     const { value, from, sure } = tempo
     const whole = beatsAt(evidence, tempo, spoken)

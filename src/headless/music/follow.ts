@@ -333,6 +333,15 @@ function other(chord: Chord, bass: number, line: 'octaves' | 'fifths'): number {
 
 // --- All of it --------------------------------------------------------------------
 
+/** Whether a part that follows a chord finds a note of it between its two ends. With none it is silent on it. */
+export const hasNote = (
+  { root, tones, bass }: Chord,
+  { style, low, high }: Pick<FollowOptions, 'style' | 'low' | 'high'>,
+): boolean =>
+  (style === 'bass' ? [bass] : tones.map((tone) => mod(root + tone, 12))).some(
+    (pitch) => lowest(pitch, low) <= high,
+  )
+
 /** How often a style is struck when nothing is said: an arpeggio and a bass that moves need more than one hit. */
 function everyOf({ style, line = 'roots', every }: FollowOptions): number | undefined {
   if (every !== undefined) return every

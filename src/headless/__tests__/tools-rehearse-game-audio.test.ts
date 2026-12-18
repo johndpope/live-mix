@@ -399,12 +399,11 @@ describe('a call of the tool', () => {
     expect((await call({ from: 'harbour', stop: true })).failed).toBe(true)
     await call(asked)
     letGo()
-    // A busy machine takes longer for it than the second that is waited where nothing else is said.
     await vi.waitFor(
       async () => {
         expect(firstLine((await call({ from: 'harbour' })).text)).toBe('harbour@1 is made.')
       },
-      { timeout: 30_000 },
+      { timeout: 20_000 },
     )
   })
 

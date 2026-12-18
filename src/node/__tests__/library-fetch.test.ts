@@ -178,6 +178,16 @@ describe('fetching a library', () => {
     expect(credit).toMatch(/^Wherever it is heard, say: Toy Piano by Nobody$/m)
   })
 
+  it('asks for nothing where a report would not repeat all that is to be said', async () => {
+    const { request, asked } = network({ body: [archiveOf(FILES)] })
+    const credit = `Toy Piano by Nobody. ${'It was made at home. '.repeat(30)}CC BY 4.0`
+    await expect(fetchLibrary({ ...TOY, credit }, { into, request })).rejects.toThrow(
+      '"Toy Piano" could not be fetched. What its makers want said is 660 letters long, and 500 is the most that is repeated.',
+    )
+    expect(asked).toEqual([])
+    expect(await readdir(into)).toEqual([])
+  })
+
   it('gives its folder a name that every disk takes, without the ending of the archive', async () => {
     for (const [name, folder] of [
       ['../../etc/Toy: Piano.tar.gz', 'etc Toy Piano'],

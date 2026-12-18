@@ -159,6 +159,18 @@ describe('the count of beats a loop holds', () => {
     // A fifth of a second is one beat of 300, and nothing else.
     expect(refused({ seconds: 0.2, hits: true }, { bpm: 96 })).toContain('300 BPM')
   })
+
+  it('is one that loops seldom have where none of the others can be brought to the piece', () => {
+    const beatsIn = (seconds: number) => planned({ seconds, hits: false }, { bpm: 120 }).beats
+    // As 32 beats it would be at 80 BPM and as 64 at 160, and it is 48 to the frame.
+    expect(planned({ seconds: 24, hits: true }, { bpm: 120 })).toMatchObject({
+      ...{ beats: 48, how: 'as it is' },
+      said: 'nothing says its tempo; as 48 beats it is at 120 BPM, the nearest to the piece, and is played as it is',
+    })
+    expect([21.5, 25, 43, 60, 90, 150].map(beatsIn)).toEqual([48, 48, 96, 128, 192, 256])
+    // One that a likely count brings there has that one, though another of these is nearer.
+    expect([20.5, 27, 41].map(beatsIn)).toEqual([32, 64, 64])
+  })
 })
 
 describe('what is done to a loop', () => {

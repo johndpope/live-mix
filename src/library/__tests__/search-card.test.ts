@@ -4,9 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import { noteName } from '../entry'
 import { cardOf, namedByAll, stems } from '../search-card'
-import { findInstruments } from '../sets'
 import { type Fact, type LibraryEntry, type LibrarySound } from '../types'
-import { type Making, madeSound } from './made-sounds'
+import { findInstruments, type Making, madeSound } from './made-sounds'
 
 function cardIn(sounds: readonly LibrarySound[], entry: LibraryEntry = sounds[0]) {
   const instruments = findInstruments(sounds)

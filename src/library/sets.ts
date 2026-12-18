@@ -57,26 +57,11 @@ export function directoryOf(path: string): string {
 }
 
 /**
- * The instruments that files named by note make: those of one folder whose
- * names differ in the note, the velocity and the take and in nothing else.
- */
-export function findInstruments(sounds: readonly LibrarySound[]): LibraryInstrument[] {
-  const folders = new Map<string, FolderFile[]>()
-  for (const sound of sounds) {
-    for (const place of sound.places) {
-      const key = `${place.folder}\n${directoryOf(place.path)}`
-      const files = folders.get(key)
-      if (files) files.push({ place, sound })
-      else folders.set(key, [{ place, sound }])
-    }
-  }
-  return [...folders.values()].flatMap(instrumentsIn)
-}
-
-/**
- * The same for the files of one folder. What is away is no part of a set, until
- * all of it is. The order of the files makes no difference, or the next scan
- * could give the same instrument another id.
+ * The instruments that the files of one folder make which are named by note:
+ * those whose names differ in the note, the velocity and the take and in nothing
+ * else. What is away is no part of a set, until all of it is. The order of the
+ * files makes no difference, or the next scan could give the same instrument
+ * another id.
  */
 export function instrumentsIn(files: readonly FolderFile[]): LibraryInstrument[] {
   const here = files.filter(({ place }) => !place.away)

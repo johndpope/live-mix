@@ -17,6 +17,18 @@ export const velocitiesOf = ({
   highVelocity = 127,
 }: InstrumentZone): [number, number] => [lowVelocity, highVelocity]
 
+/** How strong all is together that a stroke plays on a key, with any one of the takes that come in turn. */
+interface Struck {
+  readonly all: number
+  /** What any one take of each group comes to in that, and each by itself. */
+  readonly turns: ReadonlyMap<number, Turns>
+}
+
+interface Turns {
+  any: number
+  readonly each: Map<number, number>
+}
+
 /**
  * How strong all is that sounds with one of these zones for a stroke of some
  * velocity, on its own key. Of takes that come in turn it is that take beside
@@ -26,19 +38,37 @@ function powersOn(
   zones: readonly InstrumentZone[],
   heardIn: HeardIn,
 ): (zone: InstrumentZone, velocity: number) => number {
-  const powerOf = ({ sound, gainDb = 0 }: InstrumentZone): number =>
-    10 ** (((heardIn(sound)?.loudestDb ?? SOMEWHERE) + gainDb) / 10)
+  const powers = zones.map(
+    ({ sound, gainDb = 0 }) => 10 ** (((heardIn(sound)?.loudestDb ?? SOMEWHERE) + gainDb) / 10),
+  )
+  // Added up once for each stroke on each key: an instrument can have thousands of zones there.
+  const known = new Map<string, Struck>()
+  const struck = (key: number, velocity: number): Struck => {
+    const before = known.get(`${key} ${velocity}`)
+    if (before) return before
+    let all = 0
+    const turns = new Map<number, Turns>()
+    zones.forEach((zone, i) => {
+      const [low, high] = velocitiesOf(zone)
+      const isOnKey = zone.lowNote <= key && key <= zone.highNote
+      if (!isOnKey || velocity < low || velocity > high) return
+      const { group, position = 0, of = 1 } = zone.turn ?? {}
+      all += powers[i] / of
+      if (group === undefined) return
+      const its = turns.get(group) ?? { any: 0, each: new Map<number, number>() }
+      its.any += powers[i] / of
+      its.each.set(position, (its.each.get(position) ?? 0) + powers[i])
+      turns.set(group, its)
+    })
+    known.set(`${key} ${velocity}`, { all, turns })
+    return { all, turns }
+  }
   return ({ rootNote, lowNote, highNote, turn }, velocity) => {
-    const key = Math.min(highNote, Math.max(lowNote, rootNote))
-    return zones.reduce((sum, other) => {
-      const [low, high] = velocitiesOf(other)
-      const isOnKey = other.lowNote <= key && key <= other.highNote
-      if (!isOnKey || velocity < low || velocity > high) return sum
-      if (turn && other.turn?.group === turn.group) {
-        return other.turn.position === turn.position ? sum + powerOf(other) : sum
-      }
-      return sum + powerOf(other) / (other.turn?.of ?? 1)
-    }, 0)
+    const { all, turns } = struck(Math.min(highNote, Math.max(lowNote, rootNote)), velocity)
+    const its = turn && turns.get(turn.group)
+    if (!its) return all
+    // What is left of the others can come out a hair under nothing.
+    return Math.max(0, all - its.any) + (its.each.get(turn.position) ?? 0)
   }
 }
 

@@ -2,7 +2,7 @@
 // no peak over the one that was. Where its peaks allow it that is one gain.
 // Where they do not, a limiter holds them down.
 
-import { TruePeakDetector } from '../../core/analysis/loudness'
+import { TruePeakDetector, truePeakOf as peakOf } from '../../core/analysis/loudness'
 import { type PlanarAudio } from '../../core/render/encode'
 import { limitRendered } from '../../dsp/limit-rendered'
 import { type JobRun } from '../jobs'
@@ -120,18 +120,8 @@ async function limit(
 }
 
 /** The highest peak of a sound between its samples, as a gain. One that goes round has none where it joins that is not one of its own. */
-export function truePeakOf({ channels, sampleRate }: PlanarAudio, round: boolean): number {
-  let peak = 0
-  for (const channel of channels) {
-    const detector = new TruePeakDetector(sampleRate)
-    const [ends, starts] = besideOf(channel, round)
-    detector.pushBlock(ends, ends.length, 0)
-    peak = detector.pushBlock(channel, channel.length, peak)
-    // What is between the last samples is only known once others have come after them.
-    peak = detector.pushBlock(starts, starts.length, peak)
-  }
-  return peak
-}
+export const truePeakOf = ({ channels, sampleRate }: PlanarAudio, round: boolean): number =>
+  peakOf(channels, sampleRate, round)
 
 /** What is heard just before a sound begins, and just after it ends. */
 const besideOf = (

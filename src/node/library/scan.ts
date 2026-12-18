@@ -39,6 +39,7 @@ import {
   thatPlayOthers,
 } from './scan-again'
 import { byName, nearest } from './scan-answers'
+import { heardElsewhere } from './scan-elsewhere'
 import {
   type InstrumentsFolder,
   type OpenFolder,
@@ -66,6 +67,9 @@ export interface ScanProgress {
 /** The least time between one writing of the index and the next. */
 const KEEP_MS = 10_000
 
+/** Whether the library knows what is in a file, by what it says of its place. */
+const isRead = (known: string | undefined): boolean => known !== undefined && known !== UNREADABLE
+
 /** A sound's file that waits to be read, or to be taken in after those before it. */
 interface WaitingFile {
   readonly place: SoundPlace
@@ -73,6 +77,8 @@ interface WaitingFile {
   entry?: LibrarySound
   reading?: Promise<void>
   read?: Taken<HeardFile> | Passed
+  /** Whether it was not opened, since another folder has it too. */
+  readonly isKnown: boolean
   isIn: boolean
 }
 
@@ -99,6 +105,8 @@ export class Scan {
   private readonly waiting: WaitingFile[] = []
   /** The files of instruments that wait. */
   private readonly instruments = new Set<string>()
+  /** Those of them that have not changed, and that an older version has made instruments of. */
+  private readonly madeByOlder = new Set<string>()
   /** How many sounds wait in each directory. */
   private readonly directories = new Map<string, number>()
   /** The instruments of other folders that may be other ones when this has ended. */
@@ -115,6 +123,7 @@ export class Scan {
   private readonly room: Room
   private known = 0
   private read = 0
+  private again = 0
   private done = 0
   private total = 0
   /** The first file that nobody has begun to read, and the first that is not taken in. */
@@ -184,8 +193,12 @@ export class Scan {
       this.takeInAll()
       await keep()
     }
-    const { known, read } = this
-    return { folder: root, ...countsIn(library, folder), known, read, passed: tally.report() }
+    const { known, read, again } = this
+    return {
+      ...{ folder: root, ...countsIn(library, folder), known, read },
+      ...(again > 0 && { again }),
+      passed: tally.report(),
+    }
   }
 
   /** Reads those files first that come nearest to what is looked for, by their names alone. */
@@ -203,9 +216,10 @@ export class Scan {
   // --- What has to be read --------------------------------------------------------------------------
 
   private async compare(): Promise<void> {
-    const { library, reader, folder, files, tally, instrumentFiles } = this.given
+    const { library, reader, folder, root, files, tally, instrumentFiles } = this.given
     const { decoder } = reader
     const index = library.index()
+    const elsewhere = heardElsewhere(index, root, this.given.others?.() ?? [])
     /** Those that were heard by the ear of today. */
     const heard = new Set(
       index.sounds.filter(({ heard }) => heard.version >= HEARING_VERSION).map(({ id }) => id),
@@ -236,7 +250,7 @@ export class Scan {
       else if (kind !== 'sound' && kind !== 'packed') tally.add(kind, path)
       else if (file.size > MOST_SOUND_BYTES) this.passOver(place, { passed: 'large', file })
       else if (!isReadHere(path, decoder)) tally.add('ffmpeg', path)
-      else this.wait(place)
+      else this.wait(place, elsewhere(file))
     }
     // What an instrument lacked can be back as it was, and is found only when it
     // is not away. What is hidden is in no listing, and is taken to be there still.
@@ -250,7 +264,7 @@ export class Scan {
     await this.compareInstruments(instruments, reasons, old)
     // What was written again and is not read yet is away: nobody knows what it is now.
     library.looked(folder, this.seen)
-    this.total = this.waiting.length + this.instruments.size
+    this.total = this.waiting.filter(({ isKnown }) => !isKnown).length + this.instruments.size
   }
 
   /** Finds out which instruments have to be read again, here and in the other folders. */
@@ -274,6 +288,7 @@ export class Scan {
       const file = instrumentFiles.get(path)
       if (known === undefined || !file || !(await isAsItWas(listed, file))) {
         this.instruments.add(path)
+        if (isRead(known) && file && isOfOlder(file)) this.madeByOlder.add(path)
         continue
       }
       this.hasSeen(file)
@@ -288,8 +303,10 @@ export class Scan {
     for (const path of given) this.seen.add(path)
   }
 
-  private wait(place: SoundPlace): void {
-    this.waiting.push({ place, isIn: false })
+  /** Has a file read, or with what is known of it only taken in when its turn has come. */
+  private wait(place: SoundPlace, read?: Taken<HeardFile>): void {
+    const reading = read && Promise.resolve()
+    this.waiting.push({ place, read, reading, isKnown: read !== undefined, isIn: false })
     const directory = directoryOf(place.path)
     this.directories.set(directory, (this.directories.get(directory) ?? 0) + 1)
   }
@@ -351,18 +368,27 @@ export class Scan {
   private takeIn(file: WaitingFile): void {
     if (file.isIn || !file.read) return
     file.isIn = true
-    this.put(file.place, file.read)
+    this.put(file.place, file.read, file.isKnown)
     const directory = directoryOf(file.place.path)
     const rest = (this.directories.get(directory) ?? 0) - 1
     if (rest > 0) this.directories.set(directory, rest)
     else this.directories.delete(directory)
   }
 
-  private put(place: SoundPlace, read: Taken<HeardFile> | Passed): void {
+  private put(place: SoundPlace, read: Taken<HeardFile> | Passed, isKnown = false): void {
     if ('passed' in read) return this.passOver(place, read)
-    takeIn(this.given.library, place, read)
+    const { library } = this.given
+    // One that the library has as it was is read once more only where an older ear has heard it.
+    const isAgain = isRead(library.known(place))
+    takeIn(library, place, read)
     this.seen.add(place.path)
+    if (isKnown) this.known += 1
+    else this.countRead(isAgain)
+  }
+
+  private countRead(isAgain: boolean): void {
     this.read += 1
+    if (isAgain) this.again += 1
   }
 
   private step(): void {
@@ -397,7 +423,7 @@ export class Scan {
     const refused = this.putInstrument(read)
     if (refused !== undefined) this.odd.push({ file, refused })
     else {
-      this.read += 1
+      this.countRead(this.madeByOlder.has(path))
       if (file.outside !== undefined) this.odd.push({ file })
     }
     instrumentFiles.set(path, file)

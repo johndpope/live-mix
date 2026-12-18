@@ -1417,6 +1417,15 @@ describe('what is left as it was recorded', () => {
     expect(swells).toBe('struck')
   })
 
+  it('is what sounds together, however many lines a file has for one note', () => {
+    const zone = { sound: 'one', rootNote: 60, lowNote: 60, highNote: 60 }
+    const all = Array.from({ length: 150_000 }, () => zone)
+    const family = { value: 'strings', from: 'name', sure: 1 } as const
+    const { swells, zones } = playable({ zones: all, family }, () => heardIn(bowed(60)))
+    expect(swells).toBe('whole')
+    expect(zones(0.25, 60)).toHaveLength(all.length)
+  })
+
   it('is told from takes that go in turn, and from layers', () => {
     const turns = [1, 2, 3].map((position) => ({ turn: { group: 1, position, of: 3 } }))
     const layers = [

@@ -13,6 +13,7 @@ import { link, mkdir, open, readdir, readFile, rename, stat } from 'node:fs/prom
 import { join } from 'node:path'
 
 import { type FoundOwn, type KeptVersion, type OwnInstruments } from '../../headless/tools/library'
+import { textOf } from '../../library/decode/facts'
 import { type HeardFile } from '../../library/hear-file'
 import { comparedName, versionIn, versionName } from '../../library/instruments/own-file'
 import { type SoundLibrary } from '../../library/library'
@@ -141,7 +142,8 @@ export class InstrumentsFolder implements OwnInstruments {
     const found = this.laid?.versions.find((each) => each.name === name && each.version === version)
     const path = join(this.folder, found?.path ?? versionName(name, version) + ENDING)
     try {
-      return await readFile(path, 'utf8')
+      // By the letters that it is read by when it is played, since a person can have saved it in others.
+      return textOf(await readFile(path))
     } catch (error) {
       throw cannotBe('read', path, error)
     }
@@ -168,7 +170,7 @@ export class InstrumentsFolder implements OwnInstruments {
       const name = last?.name ?? safe
       const isSame =
         last !== undefined &&
-        (await readFile(join(folder, last.path), 'utf8')) === text(versionName(name, newest))
+        textOf(await readFile(join(folder, last.path))) === text(versionName(name, newest))
       if (newest > after) kept = { name, version: newest, isNew: false, isOvertaken: true }
       else if (isSame) kept = { name, version: newest, isNew: false }
       else {

@@ -6,18 +6,13 @@
 // a lower one would have put there counts only for what it has over it. And
 // keys that share their notes are told apart by their root alone, so the
 // lowest note of each place is asked as well.
+//
+// Of one note at a time that is not enough: a note in passing can be as long as
+// the tonic. So how much of what sounds lies in the scale of a key counts first.
 
+import { FITS, SCALES, signature } from '../keys'
 import { type Heard, type SoundKey } from '../types'
 import { type Place } from './places'
-
-/**
- * How well each pitch class over the tonic fits the key, as listeners rated
- * them in the probe-tone experiments of Krumhansl and Kessler (1982).
- */
-const PROFILES = {
-  major: [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88],
-  minor: [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17],
-} as const
 
 /** Notes are looked for between these, in Hz: above them lie mostly harmonics. */
 const LOWEST_HZ = 50
@@ -33,6 +28,8 @@ const NEAR = 2 ** (30 / 1200)
 const BASS = 0.003
 /** What a root that is the lowest note throughout adds to how well a key fits, which is 1 at best. */
 const BASS_COUNTS = 0.2
+/** What the share of the notes that lie in its scale adds to how well a key fits. */
+const INSIDE_COUNTS = 4
 /** A pitch class with less than this share of the whole is not counted as a note. */
 const HEARD = 0.05
 /** With less than this share of its tones where notes are, what rings is a hat or another piece of metal. */
@@ -50,22 +47,21 @@ export function keyOf(places: readonly Place[]): Heard<SoundKey> | null {
   const { notes, lowest } = classesOf(places, tuning)
   const sounding = notes.reduce((count, share) => count + (share > HEARD ? 1 : 0), 0)
   if (sounding < 2) return null
-  let best: SoundKey = { root: 0, mode: 'major' }
-  let most = -Infinity
-  let next = -Infinity
-  for (const mode of ['major', 'minor'] as const) {
-    for (let root = 0; root < 12; root += 1) {
-      const fits = likeness(notes, PROFILES[mode], root) + BASS_COUNTS * lowest[root]
-      if (fits > most) {
-        next = most
-        most = fits
-        best = { root, mode }
-      } else if (fits > next) next = fits
-    }
-  }
+  const keys = (['major', 'minor'] as const).flatMap((mode) =>
+    Array.from({ length: 12 }, (_, root) => {
+      const inside = SCALES[mode].reduce((sum, i) => sum + notes[(root + i) % 12], 0)
+      const fits =
+        likeness(notes, FITS[mode], root) + BASS_COUNTS * lowest[root] + INSIDE_COUNTS * inside
+      return { value: { root, mode }, fits }
+    }),
+  )
+  keys.sort((a, b) => b.fits - a.fits)
+  const [best] = keys
+  // Its relative has the same notes, and a loop is moved the same way by either: that is no doubt.
+  const other = keys.find(({ value }) => signature(value) !== signature(best.value)) ?? best
   // Two notes are in many keys.
-  const sure = Math.min(0.9, 0.4 + 1.6 * (most - next)) * (sounding < 3 ? 0.6 : 1)
-  return { value: best, sure }
+  const sure = Math.min(0.9, 0.5 + 0.9 * (best.fits - other.fits)) * (sounding < 3 ? 0.6 : 1)
+  return { value: best.value, sure }
 }
 
 /** The row of semitones that the tones of a sound lie on best. */

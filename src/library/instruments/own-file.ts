@@ -18,6 +18,8 @@ import { isKit, layersOf, type OwnInstrument, type OwnKey, type Stops, type Take
 
 /** Says that levels, tuning and names are meant as they stand here, and are not to be worked out anew. */
 export const AS_WRITTEN = 'hint_as_written'
+/** What does not have that anywhere is a file of somebody else, and is not looked into for more. */
+const MARKED = new RegExp(AS_WRITTEN, 'i')
 /** Says of a recording that the notes before it still sound in it. */
 const RUNG = 'hint_rung'
 /** What the format calls the name of a key. */
@@ -54,6 +56,7 @@ export function versionIn(called: string): { readonly name: string; readonly ver
 
 /** The marks of a file that was made here, or undefined for any other. */
 export function ownMarksIn(text: string): OwnMarks | undefined {
+  if (!MARKED.test(text)) return undefined
   const read = tokensOf(text)
   const control = new Map(
     read.flatMap(({ header, said }) => (header === 'control' ? [...said] : [])),
@@ -220,6 +223,9 @@ interface Section {
   comment: string
 }
 
+/** A word with the sign behind it that gives it what follows, as far as the next such word. */
+const WORD = /(?:^|\s)([A-Za-z_]\w*)=/g
+
 /** A text as its sections, each with what is said right under it. What is of another file is not looked for. */
 function tokensOf(text: string): Section[] {
   const sections: Section[] = []
@@ -231,12 +237,12 @@ function tokensOf(text: string): Section[] {
       const header = /^<([A-Za-z_]+)>/.exec(piece)?.[1].toLowerCase()
       if (header !== undefined) sections.push({ header, said: new Map(), comment: '' })
       const section = sections.at(-1)
-      const words = piece.replace(/^<[A-Za-z_]+>/, '')
-      for (const [, name, value] of words.matchAll(
-        /(?:^|\s)([A-Za-z_]\w*)=(.*?)(?=\s+[A-Za-z_]\w*=|\s*$)/g,
-      )) {
+      const rest = piece.replace(/^<[A-Za-z_]+>/, '')
+      const words = [...rest.matchAll(WORD)]
+      words.forEach(({ index, 0: word, 1: name }, i) => {
+        const value = rest.slice(index + word.length, words[i + 1]?.index)
         section?.said.set(name.toLowerCase(), value.trim())
-      }
+      })
     }
     const last = sections.at(-1)
     if (last && said.trim() !== '' && comment !== '') last.comment = comment.trim()
@@ -273,7 +279,11 @@ export function readOwnFile(text: string): OwnInstrument | undefined {
     above.splice(level, HEADERS.length, said)
     while (above.length < HEADERS.length) above.push(new Map<string, string>())
     if (header !== 'region') continue
-    const all = new Map(above.flatMap((each) => [...each]))
+    // Asked of each section that hands down, the nearest last, and not laid together for each region.
+    const all: Words = {
+      get: (word) =>
+        above.reduce<string | undefined>((said, each) => each.get(word) ?? said, undefined),
+    }
     const place = placeOf(all)
     if (!place) continue
     const drum = labels.get(place.key)
@@ -309,9 +319,10 @@ function saidIn(text: string): Pick<OwnInstrument, 'right' | 'weak' | 'levels' |
   }
 }
 
-function placeOf(
-  said: ReadonlyMap<string, string>,
-): { key: number; low: number; high: number } | undefined {
+/** What is said of a region, by the words for it. */
+type Words = Pick<ReadonlyMap<string, string>, 'get'>
+
+function placeOf(said: Words): { key: number; low: number; high: number } | undefined {
   const keyIn = (word: string): number | undefined => {
     const text = said.get(word)
     return text === undefined ? undefined : parseKey(text)
@@ -322,11 +333,7 @@ function placeOf(
   return { key, low, high }
 }
 
-function takeOf(
-  said: ReadonlyMap<string, string>,
-  comment: string,
-  isDrum: boolean,
-): Take | undefined {
+function takeOf(said: Words, comment: string, isDrum: boolean): Take | undefined {
   const [, sound, turned, fade] =
     /(lib:[a-z2-7]{12})(?: turned (\d+))?(?: faded (\d+))?$/.exec(said.get('sample') ?? '') ?? []
   if (sound === undefined) return undefined
@@ -356,16 +363,23 @@ function takeOf(
   }
 }
 
-/** Which drum ends which, by the groups they are in. */
+/** Which drum ends which, by the groups they are in. Every take of a drum says it of that again. */
 function stopsIn(
   regions: readonly { readonly drum: string; readonly group?: string; readonly by?: string }[],
 ): Stops {
-  const stops = new Map<string, Set<string>>()
-  for (const { drum: struck, group } of regions) {
-    if (group === undefined) continue
-    for (const { drum: ended, by } of regions) {
-      if (by === group) stops.set(struck, (stops.get(struck) ?? new Set()).add(ended))
-    }
+  const endedBy = new Map<string, Set<string>>()
+  for (const { drum, by } of regions) {
+    if (by !== undefined) endedBy.set(by, (endedBy.get(by) ?? new Set()).add(drum))
   }
-  return Object.fromEntries([...stops].map(([struck, ended]) => [struck, [...ended]]))
+  const groups = new Map<string, Set<string>>()
+  for (const { drum, group } of regions) {
+    if (group === undefined || !endedBy.has(group)) continue
+    groups.set(drum, (groups.get(drum) ?? new Set()).add(group))
+  }
+  return Object.fromEntries(
+    [...groups].map(([struck, its]) => [
+      struck,
+      [...new Set([...its].flatMap((group) => [...(endedBy.get(group) ?? [])]))],
+    ]),
+  )
 }

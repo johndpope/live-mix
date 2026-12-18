@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto'
 import { access, appendFile, mkdir, open, readdir, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
-import { NAME as CREDIT, toBeSaid } from './credits'
+import { checkCredit, NAME as CREDIT, toBeSaid } from './credits'
 import { download, type Request } from './download'
 import { walk } from './inside'
 import { safeName } from './safe-name'
@@ -158,6 +158,7 @@ export async function fetchLibrary(
         `There is a folder of that name already, ${folder}. Use what is in it, or give this library another name.`,
       )
     }
+    checkCredit(library.credit)
     const left = await make(library, folder, options)
     return { folder, ...(await countIn(folder)), left }
   } catch (error) {

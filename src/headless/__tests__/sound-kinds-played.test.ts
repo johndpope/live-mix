@@ -4,6 +4,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import { seededRandom } from '../../core/clips/chance'
 import { KINDS } from '../sound'
 import { readAssetsFromSource } from './support'
 import {
@@ -182,6 +183,44 @@ describe('a sound that was recorded', () => {
     const short = await of(hum.subarray(0, RATE), 2)
     expect(decibels(part(short, 1.1, 1.9).mid)).toBeLessThan(-100)
     expect(Math.abs(short.left[0])).toBeLessThan(0.01)
+  })
+
+  it('goes round where it is as long as the round, if its end meets its start', async () => {
+    const seconds = 2
+    const goingRound = (channels: Float32Array[]) =>
+      rendered(
+        { loop: true, seconds, layers: { one: { kind: 'recorded', sound: 'it' } } },
+        { sounds: () => ({ channels, sampleRate: RATE }) },
+      )
+    const wind = { kind: 'blown', speed: 0.4 }
+    const made = await rendered({ loop: true, seconds, layers: { wind } })
+    const again = await goingRound([made.left, made.right])
+    joins(again)
+    const beside = decibels(part(again, seconds - 0.1, seconds - 0.04).mid)
+    expect(Math.abs(decibels(part(again, seconds - 0.02, seconds).mid) - beside)).toBeLessThan(3)
+    // The end of a hum that was cut anywhere is a step to its start, so both are let go of.
+    const hum = Float32Array.from({ length: seconds * RATE }, (_, i) =>
+      Math.sin((2 * Math.PI * 300.3 * i) / RATE),
+    )
+    const cut = await goingRound([hum])
+    expect(decibels(part(cut, seconds - 0.002, seconds).mid)).toBeLessThan(-30)
+    expect(Math.abs(cut.left[0])).toBeLessThan(0.01)
+  })
+
+  it('leaves no hole in any variation of a loop that it is a little longer than', async () => {
+    const seconds = 2
+    const draw = seededRandom(1, 'rain')
+    const rain = Float32Array.from({ length: 2.05 * RATE }, () => 0.3 * (2 * draw() - 1))
+    const its = { vary: 1, loop: true, seconds, layers: { one: { kind: 'recorded', sound: 'it' } } }
+    const sounds = () => ({ channels: [rain], sampleRate: RATE })
+    const first = await rendered(its, { sounds })
+    // Three of these would be so much higher that the rain was over before its round.
+    for (let variation = 1; variation <= 8; variation += 1) {
+      const sound = await rendered(its, { variation, sounds })
+      const end = decibels(part(sound, seconds - 0.02, seconds).mid)
+      expect(Math.abs(end - decibels(sound.mid)), `variation ${variation}`).toBeLessThan(3)
+      expect(sound.left, `variation ${variation}`).not.toEqual(first.left)
+    }
   })
 
   it('is asked for by its reference, and says so where it is not there', async () => {

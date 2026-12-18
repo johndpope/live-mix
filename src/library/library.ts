@@ -170,10 +170,14 @@ export class SoundLibrary {
    * read and so need not be read again. `UNREADABLE` for one that could not be.
    */
   known(place: SoundPlace): string | undefined {
-    const { folder, path, size, changedMs } = place
-    const spot = this.folders.get(folder)?.get(directoryOf(path))?.spots.get(keyOf(place))
-    if (spot?.place.size !== size || spot.place.changedMs !== changedMs) return undefined
-    return typeof spot.holds === 'string' ? UNREADABLE : spot.holds.id
+    const spot = this.spotAt(place)
+    return spot && (typeof spot.holds === 'string' ? UNREADABLE : spot.holds.id)
+  }
+
+  /** The file at a place that could not be read, with the reason, as long as it has not changed. */
+  unreadAt(place: SoundPlace): UnreadFile | undefined {
+    const spot = this.spotAt(place)
+    return typeof spot?.holds === 'string' ? { place: spot.place, reason: spot.holds } : undefined
   }
 
   /** Takes in a file that was read. A sound that the library has gets one more place. */
@@ -368,6 +372,13 @@ export class SoundLibrary {
     sound.heard = heard
     if (name !== undefined) sound.name = cleaned(name, LONGEST_NAME)
     return sound
+  }
+
+  /** What lies at a place, when its file has not changed since it was read. */
+  private spotAt(place: SoundPlace): Spot | undefined {
+    const { folder, path, size, changedMs } = place
+    const spot = this.folders.get(folder)?.get(directoryOf(path))?.spots.get(keyOf(place))
+    return spot?.place.size === size && spot.place.changedMs === changedMs ? spot : undefined
   }
 
   /** Puts something at a place, in the stead of what was there. */

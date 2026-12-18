@@ -327,9 +327,9 @@ aborted, and when their own time for it is up.
 
 There is one exception. A call that was already told that its work goes on, as in the
 next section, has been answered, and its work goes on whatever becomes of the call. A
-piece, a sound effect, a rehearsal or a bake is then ended with `"stop": true`, a folder
-that is read or a profile that is measured with `"forget": true`. A trial, a reel and a
-download run to their end.
+piece, a sound effect, a rehearsal, a bake or a download is then ended with `"stop": true`,
+a folder that is read or a profile that is measured with `"forget": true`. A trial and a
+reel run to their end.
 
 ### Calls that take longer than a client waits
 
@@ -351,6 +351,7 @@ Call make_music again with {"from":"a-long-evening"} and nothing else: that wait
 | `{"from": "a-long-evening", "stop": true}`            | Ends it. What was made before under that name is as it was. A new piece that was ended before it was done is not kept: send it again        |
 | `{"from": "a-long-evening", "change": {…}}`           | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening"}, and then send the change.`   |
 | Any of the last six with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is made, read or fetched twice, and a link that has run out since does no harm |
+| `fetch_sounds` as it was sent, with `"stop": true`    | Ends the download. Nothing of it is kept, unless all of it had come                                                                         |
 | `add_sounds` with that folder and `"forget": true`    | Ends the reading and takes the folder out of the library                                                                                    |
 | `make_profile` with that name and `"forget": true`    | Ends the measuring and deletes the profile                                                                                                  |
 

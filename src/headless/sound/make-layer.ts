@@ -57,6 +57,14 @@ const LOWEST_HZ = 14
 const MOST_MADE = 300
 /** What is this far under its loudest is not worth mixing. */
 const GONE_DB = 74
+/** Twice as strong, in decibels. */
+const DOUBLED_DB = 20 * Math.log10(2)
+/**
+ * How many times a sound may be doubled and still be held by its samples,
+ * which hold 128 doublings of 1. The rest are for its peaks, and for what is
+ * laid on top of it.
+ */
+const MOST_DOUBLED = 100
 
 /** When a layer comes, worked out before anything is made. */
 interface LayerPlan {
@@ -88,9 +96,19 @@ function paceOf(job: Job): number {
   // A loop keeps its length, and with it the time of everything in it.
   if (loop) return 1
   const later = swing(job, 'at')
+  const apart = LATE * variety(job)
   // A sound with an end is only ever quicker: what comes just before the end would be lost.
-  return 1 + LATE * variety(job) * (seconds === undefined ? later : -Math.abs(later))
+  // One that says none is over after the longest there is, and is slower only where all of it still begins before that.
+  const isRoom = seconds === undefined && lastOf(job) * (1 + apart * later) < LONGEST
+  return 1 + apart * (isRoom ? later : -Math.abs(later))
 }
+
+/** When the last thing in a sound that says no end begins, in seconds. */
+const lastOf = (job: Job): number =>
+  Object.values(job.recipe.layers).reduce((last, { at = 0, repeat }) => {
+    const times = repeat ? comes(repeat, LONGEST - at, job) : [0]
+    return Math.max(last, at + times[times.length - 1])
+  }, 0)
 
 function planLayer(name: string, layer: SoundLayer, job: Job): LayerPlan {
   const { loop, seconds = LONGEST } = job.recipe
@@ -130,12 +148,15 @@ export async function makeLayer(name: string, layer: SoundLayer, job: Job): Prom
     ? loop && layer.repeat.times === undefined
     : goesRound(KINDS[layer.kind], layer, { loop, seconds: recipe.seconds })
   const bus = new Bus(loop && !round ? Infinity : most, round)
+  // Where each is louder than the one before it the last is the loudest, and all are laid as far down as that one is made.
+  const down = halvings(layer.repeat, times.length - 1)
   let goal = 0
   for (const [n, after] of times.entries()) {
     const { sound, power } = await makeOnce(plan, n, job)
     if (goal === 0) goal = power
     const [left, right] = stands(layer.repeat, n, job)
-    bus.add(sound, Math.round(after * rate), left, right)
+    const gain = 2 ** (halvings(layer.repeat, n) - down)
+    bus.add(sound, Math.round(after * rate), gain * left, gain * right)
   }
   let { sides } = bus
   if (layer.pan !== undefined) panned(sides, layer.pan, round)
@@ -179,6 +200,18 @@ function spanOf(
   return { span: span(Math.min(left, longest)), usual }
 }
 
+/**
+ * How often what comes the `n`th time is halved, so that its samples hold it:
+ * a layer that comes 24 dB louder each time is past them after 32 times. A
+ * sample that is halved loses nothing, so what they hold anyway stays the same
+ * to the last bit.
+ */
+function halvings(repeat: Repeat | undefined, n: number): number {
+  const louder = (-(repeat?.fall ?? 0) * n) / DOUBLED_DB
+  return Math.max(0, Math.ceil(louder) - MOST_DOUBLED)
+}
+
+/** One time of a layer, halved as often as `halvings` says. */
 interface Once {
   readonly sound: Sides
   /** The power of its loudest moment as it is laid into the layer. */
@@ -225,7 +258,7 @@ async function makeOnce(plan: LayerPlan, n: number, job: Job): Promise<Once> {
   const sound = shaped(made, layer, { ...span, frames }, kind.attack, width, chance('width'))
   await breathe()
   const gain = factor(LEVEL_DB * differs('level') - (layer.repeat?.fall ?? 0) * n)
-  return leveledOnce(sound, layer, gain, span)
+  return leveledOnce(sound, layer, gain / 2 ** halvings(layer.repeat, n), span)
 }
 
 /** What a kind made, as the layer asks for it: how wide, between which frequencies, and with no step at its ends. */

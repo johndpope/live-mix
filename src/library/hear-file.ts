@@ -5,6 +5,7 @@
 import { type PlanarAudio } from '../core/render/encode'
 import {
   decodeSound,
+  MOST_OF_A_SOUND,
   type OpenFile,
   type PackedSound,
   readSoundHeader,
@@ -17,13 +18,6 @@ import { soundId } from './entry'
 import { hearSound } from './hear'
 import { treated } from './instruments/treated'
 import { type DecodedSound, type HeardSound, type SoundHeader, type SoundStretch } from './types'
-
-/**
- * The most samples of one file in memory, those of every channel counted: half
- * a gigabyte of them. Several threads hear at once, and a small file of
- * silence can hold hours of it.
- */
-const MOST_SAMPLES = 2 ** 27
 
 export interface SoundFile {
   readonly bytes: Uint8Array
@@ -96,7 +90,7 @@ function decoded({ bytes, maxSeconds, stretch, samples, packed }: SoundFile): De
   }
   const { channels, sampleRate } = readSoundHeader(bytes)
   const given = decodeSound(bytes, {
-    maxSeconds: Math.min(maxSeconds, MOST_SAMPLES / channels / sampleRate),
+    maxSeconds: Math.min(maxSeconds, MOST_OF_A_SOUND / channels / sampleRate),
   })
   const whole = packed ? asPacked(given, packed) : given
   if (!stretch) return whole

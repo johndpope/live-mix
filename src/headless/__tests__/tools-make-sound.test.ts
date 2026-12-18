@@ -475,7 +475,7 @@ describe('a recipe of the bank', () => {
 // --- Variations -----------------------------------------------------------------------------------
 
 describe('the variations of a sound', () => {
-  it('are made side by side, as many at once as there are workers, and kept in their order', async () => {
+  it('are made side by side once there is a first, as many at once as there are workers, and kept in their order', async () => {
     let atOnce = 0
     let most = 0
     let third = (): void => undefined
@@ -485,7 +485,7 @@ describe('the variations of a sound', () => {
     const workers = within(3, async ({ variation }, job) => {
       atOnce += 1
       most = Math.max(most, atOnce)
-      if (variation === 0) await thirdIsMade
+      if (variation === 1) await thirdIsMade
       const made = await job()
       if (variation === 2) third()
       atOnce -= 1
@@ -650,10 +650,30 @@ describe('a layer that plays a recording', () => {
     const tap = { kind: 'recorded', sound: 'tap@1' }
     await done({ sound: { title: 'Taps', variations: 3, layers: { tap } } })
     const its = await recipeOf('taps@1')
-    for (const [variation, audio] of (await host.works.audio('taps@1')).entries()) {
+    const made = await host.works.audio('taps@1')
+    for (const [variation, audio] of made.entries()) {
       const sounds = (): PlanarAudio => takes[variation % 2]
-      expect(audio).toEqual(await renderSound(its, { variation, sounds }))
+      // Each is as loud as the first, which plays a take of its own.
+      expect(audio).toEqual(await renderSound(its, { variation, sounds, first: made[0] }))
     }
+  })
+
+  it('is told where it is over before the loop it is to go round in, and what loop has no gap', async () => {
+    // One turns on where its start goes on from its end, and one is cut in the middle of a turn.
+    const round = filed('Field/Round.wav', alone(tone(2, 220)))
+    const cut = filed('Field/Cut.wav', alone(tone(2, 220.3)))
+    host = { ...host, library: libraryOf({ '/music': [round, cut] }) }
+    const looped = (sound: string, seconds: number): Promise<string> =>
+      done({
+        sound: { title: 'Hum', loop: true, seconds, layers: { hum: { kind: 'recorded', sound } } },
+      })
+    const over = 'layers.hum.sound: is over after'
+    expect(await looped('Cut', 2)).toContain(
+      `- ${over} 2 s in a loop of 2 s, so it is heard once in each round, with a gap before the next. A loop of 1.75 s has none\n`,
+    )
+    expect(await looped('Cut', 1.75)).not.toContain(over)
+    expect(await looped('Round', 2)).not.toContain(over)
+    expect(await looped('Round', 3)).toContain(`- ${over} 2 s in a loop of 3 s`)
   })
 
   it('leaves out the takes that are over where it begins in them, and says so', async () => {
@@ -672,9 +692,10 @@ describe('a layer that plays a recording', () => {
     expect(text).not.toContain('layers.late.start')
     const its = await recipeOf('taps@1')
     expect(its.layers.end).toEqual(layers.end)
-    for (const [variation, audio] of (await host.works.audio('taps@1')).entries()) {
+    const made = await host.works.audio('taps@1')
+    for (const [variation, audio] of made.entries()) {
       const sounds = (): PlanarAudio => takes[[1, 4][variation % 2]]
-      expect(audio).toEqual(await renderSound(its, { variation, sounds }))
+      expect(audio).toEqual(await renderSound(its, { variation, sounds, first: made[0] }))
     }
     // No take is longer than 0.4 s. A layer that begins sooner in the same sound is none the worse for it.
     const wrong = { ...layers, end: { ...layers.end, start: 0.4 } }
@@ -887,17 +908,18 @@ describe('a call of make_sound', () => {
 
   it('ends the others where one of them fails, and says why', async () => {
     const signals: (AbortSignal | undefined)[] = []
-    const workers = within(2, (_, job, signal) => {
-      signals.push(signal)
-      return signals.length === 1
-        ? Promise.reject(new Error('the thread ran out of memory'))
-        : job()
+    const workers = within(3, async ({ variation }, job, signal) => {
+      // What is called off before it begins is not begun, as in a pool.
+      signal?.throwIfAborted()
+      if (variation !== undefined) signals.push(signal)
+      if (variation === 1) throw new Error('the thread ran out of memory')
+      return job()
     })
     host = hostOf({ workers })
     const text = await refusal({ sound: { ...KNOCK, variations: 12 } })
     expect(text).toBe('make_sound failed: the thread ran out of memory')
-    // The one beside it, which was begun already, is ended, and no other one is begun.
-    expect(signals.map((signal) => signal?.aborted)).toEqual([true, true])
+    // The first is made by then. The one beside it, which was begun already, is ended, and no other one is begun.
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, true, true])
   })
 
   it('gives a program the report and the name', async () => {

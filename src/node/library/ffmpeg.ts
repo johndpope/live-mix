@@ -13,7 +13,7 @@ import { open, rm } from 'node:fs/promises'
 import { delimiter, join, resolve } from 'node:path'
 
 import { flacStart } from '../../library/decode/flac'
-import { readSoundHeader } from '../../library/decode/index'
+import { MOST_OF_A_SOUND, readSoundHeader } from '../../library/decode/index'
 import { codeOf } from './lock'
 import { type Ended, itsWords, run } from './program'
 
@@ -59,9 +59,12 @@ export interface Decoder {
  * can hold silence on a hundred.
  */
 const MOST_BYTES_A_SEC = 2 * 192_000 * 4
+/** All that a library takes of one sound, with room for a header. */
+const MOST_BYTES = 4 * MOST_OF_A_SOUND + 2 ** 16
 
 /** The most that a decoder may write for a sound. A second more than is taken shows that one goes on. */
-export const mostBytesFor = (maxSeconds: number): number => (maxSeconds + 1) * MOST_BYTES_A_SEC
+export const mostBytesFor = (maxSeconds: number): number =>
+  Math.min((maxSeconds + 1) * MOST_BYTES_A_SEC, MOST_BYTES)
 
 // --- Finding it ---------------------------------------------------------------------------------
 

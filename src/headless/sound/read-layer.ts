@@ -5,7 +5,7 @@
 import { readEffect } from '../devices'
 import { type FieldReader, inside, type NumberRule } from '../fields'
 import { listed } from '../names'
-import { amount, shown } from '../say'
+import { amount, counted, shown } from '../say'
 import { RENDERED_DEVICES } from './devices'
 import { readAmount, readHandle } from './handles'
 import { KINDS } from './kinds'
@@ -120,7 +120,9 @@ export function readLayer(
     const read = readHandle(handle, what, map[handle], inside(path, handle), reader)
     if (read !== undefined) layer[handle] = read
   }
-  if (kind?.check) layer = { ...layer, ...kind.check(layer, path, reader) }
+  if (kind?.check) {
+    layer = { ...layer, ...kind.check(layer, path, reader, heardFor(layer, around)) }
+  }
   if (kind && layer.fade !== undefined && goesRound(kind, layer, around)) {
     delete layer.fade
     reader.mended(
@@ -132,26 +134,53 @@ export function readLayer(
   return layer as unknown as SoundLayer
 }
 
-/** Says so where a layer that is to come until the sound ends has come as often as one may before that. */
+/** How many seconds of a layer are heard at most: as many as it says, and none after the sound it is in is over. */
+function heardFor(
+  { at = 0, seconds = LONGEST }: Pick<LayerFields, 'at' | 'seconds'>,
+  around: AroundLayer,
+): number {
+  // In a loop what passes the end comes round.
+  return around.loop ? seconds : Math.min(seconds, (around.seconds ?? LONGEST) - at)
+}
+
+/**
+ * Says so where a layer does not come as often as it is to: the sound is over
+ * before the last of so many times, or it goes on after a layer that is to
+ * come until the end has come as often as one may.
+ */
 function reachesEnd(
   { at = 0, repeat }: Pick<LayerFields, 'at' | 'repeat'>,
   path: string,
   reader: FieldReader,
   { seconds, loop }: AroundLayer,
 ): void {
-  if (!repeat || repeat.times !== undefined || seconds === undefined) return
-  const { every, quicken = 1 } = repeat
+  if (!repeat) return
+  const { times, every, quicken = 1 } = repeat
+  const over = seconds ?? LONGEST
+  const until = loop ? over : over - at
+  const most = times ?? MOST_TIMES
   let wait = typeof every === 'number' ? every : (every[0] + every[1]) / 2
   let comes = 0
-  for (let n = 0; n < MOST_TIMES; n += 1) {
+  let heard = 1
+  for (let n = 1; n <= most; n += 1) {
     comes += Math.max(SHORTEST_WAIT, wait)
     wait *= quicken
+    // Ten waits of a tenth come to a hair less than one, as a computer adds them up.
+    if (n < most && comes < until - SHORTEST_WAIT) heard += 1
   }
-  if (comes >= (loop ? seconds : seconds - at)) return
-  reader.mended(
-    inside(path, 'repeat'),
-    `comes ${MOST_TIMES} times at most, so it is over after about ${(at + comes).toFixed(0)} s, and the sound goes on for ${amount(seconds)} s`,
-  )
+  if (times === undefined && comes < until) {
+    reader.mended(
+      inside(path, 'repeat'),
+      `comes ${MOST_TIMES} times at most, so it is over after about ${(at + comes).toFixed(0)} s, and the sound goes on for ${amount(over)} s`,
+    )
+  }
+  if (times !== undefined && heard < times) {
+    const longest = seconds === undefined ? ', the longest one can be' : ''
+    reader.mended(
+      inside(path, 'repeat'),
+      `comes about ${counted(heard, 'time')} and not ${times}, as the ${loop ? 'loop' : 'sound'} is over after ${amount(over)} s${longest}`,
+    )
+  }
 }
 
 /** Whether a layer is as long as the loop it is in, so that its end is its start: it goes on, comes once, and nothing cuts it short. */

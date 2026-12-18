@@ -8,6 +8,18 @@ import { amount as share, defineKind, moving, text } from './kind'
 
 /** The longest a sound is read for, in seconds, where its layer does not say. */
 const LONG = 60
+/** Seconds at each end of a recording that are looked at, to tell whether it goes on from the one to the other. */
+const BESIDE = 0.02
+
+/** Whether the end of a sound is its start, as that of a loop is: it turns no sharper there than beside it. */
+export function meets(x: Float32Array, rate: number): boolean {
+  const at = (i: number): number => x[(i + x.length) % x.length]
+  const turn = (i: number): number => Math.abs(at(i - 1) - 2 * at(i) + at(i + 1))
+  const near = Math.min(BESIDE * rate, x.length / 2)
+  let most = 0
+  for (let i = 1; i < near; i += 1) most = Math.max(most, turn(i), turn(-1 - i))
+  return Math.max(turn(0), turn(-1)) <= 2 * most
+}
 
 export const recorded = defineKind({
   about: "A sound of the person's library, or a file.",
@@ -39,13 +51,24 @@ export const recorded = defineKind({
         `live-mix: a layer begins ${amount(take.start)} s into the sound ${quoted(take.sound)}, which is ${amount(left.length / found.sampleRate)} s long`,
       )
     }
-    const speed = (share: number): number =>
-      (2 ** (take.pitch(share) / 12) * shift * found.sampleRate) / rate
-    let mean = 0
-    for (let i = 0; i < 64; i += 1) mean += speed((i + 0.5) / 64) / 64
+    const speedAt =
+      (up: number) =>
+      (share: number): number =>
+        (2 ** (take.pitch(share) / 12) * up * found.sampleRate) / rate
+    /** How many frames there are of it, where it is moved up so many times beside its pitch. */
+    const lasts = (up: number): number => {
+      const speed = speedAt(up)
+      let mean = 0
+      for (let i = 0; i < 64; i += 1) mean += speed((i + 0.5) / 64) / 64
+      return Math.ceil((left.length - from) / mean)
+    }
+    // A variation that is higher is over sooner. One that would leave a hole in the loop is as much lower instead.
+    const isOver = round && shift > 1 && lasts(shift) <= frames && lasts(1) >= frames
+    const up = isOver ? 1 / shift : shift
+    const speed = speedAt(up)
     // In a loop a little more than one round is read, to be folded over its start.
     const most = frames + (round ? Math.round(0.25 * rate) : 0)
-    const all = Math.max(1, Math.min(most, Math.ceil((left.length - from) / mean)))
+    const all = Math.max(1, Math.min(most, lasts(up)))
     const over = round ? frames : all
 
     const read = async (x: Float32Array): Promise<Float32Array> => {
@@ -55,7 +78,9 @@ export const recorded = defineKind({
     }
     const made: Channels = right ? [await read(left), await read(right)] : [await read(left)]
     if (!round) return made
-    if (all > frames) return foldRound(made, frames, span)
+    // One that is a round long and goes on from its end to its start has nothing to fold, and needs no fold.
+    const isRound = all === frames && made.every((x) => meets(x, rate))
+    if (all > frames || isRound) return foldRound(made, frames, span)
     // Too short to go round: it is heard once in each round, and its ends are its own.
     const alone = (x: Float32Array): Float32Array => {
       const y = new Float32Array(frames)

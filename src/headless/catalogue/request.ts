@@ -6,6 +6,7 @@
 import { changeIn } from './changes'
 import { mended } from './complaints'
 import { type Listing } from './listing'
+import { negated } from './refused'
 import {
   headOf,
   isChange,
@@ -86,8 +87,8 @@ const WEIGHT = {
 /** What a film calls a sound that is no music. */
 const SOUND_EFFECT = /\b(?:sound (?:effects?|fx)|sfx|foley)\b/i
 
-/** Where one breath of a sentence ends and the next begins. */
-const BREATH = /[,.;:!?()[\]\n]+|\s[-–—]+\s/
+/** Where one part of a text ends and the next begins. A comma parts one breath from the next in it. */
+const PART = /[.;:!?()[\]\n]+|\s[-–—]+\s/
 
 /** Reads a request against a list, which says which words there are. */
 export function readRequest(text: string, listing: Listing, kind?: CatalogueKind): Request {
@@ -97,7 +98,8 @@ export function readRequest(text: string, listing: Listing, kind?: CatalogueKind
   }
   const heard = SOUND_EFFECT.test(text)
   const isOpen = kind === undefined && !heard
-  const said = text.split(BREATH).map((breath) => tokensOf(plainWords(breath).map(spelt)))
+  const read = (breath: string) => tokensOf(plainWords(breath).map(spelt))
+  const said = text.split(PART).flatMap((part) => negated(part.split(',').map(read)))
   const told = mended(said, kind === 'effect')
   // A sound or a recipe mends none, so where one is asked for the words are only words.
   const isMended = isOpen || kind === 'effect'

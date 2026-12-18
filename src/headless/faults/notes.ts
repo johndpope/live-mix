@@ -70,7 +70,7 @@ const besides = (these: readonly BeatNote[], those: readonly BeatNote[]): BeatNo
 /** Whether a note is one of the chord it stands over. */
 function inChord({ chords }: WrittenSection, { beat }: BeatNote, note: number): boolean {
   const chord = chords.find(
-    (each) => beat >= each.beat - NEAR && beat < each.beat + each.beats,
+    (each) => beat >= each.beat - NEAR && beat < each.beat + each.beats - NEAR,
   )?.chord
   return (
     chord != null &&
@@ -98,12 +98,14 @@ function bent(
   beats: number,
   range: readonly [number, number],
 ): { text: string; from: number; to: number } | undefined {
+  // Where there is no key every note belongs, and none would be wrong.
+  if (section.key === undefined) return undefined
   const from = readPitch(name)
   const [over, under = '1'] = length.split('/')
   const lasts = Number(over) / Number(under)
   if (from === undefined || !(lasts >= beats - NEAR)) return undefined
   const before = readNotes(text, section.shape).value
-  const flats = section.key ? usesFlats(section.key) : false
+  const flats = usesFlats(section.key)
   for (const to of [from + 1, from - 1]) {
     if (to < range[0] || to > range[1]) continue
     // Written so closely that a bar of such notes comes to its beats: a third of one is no decimal.

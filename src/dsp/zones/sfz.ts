@@ -21,6 +21,7 @@ import {
   mostCommon,
   parseKey,
   rangeDbOf,
+  repeated,
   Tally,
   type ParsedInstrument,
   type StruckZone,
@@ -77,6 +78,8 @@ const NAMES = /\$[A-Za-z0-9_]{1,64}/g
 
 /** How deep files may include each other, and names stand for text with other names in it. */
 const MAX_DEPTH = 16
+/** No system takes a longer path, and nothing else that a section hands down to its regions is as long. */
+const MAX_PATH = 4096
 /** With names in names, a short file can ask for more text than there is room for. */
 const MAX_DEFINES = 1000
 const MAX_LINE = 10_000
@@ -173,7 +176,12 @@ function scanLine(written: string, defines: ReadonlyMap<string, string>, out: Sc
     const from = (token.index ?? 0) + token[0].length
     const to = tokens[index + 1]?.index ?? line.length
     const name = token[2].toLowerCase()
-    out.events.push({ name: ALIASES.get(name) ?? name, value: line.slice(from, to).trim() })
+    // One sign more than a path can have, so that one which is longer is still told.
+    const value = line
+      .slice(from, to)
+      .trim()
+      .slice(0, MAX_PATH + 1)
+    out.events.push({ name: ALIASES.get(name) ?? name, value })
   })
 }
 
@@ -187,7 +195,7 @@ function scan(
   const cleaned = stripBlocks(text.replace(/^\uFEFF/, ''))
   for (const raw of cleaned.split(/\r\n|\r|\n/)) {
     const written = stripComment(raw).trim()
-    const define = /^#define\s+(\$[A-Za-z0-9_]{1,64})\s+(.*)$/.exec(written)
+    const define = /^#define\s+(\$[A-Za-z0-9_]{1,64})\s+(.*)$/s.exec(written)
     if (define) {
       if (defines.size < MAX_DEFINES || defines.has(define[1])) {
         defines.set(define[1], define[2].trim())
@@ -333,7 +341,8 @@ function loopOf(
   const mode = words.get('loop_mode')
   const asked = mode === 'loop_continuous' || mode === 'loop_sustain'
   if (!asked && mode !== undefined) {
-    if (mode !== 'no_loop' && mode !== 'one_shot') said.push(`loop_mode=${mode} is not a loop mode`)
+    if (mode !== 'no_loop' && mode !== 'one_shot')
+      said.push(`loop_mode=${repeated(mode)} is not a loop mode`)
     return undefined
   }
   const [from, to] = [numbers.get('loop_start'), numbers.get('loop_end')]
@@ -508,6 +517,9 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
   let current: Section | undefined
   let inControl = false
   let sampleless = 0
+  let tooLong = 0
+  /** Each path once: the regions of a group share one text for it, however long it is. */
+  const paths = new Map<string, string>()
   let regions = 0
   let inherited = 0
 
@@ -532,19 +544,20 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
     const atVelocities = () =>
       within(region, 'velocities', number('lovel', 0), number('hivel', 127))
     const offKeys = Math.min(number('lokey', shift), number('hikey', shift)) < shift
-    if (ending.group !== undefined && !offKeys && (sample.startsWith('*') || end === -1)) {
+    const isMade = sample.startsWith('*')
+    if (ending.group !== undefined && !offKeys && (isMade || end === -1)) {
       const [[loKey, hiKey], [loVel, hiVel]] = [onKeys(), atVelocities()]
       if (playsAtRest(region, { regions: new Map(), articulations: new Map() })) {
         unheard.push({
-          ...{ by: end === -1 && !sample.startsWith('*') ? 'end=-1' : `sample=${sample}`, ending },
+          ...{ by: isMade ? `sample=${repeated(sample)}` : 'end=-1', ending },
           ...{ switches: region.switches, fades: region.fades },
           zone: { sample, rootKey: loKey, loKey, hiKey, loVel, hiVel },
         })
         return
       }
     }
-    if (sample.startsWith('*')) {
-      unsupported.add(`sample=${sample}`)
+    if (isMade) {
+      unsupported.add(`sample=${repeated(sample)}`)
       return
     }
     const { gain, pan } = atItsLevel(region, rest, {
@@ -561,8 +574,15 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
     const [position, length] = placeOf(region, number('seq_position', 1), places)
     if (!playsAtRest(region, left)) return
 
+    const folder = control.get('default_path') ?? ''
+    if (folder.length + sample.length > MAX_PATH) {
+      tooLong += 1
+      return
+    }
+    const path = `${folder}${sample}`.replace(/\\/g, '/')
+    if (!paths.has(path)) paths.set(path, path)
     const zone: Zone = {
-      sample: `${control.get('default_path') ?? ''}${sample}`.replace(/\\/g, '/'),
+      sample: paths.get(path) ?? path,
       rootKey: number('pitch_keycenter', 60),
       loKey,
       hiKey,
@@ -687,6 +707,11 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
   for (const { said } of kept) warnings.push(...said)
   const why = whatIsLeftOut(left, rest, zones.length)
   warnings.push(...why)
+  if (tooLong > 0) {
+    warnings.push(
+      `${tooLong} region(s) were left out: the path of their sample is longer than ${MAX_PATH} signs, and no system takes one.`,
+    )
+  }
   if (sampleless > 0) warnings.push(`${sampleless} region(s) without a sample were left out`)
   if (zones.length === 0 && why.length === 0) warnings.push('no playable region was found')
 

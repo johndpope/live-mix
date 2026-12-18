@@ -89,6 +89,27 @@ describe('the tempo of a loop', () => {
   })
 })
 
+describe('a loop with one side turned over', () => {
+  it('has the hits, the tempo and the beats that either of its sides has', () => {
+    const side = loop(105, 8, backbeat(8))
+    const other = side.map((value) => -value)
+    const alone = hearSound([side], RATE)
+    expect(alone.tempo?.value.beats).toBe(8)
+    for (const audio of [
+      [side, other],
+      [side, other, side, other],
+    ]) {
+      const { onsetsSec, tempo, loop, family } = hearSound(audio, RATE)
+      expect({ onsetsSec, tempo, loop, family }).toEqual({
+        onsetsSec: alone.onsetsSec,
+        tempo: alone.tempo,
+        loop: alone.loop,
+        family: alone.family,
+      })
+    }
+  })
+})
+
 describe('the tempo of a recording that does not go round', () => {
   it('is heard to 2 percent, with no count of beats', () => {
     // It starts and stops where it happens to.

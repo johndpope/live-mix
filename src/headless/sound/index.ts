@@ -22,7 +22,6 @@ export {
   KIND_NAMES,
   type KindName,
   type LayerFields,
-  type PitchAmount,
   type Repeat,
   SOUND_EFFECT_FAMILIES,
   type SoundEffectDevice,

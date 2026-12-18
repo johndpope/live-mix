@@ -19,7 +19,7 @@ import {
   namedFolders,
   type ToolLibrary,
 } from './library'
-import { type HowFar } from './making'
+import { type HowFar, type Making } from './making'
 import { rejectedIn } from './rejected'
 import {
   farSaid,
@@ -42,6 +42,7 @@ interface Asked {
   readonly library?: boolean
   readonly page?: string
   readonly credit?: string
+  readonly stop?: boolean
 }
 
 /** How much of the way it is when all has come. The rest is the reading. */
@@ -149,6 +150,17 @@ async function bring(
   }
 }
 
+/** What one is called while it is on its way. */
+const whileFetched = (name: string): string => `fetching ${name}`
+
+/** Ends what is on its way under a name, from whatever link. */
+const stopped = (name: string, making: Making): ToolAnswer =>
+  making.stop(whileFetched(name))
+    ? {
+        text: `The fetching of ${quoted(name)} was ended, and nothing of it is kept unless all of it had come.`,
+      }
+    : refused(`Nothing is being fetched under the name ${quoted(name)}.`)
+
 async function fetchIt(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolAnswer> {
   const { library, fetchSounds: fetching, making } = host
   if (!library) return refused("There is no library of a person's own sounds here to fetch into.")
@@ -169,12 +181,14 @@ async function fetchIt(asked: Asked, host: ToolHost, run: ToolRun): Promise<Tool
     )
   }
 
+  if (asked.stop) return stopped(name, making)
+
   await library.refresh()
   const hidden = hiding(order)
   try {
     const outcome = await making.order(
       {
-        name: `fetching ${name}`,
+        name: whileFetched(name),
         content: JSON.stringify(canonicalJson({ ...order })),
         make: (its) => bring(order, hidden, { library, fetching }, its),
       },
@@ -307,7 +321,7 @@ const notYet = (
 ): ToolAnswer => ({
   text: [
     `${quoted(name)} is not in the library yet: ${farSaid(said, library)}`,
-    'It goes on by itself. To hear what came of it, call fetch_sounds again with exactly what you sent, also when the link does not work any more: that waits for the rest and fetches nothing twice.',
+    'It goes on by itself. To hear what came of it, call fetch_sounds again with exactly what you sent, also when the link does not work any more: that waits for the rest and fetches nothing twice. The same with "stop": true ends it.',
   ].join('\n'),
   data: { fetching: name, done },
 })
@@ -379,7 +393,11 @@ export const fetchSounds: HeadlessTool = {
       credit: {
         type: 'string',
         description:
-          'What its makers want said wherever it is heard, word for word as they ask it. The report of whatever is made with it repeats that.',
+          'What its makers want said wherever it is heard, word for word as they ask it, in 500 letters at most. The report of whatever is made with it repeats that.',
+      },
+      stop: {
+        type: 'boolean',
+        description: 'Ends the fetching of the one with this "name". Send the rest as you sent it.',
       },
     },
     required: ['link', 'name'],

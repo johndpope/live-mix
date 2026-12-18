@@ -2,7 +2,7 @@
 // long as it is wanted, as rain does. Most do not.
 
 import { type LoopFacts } from './fit'
-import { isTold } from './judge-claims'
+import { CLEARLY, isHardly, isTold } from './judge-claims'
 import { type LibrarySound, SOUND_FAMILIES, type SoundFamily } from './types'
 
 /** A recording of a place that is shorter than this is one sound that was heard there, in seconds. */
@@ -58,6 +58,13 @@ export const isHeld = (sound: LibrarySound): boolean =>
   !isPlace(sound) &&
   !(sound.loop.value && (hasBeat(sound) || hasHits(sound)))
 
+/** The key to move a loop by: one that was only heard is, where it is told without a doubt. */
+function keyOf(sound: LibrarySound): LoopFacts['key'] {
+  const { family, key } = sound
+  if (isDrum(sound) && !isHardly(family)) return null
+  return key && (key.from !== 'sound' || key.sure >= CLEARLY) ? key.value : undefined
+}
+
 /** What there is to know of a loop before it is fitted to a piece, `bed` for one that has no beat, and undefined for what is played once. */
 export function loopOf(sound: LibrarySound): LoopFacts | 'bed' | undefined {
   if (isPlace(sound)) return 'bed'
@@ -67,6 +74,6 @@ export function loopOf(sound: LibrarySound): LoopFacts | 'bed' | undefined {
   return {
     ...{ seconds: sound.heard.seconds, hits: isStruck(sound) },
     ...{ tempo: sound.tempo?.value, beats: sound.beats?.value },
-    key: isDrum(sound) ? null : sound.key?.value,
+    key: keyOf(sound),
   }
 }

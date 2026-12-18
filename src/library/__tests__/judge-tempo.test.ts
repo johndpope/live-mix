@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type FileFacts, type HeardSound } from '../types'
+import { type Correction, type FileFacts, type HeardSound } from '../types'
 import { wholeBeats } from '../whole-beats'
 import { madeSound } from './made-sounds'
 
@@ -529,6 +529,26 @@ describe('a tempo that a person gives', () => {
     expect(tempo(1.5)).toEqual(told)
     // Eight in five seconds would be at 96.
     expect(tempo(5, 8)).toEqual(told)
+  })
+
+  it('makes the beats, where a model counted others at another tempo', () => {
+    const beats = (model: Partial<Correction>, tempo: number | null, seconds = 4) =>
+      madeSound('xy.wav', {
+        ...{ seconds, heard: round },
+        corrections: [
+          { by: 'model', ...model },
+          { by: 'person', tempo },
+        ],
+      }).beats
+    expect(beats({ beats: 8 }, 90)).toEqual({ value: 6, from: 'person', sure: 1 })
+    expect(beats({ tempo: 120, beats: 8 }, 150)).toEqual({ value: 10, from: 'person', sure: 1 })
+    // At 100 it holds no whole number of them, and what has no tempo has no beats.
+    expect(beats({ beats: 8 }, 100)).toBeNull()
+    expect(beats({ beats: 8 }, null)).toBeNull()
+    // Who says the same tempo, or about the same, leaves the count as it is, also where a tail rings on.
+    expect(beats({ beats: 8 }, 120)).toMatchObject({ value: 8, from: 'model' })
+    expect(beats({ beats: 8 }, 118)).toMatchObject({ value: 8, from: 'model' })
+    expect(beats({ tempo: 120, beats: 8 }, 120, 5)).toMatchObject({ value: 8, from: 'model' })
   })
 })
 

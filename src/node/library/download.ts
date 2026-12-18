@@ -116,6 +116,12 @@ export interface DownloadOptions {
 
 const MOST_SENT_ON = 5
 const SILENCE_SEC = 30
+/**
+ * The least that has to come in so long. A server that sends a byte now and then
+ * is never silent, and at a pace under this the most that is taken needs days.
+ */
+const LEAST_BYTES = 60_000
+const PACE_SEC = 60
 
 /** The host of an address, with an IPv6 address as it is and not in brackets. */
 const hostOf = (url: URL) => url.hostname.replace(/^\[|\]$/g, '')
@@ -294,12 +300,21 @@ export async function download(
         const all = Number(headers['content-length']) || 0
         if (all > maxBytes) throw new Error(tooLarge)
         let bytes = 0
+        let since = { ms: performance.now(), bytes }
         for await (const chunk of received(answer, host, stop)) {
           timer.refresh()
           bytes += chunk.length
           if (bytes > maxBytes) throw new Error(tooLarge)
           await to.writeFile(chunk)
           onBytes?.(bytes, all)
+          const now = { ms: performance.now(), bytes }
+          if (now.ms - since.ms < PACE_SEC * 1000 || bytes === all) continue
+          if (now.bytes - since.bytes < LEAST_BYTES) {
+            throw new Error(
+              `${host} sends less than ${inWords(LEAST_BYTES)} in ${PACE_SEC} seconds, which is too slow to be waited for. Try it again later.`,
+            )
+          }
+          since = now
         }
         return { bytes, host }
       } finally {

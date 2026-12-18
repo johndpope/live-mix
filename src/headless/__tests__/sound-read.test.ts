@@ -231,6 +231,69 @@ describe('what would not be heard', () => {
       expect(said(layer({ repeat, ...(at && { at }) }, { seconds })).issues).toEqual([])
     },
   )
+
+  it.each([
+    // They begin after 0, 1 and 2 seconds, and the fourth would after 3.
+    { repeat: { every: 1, times: 5 }, seconds: 3, come: 3 },
+    { repeat: { every: 1, times: 5 }, seconds: 3, loop: true, come: 3 },
+    { repeat: { every: 1, times: 5 }, seconds: 3, at: 1.5, come: 2 },
+    { repeat: { every: [0.5, 1.5], times: 5 }, seconds: 3, come: 3 },
+    // Ten waits of a tenth come to a hair less than one, as a computer adds them up.
+    { repeat: { every: 0.1, times: 11 }, seconds: 1, come: 10 },
+    // One that says no length is over after a minute.
+    { repeat: { every: 20, times: 5 }, come: 3, over: 60 },
+  ])(
+    'is what $repeat would come after the sound is over',
+    ({ repeat, come, at, over, ...more }) => {
+      const { recipe, at: told, issues } = said(layer({ repeat, ...(at && { at }) }, more))
+      expect(recipe?.layers.one.repeat).toEqual(repeat)
+      expect(issues).toHaveLength(1)
+      const [issue] = told('layers.one.repeat')
+      expect(issue.kind).toBe('mended')
+      expect(issue.message).toContain(`${come} times and not ${repeat.times},`)
+      expect(issue.message).toContain(`over after ${over ?? more.seconds} s`)
+    },
+  )
+
+  const line = { kind: 'played', sound: 'mallets', notes: 'C4:1 E4:1 G4:1' }
+  it.each([
+    { its: {}, whole: { seconds: 1 }, heard: 1, after: 1 },
+    { its: { at: 0.5 }, whole: { seconds: 2 }, heard: 2, after: 1.5 },
+    { its: { seconds: 0.5 }, whole: {}, heard: 1, after: 0.5 },
+    { its: { seconds: 2 }, whole: { seconds: 10, loop: true }, heard: 2, after: 2 },
+    { its: { notes: 'C4:40 E4:30 G4:1' }, whole: {}, heard: 2, after: 60 },
+  ])('is a note that begins after its layer is over: $its in $whole', (one) => {
+    const { its, whole, heard, after } = one
+    const {
+      recipe,
+      at: told,
+      issues,
+    } = said({ ...whole, title: 'x', layers: { one: { ...line, ...its } } })
+    expect(recipe).not.toBeNull()
+    expect(issues).toHaveLength(1)
+    const [issue] = told('layers.one.notes')
+    expect(issue.kind).toBe('mended')
+    expect(issue.message).toContain(`${3 - heard} of its 3 notes`)
+    expect(issue.message).toContain(`over after ${after} s`)
+  })
+
+  it('is all of a line that rests for longer than its layer lasts', () => {
+    const one = { ...line, notes: 'r:2 C4:1' }
+    const { recipe, issues } = said({ title: 'x', seconds: 1, layers: { one } })
+    expect(recipe).not.toBeNull()
+    expect(issues.map(({ kind, message }) => `${kind}: ${message}`)).toEqual([
+      'mended: none of its notes is heard, as the layer is over after 1 s',
+    ])
+  })
+
+  it.each([
+    { its: {}, whole: { seconds: 2.5 } },
+    { its: { seconds: 2.5 }, whole: {} },
+    // What is played past the end of a loop comes round with it.
+    { its: {}, whole: { seconds: 1, loop: true } },
+  ])('is no note that begins before that: $its in $whole', ({ its, whole }) => {
+    expect(said({ ...whole, title: 'x', layers: { one: { ...line, ...its } } }).issues).toEqual([])
+  })
 })
 
 describe('the notes of a layer', () => {

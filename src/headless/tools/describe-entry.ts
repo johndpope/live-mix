@@ -302,12 +302,12 @@ function instrumentTold(library: ToolLibrary, instrument: LibraryInstrument): st
 function madeSaid({ made, zones }: LibraryInstrument): string {
   const recordings = new Set(zones.map(({ sound }) => sound)).size
   const layers = Math.max(
-    ...zones.map(({ lowNote: key }) => {
+    ...[...new Set(zones.map(({ lowNote }) => lowNote))].map((key) => {
       const onKey = zones.filter(({ lowNote, highNote }) => lowNote <= key && key <= highNote)
       return new Set(onKey.map(({ lowVelocity = 0 }) => lowVelocity)).size
     }),
   )
-  const takes = Math.max(...zones.map(({ turn }) => turn?.of ?? 1))
+  const takes = zones.reduce((most, { turn }) => Math.max(most, turn?.of ?? 1), 1)
   return [
     `made of: ${counted(recordings, 'recording')}, put together ${made === 'names' ? 'by the notes in their names' : `by its .${made} file`}`,
     ...(layers > 1 ? [`${layers} layers from soft to loud`] : []),
@@ -317,7 +317,7 @@ function madeSaid({ made, zones }: LibraryInstrument): string {
 
 // --- Where it lies -----------------------------------------------------------------------------------
 
-/** The whole path of each file it is in. */
+/** The whole path of each file it is in, once: a folder can be in the library, and one over it too. */
 function liesIn(library: ToolLibrary, entry: LibraryEntry): string[] {
   const folders = rootsOf(library)
   const places = placesOf(library, entry).map(({ folder, path, stretch, away }) => {
@@ -326,5 +326,6 @@ function liesIn(library: ToolLibrary, entry: LibraryEntry): string[] {
     const part = stretch ? ', as a part of it' : ''
     return `${JSON.stringify(whole)}${part}${away ? ', where it is not now' : ''}`
   })
-  return places.length === 0 ? [] : [`lies in: ${listedShort(places, PLACES)}`]
+  const each = [...new Set(places)]
+  return each.length === 0 ? [] : [`lies in: ${listedShort(each, PLACES)}`]
 }

@@ -17,6 +17,7 @@ import {
   type Zone,
   type ZoneLoop,
 } from '../dsp/zones/zone-map'
+import { textOf } from './decode/facts'
 import { parseExs } from './formats/exs'
 import { familyOf, isCalledSkin, perhapsAlso } from './formats/family'
 import { atHeardNotes } from './formats/heard-notes'
@@ -48,7 +49,7 @@ import { cleaned, quoted } from './words'
  * that it is read again: to another instrument, or to a better reason why it is
  * none. So it does when a kind of sound file can be read that could not.
  */
-export const INSTRUMENT_VERSION = 5
+export const INSTRUMENT_VERSION = 6
 
 /** A sentence with eight names in it is no longer than this. */
 const LONGEST_SENTENCE = 600
@@ -185,8 +186,7 @@ async function parsed(
   ask: Ask,
   name: string,
 ): Promise<ParsedFile> {
-  const text = (): string =>
-    typeof content === 'string' ? content : new TextDecoder().decode(content)
+  const text = (): string => (typeof content === 'string' ? content : textOf(content))
   switch (kind) {
     case 'sfz':
       return readSfz(text(), host, ask)
@@ -226,16 +226,19 @@ function treatmentIn(path: string): Pick<SoundStretch, 'fade' | 'turned'> {
  * The sounds that an sfz file names by their ids and calls something: an id says
  * nothing to a person, so the name stands in a comment at the end of its line.
  */
-function calledBeside(zones: readonly Zone[], texts: Iterable<string>): Map<string, NamedSound> {
+function calledBeside(zones: readonly Zone[], texts: readonly string[]): Map<string, NamedSound> {
+  const byId = zones.flatMap(({ sample }) => {
+    const { id } = beside(sample)
+    return id ? [{ sample, id }] : []
+  })
   const names = new Map<string, string>()
-  for (const text of texts) {
-    for (const [, id, name] of text.matchAll(/(lib:[a-z2-7]{12})(?=\s)[^\r\n]*?\s\/\/\s*(\S.*)/g)) {
-      if (!names.has(id)) names.set(id, cleaned(name, 120))
-    }
+  for (const line of byId.length > 0 ? texts.flatMap((text) => text.split(/[\r\n]+/)) : []) {
+    const id = /lib:[a-z2-7]{12}(?=\s)/.exec(line)
+    const name = id && /\s\/\/\s*(\S.*)/.exec(line.slice(id.index))?.[1]
+    if (id && name && !names.has(id[0])) names.set(id[0], cleaned(name, 120))
   }
   return new Map(
-    zones.flatMap(({ sample }) => {
-      const { id = '' } = beside(sample)
+    byId.flatMap(({ sample, id }) => {
       const name = names.get(id)
       return name ? [[sample, { name, id }] as const] : []
     }),
@@ -284,7 +287,8 @@ async function readSfz(
     const all = [text, ...texts.values()].filter((each) => each !== undefined)
     const sounds = calledBeside(read.map.zones, all)
     if (loops.size > 0) return { ...read, sounds }
-    const asked = [...held].filter((sample) => isOneRecording(read.map.zones, sample))
+    const reaches = reachesOf(read.map.zones)
+    const asked = [...held].filter((sample) => isOneRecording(reaches.get(sample)))
     const heard = await Promise.all(
       asked.map((sample) => ask(sample, sounds.get(sample) ?? beside(sample))),
     )
@@ -302,10 +306,26 @@ async function readSfz(
  * from the same place. Where one ends before another begins it holds several,
  * and where it repeats is of no one of them.
  */
-function isOneRecording(zones: readonly Zone[], sample: string): boolean {
-  const played = zones.filter((zone) => zone.sample === sample).map((zone) => stretchOf(zone))
-  const lastStart = played.reduce((last, { from }) => Math.max(last, from), 0)
-  return played.length > 0 && played.every(({ to }) => to > lastStart)
+const isOneRecording = (its: Reach | undefined): boolean =>
+  its !== undefined && its.firstEnd > its.lastStart
+
+/** Where the last of the zones that play a file begins, and where the first of them ends. */
+interface Reach {
+  readonly lastStart: number
+  readonly firstEnd: number
+}
+
+function reachesOf(zones: readonly Zone[]): ReadonlyMap<string, Reach> {
+  const all = new Map<string, Reach>()
+  for (const zone of zones) {
+    const { from, to } = stretchOf(zone)
+    const { lastStart, firstEnd } = all.get(zone.sample) ?? { lastStart: 0, firstEnd: Infinity }
+    all.set(zone.sample, {
+      lastStart: Math.max(lastStart, from),
+      firstEnd: Math.min(firstEnd, to),
+    })
+  }
+  return all
 }
 
 // --- Which sounds it plays -----------------------------------------------------------------

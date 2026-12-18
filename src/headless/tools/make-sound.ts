@@ -25,6 +25,9 @@ import {
   type SoundRecipe,
 } from '../sound'
 import { RENDERED_DEVICES } from '../sound/devices'
+import { KINDS } from '../sound/kinds'
+import { meets } from '../sound/kinds/recorded'
+import { goesRound } from '../sound/read-layer'
 import { soundFinder } from './finder'
 import { type ToolHost } from './host'
 import { changeTo, type Craft, makeWith, type Product, type Read } from './make'
@@ -112,7 +115,7 @@ function lacks(document: JsonObject): string | undefined {
 export async function readSound(document: JsonObject, host: ToolHost): Promise<Read<Ready>> {
   const { value, document: recipe, issues } = readRecipe(document)
   // Nothing comes of one that has a mistake in it, and its recordings are looked for all the same.
-  const played = await withRecordings(layersIn(recipe ?? {}), host)
+  const played = await withRecordings(recipe ?? {}, host)
   const told = [...(await toldOfBeginning(document, issues, host)), ...played.issues]
   // It is kept with what was asked for, so that what was taken for it is told when it is made.
   if (value === null || stops(played.issues)) return { thing: null, document: recipe, issues: told }
@@ -170,13 +173,14 @@ function inTurn(first: JsonObject, second: JsonObject): JsonObject {
 
 /** The layers with the recordings they play found, each called by what finds it again. */
 async function withRecordings(
-  layers: JsonObject,
+  recipe: JsonObject,
   host: ToolHost,
 ): Promise<{
   layers: JsonObject
   recordings: ReadonlyMap<string, Recording>
   issues: readonly Issue[]
 }> {
+  const layers = layersIn(recipe)
   const asked = Object.entries(layers).flatMap(([name, layer]) =>
     isMap(layer) && kindOf(layer) === 'recorded' && typeof layer.sound === 'string'
       ? [{ name, layer, sound: layer.sound }]
@@ -209,12 +213,13 @@ async function withRecordings(
     const { id, said } = its
     if (said !== undefined) reader.mended(inside(path, 'sound'), said)
     const recording = recordings.get(id) ?? its.recording
-    recordings.set(
-      id,
+    const begun =
       typeof layer.start === 'number' && layer.start > 0
         ? await begunAt(layer.start, recording, { id, path: inside(path, 'start'), reader })
-        : recording,
-    )
+        : recording
+    recordings.set(id, begun)
+    const over = await overInRound(layer, begun, recipe)
+    if (over !== undefined) reader.mended(inside(path, 'sound'), over)
     named[name] = { ...layer, sound: id }
   }
   return { layers: named, recordings, issues: reader.issues }
@@ -252,6 +257,30 @@ async function begunAt(
     )
   }
   return { ...recording, takes: () => Promise.resolve(lasting) }
+}
+
+/** Seconds by which a recording is to be longer than the loop it goes round in: its end is folded over its start. */
+const FOLDED = 0.25
+
+/** What there is to say where a recording is to go round with a loop, and is over before the loop is. */
+async function overInRound(
+  layer: JsonObject,
+  recording: Recording,
+  { loop, seconds }: JsonObject,
+): Promise<string | undefined> {
+  const { start = 0, pitch = 0 } = layer
+  if (typeof seconds !== 'number' || typeof start !== 'number' || typeof pitch !== 'number') return
+  if (!goesRound(KINDS.recorded, layer, { loop: loop === true, seconds })) return
+  const takes = await recording.takes()
+  const lengths = takes.map(({ channels, sampleRate }) => channels[0].length / sampleRate - start)
+  const lasts = Math.min(...lengths) / 2 ** (pitch / 12)
+  // One that was cut as a loop goes round where it is as long as that: its end meets its start.
+  const isRound = ({ channels, sampleRate }: PlanarAudio): boolean =>
+    Math.abs(lasts - seconds) * sampleRate < 1 && channels.every((x) => meets(x, sampleRate))
+  if (lasts > seconds || (start === 0 && takes.every(isRound))) return
+  const most = Math.floor((lasts - FOLDED) * 100) / 100
+  const longest = most > 0 ? `. A loop of ${amount(most)} s has none` : ''
+  return `is over after ${amount(lasts)} s in a loop of ${amount(seconds)} s, so it is heard once in each round, with a gap before the next${longest}`
 }
 
 type FoundRecording =
@@ -352,12 +381,22 @@ export async function variationsOf(
   const played = await Promise.all(
     [...recordings].map(async ([id, { takes }]) => [id, await takes()] as const),
   )
-  return (variation, run) => {
+  const make = (variation: number, run?: JobRun, first?: PlanarAudio): Promise<PlanarAudio> => {
     // Where there are several takes, each variation plays the next one.
     const recorded: Record<string, PlanarAudio> = Object.fromEntries(
       played.map(([id, takes]) => [id, takes[variation % takes.length]]),
     )
-    return workers.run('sound', { recipe, variation, recorded }, run)
+    return workers.run('sound', { recipe, variation, recorded, first }, run)
+  }
+  let first: Promise<PlanarAudio> | undefined
+  return async (variation, run) => {
+    // Every later one is as loud as the first, which is made once for all of them.
+    first ??= make(0, run).catch((error: unknown) => {
+      first = undefined
+      throw error
+    })
+    const made = await first
+    return variation === 0 ? made : make(variation, run, made)
   }
 }
 
@@ -452,7 +491,7 @@ export const makeSound: HeadlessTool = {
     `Most sounds are best begun from one of the ${RECIPES.length} recipes that come with the package. A change names only what is different:`,
     '{"from":"footstep-gravel","change":{"title":"Heavy step","layers":{"step":{"weight":1},"pebbles":{"kind":"scattered","material":"stone","size":0.1,"at":0.1,"seconds":0.4,"level":-12}}}}',
     'find_sounds with "kind": "recipe" finds one by words, and music_guide has every kind with all that can be said of it.',
-    'All that is made stays, as versions of its title: heavy-step@1, and heavy-step@1-3 is the third variation of that. A change to one is sent in the same way. A layer that is null or "off" is taken out. "loop": true with "seconds" goes round with no seam. A recipe with mistakes is not made: all of them are told at once, and it is kept as a draft, so that a change puts it right.',
+    'All that is made stays, as versions of its title: heavy-step@1, and heavy-step@1-3 is the third variation of that. A change to one is sent in the same way. A layer that is null or "off" is taken out. "loop": true with "seconds" goes round with no seam. A recording in it has to be a quarter of a second longer than that, or be a loop of that length itself. A recipe with mistakes is not made: all of them are told at once, and it is kept as a draft, so that a change puts it right.',
   ].join('\n'),
   input: {
     type: 'object',

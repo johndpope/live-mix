@@ -323,9 +323,11 @@ console.log(reportText(report))
 ```
 
 `RECIPES` holds all that ship, each with its `id`, its `family` and its
-`recipe`. `renderSound(recipe, options?)` takes `variation` (0), `sampleRate`
-(48,000, from 8,000 to 192,000), `signal`, `sliceMs`, and `sounds`, a function
-that gives the samples behind the name in a `recorded` layer.
+`recipe`. `renderSound(recipe, options?)` takes `variation` (0), `first`, the
+first of the variations where it is rendered already, to whose loudness a later
+one is brought, `sampleRate` (48,000, from 8,000 to 192,000), `signal`,
+`sliceMs`, and `sounds`, a function that gives the samples behind the name in a
+`recorded` layer.
 
 ### A score
 
@@ -706,7 +708,7 @@ live-mix keep-verdict of=trial-of-chords@1 said="the second, and never that orga
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sound_folders`   | `in`: a folder or a pack, or nothing for all of them                                                                                                                                                                                                            |
 | `add_sounds`      | `folder` (needed), and `forget: true` to take it out of the library again                                                                                                                                                                                       |
-| `fetch_sounds`    | `link` and `name` (both needed), `library: true` for an archive, `page` and `credit` for those whose makers want to be named                                                                                                                                    |
+| `fetch_sounds`    | `link` and `name` (both needed), `library: true` for an archive, `page` and `credit` for those whose makers want to be named. `stop: true` ends one that goes on                                                                                                |
 | `label_sound`     | `sound` (needed), and any of `name`, `family`, `loop`, `tempo`, `beats`, `key`, `note`, `tags`, `untag` and `rejected`, which says why a sound is not to be used again. With `person: true` where a person said it                                              |
 | `make_instrument` | One of `drums`, `notes`, `of` and `from`, with a `name` for a new one. `stops` says which drums end which, `change` what is different from the one in `from`, and `check: true` keeps nothing. [What each of them takes](./sound-library.md#made-with-one-call) |
 
