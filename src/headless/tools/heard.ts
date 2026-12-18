@@ -34,7 +34,7 @@ import { listedShort } from '../report/say'
 import { counted, lengthQuoted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { type Records } from './records'
-import { closedLines, leftLine, sendAgainSaid, toldLine, unknownPlaces } from './say-verdict'
+import { closedLines, leftLine, sendAgainSaid, settledLines, unknownPlaces } from './say-verdict'
 import { type Heard } from './take-verdict'
 import { type KeptWork, readWorkName, type Works } from './works'
 
@@ -283,6 +283,7 @@ function asSpoken(verdict: Verdict, before: readonly Verdict[]): Verdict {
 /**
  * What there still is to send for a reel that was spoken of: an answer to each
  * place that is open, and none to a blind one once it was told what they were.
+ * That is told again then: whoever asks can be another one than was told it.
  */
 export async function leftLines(
   work: KeptWork,
@@ -296,11 +297,11 @@ export async function leftLines(
   if (!blind) return [leftLine(openIn(places, before))]
   const { record, unread } = await reelKnown(records, work)
   if (!record?.truth) return [unknownPlaces(unread)]
-  const { reel, earlier, isTold } = blindSoFar(work.name, record.truth, before)
-  if (isTold) {
+  const { reel, earlier, told } = blindSoFar(work.name, record.truth, before)
+  if (told) {
     const { digest } = cutFromIn(its)
     const isHere = await areHere([{ of, digest }], here)
-    return [toldLine(isHere(of, { digest }) ? of : undefined)]
+    return settledLines(record, told, isHere(of, { digest }) ? of : undefined)
   }
   const [now] = onBlindReels([...earlier, { of: work.name, reel, blind: [] }])
   const again = toSendAgain(work.name, record, before)
@@ -319,7 +320,7 @@ export function toSendAgain(
 ): string[] {
   // What was said before this one was made is of another one that had its name.
   const answers = unheldIn(own.filter((its) => its.when >= when))
-  return answers.size === 0 || !truth || blindSoFar(name, truth, own).isTold
+  return answers.size === 0 || !truth || blindSoFar(name, truth, own).told
     ? []
     : [sendAgainSaid(name, answers)]
 }

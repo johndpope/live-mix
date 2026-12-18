@@ -281,6 +281,13 @@ export function timeSaid({ seconds, bar }: Moment): string {
   return rounded(seconds) < 60 ? `${seconds.toFixed(1)} s` : clock(seconds)
 }
 
+/** The same with the section it is in: `0:43 (B, bar 17)`. On another day that is found sooner than a second is. */
+export function placeAt(at: Moment): string {
+  const { seconds, section, bar } = at
+  if (section === undefined) return timeSaid(at)
+  return `${clock(seconds)} (${section}${bar === undefined ? '' : `, bar ${bar}`})`
+}
+
 /** What is said of the end of a sound. */
 const OF_ITS_END: readonly (Problem['code'] | Remark['code'])[] = ['cut_ending', 'sudden_end']
 

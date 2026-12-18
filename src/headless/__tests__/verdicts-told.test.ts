@@ -791,7 +791,8 @@ describe('"of" and nothing else', () => {
     await told({ of: NAME, yes: [2], wrong: ['hidden_part'] })
     await told({ of: NAME, yes: [3], no: [1], wrong: ['too loud'] })
     await told({ of: NAME, said: 'I say it again.', wrong: ['hidden_part'] })
-    expect((await told({ of: NAME })).slice(1, -1)).toEqual([
+    // What each of its places was comes behind that.
+    expect((await told({ of: NAME })).slice(1, 4)).toEqual([
       '- 2026-12-14: "I say it again." Wrong: "hidden_part".',
       '- 2026-12-14: Wrong: "too loud". Yes at: 3. No at: 1.',
       '- 2026-12-14: Wrong: "hidden_part". Yes at: 2.',

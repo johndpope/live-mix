@@ -508,8 +508,11 @@ describe('a blind reel', () => {
     expect(some.slice(0, 3).map((line) => /They .*$/.exec(line)?.[0])).toEqual([
       ...[undefined, 'They said yes.', undefined],
     ])
-    expect(await told({ of: NAME })).toContain(
-      `What each of its places was has been told, so no answer to them counts any more. What they say of the piece itself goes with "of": "${OF}".`,
+    expect(await told({ of: NAME })).toEqual(
+      expect.arrayContaining([
+        'What each of its places was has been told, so no answer to them counts any more:',
+        `What they say of the piece itself goes with "of": "${OF}".`,
+      ]),
     )
   })
 

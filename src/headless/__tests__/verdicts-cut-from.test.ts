@@ -63,6 +63,7 @@ describe('a reel that says what it was cut from', () => {
   }
 
   const NOT_HERE = `Kept for ${NAME}, which was cut from ${OF}. No report of that is here, so none is kept beside it.`
+  const TOLD = 'What each of its places was has been told, so no answer to them counts any more:'
   const ANEW = `What is called ${OF} here was made since, and is not what they heard. So this counts for the one that they did.`
 
   it('is answered for that one where another one has its name now', async () => {
@@ -115,9 +116,9 @@ describe('a reel that says what it was cut from', () => {
     const last = (await its.kept()).at(-1)
     expect(last).toMatchObject({ work: OF, digest, reel: { kind: 'piece' } })
     expect(last).not.toHaveProperty('report')
-    expect((await its.told({ of: NAME })).at(-1)).toBe(
-      'What each of its places was has been told, so no answer to them counts any more.',
-    )
+    const again = await its.told({ of: NAME })
+    expect(again).toContain(TOLD)
+    expect(again.join()).not.toContain('goes with "of"')
   })
 
   it('leads to the piece itself where that is here', async () => {
@@ -126,9 +127,9 @@ describe('a reel that says what it was cut from', () => {
     const digest = digestIn({ name: OF, document })
     await its.blindReel(TRUTH, { ...BLIND, cutFrom: { kind: 'piece', digest } })
     await its.told({ of: NAME, yes: [1, 3], no: [2] })
-    expect((await its.told({ of: NAME })).at(-1)).toBe(
-      `What each of its places was has been told, so no answer to them counts any more. What they say of the piece itself goes with "of": "${OF}".`,
-    )
+    const again = await its.told({ of: NAME })
+    expect(again).toContain(TOLD)
+    expect(again.at(-1)).toBe(`What they say of the piece itself goes with "of": "${OF}".`)
   })
 
   it('is of the piece that is here where that says nothing any more of what it asks about', async () => {
@@ -198,9 +199,9 @@ describe('a reel that says what it was cut from', () => {
       const its = studio()
       await its.blindReel(TRUTH, { ...BLIND, ...more })
       await its.told({ of: NAME, yes: [1, 3], no: [2] })
-      expect((await its.told({ of: NAME })).at(-1)).toBe(
-        'What each of its places was has been told, so no answer to them counts any more.',
-      )
+      const again = await its.told({ of: NAME })
+      expect(again).toContain(TOLD)
+      expect(again.join()).not.toContain('goes with "of"')
     },
   )
 

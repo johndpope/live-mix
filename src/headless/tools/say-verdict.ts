@@ -493,16 +493,37 @@ export function sendAgainSaid(of: string, answers: OnBlindReel['answers']): stri
   return `what each place was could not be read when they answered, and can be now. Send this again: ${JSON.stringify(call)}`
 }
 
-/** What there is to send once it was told what the places of a blind reel were. `of` is the piece, where that is here. */
-export const toldLine = (of: string | undefined): string =>
-  [
-    'What each of its places was has been told, so no answer to them counts any more.',
-    ...(of === undefined ? [] : [`What they say of the piece itself goes with "of": "${of}".`]),
-  ].join(' ')
+type Truth = Pick<ReelRecord, 'truth' | 'everywhere'>
+
+/** A blind reel read again once it was told what its places were, and where words on the piece go. `of` is the piece, where that is here. */
+export const settledLines = (
+  record: Truth,
+  answers: OnBlindReel['answers'],
+  of: string | undefined,
+): string[] => [
+  'What each of its places was has been told, so no answer to them counts any more:',
+  ...placeLines(record, answers, { of, isLate: false }),
+  ...(of === undefined ? [] : [`What they say of the piece itself goes with "of": "${of}".`]),
+]
+
+/** What comes of the last answer to a blind reel: what each of its places was, and whether they heard it. */
+export const truthLines = (
+  record: Truth,
+  answers: OnBlindReel['answers'],
+  on: { readonly of?: string; readonly isLate: boolean },
+): string[] => [
+  on.isLate
+    ? 'It was told before what each place was, so these answers are kept and do not count:'
+    : 'Now it can be told what each place was:',
+  ...placeLines(record, answers, on),
+  ...(record.truth?.some(({ what }) => what === 'spoilt')
+    ? ['Tell the person which place was spoilt on purpose.']
+    : []),
+]
 
 /** What each place of a blind reel was, when it is in the piece, and whether they heard it. */
-export function truthLines(
-  { truth = [], everywhere = [] }: Pick<ReelRecord, 'truth' | 'everywhere'>,
+function placeLines(
+  { truth = [], everywhere = [] }: Truth,
   answers: OnBlindReel['answers'],
   { of, isLate }: { readonly of?: string; readonly isLate: boolean },
 ): string[] {
@@ -523,21 +544,13 @@ export function truthLines(
     return [isIdle ? `They said ${answer.heard ? 'yes' : 'no'}.` : answerSaid(its, answer, of)]
   }
   return [
-    isLate
-      ? 'It was told before what each place was, so these answers are kept and do not count:'
-      : 'Now it can be told what each place was:',
     ...truth.map((its) => [`- ${whereSaid(its)}: ${wasSaid(its)}.`, ...said(its)].join(' ')),
     ...(everywhere.length === 0
       ? []
       : [
           `The report says this of all of the piece, so a yes at any place can be about it: ${everywhere.join('; ')}.`,
         ]),
-    ...(truth.some(({ what }) => what === 'spoilt')
-      ? [
-          ...(isLate ? [] : idleLines(idle, given)),
-          'Tell the person which place was spoilt on purpose.',
-        ]
-      : []),
+    ...(isLate || truth.every(({ what }) => what !== 'spoilt') ? [] : idleLines(idle, given)),
   ]
 }
 

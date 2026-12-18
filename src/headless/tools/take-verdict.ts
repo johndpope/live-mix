@@ -605,7 +605,8 @@ function ofBlind(
   const { name } = heard
   const { unsure } = said
   const { truth } = record ?? {}
-  const { reel, earlier, isTold: isLate } = blindSoFar(name, truth, before)
+  const { reel, earlier, told } = blindSoFar(name, truth, before)
+  const isLate = told !== undefined
   const blind = blindAnswers(answered, truth ?? [], isLate)
   const its = {
     ...{ ...beside, ...likingIn(said.liked), blind, ...unsureIn(unsure) },

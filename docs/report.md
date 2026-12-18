@@ -1874,29 +1874,38 @@ counts. `unsure` counts for nothing and against nothing, and takes back what was
 answered to that place before. A place without an answer is named, so that nobody
 takes it for a no.
 
-A place of a blind reel can be spoilt, so an answer to it is no word on the
-piece. These are counted by themselves: how often they said yes to what was
+A place of a blind reel can be spoilt, so an answer to it is no word on what the
+report says. These are counted by themselves: how often they said yes to what was
 spoilt, to what the report speaks of, and to what was clean. What each place was
 is told once every one of them has an answer in one of the three lists, in as
 many calls as that takes, because each one that is known gives the others away.
 Until then an answer says which places are open and nothing else, no count has
 any of it, and a place can be answered anew. Then it is told when each place is
-in the piece, what was done to it and how strong, and whether they heard it. What
+in the piece, what was done to it and how strong, and whether they heard it. The
+name of the reel alone in `of` tells all of that again on another day. What
 is said after that is kept and not counted. Other words that come with the
 answers are held against the places at the end as well. Nothing is asked about
 them, since a question would tell what the report says. They count for the piece
 in one case: where they name a code that the report has at one of the places, and
 that place was answered in the same way.
 
-One thing is remembered of the answers themselves, once every place has one. They were
+Two things are remembered of the answers themselves, once every place has one. They were
 asked whether anything sounds wrong there, so a no at a place that the report speaks of
 is one to the thing that the place was cut for, and [no later version asks about
 that](#the-seconds-in-doubt). What else the report says of the same seconds is still
 asked about. A yes there takes such a no back.
 
-Such a no counts only where they said yes to what was spoilt in that same reel. The
+A yes at a place that was not spoilt says that something is wrong there, and nobody asked
+what. So it is no lesson and counts for no code, but whoever makes that piece again is
+told when it was and what the report says there: `In a blind reel of rainy-window@6 they
+heard something wrong at 0:33 (C, bar 10), where the report says muddy_pedal`. That stands
+behind what they called wrong in it in words, two such places at most, for as long as they
+spoke of no later version. Where a reel that is not blind asked about the very same thing
+since, what they said to that takes its place.
+
+Both count only where they said yes to what was spoilt in that same reel. The
 spoilt place is there to show whether an ear hears a fault that nobody names to it, and
-whoever did not hear that one has shown nothing by the other noes. They are counted with
+whoever did not hear that one has shown nothing by the other answers. They are counted with
 the answers to blind reels, and that is all: the report goes on saying what it said,
 with what to do about it, and a reel that is not blind asks about it by its name. The
 answer says so where it was like that. Of what a blind reel [does not ask
