@@ -31,11 +31,12 @@ import {
   sourceOf,
   wordsOf,
 } from './label-fields'
-import { type ToolLibrary } from './library'
+import { keepLabelled, type SaidOfUse, withKeptNo } from './labelled'
+import { namedFolders, type ToolLibrary } from './library'
 import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
 import { sentenceOf } from './own-named'
 import { placeNamed } from './packs'
-import { isSame, keptRejections, ofWhat, type Rejected, rejectedIn } from './rejected'
+import { type Rejected, rejectedIn } from './rejected'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
 import { stillOutSaid } from './say-rejected'
@@ -129,7 +130,7 @@ interface Outcome extends Pick<ReadLabel, 'said' | 'notes'> {
   readonly after: LibraryEntry
   /** The instrument that it makes with others, where that is another one now. */
   readonly whole: readonly string[]
-  /** That it is left out all the same, where somebody said that it can be used. */
+  /** That it is left out all the same, where somebody said that it can be used. And that a no may not last. */
   readonly still: readonly string[]
 }
 
@@ -337,10 +338,10 @@ async function label(
   const { library } = host
   if (!library) return refused("There is no library of a person's own sounds here.")
   await library.refresh()
-  if (library.folders().length === 0) return refused(noFolders(host))
+  if (namedFolders(library).length === 0) return refused(noFolders(host))
   const meant = await entryMeant(sound.trim(), library, host)
   if (typeof meant === 'string') return refused(meant)
-  const before = asked.rejected === undefined ? meant : await withTheirNo(meant, library, host)
+  const before = asked.rejected === undefined ? meant : await withKeptNo(meant, library, host)
 
   const { said, notes, wrong } = readLabel(asked, before)
   if (wrong.length > 0) {
@@ -353,11 +354,11 @@ async function label(
   // Nothing but its note says where it belongs among others.
   const hasNote = counts.note !== undefined
   const was = hasNote ? await wholesOf(before, library) : []
-  const after = isKept
-    ? await library.correct(before.id, { by: person ? 'person' : 'model', ...counts })
-    : before
-  // What was said of it elsewhere is taken back with it.
-  const inTheWay = counts.rejected === null ? await takenBack(before, host) : []
+  const by = person ? 'person' : 'model'
+  const after = isKept ? await library.correct(before.id, { by, ...counts }) : before
+  const { rejected } = counts
+  // What is kept of it elsewhere is kept, or taken back, with it.
+  const inTheWay = rejected === undefined ? [] : await besideIt(before, { by, rejected }, host)
   if (!after) {
     return refused(
       [
@@ -368,7 +369,9 @@ async function label(
   }
   const whole = wholeSaid(was, hasNote ? await wholesOf(after, library) : [], library)
   const still =
-    counts.rejected === null ? stillSaid(after, inTheWay, await rejectedIn(host), person) : []
+    rejected === null
+      ? stillSaid(after, inTheWay, await rejectedIn(host), person)
+      : inTheWay.map(notBesideSaid)
   return outcomeSaid({ asked, said, notes, before, after, whole, still }, library, {
     isKept,
     whose: person ? 'the word of the person' : 'your word',
@@ -376,20 +379,26 @@ async function label(
 }
 
 /**
- * Takes back what is kept against a sound beside the library, and answers with
- * what is in the way of that. The label is changed by then, so it is only told.
+ * Has what is kept beside the library say the same as the label does, and
+ * answers with what is in the way of that. The label is changed by then, so it is
+ * only told.
  */
-async function takenBack(
-  { type, id }: LibraryEntry,
-  { records }: ToolHost,
+async function besideIt(
+  entry: LibraryEntry,
+  said: SaidOfUse,
+  host: ToolHost,
 ): Promise<readonly string[]> {
   try {
-    await records?.drop('rejections', ofWhat({ what: type, id }))
+    await keepLabelled(entry, said, host)
     return []
   } catch (error) {
     return [error instanceof Error ? error.message : String(error)]
   }
 }
+
+/** That a no to an instrument is known by its id alone, which changes with what lies in its folder. */
+const notBesideSaid = (why: string): string =>
+  `It could not be kept beside the library, so once the instrument has another recording it is offered again: ${why}`
 
 /** Why it can be left out all the same. What cannot be taken away since nobody can read it is told as that. */
 const stillSaid = (
@@ -401,25 +410,6 @@ const stillSaid = (
   ...(rejected.unread.length > 0 ? rejected.unread : inTheWay),
   ...stillOutSaid(entry, rejected, isPerson),
 ]
-
-/**
- * The entry as it is once the library has heard what the person said against
- * it. That can be kept beside a library that could not be told, or that was
- * made anew since. Whose word stands is read off the entry.
- */
-async function withTheirNo(
-  entry: LibraryEntry,
-  library: ToolLibrary,
-  host: ToolHost,
-): Promise<LibraryEntry> {
-  if (entry.rejected?.from === 'person') return entry
-  const its = { what: entry.type, id: entry.id }
-  const kept = await keptRejections(host)
-  const no = kept.find(({ rejection }) => rejection.by === undefined && isSame(rejection, its))
-  if (!no) return entry
-  const { why } = no.rejection
-  return (await library.correct(entry.id, { by: 'person', rejected: why })) ?? entry
-}
 
 function outcomeSaid(
   outcome: Outcome,

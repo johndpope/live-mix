@@ -1,0 +1,288 @@
+// A sound that nobody rejected can have something in it that they did: one of
+// several takes of what was made here, or a recording that their own kit plays.
+// It is not left out of the turn. Whoever plays the whole is told of it, with
+// what is left, and so is whoever asks for all that is known of the sound.
+
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { bakeGameAudio } from '../tools/bake-game-audio'
+import { describeSoundsTool } from '../tools/describe-sounds'
+import { type ToolHost } from '../tools/host'
+import { labelSound } from '../tools/label-sound'
+import { makeSound } from '../tools/make-sound'
+import { heldGames, UNPACKED } from './game-support'
+import { answerOf, beep, pieceOf, say, toldOfPiece, tried } from './rejections-support'
+import { readAssetsFromSource } from './support'
+import { filed, type FiledInstrument, hostOf, kitOf, libraryOf } from './tools-support'
+import { upTo, workOf } from './works-cases'
+
+vi.setConfig({ testTimeout: 60_000 })
+beforeAll(readAssetsFromSource)
+
+const SAMPLES = '/home/me/Samples'
+const [KICK, SNARE, HAT, CLAP, TOM] = ['Kick', 'Snare', 'Hat', 'Clap', 'Tom'].map((name, index) =>
+  filed(`Drums/${name} One.wav`, beep(36 + 5 * index)),
+)
+
+/** A kit that plays these, each on a key of its own. */
+function kitWith(path: string, sounds: readonly (typeof KICK)[]): FiledInstrument {
+  const { instrument, ...its } = kitOf(
+    path,
+    sounds.map((_, index) => [36 + index, index]),
+  )
+  const zones = instrument.zones.map((zone, index) => ({ ...zone, sound: sounds[index].found.id }))
+  return { ...its, instrument: { ...instrument, zones } }
+}
+const KIT = kitWith('Kits/My Kit.sfz', [KICK, SNARE, HAT, CLAP, TOM])
+const KIT_ID = KIT.instrument.id
+const calledIn = ({ found }: typeof KICK): string =>
+  `${found.id} "${found.place.path.replace(/^.*\/|\.wav$/g, '')}"`
+
+let host: ToolHost
+beforeEach(() => {
+  const library = libraryOf({ [SAMPLES]: [KICK, SNARE, HAT, CLAP, TOM, KIT] })
+  host = hostOf({ library, games: heldGames(UNPACKED).games })
+})
+
+/** Keeps a sound effect with so many takes. */
+const made = async (title: string, takes: number, number = 1): Promise<string> => {
+  const audio = upTo(takes).map((take) => beep(60 + take))
+  return (await host.works.keep(workOf(title, number, 'sound'), audio)).name
+}
+
+const HEADING = 'Something that was rejected is in what is played here:'
+/** What stands in an answer from that heading to the end of the block. */
+const insideIn = (text: string): readonly string[] =>
+  text
+    .slice(text.includes(HEADING) ? text.indexOf(HEADING) : Infinity)
+    .split('\n\n')[0]
+    .split('\n')
+    .filter((line) => line !== '')
+/** What is told of a piece that plays this. */
+const inPiece = async (sound: string): Promise<readonly string[]> =>
+  insideIn(await toldOfPiece(host, pieceOf({ hit: { sound } })))
+const described = (sound: string): Promise<string> =>
+  answerOf(describeSoundsTool, { sounds: [sound] }, host)
+const ofIt = async (sound: string): Promise<string | undefined> =>
+  /^- rejected of it: (.*)$/m.exec(await described(sound))?.[1]
+
+describe('one of the takes of a sound that was made here', () => {
+  it('is told wherever the sound is played, with those that are left', async () => {
+    const layers = { a: { kind: 'struck', material: 'wood' } }
+    await answerOf(makeSound, { sound: { title: 'Door', layers, variations: 3 } }, host)
+    expect(await inPiece('door')).toEqual([])
+    await say(host, { reject: ['door@1-2'], said: 'that one squeaks' })
+    const said =
+      'plays door@1-2 too, which was rejected ("that one squeaks"); door@1-1 and door@1-3 are left'
+    const next = 'Take one that is left by its name, such as "door@1-1", or another sound.'
+    expect(await inPiece('door')).toEqual([HEADING, `- parts.hit.sound: door@1 ${said}`, next])
+    const { text: trial } = await tried(host, ['door@1'], 'snare')
+    expect(insideIn(trial)).toEqual([HEADING, `- number 1: door@1 "Door" ${said}`, next])
+    const bank = { title: 'Harbour', sounds: { gate: { sound: 'door' } } }
+    expect(insideIn(await answerOf(bakeGameAudio, { bank }, host))).toEqual([
+      HEADING,
+      `- sounds.gate.sound: door@1 ${said}`,
+      next,
+    ])
+  })
+
+  it('is told with all others of it that were rejected', async () => {
+    await made('Door', 3)
+    await say(host, { reject: ['door@1-2'], said: 'that one squeaks' })
+    await say(host, { reject: ['door@1-3'] })
+    expect((await inPiece('door@1'))[1]).toBe(
+      '- parts.hit.sound: door@1 plays these too, which were rejected: door@1-2 ("that one squeaks") and door@1-3 (no reason was given); door@1-1 is left',
+    )
+    await say(host, { reject: ['door@1-1'], said: 'dull' })
+    const [, line, next] = await inPiece('door@1')
+    expect(line).toMatch(/: door@1-1 \("dull"\), door@1-2 .* and door@1-3 .*; none of it is left$/)
+    expect(next).toBe('Take another sound in its place.')
+  })
+
+  it('is told by three names and how many more there are', async () => {
+    await made('Door', 12)
+    const takes = (...numbers: readonly number[]) => numbers.map((n) => `door@1-${n}`)
+    await say(host, { reject: takes(2, 3, 4, 5, 6), said: 'no' })
+    expect((await inPiece('door@1'))[1]).toMatch(
+      /: door@1-2 \("no"\), door@1-3 \("no"\), door@1-4 \("no"\) and 2 more; door@1-1, door@1-7, door@1-8 and 4 more are left$/,
+    )
+  })
+
+  it('is told of nothing that plays another take of it, or another version', async () => {
+    await made('Door', 3)
+    await made('Door', 3, 2)
+    await say(host, { reject: ['door@1-2'], said: 'that one squeaks' })
+    for (const sound of ['door@1-1', 'door@1-3', 'door@2', 'door']) {
+      expect(await inPiece(sound), sound).toEqual([])
+      expect(await ofIt(sound), sound).toBeUndefined()
+    }
+    expect(await inPiece('door@1')).toHaveLength(3)
+  })
+
+  it('is no other sound of that name, which was made from something else', async () => {
+    await made('Door', 3)
+    await say(host, { reject: ['door@1-2'], said: 'that one squeaks' })
+    const { records } = host
+    host = hostOf({ records })
+    await made('Door', 3, 7)
+    expect(await inPiece('door@1')).toEqual([])
+    expect(await ofIt('door@1')).toBeUndefined()
+  })
+
+  it('is told where nobody knows any more what it was made from', async () => {
+    await made('Door', 3)
+    const old = { what: 'sound', id: 'door@1-2', name: 'Door', why: 'squeaks', when: '' }
+    await host.records?.keep('rejections', 'old', old)
+    expect((await inPiece('door@1'))[1]).toContain('door@1-2 too, which was rejected ("squeaks")')
+  })
+
+  it('is told no more once all of the sound is rejected, or once it may come back', async () => {
+    await made('Door', 3)
+    await say(host, { reject: ['door@1-2'], said: 'that one squeaks' })
+    await say(host, { reject: ['door@1'], said: 'no doors' })
+    const text = await toldOfPiece(host, pieceOf({ hit: { sound: 'door@1' } }))
+    expect(text).toContain('- parts.hit.sound: door@1 was rejected ("no doors")')
+    expect(insideIn(text)).toEqual([])
+    expect(await ofIt('door@1')).toBeUndefined()
+
+    await say(host, { allow: ['door@1'] })
+    expect(await inPiece('door@1')).toHaveLength(3)
+    await say(host, { allow: ['door@1-2'] })
+    expect(await inPiece('door@1')).toEqual([])
+  })
+
+  it('opens nothing where none was rejected', async () => {
+    await made('Door', 3)
+    await made('Gate', 3)
+    await say(host, { reject: ['door@1-2', 'felt-piano'], said: 'no' })
+    const { works } = host
+    const opened: string[] = []
+    const open = (name: string) => {
+      opened.push(name)
+      return works.open(name)
+    }
+    const plays = async (sound: string): Promise<number> => {
+      opened.length = 0
+      await toldOfPiece({ ...host, works: { ...works, open } }, pieceOf({ hit: { sound } }))
+      return opened.length
+    }
+    expect(await plays('door@1')).toBeGreaterThan(await plays('gate@1'))
+  })
+})
+
+describe('a layer of a sound effect', () => {
+  /** What is told of a sound with so many variations, of which one layer plays this. */
+  const inLayer = async (sound: string, variations?: number): Promise<readonly string[]> => {
+    const layers = { a: { kind: 'recorded', sound } }
+    const recipe = { title: 'Slam', layers, ...(variations !== undefined && { variations }) }
+    return insideIn(await answerOf(makeSound, { sound: recipe, check: true }, host))
+  }
+
+  it('plays the next take in each variation, and is told of those that it gets to', async () => {
+    await made('Door', 3)
+    await say(host, { reject: ['door@1-2'], said: 'that one squeaks' })
+    expect(await inLayer('door@1')).toEqual([])
+    expect(await inLayer('door@1', 1)).toEqual([])
+    expect((await inLayer('door@1', 2))[1]).toBe(
+      '- layers.a.sound: door@1 plays door@1-2 too, which was rejected ("that one squeaks"); door@1-1 and door@1-3 are left',
+    )
+  })
+
+  it('is told of the first take where that is the one', async () => {
+    await made('Door', 3)
+    await say(host, { reject: ['door@1-1'], said: 'that one squeaks' })
+    expect((await inLayer('door@1'))[1]).toContain('door@1-1 too, which was rejected')
+  })
+
+  it('is not told of what a sound only begins from', async () => {
+    const title = 'Thump'
+    const layers = { a: { kind: 'struck', material: 'wood' } }
+    await answerOf(makeSound, { sound: { title, layers, variations: 2 } }, host)
+    await say(host, { reject: ['thump@1-1'], said: 'that one squeaks' })
+    const change = { layers: { a: { size: 0.5 } } }
+    const text = await answerOf(makeSound, { from: 'thump@1', change, check: true }, host)
+    expect(insideIn(text)).toEqual([])
+  })
+})
+
+describe('a recording that a kit of their own plays', () => {
+  it('is told wherever the kit is played, and beside all that is known of it', async () => {
+    expect(await inPiece(KIT_ID)).toEqual([])
+    expect(await ofIt(KIT_ID)).toBeUndefined()
+    await say(host, { reject: [KICK.found.id], said: 'boomy' })
+    const said = `${KIT_ID} "My Kit" plays ${calledIn(KICK)} too, which was rejected ("boomy")`
+    const next = 'Take another sound in its place.'
+    expect(await inPiece(KIT_ID)).toEqual([HEADING, `- parts.hit.sound: ${said}`, next])
+    const { text: trial } = await tried(host, [KIT_ID], 'drums')
+    expect(insideIn(trial)).toEqual([HEADING, `- number 1: ${said}`, next])
+    const piece: JsonObject = { ...pieceOf({ hit: { sound: KIT_ID } }), loop: true }
+    const bank = { title: 'Harbour', music: { town: { piece } } }
+    expect(insideIn(await answerOf(bakeGameAudio, { bank }, host))).toEqual([
+      HEADING,
+      `- music.town.piece.parts.hit.sound: ${said}`,
+      next,
+    ])
+    expect(await ofIt(KIT_ID)).toBe(`${calledIn(KICK)} ("boomy")`)
+  })
+
+  it('is told with what it was rejected with, three of them by their names', async () => {
+    await say(host, { reject: [KICK.found.id], whole: 'folder', said: 'boomy' })
+    const each = [KICK, SNARE, HAT].map(
+      (its) => `${calledIn(its)} with the folder "Drums" ("boomy")`,
+    )
+    expect((await inPiece(KIT_ID))[1]).toBe(
+      `- parts.hit.sound: ${KIT_ID} "My Kit" plays these too, which were rejected: ${each.join(', ')} and 2 more`,
+    )
+    expect(await ofIt(KIT_ID)).toBe(`${each.join(', ')} and 2 more`)
+    await say(host, { allow: [SNARE.found.id, HAT.found.id, CLAP.found.id, TOM.found.id] })
+    expect((await inPiece(KIT_ID))[1]).toMatch(
+      /Kick One" too, which was rejected with the folder "Drums" \("boomy"\)$/,
+    )
+  })
+
+  it('is told by who turned it down', async () => {
+    await answerOf(labelSound, { sound: KICK.found.id, rejected: 'it hums' }, host)
+    expect((await inPiece(KIT_ID))[1]).toMatch(/was rejected \(a model said "it hums"\)$/)
+    await say(host, { reject: [KICK.found.id], whole: 'folder', said: 'boomy' })
+    expect((await inPiece(KIT_ID))[1]).toContain(
+      `${calledIn(KICK)} with the folder "Drums" ("boomy")`,
+    )
+  })
+
+  it('is not told where it is out only with an instrument that has it', async () => {
+    const other = kitWith('Kits/Other Kit.sfz', [KICK, SNARE])
+    const library = libraryOf({ [SAMPLES]: [KICK, SNARE, HAT, CLAP, TOM, KIT, other] })
+    host = hostOf({ library })
+    await say(host, { reject: [other.instrument.id], said: 'not that kit' })
+    expect(await inPiece(KIT_ID)).toEqual([])
+    expect(await ofIt(KIT_ID)).toBeUndefined()
+    const text = await toldOfPiece(host, pieceOf({ hit: { sound: other.instrument.id } }))
+    expect(text).toContain('"Other Kit" was rejected ("not that kit")')
+    expect(insideIn(text)).toEqual([])
+    expect(await ofIt(other.instrument.id)).toBeUndefined()
+  })
+})
+
+describe('what is played in several places', () => {
+  it('is told after all that was rejected itself, in six places at most', async () => {
+    await made('Door', 2)
+    await say(host, { reject: ['door@1-2', KICK.found.id, 'felt-piano'], said: 'no' })
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+    const parts = Object.fromEntries(
+      names.map((name, index) => [name, { sound: index === 1 ? KIT_ID : 'door@1' }]),
+    )
+    const piece = pieceOf({ ...parts, piano: { sound: 'felt-piano' } })
+    const text = await toldOfPiece(host, piece)
+    expect(text).toMatch(
+      /\nThey asked never to hear this again.*\n- parts\.piano\.sound: .*\n.* offer it again\.\nSomething/,
+    )
+    const lines = insideIn(text)
+    expect(lines).toHaveLength(9)
+    expect(lines[2]).toContain('- parts.b.sound: ')
+    expect(lines.slice(7)).toEqual([
+      '- and 2 more',
+      'Take one that is left by its name, such as "door@1-1", or another sound.',
+    ])
+  })
+})

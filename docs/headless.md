@@ -485,10 +485,15 @@ which keeps what is made in memory, and `making: new Making()`. With
 turned down, for as long as it runs. Without it `make_profile` and `keep_verdict`
 answer that nothing can be kept there. What keeps them in a place of your own is of the
 type `Records`. Its `all` leaves out what it cannot read and tells the function that it may
-be handed of each, so that an answer can say what does not count. `bake_game_audio`
-writes files, so it needs `games`, of the type `Games`: a folder for each game, and what
-packs sound. Without it that tool answers that nothing is written to a disk there. A
-rehearsal goes without.
+be handed of each, so that an answer can say what does not count. Where other programs keep
+theirs there too, give it `alone`: it does what it is handed while no other program is at
+the same, so that nothing is lost of a record that is read, changed and kept again.
+
+A `library` of your own is of the type `ToolLibrary`. It can do without `roots`, which
+gives its folders with no count of what is in them, and without `rejected`, which tells
+what it keeps as turned down. `bake_game_audio` writes files, so it needs `games`, of the
+type `Games`: a folder for each game, and what packs sound. Without it that tool answers
+that nothing is written to a disk there. A rehearsal goes without.
 
 ## Three ways in, one list of tools
 
@@ -510,7 +515,7 @@ underscores in code and over the protocol. In a terminal dashes do as well.
 | `try_sounds`          | Plays up to six sounds through one passage, in one file   | Reads files that the call names. Writes to the output folder                                                                     |
 | `add_sounds`          | Takes a folder of sounds into the library                 | Reads the folder that the call names. Writes the library's own files                                                             |
 | `fetch_sounds`        | Gets a sound or a library from a link                     | Goes to the network. Writes what it fetched under the output folder, and the library's own files                                 |
-| `label_sound`         | Says what a sound is, where the library has it wrong      | Writes the library's own files. Where a sound is offered again, takes its rejection out of the records                           |
+| `label_sound`         | Says what a sound is, where the library has it wrong      | Writes the library's own files, and to the records where an instrument is turned down or something is offered again              |
 | `make_instrument`     | Makes an instrument or a kit of recordings                | Reads recordings of the library. Writes files of the library's own                                                               |
 | `make_music`          | Makes a piece                                             | Reads files that the piece names. Writes to the output folder, and to the records which recordings it goes by                    |
 | `make_sound`          | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                                                   |
@@ -792,7 +797,9 @@ not in the output folder, since that can be one that others read:
 Each record is a JSON file of its own, which can be read, carried to another computer or
 deleted. What was said is carried to a home that has none of it yet: two homes are not put
 together, since each counts for itself which word came after which. A folder is there from
-the first record in it on.
+the first record in it on. Several programs can keep something there at once. While one of
+them changes a profile or a rejection it holds the file `records.lock` beside these
+folders, and the others wait. One that was ended meanwhile keeps nobody waiting.
 
 A record that cannot be read does not count, and nothing stops for it. A piece is made, a
 sound is found and a report is told all the same. The answer says in one line how much of

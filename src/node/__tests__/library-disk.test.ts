@@ -416,6 +416,26 @@ describe('a folder that is gone', () => {
 })
 
 describe('the folders', () => {
+  it('are told of by where they are alone as well, with no look at them', async () => {
+    await put('Kick.wav', wav(KICK))
+    const others = join(base, 'Others')
+    await put('Snare.wav', wav(SNARE), others)
+    const library = await opening()
+    expect(library.roots()).toEqual([])
+    await library.add(samples)
+    await library.add(others)
+    const asked = library.folders().map(({ id, path, name }) => ({ id, path, name }))
+    expect(asked.map(({ name }) => name)).toEqual(['Samples', 'Others'])
+    await rename(samples, join(base, 'Unplugged'))
+    expect(library.roots()).toEqual(asked)
+    // Whoever looks at a folder that is away finds that its sounds are as well.
+    const isAway = () => library.get(idOf(KICK))?.places[0].away ?? false
+    expect(isAway()).toBe(false)
+    expect(library.folders()[0].there).toBe(false)
+    expect(isAway()).toBe(true)
+    expect(library.roots()).toEqual(asked)
+  })
+
   it('say what is in each, and when it was last looked through', async () => {
     await put('Kick.wav', wav(KICK))
     await put('Broken.wav', 'no sound at all')
@@ -542,6 +562,36 @@ describe('the folders', () => {
     await expect(library.forget(join(base, 'None'))).rejects.toThrow(
       `No folder of the library is at "${join(base, 'None')}". It has "${others}" and "${samples}".`,
     )
+  })
+
+  it('are known by what no other was before, also one that was taken out', async () => {
+    const [others, third] = [join(base, 'Others'), join(base, 'Third')]
+    await put('Kick.wav', wav(KICK))
+    await put('Snare.wav', wav(SNARE), others)
+    await put('Bass.wav', wav(BASS), third)
+    const mine = await opening()
+    const ids = (library: DiskLibrary) => library.folders().map(({ id }) => id)
+    await mine.add(samples)
+    await mine.add(others)
+    const [first, second] = ids(mine)
+    await mine.forget(others)
+    // Another program knows it too, and so does this one of what the other did.
+    const theirs = await opening()
+    await theirs.add(third)
+    const [, next] = ids(theirs)
+    await theirs.forget(third)
+    await theirs.forget(samples)
+    await mine.add(others)
+    expect(new Set([first, second, next, ...ids(mine)]).size).toBe(4)
+
+    // What an older live-mix kept has no number, and goes by the ids that are there.
+    const file = join(home, 'library/folders.json')
+    const kept = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>
+    const [folder] = kept.folders as readonly object[]
+    await writeFile(file, JSON.stringify({ version: 1, folders: [{ ...folder, id: 'f7' }] }))
+    const later = await opening()
+    await later.add(third)
+    expect(ids(later)).toEqual(['f7', 'f8'])
   })
 
   it.each(['index.json', 'folders.json'])(

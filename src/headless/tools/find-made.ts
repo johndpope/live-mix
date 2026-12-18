@@ -8,9 +8,11 @@ import { meaningOf, stem } from '../../library/words'
 import { quoted } from '../say'
 import { madeLine } from './describe-made'
 import { type SoundKind } from './look'
+import { asHere, madeFrom } from './made-here'
 import { versionsSaid } from './memory-works'
 import { type LeftOut, leftOutOf, type Rejected, rejectedBy } from './rejected'
 import { leftOutSaid } from './say-rejected'
+import { type Offered } from './sound-names'
 import { type ToolAnswer } from './tool'
 import { type ListedWork, versionName, type Works } from './works'
 
@@ -35,6 +37,10 @@ function hasAll({ title, document }: ListedWork, words: readonly string[]): bool
 export const newestOf = ({ name, versions }: ListedWork): string =>
   versionName(name, versions.at(-1) ?? 'draft')
 
+/** The same as something that can have been rejected. */
+const offeredOf = (work: ListedWork, rejected: Rejected): Offered =>
+  madeFrom({ id: newestOf(work) }, work.document, rejected)
+
 /** Something that was made as a program reads of it. */
 export const dataOfMade = (work: ListedWork): JsonObject => ({
   ...{ id: newestOf(work), kind: work.kind, title: work.title },
@@ -57,12 +63,16 @@ interface MadeLeft {
 /** All that was made here. A rejection is of one version, and a work goes by the newest of those that are left. */
 export async function leftOfMade(works: Works, rejected: Rejected): Promise<MadeLeft> {
   const all = await works.all()
-  const isOut = (version: string): boolean => rejected.by({ id: version }) !== undefined
-  const out = all.filter((work) => isOut(newestOf(work)))
+  const isOut = (its: Offered): boolean => rejected.by(its) !== undefined
+  const out = all.filter((work) => isOut(offeredOf(work, rejected)))
   const left = await Promise.all(
     all.map(async (work) => {
       if (!out.includes(work)) return [work]
-      const versions = work.versions.filter((version) => !isOut(versionName(work.name, version)))
+      const before = work.versions.slice(0, -1)
+      const known = await Promise.all(
+        before.map((version) => asHere({ id: versionName(work.name, version) }, rejected, works)),
+      )
+      const versions = before.filter((_, index) => !isOut(known[index]))
       const newest = newestOf({ ...work, versions })
       const found = versions.length === 0 ? undefined : await works.open(newest)
       if (!found || !('work' in found)) return []
@@ -76,7 +86,7 @@ export async function leftOfMade(works: Works, rejected: Rejected): Promise<Made
 /** What was left out of a list of what was made, by its newest versions. */
 export const madeLeftOut = (out: readonly ListedWork[], rejected: Rejected): LeftOut =>
   leftOutOf(
-    out.map((work) => ({ id: newestOf(work) })),
+    out.map((work) => offeredOf(work, rejected)),
     rejected,
   )
 

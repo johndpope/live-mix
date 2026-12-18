@@ -11,6 +11,7 @@ import { type Games } from '../game/games'
 import { type GameFormat } from '../game/pack'
 import { BANK_FILE } from '../game/record'
 import { thingsOf } from '../game/things'
+import { pinned } from '../game/versions'
 import { type Issue, stops } from '../issues'
 import { type ToolHost } from './host'
 import { listOf, mendedLines, MOST_WRONG, onceEach } from './make'
@@ -88,7 +89,8 @@ async function bakeNamed(
   ])
   if (!value || !found || stops(all)) return notBaked(all)
 
-  const anyway = await playedAnyway(playedInBank(named.bank ?? {}), host)
+  // What was rejected goes by what finds it again, and a bank can have that by its name alone.
+  const anyway = await playedAnyway(playedInBank(pinned(value, found.things)), host)
   const name = nameOfTitle(title, KIND)
   const its = { bank: named.bank ?? {}, format: format ?? null, folder: folder ?? null }
   const order: Order<Baked> = {

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { liftIn, say, searched } from '../../headless/__tests__/rejections-support'
+import { liftIn, type Said, say, searched } from '../../headless/__tests__/rejections-support'
 import { readAssetsFromSource } from '../../headless/__tests__/support'
 import { hostOf } from '../../headless/__tests__/tools-support'
 import { inline } from '../../headless/jobs'
@@ -93,13 +93,109 @@ describe('a library on a disk', () => {
     const [one] = library.folders()
     await library.forget(join(base, 'One'))
     await library.add(join(base, 'Two'))
-    // It goes by the id of the other one.
-    expect(library.folders()).toMatchObject([{ id: one.id, path: join(base, 'Two') }])
+    // It has an id of its own.
+    expect(library.folders()).toMatchObject([{ path: join(base, 'Two') }])
+    expect(library.folders()[0].id).not.toBe(one.id)
     expect(await offered('kick')).toEqual(['Kicks/Kick 1.wav', 'Kicks/Kick 2.wav'])
 
     await library.add(join(base, 'One'))
     expect(await offered('kick')).toEqual(['Kicks/Kick 1.wav', 'Kicks/Kick 2.wav'])
   })
+
+  const DRUMS = {
+    'Samples/Drums/Old/Kick 1.wav': 40,
+    'Samples/Drums/Old/Kick 2.wav': 43,
+    'Samples/Drums/New/Kick 3.wav': 45,
+    'Samples/Loose/Kick 4.wav': 47,
+  }
+  it.each<{ first: string; then: string; reject: string; whole: Said['whole']; left: string[] }>([
+    {
+      ...{ first: 'Samples/Drums', then: 'Samples', reject: 'Samples/Drums/Old', whole: 'folder' },
+      left: ['Drums/New/Kick 3.wav', 'Loose/Kick 4.wav'],
+    },
+    {
+      ...{ first: 'Samples', then: 'Samples/Drums', reject: 'Samples/Drums/Old', whole: 'folder' },
+      left: ['New/Kick 3.wav'],
+    },
+    {
+      ...{ first: 'Samples/Drums', then: 'Samples', reject: 'Kick 1', whole: 'series' },
+      left: ['Drums/New/Kick 3.wav', 'Loose/Kick 4.wav'],
+    },
+    {
+      ...{ first: 'Samples', then: 'Samples/Drums', reject: 'Kick 1', whole: 'series' },
+      left: ['New/Kick 3.wav'],
+    },
+    {
+      ...{ first: 'Samples/Drums', then: 'Samples', reject: 'Samples/Drums', whole: 'folder' },
+      left: ['Loose/Kick 4.wav'],
+    },
+    {
+      ...{ first: 'Samples', then: 'Samples/Drums', reject: 'Samples', whole: 'folder' },
+      left: [],
+    },
+  ])(
+    'keeps the $whole of $reject rejected where $then is named in the place of $first',
+    async ({ first, then, reject, whole, left }) => {
+      await put(DRUMS)
+      await library.add(join(base, first))
+      const asked = whole === 'folder' ? join(base, reject) : reject
+      await say(host, { reject: [asked], whole, said: 'too soft' })
+      await library.forget(join(base, first))
+      await library.add(join(base, then))
+      expect(await offered('kick')).toEqual(left)
+      // It is told where it lies, and offered again by that.
+      const { text } = await searched(host, { text: 'kick', from: 'library' })
+      const lies = whole === 'folder' ? asked : `${join(base, 'Samples/Drums/Old')}/Kick #`
+      expect(liftIn(text)).toEqual({ allow: [lies] })
+      await say(host, liftIn(text))
+      expect(await offered('kick')).toHaveLength(then === 'Samples' ? 4 : 3)
+    },
+  )
+
+  it.each<{ reject: string; whole: Said['whole']; left: string[] }>([
+    {
+      ...{ reject: 'One/Drums/Old', whole: 'folder' },
+      left: ['Drums/New/Kick 3.wav', 'Loose/Kick 4.wav'],
+    },
+    { reject: 'Kick 1', whole: 'series', left: ['Drums/New/Kick 3.wav', 'Loose/Kick 4.wav'] },
+    { reject: 'One', whole: 'folder', left: [] },
+  ])(
+    'keeps the $whole of $reject rejected in a folder that was taken out, moved and named again',
+    async ({ reject, whole, left }) => {
+      const at = (top: string): Record<string, number> =>
+        Object.fromEntries(Object.entries(DRUMS).map(([p, n]) => [p.replace('Samples', top), n]))
+      await put(at('One'))
+      await library.add(join(base, 'One'))
+      const asked = whole === 'folder' ? join(base, reject) : reject
+      await say(host, { reject: [asked], whole, said: 'too soft' })
+      await library.forget(join(base, 'One'))
+      // Another one is named first, so that no number can be the same by chance.
+      await put({ 'Two/Drums/Old/Snare.wav': 52 })
+      await library.add(join(base, 'Two'))
+      await mkdir(join(base, 'Moved'))
+      await rename(join(base, 'One'), join(base, 'Moved/One'))
+      await library.add(join(base, 'Moved/One'))
+      expect(await offered('kick')).toEqual(left)
+      expect(await offered('snare')).toEqual(['Drums/Old/Snare.wav'])
+    },
+  )
+
+  it.each(['Drums/Old', ''])(
+    'leaves what was rejected at "%s" to no larger folder that has a copy of it, once it was taken out',
+    async (way) => {
+      const kicks = { 'Drums/Old/Kick 1.wav': 40, 'Drums/Old/Kick 2.wav': 43 }
+      const at = (top: string): Record<string, number> =>
+        Object.fromEntries(Object.entries(kicks).map(([path, pitch]) => [`${top}/${path}`, pitch]))
+      await put({ ...at('One'), ...at('Backup/One'), 'Backup/Loose/Kick 3.wav': 45 })
+      await library.add(join(base, 'One'))
+      await say(host, { reject: [join(base, 'One', way)], whole: 'folder', said: 'too soft' })
+      await library.forget(join(base, 'One'))
+      await library.add(join(base, 'Backup'))
+      expect(await offered('kick')).toEqual([
+        ...['Loose/Kick 3.wav', 'One/Drums/Old/Kick 1.wav', 'One/Drums/Old/Kick 2.wav'],
+      ])
+    },
+  )
 
   it('has an instrument rejected still once one more recording came to it', async () => {
     const notes = { C4: 60, D4: 62, E4: 64, F4: 65, G4: 67 }

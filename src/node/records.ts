@@ -2,7 +2,8 @@
 // for each kind. A person can read them, take one away or carry it to another
 // computer. Several programs can have them open. Each file is written whole
 // beside the old one and then takes its name, so whoever reads finds the one or
-// the other, and nobody has to wait for anybody.
+// the other, and waits for nobody. Only whoever changes what it has read there
+// waits for another that does.
 
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -18,7 +19,7 @@ import {
   type Unread,
 } from '../headless/tools/records'
 import { whyUnread } from '../headless/tools/unread'
-import { cannotBe, codeOf } from './library/lock'
+import { cannotBe, codeOf, Lock } from './library/lock'
 import { Room } from './library/room'
 import { safeName } from './library/safe-name'
 import { writeWhole } from './library/store'
@@ -31,6 +32,8 @@ const READABLE = 32
 const NO_ENDING = /(?!)/
 /** What a file is called that holds a record. What an editor or a disk leaves beside one is called something else, or is hidden. */
 const OF_A_RECORD = /^[^.].*-[a-z0-9]{12}\.json$/
+/** What whoever changes what it has read here holds meanwhile. */
+const LOCK = 'records.lock'
 /** How many are read at a time. A system lets a program open some hundreds of files, and there can be thousands of records. */
 const AT_ONCE = 32
 
@@ -149,5 +152,14 @@ export function diskRecords(home: string): Records {
     },
 
     where: (kind, name) => pathOf(kind, recordName(name)),
+
+    async alone(work) {
+      const lock = await Lock.wait(join(home, LOCK))
+      try {
+        return await work()
+      } finally {
+        await lock.release()
+      }
+    },
   }
 }

@@ -16,9 +16,11 @@ import {
   type FetchOrder,
   type FetchSounds,
   type LibraryFound,
+  namedFolders,
   type ToolLibrary,
 } from './library'
 import { type HowFar } from './making'
+import { rejectedIn } from './rejected'
 import {
   farSaid,
   foundSaid,
@@ -31,6 +33,7 @@ import {
 } from './say-added'
 import { entryLine } from './say-entry'
 import { pathSaid } from './say-folders'
+import { toldOfRejected } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 
 interface Asked {
@@ -178,7 +181,7 @@ async function fetchIt(asked: Asked, host: ToolHost, run: ToolRun): Promise<Tool
       run,
     )
     return 'made' in outcome
-      ? await broughtSaid(order, outcome.made, library, hidden)
+      ? await broughtSaid(order, outcome.made, { library, host }, hidden)
       : notYet(order, outcome.howFar, library)
   } catch (error) {
     if (run.signal?.aborted) throw error
@@ -188,17 +191,23 @@ async function fetchIt(asked: Asked, host: ToolHost, run: ToolRun): Promise<Tool
 
 // --- What is said ---------------------------------------------------------------------------------
 
+/** Where it came to: the library of this host. */
+interface Into {
+  readonly library: ToolLibrary
+  readonly host: ToolHost
+}
+
 const broughtSaid = async (
   order: FetchOrder,
   brought: Brought,
-  library: ToolLibrary,
+  into: Into,
   hidden: (said: string) => string | undefined,
 ): Promise<ToolAnswer> => {
   const { got } = brought
   if ('why' in brought) return notTaken(got, brought.why)
   return got.file === undefined
     ? wholeSaid(order, got, brought.found, hidden)
-    : oneSaid({ ...got, file: got.file }, brought.found, library)
+    : oneSaid({ ...got, file: got.file }, brought.found, into)
 }
 
 const creditSaid = (credit: string | undefined): string[] =>
@@ -208,11 +217,15 @@ const creditSaid = (credit: string | undefined): string[] =>
         `Its makers want this said wherever it is heard: ${JSON.stringify(credit)}. The report of whatever is made with it repeats that.`,
       ]
 
-/** One sound: what it is called by, what was heard of it, and where it is kept. */
+/**
+ * One sound: what it is called by, what was heard of it, and where it is kept.
+ * It can be out before anybody heard it, with the folder it was put into or
+ * with a series, and that comes right after what it is.
+ */
 async function oneSaid(
   { folder, file, bytes }: FetchedSounds & { readonly file: string },
   found: LibraryFound,
-  library: ToolLibrary,
+  { library, host }: Into,
 ): Promise<ToolAnswer> {
   const entry = await entryAt(library, found.folder, file.slice(folder.length + 1))
   if (!entry) {
@@ -223,18 +236,22 @@ async function oneSaid(
       ].join('\n'),
     )
   }
-  const { id, places } = entry
+  const { id, name, places } = entry
+  const rejected = await rejectedIn(host)
+  const out = await toldOfRejected({ id, name, entry }, rejected, host)
+  const text = [
+    places.length > 1
+      ? 'It was fetched, but the library had the same sound already, under this name:'
+      : 'It was fetched, and is in the library:',
+    entryLine(library, entry),
+    ...out.map((each) => `- ${each}`),
+    `It is kept at ${pathSaid(file)}, takes ${sizeSaid(bytes)} and stays on this computer.`,
+    // As the library keeps it: that is what a report repeats.
+    ...creditSaid(library.credit(id)),
+    `A part of a piece plays it with ${JSON.stringify({ sound: id })}. describe_sounds has all that is known of it, and label_sound puts right what is wrong of that.`,
+  ].join('\n')
   return {
-    text: [
-      places.length > 1
-        ? 'It was fetched, but the library had the same sound already, under this name:'
-        : 'It was fetched, and is in the library:',
-      entryLine(library, entry),
-      `It is kept at ${pathSaid(file)}, takes ${sizeSaid(bytes)} and stays on this computer.`,
-      // As the library keeps it: that is what a report repeats.
-      ...creditSaid(library.credit(id)),
-      `A part of a piece plays it with ${JSON.stringify({ sound: id })}. describe_sounds has all that is known of it, and label_sound puts right what is wrong of that.`,
-    ].join('\n'),
+    text: [...rejected.unread, text].join('\n\n'),
     data: { id, folder, file, bytes },
   }
 }
@@ -245,7 +262,7 @@ async function entryAt(
   root: string,
   path: string,
 ): Promise<LibraryEntry | undefined> {
-  const folder = library.folders().find((each) => each.path === root)?.id
+  const folder = namedFolders(library).find((each) => each.path === root)?.id
   // Windows has other signs between the folders, and an old Mac writes an accent beside its letter.
   const written = path.replaceAll('\\', '/').normalize('NFC')
   const { hits } = await library.search({ within: { folder }, limit: Infinity })
@@ -308,7 +325,7 @@ function notFetched(
 ): ToolAnswer {
   const why = said.replace(/\.?$/, '.')
   // It was fetched before, and the host does not do that twice.
-  const there = library.folders().find(({ path }) => why.includes(`${path}. `))
+  const there = namedFolders(library).find(({ path }) => why.includes(`${path}. `))
   if (there) return refused(`${why} It is in the library. ${nextSaid(there.path)}`)
   const isOther = isLibrary ? /\bno archive\b/.test(why) : /\ban archive\b/.test(why)
   const instead = isLibrary

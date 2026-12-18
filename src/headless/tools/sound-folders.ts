@@ -11,10 +11,11 @@ import { listedShort } from '../report/say'
 import { counted, quoted } from '../say'
 import { type Lying, packsIn } from './folder-tree'
 import { type ToolHost } from './host'
-import { type LibraryFolder, type ToolLibrary } from './library'
+import { type LibraryFolder, namedFolders, type ToolLibrary } from './library'
 import { type Within } from './named'
 import { lyingIn, type LyingIn, noPlace, placeNamed } from './packs'
-import { leftOutOf, pathOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
+import { leftOutOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
+import { pathOf } from './roots'
 import { entryLine } from './say-entry'
 import {
   beatAndKey,
@@ -290,7 +291,7 @@ async function soundFolders({ in: asked }: Asked, host: ToolHost): Promise<ToolA
   const { library } = host
   if (!library) return refused("There is no library of a person's own sounds here.")
   await library.refresh()
-  if (library.folders().length === 0) return { text: noFolders(host), data: { folders: [] } }
+  if (namedFolders(library).length === 0) return { text: noFolders(host), data: { folders: [] } }
   if (asked === undefined) return overview(library, host)
   const place = await placeNamed(library, asked)
   if ('within' in place) return onePlace(library, place.within, asked, await rejectedIn(host))

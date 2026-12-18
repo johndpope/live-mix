@@ -8,9 +8,11 @@ import { quoted } from '../say'
 import { type Allowed, allowing, isLeftOut, type Lifting, lifting } from './allowed'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
+import { digestHere } from './made-here'
 import { isHeardAs, isWrong, type Known, meantBy, numberIn, type Wrong } from './named-units'
-import { type Records, type Unread } from './records'
+import { inTurn, type Records, type Unread } from './records'
 import {
+  countsFor,
   isOfLibrary,
   isSame,
   keptRejections,
@@ -32,7 +34,7 @@ import {
 } from './say-rejections'
 import { isKind } from './sound-names'
 import { unreadSaid } from './unread'
-import { type KeptWork } from './works'
+import { type KeptWork, type Works } from './works'
 
 /** What a rejection can be of: a sound alone, a preset of an instrument, or all that goes together. */
 export type RejectedUnit = 'sound' | 'preset' | 'instrument' | 'folder' | 'series'
@@ -42,16 +44,20 @@ export interface WhatIsOut {
   readonly what: RejectedUnit
   /** The id of the sound or the instrument. For a folder and a series it is the path of the folder, from the one in `within` on. */
   readonly id: string
+  /** What a sound that was made here was made from. Its name can be that of another one, in another folder or once it was thrown away. Absent where nobody kept that. */
+  readonly digest?: string
   /** The folder that was named to the library, for a folder and a series: its whole path. */
   readonly within?: string
   /** The same folder as the library has it, which knows it again where it was moved to. */
   readonly folder?: string
-  /** Some of what lies there. Once a folder is taken out of the library, the next one can be known by the same `folder`. */
+  /** Some of what lies there. A folder is known again by it that was moved, or taken out of the library and named again. */
   readonly holds?: readonly string[]
   /** The preset, for one of an instrument: its name, or its id where it has one. Absent for an instrument as it comes that is none of its presets. */
   readonly preset?: string
   /** The name without its numbers, for a series. */
   readonly series?: string
+  /** Whether that is the name of its files. A series that was kept before goes by what its sounds are called, where no file in the folder has its name. */
+  readonly files?: true
   /** The recordings of an instrument that names make. Its id changes with them, and it is known again by these. */
   readonly plays?: readonly string[]
   /** What it is called, for a person. */
@@ -127,18 +133,44 @@ const wordOf = ({ why, of, when }: Rejection): Pick<Rejection, 'why' | 'of' | 'w
   ...(of !== undefined && { of }),
 })
 
+/** Whether what was rejected before is what is rejected now, which takes its place. */
+type IsBefore = (kept: Rejection, unit: Unit) => boolean
+
+/**
+ * Tells that of all that a call rejects. What was kept of a sound that was made
+ * here before its digest was kept as well is taken to be of the one that has the
+ * name here, and of no other one.
+ */
+async function beforeIn(
+  things: readonly Rejecting[],
+  before: readonly Rejection[],
+  works: Pick<Works, 'open'>,
+): Promise<IsBefore> {
+  const isOlder = (kept: Unit, unit: Unit): boolean =>
+    kept.digest === undefined && unit.digest !== undefined && countsFor(kept, unit)
+  const asked = things
+    .flatMap(({ units }) => units)
+    .filter((unit) => before.some((each) => isOlder(each, unit)))
+  const here = new Map(
+    await Promise.all(asked.map(async ({ id }) => [id, await digestHere(id, works)] as const)),
+  )
+  return (kept, unit) =>
+    isSame(kept, unit) || (isOlder(kept, unit) && here.get(unit.id) === unit.digest)
+}
+
 /** What is rejected by a call, each once, with the reason that was given for it now or before. */
 function newly(
   things: readonly Rejecting[],
   { said = '', of, when }: SaidOfSounds,
   before: readonly Rejection[],
+  isBefore: IsBefore,
 ): readonly Rejection[] {
   const fresh = new Map<string, Rejection>()
   for (const { units, why: its } of things) {
     const why = its ?? (said.trim() === '' ? '' : said)
     for (const unit of units) {
       // What a model said against it is not their reason.
-      const earlier = before.find((each) => each.by === undefined && isSame(each, unit))
+      const earlier = before.find((each) => each.by === undefined && isBefore(each, unit))
       // Said again with no word for it, it stays rejected for what was said then. But what was
       // allowed of it has to be allowed again: the later word counts.
       const isAgain = earlier !== undefined && why === ''
@@ -158,9 +190,10 @@ function withNew(
   things: readonly Rejecting[],
   said: SaidOfSounds,
   before: readonly Rejection[],
+  isBefore: IsBefore,
 ): { readonly fresh: readonly Rejection[]; readonly both: readonly Rejection[] } {
-  const fresh = newly(things, said, before)
-  const left = before.filter((each) => !fresh.some((other) => isSame(each, other)))
+  const fresh = newly(things, said, before, isBefore)
+  const left = before.filter((each) => !fresh.some((other) => isBefore(each, other)))
   return { fresh, both: [...left, ...fresh] }
 }
 
@@ -194,7 +227,7 @@ async function wrongWithLiked(
       if (isWrong(things)) return []
       const [found] = things.flatMap(({ its, alone }) =>
         // Whoever likes a sound and rejects it by its number is told so by the call itself.
-        rejected.all(its.entry ?? its).filter((each) => isFresh(each) && !isSame(each, alone)),
+        rejected.all(its.entry ?? its).filter((each) => isFresh(each) && !countsFor(each, alone)),
       )
       if (!found) return []
       const number = isHeardAs(asked, of) ? numberIn(asked) : undefined
@@ -204,16 +237,6 @@ async function wrongWithLiked(
     }),
   )
   return all.flat()
-}
-
-/** The last of what is being kept in each place. */
-const keeping = new WeakMap<Records, Promise<unknown>>()
-
-/** Does this once all that was begun there before is kept. Several calls can be sent at once. */
-function inTurn<T>(records: Records, work: () => Promise<T>): Promise<T> {
-  const its = (keeping.get(records) ?? Promise.resolve()).then(work, work)
-  keeping.set(records, its)
-  return its
 }
 
 /** Reads what a person said of sounds against what there is. It keeps nothing by itself. */
@@ -234,7 +257,8 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
 
   const named = await Promise.all(reject.map((asked) => rejecting(asked, whole, known)))
   const things = named.flatMap((each) => (isWrong(each) ? [] : each))
-  const { fresh, both } = withNew(things, said, before)
+  const isBefore = await beforeIn(things, before, works)
+  const { fresh, both } = withNew(things, said, before, isBefore)
   const isFresh = (unit: Unit): boolean => fresh.some((each) => isSame(each, unit))
   // What is allowed is read against what the same call rejects: a folder can be out but for one of its sounds.
   const lifts = await Promise.all(allow.map((asked) => lifting(asked, both, known)))
@@ -243,7 +267,7 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   const outcome: Outcome = { all, rejected: rejectedBy(all, library), library, entries, works }
 
   const inBoth = allowed
-    .filter(({ unit }) => isFresh(unit))
+    .filter(({ unit }) => fresh.some((each) => countsFor(each, unit)))
     .map(({ unit }) => `${unitSaid(unit)} is in "reject" and in "allow". Leave it out of one.`)
   const read = [...wrongWith(said, named, lifts), ...inBoth]
   const wrong = read.length > 0 ? read : await wrongWithLiked(said, isFresh, outcome, known)
@@ -259,7 +283,7 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
 
   /** What was allowed of something until now, and is not any more. */
   const endedBy = (rejection: Rejection): readonly WhatIsOut[] => {
-    const { except = [] } = before.find((each) => isSame(each, rejection)) ?? {}
+    const { except = [] } = before.find((each) => isBefore(each, rejection)) ?? {}
     const left = rejection.except ?? []
     return except.filter((unit) => !isFresh(unit) && !left.some((each) => isSame(each, unit)))
   }
@@ -272,7 +296,7 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
     ...(await Promise.all(rejects)),
     ...reasonSaid(said, things, all),
     ...lifts.flatMap((each, index) => {
-      if ('offered' in each) return notRejectedSaid(allow[index], each.offered, outcome)
+      if ('offered' in each) return notRejectedSaid(allow[index], each, outcome)
       if (isWrong(each)) return []
       return each.allowed.map((its) => {
         // What is rejected in the same call says itself what it leaves in.
@@ -309,10 +333,11 @@ async function keepRejections(
   records: Records,
   host: ToolHost,
 ): Promise<readonly string[]> {
-  const { library } = host
+  const { library, works } = host
   const kept = await keptRejections(host)
   const before = kept.map(({ rejection }) => rejection)
-  const { fresh, both } = withNew(things, said, before)
+  const isBefore = await beforeIn(things, before, works)
+  const { fresh, both } = withNew(things, said, before, isBefore)
   const { all } = allowing(allowed, both, library)
   const names = new Set<string>()
   for (const each of all.filter((rejection) => !before.includes(rejection))) {
@@ -327,8 +352,17 @@ async function keepRejections(
   const lifted = before.filter((each) => !all.some((other) => isSame(other, each)))
   return toldTo(library, {
     lifted: lifted.filter(isOfLibrary),
+    left: kept.flatMap(({ was, rejection }) => (was && !all.includes(rejection) ? [was] : [])),
     fresh: fresh.filter(isOfLibrary),
   })
+}
+
+/** What the library has to hear of its own sounds. */
+interface ToldNow {
+  readonly lifted: readonly Rejection[]
+  /** The ids that nothing is kept under any more. What had one has another by now, or is lifted. */
+  readonly left: readonly string[]
+  readonly fresh: readonly Rejection[]
 }
 
 /**
@@ -337,15 +371,12 @@ async function keepRejections(
  * else: what is kept beside the library counts by itself. Only what the library
  * goes on turning down stays out.
  */
-async function toldTo(
-  library: ToolLibrary | undefined,
-  {
-    lifted,
-    fresh,
-  }: { readonly lifted: readonly Rejection[]; readonly fresh: readonly Rejection[] },
-): Promise<readonly string[]> {
+async function toldTo(library: ToolLibrary | undefined, now: ToldNow): Promise<readonly string[]> {
+  const { lifted, left, fresh } = now
   try {
-    for (const { id } of lifted) await library?.correct(id, { by: 'person', rejected: null })
+    for (const id of [...lifted.map((each) => each.id), ...left]) {
+      await library?.correct(id, { by: 'person', rejected: null })
+    }
     for (const { id, why } of fresh) await library?.correct(id, { by: 'person', rejected: why })
     return []
   } catch (error) {

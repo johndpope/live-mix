@@ -5,8 +5,9 @@ import { type LibraryEntry, type SoundPlace } from '../../library/types'
 import { listed, nearestNames } from '../names'
 import { quoted } from '../say'
 import { type Lying } from './folder-tree'
-import { type ToolLibrary } from './library'
+import { namedFolders, type ToolLibrary } from './library'
 import { compared, folderOf, inNamed, namesIn, placesOf, type Within } from './named'
+import { rootsOf } from './roots'
 
 /** The place that is meant, or what folders are called much like it where there is none. */
 export type FoundPlace = { readonly within: Within } | { readonly near: readonly string[] }
@@ -14,7 +15,8 @@ export type FoundPlace = { readonly within: Within } | { readonly near: readonly
 /** Finds the folder a call means. One that is called just this comes before all that have it in their names. */
 export async function placeNamed(library: ToolLibrary, asked: string): Promise<FoundPlace> {
   const names = namesIn(asked)
-  const [place = { path: names.join('/') }]: readonly Within[] = inNamed(library.folders(), names)
+  const roots = namedFolders(library)
+  const [place = { path: names.join('/') }]: readonly Within[] = inNamed(roots, names)
   // A folder that was named is there also before anything in it was read.
   if (place.folder !== undefined && place.path === '') return { within: place }
   for (const within of [{ ...place, whole: true }, place]) {
@@ -41,7 +43,7 @@ export interface LyingIn extends Lying {
 /** All that lies in a place, each with the folders it is in from there on. What is there twice is told of twice. */
 export async function lyingIn(library: ToolLibrary, within: Within): Promise<LyingIn[]> {
   const { hits } = await library.search({ within, limit: Infinity })
-  const roots = new Map(library.folders().map(({ id, path }) => [id, path]))
+  const roots = rootsOf(library)
   // It is looked for as a search does, which takes a part of a name for the whole of it.
   const names = compared(namesIn(within.path ?? ''))
   const asked = within.whole ? `${names}/` : names.slice(1)
@@ -65,7 +67,7 @@ export async function lyingIn(library: ToolLibrary, within: Within): Promise<Lyi
 async function foldersLike(library: ToolLibrary, asked: string): Promise<string[]> {
   const { hits } = await library.search({ limit: Infinity })
   return nearestNames(asked, [
-    ...library.folders().map(({ name }) => name),
+    ...namedFolders(library).map(({ name }) => name),
     ...hits.flatMap(({ entry }) => folderOf(library, entry).split('/')),
   ])
 }

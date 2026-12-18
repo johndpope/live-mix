@@ -24,7 +24,7 @@ import {
 } from '../report'
 import { bandsTold } from '../report/profile'
 import { type ToolHost } from '../tools/host'
-import { digestOf, recordOf, type Records, type Unread } from '../tools/records'
+import { digestOf, digestOfDocument, recordOf, type Records, type Unread } from '../tools/records'
 import { type AsRead, asRead } from '../tools/unread'
 import { type KeptWork, readWorkName, type WorkKind } from '../tools/works'
 import { type ReelTruth } from './kept'
@@ -201,8 +201,8 @@ export function reportSaid(report: Report, liveMix: string | undefined): ReportS
 // --- Written and read ---------------------------------------------------------------------------
 
 /** What tells the document of a work from that of another one that has its name. */
-export const digestIn = (work: Pick<KeptWork, 'name' | 'document'>): string =>
-  recordOf(work).slice(work.name.length + 1)
+export const digestIn = ({ document }: Pick<KeptWork, 'name' | 'document'>): string =>
+  digestOfDocument(document)
 
 /** Keeps a verdict under a name that begins with that of the record beside the work, and that no other one has. */
 export async function writeVerdict(

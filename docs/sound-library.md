@@ -122,7 +122,7 @@ commands beside it. The paths are shortened, and `…` stands for lines that are
 - **A folder that was moved** is recognized when it is named at its new place, where 90
   percent of its files are the same and its old place is gone. A copy is another folder.
 - **`forget` keeps what was said.** Names, corrections and rejections stand again when
-  the folder is added again.
+  the folder is added again, or the folder over it or one in it in its place.
 
 `sound_folders` tells what there is. With `in`, a folder or a pack by its path or its
 name alone, it lists the loops by tempo and key, the single sounds by kind and the
@@ -481,7 +481,7 @@ back. The answer says that it is still left out, with what, and how it is offere
 - **Another `note`** for one recording of an instrument that was put together by names makes
   another instrument of it, with another id. The answer says so. A piece that names the old
   id does not find it, and what was said of the old one, its name and its family, has to be
-  said again.
+  said again. That it was turned down holds for the new one too.
 
 ## Search in plain words
 
@@ -998,6 +998,7 @@ try {
 | `DiskLibrary.open(options?)`           | Opens the library of this computer, or begins it. `home` is where it is kept, `workers` who reads the files, `ffmpeg` its whole path, or `null` to start no other program                                                                                                     |
 | `add(folder, { onProgress, signal }?)` | Reads a folder. Gives a `ScanReport`: `folder`, `sounds`, `loops`, `families`, `instruments`, `away`, `known`, `read`, `passed`, `seconds`                                                                                                                                    |
 | `folders()`                            | Each folder with how much is in it, whether it is `there`, and how many files are `waiting` to be read                                                                                                                                                                        |
+| `roots()`                              | The same folders by their `id`, `path` and `name` alone. It looks at nothing on the disk, and counts nothing                                                                                                                                                                  |
 | `forget(folder)`                       | Takes one out                                                                                                                                                                                                                                                                 |
 | `refresh()`                            | Takes in what another program wrote meanwhile                                                                                                                                                                                                                                 |
 | `search(query)`                        | `{ hits, unused, scan }`. `scan` is there while something is still to be read                                                                                                                                                                                                 |

@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { madeId, madePlace } from '../../library/__tests__/made-sounds'
 import { type ToolHost } from '../tools/host'
 import { memoryRecords } from '../tools/records'
+import { rejectedList } from '../tools/say-rejected'
 import {
   beep,
   instrumentIn,
@@ -193,6 +194,74 @@ describe('a folder that was taken out of the library', () => {
     await library.add(TWO)
     expect(await offered(host, 'kick')).toHaveLength(4)
   })
+
+  it('leaves it to none that has only half of what lay there, in a folder of the same name', async () => {
+    const pack = [...kicks('Kicks', ['1'], 1), ...kicks('Kicks', ['7', '8'], 7)]
+    const library = libraryOf({ [ONE]: kicks('Kicks', ['1', '2'], 1), [TWO]: pack }, [ONE])
+    const host = hostOf({ library })
+    await say(host, { reject: [`${ONE}/Kicks`], whole: 'folder', said: 'too soft' })
+    await library.forget(ONE)
+    await library.add(TWO)
+    expect([...(await offered(host, 'kick'))].sort()).toEqual([1, 7, 8].map(madeId).sort())
+    // Where the first is there again, only what lies in it alone is out.
+    await library.add(ONE)
+    expect([...(await offered(host, 'kick'))].sort()).toEqual([1, 7, 8].map(madeId).sort())
+  })
+
+  const KEYS = `${SAMPLES}/Keys`
+  /** The same files, as they lie from each of two folders on: from the one over the other, and from that. */
+  const NESTED: Disk = {
+    [SAMPLES]: [
+      ...[...kicks('Keys/Old', ['1', '2'], 1), ...kicks('Keys/New', ['3'], 3)],
+      ...kicks('Loose', ['4'], 4),
+    ],
+    [KEYS]: [...kicks('Old', ['1', '2'], 1), ...kicks('New', ['3'], 3)],
+  }
+  it.each<{ what: string; said: Said; first: string; at: string; left: readonly number[] }>([
+    {
+      ...{ what: 'a folder in it', said: { reject: [`${KEYS}/Old`], whole: 'folder' } },
+      ...{ first: KEYS, at: `${KEYS}/Old`, left: [3, 4] },
+    },
+    {
+      ...{ what: 'a folder in it', said: { reject: [`${KEYS}/Old`], whole: 'folder' } },
+      ...{ first: SAMPLES, at: `${KEYS}/Old`, left: [3] },
+    },
+    {
+      ...{ what: 'a series in it', said: { reject: [madeId(1)], whole: 'series' } },
+      ...{ first: KEYS, at: `${KEYS}/Old/Kick #`, left: [3, 4] },
+    },
+    {
+      ...{ what: 'a series in it', said: { reject: [madeId(1)], whole: 'series' } },
+      ...{ first: SAMPLES, at: `${KEYS}/Old/Kick #`, left: [3] },
+    },
+    {
+      ...{ what: 'all of it', said: { reject: [KEYS], whole: 'folder' } },
+      ...{ first: KEYS, at: KEYS, left: [4] },
+    },
+    {
+      ...{ what: 'all of it', said: { reject: [SAMPLES], whole: 'folder' } },
+      ...{ first: SAMPLES, at: SAMPLES, left: [] },
+    },
+  ])(
+    'keeps what was said of $what where another is named in the place of $first, by the same id',
+    async ({ said, first, at, left }) => {
+      const then = first === KEYS ? SAMPLES : KEYS
+      const library = libraryOf(NESTED, [first])
+      const host = hostOf({ library })
+      await say(host, { ...said, said: 'too soft' })
+      const [one] = library.folders()
+      await library.forget(first)
+      await library.add(then)
+      expect(library.folders()).toMatchObject([{ id: one.id, path: then }])
+
+      const { text, own } = await searched(host, { text: 'kick', from: 'library' })
+      expect([...own].sort()).toEqual(left.map(madeId))
+      expect(liftIn(text)).toEqual({ allow: [at] })
+      expect((await rejectedList(host)).join('\n')).toContain(`"${at}"`)
+      await say(host, liftIn(text))
+      expect(await offered(host, 'kick')).toHaveLength(then === SAMPLES ? 4 : 3)
+    },
+  )
 })
 
 describe('an instrument with a file of its own', () => {

@@ -233,11 +233,14 @@ const bankOf = ({ kind, seconds }: Asked): readonly CatalogueEntry[] =>
     return !(seconds && facts && (facts.seconds < seconds[0] || facts.seconds > seconds[1]))
   })
 
-/** The same by its family, without what was rejected. */
+/**
+ * The same by its family, without what was rejected. As it comes an instrument
+ * is one of its presets, and with that one alone rejected it still has others.
+ */
 function bankListed(all: readonly CatalogueEntry[], { kind }: Asked, rejected: Rejected): string {
   const families = new Map<string, string[]>()
   for (const entry of all) {
-    if (rejected.by(entry)) continue
+    if (rejected.all(entry).some(({ what }) => what !== 'preset')) continue
     families.set(entry.family, [...(families.get(entry.family) ?? []), entry.id])
   }
   if (families.size === 0) {

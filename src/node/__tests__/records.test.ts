@@ -2,7 +2,7 @@
 // else, that it is whole whatever happens while it is written, and what is said
 // of one that cannot be read.
 
-import { fork } from 'node:child_process'
+import { type ChildProcess, fork } from 'node:child_process'
 import { once } from 'node:events'
 import {
   mkdir,
@@ -17,6 +17,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as after } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -52,6 +53,33 @@ const only = async (kind: string): Promise<string> => {
   const [name, ...others] = await readdir(join(home, kind))
   expect(others).toEqual([])
   return join(home, kind, name)
+}
+
+/** Writes a program that has records on a disk, and gives how it is begun under a name. */
+async function programOf(contents: string): Promise<(who: string) => Promise<ChildProcess>> {
+  const program = join(base, 'keeps.mjs')
+  await build({
+    stdin: {
+      contents: `
+        import { diskRecords } from './records'
+        const [, , home, who] = process.argv
+        const records = diskRecords(home)
+        ${contents}
+        process.send('ready')
+      `,
+      loader: 'ts',
+      resolveDir: fileURLToPath(new URL('..', import.meta.url)),
+    },
+    ...{ bundle: true, format: 'esm', platform: 'node', outfile: program, logLevel: 'error' },
+    banner: {
+      js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
+    },
+  })
+  return async (who) => {
+    const child = fork(program, [home, who], { stdio: 'inherit' })
+    await once(child, 'message')
+    return child
+  }
 }
 
 describe('records on a disk', () => {
@@ -178,36 +206,16 @@ describe('records on a disk', () => {
   })
 
   it('are all there when two programs keep some at once, and when one is killed', async () => {
-    const program = join(base, 'keeps.mjs')
-    await build({
-      stdin: {
-        contents: `
-          import { diskRecords } from './records'
-          const [, , home, who] = process.argv
-          const records = diskRecords(home)
-          process.on('message', async (count) => {
-            for (let number = 0; number < count; number += 1) {
-              await records.keep('verdicts', who + ' ' + number, { who, number, said: 'x'.repeat(2000) })
-              await records.keep('profiles', 'one', { who, number, said: 'x'.repeat(2000) })
-              process.send(number)
-            }
-            process.disconnect()
-          })
-          process.send('ready')
-        `,
-        loader: 'ts',
-        resolveDir: fileURLToPath(new URL('..', import.meta.url)),
-      },
-      ...{ bundle: true, format: 'esm', platform: 'node', outfile: program, logLevel: 'error' },
-      banner: {
-        js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
-      },
-    })
-    const begin = async (who: string) => {
-      const child = fork(program, [home, who], { stdio: 'inherit' })
-      await once(child, 'message')
-      return child
-    }
+    const begin = await programOf(`
+      process.on('message', async (count) => {
+        for (let number = 0; number < count; number += 1) {
+          await records.keep('verdicts', who + ' ' + number, { who, number, said: 'x'.repeat(2000) })
+          await records.keep('profiles', 'one', { who, number, said: 'x'.repeat(2000) })
+          process.send(number)
+        }
+        process.disconnect()
+      })
+    `)
     const [one, two, killed] = await Promise.all(['one', 'two', 'killed'].map(begin))
     const ended = [one, two].map((child) => once(child, 'exit'))
     one.send(20)
@@ -227,6 +235,54 @@ describe('records on a disk', () => {
       expect(record.said).toHaveLength(2000)
     }
     expect(await records.all('profiles')).toHaveLength(1)
+  })
+
+  it('are changed by one program after the other, and none waits for one that was killed at it', async () => {
+    const begin = await programOf(`
+      process.on('message', async (count) => {
+        for (let number = 0; number < count; number += 1) {
+          await records.alone(async () => {
+            if (who === 'killed') await new Promise(() => process.send('holds it'))
+            const { [who]: before = 0, ...others } = (await records.get('profiles', 'one')) ?? {}
+            await records.keep('profiles', 'one', { ...others, [who]: before + 1 })
+          })
+        }
+        process.disconnect()
+      })
+    `)
+    const [one, two, killed] = await Promise.all(['one', 'two', 'killed'].map(begin))
+    killed.send(1)
+    await once(killed, 'message')
+    const isGone = once(killed, 'exit')
+    killed.kill('SIGKILL')
+    await isGone
+    expect(await readdir(home)).toEqual(['records.lock'])
+
+    const ended = [one, two].map((child) => once(child, 'exit'))
+    one.send(20)
+    two.send(20)
+    await Promise.all(ended)
+    expect(await diskRecords(home).get('profiles', 'one')).toEqual({ one: 20, two: 20 })
+    expect(await readdir(home)).toEqual(['profiles'])
+  })
+
+  it('let the next one change them where what was done alone fails', async () => {
+    const did: string[] = []
+    const changing = (who: string) => async () => {
+      did.push(who)
+      await after(5)
+      did.push(who)
+      if (who === 'two') throw new Error('the disk is full')
+      return who
+    }
+    const [one, two, three] = await Promise.allSettled(
+      ['one', 'two', 'three'].map((who) => diskRecords(home).alone?.(changing(who))),
+    )
+    expect(one).toEqual({ status: 'fulfilled', value: 'one' })
+    expect(two).toMatchObject({ status: 'rejected', reason: new Error('the disk is full') })
+    expect(three).toEqual({ status: 'fulfilled', value: 'three' })
+    expect([0, 2, 4].map((at) => did[at] === did[at + 1])).toEqual([true, true, true])
+    expect(await readdir(home)).toEqual([])
   })
 
   it('are not mixed up when a file is given the name of another', async () => {

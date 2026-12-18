@@ -731,8 +731,7 @@ made has none either. Nothing is said of these.
 The rooms rest on pieces that this engine made, and on no recording. A profile
 of recordings that have little in common spans nearly everything, and nothing
 warns of that. A recording is known again by its figures alone, so a copy that
-was changed counts as another one. Where two programs add to one profile at the
-same moment, what one of them added is lost.
+was changed counts as another one.
 
 Ten recordings of five minutes took a minute, and up to 1.9 GB of memory, on a
 computer with four cores that had other work as well. A call waits 40 seconds
@@ -883,7 +882,8 @@ and what was said against it.
 The file `trial-of-chords@1.json` beside the sound has what was done and found
 of each too, and when each number begins and ends, in seconds, under `heard` in
 its `document`. The same call again is answered from there, and nothing is
-rendered for it.
+rendered for it, unless a sound that was made here is
+[another one by now](#where-a-rejection-is-kept) than the one that was heard.
 
 ### Left out of every search
 
@@ -894,12 +894,15 @@ seen again. Case makes no difference, nor the space, `_` or `-` between two
 words. Any other sign does, the minus before a number too, in a name and in each
 folder of a path: `808 C#` is not `808 C`, and `Bass C-1` is not `Bass C1`. What
 is written just as it was sent is meant before all else. All of this goes for a
-library. What comes with the package or was made here is known by the letters and
-digits of its name alone: `Owl!` is `owl`, unless the library has a sound that is
-as like it. After a number can stand what was said of that one alone:
-`"3: sounds like a toy"`. The reason of all the others is `said`. A number that
-is written in another way, such as `"3) like a toy"`, is not taken, and the
-answer shows how it is.
+library. What comes with the package is known by the letters and digits of its
+name alone, so `Owl!` is `owl` and `FeltPiano` is `felt-piano`. What was made here
+is known by the words of its title, whatever signs stand in or between them:
+`Bell C#` is `bell-c`, and `BellC` is not. With such a sign it is a sound of the
+library that is called just so, where there is one. Where one is only as like it,
+nothing is rejected and the answer tells both. After a number can stand what was
+said of that one alone: `"3: sounds like a toy"`. The reason of all the others is
+`said`. A number that is written in another way, such as `"3) like a toy"`, is not
+taken, and the answer shows how it is.
 
 | What is sent                                                 | What is rejected                                                                                                              |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -909,7 +912,7 @@ answer shows how it is.
 | An instrument of the package, by its id or its name          | It, with all of its presets                                                                                                   |
 | The path of a folder                                         | All that lies in it and in the folders in it                                                                                  |
 | With `"whole": "folder"`                                     | The same of the folder that a sound lies in, or of one that is named without its path                                         |
-| With `"whole": "series"`                                     | All in that folder whose names are the same but for their numbers                                                             |
+| With `"whole": "series"`                                     | All in that folder whose files have the same name but for their numbers                                                       |
 | With `"whole": "instrument"`                                 | The instrument that the preset or the recording belongs to                                                                    |
 
 A name that something made here shares with something of the package means both,
@@ -977,9 +980,10 @@ or among the presets of its instrument, is still offered, after what is as good
 and lies elsewhere.
 
 What is named by its id or its whole name is played, whatever was said of it: as
-the sound of a part, in a trial, as a layer of a sound effect, as the recipe or
-the version that a new one begins from, and as an effect behind any of these. The
-answer says so before all else and each time, with the place where each stands:
+the sound of a part, in a trial, as a layer of a sound effect, in the bank of a
+game, as the recipe or the version that a new one begins from, and as an effect
+behind any of these. The answer says so before all else and each time, with the
+place where each stands:
 
 ```
 They asked never to hear this again, and it is played all the same:
@@ -989,13 +993,30 @@ Take another in its place. Only if they say that it may come back does keep_verd
 
 Of what a model turned down it says that the person did not.
 
+A sound that nobody turned down can have something in it that they did: one of
+several takes of what was made here, or a recording that an instrument of their
+own plays. It is played in its turn, and told of after all that was rejected
+itself, with the takes that are left:
+
+```
+Something that was rejected is in what is played here:
+- parts.hit.sound: door@1 plays door@1-2 too, which was rejected ("that one squeaks"); door@1-1 and door@1-3 are left
+Take one that is left by its name, such as "door@1-1", or another sound.
+```
+
+Where there are many, a few are named and the others counted. A recording that is
+out only with an instrument that plays it is not told of where another one does.
+
 A few presets are written just as the id of a sound that begins from them, and a
 piece that asks for `aurora: Wide strings` plays `aurora-wide-strings`. Where
 that preset was rejected, the answer says that what plays begins from it.
 
 `sound_folders` and `describe_sounds` go on telling all there is. They say of a
-folder and of a sound that it was rejected and why, and of a folder how many of
-its sounds were. With nothing rejected every search answers as it did before.
+folder and of a sound that it was rejected and why, of a folder how many of its
+sounds were, and of a sound which of its takes, its recordings or its presets.
+`fetch_sounds` says it of a sound that it has just brought, which is out with the
+folder that it was put into. With nothing rejected every search answers as it did
+before.
 
 ### Where a rejection is kept
 
@@ -1007,8 +1028,7 @@ later reason. live-mix sends none of it anywhere. A host of your own keeps them 
 memory for as long as it runs, once it is given
 [`records`](./headless.md#the-tools-as-functions). Without that it keeps no
 rejection, and says so. Calls that are sent at once are kept one after another,
-so none of them undoes another. Two programs that keep at the same moment are not
-held apart: of two exceptions to one folder, one can be lost.
+also by two programs, so none of them undoes another.
 
 One whose file cannot be read does not count, and nothing stops for that. Whatever
 searches, makes, tries or describes a sound says before all it tells of sounds that
@@ -1021,7 +1041,8 @@ sounds. So `label_sound` with `rejected` is the same no, and is left out by ever
 too. `allow` takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that `keep_verdict`
 was told: no word of a model stands over theirs. Where they turn down without a
-word what a model had labelled, the reason of the model does not become theirs.
+word what a model had labelled, the reason of the model does not become theirs. The
+library has the first 200 letters of a long reason, and here all of it is kept and told.
 
 Where the library cannot be written to, since a newer live-mix wrote it, what
 the person said is kept all the same and counts. The answer says then that the
@@ -1032,16 +1053,42 @@ has it or not. So a file that was rejected in a trial stays rejected under
 another path, and once its folder is added to the library. Another recording that
 is put in its place was not rejected.
 
+A series goes by the names of its files, and not by what a label calls a sound.
+So one of `Kick #` stays out under any other name that it is given, and nothing
+goes with the series for a name that a label gave it. An instrument, and a sound
+that is a stretch of a longer file, have no name of a file and go by what they are
+called. So does all of a series that an earlier live-mix kept, where no file in
+the folder has its name.
+
+What was made here goes by what it was made from, and not by its name alone. Each
+folder numbers for itself what is made in it, and the next sound of a title gets the
+number of one that was thrown away. So where `door@1` was rejected in one folder, the
+`door@1` of another is still offered, and so is the next one in the same folder that
+gets that name. The same recipe made again is the one that was rejected. By its number
+in a trial the sound that they heard is meant, whatever has its name by now. `allow`
+takes back the one that has the name here. Where that was not rejected and another one
+of its name was, it takes nothing back and says so, and where nothing here has the
+name, it takes back all that had it. A rejection that an earlier live-mix kept, and a
+number in a trial that one made, do not know what the sound was made from. They count
+for every sound of that name, as they did, until it is allowed, or rejected again.
+
 A folder goes by the one that was named to the library and the way from there. So
 of two packs that each have a folder `Kicks` one can be rejected and the other
-not. A sound that lies in both is still offered from the other. Where the folder
-that was named is moved on the disk and named to the library again, what was
-rejected in it stays so. A folder in it that gets another name or another place
-is another folder, and what is in it is offered again.
+not. A sound that lies in both is still offered from the other. It stays rejected
+where the folder over the one that was named, or one in it, is named in the place
+of that. Where the folder that was named is moved on the disk and named to the
+library again, what was rejected in it stays so, also where it was taken out of
+the library before. It is known again by what lay in it: up to eight of those
+sounds are kept with the rejection, and more than half of them have to lie at the
+same way in it. A folder in it that gets another name or another place is another
+folder, and what is in it is offered again.
 
 An instrument that the names of recordings make goes by those recordings. It
 stays rejected when one more comes into its folder, for as long as one
-instrument plays more than half of those it had.
+instrument plays more than half of those it had. Its id changes with them. So what
+`label_sound` says against one is kept here as well, as the word of whoever said it.
+And what takes a no back takes away all that was kept of it, also under an id that it
+had before.
 
 ### What it does not know
 
@@ -1288,7 +1335,8 @@ line names nine at most and counts the rest.
 Before that come the sounds they [never want to hear
 again](#left-out-of-every-search), the newest first: each as `allow` takes it,
 with all they said against it, what they heard it in and when, and what of it is
-offered all the same. A dozen are told like that, and the others are counted.
+offered all the same. Something that was made says so too where another one has
+its name here, or nothing has. A dozen are told like that, and the others are counted.
 What a model turned down comes after them, under a heading of its own.
 
 The score moves one thing in a report. A remark that has an answer in four

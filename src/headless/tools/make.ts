@@ -19,7 +19,7 @@ import { begunFrom, type PlayedAt, playedAsSent } from './played'
 import { besideFor, type GoesBy, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
 import { namesLeft, openLeft, rejectedIn } from './rejected'
 import { nearLeft, playedAnyway } from './say-rejected'
-import { ofWork } from './sound-names'
+import { nameAsked } from './sound-names'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
 import {
   type Draft,
@@ -395,7 +395,7 @@ async function baseOf<T>(
   const { works } = host
   function namesOf(work: KeptWork, asked: string): readonly string[] {
     const same = craft.comesAs?.(work.document)
-    return [ofWork(work, asked).id, ...(same === undefined ? [] : [same])]
+    return [nameAsked(work, asked), ...(same === undefined ? [] : [same])]
   }
   const { name, version } = readWorkName(from, kind)
   const found = await openLeft(from, host)
