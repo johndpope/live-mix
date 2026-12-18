@@ -8,6 +8,7 @@ import { type JsonObject } from '../../core/json'
 import { BALANCE_BANDS } from '../report'
 import { trackOf } from '../report/profile'
 import { asTold, keepBeside, profileRecord } from '../tools/profiles'
+import { markedWorks } from './tools-support'
 import { BLIND, HARBOUR, NAME, REEL, report, studio } from './verdicts-support'
 import { soundOf } from './works-cases'
 
@@ -92,6 +93,15 @@ describe('the same call twice in a row', () => {
     const args = { of: OF, wrong: ['late claps'] }
     for (const each of [args, { of: 'rain@1', said: 'nice' }, args]) await told(each)
     expect((await kept()).map(({ of }) => of)).toEqual([OF, 'rain@1'])
+  })
+
+  it('is one where something was said of what has its name in another folder meanwhile', async () => {
+    const { host, told, kept } = await heard()
+    const there = studio({ ...host, works: markedWorks('another-one') })
+    await there.made(HARBOUR.title, HARBOUR, { document: { title: HARBOUR.title } })
+    const args = { of: OF, wrong: ['late claps'] }
+    for (const tell of [told, there.told, told]) await tell(args)
+    expect((await kept()).map(({ folder }) => folder)).toEqual(['this-folder', 'another-one'])
   })
 
   /** The folder of what somebody bounced, with a path that is longer than any name of a work. */

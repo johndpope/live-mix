@@ -29,13 +29,17 @@ const saidIn = ({
   JSON.parse(JSON.stringify(said)) as JsonObject
 
 /**
- * The newest word on something by the name that a call has for it, where the
- * call comes so soon after it that it can be the same one. There is none where
- * more was said since then of any version of that: what they say again after
- * something else counts again.
+ * The newest word on something in one folder by the name that a call has for it,
+ * where the call comes so soon after it that it can be the same one. There is
+ * none where more was said since then of any version of that: what they say again
+ * after something else counts again.
  */
-function lastOn(of: string, before: readonly Verdict[], when: string): Verdict | undefined {
-  const last = before.filter((its) => its.of === of).at(-1)
+function lastOn(
+  { of, folder }: Pick<Verdict, 'of' | 'folder'>,
+  before: readonly Verdict[],
+  when: string,
+): Verdict | undefined {
+  const last = before.filter((its) => its.of === of && its.folder === folder).at(-1)
   if (!last || before.filter((its) => knownBy(its) === knownBy(last)).at(-1) !== last) {
     return undefined
   }
@@ -57,7 +61,7 @@ export async function sentOnce(heard: Heard, asked: Said, around: Around): Promi
     }
     return { verdict, taken }
   }
-  const last = lastOn(of, before, when)
+  const last = lastOn({ of, folder }, before, when)
   if (last) {
     // What it comes to depends on what was said before, and that was not said yet.
     const again = await sentAfter(before.filter((its) => its !== last))
