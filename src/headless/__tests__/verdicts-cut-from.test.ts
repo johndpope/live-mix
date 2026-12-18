@@ -378,17 +378,19 @@ describe('what was said of a file in a trial', () => {
   })
 
   it.each([
-    ['that is another one than this', { folder: 'another-one' }, ' in another folder'],
+    ['that is another one than this', 'another-one', ' in another folder'],
     // It can have been thrown away as well, and then it is in none.
-    ['nobody knows that', { folder: undefined }, ''],
+    ['nobody knows that', undefined, ''],
   ])(
     'is told of what is offered again with the folder of the trial where %s',
-    async (_, its, where) => {
+    async (_, mark, where) => {
       const { host, trial, hears, told } = studio()
       const { name } = await trial()
       await hears({ of: name, wrong: ['1'], reject: ['1'] })
       for (const { name: kept, record } of (await host.records?.all('verdicts')) ?? []) {
-        await host.records?.keep('verdicts', kept, { ...record, ...its })
+        const { folder: _folder, ...its } = record
+        const now = mark === undefined ? its : { ...its, folder: mark }
+        await host.records?.keep('verdicts', kept, now)
       }
       const there = studio({ ...host, works: markedWorks() })
       expect((await there.told({ allow: ['felt-piano'] })).at(-1)).toBe(
