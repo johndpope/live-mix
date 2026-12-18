@@ -7,9 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type SpokenOf } from '../listening/spoken-of'
 import { digestIn, type Verdict } from '../listening/verdicts'
 import { hereIn, whose } from '../listening/whose'
+import { toldBefore } from '../tools/heard'
 import { type FoundWork, type KeptWork, type ListedWork, type WorkKind } from '../tools/works'
 import { markedWorks } from './tools-support'
-import { HARBOUR, inShort, NAME, REEL, report, studio, talk } from './verdicts-support'
+import { HARBOUR, inShort, NAME, NARROW, REEL, report, studio, talk } from './verdicts-support'
 import { workOf } from './works-cases'
 
 // --- Of which folder -------------------------------------------------------------------------------
@@ -281,6 +282,23 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     expect((await kept()).map(({ reel: its }) => its?.kind)).toEqual(['sound'])
     expect(await before()).not.toContain(DULL)
     expect(await lessons()).toEqual([saidOnce(DULL, 'rain')])
+  })
+
+  it('are told apart also where the one was thrown away, and its name went to the other', async () => {
+    const first = studio()
+    const its = report('Rain', { remarks: [NARROW] })
+    await first.made('Rain', its, { kind: 'sound' })
+    await first.hears({ of: 'rain@1', fine: ['narrow'], wrong: [DULL] })
+    const fineIn = async (kind: WorkKind): Promise<string | undefined> => {
+      // The same folder, with nothing in it any more.
+      const { host, made } = studio({ ...first.host, works: markedWorks() })
+      const work = await made('Rain', its, { kind })
+      expect(work.name).toBe('rain@1')
+      const { saidNo } = await toldBefore(work.name, host, work)
+      return saidNo?.(NARROW)
+    }
+    expect(await fineIn('sound')).toBe('rain@1')
+    expect(await fineIn('piece')).toBeUndefined()
   })
 
   it('are asked apart where nobody says which of them they heard', async () => {

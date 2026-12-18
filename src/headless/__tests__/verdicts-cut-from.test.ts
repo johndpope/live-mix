@@ -344,4 +344,25 @@ describe('what was said of a file in a trial', () => {
     await hear(other, trialOf(ONE), { liked: ['1'] })
     expect(await notLiked(other)).toEqual([])
   })
+  it.each([
+    ['that is another one than this', { folder: 'another-one' }, ' in another folder'],
+    // It can have been thrown away as well, and then it is in none.
+    ['nobody knows that', { folder: undefined }, ''],
+  ])(
+    'is told of what is offered again with the folder of the trial where %s',
+    async (_, its, where) => {
+      const { host, trial, hears, told } = studio()
+      const { name } = await trial()
+      await hears({ of: name, wrong: ['1'], reject: ['1'] })
+      for (const { name: kept, record } of (await host.records?.all('verdicts')) ?? []) {
+        await host.records?.keep('verdicts', kept, { ...record, ...its })
+      }
+      const there = studio({ ...host, works: markedWorks() })
+      expect((await there.told({ allow: ['felt-piano'] })).at(-1)).toBe(
+        `What they said against number 1 of trial-of-chords@1${where} stays.`,
+      )
+      // In the folder of the trial there is something to send.
+      expect((await told({ allow: ['felt-piano'] })).at(-1)).toContain('stays until they like it')
+    },
+  )
 })

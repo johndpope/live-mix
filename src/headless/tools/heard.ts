@@ -6,7 +6,7 @@ import { cutFromIn, readReel, reelKnown } from '../listening/kept'
 import { onWhat } from '../listening/labels'
 import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
 import { deniedAt, deniedIn, noToIn } from '../listening/said-no'
-import { isElsewhere, kindSaid } from '../listening/spoken-of'
+import { isElsewhere, kindSaid, spokenOf } from '../listening/spoken-of'
 import { isOnSame, standingOf } from '../listening/standing'
 import {
   byWork,
@@ -59,7 +59,7 @@ export async function saidOf(
 /**
  * Of all verdicts those that are on a version of something here. What they say is
  * kept by the person and what is made by a folder, so another piece in another
- * folder can have its title.
+ * folder can have its title, and a sound can have had its name here before it.
  */
 export async function saidOfVersions(
   name: string,
@@ -71,7 +71,12 @@ export async function saidOfVersions(
     (its) => kindSaid(its) !== 'file' && readWorkName(its.work).name === title,
   )
   if (own.length === 0) return own
-  return (await whose(own, hereIn(works))).filter((its) => !isElsewhere(its))
+  const found = await works.open(name).catch(() => undefined)
+  // Of what cannot be opened nobody knows the kind, and it is taken for what they spoke of.
+  const kind = found && 'work' in found ? found.work.kind : undefined
+  return (await whose(own, hereIn(works))).filter(
+    (its) => !isElsewhere(its) && [undefined, spokenOf(its).kind].includes(kind),
+  )
 }
 
 /** What the places of a blind reel are. Undefined where nobody knows any more. */

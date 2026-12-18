@@ -1012,15 +1012,17 @@ folder.
 Whoever makes a piece is told first what was said of it in this folder. What was said of
 a piece of its title in another folder comes next, under a heading that says so: it can
 be the same one, begun again in another place, and it can be another one. What is named
-and is of another folder has that behind its name, wherever it is told. A word that
-something is fine takes off what was said of the piece that it is on. What was said of
-the one in the other folder goes with it only where it would for a piece of any other
-title: in the very same words, by the code alone, or by the code of what a report looks
-for with a part of the same kind and no place.
+and is of another folder has that behind its name, wherever it is told. Of a trial that
+is not here that is said only where a mark says so, since it can have been thrown away.
+A word that something is fine takes off what was said of the piece that it is on. What
+was said of the one in the other folder goes with it only where it would for a piece of
+any other title: in the very same words, by the code alone, or by the code of what a
+report looks for with a part of the same kind and no place.
 
 What was said of a sound, or of the rehearsal of a game, is of things of that kind
 alone. Nobody who makes a piece is told it, it bears out nothing that was said of a
-piece, and it takes nothing of that back.
+piece, and it takes nothing of that back. That is so too where the one was thrown away
+and its name went to the other.
 
 ### Where it is kept
 

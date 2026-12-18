@@ -577,7 +577,9 @@ export function notLikedIn(verdicts: readonly Verdict[]): NotLiked[] {
         (each) => !each.liked && last.get(heardAs(chosen?.as, each).sound) === each,
       ),
     )
-    const its = { of: verdict.work, digest: verdict.digest, ...elsewhereIn(verdict) }
+    // One of which nobody knows the folder can have been thrown away, and then it is in none.
+    const isElsewhere = Boolean(spokenOf(verdict).elsewhere)
+    const its = { of: verdict.work, digest: verdict.digest, ...(isElsewhere && { isElsewhere }) }
     return sounds.length === 0 ? [] : [{ ...its, sounds }]
   })
   return all.reverse()

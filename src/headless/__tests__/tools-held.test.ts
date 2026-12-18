@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
-import { type Label, writeVerdict } from '../listening/verdicts'
+import { digestIn, type Label, writeVerdict } from '../listening/verdicts'
 import { type ToolHost } from '../tools/host'
 import { makeMusic } from '../tools/make-music'
 import { memoryRecords, type Records } from '../tools/records'
@@ -76,15 +76,17 @@ const spoke = async (
     readonly liked?: readonly string[]
     readonly reel?: string
     readonly message?: string
+    /** What tells the piece from another one that has its name, where it is one that was made. */
+    readonly digest?: string
   },
 ): Promise<void> => {
-  const { wrong = [], liked, reel, message } = its
+  const { wrong = [], liked, reel, message, digest = `digest-${work}` } = its
   await writeVerdict(
     records,
     { name: work, document: { title: work } },
     {
       ...{ of: reel ?? work, kind: reel === undefined ? 'piece' : 'reel' },
-      ...{ title: work, work, digest: `digest-${work}` },
+      ...{ title: work, work, digest },
       ...{ folder: FOLDER, when: `2026-12-16T1${turn}:00:00.000Z`, turn, ...(liked && { liked }) },
       ...(message !== undefined && { said: message }),
       labels: wrong.map((label) => ({ words: '', heard: true, told: false, ...label })),
@@ -446,7 +448,9 @@ describe('a piece read against what a person said before', () => {
     const records = memoryRecords()
     const host = hostOf({ records })
     await told(host, WHOLE, { check: false })
-    await spoke(records, 'one-bar@1', 1, { wrong: [{ words: 'it is dull' }] })
+    const made = await host.works.open('one-bar@1')
+    const digest = 'work' in made ? digestIn(made.work) : undefined
+    await spoke(records, 'one-bar@1', 1, { wrong: [{ words: 'it is dull' }], digest })
     expect(under(await told(host, WHOLE), OWN)[0]).not.toContain(' since')
     await told(host, { ...WHOLE, tempo: 200 }, { check: false })
     await told(host, { ...WHOLE, tempo: 180 }, { check: false })
