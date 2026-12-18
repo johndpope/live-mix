@@ -11,6 +11,7 @@ import { soundId } from '../../library/entry'
 import { inside } from '../fields'
 import { type Issue } from '../issues'
 import { type ToolHost } from '../tools/host'
+import { blindReelIn, whyUnmeasured } from '../tools/unmeasured'
 import { forGame } from './source'
 import { inDb, type Thing } from './thing'
 
@@ -27,13 +28,16 @@ export type FoundLine = { readonly thing: Thing } | { readonly missing: string }
 export async function lineThing(
   name: string,
   { file }: BankLine & Required<Pick<BankLine, 'file'>>,
-  { openFile }: ToolHost,
+  host: ToolHost,
   folder?: string,
 ): Promise<FoundLine> {
   // No other whole place can be written in a bank.
   const isWhole = folder === undefined || file.startsWith('~/')
   const place = isWhole ? file : `${folder.replace(/[\\/]+$/, '')}/${file}`
+  const { openFile } = host
   if (!openFile) return { missing: 'No files are read here.' }
+  const missing = whyUnmeasured(await blindReelIn(place, host))
+  if (missing !== undefined) return { missing }
   let recorded: PlanarAudio
   try {
     recorded = await openFile(place)

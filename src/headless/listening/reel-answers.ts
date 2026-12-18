@@ -5,6 +5,7 @@
 
 import { digestOf } from '../tools/records'
 import { type ReelTruth } from './kept'
+import { isHeardUntold } from './questions'
 import { type BlindAnswer, type Verdict } from './verdicts'
 
 interface Numbered {
@@ -98,24 +99,59 @@ export function onBlindReels(verdicts: readonly ToBlindReel[]): OnBlindReel[] {
   return [...all.values()]
 }
 
+/** The answers to one blind reel that count, and whether they heard what was spoilt in it. */
+export interface CountedReel {
+  readonly answers: readonly BlindAnswer[]
+  readonly isSpoiltHeard: boolean
+}
+
 /**
  * The answers to blind reels that count, which are those to a reel of which
  * every place has one. A verdict that does not say which reel it was is from
- * when the first call told all of it, so of those it is the first to a place.
+ * when the first call told all of it, so of those it is the first to a place,
+ * and all that have one name are taken for one reel.
  */
-export function blindAnswersIn(verdicts: readonly Verdict[]): BlindAnswer[] {
-  const first = new Map<string, BlindAnswer>()
+export function countedReels(verdicts: readonly Verdict[]): CountedReel[] {
+  const first = new Map<string, Map<string, BlindAnswer>>()
   for (const { of, reel, blind = [] } of verdicts) {
     for (const answer of reel ? [] : blind) {
-      const place = JSON.stringify([of, answer.truth])
-      if (!answer.aside && !first.has(place)) first.set(place, answer)
+      const its = first.get(of) ?? new Map<string, BlindAnswer>()
+      const place = JSON.stringify(answer.truth)
+      if (!answer.aside && !its.has(place)) first.set(of, its.set(place, answer))
     }
   }
   const told = onBlindReels(verdicts).filter(({ open }) => open.length === 0)
-  return [
-    ...first.values(),
-    ...told.flatMap(({ answers }) => [...answers.values()].flatMap((answer) => answer ?? [])),
-  ]
+  return [...first.values(), ...told.map((each) => each.answers)].map((all) => {
+    const answers = [...all.values()].flatMap((answer) => answer ?? [])
+    return {
+      answers: answers.filter(({ truth }) => truth?.what !== 'found' || isHeardUntold(truth)),
+      isSpoiltHeard: isSpoiltHeard(answers),
+    }
+  })
+}
+
+/** Whether they said yes to what was spoilt. Who did not has shown nothing of the other places by a no to those. */
+export const isSpoiltHeard = (answers: readonly BlindAnswer[]): boolean =>
+  answers.some(({ heard, truth }) => heard && truth?.what === 'spoilt')
+
+/**
+ * What was answered of one blind reel while nobody could read what its places
+ * were, and is held against none of them: the last of each place, where nothing
+ * was answered since. Where they could tell of none there is nothing to count.
+ */
+export function unheldIn(own: readonly Verdict[]): OnBlindReel['answers'] {
+  const last = new Map(
+    own.flatMap((its) =>
+      [...answersOf(its)].map(([number, answer]) => {
+        const isHeld = its.reel !== undefined || answer?.truth !== undefined
+        return [number, { answer, isHeld }] as const
+      }),
+    ),
+  )
+  const unheld = [...last].flatMap(([number, { answer, isHeld }]) =>
+    isHeld ? [] : [[number, answer] as const],
+  )
+  return new Map(unheld.some(([, answer]) => answer) ? unheld : [])
 }
 
 /** Where the answers to a blind reel stand. */

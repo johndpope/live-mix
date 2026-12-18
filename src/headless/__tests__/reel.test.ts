@@ -102,6 +102,9 @@ describe('a question', () => {
     ['silence_inside', [], 'From here on it is silent for 4 seconds. Is that too long?'],
     ['sudden_end', [], 'It ends here. Does it stop too suddenly?'],
     ['over_full_scale', [], 'Does it crackle or sound torn here?'],
+    ['ringing_stroke', ['drums'], 'Do you hear a short tick in the drums that sticks out here?'],
+    ['held_noise', ['rain'], 'Is there a noise under it here that you would rather not hear?'],
+    ['off_the_beat', ['guitar'], 'Does the guitar come too early or too late here?'],
   ]
   const report = reportOf({ whole: { ...reportOf().whole, balance: [2, 7.5, 1, 0, -3, -9, null] } })
 
@@ -264,6 +267,11 @@ describe('a question', () => {
       // The same bar of the section where it comes again.
       expect(heardAt(19, 1)[0]).toBe('Does a note of the pad sound wrong here?')
       expect(heardAt(20, 2.5)[1]).toBe('Does a note of the bell clash with the others here?')
+    })
+
+    it('names who plays it in the first bar of a section that has just been played', () => {
+      const first = [...strange, { ...NOTE, part: 'horn', section: 'B', bar: 1, beat: 2.5 }]
+      expect(heardAt(17, 2.5, first)[0]).toBe('Does a note of the horn sound wrong here?')
     })
 
     it('names both where two parts have one on the same beat', () => {
@@ -696,6 +704,33 @@ describe('the places of a reel', () => {
       expect(by(['hidden_part', 'hidden_part pad'], 40, 60)).toEqual([[40, 80, 140, 60], []])
     })
 
+    it('are those in a section again where that is named and they said no to all by that name', () => {
+      const its = { ...pad, at: [when(40, 'A'), when(60, 'B'), when(120, 'B')] }
+      const by = (only: readonly string[], ...noes: readonly number[]) => {
+        const said = [its, choir, keys]
+        const choice = asking(saying(said), source, { only, noTo: noAt(noes) })
+        return [timesOf(choice, said), choice.denied.map(({ at, name }) => [at?.seconds, name])]
+      }
+      // Another one is still to be asked about in B, so by its code alone it is left out.
+      expect(by(['hidden_part pad'], 40)).toEqual([[60, 120], [[40, undefined]]])
+      expect(by(['hidden_part pad A'], 40)).toEqual([[40, 60, 120], []])
+      expect(by(['hidden_part A'], 40)).toEqual([[40, 60, 120], []])
+      // Something is left to ask in B, by the pad at first and then by the choir, which has that name too.
+      expect(by(['hidden_part pad B'], 60)).toEqual([[40, 120], [[60, undefined]]])
+      expect(by(['hidden_part pad B'], 60, 120)).toEqual([[40, 60, 120], []])
+      expect(by(['hidden_part B'], 60, 120)).toEqual([
+        [40, 80],
+        [
+          [60, undefined],
+          [120, undefined],
+        ],
+      ])
+      expect(by(['hidden_part B'], 60, 120, 80)).toEqual([[40, 80, 60, 120], []])
+      // What they said no to in another section stays left out, until they have said no to all of it.
+      expect(by(['hidden_part pad A'], 40, 60)).toEqual([[40, 120], [[60, undefined]]])
+      expect(by(['hidden_part pad A'], 40, 60, 120)).toEqual([[40, 60, 120], []])
+    })
+
     it('are named by what asks about them alone, beside all that is asked and all that is left', () => {
       const denied = (noTo: NoTo, its: readonly Claim[] = claims, seconds = 25) =>
         asking(saying(its), source, { seconds, noTo }).denied.map((each) => each.name)
@@ -1042,6 +1077,10 @@ async function blind(...of: Parameters<typeof tryBlind>): Promise<BlindReel> {
 
 const those = ({ truth }: BlindReel, what: ReelTruth['what']): ReelTruth[] =>
   truth.filter((each) => each.what === what)
+/** What was done to the place that was spoilt, or why there is no reel. */
+const spoiltIn = (reel: Awaited<ReturnType<typeof tryBlind>>): string | undefined =>
+  'wrong' in reel ? reel.wrong : those(reel, 'spoilt')[0].said
+const UNSPOILT = 'nothing that is spoilt in it would be heard'
 /** What is heard of the piece in a place. */
 const stretchOf = ({ at, cut: { seconds, lasts = 0 } = at }: Pick<ReelTruth, 'at' | 'cut'>) => ({
   ...{ startSec: seconds, endSec: seconds + lasts },
@@ -1336,6 +1375,26 @@ describe('a blind reel', () => {
     expect(await askedOf(0, 1, 2)).toEqual([0, 1, 2])
   })
 
+  it('asks about nothing that a few seconds cannot show to who is not told what to compare', async () => {
+    const { report } = piece
+    const [hidden] = report.problems.filter(({ code }) => code === 'hidden_part')
+    const early = [{ seconds: 8, lasts: 2, section: 'A', bar: 5 }]
+    const stop = [{ seconds: report.whole.seconds - 0.5, lasts: 0.5 }]
+    const problems = [{ ...claim('cut_ending', []), at: stop }, hidden]
+    const remarks = [
+      { ...claim('same_again', []), at: early },
+      { ...claim('one_bar', [], 'pad'), at: early },
+      { ...claim('sudden_end', []), at: stop },
+    ]
+    const its = { ...piece, report: { ...report, problems, remarks } }
+    const { truth, everywhere } = await blind(its, 'one', { seconds: 60 })
+    expect(those({ truth } as BlindReel, 'found').map(({ code }) => code)).toEqual(
+      Array(3).fill('hidden_part'),
+    )
+    // That is of no place, and is not true of all of it either.
+    expect(everywhere).toEqual([])
+  })
+
   it('has fewer places that are longer, where less is asked about than is said', async () => {
     const { report } = piece
     const [hidden] = report.problems.filter(({ code }) => code === 'hidden_part')
@@ -1356,10 +1415,10 @@ describe('a blind reel', () => {
     const { channels, sampleRate } = rendered.audio
     const end = Math.round(90.063 * sampleRate)
     const audio = { channels: channels.map((channel) => channel.slice(0, end)), sampleRate }
-    const problems = [{ ...claim('cut_ending'), at: [{ seconds: 88, lasts: 2 }] }]
+    const problems = [{ ...claim('clipped'), at: [{ seconds: 88, lasts: 2 }] }]
     const its = { ...piece, rendered: { ...rendered, audio }, report: { ...report, problems } }
     const { truth } = await blind(its, 'one')
-    expect(truth.filter(({ what }) => what === 'found')).toMatchObject([{ code: 'cut_ending' }])
+    expect(truth.filter(({ what }) => what === 'found')).toMatchObject([{ code: 'clipped' }])
     expect(lastsOf(truth)).toEqual([5, 5, 5])
   })
 
@@ -1403,7 +1462,10 @@ describe('a blind reel', () => {
       const reel = await blind(doubted, name)
       expect(those(reel, 'spoilt')).toHaveLength(1)
       expect(those(reel, 'clean')).toEqual([])
-      expect(those(reel, 'found').length).toBeGreaterThan(1)
+      // It stops at its end as well, and has two bars alike. Neither is asked about in one of these.
+      expect(new Set(those(reel, 'found').map(({ code }) => code))).toEqual(
+        new Set(['hidden_part']),
+      )
       expect(new Set(lastsOf(reel.truth)).size).toBe(1)
       expect(reel.noClean).toBe(
         'Something is said of nearly every bar, so there is none where nothing was found.',
@@ -1437,7 +1499,7 @@ describe('a blind reel', () => {
     const narrow = await freeFor(6)
     for (let n = 1; n <= 12; n += 1) {
       const { truth, noClean } = await blind(narrow, `narrow ${n}`)
-      expect(truth.map(({ what }) => what).sort()).toEqual(['clean', 'found', 'found', 'spoilt'])
+      expect(truth.map(({ what }) => what).sort()).toEqual(['clean', 'found', 'spoilt'])
       expect(noClean).toBeUndefined()
     }
   })
@@ -1513,6 +1575,45 @@ describe('a blind reel', () => {
     }
   })
 
+  it('is spoilt by nothing that has a bar of the piece begin at another time', async () => {
+    /** What was done where this section is played a little faster as well, and else why there is none. */
+    const doneWith = async (...faster: readonly string[]): Promise<string | undefined> => {
+      const sections = Object.fromEntries(faster.map((name) => [name, { tempo: 120.01 }]))
+      for (const fault of FAULTS) {
+        const planted = { change: { parts: { pad: { level: 2 } }, sections }, said: 'it is done' }
+        vi.spyOn(fault, 'plant').mockReturnValue(planted)
+      }
+      return spoiltIn(await tryBlind(piece, 'one'))
+    }
+    expect(await doneWith()).toBe('it is done')
+    // In sixteen seconds it is ahead by more than a thousandth of one, and all that comes after with it.
+    expect(await doneWith('A')).toBe(UNSPOILT)
+    expect(await doneWith('E')).toBe(UNSPOILT)
+  })
+
+  it('is spoilt by no note that has a hand play all of it at other times', async () => {
+    for (const fault of FAULTS) {
+      if (fault.name !== 'wrong_note') vi.spyOn(fault, 'plant').mockReturnValue(undefined)
+    }
+    // Each note of the lead is a phrase by itself, by which a hand gives and takes.
+    const lead = bars((bar) => (bar % 2 ? (bar % 4 === 1 ? 'C5:4' : 'F5:4') : 'r:4'))
+    const pad = bars((bar) => (bar % 2 ? '[C4 E4]:4' : '[E4 G4]:4'))
+    const nothing = { problems: [], remarks: [], close: [] }
+    /** Of such a piece nothing is said, so what is heard of a note decides. */
+    const playedBy = async (more: JsonObject): Promise<Unspoilt> => {
+      const its = await unspoilt({
+        ...{ title: 'By a hand', tempo: 96, key: 'C major', form: 'A', ...more },
+        parts: { pad: { sound: 'soft' }, lead: { sound: 'felt-piano' } },
+        sections: { A: { bars: 8, play: { pad, lead } } },
+      })
+      return { ...its, claims: nothing, report: { ...its.report, ...nothing } }
+    }
+    const doneTo = async (more: JsonObject): Promise<string | undefined> =>
+      spoiltIn(await tryBlind(await playedBy(more), 'one'))
+    expect(await doneTo({ feel: STRICT })).toMatch(/^"lead" plays /)
+    expect(await doneTo({ performing: true })).toBe(UNSPOILT)
+  })
+
   it('keeps away from what came near as well, and asks nothing about it', async () => {
     const near = await unspoilt(twice(3, 1))
     expect(near.report.problems).toEqual([])
@@ -1520,9 +1621,7 @@ describe('a blind reel', () => {
     expect(where.map(({ startSec }) => Math.round(startSec))).toEqual([4, 20])
     for (const name of ['one', 'two', 'three', 'four', 'five', 'six']) {
       const { truth } = await blind(near, name)
-      expect(truth.map(({ what, code }) => code ?? what).sort()).toEqual([
-        ...['clean', 'spoilt', 'sudden_end'],
-      ])
+      expect(truth.map(({ what }) => what).sort()).toEqual(['clean', 'spoilt'])
       const isNear = truth.filter((place) => where.some((each) => overlap(each, stretchOf(place))))
       expect(isNear).toEqual([])
     }

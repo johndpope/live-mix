@@ -88,6 +88,18 @@ describe('a render', () => {
     expect(ended).toBe(false)
   })
 
+  it('refuses a number of channels, of frames or a rate that is none', () => {
+    const none = 'a render needs a channel, a frame and a rate'
+    for (const numberOfChannels of [0, -1, 1.5, Number.NaN, Infinity]) {
+      expect(() => contextOf(100, { numberOfChannels })).toThrow(none)
+    }
+    for (const length of [0, 100.5, Number.NaN]) expect(() => contextOf(length)).toThrow(none)
+    for (const sampleRate of [0, Number.NaN]) {
+      expect(() => contextOf(100, { sampleRate })).toThrow(none)
+    }
+    expect(() => contextOf(100).createBuffer(1.5, 100, RATE)).toThrow('a buffer needs a channel')
+  })
+
   it('happens once', async () => {
     const context = contextOf(100)
     await context.startRendering()
@@ -237,6 +249,24 @@ describe('a worklet', () => {
     const [left] = await rendered(context)
     expect(answers.map(({ frame }) => frame)).toEqual([512])
     expect([left[511], left[512]]).toEqual([0, 0.5])
+  })
+
+  it('leaves the rest of the program its turn while it and the page answer each other without end', async () => {
+    const { node } = await probeIn(contextOf(1000, reading))
+    let answers = 0
+    let turn = false
+    const over = new Promise<void>((resolve) => {
+      node.port.onmessage = () => {
+        answers += 1
+        // An end after all, so that a test that fails is over too.
+        if (turn || answers === 50_000) resolve()
+        else node.port.postMessage({ level: 0.5 })
+      }
+    })
+    setTimeout(() => (turn = true), 0)
+    node.port.postMessage({ level: 0.5 })
+    await over
+    expect(answers).toBeLessThan(50_000)
   })
 
   it('hears a message at the time the host’s clock stood at when it was sent', async () => {

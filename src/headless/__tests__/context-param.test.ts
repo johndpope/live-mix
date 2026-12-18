@@ -112,6 +112,19 @@ describe('the timeline of a parameter', () => {
     )
   })
 
+  it('reads a target written after thousands of others, though none was read before', () => {
+    const { clock, param, read } = setUp({ value: 1 })
+    const [targets, step, constant] = [20000, 4 / RATE, 0.001]
+    let reached = 1
+    for (let i = 0; i < targets; i += 1) {
+      param.setTargetAtTime(i % 2, i * step, constant)
+      if (i < targets - 1) reached = (i % 2) + (reached - (i % 2)) * Math.exp(-step / constant)
+    }
+    clock.currentFrame = targets * 4
+    const since = clock.currentFrame / RATE - (targets - 1) * step
+    expect(read(1)[0]).toBeCloseTo(1 + (reached - 1) * Math.exp(-since / constant), 5)
+  })
+
   it('goes to a target at once when its time constant is 0', () => {
     const { param, read } = setUp({ value: 1 })
     param.setTargetAtTime(0.5, 64 / RATE, 0)
@@ -178,6 +191,15 @@ describe('the timeline of a parameter', () => {
     expect(values[64]).toBe(1)
   })
 
+  it('goes to the end of the first of two ramps that end at one time, then jumps to the other', () => {
+    const { param, read } = setUp({ value: 0 })
+    param.setValueAtTime(0, 0)
+    param.linearRampToValueAtTime(0.5, 0.01)
+    param.linearRampToValueAtTime(1, 0.01)
+    param.linearRampToValueAtTime(0, 0.02)
+    expectCurve(read(RATE * 0.03), (t) => (t < 0.01 ? 50 * t : t < 0.02 ? 1 - 100 * (t - 0.01) : 0))
+  })
+
   it('moves several events inside one block', () => {
     const { param, read } = setUp({ value: 0 })
     param.setValueAtTime(1, 10 / RATE)
@@ -232,6 +254,18 @@ describe('taking events away', () => {
     expectCurve(read(RATE * 0.12), (t) => {
       const shape = (at: number) => (at < 0.05 ? at / 0.05 : 2 - at / 0.05)
       return t < 0.09 ? shape(Math.min(t, 0.075)) : 0.9
+    })
+  })
+
+  it('cuts a curve off in the same way where a ramp comes after it', () => {
+    const { param, read } = setUp({ value: 0 })
+    param.setValueCurveAtTime([0, 1, 0], 0, 0.1)
+    param.linearRampToValueAtTime(1, 0.2)
+    param.cancelAndHoldAtTime(0.075)
+    param.setValueAtTime(0.9, 0.09)
+    expectCurve(read(RATE * 0.12), (t) => {
+      const held = t < 0.05 ? t / 0.05 : 2 - Math.min(t, 0.075) / 0.05
+      return t < 0.09 ? held : 0.9
     })
   })
 

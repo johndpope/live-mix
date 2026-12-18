@@ -15,7 +15,7 @@ import { type PlacedSection, type Timeline } from './timeline'
 import { chordSecOf, joinsHeld } from './voices'
 
 /** How far the loosest part strays from its time at most, in seconds, and in how hard it plays. */
-const LOOSEST_SEC = 0.03
+export const LOOSEST_SEC = 0.03
 const LOOSEST_TOUCH = 0.4
 /**
  * The most a note strays of the way to the one nearest to it. Two of them never
@@ -31,6 +31,8 @@ export interface Strike {
   readonly of: BeatNote
   /** It sounds until the next of its kind, or until it has rung out. */
   readonly ring?: boolean
+  /** How long it is written to be held, in seconds, where somebody performs it. */
+  readonly writtenSec?: number
 }
 
 /** What a part strikes in one place of the form. */
@@ -74,7 +76,7 @@ export function strikesOf(piece: Piece, part: PiecePart, timeline: Timeline): St
         ...strike.note,
         ...{ atSec: Math.max(0, atSec), durSec: Math.max(SHORTEST_SEC, durSec), gain },
       }
-      return { ...strike, note }
+      return { ...strike, note, writtenSec: strike.note.durSec }
     }),
   }))
 }

@@ -88,4 +88,4 @@ Begin with the numbers of this page: music at -10, beds from -8 to -18, what is 
 
 ## Names and dials
 
-A name has 48 characters at most: letters, digits, spaces and `- _ . ' & +`. A dial is something that the game knows, from 0 to 1, such as `rain`, `danger` or `late`, and never `drums`. Then one dial brings the drums, a bed and the wind, and that can be changed without the programmer. In `dials` stands where each begins. It glides, and is there after about three seconds.
+A name has 48 characters at most: letters, digits, spaces and `- _ . ' & +`. It starts with a letter or a digit, and ends with one or with `_ ' +`. A dial is something that the game knows, from 0 to 1, such as `rain`, `danger` or `late`, and never `drums`. Then one dial brings the drums, a bed and the wind, and that can be changed without the programmer. In `dials` stands where each begins. It glides, and is there after about three seconds.

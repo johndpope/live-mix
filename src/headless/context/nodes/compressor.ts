@@ -115,7 +115,9 @@ export class DynamicsCompressorNode extends HeadlessNode {
     for (const param of this.params) param.update()
     this.silentFrames = input.silent ? this.silentFrames + BLOCK_FRAMES : 0
     const settled = this.level > 0.9999 && this.detector > 0.9999
-    if (this.silentFrames > this.delay[0].length && settled) {
+    // Silence has to have gone in over the whole of what it looks ahead, or the last of the sound
+    // is still in there.
+    if (this.silentFrames - BLOCK_FRAMES >= this.delay[0].length && settled) {
       output.quiet(2)
       return
     }

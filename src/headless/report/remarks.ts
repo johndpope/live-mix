@@ -11,9 +11,8 @@ import { HOP_SEC, loudnessOf } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { counted, quoted } from '../say'
-import { bareIn } from './bare'
 import { BAND_MIDDLES } from './ear'
-import { groovesIn, lockedIn } from './groove'
+import { lockedIn } from './groove'
 import { handsIn } from './hands'
 import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
 import { isSilence, type SoundMeasures } from './measure'
@@ -42,6 +41,11 @@ export const [CLEAR_BAND, AIR_BAND] = ['highs', 'air'].map((name) =>
 )
 /** With so little of its highs beside an even mix, in dB, it sounds as if behind a curtain. */
 export const DARK = -12
+/** Whether what lies over those is far too much already. */
+const isAiry = (balance: WholeReport['balance']): boolean => (balance[AIR_BAND] ?? 0) > LOPSIDED
+/** Where a sound has little, that has so little of its highs. */
+export const whereDark = (balance: WholeReport['balance']): string =>
+  isAiry(balance) ? 'between 4 and 10 kHz' : 'over 4 kHz'
 /** Sides this far under the middle are hardly heard as sides, in dB. */
 const NARROW = -16
 /** Sections that lie this near to each other are one loudness to an ear, in LU. */
@@ -80,8 +84,6 @@ export function remarksOf(
   const several = new Set(piece.sections.map(({ name }) => name)).size > 1 && loudness.length > 2
   return [
     ...slipsIn(parts, prepared.timeline, piece),
-    ...groovesIn(parts, prepared.timeline),
-    ...bareIn(parts, prepared.timeline),
     ...handsIn(parts, lockedIn(parts, prepared.timeline, piece)),
     ...remark(
       heldDb > HELD_HARD,
@@ -321,10 +323,9 @@ function balanceSaid({ balance }: WholeReport, heard: HeardPiece): Found<Remark>
   )
   const clear = balance[CLEAR_BAND] ?? -Infinity
   // One that has too much of its air already gets its highs from what lifts nothing else.
-  const lets =
-    (balance[AIR_BAND] ?? 0) > LOPSIDED
-      ? 'an EQ that lifts "presence" lets'
-      : 'brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let'
+  const lets = isAiry(balance)
+    ? 'an EQ that lifts "presence" lets'
+    : 'brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let'
   return [
     ...remark(
       over.length > 0,
@@ -335,7 +336,7 @@ function balanceSaid({ balance }: WholeReport, heard: HeardPiece): Found<Remark>
     ...remark(
       clear < DARK,
       'dark',
-      `there is little over 4 kHz${Number.isFinite(clear) ? `, ${rounded(-clear)} dB less than in an even mix` : ''}, so it sounds as if behind a curtain: ${lets} it out`,
+      `there is little ${whereDark(balance)}${Number.isFinite(clear) ? `, ${rounded(-clear)} dB less than in an even mix` : ''}, so it sounds as if behind a curtain: ${lets} it out`,
     ),
   ]
 }

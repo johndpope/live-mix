@@ -617,6 +617,75 @@ describe('a folder', () => {
     expect(await openFolder('Evening takes/deep')).toEqual({ sounds: ['three.wav'], folders: [] })
   })
 
+  it('with no sound file is told with those in it in which one lies not far down, how many have none, and how many of those go on further down', async () => {
+    const have = ['Tapes/hum.wav', 'Old/hum.mp3', 'Deep/a/b/hum.wav']
+    // What lies in these is no sound file, lies further down, or is hidden.
+    const others = [
+      'Letters/one.txt',
+      'Harp/Harp.sfz',
+      'Deeper/a/b/c/hum.wav',
+      'Closet/.box/hum.wav',
+    ]
+    for (const path of [...have, ...others, 'Shelf/.hum.wav', '.Secret/hum.wav']) {
+      await put(`Papers/${path}`)
+    }
+    await mkdir(join(base, 'Papers/Empty'))
+    const { openFolder } = await hostIn()
+    expect(await openFolder('Papers')).toEqual({
+      ...{ sounds: [], folders: ['Deep', 'Old', 'Tapes'], others: 6, unseen: 1 },
+    })
+    const none = { sounds: [], others: 0, unseen: 0 }
+    expect(await openFolder('Papers/Deeper')).toEqual({ ...none, folders: ['a'] })
+    expect(await openFolder('Papers/Letters')).toEqual({ ...none, folders: [] })
+  })
+
+  it('has no more than 400 folders looked into for that, each in it as many as the others, and is told with how many were not', async () => {
+    const numbers = Array.from({ length: 500 }, (_, n) => String(n).padStart(3, '0'))
+    for (const name of numbers) await mkdir(join(base, 'Many', name), { recursive: true })
+    for (const name of ['007', '399', '400', '008/deep']) await put(`Many/${name}/hum.wav`)
+    // One with as many in it takes none from those that come after it.
+    for (const name of numbers) await mkdir(join(base, 'Few/All', name), { recursive: true })
+    await put('Few/Takes/one/two/hum.wav')
+    // Of one in one, those further in count as much as the first.
+    for (const name of numbers) await mkdir(join(base, 'Deep/All', name, 'in'), { recursive: true })
+    // One that has a sound file is looked into no further, and leaves what is left to the others.
+    const full = numbers.slice(0, 300)
+    for (const name of full) await put(`Full/${name}/hum.wav`)
+    for (const name of full) await mkdir(join(base, 'Full', name, 'in'))
+    await put('Full/Takes/one/two/hum.wav')
+    const { openFolder } = await hostIn()
+    const looked = vi.mocked(readdir)
+    for (const [place, folders, others, unseen] of [
+      // The hundred that come last, and the one that has another in it.
+      ['Many', ['007', '399'], 498, 101],
+      ['Few', ['Takes'], 1, 1],
+      ['Deep', [], 1, 1],
+      ['Full', [...full, 'Takes'], 0, 0],
+    ] as const) {
+      looked.mockClear()
+      expect(await openFolder(place)).toEqual({ sounds: [], folders, others, unseen })
+      expect(looked.mock.calls.length - 1).toBeLessThanOrEqual(400)
+    }
+  })
+
+  it('that lies in one, and that the program is not let into, is one of those that were not looked into', async () => {
+    for (const name of ['closed', 'half/closed', 'open']) await put(`Papers/${name}/hum.wav`)
+    // One that is named since a sound file was found in it is none of them, whatever else it has.
+    for (const name of ['closed', 'in']) await put(`Papers/part/${name}/hum.wav`)
+    const { openFolder } = await hostIn()
+    const { readdir: real } = await vi.importActual<{ readdir: typeof readdir }>('node:fs/promises')
+    const looked = vi.mocked(readdir as (path: string, how: object) => Promise<unknown>)
+    looked.mockImplementation((path, how) =>
+      path.endsWith('closed')
+        ? Promise.reject(Object.assign(new Error('not permitted'), { code: 'EACCES' }))
+        : real(path, how as never),
+    )
+    expect(await openFolder('Papers')).toEqual({
+      ...{ sounds: [], folders: ['open', 'part'], others: 2, unseen: 2 },
+    })
+    looked.mockReset()
+  })
+
   it('is none where a file is, or nothing', async () => {
     await put('one.wav')
     const { openFolder } = await hostIn()

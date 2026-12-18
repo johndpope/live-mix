@@ -4,7 +4,7 @@
 // `command.test.ts`. It is bundled here, into a folder laid out as a build is.
 
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
-import { once } from 'node:events'
+import { on, once } from 'node:events'
 import {
   chmod,
   mkdtemp,
@@ -34,7 +34,7 @@ import {
 import { decodeSound } from '../../library/decode'
 
 // A computer that is busy takes its time to start a program.
-vi.setConfig({ testTimeout: 30_000 })
+vi.setConfig({ testTimeout: 120_000 })
 
 const src = (path: string): string => fileURLToPath(new URL(`../../${path}`, import.meta.url))
 
@@ -138,9 +138,11 @@ describe('the server', () => {
       program.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
     send({ id: 1, method: 'initialize', params: begin })
     send({ id: 2, method: 'tools/call', params: { ...call, _meta: { progressToken: 'far' } } })
-    program.stdout.on('data', (chunk) => {
-      if (String(chunk).includes('notifications/progress')) end(program)
-    })
+    // On a computer that is very busy it says that the piece is still being made before how far it is.
+    for await (const [chunk] of on(program.stdout, 'data', { close: ['end'] })) {
+      if (/notifications\/progress|"id":2/.test(String(chunk))) break
+    }
+    end(program)
     const { code, out } = await endOf(program)
     expect(code).toBe(0)
     expect(out).not.toContain('"id":2')

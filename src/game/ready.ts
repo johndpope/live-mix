@@ -18,6 +18,7 @@ export interface GameNames {
   music?: readonly string[]
   lines?: readonly string[]
   ambience?: readonly string[]
+  rooms?: readonly string[]
 }
 
 /** How much of the budget the sounds may take that nobody asked for: as much as is always left to them. */
@@ -33,9 +34,14 @@ export interface ReadyOptions {
   readonly session: { readonly mixer: Mixer; readonly pieces: Pieces }
 }
 
-/** Has everything `names` says. Each of them is in the bank. */
+/**
+ * Has everything that is named. Each of these names is in the bank. The rooms are
+ * made one by one for as long as somebody waits: a big one takes the page a good
+ * part of a second.
+ */
 export async function loadNamed(
-  { sounds = [], stings = [], music = [], lines = [], ambience = [] }: GameNames,
+  { sounds = [], stings = [], music = [], lines = [], ambience = [], rooms = [] }: GameNames,
+  isWaitedFor: () => boolean,
   { bank, loader, session }: ReadyOptions,
 ): Promise<void> {
   const wanted = [
@@ -44,45 +50,44 @@ export async function loadNamed(
     ...lines.flatMap((name) => recordingsOf(name, bank.lines?.[name] ?? {})),
     ...ambience.flatMap((name) => ambienceIn(bank, name)),
   ]
-  await Promise.all([
-    ...wanted.map((each) => loader.load(each)),
-    ...music.map((name) => session.pieces.prepare(name)),
-  ])
-}
-
-/**
- * Has what a game with these wishes begins with. The rooms are made one by one
- * for as long as somebody waits: a big one takes the page a good part of a second.
- */
-export async function loadFirst(
-  wishes: { readonly music: string | null; readonly ambience: string | null },
-  isWaitedFor: () => boolean,
-  options: ReadyOptions,
-): Promise<void> {
-  const { bank, loader, budgetBytes, session } = options
-  const firstOf = (wish: string | null, all: object = {}): string[] =>
-    wish === null ? Object.keys(all).slice(0, 1) : [wish]
-  const sounds = [
-    ...Object.keys(bank.sounds ?? {}).flatMap((name) => soundsIn(bank, name)),
-    ...Object.entries(bank.stings ?? {}).flatMap(([name, sting]) => soundsOf('sting', name, sting)),
-  ]
-  const rooms = async (): Promise<void> => {
-    for (const room of Object.keys(bank.rooms ?? {})) {
+  const makeRooms = async (): Promise<void> => {
+    for (const room of rooms) {
       await new Promise((resolve) => setTimeout(resolve, 0))
       if (!isWaitedFor()) return
       session.mixer.prepareRoom(room)
     }
   }
   await Promise.all([
+    ...wanted.map((each) => loader.load(each)),
+    ...music.map((name) => session.pieces.prepare(name)),
+    makeRooms(),
+  ])
+}
+
+/** Has what a game with these wishes begins with. */
+export async function loadFirst(
+  wishes: { readonly music: string | null; readonly ambience: string | null },
+  isWaitedFor: () => boolean,
+  options: ReadyOptions,
+): Promise<void> {
+  const { bank, loader, budgetBytes } = options
+  const firstOf = (wish: string | null, all: object = {}): string[] =>
+    wish === null ? Object.keys(all).slice(0, 1) : [wish]
+  const sounds = [
+    ...Object.keys(bank.sounds ?? {}).flatMap((name) => soundsIn(bank, name)),
+    ...Object.entries(bank.stings ?? {}).flatMap(([name, sting]) => soundsOf('sting', name, sting)),
+  ]
+  await Promise.all([
     loadUpTo(budgetBytes * SOUNDS_AHEAD, sounds, loader),
     loadNamed(
       {
         music: firstOf(wishes.music, bank.music),
         ambience: firstOf(wishes.ambience, bank.ambience),
+        rooms: Object.keys(bank.rooms ?? {}),
       },
+      isWaitedFor,
       options,
     ),
-    rooms(),
   ])
 }
 

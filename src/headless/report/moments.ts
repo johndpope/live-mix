@@ -3,6 +3,7 @@
 // of them, so that a person can go there and hear it.
 
 import { HOP_SEC } from '../piece/series'
+import { LOOSEST_SEC } from '../piece/strikes'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { clock, rounded } from './say'
 import { type Moment, type Problem, type ProblemCode, type Remark } from './types'
@@ -60,7 +61,7 @@ export interface Bar extends Stretch {
 }
 
 /** How many times of one claim a report keeps. */
-const KEPT = 3
+export const KEPT = 3
 /** Where a sound has no bars, two times of one claim lie this far apart, in seconds: nearer an ear takes them for one. */
 const APART_SEC = 2
 /** How much of an end is listened to, in seconds. */
@@ -132,24 +133,59 @@ export function joined(units: readonly InBar[]): Spot[] {
 const goesOnIn = ({ endSec, number }: InBar, next: InBar): boolean =>
   next.startSec <= endSec + AFTER_SEC || (number !== undefined && next.number === number + 1)
 
-/** The beat of a piece on which something is struck at a second: to a quarter of one, and in the bar that is played then. */
-export function strikesOn(sec: number, timeline: Timeline): number {
-  const beat = timeline.beatAt(sec)
-  const place = placeOf(beat, timeline)
-  if (!place) return beat
-  const { beatsPerBar } = place.section
-  const inBar = timeline.barAt(beat)
-  const quarters = Math.min(Math.round((inBar.beat - 1) * 4), Math.ceil(beatsPerBar * 4) - 1)
-  // From where the bar begins. A sum that starts from the second can come out a hair before the piece does.
-  return place.beat + (inBar.bar - place.bar) * beatsPerBar + quarters / 4
+/** When something is heard that is struck, and the beat of the piece that it is struck on. */
+interface Struck extends Pick<Stretch, 'startSec'> {
+  readonly beat: number
 }
 
-/** The worst times of a claim, the worst first, no two in one bar. Without a timeline the sound has no bars. */
+/**
+ * On which beat of a piece something is struck at a second: to a quarter of
+ * one, in the bar that is played then. What comes no longer before a bar than
+ * the loosest part strays was struck for that one, and is heard with it. (A
+ * hand that performs holds notes back, and is never ahead of what is written.)
+ */
+export function strikesOn(startSec: number, timeline: Timeline): Struck {
+  const beat = timeline.beatAt(startSec)
+  const [now, soon] = [beat, timeline.beatAt(startSec + LOOSEST_SEC)].map((at) =>
+    timeline.barAt(at),
+  )
+  // Where that is less far into its bar a bar line lies between the two, be it that of the next round.
+  const next = soon.beat < now.beat ? barNumbered(soon.bar, timeline) : undefined
+  if (next) return { startSec: timeline.secondsAt(next.beat), beat: next.beat }
+  const bar = barNumbered(now.bar, timeline)
+  if (!bar) return { startSec, beat }
+  // From where the bar begins. A sum that starts from the second can come out a hair before the piece does.
+  const quarters = Math.min(Math.round((now.beat - 1) * 4), Math.ceil(bar.beats * 4) - 1)
+  return { startSec, beat: bar.beat + quarters / 4 }
+}
+
+/** The beat of a piece that a bar of it begins on, and how many it has. None for a pickup, and for what rings on after the last. */
+function barNumbered(
+  number: number,
+  { places }: Timeline,
+): { readonly beat: number; readonly beats: number } | undefined {
+  const place = places.find(({ bar, section }) => number >= bar && number < bar + section.bars)
+  if (!place) return undefined
+  const { beatsPerBar } = place.section
+  return { beat: place.beat + (number - place.bar) * beatsPerBar, beats: beatsPerBar }
+}
+
+/**
+ * The worst times of a claim, no two in one bar: the worst of all, then the worst
+ * of each other section, since nobody who hears the one has heard the next, and
+ * then what is left. Without a timeline a sound has no bars and no sections.
+ */
 export function worstOf(where: readonly Spot[], timeline?: Timeline): Moment[] {
+  const all = [...where]
+    .sort((a, b) => b.weight - a.weight || a.startSec - b.startSec)
+    .map((spot) => momentOf(spot, timeline))
+  const sections = all.map(({ section }) => section)
+  const firsts = all.filter(
+    ({ section }, index) =>
+      index === 0 || (section !== undefined && sections.indexOf(section) === index),
+  )
   const times: Moment[] = []
-  const inTurn = [...where].sort((a, b) => b.weight - a.weight || a.startSec - b.startSec)
-  for (const spot of inTurn) {
-    const moment = momentOf(spot, timeline)
+  for (const moment of [...firsts, ...all]) {
     if (times.some((other) => isOnePlace(moment, other))) continue
     if (times.push(moment) === KEPT) break
   }
@@ -194,12 +230,38 @@ export function barAt(
   }
 }
 
+/**
+ * What is said of a sound of so many seconds, with what of its times lies in
+ * them. A piece ends with its last sound, and its last section can go on after
+ * that.
+ */
+export const heardIn = <Its>({ its, where }: Found<Its>, seconds: number): Found<Its> => ({
+  its,
+  where: where
+    .filter(({ startSec }) => startSec < seconds)
+    .map((spot) => ({ ...spot, endSec: Math.min(spot.endSec, seconds) })),
+})
+
 /** What is said, with its worst times where it has any. */
 export function withTimes<Its extends Problem | Remark | Close>(
   { its, where }: Found<Its>,
   timeline?: Timeline,
 ): Its {
   return where.length === 0 ? its : { ...its, at: worstOf(where, timeline) }
+}
+
+/**
+ * The same of a remark, with every section that it is heard in, one after another:
+ * there can be more of those than it has times. What comes too often is said of a
+ * section, and of no other thing in there.
+ */
+export function withSections(found: Found<Remark>, timeline?: Timeline): Remark {
+  const its = withTimes(found, timeline)
+  if (its.sections || its.code === 'same_again') return its
+  const sections = [...found.where]
+    .sort((a, b) => a.startSec - b.startSec)
+    .flatMap((spot) => momentOf(spot, timeline).section ?? [])
+  return sections.length === 0 ? its : { ...its, sections: [...new Set(sections)] }
 }
 
 /** A time as it is told: `0:43 (bar 17)`, or `3.4 s` in a short sound that has no bars. */
@@ -212,9 +274,16 @@ export function timeSaid({ seconds, bar }: Moment): string {
 /** What is said of the end of a sound. */
 const OF_ITS_END: readonly (Problem['code'] | Remark['code'])[] = ['cut_ending', 'sudden_end']
 
-/** When something that is said of a sound is so. What is wrong with its end is so at its end, however long one listens for that. */
-export const timeOf = (code: Problem['code'] | Remark['code'], at: Moment): string =>
-  timeSaid(OF_ITS_END.includes(code) ? { ...at, seconds: at.seconds + (at.lasts ?? 0) } : at)
+/**
+ * When something that is said of a sound is so. What is wrong with its end is
+ * so at its end, however long one listens for that. A time has the bar that it
+ * begins in, which is not the one that the end is in.
+ */
+export function timeOf(code: Problem['code'] | Remark['code'], at: Moment): string {
+  if (!OF_ITS_END.includes(code)) return timeSaid(at)
+  const seconds = at.seconds + (at.lasts ?? 0)
+  return at.bar === undefined ? timeSaid({ seconds }) : clock(seconds)
+}
 
 /** When a problem is heard worst, to be said after it. Nothing where it has no time. */
 export const whenSaid = ({ code, at = [] }: Pick<Problem, 'code' | 'at'>): string =>

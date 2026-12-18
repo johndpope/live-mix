@@ -141,6 +141,21 @@ describe('notes', () => {
     expect(peakDb(heard, 1.8, 3)).toBeLessThan(-60)
   })
 
+  it('that come after the end do not begin, though their phrase was told of only then', async () => {
+    const { player, render } = await stageOf(2, {
+      parts: { lead: partOf() },
+      phrases: [
+        { section: 'A', seconds: 2, notes: { lead: [note(0.2, 0.2, A3), note(0.8, 0.6, E4)] } },
+      ],
+    })
+    player.begin(0)
+    player.end(0.6)
+    player.schedule(0.6, now())
+    const [heard] = await render()
+    expect(toneDb(heard, HZ[A3], 0.25, 0.4)).toBeGreaterThan(-25)
+    expect(peakDb(heard, 0.8, 2)).toBeLessThan(-60)
+  })
+
   it('of a layer are played while it is in, and ring when it leaves', async () => {
     const { player, render } = await stageOf(3, {
       parts: { lead: partOf(), high: partOf({ layer: 'high' }) },

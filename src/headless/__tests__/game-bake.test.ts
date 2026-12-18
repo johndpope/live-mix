@@ -86,6 +86,39 @@ function baking(over: Partial<ToolHost> = {}, held: HeldGames = heldGames(UNPACK
   return { ...held, host, jobs, bake, baked }
 }
 
+/** The same folders, and a host that can make no music. */
+function withoutMusic(held: HeldGames) {
+  const { workers } = watched()
+  return baking(
+    {
+      workers: {
+        ...workers,
+        run: (name, input, run) =>
+          name === 'stretch'
+            ? (Promise.reject(new Error('It was ended.')) as ReturnType<Jobs[typeof name]>)
+            : workers.run(name, input, run),
+      },
+    },
+    held,
+  )
+}
+
+/** The same folders, with `before` called for every file ahead of its writing. */
+function writing(
+  { games }: HeldGames,
+  before: (file: string) => Promise<void> | void,
+): HeldGames['games'] {
+  const folder: typeof games.folder = (name) => {
+    const its = games.folder(name)
+    const write: typeof its.write = async (file, content) => {
+      await before(file)
+      await its.write(file, content)
+    }
+    return { ...its, write }
+  }
+  return { ...games, folder }
+}
+
 /** The bank in a folder, as a game reads it. */
 function shipped({ files }: Pick<HeldGames, 'files'>, name = 'harbour'): GameBank {
   const { value, issues } = readBank(JSON.parse(String(files.get(`${name}/bank.json`))))
@@ -339,20 +372,7 @@ describe('a second bake', () => {
   it('goes on from where the one before it was ended', async () => {
     const held = heldGames(UNPACKED)
     const { jobs, baked } = baking({}, held)
-    const { workers } = watched()
-    const failing = baking(
-      {
-        workers: {
-          ...workers,
-          run: (name, input, run) =>
-            name === 'stretch'
-              ? (Promise.reject(new Error('It was ended.')) as ReturnType<Jobs[typeof name]>)
-              : workers.run(name, input, run),
-        },
-      },
-      held,
-    )
-    const { text, failed } = await failing.bake()
+    const { text, failed } = await withoutMusic(held).bake()
     expect([failed, text]).toEqual([true, expect.stringContaining('music.village') as string])
     expect([...held.files.keys()]).not.toContain('harbour/bank.json')
     const left = [...held.files.keys()].filter((file) => file.startsWith('harbour/sounds/'))
@@ -393,6 +413,162 @@ describe('a second bake', () => {
       await baking({}, later).baked(next)
       expect(forGame(later)).toEqual(forGame(held))
     }
+  })
+
+  it('writes down what it has made about once for each thing', async () => {
+    const { written, baked } = baking()
+    const sounds = Array.from({ length: 20 }, (_, seed) => [`knock ${seed}`, { ...KNOCK, seed }])
+    const begun = performance.now()
+    await baked({
+      title: 'Harbour',
+      sounds: Object.fromEntries(sounds.map(([name, sound]) => [name, { sound }])) as JsonObject,
+    })
+    // Where one takes long, it is written down by itself as well: once a second at most.
+    const seconds = (performance.now() - begun) / 1000
+    const times = written.filter((file) => file === 'harbour/bake.json').length
+    expect(times).toBeLessThan(30 + seconds)
+  })
+})
+
+describe('a second bake that is ended', () => {
+  /** The knock with more after it, so that its file has more frames. */
+  const LONGER: JsonObject = { ...KNOCK, seconds: 0.5 }
+  const framesIn = ({ files }: HeldGames, url: string): number =>
+    soundIn(files.get(`harbour/${url}`)).channels[0].length
+
+  it('leaves a bank that goes with what lies there, whichever write it was ended at', async () => {
+    const first = heldGames(UNPACKED)
+    const bankWith = (sound: JsonObject): JsonObject => ({
+      title: 'Harbour',
+      sounds: { door: { sound }, step: { sound: { ...sound, variations: 2 } } },
+    })
+    await baking({}, first).baked(bankWith(KNOCK))
+    let count = 0
+    const without: string[] = []
+    for (let isEnded = true; isEnded; count += 1) {
+      const held = heldGames(UNPACKED)
+      for (const [file, content] of first.files) held.files.set(file, content)
+      let left = count
+      let endedAt = ''
+      const games = writing(held, (file) => {
+        left -= 1
+        if (left !== -1) return
+        endedAt = file
+        throw new Error('There is no room.')
+      })
+      isEnded = (await baking({ games }, held).bake(bankWith(LONGER))).failed === true
+      const bank = shipped(held)
+      for (const { url, frames } of filesOf(bank)) {
+        expect([count, url, frames]).toEqual([count, url, framesIn(held, url)])
+      }
+      if (Object.keys(bank.sounds ?? {}).length < 2) without.push(endedAt)
+    }
+    expect(count).toBeGreaterThan(6)
+    // The one of its two files is the new one there, and the other is not.
+    expect(without).toEqual(['sounds/step_2.wav'])
+  })
+
+  it('leaves the music that it did not come to as it was', async () => {
+    const held = heldGames(UNPACKED)
+    const { baked } = baking({}, held)
+    await baked()
+    const { music } = shipped(held)
+    const { village } = HARBOUR.music as Record<string, JsonObject>
+    const bank = {
+      ...changed(HARBOUR, { 'Old door': { sound: LONGER } }),
+      music: { village: { ...village, layers: { bells: { parts: ['bell'] } } } },
+    }
+    expect((await withoutMusic(held).bake(bank)).failed).toBe(true)
+    const left = shipped(held)
+    expect(left.music).toEqual(music)
+    const [door] = left.sounds?.['Old door'].files ?? []
+    expect(door.frames).toBe(framesIn(held, door.url))
+    const written = await baked(bank)
+    expect(written).not.toContain('harbour/sounds/old-door.wav')
+    expect(shipped(held).music?.village.layers).toEqual({ bells: {} })
+  })
+
+  it('leaves music that is played live with the notes that it had, as long as its pedal has them ring', async () => {
+    const held = heldGames(UNPACKED)
+    const { baked } = baking({}, held)
+    const bankWith = (sound: JsonObject, tempo: number): JsonObject => ({
+      ...{ title: 'Harbour', sounds: { door: { sound } } },
+      music: {
+        hymn: {
+          live: true,
+          piece: {
+            ...{ feel: STRICT, tempo, form: 'a', loop: true },
+            parts: { keys: { sound: 'felt-piano', pedal: 'bars' } },
+            sections: { a: { bars: 1, play: { keys: 'C4:1 E4:1 r:2' } } },
+          },
+        },
+      },
+    })
+    await baked(bankWith(KNOCK, 120))
+    const { music } = shipped(held)
+    // Half a second is struck, and a foot holds it until the bar is over.
+    expect(music?.hymn.phrases?.[0].notes?.keys[0].seconds).toBeGreaterThan(1.5)
+    expect((await withoutMusic(held).bake(bankWith(LONGER, 90))).failed).toBe(true)
+    const left = shipped(held)
+    expect(left.music).toEqual(music)
+    expect(left.sounds?.door.files?.[0].frames).toBe(framesIn(held, 'sounds/door.wav'))
+  })
+
+  it('leaves the dials that this music goes by, though they are asked for no more', async () => {
+    const held = heldGames(UNPACKED)
+    const { baked } = baking({}, held)
+    await baked()
+    const { village } = HARBOUR.music as Record<string, JsonObject>
+    const bank = {
+      ...changed(HARBOUR, { 'Old door': { sound: LONGER } }),
+      ...{ dials: { fog: 1 }, music: { village: { piece: village.piece } } },
+    }
+    expect((await withoutMusic(held).bake(bank)).failed).toBe(true)
+    // Nothing is wrong with the bank: its layer has the dial that it comes in with.
+    expect(shipped(held).dials).toEqual({ danger: 0, fog: 1 })
+    await baked(bank)
+    expect(shipped(held).dials).toEqual({ fog: 1 })
+  })
+
+  it('leaves the folder as it was where it had written nothing', async () => {
+    const held = heldGames(UNPACKED)
+    await baking({}, held).baked()
+    const before = new Map(held.files)
+    const { village } = HARBOUR.music as Record<string, JsonObject>
+    const music = { village: { ...village, layers: { bells: { parts: ['bell'] } } } }
+    expect((await withoutMusic(held).bake({ ...HARBOUR, music })).failed).toBe(true)
+    expect(held.files).toEqual(before)
+  })
+})
+
+describe('a bake that ends early', () => {
+  it('has written what it was at before it answers', async () => {
+    const order: string[] = []
+    const held = heldGames(UNPACKED)
+    let begin = (): void => undefined
+    const begun = new Promise<void>((resolve) => {
+      begin = resolve
+    })
+    const games = writing(held, async (file) => {
+      if (file !== 'sounds/door.wav') return
+      begin()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      order.push('written')
+    })
+    const { workers } = watched()
+    const both = {
+      ...{ ...workers, width: 2 },
+      run: ((name, input, run) =>
+        name === 'sound' && 'recipe' in input && input.recipe.seed === 13
+          ? begun.then(() => Promise.reject(new Error('It was ended.')))
+          : workers.run(name, input, run)) as typeof workers.run,
+    }
+    const sounds = { door: { sound: KNOCK }, gate: { sound: { ...KNOCK, seed: 13 } } }
+    const { failed } = await baking({ games, workers: both }, held).bake({
+      ...{ title: 'Harbour', sounds },
+    })
+    order.push('answered')
+    expect([failed, order]).toEqual([true, ['written', 'answered']])
   })
 })
 

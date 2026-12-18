@@ -594,6 +594,63 @@ describe('a section that is silent for most of its time', () => {
     expect(problem.try).toEqual({ form: ['A', 'B', 'B'] })
     expect(problem.how).toBe('Leave it out there, or let something be heard in it')
   })
+
+  // The pad comes in after more than half of A, and is held into what is played next.
+  const late: JsonObject = { bars: 4, play: { pad: { notes: [[9, 8, 'C4']] } } }
+  const full: JsonObject = { bars: 4, play: { pad: 'C4:16' } }
+  const other = (beats = 16): JsonObject => ({
+    ...{ bars: 4, play: { lead: { notes: [[0, beats, 'C4']] } } },
+  })
+  /** With a filter over the whole piece, which leaves nothing of the pad while it is shut. */
+  const filtered = (...hz: readonly (readonly [beat: number, hz: number])[]): JsonObject => ({
+    parts: {
+      ...parts,
+      pad: {
+        ...{ ...parts.pad, effects: ['auto-filter'] },
+        moves: { 'auto-filter.cutoffHz': hz.map((point) => [...point]) },
+      },
+    },
+  })
+  const [WHOLE, THERE, AFTER] = [
+    'Leave it out, or give it something to play',
+    'Leave it out there, or let something be heard in it',
+    'Leave it out there and right after that, where it would be as silent then, or let something be heard in it',
+  ]
+
+  it.each<[form: string, left: readonly string[], how: string, more: JsonObject]>([
+    ['A A B', ['B'], WHOLE, { sections: { A: late, B: other() } }],
+    ['B A A A B', ['B', 'B'], WHOLE, { sections: { A: late, B: other() } }],
+    // Something else covers that of the last time.
+    ['A A B A', ['B', 'A'], AFTER, { sections: { A: late, B: other(24) } }],
+    // The second time comes to lie where the filter is shut.
+    [
+      ...(['A A B', ['B'], WHOLE] as const),
+      { sections: { A: full, B: other() }, ...filtered([0, 20], [16, 20], [16, 18000]) },
+    ],
+    ['A B A', ['B'], WHOLE, { sections: { A: late, B: other() }, loop: true }],
+    // Right behind the last time comes the first one of the next round.
+    ['A B A A', ['B'], WHOLE, { sections: { A: late, B: other() }, loop: true }],
+    // The first time stays where it is, and is not shut there.
+    [
+      ...(['A B A', ['A', 'B'], THERE] as const),
+      {
+        ...{ sections: { A: full, B: other() }, loop: true },
+        ...filtered([0, 18000], [16, 18000], [16, 20]),
+      },
+    ],
+  ])('is left out of %s with each that is as silent then', async (form, left, how, more) => {
+    const problem = await answered(tones(parts, { form, ...more }))
+    expect(problem).toMatchObject({ code: 'empty_section', sections: ['A'] })
+    expect(problem.try).toEqual({ form: left })
+    expect(problem.how).toBe(how)
+  })
+
+  it('is given something to play where nothing else is left', async () => {
+    const { report } = await reporter.of(tones(parts, { sections: { A: late }, form: 'A A A' }))
+    expect(problemsIn(report)).toEqual(['empty_section A'])
+    expect(report.problems[0]).not.toHaveProperty('try')
+    expect(report.problems[0].how).toBe('Give it something to play')
+  })
 })
 
 describe('a part in the way of a bass', () => {

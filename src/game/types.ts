@@ -30,7 +30,10 @@ export interface BankFile {
 export interface SoundSource {
   /** What to make: a sound recipe, a made sound or a library sound by name, or a whole recipe. */
   sound?: string | Record<string, unknown>
-  /** How many different ones to make of it. Left out, as many as its recipe says. */
+  /**
+   * How many different ones to make of it. Left out, a bake makes as many as its
+   * recipe says, and a page that has it rendered makes one.
+   */
   variations?: number
   /** What a bake made of it: one file for each variation. */
   files?: BankFile[]
@@ -246,7 +249,10 @@ export interface MusicMoment {
 export interface MusicPlayer {
   /** Begins at `at`. Called once. */
   begin(at: number): void
-  /** Puts everything that sounds before `until` on the timeline. Called often, with `until` always later. */
+  /**
+   * Puts everything that sounds before `until` on the timeline. Called often, with `until` always
+   * later, and after `end` for what is left until then.
+   */
   schedule(until: number, moment: MusicMoment): void
   /** Where the phrase that sounds at `time` ends, or null while that is not known. */
   phraseEnd(time: number): number | null
@@ -279,9 +285,9 @@ export type Dropped =
   | 'voices'
   /** Too much sounded at once, and all of it mattered more. */
   | 'priority'
-  /** Nothing is heard just now: muted, paused, hidden, or not started yet. */
+  /** Nothing is heard just now: muted, paused, hidden, or not started yet. Or it was played with no strength. */
   | 'silent'
-  /** The bank has no such name, or its file never came. */
+  /** The bank has no such name, or its file is not there, or not yet. */
   | 'missing'
   /** A line that waited longer than it could. */
   | 'late'

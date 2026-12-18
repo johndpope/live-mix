@@ -5,7 +5,8 @@
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { holdFrame, holdRenderAt } from '../../core/render/hold'
-import { createGameAudio, type GameAudio } from '../../game/game-audio'
+import { createGameAudio, type GameAudio, READY } from '../../game/game-audio'
+import { HAIR } from '../../game/phrase-clock'
 import { type GameNames } from '../../game/ready'
 import {
   type GameBank,
@@ -24,10 +25,7 @@ import { GAME_RATE } from './thing'
 export const HEARD = ['music', 'ambience', 'effects', 'voice', 'rooms'] as const
 export type Heard = GameBus | 'rooms'
 
-/** Two times this close are one, in seconds. */
-const HAIR = 1e-6
-/** How long the engine of a game waits for its sounds, in seconds, and how near to that counts as the whole of it. */
-const READY = 5
+/** The engine of a game waits so long for its sounds and no longer. This near to it counts as the whole of it, in seconds. */
 const NEAR = 0.1
 /** How often it is asked again for what had not come by then: in all that is half an hour. */
 const MOST_TURNS = 360

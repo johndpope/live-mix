@@ -6,8 +6,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
+import { questionOf } from '../listening/questions'
 import { tallyOf } from '../listening/verdicts'
 import { type GameReport, PROBLEMS, type Remark, REMARKS, type Report, UNSEEN } from '../report'
+import { besideProfile, trackOf } from '../report/profile'
 import { toldBefore } from '../tools/heard'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
@@ -120,6 +122,44 @@ describe('the last line of a report', () => {
     await told({ of: OF, wrong: [wrong] })
     expect(await measured(OF, host)).toContain(` said "good". Wrong: ${what}. keep_verdict `)
   })
+
+  it.each([
+    ['nothing of them', { said: 'lovely' }, '"lead" and "strings", which are recordings.'],
+    ['that they fit', { fine: ['recorded_notes'] }, undefined],
+    ['that they do not', { wrong: ['recorded_notes'] }, undefined],
+    [
+      'of one part that they do',
+      { fine: ['recorded_notes: strings'] },
+      '"lead", which is a recording.',
+    ],
+    // Said of all of them, and then of whom it was: the other one's are as unknown as before.
+    [
+      'whose do not',
+      { wrong: ['recorded_notes', 'recorded_notes: strings'] },
+      '"lead", which is a recording.',
+    ],
+    // Those of the bass are written, so what they mean is all that is a recording.
+    ['whom they clash with', { wrong: ['recorded_notes: clash with the bass'] }, undefined],
+  ])(
+    'asks for the notes in its recordings no more where they heard it and said %s',
+    async (_, said, left) => {
+      const { made, told, host } = talk()
+      const parts = ['lead', 'strings']
+      const its = report(HARBOUR.title, { unseen: [{ code: 'recorded_notes', parts }] })
+      const lineOf = async (of: string): Promise<string | undefined> =>
+        /^not looked at: the notes in (.+)$/m.exec(
+          (await callTool(measureAudio, { of }, host)).text,
+        )?.[1]
+      const ASKED = '"lead" and "strings", which are recordings. Ask the person whether they fit.'
+      await made(HARBOUR.title, its)
+      expect(await lineOf(OF)).toBe(ASKED)
+      await told({ of: OF, ...said })
+      expect(await lineOf(OF)).toBe(left)
+      // It is an answer on that version, and the next one can have others.
+      await made(HARBOUR.title, its)
+      expect(await lineOf('harbour-at-six@2')).toBe(ASKED)
+    },
+  )
 
   it('is of that very version, and of no other that had its name', async () => {
     const its = talk()
@@ -337,6 +377,92 @@ describe('the last line of a report', () => {
     expect(text).toContain(
       `worst at 0:12 (bar 5) (the person said of ${OF} that this is fine at 0:52 (bar 21))\n`,
     )
+  })
+
+  it('leaves open what is in a section as well that has no time in it, until they spoke of that', async () => {
+    const { made, told, host } = talk()
+    const [bridge] = PIECE.sections
+    const names = ['intro', 'verse', 'chorus', 'bridge']
+    const sections = names.map((name, index) => ({
+      ...{ ...bridge, name, bar: index * 16 + 1 },
+      ...{ startSec: index * 40, endSec: (index + 1) * 40 },
+    }))
+    const at = sections
+      .slice(0, 3)
+      .map(({ name: section, bar, startSec }) => ({ seconds: startSec, section, bar }))
+    const its = report(HARBOUR.title, {
+      piece: { ...PIECE, bars: 64, sections },
+      problems: [{ ...hidden('bass', 0), sections: names, at }],
+    })
+    const fine = (name: string) => told({ of: OF, fine: [`hidden_part: the bass in the ${name}`] })
+    await made(HARBOUR.title, its)
+    for (const name of names.slice(0, 3)) await fine(name)
+    const { name } = await made(HARBOUR.title, its)
+    const problem = async () => {
+      const { text } = await callTool(measureAudio, { of: name }, host)
+      return text.split('\n').filter((line) => /hidden_part|change:/.test(line))
+    }
+    const change = `   change: ${JSON.stringify(its.problems[0].try)}`
+    expect(await problem()).toEqual([
+      expect.stringMatching(
+        / \(the person said of harbour-at-six@1 that this is fine at 0:00 \(bar 1\), 0:40 \(bar 17\) and 1:20 \(bar 33\)\)$/,
+      ),
+      expect.stringContaining(change),
+    ])
+    await fine('bridge')
+    expect(await problem()).toEqual([
+      expect.stringMatching(/ \(the person said of harbour-at-six@1 that this is fine\)$/),
+    ])
+  })
+
+  it.each<readonly [beside: string, lay: (its: Report) => Report]>([
+    ['an even mix', (its) => its],
+    [
+      'recordings',
+      (its) =>
+        besideProfile(its, {
+          title: 'quiet records',
+          tracks: [50, 60, 70].map((seconds) =>
+            trackOf({ ...its.whole, seconds, balance: [0, 0, 0, 0, 0, 0, 0] }),
+          ),
+        }),
+    ],
+  ])('is of the one band that a reel asked them about, beside %s', async (_, lay) => {
+    const { made, told, host, reel } = talk()
+    const at = { seconds: 8, lasts: 2, section: 'bridge', bar: 5 }
+    const its = lay({
+      ...report(HARBOUR.title, {
+        remarks: [{ code: 'lopsided', said: 'its sub and its air stand out', at: [at] }],
+      }),
+      whole: { ...HARBOUR.whole, balance: [14, 0, 0, 0, 0, 0, 12] },
+    })
+    await made(HARBOUR.title, its)
+    const question = questionOf(its.remarks[0], at, its) ?? ''
+    expect(question).toBe('Does it rumble too much here?')
+    const { name: of } = await reel({
+      ...{ title: 'Reel of Harbour at six', of: OF },
+      places: [{ number: 1, question, at, code: 'lopsided' }],
+    })
+    await told({ of, no: [1] })
+    const { name } = await made(HARBOUR.title, its)
+    const lines = async (): Promise<string[]> =>
+      (await callTool(measureAudio, { of: name }, host)).text.split('\n')
+    const inSub = ' (the person said of harbour-at-six@1 that this is fine in sub)'
+    const [sub] = (await lines()).filter((line) => line.includes(' that this is fine'))
+    expect(sub).toContain(inSub)
+    // Nobody asked them about the air, so it is still to come nearer, and there is still a way to that.
+    if (its.profile) {
+      expect(sub).toMatch(
+        /: outside in sub \+14\.0 and air \+12\.0 dB from the nearest; an EQ that lowers "air" brings it nearer$/,
+      )
+      expect((await lines()).at(-1)).toContain(' Bring it nearer, in three rounds at most, ')
+    }
+    // Of the code itself they say it of both.
+    await told({ of: OF, fine: ['lopsided'] })
+    const [both] = (await lines()).filter((line) => line.includes(' that this is fine'))
+    expect(both).toContain(inSub.replace(' in sub', ''))
+    expect(both).not.toContain('an EQ that')
+    expect((await lines()).at(-1)).toContain(' Ask the person to listen before you change more.')
   })
 
   it('goes by what they said last of something, whichever version that is of', async () => {
@@ -573,20 +699,17 @@ describe('the last line of a report', () => {
     }
   })
 
-  it.each([
-    [1, [LATE]],
-    // Nobody knows which of several a reel was cut from.
-    [2, []],
-  ])('is told with a no to a reel of a sound in %s variations: %s', async (variations, lines) => {
+  // The report on several is that of the first, which is what a reel is cut from that names none.
+  it.each([1, 2])('is told with a no to a reel of a sound in %s variations', async (count) => {
     const { reel, told, host } = talk()
-    await lamp(variations, host)
+    await lamp(count, host)
     const question = 'It begins with 3 seconds of silence. Is that too long?'
     const at = { seconds: 0, lasts: 3 }
     const places = [{ number: 1, question, at, code: 'silence_before' as const }]
     await reel({ title: 'Reel of Lamp', of: 'lamp@1', places })
     await told({ of: 'reel-of-lamp@1', no: [1] })
-    expect(await fineIn(measureAudio, { of: 'lamp@1' }, host)).toEqual(lines)
-    expect(await fineIn(makeSound, { from: 'lamp@1' }, host)).toEqual(lines)
+    expect(await fineIn(measureAudio, { of: 'lamp@1' }, host)).toEqual([LATE])
+    expect(await fineIn(makeSound, { from: 'lamp@1' }, host)).toEqual([LATE])
   })
 })
 
@@ -1099,7 +1222,7 @@ describe('the answer to what they said', () => {
     expect(lines.slice(0, 3)).toEqual([
       '- what the report said: silence_before',
       '- what it did not say: silent, clipped, cut_ending, lopsided, dark, narrow, silence_inside, sudden_end and over_full_scale',
-      '- what no report looks at: one_speaker and material',
+      '- what a report looks at in part or not at all: one_speaker and material',
     ])
     // What they send in front of it is taken all the same.
     expect(await told({ of: 'owl@1', wrong: ['dry: harsh'] })).toContain(
@@ -1122,7 +1245,7 @@ describe('the answer to what they said', () => {
     expect(lines).toEqual([
       '- what the report said: covered_line',
       '- what it did not say: silent, clipped, missing, never_heard, cut_music, lopsided, dark, narrow, silence_before, silence_inside, over_full_scale and as_made',
-      '- what no report looks at: one_speaker and material',
+      '- what a report looks at in part or not at all: one_speaker and material',
       'A change that answers what is wrong goes to rehearse_game_audio: {"from": "quay@1", "change": {…}}',
     ])
   })

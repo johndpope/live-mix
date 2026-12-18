@@ -271,7 +271,8 @@ The options of `renderPiece`:
 `new Pool({ threads, idleMs, script })` starts a thread when there is work for
 one, up to one for each core (`threads`), and ends one that had nothing to do for
 30 s (`idleMs`). `script` is what a thread runs, for a bundle that has the file in
-another place. `await pool.close()` ends them all.
+another place. `threads` is 1 or more, and anything less raises a `RangeError`.
+`await pool.close()` ends them all.
 
 Import `@kieranklaassen/live-mix/node` in Node even where nothing of it is
 called. The engine loads its WebAssembly modules with `fetch`, and that import
@@ -483,9 +484,17 @@ your own takes `workers: inline`, `held: new HeldRenders()`, `works: memoryWorks
 which keeps what is made in memory, and `making: new Making()`. With
 `records: memoryRecords()` it also keeps profiles, what a person said and what they
 turned down, for as long as it runs. Without it `make_profile` and `keep_verdict`
-answer that nothing can be kept there. `bake_game_audio` writes files, so it needs
-`games`, of the type `Games`: a folder for each game, and what packs sound. Without it
-that tool answers that nothing is written to a disk there. A rehearsal goes without.
+answer that nothing can be kept there. What keeps them in a place of your own is of the
+type `Records`. Its `all` leaves out what it cannot read and tells the function that it may
+be handed of each, so that an answer can say what does not count. What it tells is an
+`Unread`: the `path` where the record lies, and `why` it cannot be read, which is `newer`
+where a later live-mix wrote it, `broken` where it was cut off or is no record, and `closed`
+where the program may not open it. `where` can be left out. It gives the path of a record by
+its kind and its name. With it an answer knows which record it is that cannot be read, and
+says nothing of one that counts all the same, such as a rejection that the library has too.
+`bake_game_audio` writes files, so it needs `games`, of the type `Games`: a folder for each
+game, and what packs sound. Without it that tool answers that nothing is written to a disk
+there. A rehearsal goes without.
 
 ## Three ways in, one list of tools
 
@@ -666,7 +675,7 @@ back, and [report.md](./report.md) has them in full.
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `try_sounds`   | `sounds` (needed): one to six, each named as a part of a piece names its sound. `as`: the role they are heard in, that of the first unless given. `tempo` and `key`: what loops are fitted to. `title`: what it is kept under                                                                                                                                                                                                                                                                                            |
 | `make_profile` | `name`: what the person calls that music. `of`: the recordings, each named as in `measure_audio`, or a folder for those that lie in it. `add: true` adds them to what is kept under that name. `forget: true` takes out what `of` names, and without `of` it deletes all of it. With nothing in it a call lists all there are                                                                                                                                                                                            |
-| `make_reel`    | `of` (needed): named as in `measure_audio`. `only`: a list of codes of its report to ask about, all but what they said no to before unless given. `seconds`: how long the file is, about, 25 unless given. `blind`: whether one place in it is spoilt on purpose, which every fourth has unless given                                                                                                                                                                                                                    |
+| `make_reel`    | `of` (needed): named as in `measure_audio`. `only`: a list of codes of its report to ask about, each with a part or a section after it or with none, and all but what they said no to before unless given. What they said no to in one section is asked about again where that is named: `low_thirds A`. `seconds`: how long the file is, about, 25 unless given. `blind`: whether one place in it is spoilt on purpose, which every fourth has unless given                                                             |
 | `keep_verdict` | `of`: what they heard. `said`: their own words. `liked`, `wrong` and `fine`: what they liked, what was wrong and what was not, each a list. `yes`, `no` and `unsure`: the places of a reel by their numbers, the last for those they cannot tell. `reject`: sounds that no search is to offer again, with `whole` for all of a `series`, a `folder` or an `instrument`, and `allow` to take that back. With `of` alone a call tells all that was said of that one, and with nothing in it how often the report was right |
 
 Sounds are chosen like this:
@@ -789,6 +798,24 @@ not in the output folder, since that can be one that others read:
 Each record is a JSON file of its own, which can be read, carried to another computer or
 deleted. A folder is there from the first record in it on.
 
+A record that cannot be read does not count, and nothing stops for it. A piece is made, a
+sound is found and a report is told all the same. The answer says in one line how much of
+what was kept does not count, where the first of it lies, why it cannot be read and what to
+do, as it does where all of a folder cannot be read. Only a call that asks for that very
+record, that would have to write over one it may not, or that would keep or take back
+something where nothing can be read, does not do what it was asked, and says why. What a
+newer live-mix wrote is neither written over nor deleted by this one. What the system does
+not let the program open is not written over either, since nobody could say what is lost with
+it. What was cut off is written over by what is kept there next. What else lies in these
+folders is passed over, such as what an editor left there or a copy under another name.
+
+What a person says or takes back while a record cannot be read is still their last word once
+it can be. Where that does not come about by itself, an answer says what to send again.
+
+That was tried on Linux, with files that were cut off, changed or of a later form, with
+files and folders that the system does not let the program open, and with a file where a
+folder should be. Not tried: other systems.
+
 A picture shows, from the top, the sections with their bars, the notes of every
 part (darker is harder), with a grey line under them where its pedal is down, the
 wave and the spectrum over time.
@@ -798,17 +825,17 @@ wave and the spectrum over time.
 What it rests on, how far it can be believed and how often it misses something is on
 [a page of its own](./report.md). These are its lines:
 
-| Line                              | What it says                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `whole`                           | Loudness in LUFS, the highest peak between the samples in dBTP, how far peaks were held down to get there, how far the soft stretches lie under the loud ones (range), and how strong the sides are beside the middle                                                                                                                                                                                                                                |
-| `mix`                             | What the whole goes through: a [ready chain](./pieces.md#a-chain-by-name) by its name, or the effects one by one, and each setting that is turned in them, over the whole or by sections, with an `into` that is not that of the chain. Where that is nothing there is no such line                                                                                                                                                                  |
-| `balance`                         | How far each band lies over or under an even mix that is as loud. An even one falls 4.5 dB with each octave. The bands begin at 20, 60, 250, 500, 2,000, 4,000 and 10,000 Hz                                                                                                                                                                                                                                                                         |
-| sections                          | How many bars each has, where it begins, how loud it is, how many notes are struck in a bar, and who plays. Where one time is more than 1.5 dB louder than another, as when something moves over the whole piece, it is told of the two times that are furthest apart, in their order: `-22.0 to -14.5`                                                                                                                                              |
-| parts                             | What plays each and what it is in the mix, how loud it is there, and whether it is `clear`, `behind`, `faint` or `not` heard beside what plays with it. Then how many notes it plays, from which to which (`what`), and in how many bars, and how many of those are different, in whatever order they come (`bars`). Under one that uses the sustain pedal stands on which beats that comes up, counted from 0: `pedal: up on beats 0, 4 and 6 in A` |
-| parts by section                  | How loud each part is in each section, in dB beside the whole of it. Where that is another one each time, it is told in the same way: `-12 to -3`                                                                                                                                                                                                                                                                                                    |
-| `over time`                       | For a sound of 2 s or more that is no piece: how loud it is in each of twelve stretches, or in one for each whole second where it is shorter than 12 s                                                                                                                                                                                                                                                                                               |
-| `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                                                                                                                                                                               |
-| `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Line                              | What it says                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `whole`                           | Loudness in LUFS, the highest peak between the samples in dBTP, how far peaks were held down to get there, how far the soft stretches lie under the loud ones (range), and how strong the sides are beside the middle                                                                                                                                                                                                                                                                                                                                                                |
+| `mix`                             | What the whole goes through: a [ready chain](./pieces.md#a-chain-by-name) by its name, or the effects one by one, and each setting that is turned in them, over the whole or by sections, with an `into` that is not that of the chain. Where that is nothing there is no such line                                                                                                                                                                                                                                                                                                  |
+| `balance`                         | How far each band lies over or under an even mix that is as loud. An even one falls 4.5 dB with each octave. The bands begin at 20, 60, 250, 500, 2,000, 4,000 and 10,000 Hz                                                                                                                                                                                                                                                                                                                                                                                                         |
+| sections                          | How many bars each has, where it begins, how loud it is, how many notes are struck in a bar, and who plays. Where one time is more than 1.5 dB louder than another, as when something moves over the whole piece, it is told of the two times that are furthest apart, in their order: `-22.0 to -14.5`                                                                                                                                                                                                                                                                              |
+| parts                             | What plays each and what it is in the mix, how loud it is there, and whether it is `clear`, `behind`, `faint` or `not` heard beside what plays with it. Then how many notes it plays, or how many pieces of a recording and [how many of those begin inside a phrase](./report.md#pieces-that-begin-inside-a-phrase), from which to which (`what`), and in how many bars, and how many of those are different, in whatever order they come (`bars`). Under one that uses the sustain pedal stands on which beats that comes up, counted from 0: `pedal: up on beats 0, 4 and 6 in A` |
+| parts by section                  | How loud each part is in each section, in dB beside the whole of it. Where that is another one each time, it is told in the same way: `-12 to -3`                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `over time`                       | For a sound of 2 s or more that is no piece: how loud it is in each of twelve stretches, or in one for each whole second where it is shorter than 12 s                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 `bars` of a part ends with `2-bar figure` where its rhythm goes round, whatever its notes
 are ([what counts as one](./report.md#whether-the-chords-go-round)).
@@ -845,9 +872,13 @@ to be as dense as they are), `lopsided`, `dark`, `dry` (no room and no delay any
 (nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,
 `same_again`, `one_bar`, `silence_before`, `silence_inside`, `sudden_end` (from 20 to
 40 dB under the whole takes it less than half a second, as it also does at the end of a
-fade in a straight line that is shorter than five seconds) and `over_full_scale`. The
-codes of those that are told stand in the line over them, so that a person's answer can
-name them.
+fade in a straight line that is shorter than five seconds) and `over_full_scale`. Three
+more are of what is [heard at once](./report.md#what-is-heard-at-once):
+`ringing_stroke` (a tick at one pitch), `held_noise` (rain or a hiss that never
+stops) and `off_the_beat` (a take that stumbles over the beat of a drum). A report that
+has no problem and one of these, `no_figure` or `bare` says so in its first line, and asks
+for an answer to it in its last. The codes of those that are told stand in the line over
+them, so that a person's answer can name them.
 
 An empty list of problems means that nothing this looks for was found. It does
 not mean that the piece is good. What nothing looked at is in `unseen` of the
@@ -901,6 +932,11 @@ A page also differs in two ways that no such figure shows:
   browser's offline render the control stays where the last message put it.
 - Chromium drops what a filter of two channels still has to say once its source
   has ended. Here it rings until nothing is left.
+
+One more shows in a graph of your own on `HeadlessContext`. Once what goes into it has
+ended, a panner, a delay or a convolver of two channels still counts as two here, and as
+one in Chromium. A sound of one channel that goes into a panner beside it is then 3 dB
+louder here.
 
 ## Speed and memory
 

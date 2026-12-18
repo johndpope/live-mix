@@ -355,7 +355,8 @@ async function findSounds(
   if (!isElsewhere) await library?.refresh()
   const rejected = await rejectedIn(host)
   if (asked.from === 'made') {
-    return findMade(host.works, asked.text, asked.limit ?? LIMIT, rejected)
+    const found = await findMade(host.works, asked.text, asked.limit ?? LIMIT, rejected)
+    return { ...found, text: [...rejected.unread, found.text].join('\n\n') }
   }
   const named = await namedIn(asked, library, rejected)
   if (typeof named === 'string') return refused(named)
@@ -414,7 +415,7 @@ async function findSounds(
     ...(library && !own && look.where !== 'built-in' ? [noFolders(host)] : []),
     ...(isAnyNamed ? [await usage(told, host.works)] : []),
   )
-  return { text: said.join('\n\n'), data: dataOf(told) }
+  return { text: [...rejected.unread, ...said].join('\n\n'), data: dataOf(told) }
 }
 
 const dataOf = ({ own, made, bank }: Told): JsonObject => ({

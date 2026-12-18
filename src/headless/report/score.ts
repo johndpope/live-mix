@@ -28,6 +28,14 @@ export const isSeldom = (answers: Answers | undefined): answers is Answers => {
   return all >= ENOUGH && answers.heard <= SELDOM * all
 }
 
+/** One of the bands that something is said of, where it is fine by them: all of that, or at one of its times. */
+export interface FineBand {
+  readonly band: string
+  /** The version they said it of. */
+  readonly of: string
+  readonly at?: Moment
+}
+
 /** What they said before that a report goes by. */
 export interface SaidBefore {
   /** How often the one who listens heard what reports before it said. */
@@ -37,6 +45,11 @@ export interface SaidBefore {
    * one of its times, or without one at all of them. Undefined for all else.
    */
   readonly saidNo?: (its: Problem | Remark, at?: Moment) => string | undefined
+  /**
+   * The same of the bands that `lopsided` names, where those are several: a person
+   * is asked about one of them alone.
+   */
+  readonly fineBands?: readonly FineBand[]
 }
 
 /** Remarks in the order in which they are told: those that are mostly not heard come after the others. A problem keeps its place. */
@@ -66,17 +79,29 @@ export function fineSaid(its: Problem | Remark, { saidNo }: SaidBefore): string 
   return of === undefined ? '' : fineIn(of)
 }
 
-/** What is said behind something that is told in full: the same, or at which of its times it is fine by them. */
+/** What is said behind something that is told in full: the same, or at which of its times and in which of its bands it is fine by them. */
 export function fineWhen(its: Problem | Remark, before: SaidBefore): string {
   if (isFine(its, before)) return fineSaid(its, before)
-  const noes = (its.at ?? []).flatMap((at) => {
-    const of = before.saidNo?.(its, at)
-    return of === undefined ? [] : [{ of, time: timeOf(its.code, at) }]
-  })
-  return [...new Set(noes.map(({ of }) => of))]
+  const inBands = its.code === 'lopsided' ? before.fineBands : undefined
+  const noes: readonly Partial<FineBand>[] =
+    inBands ??
+    (its.at ?? []).flatMap((at) => {
+      const of = before.saidNo?.(its, at)
+      return of === undefined ? [] : [{ of, at }]
+    })
+  return [...new Set(noes.map(({ of = '' }) => of))]
     .map((version) => {
-      const times = noes.flatMap(({ of, time }) => (of === version ? [time] : []))
-      return fineIn(version, ` at ${listed(times)}`)
+      const those = noes.filter(({ of }) => of === version)
+      const where = [...new Set(those.map(({ band }) => band))].map((band) => {
+        const times = those.flatMap((each) =>
+          each.band === band && each.at ? [timeOf(its.code, each.at)] : [],
+        )
+        return [
+          ...(band === undefined ? [] : [`in ${band}`]),
+          ...(times.length === 0 ? [] : [`at ${listed(times)}`]),
+        ].join(' ')
+      })
+      return fineIn(version, ` ${listed(where)}`)
     })
     .join('')
 }

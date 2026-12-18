@@ -32,7 +32,7 @@ export function programHelp(tools: readonly HeadlessTool[], about: string): stri
     '--threads <number> says how many threads work at once at most: one for each core of the computer unless it is given.',
     '',
     'The answer goes to the standard output, and how far the call is to the standard error.',
-    'The program exits with 0, with 1 when the tool did not do what was asked, with 2 when the command cannot be read, and with 130 when Ctrl-C ended it.',
+    'The program exits with 0, with 1 when the tool did not do what was asked, with 2 when the command cannot be read, with 130 when Ctrl-C ended it, with 143 when it was told to end, and with 129 when the terminal it ran in was closed.',
   ].join('\n')
 }
 

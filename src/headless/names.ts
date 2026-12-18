@@ -20,7 +20,7 @@ export function isName(text: string): boolean {
 
 /** What `isName` asks for, for a message. */
 export const NAME_RULE =
-  "a name starts with a letter or a digit and holds letters, digits, spaces and - _ . ' & +, 48 characters at most"
+  "a name starts with a letter or a digit, ends with one of them or with _ ' or +, and holds letters, digits, spaces and - _ . ' & +, 48 characters at most"
 
 /** Letters and digits alone, in lower case, without accents: how two spellings are compared. */
 export function plainName(text: string): string {

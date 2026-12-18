@@ -37,7 +37,7 @@ import {
 } from '../report'
 import { besideProfile } from '../report/profile'
 import { LOW, pianoOf } from './pedal-support'
-import { click, recording, STRICT, take, tone } from './piece-support'
+import { click, hiss, recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'
 
 // --- What a row is ------------------------------------------------------------------
@@ -59,8 +59,8 @@ type GivenOfStretch = 'startSec'
 type GivenOfProblem = 'code' | 'said' | 'parts' | 'sections' | 'wanted' | 'try' | 'how'
 /** What has no row here: when a thing is heard, what came near a problem, and what a report is read beside. */
 type HasNoRow = 'at' | 'close' | 'profile' | 'unseen' | 'game'
-/** What a rehearsal says of a game, which `report-game.test.ts` holds. */
-type OfAGame = 'missing' | 'never_heard' | 'covered_line' | 'cut_music' | 'as_made'
+/** What is only said of the rehearsal of a game, which has its rows in `game-rehearse.test.ts`. */
+export type OfAGame = 'missing' | 'never_heard' | 'covered_line' | 'cut_music' | 'as_made'
 
 /** The fields of something but for some of them, all of which it has. */
 type FieldsBut<Of, Some extends keyof Of> = Exclude<keyof Of, Some>
@@ -127,6 +127,24 @@ export const hum = (id: string, hz: number, role: Role): PartSound =>
     { role },
   )
 
+/** A tone that comes and goes in ten milliseconds. */
+const tick =
+  (hz: number, gain: number): ((sec: number) => number) =>
+  (sec) =>
+    sec < 0.01 ? tone(hz, gain)(sec) * Math.sin(Math.PI * sec * 100) ** 2 : 0
+
+/** Twelve knocks on the eighths of 120 BPM, two by two behind their places and before them, so many ms from the one side to the other. */
+const strayed = (ms: number): PartSound => {
+  const onsetsSec = Array.from({ length: 12 }, (_, n) => n / 4 + (n % 4 < 2 ? ms : -ms) / 2000)
+  const strike = click(0.5)
+  const at = (sec: number): number => onsetsSec.reduce((sum, each) => sum + strike(sec - each), 0)
+  return recording(
+    `strayed ${ms}`,
+    { seconds: 4, onsetsSec, takes: () => Promise.resolve([take(4, at)]) },
+    { role: 'chords' },
+  )
+}
+
 export const reporter = new Reporter(
   ...[hum('mid', 1000, 'lead'), hum('low', 350, 'chords'), hum('high', 6300, 'pad')],
   ...[hum('deep', 60, 'bass'), hum('as deep', 80, 'pad'), hum('higher', 2800, 'pad')],
@@ -140,6 +158,26 @@ export const reporter = new Reporter(
     'clack',
     { seconds: 0.01, takes: () => Promise.resolve([take(0.01, click(0.5))]) },
     { role: 'percussion' },
+  ),
+  recording(
+    'tick',
+    { seconds: 0.05, takes: () => Promise.resolve([take(0.05, tick(8000, 0.4))]) },
+    { role: 'percussion' },
+  ),
+  recording(
+    'rain',
+    { seconds: 16, note: 60, takes: () => Promise.resolve([take(16, hiss(0.2))]) },
+    { role: 'texture' },
+  ),
+  ...[strayed(41), strayed(39)],
+  // Eight beats of 120 BPM with a rest in every fourth of them.
+  recording(
+    'sung',
+    {
+      ...{ seconds: 4, loop: { seconds: 4, beats: 8, tempo: 120, key: null, hits: false } },
+      takes: () => Promise.resolve([take(4, (sec) => (sec % 2 < 1.5 ? tone(440, 0.2)(sec) : 0))]),
+    },
+    { role: 'lead' },
   ),
 )
 
@@ -192,6 +230,40 @@ const clacks = (level: number, loudness: number, more: JsonObject = {}): JsonObj
   const play = { ...allPlay(parts, 'C4:8'), clacks: ON_EACH_BEAT }
   return tones(parts, asked(loudness), { play })
 }
+
+/** A tone with six ticks in its two bars, so far from where their role has them, or with fewer. */
+const ticks = (level: number): JsonObject =>
+  tones(
+    { ...LEAD, ticks: { sound: 'tick', level } },
+    {},
+    { play: { lead: 'C4:8', ticks: 'x...x...x...x... | x...x...........' } },
+  )
+const FIVE_TICKS = 'x...x...x...x... | x...............'
+
+/** The level at which rain lies 17 dB under a tone. Another decibel down it is not noticed any more. */
+const RAINS = 5
+
+/** A tone all through, in sections of four seconds. In A it rains, in B five decibels softer, and in C it does not. */
+const rain = (form: string): JsonObject =>
+  tones(
+    { ...LEAD, rain: { sound: 'rain', level: RAINS } },
+    {
+      sections: {
+        A: { bars: 2, play: { lead: 'C4:8', rain: 'C4:8' } },
+        B: { like: 'A', moves: { 'rain.level': -5 } },
+        C: { like: 'A', play: { rain: 'off' } },
+      },
+      form,
+    },
+  )
+
+/** Such knocks over a drum that strikes on every beat of two bars. */
+const strays = (ms: number): JsonObject =>
+  tones(
+    { take: { sound: `strayed ${ms}` }, kick: { sound: 'clack', role: 'kick' } },
+    {},
+    { play: { take: { cut: '0s-4s' }, kick: ON_EACH_BEAT } },
+  )
 
 /** Sections of one tone in some order, B so much louder than A. */
 const inOrder = (form: string, by = 0): JsonObject =>
@@ -952,6 +1024,54 @@ export const CLAIMS = {
       said: /^between its samples it goes 0\.[45] dB over full scale/,
     },
   ],
+  ringing_stroke: [
+    {
+      ...piece(ticks(-14), plays('A', { ticks: FIVE_TICKS })),
+      when: 'a tick that comes six times, and not five',
+      said: /^"ticks" strikes one short tone of 8000 Hz 6 times, up to 1\.\d dB over the whole mix/,
+    },
+    {
+      ...piece(ticks(-17), level('ticks', -19)),
+      when: 'ticks 1.6 dB under what is around them, and not 3.6',
+      said: /^"ticks" strikes one short tone of 8000 Hz 6 times, up to 1\.\d dB under the whole mix/,
+    },
+  ],
+
+  held_noise: [
+    {
+      ...piece(rain('A A'), level('rain', RAINS - 1)),
+      when: 'rain 17.1 dB under a tone, and not 18.1',
+      said: /^"rain" holds a noise that stands still under 100% of the piece, 17\.1 dB under the whole mix where it is plainest: /,
+    },
+    {
+      ...piece(rain('A B B B B'), { form: 'A B B B B B' }),
+      when: 'rain that is noticed in a sixth of a piece, and not in an eighth',
+      said: /^"rain" holds a noise that stands still under 100% of the piece, 17\.\d dB under the whole mix/,
+    },
+    {
+      ...piece(rain('A A C C'), { form: 'A A C C C' }),
+      when: 'rain that is there in 47 % of a piece, and not in 37 %',
+      said: /^"rain" holds a noise that stands still under 47% of the piece, 17\.\d dB under the whole mix/,
+    },
+  ],
+
+  off_the_beat: [
+    {
+      ...piece(strays(41), { parts: { take: { sound: 'strayed 39' } } }),
+      when: 'a take whose strokes lie 41 ms apart, and not 39',
+      said: /^"take" strays from the beat that "kick" keeps, with 41 ms between its early strokes/,
+    },
+    {
+      ...piece(strays(41), plays('A', { take: { cut: '0s-2.6s' } })),
+      when: 'a take of twelve strokes, and not of eleven',
+      said: /^"take" strays from the beat that "kick" keeps, .* and 12 of 12 more than 20 ms off: /,
+    },
+    {
+      ...piece(strays(41), plays('A', { kick: 'x...x...x...x... | x...x...x.......' })),
+      when: 'a take beside eight strokes of a drum, and not beside seven',
+      said: /^"take" strays from the beat that "kick" keeps, /,
+    },
+  ],
 
   // What is told of the whole.
   'whole.seconds': [
@@ -1285,6 +1405,17 @@ export const CLAIMS = {
       ...piece(tune({ cut: '0s-1s', at: [0, 4] }), plays('A', { lead: { cut: '0s-1s', at: [0] } })),
       when: 'one of two pieces of its recording is left out',
       read: (report) => partOf(report)?.pieces,
+      moves: -1,
+    },
+  ],
+  'part.inside': [
+    {
+      ...piece(
+        tones({ lead: 'sung' }, {}, { play: { lead: { cut: '1-3 r:2 5-7 r:2' } } }),
+        plays('A', { lead: { cut: '0-2 r:2 5-7 r:2' } }),
+      ),
+      when: 'one of two pieces is cut from where its phrase begins',
+      read: (report) => partOf(report)?.inside,
       moves: -1,
     },
   ],

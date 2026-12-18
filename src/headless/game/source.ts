@@ -16,6 +16,7 @@ import { type ToolHost } from '../tools/host'
 import { readSound, type Ready, variationsOf } from '../tools/make-sound'
 import { isFileName, isPlace } from '../tools/named'
 import { audioNamed } from '../tools/named-audio'
+import { whyUnmeasured } from '../tools/unmeasured'
 import { type KeptWork, readWorkName } from '../tools/works'
 import { fromElsewhere, GAME_RATE, type UsedSound } from './thing'
 import { versionOf, versionSaid } from './versions'
@@ -171,6 +172,8 @@ async function ofRecording(name: string, host: ToolHost): Promise<FoundSource> {
     const near = [...(isPlace(name) ? [] : nearestNames(name, ids)), ...found.near]
     return { issues: [{ kind: 'wrong', path: '', message: found.wrong, near }] }
   }
+  const message = whyUnmeasured(found.work)
+  if (message !== undefined) return { issues: [{ kind: 'wrong', path: '', message }] }
   const { id, title, said, credit, content = id } = found
   return {
     source: {

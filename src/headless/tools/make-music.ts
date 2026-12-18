@@ -103,7 +103,7 @@ export const makeMusic: HeadlessTool = {
       profile: {
         type: 'string',
         description:
-          'What it is read beside, with each version after it, in place of an even mix: recordings, by their name in make_profile. "none" ends that.',
+          'What it is read beside, with each version after it, in place of an even mix: recordings, by their name in make_profile, which lists them with {}. "none" ends that.',
       },
     },
     additionalProperties: false,

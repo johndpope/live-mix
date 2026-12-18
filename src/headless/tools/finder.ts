@@ -39,6 +39,7 @@ import { namesLeft, type Rejected, rejectedIn } from './rejected'
 import { bankName } from './say-bank'
 import { saidOfRejected } from './say-rejected'
 import { isKind, type Played, presetNamed, withoutItsName } from './sound-names'
+import { blindReelIn, whyUnmeasured } from './unmeasured'
 import { type KeptWork, readWorkName } from './works'
 
 /** What it looks in. */
@@ -138,6 +139,8 @@ async function ofFile(asked: string, host: FinderHost): Promise<FoundSound> {
   if (!hearFile || !openFile) {
     return { wrong: `${quoted(place)} is the place of a file, and no files are read here` }
   }
+  const wrong = whyUnmeasured(await blindReelIn(place, host))
+  if (wrong !== undefined) return { wrong }
   let file: HeardFile
   try {
     file = await hearFile(place)
@@ -166,6 +169,8 @@ async function byWork(asked: string, host: FinderHost): Promise<FoundSound | und
   if (version === undefined && ('draft' in found || found.work.kind !== 'sound')) return undefined
   if ('draft' in found) return { wrong: noSound(readWorkName(asked, found.draft.kind).name) }
   const { work } = found
+  const wrong = whyUnmeasured(work)
+  if (wrong !== undefined) return { wrong }
   const id = variation === undefined ? work.name : `${work.name}-${variation}`
   const read = (): Promise<readonly PlanarAudio[]> => works.audio(id)
   let heard: HeardTakes

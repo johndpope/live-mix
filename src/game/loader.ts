@@ -5,18 +5,15 @@
 // kept by whoever plays it and never goes.
 //
 // A file that cannot be had is said once, in a sentence, and not asked for
-// again at once: a cue that comes ten times a second would ask for it ten times
-// a second.
+// again at once (`lost.ts`).
 
 import { type PlanarAudio } from '../core/render/encode'
+import { type Lost } from './lost'
 import { reasonOf } from './report'
 import { type BankFile, type SoundSource } from './types'
 
 /** How much decoded sound is held unless the game says otherwise, in bytes. */
 export const BUDGET = 96 * 2 ** 20
-
-/** How long what could not be had is left alone, in seconds. */
-const WHILE = 30
 
 /** How many are loaded ahead at once. The rest waits, and leaves the line to what is wanted now. */
 const AHEAD = 4
@@ -74,8 +71,8 @@ export interface LoaderOptions {
   load: (url: string) => Promise<ArrayBuffer>
   render?: (source: SoundSource, variation: number) => Promise<PlanarAudio>
   budgetBytes: number
-  /** The time in seconds. */
-  now: () => number
+  /** Where what could not be had is written down. */
+  lost: Lost
   /** Told why a sound could not be had, and null when it came after all. */
   tell: (key: string, sentence: string | null) => void
 }
@@ -90,7 +87,10 @@ export interface Loader {
   use(context: BaseAudioContext): void
   /** The sound, if it is here. Asking for it counts as a use of it. */
   get(wanted: Wanted): AudioBuffer | undefined
-  /** Has the sound, or null when it cannot be had. What is loaded `ahead` waits its turn. */
+  /**
+   * Has the sound, or null when it cannot be had. What is loaded `ahead` waits its turn, and what
+   * somebody keeps comes before what nobody does.
+   */
   load(wanted: Wanted, when?: 'now' | 'ahead'): Promise<AudioBuffer | null>
   /** Whether it could not be had a moment ago. */
   isLost(wanted: Wanted): boolean
@@ -98,7 +98,10 @@ export interface Loader {
   keep(wanted: readonly Wanted[]): () => void
   /** The decoded sound that is held. */
   readonly bytes: number
-  /** Gives all of it back, at the end. What is still on its way is not held when it comes. */
+  /**
+   * Gives all of it back, at the end. What is still on its way is not held when it comes, and
+   * nothing more is asked for.
+   */
   dispose(): void
 }
 
@@ -109,20 +112,20 @@ interface Held {
 }
 
 interface Job {
+  readonly key: string
   readonly begin: () => void
   readonly done: Promise<AudioBuffer | null>
 }
 
 /** Makes a loader, which has nothing yet. */
 export function createLoader(options: LoaderOptions): Loader {
-  const { base, budgetBytes, now, tell } = options
+  const { base, budgetBytes, lost, tell } = options
   let context: BaseAudioContext | undefined
   /** In the order they were last used. */
   const held = new Map<string, Held>()
   const keepers = new Map<string, number>()
   const jobs = new Map<string, Job>()
-  const lost = new Map<string, number>()
-  const waiting: Job[] = []
+  let waiting: Job[] = []
   let ahead = 0
   let isOver = false
 
@@ -155,10 +158,7 @@ export function createLoader(options: LoaderOptions): Loader {
     return found.buffer
   }
 
-  const isLost = ({ key }: Wanted): boolean => {
-    const since = lost.get(key)
-    return since !== undefined && now() - since < WHILE
-  }
+  const isLost = ({ key }: Wanted): boolean => lost.has(key)
 
   // ---------------------------------------------------------------- how one is had
 
@@ -194,12 +194,12 @@ export function createLoader(options: LoaderOptions): Loader {
         (buffer) => {
           if (!isOver) held.set(key, { buffer, bytes: bytesIn(buffer), line })
           shed()
-          lost.delete(key)
+          lost.forget(key)
           tell(key, null)
           return buffer
         },
         (error: unknown) => {
-          lost.set(key, now())
+          lost.add(key)
           tell(
             key,
             `${name[0].toUpperCase()}${name.slice(1)} could not be had: ${reasonOf(error)}.`,
@@ -208,13 +208,15 @@ export function createLoader(options: LoaderOptions): Loader {
         },
       )
       .finally(() => jobs.delete(key))
-    return { begin, done }
+    return { key, begin, done }
   }
 
   const goOn = (): void => {
     while (ahead < AHEAD) {
-      const next = waiting.shift()
+      // The music that is wished for is kept from then on. What was only made ready before it waits.
+      const next = waiting.find(({ key }) => keepers.has(key)) ?? waiting.at(0)
       if (!next) return
+      waiting = waiting.filter((each) => each !== next)
       ahead += 1
       next.begin()
       void next.done.then(() => {
@@ -233,6 +235,7 @@ export function createLoader(options: LoaderOptions): Loader {
     get,
     isLost,
     load(wanted, when = 'now') {
+      if (isOver) return Promise.resolve(null)
       const here = get(wanted)
       if (here) return Promise.resolve(here)
       if (isLost(wanted)) return Promise.resolve(null)
@@ -265,6 +268,7 @@ export function createLoader(options: LoaderOptions): Loader {
     },
     dispose() {
       isOver = true
+      waiting = []
       held.clear()
     },
   }

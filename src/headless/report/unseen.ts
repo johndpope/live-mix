@@ -10,20 +10,20 @@ import { type Report, type WholeReport } from './types'
 
 /**
  * What can be left unlooked at, and what each of them means. Nothing here
- * measures any of it. A person hears it all the same, so what they complain of
- * can be given under one of these, and the score says which would have caught
- * most.
+ * measures it, or only what its sentence names. A person hears it all the
+ * same, so what they complain of can be given under one of these, and the
+ * score says which would have caught most.
  */
 export const UNSEEN = {
   recorded_notes:
     'What is played in a recording was not read, so its notes were held against nothing.',
-  timing: 'Whether what is struck comes in time was not measured.',
+  timing: 'Whether what is struck comes in time was measured only of a recording beside a drum.',
   one_speaker: 'What is left of it where both sides come out of one speaker was not measured.',
   rooms:
     'Whether the rooms its recordings were made in go with each other and with the rest was not measured.',
   hit_pitch: 'Whether its drums and its hits are in tune with the rest was not measured.',
   material:
-    'Whether its recordings are good ones, with no noise, clicks or wrong cuts in them, was not measured.',
+    'Whether its recordings are good ones, with no clicks and no wrong cuts in them, was not measured. Only a tick that comes back at one pitch and a noise that never stops were looked for.',
 } as const
 
 export type UnseenCode = keyof typeof UNSEEN
@@ -86,22 +86,40 @@ export function unseenOf(
   ]
 }
 
+/** What is told of a person's own words on something they heard. */
+export interface HeardOf {
+  /** What they said of this very sound. It is told last, and nobody is asked to listen then. */
+  readonly heard?: string
+  /**
+   * Of whose notes they said that they fit or do not fit, where those are in a
+   * recording: a part each time, and all of them where it is no such part.
+   */
+  readonly saidOfNotes?: readonly (string | undefined)[]
+}
+
 /**
  * What was not looked at, in the words of a report: the notes nobody could
- * read, because a model can ask about those. Nobody can say it of a part that
- * is not heard, and the report has a problem with that. One or another of the
- * rest is true of nearly every piece, and a line that is always there is not
+ * read, because a model can ask about those. It asks nobody who heard the piece,
+ * and leaves out a part whose notes they spoke of. Nobody can say it of a part
+ * that is not heard, and the report has a problem with that. One or another of
+ * the rest is true of nearly every piece, and a line that is always there is not
  * read.
  */
-export function unseenLines({ unseen = [], problems }: Report): readonly string[] {
+export function unseenLines(
+  { unseen = [], problems }: Report,
+  { heard, saidOfNotes = [] }: HeardOf = {},
+): readonly string[] {
   const silent = problems.flatMap((its) => (its.code === 'silent_part' ? (its.parts ?? []) : []))
   const unread = unseen.find(({ code }) => code === 'recorded_notes')?.parts ?? []
-  const parts = unread.filter((name) => !silent.includes(name))
+  const isAnswered = (name: string): boolean =>
+    saidOfNotes.some((of) => of === name || of === undefined || !unread.includes(of))
+  const parts = unread.filter((name) => !silent.includes(name) && !isAnswered(name))
   if (parts.length === 0) return []
   const named = listedShort(
     parts.map((name) => quoted(short(name))),
     NAMED,
   )
   const are = parts.length === 1 ? 'is a recording' : 'are recordings'
-  return [`not looked at: the notes in ${named}, which ${are}. Ask the person whether they fit.`]
+  const ask = heard === undefined ? ' Ask the person whether they fit.' : ''
+  return [`not looked at: the notes in ${named}, which ${are}.${ask}`]
 }

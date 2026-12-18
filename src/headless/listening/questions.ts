@@ -16,6 +16,7 @@ import {
   type Report,
   type SectionOutline,
 } from '../report'
+import { strongestIn } from '../report/profile'
 import { counted } from '../say'
 import { notesOf } from './standing'
 
@@ -110,6 +111,10 @@ const QUESTIONS = {
   silence_inside: silentFrom,
   sudden_end: stopsHere,
   over_full_scale: torn,
+  ringing_stroke: ({ parts }) =>
+    `Do you hear a short tick in ${oneOf(parts)} that sticks out here?`,
+  held_noise: () => 'Is there a noise under it here that you would rather not hear?',
+  off_the_beat: ({ parts }) => `Does ${oneOf(parts)} come too early or too late here?`,
   // A rehearsal is one take of what a game does. What is said of it names its seconds in words, and none that a reel could cut out.
   missing: { ofAll: () => 'Do you miss a sound in it that should be there?' },
   never_heard: { ofAll: () => 'Do you miss a sound in it that should be there?' },
@@ -120,6 +125,17 @@ const QUESTIONS = {
 
 /** What is asked about every place of a blind reel. It leads to none of them. */
 export const BLIND_QUESTION = 'Does anything sound wrong to you here?'
+
+/**
+ * What nobody hears in a few seconds who is not told what to compare: that the
+ * piece ends there, or what has been played by then. No blind reel asks about
+ * these, and what was answered to one that did says nothing of them.
+ */
+const ONLY_TOLD: readonly Claim['code'][] = ['same_again', 'one_bar', 'sudden_end', 'cut_ending']
+
+/** Whether that is heard in a few seconds without a word on what to listen for. */
+export const isHeardUntold = ({ code }: { readonly code?: Claim['code'] }): boolean =>
+  code === undefined || !ONLY_TOLD.includes(code)
 
 /** What to ask about a claim at one of its times. Undefined for one that is true of all of a sound. */
 export function questionOf(claim: Claim, at: Moment, report: Report): string | undefined {
@@ -144,11 +160,9 @@ function oneOf(parts: readonly string[] = []): string {
 /** How long something lasts, as a person would count it. */
 const long = ({ lasts = 0 }: Moment): string => counted(Math.round(lasts), 'second')
 
-/** Which band of a balance stands out most, which is the one that is asked about. */
-export function strongestIn(balance: readonly (number | null)[]): number {
-  const over = balance.map((each) => each ?? -Infinity)
-  return over.indexOf(Math.max(...over))
-}
+/** The band that a question is about. Undefined for one that is about none. */
+export const bandIn = (question: string): string | undefined =>
+  BALANCE_BANDS.find(([band]) => TOO_MUCH[band] === question)?.[0]
 
 /** Which notes the remarks of a report are of, and where its sections are played: a report of a piece has that, and so has what is kept of one. */
 export interface Laid {

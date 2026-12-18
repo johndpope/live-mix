@@ -103,7 +103,9 @@ is written over in a terminal, and one line every five seconds at most in a log.
 | 0             | The tool did what was asked                                                      |
 | 1             | It did not. Why, and what to send instead, stands in the answer                  |
 | 2             | The command could not be read. Why is on the standard error, and nothing was run |
+| 129           | The terminal it ran in was closed                                                |
 | 130           | Ctrl-C ended it                                                                  |
+| 143           | It was told to end, as `timeout` tells a program                                 |
 
 A command waits for its work for as long as it takes. When the program ends, so
 does all it had running.
@@ -293,7 +295,12 @@ person's, which no later word of a model changes.
 
 What a tool answers can have the names of your files and folders in it. The server
 sends that to the client and to nobody else. What the client does with it, such as
-handing it to a model that runs somewhere else, is up to the client.
+handing it to a model that runs somewhere else, is up to the client. Where `make_profile`
+is given a folder with no sound file in it, it names those folders in it that have one, in
+themselves or up to two levels further in. Of the others it says how many there are, and
+not what they are called. It looks into 400 folders at most, and into none that the system
+does not let it open. How many of the others were not looked into to the end it says too,
+since there can be sound files in those all the same.
 
 ### How far a call is
 
@@ -350,7 +357,8 @@ Call make_music again with {"from":"a-long-evening"} and nothing else: that wait
 
 A rehearsal and a bake are waited for and ended by the name of the game, as a piece is by
 its own: `{"from": "mountain-hut"}` to `bake_game_audio` waits for the bake. What a bake had
-made when it was ended stays, and the next one makes the rest.
+made when it was ended stays, and the next one makes the rest. What `make_profile` did for
+a call, and what was undone since, it does once more when that call is sent again.
 
 Other tools can be called meanwhile, and so can the same tool for something else.
 When the client closes the server, what is being made ends with it.

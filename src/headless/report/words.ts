@@ -6,6 +6,7 @@
 
 import { listed } from '../names'
 import { counted } from '../say'
+import { atOnceIn } from './at-once'
 import { type Compared, problemNamed } from './compare'
 import { gameLines } from './game-words'
 import { whenSaid } from './moments'
@@ -29,7 +30,7 @@ import {
   type SectionOutline,
   type SectionReport,
 } from './types'
-import { unseenLines } from './unseen'
+import { type HeardOf, unseenLines } from './unseen'
 
 /** How many problems and remarks are told in full. */
 const IN_FULL = 3
@@ -59,15 +60,13 @@ export interface Against {
   readonly changes: readonly string[]
 }
 
-export interface WordsOptions extends SaidBefore {
+export interface WordsOptions extends SaidBefore, HeardOf {
   /** The one it was changed from. */
   readonly since?: Against
   /** Any other one. */
   readonly beside?: Against
   /** It was not made here, so nobody is asked to change it. */
   readonly found?: boolean
-  /** What they said of this very sound, where they heard it. It is told last, and nobody is asked to listen then. */
-  readonly heard?: string
 }
 
 /** A report as text. Of the recordings it is read beside it says as much as there is room for. */
@@ -85,12 +84,14 @@ export function reportText(report: Report, options: WordsOptions = {}): string {
 
 function textOf(
   report: Report,
-  { since, beside, found: foundHere = false, heard, ...before }: WordsOptions,
+  { since, beside, found: foundHere = false, heard, saidOfNotes, ...before }: WordsOptions,
   besideThem?: BesideThem,
 ): string {
   const { title, problems, piece, game, credits } = report
   const found =
     problems.length === 0 ? 'no problem found' : `${counted(problems.length, 'problem')}`
+  const atOnce = atOnceIn(report, before)
+  const first = atOnce ? `, ${besideThem?.found ? 'and' : 'but'} look at ${atOnce} first` : ''
   const figures = [
     ...wholeLines(report, besideThem?.line),
     ...(piece
@@ -108,7 +109,7 @@ function textOf(
     ),
   ]
   return [
-    `${title}: ${found}${besideThem?.found ?? ''}. ${aboutIt(report)}`,
+    `${title}: ${found}${besideThem?.found ?? ''}${first}. ${aboutIt(report)}`,
     ...problemLines(problems, before),
     // One that is silent has none.
     ...(figures.length > 0 ? ['', ...figures] : []),
@@ -116,7 +117,7 @@ function textOf(
     ...(beside ? ['', againstLine('beside', beside)] : []),
     ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
     '',
-    ...unseenLines(report),
+    ...unseenLines(report, { heard, saidOfNotes }),
     heard ?? (foundHere ? NOT_HEARD_HERE : askedOf(report, before)),
   ].join('\n')
 }
@@ -143,16 +144,18 @@ export function outlineText({ title, seconds, piece, remarks }: Outline): string
 function askedOf(report: Report, before: SaidBefore): string {
   const { problems } = report
   const isOutside = (leftBeside(report, before)?.outside.length ?? 0) > 0
+  const atOnce = atOnceIn(report, before)
   const measured = 'This was measured, and nobody has heard it.'
   const left = problems.filter((its) => !isFine(its, before))
-  if (left.length === 0 && !isOutside) {
+  if (left.length === 0 && !atOnce && !isOutside) {
     return `${measured} Ask the person to listen before you change more.`
   }
   const but = left.length < problems.length ? ', but for those the person said are fine' : ''
+  const answered = atOnce ? `${atOnce} unless that is meant` : `the problems${but}`
   const first =
-    left.length === 0
+    left.length === 0 && !atOnce
       ? 'Bring it nearer'
-      : `Answer the problems${but}${isOutside ? `${but && ','} and bring it nearer` : ''}`
+      : `Answer ${answered}${isOutside ? `${but && ','} and bring it nearer` : ''}`
   return `${measured} ${first}, in three rounds at most, then ask the person to listen.`
 }
 
@@ -355,9 +358,12 @@ function levelLines({ sections, parts }: PieceReport): string[] {
   ]
 }
 
-function strikes({ notes, pieces = 0 }: PartOutline): string {
+function strikes({ notes, pieces = 0, inside = 0 }: PartOutline & Partial<PartReport>): string {
   if (pieces === 0) return notes > 0 ? String(notes) : 'held'
-  return listed([...(notes > 0 ? [String(notes)] : []), counted(pieces, 'piece')])
+  const all = listed([...(notes > 0 ? [String(notes)] : []), counted(pieces, 'piece')])
+  return inside === 0
+    ? all
+    : `${all}, ${inside} ${inside === 1 ? 'begins' : 'begin'} inside a phrase`
 }
 
 function playsFrom({ range, drums = [] }: PartOutline): string {

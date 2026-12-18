@@ -11,7 +11,11 @@ import { type Close } from './moments'
 import type { ProfileReport } from './profile'
 import { type Unseen } from './unseen'
 
-export const REPORT_FORMAT = 1
+/**
+ * What form a report is in. It goes up by one when a report can say something that
+ * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
+ */
+export const REPORT_FORMAT = 2
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -29,7 +33,8 @@ export const PROBLEMS = {
   clipped: 'The sound is cut off at full scale.',
   cut_ending: 'The sound stops while it is still loud.',
   missing: 'Something that a game asks for could not be had.',
-  never_heard: 'Something that a game asks for was dropped every time.',
+  never_heard:
+    'Something that a game asks for was dropped every time, since too much else was heard or it had waited too long.',
   covered_line: 'What plays under a spoken line is too near to it.',
   cut_music: 'Music was left in the middle of a phrase, since none of its phrases ended in time.',
 } as const
@@ -107,6 +112,9 @@ export const REMARKS = {
   sudden_end:
     'From 20 to 40 dB under the whole takes it less than half a second, so it stops and does not die away.',
   over_full_scale: 'Its peaks go over full scale between the samples.',
+  held_noise: 'A noise stands still under most of it.',
+  ringing_stroke: 'A stroke up high that is one short tone comes back all through it, as a tick.',
+  off_the_beat: 'The strokes of a recording stray from the beat that a drum keeps.',
   as_made: 'Something in the bank of a game came out otherwise than it is written there.',
 } as const
 
@@ -289,6 +297,12 @@ export interface PartReport extends PartOutline {
    * 4 on it is clear.
    */
   readonly heard: number
+  /**
+   * How many of its pieces begin in the middle of a phrase of the recording,
+   * where it is a `lead` or a `voice`. Absent for any other part, and where the
+   * recording could not be read again.
+   */
+  readonly inside?: number
 }
 
 /** A written note, and where to find it in the document. */
@@ -307,7 +321,8 @@ export interface NoteReport {
 
 /** All that is known of a finished sound. */
 export interface Report {
-  readonly format: typeof REPORT_FORMAT
+  /** `REPORT_FORMAT`, as it was when this one was made. */
+  readonly format: number
   readonly title: string
   readonly problems: readonly Problem[]
   readonly remarks: readonly Remark[]

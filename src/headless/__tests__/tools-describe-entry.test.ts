@@ -182,6 +182,84 @@ describe('the hits of a recording', () => {
   })
 })
 
+describe('how its hits lie against the beat', () => {
+  /** A loop of eight beats at 100 BPM that is struck on every eighth, so many ms behind it. */
+  const struck = (late: (n: number) => number, count = 16): Making => ({
+    ...{ seconds: 4.8, facts: { beats: 8, tempo: 100 } },
+    heard: { onsetsSec: Array.from({ length: count }, (_, n) => n * 0.3 + late(n) / 1000) },
+  })
+  const beside = (
+    making: Making,
+    piece: ForPiece | undefined = { bpm: 100 },
+    path = 'Piano loop.wav',
+  ): Promise<string | undefined> => line('beside the beat ', path, making, piece)
+
+  it('is told where a piece has a tempo: where they are on the whole, and how far apart', async () => {
+    // Two by two they lie as far behind their places as before them.
+    expect(await beside(struck((n) => (n % 4 < 2 ? 32 : -32)))).toBe(
+      'at 100 BPM: its 16 hits are 0 ms behind the sixteenths on the whole, with 64 ms between the early ones and the late ones, which stumbles beside a drum unless some of them are an echo',
+    )
+    expect(await beside(struck((n) => (n % 4 < 2 ? 50 : 14)))).toBe(
+      'at 100 BPM: its 16 hits are 32 ms behind the sixteenths on the whole, with 36 ms between the early ones and the late ones',
+    )
+  })
+
+  it('is told as the piece plays it: a loop that is slowed down is as far off as it is slower', async () => {
+    const late = struck((n) => (n % 4 < 2 ? 32 : -32))
+    expect(await beside(late, { bpm: 80 })).toMatch(
+      /^at 80 BPM: its 16 hits .*, with 80 ms between the early ones and the late ones, which /,
+    )
+  })
+
+  it('is told by the parts of a beat that they fall on', async () => {
+    const triplets = Array.from({ length: 24 }, (_, n) => n * 0.2 + 0.01)
+    expect(await beside({ ...struck(() => 0), heard: { onsetsSec: triplets } })).toBe(
+      'at 100 BPM: its 24 hits are 10 ms behind the triplets on the whole, with 0 ms between the early ones and the late ones',
+    )
+  })
+
+  it('has another word for one that drifts, since its tempo is not the one it is taken for', async () => {
+    // Twelve milliseconds later on every beat of six hundred.
+    expect(await beside(struck((n) => n * 6))).toBe(
+      'at 100 BPM: its 16 hits go from 0 ms behind the beat at its start to 90 ms behind it at its end, so it is 2% slower than it is taken for',
+    )
+    expect(await beside(struck((n) => 45 - n * 6))).toMatch(
+      / go from 45 ms behind the beat at its start to 45 ms before it at its end, so it is 2% faster /,
+    )
+    // At its end it is more than a sixteenth before its place, and nearer to another one.
+    expect(await beside(struck((n) => n * -12))).toMatch(
+      / go from 0 ms behind the beat at its start to 180 ms before it at its end, so it is 4\.2% faster /,
+    )
+  })
+
+  it('counts from the start of a recording that has no beats of its own', async () => {
+    const memo: Making = { ...struck((n) => 70 + (n % 4 < 2 ? 32 : -32)), facts: {} }
+    expect(await beside(memo, { bpm: 100 }, 'Memo.wav')).toMatch(
+      /^at 100 BPM: its 16 hits are 70 ms behind the sixteenths on the whole, with 64 ms /,
+    )
+  })
+
+  it('counts nothing that is struck when its beats are over: a loop can ring out behind them', async () => {
+    // Nine beats and a half long, so its file is believed that it has eight and a tail.
+    const onsetsSec = [...Array.from({ length: 16 }, (_, n) => n * 0.3), 4.9, 5.2, 5.5]
+    expect(await beside({ ...struck(() => 0), seconds: 5.7, heard: { onsetsSec } })).toBe(
+      'at 100 BPM: its 16 hits are 0 ms behind the sixteenths on the whole, with 0 ms between the early ones and the late ones',
+    )
+  })
+
+  it('is left out with no tempo, of a few hits, and of what goes on with no beat', async () => {
+    const late = (n: number): number => (n % 4 < 2 ? 32 : -32)
+    expect(await beside(struck(late), {})).toBeUndefined()
+    expect(await beside(struck(late, 8))).toMatch(/ its 8 hits /)
+    // Of fewer than twelve a single one that is meant to come early decides how far apart they are.
+    expect(await beside(struck(late, 12))).toMatch(/ its 12 hits .*, which stumbles beside a drum /)
+    expect(await beside(struck(late, 11))).toMatch(/ its 11 hits .* and the late ones$/)
+    expect(await beside(struck(late, 7))).toBeUndefined()
+    const rain: Making = { ...struck(late), facts: {} }
+    expect(await beside({ ...rain, seconds: 60 }, { bpm: 100 }, 'Field/Rain.wav')).toBeUndefined()
+  })
+})
+
 describe('what a piece does to it', () => {
   it.each<[string, string, ForPiece]>([
     [
