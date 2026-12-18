@@ -552,7 +552,9 @@ function notMade<T>(
   const isWrong = wrong.some(
     ({ path, message }) => path !== amiss?.path || message !== amiss.message,
   )
-  const right = [...(isWrong ? [CHANGE] : []), ...(amiss ? ['"profile": "…"'] : [])]
+  // Another sound in the place of one that was rejected is a change as well.
+  const isToChange = isWrong || anyway.some((line) => line.startsWith('Take '))
+  const right = [...(isToChange ? [CHANGE] : []), ...(amiss ? ['"profile": "…"'] : [])]
   return refused(
     [
       `Nothing was made: ${wrong.length === 1 ? 'one thing is' : `${wrong.length} things are`} wrong.`,
