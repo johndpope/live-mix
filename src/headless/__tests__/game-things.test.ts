@@ -251,6 +251,22 @@ describe('what goes round in a game', () => {
     expect(windy.said.join()).toContain('"kind":"recorded","sound":"./wind.wav"')
   })
 
+  it.each([
+    ['is no longer than one can be', 121, 120],
+    ['has something to fold its end over', 0.4, 0.2],
+  ])('is told of a loop that %s, for a recording of %s s', async (_, lasts, seconds) => {
+    const { channels, sampleRate } = toneOf(lasts, 0.1, 8_000)
+    const gust = { channels: [shaped(channels[0], dying(lasts / 2), sampleRate)], sampleRate }
+    const its = await found(
+      { ambience: { night: { beds: { wind: { sound: './wind.wav' } } } } },
+      hostOf(withFiles({ './wind.wav': gust })),
+    )
+    const [said] = (await its['ambience.night.beds.wind'].make()).said
+    const loop = JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)) as JsonObject
+    expect(loop.seconds).toBe(seconds)
+    expect(readRecipe({ title: 'Wind', ...loop }).issues).toEqual([])
+  })
+
   it('is told to be longer as a bed, which plays for minutes, than as something that is held', async () => {
     const host = hostOf()
     const made = { ...workOf('Knock', 1, 'sound'), document: KNOCK }

@@ -20,7 +20,7 @@ export const CHARACTERS = `
   low, lower, lowest, low pitched = low, deep, sub, bass | low
   high, higher, high pitched, squeaky, shrill, piercing = high, treble, upper, piccolo, whistle | high
   loud = loud, hard, full, driven, open | loud
-  quiet, faint, barely there, barely audible, hushed, background = quiet, faint, soft, still, hush, whisper | quiet
+  quiet, faint, barely there, hardly there, barely audible, hardly audible, hushed, background = quiet, faint, soft, still, hush, whisper | quiet
   unobtrusive, unnoticed, barely notice, hardly notice, only notice, dont notice, subtle = still, faint, hint, hush, slow, soft, quiet, gentle | quiet slow
   big, huge, massive, enormous, giant, epic, grand, gigantic, colossal, monumental, vast = big, vast, great, giant, wide, full, deep, heavy, cathedral, large | huge
   small, tiny, little, miniature, mini, wee = small, tiny, little, close, quiet, soft, light | small short
@@ -146,7 +146,7 @@ export const NOTHING: ReadonlySet<string> = new Set(
     'your, yours, yourself, mine, who, whom, whose, other, others, another, each, both, either, none',
     'whats, thats, theres, its, im, id, ill, ive, youd, youll, youre, youve, hed, shes, hes, theyre',
     'theyve, weve, dont, doesnt, didnt, isnt, arent, wasnt, hasnt, havent, wont, cant, couldnt',
-    'shouldnt, wouldnt',
+    'shouldnt, wouldnt, mustnt',
     // What joins the parts of a sentence.
     'what, when, where, why, how, while, until, till, before, after, since, because, then, than, now',
     'no, nor, not, never, although, though, unless, whether, whereas, wherever, whenever, therefore',
@@ -161,6 +161,11 @@ export const NOTHING: ReadonlySet<string> = new Set(
     // What is asked for by what it does to a sound.
     'tool that, tool to, tool for, processor, processors',
     'nowhere, elsewhere, forward, ahead, aside, ago, again, yet, once, twice, already, soon, later',
+    // What there is to be none of comes after it, and what only sounds as if it did.
+    'neither, non, sans, minus, excluding, avoid, avoids, avoiding, free of, free from, devoid of, w o',
+    'none of, rather than, instead of, as opposed to',
+    'nothing but, none other than, not only, not just, not unlike, no more than, no less than, no doubt',
+    'without a doubt, no worries, no nonsense, no frills, barely a, barely an, barely hear, hardly hear',
     // How much, how often and how surely.
     'anything but, other than, in the background of, all, every, few, several, bit, little bit, full of, drowned in, drowning in, swimming in, piece, half, enough, almost, nearly, slightly, hardly',
     'barely, merely, rather, somewhat, pretty, fairly, relatively, really, truly, actually, basically',

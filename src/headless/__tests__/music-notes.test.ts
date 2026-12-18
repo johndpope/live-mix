@@ -429,6 +429,31 @@ describe('a slip with one sensible reading', () => {
     expect(said(reading)).toMatch(/@0\.8.*127/)
     expect(reading.value.map(({ velocity }) => velocity)).toEqual([0.8, 1, 0.5, 64 / 127])
   })
+
+  it('is read as it stands and said: a number that was likelier meant for a length', () => {
+    for (const [text, notes, number] of [
+      ['C4:1,5 D4:2', [60, 5, 62], '5'],
+      ['C4:1,25 D4:2', [60, 25, 62], '25'],
+      ['[C4 E4]:1,75 D4:2', [60, 64, 75, 62], '75'],
+      ['r:1,75 D4:2', [75, 62], '75'],
+      ['C4 2 D4 1', [60, 2, 62, 1], '2'],
+      ['[0 4 7]:4', [0, 4, 7], '0'],
+    ] as const) {
+      const reading = readNotes(text, section(1))
+      expect(
+        reading.value.map(({ note }) => note),
+        text,
+      ).toEqual(notes)
+      expect(
+        reading.issues.map(({ kind }) => kind),
+        text,
+      ).toEqual(['mended'])
+      expect(said(reading), text).toContain(`"${number}" was read as a note`)
+    }
+    // Whoever writes notes as numbers means them.
+    for (const text of ['60:1,62,64:2', '60:1,r:1,62:2', '36 38 36 38', 'C4:1, 62 64 65'])
+      expect(readNotes(text, section(1)).issues, text).toEqual([])
+  })
 })
 
 describe('what cannot be read', () => {

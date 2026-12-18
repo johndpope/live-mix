@@ -62,11 +62,12 @@ export const rubbed = defineKind({
     await breathe()
     await heard(out, slid, 0.5, lifted, (share) => Math.sqrt(1 - stick(share)), ask)
     await breathe()
-    const stuck = sticking(ask, speed, pressure, modes[0].hz)
+    // Asked for by itself: a small thing that is moved up far enough has no tone left that is heard.
+    const lowest = lowestTone({ material, size, shift })
+    const stuck = sticking(ask, speed, pressure, lowest)
     await breathe()
     await heard(out, stuck, 1, lifted, (share) => 1.2 * Math.sqrt(stick(share)), ask)
     await breathe()
-    const lowest = lowestTone({ material, size, shift })
     for (const x of out) highPass(x, span, Math.min(400, 0.5 * lowest))
     return out
   },

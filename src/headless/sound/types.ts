@@ -14,9 +14,6 @@ import { type SpaceName } from '../../game/spaces'
  */
 export type Amount = number | readonly number[]
 
-/** A pitch as a note (`"A4"`) or in hertz, or several it moves through. */
-export type PitchAmount = string | number | readonly (string | number)[]
-
 /** The kinds of layer there are. Each is a file of `./kinds`. */
 export const KIND_NAMES = [
   'struck',
@@ -45,7 +42,7 @@ export type KindName = (typeof KIND_NAMES)[number]
  * `level`, `lowCut`, `highCut` and the handles of its kind move once in each.
  */
 export interface Repeat {
-  /** How often in all. Left out, until the sound ends. */
+  /** How often in all, where the sound does not end before that. Left out, until it ends. */
   times?: number
   /** Seconds from one to the next. Two numbers: somewhere between them, drawn each time. */
   every: number | readonly [number, number]

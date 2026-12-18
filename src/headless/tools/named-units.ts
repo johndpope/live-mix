@@ -437,8 +437,17 @@ const folderUnit = (folder: string, within: string, way: string, holds: string[]
 /** Whether a text is written as a path is. */
 export const isPath = (asked: string): boolean => isPlace(asked) || /[\\/]/.test(asked)
 
+/** The folders that were found, by what is known in one call: it can name many of them. */
+const found = new WeakMap<Known, ReadonlyMap<string, WhatIsOut>>()
+
 /** All folders of a library by their paths: those that were named, and all that something lies in there. */
-function foldersIn({ host: { library }, entries }: Known): ReadonlyMap<string, WhatIsOut> {
+function foldersIn(known: Known): ReadonlyMap<string, WhatIsOut> {
+  const folders = found.get(known) ?? findFolders(known)
+  found.set(known, folders)
+  return folders
+}
+
+function findFolders({ host: { library }, entries }: Known): ReadonlyMap<string, WhatIsOut> {
   const roots = rootsOf(library)
   const folders = new Map<string, ReturnType<typeof folderUnit>>()
   /** Takes in a folder by the way from the one that was named, with those over it, and a sound that lies there. */

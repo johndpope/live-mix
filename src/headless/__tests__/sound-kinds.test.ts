@@ -1,7 +1,7 @@
 // A burst and a tone. What is measured is what each handle says it does, and
 // what is known of such a sound from outside the renderer.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { KINDS } from '../sound'
 import {
@@ -132,6 +132,28 @@ describe('a burst', () => {
       }
       expect(waves, `seed ${seed}`).toBeGreaterThanOrEqual(2)
     }
+  })
+
+  it('takes no more room than it is heard for, however long its push has grown', async () => {
+    /** So many bursts of 80 ms, each two octaves under the last. */
+    const sinking = (times: number): Promise<Heard> => {
+      const repeat = { times, every: 0.1, climb: -24, vary: 0 }
+      return layered({ kind: 'burst', seconds: 0.08, repeat })
+    }
+    let longest = 0
+    const counted = new Proxy(Float32Array, {
+      construct(samples, given: unknown[], made) {
+        if (typeof given[0] === 'number') longest = Math.max(longest, given[0])
+        return Reflect.construct(samples, given, made) as Float32Array
+      },
+    })
+    vi.stubGlobal('Float32Array', counted)
+    // The push of the eighth lasts for more than half a minute.
+    await sinking(8).finally(() => vi.unstubAllGlobals())
+    expect(longest).toBeGreaterThan(0)
+    expect(longest).toBeLessThan(2 * RATE)
+    const { mid } = await sinking(200)
+    expect(mid.every(Number.isFinite)).toBe(true)
   })
 })
 

@@ -4,7 +4,7 @@
 // power of the loudest 50 ms, weighted as loudness is. That is about as long
 // as an ear takes to hear how loud a click is.
 
-import { kWeightingCoefficients, TruePeakDetector } from '../../core/analysis/loudness'
+import { kWeightingCoefficients } from '../../core/analysis/loudness'
 import { type Channels } from './shape'
 
 /** The stretch that counts, in steps of 1 ms. In longer ones two clicks at its ends would be one or two by where they lie. */
@@ -66,21 +66,6 @@ function weigh(
     // Left to ring on in silence, the filter would come to numbers so small that they take ten times as long.
     if (sum < 1e-60) [s1, s2, h1, h2] = [0, 0, 0, 0]
   }
-}
-
-/** The peak between the samples, as a factor. In a loop, also over the join. */
-export function truePeakOf(channels: Channels, rate: number, round = false): number {
-  let peak = 0
-  for (const x of channels) {
-    const detector = new TruePeakDetector(rate)
-    // The samples of the end stand before those of the start.
-    if (round) detector.pushBlock(x.subarray(Math.max(0, x.length - 16)), Math.min(16, x.length), 0)
-    peak = detector.pushBlock(x, x.length, peak)
-    // What the last samples do between them is heard a few samples later.
-    const after = round ? x.subarray(0, 16) : new Float32Array(16)
-    peak = detector.pushBlock(after, after.length, peak)
-  }
-  return peak
 }
 
 /** Multiplies every sample, in place. */

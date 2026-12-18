@@ -131,6 +131,36 @@ describe('a variation', () => {
     }
   })
 
+  it.each([
+    { last: { at: 57 }, of: 'one that comes once' },
+    { last: { repeat: { times: 5, every: 14, vary: 0 } }, of: 'the last of several' },
+  ])('loses nothing that comes just before a minute is over: $of', async ({ last }) => {
+    const blip = { kind: 'tone', seconds: 0.05 }
+    const layers = { first: blip, last: { ...blip, ...last } }
+    const often = onsets(await rendered({ layers })).length
+    // One of these four would be so much slower that the last came when nothing more is kept.
+    for (let variation = 1; variation <= 4; variation += 1) {
+      const sound = await rendered({ vary: 1, layers }, { variation })
+      expect(onsets(sound), `variation ${variation}`).toHaveLength(often)
+    }
+  })
+
+  it('is the same where the first is handed in as where it is made for it', async () => {
+    const layers = { knock: { kind: 'struck' }, hum: { kind: 'tone', seconds: 0.4, level: -12 } }
+    const recipe = { vary: 1, layers }
+    const { left, right, rate } = await rendered(recipe)
+    const first = { channels: [left, right], sampleRate: rate }
+    const [made, known] = [
+      await rendered(recipe, { variation: 3 }),
+      await rendered(recipe, { variation: 3, first }),
+    ]
+    expect(known).toEqual(made)
+    // It is brought to what was handed in, whatever that is.
+    const quiet = { ...first, channels: first.channels.map((x) => x.map((sample) => sample / 4)) }
+    const under = await rendered(recipe, { variation: 3, first: quiet })
+    expect(loudest(made) - loudest(under)).toBeCloseTo(12, 0)
+  })
+
   const recording = new Float32Array(RATE / 2)
   const draw = seededRandom(1, 'recording')
   for (let i = 0; i < recording.length; i += 1) {

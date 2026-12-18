@@ -191,6 +191,29 @@ describe('a layer that comes again', () => {
     })
   })
 
+  it('is as loud as its first and all numbers, however much louder it gets each time', async () => {
+    const pip = { ...PIP, seconds: 0.03, width: 0 }
+    const once = await beside(pip)
+    // The last of them would stand 960 dB over the first, 4776 and 995.
+    for (const repeat of [
+      { times: 41, fall: -24 },
+      { times: 200, fall: -24 },
+      { times: 200, fall: -5 },
+    ]) {
+      const louder = { ...pip, repeat: { ...repeat, every: 0.05, vary: 0 } }
+      const sound = await layered(louder)
+      expect(sound.mid.every(Number.isFinite), JSON.stringify(repeat)).toBe(true)
+      const [before, last] = [2, 1].map((n) => {
+        const at = 0.05 * (repeat.times - n)
+        return loudest(part(sound, at, at + 0.03))
+      })
+      expect(last - before, JSON.stringify(repeat)).toBeCloseTo(-repeat.fall, 0)
+    }
+    expect(
+      Math.abs((await beside({ ...pip, repeat: { times: 41, fall: -24, every: 0.05 } })) - once),
+    ).toBeLessThan(1)
+  })
+
   it('stands at another place each time', async () => {
     const sides = async (spread: number): Promise<number[]> => {
       const sound = await again({ times: 8, every: 0.2, spread })

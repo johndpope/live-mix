@@ -291,7 +291,7 @@ async function soundFolders({ in: asked }: Asked, host: ToolHost): Promise<ToolA
   if (!library) return refused("There is no library of a person's own sounds here.")
   await library.refresh()
   if (library.folders().length === 0) return { text: noFolders(host), data: { folders: [] } }
-  if (asked === undefined) return overview(library, host)
+  if (asked === undefined || asked.trim() === '') return overview(library, host)
   const place = await placeNamed(library, asked)
   if ('within' in place) return onePlace(library, place.within, asked, await rejectedIn(host))
   return refused(noPlace(asked, place.near))

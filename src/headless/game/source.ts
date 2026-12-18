@@ -12,6 +12,7 @@ import { truePeakOf } from '../piece/finish'
 import { gainOf } from '../piece/series'
 import { read } from '../piece/takes'
 import { recipeNamed, RECIPES } from '../sound'
+import { LONGEST_LOOP } from '../sound/read-layer'
 import { type ToolHost } from '../tools/host'
 import { readSound, type Ready, variationsOf } from '../tools/make-sound'
 import { isFileName, isPlace } from '../tools/named'
@@ -183,7 +184,8 @@ async function ofRecording(name: string, host: ToolHost): Promise<FoundSource> {
         const round = found.round && (await joins(id, host))
         const audio = forGame(await found.read(), round)
         const seconds = audio.channels[0].length / audio.sampleRate
-        const lasts = seconds > 2 * FOLDED ? seconds - FOLDED : seconds
+        // Of a short one half is folded over the other.
+        const lasts = Math.min(LONGEST_LOOP, Math.max(seconds - FOLDED, seconds / 2))
         const recipe = {
           ...{ loop: true, seconds: Math.floor(lasts * 100) / 100 },
           layers: { it: { kind: 'recorded', sound: id } },

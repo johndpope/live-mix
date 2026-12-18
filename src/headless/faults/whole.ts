@@ -146,7 +146,7 @@ export const shortFade: Fault = {
   raises: ['sudden_end'],
   plant: ({ document, report: { piece } }, strength) => {
     const beats = FROM_BEATS / 2 ** strength
-    // One that goes round has no end, and what is more than half of a piece is no end of it.
+    // One that goes round has no end, and what is more than half of a piece in 4/4 is no end of it.
     if (!piece || piece.loop || beats > 2 * piece.bars) return undefined
     const fades = numberIn(mapIn(document, MIX), 'fadeOut') ?? 0
     return fades > 0 && fades <= beats

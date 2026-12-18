@@ -323,9 +323,11 @@ console.log(reportText(report))
 ```
 
 `RECIPES` holds all that ship, each with its `id`, its `family` and its
-`recipe`. `renderSound(recipe, options?)` takes `variation` (0), `sampleRate`
-(48,000, from 8,000 to 192,000), `signal`, `sliceMs`, and `sounds`, a function
-that gives the samples behind the name in a `recorded` layer.
+`recipe`. `renderSound(recipe, options?)` takes `variation` (0), `first`, the
+first of the variations where it is rendered already, to whose loudness a later
+one is brought, `sampleRate` (48,000, from 8,000 to 192,000), `signal`,
+`sliceMs`, and `sounds`, a function that gives the samples behind the name in a
+`recorded` layer.
 
 ### A score
 

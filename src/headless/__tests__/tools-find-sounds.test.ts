@@ -487,6 +487,23 @@ describe('a request without words', () => {
   })
 })
 
+describe('an empty name', () => {
+  it.each(['', '  '])('is no sound that something could be like: %j', async (like) => {
+    expect(await find({ like })).toMatchObject({
+      text: '"like" is empty. It is the id or the name of a sound in the library, as this tool gives it.',
+      failed: true,
+    })
+  })
+
+  it('is no folder, and as good as none', async () => {
+    const asked = { text: 'dumpster' }
+    expect((await told({ ...asked, in: '' })).text).toBe((await told(asked)).text)
+    expect((await told({ kind: 'recipe', text: 'rain', in: ' ' })).text).toBe(
+      (await told({ kind: 'recipe', text: 'rain' })).text,
+    )
+  })
+})
+
 describe('what is not there', () => {
   it('is said, with the nearest', async () => {
     const { text, own } = await told({ text: 'trumpet', from: 'library' })

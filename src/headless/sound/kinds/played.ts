@@ -8,6 +8,8 @@ import { namedDevice, readSettings } from '../../devices'
 import { inside } from '../../fields'
 import { at } from '../../issues'
 import { type Phrase, readPhrase, type Reading } from '../../music'
+import { NEAR } from '../../music/bars'
+import { amount } from '../../say'
 import { needsSound, RENDERED_DEVICES } from '../devices'
 import { ringsOut } from '../effects'
 import { defineKind, map, text } from './kind'
@@ -30,7 +32,7 @@ export const played = defineKind({
   attack: 0.001,
   air: 0,
   detune: 0.5,
-  check(layer, path, reader) {
+  check(layer, path, reader, longest) {
     const { sound, notes } = layer
     const kept: Record<string, unknown> = {}
     if (typeof sound === 'string') {
@@ -54,8 +56,20 @@ export const played = defineKind({
     if (typeof notes === 'string') {
       const { value, issues } = lineOf(notes)
       reader.add(...at(inside(path, 'notes'), issues))
-      if (value.notes.length === 0 && issues.length === 0) {
+      const all = value.notes.length
+      if (all === 0 && issues.length === 0) {
         reader.wrong(inside(path, 'notes'), 'holds rests and no note, so nothing would be heard')
+      }
+      const late = value.notes.filter(({ beat }) => beat > longest - NEAR).length
+      if (late > 0) {
+        const lost =
+          late === all
+            ? 'none of its notes is heard'
+            : `${late} of its ${all} notes ${late === 1 ? 'is' : 'are'} not heard`
+        reader.mended(
+          inside(path, 'notes'),
+          `${lost}, as the layer is over after ${amount(longest)} s`,
+        )
       }
     }
     return kept

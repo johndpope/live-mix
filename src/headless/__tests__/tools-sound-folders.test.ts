@@ -73,6 +73,10 @@ describe('every folder that was named', () => {
     )
   })
 
+  it.each(['', '  '])('is told as well where the name of one is empty: %j', async (name) => {
+    expect(await look({ in: name })).toEqual(await look())
+  })
+
   it('has its numbers beside the words', async () => {
     const { data } = await look()
     expect(data).toEqual({

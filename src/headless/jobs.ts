@@ -30,8 +30,8 @@ export interface PatchJob extends Omit<RenderPatchOptions, keyof JobRun | 'descr
   patch: Patch
 }
 
-/** A recipe, and which of its variations is to be made. */
-export interface SoundJob extends Pick<RenderSoundOptions, 'variation' | 'sampleRate'> {
+/** A recipe, and which of its variations is to be made. With the first of them at hand a later one takes half as long. */
+export interface SoundJob extends Pick<RenderSoundOptions, 'variation' | 'first' | 'sampleRate'> {
   recipe: SoundRecipe
   /** The recordings in it, each by what a layer of it calls it. */
   recorded?: Readonly<Record<string, PlanarAudio>>

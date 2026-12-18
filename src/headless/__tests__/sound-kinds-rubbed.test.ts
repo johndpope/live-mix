@@ -163,6 +163,15 @@ describe('two things that rub', () => {
     expect(spread / mean).toBeLessThan(0.8)
   })
 
+  it('are heard to rub though all that rings of them has climbed out of reach', async () => {
+    const climbs = { times: 10, every: 0.2, climb: 3, vary: 0 }
+    const rub = { kind: 'rubbed', material: 'glass', size: 0.1, stick: 0.5, seconds: 0.1 }
+    // The last is more than two octaves over the first, and nothing of that rings lower than 4 kHz.
+    const sound = await layered({ ...rub, repeat: climbs })
+    expect(sound.mid.every(Number.isFinite)).toBe(true)
+    expect(decibels(part(sound, 1.8, 1.9).mid)).toBeGreaterThan(-40)
+  })
+
   it('go round with no seam, whether they slide or stick', async () => {
     for (const stick of [0, 1]) {
       const rub = { kind: 'rubbed', material: 'metal', stick, ring: 0.9 }
