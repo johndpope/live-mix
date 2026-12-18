@@ -8,6 +8,8 @@ import { setAssetReader } from '../../dsp/assets'
 import { inline, type Workers } from '../jobs'
 import { MIX_PRESETS } from '../piece/mix-presets'
 import { outlinePiece, type Remark, type Report, reportPiece } from '../report'
+import { whereDark } from '../report/remarks'
+import { BALANCE_BANDS } from '../report/types'
 import { hiss, pieceOf, recording, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { Reporter } from './report-support'
@@ -350,6 +352,20 @@ describe('what a report remarks on', () => {
     // How dense it was before is the same in both.
     expect(report.piece?.overLoudness).toBeGreaterThan(12)
     expect(softer.piece?.overLoudness).toBe(report.piece?.overLoudness)
+  })
+})
+
+describe('where a sound has little, that has little of its highs', () => {
+  /** An even mix but for the two bands over 4 kHz. */
+  const balance = (highs: number, air: number | null): (number | null)[] =>
+    BALANCE_BANDS.map(([name]) => (name === 'highs' ? highs : name === 'air' ? air : 0))
+
+  it.each([null, -14, 0, 6])('is over 4 kHz with %s dB of air', (air) => {
+    expect(whereDark(balance(-14, air))).toBe('over 4 kHz')
+  })
+
+  it('is under 10 kHz where there is so much air that it colours all of it', () => {
+    expect(whereDark(balance(-14, 6.1))).toBe('between 4 and 10 kHz')
   })
 })
 

@@ -1792,6 +1792,29 @@ describe('a low end that two parts are in', () => {
     expect(at?.map(({ bar = 0 }) => LATE.includes(bar))).toEqual([true])
   })
 
+  /** The two in two sections of four bars, with a level that something has in the second. */
+  const later = (moves: Readonly<Record<string, number>>): JsonObject => {
+    const bars = line(4, () => 'C4:4')
+    const section = { bars: 4, play: { one: bars, other: bars } }
+    return {
+      parts: { one: { sound: 'low', level: 12 }, other: 'deep' },
+      sections: { A: section, B: { ...section, moves } },
+    }
+  }
+
+  it('names the sections in which both are heard down there, and none in which the one is turned down out of hearing', async () => {
+    const [{ sections, measured }] = await saidOf(later({ 'one.level': -60 }))
+    expect(measured).toBeGreaterThan(-3)
+    expect(sections).toEqual(['A'])
+  })
+
+  it('is where the bass is strong, and not where there is no more of it than a trace', async () => {
+    const { report, where } = await heldIn(later({ 'other.level': -10 }), 'crowded_low_end')
+    // It is heard in the second section too, and is far softer there than the other.
+    expect(only(report, 'crowded_low_end').sections).toEqual(['A', 'B'])
+    expect(where).toEqual([[0, 96]])
+  })
+
   it('is none of two that take turns, however short their bars are', async () => {
     const [EARLY, ODD, EVEN] = [
       [1, 2, 3, 4],

@@ -58,10 +58,9 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
       const itsBars = heardLow(bass, playBoth, trace)
       const mine = spreadOf(rows.bands, itsBars)
       const over = decibels(low(mine) / low(spreadOf(bass.bands, itsBars)))
+      // Of two that take turns the one is a trace, or less, where the other is heard.
       if (low(mine) <= trace || over <= -NEARLY) return []
       const together = heardLow(rows, itsBars, trace)
-      // Two that take turns are never in each other's way.
-      if (together.length === 0) return []
       const { name } = bass.part.part
       const parts = [part.name, name]
       const where = spotsIn(looks, together, rows, bass, trace)
