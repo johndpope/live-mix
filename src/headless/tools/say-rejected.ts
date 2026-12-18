@@ -61,12 +61,16 @@ const theirsFirst = (all: readonly Rejection[]): readonly Rejection[] => [
 const reasonIn = ({ why }: Pick<Rejection, 'why'>): string => why.trim().replace(/\s+/g, ' ')
 
 /** What was said against something, in quotes, and who said it where that was not the person. */
-export function whySaid(rejection: Pick<Rejection, 'why' | 'by'>): string {
+export function saidAgainst(rejection: Pick<Rejection, 'why' | 'by'>): string {
   const line = reasonIn(rejection)
   const who = isTheirs(rejection) ? '' : 'a model said '
-  if (line === '') return isTheirs(rejection) ? `(${NO_REASON})` : '(a model said so)'
-  return `(${who}${JSON.stringify(line.length > LETTERS ? shortened(line) : line)})`
+  if (line === '') return isTheirs(rejection) ? NO_REASON : 'a model said so'
+  return `${who}${JSON.stringify(line.length > LETTERS ? shortened(line) : line)}`
 }
+
+/** The same behind what it was said against. */
+export const whySaid = (rejection: Pick<Rejection, 'why' | 'by'>): string =>
+  `(${saidAgainst(rejection)})`
 
 function shortened(line: string): string {
   const start = cutAt(line, LETTERS)

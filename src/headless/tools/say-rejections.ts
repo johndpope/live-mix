@@ -42,6 +42,7 @@ import {
   handleOf,
   inARow,
   liftCall,
+  saidAgainst,
   sumOf,
   unitSaid,
   whySaid,
@@ -87,6 +88,8 @@ export interface Named extends Omit<Rejecting, 'asked' | 'units'> {
   readonly ended: readonly WhatIsOut[]
   /** Whether what was kept against it before did not say which one of its name it is of. */
   readonly wasOfAny: boolean
+  /** What the person had said against the very same before. */
+  readonly before?: Rejection
 }
 
 /** What a part plays there or a space is, where it was named by that. Undefined for what was named by its own name. */
@@ -101,7 +104,7 @@ export async function rejectedSaid(
   named: Named,
   outcome: Outcome,
 ): Promise<string> {
-  const { its, alone, notIn, ended, wasOfAny } = named
+  const { its, alone, notIn, ended, wasOfAny, before } = named
   const { what, within, id } = rejection
   const isWide = within !== undefined
   const part = partSaid(named)
@@ -112,6 +115,7 @@ export async function rejectedSaid(
   return [
     ...(part === undefined || isPart ? [] : [`${part}.`]),
     `${no} ${whySaid(rejection)}${butFor(rejection, outcome.rejected)}.`,
+    ...(before ? [onceMoreSaid(rejection, before)] : []),
     ...(isWide ? wideSaid(rejection, its, outcome) : []),
     ...(what === 'preset' ? await presetSaid(rejection, outcome) : []),
     ...(what === 'sound' ? await madeSaid(rejection, outcome) : []),
@@ -124,6 +128,16 @@ export async function rejectedSaid(
     ...(its?.said === undefined ? [] : [`${its.said}.`]),
     ...(notIn === undefined ? [] : [`${isWide ? 'Nothing of it is' : 'It is not'} in ${notIn}.`]),
   ].join(' ')
+}
+
+/** What this takes the place of. Where nothing of that is lost, that it is what was said already. */
+function onceMoreSaid({ why, of }: Rejection, before: Rejection): string {
+  const { of: heard } = before
+  const ofIt = heard === undefined ? '' : `, of ${heard}`
+  const isLost = before.why !== why || (heard !== undefined && heard !== of)
+  return isLost
+    ? `It was rejected already (${saidAgainst(before)}${ofIt}), and this takes the place of that.`
+    : `That was said already${ofIt}, and stays.`
 }
 
 /** What they had asked for by itself, and what to send where they still want it. */

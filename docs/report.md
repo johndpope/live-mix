@@ -1114,8 +1114,10 @@ Each is a file of its own in the folder `rejections` beside the library's index:
 in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME` names. It has what is
 rejected, what the person said, what they heard it in, when, and what of it is
 offered all the same. The same thing rejected again is the same file with the
-later reason. live-mix sends none of it anywhere. A host of your own keeps them in
-memory for as long as it runs, once it is given
+later reason, and the answer says what that takes the place of: the reason
+before, and what they had heard it in. Said again without a reason, the first
+one stays, with what it was said of. live-mix sends none of it anywhere. A host
+of your own keeps them in memory for as long as it runs, once it is given
 [`records`](./headless.md#the-tools-as-functions). Without that it keeps no
 rejection, and says so. Calls that are sent at once are kept one after another,
 also by two programs, so none of them undoes another.

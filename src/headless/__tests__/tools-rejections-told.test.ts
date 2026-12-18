@@ -8,6 +8,7 @@ import { type JsonObject } from '../../core/json'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
+import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
 import { memoryRecords } from '../tools/records'
 import { rejectedList } from '../tools/say-rejected'
@@ -171,6 +172,77 @@ describe('the reason that is kept', () => {
     ['one thing is named twice', { said: WORDS, reject: ['5', 'slowed-tape-piano'] }],
   ])('has nothing more said of it where %s', async (_, said) => {
     expect(await say(host, { of, ...said })).not.toContain('The reason that is kept')
+  })
+})
+
+// --- Said once more ------------------------------------------------------------------------------------------
+
+describe('what is rejected once more', () => {
+  const DULL = 'slowed-tape-piano is not offered again'
+  const TRIAL = 'trial-of-keys@1'
+  const once = (its: Said): Promise<string> => say(host, { reject: ['slowed-tape-piano'], ...its })
+  const another = (): KeptWork => ({ ...of, name: 'trial-of-keys@2' })
+
+  it('says what it takes the place of: what was said before, and what it was heard in', async () => {
+    await once({ of, reject: ['5: sounds like a bad horror film'] })
+    const again = await once({ said: 'never that one again' })
+    expect(again).toContain(
+      `${DULL} ("never that one again"). It was rejected already ("sounds like a bad horror film", of ${TRIAL}), and this takes the place of that.`,
+    )
+    expect(await keptIn(host)).toMatchObject([{ why: 'never that one again' }])
+    expect((await keptIn(host))[0].of).toBeUndefined()
+    // The next one takes the place of this, which was heard nowhere, and of one with no reason.
+    expect(await once({ said: 'dull' })).toContain(
+      '. It was rejected already ("never that one again"), and this takes the place of that.',
+    )
+    host = hostOf({ library })
+    await once({ of })
+    expect(await once({ said: 'dull' })).toContain(
+      `. It was rejected already (no reason was given, of ${TRIAL}), and this takes the place of that.`,
+    )
+  })
+
+  it('takes the place of the same words where they were said of something else', async () => {
+    await once({ of, said: 'dull' })
+    expect(await once({ of: another(), said: 'dull' })).toContain(
+      `. It was rejected already ("dull", of ${TRIAL}), and this takes the place of that.`,
+    )
+  })
+
+  it.each<readonly [how: string, again: () => Said]>([
+    ['with no reason and of nothing they heard', () => ({})],
+    ['with no reason of something else', () => ({ of: another() })],
+    ['just as it was', () => ({ of, said: 'dull', when: '2031-05-01T00:00:00.000Z' })],
+  ])('stays as it was said where it is said %s', async (_, again) => {
+    await once({ of, said: 'dull' })
+    expect(await once(again())).toContain(
+      `${DULL} ("dull"). That was said already, of ${TRIAL}, and stays.`,
+    )
+    expect(await keptIn(host)).toMatchObject([{ why: 'dull', of: TRIAL }])
+  })
+
+  it('is told so with a folder as well, before how much that leaves out', async () => {
+    const drums: Said = { reject: ['Dusty Drums'], whole: 'folder' }
+    await say(host, { ...drums, said: 'all mud' })
+    expect(await say(host, drums)).toBe(
+      `Nothing in the folder "${SAMPLES}/Dusty Drums" is offered again ("all mud"). That was said already, and stays. That leaves out 4 sounds now, and what comes into it later too.`,
+    )
+  })
+
+  it('stays where they had said it by a label, which has no word of what they heard', async () => {
+    await answerOf(labelSound, { sound: madeId(1), rejected: 'thin', person: true }, host)
+    expect(await say(host, { of, reject: ['1'] })).toBe(
+      `${madeId(1)} "Kick 1" is not offered again ("thin"). That was said already, and stays.`,
+    )
+  })
+
+  it('has nothing said of it where only a model or something wider had turned it down', async () => {
+    const kick = { reject: [madeId(1)], said: 'dull' }
+    await answerOf(labelSound, { sound: madeId(1), rejected: 'thin' }, host)
+    expect(await say(host, kick)).not.toContain('already')
+    host = hostOf({ library: libraryOf({ [SAMPLES]: kicks('Dusty Drums', ['1', '2'], 1) }) })
+    await say(host, { reject: ['Dusty Drums'], whole: 'folder', said: 'all mud' })
+    expect(await say(host, kick)).not.toContain('already')
   })
 })
 

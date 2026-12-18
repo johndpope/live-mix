@@ -167,6 +167,13 @@ async function beforeIn(
     (isOlder(kept, unit) && here.get(unit.id) === unit.digest)
 }
 
+/** What the person had said before against the very same. What a model said is not their word. */
+const theirsOf = (
+  unit: Unit,
+  before: readonly Rejection[],
+  isBefore: IsBefore,
+): Rejection | undefined => before.find((each) => each.by === undefined && isBefore(each, unit))
+
 /** What is rejected by a call, each once, with the reason that was given for it now or before. */
 function newly(
   things: readonly Rejecting[],
@@ -178,8 +185,7 @@ function newly(
   for (const { units, why: its, notIn } of things) {
     const why = its ?? (said.trim() === '' ? '' : said)
     for (const unit of units) {
-      // What a model said against it is not their reason.
-      const earlier = before.find((each) => each.by === undefined && isBefore(each, unit))
+      const earlier = theirsOf(unit, before, isBefore)
       // Said again with no word for it, it stays rejected for what was said then. But what was
       // allowed of it has to be allowed again: the later word counts.
       const isAgain = earlier !== undefined && why === ''
@@ -310,9 +316,10 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   const rejects = things.flatMap(({ units, ...its }) =>
     all
       .filter((each) => units.some((unit) => isSame(each, unit)))
-      .map((each) =>
-        rejectedSaid(each, { ...its, ended: endedBy(each), wasOfAny: wasOfAny(each) }, outcome),
-      ),
+      .map((each) => {
+        const was = { wasOfAny: wasOfAny(each), before: theirsOf(each, before, isBefore) }
+        return rejectedSaid(each, { ...its, ...was, ended: endedBy(each) }, outcome)
+      }),
   )
   // What is offered again and was kept against in a way that nobody can read.
   const lost = lifts.flatMap((each, index) => {

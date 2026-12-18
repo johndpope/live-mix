@@ -266,7 +266,7 @@ describe('what was allowed of something wider', () => {
   it('ends where what is wider is rejected anew with no word of it, and that is told', async () => {
     const said = await say(host, { ...REJECTED, said: 'all of it, really' })
     expect(said).toBe(
-      `Nothing in the folder "${FOLDER}" is offered again ("all of it, really"). That leaves out 14 sounds now, and what comes into it later too. That ends what was allowed of it: ${called}. To keep that one: "allow":["${keys}"] in the same call.`,
+      `Nothing in the folder "${FOLDER}" is offered again ("all of it, really"). It was rejected already ("horrible", of trial-of-keys@1), and this takes the place of that. That leaves out 14 sounds now, and what comes into it later too. That ends what was allowed of it: ${called}. To keep that one: "allow":["${keys}"] in the same call.`,
     )
     expect(await offered()).toEqual([])
   })

@@ -607,7 +607,7 @@ describe('a name without a version that something made here shares with the pack
       expect(await idsIn(host)).toEqual(['owl', 'owl@1'])
       // And then there is nothing left of it to tell of.
       expect(await say(host, { reject: ['owl@1'], said: 'no' })).toBe(
-        'owl@1 "Owl" is not offered again ("no").',
+        'owl@1 "Owl" is not offered again ("no"). It was rejected already ("never again"), and this takes the place of that.',
       )
     },
   )

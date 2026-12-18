@@ -168,7 +168,8 @@ describe('the preset that a patch is made of, once that patch was rejected', () 
     const [patch, handle] = ['drum-felt-small-room', 'drum-kit: Felt kit']
     expect(await say(host, { reject: [patch, handle], said: NO })).not.toContain('It is drum-kit')
     const said = await say(host, { reject: [patch], said: NO })
-    expect(said).toBe(`${no(`${patch} "Felt kit small room"`)} ${others('drum-kit')}`)
+    const again = 'That was said already, and stays.'
+    expect(said).toBe(`${no(`${patch} "Felt kit small room"`)} ${again} ${others('drum-kit')}`)
   })
 
   it('is told with each that was turned down', async () => {
