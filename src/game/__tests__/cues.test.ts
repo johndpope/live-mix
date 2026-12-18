@@ -273,6 +273,31 @@ describe('a held sound', () => {
     expect(peakDb(heard, 1.85, 3)).toBeLessThan(-90)
   })
 
+  it('ends by what its id is written as, whatever a game without types holds it by', async () => {
+    const hum = tone(440, 0.3, 0.2)
+    const { audio, at, render } = await gameOf(
+      6,
+      { sounds: { hum: { held: true, files: [fileOf('hum.wav', hum)] } } },
+      { files: { 'hum.wav': hum } },
+    )
+    const ids = [() => undefined, () => Number.NaN, () => ({ of: 'the engine' }), () => 7]
+    const each = (act: (id: string) => void): void => {
+      for (const idOf of ids) act(idOf() as unknown as string)
+    }
+    at(0.5, (game) => each((id) => game.hold('hum', id)))
+    // The same thing by the word for its number.
+    at(1, (game) => game.hold('hum', '7'))
+    at(1.5, (game) => each((id) => game.letGo('hum', id)))
+    // No word of these comes any more.
+    at(3, (game) => each((id) => game.hold('hum', id)))
+    const [heard] = await render()
+    expect(peakDb(heard, 1.4, 1.5)).toBeGreaterThan(-20)
+    expect(peakDb(heard, 1.9, 3)).toBeLessThan(-90)
+    expect(peakDb(heard, 4, 4.5)).toBeGreaterThan(-20)
+    expect(peakDb(heard, 5, 6)).toBeLessThan(-90)
+    expect(audio.state().played).toEqual({ hum: 8 })
+  })
+
   it('that has no place is told of once, and comes when there is one', async () => {
     const hum = tone(440, 0.3, 0.2)
     const { audio, at, render, events } = await gameOf(

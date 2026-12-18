@@ -22,6 +22,7 @@ import { clampParam } from '../core/params'
 import { canHoldRender, holdFrame, holdRenderAt } from '../core/render/hold'
 import { type InstrumentTrack } from '../core/tracks/InstrumentTrack'
 import { noteFrequency } from '../dsp/note-frequency'
+import { layerWith } from './layers'
 import { createPhraseClock, HAIR, type PhraseTime } from './phrase-clock'
 import { type SectionPlayer } from './phrases'
 import { hasWorklets } from './plain'
@@ -132,12 +133,10 @@ export function createNotePlayers(
         track.strip.tap(room)
         room.connect(stage.room)
       }
-      const [layer] =
-        Object.entries(music.layers ?? {}).find(([, { parts }]) => parts?.includes(name)) ?? []
       return {
         name,
         track,
-        layer: bank.layer ?? layer,
+        layer: bank.layer ?? layerWith(music.layers ?? {}, name),
         turnings: turningsOf(bank, devices),
         dispose() {
           engine.removeInstrumentTrack(called)
@@ -212,8 +211,10 @@ function playerOf(stage: MusicStage, parts: readonly Part[], clock: GameClock): 
     for (const part of parts) {
       if (part.layer !== undefined && !layers.has(part.layer)) continue
       for (const { at, seconds, note, velocity } of phrases[index].notes?.[part.name] ?? []) {
-        notes += 1
         const from = start + at
+        // A piece can be ended in the middle of a phrase that nothing was told of before.
+        if (from >= over - HAIR) continue
+        notes += 1
         const to = from + Math.max(NOTES.least, seconds)
         due.push({ at: from, part, id: notes, on: { hz: noteFrequency(note), velocity } })
         due.push({ at: to, part, id: notes })

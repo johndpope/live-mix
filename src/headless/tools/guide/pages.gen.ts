@@ -2871,7 +2871,7 @@ Begin with the numbers of this page: music at -10, beds from -8 to -18, what is 
 
 ## Names and dials
 
-A name has 48 characters at most: letters, digits, spaces and \`- _ . ' & +\`. A dial is something that the game knows, from 0 to 1, such as \`rain\`, \`danger\` or \`late\`, and never \`drums\`. Then one dial brings the drums, a bed and the wind, and that can be changed without the programmer. In \`dials\` stands where each begins. It glides, and is there after about three seconds.`,
+A name has 48 characters at most: letters, digits, spaces and \`- _ . ' & +\`. It starts with a letter or a digit, and ends with one or with \`_ ' +\`. A dial is something that the game knows, from 0 to 1, such as \`rain\`, \`danger\` or \`late\`, and never \`drums\`. Then one dial brings the drums, a bed and the wind, and that can be changed without the programmer. In \`dials\` stands where each begins. It glides, and is there after about three seconds.`,
   },
   {
     topic: 'game-script',
@@ -2951,7 +2951,7 @@ Play what a player really does, and the worst moment of it: somebody speaks whil
 - \`id\` says whose it is. Two who walk need one each, or the steps of one count for the \`gap\` of the other.
 - An \`urgent\` line goes before all that wait, and can cut the one that is spoken.
 
-What a player does to the game itself is a cue as well. \`{ "at": 4, "volume": { "music": 0.5 } }\` is 12 dB softer, for \`music\`, \`ambience\`, \`effects\`, \`voice\` or \`all\`. \`pause\`, \`resume\`, \`hush\`, \`reset\` and \`mute\` stand with \`true\`, and \`mute\` with \`false\` when it is over. In a pause a game stands still, and a rehearsal goes on unheard, as it does when it is muted. \`hush\` ends what is spoken and what waits. \`reset\` is a new game: it lets go what is held and forgets every wait.
+What a player does to the game is a cue too. \`{ "at": 4, "volume": { "music": 0.5 } }\` is 12 dB softer, for \`music\`, \`ambience\`, \`effects\`, \`voice\` or \`all\`. \`pause\`, \`resume\`, \`hush\`, \`reset\` and \`mute\` stand with \`true\`, and \`mute\` with \`false\` when it is over. In a pause a game stands still, and a rehearsal goes on unheard, as it does when it is muted. \`hush\` ends what is spoken and what waits. \`reset\` is a new game: it lets go what is held and forgets every wait.
 
 ## What the report says
 
@@ -2960,13 +2960,13 @@ What a player does to the game itself is a cue as well. \`{ "at": 4, "volume": {
 - **\`never came in\`**, of a layer. Its dial was not up when a section began. Leave it up longer, or lower the mark in \`when\`.
 - **\`dropped\`**, with why. A few steps are no harm. \`too soon after the one before\`: a \`gap\` that is too long, or two that share an \`id\`. \`as many of it as may sound at once\`: more \`voices\`, or a shorter sound. \`too much sounded that matters more\`: a higher \`priority\`, or fewer sounds.
 - **\`the rest under it\`**, for each line. From 10 dB on a voice is clear. If it is less, the answer has the change that mends it, or names the effects and stings to keep quiet while somebody speaks.
-- **\`each group\`**, in LUFS. In this one, where every line was clear, the voice was at -21, the music at -28, the effects at -28 and the ambience at -44.
+- **\`each group\`**, in LUFS. In this one, where every line was clear, the voice was at -21, the music and the effects at -28 and the ambience at -44.
 - **\`never asked for\`** and **\`not called by the ambience\`**: nobody has heard that. Let the next script play it.
-- **\`missing\`**: a file or a sound that is not there. In the game it is silence.
+- **\`missing\`**: a file or a sound that is not there. In the game it is silence. So is the first call of one that \`prepare\` did not load (topic "game-code"), which no rehearsal tells: it begins with all loaded.
 
 ## The next round
 
-Send only what is different: \`{"from": "station-in-the-rain@1", "change": {"sounds": {"step": {"level": -15}}}}\`. Another \`script\` goes beside it, whole. Each round makes again all that its script asks for, and with several pieces of music that takes minutes. So after a change to one thing send a script about that alone. The answer says what has moved \`since\` the last round. \`"check": true\` tells what is wrong and makes nothing.`,
+Send only what is different: \`{"from": "station-in-the-rain@1", "change": {"sounds": {"step": {"level": -15}}}}\`. Another \`script\` goes beside it, whole. A round makes again all that its script asks for, which takes minutes with several pieces of music. After a change to one thing send a script about that alone. The answer says what moved \`since\` the last round. \`"check": true\` tells what is wrong and makes nothing.`,
   },
   {
     topic: 'game-code',
@@ -3018,7 +3018,7 @@ audio.reset()
 
 - **Before the first press** the music, the ambience, the room and the dials are kept, and begin with it. A sound, a sting or a line is dropped, and mostly in that press as well.
 - \`prepare()\` takes five seconds at most. It fetches the music and the ambience that are asked for, and the first sounds and stings of the bank, up to 24 MB of them. The rest is fetched when it is asked for. Then music begins late, a line waits up to 2.5 seconds, and a sound is not heard until the next time.
-- So before a level name what it needs: \`audio.prepare({ music: ['waiting'], sounds: ['step'], lines: ['late'] })\`, and \`stings\` and \`ambience\` in the same way.
+- So before a level name what it needs: \`audio.prepare({ music: ['waiting'], sounds: ['step'], lines: ['late'] })\`, and \`stings\`, \`ambience\` and \`rooms\` in the same way.
 - A game holds 96 MB of decoded sound, and lets go what it used longest ago, but never what plays. \`createGameAudio({ bank, base, budgetBytes: 200e6 })\` holds more.
 
 ## When something is silent

@@ -9,6 +9,8 @@ import { type FromThread, type ToThread } from './pool-jobs'
 
 /** A thread with nothing to do is kept this long, unless told otherwise. */
 const IDLE_MS = 30_000
+/** A timer that is set for longer goes off at once. */
+const LONGEST_MS = 2 ** 31 - 1
 const CLOSED = 'live-mix: the pool was closed'
 
 export interface PoolOptions {
@@ -47,7 +49,11 @@ export class Pool implements Workers {
 
   constructor({ threads, idleMs = IDLE_MS, script }: PoolOptions = {}) {
     this.width = threads ?? availableParallelism()
-    this.idleMs = idleMs
+    // With none of them what is asked for would wait for good.
+    if (!(this.width >= 1 && this.width < Infinity)) {
+      throw new RangeError(`live-mix: a pool has 1 thread or more, got ${this.width}`)
+    }
+    this.idleMs = Math.min(idleMs, LONGEST_MS)
     this.script = script ?? new URL('../node/pool-worker.js', import.meta.url)
   }
 

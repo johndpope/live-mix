@@ -123,6 +123,58 @@ describe('a piece of music', () => {
     expect(gone - ended).toBeLessThan(7 * 0.45 + 0.2)
   })
 
+  it('is told everything up to its end, however long before that was fixed', async () => {
+    const told = new Map<number, { until: number; layers: string[] }>()
+    let ended = Number.NaN
+    const own: MakePlayer = ({ engine: { context } }) => ({
+      begin: () => {},
+      schedule: (until, { layers }) =>
+        void told.set(context.currentTime, { until, layers: [...layers] }),
+      // It knows where its phrase ends only shortly before. Until then its layers are asked for every eight seconds.
+      phraseEnd: (time) => (time < 6 ? null : 8.4),
+      end(when) {
+        ended = when
+      },
+      dispose: () => {},
+    })
+    const { audio, at, render, events } = await gameOf(
+      9,
+      {
+        dials: { danger: 1 },
+        music: { own: { player: 'own', layers: { more: { when: { danger: 0.5 } } } } },
+      },
+      { names: { music: ['own'] }, players: { own }, worklets: false },
+    )
+    audio.music('own')
+    at(5, (game) => game.music(null))
+    await render()
+    expect(ended).toBe(8.4)
+    for (const [time, { until, layers }] of told) {
+      expect(until).toBeCloseTo(Math.min(time + 1, 8.4), 6)
+      expect(layers).toEqual(['more'])
+    }
+    expect([...told.values()].at(-1)?.until).toBe(8.4)
+    // The layer that came once stays until the end.
+    expect(events.filter(({ what }) => what.startsWith('layer'))).toHaveLength(1)
+  })
+
+  it('that plays has no second player made for it where it is asked for by name', async () => {
+    let made = 0
+    const own: MakePlayer = (stage) => {
+      made += 1
+      return humming()(stage)
+    }
+    const { audio, at, render } = await gameOf(
+      2,
+      { music: { own: { player: 'own' } } },
+      { names: { music: ['own'] }, players: { own }, worklets: false },
+    )
+    audio.music('own')
+    at(1, (game) => void game.prepare({ music: ['own'] }))
+    await render()
+    expect(made).toBe(1)
+  })
+
   it('whose player comes when nobody wants it any more gives it back at once', async () => {
     let arrive = (): void => {}
     const gone: string[] = []
@@ -257,6 +309,41 @@ describe('the files of a piece', () => {
     audio.music('calm')
     await settled()
     expect(asked).toEqual([...long.slice(0, 5), 'a.wav'])
+  })
+
+  it('come before those that were only made ready', async () => {
+    const asked: string[] = []
+    const answers = new Map<string, () => void>()
+    const { load } = shelf(Object.fromEntries(urls.map((url) => [url, [sound]])))
+    const { audio } = await gameOf(
+      1,
+      {
+        music: {
+          later: piece(1, ...others.map((name) => `${name}.wav`)),
+          calm: piece(1, 'a.wav', 'b.wav'),
+        },
+      },
+      {
+        ...{ names: {}, worklets: false },
+        load: (url) =>
+          new Promise((resolve) => {
+            asked.push(url)
+            answers.set(url, () => resolve(load(url)))
+          }),
+      },
+    )
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
+    void audio.prepare({ music: ['later'] })
+    await settled()
+    audio.music('calm')
+    await settled()
+    const atOnce = asked.length
+    expect(asked.at(-1)).toBe('a.wav')
+    answers.get('other1.wav')?.()
+    await settled()
+    answers.get('other2.wav')?.()
+    await settled()
+    expect(asked.slice(atOnce)).toEqual(['b.wav', 'other5.wav'])
   })
 
   it('that plays stay in memory while another is wished for', async () => {

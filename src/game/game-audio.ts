@@ -11,6 +11,7 @@ import { issueLine } from '../headless/issues'
 import { readBank } from './bank'
 import { createLife, type Running } from './life'
 import { BUDGET, createLoader } from './loader'
+import { createLost } from './lost'
 import { type DescribeDevice } from './notes'
 import { type GameNames, loadFirst, loadNamed } from './ready'
 import { createReport } from './report'
@@ -29,7 +30,7 @@ import {
 import { within } from './wait'
 
 /** How long a game that waits for the sound to be ready waits at most, in seconds. */
-const READY = 5
+export const READY = 5
 
 /** What the sound of a game is made with. Everything but the bank can be left out. */
 export interface GameAudioOptions {
@@ -170,14 +171,16 @@ export function createGameAudio(options: GameAudioOptions): GameAudio {
   }
 
   const now = (): number => life.session?.now() ?? 0
-  const loader = createLoader({ base, load, render, budgetBytes, now, tell: report.tell })
+  // A rehearsal goes by the clock that was handed in, and by no other: how long it takes is not heard.
+  const lost = createLost(options.clock ? now : () => performance.now() / 1000)
+  const loader = createLoader({ base, load, render, budgetBytes, lost, tell: report.tell })
   const life = createLife({
     make,
     report,
     build(context) {
       const clock = options.clock ?? { now: () => context.currentTime, every }
       return createSession({
-        ...{ context, bank, wishes, clock, loader, report, seed, players },
+        ...{ context, bank, wishes, clock, loader, lost, report, seed, players },
         describe: device,
         isHeard: () => life.isHeard(),
         meters: options.meters,
@@ -221,9 +224,10 @@ export function createGameAudio(options: GameAudioOptions): GameAudio {
         const session = life.ready()
         if (!session) return
         const own = { bank, loader, budgetBytes, session }
+        const isAwaited = (): boolean => isWaitedFor
         const loading = names
-          ? loadNamed(ofThese(names, has), own)
-          : loadFirst(wishes, () => isWaitedFor, own)
+          ? loadNamed(ofThese(names, has), isAwaited, own)
+          : loadFirst(wishes, isAwaited, own)
         work = Promise.all([session.mixer.whole, loading]).then(() => {})
       })
       if (!work) return Promise.resolve()
@@ -295,8 +299,9 @@ export function createGameAudio(options: GameAudioOptions): GameAudio {
     },
     async dispose() {
       letGo()
-      await life.dispose()
+      // What still waits to be loaded is not asked for any more while the sound fades.
       loader.dispose()
+      await life.dispose()
     },
   }
 }
@@ -306,7 +311,7 @@ function ofThese(
   names: GameNames,
   has: (kind: keyof typeof KINDS, name: string) => boolean,
 ): GameNames {
-  const kinds = ['sounds', 'stings', 'music', 'lines', 'ambience'] as const
+  const kinds = ['sounds', 'stings', 'music', 'lines', 'ambience', 'rooms'] as const
   return Object.fromEntries(
     kinds.map((kind) => [kind, (names[kind] ?? []).filter((name) => has(kind, name))]),
   )

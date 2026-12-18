@@ -271,7 +271,8 @@ The options of `renderPiece`:
 `new Pool({ threads, idleMs, script })` starts a thread when there is work for
 one, up to one for each core (`threads`), and ends one that had nothing to do for
 30 s (`idleMs`). `script` is what a thread runs, for a bundle that has the file in
-another place. `await pool.close()` ends them all.
+another place. `threads` is 1 or more, and anything less raises a `RangeError`.
+`await pool.close()` ends them all.
 
 Import `@kieranklaassen/live-mix/node` in Node even where nothing of it is
 called. The engine loads its WebAssembly modules with `fetch`, and that import
@@ -937,6 +938,11 @@ A page also differs in two ways that no such figure shows:
   browser's offline render the control stays where the last message put it.
 - Chromium drops what a filter of two channels still has to say once its source
   has ended. Here it rings until nothing is left.
+
+One more shows in a graph of your own on `HeadlessContext`. Once what goes into it has
+ended, a panner, a delay or a convolver of two channels still counts as two here, and as
+one in Chromium. A sound of one channel that goes into a panner beside it is then 3 dB
+louder here.
 
 ## Speed and memory
 

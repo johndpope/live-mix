@@ -102,4 +102,19 @@ describe('a file that is made to take for ever', () => {
       'only the first 1000 #define names were read',
     ])
   })
+
+  it('is read in a moment where a short name stands for much, and is on every line', () => {
+    const { map, warnings } = parseSfz(
+      [
+        `#define $a ${'k=1 '.repeat(2400)}`,
+        '<region> sample=a.wav',
+        ...Array.from({ length: 2000 }, () => '$a'),
+        '<region> sample=b.wav',
+      ].join('\n'),
+    )
+    expect(map.zones).toHaveLength(2)
+    expect(warnings.filter((said) => said.includes('#define'))).toEqual([
+      'the lines with #define names in them were read up to here alone: what those stand for makes the file more than 5000000 signs longer',
+    ])
+  })
 })

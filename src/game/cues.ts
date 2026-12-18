@@ -9,7 +9,7 @@
 import { seededUnit } from '../core/clips/chance'
 import { type Happening } from './ambience'
 import { createGates, type Gates } from './gates'
-import { createHeld, type Held, HELD, type HeldSpot, type HeldStep } from './held'
+import { createHeld, type Held, HELD, type HeldSpot, type HeldStep, keyOf } from './held'
 import { soundsOf, type Wanted } from './loader'
 import { type Entry } from './mixer'
 import { createPicker } from './pick'
@@ -37,13 +37,14 @@ interface Sounding {
   readonly name: string
   /** The thing it is of. Only one that is held has to be found by it. */
   readonly id: string | undefined
+  readonly held: boolean
   readonly voice: Voice
   readonly release: () => void
 }
 
 /** Whether it is the voice of a held thing. One that was let go is on its way out, and is no longer it. */
 const isHeld = (each: Sounding): each is Sounding & { readonly id: string } =>
-  each.id !== undefined && each.voice.until === Infinity
+  each.held && each.voice.until === Infinity
 
 interface Asked {
   readonly id?: string
@@ -108,7 +109,8 @@ export function createCues(bank: Readonly<Record<string, BankSound>>, stage: Sta
         place: placed(sound, asked),
         held: goesRound,
       })
-      sounding.set(answer.voice, { name, id, voice, release: loader.keep([wanted]) })
+      const release = loader.keep([wanted])
+      sounding.set(answer.voice, { name, id, held: goesRound, voice, release })
     } catch (error) {
       // A game can hand in a word where a number is to be. What was not made must not count as a voice.
       gates.ended(answer.voice)
@@ -126,9 +128,10 @@ export function createCues(bank: Readonly<Record<string, BankSound>>, stage: Sta
   }
 
   const voiceOf = (name: string, id: string): [number, Sounding] | undefined => {
+    const key = keyOf(name, id)
     for (const entry of sounding) {
       const [, each] = entry
-      if (isHeld(each) && each.name === name && each.id === id) return entry
+      if (isHeld(each) && keyOf(each.name, each.id) === key) return entry
     }
     return undefined
   }

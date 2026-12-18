@@ -58,7 +58,8 @@ type ParamEvent = SetEvent | TargetEvent | CurveEvent
 
 const MOST = 3.4028234663852886e38
 
-function assertTime(name: string, time: number): void {
+/** Raises the standard's errors for a time that is none. `name` is what was called with it. */
+export function assertTime(name: string, time: number): void {
   if (!Number.isFinite(time)) throw new TypeError(`${name}: the time must be a number, got ${time}`)
   if (time < 0) throw new RangeError(`${name}: the time must not be negative, got ${time}`)
 }
@@ -90,6 +91,11 @@ function curveValue(event: CurveEvent, time: number): number {
 
 function isRamp(event: ParamEvent | undefined): event is SetEvent {
   return event !== undefined && (event.kind === 'linear' || event.kind === 'exponential')
+}
+
+/** Whether it is a target whose start is still to be worked out. */
+function isUnread(event: ParamEvent): boolean {
+  return event.kind === 'target' && event.from === undefined
 }
 
 export class HeadlessParam {
@@ -242,6 +248,7 @@ export class HeadlessParam {
       const value = this.valueAt(time)
       this.cut(next)
       this.events.push({ kind: ramp.kind, time, value })
+      if (before?.kind === 'curve' && time < before.until) before.until = time
       return this
     }
     const value = before?.kind === 'target' ? this.valueAt(time) : 0
@@ -344,9 +351,10 @@ export class HeadlessParam {
     if (event.kind === 'curve') this.curves.push(event)
     let index = events.length
     while (index > 0 && events[index - 1].time > event.time) index -= 1
-    // One of the same kind at the same time is replaced, as browsers do.
+    // One of the same kind at the same time is replaced. Not a ramp: the value goes to the end
+    // of the first, and jumps from there to the end of the next.
     const same = events[index - 1]
-    if (same?.time === event.time && same.kind === event.kind) {
+    if (same?.time === event.time && same.kind === event.kind && !isRamp(event)) {
       events[index - 1] = event
       index -= 1
     } else {
@@ -417,11 +425,20 @@ export class HeadlessParam {
     return { time: event.time, value: event.value }
   }
 
-  /** The value a target sets out from: the one just before it. */
+  /**
+   * The value a target sets out from: the one just before it. Where that is a target too, its own
+   * start comes first, and so on back to one that is known. They are gone through in turn and not
+   * each from within the next: thousands can be written before the first of them is read.
+   */
   private targetStart(index: number): number {
-    const event = this.events[index] as TargetEvent
-    event.from ??= this.valueIn(index - 1, event.time)
-    return event.from
+    const { events } = this
+    let first = index
+    while (first > 0 && isUnread(events[first])) first -= 1
+    for (let i = first; i <= index; i += 1) {
+      const event = events[i]
+      if (event.kind === 'target') event.from ??= this.valueIn(i - 1, event.time)
+    }
+    return (events[index] as TargetEvent).from ?? 0
   }
 
   /** The last event at or before `time`, by its place, or -1. A render only ever asks for later times. */

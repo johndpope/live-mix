@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { asAudioContext, HeadlessBuffer } from '../../headless/context'
 import { contextOf } from '../../headless/__tests__/context-support'
 import { createLoader, type Loader, type LoaderOptions, soundsOf, type Wanted } from '../loader'
+import { createLost } from '../lost'
 import { decode, type Shelf, shelf } from './support'
 
 const MB = 2 ** 20
@@ -36,7 +37,7 @@ function made(files: Record<string, Float32Array[]>, options: Partial<LoaderOpti
     base: '',
     load: from.load,
     budgetBytes: 96 * MB,
-    now: () => time.now,
+    lost: createLost(() => time.now),
     tell: (key, sentence) => void said.set(key, sentence),
     ...options,
   })
@@ -280,7 +281,8 @@ describe('the budget', () => {
 })
 
 describe('what is loaded ahead', () => {
-  it('goes a few at a time, and what is wanted now does not wait for it', async () => {
+  /** A loader whose files come one by one when they are told to. */
+  const slow = () => {
     const asked: string[] = []
     const answers = new Map<string, () => void>()
     const { loader } = made(
@@ -299,7 +301,12 @@ describe('what is loaded ahead', () => {
           }),
       },
     )
-    const ahead = Array.from({ length: 20 }, (_, i) => whole(`ahead ${i}`))
+    return { loader, asked, answers }
+  }
+  const ahead = Array.from({ length: 20 }, (_, i) => whole(`ahead ${i}`))
+
+  it('goes a few at a time, and what is wanted now does not wait for it', async () => {
+    const { loader, asked, answers } = slow()
     const all = ahead.map((each) => loader.load(each, 'ahead'))
     await settled()
     const atOnce = asked.length
@@ -320,5 +327,32 @@ describe('what is loaded ahead', () => {
     }
     expect(await Promise.all(all.slice(1))).not.toContain(null)
     expect(new Set(asked).size).toBe(asked.length)
+  })
+
+  it('goes on with what somebody keeps, and then in the order it was asked for', async () => {
+    const { loader, asked, answers } = slow()
+    for (const each of ahead) void loader.load(each, 'ahead')
+    const letGo = loader.keep(ahead.slice(12, 14))
+    await settled()
+    const atOnce = asked.length
+    for (let i = 0; i < 3; i += 1) {
+      answers.get(`ahead ${i}`)?.()
+      await settled()
+    }
+    expect(asked.slice(atOnce)).toEqual(['ahead 12', 'ahead 13', `ahead ${atOnce}`])
+    letGo()
+  })
+
+  it('is not asked for any more once everything is given back', async () => {
+    const { loader, asked, answers } = slow()
+    for (const each of ahead) void loader.load(each, 'ahead')
+    await settled()
+    const atOnce = asked.length
+    loader.dispose()
+    for (const answer of [...answers.values()]) answer()
+    await settled()
+    expect(await loader.load(whole('now'))).toBeNull()
+    expect(asked).toHaveLength(atOnce)
+    expect(loader.bytes).toBe(0)
   })
 })

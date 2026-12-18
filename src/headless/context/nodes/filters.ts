@@ -240,7 +240,9 @@ export class DelayNode extends HeadlessNode {
     const { size, lines, at } = this
     this.since = input.silent ? this.since + BLOCK_FRAMES : 0
     this.at = (at + BLOCK_FRAMES) % size
-    if (this.since > size) {
+    // At rest once silence has gone in over the whole line. Any sooner, and the last of what
+    // sounded would still be in it when the next sound comes.
+    if (this.since - BLOCK_FRAMES >= size) {
       output.quiet(Math.max(input.count, lines.length))
       return
     }

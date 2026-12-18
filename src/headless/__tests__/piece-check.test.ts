@@ -767,6 +767,17 @@ describe('the whole of it', () => {
     ])
   })
 
+  it('names what is not there as it is written, with a space at an end of it', async () => {
+    const A = { play: { 'keys ': 'D4:4', keys: { motif: 'call ' } }, pedal: { ' keys': 'bars' } }
+    const B = { bars: 4, like: 'A ' }
+    expect(await told(changed({ motifs: { call: 'D4:1' }, sections: { A, B } }))).toEqual([
+      'wrong: sections.B.like: there is no section "A ". Nearest: A.',
+      'wrong: sections.A.play.keys.motif: there is no motif "call ". Nearest: call.',
+      'wrong: sections.A.play.keys : there is no part "keys ". Nearest: keys.',
+      'wrong: sections.A.pedal. keys: there is no part " keys". Nearest: keys.',
+    ])
+  })
+
   it('refuses one whose parts together sound for longer than can be held', async () => {
     const names = Array.from({ length: 12 }, (_, index) => `pad ${index}`)
     const document: JsonObject = {

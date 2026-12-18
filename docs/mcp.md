@@ -103,7 +103,9 @@ is written over in a terminal, and one line every five seconds at most in a log.
 | 0             | The tool did what was asked                                                      |
 | 1             | It did not. Why, and what to send instead, stands in the answer                  |
 | 2             | The command could not be read. Why is on the standard error, and nothing was run |
+| 129           | The terminal it ran in was closed                                                |
 | 130           | Ctrl-C ended it                                                                  |
+| 143           | It was told to end, as `timeout` tells a program                                 |
 
 A command waits for its work for as long as it takes. When the program ends, so
 does all it had running.

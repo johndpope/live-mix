@@ -80,6 +80,8 @@ const MAX_DEPTH = 16
 /** With names in names, a short file can ask for more text than there is room for. */
 const MAX_DEFINES = 1000
 const MAX_LINE = 10_000
+/** By how many signs they may make all of its lines longer: about as many as the largest file that is read has. */
+const MAX_LONGER = 5_000_000
 
 interface Scan {
   /** Headers and opcodes in file order. */
@@ -87,6 +89,8 @@ interface Scan {
   warnings: string[]
   /** Whether it was said that there are too many names. */
   full?: boolean
+  /** By how many signs what its names stand for has made it longer so far. */
+  longer: number
 }
 
 function stripComment(line: string): string {
@@ -136,12 +140,23 @@ function scanLine(written: string, defines: ReadonlyMap<string, string>, out: Sc
     out.warnings.push(`directive not understood: ${written.split(/\s+/)[0]}`)
     return
   }
+  // Past the limit no line with a name in it is even filled in.
+  if (out.longer > MAX_LONGER && written.includes('$')) return
   const filled = filledIn(written, defines)
   if (filled === undefined) {
     out.warnings.push(
       `a line was not read: with what its #define names stand for it is longer than ${MAX_LINE} signs`,
     )
     return
+  }
+  if (filled !== written) {
+    out.longer += Math.max(0, filled.length - written.length)
+    if (out.longer > MAX_LONGER) {
+      out.warnings.push(
+        `the lines with #define names in them were read up to here alone: what those stand for makes the file more than ${MAX_LONGER} signs longer`,
+      )
+      return
+    }
   }
   // A header may sit right against the opcode after it.
   const line = filled.replace(/<([A-Za-z_]+)>/g, ' <$1> ').trim()
@@ -479,8 +494,9 @@ function inTurns(set: readonly Take[]): Take[][][] {
 
 /** Read an SFZ file's text into a zone map. Never throws. */
 export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInstrument {
-  const { events, warnings }: Scan = { events: [], warnings: [] }
-  scan(typeof text === 'string' ? text : '', options, new Map(), { events, warnings }, 0)
+  const read: Scan = { events: [], warnings: [], longer: 0 }
+  scan(typeof text === 'string' ? text : '', options, new Map(), read, 0)
+  const { events, warnings } = read
   const unsupported = new Tally()
   const rest = atRest(events)
   const left: Left = { regions: new Map(), articulations: new Map() }

@@ -9,19 +9,20 @@ import { bake, type Bake } from '../game/bake'
 import { withFolderSaid } from '../game/line'
 import { type Games } from '../game/games'
 import { type GameFormat } from '../game/pack'
-import { BANK_FILE } from '../game/record'
+import { BakeRecord, BANK_FILE } from '../game/record'
 import { thingsOf } from '../game/things'
 import { pinned } from '../game/versions'
 import { type Issue, stops } from '../issues'
+import { plainName } from '../names'
 import { type ToolHost } from './host'
 import { listOf, mendedLines, MOST_WRONG, onceEach } from './make'
 import { type HowFar, type Order } from './making'
-import { saidWhole } from './memory-works'
+import { nameInTurn, saidWhole } from './memory-works'
 import { playedInBank } from './played'
 import { bakeData, bakeText, type Found } from './say-bake'
 import { playedAnyway } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
-import { type Draft, type KeptWork, MAKERS, nameOfTitle, readWorkName } from './works'
+import { type Draft, type KeptWork, MAKERS, readWorkName } from './works'
 
 /** What a game and its rehearsals are kept as. */
 const KIND = 'rehearsal'
@@ -65,14 +66,18 @@ async function bakeNamed(
       ? { text: `The baking of ${asked.name} was ended. The next one goes on from there.` }
       : refused(`Nothing is being baked under the name ${asked.name}.`)
   }
-  // A name with no version is the newest one, and that is the one being baked.
-  if (asked && asked.version === undefined) {
+  // A name with no version is the newest one, and that is the one being baked. With
+  // more than the name it is asked for in another way than it may be made in.
+  if (asked && asked.version === undefined && format === undefined && lines === undefined) {
     const outcome = await making.join<Baked>(whileBaked(asked.name), run)
     if (outcome) return answered(asked.name, outcome)
   }
 
   const named: Named = from === undefined ? { bank } : await bankCalled(from, host.works, games)
-  if ('wrong' in named) return refused(named.wrong)
+  if ('wrong' in named) {
+    const isBaking = asked !== undefined && making.has(whileBaked(asked.name))
+    return refused(isBaking ? beingBaked(asked.name) : named.wrong)
+  }
   // A rehearsal says where it had its lines from.
   const folder = lines ?? named.folder
   const { value, issues } = readBank(named.bank)
@@ -91,7 +96,7 @@ async function bakeNamed(
 
   // What was rejected goes by what finds it again, and a bank can have that by its name alone.
   const anyway = await playedAnyway(playedInBank(pinned(value, found.things)), host)
-  const name = nameOfTitle(title, KIND)
+  const name = await nameFor(title, games)
   const its = { bank: named.bank ?? {}, format: format ?? null, folder: folder ?? null }
   const order: Order<Baked> = {
     name: whileBaked(name),
@@ -102,11 +107,7 @@ async function bakeNamed(
       return { baked, issues: all, missing, anyway }
     },
   }
-  if (making.has(order.name) && !making.hasOrder(order)) {
-    return refused(
-      `${name} is being baked. Wait for it with ${asCall({ from: name })}, and then bake again: both would write into one folder.`,
-    )
-  }
+  if (making.has(order.name) && !making.hasOrder(order)) return refused(beingBaked(name))
   return answered(name, await making.order(order, run))
 }
 
@@ -114,6 +115,29 @@ async function bakeNamed(
 const whileBaked = (name: string): string => `game ${name}`
 
 const asCall = (value: JsonObject): string => JSON.stringify(value)
+
+const beingBaked = (name: string): string =>
+  `${name} is being baked. Wait for it with ${asCall({ from: name })}, and then bake again: both would write into one folder.`
+
+/**
+ * The folder of a title: the first of its names under which no other game was
+ * baked. The bank that is there is gone once one is baked over it, so here two
+ * titles that only come to the same name are two. One title that is spelled in
+ * another way stays one.
+ */
+async function nameFor(title: string, games: Games): Promise<string> {
+  for (let turn = 1; ; turn += 1) {
+    const name = nameInTurn({ kind: KIND, title }, turn)
+    const record = await BakeRecord.open(games.folder(name))
+    // What no bake wrote is told of by the bake.
+    const other = 'wrong' in record ? undefined : record.shipped?.title
+    if (other === undefined || isOneTitle(other, title)) return name
+  }
+}
+
+/** Titles with no letter in them are one only as they stand. */
+const isOneTitle = (one: string, other: string): boolean =>
+  one === other || (plainName(one) !== '' && plainName(one) === plainName(other))
 
 /** The bank that is meant, with the folder of its lines, or why there is none. */
 type Named = { readonly bank?: JsonObject; readonly folder?: string } | { readonly wrong: string }

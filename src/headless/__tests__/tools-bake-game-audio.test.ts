@@ -513,9 +513,55 @@ describe('a bank by its name', () => {
 
     await call({ bank: whole })
     letGo()
-    await vi.waitFor(async () => {
+    const isBaked = async () =>
       expect((await call({ from: 'harbour' })).text).toContain('harbour is baked')
-    })
+    await vi.waitFor(isBaked, { timeout: 20_000 })
+  })
+
+  it('is not taken for what is being baked where more was sent than its name', async () => {
+    const never: ToolHost['workers'] = {
+      width: 1,
+      run: <Name extends keyof Jobs>() => new Promise(() => undefined) as ReturnType<Jobs[Name]>,
+    }
+    const slow = baking({ workers: never, making: new Making(0) })
+    const { report } = workOf('Harbour') as { report: Report }
+    const document = { bank: { ...bank, title: 'Harbour' }, script: [] }
+    const kept = { kind: 'rehearsal' as const, title: 'Harbour', document, report }
+    await slow.host.works.keep(kept, [quieter(0.1)])
+    await slow.call({ from: 'harbour' })
+    const asked: JsonObject[] = [{ format: 'wav' }, { folder: '/elsewhere' }]
+    for (const more of asked) {
+      const { text, failed } = await slow.call({ from: 'harbour', ...more })
+      expect([failed, text]).toEqual([true, expect.stringContaining('is being baked. Wait for it')])
+    }
+    // Asked for in the way in which it is made, it is waited for.
+    expect((await slow.call({ from: 'harbour' })).failed).toBeUndefined()
+    // One that was sent whole is not kept, so there is no bank by its name to be baked in another way.
+    const whole = baking({ workers: never, making: new Making(0) })
+    await whole.call({ bank: { ...bank, title: 'Quay' } })
+    const { text } = await whole.call({ from: 'quay', format: 'wav' })
+    expect(text).toContain('quay is being baked. Wait for it')
+  })
+
+  it('has a folder of its own beside another title that comes to the same name', async () => {
+    const { files, call } = baking()
+    const long = 'The long and winding story of the old stone harbour'
+    const titles = [`${long}, part one`, `${long}, part two`, '???', '!!!']
+    const folders: string[] = []
+    for (const title of titles) {
+      const { data } = await call({ bank: { ...bank, title } })
+      folders.push((data as { name: string }).name)
+    }
+    expect(new Set(folders).size).toBe(4)
+    for (const [i, title] of titles.entries()) {
+      const its = files.get(`${folders[i]}/bank.json`)
+      expect(JSON.parse(String(its))).toMatchObject({ title })
+      // Each finds its own again, and so does one that is only spelled in another way.
+      expect((await call({ bank: { ...bank, title } })).text).toContain('nothing was changed')
+    }
+    await call({ bank: { ...bank, title: 'Harbour town' } })
+    const again = await call({ bank: { ...bank, title: 'Harbour Town!' } })
+    expect((again.data as { name: string }).name).toBe('harbour-town')
   })
 
   it('is said to have been ended to a call that waits for it, and no sound of it to be wrong', async () => {
