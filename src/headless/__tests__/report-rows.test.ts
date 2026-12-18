@@ -9,9 +9,10 @@ import { setAssetReader } from '../../dsp/assets'
 import { bandsOf, BANDS } from '../piece/bands'
 import { mixOf } from '../piece/mix'
 import { type RenderedPiece, renderPiece } from '../piece/render'
-import { gainOf, hear } from '../piece/series'
+import { gainOf, hear, loudnessOf } from '../piece/series'
 import { weighed } from '../report/ear'
 import { type PartRows, rowsOf } from '../report/rows'
+import { NOT_HEARD, rounded } from '../report/say'
 import { click, hiss, pieceOf, recording, STRICT, take, tone } from './piece-support'
 import { readAssetsFromSource } from './support'
 
@@ -381,6 +382,9 @@ describe('a part in the finished piece', () => {
     })
     const [bell] = rowsIn(rendered)
     expect(Math.abs(bell.moved)).toBeLessThan(0.1)
+    // At the limit of what is heard it is no other. That is told in tenths of a dB.
+    const limit = rounded(loudnessOf(bell.power)) + NOT_HEARD
+    expect(rowsIn({ ...rendered, loudness: limit + 0.04 })[0].moved).toBe(bell.moved)
   })
 
   it('has in all what an echo over the whole gives back of it, in the place where it is struck', async () => {
