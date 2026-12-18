@@ -130,7 +130,13 @@ export {
 export { HEADLESS_TOOLS, TOOL_INSTRUCTIONS } from './tools/list'
 export { Making } from './tools/making'
 export { memoryWorks } from './tools/memory-works'
-export { type KeptRecord, memoryRecords, type RecordKind, type Records } from './tools/records'
+export {
+  type KeptRecord,
+  memoryRecords,
+  type RecordKind,
+  type Records,
+  type Unread,
+} from './tools/records'
 export {
   callTool,
   type HeadlessTool,

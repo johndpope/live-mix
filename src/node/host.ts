@@ -260,8 +260,8 @@ const CUT_OUT =
 async function insideOf(path: string): Promise<InFolder | undefined> {
   const its = await listed(path)
   if (!its || its.sounds.length > 0) return its
-  const folders = await leadingToSounds(path, its.folders)
-  return { sounds: [], folders, others: its.folders.length - folders.length }
+  const { folders, unseen } = await leadingToSounds(path, its.folders)
+  return { sounds: [], folders, others: its.folders.length - folders.length, unseen }
 }
 
 /** The sound files and the folders in a folder, by name, without what is hidden. Undefined where there is no folder. */
@@ -282,16 +282,19 @@ async function listed(path: string): Promise<InFolder | undefined> {
 const MOST_LOOKED = 400
 /** How much further in than a folder itself its sound files can lie. */
 const FURTHER = 2
-const NOTHING: InFolder = { sounds: [], folders: [] }
 
 /**
  * Those of some folders in one in which a sound file lies, in themselves or not
  * far down. A person can name the folder that all of their things are in, so the
  * look has an end, and each of these has the same share of it. One in which it
- * came to no sound file before that is left out.
+ * came to no sound file before that is left out, and counted: it can have some
+ * all the same.
  */
-async function leadingToSounds(root: string, names: readonly string[]): Promise<string[]> {
-  const found = new Set<string>()
+async function leadingToSounds(
+  root: string,
+  names: readonly string[],
+): Promise<{ readonly folders: string[]; readonly unseen: number }> {
+  const [found, unseen] = [new Set<string>(), new Set<string>()]
   let left = MOST_LOOKED
   let open = names.map((name) => ({ name, paths: [join(root, name)] }))
   for (let deep = 0; deep <= FURTHER && open.length > 0; deep += 1) {
@@ -300,12 +303,17 @@ async function leadingToSounds(root: string, names: readonly string[]): Promise<
       open.map(async ({ name, paths }) => {
         const now = paths.slice(0, Math.min(share, left))
         left -= now.length
+        if (now.length < paths.length) unseen.add(name)
         const inside = await Promise.all(
           now.map(async (path) => {
-            // One that the program is not let into has nothing in it that could be named.
-            const { sounds, folders } = (await listed(path).catch(() => undefined)) ?? NOTHING
-            if (sounds.length > 0) found.add(name)
-            return folders.map((each) => join(path, each))
+            const its = await listed(path).catch(() => undefined)
+            if (!its) {
+              // What lies in one that the program is not let into, nobody can tell.
+              unseen.add(name)
+              return []
+            }
+            if (its.sounds.length > 0) found.add(name)
+            return its.folders.map((each) => join(path, each))
           }),
         )
         return { name, paths: inside.flat() }
@@ -313,7 +321,11 @@ async function leadingToSounds(root: string, names: readonly string[]): Promise<
     )
     open = looked.filter(({ name, paths }) => !found.has(name) && paths.length > 0)
   }
-  return names.filter((name) => found.has(name))
+  for (const { name } of open) unseen.add(name)
+  return {
+    folders: names.filter((name) => found.has(name)),
+    unseen: [...unseen].filter((name) => !found.has(name)).length,
+  }
 }
 
 /** Why the file at a path cannot be had, and what to do about it. `place` is how the path was written. */

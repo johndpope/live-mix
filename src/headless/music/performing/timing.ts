@@ -61,8 +61,13 @@ const OVERLAP_MS = 50
  * early, and over a whole performance a note sounded about 0.5 to 0.6 of its
  * written length. That is the pedal doing most of the work, since the hand
  * leaves the key and the string rings on. So a note that a foot holds is let go
- * as far as the measuring found, and one that nothing holds stays mild:
- * shortening by that much leaves a hole where the pianist left none.
+ * as far as the measuring found.
+ *
+ * The second figure is chosen, and nothing was measured of it: the releases
+ * that were counted are of notes played with a pedal in use, and they were not
+ * told apart by whether the dampers were down at the time. One that nothing
+ * holds therefore stays mild, shortening it as far leaves a hole where the
+ * pianist left none.
  *
  * What a piece ends on is not let go early. In the middle of 22 performances of
  * each of the four pieces that sounded, with the pedal, from 0.94 to 3.17 times

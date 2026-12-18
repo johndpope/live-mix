@@ -485,9 +485,15 @@ which keeps what is made in memory, and `making: new Making()`. With
 turned down, for as long as it runs. Without it `make_profile` and `keep_verdict`
 answer that nothing can be kept there. What keeps them in a place of your own is of the
 type `Records`. Its `all` leaves out what it cannot read and tells the function that it may
-be handed of each, so that an answer can say what does not count. Where other programs keep
-theirs there too, give it `alone`: it does what it is handed while no other program is at
-the same, so that nothing is lost of a record that is read, changed and kept again.
+be handed of each, so that an answer can say what does not count. What it tells is an
+`Unread`: the `path` where the record lies, and `why` it cannot be read, which is `newer`
+where a later live-mix wrote it, `broken` where it was cut off or is no record, and `closed`
+where the program may not open it. `where` can be left out. It gives the path of a record by
+its kind and its name. With it an answer knows which record it is that cannot be read, and
+says nothing of one that counts all the same, such as a rejection that the library has too.
+Where other programs keep theirs there too, give it `alone`: it does what it is handed while
+no other program is at the same, so that nothing is lost of a record that is read, changed
+and kept again.
 
 A `library` of your own is of the type `ToolLibrary`. It can do without `roots`, which
 gives its folders with no count of what is in them, and without `rejected`, which tells
@@ -805,14 +811,19 @@ A record that cannot be read does not count, and nothing stops for it. A piece i
 sound is found and a report is told all the same. The answer says in one line how much of
 what was kept does not count, where the first of it lies, why it cannot be read and what to
 do, as it does where all of a folder cannot be read. Only a call that asks for that very
-record, or that would keep or take back something where nothing can be read, does not do
-what it was asked, and says why. What a newer live-mix wrote is neither written over nor
-deleted by this one. What else lies in these folders is passed over, such as what an editor
-left there or a copy under another name.
+record, that would have to write over one it may not, or that would keep or take back
+something where nothing can be read, does not do what it was asked, and says why. What a
+newer live-mix wrote is neither written over nor deleted by this one. What the system does
+not let the program open is not written over either, since nobody could say what is lost with
+it. What was cut off is written over by what is kept there next. What else lies in these
+folders is passed over, such as what an editor left there or a copy under another name.
 
-That was tried on Linux, with files that were cut off, changed or of a later form, and with
-a file where a folder should be. Not tried: a file that the system does not let the program
-read, and other systems.
+What a person says or takes back while a record cannot be read is still their last word once
+it can be. Where that does not come about by itself, an answer says what to send again.
+
+That was tried on Linux, with files that were cut off, changed or of a later form, with
+files and folders that the system does not let the program open, and with a file where a
+folder should be. Not tried: other systems.
 
 A picture shows, from the top, the sections with their bars, the notes of every
 part (darker is harder), with a grey line under them where its pedal is down, the

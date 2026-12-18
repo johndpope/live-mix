@@ -95,6 +95,14 @@ describe('a list of records', () => {
     expect(all.map(({ name }) => name)).toEqual(['a', 'e'])
   })
 
+  it('takes one for that of a newer live-mix by its version alone, whatever else is in it', async () => {
+    const [path] = await keep('verdicts', 'a', 'b')
+    for (const its of [{ version: 2 }, { version: 3, name: 7, record: [] }]) {
+      await writeFile(path, JSON.stringify(its))
+      expect(await listed('verdicts')).toEqual({ names: ['b'], told: [{ path, why: 'newer' }] })
+    }
+  })
+
   it('tells of nothing that is no record', async () => {
     const [path] = await keep('profiles', 'a')
     const folder = join(home, 'profiles')
@@ -156,6 +164,22 @@ describe('a list of records', () => {
     // One after the other would take as many times longer.
     expect(most).toBeGreaterThan(8)
   })
+})
+
+describe('a record that is kept again', () => {
+  it.each(['EACCES', 'EPERM'])(
+    'stays as it was where this program may not open it, and why is said: %s',
+    async (code) => {
+      const [path] = await keep('rejections', 'a')
+      const before = await readFile(path, 'utf8')
+      disk.refuses = (its) => (its === path ? code : undefined)
+      await expect(diskRecords(home).keep('rejections', 'a', { other: true })).rejects.toThrow(
+        `"${path}" cannot be read: the system does not allow it. See that this program may read it, then ask again.`,
+      )
+      delete disk.refuses
+      expect(await readFile(path, 'utf8')).toBe(before)
+    },
+  )
 })
 
 describe('a record that is taken away', () => {

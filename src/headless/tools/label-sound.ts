@@ -36,11 +36,12 @@ import { namedFolders, type ToolLibrary } from './library'
 import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
 import { sentenceOf } from './own-named'
 import { placeNamed } from './packs'
-import { type Rejected, rejectedIn } from './rejected'
+import { isSame, rejectedIn, type Unit } from './rejected'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
 import { stillOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
+import { untilReadSaid } from './unread'
 import { MAKERS } from './works'
 
 interface Asked extends SaidOf {
@@ -369,9 +370,7 @@ async function label(
   }
   const whole = wholeSaid(was, hasNote ? await wholesOf(after, library) : [], library)
   const still =
-    rejected === null
-      ? stillSaid(after, inTheWay, await rejectedIn(host), person)
-      : inTheWay.map(notBesideSaid)
+    rejected === null ? await stillSaid(after, inTheWay, host, person) : inTheWay.map(notBesideSaid)
   return outcomeSaid({ asked, said, notes, before, after, whole, still }, library, {
     isKept,
     whose: person ? 'the word of the person' : 'your word',
@@ -400,16 +399,24 @@ async function besideIt(
 const notBesideSaid = (why: string): string =>
   `It could not be kept beside the library, so once the instrument has another recording it is offered again: ${why}`
 
-/** Why it can be left out all the same. What cannot be taken away since nobody can read it is told as that. */
-const stillSaid = (
+/** Why it can be left out all the same. What could not be taken away counts still, or does again once somebody can read it. */
+async function stillSaid(
   entry: LibraryEntry,
   inTheWay: readonly string[],
-  rejected: Rejected,
+  host: ToolHost,
   isPerson: boolean,
-): readonly string[] => [
-  ...(rejected.unread.length > 0 ? rejected.unread : inTheWay),
-  ...stillOutSaid(entry, rejected, isPerson),
-]
+): Promise<readonly string[]> {
+  const its: Unit = { what: entry.type, id: entry.id }
+  const rejected = await rejectedIn(host, [its])
+  const isRead = rejected.all(entry).some((each) => isSame(each, its))
+  return [
+    ...rejected.unread,
+    ...inTheWay.map((why) =>
+      isRead ? why : untilReadSaid('It', why, '"rejected":null', rejected.unread),
+    ),
+    ...stillOutSaid(entry, rejected, isPerson),
+  ]
+}
 
 function outcomeSaid(
   outcome: Outcome,

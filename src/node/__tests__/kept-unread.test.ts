@@ -95,7 +95,10 @@ describe('a rejection that cannot be read', () => {
     expect(found).toMatch(/^- organ /m)
     expect(found.split('\n\n')[0]).toBe(line)
     expect(await say({})).toBe(line)
-    expect((await say({ allow: ['organ'] })).split('\n')[0]).toBe(line)
+    expect((await say({ allow: ['organ'] })).split('\n')).toEqual([
+      'organ "Reed Organ" is not rejected, so nothing was changed.',
+      `organ "Reed Organ" is left out again once what was kept against it can be read: "${path}" ${NEWER} ${UPDATE} Then send "allow":["organ"] again.`,
+    ])
   })
 
   it('is written over by nobody who cannot say what a newer live-mix meant by it', async () => {

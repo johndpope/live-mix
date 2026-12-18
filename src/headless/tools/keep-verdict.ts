@@ -6,6 +6,7 @@ import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
 import { readTrial, reelKnown } from '../listening/kept'
 import { heardIn, lessonCounts, lessonsOf } from '../listening/lessons'
+import { unheldIn } from '../listening/reel-answers'
 import { lessonStanding } from '../listening/say-lesson'
 import {
   digestIn,
@@ -20,7 +21,7 @@ import {
 import { areHere, hereIn, whose } from '../listening/whose'
 import { listedShort } from '../report/say'
 import { quoted } from '../say'
-import { leftLines, saidOf, soFarLines } from './heard'
+import { leftLines, saidOf, soFarLines, toSendAgain } from './heard'
 import { type ToolHost } from './host'
 import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
@@ -180,10 +181,8 @@ async function keep(
     }
   }
   const { works, workers } = host
-  const sent =
-    heard && isOfWork(asked)
-      ? await sentOnce(heard, asked, { works, workers, signal, records, here, before, when })
-      : undefined
+  const around = { works, workers, signal, records, here, before, missed: missed.length, when }
+  const sent = heard && isOfWork(asked) ? await sentOnce(heard, asked, around) : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
   const [never, again] = [reject, allow].map((names) =>
     typeof found === 'string' ? names.filter((each) => !isNumber(each)) : names,
@@ -296,20 +295,23 @@ async function linesOf({ lines, whenKept }: Taken, records: Records): Promise<re
 
 /**
  * An answer to a blind reel counts for nothing where it could not be read what its
- * places were. This is the reason, of each reel of which that is still so.
+ * places were. This is the reason, of each reel of which that is still so, and of
+ * each of which it can be read by now, so that what they answered is to be sent again.
  */
 async function whyNotCounted(
   all: readonly Verdict[],
   { works }: ToolHost,
   records: Records,
 ): Promise<readonly string[]> {
-  const last = new Map(
-    all.flatMap(({ of, blind = [] }) => blind.map(({ truth }) => [of, truth] as const)),
-  )
+  const blind = new Set(all.flatMap((its) => (its.blind ? [its.of] : [])))
   const whys = await Promise.all(
-    [...last].map(async ([of, truth]) => {
-      const found = truth ? undefined : await works.open(of).catch(() => undefined)
-      return found && 'work' in found ? ((await reelKnown(records, found.work)).unread ?? []) : []
+    [...blind].map(async (of) => {
+      const own = all.filter((its) => its.of === of)
+      const isHeld = unheldIn(own).size === 0
+      const found = isHeld ? undefined : await works.open(of).catch(() => undefined)
+      if (!found || !('work' in found)) return []
+      const { record, unread } = await reelKnown(records, found.work)
+      return unread ?? (record ? toSendAgain(of, record, own) : [])
     }),
   )
   return whys.flat()

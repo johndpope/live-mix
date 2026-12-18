@@ -478,11 +478,12 @@ own, which says nothing of what was spoilt. What was spoilt is written down
 before there is a file, and where that cannot be done no blind one is made.
 Where it is gone since or cannot be read, what they answer is kept and counts
 for nothing. `keep_verdict` says so, and of one that cannot be read why and what
-to do. A file that is not blind is handed over all the same, and the answer says
-that it is not counted. All this guards against a slip and not against intent,
-because the record lies on the disk for whoever goes looking. The file is known
-by its name, so a copy under another one is a file like any other, and so is one
-in a folder of the library.
+to do. Once that can be read again it tells the call that sends those answers once
+more, and then they count. A file that is not blind is handed over all the same,
+and the answer says that it is not counted. All this guards against a slip and not
+against intent, because the record lies on the disk for whoever goes looking. The
+file is known by its name, so a copy under another one is a file like any other,
+and so is one in a folder of the library.
 
 - **How a place is spoilt.** One of the faults that are done to a place
   ([below](#how-often-it-stays-silent)) is planted in the document and the piece
@@ -550,7 +551,8 @@ they measure under what the person calls that music:
 
 `of` takes files, sounds of the library, what was made here, and a folder for
 the sound files that lie in it. With none in a folder itself, the answer names
-those folders in it that lead to one, and says how many others there are.
+those folders in it that lead to one, and says how many others there are and how
+many of those it [did not look into to the end](./mcp.md#what-it-answers).
 `"add": true` adds to a profile. `"forget": true` takes out what `of` names, and
 without `of` it deletes the profile and ends what is still being measured for it.
 A call with nothing in it lists them all, with what the recordings reached and
@@ -661,7 +663,15 @@ from that piece, written anew under its title, or put right from a draft.
 `profile` names another one, and `"none"` goes back to an even mix.
 `describe_sounds` says which one a piece goes by. Where it cannot be kept, as on
 a full disk, the answer says so. Where it cannot be read, the piece is read beside
-an even mix, and the answer says that and what to do.
+an even mix, and the answer says that and what to do. Where that is so of a draft,
+what is made of it goes by the same as the version before it, and the answer names
+that.
+
+`make_reel` and `keep_verdict` go by the report that was told, so they say so too.
+Nobody can tell then whether it said `too_peaky`, `lopsided`, `dark` or `narrow`,
+unless the one beside an even mix does as well. What a person says of such a code
+takes back what they said of it before. Where there is nothing to take back it
+counts for nothing until it is sent again, and the answer says so.
 
 `measure_audio` reads a piece beside what it goes by, all of it or a stretch.
 With `profile` it reads it beside that once and keeps nothing, and the answer
@@ -1034,11 +1044,14 @@ also by two programs, so none of them undoes another.
 One whose file cannot be read does not count, and nothing stops for that. Whatever
 searches, makes, tries or describes a sound says before all it tells of sounds that
 what was turned down may come up again, which file it is and what to do
-([more](./headless.md#what-is-kept-and-where)).
+([more](./headless.md#what-is-kept-and-where)). What is offered again meanwhile can
+be left out once more as soon as its file can be read. Where that is so the answer
+says it, with that file and with what to send then.
 
 That of a sound or an instrument of a library stands beside it in the library as
 well, where `find_sounds` tells of it, and `sound_folders` in a folder with few
-sounds. So `label_sound` with `rejected` is the same no, and is left out by every search
+sounds. It counts there whether or not its file can be read, and no answer says
+otherwise. So `label_sound` with `rejected` is the same no, and is left out by every search
 too. `allow` takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that `keep_verdict`
 was told: no word of a model stands over theirs. Where they turn down without a
@@ -1262,7 +1275,8 @@ the piece, which can be something else beside recordings than beside an even mix
 without a disk keeps them in memory, for as long as it runs. One that keeps no records
 says that nothing was kept. What cannot be read of what they said does not count, and a
 report, a reel and `keep_verdict` say so in a line, with the file and what to do
-([more](./headless.md#what-is-kept-and-where)).
+([more](./headless.md#what-is-kept-and-where)). What they say meanwhile comes after all
+of it, also once that can be read again.
 
 ### What is told of it afterwards
 

@@ -56,10 +56,11 @@ import {
 } from '../listening/verdicts'
 import { type Here, whose, wholeOf } from '../listening/whose'
 import { type Report, reportOn } from '../report'
+import { BESIDE } from '../report/profile'
 import { type ToolHost } from './host'
 import { changeTo } from './make'
 import { reportOnOne } from './one-variation'
-import { asTold } from './profiles'
+import { asTold, besideUnread } from './profiles'
 import { type Records } from './records'
 import {
   asideLines,
@@ -151,11 +152,19 @@ const likingIn = (liked: readonly string[]): Pick<Verdict, 'liked'> =>
 const hasNumbers = ({ yes, no, unsure }: Numbers): boolean =>
   yes.length + no.length + unsure.length > 0
 
-/** Something with the report that was told of it. The one it is kept with is another where it is read beside recordings. */
-const withTold = async (work: KeptWork, records: Records): Promise<KeptWork> => ({
-  ...work,
-  report: await asTold(work, { records }),
-})
+/** Something with the report that was told of it, and the line where nobody can read what that was. */
+interface ToldWork extends KeptWork {
+  readonly unread: readonly string[]
+}
+
+/** The report that was told of something. The one it is kept with is another where it is read beside recordings. */
+async function withTold(work: KeptWork, records: Records): Promise<ToldWork> {
+  const [report, unread] = await Promise.all([
+    asTold(work, { records }),
+    besideUnread(work, { records }),
+  ])
+  return { ...work, report, unread }
+}
 
 // --- Words ------------------------------------------------------------------------------------------
 
@@ -163,11 +172,34 @@ const withTold = async (work: KeptWork, records: Records): Promise<KeptWork> => 
 const wordsBefore = (before: readonly Verdict[]): string[] =>
   before.flatMap(({ labels }) => labels.map(({ words }) => words))
 
+const isAside = (label: Label): Label => ({ ...label, aside: true })
+
 /** What is said of a report that is not known any more counts for nothing, unless it is known all the same. */
 const asKnown = (labels: readonly Label[]): Label[] =>
-  labels.map((label) =>
-    label.told || isUnseen(label) ? label : { ...label, aside: true as const },
-  )
+  labels.map((label) => (label.told || isUnseen(label) ? label : isAside(label)))
+
+/**
+ * The same where a report was told beside recordings that cannot be read: nobody
+ * knows whether it said what is said beside those alone. So what they heard of
+ * that is not counted as missed, and what they did not hear is not called an
+ * answer to nothing. What takes back what they said before does so all the same.
+ */
+const asUnread = (labels: readonly Label[], { takenBy, takenElsewhere }: Back): Label[] =>
+  labels.map((label) => {
+    const isKnown = label.told || !BESIDE.some((code) => code === label.code)
+    const takesBack = takenBy(label).length + takenElsewhere(label).length > 0
+    return isKnown || takesBack ? label : isAside(label)
+  })
+
+/** Words as far as it is known what the report said that they are on. `unread` is undefined where there is none any more. */
+async function asFarAsKnown(
+  labels: readonly Label[],
+  unread: ToldWork['unread'] | undefined,
+  backWith: (labels: readonly Label[]) => Promise<Back>,
+): Promise<readonly Label[]> {
+  if (unread === undefined) return asKnown(labels)
+  return unread.length > 0 ? asUnread(labels, await backWith(labels)) : labels
+}
 
 /** What these words do to what they said before of the same thing. */
 interface Back {
@@ -252,23 +284,27 @@ async function ofPiece(heard: Heard, said: Said, around: Around): Promise<Taken>
     report ? subjectOf(report) : NOTHING_KNOWN,
     wordsBefore(around.before),
   )
-  const labels = report ? read.labels : asKnown(read.labels)
-  const its = { ...besideOf(work, report), ...likingIn(said.liked), labels }
+  const own = { ...besideOf(work, report), ...likingIn(said.liked) }
+  const backWith = (labels: readonly Label[]): Promise<Back> =>
+    backOf(heard, said, { ...own, labels }, around)
+  const labels = await asFarAsKnown(read.labels, report && work.unread, backWith)
+  const its = { ...own, labels }
   const [, what] = MAKERS[work.kind]
   return {
     its,
     lines: [
+      ...work.unread,
       ...(report && variation !== undefined && variation > 1
         ? [`${name} was measured for that: the report of ${work.name} is on the first variation.`]
         : []),
       ...(labels.length === 0 && said.said !== undefined
         ? [unlabelledLine(report ? codesOf(report) : [])]
         : []),
-      ...wordLines(read, labels, await backOf(heard, said, its, around), {
+      ...wordLines(read, labels, await backWith(labels), {
         ...(report && { codes: codesOf(report) }),
         on: reportOn(work.report),
       }),
-      ...unknownLines(labels),
+      ...unknownLines(labels, work.unread),
       ...changeLines(labels, work),
     ],
     wrong: [
@@ -317,7 +353,7 @@ const changeLines = (labels: readonly Label[], { kind, name }: KeptWork): string
 interface OfReel extends Pick<Around, 'before' | 'when' | 'here'>, ReelKnown {
   readonly reel: ReelDocument
   /** What it was cut from. Absent where that is not here any more. */
-  readonly piece?: KeptWork
+  readonly piece?: ToldWork
   /** What is kept of that: as much as the reel says of it where it is not here. */
   readonly beside: Pick<Verdict, 'work' | 'digest' | 'report'>
   /** What kind of thing it is. Absent where nobody knows. */
@@ -411,8 +447,6 @@ function cutSubject(
   return { ...now, claims: [...now.claims, ...asked] }
 }
 
-const isAside = (label: Label): Label => ({ ...label, aside: true })
-
 async function ofPlain(
   heard: Heard,
   said: Said,
@@ -423,27 +457,27 @@ async function ofPlain(
   const { unsure } = said
   // Of a sound in several variations the work alone does not say which of them they heard.
   const reel = { ...reelOf(places, cutFromIn(document).digest), of, ...(kind && { kind }) }
+  const own = { ...beside, ...likingIn(said.liked), ...unsureIn(unsure), reel }
+  const backWith = (labels: readonly Label[]): Promise<Back> =>
+    backOf(heard, said, { ...own, labels }, { before, when, here })
+  const { unread } = piece ?? {}
   // Whether a report that is gone said something no place asks about is not known.
-  const spoken = piece ? read.labels : asKnown(read.labels)
+  const spoken = await asFarAsKnown(read.labels, unread, backWith)
   const all = [...spoken, ...placeLabels(places, answered, claims)]
   const labels = isOther ? all.map(isAside) : all
-  const its = { ...beside, ...likingIn(said.liked), labels, ...unsureIn(unsure), reel }
+  const its = { ...own, labels }
   const earlier = onReel(heard.name, reel, before)
   const open = openIn(places, [...earlier, its])
   return {
     its,
     lines: [
       ...(isOther ? [otherLine(of)] : []),
+      ...(unread ?? []),
       ...(hasNumbers(said) ? [] : [unansweredLine(open, places)]),
-      ...wordLines(
-        read,
-        labels,
-        await backOf(heard, said, its, { before, when, here }),
-        piece ? saidIn(piece.report, claims) : {},
-      ),
+      ...wordLines(read, labels, await backWith(labels), piece ? saidIn(piece.report, claims) : {}),
       ...unsureLines(unsure, answeredIn(unsure, earlier)),
       ...(hasNumbers(said) ? openLines(open) : []),
-      ...(isOther ? [] : unknownLines(labels)),
+      ...(isOther ? [] : unknownLines(labels, unread)),
       ...(piece ? changeLines(labels, piece) : []),
     ],
   }

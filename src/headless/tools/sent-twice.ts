@@ -46,14 +46,20 @@ function lastOn(
   return Math.abs(Date.parse(when) - Date.parse(last.when)) < AT_ONCE_MS ? last : undefined
 }
 
-export async function sentOnce(heard: Heard, asked: Said, around: Around): Promise<Sent> {
+/** What there is to keep of a call. `missed` is how many of all that was said before cannot be read. */
+export async function sentOnce(
+  heard: Heard,
+  asked: Said,
+  { missed, ...around }: Around & { readonly missed: number },
+): Promise<Sent> {
   const { before, when, here } = around
   const { name: of, work } = heard
   const { said } = asked
   const folder = await here.mark()
   const sentAfter = async (all: readonly Verdict[]): Promise<Omit<Sent, 'isAgain'>> => {
     const taken = await takenOf(heard, asked, { ...around, before: all })
-    const turn = all.reduce((most, each) => Math.max(most, each.turn), 0) + 1
+    // What cannot be read has a number too, and can be read again one day: this comes after all of it.
+    const turn = all.reduce((most, each) => Math.max(most, each.turn), 0) + missed + 1
     const verdict = {
       ...{ of, kind: work.kind, title: work.title, ...taken.its, when, turn },
       ...(folder !== undefined && { folder }),

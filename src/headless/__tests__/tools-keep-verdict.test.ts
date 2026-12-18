@@ -1532,10 +1532,15 @@ describe('the answers to a blind reel', () => {
       host = { ...host, works: { ...works, open } }
       expect((await told({})).split('\n')[0]).toBe('They spoke of 1 work.')
     }
+    // Once it can be read, what they answered is to be sent again.
     host = { ...host, works, records }
+    const answers = { of: NAME, yes: [2], no: [1, 3] }
+    expect((await told({})).split('\n')[0]).toBe(
+      `1 blind reel they answered does not count here: what each place was could not be read when they answered, and can be now. Send this again: ${JSON.stringify(answers)}`,
+    )
+    // From then on it counts, whatever becomes of what was known.
+    await call(answers)
     expect(await told({})).not.toContain('does not count')
-    // What they answered since then counts, whatever becomes of what was known.
-    await call({ of: NAME, yes: [2], no: [1, 3] })
     host = { ...host, records: cutOff }
     expect(await told({})).toContain('to what was spoilt 1 time in 1')
     expect(await told({})).not.toContain('does not count')

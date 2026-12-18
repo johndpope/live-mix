@@ -19,6 +19,7 @@ import {
   labelledIn,
   ofWhat,
   rejectedBy,
+  uncounted,
   type Unit,
 } from './rejected'
 import { type Rejecting, rejecting } from './rejecting'
@@ -33,7 +34,7 @@ import {
   untoldSaid,
 } from './say-rejections'
 import { isKind } from './sound-names'
-import { unreadSaid } from './unread'
+import { unreadSaid, untilReadSaid, whyUnread } from './unread'
 import { type KeptWork, type Works } from './works'
 
 /** What a rejection can be of: a sound alone, a preset of an instrument, or all that goes together. */
@@ -273,7 +274,7 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   const wrong = read.length > 0 ? read : await wrongWithLiked(said, isFresh, outcome, known)
   if (wrong.length > 0) {
     // What cannot be read can be the very one that they want back.
-    const lost = allow.length > 0 ? unreadSaid('rejections', missed) : []
+    const lost = allow.length > 0 ? unreadSaid('rejections', uncounted(missed, host)) : []
     return { wrong: [...lost, ...new Set(wrong)] }
   }
   if (!records) {
@@ -292,6 +293,15 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
       .filter((each) => units.some((unit) => isSame(each, unit)))
       .map((each) => rejectedSaid(each, { its, ended: endedBy(each) }, outcome)),
   )
+  // What is offered again and was kept against in a way that nobody can read.
+  const lost = lifts.flatMap((each, index) => {
+    const its = isWrong(each) ? [] : 'offered' in each ? each.offered : each.allowed
+    return its.flatMap(({ unit }) => {
+      const at = records.where?.('rejections', ofWhat(unit))
+      const found = missed.find(({ path }) => path === at)
+      return found ? [{ unit, why: whyUnread(found), asked: allow[index] }] : []
+    })
+  })
   const lines = [
     ...(await Promise.all(rejects)),
     ...reasonSaid(said, things, all),
@@ -304,15 +314,14 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
         return allowedSaid({ ...its, over: wider, wasOut: isLeftOut(its, before, was) }, outcome)
       })
     }),
+    ...lost.map(({ unit, why, asked }) =>
+      untilReadSaid(unitSaid(unit), why, `"allow":${JSON.stringify([asked])}`),
+    ),
   ]
   const offered = lifts.flatMap((each) => ('offered' in each ? each.offered : []))
   // What this call writes in its place can be read from then on.
-  const written = new Set(
-    all.flatMap((each) =>
-      before.includes(each) ? [] : [records.where?.('rejections', ofWhat(each))],
-    ),
-  )
-  const unread = missed.filter(({ path }) => !written.has(path))
+  const written = all.filter((each) => !before.includes(each))
+  const unread = uncounted(missed, host, [...written, ...lost.map(({ unit }) => unit)])
   // Where nothing is rejected or lifted nothing is written, so it takes no turn and begins no folder.
   const isChanged = things.length + allowed.length > 0
   return {

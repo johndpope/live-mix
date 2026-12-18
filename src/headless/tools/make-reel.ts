@@ -145,9 +145,13 @@ async function makeOne(
   run.onProgress(READ, 'measuring')
   const known = await whatIsKnown(named, audio, host, run)
   const { report, timeline } = known
-  const again = work && !work.report.close ? [measuredAgain(id, known)] : []
+  // What there is to say of that report, also where it leaves nothing to ask about.
+  const about = [
+    ...(work ? await besideUnread(work, host) : []),
+    ...(work && !work.report.close ? [measuredAgain(id, known)] : []),
+  ]
   const lacks = lacking(wish.only, report)
-  if (lacks !== undefined) return refused([`The report of ${id} ${lacks}`, ...again].join('\n'))
+  if (lacks !== undefined) return refused([`The report of ${id} ${lacks}`, ...about].join('\n'))
   run.onProgress(KNOWN, 'cutting')
 
   const said = await verdictsRead({ records: isMade ? host.records : undefined })
@@ -156,8 +160,7 @@ async function makeOne(
   const choice = choose(report, { seconds, timeline }, wanted)
   const aside = [
     ...said.unread,
-    ...(work ? await besideUnread(work, host) : []),
-    ...again,
+    ...about,
     ...(sound.channels.length > 2
       ? [`It has the first two of its ${sound.channels.length} channels.`]
       : []),
@@ -173,7 +176,7 @@ async function makeOne(
   }
   const { asked: places } = choice
   if (places.length === 0) {
-    return refused([nothingToAsk(id, choice, isMade), ...again].join('\n'))
+    return refused([nothingToAsk(id, choice, isMade), ...about].join('\n'))
   }
   const document: ReelDocument = {
     ...{ title: titleOf(named), of: id, cutFrom },

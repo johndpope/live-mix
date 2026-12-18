@@ -126,9 +126,9 @@ export function diskRecords(home: string): Records {
     async keep(kind, given, record) {
       const name = recordName(given)
       const path = pathOf(kind, name)
-      // What nobody can read is written over. What only a later version can is not.
+      // What nobody can read is written over. What a later version can, or whoever may open it, is not.
       const before = await lookAt(path).catch(() => undefined)
-      if (before === 'newer') throw unreadable(path, before)
+      if (before === 'newer' || before === 'closed') throw unreadable(path, before)
       try {
         await mkdir(dirname(path), { recursive: true })
         await writeWhole(path, JSON.stringify({ version: VERSION, name, record }))

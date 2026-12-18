@@ -238,12 +238,20 @@ export function readLines({ more, named }: Pick<ReadWords, 'more' | 'named'>): s
   ]
 }
 
-/** What there is to say of codes where nobody knows any more whether the report said them. */
-export function unknownLines(all: readonly Label[]): string[] {
+/**
+ * What there is to say of codes where nobody knows whether the report said them:
+ * not any more, or not until what it was told beside can be read again. `unread`
+ * is the line on that, and is told before this one.
+ */
+export function unknownLines(all: readonly Label[], unread: readonly string[] = []): string[] {
   const codes = once(all.flatMap(({ aside, code }) => (aside && code !== undefined ? [code] : [])))
   if (codes.length === 0) return []
-  const does = codes.length === 1 ? 'that does' : 'they do'
-  return [`Whether the report said ${listed(codes)} is not known any more, so ${does} not count.`]
+  const [does, it] = codes.length === 1 ? ['that does', 'it'] : ['they do', 'them']
+  const [since, again] =
+    unread.length > 0 ? ['until that can be read', ` Send ${it} again then.`] : ['any more', '']
+  return [
+    `Whether the report said ${listed(codes)} is not known ${since}, so ${does} not count.${again}`,
+  ]
 }
 
 // --- A reel ------------------------------------------------------------------------------------------
@@ -332,6 +340,21 @@ export const unknownPlaces = (unread?: string): string =>
     'What each place was is not known here any more, so no answer to it counts.',
     ...(unread === undefined ? [] : [unread]),
   ].join(' ')
+
+/**
+ * Why answers to a blind reel do not count that they gave while nobody could
+ * read what its places were, now that somebody can, and the call that has them
+ * count.
+ */
+export function sendAgainSaid(of: string, answers: OnBlindReel['answers']): string {
+  const at = (heard?: boolean): number[] =>
+    [...answers]
+      .flatMap(([number, answer]) => (answer?.heard === heard ? [number] : []))
+      .sort((a, b) => a - b)
+  const lists = Object.entries({ yes: at(true), no: at(false), unsure: at() })
+  const call = { of, ...Object.fromEntries(lists.filter(([, places]) => places.length > 0)) }
+  return `what each place was could not be read when they answered, and can be now. Send this again: ${JSON.stringify(call)}`
+}
 
 /** What there is to send once it was told what the places of a blind reel were. `of` is the piece, where that is here. */
 export const toldLine = (of: string | undefined): string =>
