@@ -96,7 +96,7 @@ describe('a patch that sets something of the preset that it begins from', () => 
 })
 
 describe('the preset that a patch is made of, once that patch was rejected', () => {
-  const NO = 'that snare again, never'
+  const NO = 'never that one again'
   /** What is said of the patch itself, by what it is called. */
   const no = (patch: string): string => `${patch} is not offered again ("${NO}").`
   const others = (device: string): string =>

@@ -344,9 +344,9 @@ describe('what is no sound of their own and is turned down by a label', () => {
     'is told which tool does that, with their word in the call: %s',
     async (sound, isFolder, start, no) => {
       await host.works.keep(workOf('Door', 1, 'sound'), [soundOf(1)])
-      const text = await refusal({ sound, rejected: 'all mud', person: true })
+      const text = await refusal({ sound, rejected: 'too muddy', person: true })
       const whole = isFolder ? ',"whole":"folder"' : ''
-      const call = `keep_verdict {"said":"all mud","reject":["${sound}"]${whole}}`
+      const call = `keep_verdict {"said":"too muddy","reject":["${sound}"]${whole}}`
       expect(text.startsWith(start)).toBe(true)
       expect(text).toContain(`What the person never wants to hear again is kept by ${call}.`)
       expect(await keptIn(host)).toEqual([])
@@ -355,7 +355,7 @@ describe('what is no sound of their own and is turned down by a label', () => {
       )
 
       // What a model says is not the word of the person.
-      expect(callIn(await refusal({ sound, rejected: 'all mud' }))).toMatchObject({ said: '…' })
+      expect(callIn(await refusal({ sound, rejected: 'too muddy' }))).toMatchObject({ said: '…' })
       // It is taken back by the same tool, and where nothing is said of that no word is lost on it.
       const allow = `keep_verdict {"allow":["${sound}"]}`
       expect(await refusal({ sound, rejected: null })).toContain(

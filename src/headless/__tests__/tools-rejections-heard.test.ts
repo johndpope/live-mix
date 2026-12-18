@@ -208,7 +208,7 @@ describe('a name beside a piece', () => {
   })
 
   it('is that of a part, and means what that plays there', async () => {
-    const said = 'never that wide thing again'
+    const said = 'never that one again'
     const text = await say(host, { of, reject: ['wide'], said })
     expect(text).toBe(
       `"wide" plays dusk with the preset "Wide pulse" there, and that is not offered again (${JSON.stringify(said)}). ${OTHERS('dusk')}`,
@@ -218,7 +218,7 @@ describe('a name beside a piece', () => {
     ])
     const { text: found, builtIn } = await searched(host, { text: 'dusk wide pulse pad' })
     expect(builtIn).not.toContain('dusk: Wide pulse')
-    expect(found).toContain('dusk with the preset "Wide pulse" ("never that wide thing again")')
+    expect(found).toContain('dusk with the preset "Wide pulse" ("never that one again")')
 
     expect(await say(host, { of, allow: ['wide'] })).toBe(
       'dusk with the preset "Wide pulse" is offered again.',
@@ -493,7 +493,7 @@ describe('a name beside what is no piece', () => {
 // --- One drum of a kit ------------------------------------------------------------------------------------
 
 describe('one drum of a kit beside what they heard', () => {
-  const said = 'never that crash again'
+  const said = 'never that one again'
   const NONE =
     '"crash" is one drum of a kit, and a kit is rejected whole. Keep their words with what they heard, in "wrong", and leave "crash" out of "steps".'
   const pieceWith = (parts: JsonObject): Promise<KeptWork> => made('Night walk', pieceOf(parts))
@@ -569,7 +569,7 @@ describe('keep_verdict', () => {
     await made('Night walk', NIGHT)
     const text = await answerOf(
       keepVerdict,
-      { of: 'night-walk@1', said: 'never that wide thing again', reject: ['wide'] },
+      { of: 'night-walk@1', said: 'never that one again', reject: ['wide'] },
       host,
     )
     expect(text).toContain('Kept for night-walk@1')

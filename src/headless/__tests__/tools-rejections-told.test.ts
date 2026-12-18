@@ -184,10 +184,10 @@ describe('what is rejected once more', () => {
   const another = (): KeptWork => ({ ...of, name: 'trial-of-keys@2' })
 
   it('says what it takes the place of: what was said before, and what it was heard in', async () => {
-    await once({ of, reject: ['5: sounds like a bad horror film'] })
+    await once({ of, reject: ['5: sounds like a cheap toy'] })
     const again = await once({ said: 'never that one again' })
     expect(again).toContain(
-      `${DULL} ("never that one again"). It was rejected already ("sounds like a bad horror film", of ${TRIAL}), and this takes the place of that.`,
+      `${DULL} ("never that one again"). It was rejected already ("sounds like a cheap toy", of ${TRIAL}), and this takes the place of that.`,
     )
     expect(await keptIn(host)).toMatchObject([{ why: 'never that one again' }])
     expect((await keptIn(host))[0].of).toBeUndefined()
@@ -223,9 +223,9 @@ describe('what is rejected once more', () => {
 
   it('is told so with a folder as well, before how much that leaves out', async () => {
     const drums: Said = { reject: ['Dusty Drums'], whole: 'folder' }
-    await say(host, { ...drums, said: 'all mud' })
+    await say(host, { ...drums, said: 'too muddy' })
     expect(await say(host, drums)).toBe(
-      `Nothing in the folder "${SAMPLES}/Dusty Drums" is offered again ("all mud"). That was said already, and stays. That leaves out 4 sounds now, and what comes into it later too.`,
+      `Nothing in the folder "${SAMPLES}/Dusty Drums" is offered again ("too muddy"). That was said already, and stays. That leaves out 4 sounds now, and what comes into it later too.`,
     )
   })
 
@@ -241,7 +241,7 @@ describe('what is rejected once more', () => {
     await answerOf(labelSound, { sound: madeId(1), rejected: 'thin' }, host)
     expect(await say(host, kick)).not.toContain('already')
     host = hostOf({ library: libraryOf({ [SAMPLES]: kicks('Dusty Drums', ['1', '2'], 1) }) })
-    await say(host, { reject: ['Dusty Drums'], whole: 'folder', said: 'all mud' })
+    await say(host, { reject: ['Dusty Drums'], whole: 'folder', said: 'too muddy' })
     expect(await say(host, kick)).not.toContain('already')
   })
 })
