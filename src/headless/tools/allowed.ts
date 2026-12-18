@@ -3,7 +3,7 @@
 // allowed is an exception to it until one of the two is rejected again.
 
 import { listed } from '../names'
-import { quoted } from '../say'
+import { idAndName, quoted } from '../say'
 import { type ToolLibrary } from './library'
 import { composed, JUST_SO, likenessTo } from './likeness'
 import { digestHere, isOfOne } from './made-here'
@@ -245,7 +245,7 @@ export async function lifting(
   if (lying.length > 0) return { offered: lying.map((unit) => ({ unit })) }
   return isNumber(name) || name === ''
     ? things
-    : (otherwiseNumbered(name, known.of) ?? neverRejected(name, rejections, known))
+    : (otherwiseNumbered(name, known.of) ?? neverRejected(name, rejections, known, isOut))
 }
 
 const asOffered = ({ its, alone }: Thing): Allowed => ({ unit: alone, its })
@@ -256,11 +256,24 @@ function ownOf({ id }: WhatIsOut, library: ToolLibrary | undefined): Meant | und
   return entry && { id, name: entry.name, entry }
 }
 
-function neverRejected(asked: string, rejections: readonly Rejection[], known: Known): Wrong {
+function neverRejected(
+  asked: string,
+  rejections: readonly Rejection[],
+  known: Known,
+  isOut: IsOut,
+): Wrong {
   if (rejections.length === 0) {
     return { wrong: `Nothing is rejected, and ${quoted(asked)} is the name of no sound.` }
   }
-  const near = nearestLying(asked, rejections, known, true).map(handleOf)
+  // What went with a folder, a series or an instrument is allowed by its own name, and nobody was told that.
+  const out = known.entries
+    .filter(isOut)
+    .map((entry) => thingOf({ id: entry.id, name: entry.name, entry }).alone)
+    .filter((unit) => !rejections.some((each) => isSame(each, unit)))
+  const like: readonly WhatIsOut[] = nearestLying(asked, [...rejections, ...out], known)
+  // Where nothing is much like it, what was rejected says more than any one sound that went with that.
+  const units = like.length > 0 ? like : nearestLying(asked, rejections, known, true)
+  const near = units.map((unit) => (isOfLibrary(unit) ? idAndName(unit) : handleOf(unit)))
   return {
     wrong: saidWhole({ wrong: `${quoted(asked)} is the name of nothing that was rejected.`, near }),
   }

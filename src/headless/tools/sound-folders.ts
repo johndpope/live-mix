@@ -14,7 +14,7 @@ import { type ToolHost } from './host'
 import { type LibraryFolder, namedFolders, type ToolLibrary } from './library'
 import { type Within } from './named'
 import { lyingIn, type LyingIn, noPlace, placeNamed } from './packs'
-import { leftOutOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
+import { type LeftOut, leftOutOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
 import { pathOf } from './roots'
 import { entryLine } from './say-entry'
 import {
@@ -29,7 +29,7 @@ import {
   tallied,
 } from './say-folders'
 import { recordingsMark } from './say-inside'
-import { folderMark, leftOutSaid } from './say-rejected'
+import { allowCall, folderMark, isTheirs, leftOutSaid, namesEach } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
 
 interface Asked {
@@ -46,6 +46,8 @@ const INSTRUMENTS = 12
 /** A longer answer than this names fewer of each group. */
 const LETTERS = 6000
 const NAMES = [12, 6, 3, 1, 0]
+/** What is named of what was left out has so much at the least, however much is told before it. */
+const LETTERS_OUT = 1500
 
 /** Lines under a heading, or nothing where there are none. */
 const headed = (heading: string, lines: readonly string[]): string[] =>
@@ -222,6 +224,44 @@ function hasSaid(
   return said
 }
 
+/**
+ * What was left out of a place, by the names that it is allowed again by. No
+ * search tells them, and whoever wants one of these back asks for the place.
+ * Nothing where all of them are named already.
+ */
+function outNamed(
+  entries: readonly LibraryEntry[],
+  out: LeftOut,
+  rejected: Rejected,
+  room: number,
+): string[] {
+  if (namesEach(entries, out)) return []
+  const { loops, beds, hits } = groupsOf(soundsOf(entries))
+  const sounds = [...loops, ...beds, ...hits]
+  const instruments = entries
+    .filter(isInstrument)
+    .map(({ name }) => name)
+    .sort(inOrder)
+  // What a model turned down is taken back in another way, which is told before this. And what is
+  // offered from another folder is not offered from this one for its name.
+  const theirs = new Set(
+    entries.filter((entry) => rejected.all(entry).some(isTheirs)).map(({ name }) => name),
+  )
+  const one = [...sounds.flatMap(([, names]) => names), ...instruments].find((name) =>
+    theirs.has(name),
+  )
+  const back = one === undefined ? ':' : `. ${allowCall([one])} offers one of them alone:`
+  let said: string[] = []
+  for (const most of NAMES) {
+    said = headed(`Rejected, by name${back}`, [
+      ...groupLines(sounds, most, 'of other kinds'),
+      ...(instruments.length > 0 ? [groupLine(['instrument', instruments], most)] : []),
+    ])
+    if (said.join('').length <= room) break
+  }
+  return said
+}
+
 /** Whether something may be offered from where it lies. A sound that is in two folders can be rejected in one of them. */
 const isLeft = ({ entry, place }: LyingIn, rejected: Rejected): boolean =>
   !rejected.by(entry) && rejected.left({ ...entry, places: [place] }).places.length > 0
@@ -253,10 +293,8 @@ async function onePlace(
   const left = entriesOf(leftLying)
   // A folder can have tens of thousands: each of them looked for in the whole list takes seconds.
   const isTold = new Set(left)
-  const out = leftOutOf(
-    entries.filter((entry) => !isTold.has(entry)),
-    { ...rejected, all: (its) => rejected.anywhere(its) },
-  )
+  const others = entries.filter((entry) => !isTold.has(entry))
+  const out = leftOutOf(others, { ...rejected, all: (its) => rejected.anywhere(its) })
   const isFew = left.length <= FEW
   const groups = groupsOf(soundsOf(left))
   const lineOf = (entry: LibraryEntry): string =>
@@ -273,6 +311,7 @@ async function onePlace(
       [heading, ...state].join(' '),
       ...(left.length === 0 ? [] : [told]),
       ...leftOutSaid(out),
+      ...outNamed(others, out, rejected, Math.max(LETTERS_OUT, LETTERS - told.length)),
       ...left.slice(0, 1).map(usage),
     ].join('\n\n'),
     data: dataOf(entries, places),

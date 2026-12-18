@@ -499,9 +499,9 @@ word that was, and what takes it back:
 With `"person": true` it is the word of the person. Their reason stands there without "a model
 said", and `keep_verdict` with `allow` is the call that takes it back.
 
-`sound_folders` and `describe_sounds` go on telling of it, and of a folder with few sounds
-in it the first of them says that it is not to be used and why. A piece that names it plays
-it, and its answer says the same. `keep_verdict`
+`describe_sounds` goes on telling of it, and says that it is not to be used and why. For
+one folder `sound_folders` tells it apart from what is offered there. A piece that names it
+plays it, and its answer says the same. `keep_verdict`
 turns down more than one sound at a time, such as a folder with all that is in it, and what
 comes with the package too ([left out of every search](./report.md#left-out-of-every-search)).
 Its `allow` takes back what was said here. What it was told is always the word of a
@@ -811,7 +811,7 @@ live-mix describe-sounds sounds='["Upright"]'
 ```text
 lib:tugonfso36zd "Upright", in the library:
 - kind: perhaps bass or piano, by its name
-- made of: 6 recordings, put together by its .sfz file, 2 layers from soft to loud
+- made of: 6 recordings from C3 to C4, put together by its .sfz file, 2 layers from soft to loud
 - notes: C2 to C5
 - a note lasts as long as its recording: 3.6 s. One that stops while it sounds rings on from there, where it is 6 dB softer by then
 - from pp to ff: 28 dB by its recordings and its file. A part plays it so with "range":28

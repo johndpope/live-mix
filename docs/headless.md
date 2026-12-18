@@ -684,9 +684,8 @@ Of a recipe it tells the whole of it, and of a
 [ready chain](./pieces.md#a-chain-by-name) for a mix where it stands and what it
 stands for. Of something that was made, its versions and its document. Of an
 instrument that `make_instrument` made, what that told when it made it. Of a sound of
-the person's own, all that is known of it and who says so, but for a word that it is
-not to be used. `find_sounds` says that one, and so does `sound_folders` of a folder
-with few sounds in it.
+the person's own, all that is known of it and who says so. Of whatever was turned down
+it says that as well, with [what was said against it](./report.md#left-out-of-every-search).
 
 ### The two for a game
 

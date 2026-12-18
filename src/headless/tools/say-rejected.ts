@@ -213,6 +213,10 @@ export function leftOutSaid(out: LeftOut): string[] {
   return [`${amount(count)} ${count === 1 ? 'was' : 'were'} left out, ${becauseRejected(out)}`]
 }
 
+/** Whether that line names each of these itself, and not only what they went with. */
+export const namesEach = (left: readonly LibraryEntry[], out: LeftOut): boolean =>
+  left.length <= NAMED && left.every((entry) => [...out.keys()].some(({ id }) => id === entry.id))
+
 // --- What is played all the same, or passed over ---------------------------------------------------
 
 /** What there is to say of something that was rejected. */

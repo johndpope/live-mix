@@ -213,7 +213,7 @@ describe('a name that is that of the only sound like it but for a sign', () => {
     }
     await say(host, { reject: [OWN] })
     expect(await wrongIn(host, { allow: [asked] })).toEqual([
-      `"${asked}" is the name of nothing that was rejected. Nearest: ${OWN}.`,
+      `"${asked}" is the name of nothing that was rejected. Nearest: ${OWN} ("${name}").`,
     ])
     expect(await idsIn(host)).toEqual([OWN])
     // A piece plays what it played before, which is told of.
@@ -245,7 +245,7 @@ describe('a name that is that of the only sound like it but for a sign', () => {
       ])
       await say(host, { reject: [OWN] })
       expect(await wrongIn(host, { allow: [asked] })).toEqual([
-        `"${asked}" is the name of nothing that was rejected. Nearest: ${OWN}.`,
+        `"${asked}" is the name of nothing that was rejected. Nearest: ${OWN} ("${name}").`,
       ])
       expect(await idsIn(host)).toEqual([OWN])
     },
@@ -1194,6 +1194,34 @@ describe('a name that is only like what several are called', () => {
   })
 })
 
+describe('a name that is much like that of something that is out with others', () => {
+  const NOTE_NAMES = ['C2', 'E2', 'G#2', 'C3', 'E3', 'G#3']
+  const files = [
+    ...pianoNotes('Attic', 'Old Piano', 100, NOTE_NAMES),
+    ...kicks('Drums', ['1', '2', '3', '4'], 1),
+  ]
+  const said = (number: number, name: string): string => `${madeId(number)} ("${name}")`
+
+  it.each<readonly [what: string, said: Said, asked: string, near: string]>([
+    ['a folder', { reject: ['Attic'], whole: 'folder' }, 'Old Piano C1', said(100, 'Old Piano C2')],
+    ['a series', { reject: ['Kick 1'], whole: 'series' }, 'Kick 5', said(1, 'Kick 1')],
+    ['an instrument', { reject: ['Old Piano'] }, 'Old Piano C1', said(100, 'Old Piano C2')],
+  ])('is told that one: with %s', async (_, no, asked, near) => {
+    const host = hostOf({ library: libraryOf({ [PACKS]: files }) })
+    await say(host, no)
+    const nearest = async (): Promise<readonly string[]> => {
+      const [wrong] = await wrongIn(host, { allow: [asked] })
+      const [start, its] = wrong.replace(/\.$/, '').split(' Nearest: ')
+      expect(start).toBe(`"${asked}" is the name of nothing that was rejected.`)
+      return its.split(', ')
+    }
+    expect(await nearest()).toContain(near)
+    // What is offered is not near to it.
+    await say(host, { allow: [/"(.*)"/.exec(near)?.[1] ?? ''] })
+    expect(await nearest()).not.toContain(near)
+  })
+})
+
 describe('a name that is like nothing that was rejected', () => {
   it('is told some of what was all the same, up to three', async () => {
     const files = kicks('Drums', ['1', '2', '3', '4'], 1)
@@ -1205,7 +1233,7 @@ describe('a name that is like nothing that was rejected', () => {
     expect(start).toBe('"Blorptangle" is the name of nothing that was rejected.')
     const told = near.replace(/\.$/, '').split(', ')
     expect(told).toHaveLength(3)
-    expect(all).toEqual(expect.arrayContaining(told))
+    expect(all).toEqual(expect.arrayContaining(told.map((each) => each.split(' ')[0])))
   })
 })
 

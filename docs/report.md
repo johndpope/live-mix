@@ -989,8 +989,9 @@ instrument that plays the sound. The answer says then what that ends and what to
 send to keep it, and no answer goes on telling it as offered. The answer to
 `allow` says what is offered again, and what still keeps some of it out where
 more than one rejection is of it. Where a name in `allow` is that of nothing
-that was rejected, it tells the nearest that are, and `keep_verdict` with
-nothing in it [lists them all](#what-comes-of-it).
+that was rejected, it tells the nearest that are, and those too that went with a
+folder, a series or an instrument. `keep_verdict` with nothing in it
+[lists all that was rejected](#what-comes-of-it).
 
 What they said against a sound in a trial, with its number in `wrong`, is no
 rejection and is not lifted with one. Where it stands, the answer to `allow` says
@@ -1088,6 +1089,16 @@ that preset was rejected, the answer says that what plays begins from it.
 `sound_folders` and `describe_sounds` go on telling all there is. They say of a
 folder and of a sound that it was rejected and why, of a folder how many of its
 sounds were, and of a sound which of its takes, its recordings or its presets.
+No search names what went with a folder, a series or an instrument. Asked for one
+folder with `in`, `sound_folders` does, so that one of these can be had back by
+its name:
+
+```
+Rejected, by name. keep_verdict {"allow":["Piano C2"]} offers one of them alone:
+- piano (6): "Piano C2", "Piano C3", "Piano E2", "Piano E3", "Piano G#2" and "Piano G#3"
+- instrument (1): "Piano"
+```
+
 `fetch_sounds` says it of a sound that it has just brought, which is out with the
 folder that it was put into. With nothing rejected every search answers as it did
 before.

@@ -409,7 +409,7 @@ describe('an instrument', () => {
     expect(await ofInstrument(PIANO)).toEqual([
       'lib:pianopianopi "Old upright", in the library:',
       'kind: piano, by its name',
-      'made of: 3 recordings, put together by its .sfz file, 2 layers from soft to loud, 2 takes in turn',
+      'made of: 3 recordings from C3 to C4, put together by its .sfz file, 2 layers from soft to loud, 2 takes in turn',
       'notes: E2 to C5',
       'a note lasts as long as its recording: 3 s to 5 s. One that stops while it sounds rings on from there',
       'dies away over 0.4 s once let go',
@@ -438,6 +438,21 @@ describe('an instrument', () => {
     )
   })
 
+  it('says from which note to which it was recorded, where it plays others too', async () => {
+    const madeOf = async (keys: readonly number[], lowNote: number, highNote: number) => {
+      const zones = keys.map((key, i) => ({
+        ...{ sound: madeId(1 + (i % 3)), rootNote: key, lowNote: key, highNote: key },
+      }))
+      return (await ofInstrument({ ...PIANO, zones, lowNote, highNote })).at(2)
+    }
+    const made = ', put together by its .sfz file'
+    // Also where they do not come in order, and where only one end of it goes further.
+    expect(await madeOf([60, 48, 64], 48, 72)).toBe(`made of: 3 recordings from C3 to E4${made}`)
+    expect(await madeOf([60, 48, 64], 40, 64)).toBe(`made of: 3 recordings from C3 to E4${made}`)
+    expect(await madeOf([60], 40, 72)).toBe(`made of: 1 recording at C4${made}`)
+    expect(await madeOf([60, 48, 64], 48, 64)).toBe(`made of: 3 recordings${made}`)
+  })
+
   it('has as many layers as the key that has the most of them, however many takes there are', async () => {
     const layered = (keys: readonly [number, number], softest: readonly number[]) =>
       softest.map((lowVelocity) => ({
@@ -445,7 +460,7 @@ describe('an instrument', () => {
       }))
     const zones = [...layered([40, 54], [0, 64]), ...layered([55, 72], [0, 0, 40, 40, 90])]
     expect((await ofInstrument({ ...PIANO, zones })).at(2)).toBe(
-      'made of: 1 recording, put together by its .sfz file, 3 layers from soft to loud',
+      'made of: 1 recording from E2 to G3, put together by its .sfz file, 3 layers from soft to loud',
     )
   })
 
@@ -534,7 +549,9 @@ describe('an instrument', () => {
     const library = libraryOf({ [FOLDER]: notes })
     const { hits } = await library.search({ type: 'instrument' })
     const lines = (await entryTold(library, hits[0].entry)).split('\n- ')
-    expect(lines).toContain('made of: 4 recordings, put together by the notes in their names')
+    expect(lines).toContain(
+      'made of: 4 recordings from C3 to C4, put together by the notes in their names',
+    )
     expect(lines).toContain(
       'a note lasts as long as its recording: 5 s. One that stops while it sounds rings on from there',
     )
@@ -552,6 +569,7 @@ describe('an instrument', () => {
     ])
     const lines = await ofInstrument(instrument, drums)
     expect(lines).toContain('drums: crash, kick, snare')
+    expect(lines).toContain('made of: 3 recordings, put together by its .sfz file')
     expect(lines.filter((each) => each.startsWith('notes: '))).toEqual([])
     expect(lines.join()).toContain(
       ', and in a section {"steps":{"kick":"x... x...","snare":".... x..."}}. Its "params"',
