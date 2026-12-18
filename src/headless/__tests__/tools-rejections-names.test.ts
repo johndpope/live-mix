@@ -755,6 +755,16 @@ describe('the path of a folder', () => {
     expect(await keptIn(host)).toMatchObject([{ what: 'sound', id: madeId(8) }])
   })
 
+  it.each<Pick<Said, 'whole'>>([{}, { whole: 'folder' }])(
+    'means that one where a sound beside it has the same path, and not the one around both: %o',
+    async (said) => {
+      const both = [...kicks('Choir', ['Ah'], 5), listed('Choir.wav', { number: 8 })]
+      const host = hostOf({ library: libraryOf({ [PACKS]: both }) })
+      await say(host, { ...said, reject: [`${PACKS}/Choir`] })
+      expect(await keptIn(host)).toMatchObject([{ what: 'folder', within: PACKS, id: 'Choir' }])
+    },
+  )
+
   it('means the folder and not the series that is written like it', async () => {
     const files = ['C1', 'C2', 'C#/One', 'C#/Two'].map((name, index) =>
       listed(`${name}.wav`, { number: index + 1 }),
