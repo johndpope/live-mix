@@ -254,13 +254,14 @@ altogether it has the call that asks about it all the same: what `only` names is
 about without the times that they said no to, and where that is each of them, at all of
 them again. A blind file leaves the same out, and its answer says nothing of that.
 
-Nothing is made of a sound that is over in ten seconds, or of one with nothing to
-ask about: the answer says to let the person hear it whole. What they say is kept of
-what was made here, and of no file and no sound of the library. A report from before
-there were times is measured again for it, and the one that is kept stays as it
-was. A piece is made once more for that. Where it does not come out as it was, or
-cannot be made any more, the file is measured as it lies there: that says nothing of
-the parts, and the answer tells why.
+Nothing is made of a sound that is over in ten seconds, or of one with nothing to ask
+about: the answer says to let the person hear it whole. What they say of the whole is
+kept where it was made here. Of a file, or of a sound of the library, what is kept is
+what they [answer by number](#answers-by-number). A report from before there were times
+is measured again for it, and the one that is kept stays as it was. A piece is made once
+more for that. Where it does not come out as it was, or cannot be made any more, the
+file is measured as it lies there: that says nothing of the parts, and the answer tells
+why.
 
 ### What is asked
 
