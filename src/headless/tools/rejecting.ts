@@ -50,8 +50,9 @@ export async function rejecting(
     (isWrong(things) && whole === 'series'
       ? theOne(asked, seriesCalled(asked, known))
       : undefined) ??
+    // A path that is more surely that of a sound means the folder which that lies in, and none only written like it.
     (whole === 'folder' && (isPath(asked) || !isSound(asked, things))
-      ? theOne(asked, foldersCalled(asked, known))
+      ? theOne(asked, isPath(asked) ? folders : foldersCalled(asked, known))
       : undefined) ??
     // The path of a folder means that, where nothing that is called so has what "whole" says.
     (isWrong(its) ? theOne(asked, folders) : undefined) ??

@@ -736,12 +736,15 @@ seen again. Case makes no difference, nor the space, `_` or `-` between two
 words. Any other sign does, the minus before a number too, in a name and in each
 folder of a path: `808 C#` is not `808 C`, and `Bass C-1` is not `Bass C1`. What
 is written just as it was sent is meant before all else. All of this goes for a
-library. What comes with the package or was made here is known by the letters and
-digits of its name alone: `Owl!` is `owl`, unless the library has a sound that is
-as like it. After a number can stand what was said of that one alone:
-`"3: sounds like a toy"`. The reason of all the others is `said`. A number that
-is written in another way, such as `"3) like a toy"`, is not taken, and the
-answer shows how it is.
+library. What comes with the package is known by the letters and digits of its
+name alone, so `Owl!` is `owl` and `FeltPiano` is `felt-piano`. What was made here
+is known by the words of its title, whatever signs stand in or between them:
+`Bell C#` is `bell-c`, and `BellC` is not. With such a sign it is a sound of the
+library that is called just so, where there is one. Where one is only as like it,
+nothing is rejected and the answer tells both. After a number can stand what was
+said of that one alone: `"3: sounds like a toy"`. The reason of all the others is
+`said`. A number that is written in another way, such as `"3) like a toy"`, is not
+taken, and the answer shows how it is.
 
 | What is sent                                                 | What is rejected                                                                                                              |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |

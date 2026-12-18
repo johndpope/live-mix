@@ -113,9 +113,19 @@ function apartWhereNear(a: string, b: string): number | undefined {
   return near ? apart(wrong) : undefined
 }
 
-/** How far apart two names are, from 0 for the same to 1 where the one cannot have been meant as the other. */
-export const apartFrom = (asked: string, name: string): number =>
-  apartWhereNear(comparedName(asked), comparedName(name)) ?? 1
+/** How much of the longer of two names is written otherwise, from 0 for the same to 1 for all of it. Both are as they are compared. */
+const shareApart = (a: string, b: string): number =>
+  editDistance(a, b) / Math.max(a.length, b.length, 1)
+
+/**
+ * How far apart two names are, from 0 for the same to 1. Those that are not near
+ * are told apart by it as well: "Volume 5" is not near to any of "Vol. 1" to
+ * "Vol. 6", and nearest to "Vol. 5".
+ */
+export function apartFrom(asked: string, name: string): number {
+  const [plain, spelled] = [comparedName(asked), comparedName(name)]
+  return apartWhereNear(plain, spelled) ?? shareApart(plain, spelled)
+}
 
 /**
  * Of `names`, the ones spelled most like `asked`, the nearest first. Names
@@ -138,10 +148,7 @@ export function nearestNames(
   const ranked =
     near.length > 0 || !always
       ? near
-      : others.map(({ name, spelled }) => {
-          const longest = Math.max(plain.length, spelled.length, 1)
-          return { name, apart: editDistance(plain, spelled) / longest }
-        })
+      : others.map(({ name, spelled }) => ({ name, apart: shareApart(plain, spelled) }))
   // Of two that are as far apart the one that was given first comes first.
   return ranked
     .sort((a, b) => a.apart - b.apart)
