@@ -139,7 +139,10 @@ const saidOf = (
   { problems, remarks, close }: Claims,
   timeline?: Timeline,
 ): Pick<Report, 'problems' | 'remarks' | 'close'> => ({
-  problems: problems.map((each) => withTimes(each, timeline)),
+  // One of no part is of the sections that it names, or of all of the piece.
+  problems: problems.map((each) =>
+    each.its.parts ? withSections(each, timeline) : withTimes(each, timeline),
+  ),
   remarks: remarks.map((each) => withSections(each, timeline)),
   close: close.map((each) => withTimes(each, timeline)),
 })

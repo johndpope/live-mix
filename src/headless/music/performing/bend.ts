@@ -21,7 +21,7 @@
 import { type Arc, arcsOf, liftAt } from '../arcs'
 import { type BeatNote } from '../types'
 import { handed } from './hands'
-import { type PieceAt, type PlayerAt, type SectionAt, type StruckAt } from './types'
+import { beatsOf, type PieceAt, type PlayerAt, type SectionAt, type StruckAt } from './types'
 import { carrierOf, carrying, strokesOf } from './voices'
 
 /** A point of the clock: from this beat of the piece on, the tempo is this much of what is written. */
@@ -233,8 +233,8 @@ function lineOf(
   return strokesOf(notes, carrierOf(players[0].player)).flatMap((stroke) => {
     const note = carrying(stroke)
     if (!note) return []
-    const lasts = note.beats ?? beatAt(note.atSec + note.durSec) - beatAt(note.atSec)
     const { bend, gain: velocity } = note
+    const lasts = beatsOf(note, beatAt)
     return [{ beat: note.beat - start, beats: lasts, note: note.note, velocity, bend }]
   })
 }

@@ -7,7 +7,14 @@
 import { applyFeel, type BeatNote, endOf, follow, momentOf, strokeOf } from '../music'
 import { performNotes, type PieceAt, type PlayerAt, type StruckAt } from '../music/performing'
 import { footOf } from './foot'
-import { type InstrumentSound, type Line, type Piece, type PiecePart, type Section } from './format'
+import {
+  type InstrumentSound,
+  type Line,
+  loopIn,
+  type Piece,
+  type PiecePart,
+  type Section,
+} from './format'
 import { controlsOf } from './pedal'
 import { type PlayedNote } from './perform'
 import { SHORTEST_SEC } from './slurs'
@@ -172,8 +179,8 @@ export function pieceAt(piece: Piece, timeline: Timeline): PieceAt {
 
 /** Whether a loop plays in a section, whole or in pieces. It is fitted to one tempo, and would come apart from any other. */
 export const isSteady = ({ parts }: Piece, section: Section): boolean =>
-  parts.some(({ name, sound: { plays } }) => {
-    if (plays.kind !== 'recording' || !plays.loop || plays.loop === 'bed') return false
+  parts.some(({ name, sound }) => {
+    if (!loopIn(sound)) return false
     const lines = section.lines.get(name) ?? []
     return lines.some(({ kind }) => kind === 'hold' || kind === 'cut')
   })

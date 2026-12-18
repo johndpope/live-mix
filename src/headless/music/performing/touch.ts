@@ -19,7 +19,7 @@ import { type Arc, arcsOf, liftAt } from '../arcs'
 import { VELOCITY } from '../types'
 import { type InLine, lasting, meanNear } from './around'
 import { type Counted, countedFrom } from './onward'
-import { type Performing, type SectionAt, type StruckAt } from './types'
+import { beatsOf, type Performing, type SectionAt, type StruckAt } from './types'
 import { type Carrier, carrying, type Stroke } from './voices'
 
 /** Units to a full strike. */
@@ -197,7 +197,7 @@ function lineOf({ section, strokes }: InSection, beatAt: Played['beatAt']): OfLi
   const notes = strokes.flatMap((stroke) => {
     const note = carrying(stroke)
     if (!note) return []
-    const beats = note.beats ?? beatAt(note.atSec + note.durSec) - beatAt(note.atSec)
+    const beats = beatsOf(note, beatAt)
     return [{ beat: note.beat - section.beat, beats, note: note.note, said: saidOf(note) }]
   })
   return lasting(notes, section.beatsPerBar)

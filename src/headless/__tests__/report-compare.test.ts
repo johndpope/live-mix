@@ -12,6 +12,7 @@ import {
   type ProblemCode,
   PROBLEMS,
   type Remark,
+  type RemarkCode,
   REMARKS,
   type Report,
   reportSound,
@@ -51,6 +52,24 @@ const THREE: JsonObject = {
   },
   form: 'A B A',
 }
+/** All that a report can say. */
+const CODES = Object.keys({ ...PROBLEMS, ...REMARKS }) as readonly (ProblemCode | RemarkCode)[]
+const isProblem = (code: ProblemCode | RemarkCode): code is ProblemCode =>
+  Object.hasOwn(PROBLEMS, code)
+/** The same report in this format, which says nothing, or one thing. The first ones had nothing of what came near. */
+function inFormat(report: Report, format: number, code?: ProblemCode | RemarkCode): Report {
+  const { close, ...first } = report
+  const its = { said: 'It is so.', parts: ['low'] }
+  return {
+    ...{ ...first, ...(format > 0 && { close, format }) },
+    problems: code && isProblem(code) ? [{ code, ...its }] : [],
+    remarks: code && !isProblem(code) ? [{ code, ...its }] : [],
+  }
+}
+/** What is told of a thing that only the later of two reports says. */
+const isNew = (code: ProblemCode | RemarkCode): readonly string[] => [
+  `${isProblem(code) ? 'new' : 'worth a look now'}: ${code} "low"`,
+]
 /** What is said to be different after a change to it. */
 const since = async (change: JsonObject): Promise<string[]> => {
   const before = await reporter.of(THREE)
@@ -469,8 +488,7 @@ describe('two versions of a piece', () => {
     } as const
     const hands = ['struck_at_once', 'one_touch', 'no_figure', 'bare'] as const
     const atOnce = ['ringing_stroke', 'held_noise', 'off_the_beat'] as const
-    const later = [...hands, ...atOnce, 'muddy_pedal', 'lopsided'] as const
-    const since = ['sudden_end', 'too_peaky', ...later] as const
+    const since = ['sudden_end', 'too_peaky', ...hands, ...atOnce, 'clean'] as const
     const [end, ...others] = since.map((code) => ({ code, said: `It is ${code}.` }))
     const its = (...remarks: readonly Remark[]): Report => ({ ...report, remarks })
     expect(compareReports(before, its(slip, end, ...others))).toEqual([
@@ -504,17 +522,7 @@ describe('two versions of a piece', () => {
       expect(compareReports(withIt(older, code), withIt(report, code)), code).toEqual([])
       expect(compareReports(withIt(older, code), report), code).toEqual([`answered: ${its}`])
       expect(compareReports(report, withIt(report, code)), code).toEqual([`new: ${its}`])
-      // And what is found in more cases later goes by the format that a report was made in.
-      const from = SAID_FROM[code] ?? 0
-      expect(compareReports({ ...report, format: from - 1 }, withIt(report, code)), code).toEqual(
-        [],
-      )
-      expect(compareReports({ ...report, format: from }, withIt(report, code)), code).toEqual([
-        `new: ${its}`,
-      ])
     }
-    // Of two parts that go along with each other the second was told of in no bar of its own.
-    expect(compareReports({ ...report, format: 1 }, withIt(report, 'hidden_part'))).toEqual([])
     expect(compareReports(older, withIt(report, 'far_part'))).toEqual(['new: far_part "low"'])
   })
 
@@ -532,12 +540,43 @@ describe('two versions of a piece', () => {
     ])
   })
 
+  // The numbers are written out: read from the table that the comparing goes by they would hold for any.
+  it.each<[format: number, codes: readonly (ProblemCode | RemarkCode)[]]>([
+    [1, ['silent', 'silent_part', 'too_peaky', 'sudden_end', 'dry', 'clean']],
+    [2, ['hidden_part', 'crowded_low_end', 'rubbing_notes', 'low_thirds']],
+    [2, ['struck_at_once', 'one_touch', 'no_figure', 'bare']],
+    [2, ['ringing_stroke', 'held_noise', 'off_the_beat']],
+    [3, ['as_made']],
+  ])(
+    'call new beside a report of format %d, and of none before, that it is %j',
+    async (from, codes) => {
+      const { report } = await reporter.of(THREE)
+      for (const code of codes) {
+        const its = inFormat(report, REPORT_FORMAT, code)
+        expect(compareReports(inFormat(report, from - 1), its), code).toEqual([])
+        expect(compareReports(inFormat(report, from), its), code).toEqual(isNew(code))
+      }
+    },
+  )
+
+  it('call new what only the later of two of one format says, however old both are', async () => {
+    const { report } = await reporter.of(THREE)
+    for (const format of [0, 1, REPORT_FORMAT]) {
+      for (const code of CODES) {
+        const told = compareReports(inFormat(report, format), inFormat(report, format, code))
+        expect(told, `${code} in format ${format}`).toEqual(isNew(code))
+      }
+    }
+  })
+
   it('go by a format for each code but for those that every report could say as it is said now', () => {
     const always = [
-      ...['far_part', 'crowded_low_end', 'empty_section', 'loudness_missed', 'clipped'],
-      ...['cut_ending', 'wrong_notes', 'limited', 'dark', 'dry'],
-      ...['clean', 'narrow', 'one_loudness', 'all_play', 'same_again', 'one_bar'],
+      ...['far_part', 'empty_section', 'loudness_missed', 'clipped', 'cut_ending'],
+      ...['wrong_notes', 'limited', 'lopsided', 'dark', 'narrow'],
+      ...['one_loudness', 'all_play', 'same_again', 'one_bar'],
       ...['silence_before', 'silence_inside', 'over_full_scale'],
+      // There was no pedal in a piece before a report could say what one does.
+      'muddy_pedal',
       // What a game did: there was no report on a rehearsal without them.
       ...['missing', 'never_heard', 'covered_line', 'cut_music'],
     ]

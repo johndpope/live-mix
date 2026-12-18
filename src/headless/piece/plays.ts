@@ -27,7 +27,7 @@ import { listed, nearestNames, plainName } from '../names'
 import { quoted, quotedName, shown } from '../say'
 import { cutInstead } from './cut-plan'
 import { drumNamed, kitsWith } from './drums'
-import { type Line, type PartSound } from './format'
+import { type Line, loopIn } from './format'
 import { meansPedal } from './pedal'
 import {
   keepsTempo,
@@ -582,10 +582,6 @@ class PlayReader {
     return this.reader.number(map.hold, inside(path, 'hold'), rule)
   }
 }
-
-/** What is known of the loop a part plays, where it is one with a beat. */
-const loopIn = ({ plays }: PartSound): LoopFacts | undefined =>
-  plays.kind === 'recording' && plays.loop !== 'bed' ? plays.loop : undefined
 
 /** Notes that last a share of the time they were given. */
 const lasting = (notes: readonly BeatNote[], share = 1): readonly BeatNote[] =>

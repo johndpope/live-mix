@@ -3,7 +3,7 @@
 // of that as there is room for.
 
 import { listed } from '../names'
-import { quoted } from '../say'
+import { lengthQuoted, quoted } from '../say'
 import {
   BANDS,
   BESIDE,
@@ -149,10 +149,9 @@ export function profileTold(report: Report, before: SaidBefore = {}): readonly B
 
 /** A name, or its beginning where it takes more room than there is once it is written: some signs are written as two. */
 function shortName(title: string): string {
-  const room = (text: string): number => JSON.stringify(text).length - 2
-  if (room(title) <= SHORT_NAME) return title
+  if (lengthQuoted(title) <= SHORT_NAME) return title
   const letters = [...title]
-  while (room(letters.join('')) > SHORT_NAME - 3) letters.pop()
+  while (lengthQuoted(letters.join('')) > SHORT_NAME - 3) letters.pop()
   return `${letters.join('')}...`
 }
 

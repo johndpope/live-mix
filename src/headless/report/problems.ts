@@ -7,9 +7,18 @@ import { type Duck, MIX, type Way } from '../piece/format'
 import { leadersOf } from '../piece/lanes'
 import { dbOf, gainOf, HOP_SEC, loudnessOf } from '../piece/series'
 import { type PlacedSection } from '../piece/timeline'
+import { isDrawn } from '../piece/waves'
 import { amount, counted, quoted } from '../say'
 import { likeOf, movesUnfit } from './document'
-import { barsAtWork, type HeardBar, type HeardPiece, heldDown, mapIn, meanOf } from './heard'
+import {
+  barsAtWork,
+  type HeardBar,
+  type HeardPiece,
+  type HeardPlace,
+  heldDown,
+  mapIn,
+  meanOf,
+} from './heard'
 import { hiddenParts } from './hidden'
 import { crowdedLowEnd } from './low-end'
 import { type Rows } from './masking'
@@ -428,26 +437,69 @@ function takersIn(
 }
 
 /**
- * Where a section is left out that is silent there, and with those each place
- * right behind one of them. That one would be played in its stead, after the
- * same and under the same moves of the whole piece, and so be as silent: what is
- * heard in it now rang on from the one that goes, or is heard for where it lies.
+ * Where a section has to be left out so that it is silent at none of the times
+ * that are left. Of times right behind each other each is played like the others,
+ * but for what rings on into it and what leads out of it into the next. So those
+ * before the first silent one stay as they are, and one more can stay behind
+ * them, which then begins as the silent one does and ends as the last. Where that
+ * would be silent as well it goes too, and so on with the one before it.
  */
 function silentThen(
-  { rendered: { prepared } }: HeardPiece,
+  heard: HeardPiece,
   name: string,
   holes: readonly Hole[],
 ): ReadonlySet<PlacedSection> {
-  const { places, loop } = prepared.timeline
+  const { places, rendered } = heard
+  const { piece, timeline } = rendered.prepared
   const silent = new Set(holes.map(({ place }) => place))
-  // In a piece that goes round the first is right behind the last. It stays where it lies, whatever moves there.
-  const goesRound = loop && prepared.piece.moves.length === 0
-  let before: PlacedSection | undefined
-  for (const place of goesRound ? [...places, ...places] : places) {
-    if (before && silent.has(before) && place.section.name === name) silent.add(place)
-    before = place
+  // In a piece that goes round the first is right behind the last. It stays where it lies, so it is not
+  // like that one where something moves over the whole piece or is drawn anew each time.
+  const isDrawnAnew = holes[0].place.section.moves.some(({ lfo }) => lfo && isDrawn(lfo.wave))
+  const goesRound = timeline.loop && piece.moves.length === 0 && !isDrawnAnew
+  const other = places.findIndex(({ place }) => place.section.name !== name)
+  const start = goesRound && other > 0 ? other : 0
+  const runs: HeardPlace[][] = [[]]
+  for (const its of [...places.slice(start), ...places.slice(0, start)]) {
+    if (its.place.section.name === name) runs[runs.length - 1].push(its)
+    else runs.push([])
   }
-  return silent
+  const gone = runs.flatMap((run) => {
+    const first = run.findIndex(({ place }) => silent.has(place))
+    if (first < 0) return []
+    const last = run.length - 1
+    let stay = Math.min(first + 1, last)
+    while (stay > 0 && isSilentThen(heard, run[stay - 1], run[last])) stay -= 1
+    return stay > 0 ? run.slice(stay - 1, last) : run
+  })
+  return new Set(gone.map(({ place }) => place))
+}
+
+/**
+ * Whether a section would be silent that begins as it does at one of its places
+ * and ends as at another. It goes by the beats of both, since a hand takes
+ * longer for the last of them.
+ */
+function isSilentThen(heard: HeardPiece, one: HeardPlace, other: HeardPlace): boolean {
+  const { timeline } = heard.rendered.prepared
+  const { places, loop } = timeline
+  const { index, section, beat, beats, startSec, endSec } = other.place
+  const next = places[index + 1] ?? (loop ? places[0] : undefined)
+  // What leads into the next one is played over its end, and a hand strikes it a hair before its beat.
+  const pickup = Math.max(section.pickup, next?.section.pickup ?? 0)
+  const lead = Math.floor(timeline.secondsAt(beat + beats - pickup) / HOP_SEC) - 1
+  const [from, to] = [Math.round(startSec / HOP_SEC), Math.round(endSec / HOP_SEC)]
+  const ends = silenceIn(heard, { from, to })
+  // Until it is silent for the first time, all that is heard may be what rings on into it.
+  const quiet = ends.indexOf(true)
+  const until = quiet < 0 ? to - from : Math.max(quiet, lead - from)
+  const silence = ends.map((isSilent, row) => {
+    if (row >= until) return isSilent
+    const at = timeline.beatAt((from + row + 0.5) * HOP_SEC) - beat
+    return isSilentAt(heard, Math.floor(timeline.secondsAt(one.place.beat + at) / HOP_SEC))
+  })
+  // It goes on for as long as the file does there, or until a sound of its own that comes later.
+  const end = Math.max(other.to - from, silence.lastIndexOf(false) + 1)
+  return holeIn(silence.slice(0, end)) !== undefined
 }
 
 /** What answers it otherwise: the piece without it at the times when it is silent, or something to play. */
@@ -464,7 +516,7 @@ function leftOut(
   const isHeard = left.some(({ section }) => section.name === name)
   const there =
     silent.size > holes.length
-      ? 'Leave it out there and right after that, where it would be as silent then'
+      ? 'Leave it out there and right beside that, where it would be as silent then'
       : 'Leave it out there'
   const [out, or] = isHeard
     ? [there, 'or let something be heard in it']
@@ -484,26 +536,42 @@ function leftOut(
 }
 
 /** The longest silence of a section at each of its places, where it is a hole, or this much of one. */
-function holesIn({ places, measures }: HeardPiece, name: string, much: number): Hole[] {
-  return places.flatMap(({ place, from, to }) => {
-    if (place.section.name !== name) return []
-    let run = 0
-    let [longest, end] = [0, 0]
-    for (let row = from; row < to; row += 1) {
-      run = isSilence(measures.power[row]) ? run + 1 : 0
-      if (run > longest) [longest, end] = [run, row + 1]
-    }
-    const seconds = longest * HOP_SEC
-    if (seconds <= HOLE_SEC * much || longest <= (to - from) * HALF * much) return []
+function holesIn(heard: HeardPiece, name: string, much: number): Hole[] {
+  return heard.places.flatMap(({ place, from, to }) => {
+    const hole = place.section.name === name && holeIn(silenceIn(heard, { from, to }), much)
+    if (!hole) return []
+    const [end, seconds] = [from + hole.to, (hole.to - hole.from) * HOP_SEC]
     return [
       {
         startSec: Math.max(place.startSec, end * HOP_SEC - seconds),
         endSec: Math.min(place.endSec, end * HOP_SEC),
         weight: seconds,
-        ...{ place, from: end - longest, to: end },
+        ...{ place, from: from + hole.from, to: end },
       },
     ]
   })
+}
+
+/** Whether it is silent in a tenth of a second, as it is after the end of the file. */
+const isSilentAt = ({ measures }: HeardPiece, row: number): boolean =>
+  isSilence(measures.power[row] ?? 0)
+
+/** The same for each one of a stretch. */
+const silenceIn = (heard: HeardPiece, { from, to }: Rows): boolean[] =>
+  Array.from({ length: to - from }, (_, row) => isSilentAt(heard, from + row))
+
+/** The longest silence of a stretch, where that is a hole, or this much of one. */
+function holeIn(silence: readonly boolean[], much = 1): Rows | undefined {
+  let run = 0
+  let [longest, to] = [0, 0]
+  silence.forEach((isSilent, row) => {
+    run = isSilent ? run + 1 : 0
+    if (run > longest) [longest, to] = [run, row + 1]
+  })
+  if (longest * HOP_SEC <= HOLE_SEC * much || longest <= silence.length * HALF * much) {
+    return undefined
+  }
+  return { from: to - longest, to }
 }
 
 function missedLoudness(heard: HeardPiece): Wrong[] {

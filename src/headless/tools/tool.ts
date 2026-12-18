@@ -11,7 +11,7 @@ import {
 } from '../../agent/jsonSchema'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { editDistance, nearestNames } from '../names'
-import { quoted, shown } from '../say'
+import { messageOf, quoted, shown } from '../say'
 import { type ToolHost } from './host'
 
 /**
@@ -92,8 +92,7 @@ export async function callTool(
     return await tool.run(args, host, { ...run, onKept })
   } catch (error) {
     if (run.signal?.aborted) throw error
-    const message = error instanceof Error ? error.message : String(error)
-    return refused([`${tool.name} failed: ${message}`, ...kept].join('\n'))
+    return refused([`${tool.name} failed: ${messageOf(error)}`, ...kept].join('\n'))
   }
 }
 

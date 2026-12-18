@@ -20,7 +20,12 @@ export const BETWEEN = /\s(?:with the )?preset\s/i
 export const writtenOf = ({ id, preset }: Pick<CatalogueEntry, 'id' | 'preset'>): string =>
   preset === undefined ? id : `${id}: ${preset}`
 
-export function bankNames(): BankNames {
+let all: BankNames | undefined
+
+/** The names of everything that comes with the package. They never change, and are gathered once. */
+export const bankNames = (): BankNames => (all ??= gathered())
+
+function gathered(): BankNames {
   const written = new Map<string, CatalogueEntry[]>()
   const called = new Map<string, CatalogueEntry[]>()
   const spelled = new Map<string, CatalogueEntry[]>()

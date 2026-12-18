@@ -25,6 +25,7 @@ import {
   isWanted,
   mostPlaces,
   nameBeside,
+  namesAt,
   namesOf,
 } from '../listening/reel'
 import { noToIn } from '../listening/said-no'
@@ -35,7 +36,7 @@ import { timelineOf } from '../piece/clock'
 import { type Timeline } from '../piece/timeline'
 import { type Report, reportEverywhere, reportSound, withoutItsEnd } from '../report'
 import { rounded } from '../report/say'
-import { amount } from '../say'
+import { amount, messageOf } from '../say'
 import { soundFinder } from './finder'
 import { saidOfVersions } from './heard'
 import { type ToolHost } from './host'
@@ -312,7 +313,8 @@ function lacking(only: readonly string[] = [], report: Report): string | undefin
     return nameBeside(claim, others) ?? claim.code
   })
   const its = has.length === 0 ? NOTHING : `It has ${listed([...new Set(has)])}.`
-  return `has no ${listed(lacks, 'or')}. ${its}`
+  const isSaid = all.some((claim) => namesAt(claim).some((name) => lacks.includes(name)))
+  return `has no ${isSaid ? 'time of ' : ''}${listed(lacks, 'or')}. ${its}`
 }
 
 const NOTHING = 'It has no problem and no remark.'
@@ -482,9 +484,6 @@ const recordOfReel = (name: string, { of }: ReelDocument, hidden?: Hidden): Reel
   ...hidden,
 })
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
 // --- What is answered ----------------------------------------------------------------------------------
 
 const stillMaking = (named: NamedAudio, { done }: HowFar): ToolAnswer => ({
@@ -514,7 +513,7 @@ export const makeReel: HeadlessTool = {
         type: 'array',
         items: { type: 'string' },
         description:
-          'What of its report to ask about: a code, or one with a part or a section after it. All of it unless given, but for what they said no to before. low_thirds A asks about that again in A.',
+          'What of its report to ask about: a code, or one with a part or a section after it. All of it unless given, but for what they said no to before. low_thirds A asks in A alone, also where they said no.',
       },
       seconds: {
         type: 'number',

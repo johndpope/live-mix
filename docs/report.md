@@ -29,11 +29,12 @@ to a tenth of a second. `bar` is counted from 1 over the whole piece, as the
 table of sections counts, and what is struck on a beat has its `beat` too. A
 sound that is no piece has seconds alone. Where a remark names some parts and not
 all of them are meant at one of its times, that time has those that are, as
-`parts`. A remark has all the sections that it is heard in as `sections`, so also
-those that none of its times is in, but for `same_again`, which is said of a
-section. The words of a report say the worst time of each problem that they tell
-in full, `at 0:20 (bar 11)`, or `worst at` where there are more, and no time of a
-remark.
+`parts`. A remark has every section that it is heard in as `sections`, and so has
+a problem of a part: also those that none of its times is in. `same_again` has
+none, since it is said of a section, and neither has `loudness_missed`, which is
+said of the whole piece. The words of a report say the worst time of each problem
+that they tell in full, `at 0:20 (bar 11)`, or `worst at` where there are more,
+and no time of a remark.
 
 A time is found by what found the problem, from the figures it had already. In a
 piece that is done bar by bar. Bars that follow on each other are told as one
@@ -134,6 +135,9 @@ For the part that is whatever takes the most from it: its level or that of its g
 moves, stepping back for another part, or what moves the mix. For a section in which something
 is played it is a level that goes so far down there over the whole piece, that of a part, a
 group or the mix. Any other section is left out of the form at the times when it is silent.
+Where it is played several times in a row, one right beside those can be heard only for what
+rings on out of the time before it, or for what leads into the time after it. It would be as
+silent without that, and is left out too.
 
 What came near to being a problem is in `close`, with its times: a part that is
 covered for one bar alone, or while it comes in or dies away, and a figure within a
@@ -352,7 +356,9 @@ of its own, and what there was no room for. It has the call that asks about thos
 but for one that is of the same part in the same section as what was asked about.
 `{"of": "harbour-at-six@2", "only": ["hidden_part pad"]}` asks about some of a
 report alone: `only` takes codes, and a code with a part after it, with a section,
-or with both.
+or with both. With a section it asks at the times in there alone. A call for a
+section that the report names and has no time in is turned down, and the answer
+says so.
 
 What the person said no to is not asked about again, in any version of it: a place of a
 reel that they answered with no, and a code in `fine`. A no counts for what they were
@@ -365,15 +371,15 @@ part, in every section and in every band. In another section the same thing is a
 about once there is nothing else left to ask.
 
 It is asked about again where they heard it after all, where it had only come near to
-being a problem and is one by now, where a wrong note is another one, where a band
-stands out that the report did not name then, and where it is over 3 dB further off by
-now than it was then. A silence that lasts twice as long is that, and so is a section
-that is played twice as often. The 3 dB are a choice that nothing was measured for. A
-report has no figure for how far off `low_thirds`, `muddy_pedal`, `one_bar`, `all_play`,
-`one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`, `clean` and
-`sudden_end` are, so a no to one of these holds however much of it there is by now. Of
-`ringing_stroke`, `held_noise` and `off_the_beat` it has one in words alone, and a no to
-those holds in the same way.
+being a problem and is one by now, where the same part has another wrong note in the
+same bar, where a band stands out that the report did not name then, and where it is
+over 3 dB further off by now than it was then. A silence that lasts twice as long is
+that, and so is a section that is played twice as often. The 3 dB are a choice that
+nothing was measured for. A report has no figure for how far off `low_thirds`,
+`muddy_pedal`, `one_bar`, `all_play`, `one_loudness`, `struck_at_once`, `one_touch`,
+`no_figure`, `bare`, `dry`, `clean` and `sudden_end` are, so a no to one of these holds
+however much of it there is by now. Of `ringing_stroke`, `held_noise` and `off_the_beat`
+it has one in words alone, and a no to those holds in the same way.
 
 The versions of a piece are those with its title, so "Etude 1" and "Etude 2" are two
 pieces. What a person says is kept for them, and what is made is kept in a folder, so a
@@ -1137,14 +1143,20 @@ same way where. Where the report says it only of somebody who is named later, as
 they mean, with a call for each. An entry with several parts in several sections,
 `hidden_part: the claps in the chorus and the bass in the verse`, is turned down too,
 and the answer asks for one for each. Under a code that nothing looks for, such as
-`timing`, each of the two is kept with its own section. "The claps, not the bass" is
-one for the claps. "The bass in verse 1 and 2" is one for each of those two. A section
-that is called "A" or "2" is meant by "A has no bass" and by "the bass in 2", and not
-by "A lot of it" or by "2 dB". A code alone is one for every part and every section
-that the report said it of. Where a report says that a part is covered
-`with "flute" along`, it says it of the flute too. A person can hear something in
-the verse and not in the chorus: both are kept, and the report was right, since one
-place is enough. If it spoke of the chorus alone, it missed the verse.
+`timing`, each of the two is kept with its own section. Where the second one has words
+of its own, "the claps come late in the chorus, the bass drags in the verse", it goes
+in an entry of its own. One word behind its section is enough for that: "the claps come
+late in the chorus and the bass in the verse again". Sent as one, either of these is of
+the claps alone: a complaint is on both sections, and `fine` on the first. What is said
+behind both, "the claps in the chorus and the bass in the verse come late", is of each.
+A section that stands alone in front, "the verse and the claps in the chorus", is all of
+that section. "The claps, not the bass" is one for the claps. "The bass in verse 1 and
+2" is one for each of those two. A section that is called "A" or "2" is meant by "A has
+no bass" and by "the bass in 2", and not by "A lot of it" or by "2 dB". A code alone is
+one for every part and every section that the report said it of. Where a report says
+that a part is covered `with "flute" along`, it says it of the flute too. A person can
+hear something in the verse and not in the chorus: both are kept, and the report was
+right, since one place is enough. If it spoke of the chorus alone, it missed the verse.
 
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others. What is said of `footstep@1-3` is held against a report
@@ -1214,8 +1226,10 @@ the report says of which of these they did, `that this is fine at 0:43 (bar 17)`
 report keeps three times of a thing and no two in one bar, and no reel asks about more.
 So what is heard in four sections stays open in one of them until its code comes in
 `fine`, and so does a second wrong note in one bar where another part plays it, or
-`one_bar` where a part comes in after its three times. The outline of a piece that is
-not made yet says nothing of all this, and neither does the report on a stretch.
+`one_bar` where a part comes in after its three times. `loudness_missed` is of the whole
+piece and names no section, so there a no to each of its times is enough. The outline of
+a piece that is not made yet says nothing of all this, and neither does the report on a
+stretch.
 
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and
@@ -1432,9 +1446,10 @@ one, whatever it is called: `"bars"` does what `"chords"` did where the harmony
 changes once a bar. Of a part that came or went nothing more than that is told.
 
 Each problem and each remark that came or went is named by its code and the part
-it is of, so of two parts with wrong notes the one that was mended is told. Where
-one of the two versions was made before a report could say a thing, or when it said
-it in fewer cases, the line does not tell that thing as new.
+it is of, so of two parts with wrong notes the one that was mended is told. Where the
+earlier of two reports was made before a report could say a thing, or when it said it
+in fewer cases, the line does not tell that thing as new. Of two that were both made
+then it tells whatever one of them says alone.
 
 [Beside recordings](#beside-recordings) both are read beside the same ones, and
 the line names each figure that lies outside of those in one of the two alone, as

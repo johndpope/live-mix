@@ -17,7 +17,7 @@ import {
 } from '../report/profile'
 import { roomSaid, spansSaid } from '../report/profile-words'
 import { listedShort } from '../report/say'
-import { amount, counted, quoted } from '../say'
+import { amount, counted, messageOf, quoted } from '../say'
 import { type InFolder, type ToolHost } from './host'
 import { type HowFar, type Making, type Order, type Outcome } from './making'
 import { saidWhole } from './memory-works'
@@ -365,7 +365,7 @@ async function trackIn(
           : 'nothing is heard in it',
     }
   } catch (error) {
-    return { about, wrong: error instanceof Error ? error.message : String(error) }
+    return { about, wrong: messageOf(error) }
   }
 }
 

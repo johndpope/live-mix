@@ -259,7 +259,8 @@ describe('a problem of a piece', () => {
     const at = timesOf(report, problem)
     expect(at.length).toBeGreaterThan(0)
     for (const { section } of at) expect(sections).toContain(section)
-    if (problem.sections) expect(problem.sections).toEqual(sections)
+    // What is wrong with all of it is of no section.
+    expect(problem.sections).toEqual(code === 'loudness_missed' ? undefined : sections)
   })
 })
 
@@ -1659,6 +1660,24 @@ describe('a part that is too soft', () => {
     expect(only(report, 'far_part').at?.map(({ bar }) => bar)).toEqual([3, 1])
   })
 
+  it('names every section that it is so in, also one that it has no time in', async () => {
+    for (const [code, level, moved] of [
+      ['far_part', 0, [-20, -21, -14, -20, -22]],
+      ['silent_part', -32, [-6, -6, 0, -6, -6]],
+    ] as const) {
+      const document = beside({ level }, ['C4:4'])
+      const { A } = document.sections as { A: JsonObject }
+      // It is moved by so much in each of five sections, and is heard well enough in the third.
+      const sections = Object.fromEntries(
+        moved.map((by, n) => ['ABCDE'[n], { ...A, moves: { 'one.level': by } }]),
+      )
+      const { report } = await reporter.of({ ...document, sections, form: 'A B C D E' })
+      const problem = only(report, code)
+      expect(timesOf(report, problem)).toHaveLength(3)
+      expect(problem.sections).toEqual(['A', 'B', 'D', 'E'])
+    }
+  })
+
   it('is far away where it steps back for most of a bar', async () => {
     const { report, where } = await heldIn(
       {
@@ -2002,10 +2021,11 @@ describe('a note', () => {
     const at = async (
       code: 'wrong_notes' | 'rubbing_notes',
       play: Readonly<Record<string, string>>,
+      feel: JsonObject = { feel: STRICT },
     ): Promise<unknown> => {
       const names = Object.keys(play)
       const { report } = await reporter.of({
-        ...{ key: 'C major', tempo: 120, feel: STRICT },
+        ...{ key: 'C major', tempo: 120, ...feel },
         parts: Object.fromEntries(names.map((name) => [name, 'soft'])),
         sections: { A: { bars: 3, chords: 'C | C | C', play } },
       })
@@ -2025,18 +2045,21 @@ describe('a note', () => {
       [2, ['two']],
       [3, undefined],
     ])
-    // Two of three, and nobody who has one on another beat of that bar.
-    expect(
-      await at('wrong_notes', {
+    // Two of three, and nobody who has one on another beat of that bar. With a hand of its own for
+    // each the two are not struck in one instant, and are on one beat all the same.
+    const feels: readonly JsonObject[] = [{ feel: STRICT }, {}]
+    for (const feel of feels) {
+      const play = {
         one: 'F#4:4 | C4:4 | C4:4',
         two: 'C#4:1 C4:3 | C4:4 | C4:4',
         three: 'C4:3 C#4:1 | C#4:2 C4:2 | C4:4',
-      }),
-    ).toEqual([
-      ['one', 'two', 'three'],
-      [1, ['one', 'two']],
-      [2, ['three']],
-    ])
+      }
+      expect(await at('wrong_notes', play, feel), JSON.stringify(feel)).toEqual([
+        ['one', 'two', 'three'],
+        [1, ['one', 'two']],
+        [2, ['three']],
+      ])
+    }
     // Nor who has one of another kind there.
     const both = { one: 'F4:4 | C4:4 | C4:4', two: 'F#4:4 | F4:2 C4:2 | C4:4' }
     expect(await at('rubbing_notes', both)).toEqual([
@@ -2114,6 +2137,16 @@ describe('a note', () => {
       { seconds: 2.5, lasts: 3, section: 'A', bar: 2, beat: 2 },
       { seconds: 6.5, lasts: 1, section: 'B', bar: 4, beat: 2 },
       { seconds: 10.5, lasts: 1, section: 'B', bar: 6, beat: 2 },
+    ])
+    // Nor where the lower of the two is held on over that end.
+    const notes = (...all: readonly (readonly [number, number, string])[]): JsonObject => ({
+      ...{ bars: 2, play: { keys: { notes: all.map((each) => [...each]) } } },
+    })
+    const sections = { A: notes([4, 12, 'C2'], [4, 4, 'E2']), B: notes([0, 8, 'E2']) }
+    const held = await reporter.of(piano(sections, { form: 'A B' }))
+    expect(remarked(held.report, 'low_thirds').at).toEqual([
+      { seconds: 4, lasts: 4, section: 'B', bar: 3, beat: 1 },
+      { seconds: 2, lasts: 2, section: 'A', bar: 2, beat: 1 },
     ])
   })
 
@@ -2784,6 +2817,13 @@ describe('what came near to being a problem', () => {
     },
   })
   const HIT = line(4, () => 'C4:1 C4:1 C4:1 C4:1')
+  /** So many bars twice, with nothing in the last so many beats of them. */
+  const resting =
+    (bars: number) =>
+    (beats: number): JsonObject => ({
+      ...{ tempo: 120, feel: STRICT, parts: { one: 'soft' }, form: 'A A' },
+      sections: { A: { bars, play: { one: { notes: [[0, 4 * bars - beats, 'C4']] } } } },
+    })
   /** What it is, how it is made with a figure, and the figure where nothing is near, where it nearly is one, and where it is one. */
   const NEAR: readonly (readonly [
     code: ProblemCode,
@@ -2797,15 +2837,9 @@ describe('what came near to being a problem', () => {
       [-13, -14, -16],
     ],
     ['crowded_low_end', (to) => both({ sound: 'low', level: to }, { sound: 'deep' }), [1, 2.5, 4]],
-    [
-      'empty_section',
-      (rest) => ({
-        ...{ tempo: 120, feel: STRICT, parts: { one: 'soft' } },
-        sections: { A: { bars: 2, play: { one: { notes: [[0, 8 - rest, 'C4']] } } } },
-        form: 'A A',
-      }),
-      [5.2, 6, 6.6],
-    ],
+    // By how long the silence is, and by how much of the section.
+    ['empty_section', resting(2), [5.2, 6, 6.6]],
+    ['empty_section', resting(4), [7, 7.8, 8.6]],
     [
       'loudness_missed',
       (loudness) => ({
@@ -2911,7 +2945,7 @@ describe('the worst times', () => {
 
   it('come with every section that they are of, in the order in which those are played', () => {
     const form = ['A', 'B', 'C', 'D', 'A'].map((name) => ({ ...FOUR, name }))
-    const its = { code: 'low_thirds', said: 'it blurs' } as const
+    const its: Remark = { code: 'low_thirds', said: 'it blurs' }
     const where = [spot(52, 9), spot(20, 7), spot(66, 5), spot(36, 3), spot(37, 2)]
     const { at = [], sections } = withSections({ its, where }, new Timeline(form, false))
     expect(at.map(({ section }) => section)).toEqual(['D', 'B', 'A'])
