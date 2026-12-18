@@ -4,7 +4,7 @@
 
 import { type JsonObject, sameJson } from '../../core/json'
 import { AT_ONCE_MS } from '../listening/lessons'
-import { knownBy } from '../listening/spoken-of'
+import { isElsewhere, knownBy } from '../listening/spoken-of'
 import { type Verdict } from '../listening/verdicts'
 import { type Around, type Heard, type Said, type Taken, takenOf } from './take-verdict'
 
@@ -46,6 +46,20 @@ function lastOn(
   return Math.abs(Date.parse(when) - Date.parse(last.when)) < AT_ONCE_MS ? last : undefined
 }
 
+/** The other marks that the folder of a verdict is known to have had, by what they said in it of that very title. */
+const marksBefore = (its: Verdict, before: readonly Verdict[]): string[] => [
+  ...new Set(
+    before.flatMap(({ folder, ...each }) =>
+      folder !== undefined &&
+      folder !== its.folder &&
+      !isElsewhere(each) &&
+      knownBy(each) === knownBy(its)
+        ? [folder]
+        : [],
+    ),
+  ),
+]
+
 /** What there is to keep of a call. `missed` is how many of all that was said before cannot be read. */
 export async function sentOnce(
   heard: Heard,
@@ -65,7 +79,8 @@ export async function sentOnce(
       ...(folder !== undefined && { folder }),
       ...(said !== undefined && { said }),
     }
-    return { verdict, taken }
+    const was = marksBefore({ form: 1, ...verdict }, all)
+    return { verdict: { ...verdict, ...(was.length > 0 && { was }) }, taken }
   }
   const last = lastOn({ of, folder }, before, when)
   if (last) {

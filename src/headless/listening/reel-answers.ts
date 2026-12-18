@@ -4,7 +4,8 @@
 // another can be.
 
 import { digestOf } from '../tools/records'
-import { type ReelTruth } from './kept'
+import { type KeptWork } from '../tools/works'
+import { cutFromIn, readReel, type ReelTruth } from './kept'
 import { isHeardUntold } from './questions'
 import { type BlindAnswer, type Verdict } from './verdicts'
 
@@ -24,6 +25,12 @@ export const reelOf = (
   digest: digestOf(JSON.stringify(cutFrom === undefined ? places : [cutFrom, places])),
   places: places.map(({ number }) => number),
 })
+
+/** The same of what is kept as one. A blind one does not say what its places are, and all else is no reel. */
+export function reelIn(work: Pick<KeptWork, 'kind' | 'document'>): Verdict['reel'] {
+  const reel = readReel(work)
+  return reel && !reel.blind ? reelOf(reel.places, cutFromIn(reel).digest) : undefined
+}
 
 /**
  * Of all verdicts those on one reel, and not on another that had its name

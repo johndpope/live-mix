@@ -8,7 +8,13 @@ import { type SpokenOf } from '../listening/spoken-of'
 import { digestIn, type Verdict } from '../listening/verdicts'
 import { hereIn, whose } from '../listening/whose'
 import { toldBefore } from '../tools/heard'
-import { type FoundWork, type KeptWork, type ListedWork, type WorkKind } from '../tools/works'
+import {
+  type FoundWork,
+  type KeptWork,
+  type ListedWork,
+  type WorkKind,
+  type Works,
+} from '../tools/works'
 import { markedWorks } from './tools-support'
 import { HARBOUR, inShort, NAME, NARROW, REEL, report, studio, talk } from './verdicts-support'
 import { workOf } from './works-cases'
@@ -27,11 +33,15 @@ const versionOf = (name: string, number: number, kind: WorkKind): KeptWork => ({
 /** What is in the folder: a piece of which the second version was thrown away, a sound, and a reel. */
 const FOLDER = [
   ...[versionOf('rain', 1, 'piece'), versionOf('rain', 3, 'piece')],
-  ...[versionOf('tick', 2, 'sound'), versionOf('reel-of-rain', 1, 'reel')],
+  ...[versionOf('tick', 2, 'sound'), versionOf('reel-of-rain', 2, 'reel')],
 ]
 
 /** The folder, with what was asked of it. */
-function folder({ hasMark = true, isClosed = false } = {}) {
+function folder({
+  hasMark = true,
+  isClosed = false,
+  mark = () => Promise.resolve(HERE),
+}: Partial<Record<'hasMark' | 'isClosed', boolean> & Pick<Works, 'mark'>> = {}) {
   const asked: string[] = []
   const list = (): ListedWork[] => {
     const all = new Map<string, ListedWork>()
@@ -52,7 +62,7 @@ function folder({ hasMark = true, isClosed = false } = {}) {
       const work = FOLDER.find((each) => each.name === name)
       return Promise.resolve<FoundWork>(work ? { work } : { wrong: 'nothing', near: [] })
     },
-    ...(hasMark && { mark: () => Promise.resolve(HERE) }),
+    ...(hasMark && { mark }),
   }
   return { asked, here: hereIn(works) }
 }
@@ -106,10 +116,12 @@ describe('the folder that a verdict is of', () => {
         on('rain@2', { digest: 'gone', folder: THERE }),
         on('rain@7', { folder: THERE }),
         on('rain@3', { digest: third, folder: THERE }),
+        // One that was begun beside it has a number of its own in the name.
+        on('rain-2@1', { digest: 'gone', folder: THERE }),
         // Of another title in it nobody knows that.
         on('snow@1', { digest: 'other', folder: THERE }),
       ],
-      [isHere, isHere, isHere, isThere],
+      [isHere, isHere, isHere, isHere, isThere],
     ],
     [
       'is taken for this one where the number was come to here and is there no more',
@@ -125,11 +137,89 @@ describe('the folder that a verdict is of', () => {
       [isThere, { kind: 'sound', elsewhere: '' }],
     ],
     [
+      'is this one for a finished file where the reel that they heard of it was thrown away here',
+      [onReel('/somewhere/rain.wav'), onReel('/somewhere/rain.wav', { of: 'reel-of-rain@3' })],
+      [{ kind: 'file' }, { kind: 'file', elsewhere: '' }],
+    ],
+    [
       'goes by the name where nobody knows what they heard',
-      [on('rain@1'), on('rain@2'), on('rain@4'), on('rain@1', { folder: THERE })],
-      [isHere, isHere, isUnknown, isThere],
+      [on('rain@1'), on('rain@2'), on('rain@4')],
+      [isHere, isHere, isUnknown],
     ],
     ['is another one where nothing here has the name', [on('snow@1')], [isUnknown]],
+    [
+      'is the only other one in which they spoke of its title, where nothing else says which',
+      [on('rain@4'), on('rain@1', { folder: THERE }), on('snow@4')],
+      [isThere, isThere, isUnknown],
+    ],
+    [
+      'is not known where they did so in two of them, or heard something else under its number there',
+      [
+        ...[on('snow@1'), on('snow@2', { folder: THERE }), on('snow@2', { folder: 'a-third' })],
+        ...[on('fog@1', { digest: 'gone' }), on('fog@1', { digest: 'other', folder: THERE })],
+      ],
+      [isUnknown, isThere, { kind: 'piece', elsewhere: 'a-third' }, isUnknown, isThere],
+    ],
+    [
+      'is one for a piece and its copy, by what they said there or heard in both',
+      [
+        ...[on('snow@1', { digest: 'first', folder: THERE }), on('snow@2', { folder: THERE })],
+        ...[
+          on('snow@1', { digest: 'first', folder: 'a-copy' }),
+          on('snow@3', { folder: 'a-copy' }),
+        ],
+        // Of another title in the copy nobody knows that.
+        on('fog@1', { folder: 'a-copy' }),
+      ],
+      [isThere, isThere, isThere, isThere, { kind: 'piece', elsewhere: 'a-copy' }],
+    ],
+    [
+      'is one before it was moved and since, where a word says which mark it had',
+      [
+        ...[on('snow@1', { folder: THERE }), on('snow@2', { folder: 'moved', was: [THERE] })],
+        // That is said of its own title alone.
+        on('fog@1', { folder: THERE }),
+        on('fog@2', { folder: 'moved' }),
+      ],
+      [isThere, isThere, isThere, { kind: 'piece', elsewhere: 'moved' }],
+    ],
+    [
+      'is this one for what was thrown away in a folder that came here, by whatever else is from there',
+      [
+        on('rain@2', { digest: 'gone', folder: THERE }),
+        on('tick@2', { digest: digestOf('tick@2'), kind: 'sound', folder: THERE }),
+        // Of a title that has not come as far here it cannot have been.
+        on('fog@1', { digest: 'gone', folder: THERE }),
+      ],
+      [isHere, { kind: 'sound' }, isThere],
+    ],
+    [
+      'is this one for that also where another word says which mark this folder had',
+      [
+        on('rain@2', { digest: 'gone', folder: THERE }),
+        on('tick@1', { kind: 'sound', folder: HERE, was: [THERE] }),
+      ],
+      [isHere, { kind: 'sound' }],
+    ],
+    [
+      'is this one for that also where the folder had one more place before that',
+      [
+        on('rain@2', { digest: 'gone', folder: 'first-of-all' }),
+        on('rain@2', { digest: 'gone too', folder: THERE, was: ['first-of-all'] }),
+        on('tick@2', { digest: digestOf('tick@2'), kind: 'sound', folder: THERE }),
+      ],
+      [isHere, isHere, { kind: 'sound' }],
+    ],
+    [
+      'is another one for all of it where a part of it cannot have been thrown away here',
+      [
+        on('rain@2', { digest: 'gone', folder: THERE }),
+        // Something else has that number here.
+        on('rain@1', { digest: 'other', folder: THERE }),
+        on('tick@2', { digest: digestOf('tick@2'), kind: 'sound', folder: THERE }),
+      ],
+      [isThere, isThere, { kind: 'sound' }],
+    ],
     [
       'is this one where another verdict on the very same thing says so',
       [on('rain@1', { digest: 'gone' }), on('rain@1', { digest: 'gone', folder: HERE })],
@@ -153,9 +243,13 @@ describe('the folder that a verdict is of', () => {
     const gone = on('rain@2', { digest: 'gone', folder: HERE })
     const all = [on('rain@1', { digest: first }), gone, on('rain@4')]
     expect(await whatOf(all)).toEqual([isHere, isHere, isUnknown])
-    expect(await whatOf(all, folder({ hasMark: false }))).toEqual([
-      ...[isHere, { kind: 'piece', elsewhere: HERE }, isUnknown],
-    ])
+    const isMarked: SpokenOf = { kind: 'piece', elsewhere: HERE }
+    const those = [isHere, isMarked, isMarked]
+    expect(await whatOf(all, folder({ hasMark: false }))).toEqual(those)
+    // As where what should tell it fails.
+    expect(await whatOf(all, folder({ mark: () => Promise.reject(new Error('gone')) }))).toEqual(
+      those,
+    )
   })
 
   it('is taken for this one where that cannot be read and nobody knows another', async () => {
@@ -171,6 +265,26 @@ describe('the folder that a verdict is of', () => {
     const others = [on('rain@1', { digest: first }), on('rain@2', { digest: 'gone' }), on('tick@2')]
     for (const all of [others, [own, ...others, ...others]]) await whose(all, here)
     expect(asked).toEqual(['all', 'rain@1'])
+  })
+
+  it('is looked for in all that they heard, and in no more than some of it at a time', async () => {
+    const all = Array.from({ length: 70 }, (_, n) => versionOf(`rain${n}`, 1, 'piece'))
+    let [now, most] = [0, 0]
+    const works = {
+      all: () => Promise.resolve(all.map((its) => ({ ...its, name: its.title, versions: [1] }))),
+      open: async (name: string): Promise<FoundWork> => {
+        most = Math.max(most, (now += 1))
+        await Promise.resolve()
+        now -= 1
+        const work = all.find((each) => each.name === name)
+        return work ? { work } : { wrong: 'nothing', near: [] }
+      },
+    }
+    // Another one has its name here, which only its document tells.
+    const others = all.map(({ name }) => on(name, { digest: 'other' }))
+    const its = { asked: [], here: hereIn(works) }
+    expect(await whatOf(others, its)).toEqual(others.map(() => isUnknown))
+    expect(most).toBeLessThanOrEqual(32)
   })
 })
 
@@ -244,7 +358,16 @@ describe('what a verdict is on', () => {
 
 const DULL = 'it is dull'
 const DROPS = 'the drops'
+const OWN = 'What they called wrong in this piece before:'
 const ELSEWHERE = 'What they called wrong in a piece of this title that was made in another folder:'
+const LIKED = 'What they liked in this piece, to be kept:'
+
+/** What is told under a head, line by line. */
+const under = (text: string, head: string): string[] => {
+  const [, its = ''] = text.split(`${head}\n`)
+  const told = /^(?:- .*\n?)*/.exec(its)?.[0] ?? ''
+  return told.split('\n').flatMap((line) => (line === '' ? [] : [line.slice(2)]))
+}
 
 describe('pieces of one title in several folders', () => {
   beforeEach(() => {
@@ -267,12 +390,6 @@ describe('pieces of one title in several folders', () => {
       await made('Rain', report('Rain', { remarks: [NARROW] }), { document })
     }
     return all
-  }
-  /** What is told under a head, line by line. */
-  const under = (text: string, head: string): string[] => {
-    const [, its = ''] = text.split(`${head}\n`)
-    const told = /^(?:- .*\n?)*/.exec(its)?.[0] ?? ''
-    return told.split('\n').flatMap((line) => (line === '' ? [] : [line.slice(2)]))
   }
   const said = (words: string): string =>
     `"${words}" of rain, last said of rain@1 in another folder`
@@ -304,6 +421,18 @@ describe('pieces of one title in several folders', () => {
     expect(under(await here.before(), ELSEWHERE)).toEqual([said(DULL), since])
   })
 
+  it('have what was not said again of a later version told last, however new it is', async () => {
+    const [one, two, here] = await rainIn('one', 'two', HERE)
+    await one.hears({ of: 'rain@1', wrong: [DULL] })
+    await two.hears({ of: 'rain@1', wrong: [DROPS] })
+    await two.made('Rain')
+    await two.hears({ of: 'rain@2', said: 'nice' })
+    expect(under(await here.before(), ELSEWHERE)).toEqual([
+      said(DULL),
+      `${said(DROPS)}, not said again of rain@2 there`,
+    ])
+  })
+
   it('are asked about and taken back each in its own folder, which is said where one is in another', async () => {
     const [there, here] = await rainIn(THERE, HERE)
     const tells = 'keep_verdict with a name in "of" tells all they said of it'
@@ -322,6 +451,33 @@ describe('pieces of one title in several folders', () => {
     )
     await here.hears({ of: 'rain@1', fine: [DULL] })
     expect(await here.lessons()).toEqual([])
+  })
+
+  it('have that taken off of each apart where they like in the one what they called wrong in both', async () => {
+    const [there, here] = await rainIn(THERE, HERE)
+    for (const { hears } of [there, here]) await hears({ of: 'rain@1', wrong: [DROPS] })
+    await here.made('Rain')
+    // What they like in one piece says nothing of another one.
+    expect(await here.hears({ of: 'rain@2', liked: [DROPS] })).toContain(
+      `That takes off the lesson from what they said of rain@1: "${DROPS}".`,
+    )
+    const text = await here.before()
+    expect([under(text, OWN), under(text, ELSEWHERE)]).toEqual([[], [said(DROPS)]])
+  })
+
+  it('are told of with where a later one is, by its name where nothing before that says it', async () => {
+    const [there, here] = foldersOf(THERE, HERE)
+    await here.made('Rain')
+    await here.hears({ of: 'rain@1', wrong: [DULL] })
+    await there.made('Fog')
+    await there.hears({ of: 'fog@1', wrong: [DULL] })
+    await there.made('Fog')
+    await there.hears({ of: 'fog@2', said: 'nice' })
+    const both = `"${DULL}" anywhere in a piece, said of 2 pieces`
+    expect(await here.lessons()).toEqual([`${both}, not said again of fog@2 in another folder.`])
+    expect(await here.before('Snow')).toContain(
+      `- ${both}, last said of fog@1 in another folder, not said again of fog@2 there\n`,
+    )
   })
 
   it('are liked for the same thing each, and that is told once of the piece itself', async () => {
@@ -400,6 +556,45 @@ describe('a sound, a rehearsal and a piece of one title', () => {
         expect(text).not.toContain(DROPS)
       }
       expect(await lessons()).toEqual([saidOnce(DULL, 'rain')])
+    },
+  )
+
+  it.each<WorkKind>(['sound', 'rehearsal'])(
+    'have words of their own also in another folder than the piece: a %s',
+    async (kind) => {
+      const { host, made, hears } = studio()
+      await made('Rain', report('Rain'), { kind })
+      await hears({ of: 'rain@1', wrong: [DULL], liked: [DROPS] })
+      const other = studio({ ...host, works: markedWorks(THERE) })
+      for (let versions = 0; versions < 2; versions += 1) {
+        const text = await other.before('Rain')
+        expect(text).not.toContain(DULL)
+        expect(text).not.toContain(DROPS)
+        await other.made('Rain')
+      }
+    },
+  )
+
+  it.each<readonly [WorkKind, WorkKind]>([
+    ['piece', 'sound'],
+    ['sound', 'piece'],
+  ])(
+    'have codes of their own: what nothing looks for in a %s is not read by those of a %s',
+    async (kind, other) => {
+      const { made, hears, lessons } = studio()
+      for (const [title, its, words] of [
+        ['Rain', kind, 'material: too harsh'],
+        ['Door', other, 'rooms: too harsh'],
+        ['Snow', kind, 'too harsh'],
+      ] as const) {
+        const { name } = await made(title, report(title), { kind: its })
+        await hears({ of: name, wrong: [words] })
+      }
+      // Said without a code, it is under the one that they had given it in things of that kind.
+      expect(await lessons()).toEqual([
+        `"too harsh" anywhere in a ${kind}, said of 2 ${kind}s.`,
+        saidOnce('rooms: too harsh', 'door'),
+      ])
     },
   )
 
@@ -516,6 +711,35 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     await made('Rain', report('Rain'), { kind: 'rehearsal' })
     expect(await turnedDown({ of: 'Rain', ...said })).toEqual([
       '"Rain" can be a piece, rain-2@1, or a rehearsal, rain-3@1. Say which one they heard.',
+    ])
+  })
+
+  it('leave the piece one with those before it in its title, also where a sound has the next number of that', async () => {
+    const { made, hears, before } = studio()
+    await made('Slow tide')
+    await hears({ of: 'slow-tide@1', wrong: ['the end is odd'], liked: ['the melody'] })
+    await made('Slow tide 2')
+    await hears({ of: 'slow-tide-2@1', wrong: ['it drags'], liked: ['the groove'] })
+    await made('Slow tide 3', report('Slow tide 3'), { kind: 'sound' })
+    const told = async (): Promise<readonly string[][]> => {
+      const text = await before('Slow tide 3')
+      expect(text).not.toContain(' in others')
+      return [under(text, OWN), under(text, LIKED)]
+    }
+    const drags = '"it drags" of slow-tide, last said of slow-tide-2@1'
+    const odd =
+      '"the end is odd" of slow-tide, last said of slow-tide@1, not said again of slow-tide-2@1, 1 render since'
+    const liked = ['slow-tide-2@1: "the groove"', 'slow-tide@1: "the melody"']
+    expect(await told()).toEqual([[drags, odd], liked])
+    // It has another name than its title gives it, and is none of the others for that.
+    expect((await made('Slow tide 3')).name).toBe('slow-tide-3-2@1')
+    expect(await told()).toEqual([[drags, odd], liked])
+    // What they take back on it is off, as on any later version.
+    const said = { wrong: ['too bright'], fine: ['it drags'], liked: ['the start'] }
+    await hears({ of: 'slow-tide-3-2@1', ...said })
+    expect(await told()).toEqual([
+      ['"too bright" of slow-tide-3, last said of slow-tide-3-2@1', odd],
+      ['slow-tide-3-2@1: "the start"', ...liked],
     ])
   })
 

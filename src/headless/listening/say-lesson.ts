@@ -81,16 +81,21 @@ const oftenInOne = ({ times, versions }: Lesson): string => {
 const placed = ({ scope, works, kind }: Lesson): string =>
   scope.of === 'work' && works.length > 1 ? '' : ` ${whereOf(scope, kind)}`
 
-/** Where the other versions of what it was last said of are, as far as that has to be told. */
+/** Where the other versions of what it was last said of are, once that folder was named. */
 const thereIn = (lesson: Lesson): string => (heardIn(lesson).at(-1)?.isElsewhere ? ' there' : '')
 
-/** That a later version was heard and it was not said of that one, which is silence and no more. */
-const unsaid = (lesson: Lesson): string => {
+/**
+ * That a later version was heard and it was not said of that one, which is
+ * silence and no more. `there` is what stands for another folder, where that was
+ * named before.
+ */
+const unsaid = (lesson: Lesson, there?: string): string => {
   const { unsaidOf } = lesson
   if (unsaidOf === undefined) return ''
+  const last = heardIn(lesson).at(-1)
+  const where = last?.isElsewhere ? (there ?? whereItIs(last)) : ''
   // Its number can have been given again, once it was thrown away.
-  const isGiven = unsaidOf === heardIn(lesson).at(-1)?.of
-  return `, not said again of ${isGiven ? 'a later render' : unsaidOf}${thereIn(lesson)}`
+  return `, not said again of ${unsaidOf === last?.of ? 'a later render' : unsaidOf}${where}`
 }
 
 /** That an earlier version had it right, by what they said of that one since. */
@@ -139,7 +144,7 @@ const lastSaid = (lesson: Lesson, letters?: number): string => {
   const { kind = 'piece' } = lesson
   const last = heardIn(lesson).at(-1)
   const of = last ? `${last.of}${whereItIs(last)}` : `a ${kind}`
-  return `last said of ${of}${lastIn(lesson, letters)}${unsaid(lesson)}${wasFine(lesson)}`
+  return `last said of ${of}${lastIn(lesson, letters)}${unsaid(lesson, ' there')}${wasFine(lesson)}`
 }
 
 /** One lesson, as whoever makes a piece is told it. */

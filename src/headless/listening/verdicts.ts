@@ -148,6 +148,12 @@ export interface Verdict {
    * of the same title. Absent where nobody knows it, and where there is none.
    */
   readonly folder?: string
+  /**
+   * What told that folder from any other before it was moved, and what tells the
+   * one that it was copied from, as far as what they said of this title in it
+   * showed that. Absent where nothing did.
+   */
+  readonly was?: readonly string[]
   /** What all that is on, beside the folder that is asked about. `whose` works it out, and it is never kept. */
   readonly on?: SpokenOf
   /** When it was said, as an ISO date, and which one of all it was: the later of two of one moment has the higher number. */
@@ -331,7 +337,7 @@ const isChoice = ({ number, id, name, liked, ...its }: JsonObject): boolean =>
 
 /** Whether a record can be counted, and told of. A person can have changed it, and a later version can have written it. */
 function isVerdict(record: JsonObject): boolean {
-  const { form, of, work, folder, when, turn, said, labels, liked, blind, unsure } = record
+  const { form, of, work, folder, was, when, turn, said, labels, liked, blind, unsure } = record
   const { report, reel, chosen } = record
   return (
     form === FORM &&
@@ -340,6 +346,7 @@ function isVerdict(record: JsonObject): boolean {
     areTexts(said, folder) &&
     isListOf(labels, isLabel) &&
     isListOfTexts(liked) &&
+    isListOfTexts(was) &&
     canBeListOf(blind, isAnswer) &&
     (unsure === undefined || areNumbers(unsure)) &&
     (reel === undefined ||
@@ -615,9 +622,7 @@ export function notLikedIn(verdicts: readonly Verdict[]): NotLiked[] {
     const sounds = turns.flatMap(({ verdict: { chosen } }) =>
       (chosen?.sounds ?? []).filter((each) => last.has(each)),
     )
-    // One of which nobody knows the folder can have been thrown away, and then it is in none.
-    const isElsewhere = Boolean(spokenOf(verdict).elsewhere)
-    const its = { of: verdict.work, digest: verdict.digest, ...(isElsewhere && { isElsewhere }) }
+    const its = { of: verdict.work, digest: verdict.digest, ...elsewhereIn(verdict) }
     return sounds.length === 0 ? [] : [{ ...its, sounds }]
   })
   return all.reverse()

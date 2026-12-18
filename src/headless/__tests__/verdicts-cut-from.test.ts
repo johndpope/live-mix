@@ -87,6 +87,23 @@ describe('a reel that says what it was cut from', () => {
     )
   })
 
+  it('takes off what they said of a version before that one, also where another has its number now', async () => {
+    const first = studio()
+    const makesTwo = async (its: typeof first, is: number) => {
+      await its.made(HARBOUR.title, HARBOUR, { document: { is } })
+      return its.made(HARBOUR.title, HARBOUR, { document: { is: is + 1 } })
+    }
+    const { name, document } = await makesTwo(first, 0)
+    await first.hears({ of: OF, wrong: [DULL] })
+    const its = emptied(first)
+    await makesTwo(its, 2)
+    const cutFrom = { kind: 'piece', digest: digestIn({ name, document }) } as const
+    await its.reel({ ...REEL, of: name, cutFrom })
+    const text = await its.told({ of: NAME, fine: [DULL] })
+    expect(text[1]).toContain(`What is called ${name} here was made since`)
+    expect(text.at(-1)).toBe(`That takes off the lesson from what they said of ${OF}: "${DULL}".`)
+  })
+
   it('is that where it is a blind one, and offers no call that would be on the other one', async () => {
     const { its, digest, cutFrom } = await madeAnew()
     await its.blindReel(TRUTH, { ...BLIND, cutFrom })
@@ -251,7 +268,8 @@ describe('what was said at a reel of a file', () => {
     const one = studio(hostOf({ works: markedWorks('one') }))
     const two = studio({ ...one.host, works: markedWorks('two') })
     for (const [n, its] of [one, two].entries()) {
-      await its.reel(cutOf(FILE, ONE))
+      // One that asked the very same of it would be the very same reel.
+      await its.reel({ ...cutOf(FILE, ONE), places: REEL.places.slice(n) })
       await its.hears({ of: reelOf(1), wrong: [`it hums ${n + 1}`] })
     }
     const all = await allOf(two)
@@ -270,6 +288,34 @@ describe('what was said at a reel of a file', () => {
     expect(await allOf(one)).toContain(`:\n- ${reelOf(1)}: "it hums"\n`)
     expect(await allOf(two)).toContain(`:\n- ${reelOf(1)} in another folder: "it hums"\n`)
   })
+
+  it.each<[string, string | undefined]>([
+    ['which says what that was', ONE],
+    ['from before a reel said that', undefined],
+  ])(
+    'is of the folder that has the reel, also where that has another name by now: one %s',
+    async (_, digest) => {
+      const { host, reel, hears } = studio(hostOf({ works: markedWorks('before') }))
+      await reel(cutOf(FILE, digest))
+      await hears({ of: reelOf(1), wrong: ['it hums'], liked: ['the ending'] })
+      const lines = (where = ''): string[] => [
+        ...[`- ${reelOf(1)}${where}: "it hums"`, `- ${reelOf(1)}${where}: "the ending"`],
+      ]
+      const moved = studio({
+        ...host,
+        works: { ...host.works, mark: () => Promise.resolve('since') },
+      })
+      const all = await moved.told({})
+      expect(all.filter((line) => line.startsWith('- reel-'))).toEqual(lines())
+      // One that asks the same of another file has its name in another folder.
+      const other = studio({ ...host, works: markedWorks('another-one') })
+      await other.reel(cutOf(FILE, TWO))
+      const there = await other.told({})
+      expect(there.filter((line) => line.startsWith('- reel-'))).toEqual(
+        lines(' in another folder'),
+      )
+    },
+  )
 
   it('is on that very file, and not on another one that lies at its place by now', async () => {
     const its = studio()
@@ -406,17 +452,20 @@ describe('what was said of a file in a trial', () => {
     // It can have been thrown away as well, and then it is in none.
     ['nobody knows that', undefined, ''],
   ])(
-    'is told of what is offered again with the folder of the trial where %s',
+    'is told of what is offered again, and of what they liked, with the folder of the trial where %s',
     async (_, mark, where) => {
       const { host, trial, hears, told } = studio()
       const { name } = await trial()
-      await hears({ of: name, wrong: ['1'], reject: ['1'] })
+      await hears({ of: name, wrong: ['1'], liked: ['4'], reject: ['1'] })
       for (const { name: kept, record } of (await host.records?.all('verdicts')) ?? []) {
         // What is undefined is not written.
         const its = JSON.parse(JSON.stringify({ ...record, folder: mark })) as JsonObject
         await host.records?.keep('verdicts', kept, its)
       }
       const there = studio({ ...host, works: markedWorks() })
+      expect((await there.told({})).at(-1)).toBe(
+        `- "Upright soft", as chords, in trial-of-chords@1${where}`,
+      )
       expect((await there.told({ allow: ['felt-piano'] })).at(-1)).toBe(
         `What they said against number 1 of trial-of-chords@1${where} stays.`,
       )

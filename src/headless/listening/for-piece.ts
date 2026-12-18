@@ -14,8 +14,11 @@ import { type Liked, likedIn, type Verdict } from './verdicts'
 
 /** The piece in hand, as far as it matters to what was said before. */
 export interface InHand {
-  /** Its name, with the number it may have in its title. */
-  readonly name: string
+  /**
+   * What it is known by in all its versions: by the name it has, and by that of
+   * its title where something else has that one here.
+   */
+  readonly own: ReadonlySet<string>
   /** What the pieces of its title that were made in other folders are known by. */
   readonly elsewhere: ReadonlySet<string>
   readonly roles: readonly Role[]
@@ -89,13 +92,12 @@ export function lessonsFor(
   { own, elsewhere, others }: Bearing<Lesson>,
   inHand: InHand,
 ): Bearing<Lesson> {
-  const { series } = inSeries(inHand.name)
   const kinds = kindsOf(inHand.roles)
   const likeness = likenessIn(inHand)
   const isUnsaid = ({ unsaidOf }: Lesson): number => (unsaidOf === undefined ? 0 : 1)
   const newestFirst = (one: Lesson, other: Lesson): number =>
     isUnsaid(one) - isUnsaid(other) || other.turn - one.turn
-  const isOther = (work: string): boolean => work !== series && !inHand.elsewhere.has(work)
+  const isOther = (work: string): boolean => !inHand.own.has(work) && !inHand.elsewhere.has(work)
   const isFar = ({ scope, parts, words, lately = '' }: Lesson): number =>
     // Three pieces bore out what holds anywhere.
     scope.of === 'piece'
@@ -134,7 +136,6 @@ function onceEach(all: readonly Liked[]): Liked[] {
  * only where it was heard as a part the piece has.
  */
 export function likedFor(verdicts: readonly Verdict[], inHand: InHand): Bearing<Liked> {
-  const { series } = inSeries(inHand.name)
   const kinds = kindsOf(inHand.roles)
   const likeness = likenessIn(inHand)
   // What they chose in a trial is for pieces. What they said of a sound that was made is of that alone,
@@ -142,7 +143,7 @@ export function likedFor(verdicts: readonly Verdict[], inHand: InHand): Bearing<
   const all = stillLiked(verdicts).filter(
     (its) => !its.blind && ['piece', 'trial'].includes(spokenOf(its).kind),
   )
-  const isOwn = (its: Verdict): boolean => knownBy(its) === series
+  const isOwn = (its: Verdict): boolean => inHand.own.has(knownBy(its))
   const isThere = (its: Verdict): boolean => inHand.elsewhere.has(knownBy(its))
   const bears = ({ as, words }: Liked): boolean =>
     as === undefined ? words !== undefined : kinds.has(groupOf(as))

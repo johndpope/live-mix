@@ -139,6 +139,10 @@ describe('what is said of one lesson', () => {
     expect(gone(coded({ words: 'hidden_part: the pad' }))).toBe(
       `"hidden_part: the pad" of pad, said once. ${call('hidden_part: the pad')} ${byItsCode}`,
     )
+    // A word on a thing of another kind takes nothing off.
+    expect(gone(lesson({ kind: 'sound' }))).toContain(
+      ' the same words in "fine" of another sound take it off.',
+    )
     // Of several versions it is the one that they said it of last, and not one variation of that.
     expect(gone(lesson({ versions: ['footstep@1-3', 'footstep@2-3'] }))).toContain(
       '. footstep@2 is not in this folder. If they say it is fine now: keep_verdict {"of":"footstep@2",',

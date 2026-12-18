@@ -785,12 +785,13 @@ function eachAsLast(all: readonly Wrong[], series: ReadonlyMap<string, Series>):
 /**
  * What they called wrong in one work and stand by there, whatever they said of
  * other works since. Whoever makes that very piece again has to mend all of it.
- * `work` is what it is known by.
+ * `works` is what it is known by: one name, or two where that of its title is taken.
  */
-export function wrongIn(work: string, verdicts: readonly Verdict[]): Lesson[] {
-  const series = seriesIn(verdicts.filter((verdict) => knownBy(verdict) === work))
-  return eachAsLast(series.get(work)?.wrong ?? [], series)
-}
+export const wrongIn = (works: ReadonlySet<string>, verdicts: readonly Verdict[]): Lesson[] =>
+  wrongElsewhere(
+    works,
+    verdicts.filter((verdict) => works.has(knownBy(verdict))),
+  )
 
 /**
  * The same of works in other folders, for whoever makes something of their title

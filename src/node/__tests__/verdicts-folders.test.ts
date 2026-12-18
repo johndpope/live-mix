@@ -23,8 +23,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hostOf } from '../../headless/__tests__/tools-support'
 import { soundOf, workOf } from '../../headless/__tests__/works-cases'
 import { type JsonObject } from '../../core/json'
-import { digestIn, writeVerdict } from '../../headless/listening/verdicts'
-import { toldBefore } from '../../headless/tools/heard'
+import { digestIn, verdictsRead, writeVerdict } from '../../headless/listening/verdicts'
+import { saidOfVersions, toldBefore } from '../../headless/tools/heard'
 import { type ToolHost } from '../../headless/tools/host'
 import { keepVerdict } from '../../headless/tools/keep-verdict'
 import { makeMusic } from '../../headless/tools/make-music'
@@ -193,10 +193,15 @@ describe('two pieces of one title, in two folders', () => {
   it('are held to what both of them can be measured by', async () => {
     const [a, b] = [at('a'), at('b')]
     /** They say it of a new version, as it is kept where that has a part by this name. */
-    const isShort = async ({ host, make }: typeof a, about: string, day: number): Promise<void> => {
-      const work = await make(day)
+    const isShort = async (
+      { host, make }: typeof a,
+      about: string,
+      day: number,
+      title = TITLE,
+    ): Promise<void> => {
+      const work = await make(day, title)
       await writeVerdict(diskRecords(home), work, {
-        ...{ of: work.name, kind: 'piece', title: TITLE, work: work.name, digest: digestIn(work) },
+        ...{ of: work.name, kind: 'piece', title, work: work.name, digest: digestIn(work) },
         ...{ folder: await host.works.mark?.(), when: `2026-12-1${day}T18:00:00.000Z`, turn: day },
         labels: [{ words: SHORT, about, heard: true, told: false }],
       })
@@ -217,6 +222,10 @@ describe('two pieces of one title, in two folders', () => {
     await isShort(b, 'keys', 3)
     const { [AGAIN]: both = [] } = await b.before(TITLE, cut)
     expect(both.map((line) => line.includes(' in another folder, and'))).toEqual([false, true])
+    // Said of a piece of another title as well, it is no lesson of this title alone.
+    await isShort(a, 'keys', 4, 'Night ferry')
+    const { [AGAIN]: more = [] } = await b.before(TITLE, cut)
+    expect(more).toEqual([...both, expect.stringContaining('last said of night-ferry@1') as string])
   })
 
   it('are two works where all that was said is counted, and each is named with where it is', async () => {
@@ -357,6 +366,111 @@ describe('a piece that stays the one they heard', () => {
     const { saidNo } = await toldBefore(name, b.host, { report, variations })
     expect([name, saidNo?.(report.remarks[0])]).toEqual(['main-theme@2', undefined])
   })
+
+  it('has no part in what they said of another one beside it', async () => {
+    const a = at('a')
+    await a.make(1)
+    await a.make(2, 'Low tide')
+    for (const of of ['main-theme@1', 'low-tide@1']) await a.hears({ of, fine: ['narrow'] })
+    const { its } = await verdictsRead(a.host)
+    const own = await saidOfVersions('low-tide@1', its, a.host.works)
+    expect(own.map(({ of }) => of)).toEqual(['low-tide@1'])
+  })
+})
+
+describe('one piece, on both sides of a change of its folder', () => {
+  const DRAGS = 'it drags'
+  const move = async (): Promise<string> => {
+    await rename(join(base, 'a'), join(base, 'moved'))
+    return 'moved'
+  }
+  const copy = async (): Promise<string> => {
+    await cp(join(base, 'a'), join(base, 'copy'), { recursive: true })
+    return 'copy'
+  }
+  const mark = async (): Promise<string> => {
+    await unmarked()
+    return 'a'
+  }
+
+  it.each<[string, () => Promise<string>]>([
+    ['before a verdict had the mark of it, and since', mark],
+    ['before it was moved, and after that', move],
+    ['in it, and in a copy of it', copy],
+  ])('is one work, seen from any other folder: %s', async (_, change) => {
+    const a = at('a')
+    await a.make(1)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG, DRAGS, 'narrow'] })
+    const now = at(await change())
+    await now.make(2)
+    await now.hears({ of: 'main-theme@2', wrong: [DRAGS], fine: ['narrow'] })
+    expect(await now.before()).toEqual({
+      [OWN]: [said(DRAGS, 2), `${silent(LONG, 1, 2)}, 1 render since`],
+    })
+    // What they took back there is told nowhere, and what they said twice is no lesson of two pieces.
+    const told = [
+      said(DRAGS, 2, true),
+      `${said(LONG, 1, true)}, not said again of main-theme@2 there`,
+    ]
+    const other = at('other')
+    expect(await other.before()).toEqual({ [ELSEWHERE]: told })
+    expect(await other.before('Night ferry')).toEqual({ [OTHERS]: told })
+    const score = await other.hears({})
+    expect(score).toContain('They spoke of 2 versions of 1 work.')
+    expect(score).toContain(`"${DRAGS}" of main-theme, said of 2 versions.`)
+    expect(score).toContain('1 matter they spoke of again and no longer call wrong.')
+  })
+
+  it('has in the folder it was copied from what they said of it in the copy', async () => {
+    const a = at('a')
+    await a.make(1)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG, DRAGS] })
+    const b = at(await copy())
+    await b.make(2)
+    await b.hears({ of: 'main-theme@2', wrong: [SHORT], fine: [DRAGS] })
+    expect(await a.before()).toEqual({ [OWN]: [said(SHORT, 2), silent(LONG, 1, 2)] })
+  })
+
+  it.each<[string, (now: ReturnType<typeof at>) => Promise<unknown>, string]>([
+    [
+      'they spoke of it again before that',
+      (now) => now.hears({ of: 'main-theme@2', said: 'nice' }),
+      `${silent(LONG, 1, 2)}, 1 render since`,
+    ],
+    [
+      'it came with something else that they heard',
+      () => Promise.resolve(),
+      `${said(LONG, 1)}, 1 render since`,
+    ],
+  ])(
+    'is that one in a moved folder, once what they heard of it is thrown away, where %s',
+    async (_, then, told) => {
+      const a = at('a')
+      for (const number of [1, 2, 3]) await a.make(number)
+      await a.make(4, 'Low tide')
+      await a.hears({ of: 'main-theme@1', wrong: [LONG], fine: ['narrow'] })
+      await a.hears({ of: 'low-tide@1', said: 'nice' })
+      const now = at(await move())
+      await then(now)
+      await now.throwAway(1)
+      await now.throwAway(2)
+      expect(await now.before()).toEqual({ [OWN]: [told] })
+      // Its report does not say again what they said is fine either.
+      const { name, report, variations } = await now.make(5)
+      const { saidNo } = await toldBefore(name, now.host, { report, variations })
+      expect([name, saidNo?.(report.remarks[0])]).toEqual(['main-theme@4', 'main-theme@1'])
+    },
+  )
+
+  it('is told as one of another folder, where nothing that they heard in it is left after it was moved', async () => {
+    const a = at('a')
+    await a.make(1)
+    await a.make(2)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG] })
+    const now = at(await move())
+    await now.throwAway(1)
+    expect(await now.before()).toEqual({ [ELSEWHERE]: [said(LONG, 1, true)] })
+  })
 })
 
 describe('what was kept before a verdict said of which folder it is', () => {
@@ -428,18 +542,52 @@ describe('what was kept before a verdict said of which folder it is', () => {
 })
 
 describe('the record of what they said', () => {
+  /** What there is of the folder in each, in the order in which they said it, and the text of all of them. */
+  const kept = async (): Promise<{ marks: [folder: unknown, was: unknown][]; text: string }> => {
+    const folder = join(home, 'verdicts')
+    const texts = await Promise.all(
+      (await readdir(folder)).map((file) => readFile(join(folder, file), 'utf8')),
+    )
+    const records = texts.map((text) => (JSON.parse(text) as { record: JsonObject }).record)
+    records.sort((one, other) => Number(one.turn) - Number(other.turn))
+    return { marks: records.map(({ folder, was }) => [folder, was]), text: texts.join('\n') }
+  }
+
   it('has the mark of the folder and no place on the computer', async () => {
     const [a, b] = [at('a'), at('b')]
     await a.make(1)
     await b.make(2)
     for (const each of [a, b, a]) await each.hears({ of: 'main-theme@1', wrong: [LONG] })
-    const folder = join(home, 'verdicts')
-    const texts = await Promise.all(
-      (await readdir(folder)).map((file) => readFile(join(folder, file), 'utf8')),
-    )
-    const marks = texts.map((text) => (JSON.parse(text) as { record: JsonObject }).record.folder)
-    expect(new Set(marks).size).toBe(2)
-    for (const mark of marks) expect(mark).toMatch(/^[a-z0-9]{12}$/)
-    expect(texts.join('\n')).not.toContain(base)
+    const { marks, text } = await kept()
+    expect(new Set(marks.map(([folder]) => folder)).size).toBe(2)
+    for (const [folder, was] of marks) {
+      expect(folder).toMatch(/^[a-z0-9]{12}$/)
+      // Another piece of its title is no state of this one.
+      expect(was).toBeUndefined()
+    }
+    expect(text).not.toContain(base)
+  })
+
+  it('has the mark that the folder had before, where they go on with that very piece', async () => {
+    const [a, moved, copy] = ['a', 'moved', 'copy'].map(at)
+    await a.make(1)
+    await a.make(2, 'Low tide')
+    await a.hears({ of: 'main-theme@1', wrong: [LONG] })
+    await rename(join(base, 'a'), join(base, 'moved'))
+    // They never spoke of the other one there.
+    await moved.hears({ of: 'low-tide@1', wrong: [LONG] })
+    await moved.hears({ of: 'main-theme@1', wrong: [LONG] })
+    await cp(join(base, 'moved'), join(base, 'copy'), { recursive: true })
+    await copy.hears({ of: 'main-theme@1', wrong: [LONG] })
+    const { marks, text } = await kept()
+    const [first, , second, third] = marks.map(([folder]) => folder)
+    expect(new Set([first, second, third]).size).toBe(3)
+    expect(marks).toEqual([
+      [first, undefined],
+      [second, undefined],
+      [second, [first]],
+      [third, [first, second]],
+    ])
+    expect(text).not.toContain(base)
   })
 })
