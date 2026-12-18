@@ -1966,6 +1966,42 @@ describe('a blind reel', () => {
     expect(await doneFrom(2.2)).toBe(UNSPOILT)
   })
 
+  it('is silent for a while only where that is told from a place that begins late or is over early', async () => {
+    for (const fault of FAULTS) {
+      if (fault.name !== 'rest') vi.spyOn(fault, 'plant').mockReturnValue(undefined)
+    }
+    // Sixteen seconds that never stop by themselves.
+    const its = await withBell(bars(() => 'C4 C4 C4 C4'))
+    const { audio } = its.rendered
+    const lasts = new Set<string>()
+    for (let n = 1; n <= 16; n += 1) {
+      const reel = await blind(its, `silent ${n}`)
+      const cuts = reel.truth.map(stretchOf)
+      const { places } = lineUp(
+        cuts.map(({ startSec, endSec }) => excerpt(audio, startSec, endSec)),
+      )
+      const at = reel.truth.findIndex(({ what }) => what === 'spoilt')
+      const rate = reel.audio.sampleRate
+      const [first, last] = [places[at].from, places[at].to].map((sec) => Math.round(sec * rate))
+      const place = reel.audio.channels[0].subarray(first, last)
+      const isHeard = Array.from({ length: Math.floor((10 * place.length) / rate) }, (_, tenth) =>
+        place
+          .subarray((tenth * rate) / 10, ((tenth + 1) * rate) / 10)
+          .some((x) => Math.abs(x) > 1e-3),
+      )
+      const [from, to] = [isHeard.indexOf(false), isHeard.lastIndexOf(false) + 1]
+      const { said = '' } = reel.truth[at]
+      const where = `${said}, from ${from} to ${to} of ${isHeard.length} tenths of a second`
+      expect(to, where).toBeGreaterThan(from)
+      // A third of a second is heard before it, and after it as much before the last half second.
+      const isInside = from >= 3 && isHeard.length - to >= 8
+      expect(isInside || to - from >= isHeard.length / 2 - 3, where).toBe(true)
+      lasts.add(said)
+    }
+    // Of each length there is one that can be told.
+    expect(lasts.size).toBe(4)
+  })
+
   it('has its own two places where all is there to hear', async () => {
     // A part that is struck once, from 6.5 to 7.
     const its = await withBell(bars((bar) => (bar === 4 ? 'r:1 C4:1 r:2' : 'r:4')))

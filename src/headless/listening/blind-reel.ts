@@ -331,6 +331,11 @@ async function spoil(
         parts.length > 1 && isSpoilt.size > 0 && withIt < strengthIn(heard, cut) * under(WITH_IT)
       )
     }
+    /** In which tenths of a second of a place next to nothing is left of what is heard there. */
+    const goneIn = (cut: Stretch): boolean[] => {
+      const [from, to] = tenthsOf(butItsLast(cut))
+      return Array.from(apart.subarray(from, to), (its, n) => its > heard[from + n] / 2)
+    }
     const moved = movedIn(piece.rendered, rendered)
     // While it is held a note sounds as it did. That it came late is heard where it begins, beside one that did not.
     const isLate = (cut: Stretch): boolean =>
@@ -342,7 +347,8 @@ async function spoil(
         !isAlone(cut) &&
         (moved.length === 0 || isLate(cut)) &&
         (rewritten.length === 0 || beginIn(cut)(rewritten)) &&
-        isHeardFor(heardAt(cut), fault),
+        isHeardFor(heardAt(cut), fault) &&
+        (fault.name !== 'rest' || isToldApart(goneIn(cut))),
     )
     const most = Math.max(...there.map(by))
     if (most < least) continue
@@ -376,7 +382,7 @@ const butItsLast = (cut: Stretch): Stretch => ({ ...cut, endSec: cut.endSec - LA
  * Whether a fault is heard in a place for long enough, by the tenths of a second
  * in which it is. A wrong note is soon over. Of a part that is turned down
  * somebody is told that it was so all through the place, so it has to play
- * through half of that, from one stroke to the next.
+ * through half of that, and each stroke counts for a second after it.
  */
 function isHeardFor(tenths: readonly boolean[], { of }: Fault): boolean {
   const lasts = tenths.filter(Boolean).length * HOP_SEC
@@ -384,6 +390,20 @@ function isHeardFor(tenths: readonly boolean[], { of }: Fault): boolean {
     tenths.slice(Math.max(0, n - STROKE_SEC / HOP_SEC), n + 1).includes(true),
   )
   return lasts >= HEARD_SEC && (of !== 'part' || goesOn.length >= tenths.length * HEARD_THROUGH)
+}
+
+/**
+ * Whether it is told from the silence around a place that all of it is gone for a
+ * while. At an end of the place that would pass for one that begins late or is
+ * over early, so something is heard before it and after it, or half of it is gone.
+ */
+function isToldApart(gone: readonly boolean[]): boolean {
+  const before = gone.indexOf(true)
+  const after = gone.length - 1 - gone.lastIndexOf(true)
+  return (
+    Math.min(before, after) * HOP_SEC >= HEARD_SEC ||
+    gone.filter(Boolean).length >= gone.length * HEARD_THROUGH
+  )
 }
 
 /** So many dB under something, as a share of its power. */
