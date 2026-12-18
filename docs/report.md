@@ -1170,16 +1170,18 @@ is one to what it says there, and [no later version asks about that](#the-second
 A yes there takes such a no back.
 
 A reel says which piece it was cut from: by its name, and by what tells that
-very one from another that gets the name later. A yes and a no are on what the
-report said then. So they count also where the piece goes by other recordings by
-now and its report does not say that any more, and where it was thrown away. The
-names of its parts went with it then: words on two of them are told apart by the
-words alone, and of a number and words under the same code the later one counts.
-Where another piece has the name by now, the answer says so, and what they say
-counts for the one that they heard. A reel from before this was kept has the
-name alone. Where it asks about something that is wrong, and the report on what
-has the name now says nothing of what it asks about, the answers are kept and do
-not count. By a reel that asks about remarks alone the two cannot be told apart.
+very one from another that gets the name later. That tells the reel itself from
+another one of its name as well, also where both ask the same. A yes and a no
+are on what the report said then. So they count also where the piece goes by
+other recordings by now and its report does not say that any more, and where it
+was thrown away. The names of its parts went with it then: words on two of them
+are told apart by the words alone, and of a number and words under the same code
+the later one counts. Where another piece has the name by now, the answer says
+so, and what they say counts for the one that they heard. A reel from before
+this was kept has the name alone. Where it asks about something that is wrong,
+and the report on what has the name now says nothing of what it asks about, the
+answers are kept and do not count. By a reel that asks about remarks alone the
+two cannot be told apart.
 
 A reel can be cut from a file or from a sound of the library too. What they
 answer there counts for how often the reports are right, and is no lesson for

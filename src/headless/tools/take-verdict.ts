@@ -416,12 +416,13 @@ const isAside = (label: Label): Label => ({ ...label, aside: true })
 async function ofPlain(
   heard: Heard,
   said: Said,
-  { reel: { of, places }, piece, beside, kind, isOther, claims, ...on }: OfReel,
+  { reel: document, piece, beside, kind, isOther, claims, ...on }: OfReel,
 ): Promise<Pick<Taken, 'its' | 'lines'>> {
   const { answered, read, before, when, here } = on
+  const { of, places } = document
   const { unsure } = said
   // Of a sound in several variations the work alone does not say which of them they heard.
-  const reel = { ...reelOf(places), of, ...(kind && { kind }) }
+  const reel = { ...reelOf(places, cutFromIn(document).digest), of, ...(kind && { kind }) }
   // Whether a report that is gone said something no place asks about is not known.
   const spoken = piece ? read.labels : asKnown(read.labels)
   const all = [...spoken, ...placeLabels(places, answered, claims)]

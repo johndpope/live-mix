@@ -51,8 +51,11 @@ export async function saidOf(
     const digest = digestIn(work)
     return verdicts.filter((its) => its.work === work.name && its.digest === digest)
   }
-  const { blind, places } = readReel(work) ?? {}
-  const truth = blind || !places ? await truthOf(work, records) : places
+  const reel = readReel(work)
+  if (reel && !reel.blind) {
+    return onReel(work.name, reelOf(reel.places, cutFromIn(reel).digest), verdicts)
+  }
+  const truth = await truthOf(work, records)
   return onReel(work.name, truth && reelOf(truth), verdicts)
 }
 

@@ -125,6 +125,28 @@ describe('a reel that says what it was cut from', () => {
     expect((await its.kept())[0].report?.remarks).toEqual([NARROW])
   })
 
+  it('is another one than what has its name and asks the same about another piece', async () => {
+    const first = studio()
+    const cutFrom = async (its: typeof first, is: number) => {
+      const { document } = await its.made(HARBOUR.title, HARBOUR, { document: { is } })
+      return { kind: 'piece', digest: digestIn({ name: OF, document }) } as const
+    }
+    await first.reel({ ...REEL, cutFrom: await cutFrom(first, 0) })
+    await first.hears({ of: NAME, yes: [1, 3], no: [2, 4], said: 'gone there' })
+    // One in another folder, and one in this folder once the first was thrown away.
+    for (const [n, works] of [markedWorks('another-folder'), markedWorks()].entries()) {
+      const its = studio({ ...first.host, works })
+      await its.reel({ ...REEL, cutFrom: await cutFrom(its, n + 1) })
+      expect((await its.call({ of: NAME })).failed).toBe(true)
+      await its.hears({ of: NAME, no: [1], said: 'still there' })
+      expect(await its.told({ of: NAME })).toEqual([
+        `What they said of ${NAME} so far, the newest first:`,
+        expect.stringMatching(/^- \S+: "still there" No at: 1 \(hidden_part of "bass"\)\.$/),
+        'Open are 2, 3 and 4: a yes goes to "yes", a no to "no", and one they cannot tell to "unsure".',
+      ])
+    }
+  })
+
   it('says of what kind that was, and which one, also where nothing has its name any more', async () => {
     const { its, digest, cutFrom } = await thrownAway('sound')
     await its.reel({ ...REEL, cutFrom })
@@ -237,6 +259,16 @@ describe('what was said at a reel of a file', () => {
     )
   })
 
+  it('is of the folder that has the reel, also where nobody knows in which one it was said', async () => {
+    const one = studio(hostOf())
+    const two = studio({ ...one.host, works: markedWorks() })
+    await one.reel(cutOf(FILE, ONE))
+    await one.hears({ of: reelOf(1), wrong: ['it hums'] })
+    expect((await one.kept())[0]).not.toHaveProperty('folder')
+    expect(await allOf(one)).toContain(`:\n- ${reelOf(1)}: "it hums"\n`)
+    expect(await allOf(two)).toContain(`:\n- ${reelOf(1)} in another folder: "it hums"\n`)
+  })
+
   it('is on that very file, and not on another one that lies at its place by now', async () => {
     const its = studio()
     await its.reel(cutOf('./mix.wav', ONE))
@@ -344,6 +376,7 @@ describe('what was said of a file in a trial', () => {
     await hear(other, trialOf(ONE), { liked: ['1'] })
     expect(await notLiked(other)).toEqual([])
   })
+
   it.each([
     ['that is another one than this', { folder: 'another-one' }, ' in another folder'],
     // It can have been thrown away as well, and then it is in none.
