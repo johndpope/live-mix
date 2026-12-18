@@ -17,8 +17,10 @@ import { type Role } from '../piece'
 import { canSay, PROBLEMS, REMARKS, type ReportOn, UNSEEN } from '../report'
 import { clock, listedShort } from '../report/say'
 import { quoted } from '../say'
+import { type CanMean } from './meant-fine'
 import { type SaidRejected, stillOut } from './say-rejected'
 import { type Played } from './sound-names'
+import { readWorkName } from './works'
 
 /** How many of their words an answer has. */
 const MOST_WORDS = 3
@@ -47,8 +49,15 @@ export const unlabelledLine = (codes: readonly string[]): string =>
       : `, and in "fine" what the report said and they did not hear, of ${listed(codes)}`
   }.`
 
-/** What came of a person's words, a line for each thing that can come of them. */
-export function labelLines(all: readonly Label[], report: ReportCodes = {}): string[] {
+/**
+ * What came of a person's words, a line for each thing that can come of them. `canBe`
+ * is what those can be meant for that something is fine and that took nothing back.
+ */
+export function labelLines(
+  all: readonly Label[],
+  report: ReportCodes = {},
+  canBe?: CanMean,
+): string[] {
   const labels = all.filter(({ aside }) => !aside)
   const those = (heard: boolean, told: boolean, is: (label: Label) => boolean = () => true) =>
     labels.filter((label) => label.heard === heard && label.told === told && is(label))
@@ -83,6 +92,7 @@ export function labelLines(all: readonly Label[], report: ReportCodes = {}): str
     ...noCodeLines(
       those(false, false, ({ code }) => code === undefined),
       report.codes,
+      canBe !== undefined && canBe.calls.length > 0,
     ),
   ]
 }
@@ -131,7 +141,11 @@ function bareLines(labels: readonly Label[]): string[] {
   ]
 }
 
-function noCodeLines(labels: readonly Label[], codes: readonly string[] | undefined): string[] {
+function noCodeLines(
+  labels: readonly Label[],
+  codes: readonly string[] | undefined,
+  isOpen: boolean,
+): string[] {
   if (labels.length === 0) return []
   const words = asSaid(labels.map((label) => label.words))
   const are =
@@ -140,13 +154,33 @@ function noCodeLines(labels: readonly Label[], codes: readonly string[] | undefi
       : 'are no codes of a report, so they answer'
   return [
     [
-      `${words} in "fine" ${are} nothing.`,
+      `${words} in "fine" ${are} nothing${isOpen ? ', and nothing was taken off by that so far' : ''}.`,
       ...(codes
         ? [`The report ${codes.length > 0 ? `said ${listed(codes)}` : 'has no code in it'}.`]
         : []),
-      'What they liked goes into "liked".',
+      ...(isOpen ? [] : ['What they liked goes into "liked".']),
     ].join(' '),
   ]
+}
+
+/** What they can mean of what they called wrong before, where they called something fine in other words: each as the call that takes it off. */
+export function canMeanLines({ calls, more }: CanMean = { calls: [], more: 0 }): string[] {
+  if (calls.length === 0) return []
+  const all = calls.map(({ of, fine }) => JSON.stringify({ of, fine: [fine] }))
+  const { name: of } = readWorkName(calls[0].of)
+  const others =
+    more === 0
+      ? []
+      : [
+          `keep_verdict ${JSON.stringify({ of })} tells ${more === 1 ? 'the other one that stands' : `the ${more} others that stand`}.`,
+        ]
+  return all.length === 1
+    ? [[`If this is what they mean, send it: ${all[0]}.`, ...others].join(' ')]
+    : [
+        'If one of these is what they mean, send that:',
+        ...all.map((each) => `- ${each}`),
+        ...others,
+      ]
 }
 
 /** A word as it is told: in their own words where those are all there is of it, or by its code. */

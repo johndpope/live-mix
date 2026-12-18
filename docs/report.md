@@ -1641,6 +1641,14 @@ the report either, it says what still stands. A complaint that nothing looks for
 is also taken back by its very words in `liked`. What is said again after that
 counts again.
 
+Few people say it in the same words again. "the piano is too loud" takes off
+`loud: the piano is too loud`, whose front is no code of a report, and so does "piano is
+too loud", as long as one complaint alone has these words. Where an entry in `fine` has
+other words and takes nothing back, the answer does not guess. It names what the entry
+can mean, each with the call that takes it off: what was said under the same code, or
+what has a word in common with it, and where nothing has the newest that stand. Three
+are named and the others are counted. Whoever heard the person sends the one they mean.
+
 Of two words on one matter in two versions of a piece the one on the version that was
 made later counts, whichever of them was said first. `fine` takes off what was said of
 that version and of those before it, and leaves what stands on a later one. So "in the

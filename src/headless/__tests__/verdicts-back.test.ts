@@ -142,11 +142,16 @@ describe('words in "fine" that take something back', () => {
     expect(await told({ of: OF, fine: ['timing: the groove'] })).toEqual([
       ...[`Kept for ${OF}.`, idle, still('"timing: late claps"')],
     ])
-    const [, first, last] = await told({ of: OF, fine: ['the groove'] })
+    const [, first, ...calls] = await told({ of: OF, fine: ['the groove'] })
     expect(first).toMatch(
-      /^"the groove" in "fine" is no code of a report, so it answers nothing\. /,
+      /^"the groove" in "fine" is no code of a report, so it answers nothing, and nothing was taken off by that so far\. /,
     )
-    expect(last).toBe(still('"timing: late claps", "it drags" and "rooms: too many"'))
+    expect(calls).toEqual([
+      'If one of these is what they mean, send that:',
+      ...['timing: late claps', 'it drags', 'rooms: too many'].map(
+        (words) => `- ${JSON.stringify({ of: OF, fine: [words] })}`,
+      ),
+    ])
     expect(complaintsIn(await told({}))).toHaveLength(3)
     // Beside one that takes something back it is told of by itself.
     expect(await told({ of: OF, fine: ['it drags', 'timing: the groove'] })).toEqual([
@@ -288,15 +293,15 @@ describe('words in "fine" that take something back', () => {
       ...[`Kept for ${OF}.`, idle],
       `What they heard before still stands: hidden_part of "claps" and hidden_part of "bass". ${how}`,
     ])
-    // Words with no code can be meant for any of them.
+    // Words with no code are meant for the one that they name, or can be for any of them.
     expect((await told({ of: OF, fine: ['the claps'] })).at(-1)).toBe(
-      `What they heard before still stands: hidden_part of "claps", hidden_part of "bass" and dark. ${how}`,
+      `If this is what they mean, send it: {"of":"${OF}","fine":["hidden_part: claps"]}. keep_verdict {"of":"harbour-at-six"} tells the 2 others that stand.`,
     )
     // The same goes for a report with no code in it.
     await made('Quiet', report('Quiet'))
     await told({ of: 'quiet@1', wrong: ['dark'] })
     expect((await told({ of: 'quiet@1', fine: ['the end'] })).at(-1)).toBe(
-      `What they heard before still stands: dark. ${how}`,
+      'If this is what they mean, send it: {"of":"quiet@1","fine":["dark"]}.',
     )
   })
 
@@ -800,8 +805,8 @@ describe('a word on one variation of a sound', () => {
   })
 
   it.each([
-    ['it clicks', 'Under what nothing looks for there is still "it clicks".'],
-    ['cut_ending', 'What they heard before still stands: cut_ending.'],
+    ['it clicks', '{"of":"steps@1-3","fine":["it clicks"]}'],
+    ['cut_ending', '{"of":"steps@1-3","fine":["cut_ending"]}'],
   ])('is not told as still there for words on another one: %s', async (words, stands) => {
     const its = talk()
     await steps(its)
