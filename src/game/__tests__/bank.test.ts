@@ -208,7 +208,7 @@ describe('a bank with many mistakes', () => {
         [
           'sounds',
           [
-            '"../door" cannot name a sound: a name starts with a letter or a digit and holds letters, digits, spaces and - _ . \' & +, 48 characters at most',
+            '"../door" cannot name a sound: a name starts with a letter or a digit, ends with one of them or with _ \' or +, and holds letters, digits, spaces and - _ . \' & +, 48 characters at most',
           ],
         ],
         ['sounds.step.voises', ['there is no "voises" here', 'voices']],

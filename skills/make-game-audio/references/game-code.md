@@ -46,7 +46,7 @@ audio.reset()
 
 - **Before the first press** the music, the ambience, the room and the dials are kept, and begin with it. A sound, a sting or a line is dropped, and mostly in that press as well.
 - `prepare()` takes five seconds at most. It fetches the music and the ambience that are asked for, and the first sounds and stings of the bank, up to 24 MB of them. The rest is fetched when it is asked for. Then music begins late, a line waits up to 2.5 seconds, and a sound is not heard until the next time.
-- So before a level name what it needs: `audio.prepare({ music: ['waiting'], sounds: ['step'], lines: ['late'] })`, and `stings` and `ambience` in the same way.
+- So before a level name what it needs: `audio.prepare({ music: ['waiting'], sounds: ['step'], lines: ['late'] })`, and `stings`, `ambience` and `rooms` in the same way.
 - A game holds 96 MB of decoded sound, and lets go what it used longest ago, but never what plays. `createGameAudio({ bank, base, budgetBytes: 200e6 })` holds more.
 
 ## When something is silent

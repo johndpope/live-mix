@@ -11,7 +11,7 @@ import { type JobRun } from '../jobs'
 import { nearestNames } from '../names'
 import { type Piece, type PiecePart } from '../piece'
 import { STOCK_DEVICES } from '../piece/sounds'
-import { amount, counted, quoted } from '../say'
+import { amount, counted, quoted, quotedName } from '../say'
 import { type ToolHost } from '../tools/host'
 import { fileNames } from './file-names'
 import { layerOf, MAIN } from './layers'
@@ -87,7 +87,7 @@ function layerIssues({ parts }: Piece, { layers = {} }: Written, path: string): 
 }
 
 const noPart = (path: string, part: string, names: readonly string[]): Issue => ({
-  ...{ kind: 'wrong', path, message: `the piece has no part ${quoted(part)}` },
+  ...{ kind: 'wrong', path, message: `the piece has no part ${quotedName(part)}` },
   near: nearestNames(part, names, 3, true),
 })
 
@@ -131,7 +131,7 @@ function turnIssues(part: PiecePart, { patch, turns = [] }: BankPart, path: stri
     }
     const controls = STOCK_DEVICES.describe(id)?.params ?? {}
     if (!Object.hasOwn(controls, param)) {
-      const message = `${id} has no control ${quoted(param)}`
+      const message = `${id} has no control ${quotedName(param)}`
       const near = nearestNames(param, Object.keys(controls), 3, true)
       return [{ kind: 'wrong', path: inside(place, 'param'), message, near }]
     }

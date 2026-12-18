@@ -6,7 +6,7 @@
 
 import { type Issue, type IssueKind } from './issues'
 import { isName, listed, NAME_RULE, nearestNames, sameName } from './names'
-import { amount, quoted, shown } from './say'
+import { amount, quotedName, shown } from './say'
 
 /** What was made of a document, and what there is to say about it. Null when nothing could be made of it. */
 export interface Checked<T> {
@@ -133,7 +133,7 @@ export class FieldReader {
         continue
       }
       const near = () => nearestNames(key, known)
-      this.wrong(inside(path, key), `there is no ${quoted(key)} here`, near, there)
+      this.wrong(inside(path, key), `there is no ${quotedName(key)} here`, near, there)
     }
   }
 
@@ -146,7 +146,7 @@ export class FieldReader {
     }
     return entries.filter(([name]) => {
       if (isName(name)) return true
-      this.wrong(path, `${quoted(name)} cannot name ${what}: ${NAME_RULE}`)
+      this.wrong(path, `${quotedName(name)} cannot name ${what}: ${NAME_RULE}`)
       return false
     })
   }

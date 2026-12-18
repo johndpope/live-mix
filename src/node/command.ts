@@ -25,8 +25,15 @@ import { type PoolOptions } from './pool'
 const DONE = 0
 const NOT_DONE = 1
 const NOT_READ = 2
-/** As a shell has it for a program that was ended by Ctrl-C. */
-const ENDED = 130
+/** What ends the program before it is done, each with what a shell has for one that was ended so. */
+const ENDS = [
+  // Ctrl-C.
+  ['SIGINT', 130],
+  // It is told to, as by `timeout`.
+  ['SIGTERM', 143],
+  // Its terminal was closed, or the line to it is gone.
+  ['SIGHUP', 129],
+] as const
 
 /** What the program works with. All that is not given is that of the process. */
 export interface CommandOptions {
@@ -37,7 +44,7 @@ export interface CommandOptions {
   readonly stderr?: ErrorStream
   /** The folder that it was started in. */
   readonly cwd?: string
-  /** Tells when Ctrl-C is pressed, as `SIGINT`, and when the program is to end, as `SIGTERM`. */
+  /** Tells when the program is to end: at `SIGINT`, which is Ctrl-C, at `SIGTERM` and at `SIGHUP`. */
   readonly signals?: Pick<NodeJS.EventEmitter, 'once' | 'off'>
   readonly tools?: readonly HeadlessTool[]
   /** What the program is, which a client of the server is told too. */
@@ -90,6 +97,17 @@ export async function command(options: CommandOptions = {}): Promise<number> {
   }
 }
 
+/** Has `end` told what to exit with once the program is to end. Answers with what calls that off. */
+function onEnd(signals: Surroundings['signals'], end: (code: number) => void): () => void {
+  const listening = ENDS.map(([name, code]) => {
+    const told = (): void => end(code)
+    // The next one is the system's, also where what is running takes long to end.
+    signals.once(name, told)
+    return () => signals.off(name, told)
+  })
+  return () => listening.forEach((callOff) => callOff())
+}
+
 /** Calls a tool and prints what it answers. Ctrl-C ends the call. */
 async function call(
   tool: HeadlessTool,
@@ -99,23 +117,26 @@ async function call(
 ): Promise<number> {
   const ending = new AbortController()
   const { signal } = ending
-  const end = (): void => ending.abort(new Error('It was ended.'))
-  const ended = new Promise<undefined>((resolve) => {
-    signal.addEventListener('abort', () => resolve(undefined))
+  let callOff = (): void => {}
+  const ended = new Promise<number>((resolve) => {
+    callOff = onEnd(signals, (code) => {
+      resolve(code)
+      ending.abort(new Error('It was ended.'))
+    })
   })
   const progress = progressOn(stderr)
-  signals.once('SIGINT', end)
-  stderr.on('error', unlessGone)
+  // How far it is can no more be told where the terminal is closed or a log is full. That ends nothing.
+  stderr.on('error', () => undefined)
   try {
     // What a tool has running without a thought for its signal ends with the host.
     const answering = callTool(tool, sent, host, { signal, onProgress: progress.tell })
     const answer = await Promise.race([ended, answering])
     progress.end()
-    if (!answer) return ENDED
+    if (typeof answer === 'number') return answer
     print(answer.text, stdout)
     return answer.failed ? NOT_DONE : DONE
   } finally {
-    signals.off('SIGINT', end)
+    callOff()
     await host.close()
   }
 }
@@ -133,15 +154,12 @@ async function serve(
   },
   { stdout, stderr, signals }: Surroundings,
 ): Promise<number> {
-  const end = (): void => void stdin.destroy()
-  signals.once('SIGTERM', end)
-  signals.once('SIGINT', end)
+  const callOff = onEnd(signals, () => void stdin.destroy())
   try {
     await serveStdio({ ...its, version }, { input: stdin, output: stdout, log: stderr })
     return DONE
   } finally {
-    signals.off('SIGTERM', end)
-    signals.off('SIGINT', end)
+    callOff()
     await its.host.close()
   }
 }

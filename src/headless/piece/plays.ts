@@ -22,7 +22,7 @@ import {
   usesFlats,
 } from '../music'
 import { listed, nearestNames, plainName } from '../names'
-import { quoted, shown } from '../say'
+import { quoted, quotedName, shown } from '../say'
 import { cutInstead } from './cut-plan'
 import { drumNamed, kitsWith } from './drums'
 import { type Line, type PartSound } from './format'
@@ -458,7 +458,7 @@ class PlayReader {
       const names = [...motifs.keys()]
       reader.wrong(
         at,
-        `there is no motif ${quoted(name)}${names.length === 0 ? ': they are written at the top, as in "motifs": {"theme": "D4:1 F4:1 A4:2"}' : ''}`,
+        `there is no motif ${quotedName(name)}${names.length === 0 ? ': they are written at the top, as in "motifs": {"theme": "D4:1 F4:1 A4:2"}' : ''}`,
         nearestNames(name, names, 3, true),
       )
       return []

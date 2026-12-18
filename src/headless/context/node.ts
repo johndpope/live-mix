@@ -183,6 +183,9 @@ export class Input {
   }
 }
 
+/** The most channels a node can be told to count, as in browsers. */
+const MOST_CHANNELS = 32
+
 export interface NodeShape {
   inputs: number
   outputs: number
@@ -194,9 +197,9 @@ export interface NodeShape {
 export abstract class HeadlessNode extends EventTarget {
   readonly inputs: readonly Input[]
   readonly outputs: readonly Output[]
-  channelCount: number
   channelCountMode: ChannelCountMode
   channelInterpretation: ChannelInterpretation
+  private counted = 2
   /** Every parameter of the node: what is connected to one is worked through before the node. */
   readonly params: HeadlessParam[] = []
 
@@ -210,6 +213,22 @@ export abstract class HeadlessNode extends EventTarget {
     this.channelCount = shape.channelCount ?? 2
     this.channelCountMode = shape.channelCountMode ?? 'max'
     this.channelInterpretation = shape.channelInterpretation ?? 'speakers'
+  }
+
+  /** How many channels its inputs are mixed to, where its mode goes by a number. */
+  get channelCount(): number {
+    return this.counted
+  }
+
+  set channelCount(count: number) {
+    const whole = Math.trunc(count)
+    if (!(whole >= 1 && whole <= MOST_CHANNELS)) {
+      throw new DOMException(
+        `a node counts from 1 to ${MOST_CHANNELS} channels, got ${count}`,
+        'NotSupportedError',
+      )
+    }
+    this.counted = whole
   }
 
   get numberOfInputs(): number {

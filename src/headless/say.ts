@@ -45,6 +45,11 @@ export function quotedUpTo(text: string, most: number): string {
   return JSON.stringify(`${end > 0 ? cut.slice(0, end) : cut}...`)
 }
 
+/** A name in quotes. A space at an end of it is left there to be seen: it can be all that is wrong with it. */
+export function quotedName(name: string): string {
+  return name === name.trim() || name.length > 48 ? quoted(name) : JSON.stringify(name)
+}
+
 /** A value that stands where another should, as a message names it. */
 export function shown(value: unknown): string {
   if (typeof value === 'string') return quoted(value)

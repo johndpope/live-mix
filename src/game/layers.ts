@@ -13,6 +13,15 @@ import { seededUnit } from '../core/clips/chance'
 import { type Readings, wanted } from './dials'
 import { type BankLayer } from './types'
 
+/** What is always there of a phrase is under this name, beside the names of the layers. */
+export const MAIN = 'main'
+
+/** The layer that a part is in, if it is in one. A part that is named in two is in the first of them. */
+export const layerWith = (
+  layers: Readonly<Record<string, { readonly parts?: readonly string[] }>>,
+  part: string,
+): string | undefined => Object.keys(layers).find((name) => layers[name].parts?.includes(part))
+
 /** What keeps layers from crowding in and from flapping. */
 export const LINEUP = {
   /** How many come in at one phrase at most. */

@@ -3,7 +3,7 @@
 
 import { type HeadlessBuffer } from '../buffer'
 import { HeadlessNode, type NodeHost } from '../node'
-import { BLOCK_FRAMES, type HeadlessParam } from '../param'
+import { assertTime, BLOCK_FRAMES, type HeadlessParam } from '../param'
 
 /**
  * `time` in frames. A time made from a frame can land a hair off it, so it is
@@ -11,6 +11,16 @@ import { BLOCK_FRAMES, type HeadlessParam } from '../param'
  */
 function framesOf(time: number, sampleRate: number): number {
   return Math.round(time * sampleRate * 1024) / 1024
+}
+
+/**
+ * A point of a loop, in frames of its buffer. One made from a whole frame can land a hair off it
+ * too, and is that frame: a hair past it, the sample behind the loop would be heard each time round.
+ */
+function loopPointOf(time: number, sampleRate: number): number {
+  const frames = time * sampleRate
+  const whole = Math.round(frames)
+  return Math.abs(frames - whole) < 1 / 1024 ? whole : frames
 }
 
 /** The frame at which `time` falls, rounded up when it lies between two. */
@@ -23,11 +33,6 @@ function earlyBy(time: number, frame: number, sampleRate: number): number {
   const early = frame - time * sampleRate
   // Under a 1024th it is the rounding of the clock and no place between two frames.
   return early < 1 / 1024 ? 0 : early
-}
-
-function assertTime(name: string, time: number): void {
-  if (!Number.isFinite(time)) throw new TypeError(`${name}: the time must be a number, got ${time}`)
-  if (time < 0) throw new RangeError(`${name}: the time must not be negative, got ${time}`)
 }
 
 export abstract class ScheduledSource extends HeadlessNode {
@@ -234,8 +239,8 @@ export class BufferSourceNode extends ScheduledSource {
     let loopStart = 0
     let loopEnd = length
     if (this.loopStart >= 0 && this.loopEnd > this.loopStart) {
-      loopStart = Math.min(length, this.loopStart * buffer.sampleRate)
-      loopEnd = Math.min(length, this.loopEnd * buffer.sampleRate)
+      loopStart = Math.min(length, loopPointOf(this.loopStart, buffer.sampleRate))
+      loopEnd = Math.min(length, loopPointOf(this.loopEnd, buffer.sampleRate))
     }
     const span = loopEnd - loopStart
     if (!(span > 0)) return from

@@ -2,6 +2,7 @@
 // each thing in the place of what that was made from. A game has no use for a
 // recipe or a piece, and whoever made one may not want to hand it out.
 
+import { LEVEL } from '../../game/bank-reader'
 import {
   type BankLayer,
   type BankLine,
@@ -13,9 +14,6 @@ import { inside } from '../fields'
 import { amount } from '../say'
 import { type Baked, inDb } from './thing'
 
-/** The levels that music in a bank can have, in dB. */
-const LEAST = -60
-const MOST = 24
 /** A line this much louder or softer than the others is not meant so, in dB. */
 const FAR = 6
 
@@ -38,9 +36,9 @@ export function bankOf(bank: GameBank, baked: ReadonlyMap<string, Baked>): Baked
     if (!made) return undefined
     const { layers, level = 0 } = from
     const wanted = inDb(level + (made.levelDb ?? 0))
-    const given = Math.min(MOST, Math.max(LEAST, wanted))
+    const given = Math.min(LEVEL.most, Math.max(LEVEL.least, wanted))
     if (given !== wanted) {
-      const message = `It would have to be played at ${amount(wanted)} dB to be as loud as it is meant to be, and a bank goes from ${LEAST} to ${MOST}. It is at ${amount(given)}.`
+      const message = `It would have to be played at ${amount(wanted)} dB to be as loud as it is meant to be, and a bank goes from ${LEVEL.least} to ${LEVEL.most}. It is at ${amount(given)}.`
       said.set(path, message)
     }
     return {

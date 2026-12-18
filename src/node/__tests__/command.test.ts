@@ -482,17 +482,25 @@ describe('how far a call is', () => {
 
 // --- The end --------------------------------------------------------------------------------------
 
-describe('Ctrl-C', () => {
-  it('ends the call, says nothing more and exits with 130', async () => {
+describe('Ctrl-C, being told to end, and a terminal that is closed', () => {
+  it.each([
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+    ['SIGHUP', 129],
+  ])('ends the call at %s, says nothing more and exits with %i', async (name, code) => {
     const { tool, going } = slow()
     const { ended, stdout, stderr, signals, close } = start(['do-it'], { tools: [tool] })
     const { signal } = await going
     expect(signal?.aborted).toBe(false)
-    signals.emit('SIGINT')
+    signals.emit(name)
     expect(signal?.aborted).toBe(true)
-    expect(await ended).toBe(130)
+    // The next one is the system's, also where what is running takes long to end.
+    expect(signals.listenerCount(name)).toBe(0)
+    expect(await ended).toBe(code)
     expect([stdout.text(), stderr.text()]).toEqual(['', ''])
     expect(close).toHaveBeenCalledOnce()
+    // The help says what it means.
+    expect((await run(['help'])).out).toContain(`with ${code} when`)
   })
 
   it('does not wait for a tool that does not listen', async () => {
@@ -521,6 +529,15 @@ describe('a reader that has had enough', () => {
     const stream = new Writable({ write: (_chunk, _encoding, done) => done(gone) })
     expect(await start([name], { tools: [halfway], [which]: stream }).ended).toBe(code)
     await vi.waitFor(() => expect(stream.destroyed).toBe(true))
+  })
+
+  it('goes on where nobody can be told any more how far it is', async () => {
+    const closed = Object.assign(new Error('write EIO'), { code: 'EIO' })
+    const stderr = new Writable({ write: (_chunk, _encoding, done) => done(closed) })
+    const { ended, stdout } = start(['do-it'], { tools: [halfway], stderr })
+    expect(await ended).toBe(0)
+    await vi.waitFor(() => expect(stderr.destroyed).toBe(true))
+    expect(stdout.text()).toBe('done\n')
   })
 
   it('is told from every other error', async () => {
@@ -586,7 +603,7 @@ describe('live-mix mcp', () => {
     expect(hosts[0].out).toBe(join(folder, 'made'))
   })
 
-  it.each(['SIGTERM', 'SIGINT'])('ends what runs and then itself at %s', async (name) => {
+  it.each(['SIGTERM', 'SIGINT', 'SIGHUP'])('ends what runs and then itself at %s', async (name) => {
     const { tool, going } = slow()
     const stdin = new PassThrough()
     const { ended, stdout, signals, close } = start(['mcp'], { stdin, tools: [tool] })
