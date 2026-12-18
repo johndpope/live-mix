@@ -333,6 +333,10 @@ describe('a profile that is there', () => {
     const loud = `"loud guitars", one recording: loudness -9 LUFS, peaks over loudness 8 dB, range 3 LU, sides -14 dB beside the middle, and beside an even mix ${bands}. What lies past that by up to 4 LU in range, 3 dB in loudness and peaks over loudness and 6 dB in the others is near enough`
     const lines = (await done({})).split('\n')
     expect(lines[0]).toMatch(/^2 profiles .*"profile".*make_music/)
+    // Nothing leads from one to its recordings, but a recording can be held against it.
+    expect(lines[0]).toMatch(
+      / Which recordings it was made of is kept nowhere on purpose: measure_audio \{"of":"…","profile":"…"\} says whether one is among them\.$/,
+    )
     expect(lines.slice(1)).toEqual([`- ${loud}`, `- ${quiet}`])
     expect(await done({ name: NAME })).toContain(quiet)
     expect(await done({ name: NAME })).not.toContain('guitars')
@@ -396,6 +400,63 @@ describe('a profile that is there', () => {
     expect(await tracksOf(NAME)).toEqual(rows)
   })
 
+  describe('with one recording that is unlike the others', () => {
+    /** One low tone on both sides, which is all that is in it. */
+    const HUM = './Hum.wav'
+    const hum = { channels: [0, 1].map(() => tone(4, 60, [[1, 0.02]])), sampleRate: RATE }
+    beforeEach(() => {
+      host = { ...host, ...withFiles({ ...FILES, [HUM]: hum }) }
+    })
+    const between = 'and what lies between it and them counts as near enough now.'
+    const oddIn = (text: string): string | undefined =>
+      text.split('\n').find((line) => line.includes('lies outside the others'))
+
+    it('says which one that is, in what and how it is taken out', async () => {
+      const text = await done({ name: NAME, of: [SNOW, HUM, THAW] })
+      const [, figures = '', out = ''] =
+        /^\.\/Hum\.wav \("Hum"\) lies outside the others in (.*), and what lies .* now\. (\{.*\}) takes it out\.$/.exec(
+          oddIn(text) ?? '',
+        ) ?? []
+      expect(oddIn(text)).toContain(between)
+      // Three are named, the furthest first, and the others counted.
+      const { profile } = (
+        (await callTool(measureAudio, { of: HUM, profile: NAME }, host)).data as unknown as {
+          report: Report
+        }
+      ).report
+      const outside = (profile?.outside ?? []).map(({ figure }) => figure)
+      expect(outside.length).toBeGreaterThan(4)
+      expect(figures).toBe(`${outside.slice(0, 3).join(', ')} and ${outside.length - 3} more`)
+      // It is said behind what they measure, which is what it is about.
+      const lines = text.split('\n')
+      expect(lines.indexOf(oddIn(text) ?? '')).toBe(
+        lines.findIndex((line) => line.startsWith('What they measure: ')) + 1,
+      )
+      expect(await done(JSON.parse(out) as JsonObject)).toContain(
+        '\n- ./Hum.wav ("Hum"), which was taken out\n',
+      )
+      expect(await tracksOf(NAME)).toHaveLength(2)
+    })
+
+    it('says so once it is there with two others, and no more where nothing was added', async () => {
+      expect(oddIn(await done({ name: NAME, of: [HUM] }))).toBeUndefined()
+      expect(oddIn(await done({ name: NAME, add: true, of: [SNOW] }))).toBeUndefined()
+      // Which one it is, that was there before, is known by how long it lasts alone.
+      const text = await done({ name: NAME, add: true, of: [THAW] })
+      expect(oddIn(text)).toMatch(
+        /^One that was there before, 0:04 long, lies outside the others in .*\. \{"name":"quiet piano records","forget":true,"of":\["…"\]\} takes it out\.$/,
+      )
+      expect(oddIn(await done({ name: NAME, add: true, of: [THAW, HUM] }))).toBeUndefined()
+      // Each time that one more comes it is told again, as long as it is so.
+      expect(oddIn(await done({ name: NAME, add: true, of: [ICE] }))).toContain(between)
+      expect(oddIn(await done({ name: NAME, forget: true, of: [ICE] }))).toBeUndefined()
+    })
+
+    it('says nothing of any where all are of one kind', async () => {
+      expect(oddIn(await done({ name: NAME, of: [SNOW, THAW, ICE] }))).toBeUndefined()
+    })
+  })
+
   it('asks for more until there are three of them, however many came last', async () => {
     await keep(NAME, track())
     expect(await done({ name: NAME, add: true, of: [SNOW] })).toContain('adds some')
@@ -415,6 +476,28 @@ describe('a profile that is there', () => {
     expect(await tracksOf(NAME)).toEqual([snow, ice])
     expect(await done({ name: NAME, forget: true, of: [SNOW] })).toContain('of one recording now.')
     expect(await tracksOf(NAME)).toEqual([ice])
+  })
+
+  it('says of what was taken out that it is gone by any name, and brings it back by the call it tells', async () => {
+    host = { ...host, ...withFiles({ ...FILES, './The same thaw.wav': FILES[THAW] }) }
+    await done({ name: NAME, of: [SNOW, THAW, ICE] })
+    const before = await tracksOf(NAME)
+    const text = await done({ name: NAME, forget: true, of: ['./The same thaw.wav'] })
+    const [, , said] = text.split('\n')
+    const [call = ''] = /\{.*\}/.exec(said) ?? []
+    expect(said).toBe(
+      `What measures the same is one recording here, so it is out of the set whatever it was named as when it was added. ${call} brings it back.`,
+    )
+    const { add, of } = JSON.parse(call) as JsonObject
+    expect([add, of]).toEqual([true, ['./The same thaw.wav']])
+    await done(JSON.parse(call) as JsonObject)
+    expect(await tracksOf(NAME)).toEqual([before[0], before[2], before[1]])
+    // Of several it says so once, and each is brought back by itself.
+    const both = await done({ name: NAME, forget: true, of: [SNOW, THAW] })
+    expect(both.split('\n')[3]).toBe(
+      `What measures the same is one recording here, so they are out of the set whatever they were named as when they were added. {"name":"${NAME}","add":true,"of":["…"]} brings one back.`,
+    )
+    expect(both.match(/brings/g)).toHaveLength(1)
   })
 
   it('is left as it is where not all that is to be taken out is among them, and says how they are known', async () => {
@@ -514,9 +597,14 @@ describe('a profile that is there', () => {
 
 it('says how a first one is made, where there is none', async () => {
   const text = await done({})
-  expect(text).toContain('No profile')
-  expect(text).toMatch(/\{"name":.*"of":\[/)
-  expect(await refusal({ name: NAME })).toContain('None was made yet')
+  expect(text).toMatch(/^No profile is kept\. \{"name":.*"of":\[.*\]\} makes one of recordings /)
+  const none = await refusal({ name: NAME })
+  expect(none).toBe(`There is no profile "${NAME}". None is kept. With "of" one is made.`)
+  // Where all that there were are forgotten nobody can say that none was made.
+  await keep(NAME, track())
+  await done({ name: NAME, forget: true })
+  expect(await done({})).toBe(text)
+  expect(await refusal({ name: NAME })).toBe(none)
 })
 
 it('names eight of many where one is not there, and counts the rest', async () => {
@@ -566,11 +654,49 @@ describe('a folder', () => {
       expect(text).toContain(`\n- ${each}\n`)
     }
     expect(await tracksOf(NAME)).toHaveLength(3)
+    // What lies in the folders in it is not counted, which is said where some are left out.
+    expect(text).toContain(
+      `\nThe folder "Old" in "${EVENING}" was left out: name it as well, with "add".\nWhat they measure: `,
+    )
     // It is one to be taken out as well, however the way to it ends.
     expect(await done({ name: NAME, forget: true, of: [`${EVENING}/`] })).toContain(
       `\n- ${EVENING}/a.wav ("a"), which was taken out\n`,
     )
     expect(await tracksOf(NAME)).toHaveLength(2)
+  })
+
+  it('says which folders in it were left out, two or three by their names, unless they are named too', async () => {
+    const [a, old, c] = [`${EVENING}/a.wav`, `${EVENING}/Old/b.wav`, `${LATER}/c.wav`]
+    const files = { [a]: FILES[SNOW], [old]: FILES[THAW], [c]: FILES[ICE] }
+    host = { ...host, ...withFiles({ ...FILES, ...files }) }
+    const leftOut = async (...of: readonly string[]): Promise<readonly string[]> => {
+      await call({ name: NAME, forget: true })
+      return (await done({ name: NAME, of: [...of] }))
+        .split('\n')
+        .filter((line) => line.includes('left out'))
+    }
+    const said = (folders: string, place = EVENING): string =>
+      `The folders ${folders} in "${place}" were left out: name them as well, with "add".`
+    withFolders({
+      [EVENING]: [['a.wav'], ['Early', 'Late', 'Old']],
+      [`${EVENING}/`]: [['a.wav'], ['Early', 'Old'], 3],
+      [`${EVENING}/Old`]: [['b.wav'], []],
+      [LATER]: [['c.wav'], ['A', 'B', 'C', 'D', 'E', '"F"']],
+    })
+    expect(await leftOut(EVENING)).toEqual([said('"Early", "Late" and "Old"')])
+    expect(await leftOut(LATER, `${EVENING}/`)).toEqual([
+      said('"A", "B", "C" and 3 more', LATER),
+      said('"Early" and "Old"', `${EVENING}/`),
+    ])
+    // One of which something is named besides was not left out.
+    expect(await leftOut(EVENING, `${EVENING}/Old`)).toEqual([said('"Early" and "Late"')])
+    expect(await leftOut(old, `${EVENING}/`)).toEqual([
+      `The folder "Early" in "${EVENING}/" was left out: name it as well, with "add".`,
+    ])
+    expect(await leftOut(`${EVENING}/Old`)).toEqual([])
+    // Nothing is left out of what is taken out.
+    await done({ name: NAME, add: true, of: [EVENING, ICE] })
+    expect(await done({ name: NAME, forget: true, of: [EVENING] })).not.toContain('left out')
   })
 
   it('that holds more than one call takes is told with what lies in it, and nothing is measured', async () => {
@@ -729,6 +855,16 @@ describe('a folder', () => {
         'Nothing was kept: 1 of the 3 recordings cannot be measured.',
         `- There is no file at "${EVENING}/gone.wav".`,
         `${again}: "of": ["${EVENING}/a.wav","${EVENING}/hush.wav"]`,
+      ].join('\n'),
+    )
+    // What is sent again names no folder any more, so that one was left out in it is told here.
+    withFolders({ [EVENING]: [['a.wav', 'gone.wav'], ['Old']] })
+    expect(await refusal({ name: NAME, of: [EVENING] })).toBe(
+      [
+        'Nothing was kept: 1 of the 2 recordings cannot be measured.',
+        `- There is no file at "${EVENING}/gone.wav".`,
+        `The folder "Old" in "${EVENING}" was left out: name it as well.`,
+        `${again}: "of": ["${EVENING}/a.wav"]`,
       ].join('\n'),
     )
     withFolders({ [EVENING]: [['a.wav', 'hush.wav'], []] })
@@ -961,7 +1097,7 @@ describe('a call that takes long', () => {
     expect(await done({})).toBe(`No profile is kept yet.\n- ${waits}.`)
     // Whoever asks for another one hears of it as well.
     expect(await refusal({ name: 'loud guitars' })).toBe(
-      `There is no profile "loud guitars". None was made yet. ${waits}. With "of" one is made.`,
+      `There is no profile "loud guitars". None is kept. ${waits}. With "of" one is made.`,
     )
     await keep('loud guitars', track())
     expect((await done({})).split('\n').slice(1)).toEqual([

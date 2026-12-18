@@ -594,9 +594,9 @@ describe('a sound file', () => {
 })
 
 describe('a folder', () => {
-  it('is told with the sound files and the folders in it by name, and nothing of it is opened', async () => {
+  it('is told with the sound files in it and the folders in it that have some, and nothing of it is opened', async () => {
     const files = ['two.wav', 'One.FLAC', 'packed.mp3', 'notes.txt', 'Harp.sfz', '.hidden.wav']
-    for (const name of [...files, 'deep/three.wav', '.git/four.wav']) {
+    for (const name of [...files, 'deep/three.wav', 'Letters/one.txt', '.git/four.wav']) {
       await put(`Evening takes/${name}`, 'Not a sound, whatever its name says.')
     }
     const { openFolder } = await hostIn()
@@ -609,10 +609,13 @@ describe('a folder', () => {
     for (const place of places) {
       expect(await openFolder(place), place).toEqual({
         sounds: ['One.FLAC', 'packed.mp3', 'two.wav'],
-        folders: ['deep'],
+        // What a person calls the other one is told to nobody.
+        ...{ folders: ['deep'], others: 1, unseen: 0 },
       })
     }
-    expect(await openFolder('Evening takes/deep')).toEqual({ sounds: ['three.wav'], folders: [] })
+    expect(await openFolder('Evening takes/deep')).toEqual({
+      ...{ sounds: ['three.wav'], folders: [], others: 0, unseen: 0 },
+    })
   })
 
   it('with no sound file is told with those in it in which one lies not far down, how many have none, and how many of those go on further down', async () => {

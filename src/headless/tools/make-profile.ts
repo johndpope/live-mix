@@ -9,6 +9,7 @@ import { reportSound } from '../report'
 import {
   isSameTrack,
   lackedBy,
+  oddOneOut,
   type Profile,
   type ProfileSpan,
   type ProfileTrack,
@@ -16,7 +17,7 @@ import {
   trackOf,
 } from '../report/profile'
 import { roomSaid, spansSaid } from '../report/profile-words'
-import { listedShort } from '../report/say'
+import { clock, listedShort } from '../report/say'
 import { amount, counted, messageOf, quoted } from '../say'
 import { type InFolder, type ToolHost } from './host'
 import { asCall } from './make'
@@ -51,6 +52,8 @@ const NAMES_ROOM = 3000
 const SHORTEST = 0.4
 /** With fewer recordings than this, more of them are asked for. */
 const FEW = 3
+/** How many of the folders that were left out, and of the figures of one that is unlike the others, are named. */
+const NAMED = 3
 /** How much of the way it is when the recordings are found. */
 const FOUND = 0.1
 
@@ -203,6 +206,8 @@ interface Recordings {
   readonly of: readonly string[]
   /** Whether some of them are there for the folder they lie in, and nobody was told what they are called. */
   readonly isInFolder: boolean
+  /** What is said of the folders in those: what lies in them is not among the recordings. */
+  readonly leftOut: readonly string[]
 }
 
 /** What a call names, each folder as the sound files that lie in it, or why that is not to be had. */
@@ -219,14 +224,21 @@ async function outOfFolders(
   const folders = found.flatMap(({ place, inIt }) =>
     inIt ? [{ name: JSON.stringify(place), ...inIt }] : [],
   )
-  if (folders.length === 0) return { of, isInFolder: false }
+  if (folders.length === 0) return { of, isInFolder: false, leftOut: [] }
   const empty = folders.filter(({ sounds }) => sounds.length === 0)
   if (empty.length > 0) return { wrong: empty.map(noneIn).join('\n') }
 
   const all = found.flatMap(({ place, inIt }, n) =>
-    inIt ? inIt.sounds.map((name) => `${place.replace(/[\\/]+$/, '')}/${name}`) : [of[n]],
+    inIt ? inIt.sounds.map((name) => placeIn(place, name)) : [of[n]],
   )
-  if (all.length <= MOST) return { of: all, isInFolder: true }
+  if (all.length <= MOST) {
+    const isNamed = (folder: string): boolean =>
+      found.some(({ place }) => `${place}/`.startsWith(`${folder}/`))
+    const leftOut = found.flatMap(({ place, inIt }) =>
+      leftOutOf(place, inIt?.folders.filter((name) => !isNamed(placeIn(place, name))) ?? []),
+    )
+    return { of: all, isInFolder: true, leftOut }
+  }
   const room = NAMES_ROOM / folders.length
   const lines = folders.map(
     ({ name, sounds }) =>
@@ -234,6 +246,21 @@ async function outOfFolders(
   )
   const wrong = `These are ${all.length} recordings, and one call takes ${MOST} at most. Three to ten of one kind are best, so name those by their places.`
   return { wrong: [wrong, ...lines].join('\n') }
+}
+
+/** The place of something that lies in a folder. */
+const placeIn = (folder: string, name: string): string => `${folder.replace(/[\\/]+$/, '')}/${name}`
+
+/** What is said of the folders in one of which nothing is taken but the sound files beside them. */
+function leftOutOf(place: string, folders: readonly string[]): readonly string[] {
+  if (folders.length === 0) return []
+  const names = listedShort(
+    folders.map((name) => JSON.stringify(name)),
+    NAMED,
+  )
+  const [its, were, them] =
+    folders.length === 1 ? ['The folder', 'was', 'it'] : ['The folders', 'were', 'them']
+  return [`${its} ${names} in ${JSON.stringify(place)} ${were} left out: name ${them} as well`]
 }
 
 /** What is said of a folder that has no sound file, with the folders in it that may have some. How many have none is told, and not what they are called. */
@@ -373,7 +400,7 @@ const isAmong = (tracks: readonly ProfileTrack[], track: ProfileTrack): boolean 
 
 /** Keeps what was measured with what is there already. A recording that was counted before is not counted again. */
 async function kept(
-  { title, add }: What,
+  { title, add, leftOut }: What,
   rows: readonly Row[],
   records: Records,
 ): Promise<ToolAnswer> {
@@ -394,7 +421,33 @@ async function kept(
   })
   const profile = { title, tracks }
   await records.keep('profiles', title, profileRecord(profile))
-  return madeOf(profile, headOf(profile, before), lines)
+  const isMore = tracks.length > (before?.tracks.length ?? 0)
+  return madeOf(
+    profile,
+    headOf(profile, before),
+    [...lines, ...leftOut.map((each) => `${each}, with "add".`)],
+    isMore ? oddSaid(profile, rows) : [],
+  )
+}
+
+/**
+ * That one of them is unlike the others, where it is, with the call that takes
+ * it out. One that this call did not name is known by how long it lasts alone.
+ */
+function oddSaid({ title, tracks }: Profile, rows: readonly Row[]): readonly string[] {
+  const odd = oddOneOut(tracks)
+  if (!odd) return []
+  const { track, outside } = odd
+  const its = rows.find((row) => isSameTrack(row.track, track))?.named
+  const which = its ? called(its) : `One that was there before, ${clock(track.seconds)} long,`
+  const figures = listedShort(
+    outside.map(({ figure }) => figure),
+    NAMED,
+  )
+  const out = asCall({ name: title, forget: true, of: [its?.id ?? '…'] })
+  return [
+    `${which} lies outside the others in ${figures}, and what lies between it and them counts as near enough now. ${out} takes it out.`,
+  ]
 }
 
 /** Takes recordings out of a profile and leaves the others, or says why nothing was taken out. */
@@ -421,21 +474,32 @@ async function takenOut(
     )
   }
   await records.keep('profiles', title, profileRecord(profile))
-  return madeOf(
-    profile,
-    headOf(profile, before),
-    rows.map(({ named, about }) => withAbout(`- ${called(named)}, which was taken out`, about)),
-  )
+  const isOne = rows.length === 1
+  const back = asCall({ name: title, add: true, of: isOne ? [rows[0].named.id] : ['…'] })
+  return madeOf(profile, headOf(profile, before), [
+    ...rows.map(({ named, about }) => withAbout(`- ${called(named)}, which was taken out`, about)),
+    // It can have been put in as another file, which whoever takes out a copy of that may not mean.
+    `What measures the same is one recording here, so ${isOne ? 'it is out of the set whatever it was named as when it was' : 'they are out of the set whatever they were named as when they were'} added. ${back} brings ${isOne ? 'it' : 'one'} back.`,
+  ])
 }
 
-/** What is told of a profile that was made or changed: what became of it, of each recording of the call, and what they measure. */
-const madeOf = (profile: Profile, head: string, lines: readonly string[]): ToolAnswer => {
+/**
+ * What is told of a profile that was made or changed: what became of it, of each
+ * recording of the call, what they measure, and what there is to say `about` that.
+ */
+const madeOf = (
+  profile: Profile,
+  head: string,
+  lines: readonly string[],
+  about: readonly string[] = [],
+): ToolAnswer => {
   const { title, tracks } = profile
   return {
     text: [
       head,
       ...lines,
       `What ${tracks.length === 1 ? 'it measures' : 'they measure'}: ${reachedSaid(tracks)}.`,
+      ...about,
       `${asCall({ profile: title })} in make_music reads a piece and each version after it beside that. In measure_audio it does so once.`,
       ...(tracks.length < FEW
         ? [
@@ -509,13 +573,16 @@ async function listAll(records: Records, making: Making): Promise<ToolAnswer> {
   const none =
     measuredNow.length > 0
       ? 'No profile is kept yet.'
-      : `No profile was made yet. ${example} makes one of recordings that a person names.`
+      : `No profile is kept. ${example} makes one of recordings that a person names.`
   const count = all.length === 1 ? 'One profile is' : `${all.length} profiles are`
   // The line on one that cannot be read stands in the place of saying that there is none.
   const head =
     all.length === 0
       ? unread.length === 0 && none
-      : `${count} kept. "profile" in make_music and measure_audio reads a piece beside one.`
+      : [
+          `${count} kept. "profile" in make_music and measure_audio reads a piece beside one.`,
+          `Which recordings it was made of is kept nowhere on purpose: measure_audio ${asCall({ of: '…', profile: '…' })} says whether one is among them.`,
+        ].join(' ')
   return {
     text: [
       ...unread,
@@ -533,7 +600,7 @@ const isTaken = ({ title, tracks }: Profile): string =>
 /** The answer where some of a call cannot be measured. `wrong` says of each what is wrong with it, where something is. */
 async function notKept(
   wrong: readonly (string | undefined)[],
-  { title, of, isInFolder, forget }: What,
+  { title, of, isInFolder, leftOut, forget }: What,
   records: Records,
 ): Promise<ToolAnswer> {
   const said = wrong.flatMap((each) => each ?? [])
@@ -545,6 +612,7 @@ async function notKept(
     [
       `Nothing was kept: ${of.length === 1 ? 'the recording' : `${said.length} of the ${of.length} recordings`} cannot be measured.`,
       ...said.map((each) => `- ${each}`),
+      ...leftOut.map((each) => `${each}.`),
       isInFolder && right.length > 0 ? `${again}: "of": ${JSON.stringify(right)}` : `${again}.`,
     ].join('\n'),
   )

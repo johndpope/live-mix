@@ -100,7 +100,7 @@ export async function noneCalled(name: string, records: Records, making: Making)
   return [
     `There is no profile ${quoted(name)}.`,
     ...(likely.length === 0 ? [] : [`There is ${listedShort(likely, MOST_NAMES)}.`]),
-    ...(likely.length + unread.length === 0 ? ['None was made yet.'] : unread),
+    ...(likely.length + unread.length === 0 ? ['None is kept.'] : unread),
     ...notYetThere(making, names),
   ].join(' ')
 }
