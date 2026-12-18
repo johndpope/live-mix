@@ -256,12 +256,13 @@ them again. A blind file leaves the same out, and its answer says nothing of tha
 
 Nothing is made of a sound that is over in ten seconds, or of one with nothing to ask
 about: the answer says to let the person hear it whole. What they say of the whole is
-kept where it was made here. Of a file, or of a sound of the library, what is kept is
-what they [answer by number](#answers-by-number). A report from before there were times
-is measured again for it, and the one that is kept stays as it was. A piece is made once
-more for that. Where it does not come out as it was, or cannot be made any more, the
-file is measured as it lies there: that says nothing of the parts, and the answer tells
-why.
+kept where it was made here. Of a file, or of a sound of the library, no more is kept
+than what they say at a reel of it: what they [answer by number](#answers-by-number),
+and their words, which are told of that reel alone. A report from before there were
+times is measured again for it, and the one that is kept stays as it was. A piece is
+made once more for that. Where it does not come out as it was, or cannot be made any
+more, the file is measured as it lies there: that says nothing of the parts, and the
+answer tells why.
 
 ### What is asked
 
@@ -1065,8 +1066,10 @@ wrong.
 
 A call that comes again within 20 seconds and says the same of the same thing is
 that one call, since a program sends one again where its answer was lost. It is
-kept once, and has the answer of the first. Where more was said of any version of
-that in between, it is said again and counts again.
+kept once, and has the answer of the first. Only of a sound that it allows the
+second one says that it is not rejected, since it was allowed by then. Where more
+was said of any version of that thing in between, it is said again and counts
+again.
 
 The file has their words, what was counted of them, the mark of
 [the folder](#which-one-it-is-of), those that it had before as far as that is known, and a

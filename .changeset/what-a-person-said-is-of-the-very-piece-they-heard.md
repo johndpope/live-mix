@@ -23,7 +23,7 @@ reel of a finished file is no lesson for a piece. In a trial, a file is known by
 not by where it lies.
 
 The same call of `keep_verdict` twice within 20 seconds is kept once, and has the answer of the
-first.
+first. Only of a sound that it allows the second one says that it is not rejected.
 
 A `Works` of your own can tell its folder from any other with `mark`. One that does not goes on as
 it is, and what was said is told apart by what they heard alone.
