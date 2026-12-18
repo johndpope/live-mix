@@ -240,8 +240,11 @@ describe('an answer to a reel of one variation of a sound', () => {
     expect((await its.told({ of: 'rain@1-3' })).slice(0, 2)).toEqual([
       ...[all, `- 2026-12-15, of ${name}: Yes at: 1 (over_full_scale).`],
     ])
-    const [nothing] = await its.turnedDown({ of: 'rain@1-2' })
-    expect(nothing).toMatch(/^Nothing was said of rain@1-2\. /)
+    // Of one that nothing was said of it is said that there is more of the others.
+    expect(await its.told({ of: 'rain@1-2' })).toEqual([
+      ...['Nothing was said of rain@1-2 yet.', 'What they said of rain so far, the newest first:'],
+      `- 2026-12-15, of ${name}, cut from rain@1-3: Yes at: 1 (over_full_scale).`,
+    ])
   })
 
   describe('once the sound was thrown away', () => {

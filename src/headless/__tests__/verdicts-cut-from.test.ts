@@ -152,11 +152,20 @@ describe('a reel that says what it was cut from', () => {
     }
     await first.reel({ ...REEL, cutFrom: await cutFrom(first, 0) })
     await first.hears({ of: NAME, yes: [1, 3], no: [2, 4], said: 'gone there' })
-    // One in another folder, and one in this folder once the first was thrown away.
+    // One in another folder, and one in this folder once the first was thrown away, of which it
+    // is still told what they said.
+    const gone = [
+      `Nothing was said of ${NAME} yet.`,
+      'What they said of reel-of-harbour-at-six so far, the newest first:',
+      expect.stringContaining(
+        `, of ${NAME} (thrown away since), cut from ${OF} (thrown away since): "gone there" Yes at: 1`,
+      ),
+    ]
     for (const [n, works] of [markedWorks('another-folder'), markedWorks()].entries()) {
       const its = studio({ ...first.host, works })
       await its.reel({ ...REEL, cutFrom: await cutFrom(its, n + 1) })
-      expect((await its.call({ of: NAME })).failed).toBe(true)
+      const { failed, text } = await its.call({ of: NAME })
+      expect(failed ? [] : text.split('\n')).toEqual([[], gone][n])
       await its.hears({ of: NAME, no: [1], said: 'still there' })
       expect(await its.told({ of: NAME })).toEqual([
         `What they said of ${NAME} so far, the newest first:`,

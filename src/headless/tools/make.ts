@@ -21,6 +21,7 @@ import { besideFor, type GoesBy, keepBeside, notBeside, toldBeside, toldNow } fr
 import { namesLeft, openLeft, rejectedIn } from './rejected'
 import { nearLeft, playedAnyway } from './say-rejected'
 import { nameAsked } from './sound-names'
+import { endedAfter, stillWrongAbove } from './still-wrong'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
 import {
   type Draft,
@@ -173,7 +174,7 @@ interface Again {
   readonly issues?: readonly Issue[]
   /** What led to it, by each name under which that can have been rejected. */
   readonly begins?: readonly PlayedAt[]
-  /** What was said before that bears on what was sent. */
+  /** What was said before that bears on what was sent. What stands of it, where nothing was. */
   readonly earlier?: readonly string[]
   /** What it is to be read beside. What it was last read beside, unless given. */
   readonly profile?: string
@@ -709,7 +710,7 @@ async function toldAgain<T>(
     picture: shown = false,
     said = `This is ${work.name}.`,
     issues = [],
-    earlier = [],
+    earlier,
     profile,
     beside,
     sent,
@@ -719,16 +720,17 @@ async function toldAgain<T>(
   const picture = shown ? await host.works.picture(work.name) : undefined
   const { report, lines: about } = await toldNow(work, host, profile, beside)
   const { unread, ...before } = await toldBefore(work.name, host, { ...work, report })
+  const above = await stillWrongAbove(work, host)
   const lines = [
     ...workLines(craft, work),
     ...about,
     '',
     ...(await anywayLines(craft, work.document, { issues, sent, begins }, host)),
-    ...earlierLines(earlier, unread),
+    ...earlierLines(earlier ?? above, unread),
     ...mendedLines(issues),
   ]
   return {
-    text: [said, ...lines, reportText(report, before)].join('\n'),
+    text: [said, ...lines, endedAfter(above, reportText(report, before))].join('\n'),
     data: dataOf({ ...work, report }),
     ...(picture ? { pictures: [picture] } : {}),
   }

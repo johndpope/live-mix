@@ -797,6 +797,13 @@ numbers, and what was heard third is offered by no search again:
 live-mix keep-verdict of=trial-of-chords@1 said="the second, and never that organ" liked='["2"]' reject='["3"]'
 ```
 
+On another day the name of something with no version in it tells all that they said of
+each of its versions, and of a piece first what they called wrong and stand by:
+
+```sh
+live-mix keep-verdict of=rainy-window
+```
+
 ### The five for a person's own sounds
 
 [sound-library.md](./sound-library.md) has the five in full.

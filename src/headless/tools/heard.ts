@@ -14,7 +14,7 @@ import {
   unheldIn,
 } from '../listening/reel-answers'
 import { deniedAt, deniedIn, fineBandsIn, noToIn } from '../listening/said-no'
-import { isElsewhere, kindSaid, spokenOf } from '../listening/spoken-of'
+import { isElsewhere, kindSaid, nameHeard, spokenOf } from '../listening/spoken-of'
 import { isOnSame, once, standingOf } from '../listening/standing'
 import {
   byWork,
@@ -27,7 +27,14 @@ import {
   verdictsRead,
   wordsIn,
 } from '../listening/verdicts'
-import { areHere, type Here, hereIn, whose, withTheirFolders } from '../listening/whose'
+import {
+  areHere,
+  type Here,
+  hereIn,
+  type IsHere,
+  whose,
+  withTheirFolders,
+} from '../listening/whose'
 import { listed } from '../names'
 import { type WordsOptions } from '../report'
 import { listedShort } from '../report/say'
@@ -35,8 +42,7 @@ import { counted, lengthQuoted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { type Records } from './records'
 import { closedLines, leftLine, sendAgainSaid, settledLines, unknownPlaces } from './say-verdict'
-import { type Heard } from './take-verdict'
-import { type KeptWork, readWorkName, type Works } from './works'
+import { inSeries, type KeptWork, readWorkName, type Works } from './works'
 
 /** The day on which something was said. */
 const dayOf = ({ when }: Verdict): string => when.slice(0, 10)
@@ -84,6 +90,21 @@ export async function saidOfVersions(
   return (await whose(withTheirFolders(own, verdicts), hereIn(works), name)).filter(
     (its) => isOwn(its) && !isElsewhere(its) && [undefined, spokenOf(its).kind].includes(kind),
   )
+}
+
+/**
+ * Of all verdicts those on what was made here under the titles of some works, in
+ * all versions of these and in the reels that were cut from them. Of a reel they
+ * are on the reels of its name, and not on what those were cut from.
+ */
+export function saidOfTitle(
+  works: readonly KeptWork[],
+  verdicts: readonly Verdict[],
+): readonly Verdict[] {
+  const isOf = (its: Verdict, { kind, name }: KeptWork): boolean =>
+    (kind === 'reel' ? its : spokenOf(its)).kind === kind &&
+    inSeries(kind === 'reel' ? its.of : its.work).series === inSeries(name).series
+  return verdicts.filter((its) => !isElsewhere(its) && works.some((work) => isOf(its, work)))
 }
 
 /** What the places of a blind reel are. Undefined where nobody knows any more. */
@@ -258,7 +279,10 @@ function standingIn(
  * of one variation of it that is what has the number of that one, or is on a reel
  * that was cut from it.
  */
-export function soFarLines({ work, name }: Heard, all: readonly Verdict[]): string[] {
+export function soFarLines(
+  { work, name }: { readonly work: Pick<KeptWork, 'name'>; readonly name: string },
+  all: readonly Verdict[],
+): string[] {
   const its = name === work.name ? all : all.filter(({ of, reel }) => [of, reel?.of].includes(name))
   if (its.length === 0) return []
   const lines = its.map((each, n) => {
@@ -266,6 +290,65 @@ export function soFarLines({ work, name }: Heard, all: readonly Verdict[]): stri
     return `- ${dayOf(each)}${on}: ${wholeOf(asSpoken(each, its.slice(0, n)))}`
   })
   return [`What they said of ${name} so far, the newest first:`, ...lines.reverse()]
+}
+
+/** The same of a version that was thrown away, by its name: what they said of it is there still. */
+export function ofGoneLines(name: string, verdicts: readonly Verdict[]): string[] {
+  const isVersion = readWorkName(name).version !== undefined
+  const own = verdicts.filter((its) => !isElsewhere(its) && [its.of, its.work].includes(name))
+  return isVersion && own.length > 0
+    ? [`${name} is not here any more.`, ...soFarLines({ work: { name }, name }, own)]
+    : []
+}
+
+/** How much there is room for where what they said of several versions is told at once, in characters, and of each of their words. */
+const LONGEST_OF_ALL = 4000
+const LETTERS_OF_ALL = 200
+
+/** Of something by its name that another one can have by now, whether it is here. */
+const orGone = (name: string, isThere: boolean): string =>
+  `${name}${isThere ? '' : ' (thrown away since)'}`
+
+/**
+ * The same of something in all its versions, each time with the one it is of, as
+ * far as there is room behind what is told `before` it. Words that are long are cut
+ * there, and what has no room is counted, with the versions that tell it. `unsaid`
+ * are versions that nothing was said of: what is here by those names is another one
+ * than they spoke of.
+ */
+export function soFarOfAll(
+  name: string,
+  all: readonly Verdict[],
+  isHere: IsHere,
+  { before, unsaid }: { readonly before: readonly string[]; readonly unsaid: readonly string[] },
+): string[] {
+  const head = `What they said of ${name} so far, the newest first:`
+  const lines = all
+    .map((each, n) => {
+      const isOfFile = spokenOf(each).kind === 'file'
+      const version = orGone(nameHeard(each), isOfFile || isHere(each.work, each))
+      const its = asSpoken(each, all.slice(0, n))
+      const said = wholeOf(its, LETTERS_OF_ALL)
+      const reel = orGone(each.of, !unsaid.includes(each.of))
+      const on = each.kind === 'reel' ? `${reel}, cut from ${version}` : version
+      return {
+        ...{ of: isOfFile ? each.of : version, isCut: said !== wholeOf(its) },
+        line: `- ${dayOf(each)}, of ${on}: ${said}`,
+      }
+    })
+    .reverse()
+  let room = LONGEST_OF_ALL - [...before, head].join('\n').length
+  const told = lines.filter(({ line }, n) => (room -= line.length + 1) >= 0 || n === 0)
+  const left = lines.slice(told.length)
+  return [
+    ...[head, ...told.map(({ line }) => line)],
+    ...(left.length > 0
+      ? [`- and ${left.length} more, of ${listedShort(once(left.map(({ of }) => of)))}`]
+      : []),
+    ...(left.length > 0 || told.some(({ isCut }) => isCut)
+      ? ['One version in "of" tells all they said of that one, with nothing cut short.']
+      : []),
+  ]
 }
 
 /**
@@ -325,10 +408,16 @@ export function toSendAgain(
     : [sendAgainSaid(name, answers)]
 }
 
-const written = (words: string): string => JSON.stringify(words)
-
-/** What they said in one breath, with nothing of it cut short and nothing of what is not told yet. */
-function wholeOf({ said, liked = [], labels, blind, unsure = [], chosen }: Verdict): string {
+/**
+ * What they said in one breath, with nothing of what is not told yet, and with
+ * nothing of it cut short unless there is only room for so many `letters` of each.
+ */
+function wholeOf(
+  { said, liked = [], labels, blind, unsure = [], chosen }: Verdict,
+  letters?: number,
+): string {
+  const written = (words: string): string =>
+    letters === undefined ? JSON.stringify(words) : quotedUpTo(words, letters)
   // An answer to a place of a reel has what was asked for its words.
   const isAnswer = ({ number }: Label): boolean => number !== undefined && !blind
   const words = (heard: boolean): string[] =>

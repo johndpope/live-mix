@@ -27,9 +27,18 @@ import {
   writeVerdict,
 } from '../listening/verdicts'
 import { areHere, type Here, hereIn, whose } from '../listening/whose'
+import { listed } from '../names'
 import { listedShort } from '../report/say'
 import { quoted } from '../say'
-import { leftLines, saidOf, soFarLines, toSendAgain } from './heard'
+import {
+  leftLines,
+  ofGoneLines,
+  saidOf,
+  saidOfTitle,
+  soFarLines,
+  soFarOfAll,
+  toSendAgain,
+} from './heard'
 import { type ToolHost } from './host'
 import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
@@ -43,6 +52,7 @@ import { scoreText } from './say-score'
 import { anewLine, stillAgainstLines } from './say-verdict'
 import { sentOnce } from './sent-twice'
 import { soundOf } from './sound-names'
+import { stillWrongBefore } from './still-wrong'
 import { type Heard, isOfSounds, type Said, type Taken } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { fileNamed } from './unmeasured'
@@ -101,11 +111,18 @@ async function nameOfIts(asked: string, works: Works): Promise<string> {
   return name !== undefined && isIts ? name : asked
 }
 
-/** What a name means, or a sentence on why nothing can be kept of it. */
-async function heardAs(
-  of: string,
-  works: Works,
-): Promise<(Heard & { readonly isOnly: boolean }) | string> {
+/** What a name leads to. */
+interface Named extends Heard {
+  /** Whether it is a title, of which there is one version. */
+  readonly isOnly: boolean
+  /** Of a title, what there is of it: the newest of each kind that has it. */
+  readonly all?: readonly KeptWork[]
+  /** Why nothing can be kept of it: it can mean more than one thing. */
+  readonly several?: string
+}
+
+/** What a name means, or a sentence on why it means nothing here. */
+async function heardAs(of: string, works: Works): Promise<Named | string> {
   const asked = await nameOfIts(of, works)
   const opened = await works.open(asked)
   // Nobody has heard a draft, so a title that leads to one is that of what was made under it.
@@ -120,12 +137,14 @@ async function heardAs(
   }
   const { work } = found
   const { version, variation } = readWorkName(asked, work.kind)
-  const isOnly = version === undefined
-  const several = isOnly ? await severalOf(asked, work, works) : undefined
-  if (several !== undefined) return `${several}. Say which one they heard.`
+  if (version === undefined) {
+    const { all, said } = await severalOf(asked, work, works)
+    const several = said === undefined ? {} : { several: `${said}. Say which one they heard.` }
+    return { ...{ work, name: work.name, isOnly: true, all }, ...several }
+  }
   return variation !== undefined && work.variations > 1
-    ? { work, name: `${work.name}-${variation}`, variation, isOnly }
-    : { work, name: work.name, isOnly }
+    ? { work, name: `${work.name}-${variation}`, variation, isOnly: false }
+    : { work, name: work.name, isOnly: false }
 }
 
 /** What was made under a title, the newest of each kind. Where two kinds have it, one has a number behind it in its name. */
@@ -134,8 +153,12 @@ const madeAs = async (title: string, works: Works): Promise<KeptWork[]> =>
     (each) => each !== undefined,
   )
 
-/** What a name with no version can mean, where that is more than the one thing it leads to. Undefined where it is not. */
-async function severalOf(asked: string, work: KeptWork, works: Works): Promise<string | undefined> {
+/** What a name with no version can mean, the newest of each kind, and that in words where it is more than the one thing it leads to. */
+async function severalOf(
+  asked: string,
+  work: KeptWork,
+  works: Works,
+): Promise<{ readonly all: readonly KeptWork[]; readonly said?: string }> {
   const all = await works.all()
   const versionsOf = (its: KeptWork): string[] => {
     const { name } = readWorkName(its.name)
@@ -145,12 +168,13 @@ async function severalOf(asked: string, work: KeptWork, works: Works): Promise<s
   const kinds = [work, ...(await madeAs(asked, works)).filter(({ kind }) => kind !== work.kind)]
   if (kinds.length > 1) {
     const each = kinds.map((its) => `a ${its.kind}, ${listedShort(versionsOf(its))}`)
-    return `${quoted(asked)} can be ${each.slice(0, -1).join(', ')}, or ${each.at(-1)}`
+    const said = `${quoted(asked)} can be ${each.slice(0, -1).join(', ')}, or ${each.at(-1)}`
+    return { all: kinds, said }
   }
   const names = versionsOf(work)
-  return names.length > 1
-    ? `"${readWorkName(work.name).name}" has several versions: ${listedShort(names)}`
-    : undefined
+  if (names.length < 2) return { all: kinds }
+  const { name } = readWorkName(work.name)
+  return { all: kinds, said: `"${name}" has several versions: ${listedShort(names)}` }
 }
 
 // --- Kept --------------------------------------------------------------------------------------------
@@ -164,7 +188,63 @@ const TO_SEND: Readonly<Partial<Record<WorkKind, string>>> = {
 const TO_SEND_ELSE =
   'Send their words in "said", what was wrong in "wrong" and what they liked in "liked".'
 
-const toSend = ({ work: { kind } }: Heard): string => TO_SEND[kind] ?? TO_SEND_ELSE
+const toSend = ({ kind }: KeptWork): string => TO_SEND[kind] ?? TO_SEND_ELSE
+
+// --- Read again -------------------------------------------------------------------------------------
+
+/** All that they ever said, as it was kept and beside this folder, and what of it cannot be read. */
+interface AllSaid {
+  readonly kept: readonly Verdict[]
+  readonly before: readonly Verdict[]
+  readonly unread: readonly string[]
+}
+
+/**
+ * All that they said of something, for a call that says nothing of it itself, and
+ * nothing where they did not. By a title it is what they said of each of its
+ * versions, with what is open of a piece above that. By a version of which they
+ * said nothing it is the same: whoever asks on another day does not know of which
+ * one they did.
+ */
+async function readAgain(
+  { work, name, all, several }: Named,
+  { kept, before, unread }: AllSaid,
+  records: Records,
+  here: Here,
+): Promise<readonly string[]> {
+  const own = await saidOf(work, before, records)
+  const soFar = soFarLines({ work, name }, own)
+  const works = all ?? [work]
+  const ofTitle = saidOfTitle(works, before)
+  const isAlone = all
+    ? several === undefined && ofTitle.every((its) => own.includes(its))
+    : soFar.length > 0
+  if (isAlone || ofTitle.length === 0) {
+    if (several !== undefined || soFar.length + unread.length === 0) return []
+    const left = work.kind === 'reel' ? await leftLines(work, own, records, here) : [toSend(work)]
+    return [...unread, ...soFar, ...left]
+  }
+  const newest = await Promise.all(
+    works.map(async (each) =>
+      (await saidOf(each, before, records)).length > 0 ? [] : [each.name],
+    ),
+  )
+  const unsaid = all ? newest.flat() : [name]
+  const open = await Promise.all(works.map((each) => stillWrongBefore(each, kept, here)))
+  const above = [
+    ...unread,
+    ...(unsaid.length > 0 ? [`Nothing was said of ${listed(unsaid)} yet.`] : []),
+    ...open.flat(),
+  ]
+  const isHere = await areHere(
+    ofTitle.map(({ work: of, digest }) => ({ of, digest })),
+    here,
+  )
+  const title = readWorkName(work.name).name
+  return [...above, ...soFarOfAll(title, ofTitle, isHere, { before: above, unsaid })]
+}
+
+// --- What is lacking ------------------------------------------------------------------------------
 
 /** What is said where their words come with nothing that they can be kept with. */
 const NOT_KEPT =
@@ -183,7 +263,7 @@ function lacksIn(asked: Asked, heard: Heard | undefined): string[] {
       ? ['"of" is missing: say what they heard by its name, such as "harbour-at-six@2".']
       : []),
     ...(heard && !isOfWork(asked) && !isOfSounds(asked)
-      ? [`Nothing was said of ${heard.name}. ${toSend(heard)}`]
+      ? [`Nothing was said of ${heard.name}. ${toSend(heard.work)}`]
       : []),
     ...(whole !== undefined && reject.length === 0
       ? ['"whole" says how much goes with what is in "reject", and that is empty.']
@@ -212,16 +292,17 @@ async function keep(
   const here = hereIn(host.works)
   const before = await whose(kept, here)
   const found = of === undefined ? undefined : await heardAs(of, host.works)
-  const heard = typeof found === 'string' ? undefined : found
-  if (heard && !isOfWork(asked) && !isOfSounds(asked) && whole === undefined) {
-    const { work } = heard
-    const own = await saidOf(work, before, records)
-    const soFar = soFarLines(heard, own)
-    const left = work.kind === 'reel' ? await leftLines(work, own, records, here) : [toSend(heard)]
-    if (soFar.length + unread.length > 0) {
-      return { text: [...unread, ...soFar, ...left].join('\n') }
-    }
+  const isAsking = !isOfWork(asked) && !isOfSounds(asked) && whole === undefined
+  if (of !== undefined && found !== undefined && isAsking) {
+    const told =
+      typeof found === 'string'
+        ? ofGoneLines(of, before)
+        : await readAgain(found, { kept, before, unread }, records, here)
+    if (told.length > 0) return { text: told.join('\n') }
   }
+  // Why nothing can be kept of what the name leads to.
+  const lost = typeof found === 'string' ? found : found?.several
+  const heard = typeof found === 'string' || lost !== undefined ? undefined : found
   const { works, workers, library, hearFile } = host
   const around = {
     ...{ works, workers, library, hearFile, signal, records },
@@ -230,7 +311,7 @@ async function keep(
   const sent = heard && isOfWork(asked) ? await sentOnce(heard, asked, around) : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
   const [never, again] = [reject, allow].map((names) =>
-    typeof found === 'string' ? names.filter((each) => !isNumber(each)) : names,
+    lost === undefined ? names : names.filter((each) => !isNumber(each)),
   )
   // What else they said can speak against a rejection, and has to be sent again with it.
   const { liked, wrong: against, fine, yes, no, unsure } = asked
@@ -251,7 +332,7 @@ async function keep(
   )
   const wrong = new Set([
     ...lacksIn(asked, heard),
-    ...(typeof found === 'string' ? [found] : []),
+    ...(lost === undefined ? [] : [lost]),
     ...(sent?.taken.wrong ?? []),
     ...('wrong' in sounds ? sounds.wrong : []),
   ])

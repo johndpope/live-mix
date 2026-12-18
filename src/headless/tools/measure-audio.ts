@@ -15,6 +15,7 @@ import { madeHere } from './make-reel'
 import { type Nowhere, saidWhole } from './memory-works'
 import { audioNamed, channelsSaid, type NamedAudio, type Stretch } from './named-audio'
 import { notBeside, profileInstead, toldBeside, toldOnce } from './profiles'
+import { endedAfter, stillWrongAbove } from './still-wrong'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { whyUnmeasured } from './unmeasured'
 import { isAnswered, type KeptWork, type WorkFiles } from './works'
@@ -116,6 +117,7 @@ async function measureNamed(
     host,
     isWhole ? { variations: its.work?.variations ?? 1, report } : undefined,
   )
+  const above = piece && isWhole ? await stillWrongAbove(piece, host) : []
   if (picture) tell(MEASURED, 'drawing')
   const drawn = picture ? await draw() : undefined
   return {
@@ -133,20 +135,24 @@ async function measureNamed(
           ]
         : []),
       ...unread,
+      ...(above.length > 0 ? ['', ...above] : []),
       '',
-      reportText(report, {
-        found: side.found,
-        beside: setBeside && {
-          name: beside.name,
-          changes: compareReports(
-            setBeside,
-            report,
-            'beside',
-            beside.document && side.document && [beside.document, side.document],
-          ),
-        },
-        ...told,
-      }),
+      endedAfter(
+        above,
+        reportText(report, {
+          found: side.found,
+          beside: setBeside && {
+            name: beside.name,
+            changes: compareReports(
+              setBeside,
+              report,
+              'beside',
+              beside.document && side.document && [beside.document, side.document],
+            ),
+          },
+          ...told,
+        }),
+      ),
     ].join('\n'),
     data: dataOf({ name: side.id, files: side.files, report }),
     ...(drawn && { pictures: [drawn] }),

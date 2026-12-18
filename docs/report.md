@@ -1796,7 +1796,25 @@ stretch.
 
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and
-then what there still is to send.
+then what there still is to send. A version that was thrown away has what they said
+of it told by its name as well.
+
+With the name of a piece and no version, `{"of":"rainy-window"}`, it tells what they
+said of every version, each time with the one it is of, and what they answered to a
+reel in its place among that. What they called wrong in the piece and stand by comes
+first, as whoever makes its next version is told it. All of it has some 4,000
+characters. Words longer than 200 are cut there, and what has no room is counted with
+the versions it is of, each of which tells its own whole. A version of which they said
+nothing yet says so and leads to the same. So do the names of a sound, of a trial and
+of the reels of something. Where they say anything beside such a name it is refused
+as long as it can mean several: it has to be known which one they heard.
+
+A version that is only looked at, by its name in `make_music` with no change or in
+`measure_audio`, has what they called wrong in that piece and stand by told before
+its report, but for what the last line of the report says already. As long as there
+is any of that, a report with nothing else to answer does not end with asking them to
+listen. It ends with `See that what they called wrong before is mended, then ask the
+person to listen.`
 
 ### What comes of it
 
