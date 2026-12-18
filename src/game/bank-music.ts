@@ -15,6 +15,7 @@ import {
   readWork,
   unread,
 } from './bank-reader'
+import { MAIN } from './layers'
 import {
   type BankLayer,
   type BankMusic,
@@ -36,9 +37,6 @@ const MOST_TURNS = 32
 
 /** The longest a phrase can be and the latest a note in it can stand, in seconds. */
 const LONGEST = 3600
-
-/** What is always there of a phrase is under this name, beside the names of the layers. */
-const MAIN = 'main'
 
 /** The names the parts of one piece of music can call each other by. */
 interface Names {

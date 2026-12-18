@@ -13,7 +13,7 @@
 // each at the time it was posted for.
 
 import { HeadlessBuffer } from './buffer'
-import { HeadlessNode, Output } from './node'
+import { addMixed, HeadlessNode, Output } from './node'
 import { BLOCK_FRAMES, frameAtOrAfter } from './param'
 import { HeadlessWorklet, HeadlessWorkletNode, type WorkletHost } from './worklet'
 import { DynamicsCompressorNode } from './nodes/compressor'
@@ -71,6 +71,8 @@ function asError(error: unknown): Error {
 
 class DestinationNode extends HeadlessNode {
   readonly maxChannelCount: number
+  /** What it was given in the block at hand, in the channels that are rendered. */
+  heard: readonly Float32Array[] = []
 
   constructor(context: HeadlessContext, channels: number) {
     super(context, {
@@ -83,7 +85,13 @@ class DestinationNode extends HeadlessNode {
   }
 
   process(): void {
-    // What it is given is the render.
+    const { channels, count, silent } = this.inputs[0]
+    this.heard = channels
+    if (silent || count === this.maxChannelCount) return
+    // It was told to count another number: what it counted is mixed once more.
+    const mixed = Array.from({ length: this.maxChannelCount }, () => new Float32Array(BLOCK_FRAMES))
+    addMixed(channels, count, mixed, this.maxChannelCount, 'speakers')
+    this.heard = mixed
   }
 }
 
@@ -99,7 +107,7 @@ type Stage = 'setup' | 'running' | 'held' | 'over'
 export class HeadlessContext extends EventTarget implements WorkletHost {
   readonly sampleRate: number
   readonly length: number
-  readonly destination: HeadlessNode
+  readonly destination: DestinationNode
   readonly audioWorklet: HeadlessWorklet
   readonly baseLatency = 0
   readonly outputLatency = 0
@@ -120,6 +128,8 @@ export class HeadlessContext extends EventTarget implements WorkletHost {
   private letters: Letter[] = []
   private tasks: (() => void)[] = []
   private flushing = false
+  /** How often what was posted between two blocks was handed over. */
+  private rounds = 0
 
   private readonly holds = new Map<number, () => void>()
   private goOn: (() => void) | undefined
@@ -127,7 +137,8 @@ export class HeadlessContext extends EventTarget implements WorkletHost {
   constructor(options: HeadlessContextOptions) {
     super()
     const { numberOfChannels, length, sampleRate } = options
-    if (!(Number.isInteger(length) && length > 0 && numberOfChannels > 0 && sampleRate > 0)) {
+    const whole = Number.isInteger(numberOfChannels) && Number.isInteger(length)
+    if (!(whole && length > 0 && numberOfChannels > 0 && sampleRate > 0)) {
       throw new DOMException(
         `a render needs a channel, a frame and a rate, got ${numberOfChannels} channels of ${length} frames at ${sampleRate} Hz`,
         'NotSupportedError',
@@ -334,11 +345,10 @@ export class HeadlessContext extends EventTarget implements WorkletHost {
       }
       const from = this.currentFrame
       this.renderBlock()
-      const { channels, silent } = destination.inputs[0]
-      if (!silent) {
+      if (!destination.inputs[0].silent) {
         const frames = Math.min(BLOCK_FRAMES, length - from)
         for (let c = 0; c < numberOfChannels; c += 1) {
-          made.getChannelData(c).set(channels[c].subarray(0, frames), from)
+          made.getChannelData(c).set(destination.heard[c].subarray(0, frames), from)
         }
       }
       this.endBlock()
@@ -418,11 +428,16 @@ export class HeadlessContext extends EventTarget implements WorkletHost {
   private flushSoon(): void {
     if (this.inBlock || this.flushing) return
     this.flushing = true
-    queueMicrotask(() => {
+    const hand = (): void => {
       this.flushing = false
       this.deliver()
       this.runTasks()
-    })
+    }
+    this.rounds += 1
+    // Now and then the rest of the program has its turn first: a page and a worklet that answer
+    // each other without end would otherwise keep it from everything else.
+    if (this.rounds % 1000 === 0) setTimeout(hand, 0)
+    else queueMicrotask(hand)
   }
 
   // ---------------------------------------------------------------- the order of work

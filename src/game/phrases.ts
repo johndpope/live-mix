@@ -7,7 +7,7 @@
 
 import { ParamRamper } from '../core/automation/scheduled-param'
 import { MUSIC } from './director'
-import { LINEUP } from './layers'
+import { LINEUP, MAIN } from './layers'
 import { createPhraseClock, HAIR, type PhraseTime } from './phrase-clock'
 import { type BankFile, type MusicMoment, type MusicPlayer, type MusicStage } from './types'
 import { playVoice, type Voice } from './voices'
@@ -15,11 +15,11 @@ import { playVoice, type Voice } from './voices'
 /** The ramp of a file that comes in somewhere in its middle, in seconds. Without one it would click. */
 const RAMP = 0.005
 
-/** What is always there, among the files of a phrase. */
-const MAIN = 'main'
-
-/** What became of a file: its sound, null when it cannot be had, or nothing while it is on its way. */
-export type FileHad = (file: BankFile) => AudioBuffer | null | undefined
+/**
+ * What became of a file: its sound, null when it cannot be had, or nothing while it is on its way.
+ * One that nobody asked for yet is asked for, at once or when it is its turn.
+ */
+export type FileHad = (file: BankFile, when: 'now' | 'ahead') => AudioBuffer | null | undefined
 
 /** A player that can say which section of its piece is heard. */
 export interface SectionPlayer extends MusicPlayer {
@@ -48,8 +48,8 @@ export function createPhrasePlayer(stage: MusicStage, had: FileHad): SectionPlay
   let over = Infinity
   let isFirst = true
 
-  const isThere = (index: number): boolean => {
-    const files = Object.values(phrases[index].files ?? {}).map(had)
+  const isThere = (index: number, when: 'now' | 'ahead'): boolean => {
+    const files = Object.values(phrases[index].files ?? {}).map((file) => had(file, when))
     return !files.includes(undefined) && files.some((file) => file !== null)
   }
   const clock = createPhraseClock(
@@ -58,7 +58,8 @@ export function createPhrasePlayer(stage: MusicStage, had: FileHad): SectionPlay
       // The last one tried is the one that sounds: it can always come again.
       for (let step = 1; step <= phrases.length; step += 1) {
         const next = (index + step) % phrases.length
-        if (isThere(next)) return next
+        // Those after the next one keep their turn: all at once they would share the line with it.
+        if (isThere(next, step === 1 ? 'now' : 'ahead')) return next
       }
       return null
     },
@@ -78,13 +79,14 @@ export function createPhrasePlayer(stage: MusicStage, had: FileHad): SectionPlay
   }
 
   const play = (file: BankFile, to: AudioNode, start: number): void => {
-    const buffer = had(file)
+    const buffer = had(file, 'now')
     if (!buffer) return
     // A page can stand still for longer than it plans ahead. What should have begun meanwhile comes in
     // where it would be by now: from its beginning it would run on under the phrase after it.
     const now = context.currentTime
     const late = start < now ? now + MUSIC.lead - start : 0
-    if (late >= buffer.duration) return
+    // Nor does it come in where its piece is over by then.
+    if (late >= buffer.duration || start + late >= over - HAIR) return
     const voice = playVoice(context, {
       ...{ buffer, to: { out: to, room: to }, gainDb: 0, place: null },
       ...{ at: start + late, from: late, fadeIn: late > 0 ? RAMP : 0 },

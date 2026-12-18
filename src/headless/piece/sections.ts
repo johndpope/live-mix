@@ -16,7 +16,7 @@ import {
   type TimedChord,
 } from '../music'
 import { listed, nearestNames } from '../names'
-import { amount, quoted, shown } from '../say'
+import { amount, quoted, quotedName, shown } from '../say'
 import { drumNamed } from './drums'
 import { type Line, type Move, type PartSound, type Section } from './format'
 import { targetName } from './lanes'
@@ -121,7 +121,7 @@ function wholes(sections: ReadonlyMap<string, Fields>, reader: FieldReader): Map
       } else if (!sections.has(like)) {
         reader.wrong(
           path,
-          `there is no section ${quoted(like)}`,
+          `there is no section ${quotedName(like)}`,
           nearestNames(like, others, 3, true),
         )
       } else from = within(like, [...trail, name])
@@ -270,7 +270,7 @@ class SectionReader {
         }
         if (!context.unread.has(part)) {
           const near = () => nearestNames(part, context.sounds.keys(), 3, true)
-          found.wrong(path, `there is no part ${quoted(part)}`, near)
+          found.wrong(path, `there is no part ${quotedName(part)}`, near)
         }
         return []
       })
@@ -344,7 +344,7 @@ class SectionReader {
       const pedal = this.at(inside('pedal', part), written, (value, path, found) => {
         if (sounds.has(part)) return readPedal(value, path, beats, found)
         const near = () => nearestNames(part, sounds.keys(), 3, true)
-        if (!unread.has(part)) found.wrong(path, `there is no part ${quoted(part)}`, near)
+        if (!unread.has(part)) found.wrong(path, `there is no part ${quotedName(part)}`, near)
         return undefined
       })
       if (pedal) pedals.set(part, pedal)

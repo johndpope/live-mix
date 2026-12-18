@@ -143,7 +143,12 @@ async function bounce(
       devices: devices ?? seededDevices(seed),
       resolveSource: (source) => {
         const sound = sources?.(source)
-        return sound ? bufferOf(sound) : source.url
+        if (sound || source.url === undefined) return sound && bufferOf(sound)
+        // It would be asked of whoever it names, and could not be decoded once it is here.
+        throw new DOMException(
+          `live-mix: nothing here decodes what lies at the "url" of the source "${source.id}": hand its samples in through "sources"`,
+          'NotSupportedError',
+        )
       },
     },
   })

@@ -3,11 +3,12 @@
 // still what the bank asks for is left as it is.
 
 import { type BankFile, type GameBank } from '../../game/types'
+import { inside } from '../fields'
 import { type ToolHost } from '../tools/host'
 import { type ToolRun } from '../tools/tool'
 import { bankOf } from './baked'
 import { type GameFolder } from './games'
-import { makeThings } from './make-things'
+import { type HeardThing, makeThings } from './make-things'
 import { type GameFormat, packed, type Packing, packingOf } from './pack'
 import { BakeRecord, hashOf, type KeptThing } from './record'
 import { type Thing } from './thing'
@@ -95,8 +96,11 @@ async function bakeInto(
   const asked = things.filter(({ path }) => standing.get(path) === undefined)
   const places = record.placesFor(asked)
 
-  const its = { workers, signal, onProgress }
-  await makeThings(asked, its, async (thing, { sounds, baked, said, ...heard }, ended) => {
+  const keep = async (
+    thing: Thing,
+    { sounds, baked, said, ...heard }: HeardThing,
+    ended: AbortSignal,
+  ): Promise<void> => {
     const { path, kind } = thing
     const files = new Map<string, Uint8Array>()
     const written: BankFile[] = []
@@ -116,24 +120,71 @@ async function bakeInto(
       said: said.map((each) => withoutName(each, thing)),
     }
     await record.keep(path, kept, files)
-  })
+  }
 
-  const lie = things.flatMap((thing) => {
-    const kept = record.get(thing.path)
-    return kept ? [{ thing, kept, isNew: standing.get(thing.path) === undefined }] : []
-  })
-  const shipped = bankOf(bank, new Map(lie.map(({ thing, kept }) => [thing.path, kept.baked])))
-  const closed = await record.close(
-    shipped.bank,
-    things.map(({ path }) => path),
+  const paths = things.map(({ path }) => path)
+  /** What lies in the folder by now, and the bank that names it. */
+  const byNow = (asked: GameBank) => {
+    const lie = things.flatMap((thing) => {
+      const kept = record.get(thing.path)
+      return kept ? [{ thing, kept, isNew: standing.get(thing.path) === undefined }] : []
+    })
+    const baked = new Map(lie.map(({ thing, kept }) => [thing.path, kept.baked]))
+    return { lie, shipped: bankOf(asked, baked) }
+  }
+  /** Whether what lies there of a thing was made from something else. */
+  const isStillToMake = (path: string): boolean => {
+    const [made, kept] = [hashes.get(path), record.get(path)]
+    return made !== undefined && kept !== undefined && kept.made !== made
+  }
+
+  const keeping: Promise<void>[] = []
+  try {
+    await makeThings(asked, { workers, signal, onProgress }, (thing, made, ended) => {
+      ended.throwIfAborted()
+      const kept = keep(thing, made, ended)
+      keeping.push(kept)
+      return kept
+    })
+    const { lie, shipped } = byNow(bank)
+    const closed = await record.close(shipped.bank, paths)
+    return {
+      ...{ folder: folder.path, bank: shipped.bank, packing, ...closed },
+      things: lie.map((its) => {
+        const { thing, kept } = its
+        const more = shipped.said.get(thing.path)
+        const said = kept.said.map((each) => withName(each, thing))
+        return { ...its, said: [...said, ...(more === undefined ? [] : [more])] }
+      }),
+    }
+  } catch (error) {
+    // Others were being written when one failed. Nothing is to be written once the folder is let go of.
+    await Promise.allSettled(keeping)
+    const { shipped } = byNow(withMusicOf(record.shipped, bank, isStillToMake))
+    // What ended it is what is told, whatever else goes wrong.
+    await record.leave(shipped.bank, paths).catch(() => undefined)
+    throw error
+  }
+}
+
+/**
+ * A bank with the music that is still to be made as the one before it has it:
+ * what lies there of that has the layers and the parts that it had, and those
+ * the dials that there were.
+ */
+function withMusicOf(
+  before: GameBank | undefined,
+  bank: GameBank,
+  isStillToMake: (path: string) => boolean,
+): GameBank {
+  const { music = {}, dials } = before ?? {}
+  const asItWas = Object.keys(bank.music ?? {}).filter(
+    (name) => Object.hasOwn(music, name) && isStillToMake(inside('music', name)),
   )
+  if (asItWas.length === 0) return bank
   return {
-    ...{ folder: folder.path, bank: shipped.bank, packing, ...closed },
-    things: lie.map((its) => {
-      const { thing, kept } = its
-      const more = shipped.said.get(thing.path)
-      const said = kept.said.map((each) => withName(each, thing))
-      return { ...its, said: [...said, ...(more === undefined ? [] : [more])] }
-    }),
+    ...bank,
+    ...(dials && { dials: { ...dials, ...bank.dials } }),
+    music: { ...bank.music, ...Object.fromEntries(asItWas.map((name) => [name, music[name]])) },
   }
 }

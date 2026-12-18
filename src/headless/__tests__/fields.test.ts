@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { FieldReader, inside } from '../fields'
+import { NAME_RULE } from '../names'
 
 /** Reads with a reader of its own, and gives what was read with what was said. */
 function read<T>(reading: (reader: FieldReader) => T) {
@@ -118,6 +119,19 @@ describe('a document read field by field', () => {
         path: 'zzz',
         message: 'there is no "zzz" here, where title and tempo can stand',
       },
+    ])
+  })
+
+  it('shows the space at the end of a key or a name, where that is what is wrong with it', () => {
+    const { said } = read((reader) => {
+      reader.only({ 'tempo ': 90 }, '', ['title', 'tempo'])
+      reader.named({ 'keys ': 1, ' keys': 2, [`${'x'.repeat(48)} `]: 3 }, 'parts', 'a part', 10)
+    })
+    expect(said).toEqual([
+      'there is no "tempo " here',
+      `"keys " cannot name a part: ${NAME_RULE}`,
+      `" keys" cannot name a part: ${NAME_RULE}`,
+      `"${'x'.repeat(48)}" cannot name a part: ${NAME_RULE}`,
     ])
   })
 

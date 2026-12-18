@@ -16,6 +16,9 @@ import { type Baked, type Thing, type ThingKind } from './thing'
 export const BANK_FILE = 'bank.json'
 const RECORD_FILE = 'bake.json'
 
+/** What was made is written down with what comes next, or after so long where nothing does, in milliseconds. */
+const SOON_MS = 1000
+
 const FORMAT = 1
 const ABOUT =
   'What bake_game_audio knows its own files by when it bakes into this folder again. Keep it beside them. A game has no use for it.'
@@ -71,9 +74,14 @@ export class BakeRecord {
   private readonly foreign: readonly string[]
   private things: ReadonlyMap<string, WrittenThing>
   private banks: readonly string[]
+  /** The files of earlier bakes that were written over. The bank there may name them. */
+  private readonly over = new Set<string>()
   /** What is in the file now. */
   private text?: string
   private saving: Promise<void> = Promise.resolve()
+  /** The save that has not begun, and the one that comes by itself. */
+  private next?: Promise<void>
+  private soon?: ReturnType<typeof setTimeout>
 
   private constructor(
     private readonly folder: GameFolder,
@@ -112,6 +120,11 @@ export class BakeRecord {
     const record = new BakeRecord(folder, there, bank, written)
     record.text = text
     return record
+  }
+
+  /** The bank that is there, or undefined where there is none yet. */
+  get shipped(): GameBank | undefined {
+    return this.bank === undefined ? undefined : (JSON.parse(this.bank) as GameBank)
   }
 
   /** What is known of a thing, by its place in the bank. */
@@ -154,19 +167,41 @@ export class BakeRecord {
   /**
    * Writes the files of a thing, and keeps what it is. That they are ours is
    * written down before they are: where a bake ends in between, the next one
-   * would take them for somebody's.
+   * would take them for somebody's. That they are there is written down a little
+   * later. To write the whole record takes longer than to make a line, and there
+   * can be thousands of those.
    */
   async keep(path: string, kept: KeptThing, files: ReadonlyMap<string, Uint8Array>): Promise<void> {
     for (const file of files.keys()) this.ours.add(file)
+    const before = this.things.get(path)
     // Until they are all there it is none that was made.
     this.things = new Map([...this.things].filter(([each]) => each !== path))
-    await this.save()
-    for (const [file, bytes] of files) {
-      await this.folder.write(file, bytes)
-      this.there.add(file)
+    try {
+      await this.save()
+      for (const [file, bytes] of files) {
+        await this.folder.write(file, bytes)
+        if (this.there.has(file)) this.over.add(file)
+        this.there.add(file)
+      }
+    } catch (error) {
+      // While none of its files is written over it is the one that it was.
+      const isAsItWas = before && !Object.keys(before.sizes).some((file) => this.over.has(file))
+      if (isAsItWas) this.things = new Map([...this.things, [path, before]])
+      throw error
     }
     this.things = new Map([...this.things, [path, { ...kept, known: knownBy(kept) }]])
-    await this.save()
+    this.soon ??= setTimeout(() => void this.save().catch(() => undefined), SOON_MS)
+  }
+
+  /**
+   * Leaves a folder whose bake was ended. Where that wrote over a file which the
+   * bank there names, a game would take the wrong stretch out of it. So `bank` is
+   * written in its place, which has what lies there by now. A folder that has no
+   * bank yet gets none: it would be half of one.
+   */
+  async leave(bank: GameBank, paths: readonly string[]): Promise<void> {
+    if (this.over.size > 0 && this.bank !== undefined) await this.close(bank, paths)
+    else await this.save()
   }
 
   /**
@@ -200,19 +235,32 @@ export class BakeRecord {
     return { isNewBank, unused: [...this.ours].filter((file) => !used.has(file)).sort() }
   }
 
-  /** Writes the record down, one time after the other, where it is another than it was. */
+  /**
+   * Has the record written down as it is by now, one time after the other. All who
+   * ask while one is written share the next, which comes even where that one failed.
+   */
   private save(): Promise<void> {
-    this.saving = this.saving.then(async () => {
-      const written: Written = {
-        ...{ format: FORMAT, about: ABOUT, banks: this.banks, files: [...this.ours].sort() },
-        things: Object.fromEntries(this.things),
-      }
-      const text = `${JSON.stringify(written, null, 2)}\n`
-      if (text === this.text) return
-      await this.folder.write(RECORD_FILE, text)
-      this.text = text
+    this.next ??= this.saving.then(() => {
+      this.next = undefined
+      return this.write()
     })
-    return this.saving
+    const next = this.next
+    this.saving = next.catch(() => undefined)
+    return next
+  }
+
+  /** Writes the record, where it is another than it was. */
+  private async write(): Promise<void> {
+    clearTimeout(this.soon)
+    this.soon = undefined
+    const written: Written = {
+      ...{ format: FORMAT, about: ABOUT, banks: this.banks, files: [...this.ours].sort() },
+      things: Object.fromEntries(this.things),
+    }
+    const text = `${JSON.stringify(written, null, 2)}\n`
+    if (text === this.text) return
+    await this.folder.write(RECORD_FILE, text)
+    this.text = text
   }
 }
 

@@ -152,6 +152,24 @@ describe('a score without a browser', () => {
     ).rejects.toThrow('decode')
   })
 
+  it('asks no address for a sound it was not handed, and says that it is to be handed in', async () => {
+    const ask = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'))
+    try {
+      for (const url of ['https://sounds.example/tone.wav', '/sounds/tone.wav', 'blob:tone']) {
+        const score = arrangement()
+        score.sources[1].url = url
+        const only = (id: string) => (id === 'hiss' ? SOUNDS.hiss : undefined)
+        const mix = bounceScore(score, { durationSec: 0.1, sources: ({ id }) => only(id) })
+        await expect(mix).rejects.toThrow(
+          'the source "tone": hand its samples in through "sources"',
+        )
+      }
+      expect(ask).not.toHaveBeenCalled()
+    } finally {
+      ask.mockRestore()
+    }
+  })
+
   it('ends when it is told to', async () => {
     const stop = new AbortController()
     const bouncing = bounceScore(arrangement(), {

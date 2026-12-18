@@ -246,8 +246,9 @@ what has none only where the page [makes it itself](#before-there-are-files).
 | `mix`      | dB for each of the four groups: `music`, `ambience`, `effects` and `voice`, 0 unless given ([the mix](#the-mix)) |         |
 
 Everything but `format`, `title` and `mix` is a map from names to things. The names
-are yours, and they are what the game calls. A name starts with a letter or a digit
-and holds letters, digits, spaces and `- _ . ' & +`, 48 characters at most.
+are yours, and they are what the game calls. A name starts with a letter or a digit,
+ends with one of them or with `_`, `'` or `+`, and holds letters, digits, spaces and
+`- _ . ' & +`, 48 characters at most.
 
 A level is in dB, from -60 to 24, and 0 unless given. Only that of a [line](#speech)
 is another: a bake measures it.
@@ -403,8 +404,8 @@ second name calls, or moves it. Say it again at least every second. With every
 picture that is drawn is fine.
 
 - It comes in with a time constant of 0.35 s: two thirds of the way are done by
-  then. It gets louder with the same one, softer with 0.45 s and to another place
-  with 0.4 s.
+  then. Held again meanwhile at the same level, it goes on with 0.45 s. It gets louder
+  with 0.35 s, softer with 0.45 s and to another place with 0.4 s.
 - It ends 0.3 s after `letGo('fire', 'hut-fire')`, or when it is said with a
   `strength` of 0.004 or less, or when nothing was said of it for 1.6 s. So a thing
   that left the game without a word is not heard for ever.
@@ -657,13 +658,13 @@ and answers with a player, or with a promise of one:
 
 <!-- fields: MusicPlayer -->
 
-| Method                               | What it does                                                                               |
-| ------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `begin(at)`                          | Begins at `at`, in the time of the context. Called once                                    |
-| `schedule(until, { dials, layers })` | Puts all that sounds before `until` on the timeline. Called often, about a second ahead    |
-| `phraseEnd(time)`                    | Where the phrase that sounds at `time` ends, or `null`. Then it can change after 22 s only |
-| `end(at)`                            | Nothing begins at `at` or later. What sounds then rings out                                |
-| `dispose()`                          | It is over                                                                                 |
+| Method                               | What it does                                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `begin(at)`                          | Begins at `at`, in the time of the context. Called once                                                                                    |
+| `schedule(until, { dials, layers })` | Puts all that sounds before `until` on the timeline. Called often, about a second ahead, and after `end` too, for what is left before that |
+| `phraseEnd(time)`                    | Where the phrase that sounds at `time` ends, or `null`. Then it can change after 22 s only                                                 |
+| `end(at)`                            | Nothing begins at `at` or later. What sounds then rings out                                                                                |
+| `dispose()`                          | It is over                                                                                                                                 |
 
 A player that throws is taken out, and the rest goes on. A [rehearsal](#bake-and-rehearse)
 has none of the game's code, so this music is missing there, and the report says why.
@@ -943,8 +944,12 @@ loaded for the next time. So load ahead:
 - `prepare()` loads the music and the ambience that are wished for, or the first of
   the bank, makes the rooms, and loads sounds and stings in the order of the bank up
   to a quarter of `budgetBytes`.
-- `prepare({ sounds, stings, music, lines, ambience })` loads what is in these lists
-  of names. Call it again before each level.
+- `prepare({ sounds, stings, music, lines, ambience, rooms })` loads what is in these
+  lists of names, and makes the rooms. Call it again before each level.
+
+A room that was made ahead still holds the page for a moment when somebody steps into
+it, since the browser has its own part to do then. For a `cathedral`, the longest,
+that was about a third of what the step takes without, in Chromium 158.
 
 A piece begins as soon as its first phrase is there, and the rest comes four files
 at a time. A line that is asked for waits 2.5 s for its file.
@@ -1110,10 +1115,11 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
 
 - **The folder** has `bank.json`, which the game reads, `bake.json`, which the next
   bake reads, and `sounds`, `ambience`, `stings`, `lines` and `music`. It is the
-  same one at each bake of that title, and a file that is made anew keeps its name.
-  A browser that holds on to the one before plays that with the new bank, so give
-  each version of a game an address of its own, in `base`. All of it can go out with
-  the game: what a recording of yours is called, and where it lies, is not in there.
+  same one at each bake of that title, and no other title is baked into it. A file
+  that is made anew keeps its name. A browser that holds on to the one before plays
+  that with the new bank, so give each version of a game an address of its own, in
+  `base`. All of it can go out with the game: what a recording of yours is called, and
+  where it lies, is not in there.
 - **A second bake makes only what changed.** A level, a dial or a room costs
   nothing. Nothing that a bake did not make is written over. Files that are not used
   any more stay, and are named: take them away before the folder goes out.
@@ -1182,17 +1188,22 @@ effects or stings are less than 13 dB under it, the answer says which to keep qu
 while somebody speaks, or to give a lower `level`: turned down in the mix, they would
 be softer all the time.
 
+A rehearsal has all that its script asks for loaded before it begins. In a page a
+sound or a sting that `prepare()` did not load is not heard the first time, and is
+dropped as `missing`. So name in [`prepare({ ... })`](#loading-and-memory) what a level
+needs.
+
 Its report has the [codes](./headless.md#the-report) that any sound can have, but for
 those on how it ends, since a rehearsal stops when its time is over. Five more are of a
 rehearsal alone. The last of them is a remark, and the others are problems:
 
-| Code           | What it says                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| `missing`      | Something that the script asks for could not be had, such as a line whose file is not there |
-| `never_heard`  | Something that it asks for was dropped every time                                           |
-| `covered_line` | What plays under a spoken line is too near to it                                            |
-| `cut_music`    | Music was left in the middle of a phrase, since none of its phrases ended in time           |
-| `as_made`      | Something came out otherwise than the bank has it, such as a bed that does not go round     |
+| Code           | What it says                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| `missing`      | Something that the script asks for could not be had, such as a line whose file is not there                |
+| `never_heard`  | Something that it asks for was dropped every time, since too much else was heard or it had waited too long |
+| `covered_line` | What plays under a spoken line is too near to it                                                           |
+| `cut_music`    | Music was left in the middle of a phrase, since none of its phrases ended in time                          |
+| `as_made`      | Something came out otherwise than the bank has it, such as a bed that does not go round                    |
 
 ```json
 {

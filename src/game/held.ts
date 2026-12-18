@@ -4,6 +4,7 @@
 // or no word of it comes for a while: a thing that left the game with nobody
 // saying so must not be heard for ever.
 
+import { HAIR } from './phrase-clock'
 import { type Spot } from './types'
 
 /** When a held sound ends, and how it moves. */
@@ -23,8 +24,12 @@ export const HELD = {
   out: 0.3,
 } as const
 
-/** Two times this close are one. */
-const HAIR = 1e-6
+/**
+ * What a held thing is known by. A game in plain JavaScript may well hold one by a number, or by
+ * nothing at all, so what counts is how the id is written. A name holds no line break, so no two
+ * pairs of name and id are written alike.
+ */
+export const keyOf = (name: string, id: string): string => `${name}\n${id}`
 
 /** Where a held thing is, and how strong it is from 0 to 1 (default 1). At `HELD.none` it stops. */
 export type HeldSpot = Spot & { strength?: number }
@@ -71,8 +76,6 @@ interface Entry {
 /** Makes the list of held things, with nothing in it. */
 export function createHeld(): Held {
   const entries = new Map<string, Entry>()
-  // A name holds no line break, so no two pairs of name and id are written alike.
-  const keyOf = (name: string, id: string): string => `${name}\n${id}`
 
   const leave = (key: string, entry: Entry): HeldStep | null => {
     entries.delete(key)

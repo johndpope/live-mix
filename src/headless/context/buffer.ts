@@ -24,7 +24,8 @@ export class HeadlessBuffer {
   }) {
     const { length, sampleRate } = options
     const count = options.channels?.length ?? options.numberOfChannels ?? 1
-    if (!(Number.isInteger(length) && length > 0 && count > 0 && sampleRate > 0)) {
+    const whole = Number.isInteger(count) && Number.isInteger(length)
+    if (!(whole && length > 0 && count > 0 && sampleRate > 0)) {
       throw new DOMException(
         `a buffer needs a channel, a frame and a rate, got ${count} channels of ${length} frames at ${sampleRate} Hz`,
         'NotSupportedError',

@@ -1,7 +1,8 @@
 // A bank played from a script, with no game and no browser: what a game would
 // sound like that does what the script says, and all that can be said of it.
 // What is asked for is made as a bake makes it, and kept in memory in the place
-// of files. So a rehearsal and a game play the same samples.
+// of files. So it is played as it was before a file rounds it to 16 bits or
+// packs it, and all of it is there from the beginning, which in a game it is not.
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { type BankFile, type GameBank } from '../../game/types'
