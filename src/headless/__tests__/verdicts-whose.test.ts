@@ -281,6 +281,16 @@ describe('pieces of one title in several folders', () => {
     expect(under(await here.before(), ELSEWHERE)).toEqual([said(DULL), since])
   })
 
+  it('are asked about and taken back each in its own folder, which is said where one is in another', async () => {
+    const [there, here] = await rainIn(THERE, HERE)
+    const tells = 'keep_verdict with a name in "of" tells all they said of it'
+    await here.hears({ of: 'rain@1', wrong: [DULL] })
+    expect(await here.before()).toContain(`${tells}.`)
+    await there.hears({ of: 'rain@1', wrong: ['it is thin'] })
+    expect(await here.before()).toContain(`${tells}, where that is in this folder.`)
+    expect((await here.told({})).join('\n')).toContain('One in another folder is taken off there.')
+  })
+
   it('have one lesson where the same is wrong in two of them, which is taken off here where one of them is', async () => {
     const [there, here] = await rainIn(THERE, HERE)
     for (const { hears } of [here, there]) await hears({ of: 'rain@1', wrong: [DULL] })
@@ -463,6 +473,24 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     expect((await kept()).map(({ of }) => of)).toEqual(['rain@1', 'rain-3@1', 'rain@1'])
     expect(await turnedDown({ of: 'Rain', ...said })).toEqual([
       `"Rain" can be ${either.replace(' or', '')}, or a rehearsal, rain-3@1. Say which one they heard.`,
+    ])
+  })
+
+  it('are the one that was made, where the other is a draft that has the name', async () => {
+    const { host, made, told, turnedDown } = studio()
+    await host.works.draft({ kind: 'sound', title: 'Rain', document: { title: 'Rain' } })
+    const said = { wrong: [DULL] }
+    const isDraft =
+      'rain@draft is a draft, which nobody has heard. Make it, and keep what they say of the version it becomes.'
+    expect(await turnedDown({ of: 'Rain', ...said })).toEqual([isDraft])
+    await made('Rain')
+    expect((await told({ of: 'Rain', ...said }))[0]).toBe(
+      'Kept for rain-2@1, the only version there is.',
+    )
+    expect(await turnedDown({ of: 'rain@draft', ...said })).toEqual([isDraft])
+    await made('Rain', report('Rain'), { kind: 'rehearsal' })
+    expect(await turnedDown({ of: 'Rain', ...said })).toEqual([
+      '"Rain" can be a piece, rain-2@1, or a rehearsal, rain-3@1. Say which one they heard.',
     ])
   })
 

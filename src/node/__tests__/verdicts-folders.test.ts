@@ -324,15 +324,14 @@ describe('a piece that stays the one they heard', () => {
   it('is in the same folder before anything is kept there and after that', async () => {
     await mkdir(join(base, 'work'))
     await symlink(join(base, 'work'), join(base, 'link'))
-    const marks: (string | undefined)[] = []
-    for (const folder of ['work/music', 'link/music']) {
-      const { host, make } = at(folder)
-      marks.push(await host.works.mark?.())
-      await make(marks.length)
-      marks.push(await host.works.mark?.())
-    }
-    expect(new Set(marks).size).toBe(1)
-    expect(await at('music').host.works.mark?.()).not.toBe(marks[0])
+    // The folder that it will lie in is not there yet either.
+    const both = ['work/new/music', 'link/new/music'].map(at)
+    const marks = (): Promise<(string | undefined)[]> =>
+      Promise.all(both.map(({ host }) => host.works.mark?.()))
+    const before = await marks()
+    await both[0].make(1)
+    expect(new Set([...before, ...(await marks())]).size).toBe(1)
+    expect(await at('music').host.works.mark?.()).not.toBe(before[0])
   })
 
   it('has what they said of a version that was thrown away, also once its number is given again', async () => {
