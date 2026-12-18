@@ -21,6 +21,7 @@ import { noteOf } from '../piece/shelf'
 import { drumsOf } from '../piece/shelf-kit'
 import { listedShort, percent } from '../report/say'
 import { amount, counted } from '../say'
+import { besideBeat } from './beside-beat'
 import { type ToolLibrary } from './library'
 import { placesOf } from './named'
 import { ownOf, ownTold, type Telling } from './own-named'
@@ -109,6 +110,7 @@ function soundTold(sound: LibrarySound, piece: ForPiece): string[] {
     lengthSaid(sound),
     ...levelSaid(heard),
     ...hitsSaid(sound, placed),
+    ...(loop === 'bed' ? [] : besideBeat(heard.onsetsSec, piece.bpm, placed)),
     ...(doubts.length === 0 ? [] : [`in doubt: ${doubts.join('; ')}`]),
     ...inPiece(sound, piece, placed),
     `to play it: a part with ${written({ sound: sound.id })}, and in a section ${howPlayed(sound, placed)}`,

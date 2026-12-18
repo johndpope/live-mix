@@ -9,12 +9,16 @@ import { bandsOf } from '../piece/bands'
 import { type PeakOver, peaksOver } from '../piece/finish'
 import { hear, HOP_SEC } from '../piece/series'
 import { loudestPower } from '../sound/loudness'
+import { type Ring, ringsIn } from './rings'
+import { type Stillness, stillNoiseIn } from './still-noise'
 
 export interface MeasureJob {
   /** In one channel or two. */
   readonly audio: PlanarAudio
   /** Set for one that goes round: it has no end, and what is at its join is heard over it. */
   readonly round?: boolean
+  /** Set for a piece: what a listener takes for a slip is looked for as well. In any other sound a tick can be all it is. */
+  readonly closely?: boolean
 }
 
 export interface SoundMeasures {
@@ -38,6 +42,10 @@ export interface SoundMeasures {
   readonly flatAt: readonly { readonly atSec: number; readonly count: number }[]
   /** Where it goes over full scale between its samples. */
   readonly over: readonly PeakOver[]
+  /** The strokes in it that are one short tone up high. Absent where nobody looked closely. */
+  readonly rings?: readonly Ring[]
+  /** The noise in it that stands still. Absent as well. */
+  readonly noise?: Stillness
 }
 
 /** What is softer than this is silence, in LUFS: a recording of silence has a little noise. */
@@ -64,7 +72,7 @@ const FLAT_SAMPLES = 3
 const FULL = 0.99
 
 /** Measures a sound. */
-export function measureSound({ audio, round = false }: MeasureJob): SoundMeasures {
+export function measureSound({ audio, round = false, closely = false }: MeasureJob): SoundMeasures {
   const { channels, sampleRate } = audio
   const [left, right = new Float32Array(left.length)] = channels
   const both = { sampleRate, channels: [left, right] }
@@ -72,11 +80,12 @@ export function measureSound({ audio, round = false }: MeasureJob): SoundMeasure
   const loudest = loudestPower([left, right], sampleRate, round) * 2
   const peak = channels.reduce((most, channel) => Math.max(most, peakIn(channel)), 0)
   const whole = measure(channels, sampleRate)
+  const bands = bandsOf(both)
   const flats = peak < FULL ? [] : channels.flatMap((channel) => flatsIn(channel, peak))
   return {
     whole,
     power: hear(both).power,
-    bands: bandsOf(both),
+    bands,
     loudest: loudest > 0 ? LOUDNESS_OFFSET_LU + 10 * Math.log10(loudest) : null,
     silence: silenceAround(channels, sampleRate, peak * SILENT_UNDER),
     ...(round || peak === 0
@@ -85,6 +94,7 @@ export function measureSound({ audio, round = false }: MeasureJob): SoundMeasure
     flats: flats.length,
     flatAt: inTenths(flats, sampleRate),
     over: (whole.truePeakDbtp ?? 0) > 0 ? peaksOver(audio, 1, round) : [],
+    ...(closely && { rings: ringsIn(both, bands), noise: stillNoiseIn(both, bands) }),
   }
 }
 

@@ -53,15 +53,19 @@ export function bandsOf(
   for (let row = 0; row < rows; row += 1) {
     for (let n = 0; n < WINDOWS; n += 1) {
       const start = Math.round((row + (n + 0.5) / WINDOWS) * hop) - size / 2
-      let sounds = false
-      for (let i = 0; i < size; i += 1) {
-        const at = start + i
-        const inside = at >= 0 && at < length
-        re[i] = inside ? left[at] * window[i] : 0
-        im[i] = inside ? right[at] * window[i] : 0
-        if (re[i] !== 0 || im[i] !== 0) sounds = true
+      const [first, last] = [Math.max(0, -start), Math.min(size, length - start)]
+      // What lies outside of it is silence.
+      if (last - first < size) {
+        re.fill(0)
+        im.fill(0)
       }
-      if (!sounds) continue
+      let sounds = 0
+      for (let i = first; i < last; i += 1) {
+        re[i] = left[start + i] * window[i]
+        im[i] = right[start + i] * window[i]
+        sounds += Math.abs(re[i]) + Math.abs(im[i])
+      }
+      if (sounds === 0) continue
       // Both channels go through one transform: the two halves of it hold them.
       fft.forward(re, im)
       for (let band = 0; band < BANDS; band += 1) {

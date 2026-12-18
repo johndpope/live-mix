@@ -108,6 +108,9 @@ export const REMARKS = {
   sudden_end:
     'From 20 to 40 dB under the whole takes it less than half a second, so it stops and does not die away.',
   over_full_scale: 'Its peaks go over full scale between the samples.',
+  held_noise: 'A noise stands still under most of it.',
+  ringing_stroke: 'A stroke up high that is one short tone comes back all through it, as a tick.',
+  off_the_beat: 'The strokes of a recording stray from the beat that a drum keeps.',
   as_made: 'Something in the bank of a game came out otherwise than it is written there.',
 } as const
 
@@ -290,6 +293,12 @@ export interface PartReport extends PartOutline {
    * 4 on it is clear.
    */
   readonly heard: number
+  /**
+   * How many of its pieces begin in the middle of a phrase of the recording,
+   * where it is a `lead` or a `voice`. Absent for any other part, and where the
+   * recording could not be read again.
+   */
+  readonly inside?: number
 }
 
 /** A written note, and where to find it in the document. */
