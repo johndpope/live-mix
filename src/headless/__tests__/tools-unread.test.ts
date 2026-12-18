@@ -19,6 +19,7 @@ import { makeMusic } from '../tools/make-music'
 import { makeReel } from '../tools/make-reel'
 import { makeSound } from '../tools/make-sound'
 import { measureAudio } from '../tools/measure-audio'
+import { memoryWorks } from '../tools/memory-works'
 import {
   memoryRecords,
   type RecordKind,
@@ -34,7 +35,7 @@ import { unreadSaid } from '../tools/unread'
 import { answerOf, DISK, pieceOf } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { hostOf, libraryOf } from './tools-support'
-import { HARBOUR, NAME, talk } from './verdicts-support'
+import { HARBOUR, NAME, talk, TRUTH } from './verdicts-support'
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -705,6 +706,20 @@ describe('keep_verdict, where some of what is kept cannot be read', () => {
     expect(others.slice(1)).not.toContain(line)
   })
 
+  it('goes by what they said last once all of it can be read again', async () => {
+    const of = 'harbour-at-six@1'
+    await say({ of, wrong: ['narrow'] })
+    await say({ of, fine: ['narrow'] })
+    const { records } = host
+    await lose(host, 'verdicts')
+    await say({ of, wrong: ['narrow'], said: 'it is narrow after all' })
+    Object.assign(host, { records })
+    const [, newest, ...others] = (await say({ of })).split('\n')
+    expect(newest).toContain('"it is narrow after all" Wrong: "narrow".')
+    expect(others[0]).toContain('Fine: "narrow".')
+    expect(await say({})).toContain('\n- narrow: heard 1 time\n')
+  })
+
   it('rejects and allows, and says first what does not count of what was rejected before', async () => {
     const calls: readonly JsonObject[] = [
       { reject: ['felt-piano'], said: 'too soft' },
@@ -779,6 +794,117 @@ describe('keep_verdict, where some of what is kept cannot be read', () => {
       true,
       expect.stringContaining(closed('verdicts').message) as string,
     ])
+  })
+})
+
+describe('keep_verdict, where they answered a blind reel while what its places were could not be read', () => {
+  /** A talk with such a reel, and what has nobody be able to say what its places were, or has them know it again. */
+  async function blind() {
+    const its = talk(hostOf())
+    await its.made('Harbour at six', HARBOUR)
+    await its.blindReel()
+    const { records = memoryRecords() } = its.host
+    const get: Records['get'] = (kind, name) =>
+      kind === 'reels' ? Promise.reject(newer(kind, name)) : records.get(kind, name)
+    return {
+      ...its,
+      lose: () => Object.assign(its.host, { records: { ...records, get } }),
+      find: () => Object.assign(its.host, { records }),
+    }
+  }
+  const again = (call: JsonObject): string =>
+    `what each place was could not be read when they answered, and can be now. Send this again: ${JSON.stringify(call)}`
+  const some = (call: JsonObject): string => `Not all of that counts yet: ${again(call)}`
+  const one = (call: JsonObject): string =>
+    `1 blind reel they answered does not count here: ${again(call)}`
+
+  it('says how it is sent again once that can be read, and then it counts', async () => {
+    const { told, lose, find } = await blind()
+    lose()
+    await told({ of: NAME, yes: [2], unsure: [1] })
+    await told({ of: NAME, no: [3] })
+    find()
+    const call = { of: NAME, yes: [2], no: [3], unsure: [1] }
+    expect(await told({})).toEqual([one(call)])
+    const [line, open] = (await told({ of: NAME })).slice(-2)
+    expect(line).toBe(some(call))
+    expect(open).toMatch(/^None of its places has an answer yet: 1, 2 and 3 are open\. /)
+
+    expect(await told(call)).toContain('Now it can be told what each place was:')
+    expect(await told({})).toEqual([
+      'In blind reels they said yes to what was spoilt 1 time in 1 and to what the report speaks of 0 times in 1.',
+    ])
+    expect((await told({ of: NAME })).join()).not.toContain('Not all of that counts')
+  })
+
+  it('says so beside what else cannot be read of what they said', async () => {
+    const { host, told, lose: loseReel } = await blind()
+    await told({ of: 'harbour-at-six@1', wrong: ['narrow'] })
+    loseReel()
+    await told({ of: NAME, yes: [2], no: [1, 3] })
+    const line = await lose(host, 'verdicts', false, ({ of }) => of !== NAME)
+    expect(await told({})).toEqual([
+      line,
+      expect.stringMatching(
+        /^1 blind reel they answered does not count here: ".*" was written by /,
+      ),
+    ])
+  })
+
+  it('names what they answered last of each place, and nothing that counts', async () => {
+    const { told, lose, find } = await blind()
+    await told({ of: NAME, yes: [3] })
+    lose()
+    await told({ of: NAME, no: [2, 3] })
+    await told({ of: NAME, no: [1] })
+    find()
+    await told({ of: NAME, unsure: [2] })
+    const call = { of: NAME, no: [1, 3] }
+    expect(await told({})).toEqual([
+      one(call),
+      `A blind reel counts once each of its places has an answer. Still open: ${NAME} at 1.`,
+    ])
+    const [line, open] = (await told({ of: NAME })).slice(-2)
+    expect(line).toBe(some(call))
+    expect(open).toMatch(/^Of its places 2 and 3 have answers, and 1 is open\. /)
+  })
+
+  it('says it of that one alone where they answered another one as well', async () => {
+    const { blindReel, told, lose, find } = await blind()
+    const { name } = await blindReel()
+    expect(name).not.toBe(NAME)
+    await told({ of: NAME, yes: [2] })
+    lose()
+    await told({ of: name, yes: [3] })
+    find()
+    const lines = await told({})
+    expect(lines.filter((line) => line.includes('again'))).toEqual([one({ of: name, yes: [3] })])
+  })
+
+  it('says nothing of it where they could not tell, or knew by then what each place was', async () => {
+    for (const before of [{ unsure: [1] }, { yes: [2], no: [1, 3] }]) {
+      const { told, lose, find } = await blind()
+      await told({ of: NAME, ...before })
+      const all = [await told({}), (await told({ of: NAME })).at(-1)]
+      lose()
+      await told({ of: NAME, ...before })
+      find()
+      expect([await told({}), (await told({ of: NAME })).at(-1)]).toEqual(all)
+      expect((await told({ of: NAME })).join()).not.toContain('Not all of that counts')
+    }
+  })
+
+  it('has nobody send it for another one that has its name since', async () => {
+    const { host, told, lose, find } = await blind()
+    lose()
+    await told({ of: NAME, yes: [2], no: [1, 3] })
+    find()
+    const later = talk({ ...host, works: memoryWorks() })
+    await later.made('Harbour at six', HARBOUR)
+    await later.blindReel({ ...TRUTH, when: new Date(Date.now() + 1000).toISOString() })
+    for (const args of [{}, { of: NAME }]) {
+      expect((await later.told(args)).join()).not.toContain('Send this again')
+    }
   })
 })
 

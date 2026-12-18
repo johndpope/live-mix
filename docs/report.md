@@ -333,11 +333,12 @@ own, which says nothing of what was spoilt. What was spoilt is written down
 before there is a file, and where that cannot be done no blind one is made.
 Where it is gone since or cannot be read, what they answer is kept and counts
 for nothing. `keep_verdict` says so, and of one that cannot be read why and what
-to do. A file that is not blind is handed over all the same, and the answer says
-that it is not counted. All this guards against a slip and not against intent,
-because the record lies on the disk for whoever goes looking. The file is known
-by its name, so a copy under another one is a file like any other, and so is one
-in a folder of the library.
+to do. Once that can be read again it tells the call that sends those answers once
+more, and then they count. A file that is not blind is handed over all the same,
+and the answer says that it is not counted. All this guards against a slip and not
+against intent, because the record lies on the disk for whoever goes looking. The
+file is known by its name, so a copy under another one is a file like any other,
+and so is one in a folder of the library.
 
 - **How a place is spoilt.** One of the faults that are done to a place
   ([below](#how-often-it-stays-silent)) is planted in the document and the piece
@@ -1026,7 +1027,8 @@ beside recordings than beside an even mix. A host without a disk keeps them in
 memory, for as long as it runs. One that keeps no records says that nothing was
 kept. What cannot be read of what they said does not count, and a report, a reel
 and `keep_verdict` say so in a line, with the file and what to do
-([more](./headless.md#what-is-kept-and-where)).
+([more](./headless.md#what-is-kept-and-where)). What they say meanwhile comes after
+all of it, also once that can be read again.
 
 ### What is told of it afterwards
 

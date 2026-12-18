@@ -789,6 +789,9 @@ not let the program open is not written over either, since nobody could say what
 it. What was cut off is written over by what is kept there next. What else lies in these
 folders is passed over, such as what an editor left there or a copy under another name.
 
+What a person says or takes back while a record cannot be read is still their last word once
+it can be. Where that does not come about by itself, an answer says what to send again.
+
 That was tried on Linux, with files that were cut off, changed or of a later form, with
 files and folders that the system does not let the program open, and with a file where a
 folder should be. Not tried: other systems.

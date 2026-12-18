@@ -335,6 +335,21 @@ export const unknownPlaces = (unread?: string): string =>
     ...(unread === undefined ? [] : [unread]),
   ].join(' ')
 
+/**
+ * Why answers to a blind reel do not count that they gave while nobody could
+ * read what its places were, now that somebody can, and the call that has them
+ * count.
+ */
+export function sendAgainSaid(of: string, answers: OnBlindReel['answers']): string {
+  const at = (heard?: boolean): number[] =>
+    [...answers]
+      .flatMap(([number, answer]) => (answer?.heard === heard ? [number] : []))
+      .sort((a, b) => a - b)
+  const lists = Object.entries({ yes: at(true), no: at(false), unsure: at() })
+  const call = { of, ...Object.fromEntries(lists.filter(([, places]) => places.length > 0)) }
+  return `what each place was could not be read when they answered, and can be now. Send this again: ${JSON.stringify(call)}`
+}
+
 /** What there is to send once it was told what the places of a blind reel were. */
 export const toldLine = (of: string): string =>
   `What each of its places was has been told, so no answer to them counts any more. What they say of the piece itself goes with "of": "${of}".`
