@@ -365,7 +365,7 @@ describe('a loop of the library', () => {
     const riff = kept('Loops/Keys Riff 120bpm.wav', take(2, tone(220, 0.4)))
     const { left, said } = await played(riff, { hold: true }, { tempo: 110, key: 'C minor' })
     expect(said).toHaveLength(1)
-    expect(said[0]).toContain('its key is not known, so its pitch is left')
+    expect(said[0]).toContain('its key is not known for sure, so its pitch is left')
     expect(Math.abs(centsFrom(57, between(left, 0.2, 1.8)))).toBeLessThan(5)
   })
 })

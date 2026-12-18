@@ -210,7 +210,7 @@ function planOf(
     done.push(`moved ${way} ${counted(Math.abs(semitones), 'semitone')}, ${keys}`)
   }
   const notes = [`${count} and is ${done.join(' and ') || 'played as it is'}`]
-  if (key === undefined) notes.push('its key is not known, so its pitch is left')
+  if (key === undefined) notes.push('its key is not known for sure, so its pitch is left')
   if (key && loop.key === undefined) {
     notes.push(`it is in ${rootName(key.root)}, and is taken in the mode of the piece`)
   }

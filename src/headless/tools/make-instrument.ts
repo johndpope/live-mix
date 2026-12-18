@@ -478,10 +478,7 @@ export const makeInstrument: HeadlessTool = {
         type: 'object',
         description: 'Which drum ends which: {"closed hat":["open hat"]} unless given.',
       },
-      loop: {
-        type: 'boolean',
-        description: 'False: no held note goes round.',
-      },
+      loop: { type: 'boolean', description: 'False: no held note goes round.' },
       from: {
         type: 'string',
         description: 'One that was made, or a version: "attic machine@1".',
@@ -490,10 +487,7 @@ export const makeInstrument: HeadlessTool = {
         type: 'object',
         description: 'What is different in its "drums", "notes", "stops" or "loop".',
       },
-      check: {
-        type: 'boolean',
-        description: 'Only tells what would come of it.',
-      },
+      check: { type: 'boolean', description: 'Only tells what would come of it.' },
     },
     additionalProperties: false,
   },

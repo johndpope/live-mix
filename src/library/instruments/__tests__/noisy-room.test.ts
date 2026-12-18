@@ -18,10 +18,11 @@ import {
 } from '../../__tests__/fixtures/made-audio'
 import { hearSound } from '../../hear'
 import { type DrumHeard } from '../../playing'
+import { momentsOf } from '../begins'
 import { highsOf } from '../highs'
 import { withoutHum } from '../hum'
 import { strokeIn } from '../stroke'
-import { momentsOf, strokesIn } from '../strokes'
+import { strokesIn } from '../strokes'
 import { pluck } from './made-plucks'
 
 // Much else can be going on at the machine.

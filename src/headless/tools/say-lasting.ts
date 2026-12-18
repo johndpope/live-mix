@@ -5,7 +5,7 @@
 import { noteName } from '../../library/entry'
 import { type OwnInstrument } from '../../library/instruments/own'
 import { inWords } from '../../library/instruments/sentences'
-import { isKnownHeld, lastsSec } from '../../library/lasts'
+import { canBeHeld, isKnownHeld, lastsSec } from '../../library/lasts'
 import { type HeardIn, playable } from '../../library/playable'
 import { type LibraryInstrument } from '../../library/types'
 import { secondsSaid } from './say-entry'
@@ -126,7 +126,7 @@ function endingSaid(those: readonly Ending[], its: Lasting, heardIn: HeardIn): s
       ? `a note lasts no longer than its recording: ${long}`
       : `a note lasts as long as its recording: ${long}. One that stops while it sounds rings on from there${where}`,
     ...(isHeld ? [longerSaid(those, its).replace(/^a/, 'A')] : []),
-    ...(isHeld || dies !== undefined ? [] : [its.isAskedFor ? NO_STRETCH : ASKED_FOR]),
+    ...(isHeld || !canBeHeld(its.entry, heardIn) ? [] : [its.isAskedFor ? NO_STRETCH : ASKED_FOR]),
   ].join('. ')
 }
 

@@ -249,9 +249,9 @@ describe('a line about a loop for a piece', () => {
       ...{ number: 1, seconds: 9.6, heard: { ...HITS, loop: GOES_ROUND } },
     })
     expect(fit(unknown, { bpm: 100, key: E_MINOR })).toBe(
-      'fits the piece as it is, counted as 16 beats, its key is not known, ',
+      'fits the piece as it is, counted as 16 beats, its key is not known for sure, ',
     )
-    expect(fit(unknown, { key: E_MINOR })).toBe('its key is not known, ')
+    expect(fit(unknown, { key: E_MINOR })).toBe('its key is not known for sure, ')
   })
 
   it('has the root of its key where no more is known, and what it is taken for in the piece', () => {

@@ -2,7 +2,7 @@
 // ready for the notes it is given, and it is given each of them a little before
 // its time, as a player begins a bow before the beat.
 
-import { isKnownHeld, lastsSec } from '../../library/lasts'
+import { isHeardHeld, isKnownHeld, lastsSec } from '../../library/lasts'
 import {
   type HeardIn,
   playable,
@@ -115,19 +115,20 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
         params: { ...instrument.params, ...settings, ...said(entry) },
       },
     },
-    lasts: isKnownHeld(entry, heardIn)
-      ? function (this: InstrumentSound, notes, touch) {
-          const { struck, slurs, given, faster, asked } = begunFor(notes, touch, this.patch)
-          const handed = handedTo({ struck, slurs }, given, faster, asked === undefined)
-          const [own, slurred] = [struck, slurs?.zones ?? []].map((zones) =>
-            secondsOf(zones, given, heardIn),
-          )
-          return handed.map(({ early, ...how }, i) => {
-            const seconds = (how.slurred ? slurred : own)[i]
-            return seconds === undefined ? undefined : seconds / faster - early
-          })
-        }
-      : undefined,
+    lasts:
+      isKnownHeld(entry, heardIn) || isHeardHeld(entry, heardIn)
+        ? function (this: InstrumentSound, notes, touch) {
+            const { struck, slurs, given, faster, asked } = begunFor(notes, touch, this.patch)
+            const handed = handedTo({ struck, slurs }, given, faster, asked === undefined)
+            const [own, slurred] = [struck, slurs?.zones ?? []].map((zones) =>
+              secondsOf(zones, given, heardIn),
+            )
+            return handed.map(({ early, ...how }, i) => {
+              const seconds = (how.slurred ? slurred : own)[i]
+              return seconds === undefined ? undefined : seconds / faster - early
+            })
+          }
+        : undefined,
     ready(notes, touch) {
       const { instrument: own } = this.patch
       const { release = 0 } = own.params ?? {}

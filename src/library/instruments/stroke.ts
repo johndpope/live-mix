@@ -14,6 +14,7 @@ import { shareOf } from './alone'
 import { ANOTHER_NOTE, SURE } from './even'
 import { withoutHum } from './hum'
 import { goneIn, letGoIn } from './let-go'
+import { lowNoteIn } from './low-note'
 import { byItsLines, bySaid } from './own-lines'
 import { type Treatment, treated } from './treated'
 
@@ -89,6 +90,8 @@ const HEARD = 1e-3
 /** How much of a stroke the ear takes its note from, and at how many places it is looked at. */
 const NOTE_SEC = 1.1
 const NOTE_PLACES = 8
+/** One that lies far down is looked at over so many seconds. */
+const LOW_SEC = 2.2
 /** It is the note that it is said to be where all that is none of that is so far under it, in dB. */
 const ALL_ELSE_DB = -10
 /** A low string can be further off its key than its partials are looked for. So they are looked for beside that as well, in half steps. */
@@ -272,7 +275,9 @@ function noteOf(
     those.length > 0 ? pitchOf(those, sampleRate) : null,
   )
   const from = { mix, rate: sampleRate, fromSec: speaksSec, toSec: until, places }
-  const read = places.length > 0 ? pitchOf(places, sampleRate) : null
+  const heard = places.length > 0 ? pitchOf(places, sampleRate) : null
+  const long: [number, number] = [speaksSec, Math.min(speaksSec + LOW_SEC, goneSec)]
+  const read = heard ?? (said === undefined ? lowNoteIn(mix, sampleRate, long) : null)
   // Where another note was read than the one that was said, or none that is sure, that one's own line can tell it.
   const isOther = read !== null && Math.abs(read.value - (said ?? NaN)) > ANOTHER_NOTE / 100
   const isOpen = said !== undefined && (!read || isOther || read.sure < SURE)

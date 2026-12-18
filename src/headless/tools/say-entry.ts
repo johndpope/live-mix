@@ -220,7 +220,7 @@ export function fitSaid(sound: LibrarySound, { bpm, key }: ForPiece): string | u
 function ifSaid(loop: LoopFacts, wanted: SoundKey): string[] {
   if (loop.key !== undefined) return []
   const taken = keyToLeave(loop, wanted)
-  return [taken ? `if it is in ${keyName(taken)}` : 'its key is not known']
+  return [taken ? `if it is in ${keyName(taken)}` : 'its key is not known for sure']
 }
 
 /** What is changed of a loop: `4% faster and 2 semitones up`. */

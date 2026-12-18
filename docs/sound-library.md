@@ -120,11 +120,14 @@ commands beside it. The paths are shortened, and `…` stands for lines that are
   there.
 - **It is not watched.** Name the folder again when there is something new in it. A
   file whose size and time are the same is not opened again, and nor is one that a folder
-  above or below this one has brought already.
+  above or below this one has brought already. One that was changed is read again, and the
+  answer counts it as changed and not as new.
 - **A new version can read it once more.** Where it hears sounds or reads instruments in
   another way than the one before, it opens those files again when their folder is named the
   next time, and every `credit.txt` with them. That takes as long as at first, and the answer
-  says how many files it was. What was said of a sound stays.
+  says how many files it was. What was said of a sound stays. `sound_folders` says how many
+  files of a folder an older version has read, and about how long it takes to read them again.
+  `find_sounds` says it once, in one line. Nothing is read again before you name the folder.
 - **A disk that is not connected takes nothing with it.** Its sounds stay in the
   library and are played again once it is back.
 - **A folder that was moved** is recognized when it is named at its new place, where 90
@@ -654,14 +657,15 @@ live-mix make-instrument kit.json
 One of `drums`, `notes`, `of` and `from` is needed, and only one. A recording stands there with
 its id or its name, or with more that is said of it:
 
-| Of a recording | What it is                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------------- |
-| `sound`        | Needed. Its id or its name                                                                               |
-| `from`, `to`   | The part of it that is played, in seconds                                                                |
-| `strength`     | The strokes that it is for, as a list of the softest and the hardest: `[90, 127]`. They go from 1 to 127 |
-| `tune`         | -24 to 24 half steps. `0.1` is 10 cents                                                                  |
-| `level`        | -48 to 24 dB, beside what it is put right by                                                             |
-| `pan`          | -1 to 1, from left to right                                                                              |
+| Of a recording | What it is                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sound`        | Needed. Its id or its name                                                                                                                                   |
+| `from`, `to`   | The part of it that is played, in seconds                                                                                                                    |
+| `strength`     | The strokes that it is for, as a list of the softest and the hardest: `[90, 127]`. They go from 1 to 127                                                     |
+| `tune`         | -24 to 24 half steps. `0.1` is 10 cents                                                                                                                      |
+| `level`        | -48 to 24 dB, beside what it is put right by                                                                                                                 |
+| `pan`          | -1 to 1, from left to right                                                                                                                                  |
+| `loop`         | Of a note: `false` where it is to end with its recording, `true` where a place for it to go round in is looked for. It counts before the `loop` of the whole |
 
 - **The names of drums** are those of [a pattern](./pieces.md#the-drums-of-a-kit), with all the
   other words for them. Any other name is a drum of its own, such as `door`, and a pattern has
@@ -675,7 +679,10 @@ its id or its name, or with more that is said of it:
 - **A key** plays up to the middle between it and the next one, and the first and the last go an
   octave further.
 
-What is put right is told. A note that is heard 1 to 60 cents off its key is tuned. Notes are
+What is put right is told. A note that is heard 1 to 60 cents off its key is tuned. Where other
+strings, bars or tongues ring along with the one that was struck, it is tuned by its own line: that
+one is there at once, and what rings along comes up after it. Where a recording leaves open which of
+two lines is its note, the other recordings of the same key tell it. Notes are
 brought to one loudness, or to a line that rises or falls by a quarter of a dB for each half step
 at most, and none is turned up by more than 24 dB. The drums of a kit stay as loud beside each
 other as they were recorded, and only what is played in turn is brought to one level. Silence
@@ -723,10 +730,67 @@ live-mix make-instrument name="evening piano" of="Evening take"
 It takes the strokes that stand alone, last 0.22 s or longer and have a note that can be told,
 up to four for each key. One that is cut before it is 6 dB softer has to last 0.4 s, and is left
 out where the same key has one that rings on. One that was let go while it rang is played up to
-there, and rings on. One that a bow or a breath kept going is over where nothing but the room is
-left of it. What it leaves out it tells, with the times and the reason. Where drums are struck in
-the recording the call is refused, with one that makes a kit of them. Where no stroke is heard the
-sound is even from its start to its end, or silent.
+there, and rings on. One that a bow or a breath kept going goes round in its steady part, and where
+it does not it is over where nothing but the room is left of it. However deep its vibrato is, it is
+one stroke for as long as it is held.
+
+What it leaves out it tells, with the times and the reason. What lies far under all the notes and is
+far softer, as a step or a hand after the last one is, is taken for a noise, and so is what has next
+to nothing of a note in it. It is told with its second and with the call that takes it in all the
+same. Where what lies so low has a note of its own and rings on, it is kept: a low string that is
+played softly.
+
+A recording that has several notes at once is refused, and told as that before anything else. So is
+a drum loop, with the drums that are heard in it, with what the library has it for, and with the
+call that makes a kit of those that are struck by themselves. Where none of them is, the answer says
+that no kit comes of it. Where no stroke is heard the sound is even from its start to its end, or
+silent.
+
+#### Notes that are held
+
+What a bow, a breath or a voice kept going lasts for as long as a piece holds it. In each new
+recording of such a note a stretch is looked for that it can go round in: after it has spoken and
+before it is let go, 1 to 10 seconds long, out of its first 16 seconds. At both ends the note does
+the same: as loud, with the same overtones, its pitch as high and on its way up or down alike. The
+end runs over into what leads up to the start, for 0.06 to 2 seconds, and what comes of that is
+held against what the note does by itself. Where each stretch would stand out the note ends with its
+recording, and the answer says so:
+
+```text
+"old viola" is made: an instrument of 5 keys out of 5 recordings, which stay where they are (old viola@1, lib:23jq447o7v7y).
+…
+- C3, G3 and E5 go round in their recordings, so a note of them lasts for as long as it is held. A4 is over after 5.2 s and D4 after 6.6 s: a recording of each that is held more steadily can go round
+```
+
+How alike the two ends of a stretch are was measured in another way once they were found: for as long
+as one runs over into the other, 1 is the same wave twice. These are instruments of four to seven
+notes each, out of free recordings and out of ones that were computed:
+
+| Kind of recording                          | Notes that go round | Alike, the middle one | The least |
+| ------------------------------------------ | ------------------- | --------------------- | --------- |
+| A flute, note by note                      | 5 of 5              | 0.97                  | 0.82      |
+| A flute with a vibrato, in one take        | 6 of 6              | 0.91                  | 0.87      |
+| A clarinet, note by note                   | 3 of 5              | 0.99                  | 0.97      |
+| A trombone, note by note                   | 5 of 5              | 0.94                  | 0.80      |
+| A bowed cello, note by note                | 6 of 6              | 0.88                  | 0.85      |
+| A singer who slides, in one take           | 3 of 5              | 0.91                  | 0.87      |
+| An organ, note by note                     | 4 of 4              | 0.74                  | 0.63      |
+| Computed bows, breaths, a horn and a voice | 28 of 33            | 0.98                  | 0.91      |
+
+The nine that do not go round were held for less than 4 seconds, or came nowhere back to what they
+had been. The pipes of an organ sound a few cents apart from each other, so no two of its seconds are
+the same wave.
+
+- Whether a note was held is known by the name of the instrument or by those of its recordings and
+  their folders. What is struck or plucked is not looked at. Where no name says it, the answer tells
+  that `"loop": true` in a change looks at it all the same.
+- `"loop": false` has none of the notes go round, or not the one of a key that has it. In a change
+  `null` takes that back.
+- An instrument that was made before notes went round stays as it is, until `"loop": true` in a
+  change looks at it.
+- A key that is let go goes on round while it fades, as any other does.
+- A piece whose note is held for longer than its recording lasts is told so, with the note, its
+  second and how much of it is missing.
 
 #### Versions
 
@@ -745,6 +809,7 @@ live-mix make-instrument from="attic machine" change='{"drums":{"clap":{"level":
 - `null` takes away a drum, a key or something that was said of a recording. A `level` or a
   `tune` is what it is to be from then on, and no step from what it was: a clap that has 3.3 and
   is to be 2 dB softer gets 1.3.
+- `null` for a `loop` has a place to go round in looked for again.
 - The name means the newest version, and `attic machine@1` the first. A piece keeps the version
   that it was made with, and gets the newest by a change that names the instrument again.
 - With another `name` beside `from`, it is a new instrument, and the old one stays.
@@ -871,7 +936,7 @@ well. The recordings on the disk stay as they are:
 - What is struck or plucked rings on where its recording stops while it still sounds, and a
   short hole in a recording is closed
   ([how](./instrument-formats.md#recordings-that-stop-while-they-sound)). What is bowed, blown
-  or sung ends with its recording.
+  or sung ends with its recording, unless its file has it go round, as `make_instrument` writes it.
 - What is bowed, blown or sung swells as the piece asks it to, and its notes can be slurred.
 - A note dies away over 0.12 s for an organ, 0.35 s for a piano, 0.7 s for strings, 3 s for
   a mallet and 8 s for a bell, and over half a second where its family was only guessed at.
@@ -1123,16 +1188,31 @@ that somebody dropped on it:
   Not run: `fetch_sounds` with a link that works, and anything of Splice.
 - **Instruments made with one call.** These commands ran in the same way over a folder of nine
   drums and one take, which were computed for this page. Beside that the tool was tried on free
-  recordings, which are not in the repository, and its notes were measured once more in another
-  way. All 838 recordings with a note in their name, out of 18 folders, came to that key: in 15
-  of the folders the one an octave over the name, for the names there count octaves another way.
-  Of 69 notes of a piano whose names did not say it, 52 were placed, all of them right, and 17
-  were left out and told. Of 312 recordings that were heard for sure, half lay within 0.9 cents
-  of the other measure, and 8 more than 10 cents off. Of 540 single notes that were damped before
-  the next one, `of` kept 407 or had four of their key already. It is not always right: an octave
-  struck at once was kept as one note in 44 of 96 tries, and beside 302 single notes 5 were kept
-  where nothing was struck. A take of ten minutes took 26 s of processor time at most on a Linux
-  container, and 1.02 GB of memory. It was not tried on a Mac.
+  recordings, which are not in the repository.
+
+  In tune: 3,505 single notes out of 75 folders were read, and measured once more in another way.
+  They are bowed, plucked and blown notes, voices, pianos, an organ, harps, bars, bells, kettledrums
+  and tongues on a box. For 3,244 of them there is a note in both. Half of these lie within 2.2 cents
+  of their first partial. 419 lie more than 5 cents off both that and the partials over it, and 101
+  more than 10. Of the 419, 380 are plucked, short or shaken notes, or those of a whole section,
+  whose pitch is another one at each moment.
+
+  Takes: 60 were put together out of such notes, six in each, with a step, a chair, a breath, wind or
+  the hum of a room between them, and with one note in six played far softer. Of the 360 notes 278
+  got their key, 67 were left out and told with the reason, 14 were not found and one came to another
+  key. 25 keys came that nobody played: 12 out of a hum that swelled between two notes, 6 out of a
+  step, and 7 beside a note. In 27 instruments out of other recordings, 13 of them free and
+  14 computed, 147 of 149 keys were there and none was too many. One was missing that was slid on to
+  from another, and one of an organ, of which no note was sure.
+
+  Counted with the version before, and not again: all 838 recordings with a note in their name, out
+  of 18 folders, came to that key, in 15 of them to the one an octave over the name, for the names
+  there count octaves another way. Of 69 notes of a piano whose names did not say it, 52 were placed,
+  all of them right. An octave struck at once was kept as one note in 44 of 96 tries.
+
+  A take of ten minutes took 37 s of processor time on a Linux container that had much else to do, and
+  1.02 GB of memory. It was not tried on a Mac.
+
 - **A real library.** 20,863 sounds were read on an Apple M4 with 32 GB, in about five minutes
   with three threads at low priority and 2,685 MB of memory at most. 129 instruments were made
   of them: 63 from `.exs`, 8 from `.adg`, 8 from `.adv` and 50 from names of notes. What was

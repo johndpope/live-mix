@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
-import { type SoundFamily } from '../../library/types'
+import { type LibraryInstrument, type SoundFamily } from '../../library/types'
 import { type Issue } from '../issues'
 import { checkPiece } from '../piece/check'
 import { type PartSound } from '../piece/format'
@@ -99,6 +99,35 @@ describe('a note that is held for longer than its recording lasts', () => {
   })
 })
 
+/** An instrument of these keys whose name says nothing of what it is, which was made here or came with its own file. */
+async function unnamed(keys: readonly Recorded[], own?: LibraryInstrument['own']) {
+  const { shelf, instrument } = inLibrary(keys)
+  const family = { value: 'strings', from: 'sound', sure: 0.6 } as const
+  const get = (id: string) =>
+    id === instrument.id ? { ...instrument, family, own } : shelf.get(id)
+  const found = await shelfSound({ ...shelf, get }, instrument.id)
+  if (!found || 'wrong' in found) throw new Error('there is no such instrument')
+  return found.sound
+}
+
+describe('an instrument that was made here and whose name says nothing', () => {
+  it('is told of where its recordings are as loud all along', async () => {
+    expect(await toldOf(await unnamed(KEYS, {}), 'C4:4 | r:4')).toEqual([
+      `parts.it: holds a note for longer than its recording lasts: C4 at 0 s is over 1.2 s too soon. ${MENDS}`,
+    ])
+  })
+
+  it('is not where they get softer from the first moment on, as what is struck does', async () => {
+    const struck = KEYS.map(({ audio: { channels, sampleRate }, ...one }) => {
+      const dying = channels.map((channel) =>
+        channel.map((value, i) => value * 0.1 ** (i / sampleRate / 1.5)),
+      )
+      return { ...one, audio: { channels: dying, sampleRate } }
+    })
+    expect(await toldOf(await unnamed(struck, {}), 'C4:4 | r:4')).toEqual([])
+  })
+})
+
 describe('nothing is told', () => {
   it('of a note that is over in time, or hardly before it', async () => {
     const sound = await soundAs()
@@ -116,11 +145,6 @@ describe('nothing is told', () => {
   })
 
   it('of what only its sound was taken for something that is held', async () => {
-    const { shelf, instrument } = inLibrary(KEYS)
-    const taken = { ...instrument, family: { value: 'strings', from: 'sound', sure: 0.6 } as const }
-    const get = (id: string) => (id === instrument.id ? taken : shelf.get(id))
-    const found = await shelfSound({ ...shelf, get }, instrument.id)
-    if (!found || 'wrong' in found) throw new Error('there is no such instrument')
-    expect(await toldOf(found.sound, 'C4:4~ | C4:4')).toEqual([])
+    expect(await toldOf(await unnamed(KEYS), 'C4:4~ | C4:4')).toEqual([])
   })
 })

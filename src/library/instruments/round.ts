@@ -55,6 +55,8 @@ const [SHORTER, PLACES] = [0.96, 3]
 const [USUAL, HEARD] = [1, 1.25]
 /** What a stretch has against it that is half as long: it comes round twice as often. */
 const HALF_AS_LONG = 0.2
+/** What one has against it whose two ends are out of step, for each 1 that they are less alike than ends in step are. */
+const OUT_OF_STEP = 0.3
 
 /** The best stretch for a note to go round in. Undefined where each that there is would stand out. */
 export function roundIn(
@@ -81,13 +83,18 @@ export function roundIn(
         const most = Math.min(HEARD, best ? best.cost - oftener(back) : HEARD)
         if (fade > back / 2 || end - back - fade < 1 || end - fade - REACH < 1) continue
         if (most < USUAL) break
-        const laid = { end, fade, ...waveOnWave(note, { end, back, fade }) }
-        const stretch = stretchOf(note, from, laid)
-        const join = { ...laid, alike: alikeIn(channels[0], stretch) }
-        // Worked out of the moments first, which takes far less time than out of the samples.
-        if (heardAt(joined(note, join), join, most * roughly) >= most * roughly) continue
-        const heard = heardAt(played(note, channels, stretch), join, most)
-        if (heard < most) best = { stretch, cost: Math.max(USUAL, heard) + oftener(back) }
+        for (const place of waveOnWave(note, { end, back, fade })) {
+          const laid = { end, fade, ...place }
+          const stretch = stretchOf(note, from, laid)
+          const join = { ...laid, alike: alikeIn(channels[0], stretch) }
+          // Worked out of the moments first, which takes far less time than out of the samples.
+          if (heardAt(joined(note, join), join, most * roughly) >= most * roughly) continue
+          const heard = heardAt(played(note, channels, stretch), join, most)
+          if (heard >= most) continue
+          const cost = Math.max(USUAL, heard) + oftener(back) + outOfStep(join)
+          if (!best || cost < best.cost) best = { stretch, cost }
+          break
+        }
       }
     }
     longest = shortest
@@ -99,6 +106,9 @@ export function roundIn(
 
 /** What is against a stretch of so many moments: the shorter it is, the oftener it comes round. */
 const oftener = (moments: number): number => HALF_AS_LONG * Math.log2(LONGEST / moments)
+
+/** What is against a join whose two parts of the wave do not lie on each other. */
+const outOfStep = ({ alike }: Join): number => OUT_OF_STEP * Math.max(0, IN_STEP - alike)
 
 /** How far a join stands out, given what is played around it: its moves alone, where these are too much already. */
 const hearing =
@@ -233,25 +243,37 @@ interface Places {
   readonly fade: number
 }
 
+/** So many moments to either side of a place are looked at for one where the two parts of the wave are in step, by how alike they are there, up to 1. */
+const [BESIDE, IN_STEP] = [3, 0.9]
+
 /**
  * How far back a stretch has to go for the two parts of the wave to lie on each
- * other, in moments and in frames beside that. The wave of a low note takes
- * longer than a moment does, so the moments beside the one that was found are
- * looked at as well.
+ * other, in moments and in frames beside that: the best way first. The wave of a
+ * low note takes longer than a moment does, so the moments beside the one that
+ * was found are looked at as well. So they are where several pipes or strings
+ * sound a little apart from each other, whose waves go in and out of step. There
+ * the note does less alike than at the place that was found, which comes after it.
  */
-function waveOnWave(note: Moments, { end, back, fade }: Places): { back: number; shift: number } {
+function waveOnWave(
+  note: Moments,
+  { end, back, fade }: Places,
+): { readonly back: number; readonly shift: number }[] {
   const { hop, hz, sampleRate } = note
   const wave = hz ? sampleRate / hz : hop
-  const beside = Math.max(0, Math.ceil((wave / hop - 1) / 2))
-  let best = { back, shift: 0, alike: -Infinity }
+  const low = Math.max(0, Math.ceil((wave / hop - 1) / 2))
+  const most = Math.ceil(Math.min(hop, wave) / 2)
+  const here = { back, ...shiftOf(note, { end, back, fade }, most) }
+  if (low === 0 && here.alike >= IN_STEP) return [here]
+  const beside = Math.max(low, BESIDE)
+  let best = here
   for (let at = back - beside; at <= Math.min(back + beside, end - fade - 1); at += 1) {
-    const its = shiftOf(note, { end, back: at, fade }, Math.ceil(Math.min(hop, wave) / 2))
+    const its = shiftOf(note, { end, back: at, fade }, most)
     if (its.alike > best.alike) best = { back: at, ...its }
   }
-  return best
+  return low > 0 || best === here ? [best] : [best, here]
 }
 
-/** By how many frames further back the two parts of the wave are the most alike, up to so many to either side. */
+/** By how many frames further back the two parts of the wave are the most alike, up to so many to either side, and how alike they are there. */
 function shiftOf(
   note: Moments,
   { end, back, fade }: Places,
@@ -260,6 +282,7 @@ function shiftOf(
   const { channels, kept, turns, re, im } = note
   const all = kept.length * channels
   const [x, y] = [new Float64Array(kept.length), new Float64Array(kept.length)]
+  let [one, other] = [0, 0]
   for (let j = 0; j <= fade; j += 1) {
     const a = j / fade
     const weight = a * (1 - a)
@@ -270,6 +293,8 @@ function shiftOf(
       const [r, i, u, v] = [re[here + n], im[here + n], re[there + n], im[there + n]]
       x[p] += weight * (r * u + i * v)
       y[p] += weight * (i * u - r * v)
+      one += weight * (r * r + i * i)
+      other += weight * (u * u + v * v)
     }
   }
   // Each place is turned on by one frame at a time.
@@ -289,5 +314,5 @@ function shiftOf(
     }
     if (sum > alike) [best, alike] = [shift, sum]
   }
-  return { shift: best, alike }
+  return { shift: best, alike: alike / Math.sqrt(Math.max(one * other, Number.MIN_VALUE)) }
 }

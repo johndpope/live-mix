@@ -20,6 +20,8 @@ interface Made {
   readonly loop?: false
   readonly isLookedAt?: boolean
   readonly isAskedFor?: boolean
+  /** By how many dB each recording is louder at its loudest than as a whole. */
+  readonly louder?: number
 }
 const named = (value: LibraryInstrument['family']['value']): LibraryInstrument['family'] => ({
   ...{ value, from: 'name', sure: 0.9 },
@@ -28,7 +30,7 @@ const named = (value: LibraryInstrument['family']['value']): LibraryInstrument['
 /** What is said of these keys, from A3 up. */
 function said(
   keys: readonly Key[],
-  { family = named('winds'), loop, ...looks }: Made = {},
+  { family = named('winds'), loop, louder = 4, ...looks }: Made = {},
 ): string[] {
   const all = keys.map(([seconds, own], i) => ({
     key: 57 + i,
@@ -55,7 +57,8 @@ function said(
   }
   return lastingSaid({ entry, instrument, ...looks }, (sound) => {
     const seconds = Number(sound.split(':')[0])
-    return madeHeard({ seconds, sampleRate: RATE, attackSec: 0.1, tailSec: seconds - 0.1 })
+    const loud = { lufs: -18, loudestDb: louder - 18 }
+    return madeHeard({ seconds, sampleRate: RATE, attackSec: 0.1, tailSec: seconds - 0.1, ...loud })
   })
 }
 
@@ -127,6 +130,15 @@ describe('how long the notes of an instrument last', () => {
     expect(said([[2.5], [3]], { family: { ...named('winds'), from: 'sound' } })[0]).toMatch(
       /^a note lasts no longer than its recording: A3 2\.5 s and Bb3 3 s\. What was held and not struck goes round with "loop":true in a change$/,
     )
+  })
+
+  it('says it as well of what has keys and is as loud all along, as an accordion is', () => {
+    const family = named('keys')
+    expect(said([[5], [5]], { family, louder: 0.5 })).toEqual([
+      'a note lasts as long as its recording: 5 s. One that stops while it sounds rings on from there. What was held and not struck goes round with "loop":true in a change',
+    ])
+    // What is struck gets softer from its first moment on.
+    expect(said([[5], [5]], { family, louder: 4 })[0]).not.toContain('"loop"')
   })
 
   it('says that none can go round where that was asked for, and does not send anybody to ask again', () => {

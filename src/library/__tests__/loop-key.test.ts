@@ -26,7 +26,9 @@ function keyIn(path: string, making: Making): SoundKey | null | undefined {
   if (loop === undefined || loop === 'bed') throw new Error('It is no loop.')
   const plan = planFit(loop, { bpm: 120, key: E_MINOR })
   const said = 'said' in plan ? plan.said : plan.refused
-  expect(said.includes('its key is not known, so its pitch is left')).toBe(loop.key === undefined)
+  expect(said.includes('its key is not known for sure, so its pitch is left')).toBe(
+    loop.key === undefined,
+  )
   return loop.key
 }
 

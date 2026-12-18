@@ -33,6 +33,20 @@ function roundOf(held: Held): Loop & { wave: Float32Array } {
   return { ...loop, wave }
 }
 
+/** Pipes an octave apart that sound together for 6 s, each so many cents off. Their waves go in and out of step. */
+function pipes(key: number, cents: readonly number[]): Float32Array {
+  const out = new Float32Array(6 * RATE)
+  cents.forEach((off, octave) => {
+    const pipe = tone(6, hertz(key + 12 * octave + off / 100), [
+      [1, 0.12],
+      [2, 0.05],
+      [3, 0.03],
+    ])
+    out.forEach((_, i) => (out[i] += pipe[i]))
+  })
+  return shaped(out, (sec) => Math.min(1, sec / 0.05, (6 - sec) / 0.05))
+}
+
 const PATCH: Patch = {
   ...{ id: 'held', name: 'Held', category: 'keys', description: 'One recording and nothing else.' },
   instrument: {
@@ -121,6 +135,16 @@ describe('the stretch that a held note goes round in', () => {
     const { start = 0, end = 0, fadeSec = 0 } = found(wave, hertz(23)) ?? {}
     expect(end - start).toBeGreaterThanOrEqual(RATE)
     expect(alikeIn(wave, { start, end, fade: Math.round(fadeSec * RATE) })).toBeGreaterThan(0.9)
+  })
+
+  it.each([
+    ['because a place that is out of step is worth less', 72, 0.85],
+    ['because those beside the one that was found are looked at', 79, 0.95],
+  ])('has its ends in step where pipes sound a few cents apart, %s', (_, key, least) => {
+    const wave = pipes(key, [0, 4, -5])
+    const { start = 0, end = 0, fadeSec = 0 } = found(wave, hertz(key)) ?? {}
+    expect(end - start).toBeGreaterThanOrEqual(RATE)
+    expect(alikeIn(wave, { start, end, fade: Math.round(fadeSec * RATE) })).toBeGreaterThan(least)
   })
 
   it('holds whole turns of its vibrato', () => {

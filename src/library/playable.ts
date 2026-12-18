@@ -311,10 +311,13 @@ const isAtOnce = (recordings: readonly Recording[]): boolean =>
   median(recordings.map(({ heard: { beginSec = 0, speaksSec = 0 } }) => speaksSec - beginSec)) <
   AT_ONCE
 
+/** By how much some recordings are louder for a moment than they are as a whole, in dB. */
+export const louderAtOnce = (heard: readonly HeardSound[]): number =>
+  median(heard.map(({ loudestDb, lufs }) => (loudestDb ?? 0) - (lufs ?? 0)))
+
 /** Whether it is far louder for a moment than it is as a whole. */
 const diesAway = (recordings: readonly Recording[]): boolean =>
-  median(recordings.map(({ heard: { loudestDb, lufs } }) => (loudestDb ?? 0) - (lufs ?? 0))) >
-  DIES_AWAY
+  louderAtOnce(recordings.map(({ heard }) => heard)) > DIES_AWAY
 
 /** Whether most recordings are surely of the note they are for, so that one beside another is the same thing at another note. */
 const goesByNote = (recordings: readonly Recording[]): boolean =>

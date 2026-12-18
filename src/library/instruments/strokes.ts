@@ -7,13 +7,21 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { type Levels, levelsOf } from '../hear/level'
 import { pitchOf } from '../hear/pitch'
 import { placesIn } from '../hear/places'
-import { type NoteHeard, type Playing, playingOf, type StrokeHeard } from '../playing'
+import { type Playing, playingOf } from '../playing'
 import { mixOf } from '../playing/ground'
 import { type HeardSound } from '../types'
 import { goesOnBeside, isAnotherIn, shareOf } from './alone'
-import { canBeClock, type DrumCount, drumsAlone, drumsCounted, type FoundDrum } from './drums-heard'
+import {
+  areIn,
+  comesUp,
+  LEAST_SEC,
+  type Moment,
+  momentsOf,
+  type Recorded,
+  RINGING_SEC,
+} from './begins'
+import { type DrumCount, drumsAlone, drumsCounted, type FoundDrum } from './drums-heard'
 import { ANOTHER_NOTE, SURE } from './even'
-import { AROUND_SEC, highsOf } from './highs'
 import { withoutHum } from './hum'
 import { farUnder, isBareIn, noiseIn, type Played, type Sign } from './strays'
 import { movedBy, overIn, type Stroke, strokeIn } from './stroke'
@@ -66,31 +74,19 @@ export interface FoundStrokes {
 
 /** The most strokes of one key that are taken: they are played in turn. */
 const TAKES = 4
-/** A stroke is as long as this, in seconds. */
-const LEAST_SEC = 0.22
-/** And as long as this where it is cut before it is softer: it stops dead in a longer note, or nobody can tell from it how that goes on. */
+/** A stroke is as long as this where it is cut before it is softer: it stops dead in a longer note, or nobody can tell from it how that goes on. */
 const LEAST_CUT_SEC = 0.4
 /** One that lasts longer than this is no better for it. */
 const LONG_SEC = 2
 /** What comes in turn lasts for this share of the longest at least: every other note would stop short. */
 const EVEN = 0.6
-/** Notes that begin this close together are struck at once, in seconds. */
-const AT_ONCE_SEC = 0.045
 /** A stroke begins so long before the steepest of its rise, and ends so long before the next one, in seconds. */
 const BEFORE_SEC = 0.004
 const APART_SEC = 0.007
-/** So long after it was struck a note can still be read for the first time, in seconds. */
-const LATE_SEC = 1
-/** How long a note is looked at before a moment and after it, how far from it, and at how many of its partials. In seconds. */
-const TONE_SEC = 0.08
-const AFTER_SEC = 0.015
-const TONE_PARTIALS = 4
-/** One that is struck then is louder by this at least, as a power: 3 dB. */
-const COMES_UP = 2
-/** One that is struck again is no softer than this beside how loud it was before, as a power: 20 dB. */
-const STRUCK_AGAIN = 1e-2
 /** An end that was cut is faded over so many seconds. */
 const FADE_SEC = 0.02
+/** A knock can have a tone. It is 30 dB down before so many seconds are over. */
+const RINGS_SEC = 0.6
 /** Where of a stroke it is told whether it is alone, in seconds, and at how many places. */
 const [ALONE_FROM, ALONE_TO, ALONE_PLACES] = [0.02, 0.45, 2]
 /** How far on it is tuned by its own partials where its note is not sure by itself, and at how many places. */
@@ -100,8 +96,7 @@ const ALONE_DB = -18
 const USABLE_DB = -5
 /** Another is struck with it where something is as loud as this in its first moment, and does not leave it alone after that. */
 const BESIDE_DB = -14
-/** Notes that were struck so many seconds ago, and so many of them, can still sound. */
-const RINGING_SEC = 4
+/** So many notes that were struck before one can still sound in it. */
 const RINGING = 5
 /** A note that moves by more than this from its first half to its second goes to another, in cents. */
 const BENT = 35
@@ -129,149 +124,6 @@ export function strokesIn({ channels, sampleRate }: PlanarAudio, heard: HeardSou
   })
   return { ...its, strokes: chosen(withoutNoises(strokes), sampleRate) }
 }
-
-/** A moment at which notes were read. */
-interface Moment {
-  readonly atSec: number
-  readonly notes: readonly { readonly note: number; readonly sure: number }[]
-  /** Whether anything is struck there. One that rings on is read a second time where those over it are over. */
-  readonly isStruck: boolean
-}
-
-/** Whether nothing is read but what was read before. */
-const areIn = (notes: Moment['notes'], before: Moment['notes']): boolean =>
-  notes.every(({ note }) => before.some((its) => Math.abs(its.note - note) < 0.5))
-
-/** What was heard to begin in it: notes, and what may be drums. */
-interface Begun {
-  readonly notes: readonly Pick<NoteHeard, 'atSec' | 'note' | 'sure'>[]
-  readonly strokes: readonly Pick<StrokeHeard, 'atSec' | 'drums'>[]
-}
-
-interface Recorded extends PlanarAudio {
-  /** Its channels without the hum of the room, and those as one. */
-  readonly bare: readonly Float32Array[]
-  readonly mix: Float32Array
-}
-
-/** When something is struck: where notes begin, and also where a stroke was heard and no note was read. */
-export function momentsOf(
-  { notes, strokes }: Begun,
-  { onsetsSec }: Pick<HeardSound, 'onsetsSec'>,
-  { channels, mix, sampleRate }: Recorded,
-): readonly Moment[] {
-  const read: { atSec: number; notes: Moment['notes'][number][] }[] = []
-  for (const { atSec, note, sure } of [...notes].sort((a, b) => a.atSec - b.atSec)) {
-    const last = read.at(-1)
-    if (last && atSec - last.atSec < AT_ONCE_SEC) last.notes.push({ note, sure })
-    else read.push({ atSec, notes: [{ note, sure }] })
-  }
-  const highs = highsOf(channels, sampleRate, canBeClock(strokes, notes))
-  /**
-   * Whether a note is struck while those before it may still ring. One of those
-   * gets louder again by itself where its strings are not wholly in tune, and
-   * hums where another note sets it going. So where a note rang already its
-   * highs have to come up as well, and it cannot be far softer than before.
-   */
-  const isStruckIn = (
-    before: readonly Moment[],
-    one: Moment['notes'][number],
-    [fromSec, atSec]: readonly [fromSec: number, atSec: number],
-  ): boolean => {
-    if (!comesUp(mix, sampleRate, one.note, atSec)) return false
-    const last = before.filter(({ notes: rang }) => areIn([one], rang)).at(-1)
-    if (!last) return true
-    const loudAt = (sec: number): number =>
-      tonesFrom(mix, sampleRate, partialsOf(one.note), sec + AFTER_SEC)
-    return highs.comeUpNear(fromSec, atSec) && loudAt(atSec) > STRUCK_AGAIN * loudAt(last.atSec)
-  }
-  const found: Moment[] = []
-  read.forEach(({ atSec, notes: its }, i) => {
-    const between = i > 0 ? (read[i - 1].atSec + atSec) / 2 : 0
-    const fromSec = Math.max(between, atSec - AROUND_SEC)
-    const rises = highs.riseNear(fromSec, atSec)
-    // There is nothing before a stroke that the recording begins with, which it could be louder than.
-    const isAtStart = i === 0 && rises === undefined && atSec < AROUND_SEC
-    const before = found.filter((each) => each.isStruck && atSec - each.atSec < RINGING_SEC)
-    const isTick = rises !== undefined && highs.isTickAt(rises)
-    const isStruck =
-      !isTick &&
-      (isAtStart ||
-        rises !== undefined ||
-        its.some((one) => isStruckIn(before, one, [fromSec, atSec])))
-    found.push({ atSec: isAtStart ? 0 : (rises ?? atSec), notes: its, isStruck })
-  })
-  // A stroke can be heard a second time a moment after it was struck, and that is none of its own.
-  const others = onsetsSec.filter((sec) => {
-    const rises = highs.riseNear(sec - AROUND_SEC, sec)
-    if (rises !== undefined && highs.isTickAt(rises)) return false
-    return found.every(
-      ({ atSec, isStruck }) => !isStruck || sec < atSec - AROUND_SEC || sec > atSec + LEAST_SEC,
-    )
-  })
-  /** The notes that come up in such a stroke and were read a moment later, where something else sounds as it begins. */
-  const readLater = (atSec: number): Moment['notes'] => {
-    const next = found.find((each) => each.atSec > atSec)
-    if (!next || next.isStruck || next.atSec > atSec + LATE_SEC) return []
-    return next.notes.filter(({ note }) => comesUp(mix, sampleRate, note, atSec))
-  }
-  return [
-    ...found,
-    ...others.map((atSec) => ({ atSec, notes: readLater(atSec), isStruck: true })),
-  ].sort((a, b) => a.atSec - b.atSec)
-}
-
-/**
- * Whether a note is louder after a moment than it was before: one that is as
- * loud was struck some other time. What is struck with it can have partials
- * where it has its own, and those say nothing of it while it has others.
- */
-function comesUp(
-  mix: Float32Array,
-  sampleRate: number,
-  note: number,
-  atSec: number,
-  other?: number,
-): boolean {
-  const all = partialsOf(note)
-  const alone = all.filter((hz) => other === undefined || !isPartialOf(hz, hertz(other)))
-  const partials = alone.length > 0 ? alone : all
-  const loudFrom = (sec: number): number => tonesFrom(mix, sampleRate, partials, atSec + sec)
-  return loudFrom(AFTER_SEC) > COMES_UP * loudFrom(-AFTER_SEC - TONE_SEC)
-}
-
-/** The lowest partials of a note, in Hz. */
-const partialsOf = (note: number): number[] =>
-  Array.from({ length: TONE_PARTIALS }, (_, i) => (i + 1) * hertz(note))
-
-/** Whether a tone lies as near to a partial of another as nobody can tell apart in so few waves. */
-const isPartialOf = (hz: number, tone: number): boolean =>
-  Math.abs(hz - Math.max(1, Math.round(hz / tone)) * tone) < 2 / TONE_SEC
-
-/** The power of some tones in the few waves from a second on. */
-function tonesFrom(
-  mix: Float32Array,
-  sampleRate: number,
-  tones: readonly number[],
-  sec: number,
-): number {
-  const from = Math.max(0, Math.round(sec * sampleRate))
-  const waves = mix.subarray(from, from + Math.round(TONE_SEC * sampleRate))
-  let power = 0
-  for (const hz of tones) {
-    const turn = (2 * Math.PI * hz) / sampleRate
-    let [re, im] = [0, 0]
-    waves.forEach((x, i) => {
-      const seen = x * (1 - Math.cos((2 * Math.PI * i) / waves.length))
-      re += seen * Math.cos(turn * i)
-      im += seen * Math.sin(turn * i)
-    })
-    power += re * re + im * im
-  }
-  return power
-}
-
-const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12)
 
 // --- One stroke ---------------------------------------------------------------------------
 
@@ -305,12 +157,14 @@ function judged(
   const own = mix.subarray(stroke.from, stroke.to)
   const levels: Levels = levelsOf([own], own.length, sampleRate)
   const all = placesIn(own, sampleRate, levels, ALONE_FROM, TUNED_TO, TUNED_PLACES)
+  if (note === undefined && notes.length > 1) return { atSec, left: 'several' }
+  const read = notes.at(0)
+  const { value = NaN, sure = 0 } = stroke.note ?? {}
+  const isBefore = sure >= SURE && ringing.some((its) => Math.abs(its - value) < 0.5)
+  // What was read here was struck here. Where nothing was, one of before can still ring.
+  const isTold = note !== undefined && read !== undefined
+  if (!isTold && isBefore && !isAgain(value, read?.note)) return { atSec, left: 'rung' }
   if (note === undefined) {
-    if (notes.length > 1) return { atSec, left: 'several' }
-    const [read] = notes
-    const { value = NaN, sure = 0 } = stroke.note ?? {}
-    const isBefore = sure >= SURE && ringing.some((its) => Math.abs(its - value) < 0.5)
-    if (isBefore && !isAgain(value, read?.note)) return { atSec, left: 'rung' }
     if (!read) return { atSec, left: 'unsure' }
     if (isBefore) return { atSec, left: 'several' }
     // What goes on beside a note can be why nobody can tell it.
@@ -332,8 +186,8 @@ function judged(
   }
   // One that was struck before can come up again from under it, and is told as one that still sounds.
   const other = otherIn(own, sampleRate, levels, note.value)
-  const isBefore = rang.some((its) => Math.abs(its - (other ?? NaN)) < 0.5)
-  if (Math.abs(stroke.bends) > BENT || (other !== undefined && !isBefore)) {
+  const comesBack = rang.some((its) => Math.abs(its - (other ?? NaN)) < 0.5)
+  if (Math.abs(stroke.bends) > BENT || (other !== undefined && !comesBack)) {
     return { atSec, left: 'bent' }
   }
   const key = Math.round(note.value)
@@ -350,7 +204,7 @@ function judged(
         note: isSure ? stroke.note : { ...note, value: shareOf(all, note.value, rang).note },
         ...(next !== undefined && { fade: cut }),
       },
-      rung: share.before > ALONE_DB || isBefore,
+      rung: share.before > ALONE_DB || comesBack,
     },
   }
 }
@@ -394,15 +248,18 @@ function otherIn(
 
 /**
  * The note of a stroke: as it is heard by itself where that is one of those that
- * were read, or else the only one that was. Undefined where the two do not
- * agree, and where nobody can tell which of several it is.
+ * were read, or else the only one that was. Where none was read among the others
+ * it is the one that is heard by itself, if that rings for longer than a knock
+ * does. Undefined where the two do not agree, and where nobody can tell which of
+ * several it is.
  */
 function noteIn(
-  { note }: Stroke,
+  { note, ringsSec }: Stroke,
   read: readonly { readonly note: number; readonly sure: number }[],
 ): { readonly value: number; readonly sure: number } | undefined {
   if (note && note.sure >= SURE) {
-    return read.some((each) => Math.abs(each.note - note.value) < 0.5) ? note : undefined
+    const isRead = read.some((each) => Math.abs(each.note - note.value) < 0.5)
+    return isRead || (read.length === 0 && ringsSec >= RINGS_SEC) ? note : undefined
   }
   const [only, ...others] = read
   if (read.length === 0 || others.length > 0 || only.sure < SURE) return undefined
