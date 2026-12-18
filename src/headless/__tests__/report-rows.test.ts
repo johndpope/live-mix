@@ -393,6 +393,30 @@ describe('a part in the finished piece', () => {
     }
   })
 
+  it.each([
+    ['High pass', 100, 3000],
+    ['Low pass', 8000, 200],
+  ])(
+    'follows a filter over its group that goes there and back within a second: %s',
+    async (type, from, to) => {
+      const rendered = await made({
+        parts: { wind: { sound: 'hiss', group: 'beat' }, bell: { sound: 'ring', group: 'beat' } },
+        groups: { beat: { effects: [{ device: 'filter', params: { type } }] } },
+        sections: {
+          A: {
+            ...{ bars: 2, play: { wind: { hold: true }, bell: 'A4:2 A4:2 | A4:2 A4:2' } },
+            moves: { 'beat.frequency': { lfo: 'triangle', every: 2, from, to } },
+          },
+        },
+      })
+      for (const name of ['wind', 'bell']) {
+        const { rows, power, bands } = await beside(rendered, name)
+        expect(apart(all(rows.power), all(power)), name).toBeLessThan(1)
+        expect(apart(spreadOf(rows.bands), spreadOf(bands), 20), name).toBeLessThan(1.5)
+      }
+    },
+  )
+
   it('is given back by a space as it was before the effects of its group', async () => {
     const rendered = await made({
       parts: { puff: { sound: 'puff', send: { hall: 0 }, group: 'dull' } },
