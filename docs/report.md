@@ -1094,10 +1094,18 @@ not. A sound that lies in both is still offered from the other. It stays rejecte
 where the folder over the one that was named, or one in it, is named in the place
 of that. Where the folder that was named is moved on the disk and named to the
 library again, what was rejected in it stays so, also where it was taken out of
-the library before. It is known again by what lay in it: up to eight of those
-sounds are kept with the rejection, and more than half of them have to lie at the
-same way in it. A folder in it that gets another name or another place is another
+the library before, was put into another one that had been named, or has another
+name by then. A folder in it that gets another name or another place is another
 folder, and what is in it is offered again.
+
+It is known again by what lay in it. Up to eight of those sounds are kept with the
+rejection, and more than half of them have to lie at the same way in the folder that
+was named. Under its old name that is enough. Under another name, or with fewer of
+them left, most of what is there now has to be of them too. So a larger folder of
+another name that has copies of all of them, such as a whole pack in the place of a few
+of its sounds, is another one and is offered. Whenever a folder is named to the library
+or taken out of it, each rejection is brought up to date with where its folder lies then
+and what is in it. So it is known again after the next change as well.
 
 An instrument that the names of recordings make goes by those recordings. It
 stays rejected when one more comes into its folder, for as long as one

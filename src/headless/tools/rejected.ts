@@ -14,10 +14,11 @@ import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { isOfOne, madeFrom } from './made-here'
+import { movedTo } from './moved'
 import { liesIn, placesOf, upFrom } from './named'
 import { type Unread } from './records'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
-import { folderAt, movedTo, nameOfFolder, pathOf, type Roots, rootsOf } from './roots'
+import { folderAt, nameOfFolder, pathOf, type Roots, rootsOf } from './roots'
 import { filesIn, namedAt, seriesOf } from './series'
 import { type Offered } from './sound-names'
 import { type AsRead, asRead } from './unread'
@@ -508,9 +509,8 @@ async function asItIsNow(
   const instruments = hits.flatMap(({ entry }) =>
     entry.type === 'instrument' && entry.made === 'names' ? [entry] : [],
   )
-  function renewed<T extends WhatIsOut>(unit: T): T {
+  function renewed<T extends WhatIsOut>(unit: T, within: string | undefined): T {
     const { what, id, plays = [] } = unit
-    const within = library && movedTo(unit, library, roots)
     const its = { ...unit, ...(within !== undefined && { within }) }
     return {
       ...its,
@@ -520,10 +520,19 @@ async function asItIsNow(
       ...(isOlder(unit) && hasFiles(its) && { files: true }),
     }
   }
-  return kept.map((each) => ({
-    ...renewed(each),
-    ...(each.except && { except: each.except.map(renewed) }),
-  }))
+  return Promise.all(
+    kept.map(async (each) => {
+      const within = await movedTo(each, library, roots)
+      const except = (each.except ?? []).map(async (unit) =>
+        // What was allowed in a folder goes where that goes, also with nothing left in it.
+        renewed(unit, unit.within === each.within ? within : await movedTo(unit, library, roots)),
+      )
+      return {
+        ...renewed(each, within),
+        ...(each.except && { except: await Promise.all(except) }),
+      }
+    }),
+  )
 }
 
 /** What the library itself says is not to be used again. It knows neither when that was said nor what it was heard in. */

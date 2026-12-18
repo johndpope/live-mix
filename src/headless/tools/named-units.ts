@@ -419,13 +419,10 @@ async function nearTo(asked: string, { host, entries }: Known): Promise<string[]
 
 type Whole = NonNullable<SaidOfSounds['whole']>
 
-/** How many of the sounds in a folder are kept with it. Some of them can be taken out of it later. */
-const HELD = 8
-
-/** A folder of a library: the one that was named to it, by its id and its path, the way from there, and some of what lies in it. */
-const folderUnit = (folder: string, within: string, way: string, holds: string[]) =>
+/** A folder of a library: the one that was named to it, by its id and its path, and the way from there. */
+const folderUnit = (folder: string, within: string, way: string) =>
   ({
-    ...{ what: 'folder', id: way, within, folder, holds },
+    ...{ what: 'folder', id: way, within, folder },
     name: nameOfFolder(pathOf(within, way)),
   }) satisfies WhatIsOut
 
@@ -435,22 +432,20 @@ export const isPath = (asked: string): boolean => isPlace(asked) || /[\\/]/.test
 /** All folders of a library by their paths: those that were named, and all that something lies in there. */
 function foldersIn({ host: { library }, entries }: Known): ReadonlyMap<string, WhatIsOut> {
   const roots = rootsOf(library)
-  const folders = new Map<string, ReturnType<typeof folderUnit>>()
-  /** Takes in a folder by the way from the one that was named, with those over it, and a sound that lies there. */
-  function add(folder: string, way: string, ...sounds: readonly string[]): void {
+  const folders = new Map<string, WhatIsOut>()
+  /** Takes in a folder by the way from the one that was named, with those over it. */
+  function add(folder: string, way: string): void {
     const within = roots.get(folder) ?? folder
     const path = pathOf(within, way)
-    const known = folders.get(path)
-    if (known && known.holds.length >= HELD) return
-    if (known) known.holds.push(...sounds)
-    else folders.set(path, folderUnit(folder, within, way, [...sounds]))
-    if (way !== '') add(folder, upFrom(way), ...sounds)
+    if (folders.has(path)) return
+    folders.set(path, folderUnit(folder, within, way))
+    if (way !== '') add(folder, upFrom(way))
   }
   for (const folder of roots.keys()) add(folder, '')
   for (const entry of entries) {
     // The files of those that are made here lie in a folder of the library's own.
     if (isMadeHere(entry)) continue
-    for (const { folder, path } of liesIn(entry.places)) add(folder, upFrom(path), entry.id)
+    for (const { folder, path } of liesIn(entry.places)) add(folder, upFrom(path))
   }
   return folders
 }
@@ -634,8 +629,7 @@ export function wholeOf(
   const [place] = placesIn(entry, host)
   const { folder } = place
   const [within, way] = [rootsOf(host.library).get(folder) ?? folder, upFrom(place.path)]
-  const lies =
-    foldersIn(known).get(pathOf(within, way)) ?? folderUnit(folder, within, way, [entry.id])
+  const lies = folderUnit(folder, within, way)
   if (whole === 'folder') return [lies]
   const name = namedAt(entry, place)
   const series = seriesOf(name)

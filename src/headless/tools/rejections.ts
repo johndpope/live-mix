@@ -9,6 +9,7 @@ import { type Allowed, allowing, isLeftOut, type Lifting, lifting } from './allo
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { digestHere } from './made-here'
+import { asItLies } from './moved'
 import { isHeardAs, isWrong, type Known, meantBy, numberIn, type Wrong } from './named-units'
 import { inTurn, type Records, type Unread } from './records'
 import {
@@ -17,12 +18,14 @@ import {
   isSame,
   keptRejections,
   labelledIn,
+  lazily,
   ofWhat,
   rejectedBy,
   uncounted,
   type Unit,
 } from './rejected'
 import { type Rejecting, rejecting } from './rejecting'
+import { rootsOf } from './roots'
 import { unitSaid } from './say-rejected'
 import {
   allowedSaid,
@@ -327,7 +330,8 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   return {
     said: [...unreadSaid('rejections', unread), ...new Set(lines)],
     keep: isChanged
-      ? () => inTurn(records, () => keepRejections({ said, things, allowed }, records, host))
+      ? () =>
+          inTurn(records, () => keepRejections({ said, things, allowed, entries }, records, host))
       : nothingToKeep,
     again: [...allowed, ...offered].map(({ unit }) => unit),
   }
@@ -338,11 +342,13 @@ interface Read {
   readonly said: SaidOfSounds
   readonly things: readonly Rejecting[]
   readonly allowed: readonly Allowed[]
+  /** All that the library has. */
+  readonly entries: readonly LibraryEntry[]
 }
 
 /** Keeps it with all that is kept by now: one call can have been kept since another was read. */
 async function keepRejections(
-  { said, things, allowed }: Read,
+  { said, things, allowed, entries }: Read,
   records: Records,
   host: ToolHost,
 ): Promise<readonly string[]> {
@@ -353,9 +359,11 @@ async function keepRejections(
   const { fresh, both } = withNew(things, said, before, isBefore)
   const { all } = allowing(allowed, both, library)
   const names = new Set<string>()
+  const roots = lazily(() => rootsOf(library))
   for (const each of all.filter((rejection) => !before.includes(rejection))) {
     names.add(ofWhat(each))
-    await records.keep('rejections', ofWhat(each), each as unknown as JsonObject)
+    const its = each.within === undefined ? each : asItLies(each, entries, roots())
+    await records.keep('rejections', ofWhat(each), its as unknown as JsonObject)
   }
   for (const { name, rejection } of kept) {
     if (name === undefined || all.includes(rejection) || names.has(name)) continue

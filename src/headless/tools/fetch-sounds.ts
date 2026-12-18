@@ -21,6 +21,7 @@ import {
 } from './library'
 import { type HowFar } from './making'
 import { rejectedIn } from './rejected'
+import { namingFolder } from './rejections-follow'
 import {
   farSaid,
   foundSaid,
@@ -125,7 +126,7 @@ type Brought = { readonly got: FetchedSounds } & (
 async function bring(
   order: FetchOrder,
   hidden: (said: string) => string | undefined,
-  { library, fetching }: { readonly library: ToolLibrary; readonly fetching: FetchSounds },
+  { library, fetching, host }: Into & { readonly fetching: FetchSounds },
   { signal, onProgress }: Required<ToolRun>,
 ): Promise<Brought> {
   onProgress(0, 'it is asked for')
@@ -135,13 +136,15 @@ async function bring(
   })
   onProgress(COME, `all of it has come, and ${WAITS}`)
   try {
-    const found = await library.add(got.folder, {
-      signal,
-      onProgress(scan) {
-        const [done, said] = howFar(scan)
-        onProgress(COME + (1 - COME) * done, `all of it has come, and ${said}`)
-      },
-    })
+    const found = await namingFolder(host, () =>
+      library.add(got.folder, {
+        signal,
+        onProgress(scan) {
+          const [done, said] = howFar(scan)
+          onProgress(COME + (1 - COME) * done, `all of it has come, and ${said}`)
+        },
+      }),
+    )
     return { got, found }
   } catch (error) {
     // It is on the disk all the same, and whoever fetched it again would have it twice.
@@ -176,7 +179,7 @@ async function fetchIt(asked: Asked, host: ToolHost, run: ToolRun): Promise<Tool
       {
         name: `fetching ${name}`,
         content: JSON.stringify(canonicalJson({ ...order })),
-        make: (its) => bring(order, hidden, { library, fetching }, its),
+        make: (its) => bring(order, hidden, { library, fetching, host }, its),
       },
       run,
     )
