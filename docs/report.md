@@ -1378,13 +1378,27 @@ them than what is kept.
   drums of `harbour`, 32 dB down, are called hidden with 5% of their loudness
   left, and have 9%. What the effects of a group make of each band is read off
   the group by itself, where it is loudest, and taken to be so wherever it plays.
-  An effect over the whole is taken to do to each part what it does to all that
-  sounds in the same band at that moment. All of that is near the truth and no
+  What the effects over the whole give back of each band, and when, is read off
+  two short noises that go through them by themselves, a soft one and a loud one.
+  Where the effects move, that is done in each place where they turn, and in three
+  more between two that are far apart. What comes back is not always the same: a
+  compressor lets less of the loud one through, and a filter less in the one
+  place than in the next. Then the file says where between the two each band lies,
+  and what it has over both is of no part. All of that is near the truth and no
   more. In 114 pieces each part was also mixed by itself, to know what of it is
-  in the file. Of 485 parts 12 were called by another word than the true one,
+  in the file. Of 485 parts 13 were called by another word than the true one,
   such as "clear" for "behind", and one was called hidden that is not. How loud a
-  part is said to be behind an effect over the whole was 0.2 dB off on average,
-  and 1.6 dB at the most.
+  part is said to be behind an effect over the whole was 0.3 dB off on average,
+  and 2.1 dB at the most.
+- **What an effect over the whole makes of a sound that is no noise.** A tone that
+  is held can come out of a reverb 3 dB louder or softer than a noise does. What
+  an effect brings to another pitch is told of where it was, and behind one that
+  plays all of it at half speed each part is told as 8 to 10 dB louder than it
+  is. Behind filters that are shut below the lowest notes it can be as far off,
+  and a part that nobody hears there can be told as heard. In 67 mixes with a
+  part turned down behind a reverb or an echo, and in 30 in which an effect over
+  the whole moves, 11 of 421 parts were called by another word than the true one.
+  How loud they are said to be was 0.5 dB off on average, and 3.7 dB at the most.
 - **How a piece ends.** Its file ends with its last sound, so nothing is said of
   a last section that falls silent early, or is silent all through. A piece that
   goes round and one with a `fadeOut` last to the end of their last bar, and
