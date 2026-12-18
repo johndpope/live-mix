@@ -442,8 +442,9 @@ sound says it is:
 A part can name another hand (`"strings"`, `"winds"`, `"guitar"`, `"plucked"`,
 `"keys"`, `"piano"`, `"drums"`), ask for a share of each thing, or say `false`
 and be left to its [feel](#feel). For one that plays like a machine, set
-`loose`, `touch` and `shape` to 0 there as well. What each share is, whose hand
-plays which sound, and where each figure comes from, is on the page of
+`loose`, `touch` and `shape` to 0 there as well. A hand that the piece names
+plays all of it but its drums. What each share is, whose hand plays which sound,
+and where each figure comes from, is on the page of
 [performing](./performing.md).
 
 With `performing` on, leave the hand out of the notes themselves: a `roll`, and

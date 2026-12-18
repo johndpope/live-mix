@@ -1997,11 +1997,11 @@ Write the notes alone, and set it on the piece, or on each part that a hand play
 }
 \`\`\`
 
-That sound is a clean electric piano that opens up where it is struck harder, with a felt piano quietly under it. Any other that answers to a hand will do.
+That sound is a clean electric piano that opens up where it is struck harder, over a quiet felt piano. Any other that answers to a hand will do.
 
 Both hands of one player are one part, as two texts of its list: so it is known which note is the tune. A left hand in a part of its own is another player. Give that one a lower \`level\` and \`"feel": { "late": 18 }\`. A sound in unison is a second part with the same text and hand, at a lower \`level\`, and with \`loose\` and \`touch\` at 0 in both.
 
-Whose hand it is comes from the sound: its instrument, or for a recording what it was heard to be, its name and its tags. \`"performing": "piano"\` names one (\`keys\`, \`strings\`, \`winds\`, \`guitar\`, \`plucked\`, \`drums\`), and \`false\` leaves a part to its \`feel\`, which still strays and lets a phrase grow. A machine needs \`loose\`, \`touch\` and \`shape\` at 0 there as well.
+Whose hand it is comes from the sound: its instrument, or for a recording what it was heard to be, its name and its tags. \`"performing": "piano"\` names one for all but the drums (\`keys\`, \`strings\`, \`winds\`, \`guitar\`, \`plucked\`, \`drums\`), and \`false\` leaves a part to its \`feel\`, which still strays and lets a phrase grow. A machine needs \`loose\`, \`touch\` and \`shape\` at 0 there as well.
 
 ## How hard it strikes
 
@@ -2015,7 +2015,7 @@ What you do write is where the hand sets out from. A phrase that you write to gr
 
 ## When it strikes
 
-The line comes first, by 1.12 ms for each unit that it is struck harder. The rest follows it, rolled from low to high, all within 18 to 35 ms. A note is held into the next one, and the last of a phrase is let go early: by a bow after three quarters of it, by a hand after four fifths, and after little over half where a \`pedal\` holds it. \`"length": 0\` holds both as long as they are written.
+The line comes first, by 1.12 ms for each unit it is struck harder. The rest follows within 18 to 35 ms, rolled low to high. A note is held into the next, but not where held keys slide, and the last of a phrase is let go up to half a second early (by a bow 0.7): after three quarters by a bow, four fifths by a hand, and just over half where a full \`pedal\` holds it. \`"length": 0\` holds both as written.
 
 One clock is bent for all parts. The tune leads, and where it rests for more than a bar whoever plays on. The tempo pulls forward to the fullest note, the last beat of a phrase takes a fifth longer, and the next phrase is in tempo at once. Over the last six beats the piece slows to 0.43 of its tempo, unless its own \`tempo\` falls there. A chord held all through hides it.
 
@@ -2048,7 +2048,7 @@ With \`depth\` at 0 both are as the instrument has them, and so they are where a
 Leave out \`roll\` and how hard each note is struck: the hand adds its own. Write:
 
 - **Rests.** Phrases are found by them.
-- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. Over a drum machine it is the other way round: one figure of one or two bars repeats to the end (topic "grooves"), and what changes is the layers (topic "layers"), the filter and the hook.
+- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. But over a drum machine one figure of one or two bars repeats to the end (topic "grooves"), and what changes is the layers (topic "layers"), the filter and the hook.
 - **A note held on purpose**, past the next chord, and the last chord until it has died away.
 - **An accent or an echo**, with \`@\` on that note. Keep every other step small: from note to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
 - **Where a section goes**: \`"keys.dynamics": ["p", "ff"]\`.
@@ -2529,7 +2529,7 @@ Somebody runs for the last bus, and it waits:
 - All play from the first beat. Then one note is held, and then they are home: \`run\` is 5 dB louder than \`stop\` and \`home\`, on a phone 4.
 - The held note is the fifth of F# minor, then alone, then the third of A major. On major chords the tune comes back, softly, and somebody else has it.
 - The chords have one habit in each scene: in \`run\` on 1 and on the half after 2, in \`home\` a beat behind the bass. Only the bar that leads on has two of them, on 1 and on 3.
-- \`performing\` stands on the four that hands play, and not on the kit. It lets the last note of a phrase go early, a bow after three quarters: \`"length": 0\` holds it.
+- \`performing\` stands on the four that hands play, and not on the kit. It lets the last note of a phrase go early, a bow by up to 0.7 s: \`"length": 0\` holds it.
 - The last chord is struck, and rings until it is gone.`,
   },
   {

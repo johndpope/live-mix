@@ -34,3 +34,39 @@ const VOICES = new Map(
 
 /** How many notes an instrument can sound at once. */
 export const voicesOf = (deviceId: string): number => VOICES.get(deviceId) ?? USUAL
+
+/**
+ * How long the keys of one chord may take to go down, in seconds, on an
+ * instrument that does something else with one that comes later: it slides there
+ * from a note that sounds, or sweeps the whole chord anew.
+ */
+const CHORD_SEC = new Map([
+  ['bent-blade', 0.06],
+  ['chord-harp', 0.03],
+  ['pedal-steel', 0.05],
+])
+
+/** How long an instrument takes for one chord. Nothing for one that strikes every key, whenever it comes. */
+export const chordSecOf = (deviceId: string): number | undefined => CHORD_SEC.get(deviceId)
+
+type Controls = Readonly<Record<string, number>>
+
+/** Those that do so where a control of theirs is set for it. */
+const JOINS_WHERE = new Map<string, (controls: Controls) => boolean>([
+  // Under half a millisecond from string to string a key is one pluck.
+  ['chord-harp', ({ strum }) => strum >= 0.5],
+  // Legato, the last of its three voice modes.
+  ['ember', ({ voiceMode }) => voiceMode === 2],
+  // Solo, the first of its two ways to play.
+  ['hand-horn', ({ play }) => play === 0],
+  // As far as it bends from a string that is held.
+  ['pedal-steel', ({ range }) => range > 0],
+])
+
+/**
+ * Whether an instrument, with its controls set so, takes a key that is still
+ * held together with the next one: it slides from the one to the other, or it
+ * strikes both.
+ */
+export const joinsHeld = (deviceId: string, controls: Controls): boolean =>
+  voicesOf(deviceId) === 1 || (JOINS_WHERE.get(deviceId)?.(controls) ?? false)

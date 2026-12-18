@@ -1156,7 +1156,8 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   rings is moved another way there. Two phrases of 8 s, on a piano whose recordings are
   long, were 6.1 MB decoded with `"chords"`. With `"down"` each rang on for 13.7 s, and
   they were 15.8 MB. A piece without `"loop"` goes round in a game too. Its pedal comes
-  up where the next round begins, so its last notes do not lie over the first.
+  up where the next round begins, so its last notes do not lie over the first, and a
+  hand that [performs](./performing.md) it does not slow down at its end.
 - **ffmpeg** writes Opus in WebM and MP3. Without it all is WAV, which is about nine
   times as much for what would have been packed.
 - **What is worth a look** is named: a held sound or a bed that does not go round,
