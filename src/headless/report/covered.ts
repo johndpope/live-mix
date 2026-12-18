@@ -160,7 +160,7 @@ export function comesUpIn(
     const there = gains ? masking.heard([index], stretches, gains) : found
     return [{ name, loud: loudOver(there, stretches) }]
   })
-  return new Set(loudIn(loud).flatMap((each) => (each.loud > 0 ? [each.name] : [])))
+  return new Set(loudIn(loud).map(({ name }) => name))
 }
 
 /** The bars in which a part does something, in the sections it plays in, with what is left of it in each. */

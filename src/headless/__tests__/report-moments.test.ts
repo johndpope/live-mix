@@ -947,6 +947,25 @@ describe('a part that is covered for a while', () => {
     expectPassed(slow.report, 'over sixteen bars')
   })
 
+  it('is none while it comes in over all of a section, however much longer that is than the one in which it is loudest', async () => {
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((bar) => [bar, -bar])
+    const { document } = changePiece(
+      { ...under(-6, 0, all), form: 'C A B' },
+      { sections: { C: { bars: 2, play: { pad: line(2, () => 'C4:4') } } } },
+    )
+    const written = {
+      A: { moves: { 'pad.level': goes(0, -60, 32, -30) } },
+      B: { moves: { 'pad.level': goes(0, -30, 32, 0) } },
+    }
+    const { report } = await reporter.changed(document, { sections: written })
+    expect(problemsIn(report)).toEqual([])
+    expect(report.close?.map(({ said }) => said)).toEqual([
+      expect.stringMatching(
+        /^"pad" is covered in A and \d bars of B while it comes in or dies away there: /,
+      ),
+    ])
+  })
+
   it('is one where it comes in to a level at which it is not heard either', async () => {
     const { report } = await moved([-48, -20])
     expect(only(report, 'hidden_part').said).toMatch(/^"pad" is covered in B: /)
@@ -1559,6 +1578,21 @@ describe('a part that is covered for a while', () => {
     expect(problemsIn(await reporter.answered(made, problem))).toEqual([])
   })
 
+  it('is answered with as much whether or not it was next to nothing there beside where it is loudest', async () => {
+    // Over all of B, in which it dies away, less of it is left than in the bars before that.
+    const named = async (beside: number): Promise<JsonObject> => {
+      const written = inBoth(beside, goes(0, -36, 16, -36, 32, -56))
+      const made = await reporter.changed(under(0), written)
+      const problem = only(made.report, 'hidden_part')
+      expect(problemsIn(await reporter.answered(made, problem))).toEqual([])
+      return problem.try ?? {}
+    }
+    const next = await named(0)
+    expect(next).toEqual(moves('B', { 'pad.level': goes(0, some, 16, some, 32, -56) }))
+    // Beside eight dB less in A it is more than that in B.
+    expect(await named(-8)).toEqual(next)
+  })
+
   it('is answered with enough over all of each of two sections that it is covered in, however far it dies away from the one into the other', async () => {
     for (const [its, A, B] of [
       // More than a move turns it up by, and the rest of that is put on the part.
@@ -1620,6 +1654,20 @@ describe('a part that is covered for a while', () => {
       expect(to.level, why).toBeLessThan(0)
       expect(problemsIn(await reporter.answered(made, problem)), why).toEqual([])
     }
+  })
+
+  it('is answered by a level that is enough at both of the times it is played, whichever of them it was gone at', async () => {
+    // The second time another one lies over it as well.
+    const piece = changePiece(twice({ ...under(8), form: 'B B' }, 4), {
+      parts: { second: { moves: { level: goes(0, -60, 32, -60, 32, 0, 64, 0) } } },
+    }).document
+    const named = async (first: number, then: number): Promise<JsonObject> => {
+      const level = goes(0, first, 32, first, 32, then, 64, then)
+      return answer(await reporter.changed(piece, { parts: { pad: { moves: { level } } } }))
+    }
+    const goneFirst = await named(-40, 0)
+    expect(goneFirst).toEqual({ ...level('cover', some), ...moves('B', { 'pad.level': some }) })
+    expect(await named(0, -40)).toEqual(goneFirst)
   })
 
   it('is answered by its own level with what its group turns it down by on top of that', async () => {
