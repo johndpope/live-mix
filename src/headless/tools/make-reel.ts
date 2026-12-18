@@ -133,8 +133,8 @@ async function makeOne(
   const { id, work } = named
   const audio = { ...sound, channels: sound.channels.slice(0, 2) }
   const seconds = secondsOf(audio)
-  // What they say is kept of what was made here, and of nothing else. The place of a file can read
-  // as the name of that.
+  // What they say of the whole of it is kept only where it was made here. The place of a file can
+  // read as the name of that.
   const own = named.kind && (await host.works.open(id))
   const isMade = own !== undefined && 'work' in own
   const cutFrom = cutFromOf(named, isMade ? own.work : undefined)

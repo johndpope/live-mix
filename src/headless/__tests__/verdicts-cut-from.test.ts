@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { asDocument, type ReelDocument, type TrialDocument } from '../listening/kept'
 import { digestIn, notLikedIn } from '../listening/verdicts'
+import { saidOfVersions } from '../tools/heard'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool } from '../tools/tool'
 import { type WorkKind } from '../tools/works'
@@ -316,6 +317,18 @@ describe('what was said at a reel of a file', () => {
     expect(line).toBe('The report was right about hidden_part (place 1).')
     expect((await its.kept())[0]).toMatchObject({ work: './mix.wav', digest: ONE })
   })
+
+  it('is on none of the versions of that, also where nobody can say of which kind it is', async () => {
+    const its = studio()
+    const { name } = await its.made('Mix wav', HARBOUR)
+    await its.reel(cutOf('./mix.wav', ONE))
+    await its.hears({ of: reelOf(1), no: [1] })
+    const { works } = its.host
+    const open = () => Promise.reject(new Error('it cannot be read'))
+    for (const each of [works, { ...works, open }]) {
+      expect(await saidOfVersions(name, await its.kept(), each)).toEqual([])
+    }
+  })
 })
 
 // --- A sound of a trial ---------------------------------------------------------------------------------
@@ -388,9 +401,9 @@ describe('what was said of a file in a trial', () => {
       const { name } = await trial()
       await hears({ of: name, wrong: ['1'], reject: ['1'] })
       for (const { name: kept, record } of (await host.records?.all('verdicts')) ?? []) {
-        const { folder: _folder, ...its } = record
-        const now = mark === undefined ? its : { ...its, folder: mark }
-        await host.records?.keep('verdicts', kept, now)
+        // What is undefined is not written.
+        const its = JSON.parse(JSON.stringify({ ...record, folder: mark })) as JsonObject
+        await host.records?.keep('verdicts', kept, its)
       }
       const there = studio({ ...host, works: markedWorks() })
       expect((await there.told({ allow: ['felt-piano'] })).at(-1)).toBe(
