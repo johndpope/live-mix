@@ -12,6 +12,7 @@ import { type Role } from '../piece/roles'
 import { type Problem, reportText } from '../report'
 import { recording, take, tone } from './piece-support'
 import { hum, LEAD, level, plays, tones } from './report-claims'
+import { CLEAN_PIECES } from './report-pieces'
 import { problemsIn, Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
 
@@ -923,6 +924,23 @@ describe('a section that is silent for most of its time', () => {
     expect(problemsIn(report)).toEqual(['empty_section A'])
     expect(report.problems[0]).not.toHaveProperty('try')
     expect(report.problems[0].how).toBe('Give it something to play')
+  })
+})
+
+describe('a piece that cannot come to its loudness', () => {
+  it('is to ask for what it came to, and for no more than a tenth of a dB less', async () => {
+    // Two strokes a bar, with 12 dB taken off each of them, which is the most there is.
+    const strokes = await reporter.changed(CLEAN_PIECES.four, {
+      parts: { kick: null, bass: null, chords: null, hats: null },
+      sections: { A: { play: { kick: null, bass: null, chords: null, hats: null } } },
+      mix: { loudness: -6, peak: -3 },
+    })
+    const [problem, ...more] = strokes.report.problems
+    expect([problem.code, more]).toEqual(['loudness_missed', []])
+    const { loudness } = (problem.try as { mix: { loudness: number } }).mix
+    expect(strokes.rendered.loudness - loudness).toBeGreaterThanOrEqual(0)
+    expect(strokes.rendered.loudness - loudness).toBeLessThan(0.1)
+    expect(problemsIn(await reporter.answered(strokes, problem))).toEqual([])
   })
 })
 
