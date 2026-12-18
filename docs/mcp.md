@@ -356,8 +356,10 @@ Call make_music again with {"from":"a-long-evening"} and nothing else: that wait
 
 A rehearsal and a bake are waited for and ended by the name of the game, as a piece is by
 its own: `{"from": "mountain-hut"}` to `bake_game_audio` waits for the bake. What a bake had
-made when it was ended stays, and the next one makes the rest. What `make_profile` did for
-a call, and what was undone since, it does once more when that call is sent again.
+made when it was ended stays, and the next one makes the rest. What is done by the time
+that `"stop"` comes is not ended: the answer says so, and `from` alone has what came of it.
+What `make_profile` did for a call, and what was undone since, it does once more when that
+call is sent again.
 
 Other tools can be called meanwhile, and so can the same tool for something else.
 When the client closes the server, what is being made ends with it.

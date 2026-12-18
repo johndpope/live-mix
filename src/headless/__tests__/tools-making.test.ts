@@ -215,6 +215,28 @@ describe('what is ended by its name', () => {
   })
 })
 
+describe('what is made under a name and nobody has had yet', () => {
+  it('is known by the name, and held all the same, for as long as nothing is still being made', async () => {
+    const making = new Making(1000)
+    const [one, two] = [new Work('rain', 'three'), new Work('rain', 'four')]
+    const calls = [making.order(one), making.order(two), making.order(new Work('hail'))]
+    await vi.advanceTimersByTimeAsync(1000)
+    await Promise.all(calls)
+    expect(await making.madeAs('snow')).toBeUndefined()
+    expect(await making.madeAs('rain')).toBeUndefined()
+    two.finish('four')
+    await settled()
+    expect(await making.madeAs('rain')).toBeUndefined()
+    one.finish('three')
+    await settled()
+    // The one that was begun last is the newest.
+    expect(await making.madeAs('rain')).toBe('four')
+    expect(await making.madeAs('rain')).toBe('four')
+    expect(await making.join('rain')).toEqual({ made: 'four' })
+    expect(await making.madeAs('rain')).toBe('three')
+  })
+})
+
 describe('the end of all making', () => {
   it('is the end of what a call waits for and of what goes on, and nothing is begun after it', async () => {
     const making = new Making(10)

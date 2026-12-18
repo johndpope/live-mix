@@ -495,7 +495,8 @@ describe('a bank by its name', () => {
         return done as ReturnType<Jobs[typeof name]>
       },
     }
-    const { files, call } = baking({ workers: slow, making: new Making(0) })
+    const making = new Making(0)
+    const { files, call } = baking({ workers: slow, making })
     const whole = { ...bank, title: 'Harbour' }
     const { text, failed } = await call({ bank: whole })
     expect(failed).toBeUndefined()
@@ -513,9 +514,13 @@ describe('a bank by its name', () => {
 
     await call({ bank: whole })
     letGo()
-    const isBaked = async () =>
-      expect((await call({ from: 'harbour' })).text).toContain('harbour is baked')
-    await vi.waitFor(isBaked, { timeout: 20_000 })
+    const isOver = async () => expect(await making.madeAs('game harbour')).toBeDefined()
+    await vi.waitFor(isOver, { timeout: 20_000 })
+    // There is nothing to stop any more, and what came of it is told all the same.
+    expect((await call({ from: 'harbour', stop: true })).text).toBe(
+      'The baking of harbour is over already, so there is nothing to stop. {"from":"harbour"} answers with what came of it.',
+    )
+    expect((await call({ from: 'harbour' })).text).toContain('harbour is baked')
   })
 
   it('is not taken for what is being baked where more was sent than its name', async () => {

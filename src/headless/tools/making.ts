@@ -85,6 +85,18 @@ export class Making {
     return last && this.wait<T>(last, run)
   }
 
+  /**
+   * What was last begun under a name, where all that was begun under it is made
+   * and nobody has had this yet. It is held all the same. Undefined where there
+   * is something to wait for still, and where there is nothing.
+   */
+  async madeAs<T>(name: string): Promise<T | undefined> {
+    const all = this.running.filter((work) => work.name === name)
+    return all.every(({ isMade }) => isMade)
+      ? ((await all.at(-1)?.result) as T | undefined)
+      : undefined
+  }
+
   /** Ends all that is being made under a name. Answers whether there was something. */
   stop(name: string): boolean {
     const ended = this.running.filter((work) => work.name === name)

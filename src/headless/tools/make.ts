@@ -548,7 +548,10 @@ function notMade<T>(
   amiss: Issue | undefined,
 ): ToolAnswer {
   const wrong = issues.filter((issue) => issue.kind === 'wrong')
-  const isWrong = wrong.some((issue) => issue !== amiss)
+  // Which copy of an issue this is says nothing: it can have been read again on the way here.
+  const isWrong = wrong.some(
+    ({ path, message }) => path !== amiss?.path || message !== amiss.message,
+  )
   const right = [...(isWrong ? [CHANGE] : []), ...(amiss ? ['"profile": "…"'] : [])]
   return refused(
     [
@@ -736,8 +739,20 @@ const goesToAll = ({ name, variations }: KeptWork, variation: number): string =>
 /** What a work is called while it is made. A piece and a sound of one title are two. */
 const whileMade = (name: string, kind: WorkKind): string => `${kind} ${name}`
 
-function stopped(name: string, kind: WorkKind, host: ToolHost): ToolAnswer {
-  return host.making.stop(whileMade(name, kind))
+async function stopped(
+  name: string,
+  kind: WorkKind,
+  { making }: Pick<ToolHost, 'making'>,
+): Promise<ToolAnswer> {
+  const its = whileMade(name, kind)
+  // It can have come to its end since the last call waited for it, and then it is there.
+  const made = await making.madeAs<Made>(its)
+  if (made) {
+    return {
+      text: `${made.work.name} is made already, so there is nothing to stop. ${asCall({ from: name })} answers with its report.`,
+    }
+  }
+  return making.stop(its)
     ? { text: `The making of ${name} was ended. What was made of it before is as it was.` }
     : refused(`Nothing is being made under the name ${name}.`)
 }
