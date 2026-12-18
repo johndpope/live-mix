@@ -124,27 +124,35 @@ const isIn = (one: Lesson, lesson: Lesson): boolean => {
   )
 }
 
-/** All of it in lines, with what cannot be read of it before all else, and none where they said nothing yet. */
+/**
+ * All of it in lines, with what cannot be read of it before all else, and none
+ * where they said nothing yet. `from` is the version that the piece is made from.
+ */
 export async function saidBefore(
   piece: Piece,
   document: JsonObject,
   host: Pick<ToolHost, 'records' | 'works' | 'library' | 'hearFile'>,
+  from?: string,
 ): Promise<string[]> {
   const { its, unread } = await verdictsRead(host)
   if (its.length === 0) return [...unread]
   const here = hereIn(host.works)
-  const verdicts = await whose(its, here)
+  // What is made from an older version is told of the later ones by name, so those have to be there.
+  const verdicts = await whose(its, here, from)
   // Something else can have its title here, and then it has another name than that.
   const { title } = piece
   const kept = await host.works.newest({ kind: 'piece', title }).catch(() => undefined)
   const name = kept?.name ?? nameOfTitle(title, 'piece')
   const { series } = inSeries(name)
+  // Under another title it is another piece, whatever it is made from.
+  const begins = from === undefined ? undefined : inSeries(from)
   const titles = new Set([series, inSeries(nameOfTitle(title, 'piece')).series])
   const ofTitle = verdicts.filter(
     (each) => spokenOf(each).kind === 'piece' && titles.has(inSeries(each.work).series),
   )
   const inHand: InHand = {
     own: titles,
+    ...(begins && titles.has(begins.series) && { from: begins }),
     elsewhere: new Set(ofTitle.filter(isElsewhere).map(knownBy)),
     roles: piece.parts.map(({ role }) => role),
     // A folder that cannot be read says so where something is kept in it.
@@ -152,7 +160,7 @@ export async function saidBefore(
   }
   // What was said of a sound or of a rehearsal is of those alone.
   const lessons = lessonsOf(verdicts).filter(({ kind = 'piece' }) => kind === 'piece')
-  const own = wrongIn(titles, verdicts)
+  const own = wrongIn(titles, verdicts, inHand.from)
   const elsewhere = wrongElsewhere(inHand.elsewhere, verdicts)
   // What they said of this very piece stands by itself, whatever they said of others since, and so
   // does what they said of each of its title elsewhere. A lesson of one of them alone is that same

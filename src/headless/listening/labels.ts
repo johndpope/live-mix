@@ -156,18 +156,45 @@ export function labelsOf(
   }
 }
 
+/** What a text is held against. */
+interface HeldAgainst extends Subject {
+  /** It begins with what the report says of the balance, so what is named behind that can be a band. */
+  readonly isOnBands?: true
+}
+
 /**
  * The same with the bands of a balance for its parts, where a text begins with
  * what the report says of that. A part that is called like one is not meant there.
  */
-function withBands(text: string, subject: Subject): Subject {
+function withBands(text: string, subject: Subject): HeldAgainst {
   const { claims, parts } = subject
   const isOnThem = claims.some(({ code, bands }) => bands && codeIn(text, [code]))
   const isBand = (name: string): boolean =>
     BANDS.some((band) => plainName(band) === plainName(name))
   return isOnThem
-    ? { ...subject, parts: [...parts.filter((name) => !isBand(name)), ...BANDS] }
+    ? {
+        ...subject,
+        ...{ parts: [...parts.filter((name) => !isBand(name)), ...BANDS], isOnBands: true },
+      }
     : subject
+}
+
+/**
+ * What stands behind the code of the balance, as it is said of a band where one is
+ * named in it. A part beside that is where they hear it, and the report tells of
+ * none. So it is read as the word "part" and nobody's name: "the pad has too much
+ * bass" is of the bass.
+ */
+function ofBands(items: readonly Item[], subject: Subject): readonly Item[] {
+  const isSection = sectionIn(subject)
+  const isBandNamed = rowsIn(items).some((names) => names.some((name) => BANDS.includes(name)))
+  return isBandNamed
+    ? items.map((item) =>
+        item.name === undefined || BANDS.includes(item.name) || isSection(item.name)
+          ? item
+          : { text: 'part', gap: item.gap },
+      )
+    : items
 }
 
 /**
@@ -186,7 +213,7 @@ function readOne(
   its: Subject,
 ): ReadText {
   const subject = withBands(text, its)
-  const { claims, parts, sections, isGame = false } = subject
+  const { claims, parts, sections, isGame = false, isOnBands = false } = subject
   // Of anything but a game those that are of one alone are words like any other: "missing: the second verse".
   const known = CODES.filter((code) => isGame || canSay('piece', code))
   const codes = [...new Set([...known, ...claims.map(({ code }) => code)])]
@@ -205,7 +232,8 @@ function readOne(
   }
   const { code, written, behind, isAlone } = found
   // "As well" is no more than "too".
-  const items = itemsIn(behind.replace(/(?<!\bnot\s+)\bas\s+well\b/gi, 'too'), sections, parts)
+  const named = itemsIn(behind.replace(/(?<!\bnot\s+)\bas\s+well\b/gi, 'too'), sections, parts)
+  const items = isOnBands ? ofBands(named, subject) : named
   // With an underscore in it, it can be nothing but the code, whatever is called so.
   const canBeName = isAlone && items.length > 0 && !written.includes('_')
   if (canBeName && isNamed(text, written, subject)) return { labels: [plain], isNamed: true }

@@ -714,6 +714,49 @@ describe('a word on one variation of a sound', () => {
     expect(complaintsIn(await its.told({}))).toEqual([])
   })
 
+  it('leaves what they said of all of them as it is, which is told with the call that takes that off', async () => {
+    const its = talk()
+    await steps(its)
+    const stands = 'What they called wrong in every variation still stands: '
+    const how = (it: string): string =>
+      `. If they mean all of them by now, send ${it} in "fine" with "of": "steps@1" as well.`
+    await its.told({ of: 'steps@1', wrong: ['cut_ending', 'it clicks', 'it hums'] })
+    const one = await its.told({ of: 'steps@1-3', fine: ['it clicks'] })
+    expect(one).toContain(`${stands}"it clicks"${how('it')}`)
+    expect(one.join('\n')).not.toContain('answers nothing')
+    const both = await its.told({ of: 'steps@1-2', fine: ['cut_ending'], liked: ['it clicks'] })
+    expect(both).toContain(`${stands}cut_ending and "it clicks"${how('them')}`)
+    // What it is no word on is not told, nor what was said of another one of them.
+    await its.told({ of: 'steps@1-1', wrong: ['it rings'] })
+    const other = await its.told({ of: 'steps@1-3', fine: ['it rings'] })
+    expect(other.join('\n')).not.toContain(stands)
+    expect(complaintsIn(await its.told({}))).toHaveLength(3)
+    // And that call does it.
+    await its.told({ of: 'steps@1', fine: ['cut_ending', 'it clicks'] })
+    const none = await its.told({ of: 'steps@1-3', fine: ['it clicks', 'cut_ending'] })
+    expect(none.join('\n')).not.toContain(stands)
+    expect(complaintsIn(await its.told({}))).toEqual([
+      ...['- steps@1-1: "it rings"', '- steps@1: "it hums"'],
+    ])
+  })
+
+  it('stands in a version that was made later, and the call that is told then takes all of it off', async () => {
+    const fine = ['it clicks']
+    const after = async (...heard: readonly string[]): Promise<readonly string[]> => {
+      const its = talk()
+      for (let version = 1; version <= 2; version += 1) await steps(its)
+      for (const of of heard) await its.told({ of, wrong: fine, said: `it clicks in ${of}` })
+      const lines = await its.told({ of: 'steps@1', fine, said: 'this one does not' })
+      const [, of = ''] =
+        /as a whole, send it in "fine" with "of": "(.*?)"/.exec(lines.join()) ?? []
+      await its.told({ of, fine, said: 'none of them does' })
+      return [of, ...complaintsIn(await its.told({}))]
+    }
+    expect(await after('steps@2-3')).toEqual(['steps@2-3'])
+    expect(await after('steps@2-1', 'steps@2-3')).toEqual(['steps@2'])
+    expect(await after('steps@2', 'steps@2-3')).toEqual(['steps@2'])
+  })
+
   it('stands beside the same one on another, also where that has a code in front', async () => {
     const its = talk()
     await steps(its)

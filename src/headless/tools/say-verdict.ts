@@ -6,7 +6,7 @@ import { numbersSaid } from '../listening/answers'
 import { isOfBand } from '../listening/claims'
 import { type ReelRecord, type ReelTruth } from '../listening/kept'
 import { onWhat, type ReadWords } from '../listening/labels'
-import { type Later, type SaidLater, type TakenBack } from '../listening/lessons'
+import { type Later, type OnAll, type SaidLater, type TakenBack } from '../listening/lessons'
 import { isHeardUntold } from '../listening/questions'
 import { heardBeside, isSpoiltHeard, type OnBlindReel } from '../listening/reel-answers'
 import { type HeardVersion, whereItIs } from '../listening/spoken-of'
@@ -19,6 +19,7 @@ import { clock, listedShort } from '../report/say'
 import { quoted } from '../say'
 import { type SaidRejected, stillOut } from './say-rejected'
 import { type Played } from './sound-names'
+import { readWorkName, wholeOf } from './works'
 
 /** How many of their words an answer has. */
 const MOST_WORDS = 3
@@ -213,27 +214,50 @@ const madeLater = (all: readonly HeardVersion[]): string => {
 /**
  * What they said of versions that were made after the one in hand, which is the
  * word that counts. Where they mean the piece as a whole and not the older one
- * alone, that is said of the last of them, and takes it off all of them.
+ * alone, that is said of the last of them, and takes it off all of them. Whoever
+ * makes a piece from an older one is told what they called wrong in that, and
+ * whoever makes a sound or a rehearsal is told nothing of it.
  */
-export function laterLines({ wrong, fine }: Later): string[] {
+export function laterLines({ wrong, fine }: Later, { on = 'piece' }: ReportCodes = {}): string[] {
   const said = (all: readonly SaidLater[]): { readonly what: string; readonly it: string } => {
     const each = once(all.map(({ word }) => wordSaid(word)))
     return { what: listedShort(each, MOST_WORDS), it: each.length === 1 ? 'it' : 'them' }
   }
-  const newest = wrong.at(-1)
+  const newest = wrong.at(-1)?.of
+  // A word on one variation of a sound takes nothing off of another one.
+  const variations = new Set(wrong.map(({ of }) => readWorkName(of).variation))
   const [stands, right] = [said(wrong), said(fine)]
   return [
     ...(newest === undefined
       ? []
       : [
-          `What they called wrong in ${madeLater(wrong)}, still stands: ${stands.what}. If they mean the piece as a whole, send ${stands.it} in "fine" with "of": "${newest.of}" as well.`,
+          `What they called wrong in ${madeLater(wrong)}, still stands: ${stands.what}. If they mean the piece as a whole, send ${stands.it} in "fine" with "of": "${variations.size > 1 ? wholeOf(newest) : newest}" as well.`,
         ]),
     ...(fine.length === 0
       ? []
       : [
-          `They called ${right.what} fine in ${madeLater(fine)}. So the next version is not held to ${right.it}.`,
+          `They called ${right.what} fine in ${madeLater(fine)}. So the next version is ${
+            on === 'piece'
+              ? `held to ${right.it} only where it is made from an older one`
+              : `not held to ${right.it}`
+          }.`,
         ]),
   ]
+}
+
+/** What still stands of all variations of a sound where they say of one that it is fine there. */
+export function onAllLines({ of, words }: OnAll, { on }: ReportCodes): string[] {
+  const what = once(words.map(wordSaid))
+  // Once the sound is not here any more its name is that of nothing, or of another one.
+  const how =
+    on === undefined
+      ? ''
+      : ` If they mean all of them by now, send ${what.length === 1 ? 'it' : 'them'} in "fine" with "of": "${of}" as well.`
+  return what.length === 0
+    ? []
+    : [
+        `What they called wrong in every variation still stands: ${listedShort(what, MOST_WORDS)}.${how}`,
+      ]
 }
 
 /** What still stands where some words in "fine" took nothing back: of the same code, or all of it where they have none. */

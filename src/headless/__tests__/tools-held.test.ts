@@ -647,6 +647,21 @@ describe('a complaint that names its part', () => {
     expect(brokenBy(await again())).toEqual(['pad', 'strings'])
   })
 
+  it('is measured on its role after a second piece where the next one has no part of that name', async () => {
+    const { of, again } = speaks('timing: the pad is cut too short')
+    for (const title of ['One', 'Two']) await of(title)
+    const lines = await again({
+      ...{ title: 'Night ferry', tempo: 240, parts: { cloud: { sound: 'organ', role: 'pad' } } },
+      sections: { A: { bars: 1, play: { cloud: STROKES } } },
+    })
+    expect(lines).toEqual([
+      expect.stringMatching(
+        /^- parts\.cloud: they said .* of any pad, last said of two@1, and the/,
+      ),
+    ])
+    expect(brokenBy(lines)).toEqual(['cloud'])
+  })
+
   it('is measured on each of several', async () => {
     const { of, again } = speaks('timing: the pad and the bass are cut too short')
     await of('One')

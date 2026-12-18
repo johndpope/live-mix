@@ -15,7 +15,7 @@ import { makeReel } from '../tools/make-reel'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool } from '../tools/tool'
 import { markedWorks } from './tools-support'
-import { BLIND, HARBOUR, NAME, studio, talk, TRUTH } from './verdicts-support'
+import { BLIND, HARBOUR, NAME, part, PIECE, studio, talk, TRUTH } from './verdicts-support'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:00:00Z') })
@@ -133,6 +133,23 @@ describe('an answer to a reel of one variation of a sound', () => {
     expect(said).toEqual([['clipped', 'cut_ending'], ['cut_ending']])
   })
 
+  it('is kept with no report once the file of that one is gone, and not with that on the first', async () => {
+    const before = studio()
+    await sound(before, 'Fire', [hiss(14, 1), hiss(16, 5)])
+    const of = await reelOf(before, 'fire@1-2')
+    const { works } = before.host
+    const audio: typeof works.audio = (name) =>
+      name === 'fire@1-2' ? Promise.reject(new Error('its file is gone')) : works.audio(name)
+    const its = studio({ ...before.host, works: { ...works, audio } })
+    expect(await its.hears({ of, no: [1] })).toEqual([
+      `Kept for ${of}, which was cut from fire@1-2. No report of that is here, so none is kept beside it.`,
+      'They did not hear cut_ending (place 1), which the report said.',
+    ])
+    const [kept] = await its.kept()
+    expect(kept.reel?.of).toBe('fire@1-2')
+    expect(kept).not.toHaveProperty('report')
+  })
+
   it('counts for it also where a reel does not say which one of its name that was', async () => {
     const its = studio()
     // Both stop while they are loud, and seven seconds lie between that and that.
@@ -163,6 +180,45 @@ describe('an answer to a reel of one variation of a sound', () => {
         'The person said no to all that a reel of rain@1-3 can ask about, so there is nothing left for one. Let the person hear the whole of it.',
       ])
     }
+  })
+
+  it('is asked for once where they had called all of them wrong, and of each that has no answer yet', async () => {
+    const its = studio()
+    await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
+    await its.hears({ of: 'door@1', wrong: ['cut_ending'] })
+    await its.hears({ of: await reelOf(its, 'door@1-2'), no: [1] })
+    const asked = async (of: string): Promise<string> => (await cut(its, of)).text.split('\n')[0]
+    expect(await asked('door@1-2')).toBe(
+      'The person said no to all that a reel of door@1-2 can ask about, so there is nothing left for one. Let the person hear the whole of it.',
+    )
+    const { text } = await callTool(measureAudio, { of: 'door@1-2' }, its.host)
+    expect(text).toContain('(the person said of door@1 that this is fine)')
+    // The next version of that one is asked about no more either, and the first of them still is.
+    await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
+    expect(await asked('door@2-2')).toContain('The person said no to all that a reel of door@2-2')
+    for (const first of ['door@1-1', 'door@2-1']) {
+      expect(await asked(first)).toMatch(/^reel-of-door@\d is made/)
+    }
+  })
+
+  it('takes nothing off of what they said of all of them, in that version or in one before it, and says so', async () => {
+    const its = studio()
+    await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
+    await its.hears({ of: 'door@1', wrong: ['cut_ending', 'it rattles'] })
+    const stands = (what: string, it: string, of: string): string =>
+      `What they called wrong in every variation still stands: ${what}. If they mean all of them by now, send ${it} in "fine" with "of": "${of}" as well.`
+    // Another variation has an end of its own, so no second of it is one of the first.
+    const first = await its.hears({ of: await reelOf(its, 'door@1-2'), no: [1] })
+    expect(first).toContain(stands('cut_ending', 'it', 'door@1'))
+    await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
+    const next = await its.hears({
+      ...{ of: await reelOf(its, 'door@2-1'), no: [1], fine: ['it rattles'] },
+    })
+    expect(next).toContain(stands('cut_ending and "it rattles"', 'them', 'door@2'))
+    expect(next.join('\n')).not.toContain('answers nothing')
+    expect(await its.lessons()).toHaveLength(2)
+    await its.hears({ of: 'door@2', fine: ['cut_ending', 'it rattles'] })
+    expect(await its.lessons()).toEqual([])
   })
 
   it('is told to whoever measures that one, and to nobody who measures another', async () => {
@@ -243,6 +299,22 @@ describe('an answer to a reel of one variation of a sound', () => {
       expect(await its.score()).toEqual(UNHEARD)
       expect((await its.told({}))[0]).toBe('They spoke of 1 work.')
     })
+
+    it.each([
+      ['nothing has its name', []],
+      ['another one has it', [hiss(15, 7), hiss(16, 9), hiss(14, 3)]],
+    ])('names no way to take back what they said of all of them where %s', async (_, next) => {
+      const first = studio()
+      await sound(first, 'Door', [hiss(14, 1), hiss(16, 5)])
+      await first.hears({ of: 'door@1', wrong: ['cut_ending'] })
+      const reel = await documentOf(first, await reelOf(first, 'door@1-2'))
+      const its = studio({ ...first.host, works: markedWorks() })
+      if (next.length > 0) await sound(its, 'Door', next)
+      const { name } = await its.reel(reel)
+      const stands = 'What they called wrong in every variation still stands: '
+      const lines = await its.hears({ of: name, no: [1] })
+      expect(lines.filter((line) => line.startsWith(stands))).toEqual([`${stands}cut_ending.`])
+    })
   })
 })
 
@@ -279,6 +351,12 @@ describe('words on the balance that name a band', () => {
       ['lopsided: the bass is too loud', 'bass', MIDS],
       ['lopsided, far too much air', 'air', MIDS],
       ['lopsided: low mids', 'low mids', MIDS],
+      // A part that they name beside it is where they hear that, and the report tells of no part.
+      ['lopsided: the strings have too much bass', 'bass', MIDS],
+      ['lopsided: too much bass in the strings', 'bass', MIDS],
+      ['lopsided: the claps and the bass', 'bass', MIDS],
+      ['lopsided: the strings, too much air', 'air', MIDS],
+      ['lopsided: bass, from the strings', 'bass', MIDS],
     ] as const) {
       const { told, score } = await begin(its)
       const text = await told({ of: OF, wrong: [words] })
@@ -294,13 +372,17 @@ describe('words on the balance that name a band', () => {
   })
 
   it('is on what the report says where that tells of it, and where they name no band', async () => {
+    const guitar = { ...PIECE, parts: [...PIECE.parts, part('bass guitar')] }
     for (const [words, what] of [
       ['lopsided: too much of the mids', 'lopsided of "mids"'],
+      ['lopsided: in the bridge the strings are all mids', 'lopsided of "mids" in "bridge"'],
       ['lopsided', 'lopsided'],
       ['lopsided: too boomy', 'lopsided'],
       ['lopsided: the claps', 'lopsided of "claps"'],
+      ['lopsided: the claps, and not the bass', 'lopsided of "claps"'],
+      ['lopsided: the bass guitar', 'lopsided of "bass guitar"'],
     ]) {
-      const { told, score } = await begin(MIDS)
+      const { told, score } = await begin({ ...MIDS, piece: guitar })
       const text = await told({ of: OF, wrong: [words] })
       expect(text[1]).toBe(`The report was right about ${what}.`)
       expect(text).not.toContain(IS_MIDS)
@@ -332,6 +414,19 @@ describe('words on the balance that name a band', () => {
       await told({ of: OF, fine: [its === MIDS ? 'lopsided: mids' : 'lopsided: air'] })
       expect(await score()).toEqual({ lopsided: left })
     }
+  })
+
+  it('is fine in the last of two that were made later where each of them has one of the bands right', async () => {
+    const { made, hears } = studio()
+    const [first, second, third] = [1, 2, 3].map((version) => `harbour-at-six@${version}`)
+    for (const version of [1, 2, 3]) {
+      await made(ENDS.title, ENDS, { document: { title: ENDS.title, version } })
+    }
+    await hears({ of: second, fine: ['lopsided: sub'] })
+    await hears({ of: third, fine: ['lopsided: air'] })
+    expect(await hears({ of: first, wrong: ['lopsided'] })).toContain(
+      `They called lopsided fine in ${third}, which was made later. So the next version is held to it only where it is made from an older one.`,
+    )
   })
 
   it('is asked about in the one of two that they left open', async () => {

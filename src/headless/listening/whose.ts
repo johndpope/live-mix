@@ -16,7 +16,14 @@ import {
   type Works,
 } from '../tools/works'
 import { reelIn } from './reel-answers'
-import { type HeardKind, type HeardVersion, kindSaid, type SpokenOf } from './spoken-of'
+import {
+  type HeardKind,
+  type HeardVersion,
+  isElsewhere,
+  kindSaid,
+  type SpokenOf,
+  spokenOf,
+} from './spoken-of'
 import { together } from './together'
 import { digestIn, type Verdict } from './verdicts'
 
@@ -147,6 +154,31 @@ const spokenIn = (verdicts: readonly Verdict[], kindOf: (its: Verdict) => HeardK
 }
 
 /**
+ * The verdicts on something of this folder where it matters which of its
+ * versions were thrown away. The numbers tell which of two was made later, for as
+ * long as each is still the one that has its number. Where they spoke of each as
+ * it was made the later word is on the later one, whatever became of it since. So
+ * these are on what they spoke of in another order, and on all that has the title
+ * of what is `inHand`. To open every version that they ever spoke of takes a
+ * second and more once those are some hundreds.
+ */
+function outOfTurn(verdicts: readonly Verdict[], inHand?: string): readonly Verdict[] {
+  const own = verdicts.filter((its) => !isElsewhere(its) && spokenOf(its).kind !== 'file')
+  const newest = new Map<string, Verdict>()
+  const names = new Set<string>()
+  for (const its of own) {
+    const { name } = readWorkName(its.work)
+    const last = newest.get(name)
+    if (!last || inSeries(its.work).version > inSeries(last.work).version) newest.set(name, its)
+    else if ((whichOf(its)[0] ?? its.work) !== (whichOf(last)[0] ?? last.work)) names.add(name)
+  }
+  const title = inHand === undefined ? undefined : inSeries(inHand).series
+  return own.filter(
+    ({ work }) => names.has(readWorkName(work).name) || inSeries(work).series === title,
+  )
+}
+
+/**
  * All verdicts, each with what it is on beside this folder. What they said of one
  * title goes together where they said it in one folder or of one document, and
  * where one of these says that the folder had another mark before. It is of here
@@ -163,11 +195,19 @@ const spokenIn = (verdicts: readonly Verdict[], kindOf: (its: Verdict) => HeardK
  * none, it is taken for a part of what they said of that title in another folder,
  * if they did so in one alone and heard nothing else under its number there. Where
  * this folder cannot be read, only what has a mark is of another one.
+ *
+ * Where that can change which of several words is the last one, it is said of each
+ * version of this folder that was thrown away that it was. `inHand` is the name of
+ * what is made or told of just now.
  */
-export async function whose(verdicts: readonly Verdict[], here: Here): Promise<readonly Verdict[]> {
+export async function whose(
+  verdicts: readonly Verdict[],
+  here: Here,
+  inHand?: string,
+): Promise<readonly Verdict[]> {
   const mark = await here.mark()
   const isMarked = ({ folder }: Verdict): boolean => folder !== undefined && folder === mark
-  // Where all of it is of this folder, nothing in that is read.
+  // Where all of it is of this folder, nothing in that is read for this.
   const asked = verdicts.filter((its) => !isMarked(its)).map(lyingIn)
   const made = asked.length > 0 ? await here.made() : []
   const named = new Map((made ?? []).map((its) => [its.name, its]))
@@ -225,7 +265,18 @@ export async function whose(verdicts: readonly Verdict[], here: Here): Promise<r
       return all.map((each) => [each, what] as const)
     }),
   )
-  return verdicts.map((its) => ({ ...its, on: on.get(its) }))
+  const all = verdicts.map((its) => ({ ...its, on: on.get(its) }))
+  const those = new Set(outOfTurn(all, inHand))
+  if (those.size === 0) return all
+  const isThere = await areHere(
+    [...those].map(({ work, digest }) => ({ of: work, digest })),
+    here,
+  )
+  return all.map((its) =>
+    those.has(its) && its.on && !isThere(its.work, its)
+      ? { ...its, on: { ...its.on, isThrownAway: true as const } }
+      : its,
+  )
 }
 
 /** Whether a version is in this folder. With its name alone it is asked whether anything has that here. */

@@ -892,6 +892,20 @@ describe('a word that something is fine', () => {
     expect(await left(its)).toEqual(['ask'])
   })
 
+  it('is of the part and of the section that it names where they had called all of it wrong before', async () => {
+    const of = 'harbour-at-six@1'
+    const its = said({ remarks: [thirds([inBar(3), inBar(11)]), thirds([inBar(3)], 'keys')] })
+    const { hears, tell, left } = person()
+    await hears(its)
+    await tell({ of, wrong: ['low_thirds'] })
+    await tell({ of, fine: ['low_thirds: keys'] })
+    expect(await left(its)).toEqual(['ask', 'ask', 'no@1'])
+    await tell({ of, fine: ['low_thirds: the chorus'] })
+    expect(await left(its)).toEqual(['ask', 'no@1', 'no@1'])
+    await tell({ of, wrong: ['low_thirds: keys'] })
+    expect(await left(its)).toEqual(['ask', 'no@1', 'ask'])
+  })
+
   it('stays when they complain of another part, or of another section', async () => {
     const { hears, tell, left } = person()
     const its = said({ remarks: [thirds([inBar(3)])] })
@@ -1515,6 +1529,42 @@ describe('several of them', () => {
     expect(await left(now)).toEqual(['no@1', 'ask', 'ask'])
   })
 
+  it('go by what they said of the very version, and else by the one that was made last, whichever they spoke of last', async () => {
+    const { hears, tell, left } = person()
+    const its = said({ remarks: [thirds([inBar(3)])] })
+    const reelOf = (version: number): string => `reel-of-harbour-at-six@${version}`
+    const now = (): Promise<string[]> =>
+      Promise.all(
+        [1, 2, 3].map(async (version) => (await left(its, `harbour-at-six@${version}`))[0]),
+      )
+    await hears(its)
+    await hears(its, { no: [1] })
+    expect(await now()).toEqual(['no@2', 'no@2', 'no@2'])
+    // They hear it in the older one after all, which is no word on what was made since.
+    await tell({ of: reelOf(1), yes: [1] })
+    expect(await now()).toEqual(['ask', 'no@2', 'no@2'])
+    // And the other way about.
+    await tell({ of: reelOf(2), yes: [1] })
+    await tell({ of: reelOf(1), no: [1] })
+    expect(await now()).toEqual(['no@1', 'ask', 'ask'])
+  })
+
+  it('to one place are to that one also after they called all of it wrong, and in one breath with that', async () => {
+    const its = said({ remarks: [thirds([inBar(3), inBar(11), inBar(27)])] })
+    const [of, reelOf] = ['harbour-at-six@1', 'reel-of-harbour-at-six@1']
+    const { hears, tell, left } = person()
+    await hears(its)
+    await tell({ of, wrong: ['low_thirds'] })
+    await tell({ of: reelOf, no: [2] })
+    expect(await left(its)).toEqual(['ask', 'no@1', 'ask'])
+    await tell({ of: reelOf, no: [3] })
+    expect(await left(its)).toEqual(['ask', 'no@1', 'no@1'])
+    await tell({ of, wrong: ['low_thirds: lead'] })
+    expect(await left(its)).toEqual(['ask', 'ask', 'ask'])
+    await tell({ of: reelOf, no: [1], wrong: ['low_thirds'] })
+    expect(await left(its)).toEqual(['no@1', 'ask', 'ask'])
+  })
+
   it('make all of a thing one they said no to once each of its times has a no', async () => {
     const { hears, tell, denied } = person()
     const its = said({ remarks: [thirds([inBar(3), inBar(11)]), DARK] })
@@ -1679,6 +1729,29 @@ describe('several of them', () => {
     expect(await all()).toEqual(['steps@1', 'steps@1', none, 'steps@1', 'steps@1'])
     await call({ of: 'steps@1-3', wrong: ['cut_ending'] })
     expect(await all()).toEqual([none, none, none, 'steps@1', 'steps@1'])
+  })
+
+  it('of one of its variations take the place of what they had said of all of them, and of no other one', async () => {
+    const { host, call, made } = talk()
+    const its = report('Steps', {
+      ...{ piece: undefined, problems: [{ code: 'cut_ending', said: 'it stops' }] },
+    })
+    const document: JsonObject = { title: 'Steps', variations: 2 }
+    await made('Steps', its, { kind: 'sound', document, audio: [soundOf(1), soundOf(2)] })
+    const all = async (): Promise<(string | undefined)[]> => {
+      const verdicts = await verdictsOrNone(host)
+      return ['steps@1-1', 'steps@1-2', 'steps@2-2'].map((name) =>
+        deniedIn(its.problems[0], noToIn(name, its, verdicts), its),
+      )
+    }
+    const none = undefined
+    await call({ of: 'steps@1', wrong: ['cut_ending'] })
+    expect(await all()).toEqual([none, none, none])
+    await call({ of: 'steps@1-2', fine: ['cut_ending'] })
+    expect(await all()).toEqual([none, 'steps@1', 'steps@1'])
+    // What they say of all of them later is of that one as well.
+    await call({ of: 'steps@1', wrong: ['cut_ending'] })
+    expect(await all()).toEqual([none, none, none])
   })
 
   it('of one of its variations are those to a reel that was cut from that one', async () => {

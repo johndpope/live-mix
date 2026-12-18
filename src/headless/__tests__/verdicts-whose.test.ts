@@ -2,7 +2,7 @@
 // does not say it, since a sound can have the name of a piece, and a piece in
 // another folder the name of this one.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type SpokenOf } from '../listening/spoken-of'
 import { digestIn, type Verdict } from '../listening/verdicts'
@@ -15,9 +15,12 @@ import {
   type WorkKind,
   type Works,
 } from '../tools/works'
+import { readAssetsFromSource } from './support'
 import { markedWorks } from './tools-support'
 import { HARBOUR, inShort, NAME, NARROW, REEL, report, studio, talk } from './verdicts-support'
 import { workOf } from './works-cases'
+
+beforeAll(readAssetsFromSource)
 
 // --- Of which folder -------------------------------------------------------------------------------
 
@@ -88,6 +91,8 @@ const whatOf = async (
 ): Promise<(SpokenOf | undefined)[]> => (await whose(verdicts, here)).map(({ on: its }) => its)
 
 const isHere: SpokenOf = { kind: 'piece' }
+/** It is of this folder and there no more, where they spoke of its versions out of turn. */
+const isThrownAway: SpokenOf = { kind: 'piece', isThrownAway: true }
 const isThere: SpokenOf = { kind: 'piece', elsewhere: THERE }
 /** It is not of this folder, and nobody knows of which it is. */
 const isUnknown: SpokenOf = { kind: 'piece', elsewhere: '' }
@@ -121,7 +126,7 @@ describe('the folder that a verdict is of', () => {
         // Of another title in it nobody knows that.
         on('snow@1', { digest: 'other', folder: THERE }),
       ],
-      [isHere, isHere, isHere, isHere, isThere],
+      [isThrownAway, isThrownAway, isHere, isHere, isThere],
     ],
     [
       'is taken for this one where the number was come to here and is there no more',
@@ -208,7 +213,7 @@ describe('the folder that a verdict is of', () => {
         on('rain@2', { digest: 'gone too', folder: THERE, was: ['first-of-all'] }),
         on('tick@2', { digest: digestOf('tick@2'), kind: 'sound', folder: THERE }),
       ],
-      [isHere, isHere, { kind: 'sound' }],
+      [isThrownAway, isThrownAway, { kind: 'sound' }],
     ],
     [
       'is another one for all of it where a part of it cannot have been thrown away here',
@@ -255,6 +260,33 @@ describe('the folder that a verdict is of', () => {
   it('is taken for this one where that cannot be read and nobody knows another', async () => {
     const all = [on('rain@1', { digest: 'gone' }), on('snow@4'), on('rain@1', { folder: THERE })]
     expect(await whatOf(all, folder({ isClosed: true }))).toEqual([isHere, isHere, isThere])
+  })
+
+  it('has it no more where a version was thrown away, which is said where they spoke of an older one after it', async () => {
+    const own = { folder: HERE }
+    const gone = { ...own, digest: 'gone' }
+    const snow = [on('snow@1', gone), on('snow@2', gone)]
+    const inTurn = [on('rain@1', { ...own, digest: first }), on('rain@2', gone)]
+    const later = [on('rain@3', gone), on('rain@3', { ...own, digest: third })]
+    const [asked, isGone] = [folder(), [isThrownAway, isThrownAway]]
+    // Nothing is opened where they spoke of each as it was made. What is of another folder is no older one of this.
+    const before = [...snow, ...inTurn, inTurn[1], on('rain@1', { folder: THERE })]
+    expect(await whatOf(before, asked)).toEqual([isHere, isHere, isHere, isHere, isHere, isThere])
+    expect(asked.asked).toEqual(['all'])
+    // Its number was given again, or they went back to an older one.
+    expect(await whatOf([...snow, ...later], asked)).toEqual([isHere, isHere, isThrownAway, isHere])
+    expect(asked.asked).toEqual(['all', 'rain@3'])
+    const back = [...inTurn].reverse()
+    expect(await whatOf([...snow, ...back], asked)).toEqual([isHere, isHere, isThrownAway, isHere])
+    expect(await whatOf([on('rain@2', own), on('rain@1', own)])).toEqual([isThrownAway, isHere])
+    // What is in hand is asked about in any case, with all that has its title.
+    const inHand = async (name: string) =>
+      (await whose([...snow, ...inTurn], folder().here, name)).map(({ on: its }) => its)
+    expect(await inHand('rain@1')).toEqual([isHere, isHere, isHere, isThrownAway])
+    expect(await inHand('snow-2@1')).toEqual([...isGone, isHere, isHere])
+    // Where the folder cannot be read nobody knows it.
+    const closed = await whatOf([...back, ...later], folder({ isClosed: true }))
+    expect(closed).toEqual([isHere, isHere, isHere, isHere])
   })
 
   it('is asked of what is here once, and of nothing that has its mark', async () => {

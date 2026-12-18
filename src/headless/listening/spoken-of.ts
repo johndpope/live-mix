@@ -4,7 +4,7 @@
 // another folder the name of this one. What a word is on is its kind, the folder
 // and the name together, and never the name alone.
 
-import { inSeries, readWorkName, type WorkKind } from '../tools/works'
+import { type InSeries, inSeries, readWorkName, type WorkKind } from '../tools/works'
 import { type Verdict } from './verdicts'
 
 /** What can be spoken of: what is made here, and what a reel can be cut from besides: a file, or a sound of the library. */
@@ -15,6 +15,8 @@ export interface SpokenOf {
   readonly kind: HeardKind
   /** The mark of the folder it is in, where that is another one, and empty where nobody knows which. */
   readonly elsewhere?: string
+  /** It is of this folder and there no more. Asked only where that can change which of their words is the last. */
+  readonly isThrownAway?: true
 }
 
 /** A version that something was said of. */
@@ -49,6 +51,16 @@ export const spokenOf = (verdict: Verdict): SpokenOf =>
 export const nameHeard = ({ kind, of, work, reel }: Verdict): string =>
   kind === 'reel' ? (reel?.of ?? work) : of
 
+/** A verdict on one variation of a sound as it would be if it were on all of them. */
+export const asOnAll = (verdict: Verdict): Verdict => {
+  const { kind, of, work, reel } = verdict
+  return {
+    ...verdict,
+    of: kind === 'reel' ? of : work,
+    ...(reel && { reel: { ...reel, of: work } }),
+  }
+}
+
 export const isElsewhere = (verdict: Verdict): boolean => spokenOf(verdict).elsewhere !== undefined
 
 /**
@@ -76,6 +88,65 @@ export function knownBy(verdict: Verdict): string {
   return kind === 'piece' && elsewhere === undefined
     ? series
     : JSON.stringify([kind, elsewhere, series])
+}
+
+// --- Which of them was made later ------------------------------------------------------------------
+
+/** Which version of its title something is, and whether it is there no more. */
+export interface MadeVersion extends InSeries {
+  readonly isThrownAway?: true
+}
+
+export const versionMade = (verdict: Verdict): MadeVersion => ({
+  ...inSeries(verdict.work),
+  ...(spokenOf(verdict).isThrownAway && { isThrownAway: true }),
+})
+
+/**
+ * Whether one version of a work was made after another one, as far as their
+ * numbers tell. A number is given again once its version was thrown away. So what
+ * is there was made after all that had its number or a lower one, and of what is
+ * not nobody knows what came before it. Nor does a number in a title tell: the
+ * first piece of a set can be made again once the last one is there.
+ */
+export const isMadeAfter = (one: MadeVersion, other: MadeVersion): boolean =>
+  one.number === other.number &&
+  other.version > 0 &&
+  !one.isThrownAway &&
+  (one.version > other.version || (one.version === other.version && other.isThrownAway === true))
+
+/** Whether two of them are the very same one, and not one that has the number of the other by now. */
+export const isOneVersion = (one: MadeVersion, other: MadeVersion): boolean =>
+  one.number === other.number &&
+  one.version === other.version &&
+  one.isThrownAway === other.isThrownAway
+
+/** Whether one version is what another one is made from, or was made before that. */
+export const isBehind = (one: MadeVersion, from: MadeVersion): boolean =>
+  isOneVersion(one, from) || isMadeAfter(from, one)
+
+/**
+ * Which of some words on one work counts as the last one. It is on the version
+ * that was made last, whichever they spoke of last, and between two of which
+ * nobody knows which was made later it is the one that was said later.
+ */
+export const lastOf = <T extends { readonly turn: number; readonly version: MadeVersion }>(
+  all: readonly T[],
+): T | undefined => {
+  // Where any of them was made after one, the last of those that are there was.
+  const newest = new Map<number, MadeVersion>()
+  for (const { version } of all.filter((its) => !its.version.isThrownAway)) {
+    const last = newest.get(version.number)
+    if (!last || version.version > last.version) newest.set(version.number, version)
+  }
+  const isOld = ({ version }: T): boolean => {
+    const last = newest.get(version.number)
+    return last !== undefined && isMadeAfter(last, version)
+  }
+  return all
+    .filter((one) => !isOld(one))
+    .sort((one, other) => one.turn - other.turn)
+    .at(-1)
 }
 
 /** What is said behind the name of something, which without that would be read as the name of what is here. */

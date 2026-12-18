@@ -520,6 +520,25 @@ describe('a piece that is read beside recordings', () => {
     expect(text).toContain('{"from": "short@draft", "change": {…}, "profile": "…"}')
   })
 
+  it('asks for another sound beside their name where it plays one that was rejected', async () => {
+    const lines = async () => {
+      const { text } = await call({ piece: SHORT, profile: 'loud guitar' })
+      expect(text).toContain('Nothing was made: one thing is wrong.\n- profile: ')
+      return text.split('\n')
+    }
+    const right = (fields: string): string =>
+      `It is kept as short@draft. Send only what puts it right: {"from": "short@draft", ${fields}}`
+    // One that cannot be read is told of, and asks for nothing else in the piece.
+    await records.keep('rejections', 'by hand', { form: 1 })
+    const unread = await lines()
+    expect(unread.join('\n')).toContain('1 rejection does not count here')
+    expect(unread.at(-1)).toBe(right('"profile": "…"'))
+    await callTool(keepVerdict, { reject: ['felt-piano'] }, host)
+    const played = await lines()
+    expect(played.join('\n')).toContain('\nTake another in its place.')
+    expect(played.at(-1)).toBe(right('"change": {…}, "profile": "…"'))
+  })
+
   it('is kept as well where the recordings it names cannot be read, and says why', async () => {
     const [later, cut] = [
       'The profile "late pianos" cannot be read here: a later live-mix wrote it, or it was changed by hand. Update this one, or forget the profile and make it again.',
