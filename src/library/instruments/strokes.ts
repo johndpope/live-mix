@@ -7,11 +7,15 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { type Levels, levelsOf } from '../hear/level'
 import { pitchOf } from '../hear/pitch'
 import { placesIn } from '../hear/places'
-import { type Playing, playingOf } from '../playing'
+import { type NoteHeard, type Playing, playingOf, type StrokeHeard } from '../playing'
 import { mixOf } from '../playing/ground'
 import { type HeardSound } from '../types'
 import { goesOnBeside, isAnotherIn, shareOf } from './alone'
+import { canBeClock, type DrumCount, drumsAlone, drumsCounted, type FoundDrum } from './drums-heard'
 import { ANOTHER_NOTE, SURE } from './even'
+import { AROUND_SEC, highsOf } from './highs'
+import { withoutHum } from './hum'
+import { farUnder, isBareIn, noiseIn, type Played, type Sign } from './strays'
 import { movedBy, overIn, type Stroke, strokeIn } from './stroke'
 
 /** Why a stroke is left out of an instrument. */
@@ -30,28 +34,33 @@ export type LeftOut =
   | 'bent'
   /** There are better ones of its key. */
   | 'more'
+  /** It is no note that anybody played, but a hand, a step or the room. */
+  | 'noise'
 
 /** A stroke of a recording. */
 export interface FoundStroke {
   readonly atSec: number
   readonly left?: LeftOut
   /** What there is of one that is not left out: its key, what was measured of it, and whether the ones before it still sound in it. */
-  readonly kept?: { readonly key: number; readonly stroke: Stroke; readonly rung: boolean }
-}
-
-/** A drum that is struck by itself: from right before that until it is over, in hundredths of a second, as a call has them. */
-export interface FoundDrum {
-  readonly drum: string
-  readonly fromSec: number
-  readonly toSec: number
+  readonly kept?: Played & { readonly stroke: Stroke; readonly rung: boolean }
+  /** Of one that is taken for a noise, the key that was read in it, what tells it, and its first and last frame. */
+  readonly stray?: {
+    readonly key: number
+    readonly sign: Sign
+    readonly from: number
+    readonly to: number
+  }
 }
 
 export interface FoundStrokes {
   /** What the recording plays: single notes, several at once, drums, or nothing that is struck. */
   readonly plays: Playing['kind']
+  /** How sure that is, 0 to 1. */
+  readonly sure: number
   /** Its strokes in their order. Of drums, none. */
   readonly strokes: readonly FoundStroke[]
-  /** Of drums, the best one of each kind. */
+  /** The drums that are heard in it, also over notes, and the best one of each that is struck by itself. */
+  readonly struck: readonly DrumCount[]
   readonly drums: readonly FoundDrum[]
 }
 
@@ -70,12 +79,8 @@ const AT_ONCE_SEC = 0.045
 /** A stroke begins so long before the steepest of its rise, and ends so long before the next one, in seconds. */
 const BEFORE_SEC = 0.004
 const APART_SEC = 0.007
-/** The rise is looked for this far around where the note was read. */
-const AROUND_SEC = 0.06
-/** It has to be as steep as this, as a logarithm of the level over 6 ms, or the place is taken as it was read. */
-const STEEP = 0.5
-/** And it is louder by as much over this many of those steps after it than before, each a thousandth of a second. */
-const WAVES = 20
+/** So long after it was struck a note can still be read for the first time, in seconds. */
+const LATE_SEC = 1
 /** How long a note is looked at before a moment and after it, how far from it, and at how many of its partials. In seconds. */
 const TONE_SEC = 0.08
 const AFTER_SEC = 0.015
@@ -104,17 +109,15 @@ const BENT = 35
 const STILL_LOUD = 10 ** -1.5
 const PLACE_SEC = 0.14
 const MOST_PLACES = 24
-/** A drum is heard for as long as this, in seconds, and is no better where it rings on past this. */
-const [LEAST_DRUM_SEC, LONG_DRUM_SEC] = [0.05, 0.3]
 
 /** The strokes of a recording. `heard` is what was heard of the whole of it before. */
 export function strokesIn({ channels, sampleRate }: PlanarAudio, heard: HeardSound): FoundStrokes {
-  const playing = playingOf(channels, sampleRate, heard)
-  if (playing.kind === 'strokes') {
-    return { plays: playing.kind, strokes: [], drums: drumsAlone(playing) }
-  }
-  const mix = mixOf(channels)
-  const recorded = { channels, mix, sampleRate }
+  const bare = channels.map((channel) => withoutHum(channel, sampleRate))
+  const playing = playingOf(bare, sampleRate, heard)
+  const { kind: plays, sure } = playing
+  const its = { plays, sure, struck: drumsCounted(playing), drums: drumsAlone(playing) }
+  if (plays === 'strokes') return { ...its, strokes: [] }
+  const recorded = { channels, bare, mix: mixOf(bare), sampleRate }
   const moments = momentsOf(playing, heard, recorded)
   const strokes = moments.flatMap((moment, i) => {
     if (!moment.isStruck) return []
@@ -124,7 +127,7 @@ export function strokesIn({ channels, sampleRate }: PlanarAudio, heard: HeardSou
     const before = moments.slice(0, i).filter(({ isStruck }) => isStruck)
     return [judged(moment, next, before.slice(-RINGING), recorded)]
   })
-  return { plays: playing.kind, strokes: chosen(strokes, sampleRate), drums: [] }
+  return { ...its, strokes: chosen(withoutNoises(strokes), sampleRate) }
 }
 
 /** A moment at which notes were read. */
@@ -139,14 +142,22 @@ interface Moment {
 const areIn = (notes: Moment['notes'], before: Moment['notes']): boolean =>
   notes.every(({ note }) => before.some((its) => Math.abs(its.note - note) < 0.5))
 
+/** What was heard to begin in it: notes, and what may be drums. */
+interface Begun {
+  readonly notes: readonly Pick<NoteHeard, 'atSec' | 'note' | 'sure'>[]
+  readonly strokes: readonly Pick<StrokeHeard, 'atSec' | 'drums'>[]
+}
+
 interface Recorded extends PlanarAudio {
+  /** Its channels without the hum of the room, and those as one. */
+  readonly bare: readonly Float32Array[]
   readonly mix: Float32Array
 }
 
 /** When something is struck: where notes begin, and also where a stroke was heard and no note was read. */
-function momentsOf(
-  { notes }: Playing,
-  { onsetsSec }: HeardSound,
+export function momentsOf(
+  { notes, strokes }: Begun,
+  { onsetsSec }: Pick<HeardSound, 'onsetsSec'>,
   { channels, mix, sampleRate }: Recorded,
 ): readonly Moment[] {
   const read: { atSec: number; notes: Moment['notes'][number][] }[] = []
@@ -155,7 +166,7 @@ function momentsOf(
     if (last && atSec - last.atSec < AT_ONCE_SEC) last.notes.push({ note, sure })
     else read.push({ atSec, notes: [{ note, sure }] })
   }
-  const highs = highsOf(channels, sampleRate)
+  const highs = highsOf(channels, sampleRate, canBeClock(strokes, notes))
   /**
    * Whether a note is struck while those before it may still ring. One of those
    * gets louder again by itself where its strings are not wholly in tune, and
@@ -182,21 +193,32 @@ function momentsOf(
     // There is nothing before a stroke that the recording begins with, which it could be louder than.
     const isAtStart = i === 0 && rises === undefined && atSec < AROUND_SEC
     const before = found.filter((each) => each.isStruck && atSec - each.atSec < RINGING_SEC)
+    const isTick = rises !== undefined && highs.isTickAt(rises)
     const isStruck =
-      isAtStart ||
-      rises !== undefined ||
-      its.some((one) => isStruckIn(before, one, [fromSec, atSec]))
+      !isTick &&
+      (isAtStart ||
+        rises !== undefined ||
+        its.some((one) => isStruckIn(before, one, [fromSec, atSec])))
     found.push({ atSec: isAtStart ? 0 : (rises ?? atSec), notes: its, isStruck })
   })
   // A stroke can be heard a second time a moment after it was struck, and that is none of its own.
-  const others = onsetsSec.filter((sec) =>
-    found.every(
+  const others = onsetsSec.filter((sec) => {
+    const rises = highs.riseNear(sec - AROUND_SEC, sec)
+    if (rises !== undefined && highs.isTickAt(rises)) return false
+    return found.every(
       ({ atSec, isStruck }) => !isStruck || sec < atSec - AROUND_SEC || sec > atSec + LEAST_SEC,
-    ),
-  )
-  return [...found, ...others.map((atSec) => ({ atSec, notes: [], isStruck: true }))].sort(
-    (a, b) => a.atSec - b.atSec,
-  )
+    )
+  })
+  /** The notes that come up in such a stroke and were read a moment later, where something else sounds as it begins. */
+  const readLater = (atSec: number): Moment['notes'] => {
+    const next = found.find((each) => each.atSec > atSec)
+    if (!next || next.isStruck || next.atSec > atSec + LATE_SEC) return []
+    return next.notes.filter(({ note }) => comesUp(mix, sampleRate, note, atSec))
+  }
+  return [
+    ...found,
+    ...others.map((atSec) => ({ atSec, notes: readLater(atSec), isStruck: true })),
+  ].sort((a, b) => a.atSec - b.atSec)
 }
 
 /**
@@ -251,58 +273,6 @@ function tonesFrom(
 
 const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12)
 
-/** The highs of a sound, which come up first where something begins. */
-interface Highs {
-  /** Where they come up the steepest near a place, in seconds. Undefined where they do not come up at once. */
-  readonly riseNear: (fromSec: number, atSec: number) => number | undefined
-  /** Whether they come up near it at all, as they do less steeply under a soft stroke. */
-  readonly comeUpNear: (fromSec: number, atSec: number) => boolean
-}
-
-/**
- * How the highs of a sound come up. The waves of a low note go up and down as
- * steeply as a stroke does, but they are no louder for it.
- */
-function highsOf(channels: readonly Float32Array[], sampleRate: number): Highs {
-  const size = Math.max(1, Math.round(sampleRate / 1000))
-  const steps = Math.floor(channels[0].length / size)
-  const stepSec = size / sampleRate
-  /** How loud the highs are over a few steps, as a logarithm. */
-  const highsOver = (first: number, count: number): number => {
-    let sum = 0
-    const from = Math.max(1, first * size)
-    const to = Math.min(channels[0].length, (first + count) * size)
-    for (const channel of channels) {
-      for (let i = from; i < to; i += 1) sum += (channel[i] - channel[i - 1]) ** 2
-    }
-    return 0.5 * Math.log(sum / (count * size) + 1e-12)
-  }
-  const highs = (step: number): number => highsOver(step - 1, 3)
-  const isLouderFrom = (step: number): boolean =>
-    highsOver(step, WAVES) - highsOver(step - WAVES, WAVES) > STEEP
-  const [half, whole] = [3, 6]
-  const firstOf = (fromSec: number): number => Math.max(0, Math.round(fromSec / stepSec))
-  const lastOf = (atSec: number): number =>
-    Math.min(steps - whole - 1, Math.round((atSec + AROUND_SEC) / stepSec))
-  return {
-    riseNear: (fromSec, atSec) => {
-      let steepest = STEEP
-      let where: number | undefined
-      for (let step = firstOf(fromSec); step <= lastOf(atSec); step += 1) {
-        const rise = highs(step + whole) - highs(step)
-        if (rise > steepest) [steepest, where] = [rise, step + half]
-      }
-      return where !== undefined && isLouderFrom(where) ? where * stepSec : undefined
-    },
-    comeUpNear: (fromSec, atSec) => {
-      for (let step = firstOf(fromSec); step <= lastOf(atSec); step += 1) {
-        if (isLouderFrom(step)) return true
-      }
-      return false
-    },
-  }
-}
-
 // --- One stroke ---------------------------------------------------------------------------
 
 /** A stroke as it is by itself, with what is wrong with it. */
@@ -310,7 +280,7 @@ function judged(
   { atSec, notes }: Moment,
   next: number | undefined,
   before: readonly Moment[],
-  { channels, mix, sampleRate }: Recorded,
+  { channels, bare, mix, sampleRate }: Recorded,
 ): FoundStroke {
   const frames = mix.length
   const from = quietest(channels, Math.round((atSec - BEFORE_SEC) * sampleRate), sampleRate)
@@ -318,7 +288,7 @@ function judged(
     next === undefined ? frames : Math.min(frames, Math.round((next - APART_SEC) * sampleRate))
   const to = from + overIn(mix.subarray(from, until), sampleRate)
   if (to - from < LEAST_SEC * sampleRate) return { atSec, left: 'short' }
-  const stroke = strokeIn(channels, sampleRate, { from, to })
+  const stroke = strokeIn(channels, sampleRate, { from, to, bare })
   if (stroke.ringsOn === false && to - from < LEAST_CUT_SEC * sampleRate) {
     return { atSec, left: 'short' }
   }
@@ -366,12 +336,15 @@ function judged(
   if (Math.abs(stroke.bends) > BENT || (other !== undefined && !isBefore)) {
     return { atSec, left: 'bent' }
   }
+  const key = Math.round(note.value)
+  const sign = noiseIn(all, note.value)
+  if (sign) return strayAt(atSec, { key, stroke }, sign)
   const isSure = (stroke.note?.sure ?? 0) >= SURE
   const cut = Math.round(FADE_SEC * sampleRate)
   return {
     atSec,
     kept: {
-      key: Math.round(note.value),
+      ...{ key, isSure, isBare: isBareIn(all, note.value) },
       stroke: {
         ...stroke,
         note: isSure ? stroke.note : { ...note, value: shareOf(all, note.value, rang).note },
@@ -380,6 +353,21 @@ function judged(
       rung: share.before > ALONE_DB || isBefore,
     },
   }
+}
+
+const strayAt = (
+  atSec: number,
+  { key, stroke: { from, to } }: { readonly key: number; readonly stroke: Stroke },
+  sign: Sign,
+): FoundStroke => ({ atSec, left: 'noise', stray: { key, sign, from, to } })
+
+/** The strokes with those left out that lie so far under all others, and are so much softer, that nobody played them. */
+function withoutNoises(strokes: readonly FoundStroke[]): readonly FoundStroke[] {
+  const signs = farUnder(strokes.flatMap(({ kept }) => (kept ? [kept] : [])))
+  return strokes.map((one) => {
+    const sign = one.kept && signs.get(one.kept)
+    return one.kept && sign ? strayAt(one.atSec, one.kept, sign) : one
+  })
 }
 
 /**
@@ -487,21 +475,4 @@ function outOfTune(strokes: readonly FoundStroke[]): number {
     y += Math.sin(turn)
   }
   return Math.atan2(y, x) / (2 * Math.PI)
-}
-
-/** Of each drum that is struck by itself, the stroke that is told the surest, and of several the one that rings the longest. */
-function drumsAlone({ strokes }: Playing): readonly FoundDrum[] {
-  const best = new Map<string, { readonly worth: number; readonly found: FoundDrum }>()
-  const hundredths = (sec: number): number => Math.max(0, Math.floor(100 * sec) / 100)
-  for (const { atSec, endSec, drums, sure } of strokes) {
-    const [drum, ...others] = drums
-    const rings = Math.min(LONG_DRUM_SEC, endSec - atSec)
-    // How sure it is comes first: how long it rings is less than one of a hundred.
-    const worth = Math.round(100 * sure) + rings
-    if (others.length > 0 || rings < LEAST_DRUM_SEC) continue
-    if (worth <= (best.get(drum)?.worth ?? 0)) continue
-    const [fromSec, toSec] = [hundredths(atSec - BEFORE_SEC), hundredths(endSec)]
-    best.set(drum, { worth, found: { drum, fromSec, toSec } })
-  }
-  return [...best.values()].map(({ found }) => found)
 }

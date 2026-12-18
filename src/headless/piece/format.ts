@@ -43,6 +43,12 @@ export interface InstrumentSound {
    * on from there. Any other plays them all alike, and is given the `whole`.
    */
   readonly swells?: 'struck' | 'whole'
+  /**
+   * After how many seconds from its time on each of these notes is over, however
+   * long it is held. Undefined for one that goes round. Only what a bow, a breath
+   * or a voice kept going was recorded has it: nobody holds what is struck.
+   */
+  readonly lasts?: (notes: readonly StruckNote[], touch?: number) => readonly (number | undefined)[]
 }
 
 /** Some of the notes that were asked for, by where they stand among them, and the recordings they play. */

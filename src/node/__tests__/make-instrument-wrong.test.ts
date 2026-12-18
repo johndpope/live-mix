@@ -201,7 +201,7 @@ describe('a recording', () => {
 
   it('with nothing in it that is a note alone is told with what its strokes are', async () => {
     expect(await wrong({ name: 'chords', of: 'one chord' })).toEqual([
-      '- of: no note of "one chord" is struck by itself for long enough. The only stroke of "one chord" is left out: it has several notes at once (at 0.1 s). A recording of single notes, each with some time to ring, gives an instrument',
+      '- of: several notes sound at once in "one chord". A recording of single notes, each with some time to ring, gives an instrument',
     ])
     // What is held or rushes can be a note all the same.
     const whole = { name: 'air', notes: { C4: 'hiss' } }

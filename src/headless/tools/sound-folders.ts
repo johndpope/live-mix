@@ -123,8 +123,9 @@ async function overview(library: ToolLibrary, host: ToolHost): Promise<ToolAnswe
       'sound_folders with "in" tells what one of these has for a piece, and find_sounds looks for a sound in all of them.',
     ].join('\n\n'),
     data: {
-      folders: folders.map(({ path, sounds, loops, instruments, waiting, there }) => ({
+      folders: folders.map(({ path, sounds, loops, instruments, waiting, there, older }) => ({
         ...{ path, sounds, loops, instruments, waiting, there },
+        ...(older && { older: older.files }),
       })),
     },
   }

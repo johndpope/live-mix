@@ -4,7 +4,8 @@
 // there. What a bow or a breath keeps going ends where that ends.
 
 import { familyOf } from '../formats/family'
-import { playable } from '../playable'
+import { isKnownHeld } from '../lasts'
+import { type HeardIn, playable } from '../playable'
 import { type LibrarySound } from '../types'
 import { type MeasuredKey } from './even'
 import { spread } from './own'
@@ -15,6 +16,8 @@ export interface Ending {
   readonly isStruck?: boolean
   /** Whether a bow or a breath kept them going, so that each is over where it was let go. */
   readonly isHeld?: boolean
+  /** Whether it is one of those by what it is called, also where its recordings are too short for it to be played so. */
+  readonly goesOn?: boolean
 }
 
 /** What is known of an instrument with these keys, under this name. */
@@ -30,6 +33,11 @@ export function endingOf(
   const ids = [...new Set(zones.map(({ sound }) => sound))]
   const sounds = ids.flatMap((id) => soundOf(id) ?? [])
   const family = familyOf({ name, made: 'sfz', zones, folder: '', sounds })
-  const { ends, dies } = playable({ zones, family }, (id) => soundOf(id)?.heard)
-  return { isStruck: dies !== undefined, isHeld: ends === 'held' }
+  const heardIn: HeardIn = (id) => soundOf(id)?.heard
+  const { ends, dies } = playable({ zones, family }, heardIn)
+  return {
+    isStruck: dies !== undefined,
+    isHeld: ends === 'held',
+    goesOn: isKnownHeld({ zones, family }, heardIn),
+  }
 }

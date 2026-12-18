@@ -76,7 +76,7 @@ function howMuch({ sounds, loops, instruments, families }: LibraryFound): string
  * How many of its files were read now, and how many were known before. One that a folder above or below it has as well
  * is known from there. A copy that lies elsewhere is read again.
  */
-function newSaid({ read, known, again = 0 }: LibraryFound): string[] {
+function newSaid({ read, known, again = 0, changed = 0 }: LibraryFound): string[] {
   if (read === 0) {
     if (known === 0) return []
     const all = known === 1 ? 'the one file in it was' : `all ${known} files were`
@@ -84,7 +84,7 @@ function newSaid({ read, known, again = 0 }: LibraryFound): string[] {
   }
   const files = (count: number, one: string, more: string): string[] =>
     count === 0 ? [] : [`${counted(count, 'file')} ${count === 1 ? one : more}`]
-  if (known + again === 0) {
+  if (known + again + changed === 0) {
     return files(
       read,
       'was read now, and it was not known in this folder before.',
@@ -92,10 +92,11 @@ function newSaid({ read, known, again = 0 }: LibraryFound): string[] {
     )
   }
   return [
+    ...files(read - again - changed, 'is new, and was read now.', 'are new, and were read now.'),
     ...files(
-      read - again,
-      'is new or was changed, and was read now.',
-      'are new or were changed, and were read now.',
+      changed,
+      'was changed since it was read last, and was read now as it is.',
+      'were changed since they were read last, and were read now as they are.',
     ),
     ...files(
       again,

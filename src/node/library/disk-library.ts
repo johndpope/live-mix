@@ -24,6 +24,7 @@ import { refusal } from './inside'
 import { list } from './listing'
 import { isSame, OpenLibrary, realOf, type HeldFolder } from './open-library'
 import { home as homeOf, wholePath } from './places'
+import { olderIn, type OlderHearing } from './older'
 import { takeIn } from './passed'
 import { missingOf, samplesOf, type Looking, type Missing } from './play'
 import { Reader } from './read-file'
@@ -31,7 +32,7 @@ import { Scan, type ScanProgress } from './scan'
 import { type OtherFolder } from './scan-again'
 import { searchFinal } from './scan-answers'
 import { countsIn, Tally, type ScanReport } from './scan-report'
-import { Store } from './store'
+import { READERS, Store } from './store'
 
 /** How to open a library. */
 export interface LibraryOptions {
@@ -74,6 +75,8 @@ export interface FolderState extends Pick<
   readonly scanning: boolean
   /** How many of its files wait to be read: a scan goes on, or was broken off. */
   readonly waiting: number
+  /** What the next look through it reads again, since an older version has read it. Left out while a scan is at it, and where there is nothing. */
+  readonly older?: OlderHearing
 }
 
 /** What a search found, and how far the scan is while something has not been read yet. */
@@ -175,18 +178,47 @@ export class DiskLibrary {
 
   /** The folders that were named, in that order. */
   folders(): readonly FolderState[] {
-    const { library, folders } = this.open
-    return folders.map((folder): FolderState => {
-      const { id, path, lookedMs } = folder.kept
-      const there = isThere(path)
-      folder.mark(library, there)
-      const { done = 0, total = 0 } = folder.waiting ?? {}
-      return {
-        ...{ id, path, name: basename(path) || path, there, lookedMs },
-        ...{ scanning: folder.isScanned, waiting: total - done },
-        ...countsIn(library, id),
-      }
-    })
+    return this.open.folders.map((folder) => this.stateOf(folder))
+  }
+
+  private stateOf(folder: HeldFolder): FolderState {
+    const { library } = this.open
+    const { id, path, lookedMs } = folder.kept
+    const { instrumentFiles, isScanned } = folder
+    const there = isThere(path)
+    folder.mark(library, there)
+    const { done = 0, total = 0 } = folder.waiting ?? {}
+    const older = isScanned
+      ? undefined
+      : olderIn(library, { id, instrumentFiles }, this.workers.width)
+    return {
+      ...{ id, path, name: basename(path) || path, there, lookedMs },
+      ...{ scanning: isScanned, waiting: total - done },
+      ...countsIn(library, id),
+      ...(older && { older }),
+    }
+  }
+
+  /**
+   * The folders that an older version has read, each of them once. Whoever asks
+   * after that, in this program or another, is told of none until the next
+   * version is there. `folders` goes on telling of them.
+   */
+  async newlyOlder(): Promise<readonly FolderState[]> {
+    const { open } = this
+    const those: FolderState[] = []
+    for (const folder of open.folders) {
+      const { told = 0 } = folder.kept
+      if (told >= READERS) continue
+      const state = this.stateOf(folder)
+      // Of one that is not there, or is being read, nobody can tell yet.
+      if (!state.there || state.scanning) continue
+      folder.kept = { ...folder.kept, told: READERS }
+      if (state.older) those.push(state)
+    }
+    // Where another program is writing, or the disk is full, the next one tells of it once more.
+    if (those.length > 0) await open.asWriter(() => open.saveFolders()).catch(() => undefined)
+    return those
   }
 
   /** Takes a folder out with all that is in it alone. Its files stay, and so does what was said of them. */

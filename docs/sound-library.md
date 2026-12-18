@@ -636,8 +636,9 @@ live-mix make-instrument kit.json
 | `notes`                    | An instrument with notes: each key (`E2`, `F#3`, `Bb4`) with a recording or a list of them. Or a list of recordings alone, whose notes are heard |
 | `of`                       | One recording in which somebody plays single notes, by its id or its name                                                                        |
 | `stops`                    | Which drums of a kit end which: `{"ride": ["open hat"]}`. Left out, a closed hat and a pedal hat end the open one. `{}` is for none              |
+| `loop`                     | `false` has no held note go round. Left out, what is bowed, blown or sung by its name does, and with `true` whatever was held as well            |
 | `from`                     | One that was made like this, by its name, by that of a version (`attic machine@1`) or by its id. Alone, it is told of                            |
-| `change`                   | What is to be different from the one in `from`: `drums`, `notes` or `stops`, and in them only what changes                                       |
+| `change`                   | What is to be different from the one in `from`: `drums`, `notes`, `stops` or `loop`, and in them only what changes                               |
 | `check`                    | `true` tells what would come of it and keeps nothing                                                                                             |
 
 One of `drums`, `notes`, `of` and `from` is needed, and only one. A recording stands there with

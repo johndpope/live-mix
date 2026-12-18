@@ -22,6 +22,7 @@ import {
   type AskedTake,
   type ChangedFields,
   drumsAsked,
+  NO_ROUND,
   notesAsked,
   stopsAsked,
 } from './instrument-fields'
@@ -48,6 +49,8 @@ export interface Base {
 /** What comes of it, with what is different, in a few words each. */
 export type ChangedPlan = Extract<Plan, { readonly keys: unknown }> & {
   readonly changed: readonly string[]
+  /** What is said for all of its held notes, now or before: whether they go round. */
+  readonly loop?: boolean
 }
 
 /** A key that a change names, with what it is called: a drum by its name in the kit. */
@@ -57,6 +60,11 @@ interface Edit {
   readonly name: string
 }
 
+/** What is different where all of its held notes are to go round, or none. */
+const [ROUND, NOT_ROUND] = [
+  'its held notes go round where they can',
+  'none of its notes goes round',
+]
 /** So many of its keys, and of the recordings on one, are named in a sentence. */
 const [KEYS_NAMED, TAKES_NAMED] = [12, 3]
 
@@ -70,6 +78,8 @@ export async function changePlanned(
   const { keys: before, stops: ended } = base.instrument
   const isDrums = isKit(base.instrument)
   tellMisplaced(change, base, reader)
+  // Null takes back that none of them does.
+  const loop = isDrums || change.loop === null || reader.flag(change.loop, 'change.loop')
   const edits = isDrums ? drumEdits(change, before, reader) : noteEdits(change, base, reader)
   const given = await keysPlanned(
     edits.map(({ asked }) => asked),
@@ -97,12 +107,14 @@ export async function changePlanned(
   )
   return {
     ...{ keys, right },
+    loop: change.loop === undefined ? base.instrument.loop : loop,
     stops: isDrums
       ? stopsAfter(change.stops, { ended, was: drumsOf(before), is: drumsOf(all) }, reader)
       : {},
     changed: [
       ...edits.map((edit) => saidOf(edit, before, given)),
       ...(change.stops === undefined ? [] : [`"stops" has ${JSON.stringify(change.stops)}`]),
+      ...(change.loop === undefined ? [] : [loop ? ROUND : NOT_ROUND]),
     ],
   }
 }
@@ -116,7 +128,9 @@ const drumsOf = (keys: readonly Pick<OwnKey, 'key' | 'drum'>[]): Drums =>
 function tellMisplaced(change: Fields, { called, instrument }: Base, reader: FieldReader): void {
   const there = drumsOf(instrument.keys)
   const isDrums = isKit(instrument)
-  reader.only(change, 'change', ['drums', 'notes', 'stops'], (word) => {
+  const words = ['drums', 'notes', 'stops', ...(isDrums ? [] : ['loop'])]
+  reader.only(change, 'change', words, (word) => {
+    if (word === 'loop') return NO_ROUND
     const isOne = isDrums ? drumNamed(word, there) !== undefined : readPitch(word) !== undefined
     const its = `{${JSON.stringify(isDrums ? 'drums' : 'notes')}:{${JSON.stringify(word)}:…}}`
     return isOne ? `stands one step further in: "change":${its}` : undefined
@@ -219,7 +233,7 @@ function changedTake(
       return { take: its, stays: true, moved: its.tune !== take.tune, path }
     }
     // It comes in turn with others than before, so it is brought to a level with these.
-    return { take: { ...its, cents: undefined, gainDb: undefined }, path }
+    return { take: { ...its, cents: undefined, gainDb: undefined }, wasIn: true, path }
   }
   const sound = library.get(take.sound)
   if (sound?.type !== 'sound') {
@@ -232,9 +246,11 @@ function changedTake(
   const { sampleRate, seconds } = sound.heard
   const inSeconds = (frames: number | undefined): number | undefined =>
     frames === undefined ? undefined : frames / sampleRate
-  const { strength, tune, level, pan } = its
+  const { strength, tune, level, pan, loop } = its
   const asked: AskedTake = {
     ...{ path, sound: take.sound, strength, tune, level, pan },
+    // Where it went round lies elsewhere in another part.
+    ...(typeof loop === 'boolean' && { loop }),
     from: from === undefined ? inSeconds(take.from) : (from ?? undefined),
     to: to === undefined ? inSeconds(take.to) : (to ?? undefined),
   }

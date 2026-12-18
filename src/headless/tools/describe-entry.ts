@@ -40,7 +40,7 @@ import {
 import { lastsSaid, rangeSaid } from './say-instrument'
 
 /** Who says so. */
-const SOURCES: Readonly<Record<FactSource, string>> = {
+export const SOURCES: Readonly<Record<FactSource, string>> = {
   person: 'as a person said',
   model: 'as a model said',
   file: 'as its file says',

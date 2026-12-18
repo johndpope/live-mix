@@ -28,6 +28,7 @@ import {
   type Section,
 } from './format'
 import { readForm } from './form'
+import { tellLasting } from './lasting'
 import { meansMoves, readLongMoves, standsOnParts } from './long-moves'
 import { type Movable } from './moves'
 import { readFeel, readParts } from './parts'
@@ -425,6 +426,7 @@ function checkWhole(
     const played = perform(piece, timeline)
     checkPlayed(piece, played, { asked, written }, timeline, reader)
     tellPedals(piece, played, reader)
+    tellLasting(played, reader)
   }
 }
 

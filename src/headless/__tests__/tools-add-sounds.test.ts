@@ -146,7 +146,7 @@ describe('a folder that is added', () => {
     const told = async (over: Partial<LibraryFound>): Promise<string> =>
       textOf(call({ folder: PACK }, hostOf({ library: finding(over) })))
     expect(await told({ read: 2, known: 1198, away: 9, seconds: 64.4 })).toContain(
-      '2 files are new or were changed, and were read now. 1198 were known already. It took 64 s.\n9 sounds that were in it before are not there any more. They are kept, for when they come back.',
+      '2 files are new, and were read now. 1198 were known already. It took 64 s.\n9 sounds that were in it before are not there any more. They are kept, for when they come back.',
     )
     expect(await told({ read: 0, known: 1200, seconds: 0.2 })).toContain(
       'Nothing in it is new: all 1200 files were known already. It took less than a second.',
@@ -159,7 +159,21 @@ describe('a folder that is added', () => {
       '40 files have not changed and were read again, since an older live-mix had read them in another way. It took 1 s.',
     )
     expect(await told({ read: 3, again: 1, known: 8 })).toContain(
-      '2 files are new or were changed, and were read now. 1 file has not changed and was read again, since an older live-mix had read it in another way. 8 were known already.',
+      '2 files are new, and were read now. 1 file has not changed and was read again, since an older live-mix had read it in another way. 8 were known already.',
+    )
+  })
+
+  it('has files that were changed told as that, beside those that are new', async () => {
+    const told = async (over: Partial<LibraryFound>): Promise<string> =>
+      textOf(call({ folder: PACK }, hostOf({ library: finding(over) })))
+    const text = await told({ read: 53, changed: 51, known: 1198 })
+    expect(text).toContain(
+      '2 files are new, and were read now. 51 files were changed since they were read last, and were read now as they are. 1198 were known already.',
+    )
+    expect(text).not.toContain('not there any more')
+    // Nothing else is in the folder, and it was known before all the same.
+    expect(await told({ read: 1, changed: 1, known: 0 })).toContain(
+      '1 file was changed since it was read last, and was read now as it is. It took 1 s.',
     )
   })
 
@@ -411,7 +425,7 @@ describe('a folder that takes longer to read than a call waits', () => {
     expect(readings).toHaveLength(2)
     readings[1].end({ read: 2, known: 10, seconds: 4 })
     expect(await textOf(next)).toContain(
-      '9 files are new or were changed, and were read now. 2 files have not changed and were read again, since an older live-mix had read them in another way. 1 was known already. It took 104 s.',
+      '9 files are new, and were read now. 2 files have not changed and were read again, since an older live-mix had read them in another way. 1 was known already. It took 104 s.',
     )
     // And now somebody has heard it.
     const third = call({ folder: PACK }, host)
@@ -437,7 +451,7 @@ describe('a folder that takes longer to read than a call waits', () => {
     const next = call({ folder: PACK }, host)
     await settled()
     readings[2].end({ read: 1, known: 7 })
-    expect(await textOf(next)).toContain('1 file is new or was changed')
+    expect(await textOf(next)).toContain('1 file is new, and was read now.')
   })
 
   it('is read anew when it broke off while nobody waited', async () => {

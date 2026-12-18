@@ -24,6 +24,8 @@ export type Noted = Measured & {
 const NAMED = 3
 /** A note that is heard as surely as this is worth a try, though nobody can be sure of it. */
 const PERHAPS = 0.3
+/** Which of two octaves it is can be hard to hear, but not more than two of them: a note that was heard so far off is another, in half steps. */
+const OCTAVES_OFF = 25
 /** What stands for a key that nobody knows, in what is to be sent. It is none, so it is told what a key is where it is sent as it stands. */
 const ITS_KEY = '<its key>'
 
@@ -159,7 +161,10 @@ function keyOf(
   const named = known && Math.round(known.value)
   // What somebody said of a recording is so, whatever is heard in it.
   const isSaid = known?.from === 'person' || known?.from === 'model'
-  if (heard === undefined || (named !== undefined && (isSaid || isNear(heard, named)))) {
+  const isFarOff =
+    known?.from === 'sound' && heard !== undefined && Math.abs(heard - known.value) > OCTAVES_OFF
+  const isKnown = named !== undefined && !isFarOff && isNear(heard ?? NaN, named)
+  if (heard === undefined || isSaid || isKnown) {
     return named === undefined ? undefined : { key: named }
   }
   const key = Math.round(heard)

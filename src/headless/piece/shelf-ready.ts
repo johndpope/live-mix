@@ -2,7 +2,9 @@
 // ready for the notes it is given, and it is given each of them a little before
 // its time, as a player begins a bow before the beat.
 
+import { isKnownHeld, lastsSec } from '../../library/lasts'
 import {
+  type HeardIn,
   playable,
   type Playable,
   type PlayedZone,
@@ -85,6 +87,22 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
     { own: entry.zones, tuned: () => tuned(0, 0), ends, dies },
     workers,
   )
+  /** What there is for some notes, each struck as hard as that takes, where a part has set the instrument so. */
+  const begunFor = (
+    notes: readonly StruckNote[],
+    touch: number | undefined,
+    { instrument: { params = {} } }: InstrumentSound['patch'],
+  ) => {
+    const { strike, zones, slurs } = answering(touch)
+    const { attack: asked, tune = 0, fine = 0 } = params
+    /** A part can tune all of its instrument, and then every recording of that goes by as much faster. */
+    const faster = 2 ** ((tune + fine / 100) / 12)
+    const lowest = notes.reduce((least, { note }) => Math.min(least, note), Infinity)
+    return {
+      ...{ struck: zones(leadFor(notes) * faster, lowest), slurs, faster, asked },
+      given: notes.map((each) => ({ ...each, gain: strike(each.gain) })),
+    }
+  }
   const { patch } = plays
   const { instrument } = patch
   const ready: InstrumentSound = {
@@ -97,13 +115,23 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
         params: { ...instrument.params, ...settings, ...said(entry) },
       },
     },
+    lasts: isKnownHeld(entry, heardIn)
+      ? function (this: InstrumentSound, notes, touch) {
+          const { struck, slurs, given, faster, asked } = begunFor(notes, touch, this.patch)
+          const handed = handedTo({ struck, slurs }, given, faster, asked === undefined)
+          const [own, slurred] = [struck, slurs?.zones ?? []].map((zones) =>
+            secondsOf(zones, given, heardIn),
+          )
+          return handed.map(({ early, ...how }, i) => {
+            const seconds = (how.slurred ? slurred : own)[i]
+            return seconds === undefined ? undefined : seconds / faster - early
+          })
+        }
+      : undefined,
     ready(notes, touch) {
-      const { strike, zones, slurs: goneOnTo } = answering(touch)
       const { instrument: own } = this.patch
-      const { attack: asked, release = 0, tune = 0, fine = 0 } = own.params ?? {}
-      /** A part can tune all of its instrument, and then every recording of that goes by as much faster. */
-      const faster = 2 ** ((tune + fine / 100) / 12)
-      const given = notes.map((each) => ({ ...each, gain: strike(each.gain) }))
+      const { release = 0 } = own.params ?? {}
+      const { given, faster, asked, ...begun } = begunFor(notes, touch, this.patch)
       /** What there is room for of what plays them, and how they are handed to that. */
       const fitted = ({ struck, slurs }: Played): Fitted => {
         const handed = handedTo({ struck, slurs }, given, faster, asked === undefined)
@@ -127,11 +155,7 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
           ? { struck, slurs, handed, heard }
           : fitted(left)
       }
-      const lowest = notes.reduce((least, { note }) => Math.min(least, note), Infinity)
-      const { struck, slurs, handed, heard } = fitted({
-        struck: zones(leadFor(notes) * faster, lowest),
-        slurs: goneOnTo,
-      })
+      const { struck, slurs, handed, heard } = fitted(begun)
       const first = handed.reduce(
         (least, { early, slurred }) => (slurred ? least : Math.min(least, early)),
         MOST_LEAD,
@@ -201,6 +225,24 @@ function handedTo(
 function leadFor(notes: readonly StruckNote[]): number {
   const sorted = notes.map(({ seconds }) => seconds).sort((a, b) => a - b)
   return Math.min(MOST_LEAD, LEAD * sorted[Math.floor(SHORTER * sorted.length)])
+}
+
+/** How long each note sounds from where its recordings start. Undefined where one of them goes round. */
+function secondsOf(
+  zones: readonly PlayedZone[],
+  notes: readonly StruckNote[],
+  heardIn: HeardIn,
+): (number | undefined)[] {
+  const resolved = resolvedZones(zones)
+  return picksOf(resolved, notes).map(({ played }, i) => {
+    const each = played.map((one) => {
+      const zone = zones[resolved.indexOf(one)]
+      const heard = heardIn(zone.sound)
+      return heard && lastsSec(zone, heard, notes[i].note)
+    })
+    const over = each.filter((seconds) => seconds !== undefined)
+    return over.length < each.length || over.length === 0 ? undefined : Math.max(...over)
+  })
 }
 
 /** How long each note takes until it is heard, and from there until it is under way. */
