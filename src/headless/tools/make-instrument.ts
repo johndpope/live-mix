@@ -35,7 +35,7 @@ import {
   standingLines,
   takenBy,
 } from './own-named'
-import { type Rejected, rejectedOrNone } from './rejected'
+import { type Rejected, rejectedIn } from './rejected'
 import { noFolders } from './say-folders'
 import { instrumentLines, sizeSaid, staySaid } from './say-instrument'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
@@ -106,7 +106,7 @@ async function make(sent: Asked, host: ToolHost, run: ToolRun): Promise<ToolAnsw
   await library.refresh()
   if (library.folders().length === 0) return refused(noFolders(host))
 
-  const place = { host, library, own, rejected: await rejectedOrNone(host) }
+  const place = { host, library, own, rejected: await rejectedIn(host) }
   const base =
     asked.from === undefined
       ? undefined
