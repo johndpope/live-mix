@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { madeId, madePlace } from '../../library/__tests__/made-sounds'
 import { type ToolHost } from '../tools/host'
 import { memoryRecords } from '../tools/records'
+import { rejectedIn } from '../tools/rejected'
 import { rejectedList } from '../tools/say-rejected'
 import {
   beep,
@@ -37,6 +38,10 @@ const hostWith = (disk: Disk, { records = memoryRecords() }: Partial<ToolHost> =
 /** What is offered of a person's own. */
 const offered = async (host: ToolHost, text: string): Promise<readonly string[]> =>
   (await searched(host, { text, from: 'library', limit: 40 })).own
+
+/** What rejected an instrument itself. One that plays nothing but recordings that are out goes with those, and has none of these. */
+const turnedDown = async (host: ToolHost, id: string): Promise<readonly string[]> =>
+  (await rejectedIn(host)).anywhere({ id }).map(({ name }) => name)
 
 /** The place that a file was in until it was moved or deleted. A library keeps it, and marks it. */
 const leftAt = (path: string, { found, audio }: Filed): Filed => ({
@@ -278,10 +283,13 @@ describe('an instrument with a file of its own', () => {
     const host = hostOf({ library: first })
     await say(host, { reject: [await instrumentIn(first, 'Soft')], said: 'too soft' })
     const search = { in: SAMPLES, kind: 'instrument', from: 'library' }
-    expect((await searched(host, search)).own).toEqual([await instrumentIn(first, 'Hard')])
+    // Until then it is out with all that it plays, and with nothing that was said of it.
+    const hard = await instrumentIn(first, 'Hard')
+    expect((await searched(host, search)).own).toEqual([])
+    expect(await turnedDown(host, hard)).toEqual([])
 
     const later = hostOf({ library: then, records: host.records })
-    expect((await searched(later, search)).own).toContain(await instrumentIn(then, 'Hard'))
+    expect((await searched(later, search)).own).toContain(hard)
   })
 })
 
@@ -381,13 +389,13 @@ describe('an instrument that names make', () => {
     // Once the last recording is gone the file plays all that is left, and names make nothing beside it.
     const [first, then] = [libraryWith(NOTES), libraryWith(NOTES.slice(0, -1))]
     const host = hostOf({ library: first })
-    await say(host, { reject: [await instrumentIn(first, 'Piano')], said: 'like a toy' })
-    const search = { in: SAMPLES, kind: 'instrument', from: 'library' }
-    const grand = await instrumentIn(first, 'Grand')
-    expect((await searched(host, search)).own).toEqual([grand])
+    const [piano, grand] = [await instrumentIn(first, 'Piano'), await instrumentIn(first, 'Grand')]
+    await say(host, { reject: [piano], said: 'like a toy' })
+    expect(await turnedDown(host, piano)).toEqual(['Piano'])
+    expect(await turnedDown(host, grand)).toEqual([])
 
     const later = hostOf({ library: then, records: host.records })
-    expect((await searched(later, search)).own).toEqual([grand])
+    expect(await turnedDown(later, grand)).toEqual([])
   })
 
   it('keeps back what is left of its recordings, where they make none any more', async () => {

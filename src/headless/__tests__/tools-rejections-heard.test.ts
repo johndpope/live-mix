@@ -360,7 +360,10 @@ describe('a sound that is not in what they heard', () => {
     const keys = await instrumentIn(library, 'Piano')
     of = await made('Night walk', {
       ...NIGHT,
-      parts: { ...(NIGHT.parts as JsonObject), keys, up: { sound: 'level-up' } },
+      parts: {
+        ...{ ...(NIGHT.parts as JsonObject), keys, up: { sound: 'level-up' } },
+        both: { sound: 'mirror-on-d-harp-and-piano' },
+      },
     })
   })
 
@@ -395,6 +398,7 @@ describe('a sound that is not in what they heard', () => {
     ['in a sound that was made here', STEP],
     ['one variation of a sound', 'slow-drip@1-1'],
     ['in a sound effect of the package', 'fm-glass: Chime bars'],
+    ['beside the instrument that a preset is of', 'felt-piano: Felt'],
   ])('is not said of what is in there: %s', async (_, asked) => {
     const text = await say(host, { of, reject: [asked], said: 'never again' })
     expect(text).not.toContain(NOT)

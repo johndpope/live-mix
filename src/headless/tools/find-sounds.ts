@@ -39,6 +39,7 @@ import { type LeftOut, leftOutOf, type Rejected, rejectedIn } from './rejected'
 import { bankLine } from './say-bank'
 import { entryLine, pieceNamed } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
+import { insideMark, recordingsMark } from './say-inside'
 import { leftOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type ListedWork } from './works'
@@ -392,7 +393,11 @@ async function findSounds(
   const outs: LeftOut[] = [own, ofMade, bank].flatMap((its) => its?.out ?? [])
   const told = toldOf(found, made, look.limit)
   const ownLine = ({ entry, why }: SearchHit): string =>
-    library ? entryLine(library, entry, { piece: named.piece, why }) : ''
+    library
+      ? `${entryLine(library, entry, { piece: named.piece, why })}${recordingsMark(entry, rejected)}`
+      : ''
+  const shippedLine = (entry: CatalogueEntry): string =>
+    `${bankLine(entry)}${insideMark(entry, rejected)}`
   // Without words all of a kind is to be listed, and nothing is only near to that.
   const isList = look.text === undefined && look.like === undefined
   const lacks = lacking(found, look)
@@ -409,7 +414,9 @@ async function findSounds(
     said.push(`Nothing${own.out.size > 0 ? ' else' : ''} in the library is that.`)
   }
   if (made.length > 0) said.push(headed('Made here before:', told.made.map(listedLine)))
-  if (told.bank.length > 0) said.push(headed('What comes with Live Mix:', told.bank.map(bankLine)))
+  if (told.bank.length > 0) {
+    said.push(headed('What comes with Live Mix:', told.bank.map(shippedLine)))
+  }
   let without: readonly string[] = []
   if (isList) {
     // What a person has of a kind is there to choose from, but hardly every kind of instrument.
@@ -424,7 +431,7 @@ async function findSounds(
       lines.length === 0 ? [] : [headed(heading, lines)]
     const nearest = [
       ...near('The nearest in the library:', own?.nearest.map(ownLine)),
-      ...near('The nearest of what comes with Live Mix:', bank?.nearest.map(bankLine)),
+      ...near('The nearest of what comes with Live Mix:', bank?.nearest.map(shippedLine)),
     ]
     without = await inTheWay(asked, named, host, run, rejected)
     const next = without.length + nearest.length === 0 ? [askNext(found)] : []

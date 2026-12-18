@@ -60,6 +60,14 @@ function playsAsItIs({
   return isAsItIs ? { plays: preset === undefined ? {} : { preset: its.name } } : {}
 }
 
+/** What plays beside the instrument of a preset. Nothing where that has all the voices. */
+function playedBeside({ maker }: FactoryPreset): Pick<CatalogueEntry, 'beside'> {
+  const parts = Object.values(maker?.parts ?? {})
+  return parts.length > 0
+    ? { beside: parts.map(({ deviceId: id, preset }) => ({ id, preset })) }
+    : {}
+}
+
 /** A preset of the bank, or of one of its packs. */
 export function entryOfPreset(preset: FactoryPreset): CatalogueEntry {
   const { id, name, description, category, instrument, effects, pack } = preset
@@ -67,6 +75,7 @@ export function entryOfPreset(preset: FactoryPreset): CatalogueEntry {
     ...{ kind: 'sound', id, name, about: description },
     ...{ family: PRESET_FAMILIES[category], instrument: instrument.deviceId },
     ...playsAsItIs(instrument),
+    ...playedBeside(preset),
     through: effects.map(({ deviceId }) => deviceId),
     ...drumsOf(instrument.deviceId),
     ...(pack !== undefined && { pack }),

@@ -13,7 +13,7 @@ import { comparedName, ownFile, versionIn, versionName } from '../../library/ins
 import { endingOf } from '../../library/instruments/struck'
 import { isId, noteName } from '../../library/entry'
 import { type LibrarySound } from '../../library/types'
-import { FieldReader } from '../fields'
+import { FieldReader, inside } from '../fields'
 import { type Issue, stops } from '../issues'
 import { listed } from '../names'
 import { quoted } from '../say'
@@ -22,7 +22,7 @@ import { type ChangedPlan, changePlanned } from './instrument-change'
 import { kitPlanned, notesPlanned, type Plan, type PlannedTake } from './instrument-plan'
 import { type Finding, measured } from './instrument-recordings'
 import { strokesTaken, takeNamed, takeWord } from './instrument-take'
-import { type KeptVersion, type OwnInstruments } from './library'
+import { type KeptVersion, type OwnInstruments, type ToolLibrary } from './library'
 import { listOf, mendedLines, MOST_WRONG } from './make'
 import { type HowFar } from './making'
 import {
@@ -35,9 +35,12 @@ import {
   standingLines,
   takenBy,
 } from './own-named'
+import { type PlayedAt } from './played'
 import { type Rejected, rejectedIn } from './rejected'
 import { noFolders } from './say-folders'
 import { instrumentLines, sizeSaid, staySaid } from './say-instrument'
+import { madeAnyway } from './say-rejected'
+import { type Meant } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 
 /** What a call sends. */
@@ -344,12 +347,45 @@ function notMade(issues: readonly Issue[]): ToolAnswer {
   return refused(withMended(lines, issues))
 }
 
+/** What it plays, each recording once, by the first place that it has there. */
+function recordingsIn(
+  { keys }: OwnInstrument,
+  library: ToolLibrary,
+): readonly (Meant & Pick<PlayedAt, 'path'>)[] {
+  const paths = new Map<string, string>()
+  for (const { key, drum, takes } of keys) {
+    const path = drum === undefined ? inside('notes', noteName(key)) : inside('drums', drum)
+    for (const { sound } of takes) paths.set(sound, paths.get(sound) ?? path)
+  }
+  return [...paths].flatMap(([id, path]) => {
+    const entry = library.get(id)
+    return entry ? [{ id, name: entry.name, entry, path }] : []
+  })
+}
+
+/** What is said before all else of one that is made of what was turned down, or of one that was. */
+function anywayLines(
+  instrument: OwnInstrument,
+  base: OwnNamed | undefined,
+  { library, rejected }: Place,
+): string[] {
+  // One that is out with what it plays is told of by that.
+  const isOut = base !== undefined && rejected.through(base.entry).length === 0
+  const from = isOut
+    ? [{ id: base.entry.id, name: base.name, entry: base.entry, path: 'from' }]
+    : []
+  const lines = madeAnyway([...from, ...recordingsIn(instrument, library)], rejected)
+  return lines.length === 0 ? [] : [...lines, '']
+}
+
 async function answered(
   made: Exclude<Made, { readonly wrong: unknown }>,
-  { host, library, own }: Place,
+  place: Place,
 ): Promise<ToolAnswer> {
+  const { host, library, own } = place
   const { name: asked, base, issues, changed, instrument, kept } = made
   const { works } = host
+  const anyway = anywayLines(instrument, base, place)
   const size = sizeSaid(instrument)
   const different = changed.length === 0 ? [] : [`changed: ${changed.join(', ')}`]
   if (!kept) {
@@ -358,7 +394,7 @@ async function answered(
     const played = (await takenBy(asked, works)) === undefined ? asked : undefined
     const lines = [head, ...different, ...instrumentLines(instrument, played)].join('\n- ')
     return {
-      text: withMended([lines], issues),
+      text: withMended([...anyway, lines], issues),
       data: { name: asked, checked: true },
     }
   }
@@ -386,7 +422,7 @@ async function answered(
     `a change to it: ${changeOf(name, instrument)}`,
   ]
   return {
-    text: withMended([lines.join('\n- ')], issues),
+    text: withMended([...anyway, lines.join('\n- ')], issues),
     data: {
       ...{ name, version: called, id: entry.id, file: fileOf(library, own, entry) },
       ...countsOf(instrument),
@@ -414,14 +450,13 @@ const countsOf = (instrument: OwnInstrument): JsonObject => ({
 })
 
 /** What one is that is there. */
-async function told(
-  { host: { works }, library, own, rejected }: Place,
-  base: OwnNamed,
-): Promise<ToolAnswer> {
+async function told(place: Place, base: OwnNamed): Promise<ToolAnswer> {
+  const { host, library, own, rejected } = place
+  const { works } = host
   const { name, called, entry, instrument } = base
   const lines = await ownTold(library, own, base, { works, isLeft: leftBy(rejected) })
   return {
-    text: lines.join('\n- '),
+    text: [...anywayLines(instrument, base, place), lines.join('\n- ')].join('\n'),
     data: {
       ...{ name, version: called, id: entry.id, file: fileOf(library, own, entry) },
       ...countsOf(instrument),

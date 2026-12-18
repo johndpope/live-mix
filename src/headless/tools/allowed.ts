@@ -26,6 +26,7 @@ import {
   type Wrong,
 } from './named-units'
 import {
+  byAll,
   countsFor,
   isOfLibrary,
   isSame,
@@ -300,6 +301,10 @@ function leaving(rejection: Rejection, units: readonly WhatIsOut[]): Rejection {
   return { ...rejection, except: [...new Map(all.map((unit) => [ofWhat(unit), unit])).values()] }
 }
 
+/** What turned down all that plays in something, where nothing else keeps that out. */
+const inAllOf = ({ its }: Allowed, rejected: Rejected): readonly Rejection[] =>
+  its ? byAll(rejected.through(its.entry ?? its)) : []
+
 /** What is so once some things are allowed. */
 export interface Allowing {
   /** What stays rejected. */
@@ -318,16 +323,26 @@ export function allowing(
   const isRejected = (unit: Unit): boolean => left.some((each) => isSame(each, unit))
   // A folder that is rejected again is no exception, and what is wider keeps out all in it once more.
   const still = left.map((each) => closed(each, isRejected))
-  const rejected = rejectedBy(still, library)
-  const wider = new Map(allowed.map((each) => [each, widerThan(each, rejected)]))
-  const all = still.map((each) =>
-    leaving(
-      each,
-      [...wider].flatMap(([{ unit }, its]) => (its.includes(each) ? [unit] : [])),
-    ),
-  )
-  const over = [...wider].map(
-    ([its, before]) => [its, before.map((each) => all[still.indexOf(each)])] as const,
+  /** Leaves each of them in what keeps it out, and tells by its number which that is. */
+  function leftIn(before: readonly Rejection[], outBy: typeof widerThan) {
+    const rejected = rejectedBy(before, library)
+    const found = allowed.map((each) => ({ unit: each.unit, by: outBy(each, rejected) }))
+    return {
+      all: before.map((each) =>
+        leaving(
+          each,
+          found.flatMap(({ unit, by }) => (by.includes(each) ? [unit] : [])),
+        ),
+      ),
+      numbers: found.map(({ by }) => by.map((each) => before.indexOf(each))),
+    }
+  }
+  const wider = leftIn(still, widerThan)
+  // Something can still be out then, with all that plays in it.
+  const { all, numbers } = leftIn(wider.all, inAllOf)
+  const over = allowed.map(
+    (each, at) =>
+      [each, [...wider.numbers[at], ...numbers[at]].map((number) => all[number])] as const,
   )
   return { all, over: new Map(over) }
 }

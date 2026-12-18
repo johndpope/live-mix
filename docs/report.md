@@ -1029,11 +1029,19 @@ What only lies beside something that was rejected, in its folder, in its series
 or among the presets of its instrument, is still offered, after what is as good
 and lies elsewhere.
 
+An instrument of a person's own is left out as well where every recording in it
+is, whatever those went with: another instrument that plays them, a folder, or
+each by itself. The answer counts it by its own name, and `allow` brings it back
+alone. Where only some of its recordings are out it is offered, and a search
+says how many. The same goes for a sound effect of the package that plays an
+instrument: with all of `mallets` out, `ui-cancel` is out as well, since nothing
+else plays in it, and `ui-confirm` is offered and says what it has of that.
+
 What is named by its id or its whole name is played, whatever was said of it: as
-the sound of a part, in a trial, as a layer of a sound effect, in the bank of a
-game, as the recipe or the version that a new one begins from, and as an effect
-behind any of these. The answer says so before all else and each time, with the
-place where each stands:
+the sound of a part, in a trial, as a layer of a sound effect, as a recording of
+an instrument that is made, in the bank of a game, as the recipe or the version
+that a new one begins from, and as an effect behind any of these. The answer
+says so before all else and each time, with the place where each stands:
 
 ```
 They asked never to hear this again, and it is played all the same:
@@ -1044,9 +1052,10 @@ Take another in its place. Only if they say that it may come back does keep_verd
 Of what a model turned down it says that the person did not.
 
 A sound that nobody turned down can have something in it that they did: one of
-several takes of what was made here, or a recording that an instrument of their
-own plays. It is played in its turn, and told of after all that was rejected
-itself, with the takes that are left:
+several takes of what was made here, a recording that an instrument of their own
+plays, or an instrument that plays in a sound effect of the package or beside
+the one of a preset. It is played in its turn, and told of after all that was
+rejected itself, with the takes that are left:
 
 ```
 Something that was rejected is in what is played here:
@@ -1054,8 +1063,8 @@ Something that was rejected is in what is played here:
 Take one that is left by its name, such as "door@1-1", or another sound.
 ```
 
-Where there are many, a few are named and the others counted. A recording that is
-out only with an instrument that plays it is not told of where another one does.
+Where there are many, a few are named and the others counted. A recording that
+went with one instrument is told of wherever another one plays it.
 
 A few presets are written just as the id of a sound that begins from them, and a
 piece that asks for `aurora: Wide strings` plays `aurora-wide-strings`. Where
@@ -1069,10 +1078,9 @@ folder that it was put into. With nothing rejected every search answers as it di
 before.
 
 What was made before is not looked into again. A piece that a game takes by its
-name, and a sound effect with a layer that was rejected since, are played with no
-word of that. `make_instrument` says nothing of a recording that it is told to take
-either: the answer comes where the instrument is played. A change to such a piece or
-sound effect says it, since all of its document is read then.
+name, and a sound effect with a layer that was rejected since, are played with
+no word of that. A change to such a piece or sound effect says it, since all of
+its document is read then.
 
 ### Where a rejection is kept
 

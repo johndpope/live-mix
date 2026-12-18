@@ -228,14 +228,17 @@ export function allowedSaid({ unit, wasOut, over, called = [] }: Again, outcome:
   const said = unit.within === undefined ? unitSaid(unit) : asStart(wholePath(unit))
   // What is wider and has the same name goes by its path.
   const whole = over.filter((each) => called.some((other) => isSame(each, other)))
+  // A recording that an instrument plays is a part of it, and nothing that it is the rest of.
+  const isPart = ({ what }: Rejection): boolean => unit.what === 'instrument' && what === 'sound'
+  const wider = over.filter((each) => !isPart(each))
   return [
     `${said} is ${wasOut ? 'offered again' : 'still offered'}.`,
-    ...over.map((each) => {
+    ...wider.map((each) => {
       const count = keptOutBy(each, outcome)
       return `The rest of ${unitSaid(each)} stays out${count === 0 ? '' : ` (${counted(count, 'sound')})`}.`
     }),
     ...(whole.length === 0 ? [] : [`${liftCall(whole)} offers all of it again.`]),
-    ...stillSaid(unit, outcome),
+    ...stillSaid(unit, outcome, over.filter(isPart)),
   ].join(' ')
 }
 
@@ -268,9 +271,9 @@ export function notRejectedSaid(
   ]
 }
 
-/** What stays out of something that is offered, for a reason of its own. */
-function stillSaid(unit: WhatIsOut, outcome: Outcome): string[] {
-  const out = stillOut(unit, outcome)
+/** What stays out of something that is offered, for a reason of its own. `parts` are known to. */
+function stillSaid(unit: WhatIsOut, outcome: Outcome, parts: readonly Rejection[] = []): string[] {
+  const out = new Map([...parts.map((each) => [each, 1] as const), ...stillOut(unit, outcome)])
   const count = sumOf(out)
   if (count === 0) return []
   return [

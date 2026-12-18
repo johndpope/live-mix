@@ -35,6 +35,8 @@ export interface CatalogueEntry {
    * it comes.
    */
   readonly plays?: { readonly preset?: string }
+  /** The instruments that play beside that one, for a preset whose note maker has some for its other voices. */
+  readonly beside?: readonly Pick<CatalogueEntry, 'id' | 'preset'>[]
   /** The effects it goes through, for a preset of the bank or of a pack. */
   readonly through?: readonly string[]
   /** Other words it is found by: the tags of a recipe, the drums of a kit, the devices of a chain. */

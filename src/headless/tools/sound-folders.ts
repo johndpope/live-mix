@@ -28,6 +28,7 @@ import {
   stateSaid,
   tallied,
 } from './say-folders'
+import { recordingsMark } from './say-inside'
 import { folderMark, leftOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
 
@@ -192,12 +193,12 @@ function insideSaid(lying: readonly Lying[]): string[] {
 
 /** What a place has for a piece, with as many names of each group as there is room for. */
 function hasSaid(
-  library: ToolLibrary,
+  lineOf: (entry: LibraryEntry) => string,
   { loops, beds, hits }: Groups,
   instruments: readonly LibraryEntry[],
   lying: readonly Lying[],
 ): string {
-  const told = instruments.slice(0, INSTRUMENTS).map((entry) => entryLine(library, entry))
+  const told = instruments.slice(0, INSTRUMENTS).map(lineOf)
   const others = instruments.length - told.length
   const instrumentLines = [...told, ...(others > 0 ? [`${others} more`] : [])]
   const inside = insideSaid(lying)
@@ -254,13 +255,15 @@ async function onePlace(
   const isTold = new Set(left)
   const out = leftOutOf(
     entries.filter((entry) => !isTold.has(entry)),
-    { all: (its) => rejected.anywhere(its) },
+    { ...rejected, all: (its) => rejected.anywhere(its) },
   )
   const isFew = left.length <= FEW
   const groups = groupsOf(soundsOf(left))
+  const lineOf = (entry: LibraryEntry): string =>
+    `${entryLine(library, entry)}${recordingsMark(entry, rejected)}`
   const told = isFew
-    ? left.map((entry) => `- ${entryLine(library, entry)}`).join('\n')
-    : hasSaid(library, groups, left.filter(isInstrument), leftLying)
+    ? left.map((entry) => `- ${lineOf(entry)}`).join('\n')
+    : hasSaid(lineOf, groups, left.filter(isInstrument), leftLying)
   const [first] = isFew ? [] : [...groups.loops, ...groups.beds, ...groups.hits]
   const usage = (one: LibraryEntry): string =>
     `A part plays one with ${JSON.stringify({ sound: first ? first[1][0] : one.id })}. find_sounds with ${JSON.stringify({ in: asked })} looks for a sound among these, and says what has to be changed of a loop for a piece. describe_sounds has all that is known of any.`
