@@ -45,6 +45,8 @@ export interface Product {
   readonly audio: readonly PlanarAudio[]
   readonly report: Report
   readonly picture?: Uint8Array
+  /** What it plays, as a MIDI file. */
+  readonly midi?: Uint8Array
 }
 
 /** A document that was read. */
@@ -62,6 +64,15 @@ export interface Read<T> {
   readonly before?: readonly string[]
   /** What tells the recordings in it from any others. Absent where nothing in it could be one. */
   readonly recordings?: readonly string[]
+}
+
+/** What can be told of a thing before it is made. */
+export interface Foretold {
+  /** That something in it is wrong though it can be made, in a sentence. */
+  readonly wrong?: string
+  readonly lines: readonly string[]
+  /** What it comes to, without what those lines say. Absent where they say nothing of that. */
+  readonly outline?: string
 }
 
 /** What one kind of thing has of its own: how it is read, changed and made. */
@@ -88,6 +99,8 @@ export interface Craft<T> {
   outline(thing: T): string
   /** All that a document plays, and all that this goes through. */
   plays(document: JsonObject): readonly PlayedAt[]
+  /** What else can be told of it by then, for one that is only checked. Absent where nothing is. */
+  before?(thing: T, document: JsonObject, host: ToolHost, run: ToolRun): Promise<Foretold>
   make(thing: T, document: JsonObject, host: ToolHost, run: Required<ToolRun>): Promise<Product>
 }
 
@@ -251,9 +264,11 @@ export async function makeWith<T>(
     const anyway = document
       ? await anywayLines(craft, document, { issues, sent, begins }, host)
       : []
-    return thing === null
-      ? notMade(craft, issues, anyway, draft, unkept, amiss)
-      : checked(craft.outline(thing), issues, { anyway, earlier }, draft?.name, unkept)
+    if (thing === null) return notMade(craft, issues, anyway, draft, unkept, amiss)
+    const foretold = await craft.before?.(thing, document ?? start.document, host, run)
+    const lines = { anyway, earlier, foretold }
+    const outline = foretold?.outline ?? craft.outline(thing)
+    return checked(outline, issues, lines, draft?.name, unkept)
   }
 
   const newest = await host.works.newest({ kind, title })
@@ -269,11 +284,12 @@ export async function makeWith<T>(
     make: async (making) => {
       const product = await craft.make(thing, document, host, making)
       making.signal.throwIfAborted()
-      const { audio, report, picture: drawn } = product
+      const { audio, report, picture: drawn, midi } = product
       const work = await host.works.keep(
         { ...{ kind, title, document, report }, ...origin, liveMix, recordings },
         audio,
         drawn,
+        midi,
       )
       await keepBeside(work, beside.name, host)
       const its = { work, issues, said: earlier, before: start.before ?? newest }
@@ -616,16 +632,27 @@ function notMade<T>(
   )
 }
 
+/** Of most things nothing more can be told before they are made. */
+const NOTHING: Foretold = { lines: [] }
+
+/** What is told of something that was only checked, beside what it comes to. */
+interface Told {
+  readonly anyway: readonly string[]
+  readonly earlier: readonly string[]
+  readonly foretold?: Foretold
+}
+
 const checked = (
   outline: string,
   issues: readonly Issue[],
-  { anyway, earlier }: { readonly anyway: readonly string[]; readonly earlier: readonly string[] },
+  { anyway, earlier, foretold: { wrong = 'Nothing is wrong with it.', lines } = NOTHING }: Told,
   draft: string | undefined,
   unkept: readonly string[],
 ): ToolAnswer => ({
   text: [
-    'Nothing is wrong with it. It was only checked, and nothing was made.',
+    `${wrong} It was only checked, and nothing was made.`,
     '',
+    ...(lines.length > 0 ? [...lines, ''] : []),
     ...anyway,
     ...earlierLines(earlier),
     ...mendedLines(issues),
@@ -716,6 +743,7 @@ export const dataOf = ({
         files: {
           audio: [...files.audio],
           document: files.document,
+          ...(files.midi === undefined ? {} : { midi: files.midi }),
           ...(files.picture === undefined ? {} : { picture: files.picture }),
         },
       }
@@ -745,12 +773,13 @@ export const variationLines = ({ name, variations }: KeptWork): string[] =>
 /** Where a work is, for the person it was made for. */
 export function fileLines(files: WorkFiles | undefined): string[] {
   if (!files) return []
-  const { audio, picture } = files
+  const { audio, midi, picture } = files
   return [
     ...audio.slice(0, MOST_FILES).map((path) => `file: ${path}`),
     ...(audio.length > MOST_FILES
       ? [`and ${counted(audio.length - MOST_FILES, 'more file')} beside them`]
       : []),
+    ...(midi === undefined ? [] : [`midi: ${midi}`]),
     ...(picture === undefined ? [] : [`picture: ${picture}`]),
   ]
 }

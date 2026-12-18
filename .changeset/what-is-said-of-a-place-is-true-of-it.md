@@ -16,7 +16,7 @@ is read off how long a note is written, so a hand that plays the part changes no
 says between 4 and 10 kHz where there is plenty over that.
 
 What is different since the version before is told where a figure moved by just as much as the page
-names, and not only where it moved further. A report now has `format` 4. Beside a version whose
+names, and not only where it moved further. A report now has `format` 5. Beside a version whose
 report is of an older format, the line does not tell as new what that one could not say yet, or said
 in fewer cases.
 

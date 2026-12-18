@@ -75,7 +75,7 @@ What one hears in front is played by the person's own recorded instruments, each
       "play": {
         "violins": "[A4 A5]:1.5@120 [B4 B5]:.5 [C#5 C#6]:1 [E5 E6]:1 | [D5 D6]:3 r:1 | [B4 B5]:1.5 [C#5 C#6]:.5 [D5 D6]:1 [F#5 F#6]:1 | [E5 E6]:4",
         "horns": "A3:1.5@120 B3:.5 C#4:1 E4:1 | D4:3 r:1 | B3:1.5 C#4:.5 D4:1 F#4:1 | E4:4",
-        "violas": "([A4 D5]:.5)*8 | ([F#4 B4]:.5)*8 | ([G4 B4]:.5)*8 | ([A4 C#5]:.5)*8",
+        "violas": "([F#4 A4]:.5)*8 | ([F#4 B4]:.5)*8 | ([G4 B4]:.5)*8 | ([A4 C#5]:.5)*8",
         "cellos": "D3:2 A3:2 | B2:2 F#3:2 | G2:2 D3:2 | A2:4",
         "low": "D1:4 | B0:4 | G1:4 | A1:4",
         "drum": "D2:1 r:3 | B1:1 r:3 | G1:1 r:3 | A1:4",

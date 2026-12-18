@@ -9,7 +9,7 @@ import { build } from 'esbuild'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { setAssetReader } from '../../dsp/assets'
-import { inline, type JobRun, type PatchJob } from '../../headless/jobs'
+import { inline, type JobAsked, type PatchJob } from '../../headless/jobs'
 import { readAssetsFromSource } from '../../headless/__tests__/support'
 import { Pool, type PoolOptions } from '../pool'
 
@@ -48,8 +48,8 @@ function poolOf(script: 'pool-worker' | 'trial-worker', options: PoolOptions = {
 }
 
 /** A job of the trial worker, whose names the pool's types do not know. */
-function trial(name: string, input?: unknown, run?: JobRun): Promise<unknown> {
-  return pool.run(name as 'patch', input as PatchJob, run)
+function trial(name: string, input?: unknown, asked?: JobAsked): Promise<unknown> {
+  return pool.run(name as 'patch', input as PatchJob, asked)
 }
 
 describe('the pool', () => {
@@ -87,6 +87,21 @@ describe('the pool', () => {
       const message = `live-mix: a pool has 1 thread or more, got ${threads}`
       expect(() => new Pool({ threads })).toThrow(new RangeError(message))
     }
+  })
+
+  it('copies the samples of a job, and hands over those that are given to it', async () => {
+    poolOf('trial-worker', { threads: 1 })
+    const [kept, given] = [new Float32Array([1, 2, 3]), new Float32Array([4, 5])]
+    // The first is one of two rows in the same memory, which goes over once.
+    const both = [new Float32Array(given.buffer, 0, 1), given]
+    const waits = trial('echo', 'first')
+    expect(await trial('echo', { kept, both }, { gives: both })).toEqual({
+      ...{ kept: new Float32Array([1, 2, 3]) },
+      ...{ both: [new Float32Array([4]), new Float32Array([4, 5])] },
+    })
+    await waits
+    expect([...kept]).toEqual([1, 2, 3])
+    expect(both.map(({ length }) => length)).toEqual([0, 0])
   })
 
   it('rejects a job that fails with what it failed with, and gives its thread the next one', async () => {

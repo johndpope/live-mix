@@ -10,8 +10,7 @@ import { build } from 'esbuild'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { setAssetReader } from '../../dsp/assets'
-import { HEADLESS_TOOLS } from '../tools/list'
-import { problemsIn, STILL_TO_COME, writtenPages } from './guide-support'
+import { problemsIn, writtenPages } from './guide-support'
 import { readAssetsFromSource } from './support'
 
 // The first page on games makes a piece, plays half a minute of a game with it and writes its files.
@@ -245,10 +244,6 @@ describe('an example that does what it says', () => {
       ['json piece', { ...ONE_BAR, parts: { bass: { sound: 'evening piano@2' } } }],
     ],
     ['what is typed', ['sh', 'live-mix --version\nlive-mix find-sounds text="rain on a roof"']],
-    [
-      'a call of a tool that is still to come',
-      [`json ${STILL_TO_COME[0]}`, { folder: '~/Sounds' }],
-    ],
     ['what a person types to install something', ['sh install', 'npm install something']],
   ])('is taken: %s', async (_, ...blocks) => {
     expect(await problemsIn(page(...blocks))).toEqual([])
@@ -288,6 +283,18 @@ describe('an example that does not', () => {
         {
           ...{ ...ONE_BAR, sections: { A: { bars: 1, play: { bass: 'D2:4', keys: 'D4:4' } } } },
           parts: { ...ONE_BAR.parts, keys: { sound: 'felt-piano', level: -40 } },
+        },
+      ],
+    ],
+    [
+      'a piece that is only checked, in which two parts rub',
+      'clash: "keys" rubs with "bass"',
+      [
+        'json piece',
+        {
+          ...TWENTY_BARS,
+          parts: { ...TWENTY_BARS.parts, keys: { sound: 'tine-piano' } },
+          sections: { A: { bars: 20, play: { bass: 'D2:4', keys: 'Eb3:4' } } },
         },
       ],
     ],
@@ -459,12 +466,5 @@ describe('a name in passing', () => {
     ['what would come with the package', 'Start from `door-shut-softly`.', 'door-shut-softly'],
   ])('is told of where it is not: %s', async (_, text, said) => {
     expect(await problemsIn(text)).toEqual([expect.stringContaining(said)])
-  })
-})
-
-describe('the tools that texts name before they are there', () => {
-  it('are none that is there by now', () => {
-    const names = HEADLESS_TOOLS.map(({ name }) => name)
-    expect(STILL_TO_COME.filter((name) => names.includes(name))).toEqual([])
   })
 })

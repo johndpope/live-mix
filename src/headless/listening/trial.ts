@@ -11,6 +11,7 @@ import { HeldRenders, type Piece, type RenderedPiece, renderPiece } from '../pie
 import { makeAll, missingOf, prepareToPlay } from '../piece/make'
 import { type Work } from '../piece/work'
 import { gainOf } from '../piece/series'
+import { type Timeline } from '../piece/timeline'
 import {
   BALANCE_BANDS,
   creditsOf,
@@ -20,7 +21,7 @@ import {
   withoutItsEnd,
 } from '../report'
 import { CLEAR_BAND, DARK, LOPSIDED, whereDark } from '../report/remarks'
-import { listedShort, roundedOr } from '../report/say'
+import { clock, listedShort, roundedOr } from '../report/say'
 import { type TrialHeard } from './kept'
 import { excerpt, lineUp } from './line-up'
 import { inPlainWords, type Passage, TRIED } from './passages'
@@ -102,7 +103,11 @@ export async function renderTrial(
           reportSound(title, { audio: aloneIn(rendered) }, measuring),
         ])
         const { said: done } = passages[index]
-        return [...done, ...foundOfIt(passage.report), ...balanceSaid(its.report)]
+        const { timeline } = rendered.prepared
+        const found = foundOfIt(passage.report).map((each) =>
+          inPlainWords(timedIn(each, timeline, places[index].from)),
+        )
+        return [...done, ...found, ...balanceSaid(its.report)]
       }),
     ])
     const credits = creditsOf(soft.flatMap(({ parts }) => parts.map(({ part }) => part.sound)))
@@ -156,9 +161,21 @@ function foundOfIt({ problems }: Report): string[] {
   return problems.flatMap(({ code, said, parts = [] }) => {
     // Where it is all there is to hear, the report is on the piece and names no part.
     if (code === 'silent') return ['It plays and makes no sound that can be heard.']
-    return parts.includes(TRIED) ? [inPlainWords(said)] : []
+    return parts.includes(TRIED) ? [said] : []
   })
 }
+
+/** A place of a passage as its report names one: `together, bar 2, beat 1 (0:06)`. */
+const PLACE = /\b(\w+), bar (\d+), beat ([\d.]+) \(\d+:\d\d\)/g
+
+/** The same words with the time that each place has in the file, where a passage begins at `from`: who only hears it can count no bars. */
+const timedIn = (said: string, timeline: Timeline, from: number): string =>
+  said.replace(PLACE, (_, name: string, bar: string, beat: string) => {
+    const place = timeline.places.find(({ section }) => section.name === name)
+    if (!place) return name
+    const inside = (Number(bar) - 1) * place.section.beatsPerBar + Number(beat) - 1
+    return `${name}, at ${clock(Math.floor(from + timeline.secondsAt(place.beat + inside)))}`
+  })
 
 const EVEN = 'an even mix that is as loud'
 

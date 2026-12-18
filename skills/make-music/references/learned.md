@@ -15,22 +15,7 @@ A lesson is their own complaint, read again as something a piece can be held to.
 
 ## What you are told, and when
 
-`make_music` tells you what they said before in a place of its own, ahead of what was filled in or mended, whether you sent `"check": true` or made the piece:
-
-- **What this piece does again that they called wrong.** What the piece does and what it was held to, with their words. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. A complaint that names a part is held against that part alone: `timing: the pad is cut too short`. `too short` with no more can be said of the whole piece, so it is measured only behind `timing`. Mend it before they hear it.
-- **What they called wrong in this piece before.** That is every earlier version of its title in this folder, also where the title has a number at its end: `Slow tide 3` is a later `Slow tide`. Go through all of them before you change anything else. Under another title it is a new piece, and what was said of it is told as said of others. Their words go along such a number, since a line too many costs little. A no of theirs does not, since the report would then be silent on a piece they never heard. So give two pieces that are no versions of one another names and not numbers.
-- **What they called wrong in a piece of this title that was made in another folder.** It can be the same piece, begun again or moved to another place, and it can be another piece. Ask which, where they did not say it. If it is the same one, all of it counts as if it were said of this one.
-- **What they called wrong in others.** First what is of the kinds of parts this piece has, last what is of parts it has none of.
-- **What they did not like in a trial,** where a part plays that very sound as what it was heard as: `They did not like "Felt Piano", as pad, in trial-of-pads@1: "a funeral"`. That is no rejection. Take another one, or let them hear it in the piece and ask.
-- **What they liked,** under the same three as what they called wrong. A change that mends a complaint and loses what they liked is no better.
-
-A matter marked `not said again of` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
-
-One that an older version has right by their word, `in back-porch@1 they called it fine`, was lost since: see what that one did there.
-
-One with `renders since` is on a version that newer ones were made after here, which nobody may have heard. They may not have it any more: look at what is different there before you change anything for it.
-
-Nothing here measures what has no figure beside it, such as a sound they did not believe. It is theirs to say and yours to act on. Only their own word takes any of it off, in `fine`. Never send that for them: you are not the person who heard the piece.
+`make_music` tells you what they said before, whether you check a piece or make it: what it does again that they called wrong first, then what they called wrong in it and in others, what they did not like in a trial, and what they liked. What each of these asks of you: [said-before](said-before.md).
 
 ## How to see the loop working
 
@@ -42,3 +27,15 @@ Nothing here measures what has no figure beside it, such as a sound they did not
 ## A lesson and a `taste.md`
 
 Where a lesson and a `taste.md` beside their music say different things, follow the lesson: it is what they said of pieces you made, and the file may be older than any of them. Say which one you followed and why, and ask. Their answer, in `keep_verdict`, settles it for the next piece.
+
+## From their words to a change
+
+- **The same part again, after a mend**: the idea is wrong, not the detail. Hear the piece without it, and write another.
+- **Like a machine**: a hand and its strengths ([performing](performing.md)), a foot ([pedal](pedal.md)), or a recording in place of notes.
+- **Boring**: the story ([composing](composing.md)), what opens and what stops ([movement](movement.md)), then the last column of the parts ([checking](checking.md)).
+- **Heard that already**: what is new in each hearing ([variation](variation.md)).
+- **It sits apart, is sharp, is late**: stroke by stroke ([glue](glue.md)).
+- **Fake**: the sound that has the tune, key by key ([notation](notation.md)). **Too clean**: dirt on the drums, and no rain or crackle. **Noisy**: what lies under everything ([mixing](mixing.md)).
+- **Not big enough**: the bars before it. **Empty, thin**: who fills a groove ([layers](layers.md)).
+- **The tune is lost, muddy, too busy**: who leads, and what lies in its place ([mixing](mixing.md)).
+- **A wrong note, out of tune**: what rubs there, and the change that takes it off ([lining-up](lining-up.md)).

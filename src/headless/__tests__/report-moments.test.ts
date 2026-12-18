@@ -2505,6 +2505,7 @@ describe('a note', () => {
   })
 
   it('is over with the piece where it is held into the next round', async () => {
+    // The F sharp is struck softly: as loud as the others it is told as a problem, and not here.
     const { report } = await reporter.of(
       piano(
         {
@@ -2514,7 +2515,7 @@ describe('a note', () => {
               keys: {
                 notes: [
                   [0, 4, 'C4'],
-                  [6, 4, 'F#4'],
+                  [6, 4, 'F#4', 45],
                   [6, 4, 'C2'],
                   [6, 4, 'E2'],
                 ],

@@ -140,8 +140,8 @@ export class DiskShelves implements Shelves<DiskShelf> {
   }
 
   /**
-   * Where the files of a version are: its document, and those of its sounds and
-   * its picture that are among `files`.
+   * Where the files of a version are: its document, and those of its sounds, its
+   * notes and its picture that are among `files`.
    */
   filesOf(
     name: string,
@@ -159,6 +159,7 @@ export class DiskShelves implements Shelves<DiskShelf> {
       .sort((a, b) => variationOf(a) - variationOf(b))
     return {
       audio: sounds.map(path),
+      ...(files.has(`${full}.mid`) ? { midi: path(`${full}.mid`) } : {}),
       ...(files.has(`${full}.png`) ? { picture: path(`${full}.png`) } : {}),
       document: path(`${full}.json`),
     }

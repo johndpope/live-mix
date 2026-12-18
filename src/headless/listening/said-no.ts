@@ -568,6 +568,8 @@ type FarOff = (its: Figures, report: ReportSaid) => number
 const apart: FarOff = ({ measured = NaN, wanted = NaN }) => Math.abs(measured - wanted)
 /** So many times as much, in dB: twice is three. */
 const inDb = (times: number): number => 10 * Math.log10(times)
+/** By a figure that counts: the seconds, the cents, or the places it is heard in. */
+const asMuch: FarOff = ({ measured = NaN }) => inDb(Math.abs(measured))
 const asLong: FarOff = ({ lasts = NaN }) => inDb(lasts)
 /** A level of a report, which has null where there is nothing to hear of it. */
 const levelOf = (level: number | null | undefined): number =>
@@ -581,9 +583,16 @@ const FAR_OFF: Readonly<Partial<Record<ProblemCode | RemarkCode, FarOff>>> = {
   crowded_low_end: apart,
   loudness_missed: apart,
   hidden_part: ({ measured = NaN, wanted = NaN }) => inDb(wanted / measured),
-  empty_section: ({ measured = NaN }) => inDb(measured),
-  clipped: ({ measured = NaN }) => inDb(measured),
+  empty_section: asMuch,
+  clipped: asMuch,
   cut_ending: ({ measured = NaN }) => -measured,
+  clash: asMuch,
+  clash_in_part: asMuch,
+  overtone_clash: asMuch,
+  tone_outside: asMuch,
+  out_of_tune: asMuch,
+  chord_rings_on: apart,
+  gone_in_mono: apart,
   limited: (_, { limited = NaN }) => limited,
   too_peaky: (_, { overLoudness }) => overLoudness ?? NaN,
   lopsided: ({ who = '' }, { whole }) => levelOf(whole?.balance?.[BANDS.indexOf(who)]),

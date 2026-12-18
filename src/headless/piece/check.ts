@@ -60,7 +60,7 @@ export interface CheckedPiece {
 }
 
 /** What a piece has when its document says nothing. */
-const USUAL = { tempo: 100, seed: 1 } as const
+const USUAL = { tempo: 100, meter: { beatsPerBar: 4, countedIn: 4 }, seed: 1 } as const
 const FIELDS = [
   ...['format', 'title', 'about', 'tempo', 'meter', 'key', 'feel', 'performing', 'seed'],
   ...['parts', 'groups', 'spaces', 'motifs', 'sections', 'form', 'loop', 'mix'],
@@ -105,7 +105,8 @@ export async function checkPiece(
   if (document.tempo === undefined) {
     reader.mended('tempo', `is missing, so it is ${USUAL.tempo} beats per minute`)
   }
-  const beatsPerBar = readMeter(document.meter, 'meter', reader) ?? 4
+  const meter = readMeter(document.meter, 'meter', reader) ?? USUAL.meter
+  const { beatsPerBar } = meter
   const key = readKeyAt(document.key, 'key', reader)
   const feel = readFeel(document.feel, 'feel', reader)
   const performing = readPerforming(document.performing, 'performing', reader)
@@ -139,7 +140,7 @@ export async function checkPiece(
       ...{ unread, movables },
       ...{ motifs, playedMotifs },
       known: devices,
-      ...{ tempo, beatsPerBar, key },
+      ...{ tempo, meter, key },
     },
     reader,
   )

@@ -53,7 +53,7 @@ Give them the file and the names by number. Ask which they like, and which they 
 
 ## The seconds in doubt
 
-This tune has an F# over D minor. No number knows whether that is a mistake or the best note of all:
+Two notes that rub are a problem: you mend them, and ask nobody ([checking](checking.md)). This tune has an F# over D minor that rubs with nothing. No number knows whether that is a mistake or the best note of all:
 
 ```json make_music
 {
@@ -76,7 +76,7 @@ This tune has an F# over D minor. No number knows whether that is a mistake or t
         "chords": "Dm7 | Bbmaj7 | F6 | C",
         "play": {
           "keys": { "hold": true },
-          "tune": "A4:1 F#4:1 D4:2 | F4:1 E4:1 D4:2 | C5:2 A4:2 | G4:4"
+          "tune": "A4:1 D4:1 F#4:.5 D4:1.5 | F4:1 E4:1 D4:2 | C5:2 A4:2 | G4:4"
         }
       },
       "B": { "like": "A", "play": { "bow": { "hold": true } } }

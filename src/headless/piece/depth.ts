@@ -139,9 +139,16 @@ export async function inDepth(prepared: PreparedPiece, hears: Hears): Promise<Pr
   if (struck.size === 0) return prepared
   const parts = prepared.parts.map(({ played, work }) => {
     const its = struck.get(played)
-    return { played, work: its ? workIn(prepared, its) : work }
+    return { played, work: its ? workIn(prepared, its.played) : work }
   })
   return { ...prepared, parts }
+}
+
+/** What an instrument is given for what a part plays, and how it answers. */
+export interface StruckPart {
+  readonly played: PlayedPart
+  /** How loud a note of that part is that is struck so hard, 0 to 1, in dB: as it was heard. */
+  readonly loudAt: (note: number, gain: number) => number
 }
 
 /**
@@ -151,7 +158,7 @@ export async function inDepth(prepared: PreparedPiece, hears: Hears): Promise<Pr
 export async function struckInDepth(
   prepared: PreparedPiece,
   hears: Hears,
-): Promise<ReadonlyMap<PlayedPart, PlayedPart>> {
+): Promise<ReadonlyMap<PlayedPart, StruckPart>> {
   const deep = prepared.parts.flatMap(({ played }) => {
     const depth = depthOf(played)
     return depth > 0 ? [{ played, depth }] : []
@@ -163,11 +170,13 @@ export async function struckInDepth(
     hears,
   )
   return new Map(
-    deep.flatMap(({ played, depth }, n) =>
-      rangeOf(instruments[n].usual) < ANSWERS_DB
-        ? []
-        : [[played, struckFor(played, instruments[n], depth, prepared)] as const],
-    ),
+    deep.flatMap(({ played, depth }, n) => {
+      const its = instruments[n]
+      if (rangeOf(its.usual) < ANSWERS_DB) return []
+      const loudAt = (note: number, gain: number): number =>
+        between(answersFor(note, its), 'strike', 'loud', UNITS * gain)
+      return [[played, { played: struckFor(played, its, depth, prepared), loudAt }] as const]
+    }),
   )
 }
 
@@ -349,6 +358,12 @@ function usualOf(notes: readonly Answers[]): Answers {
   }))
 }
 
+/** How one note answers. One that makes no sound by itself is taken to do as the others. */
+function answersFor(note: number, { usual, notes }: Instrument): Answers {
+  const own = notes.get(note) ?? []
+  return own.length > 0 ? own : usual
+}
+
 /** How much louder a full strike is than the softest one of somebody who plays as usual. */
 const rangeOf = (answers: Answers): number =>
   answers.length === 0
@@ -521,9 +536,10 @@ function strikeBy(
   { at }: Line,
   full: number,
   from: (beat: number) => number,
-  { usual, notes }: Instrument,
+  instrument: Instrument,
   depth: number,
 ): (meant: Meant) => number {
+  const { usual } = instrument
   const loudAt = (units: number): number => between(usual, 'strike', 'loud', units)
   const share = Math.max(1, depth) * Math.min(1, rangeOf(usual) / (WITHIN * OVER_A_PHRASE))
   return ({ note, beat, gain }) => {
@@ -539,8 +555,7 @@ function strikeBy(
         : Math.min(fullest - upTo(-over, fullest - loudAt(least)), loudAt(units))
     }
     const wanted = Math.min(countedBy(from(beat)), Math.max(countedBy(full), loudAt(units)))
-    const own = notes.get(note) ?? []
-    const answers = own.length > 0 ? own : usual
+    const answers = answersFor(note, instrument)
     // As far as it goes from what its instrument would do by itself.
     const byItself = between(answers, 'strike', 'loud', units)
     const loud = byItself + Math.min(1, depth) * (wanted - byItself)

@@ -55,7 +55,7 @@ there. After a change to what goes through `ffmpeg`, run them where there is one
 ```
 src/
   index.ts            core entry (@module live-mix)
-  core/               Engine, tracks, buses, Transport, Scheduler, Clip, SampleStore, OutputRouter, Meter, native devices, stats
+  core/               Engine, tracks, buses, Transport, Scheduler, Clip, SampleStore, OutputRouter, Meter, native devices, stats; wasm-routines.ts puts a few busy loops together as WebAssembly where they run
   core/devices/       Device contract, NodeDevice host + stock node devices, registry, presets, Rack/Chain, Macro maths, pdc
   core/automation/    ParamLane, LaneWriter, Automation loop, modulators, ModMatrix
   core/control/       ControlSurface, mapping table, MIDI/OSC decoders and inputs
@@ -84,7 +84,8 @@ src/
   headless/sound/     a sound recipe: read and checked, rendered; kinds/ of layer, the bank/ of recipes that ship
   headless/game/      the sound of a game with no game: a bank made into the files that a game ships, and a script played on one
   headless/catalogue/ what ships, described and found by words; facts.gen.ts is measured (scripts/measure-bank.mjs)
-  headless/report/    what was measured of a render, in words, and its picture
+  headless/sheet/     the notes of a piece and of a recording: read, told as text, written as a MIDI file
+  headless/report/    what was measured of a render and which of its notes rub, in words, and its picture
   headless/faults/    what is done to a piece to make it worse on purpose, to learn what a report misses and what an ear hears
   headless/listening/ what a person is asked and what comes of the answers: reels, passages for sounds side by side, verdicts
   headless/tools/     the tools a language model is given, the same from a terminal and from a server

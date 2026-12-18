@@ -262,7 +262,8 @@ export const CLEAN_PIECES: Readonly<Record<string, JsonObject>> = {
       ground: { sound: 'drone', level: -1 },
       sand: { sound: 'singing-sand', send: { far: -10 } },
       drops: { sound: 'mallets' },
-      sea: { sound: 'outdoors', level: 2 },
+      // As it comes it is chimes in the wind, which play in C major.
+      sea: { sound: 'outdoors', preset: 'Small stream', level: 2 },
     },
     spaces: { far: 'hall-reverb' },
     sections: {

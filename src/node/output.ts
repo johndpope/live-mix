@@ -1,6 +1,6 @@
 // The folder on a disk where what was made is kept. Each name has a folder in
-// it with all its versions: the sound, the picture, and a document that says
-// what it was made from and what was measured of it.
+// it with all its versions: the sound, the notes, the picture, and a document
+// that says what it was made from and what was measured of it.
 //
 // Several programs can keep something in one folder at the same moment, each of
 // them can be killed at any, and a person moves things about in it. So nothing
@@ -32,6 +32,7 @@ import {
   type FoundWork,
   type KeptWork,
   type ListedWork,
+  readWorkName,
   versionName,
   type Work,
   type Works,
@@ -44,6 +45,7 @@ import {
   clear,
   contentOf,
   isOfSystem,
+  look,
   make,
   namesIn,
   notRead,
@@ -59,6 +61,9 @@ const DITHER = 1
 
 /** The highest number of a version. Where a name is read it has six digits at most. */
 const MOST_VERSIONS = 999_999
+
+/** Where the notes of what was not made here lie. No name of what was made has a space in it. */
+const NOTES = 'Notes read'
 
 /** Files that wait for a name, and what calls them by it, in the document as well. */
 interface Waiting {
@@ -87,7 +92,12 @@ export class OutputFolder implements Works {
 
   // --- Keeping ----------------------------------------------------------------------------
 
-  keep(work: Work, audio: readonly PlanarAudio[], picture?: Uint8Array): Promise<KeptWork> {
+  keep(
+    work: Work,
+    audio: readonly PlanarAudio[],
+    picture?: Uint8Array,
+    midi?: Uint8Array,
+  ): Promise<KeptWork> {
     const variations = audio.length
     return this.writing({ ...work, variations }, async (waiting) => {
       const { stage } = waiting
@@ -95,6 +105,7 @@ export class OutputFolder implements Works {
         const wav = encodeWav(sound, { bitDepth: 24, dither: { seed: DITHER } })
         await stage.write(soundEnd(index + 1, variations), new Uint8Array(wav))
       }
+      if (midi) await stage.write('.mid', midi)
       if (picture) await stage.write('.png', picture)
       for (let turn = await this.shelves.turnOf(work); ; turn += 1) {
         const name = nameInTurn(work, turn)
@@ -132,6 +143,35 @@ export class OutputFolder implements Works {
           return { ...draft, name: full }
         }
       })
+    })
+  }
+
+  /** The same notes of one name have one file. Others get a number after it. */
+  keepNotes(of: string, midi: Uint8Array): Promise<string> {
+    const folder = join(this.folder, NOTES)
+    const { name, version, variation } = readWorkName(of)
+    const full =
+      (version === undefined ? name : versionName(name, version)) +
+      (variation === undefined ? '' : `-${variation}`)
+    return writingInto(folder, async () => {
+      const stage = await Stage.in(this.folder)
+      try {
+        await stage.write('.mid', midi)
+        await unlessTaken(mkdir(folder))
+        if (!(await look(folder))?.isDirectory()) {
+          throw new Error(
+            `Notes cannot be kept: "${folder}" is not a folder. Move it away and ask again.`,
+          )
+        }
+        for (let turn = 1; ; turn += 1) {
+          const path = join(folder, `${turn === 1 ? full : `${full} ${turn}`}.mid`)
+          if (await claim(stage.path('.mid'), path)) return path
+          const there = await contentOf(path)
+          if (typeof there !== 'string' && Buffer.compare(there, midi) === 0) return path
+        }
+      } finally {
+        await stage.leave()
+      }
     })
   }
 

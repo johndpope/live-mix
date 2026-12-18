@@ -146,21 +146,21 @@ describe('two versions of a piece', () => {
     const moved = ['the whole +2.0 dB', '"low" -3.0 dB against the rest']
     const another = (there: string): string =>
       `how loud each part is was measured in another way ${there}, and is not compared`
-    expect(compareReports(older(4), report)).toEqual(moved)
-    expect(compareReports(older(3), report)).toEqual(['the whole +2.0 dB', another('before')])
-    expect(compareReports(report, older(3), 'beside')).toEqual([
+    expect(compareReports(older(5), report)).toEqual(moved)
+    expect(compareReports(older(4), report)).toEqual(['the whole +2.0 dB', another('before')])
+    expect(compareReports(report, older(4), 'beside')).toEqual([
       'the whole -2.0 dB',
       another('there'),
     ])
     // Nor is it said how far the rest moved where one of them is new.
-    expect(compareReports(older(3, { parts: parts.slice(0, 1) }), report)).toEqual([
+    expect(compareReports(older(4, { parts: parts.slice(0, 1) }), report)).toEqual([
       'the whole +2.0 dB',
       '"high" and "wind" new',
       another('before'),
     ])
     // Two of the older ones had it in one way, and so had one with nothing over the whole.
-    expect(compareReports(older(3), { ...report, format: 3 })).toEqual(moved)
-    expect(compareReports(older(3, { through: undefined }), report)).toEqual(moved)
+    expect(compareReports(older(4), { ...report, format: 4 })).toEqual(moved)
+    expect(compareReports(older(4, { through: undefined }), report)).toEqual(moved)
   })
 
   it('differ in each figure of the whole that moved, as two files do', async () => {
@@ -593,7 +593,9 @@ describe('two versions of a piece', () => {
     [2, ['struck_at_once', 'one_touch', 'no_figure', 'bare']],
     [2, ['ringing_stroke', 'held_noise', 'off_the_beat']],
     [3, ['as_made']],
-    [4, ['silent_part', 'hidden_part']],
+    [4, ['clash', 'clash_in_part', 'chord_rings_on', 'overtone_clash', 'out_of_tune']],
+    [4, ['tone_outside', 'unwritten_notes', 'gone_in_mono', 'close_tones']],
+    [5, ['silent_part', 'hidden_part']],
   ])(
     'call new beside a report of format %d, and of none before, that it is %j',
     async (from, codes) => {

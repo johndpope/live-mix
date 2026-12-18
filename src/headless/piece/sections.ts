@@ -50,9 +50,12 @@ export interface SectionContext {
   readonly playedMotifs: Set<string>
   readonly known: KnownDevices
   readonly tempo: number
-  readonly beatsPerBar: number
+  readonly meter: Meter
   readonly key?: MusicKey
 }
+
+/** How long a bar is, and what it is counted in. */
+export type Meter = Pick<Section, 'beatsPerBar' | 'countedIn'>
 
 // --- What is said for the piece and for a section alike ----------------------------
 
@@ -62,12 +65,13 @@ export const readTempo = (value: unknown, path: string, reader: FieldReader): nu
   reader.number(value, path, TEMPO)
 
 /** The beats of a bar, from `3/4` or `7/8`: a beat is a quarter note in all of them. */
-export function readMeter(value: unknown, path: string, reader: FieldReader): number | undefined {
+export function readMeter(value: unknown, path: string, reader: FieldReader): Meter | undefined {
   if (value === undefined) return undefined
   const read =
     typeof value === 'string' ? /^\s*(\d{1,2})\s*\/\s*(1|2|4|8|16)\s*$/.exec(value) : null
-  const beats = read ? (Number(read[1]) * 4) / Number(read[2]) : 0
-  if (beats >= 0.5 && beats <= 16) return beats
+  const countedIn = Number(read?.[2])
+  const beatsPerBar = (Number(read?.[1]) * 4) / countedIn
+  if (beatsPerBar >= 0.5 && beatsPerBar <= 16) return { beatsPerBar, countedIn }
   reader.wrong(path, `is ${shown(value)}, where a meter is meant, as in "4/4" or "6/8"`)
   return undefined
 }
@@ -239,7 +243,8 @@ class SectionReader {
       )
       return undefined
     })
-    const beatsPerBar = this.field('meter', readMeter) ?? context.beatsPerBar
+    const meter = this.field('meter', readMeter) ?? context.meter
+    const { beatsPerBar } = meter
     const key = this.field('key', readKeyAt) ?? context.key
     const bars = this.bars()
     const pickup =
@@ -252,7 +257,7 @@ class SectionReader {
       ) ?? 0
     if (bars === undefined) return undefined
 
-    const shape = { beatsPerBar, bars, pickup }
+    const shape = { ...meter, bars, pickup }
     const said = tempo ?? context.tempo
     const ends = typeof said === 'number' ? ([said, said] as const) : said
     const chords = this.field('chords', (value, path, found) => chordsOf(value, shape, path, found))

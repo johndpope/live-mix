@@ -520,8 +520,7 @@ export const labelSound: HeadlessTool = {
       },
       tempo: {
         type: ['number', 'null'],
-        description:
-          'In BPM, 20 to 400. How many beats it has follows from that and its length. null when it has none.',
+        description: 'In BPM, 20 to 400. null when it has none.',
       },
       beats: {
         type: 'integer',

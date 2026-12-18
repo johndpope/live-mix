@@ -1,8 +1,9 @@
 /**
  * `@kieranklaassen/live-mix/headless` — the engine with no browser: a piece of
  * music written as a document, a recipe of a sound effect, a score or a patch
- * to samples, the same ones every time, with a report on what came out. And the
- * tools with which a model makes and measures all of it.
+ * to samples, the same ones every time, with a report on what came out and its
+ * notes as text and as a MIDI file. And the tools with which a model makes and
+ * measures all of it.
  *
  * Nothing here needs Node either. In Node, import
  * `@kieranklaassen/live-mix/node` as well: it reads the library's own files
@@ -38,7 +39,7 @@ export {
 } from './catalogue'
 export { type Encode, type GameFolder, type Games, type PackedFormat } from './game/games'
 export { issueLine, type Issue, type IssueKind } from './issues'
-export { inline, type JobRun, type Jobs, type PatchJob, type Workers } from './jobs'
+export { inline, type JobAsked, type JobRun, type Jobs, type PatchJob, type Workers } from './jobs'
 export {
   bankFinder,
   changePiece,
@@ -101,6 +102,29 @@ export {
   type WholeReport,
   type WordsOptions,
 } from './report'
+export {
+  type KeyStruck,
+  type KeyTone,
+  midiOf,
+  type RecordingAsked,
+  type RecordingRead,
+  type Sheet,
+  type SheetChord,
+  type SheetFoot,
+  type SheetNote,
+  sheetOf,
+  sheetOfRecording,
+  type SheetOptions,
+  type SheetPart,
+  type SheetPedal,
+  type SheetPlace,
+  type SheetReading,
+  type SheetSection,
+  type SheetSource,
+  type SheetStroke,
+  sheetText,
+  type SheetTextOptions,
+} from './sheet'
 export {
   readRecipe,
   type ReadRecipe,

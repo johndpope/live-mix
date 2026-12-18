@@ -9,6 +9,8 @@ import { listed } from '../names'
 import { dbOf, gainOf } from '../piece/series'
 import { counted, quoted } from '../say'
 import { gamesApart } from './game-words'
+import { TONE_CODES } from './harmony-groups'
+import { hasTones, isWorseNow, tonesApart } from './harmony-words'
 import { BESIDE, besideEvenMix, figureRemarks, type ProfileReport } from './profile'
 import { listedShort, rounded, signed } from './say'
 import {
@@ -44,13 +46,13 @@ const TOGETHER = 0.25
 export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number>>> = {
   // It took nothing at all for silence, and not what is next to nothing.
   silent: 1,
-  // It did not know what the effects of a group and of the mix leave of a part. Until 3 it took
+  // It did not know what the effects of a group and of the mix leave of a part. Until 4 it took
   // what still rang in those of the mix for whatever part had a trace there.
-  silent_part: 4,
+  silent_part: 5,
   // It went by whole sections, then by one bar or two and by what comes in or dies away. Until 2
   // a part was not told of in bars in which one that it goes along with elsewhere did nothing,
-  // and until 3 it had what still rang of others in the effects of the mix.
-  hidden_part: 4,
+  // and until 4 it had what still rang of others in the effects of the mix.
+  hidden_part: 5,
   // It went by whole sections, and not by the bars in which the bass is heard.
   crowded_low_end: 2,
   too_peaky: 1,
@@ -73,17 +75,37 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   low_thirds: 2,
   // Music and layers that a rehearsal was over too soon for stood in its times alone.
   as_made: 3,
+  // Nobody held the tones of a piece against each other.
+  clash: 4,
+  clash_in_part: 4,
+  chord_rings_on: 4,
+  overtone_clash: 4,
+  out_of_tune: 4,
+  tone_outside: 4,
+  unwritten_notes: 4,
+  gone_in_mono: 4,
+  close_tones: 4,
 }
+/** What is only said of a piece whose tones were held against each other. */
+const OF_TONES: readonly (ProblemCode | RemarkCode)[] = [...TONE_CODES, 'close_tones']
 
 /** The format that a report is in. The first ones were called 1 as well, and had nothing of what came near. */
 const formatOf = ({ format, close }: Report): number => (close ? format : 0)
+
+/**
+ * Whether a report would have said what another one does: it was made late enough
+ * for that, or no earlier than the other, and of what can have it.
+ */
+const couldSay = (report: Report, code: ProblemCode | RemarkCode, other: Report): boolean =>
+  formatOf(report) >= Math.min(SAID_FROM[code] ?? 0, formatOf(other)) &&
+  (hasTones(report) || !OF_TONES.includes(code))
 
 /**
  * From this format on each part is measured by itself behind the effects over the
  * whole. Until then it was read off the finished file there, with what still rang
  * of the others and without what the last limiter holds down.
  */
-const PARTS_BY_THEMSELVES = 4
+const PARTS_BY_THEMSELVES = 5
 
 /** Whether how loud its parts are was read off the finished file. */
 const isOffTheFile = (report: Report): boolean =>
@@ -157,6 +179,7 @@ export function compareReports(
     ...(before.game && after.game ? gamesApart(before.game, after.game) : []),
     ...figuresApart(before, after, louder, words),
     ...inOneAlone(knownToBoth(problems, before, after), words.problems),
+    ...tonesApart(before, after, words.there),
     ...remarksApart(before, after, words),
   ]
 }
@@ -447,14 +470,16 @@ function remarksApart(before: Report, after: Report, words: Words): string[] {
   const remarks = both.map((report) => report.remarks.filter(({ code }) => !unlike.includes(code)))
   // A report from before has no parts on a remark, so of such a one the code alone is compared.
   const bare = remarks.flat().flatMap(({ code, parts }) => (parts ? [] : [code]))
+  const isWorse = isWorseNow(before, after)
   const names = remarks.map(
-    (some) =>
+    (some, n) =>
       new Map(
-        some.flatMap(({ code, parts = [] }) =>
-          (bare.includes(code) ? [code] : parts.map((part) => `${code} ${quoted(part)}`)).map(
+        some.flatMap(({ code, parts = [] }) => {
+          const its = parts.filter((part) => n > 0 || !isWorse(code, part))
+          return (bare.includes(code) ? [code] : its.map((part) => `${code} ${quoted(part)}`)).map(
             (name) => [name, code] as const,
-          ),
-        ),
+          )
+        }),
       ),
   )
   return [
@@ -470,21 +495,21 @@ const isBesideOne = (was?: ProfileReport, is?: ProfileReport): boolean =>
   was.of === is.of &&
   (was.oneOf ?? is.oneOf) === undefined
 
-/** The names of what each of two says, but for what the later one says alone and the other was made too early to say. */
+/**
+ * The names of what each of two says, but for what one says alone and the other
+ * could not: it was made too early to, or nothing is known of its tones.
+ */
 function knownToBoth(
   said: readonly ReadonlyMap<string, ProblemCode | RemarkCode>[],
   before: Report,
   after: Report,
 ): string[][] {
-  const formats = [before, after].map(formatOf)
-  return said.map((its, n) => {
-    const [own, other] = [formats[n], formats[1 - n]]
-    return [...its].flatMap(([name, code]) => {
-      // One that was made no earlier could say all that this one could.
-      const isKnown = other >= own || other >= (SAID_FROM[code] ?? 0)
-      return isKnown || said[1 - n].has(name) ? [name] : []
-    })
-  })
+  const both = [before, after]
+  return said.map((its, n) =>
+    [...its].flatMap(([name, code]) =>
+      said[1 - n].has(name) || couldSay(both[1 - n], code, both[n]) ? [name] : [],
+    ),
+  )
 }
 
 /** Those that only the first of two has and those that only the second has, each under what is said of it. */

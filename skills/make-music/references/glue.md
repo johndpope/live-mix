@@ -4,12 +4,12 @@ How a played take, a loop and a drum machine become one record.
 
 ## 1. Is it a part for this beat?
 
-What was played to no beat is no part for a machine, however well it is cut. Ask first:
+What was played to no beat is no part for a machine, however well it is cut:
 
 - **Does it keep a beat?** `hits` in `describe_sounds` are its strokes, and `(seconds - first) * tempo / 30` counts eighths. Take thirty and try tempos from 60 to 140 in steps of 0.1: in whole ones a steady hand looks lost. At its best a steady take had every stroke within 30 ms of an eighth, one that wandered half. In sixteenths, by `/ 15`, the steady one had all, the other three quarters: still a no.
-- **Do its chords change where bars begin? Could one sing its line?** `read_notes` shows it, where your version has it. Or ask the player.
+- **Do its chords change where bars begin? Could one sing its line?** `read_notes` shows both: read it before you write a note to it. Before a render `"check": true` tells what rubs ([lining-up](lining-up.md)).
 
-If not, take another, or it stands alone, or drums come and go around it, or its best four bars are played anew as written notes. Three steady takes needed 18 cuts for 89 strokes, three that wandered 78, thirty into chords that rang: a record that skips.
+If not, take another, or it stands alone, or drums come and go around it, or an instrument plays its best four bars. Three steady takes needed 18 cuts for 89 strokes, three that wandered 78: a record that skips.
 
 This take is steady:
 
@@ -84,7 +84,7 @@ What a stroke is over or under a whole eighth, times `30000 / tempo`, is its lea
 
 ## 3. Somebody under the machine
 
-A machine's strokes are alike, so from bar one a hand plays under it: a hand drum, a shaker, the top of a break. If none is recorded, write it: a strength for each stroke, two or three holes a bar, never the same ones, but always one before each stroke of a figure in the keys ([layers](layers.md)). Some styles want none. Chords and bass go round with the machine: [grooves](grooves.md). Accents go by their place in the bar: `x` is only 2.5 dB under `X`, `o` 7. A clap cut to `0s-0.05s` is over after a tenth of a second.
+A machine's strokes are alike, so from bar one a hand plays under it: a hand drum, a shaker, the top of a break. If none is recorded, write it: a strength for each stroke, two or three holes a bar, never the same ones, but always one before each stroke of a figure in the keys ([layers](layers.md)). Some styles want none. Chords and bass go round with the machine: [grooves](grooves.md). Accents go by their place in the bar: `x` is only 2.5 dB under `X`, `o` 7. A clap cut to `0s-0.05s` lasts a tenth of a second.
 
 ## 4. One room, one width, one bus
 

@@ -57,6 +57,8 @@ import { type Pool } from '../pool'
 
 vi.mock('../library/places', { spy: true })
 vi.mock('node:fs/promises', { spy: true })
+// A piece that is checked has its keys struck and heard, which a computer that is busy takes its time for.
+vi.setConfig({ testTimeout: 30_000 })
 
 // --- A network of the test's own ------------------------------------------------------------------
 
@@ -133,9 +135,11 @@ const opened: NodeHost[] = []
 
 beforeAll(async () => {
   dist = await mkdtemp(join(tmpdir(), 'live-mix-host-dist-'))
+  // A piece that is checked has its keys struck, by the devices that lie where a script looks for them.
+  await symlink(src('dsp/wasm'), join(dist, 'wasm'))
   await build({
     entryPoints: [src('node/pool-worker.ts')],
-    outfile: join(dist, 'pool-worker.mjs'),
+    outfile: join(dist, 'node/pool-worker.mjs'),
     ...{ bundle: true, format: 'esm', platform: 'node', target: 'es2022' },
   })
 })
@@ -162,7 +166,7 @@ afterAll(async () => {
 async function hostIn(over: Partial<NodeHostOptions> = {}): Promise<Required<NodeHost>> {
   const host = await nodeHost({
     ...{ out: join(base, 'made'), home: join(base, 'home'), cwd: base, ffmpeg: null },
-    pool: { threads: 2, script: pathToFileURL(join(dist, 'pool-worker.mjs')) },
+    pool: { threads: 2, script: pathToFileURL(join(dist, 'node/pool-worker.mjs')) },
     ...over,
   })
   opened.push(host)

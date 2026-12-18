@@ -240,7 +240,7 @@ describe('a section that comes again', () => {
         ...{ feel: STRICT, parts: { bell: 'bell' }, form },
         sections: {
           a: { bars: 1, play: { bell: 'C5:4' } },
-          ...{ b: chords('G7b9'), c: chords('Abmaj7'), d: chords('G7') },
+          ...{ b: chords('G7b9'), c: chords('Am7'), d: chords('G7') },
         },
       }
       const { phrases } = await planOf(document)
@@ -249,7 +249,7 @@ describe('a section that comes again', () => {
       const inPiece = bell.notes.filter(({ beat }) => beat >= last).map(({ note }) => note)
       // It goes on from that of "b", where it would lie otherwise by itself and after "d".
       expect(notesOf(phrases[phrases.length - 1]).map(([, note]) => note)).toEqual(inPiece)
-      expect(inPiece).toEqual([55, 60, 63, 68])
+      expect(inPiece).toEqual([55, 60, 64, 69])
     },
   )
 

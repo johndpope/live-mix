@@ -35,7 +35,7 @@ import {
   reportEverywhere,
 } from '../report'
 import { REPORT_FORMAT } from '../report/types'
-import { finderOf, pieceOf, recording, STRICT, take, tone } from './piece-support'
+import { finderOf, hiss, pieceOf, recording, STRICT, take, tone } from './piece-support'
 import { readAssetsFromSource } from './support'
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 })
@@ -85,10 +85,22 @@ describe('a question', () => {
     ['loudness_missed', [], 'Do the loudest moments stick out too far here?'],
     ['clipped', [], 'Does it crackle or sound torn here?'],
     ['cut_ending', [], 'It ends here. Does it stop too suddenly?'],
+    ['clash', ['lead', 'keys'], 'Do the notes of the lead and the keys clash here?'],
+    ['clash_in_part', ['keys'], 'Do two notes of the keys clash with each other here?'],
+    ['chord_rings_on', ['keys', 'bass'], 'Do the notes of the keys ring on for too long here?'],
+    [
+      'overtone_clash',
+      ['bass', 'lead'],
+      'Does something in the sound of the bass clash with the lead here?',
+    ],
+    ['out_of_tune', ['lead', 'keys'], 'Do you find the lead out of tune with the rest here?'],
+    ['tone_outside', ['lead'], 'Does a note of the lead sound wrong here?'],
+    ['unwritten_notes', ['bells'], 'Do the notes of the bells sound like the wrong ones here?'],
     ['wrong_notes', ['lead'], 'Does a note of the lead sound wrong here?'],
     ['rubbing_notes', ['lead'], 'Does a note of the lead clash with the others here?'],
     ['low_thirds', ['keys'], 'Do the low notes of the keys sound muddy here?'],
     ['muddy_pedal', ['keys'], 'Do the low notes of the keys ring on for too long here?'],
+    ['close_tones', ['keys'], 'Do the notes of the keys clash here?'],
     ['limited', [], 'Do the hits sound pressed flat here?'],
     ['too_peaky', [], 'Do the hits sound pressed flat here?'],
     ['lopsided', [], 'Is there too much bass here?'],
@@ -143,6 +155,10 @@ describe('a question', () => {
     const asked = (at: Moment) => questionOf(claim('one_bar', [43.2], 'kick', 'hats'), at, report)
     expect(asked(AT)).toContain('in the kick or the hats?')
     expect(asked({ ...AT, parts: ['kick'] })).toContain('in the kick?')
+    const clash = claim('clash', [43.2], 'lead', 'keys', 'pad')
+    expect(questionOf(clash, { ...AT, parts: ['lead', 'pad'] }, report)).toBe(
+      'Do the notes of the lead and the pad clash here?',
+    )
   })
 
   it('is there for every code but those that are true of all of a sound, or of all that a part plays', () => {
@@ -150,8 +166,8 @@ describe('a question', () => {
     const said = codes.map((code) => claim(code, [43.2], 'keys', 'bass') as Claim)
     const without = said.filter((each) => questionOf(each, AT, report) === undefined)
     expect(without.map(({ code }) => code)).toEqual([
-      // What is said of a rehearsal is said of all of it.
-      ...['silent', 'missing', 'never_heard', 'covered_line', 'cut_music'],
+      // A speaker of its own is no place in it, and what is said of a rehearsal is said of all of it.
+      ...['silent', 'gone_in_mono', 'missing', 'never_heard', 'covered_line', 'cut_music'],
       ...['struck_at_once', 'one_touch', 'no_figure', 'bare'],
       ...['dark', 'dry', 'clean', 'narrow', 'one_loudness', 'all_play', 'as_made'],
     ])
@@ -162,6 +178,7 @@ describe('a question', () => {
 
   it.each([
     ['silent', 'Is there nothing to hear in it, from beginning to end?'],
+    ['gone_in_mono', 'Do you miss the keys when you play it on one speaker?'],
     ['struck_at_once', 'Do the chords of the keys sound to you as if a machine strikes them?'],
     ['one_touch', 'Do the notes of the keys sound too even to you, all about as loud?'],
     [
@@ -1056,16 +1073,38 @@ describe('two sounds', () => {
 
 // --- A blind one ----------------------------------------------------------------------
 
-/** A tone that goes on for as long as it is held. At its own note it is as high as `hz`. */
-const hum = (id: string, hz: number) =>
+/** A sound that goes on for as long as it is held. */
+const lasting = (id: string, at: (sec: number) => number) =>
   recording(
     id,
-    { seconds: 8, note: 60, takes: () => Promise.resolve([take(8, tone(hz, 0.2))]) },
+    { seconds: 8, note: 60, takes: () => Promise.resolve([take(8, at)]) },
     { role: 'pad' },
   )
-// A D of the second one lies at 208 Hz, beside the C of the first.
-const finder = finderOf(...[hum('soft', 200), hum('cover', 185), hum('high', 2000)], {
-  ...hum('deep', 60),
+
+/** A tone. At its own note it is as high as `hz`. */
+const hum = (id: string, hz: number) => lasting(id, tone(hz, 0.2))
+
+/** What a noise has between 40 and 400 Hz. No tone is in it, so it covers one and rubs with none. */
+const wash = (id: string) => {
+  const [noise, low, lowest] = [hiss(2), [0, 0, 0], [0, 0, 0]]
+  return lasting(id, () => {
+    let value = noise()
+    low.forEach((was, i) => {
+      value = was + 0.051 * (value - was)
+      low[i] = value
+    })
+    // Under that it would crowd the bass, and that is another thing to say of it.
+    lowest.forEach((was, i) => {
+      lowest[i] = was + 0.005 * (value - was)
+      value -= lowest[i]
+    })
+    return value
+  })
+}
+
+// Each of the tones is the note that is written for it, or that note in another octave.
+const finder = finderOf(...[hum('soft', 261.63), wash('cover'), hum('high', 2093)], {
+  ...hum('deep', 65.41),
   role: 'bass',
 })
 
@@ -1073,7 +1112,7 @@ const finder = finderOf(...[hum('soft', 200), hum('cover', 185), hum('high', 200
 const bars = (at: (bar: number) => string): string =>
   Array.from({ length: 8 }, (_, n) => at(n + 1)).join(' | ')
 
-/** Eight bars of a hum with another one over it in two of them, from this one on. */
+/** Eight bars of a hum with a wash over it in two of them, from this one on. */
 const covered = (from: number, more: JsonObject = {}, over = 2): JsonObject => {
   const isOver = (bar: number): boolean => bar >= from && bar < from + over
   return {
@@ -1095,7 +1134,7 @@ const covered = (from: number, more: JsonObject = {}, over = 2): JsonObject => {
 const DOUBTFUL: JsonObject = {
   ...{ title: 'In doubt', tempo: 120, key: 'C major', feel: STRICT },
   parts: {
-    pad: { sound: 'soft', level: -4 },
+    pad: { sound: 'soft', level: -7 },
     cover: { sound: 'cover', level: 12 },
     lead: { sound: 'felt-piano' },
     bass: { sound: 'deep' },
@@ -1108,7 +1147,7 @@ const DOUBTFUL: JsonObject = {
       lead: 'C4 D4 E4 F4 | G4 A4 B4 C5 | D5 E5 F5 G5 | A5 B5 C6 D6 | r:4 | r:4 | r:4 | r:4',
     }),
     C: covered(3, { bass: bars((bar) => (bar % 3 ? 'C4:4' : 'F3:4')) }),
-    D: covered(5, { lead: 'G4:2 E4:2 | F4:2 D4:2 | E4:4 | D4:4 | r:4 | r:4 | r:4 | r:4' }),
+    D: covered(5, { lead: 'G4:2 E4:2 | F4:2 D4:2 | C5:4 | D4:4 | r:4 | r:4 | r:4 | r:4' }),
     E: covered(1, { ghost: bars((bar) => (bar > 4 ? 'C4:4' : 'r:4')) }),
     F: { bars: 8, play: { murmur: bars((bar) => (bar % 2 ? 'C4:4' : 'E4:4')) } },
   },
@@ -1816,6 +1855,12 @@ describe('a blind reel', () => {
       plantOnly({ [part]: { level } })
       expect(await tryBlind(piece, 'one')).toEqual(none)
     }
+  })
+
+  it('is none where the part that is spoilt rests wherever nothing is said', async () => {
+    // Once it is softer, all that it covered is louder at the end of the mix, also where it is not there.
+    plantOnly({ cover: { level: -12 } })
+    expect(await tryBlind(piece, 'one')).toEqual({ wrong: UNSPOILT })
   })
 
   it('is none where it is only heard where something is said, or by itself', async () => {

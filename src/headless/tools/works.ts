@@ -58,6 +58,8 @@ export interface KeptWork extends Work {
 export interface WorkFiles {
   /** A sound file for each of its variations: one, unless more were asked for. */
   readonly audio: readonly string[]
+  /** What it plays, as a MIDI file. Only a piece has one. */
+  readonly midi?: string
   readonly picture?: string
   readonly document: string
 }
@@ -107,9 +109,20 @@ export interface Works {
   /**
    * Keeps a work as the next version of its title. `audio` holds its
    * variations. A title that something of another kind already has, or
-   * something that is not ours, gets a number after it: `rain-2@1`.
+   * something that is not ours, gets a number after it: `rain-2@1`. `midi` is
+   * what a piece plays, as a file.
    */
-  keep(work: Work, audio: readonly PlanarAudio[], picture?: Uint8Array): Promise<KeptWork>
+  keep(
+    work: Work,
+    audio: readonly PlanarAudio[],
+    picture?: Uint8Array,
+    midi?: Uint8Array,
+  ): Promise<KeptWork>
+  /**
+   * Keeps what was read of a sound as a MIDI file under the name of that sound,
+   * and answers where it is. Absent where nothing is written to a disk.
+   */
+  keepNotes?(of: string, midi: Uint8Array): Promise<string>
   /**
    * Keeps a document that was not made, in the place of the last one of its
    * title. One of a title that only comes to the same name stays, and this one

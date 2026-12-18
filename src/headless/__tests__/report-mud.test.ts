@@ -382,8 +382,8 @@ describe('when it is heard', () => {
   })
 
   it('is at the start of a loop for what rings on over its end', async () => {
-    const chords = '| C | % | % | G |'
-    const play = { keys: 'C2:1 G3:3 | C2:1 G3:3 | C2:1 G3:3 | B2:1 D4:3' }
+    const chords = '| C | % | % | F |'
+    const play = { keys: 'C2:1 G3:3 | C2:1 G3:3 | C2:1 G3:3 | F2:1 C4:3' }
     expect(await timesOf([2, 12], { chords, play }, { loop: true })).toEqual([
       [{ seconds: 0, lasts: 1, section: 'A', bar: 1, beat: 1 }],
     ])

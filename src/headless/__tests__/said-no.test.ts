@@ -1027,7 +1027,13 @@ describe('what a no is not to', () => {
         { code, said: 'it is silent', at: lasts.map((each) => ({ seconds: 9, lasts: each })) },
       ],
     })
-  it.each<[code: string, was: Report, less: Report, no: Report, further: Report]>([
+  type Further = [code: string, was: Report, less: Report, no: Report, further: Report]
+  /** What is told with how many places it is heard in: in three, then in one, in five and in six. */
+  const inPlaces = (code: Problem['code'], ...parts: readonly string[]): Further => {
+    const places = (measured: number): Report => problem(code, { parts, measured, wanted: 0 })
+    return [`${code}, by its places`, places(3), places(1), places(5), places(6)]
+  }
+  it.each<Further>([
     [
       'silent_part',
       problem('silent_part', { ...pad, measured: -45, wanted: -35 }),
@@ -1083,6 +1089,31 @@ describe('what a no is not to', () => {
       problem('cut_ending', { measured: 24 }),
       problem('cut_ending', { measured: 17 }),
       problem('cut_ending', { measured: 16.9 }),
+    ],
+    inPlaces('clash', 'keys', 'lead'),
+    inPlaces('clash_in_part', 'keys'),
+    inPlaces('overtone_clash', 'bass', 'pad'),
+    inPlaces('tone_outside', 'lead'),
+    [
+      'out_of_tune, to either side',
+      problem('out_of_tune', { ...pad, measured: -20, wanted: 0 }),
+      problem('out_of_tune', { ...pad, measured: 15, wanted: 0 }),
+      problem('out_of_tune', { ...pad, measured: 39, wanted: 0 }),
+      problem('out_of_tune', { ...pad, measured: -40, wanted: 0 }),
+    ],
+    [
+      'chord_rings_on',
+      problem('chord_rings_on', { ...pad, measured: 5, wanted: 0 }),
+      problem('chord_rings_on', { ...pad, measured: 1, wanted: 0 }),
+      problem('chord_rings_on', { ...pad, measured: 8, wanted: 0 }),
+      problem('chord_rings_on', { ...pad, measured: 8.1, wanted: 0 }),
+    ],
+    [
+      'gone_in_mono',
+      problem('gone_in_mono', { ...pad, measured: 10, wanted: 6 }),
+      problem('gone_in_mono', { ...pad, measured: 6, wanted: 6 }),
+      problem('gone_in_mono', { ...pad, measured: 13, wanted: 6 }),
+      problem('gone_in_mono', { ...pad, measured: 13.1, wanted: 6 }),
     ],
     [
       'limited',
@@ -1365,23 +1396,26 @@ describe('what a no is not to', () => {
     expect(await left(its(0.02))).toEqual(['no@1', 'ask'])
   })
 
-  it('is a third part beside one of two that they were asked about', async () => {
-    const { hears, tell, left } = person()
-    const beside = (...others: readonly string[]): Report =>
-      said({
-        problems: others.map((other) => ({
-          ...{ code: 'crowded_low_end', said: 'as strong', parts: ['pad', other] },
-          at: [inBar(3)],
-        })),
-      })
-    await hears(beside('lead'), { no: [1] })
-    await hears(beside('bass'))
-    await tell({ of: 'harbour-at-six@2', fine: ['crowded_low_end: the pad'] })
-    expect(await left(beside('lead', 'bass', 'keys'))).toEqual(['no@1', 'no@2', 'ask'])
-    // What they complain of is there, whatever else is.
-    await tell({ of: 'harbour-at-six@2', wrong: ['crowded_low_end: the pad'] })
-    expect(await left(beside('lead', 'bass', 'keys'))).toEqual(['ask', 'ask', 'ask'])
-  })
+  it.each(['crowded_low_end', 'clash'] as const)(
+    'is a third part beside one of two that they were asked about: %s',
+    async (code) => {
+      const { hears, tell, left } = person()
+      const beside = (...others: readonly string[]): Report =>
+        said({
+          problems: others.map((other) => ({
+            ...{ code, said: 'one beside the other', parts: ['pad', other] },
+            at: [inBar(3)],
+          })),
+        })
+      await hears(beside('lead'), { no: [1] })
+      await hears(beside('bass'))
+      await tell({ of: 'harbour-at-six@2', fine: [`${code}: the pad`] })
+      expect(await left(beside('lead', 'bass', 'keys'))).toEqual(['no@1', 'no@2', 'ask'])
+      // What they complain of is there, whatever else is.
+      await tell({ of: 'harbour-at-six@2', wrong: [`${code}: the pad`] })
+      expect(await left(beside('lead', 'bass', 'keys'))).toEqual(['ask', 'ask', 'ask'])
+    },
+  )
 
   it('is the same part in the way of another one as well, which is a question of its own', async () => {
     const problems = ['lead', 'bass'].map((other) => ({

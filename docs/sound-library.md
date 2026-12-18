@@ -86,6 +86,7 @@ live-mix make-music window.json
 ```text
 by-the-window@1 is made.
 file: /home/you/songs/live-mix/by-the-window/by-the-window@1.wav
+midi: /home/you/songs/live-mix/by-the-window/by-the-window@1.mid
 picture: /home/you/songs/live-mix/by-the-window/by-the-window@1.png
 
 filled in or mended:

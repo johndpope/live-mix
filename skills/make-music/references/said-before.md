@@ -1,0 +1,20 @@
+# What they said before
+
+What `make_music` tells you of what the person said of earlier pieces, each time that you send it one.
+
+It stands in a place of its own, ahead of what was filled in or mended, whether you sent `"check": true` or made the piece. How it came about is in [learned](learned.md).
+
+- **What this piece does again that they called wrong.** What the piece does and what it was held to, with their words. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. A complaint that names a part is held against that part alone: `timing: the pad is cut too short`. `too short` with no more can be said of the whole piece, so it is measured only behind `timing`. Mend it before they hear it.
+- **What they called wrong in this piece before.** That is every earlier version of its title in this folder, also where the title has a number at its end: `Slow tide 3` is a later `Slow tide`. Go through all of them before you change anything else. Under another title it is a new piece, and what was said of it is told as said of others. Their words go along such a number, since a line too many costs little. A no of theirs does not, since the report would then be silent on a piece they never heard. So give two pieces that are no versions of one another names and not numbers.
+- **What they called wrong in a piece of this title that was made in another folder.** It can be the same piece, begun again or moved to another place, and it can be another piece. Ask which, where they did not say it. If it is the same one, all of it counts as if it were said of this one.
+- **What they called wrong in others.** First what is of the kinds of parts this piece has, last what is of parts it has none of.
+- **What they did not like in a trial,** where a part plays that very sound as what it was heard as: `They did not like "Felt Piano", as pad, in trial-of-pads@1: "a funeral"`. That is no rejection. Take another one, or let them hear it in the piece and ask.
+- **What they liked,** under the same three as what they called wrong. A change that mends a complaint and loses what they liked is no better.
+
+A matter marked `not said again of` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
+
+One that an older version has right by their word, `in back-porch@1 they called it fine`, was lost since: see what that one did there.
+
+One with `renders since` is on a version that newer ones were made after here, which nobody may have heard. They may not have it any more: look at what is different there before you change anything for it.
+
+Nothing here measures what has no figure beside it, such as a sound they did not believe. It is theirs to say and yours to act on. Only their own word takes any of it off, in `fine`. Never send that for them: you are not the person who heard the piece.

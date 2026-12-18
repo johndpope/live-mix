@@ -1,5 +1,5 @@
 // A written piece made into a WAV file by a program: checked, rendered on every
-// core, measured, and written with its picture beside it.
+// core, measured, and written with its picture and its notes beside it.
 //
 //   node first-piece.ts first-light.json
 
@@ -9,9 +9,11 @@ import { encodeWav } from '@kieranklaassen/live-mix'
 import {
   checkPiece,
   issueLine,
+  midiOf,
   renderPiece,
   reportPiece,
   reportText,
+  sheetOf,
 } from '@kieranklaassen/live-mix/headless'
 import { Pool } from '@kieranklaassen/live-mix/node'
 
@@ -36,6 +38,8 @@ try {
   const wav = encodeWav(rendered.audio, { bitDepth: 24, dither: { seed: 1 } })
   await writeFile('first-light.wav', new Uint8Array(wav))
   await writeFile('first-light.png', await picture())
+  // Its notes as a MIDI file, for a program that music is written with.
+  await writeFile('first-light.mid', midiOf(await sheetOf(piece, { workers: pool })))
   console.log(reportText(report))
 } finally {
   await pool.close()

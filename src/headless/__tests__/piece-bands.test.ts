@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 
+import { Fft } from '../../core/devices/native/cleanup/fft'
 import { type PlanarAudio } from '../../core/render/encode'
 import { BAND_EDGES, BANDS, bandsOf } from '../piece/bands'
 import { click, hiss, take, tone } from './piece-support'
@@ -20,7 +21,46 @@ const row = (bands: Float32Array, at: number): number[] => [
 const sum = (values: readonly number[]): number => values.reduce((all, value) => all + value, 0)
 const bandOf = (hz: number): number => BAND_EDGES.findIndex((edge) => edge > hz) - 1
 
+/** The bands of a sound, each of its windows by itself and frequency by frequency. */
+function plainly({ channels, sampleRate }: PlanarAudio, share: (hz: number) => number): number[] {
+  const [hop, size] = [sampleRate / 10, 2 ** Math.ceil(Math.log2(0.08 * sampleRate))]
+  const window = Array.from({ length: size }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / size) ** 2)
+  const weight = window.reduce((sum, w) => sum + w * w, 0)
+  const fft = new Fft(size)
+  return Array.from({ length: Math.ceil(channels[0].length / hop) }, (_, at) => {
+    const own = new Float32Array(BANDS)
+    for (const n of [0, 1, 2]) {
+      const start = Math.round((at + (n + 0.5) / 3) * hop) - size / 2
+      const [re, im] = channels.map((channel) =>
+        Float64Array.from(window, (w, i) => (channel[start + i] ?? 0) * w),
+      )
+      fft.forward(re, im)
+      own.forEach((_, band) => {
+        let all = 0
+        for (let bin = 1; bin < size / 2; bin += 1) {
+          const hz = (bin * sampleRate) / size
+          if (hz < BAND_EDGES[band] || hz >= BAND_EDGES[band + 1]) continue
+          const [a, b] = [bin, size - bin]
+          all += share(hz) * (re[a] * re[a] + im[a] * im[a] + re[b] * re[b] + im[b] * im[b])
+        }
+        own[band] += all / (size * weight * 3)
+      })
+    }
+    return [...own]
+  }).flat()
+}
+
 describe('the bands of a sound', () => {
+  it('are what each of its windows has in them, with a rest among them', () => {
+    const [loud, soft] = [hiss(0.5), tone(700, 0.2)]
+    const left = take(0.97, (sec) => (sec > 0.2 && sec < 0.5 ? 0 : soft(sec) + loud()))
+    const right = take(0.97, (sec) => (sec > 0.25 && sec < 0.6 ? 0 : loud()))
+    const audio = { sampleRate: RATE, channels: [left.channels[0], right.channels[0]] }
+    for (const share of [() => 1, (hz: number) => 1 / (1 + (hz / 900) ** 2)]) {
+      expect([...bandsOf(audio, share)]).toEqual(plainly(audio, share))
+    }
+  })
+
   it.each([55, 130, 440, 3000, 12_000])('have a tone of %i Hz in its own', (hz) => {
     const bands = bandsOf(sides(take(1, tone(hz, 0.5))))
     expect(bands).toHaveLength(10 * BANDS)

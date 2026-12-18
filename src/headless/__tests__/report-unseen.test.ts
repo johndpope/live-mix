@@ -48,8 +48,10 @@ const RAIN = recorded('rain', 'texture', 4, hiss(0.1), { loop: 'bed' })
 const HORN = recorded('horn', 'lead', 4, tone(440, 0.2), { note: 69 })
 const PLUCK = recorded('pluck', 'pluck', 1, tone(523, 0.2), { note: 72 })
 const CLAP = recorded('clap', 'snare', 0.3, hiss(0.4))
+const BREATH = recorded('breath', 'voice', 2, hiss(0.1))
+const SAND = recorded('sand', 'texture', 4, hiss(0.1))
 
-const reporter = new Reporter(PHRASE, RIFF, BREAK, RAIN, HORN, PLUCK, CLAP)
+const reporter = new Reporter(PHRASE, RIFF, BREAK, RAIN, HORN, PLUCK, CLAP, BREATH, SAND)
 
 /** Two bars at 120 in C minor, of parts that play a sound each. */
 const piece = (play: Readonly<Record<string, readonly [sound: string, line: unknown]>>) =>
@@ -74,30 +76,31 @@ const partsOf = (code: UnseenCode, unseen: readonly Unseen[]): readonly string[]
   unseen.find((each) => each.code === code)?.parts
 
 describe('what was not looked at in a piece', () => {
-  it('is the notes of each part that is a recording, where nobody wrote what is played in it', async () => {
+  it('is the notes of each part that is a recording, where none is heard and nobody wrote them', async () => {
     const { report } = await reporter.of(
       piece({
-        // Sung, and nobody knows on which note.
+        // Nobody wrote what is played in these three, and a tone is heard in each.
         singer: ['phrase', 'C4:4 | G4:4'],
-        // The library knows the key of it, and not what is played in it.
         keys: ['riff', HELD],
+        horn: ['horn', { cut: '0s-2s 2s-4s' }],
+        // In these there is none.
         beat: ['break', HELD],
         roof: ['rain', HELD],
-        // Two pieces of one long recording, wherever they were cut out of.
-        horn: ['horn', { cut: '0s-2s 2s-4s' }],
+        breath: ['breath', 'C4:4 | G4:4'],
+        sand: ['sand', { cut: '0s-2s 2s-4s' }],
         // These two are struck as it is written, once for each note.
         pluck: ['pluck', 'C5:4 | Eb5:4'],
         clap: ['clap', 'C4:2 C4:2 | C4:2 C4:2'],
       }),
     )
     expect(partsOf('recorded_notes', report.unseen ?? [])).toEqual([
-      ...['singer', 'keys', 'beat', 'roof', 'horn'],
+      ...['beat', 'roof', 'breath', 'sand'],
     ])
     expect(partsOf('material', report.unseen ?? [])).toEqual([
-      ...['singer', 'keys', 'beat', 'roof', 'horn', 'pluck', 'clap'],
+      ...['singer', 'keys', 'horn', 'beat', 'roof', 'breath', 'sand', 'pluck', 'clap'],
     ])
     expect(reportText(report)).toContain(
-      '\nnot looked at: the notes in "singer", "keys", "beat" and 2 more, which are recordings. Ask the person whether they fit.\n',
+      '\nnot made out: the notes in "beat", "roof", "breath" and "sand", which are recordings. Ask the person whether they fit.\n',
     )
   })
 
@@ -105,7 +108,7 @@ describe('what was not looked at in a piece', () => {
     const { report } = await reporter.of(CLEAN_PIECES.waltz)
     const codes = (report.unseen ?? []).map(({ code }) => code)
     expect(codes).toEqual(['timing', 'one_speaker'])
-    expect(reportText(report)).not.toContain('not looked at')
+    expect(reportText(report)).not.toContain('not made out')
   })
 
   it('is the time things come in, where anything is struck', async () => {
@@ -125,7 +128,8 @@ describe('what was not looked at in a piece', () => {
     }
     expect(await codesOf('break')).toEqual(['recorded_notes', 'timing', 'material'])
     expect(await codesOf('rain')).toEqual(['recorded_notes', 'material'])
-    expect(await codesOf('wash')).toEqual(['recorded_notes', 'material'])
+    // In that one there is a tone, so its notes are known.
+    expect(await codesOf('wash')).toEqual(['material'])
   })
 
   it('is what one speaker leaves of it, where its sides are not the same', async () => {
@@ -184,7 +188,7 @@ describe('what was not looked at in a piece', () => {
   it('is said of a piece alone: nobody can say it of a file', async () => {
     const { report } = await reportSound('A file', { audio: take(1, tone(440, 0.3)) })
     expect(report.unseen).toBeUndefined()
-    expect(reportText(report, { found: true })).not.toContain('not looked at')
+    expect(reportText(report, { found: true })).not.toContain('not made out')
   })
 })
 
@@ -200,14 +204,14 @@ describe('the line a report has for it', () => {
   const lineOf = (...parts: readonly string[]): string | undefined =>
     reportText(report([{ code: 'timing' }, { code: 'recorded_notes', parts }]))
       .split('\n')
-      .find((line) => line.startsWith('not looked at'))
+      .find((line) => line.startsWith('not made out'))
 
   it('names the parts, one or several', () => {
     expect(lineOf('singer')).toBe(
-      'not looked at: the notes in "singer", which is a recording. Ask the person whether they fit.',
+      'not made out: the notes in "singer", which is a recording. Ask the person whether they fit.',
     )
     expect(lineOf('singer', 'keys')).toBe(
-      'not looked at: the notes in "singer" and "keys", which are recordings. Ask the person whether they fit.',
+      'not made out: the notes in "singer" and "keys", which are recordings. Ask the person whether they fit.',
     )
   })
 
@@ -224,7 +228,7 @@ describe('the line a report has for it', () => {
   it('asks for no recording that is not heard, since nobody can say whether its notes fit', async () => {
     const quiet = await reporter.of({
       ...piece({
-        singer: ['phrase', 'C4:4 | G4:4'],
+        beat: ['break', HELD],
         roof: ['rain', HELD],
         keys: ['felt-piano', 'C4:8'],
       }),
@@ -234,37 +238,37 @@ describe('the line a report has for it', () => {
     const [both, one, none] = [
       quiet.report,
       ...(await Promise.all(
-        [['roof'], ['roof', 'singer']].map(async (off) => {
+        [['roof'], ['roof', 'beat']].map(async (off) => {
           const down = Object.fromEntries(off.map((name) => [name, { level: -60 }]))
           const parts = { ...down, keys: { level: 3 } }
           return (await reporter.changed(quiet.document, { parts })).report
         }),
       )),
     ]
-    const asked = [both, one, none].map((its) => /not looked at: .+/.exec(reportText(its))?.[0])
+    const asked = [both, one, none].map((its) => /not made out: .+/.exec(reportText(its))?.[0])
     expect(asked).toEqual([
-      'not looked at: the notes in "singer" and "roof", which are recordings. Ask the person whether they fit.',
-      'not looked at: the notes in "singer", which is a recording. Ask the person whether they fit.',
+      'not made out: the notes in "beat" and "roof", which are recordings. Ask the person whether they fit.',
+      'not made out: the notes in "beat", which is a recording. Ask the person whether they fit.',
       undefined,
     ])
     // One that is covered is heard, and somebody can say it of that.
-    const covered = { code: 'hidden_part', said: '"singer" is covered', parts: ['singer'] } as const
-    const its = report([{ code: 'recorded_notes', parts: ['singer'] }])
+    const covered = { code: 'hidden_part', said: '"beat" is covered', parts: ['beat'] } as const
+    const its = report([{ code: 'recorded_notes', parts: ['beat'] }])
     expect(reportText({ ...its, problems: [covered] })).toContain(asked[1])
-    // They were not looked at all the same, and the report has both.
-    expect(partsOf('recorded_notes', none.unseen ?? [])).toEqual(['singer', 'roof'])
+    // They were not made out all the same, and the report has both.
+    expect(partsOf('recorded_notes', none.unseen ?? [])).toEqual(['beat', 'roof'])
     expect(none.problems.map(({ code }) => code)).toEqual(['silent_part', 'silent_part'])
   })
 
   it('asks nobody who heard it already, and names no part of whose notes they spoke', () => {
     const its = report([{ code: 'recorded_notes', parts: ['singer', 'roof', 'keys'] }])
     const lineWith = (saidOfNotes?: WordsOptions['saidOfNotes']): string | undefined =>
-      /^not looked at: .+/m.exec(reportText(its, { heard: 'They heard it.', saidOfNotes }))?.[0]
+      /^not made out: .+/m.exec(reportText(its, { heard: 'They heard it.', saidOfNotes }))?.[0]
     expect(lineWith()).toBe(
-      'not looked at: the notes in "singer", "roof" and "keys", which are recordings.',
+      'not made out: the notes in "singer", "roof" and "keys", which are recordings.',
     )
     expect(lineWith(['roof', 'singer'])).toBe(
-      'not looked at: the notes in "keys", which is a recording.',
+      'not made out: the notes in "keys", which is a recording.',
     )
     // One that is of no such part is on all of them.
     for (const about of [undefined, 'bass']) expect(lineWith(['roof', about])).toBeUndefined()
@@ -272,9 +276,9 @@ describe('the line a report has for it', () => {
 
   it('is not there where all that is left is true of every piece, and in a report from before it', () => {
     expect(reportText(report([{ code: 'timing' }, { code: 'one_speaker' }]))).not.toContain(
-      'not looked at',
+      'not made out',
     )
-    expect(reportText(report())).not.toContain('not looked at')
+    expect(reportText(report())).not.toContain('not made out')
     expect(reportText(report())).not.toMatch(/undefined|\n\n\n/)
   })
 })

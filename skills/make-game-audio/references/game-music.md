@@ -55,7 +55,7 @@ The piece, for `make_music`:
         "piano": ["home", "[Bb2 F3]:4 | [A2 E3]:4"],
         "pulse": "Bb1:.5 Bb1 r:1 Bb1:.5 Bb1 r:1 | A1:.5 A1 r:1 A1:.5 A1 r:1",
         "brass": { "motif": "home", "semitones": -12 },
-        "bows": "(Bb4:.25 Bb4 F5 Bb4)*4 | (A4 A4 E5 C#5)*4"
+        "bows": "(D5:.25 D5 F5 D5)*4 | (A4 A4 E5 C#5)*4"
       }
     }
   },

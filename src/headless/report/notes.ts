@@ -12,6 +12,7 @@ import { groupOf } from '../piece/roles'
 import { planLoop } from '../piece/takes'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { type Bar, barsOf, type InBar, placeOf, type Spot } from './moments'
+import { type IsTold, isUntold, type Told, type TunedBy, UNTOLD } from './told'
 import { type NoteReport, type PartOutline } from './types'
 
 /** Two notes of a bar that lie this near are in one place: a beat has so many. */
@@ -25,6 +26,8 @@ const RUBS_FROM = 1
 /** Thirds and seconds whose lower note lies under this are more rumble than chord: B flat 2. */
 const LOW = 46
 const THIRD = 4
+/** Two notes nearer than this rub, and are told of by that. */
+const HALF_STEP = 1.5
 
 /** So many steps as a whole number. Half of one is always the next, whatever sum it came from. */
 const whole = (steps: number): number => Math.round(steps + 1e-6)
@@ -171,8 +174,12 @@ export const lasting = ({ durSec, writtenSec = durSec }: PlayedNote): number => 
 const isAsItIs = ({ note }: PlayedNote, { role, sound: { plays } }: PlayedPart['part']): boolean =>
   plays.kind === 'recording' && note === plays.note && groupOf(role) === 'drums'
 
-/** Every time a written note lies outside both the chord and the key, or rubs against the chord. */
-function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator<Strange> {
+/** Every time a written note lies outside both the chord and the key as it is heard, or rubs against the chord. */
+function* strangeIn(
+  parts: readonly PlayedPart[],
+  timeline: Timeline,
+  tunedBy: TunedBy,
+): Generator<Strange> {
   for (const { part, notes } of parts) {
     if (!isPitched(part.sound)) continue
     for (const note of notes) {
@@ -183,7 +190,7 @@ function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator
       const tones = chord ? [chord.bass, ...chord.tones.map((tone) => chord.root + tone)] : []
       const has = (pitch: number): boolean => tones.some((tone) => (tone - pitch) % 12 === 0)
       // A recording can be a little off the note it plays.
-      const pitch = Math.round(note.note)
+      const pitch = Math.round(note.note + tunedBy(part.name))
       if (has(pitch)) continue
       const strange = section.key !== undefined && !belongs(section.key, pitch)
       const beats = timeline.beatAt(note.atSec + lasting(note)) - timeline.beatAt(note.atSec)
@@ -193,7 +200,7 @@ function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator
       const found: NoteReport = {
         ...{ part: part.name, section: section.name, bar: inBar.bar - place.bar + 1 },
         beat: Math.round(inBar.beat * 100) / 100,
-        note: pitchName(pitch, section.key ? usesFlats(section.key) : false),
+        note: pitchName(Math.round(note.note), section.key ? usesFlats(section.key) : false),
         ...{ over: chord?.symbol ?? null, times: 1 },
       }
       yield { how: strange ? 'outside' : 'rubbing', found, note }
@@ -201,15 +208,39 @@ function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator
   }
 }
 
+/** Where the document has a note. */
+const nameOf = ({ found }: Strange): string =>
+  [found.part, found.section, found.bar, found.beat, found.note].join('\n')
+
+/**
+ * Those of them that nothing else tells of, that have no reason for what they
+ * rub with, and that no chord has which is heard there and nobody wrote. A note
+ * is written once, so it is told of once, however often its section comes.
+ */
+function untoldIn(
+  parts: readonly PlayedPart[],
+  timeline: Timeline,
+  { isTold, isMeant, isBorrowed, tunedBy }: Told,
+): readonly Strange[] {
+  const all = [...strangeIn(parts, timeline, tunedBy)]
+  const isWell = ({ how, found, note }: Strange): boolean =>
+    isTold(found.part, note) ||
+    isMeant(found.part, note) ||
+    (how === 'outside' && found.over === null && isBorrowed(found.part, note))
+  const well = new Set(all.filter(isWell).map(nameOf))
+  return all.filter((each) => !well.has(nameOf(each)))
+}
+
 /** The written notes that lie outside both the chord and the key, and those that rub against the chord. */
 export function strangeNotes(
   parts: readonly PlayedPart[],
   timeline: Timeline,
+  told: Told = UNTOLD,
 ): { outside: NoteReport[]; rubbing: NoteReport[] } {
   const notes = { outside: new Map<string, NoteReport>(), rubbing: new Map<string, NoteReport>() }
-  for (const { how, found } of strangeIn(parts, timeline)) {
-    const name = [found.part, found.section, found.bar, found.beat, found.note].join('\n')
-    notes[how].set(name, { ...found, times: (notes[how].get(name)?.times ?? 0) + 1 })
+  for (const each of untoldIn(parts, timeline, told)) {
+    const [same, name] = [notes[each.how], nameOf(each)]
+    same.set(name, { ...each.found, times: (same.get(name)?.times ?? 0) + 1 })
   }
   return { outside: [...notes.outside.values()], rubbing: [...notes.rubbing.values()] }
 }
@@ -219,8 +250,9 @@ export function strangeSpots(
   parts: readonly PlayedPart[],
   timeline: Timeline,
   how: Strange['how'],
+  told: Told,
 ): Spot[] {
-  const those = [...strangeIn(parts, timeline)].filter((each) => each.how === how)
+  const those = untoldIn(parts, timeline, told).filter((each) => each.how === how)
   const placeIn = ({ beat }: PlayedNote): number => whole(beat * PLACES_IN_A_BEAT)
   // A time is told by its beat, so it is of everybody who has one on that.
   const on = new Map<number, Set<string>>()
@@ -244,7 +276,7 @@ const endsAt = (sec: number, { loop, seconds }: Timeline): number =>
   loop ? Math.min(seconds, sec) : sec
 
 /** A key with what is borrowed into it every day: a minor one has its sixth and seventh raised as well. */
-const belongs = (key: MusicKey, note: number): boolean =>
+export const belongs = (key: MusicKey, note: number): boolean =>
   inKey(key, note) ||
   (key.scale === 'minor' && [9, 11].includes((((note - key.root) % 12) + 12) % 12))
 
@@ -255,11 +287,13 @@ const chordAt = (chords: readonly TimedChord[], at: number): TimedChord['chord']
  * The bars of the piece in which a part begins a third or less where only
  * single notes are clear, each with when that is heard: from the second of the
  * two on. A note that is still let go while the next one begins is none of it:
- * two notes are a third when they are written together for half of the shorter one.
+ * two notes are a third when they are written together for half of the shorter
+ * one. Nor are two that are told of as a half step.
  */
 export function thirdsIn(
   { part, notes }: PlayedPart,
   timeline: Timeline,
+  isTold: IsTold = isUntold,
 ): ReadonlyMap<number, InBar> {
   const bars = new Map<number, InBar>()
   if (!isPitched(part.sound)) return bars
@@ -273,8 +307,11 @@ export function thirdsIn(
       if (apart === 0 || apart > THIRD || Math.min(one.note, other.note) >= LOW) continue
       if (together < Math.min(lasting(one), lasting(other)) / 2) continue
       const { atSec: startSec, beat } = other
+      const both = { startSec, endSec: startSec + together }
+      const isRub = apart < HALF_STEP && [one, other].every((each) => isTold(part.name, each, both))
+      if (isRub) continue
       const { bar: number } = timeline.barAt(beat)
-      const endSec = endsAt(startSec + together, timeline)
+      const endSec = endsAt(both.endSec, timeline)
       const before = bars.get(number)
       const place = placeOf(beat, timeline)
       const first = before && before.startSec <= startSec ? before : { startSec, beat }

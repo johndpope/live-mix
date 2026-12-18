@@ -1,9 +1,9 @@
 # Music and sound effects without a browser
 
 A piece of music or a sound effect goes in as one JSON document. A finished WAV
-file comes out, with a picture of it and a report of what was measured. No
-browser takes part: the engine that plays in a page runs in Node here, on an
-audio context of its own.
+file comes out, with a picture of it and a report of what was measured. Beside a
+piece lies a MIDI file with its notes. No browser takes part: the engine that plays
+in a page runs in Node here, on an audio context of its own.
 
 It is asked from a terminal, from code, or by a language model through a server
 of tools. This page has the program, the code, the list of tools and the folder
@@ -130,27 +130,28 @@ live-mix make-music first-light.json
 ```
 first-light@1 is made.
 file: /home/you/songs/live-mix/first-light/first-light@1.wav
+midi: /home/you/songs/live-mix/first-light/first-light@1.mid
 picture: /home/you/songs/live-mix/first-light/first-light@1.png
 
 filled in or mended:
 - mix.preset: the chain "Breaks with strings" is on, and is kept as what it stands for: {"loudness":-14,"peak":-1,"into":-20,"effects":[{"device":"ambient-eq","params":{"lowCut":28,"low":2,"body":-2.5,"presence":-3,"air":1.5,"clear":0}},{"device":"compressor","params":{"threshold":-18,"ratio":2,"attack":0.03,"release":0.15,"knee":10}},{"device":"tape","preset":"Mastering deck","params":{"drive":0.3,"hiss":0,"tone":0.65}},{"device":"stereo-widener","params":{"width":0.5}},{"device":"saturator","params":{"curve":"Hard","driveDb":9,"outputDb":-9}}]}. A change sets one of its knobs to another value by its name: {"mix": {"moves": {"ambient-eq.air": …}}}
 - sections.B.play.drums.steps: 1 bar of kick, brush and hat repeats to fill 4
 
-First light: no problem found. 26.4 s, 8 bars, 76 BPM, G major
+First light: no problem found. 26.3 s, 8 bars, 76 BPM, G major
 
-whole: -14.0 LUFS (asked -14), peak -1.7 dBTP, range 4.8 LU, sides 17.7 dB under the middle
+whole: -14.0 LUFS (asked -14), peak -1.7 dBTP, range 5.0 LU, sides 17.7 dB under the middle
 mix: the chain "Breaks with strings"
-balance, in dB beside an even mix that is as loud: sub -4.1, bass +2.3, low mids +3.1, mids -0.9, upper mids -9.8, highs -9.5, air -13.1
+balance, in dB beside an even mix that is as loud: sub -4.2, bass +2.3, low mids +3.2, mids -1.0, upper mids -9.9, highs -9.6, air -13.2
 
 section | bars | starts | LUFS | notes a bar | plays
-A | 4 | bar 1 (0:00) | -15.5 | 4.0 | tune and bass
+A | 4 | bar 1 (0:00) | -15.6 | 4.0 | tune and bass
 B | 4 | bar 5 (0:13) | -13.1 | 16 | all
 
 part | sound | role | LUFS | heard | notes | what | bars
 tune | felt-piano | lead | -17.8 | clear | 24 | E4 to F#5 | 8, 4 different
-keys | tine-piano | chords | -22.6 | clear | 16 | F#3 to D5 | 4, 4 different
-bass | string-bass | bass | -17.4 | clear | 8 | E1 to D2 | 8, 4 different
-drums | drum-kit | drums | -14.8 | clear | 32 | kick, brush and closed hat | 4, all alike
+keys | tine-piano | chords | -22.2 | clear | 16 | E3 to C5 | 4, 4 different
+bass | string-bass | bass | -17.5 | clear | 8 | E1 to D2 | 8, 4 different
+drums | drum-kit | drums | -14.9 | clear | 32 | kick, brush and closed hat | 4, all alike
 
 each part in each section, in dB beside the whole of it:
 part | A | B
@@ -159,6 +160,8 @@ keys | . | -9
 bass | -2 | -5
 drums | . | -2
 
+notes heard, in % of the time: C 24, D 34, E 49, F# 20, G 52, A 21, B 32
+
 worth a look, by taste (narrow):
 - the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
 
@@ -166,7 +169,8 @@ This was measured, and nobody has heard it. Ask the person to listen before you 
 A change to it is sent as {"from": "first-light@1", "change": {…}}.
 ```
 
-The places of files are shortened on this page. All else is as it was printed.
+The places of files are shortened on this page. All else is as it was printed. `midi` is a
+file with the notes of the piece, for a person to open in the program they write music with.
 
 The third takes up the one remark. It moves two parts aside, and turns one setting
 of the chain by its name: how wide the whole is. A change names only what is
@@ -181,10 +185,10 @@ It answers with a report of the same kind. Among the lines that differ are these
 ```
 first-light@2 is made.
 
-whole: -14.0 LUFS (asked -14), peak -1.5 dBTP, range 4.8 LU, sides 15.2 dB under the middle
+whole: -14.0 LUFS (asked -14), peak -1.4 dBTP, range 4.9 LU, sides 15.6 dB under the middle
 mix: the chain "Breaks with strings", with stereo-widener.width at 0.56 (0.5 in the chain)
 
-since first-light@1: moves now: "mix.stereo-widener.width" (over the whole piece); "tune" -0.5 dB against the rest; its sides +2.5 dB; no longer worth a look: narrow; no other figure moved by much
+since first-light@1: moves now: "mix.stereo-widener.width" (over the whole piece); its sides +2.1 dB; no longer worth a look: narrow; no other figure moved by much
 ```
 
 `first-light@1` is still there. Listen to both: that is the part no report does.
@@ -198,7 +202,7 @@ Save this as `first-piece.ts` in the folder the package is installed in, with
 
 ```ts
 // A written piece made into a WAV file by a program: checked, rendered on every
-// core, measured, and written with its picture beside it.
+// core, measured, and written with its picture and its notes beside it.
 //
 //   node first-piece.ts first-light.json
 
@@ -208,9 +212,11 @@ import { encodeWav } from '@kieranklaassen/live-mix'
 import {
   checkPiece,
   issueLine,
+  midiOf,
   renderPiece,
   reportPiece,
   reportText,
+  sheetOf,
 } from '@kieranklaassen/live-mix/headless'
 import { Pool } from '@kieranklaassen/live-mix/node'
 
@@ -235,6 +241,8 @@ try {
   const wav = encodeWav(rendered.audio, { bitDepth: 24, dither: { seed: 1 } })
   await writeFile('first-light.wav', new Uint8Array(wav))
   await writeFile('first-light.png', await picture())
+  // Its notes as a MIDI file, for a program that music is written with.
+  await writeFile('first-light.mid', midiOf(await sheetOf(piece, { workers: pool })))
   console.log(reportText(report))
 } finally {
   await pool.close()
@@ -243,7 +251,7 @@ try {
 
 `node first-piece.ts first-light.json` runs it there, as `node` runs the other
 programs on this page: Node 22 has taken a `.ts` file as it stands since 22.18. The
-WAV file it writes holds the same bytes as the one of the command above.
+WAV file and the MIDI file it writes hold the same bytes as those of the command above.
 
 | Function                                          | What it takes and gives                                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -254,6 +262,9 @@ WAV file it writes holds the same bytes as the one of the command above.
 | `reportPiece(rendered, document, options?)`       | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                                                                                                                     |
 | `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one                                                                                                                                                                                                                                                                           |
 | `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it tells of the pedals, the ranges and the moves of two pieces as well, which no figure does                                                                                        |
+| `sheetOf(piece, options?)`                        | The notes of a piece, with nothing rendered: what is written, what a part makes of the chords it follows, and what was read in each recording, each with its beat, its second, its pitch and how sure it is. A few keys of each instrument are struck and heard for it. `workers`, `held` and `signal` are those of `renderPiece`                                                               |
+| `sheetOfRecording(recording, options?)`           | `{ sheet, playing, grid }`: the same of one recording, `{ id, title, audio }`, with `loop` where its length in beats is known                                                                                                                                                                                                                                                                   |
+| `sheetText(sheet, options?)`, `midiOf(sheet)`     | A sheet as text, of one `part` or one `section` where it is told so, and as the bytes of a MIDI file                                                                                                                                                                                                                                                                                            |
 | `outlinePiece(piece)`, `outlineText(outline)`     | What a piece comes to with nothing rendered: its bars, seconds, sections and parts                                                                                                                                                                                                                                                                                                              |
 | `encodeWav(audio, options)`                       | From the main entry. `bitDepth` 16, 24 or 32 (16 unless given), and `dither: { seed }`, which gives the same bytes every time                                                                                                                                                                                                                                                                   |
 
@@ -534,6 +545,7 @@ underscores in code and over the protocol. In a terminal dashes do as well.
 | `rehearse_game_audio` | Plays the sound of a game before there is a game          | Reads files that the bank names. Writes to the output folder                                                                     |
 | `bake_game_audio`     | Makes the files that a game ships                         | Reads files that the bank names. Writes to `game_audio` in the output folder, where it brings up to date what it made before     |
 | `measure_audio`       | Measures a sound that is there already                    | Reads a file that the call names. Keeps nothing of it                                                                            |
+| `read_notes`          | Reads the notes of a piece, a sound or a file             | Reads a file that the call names. Writes a MIDI file to the output folder                                                        |
 | `make_profile`        | Measures recordings, for a piece to be read beside        | Reads files that the call names, or that lie in a folder it names. Writes figures of them to the records, and deletes them there |
 | `make_reel`           | Cuts out the seconds that a report is in doubt about      | Reads a file that the call names. Writes to the output folder, and what each place of it is to the records                       |
 | `keep_verdict`        | Keeps what a person said of what they heard               | Writes to the records, and to the library's own files where a sound of it is rejected or offered again                           |
@@ -554,15 +566,15 @@ have. `live-mix help make-music` prints what a tool does and takes.
 
 ### `make_music` and `make_sound`
 
-| Input of `make_music` and `make_sound` | What it is                                                                                                                                                                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `piece`, `sound`                       | A whole new document: `piece` for `make_music`, `sound` for `make_sound`. It is kept under its `title`                                                                                                                                           |
-| `from`                                 | The name of one that was made. For `make_sound` also the id of a recipe that ships                                                                                                                                                               |
-| `change`                               | What is different from the one in `from`. `null` takes a field away. All that is made stays, and the change is the next version                                                                                                                  |
-| `check`                                | `true` tells what is wrong and what it comes to, and makes nothing. What was checked is kept as a draft. Beside the name of one that is made and no change there is nothing to check, and the answer is its report                               |
-| `picture`                              | `true` sends the picture with the answer, to a client that shows pictures. A terminal shows none. It is kept beside the sound in any case                                                                                                        |
-| `stop`                                 | `true` ends the making of the one in `from`                                                                                                                                                                                                      |
-| `profile`                              | For `make_music`. The name of recordings that `make_profile` measured: the report says how the piece lies [beside them](./report.md#beside-recordings) and not beside an even mix, and so does that of each version after it. `"none"` ends that |
+| Input of `make_music` and `make_sound` | What it is                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `piece`, `sound`                       | A whole new document: `piece` for `make_music`, `sound` for `make_sound`. It is kept under its `title`                                                                                                                                                                                                                   |
+| `from`                                 | The name of one that was made. For `make_sound` also the id of a recipe that ships                                                                                                                                                                                                                                       |
+| `change`                               | What is different from the one in `from`. `null` takes a field away. All that is made stays, and the change is the next version                                                                                                                                                                                          |
+| `check`                                | `true` tells what is wrong and what it comes to, and makes nothing. Of a piece it also tells [which notes do not go together](./report.md#whether-the-notes-go-together). What was checked is kept as a draft. Beside the name of one that is made and no change there is nothing to check, and the answer is its report |
+| `picture`                              | `true` sends the picture with the answer, to a client that shows pictures. A terminal shows none. It is kept beside the sound in any case                                                                                                                                                                                |
+| `stop`                                 | `true` ends the making of the one in `from`                                                                                                                                                                                                                                                                              |
+| `profile`                              | For `make_music`. The name of recordings that `make_profile` measured: the report says how the piece lies [beside them](./report.md#beside-recordings) and not beside an even mix, and so does that of each version after it. `"none"` ends that                                                                         |
 
 Once something that was made is called as a recipe is, `from` means what was made:
 `make-sound from=owl` makes `owl@1` out of the recipe, and a change to `owl` after that
@@ -634,6 +646,71 @@ What was made here is answered with the report it was kept with, unless a
 stretch or one variation is asked for. Of a file with more than two channels the
 first two are measured. Where they are silent, the answer says in which channel its
 sound is.
+
+### `read_notes`
+
+| Input of `read_notes` | What it is                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `of`                  | Needed. A piece that was made (`first-light@2`, or `first-light` for the newest), a sound of the library, or a file by its place |
+| `part`                | One part of a piece by its name, with all of its notes                                                                           |
+| `section`             | One section of a piece by its name                                                                                               |
+
+It answers with the notes, the chords and the drum strokes by bars and beats, in the
+[notation of a piece](./pieces.md#the-text-of-notes), and with the place of a MIDI file of them. It
+makes no sound:
+
+```sh
+live-mix read-notes of=first-light section=B
+```
+
+```
+This is first-light@2 ("First light"), a piece that was made here.
+midi: /home/you/songs/live-mix/first-light/first-light@2.mid
+
+"First light" is 0:25 long: 8 bars at 76 BPM in G major.
+
+tune (Felt Piano): written, 24 notes, E4 to F#5.
+keys (Tine): made of the chords, 16 notes, E3 to C5.
+bass (String Bass): made of the chords, 8 notes, E1 to D2.
+drums (Drum Kit): written, 32 strokes: 16 of closed hat, 8 of kick and 8 of brush.
+
+Keys of which nothing is said sound their own note alone, struck once. A row that is shorter than its section comes again.
+
+B, bars 5 to 8
+chords as written: Gmaj9 | Em9 | Cmaj7 | D9sus4
+tune: r:1 B4:0.5 D5:0.5 F#5:1.5 E5:0.5 | D5:2 r:0.5 B4:0.5 G4:1 | r:1 E4:0.5 G4:0.5 B4:1.5 A4:0.5 | A4:3 r:1
+keys: [G3 B3 F#4 A4]:4 | [E3 D4 F#4 G4]:4 | [E3 C4 G4 B4]:4 | [E3 D4 G4 C5]:4
+bass: G1:4 | E1:4 | C2:4 | D2:4
+drums kick: x... .... ..x. ....
+drums closed hat: ..x. ..x. ..x. ..x.
+drums brush: .... x... .... x...
+```
+
+Of a piece it tells what each part sounds: what is written, what a part makes of the
+chords it follows, and what was read in a recording, cut, stretched and moved as the
+piece has it. Bars that are like others are named and not told again. The names of notes
+and beats are what it gives, and not how strong each is. A piece has to be made before it
+can be read: a draft is refused. So is a
+[blind reel](./report.md#one-place-that-was-spoilt-on-purpose), whose notes would say what
+is wrong in it.
+
+What a recording plays is listened for, and that can be wrong. Each answer says how sure
+it is, in percent. That was counted in 81 short recordings which were made for it out of
+sampled instruments, one at a time, and of which every note is known. Of the notes, strokes
+and chords it was more than 80 percent sure of, 1,604 of 1,635 were right. Of those between
+60 and 80 percent it was 78 of 99, and of those between 40 and 60 percent 44 of 69. Of the
+chords it finds the lowest note (84 of 84) and seldom the highest (14 of 91). In recordings
+with a singer, with several instruments or with noise more of it is wrong, and nobody has
+counted how much.
+
+The MIDI file has a track for each part, and one with the tempo, the meter, the key and
+the sections. It begins where the sound begins, so the two lie one under the other where
+both are put at the same place. A note lasts for as long as its key is down, and a pedal
+lies beside the notes as controller 64, with how far down it is. Where a hand plays the
+piece the tempo of the file gives and takes as that does, and the notes come a little
+before or after the beat, as they are heard. Drums are on the channel for drums. Notes lie
+on whole keys, however a part is tuned. What an instrument is, and how a part is mixed, is
+not in it.
 
 ### `find_sounds`
 
@@ -732,20 +809,6 @@ live-mix keep-verdict of=trial-of-chords@1 said="the second, and never that orga
 | `label_sound`     | `sound` (needed), and any of `name`, `family`, `loop`, `tempo`, `beats`, `key`, `note`, `tags`, `untag` and `rejected`, which says why a sound is not to be used again. With `person: true` where a person said it                                              |
 | `make_instrument` | One of `drums`, `notes`, `of` and `from`, with a `name` for a new one. `stops` says which drums end which, `change` what is different from the one in `from`, and `check: true` keeps nothing. [What each of them takes](./sound-library.md#made-with-one-call) |
 
-### Tools that are on their way
-
-`read_notes` reads what a sound plays, by bars and beats: `of` names a piece, a
-sound or a file, and `part` and `section` one part or one section of a piece. It
-answers with the notes, the chords and the strokes of drums, says how sure it is of
-them, and keeps a MIDI file of them in the output folder. A piece will have such a
-file beside its WAV as well, and its report will name notes of two parts that do not
-go together.
-
-How well a recording is read was measured on recordings that were made for it. Of the
-notes 92 percent were found and right, of the chords 85, of the lowest notes 90, of
-kicks and snares 90 and of hats 80. In real loops it has read a bright break as a
-tune.
-
 ## What is kept, and where
 
 A command keeps what it makes in `live-mix` in the folder it was typed in, and a
@@ -756,6 +819,7 @@ live-mix/
   first-light/
     first-light@1.wav     the sound, 24 bit
     first-light@1.png     its picture
+    first-light@1.mid     its notes, for a program that music is written with
     first-light@1.json    what it was made from, and what was measured
     first-light@2.wav
     …
@@ -779,6 +843,8 @@ live-mix/
       …
   .drafts/
     first-light@draft.json    what was sent last: wrong, only checked, or to be made
+  Notes read/             MIDI files of recordings, from read_notes
+    …
   Fetched sounds/         what fetch_sounds got
   Fetched libraries/
 ```
@@ -801,7 +867,8 @@ live-mix/
 - **The same document gives the same file**, to the byte, with one thread or
   many. All chance is drawn from the `seed` in the document.
 - **To throw something away**, delete its files. While the JSON file is there the
-  version is there, and a change to it makes its sound anew.
+  version is there, and a change to it makes its sound anew. A piece from before there
+  were MIDI files gets one in `Notes read` when its notes are read.
 
 The instruments that `make_instrument` makes do not lie here but
 [beside the library](./sound-library.md#where-it-is-kept-and-how-to-throw-it-away), so that a
@@ -867,6 +934,7 @@ What it rests on, how far it can be believed and how often it misses something i
 | sections                          | How many bars each has, where it begins, how loud it is, how many notes are struck in a bar, and who plays. Where one time is more than 1.5 dB louder than another, as when something moves over the whole piece, it is told of the two times that are furthest apart, in their order: `-22.0 to -14.5`                                                                                                                                                                                                                                                                              |
 | parts                             | What plays each and what it is in the mix, how loud it is there, and whether it is `clear`, `behind`, `faint` or `not` heard beside what plays with it. Then how many notes it plays, or how many pieces of a recording and [how many of those begin inside a phrase](./report.md#pieces-that-begin-inside-a-phrase), from which to which (`what`), and in how many bars, and how many of those are different, in whatever order they come (`bars`). Under one that uses the sustain pedal stands on which beats that comes up, counted from 0: `pedal: up on beats 0, 4 and 6 in A` |
 | parts by section                  | How loud each part is in each section, in dB beside the whole of it. Where that is another one each time, it is told in the same way: `-12 to -3`                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `notes heard`                     | How often each of the twelve notes sounds, in percent of the time, from C up, and which of them lie outside the key. It is heard in the finished sound and not read in the document. A drum counts only where it rings on one low note. A note that sounds for less than 1 percent of the time is left out                                                                                                                                                                                                                                                                           |
 | `over time`                       | For a sound of 2 s or more that is no piece: how loud it is in each of twelve stretches, or in one for each whole second where it is shorter than 12 s                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -876,43 +944,57 @@ are ([what counts as one](./report.md#whether-the-chords-go-round)).
 
 `since` tells each figure that moved by more than a little, the parts that have another
 sound or play something else, a pedal, a range and a move that came, went or is another
-one, and the problems and remarks that came or went. It leaves out what is small and ends
+one, and the problems and remarks that came or went. Of a note it tells where it is heard for more
+or less of the time, and of a problem between notes that is still there how much of it is
+left. It leaves out what is small and ends
 with `no other figure moved by much`
 ([from how much on each is told](./report.md#what-is-different-since-the-version-before)).
 
 A problem has a code, what was measured, [when it is heard](./report.md#when-it-is-heard),
 and where there is one a change that answers it:
 
-| Code              | What is wrong                                                          |
-| ----------------- | ---------------------------------------------------------------------- |
-| `silent`          | Nothing is heard in it at all                                          |
-| `silent_part`     | A part plays and is not heard: it lies more than 35 dB under the whole |
-| `hidden_part`     | A part is covered by others that play in its place at the same time    |
-| `far_part`        | Moves or stepping back take 15 dB or more from a part most of the time |
-| `crowded_low_end` | A part is as strong as the bass, down where the bass is                |
-| `empty_section`   | One silence of more than 3 s takes up more than half of a section      |
-| `loudness_missed` | It is more than 1 dB from the loudness that was asked for              |
-| `clipped`         | A sound is cut off flat at full scale                                  |
-| `cut_ending`      | A sound stops while it is still loud                                   |
+| Code              | What is wrong                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| `silent`          | Nothing is heard in it at all                                                         |
+| `silent_part`     | A part plays and is not heard: it lies more than 35 dB under the whole                |
+| `hidden_part`     | A part is covered by others that play in its place at the same time                   |
+| `far_part`        | Moves or stepping back take 15 dB or more from a part most of the time                |
+| `crowded_low_end` | A part is as strong as the bass, down where the bass is                               |
+| `empty_section`   | One silence of more than 3 s takes up more than half of a section                     |
+| `loudness_missed` | It is more than 1 dB from the loudness that was asked for                             |
+| `clipped`         | A sound is cut off flat at full scale                                                 |
+| `cut_ending`      | A sound stops while it is still loud                                                  |
+| `clash`           | Notes of two parts are a half step apart, and the music has no reason for it          |
+| `clash_in_part`   | Two low notes of one part are a half step apart                                       |
+| `chord_rings_on`  | A low note of the chord before is still louder than the new note beside it            |
+| `overtone_clash`  | An overtone of a low note is as loud as a note of another part, a half step beside it |
+| `out_of_tune`     | A part, or one of its notes, lies 15 cents or more beside the others                  |
+| `tone_outside`    | A note is held for a beat or longer that neither the chord nor the scale has          |
+| `unwritten_notes` | An instrument sounds other notes than are written, or a second note with each         |
+| `gone_in_mono`    | Half of what a part plays is 6 dB softer, or more, out of one speaker                 |
 
-A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and the
-key), `rubbing_notes`, `low_thirds`, `muddy_pedal` (notes under C3 that a pedal lets
-ring on into another harmony), `struck_at_once` and `one_touch` (what shows that [no
-hand plays it](./report.md#whether-a-hand-plays-it)), `no_figure` (over drums that go
-round [the chords never do](./report.md#whether-the-chords-go-round)), `bare` (over such
-drums [hardly anybody joins them](./report.md#whether-anybody-joins-them)), `limited` (peaks
-held down by more than 6 dB), `too_peaky` (only beside recordings: its peaks are too high
-to be as dense as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
-(nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,
-`same_again`, `one_bar`, `silence_before`, `silence_inside`, `sudden_end` (from 20 to
-40 dB under the whole takes it less than half a second, as it also does at the end of a
-fade in a straight line that is shorter than five seconds) and `over_full_scale`. Three
-more are of what is [heard at once](./report.md#what-is-heard-at-once):
-`ringing_stroke` (a tick at one pitch), `held_noise` (rain or a hiss that never
-stops) and `off_the_beat` (a take that stumbles over the beat of a drum). A report that
-has no problem and one of these, `no_figure` or `bare` says so in its first line, and asks
-for an answer to it in its last. The codes of those that are told stand in the line over
-them, so that a person's answer can name them.
+The last eight are of a piece, and of a sound that `try_sounds` plays in one. Of a piece they
+are told [before it is rendered and after](./report.md#whether-the-notes-go-together). They
+name the two notes, the bar and the beat, and what would answer it.
+
+A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and the key),
+`rubbing_notes`, `low_thirds`, `muddy_pedal` (notes under C3 that a pedal lets ring on into
+another harmony), `close_tones` (two notes a half step apart that are likely meant so, with
+the reason), `struck_at_once` and `one_touch` (what shows that [no hand plays
+it](./report.md#whether-a-hand-plays-it)), `no_figure` (over drums that go round [the chords
+never do](./report.md#whether-the-chords-go-round)), `bare` (over such drums [hardly anybody
+joins them](./report.md#whether-anybody-joins-them)), `limited` (peaks held down by more
+than 6 dB), `too_peaky` (only beside recordings: its peaks are too high to be as dense as
+they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean` (nothing
+roughens it or holds it together), `narrow`, `one_loudness`, `all_play`, `same_again`,
+`one_bar`, `silence_before`, `silence_inside`, `sudden_end` (from 20 to 40 dB under the
+whole takes it less than half a second, as it also does at the end of a fade in a straight
+line that is shorter than five seconds) and `over_full_scale`. Three more are of what is
+[heard at once](./report.md#what-is-heard-at-once): `ringing_stroke` (a tick at one pitch),
+`held_noise` (rain or a hiss that never stops) and `off_the_beat` (a take that stumbles over
+the beat of a drum). A report that has no problem and one of these, `no_figure` or `bare`
+says so in its first line, and asks for an answer to it in its last. The codes of those that
+are told stand in the line over them, so that a person's answer can name them.
 
 An empty list of problems means that nothing this looks for was found. It does
 not mean that the piece is good. What nothing looked at is in `unseen` of the
@@ -926,7 +1008,10 @@ Five more codes are [of a rehearsal](./game-audio.md#bake-and-rehearse) alone.
 - **An offline context of its own.** The engine makes the nodes it would make in
   a page. Here they belong to `HeadlessContext`, which is written in TypeScript
   and works through the graph 128 frames at a time. The devices are the same
-  WebAssembly modules that a page loads.
+  WebAssembly modules that a page loads. What measures a render and listens to its
+  notes puts its busiest loops together as WebAssembly with SIMD where it runs. A page
+  that uses this engine needs a browser that has that (Safari 16.4 or later), and has to
+  allow WebAssembly.
 - **Threads.** Each part of a piece is rendered by itself, on one worker thread for
   each core. The mix is made on the thread that called. `--threads 1` or no `Pool`
   gives the same samples.
@@ -941,7 +1026,7 @@ Five more codes are [of a rehearsal](./game-audio.md#bake-and-rehearse) alone.
   mostly within half a dB of what was asked. When it is more than 1 dB away, the
   report has `loudness_missed`. A [ready chain](./pieces.md#a-chain-by-name) leaves
   the limiter less to do: in "First light" it holds nothing down with the one that is
-  named there, and 7.1 dB with no effects on the mix.
+  named there, and 7.8 dB with no effects on the mix.
 - **Tails.** What still rings at the end is let ring out, and a piece that goes
   round has it laid over its start.
 
@@ -976,18 +1061,24 @@ louder here.
 
 Measured, each on the machine that is named:
 
-| What                                                 | Time                                | Memory at most                     | Where                                            |
-| ---------------------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------------------------ |
-| An install from GitHub, with the build in it         | 92 s                                | not measured                       | GitHub's own Linux machine, Node 22              |
-| An install from git, with the build in it            | 90 s from a copy on the same disk   | 1.9 GB, and 1.5 GB for the build   | A Linux container, 4 processors, Node 22, npm 12 |
-| "First light": 26 s, 4 parts                         | 3.9 s, with 4.6 s of processor time | 571 MB, and 388 MB with one thread | The same, while other work kept it busy          |
-| A piece of 3 minutes with 8 parts                    | 18 s, with 36 s of processor time   | 1.5 GB                             | The same, with nothing else running              |
-| A piece of 2:24 with 14 parts out of real recordings | one to three minutes                | not measured                       | The same                                         |
-| A sound effect that goes round for 120 s             | not measured                        | 584 MB                             | The same                                         |
+| What                                                 | Time                                     | Memory at most                     | Where                                                    |
+| ---------------------------------------------------- | ---------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
+| An install from GitHub, with the build in it         | 92 s                                     | not measured                       | GitHub's own Linux machine, Node 22                      |
+| An install from git, with the build in it            | 90 s from a copy on the same disk        | 1.9 GB, and 1.5 GB for the build   | A Linux container, 4 processors, Node 22, npm 12         |
+| "First light": 30 s, 4 parts                         | 4.3 to 4.6 s, with 7 s of processor time | 698 MB, and 385 MB with one thread | The same, while other work kept it busy seven times over |
+| A piece of 3 minutes with 8 parts                    | 22 to 23 s, with 41 s of processor time  | 1.5 GB                             | The same, as busy                                        |
+| A piece of 2:24 with 14 parts out of real recordings | one to three minutes                     | not measured                       | The same                                                 |
+| A sound effect that goes round for 120 s             | not measured                             | 584 MB                             | The same                                                 |
 
 The piece of 3 minutes is the one in `scripts/measure-headless.mjs`, played by the
-instruments that come with the package. Three runs on 17 December 2026 rendered it in 15.7
-to 16.2 s and measured it in 2.2 to 2.3 s more, on four threads.
+instruments that come with the package. Three runs on 18 December 2026 rendered it in 18.1
+to 18.4 s and wrote its report in 4.1 to 4.4 s more, on four threads. `make_music` also reads
+and checks the notes before it renders, draws the picture and writes the files, and took 25
+to 26 s for the same piece on the command line.
+
+What it takes to listen to whether the notes of a piece go together is
+[in the report's page](./report.md#how-far-it-can-be-believed). It is about four tenths of
+what "First light" takes. The piece of 2:24 was timed before anything listened to that.
 
 ## What it cannot do
 
@@ -1008,6 +1099,13 @@ found sounds, made a piece and made a sound effect over `live-mix mcp`. It ran o
 more where 2 GB of memory were all that it could have. The WAV files of the command
 line and of `first-piece.ts` are the same to the byte, and so are those of one
 thread and of four.
+
+Ran again on the same machine once a piece was listened to for whether its notes go
+together: every command here that makes "First light", changes it or reads its
+notes, and `first-piece.ts`. What stands under those commands is what they answered.
+The sound, the MIDI file and the picture of the two are the same to the byte, and so
+is the sound of one thread and of four. The commands that find, describe and try
+sounds did not run again.
 
 Held by tests: the examples are checked by the compiler, `first-light.json` is
 read with nothing wrong in it, and every tool on this page has the inputs named
