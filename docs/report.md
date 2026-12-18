@@ -239,13 +239,14 @@ part, in every section and in every band. In another section the same thing is a
 about once there is nothing else left to ask.
 
 It is asked about again where they heard it after all, where it had only come near to
-being a problem and is one by now, where a wrong note is another one, where a band
-stands out that the report did not name then, and where it is over 3 dB further off by
-now than it was then. A silence that lasts twice as long is that, and so is a section
-that is played twice as often. The 3 dB are a choice that nothing was measured for. A
-report has no figure for how far off `low_thirds`, `muddy_pedal`, `one_bar`, `all_play`,
-`one_loudness`, `struck_at_once`, `one_touch`, `dry`, `clean` and `sudden_end` are, so a
-no to one of these holds however much of it there is by now.
+being a problem and is one by now, where the same part has another wrong note in the
+same bar, where a band stands out that the report did not name then, and where it is
+over 3 dB further off by now than it was then. A silence that lasts twice as long is
+that, and so is a section that is played twice as often. The 3 dB are a choice that
+nothing was measured for. A report has no figure for how far off `low_thirds`,
+`muddy_pedal`, `one_bar`, `all_play`, `one_loudness`, `struck_at_once`, `one_touch`,
+`dry`, `clean` and `sudden_end` are, so a no to one of these holds however much of it
+there is by now.
 
 The versions of a piece are those with its title, so "Etude 1" and "Etude 2" are two
 pieces. What a person says is kept for them, and what is made is kept in a folder, so a
