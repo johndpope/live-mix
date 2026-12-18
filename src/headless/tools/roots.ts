@@ -5,7 +5,7 @@
 // by what is known of the library now.
 
 import { type SoundPlace } from '../../library/types'
-import { type ToolLibrary } from './library'
+import { namedFolders, type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { liesIn, upFrom } from './named'
 import { type WhatIsOut } from './rejections'
@@ -13,7 +13,7 @@ import { type WhatIsOut } from './rejections'
 /** The folders that were named to a library, by what a place has them by. */
 export type Roots = ReadonlyMap<string, string>
 export const rootsOf = (library: ToolLibrary | undefined): Roots =>
-  new Map((library?.folders() ?? []).map(({ id, path }) => [id, path] as const))
+  new Map(namedFolders(library).map(({ id, path }) => [id, path] as const))
 
 /** The whole path of a folder: of the one that was named to the library, and the way from there. */
 export const pathOf = (within: string, way: string): string =>

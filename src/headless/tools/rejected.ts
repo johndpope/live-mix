@@ -520,7 +520,7 @@ async function asItIsNow(
 
 /** What the library itself says is not to be used again. It knows neither when that was said nor what it was heard in. */
 export const labelledIn = (library: ToolLibrary | undefined): readonly Rejection[] =>
-  (library?.rejected() ?? []).map(({ type: what, id, name, rejected }) => ({
+  (library?.rejected?.() ?? []).map(({ type: what, id, name, rejected }) => ({
     ...{ what, id, name, why: rejected?.value ?? '', when: '' },
     ...(rejected?.from === 'model' && { by: 'model' }),
   }))

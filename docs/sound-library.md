@@ -473,7 +473,7 @@ back. The answer says that it is still left out, with what, and how it is offere
 - **Another `note`** for one recording of an instrument that was put together by names makes
   another instrument of it, with another id. The answer says so. A piece that names the old
   id does not find it, and what was said of the old one, its name and its family, has to be
-  said again.
+  said again. That it was turned down holds for the new one too.
 
 ## Search in plain words
 
@@ -809,6 +809,7 @@ try {
 | `DiskLibrary.open(options?)`           | Opens the library of this computer, or begins it. `home` is where it is kept, `workers` who reads the files, `ffmpeg` its whole path, or `null` to start no other program                                                                    |
 | `add(folder, { onProgress, signal }?)` | Reads a folder. Gives a `ScanReport`: `folder`, `sounds`, `loops`, `families`, `instruments`, `away`, `known`, `read`, `passed`, `seconds`                                                                                                   |
 | `folders()`                            | Each folder with how much is in it, whether it is `there`, and how many files are `waiting` to be read                                                                                                                                       |
+| `roots()`                              | The same folders by their `id`, `path` and `name` alone. It looks at nothing on the disk, and counts nothing                                                                                                                                 |
 | `forget(folder)`                       | Takes one out                                                                                                                                                                                                                                |
 | `refresh()`                            | Takes in what another program wrote meanwhile                                                                                                                                                                                                |
 | `search(query)`                        | `{ hits, unused, scan }`. `scan` is there while something is still to be read                                                                                                                                                                |

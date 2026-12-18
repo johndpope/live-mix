@@ -117,6 +117,7 @@ export {
   type KnownSounds,
   type LibraryFolder,
   type LibraryFound,
+  type LibraryRoot,
   type LibraryScan,
   type ToolLibrary,
 } from './tools/library'

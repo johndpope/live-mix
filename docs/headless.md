@@ -482,9 +482,12 @@ type `Records`. Its `all` leaves out what it cannot read and tells the function 
 be handed of each, so that an answer can say what does not count. Where other programs keep
 theirs there too, give it `alone`: it does what it is handed while no other program is at
 the same, so that nothing is lost of a record that is read, changed and kept again.
-`bake_game_audio` writes files, so it needs `games`, of the type `Games`: a folder for each
-game, and what packs sound. Without it that tool answers that nothing is written to a disk
-there. A rehearsal goes without.
+
+A `library` of your own is of the type `ToolLibrary`. It can do without `roots`, which
+gives its folders with no count of what is in them, and without `rejected`, which tells
+what it keeps as turned down. `bake_game_audio` writes files, so it needs `games`, of the
+type `Games`: a folder for each game, and what packs sound. Without it that tool answers
+that nothing is written to a disk there. A rehearsal goes without.
 
 ## Three ways in, one list of tools
 

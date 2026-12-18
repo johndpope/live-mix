@@ -31,7 +31,7 @@ import {
   wordsOf,
 } from './label-fields'
 import { keepLabelled, type SaidOfUse, withKeptNo } from './labelled'
-import { type ToolLibrary } from './library'
+import { namedFolders, type ToolLibrary } from './library'
 import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
 import { placeNamed } from './packs'
 import { type Rejected, rejectedIn } from './rejected'
@@ -334,7 +334,7 @@ async function label(
   const { library } = host
   if (!library) return refused("There is no library of a person's own sounds here.")
   await library.refresh()
-  if (library.folders().length === 0) return refused(noFolders(host))
+  if (namedFolders(library).length === 0) return refused(noFolders(host))
   const meant = await entryMeant(sound.trim(), library, host)
   if (typeof meant === 'string') return refused(meant)
   const before = asked.rejected === undefined ? meant : await withKeptNo(meant, library, host)

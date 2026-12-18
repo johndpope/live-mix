@@ -8,7 +8,7 @@ import { type SoundQuery } from '../../library/search'
 import { type LibraryEntry, type SoundPlace } from '../../library/types'
 import { plainName } from '../names'
 import { counted, quoted } from '../say'
-import { type LibraryFolder, type ToolLibrary } from './library'
+import { type LibraryRoot, namedFolders, type ToolLibrary } from './library'
 import {
   AS_SAID,
   composed,
@@ -42,7 +42,7 @@ const OTHERS = 3
 const withNoEnding = (text: string): string => text.replace(ENDING, '')
 
 /** A folder that was named to a library. */
-type Root = Pick<LibraryFolder, 'id' | 'path'>
+type Root = Pick<LibraryRoot, 'id' | 'path'>
 
 /** The names on the way to a place from the top of its disk: the folders, and the file. */
 const wayTo = (roots: readonly Root[], { folder, path }: SoundPlace): readonly string[] =>
@@ -63,8 +63,7 @@ export async function entriesNamed(
   const text = asked.trim()
   const [, path, name] = WRITTEN.exec(withNoEnding(text)) ?? []
   if (name === undefined) return []
-  // Each is looked for on its disk whenever it is asked which there are.
-  const roots = path ? library.folders() : []
+  const roots = path ? namedFolders(library) : []
   // Folders are written as they lie in the one that was named, or with the way to that before them.
   const places = path ? [{ path }, ...inNamed(roots, namesIn(path))] : [undefined]
   async function lyingThere(named?: string): Promise<readonly LibraryEntry[]> {
@@ -195,5 +194,5 @@ export function folderOf(library: ToolLibrary, entry: LibraryEntry): string {
   if (!place) return ''
   const over = upFrom(place.path)
   if (over !== '') return over
-  return library.folders().find(({ id }) => id === place.folder)?.name ?? ''
+  return namedFolders(library).find(({ id }) => id === place.folder)?.name ?? ''
 }

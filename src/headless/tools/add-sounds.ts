@@ -8,7 +8,7 @@ import { type JsonObject } from '../../core/json'
 import { listed } from '../names'
 import { quoted } from '../say'
 import { type ToolHost } from './host'
-import { type LibraryFound, type ToolLibrary } from './library'
+import { type LibraryFound, namedFolders, type ToolLibrary } from './library'
 import { type HowFar, type Making } from './making'
 import { farSaid, foundSaid, hasSounds, howFar, messageOf, nextSaid, WAITS } from './say-added'
 import { knownSaid, pathSaid } from './say-folders'
@@ -246,7 +246,7 @@ async function takenOut(folder: string, library: ToolLibrary, host: ToolHost): P
     letGo(reading, host)
   }
   const stopped = isGoing ? ['Its reading was stopped, and add_sounds goes on with it.'] : []
-  const pathsNow = (): string[] => library.folders().map((each) => each.path)
+  const pathsNow = (): string[] => namedFolders(library).map((each) => each.path)
   try {
     await library.forget(path)
   } catch (error) {
@@ -276,7 +276,7 @@ async function takenOut(folder: string, library: ToolLibrary, host: ToolHost): P
 
 /** The folders that the library has, where they were not told already. */
 function thoseIn(library: ToolLibrary, said: string): string[] {
-  const paths = library.folders().map((each) => pathSaid(each.path))
+  const paths = namedFolders(library).map((each) => pathSaid(each.path))
   return paths.every((path) => said.includes(path)) ? [] : [`In the library: ${listed(paths)}.`]
 }
 

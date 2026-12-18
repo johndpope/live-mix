@@ -13,7 +13,7 @@ import {
 import { type Unwanted } from '../catalogue/search'
 import { recipeNamed } from '../sound'
 import { type ToolHost } from './host'
-import { type LibraryScan, type ToolLibrary } from './library'
+import { type LibraryScan, namedFolders, type ToolLibrary } from './library'
 import { folderOf } from './named'
 import { type Beside, type LeftOut, leftOutOf, NONE_LEFT_OUT, type Rejected } from './rejected'
 import { seriesOf } from './series'
@@ -93,7 +93,7 @@ export async function lookFor(
   rejected: Rejected,
 ): Promise<Found> {
   const { library } = host
-  const isOwn = library && library.folders().length > 0 && look.where !== 'built-in'
+  const isOwn = library && namedFolders(library).length > 0 && look.where !== 'built-in'
   // With no words, all that ships is as good as any of it.
   const isShipped = look.text !== undefined && look.where !== 'library'
   return {

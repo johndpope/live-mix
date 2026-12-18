@@ -416,6 +416,26 @@ describe('a folder that is gone', () => {
 })
 
 describe('the folders', () => {
+  it('are told of by where they are alone as well, with no look at them', async () => {
+    await put('Kick.wav', wav(KICK))
+    const others = join(base, 'Others')
+    await put('Snare.wav', wav(SNARE), others)
+    const library = await opening()
+    expect(library.roots()).toEqual([])
+    await library.add(samples)
+    await library.add(others)
+    const asked = library.folders().map(({ id, path, name }) => ({ id, path, name }))
+    expect(asked.map(({ name }) => name)).toEqual(['Samples', 'Others'])
+    await rename(samples, join(base, 'Unplugged'))
+    expect(library.roots()).toEqual(asked)
+    // Whoever looks at a folder that is away finds that its sounds are as well.
+    const isAway = () => library.get(idOf(KICK))?.places[0].away ?? false
+    expect(isAway()).toBe(false)
+    expect(library.folders()[0].there).toBe(false)
+    expect(isAway()).toBe(true)
+    expect(library.roots()).toEqual(asked)
+  })
+
   it('say what is in each, and when it was last looked through', async () => {
     await put('Kick.wav', wav(KICK))
     await put('Broken.wav', 'no sound at all')

@@ -16,6 +16,7 @@ import {
   type FetchOrder,
   type FetchSounds,
   type LibraryFound,
+  namedFolders,
   type ToolLibrary,
 } from './library'
 import { type HowFar } from './making'
@@ -245,7 +246,7 @@ async function entryAt(
   root: string,
   path: string,
 ): Promise<LibraryEntry | undefined> {
-  const folder = library.folders().find((each) => each.path === root)?.id
+  const folder = namedFolders(library).find((each) => each.path === root)?.id
   // Windows has other signs between the folders, and an old Mac writes an accent beside its letter.
   const written = path.replaceAll('\\', '/').normalize('NFC')
   const { hits } = await library.search({ within: { folder }, limit: Infinity })
@@ -308,7 +309,7 @@ function notFetched(
 ): ToolAnswer {
   const why = said.replace(/\.?$/, '.')
   // It was fetched before, and the host does not do that twice.
-  const there = library.folders().find(({ path }) => why.includes(`${path}. `))
+  const there = namedFolders(library).find(({ path }) => why.includes(`${path}. `))
   if (there) return refused(`${why} It is in the library. ${nextSaid(there.path)}`)
   const isOther = isLibrary ? /\bno archive\b/.test(why) : /\ban archive\b/.test(why)
   const instead = isLibrary

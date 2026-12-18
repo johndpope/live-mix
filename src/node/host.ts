@@ -132,6 +132,7 @@ function onDemand(
   return {
     refresh: async () => (await begun())?.refresh(),
     folders: () => opened?.folders() ?? [],
+    roots: () => opened?.roots() ?? [],
     get: (id) => opened?.get(id),
     rejected: () => opened?.rejected() ?? [],
     credit: (id) => opened?.credit(id),

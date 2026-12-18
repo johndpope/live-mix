@@ -205,11 +205,8 @@ it('starts no thread, makes no folder and opens nothing for a call that only loo
   const host = await hostIn()
   const { library } = host
   await library.refresh()
-  expect([library.folders(), library.get(ID), library.credit(ID)]).toEqual([
-    [],
-    undefined,
-    undefined,
-  ])
+  expect([library.folders(), library.roots?.()]).toEqual([[], []])
+  expect([library.get(ID), library.credit(ID)]).toEqual([undefined, undefined])
   expect(await library.search({ text: 'a warm kick' })).toEqual({
     hits: [],
     unused: expect.arrayContaining(['kick']),
@@ -296,6 +293,7 @@ describe('the library', () => {
       sound: { id: ID, name: 'Quellbrunn' },
     })
     expect(other.library.folders()).toMatchObject([{ path: folder, sounds: 1 }])
+    expect(other.library.roots?.()).toMatchObject([{ path: folder, name: 'sounds' }])
     expect(await other.library.audio(ID)).toEqual(NOTE)
     expect(await other.library.missing(ID)).toBeNull()
     expect(await other.library.missing('lib:elsewhere')).not.toBeNull()
