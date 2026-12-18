@@ -474,24 +474,32 @@ function silentThen(
   return new Set(gone.map(({ place }) => place))
 }
 
-/** Whether a section would be silent that begins as it does at one of its places and ends as at another. */
+/**
+ * Whether a section would be silent that begins as it does at one of its places
+ * and ends as at another. It goes by the beats of both, since a hand takes
+ * longer for the last of them.
+ */
 function isSilentThen(heard: HeardPiece, one: HeardPlace, other: HeardPlace): boolean {
-  const { piece, timeline } = heard.rendered.prepared
+  const { timeline } = heard.rendered.prepared
   const { places, loop } = timeline
-  const { index, section, beat, beats, endSec } = other.place
+  const { index, section, beat, beats, startSec, endSec } = other.place
   const next = places[index + 1] ?? (loop ? places[0] : undefined)
-  // What leads into the next one is played over its end.
+  // What leads into the next one is played over its end, and a hand strikes it a hair before its beat.
   const pickup = Math.max(section.pickup, next?.section.pickup ?? 0)
-  const lead = Math.round((endSec - timeline.secondsAt(beat + beats - pickup)) / HOP_SEC)
-  const starts = silenceIn(heard, one)
-  const ends = silenceIn(heard, { from: other.from, to: other.from + starts.length })
-  // Until the other is silent for the first time, all that is heard may be what rings on into it.
+  const lead = Math.floor(timeline.secondsAt(beat + beats - pickup) / HOP_SEC) - 1
+  const [from, to] = [Math.round(startSec / HOP_SEC), Math.round(endSec / HOP_SEC)]
+  const ends = silenceIn(heard, { from, to })
+  // Until it is silent for the first time, all that is heard may be what rings on into it.
   const quiet = ends.indexOf(true)
-  const from = quiet < 0 ? starts.length : Math.max(quiet, starts.length - lead)
-  const silence = [...starts.slice(0, from), ...ends.slice(from)]
-  // With nothing behind it the file is over with its last sound, unless it fades out.
-  const isCut = next === undefined && piece.mix.fadeOut === 0
-  return holeIn(isCut ? silence.slice(0, silence.lastIndexOf(false) + 1) : silence) !== undefined
+  const until = quiet < 0 ? to - from : Math.max(quiet, lead - from)
+  const silence = ends.map((isSilent, row) => {
+    if (row >= until) return isSilent
+    const at = timeline.beatAt((from + row + 0.5) * HOP_SEC) - beat
+    return isSilentAt(heard, Math.floor(timeline.secondsAt(one.place.beat + at) / HOP_SEC))
+  })
+  // It goes on for as long as the file does there, or until a sound of its own that comes later.
+  const end = Math.max(other.to - from, silence.lastIndexOf(false) + 1)
+  return holeIn(silence.slice(0, end)) !== undefined
 }
 
 /** What answers it otherwise: the piece without it at the times when it is silent, or something to play. */
@@ -544,9 +552,13 @@ function holesIn(heard: HeardPiece, name: string, much: number): Hole[] {
   })
 }
 
-/** Whether it is silent in each tenth of a second of a stretch. After the end of the file it is. */
-const silenceIn = ({ measures }: HeardPiece, { from, to }: Rows): boolean[] =>
-  Array.from({ length: to - from }, (_, row) => isSilence(measures.power[from + row] ?? 0))
+/** Whether it is silent in a tenth of a second, as it is after the end of the file. */
+const isSilentAt = ({ measures }: HeardPiece, row: number): boolean =>
+  isSilence(measures.power[row] ?? 0)
+
+/** The same for each one of a stretch. */
+const silenceIn = (heard: HeardPiece, { from, to }: Rows): boolean[] =>
+  Array.from({ length: to - from }, (_, row) => isSilentAt(heard, from + row))
 
 /** The longest silence of a stretch, where that is a hole, or this much of one. */
 function holeIn(silence: readonly boolean[], much = 1): Rows | undefined {
