@@ -189,7 +189,8 @@ describe('a reel that says what it was cut from', () => {
 
   it.each<[string, unknown]>([
     ['in no form that can be read', 'harbour-at-six'],
-    ['with something else under each name', { kind: 5, digest: ['a', 'b'] }],
+    ['with something else for its kind', { kind: 5, digest: 'aaaabbbbcccc' }],
+    ['with something else for what was in it', { kind: 'piece', digest: ['a', 'b'] }],
   ])('goes by the name where its document says it %s', async (_, cutFrom) => {
     const its = studio()
     await its.made(HARBOUR.title, HARBOUR)
