@@ -97,7 +97,7 @@ describe('the folder that a verdict is of', () => {
     ],
     [
       'is another one where something else is here under that number',
-      [on('rain@1', { digest: 'other' }), on('rain@1', { digest: 'other', folder: THERE })],
+      [on('rain@1', { digest: 'other' }), on('rain@1', { digest: 'third', folder: THERE })],
       [isUnknown, isThere],
     ],
     [
@@ -120,7 +120,7 @@ describe('the folder that a verdict is of', () => {
       'is not where that is of another folder, or of something of another kind',
       [
         on('rain@2', { digest: 'gone', folder: THERE }),
-        on('rain@2', { digest: 'gone', kind: 'sound' }),
+        on('rain@2', { digest: 'a sound', kind: 'sound' }),
       ],
       [isThere, { kind: 'sound', elsewhere: '' }],
     ],
@@ -134,6 +134,16 @@ describe('the folder that a verdict is of', () => {
       'is this one where another verdict on the very same thing says so',
       [on('rain@1', { digest: 'gone' }), on('rain@1', { digest: 'gone', folder: HERE })],
       [isHere, isHere],
+    ],
+    [
+      'is another one where another verdict on the very same thing says that',
+      [
+        on('rain@2', { digest: 'gone' }),
+        on('rain@2', { digest: 'gone', folder: THERE }),
+        // Of what they said of one more that had its name nobody knows it.
+        on('rain@2', { digest: 'gone as well' }),
+      ],
+      [isThere, isThere, isHere],
     ],
   ])('%s', async (_what, verdicts, expected) => {
     expect(await whatOf(verdicts)).toEqual(expected)
@@ -177,7 +187,20 @@ describe('the kind of thing that a verdict is on', () => {
     ],
     [
       'is that of what is here where a reel does not say it',
-      [onReel('tick@2', { digest: tick }), onReel('tick@1')],
+      [onReel('tick@2', { digest: tick }), onReel('tick@1'), onReel('tick@1', { folder: HERE })],
+      ['sound', 'sound', 'sound'],
+    ],
+    [
+      'is not that of what has its name here where it is of another folder',
+      [onReel('tick@1', { folder: THERE })],
+      ['piece'],
+    ],
+    [
+      'is that of what is here also where its folder had another place',
+      [
+        onReel('tick@1', { folder: THERE }),
+        on('tick@2', { digest: tick, kind: 'sound', folder: THERE }),
+      ],
       ['sound', 'sound'],
     ],
     [
@@ -487,6 +510,8 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     expect((await told({ of: 'Rain', ...said }))[0]).toBe(
       'Kept for rain-2@1, the only version there is.',
     )
+    // With its version it is a name and no title, also where something has a title that reads like it.
+    await made('Rain draft')
     expect(await turnedDown({ of: 'rain@draft', ...said })).toEqual([isDraft])
     await made('Rain', report('Rain'), { kind: 'rehearsal' })
     expect(await turnedDown({ of: 'Rain', ...said })).toEqual([
