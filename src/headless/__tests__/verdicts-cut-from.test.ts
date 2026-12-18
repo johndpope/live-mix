@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { asDocument, type ReelDocument, type TrialDocument } from '../listening/kept'
 import { digestIn, notLikedIn } from '../listening/verdicts'
+import { saidOfVersions } from '../tools/heard'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool } from '../tools/tool'
 import { type WorkKind } from '../tools/works'
@@ -315,6 +316,18 @@ describe('what was said at a reel of a file', () => {
     const [, line] = await its.told({ of: reelOf(1), yes: [1] })
     expect(line).toBe('The report was right about hidden_part (place 1).')
     expect((await its.kept())[0]).toMatchObject({ work: './mix.wav', digest: ONE })
+  })
+
+  it('is on none of the versions of that, also where nobody can say of which kind it is', async () => {
+    const its = studio()
+    const { name } = await its.made('Mix wav', HARBOUR)
+    await its.reel(cutOf('./mix.wav', ONE))
+    await its.hears({ of: reelOf(1), no: [1] })
+    const { works } = its.host
+    const open = () => Promise.reject(new Error('it cannot be read'))
+    for (const each of [works, { ...works, open }]) {
+      expect(await saidOfVersions(name, await its.kept(), each)).toEqual([])
+    }
   })
 })
 

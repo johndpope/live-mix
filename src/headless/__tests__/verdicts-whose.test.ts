@@ -425,6 +425,17 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     expect(await fineIn('piece')).toBeUndefined()
   })
 
+  it('are two works also where the name of the one went to the other', async () => {
+    const first = studio()
+    await first.made('Rain', HARBOUR, { kind: 'sound' })
+    await first.hears({ of: 'rain@1', wrong: [DULL] })
+    // The same folder, with nothing in it any more.
+    const { made, hears, told } = studio({ ...first.host, works: markedWorks() })
+    expect((await made('Rain', HARBOUR, { document: { title: 'Rain' } })).name).toBe('rain@1')
+    await hears({ of: 'rain@1', wrong: [DULL] })
+    expect((await told({}))[0]).toBe('They spoke of 2 works.')
+  })
+
   it('are asked apart where nobody says which of them they heard', async () => {
     const { made, told, hears, turnedDown, kept } = studio()
     await made('Rain', report('Rain'), { kind: 'sound' })
