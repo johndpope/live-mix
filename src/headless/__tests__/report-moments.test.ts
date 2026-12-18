@@ -20,7 +20,15 @@ import {
   reportSound,
   reportText,
 } from '../report'
-import { type Close, type Spot, strikesOn, timeOf, whenSaid, worstOf } from '../report/moments'
+import {
+  type Close,
+  heardIn,
+  type Spot,
+  strikesOn,
+  timeOf,
+  whenSaid,
+  worstOf,
+} from '../report/moments'
 import { FREE } from './groove-support'
 import { click, recording, STRICT, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
@@ -624,6 +632,30 @@ describe('a part that is covered for a while', () => {
     expect(await closeOf([3, 6, 8], [1, 3, 6])).toEqual([
       ['pad', 'in 2 bars of B, each time for a moment', 11, 14],
       ['other', 'for one bar of B', 16],
+    ])
+  })
+
+  it('is told of beside another that is covered in the same bars and does not go along with it', async () => {
+    const both = (bars: readonly number[]): JsonObject => {
+      const other = line(8, () => 'C#4:4')
+      const { document } = changePiece(covered(bars), {
+        parts: { other: { sound: 'soft', level: -4 } },
+        sections: { A: { play: { other } }, B: { play: { other } } },
+      })
+      return document
+    }
+    const barsOf = (report: Report, all: readonly (Problem | Close)[]) =>
+      all.map((each) => [each.parts?.[0], ...timesOf(report, each).map(({ bar }) => bar)])
+    const { report } = await reporter.of(both([3, 4]))
+    expect(barsOf(report, report.problems)).toEqual([
+      ['pad', 11],
+      ['other', 11],
+    ])
+    const { report: short } = await reporter.of(both([3]))
+    expect(problemsIn(short)).toEqual([])
+    expect(barsOf(short, short.close ?? [])).toEqual([
+      ['pad', 11],
+      ['other', 11],
     ])
   })
 
@@ -2529,6 +2561,22 @@ describe('a time in a section that goes on after the last sound of a piece', () 
     expect(report.piece?.sections.at(-1)?.endSec).toBeGreaterThan(report.whole.seconds + 1)
   })
 
+  it('ends there too where it only came near to being a problem', async () => {
+    // One bar alone is covered, the last.
+    const { report } = await reporter.of({
+      ...{ tempo: 120, parts: { pad: 'soft', cover: { sound: 'cover', level: 12 } } },
+      sections: {
+        A: { bars: 4, play: { pad: 'r:4 | r:4 | r:4 | C4:1 r:3', cover: short(4, 'D4') } },
+      },
+    })
+    expect(problemsIn(report)).toEqual([])
+    expect(report.close?.map(({ code }) => code)).toEqual(['hidden_part'])
+    const [{ seconds, lasts = 0 }] = timesOf(report, report.close?.[0] ?? {})
+    expect(seconds).toBe(6)
+    expect(seconds + lasts).toBeCloseTo(Math.floor(report.whole.seconds * 10) / 10, 6)
+    expect(report.piece?.sections.at(-1)?.endSec).toBeGreaterThan(report.whole.seconds + 1)
+  })
+
   it('is left out where all of it comes after that', async () => {
     // Nothing is left of the fourth time.
     const level = goes(0, 0, 24, 0, 24, -60, 32, -60)
@@ -2837,6 +2885,12 @@ describe('the worst times', () => {
     expect(worstOf([spot(16 - 1e-9, 1)], two)).toEqual([
       { seconds: 16, lasts: 0.5, section: 'B', bar: 9 },
     ])
+  })
+
+  it('are none of what begins just as the sound ends', () => {
+    const its = { code: 'one_bar', said: 'one bar' } as const
+    const where = [spot(7, 1, { endSec: 9 }), spot(8, 2, { endSec: 9 })]
+    expect(heardIn({ its, where }, 8)).toEqual({ its, where: [spot(7, 1, { endSec: 8 })] })
   })
 
   it('are from where a stretch begins for as long as it goes on', () => {
