@@ -76,8 +76,9 @@ export interface Setting {
   readonly parts: readonly SetPart[]
   readonly groups: readonly SetGroup[]
   readonly spaces: readonly PieceSpace[]
-  /** The effects of the whole. */
+  /** The effects of the whole, and what all of it is turned up by on its way to them (default 1). */
   readonly effects: readonly PatchDevice[]
+  readonly up?: number
 }
 
 /** The frames of a piece that a score plays. Those of one that loops, `lap` frames long, go on both ways. */
@@ -108,7 +109,7 @@ export function tickOf(
 
 /** The score of what is heard in `window`. Its own time begins where the window does. */
 export function scoreOf(
-  { parts, groups, spaces, effects }: Setting,
+  { parts, groups, spaces, effects, up = 1 }: Setting,
   courses: readonly Course[],
   window: Window,
 ): Score {
@@ -210,7 +211,7 @@ export function scoreOf(
   return {
     ...createScore({ id: 'piece' }),
     master: {
-      level: set(MASTER_OWNER, 'level', levelOf(MIX, 0), late),
+      level: set(MASTER_OWNER, 'level', inAll(up, levelOf(MIX, 0)), late),
       inserts: devicesOf(MIX, effects, late),
     },
     sources: [
@@ -224,6 +225,34 @@ export function scoreOf(
       ).values(),
     ],
     ...{ tracks, groups: buses, returns, lanes },
+  }
+}
+
+/** What a mix is called that was made without its effects. */
+const BARE = 'bare'
+
+/**
+ * The score of a mix that was made without its effects from the start of the
+ * window on, and goes through them now with all that moves in them. What
+ * moves its level is in it already.
+ */
+export function scoreBehind(
+  { effects, up }: Pick<Setting, 'effects' | 'up'>,
+  courses: readonly Course[],
+  window: Window,
+): Score {
+  const durationSec = window.frames / window.sampleRate
+  const controls = courses.filter(({ target }) => target.kind === 'control')
+  return {
+    ...scoreOf({ parts: [], groups: [], spaces: [], effects, up }, controls, window),
+    sources: [{ id: BARE, durationSec }],
+    tracks: [
+      {
+        ...{ kind: 'audio', id: BARE, name: BARE, destination: masterDestination() },
+        strip: defaultStrip(),
+        clips: [clipOf(BARE, BARE, 0, durationSec)],
+      },
+    ],
   }
 }
 

@@ -273,4 +273,14 @@ export const SOUNDS: Readonly<Record<string, () => Float32Array>> = {
   'Quiet records/One.wav': () => together(1, 0.4, 0.5),
   'Quiet records/Two.wav': () => together(0.7, 0.6, 0.8),
   'Quiet records/Three.wav': () => together(1.2, 0.3, 0.3),
+  // An old drum machine, by the letters that such a one has on its keys, and hats that lie somewhere else.
+  'Old machine/BD 04.wav': () => thump(120, 49, 0.9, 0.015),
+  'Old machine/SD 1.wav': () => snareOf(9),
+  'Old machine/SD 2.wav': () => snareOf(10),
+  'Old machine/CP 1.wav': () => tick(0.2, 0.5, 13),
+  'Old machine/CY 1.wav': () => tick(2.5, 0.3, 14),
+  ...Object.fromEntries(
+    [1, 2, 3].map((take) => [`Hat box/CH ${take}.wav`, () => tick(0.06, 0.3, 14 + take)]),
+  ),
+  'Hat box/OH 1.wav': () => tick(0.6, 0.3, 18),
 }

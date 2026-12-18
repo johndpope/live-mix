@@ -15,6 +15,7 @@ import {
 } from '../../library/types'
 import { plainKey, readKey } from '../music'
 import { listed } from '../names'
+import { entriesSaid } from '../piece/shelf'
 import { drumsOf } from '../piece/shelf-kit'
 import { listedShort } from '../report/say'
 import { amount, counted, cutAt, quoted } from '../say'
@@ -68,7 +69,9 @@ export function entryLine(
   const more = why.filter(
     (each) => WORTH_SAYING.test(each) && !said.includes(each.replace(/^tagged /, '').toLowerCase()),
   )
-  const all = [...what, ...(fit === undefined ? [] : [fit]), ...more, `in ${JSON.stringify(place)}`]
+  const isOwn = entry.type === 'instrument' && entry.own?.version !== undefined && place === ''
+  const where = isOwn ? 'made here' : `in ${JSON.stringify(place)}`
+  const all = [...what, ...(fit === undefined ? [] : [fit]), ...more, where]
   return `${entry.id} ${quoted(entry.name)}: ${all.join(', ')}`
 }
 
@@ -108,6 +111,19 @@ export function stepsOf(drums: readonly string[]): string {
   const second = others.find((drum) => /snare|clap/.test(drum)) ?? others.at(0)
   const steps = { [first]: 'x... x...', ...(second !== undefined && { [second]: '.... x...' }) }
   return JSON.stringify({ steps })
+}
+
+/** That it cannot be played now and why, with others like it that can and may be told of. Nothing where it can. */
+export async function awaySaid(
+  library: ToolLibrary,
+  id: string,
+  isLeft: (id: string) => boolean = () => true,
+): Promise<string[]> {
+  const missing = await library.missing(id)
+  if (!missing) return []
+  const near = entriesSaid(library, missing.near.filter(isLeft))
+  const said = `it cannot be played now: ${missing.said}`
+  return [near.length === 0 ? said : `${said.replace(/\.$/, '')}. Near to it: ${near.join(', ')}`]
 }
 
 // --- What it is -------------------------------------------------------------------------

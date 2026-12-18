@@ -51,12 +51,15 @@ const PIECES: Craft<Piece> = {
 /**
  * What tells the recordings of a part from any others: their samples, and what
  * they are taken for. A loop is fitted by its tempo, its beats and its key, and
- * the person can put those right. What it is called is no part of it.
+ * the person can put those right. The file of a kit says which of its drums end
+ * others, and can come to say it later. What it is called is no part of it.
  */
-function knownBy({ role, sound: { content, drums, plays } }: Piece['parts'][number]): string[] {
+function knownBy({ role, sound }: Piece['parts'][number]): string[] {
+  const { content, drums, stops, plays } = sound
   if (content === undefined) return []
   const how = plays.kind === 'instrument' ? { ...plays, patch: plays.patch.instrument } : plays
-  return [`${content} ${idOfText(JSON.stringify({ role, drums, how }))}`]
+  const ends = stops && [...stops].map(([note, { by, ...its }]) => [note, [...by], its])
+  return [`${content} ${idOfText(JSON.stringify({ role, drums, ends, how }))}`]
 }
 
 export const makeMusic: HeadlessTool = {
@@ -77,7 +80,7 @@ export const makeMusic: HeadlessTool = {
       piece: {
         type: 'object',
         description:
-          'A whole new piece, in the format of music_guide: at the least {"title": "…", "parts": {…}, "sections": {…}}. It is kept under its title: "Harbour at six" is harbour-at-six@1.',
+          'A whole new piece, in the format of music_guide: at the least {"title": "…", "parts": {…}, "sections": {…}}.',
       },
       from: {
         type: 'string',
@@ -86,8 +89,7 @@ export const makeMusic: HeadlessTool = {
       },
       change: {
         type: 'object',
-        description:
-          'What is different from the one in "from", written as a piece is. null takes a thing away.',
+        description: 'What is different from the one in "from", written as a piece is.',
       },
       check: {
         type: 'boolean',
@@ -95,8 +97,7 @@ export const makeMusic: HeadlessTool = {
       },
       picture: {
         type: 'boolean',
-        description:
-          'Shows its picture: the sound over time, its spectrum, and the notes of every part. It is kept beside the sound in any case.',
+        description: 'Shows its picture, which is always kept.',
       },
       stop: { type: 'boolean', description: 'Ends the making of the one in "from".' },
       profile: {

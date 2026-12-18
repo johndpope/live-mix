@@ -30,7 +30,16 @@ import {
   upFrom,
 } from './named'
 import { inSentences } from './named-audio'
-import { folderAt, lazily, nameOfFolder, pathOf, playedBy, rootsOf, seriesOf } from './rejected'
+import {
+  folderAt,
+  isMadeHere,
+  lazily,
+  nameOfFolder,
+  pathOf,
+  playedBy,
+  rootsOf,
+  seriesOf,
+} from './rejected'
 import { type SaidOfSounds, type WhatIsOut } from './rejections'
 import { calledBy } from './say-bank'
 import {
@@ -203,7 +212,12 @@ async function calledSo(
   const { host, isOut } = known
   const only = (its: Meant | Nowhere): readonly Meant[] | Nowhere => ('wrong' in its ? its : [its])
   if (isId(name)) return only(await ownNamed(name, host.library))
-  if (readWorkName(name).version !== undefined) return only(await madeNamed(name, host.works))
+  if (readWorkName(name).version !== undefined) {
+    const made = await madeNamed(name, host.works)
+    // An instrument that was made of recordings has versions too, and comes after what else was made.
+    const isOwn = 'wrong' in made && host.library?.instruments?.named(name) !== undefined
+    return only(isOwn ? await ownNamed(name, host.library) : made)
+  }
   const meant = await soundCalled(name, host, isOut, JUST_SO)
   if (meant && 'wrong' in meant) return meant
   if (meant?.entry) return [meant]
@@ -315,12 +329,18 @@ async function drumOf(
   }
 }
 
-async function ownNamed(id: string, library: ToolLibrary | undefined): Promise<Meant | Nowhere> {
-  const found = library && (await entryNamed(library, id))
+/** What a library has under an id, or under the name of a version that was made here. */
+async function ownNamed(asked: string, library: ToolLibrary | undefined): Promise<Meant | Nowhere> {
+  const found = library && (await entryNamed(library, asked))
   if (!found) {
-    return { wrong: `${id} is the id of a sound in a library, and there is none here.`, near: [] }
+    return {
+      wrong: `${asked} is the id of a sound in a library, and there is none here.`,
+      near: [],
+    }
   }
-  return 'wrong' in found ? inSentences(found) : { id, name: found.entry.name, entry: found.entry }
+  if ('wrong' in found) return inSentences(found)
+  const { entry } = found
+  return { id: entry.id, name: entry.name, entry }
 }
 
 /** A version of what was made here. A reel and a trial are made of what can be rejected, and are no sound themselves. */
@@ -432,8 +452,10 @@ function foldersIn({ host: { library }, entries }: Known): ReadonlyMap<string, W
     if (way !== '') add(folder, upFrom(way), ...sounds)
   }
   for (const folder of roots.keys()) add(folder, '')
-  for (const { id, places } of entries) {
-    for (const { folder, path } of liesIn(places)) add(folder, upFrom(path), id)
+  for (const entry of entries) {
+    // The files of those that are made here lie in a folder of the library's own.
+    if (isMadeHere(entry)) continue
+    for (const { folder, path } of liesIn(entry.places)) add(folder, upFrom(path), entry.id)
   }
   return folders
 }
@@ -612,6 +634,8 @@ export function wholeOf(
       ? playing.map(unitOf)
       : { wrong: `${called} is played by no instrument.`, instead }
   }
+  if (isMadeHere(entry))
+    return { wrong: `${called} was made here and lies in no folder.`, ...ALONE }
   const [{ folder, path }] = placesIn(entry, host)
   const [within, way] = [rootsOf(host.library).get(folder) ?? folder, upFrom(path)]
   const lies =
@@ -623,11 +647,14 @@ export function wholeOf(
     : [seriesAt(lies, series)]
 }
 
+/** What to send for something that nothing else goes with. */
+const ALONE = { instead: 'Leave "whole" out to reject it alone.' }
+
 /** The same for what lies in no folder of the library. */
 function wholeOfOther(its: Meant, whole: Whole): readonly WhatIsOut[] | Wrong {
   const { id, kind, instrument = id } = its
   const called = calledBy(its)
-  const instead = 'Leave "whole" out to reject it alone.'
+  const { instead } = ALONE
   if (kind === undefined || kind === 'recipe') {
     if (whole === 'instrument') return { wrong: `${called} is played by no instrument.`, instead }
     const from = kind

@@ -240,6 +240,8 @@ export interface RackChain {
   readonly velocities?: Range
   /** The note that a pad answers to, counted down from 128, and the one that its device hears. */
   readonly pad?: readonly [receives: number, sends: number]
+  /** The group of pads that silence each other, 1 to 16. A pad in none has 0. */
+  readonly choke?: number
   /** Devices, and racks. */
   readonly devices?: readonly string[]
 }
@@ -273,8 +275,8 @@ const branch = (kind: string, chain: RackChain, i: number): string =>
     chain.pad
       ? element(
           'ZoneSettings',
-          own('ReceivingNote', chain.pad[0]),
-          own('SendingNote', chain.pad[1]),
+          ...[own('ReceivingNote', chain.pad[0]), own('SendingNote', chain.pad[1])],
+          own('ChokeGroup', chain.choke ?? 0),
         )
       : element(
           'ZoneSettings',

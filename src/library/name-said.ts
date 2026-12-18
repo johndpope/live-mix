@@ -177,11 +177,14 @@ export function asBlow<One extends SaidFamily>(one: One, around: readonly SaidFa
 /** What is struck, and is a wave of a synth as well, as a saw and a square are. */
 const WAVE = 'triangle'
 
-/** A triangle is a wave in a folder of synths, or beside "synth" where no drums are named. */
+/**
+ * A triangle is a wave in a folder of synths, or beside "synth" where no drums are named, and so
+ * it is where it has a note with its octave: what is struck has none.
+ */
 export function asWave(one: Said, parts: readonly Part[], said: readonly Said[]): Said {
   if (one.tag !== WAVE || one.family !== 'percussion') return one
-  const synths = said.filter(({ family, strength }) => family === 'synth' && strength > 0)
-  if (synths.length === 0) return one
+  const synths = said.filter((other) => other.family === 'synth' && isOfWhatIsCalled(other, parts))
+  if (synths.length === 0 && parts[0].note?.value.midi == null) return one
   const folder = synths.find(({ part }) => part > 0)?.part ?? parts.length
   const isStruck =
     said.some((other) => other.part <= folder && other.tag !== WAVE && isDrum(other)) ||
@@ -295,9 +298,14 @@ export function listedIn(
 export const isFigure = ({ number, use }: Piece): boolean =>
   use === null ? number !== null : use !== 'word'
 
-/** Of each word in the name of a folder whether it says what is in there. Figures and words such as "samples" are left out. */
+/**
+ * Of each word in the name of a folder whether it says what is in there. Figures and words such as
+ * "samples" are left out, and what is made with a synth can be called after what it plays as well.
+ */
 function wordsOf({ pieces, families, groups }: Part, best: Said | undefined): boolean[] {
-  const kinds = best ? families.filter(({ family }) => family === best.family) : groups
+  const isSame = (one: SaidFamily): boolean =>
+    one.family === best?.family || (best !== undefined && isOf(ROLES, best) && isOf(ROLES, one))
+  const kinds = best ? families.filter(isSame) : groups
   return pieces.flatMap((piece, i) =>
     isFigure(piece) || meaningOf(piece.low)?.nothing
       ? []
@@ -325,25 +333,34 @@ function isOfWhatLiesIn(one: Said, parts: readonly Part[]): boolean {
   return isNear || isPlain
 }
 
-/** The same, or that a folder ends in it in the plural, which counts where the name agrees: the "Old Claps" of a clap. */
+/** Whether a word is for more than one thing. "Percussion" is, and has no other form. */
+const isOfMany = ({ word }: Said): boolean => word.endsWith('s') || word === 'percussion'
+
+/**
+ * The same, or that a folder farther up ends in it, as "Old Claps" and "Live Brass" do. That can be
+ * a title too, so it is enough only against what names nothing that sounds: a code of two letters,
+ * a rise, a monster, a wave.
+ */
 export const isOfWhatIsCalled = (one: Said, parts: readonly Part[]): boolean =>
-  isOfWhatLiesIn(one, parts) || (one.word.endsWith('s') && folderAt(parts, one.part, one).isCalled)
+  isOfWhatLiesIn(one, parts) || (isOfMany(one) && folderAt(parts, one.part, one).isCalled)
 
 /**
  * What the name of a file says and a folder of it says too, by the word of the nearest folder that
  * does. One that says two things of its name says neither: it lists them, or has the same title.
  */
-export function saidTwice({ parts, said, own }: Reading): Said | undefined {
+export function saidTwice({ parts, said, own }: Reading, isIn = isOfWhatLiesIn): Said | undefined {
   const twice = said.filter(
     (one) =>
       one.part > 0 &&
       own.some(({ family }) => family === one.family) &&
       !isLikeness(one, said) &&
-      !isRoleOf(one, said) &&
-      isOfWhatIsCalled(one, parts),
+      isIn(one, parts),
   )
+  // The stabs of "Brass Stabs" are no second thing.
   const isAlone = (one: Said): boolean =>
-    twice.every(({ part, family }) => part !== one.part || family === one.family)
+    twice.every(
+      (other) => other.part !== one.part || other.family === one.family || isRoleOf(other, said),
+    )
   return inOrder(twice.filter(isAlone)).at(0)
 }
 

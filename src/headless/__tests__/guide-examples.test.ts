@@ -126,6 +126,9 @@ const TWO_NOTES = [
   '<region> offset=131418 end=216090 pitch_keycenter=D#3 lokey=D3 hikey=D#4',
 ].join('\n')
 
+/** Two recordings of the person as an instrument, one of them put a little lower. */
+const TWO_BOWLS = { name: 'two bowls', notes: ['Bowl 1', { sound: 'Bowl 2', tune: -0.1 }] }
+
 describe('an example that does what it says', () => {
   it.each<[what: string, ...blocks: Block[]]>([
     ['a piece', ['json piece', ONE_BAR]],
@@ -228,6 +231,18 @@ describe('an example that does what it says', () => {
       'one that lies among the sounds of the person, and is played by its name from then on',
       ['sfz My instruments/Two notes.sfz', TWO_NOTES],
       ['json piece', { ...ONE_BAR, parts: { bass: { sound: 'Two notes' } } }],
+    ],
+    [
+      'an instrument that is made of recordings, changed, and played by its name from then on',
+      ['json make_instrument', TWO_BOWLS],
+      ['json make_instrument', { from: 'two bowls', change: { notes: { G3: { level: -2 } } } }],
+      ['json piece', { ...ONE_BAR, parts: { bass: { sound: 'two bowls' } } }],
+    ],
+    [
+      'one that is made of a stretch, and of another that was made before it',
+      ['json make_instrument', { name: 'evening piano', of: 'Evening take' }],
+      ['json make_instrument', { from: 'evening piano@1', change: { notes: { 'F#3': null } } }],
+      ['json piece', { ...ONE_BAR, parts: { bass: { sound: 'evening piano@2' } } }],
     ],
     ['what is typed', ['sh', 'live-mix --version\nlive-mix find-sounds text="rain on a roof"']],
     [
@@ -386,6 +401,16 @@ describe('an example that does not', () => {
       'an instrument that plays a recording which the person has not',
       'Evening takes.wav',
       ['sfz My instruments/Two notes.sfz', TWO_NOTES.replace('take.wav', 'takes.wav')],
+    ],
+    [
+      'an instrument that is made of a recording which the person has not',
+      'Bowl 9',
+      ['json make_instrument', { name: 'two bowls', notes: ['Bowl 1', 'Bowl 9'] }],
+    ],
+    [
+      'a change to an instrument that nobody made',
+      'two bowls',
+      ['json make_instrument', { from: 'two bowls', change: { notes: { G3: null } } }],
     ],
     ['a command that there is none of', 'find-sound', ['sh', 'live-mix find-sound text=rain']],
     ['a command of another program', 'npm install', ['sh', 'npm install something']],

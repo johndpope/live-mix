@@ -531,6 +531,10 @@ beginning. So it goes round as one phrase:
 One of `files` and `notes` is needed. A phrase whose files have not come is left
 out, and the next one plays.
 
+After the last phrase comes the first, also where the piece has no `"loop"`. So where
+the closed hat of a kit ends the open one ([its drums](./pieces.md#the-drums-of-a-kit)),
+one at the start of a piece ends the open one at its end.
+
 ### Music from notes
 
 With `"live": true` nothing is fetched but instruments, and a dial can turn a
@@ -1113,24 +1117,30 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
 - **A second bake makes only what changed.** A level, a dial or a room costs
   nothing. Nothing that a bake did not make is written over. Files that are not used
   any more stay, and are named: take them away before the folder goes out.
-- **A piece** becomes a phrase for each of its sections and a file for each layer.
-  The layers are added up in the game, so a compressor, a drive, a tape or a limiter
-  that parts of several layers share is left out, and named. Of a
+- **A piece** becomes a phrase for each of its sections, 256 at most, and a file for
+  each layer. The layers are added up in the game, so a compressor, a drive, a tape or a
+  limiter that parts of several layers share is left out, and named. Of a
   [ready chain](./pieces.md#a-chain-by-name) its EQ and its width are left then, and
   music in one layer keeps all of it. The limiter at the end of a piece is in no file,
   and what it held down stands out again in the game. So the piece above asks for -16
   LUFS: without that limiter it is 0.3 dB louder, where at -14 it was 2.2, which is
-  told. A section that comes again unchanged is one file. It is another one where the
-  sections around it do something else to it: to a note that is written on into the next
-  one, or with strokes that a part of it has a `duck` for. What only a room, an echo or a
-  slow release has left of it by then is moved as it was after the first of them. In a
-  piece with `"performing"` most of its returns are takes of their own, each with a file.
-  What a hand plays goes as deep there as it does in the piece, and in live music the
-  `velocity` of each note has it. A phrase begins with its instruments at rest, so its
-  first tenth of a second can be a little louder than when it runs on: `sub-bass` by up
-  to 2.4 dB, `ladder-bass` by up to 5.0 dB. A recording of strings or of wind begins up
-  to a quarter of a second before its beat, to be heard on it, and the first notes of a
-  phrase are without that.
+  told. A section that comes again unchanged is one file, played as it was the first
+  time. It is another one where the sections around it do something else to it: to a
+  note that is written on into the next one, to an open hat that a closed one ends
+  there, or with strokes that a part of it has a `duck` for. What only a room, an echo
+  or a slow release has left of it by then is moved as it was after the first of them.
+  In a piece with `"performing"` most of its returns are takes of their own, each with a
+  file. What a hand plays goes as deep there as it does in the piece, and in live music
+  the `velocity` of each note has it.
+- **A phrase begins with its instruments at rest**, since a game can play it after any
+  other. In the piece they run on, and one plays another way where it does something to
+  what it still has in it, or where its waves go on by themselves. `turned-time` was up
+  to 17 dB louder or softer in a phrase, `climbing-gong` up to 12 dB, `magnet-piano` and
+  `ladder-bass` about 5 dB, and three in four of all instruments less than 2 dB. One of
+  recordings has nothing of that. The first tenth of a second of a phrase can be a little
+  louder as well: `sub-bass` by up to 2.4 dB, `ladder-bass` by up to 5.0 dB. A recording
+  of strings or of wind begins up to a quarter of a second before its beat, to be heard
+  on it, and the first notes of a phrase are without that.
 - **What [moves over the whole piece](./pieces.md#over-the-whole-piece)** goes on from
   phrase to phrase, so a section that comes again is another file in each layer that
   it moves. It is the same one where an LFO is at the same place of its round by then.
@@ -1152,8 +1162,9 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   times as much for what would have been packed.
 - **What is worth a look** is named: a held sound or a bed that does not go round,
   one that is far louder than the others, a section that is over 1 dB louder or softer
-  beside the rest than in its piece, a layer that is silent, a line that is not there,
-  and every recording that came from elsewhere with the credit it asks for.
+  beside the rest than in its piece, a part that its instrument plays over 1 dB louder or
+  softer where a phrase begins with it at rest, a layer that is silent, a line that is
+  not there, and every recording that came from elsewhere with the credit it asks for.
 - **With mistakes** in the bank nothing is written, and all of them are told at
   once.
 - `variations` that are left out come from the recipe there, and a part of live

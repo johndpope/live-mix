@@ -9,13 +9,13 @@ import { FieldReader, type Fields, inside } from '../fields'
 import { type HandName, type Performing, readPerforming } from '../music/performing'
 import { nearestNames } from '../names'
 import { amount, quoted, shown } from '../say'
-import { drumNamed } from './drums'
+import { drumCalled, drumNamed } from './drums'
 import { readEffects } from './effects'
 import { type Duck, type Leader, type PartFeel, type PartSound, type PiecePart } from './format'
 import { meansMoves } from './long-moves'
 import { meansPedal, readPedal } from './pedal'
 import { rangeOn, rangeWords, readRange } from './range'
-import { groupOf, type Role, roleNamed, ROLES } from './roles'
+import { DRUM_ROLES, groupOf, insideOf, type Role, roleNamed, ROLES } from './roles'
 import { bankPreset, bankSound, type SoundFinder } from './sounds'
 
 export const MOST_PARTS = 32
@@ -132,13 +132,14 @@ async function readPart(
   const is = role ?? roleByName(name, sound)
   // Whose hand a piece names plays all of it but the drums. They have hands of their own.
   const isDrum = sound.drums !== undefined || groupOf(is) === groupOf('drums')
+  const part = {
+    ...{ name, sound, role: is, group },
+    ...{ level, pan, effects, sends, feel, ...(pedal && { pedal }) },
+    performing: isDrum ? performing : handedOn(performing, context.performing?.hand),
+  }
+  if (asked === undefined && fields.level === undefined) tellDrum(part, path, reader)
   return {
-    part: {
-      ...{ name, sound, role: is, group },
-      ...{ level, pan, effects, sends, feel, ...(pedal && { pedal }) },
-      performing: isDrum ? performing : handedOn(performing, context.performing?.hand),
-      ...rangeOn(range, sound, fields, path, reader),
-    },
+    part: { ...part, ...rangeOn(range, sound, fields, path, reader) },
     duck: fields.duck,
     document: { ...(fields as JsonObject), ...kept },
   }
@@ -154,6 +155,23 @@ function roleByName(name: string, sound: PartSound): Role {
   return role === undefined || (sound.drums && groupOf(role) !== groupOf('drums'))
     ? sound.role
     : role
+}
+
+/**
+ * Says of a part that is called as one drum of its kit that it lies where a
+ * whole kit does. It stays there: a piece that was made with it would be
+ * another one.
+ */
+function tellDrum({ name, sound }: PiecePart, path: string, reader: FieldReader): void {
+  if (!sound.drums || roleNamed(name) !== undefined) return
+  const drum = drumCalled(name, Object.keys(DRUM_ROLES))
+  if (drum === undefined) return
+  const role = DRUM_ROLES[drum]
+  const under = `${-insideOf(role)} dB under the kick`
+  reader.mended(
+    path,
+    `is as loud as a whole kit, as its name says no role. "role": ${quoted(role)} puts it ${under}`,
+  )
 }
 
 // --- What plays it ------------------------------------------------------------------

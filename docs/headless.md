@@ -140,7 +140,7 @@ First light: no problem found. 26.4 s, 8 bars, 76 BPM, G major
 
 whole: -14.0 LUFS (asked -14), peak -1.7 dBTP, range 4.8 LU, sides 17.7 dB under the middle
 mix: the chain "Breaks with strings"
-balance, in dB beside an even mix that is as loud: sub -4.1, bass +2.3, low mids +3.1, mids -0.9, upper mids -9.8, highs -9.6, air -13.1
+balance, in dB beside an even mix that is as loud: sub -4.1, bass +2.3, low mids +3.1, mids -0.9, upper mids -9.8, highs -9.5, air -13.1
 
 section | bars | starts | LUFS | notes a bar | plays
 A | 4 | bar 1 (0:00) | -15.5 | 4.0 | tune and bass
@@ -181,7 +181,7 @@ It answers with a report of the same kind. Among the lines that differ are these
 ```
 first-light@2 is made.
 
-whole: -14.0 LUFS (asked -14), peak -1.4 dBTP, range 4.8 LU, sides 15.2 dB under the middle
+whole: -14.0 LUFS (asked -14), peak -1.5 dBTP, range 4.8 LU, sides 15.2 dB under the middle
 mix: the chain "Breaks with strings", with stereo-widener.width at 0.56
 
 since first-light@1: moves now: "mix.stereo-widener.width" (over the whole piece); its sides +2.5 dB; no longer worth a look: narrow; no other figure moved by much
@@ -245,17 +245,17 @@ try {
 programs on this page: Node 22 has taken a `.ts` file as it stands since 22.18. The
 WAV file it writes holds the same bytes as the one of the command above.
 
-| Function                                          | What it takes and gives                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checkPiece(written, options?)`                   | Any JSON value, read as a piece. Gives `{ piece, document, issues }`. An issue is `wrong`, which stops the work and leaves `piece` null, or `mended`, which was taken in the one way it could be meant. `finder` in the options says where a part's `sound` is looked for: what ships, unless given      |
-| `issueLine(issue)`                                | One issue as a line, with its place in the document, its bar and the nearest names                                                                                                                                                                                                                       |
-| `changePiece(document, change)`                   | `{ document, issues }`: a document with a change merged into it, by names, and what went because of that. `null` takes a field away. The new `document` goes to `checkPiece`                                                                                                                             |
-| `renderPiece(piece, options?)`                    | The sound: `audio` (planar samples with their `sampleRate`), `loudness`, `peak`, `gainDb` (what all of it was turned up by), `heldDb` (how far peaks were held down), and what it was made of in `prepared` and `parts`                                                                                  |
-| `reportPiece(rendered, document, options?)`       | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                              |
-| `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one                                                                                                                                                                                    |
-| `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it tells of the pedals, the ranges and the moves of two pieces as well, which no figure does |
-| `outlinePiece(piece)`, `outlineText(outline)`     | What a piece comes to with nothing rendered: its bars, seconds, sections and parts                                                                                                                                                                                                                       |
-| `encodeWav(audio, options)`                       | From the main entry. `bitDepth` 16, 24 or 32 (16 unless given), and `dither: { seed }`, which gives the same bytes every time                                                                                                                                                                            |
+| Function                                          | What it takes and gives                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkPiece(written, options?)`                   | Any JSON value, read as a piece. Gives `{ piece, document, issues }`. An issue is `wrong`, which stops the work and leaves `piece` null, or `mended`, which was taken in the one way it could be meant. One of those that is `usual` as well says only that a text comes again to fill its section. `finder` in the options says where a part's `sound` is looked for: what ships, unless given |
+| `issueLine(issue)`                                | One issue as a line, with its place in the document, its bar and the nearest names                                                                                                                                                                                                                                                                                                              |
+| `changePiece(document, change)`                   | `{ document, issues }`: a document with a change merged into it, by names, and what went because of that. `null` takes a field away. The new `document` goes to `checkPiece`                                                                                                                                                                                                                    |
+| `renderPiece(piece, options?)`                    | The sound: `audio` (planar samples with their `sampleRate`), `loudness`, `peak`, `gainDb` (what all of it was turned up by), `heldDb` (how far peaks were held down), `up` (the gain at which it came to the effects of its mix: 1 but where that says `into`), and what it was made of in `prepared` and `parts`                                                                               |
+| `reportPiece(rendered, document, options?)`       | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                                                                                                                     |
+| `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one                                                                                                                                                                                                                                                                           |
+| `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it tells of the pedals, the ranges and the moves of two pieces as well, which no figure does                                                                                        |
+| `outlinePiece(piece)`, `outlineText(outline)`     | What a piece comes to with nothing rendered: its bars, seconds, sections and parts                                                                                                                                                                                                                                                                                                              |
+| `encodeWav(audio, options)`                       | From the main entry. `bitDepth` 16, 24 or 32 (16 unless given), and `dither: { seed }`, which gives the same bytes every time                                                                                                                                                                                                                                                                   |
 
 The options of `renderPiece`:
 
@@ -508,6 +508,7 @@ underscores in code and over the protocol. In a terminal dashes do as well.
 | `add_sounds`          | Takes a folder of sounds into the library                 | Reads the folder that the call names. Writes the library's own files                                                             |
 | `fetch_sounds`        | Gets a sound or a library from a link                     | Goes to the network. Writes what it fetched under the output folder, and the library's own files                                 |
 | `label_sound`         | Says what a sound is, where the library has it wrong      | Writes the library's own files. Where a sound is offered again, takes its rejection out of the records                           |
+| `make_instrument`     | Makes an instrument or a kit of recordings                | Reads recordings of the library. Writes files of the library's own                                                               |
 | `make_music`          | Makes a piece                                             | Reads files that the piece names. Writes to the output folder, and to the records which recordings it goes by                    |
 | `make_sound`          | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                                                   |
 | `rehearse_game_audio` | Plays the sound of a game before there is a game          | Reads files that the bank names. Writes to the output folder                                                                     |
@@ -566,7 +567,8 @@ It is kept as first-light@draft. Send only what puts it right, and null for a fi
 ```
 
 An answer has room for 24 things that are wrong and 12 that were mended, and says
-how many more there are. `checkPiece` in code gives 60 of each.
+how many more there are. A text that only comes again, as the bar here does, stands
+last among them. `checkPiece` in code gives 60 of each.
 
 A command waits for as long as its work takes, and a call to the server 40
 seconds. After that the answer says how far it is, the work goes on, and
@@ -578,12 +580,15 @@ What `sound` in a part names is looked for in this order:
 
 1. An instrument or a preset that ships, by its name: `felt-piano`.
 2. A file by its place: `~/…`, `/…`, `./…` or `C:\…`.
-3. Something that was made here. A piece needs its version, as in
+3. A piece or a sound effect that was made here. A piece needs its version, as in
    `first-light@1`, since a piece is often called after what is in it.
 4. A recipe that ships, by its id: `door-creak`.
-5. A sound of the library, by its id or its name.
-6. A file by its name alone, such as `kick.wav`, where the program was started.
-7. Plain words. The nearest sound of the library is taken where it is near enough,
+5. An instrument that was made with `make_instrument`, by its name, or by that of a
+   version: `attic machine@1`. One drum of such a kit is no sound of its own but a row
+   of its steps, and `attic machine/closed hat` is answered with that row.
+6. A sound of the library, by its id or its name.
+7. A file by its name alone, such as `kick.wav`, where the program was started.
+8. Plain words. The nearest sound of the library is taken where it is near enough,
    then the nearest recipe, then an instrument.
 
 What was taken is written into the kept document, and the answer says it wherever
@@ -640,7 +645,8 @@ live-mix describe-sounds sounds='["felt-piano","delay"]'
 
 Of a recipe it tells the whole of it, and of a
 [ready chain](./pieces.md#a-chain-by-name) for a mix where it stands and what it
-stands for. Of something that was made, its versions and its document. Of a sound of
+stands for. Of something that was made, its versions and its document. Of an
+instrument that `make_instrument` made, what that told when it made it. Of a sound of
 the person's own, all that is known of it and who says so, but for a word that it is
 not to be used. `find_sounds` says that one, and so does `sound_folders` of a folder
 with few sounds in it.
@@ -677,16 +683,17 @@ numbers, and what was heard third is offered by no search again:
 live-mix keep-verdict of=trial-of-chords@1 said="the second, and never that organ" liked='["2"]' reject='["3"]'
 ```
 
-### The four for a person's own sounds
+### The five for a person's own sounds
 
-[sound-library.md](./sound-library.md) has them in full.
+[sound-library.md](./sound-library.md) has the five in full.
 
-| Tool            | Its input                                                                                                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sound_folders` | `in`: a folder or a pack, or nothing for all of them                                                                                                                                                               |
-| `add_sounds`    | `folder` (needed), and `forget: true` to take it out of the library again                                                                                                                                          |
-| `fetch_sounds`  | `link` and `name` (both needed), `library: true` for an archive, `page` and `credit` for those whose makers want to be named                                                                                       |
-| `label_sound`   | `sound` (needed), and any of `name`, `family`, `loop`, `tempo`, `beats`, `key`, `note`, `tags`, `untag` and `rejected`, which says why a sound is not to be used again. With `person: true` where a person said it |
+| Tool              | Its input                                                                                                                                                                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sound_folders`   | `in`: a folder or a pack, or nothing for all of them                                                                                                                                                                                                            |
+| `add_sounds`      | `folder` (needed), and `forget: true` to take it out of the library again                                                                                                                                                                                       |
+| `fetch_sounds`    | `link` and `name` (both needed), `library: true` for an archive, `page` and `credit` for those whose makers want to be named                                                                                                                                    |
+| `label_sound`     | `sound` (needed), and any of `name`, `family`, `loop`, `tempo`, `beats`, `key`, `note`, `tags`, `untag` and `rejected`, which says why a sound is not to be used again. With `person: true` where a person said it                                              |
+| `make_instrument` | One of `drums`, `notes`, `of` and `from`, with a `name` for a new one. `stops` says which drums end which, `change` what is different from the one in `from`, and `check: true` keeps nothing. [What each of them takes](./sound-library.md#made-with-one-call) |
 
 ### Tools that are on their way
 
@@ -757,6 +764,10 @@ live-mix/
 - **To throw something away**, delete its files. While the JSON file is there the
   version is there, and a change to it makes its sound anew.
 
+The instruments that `make_instrument` makes do not lie here but
+[beside the library](./sound-library.md#where-it-is-kept-and-how-to-throw-it-away), so that a
+piece finds them wherever it is made.
+
 The JSON file holds `format` (1), `liveMix` (the version that made it), `kind`
 (`piece`, `sound`, `rehearsal`, `reel` or `trial`), `name`, `from` (what it was changed from),
 `made` (when), `title`, `variations`, `recordings` (what tells each recording in it
@@ -790,7 +801,7 @@ What it rests on, how far it can be believed and how often it misses something i
 | Line                              | What it says                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `whole`                           | Loudness in LUFS, the highest peak between the samples in dBTP, how far peaks were held down to get there, how far the soft stretches lie under the loud ones (range), and how strong the sides are beside the middle                                                                                                                                                                                                                                |
-| `mix`                             | What the whole goes through: a [ready chain](./pieces.md#a-chain-by-name) by its name, or the effects one by one, and each setting that is turned in them, over the whole or by sections. Where that is nothing there is no such line                                                                                                                                                                                                                |
+| `mix`                             | What the whole goes through: a [ready chain](./pieces.md#a-chain-by-name) by its name, or the effects one by one, and each setting that is turned in them, over the whole or by sections, with an `into` that is not that of the chain. Where that is nothing there is no such line                                                                                                                                                                  |
 | `balance`                         | How far each band lies over or under an even mix that is as loud. An even one falls 4.5 dB with each octave. The bands begin at 20, 60, 250, 500, 2,000, 4,000 and 10,000 Hz                                                                                                                                                                                                                                                                         |
 | sections                          | How many bars each has, where it begins, how loud it is, how many notes are struck in a bar, and who plays. Where one time is more than 1.5 dB louder than another, as when something moves over the whole piece, it is told of the two times that are furthest apart, in their order: `-22.0 to -14.5`                                                                                                                                              |
 | parts                             | What plays each and what it is in the mix, how loud it is there, and whether it is `clear`, `behind`, `faint` or `not` heard beside what plays with it. Then how many notes it plays, from which to which (`what`), and in how many bars, and how many of those are different, in whatever order they come (`bars`). Under one that uses the sustain pedal stands on which beats that comes up, counted from 0: `pedal: up on beats 0, 4 and 6 in A` |

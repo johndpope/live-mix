@@ -220,9 +220,9 @@ It comes from the file, from its name and its folders or from what is heard in i
 
 ### Instrument from samples
 
-An instrument made of a person's own recordings: from files that are named by their notes, or from the file of a sampler.
+An instrument or a drum kit made of a person's own recordings: with one call that says which recording lies where, from files that are named by their notes, or from the file of a sampler.
 
-It has the recordings with their keys, Layers, tuning and envelope, and not the filters and effects that stood beside them.
+It has the recordings with their keys, Layers, tuning and envelope, and not the filters and effects that stood beside them. Of a kit it also has which drums end which, as a closed hat ends the open one. One that was made with a call has Versions as a Piece has, such as `attic machine@2`.
 
 ### Bank
 

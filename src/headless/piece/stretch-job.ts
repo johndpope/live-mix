@@ -39,7 +39,7 @@ export interface JobNote {
 export interface Hand {
   readonly notes: readonly JobNote[]
   readonly zones?: RenderPatchOptions['zones']
-  /** How it is set for these, beside how it is. */
+  /** How it is set for these, beside how it is. One with a release of its own keeps that, wherever that of the others goes. */
   readonly settings?: Readonly<Record<string, number>>
 }
 
@@ -172,8 +172,11 @@ async function playing(
   let audio = recordings && layRecordings(recordings, total, sampleRate)
   const { instrument } = patch
   if (instrument) {
-    const own = moves.filter(({ device }) => device === 'instrument')
     for (const { notes: all, zones, settings } of hands) {
+      const own = moves.filter(
+        ({ device, param }) =>
+          device === 'instrument' && !(param === 'release' && settings?.release !== undefined),
+      )
       const play = (
         notes: readonly JobNote[],
         frames: number,

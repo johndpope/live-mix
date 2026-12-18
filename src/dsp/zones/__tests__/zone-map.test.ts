@@ -121,6 +121,22 @@ describe('normalizeZoneMap', () => {
     ])
   })
 
+  it('keeps whose strokes end a zone, each group once and in order, and says nothing where nothing does', () => {
+    const chokeOf = (choke: unknown) =>
+      normalizeZoneMap({ zones: [{ sample: 'a', rootKey: 60, choke: choke as Zone['choke'] }] }).map
+        .zones[0].choke
+    expect(chokeOf({ group: 2.4, by: [7, 1.2, 7, 0, -3, Number.NaN], fadeSec: 0.3 })).toEqual({
+      ...{ group: 2, by: [1, 7], fadeSec: 0.3 },
+    })
+    expect(chokeOf({ by: [1], fadeSec: 900 })).toEqual({ by: [1], fadeSec: 60 })
+    expect(chokeOf({ by: [1], fadeSec: -1 })).toEqual({ by: [1] })
+    // How long it takes to go is nothing to one that nobody ends.
+    expect(chokeOf({ group: 1, by: [], fadeSec: 0.3 })).toEqual({ group: 1 })
+    for (const none of [undefined, null, {}, { group: 0, by: [0] }, { group: '1', by: 1 }, 'ab']) {
+      expect(chokeOf(none)).toBeUndefined()
+    }
+  })
+
   it('keeps a crossfade in frames over one in seconds', () => {
     const { map } = normalizeZoneMap({
       zones: [
@@ -150,6 +166,7 @@ describe('normalizeZoneMap', () => {
         end: 9000,
         loop: { start: 100, end: 8000, crossfade: 50, mode: 'sustain' },
         roundRobin: { group: 1, position: 2, length: 2 },
+        choke: { group: 2, by: [1, 3], fadeSec: 0.5 },
       },
     ]
     const compact = normalizeZoneMap({ zones }).map.zones.map(compactZone)

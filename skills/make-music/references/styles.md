@@ -72,11 +72,11 @@ The forms are one way of many. In each, what a person played carries the tune or
 }
 ```
 
-`swing` moves only the sixteenths in between.
+`swing` moves only the sixteenths between. In a kit the closed hat ends the open one: [kits](../../make-instruments-from-samples/references/kits.md).
 
 ## Felt piano with strings, about 62
 
-A tune in one hand, alone for 8 bars, then over a figure in eighths with holes in it. Its hand is in [notation](notation.md), its foot in [pedal](pedal.md): dry at first, then it rings. The bass goes by step, and one chord comes from outside, once. Strings begin in the middle of a phrase, each voice a part of its own, 20 dB behind the piano and 10 at the top. Before the top all stops but one note. Wrong: block chords on beat 1, strings as a carpet from the first bar.
+A tune in one hand, alone for 8 bars, then over a figure in eighths with holes. Its hand is in [notation](notation.md), its foot in [pedal](pedal.md): dry at first, then it rings. The bass goes by step, and one chord comes from outside, once. Strings begin in mid-phrase, each voice a part of its own, 20 dB behind the piano and 10 at the top. Before the top all stops but one note. Wrong: block chords on beat 1, strings as a carpet from the first bar.
 
 ## Deep and organic house, 119 to 122
 
@@ -84,7 +84,7 @@ A minor ninth that a hand played, off the beat in one figure, and hand drums wit
 
 ## Chopped, funky house, 122 to 126
 
-Two bars of one session are the hook, cut into pieces of a sixteenth to a beat, question and answer, first behind a door and then open. A played bass over a quiet sub. All but the drums take `"duck": { "by": "kick", "down": 6, "back": 0.4 }`. Horns or a guitar wait for the second half. The form is the same. Wrong: the two bars run on as they were, or a piece begins inside a note.
+Two bars of one session are the hook, cut into pieces of a sixteenth to a beat, question and answer, first behind a door, then open. A played bass over a quiet sub. All but the drums take `"duck": { "by": "kick", "down": 6, "back": 0.4 }`. Horns or a guitar wait for the second half. Same form. Wrong: the two bars run on as they were, a piece begins inside a note.
 
 ## Swung two-step, 130 to 133
 
@@ -92,11 +92,11 @@ The kick on 1 and on one "and", never on all four. The bass talks: short notes, 
 
 ## Fast breaks, 172 to 178
 
-Bass, chords and tune live at half that speed. One recorded break carries kick and snare, with your snare under it on 2 and 4, and a second one gives only its top. New order every 2 to 4 bars: two whole, one half, a stop. The tune comes once whole over the drums before it is chopped. 16 bars of tune, 16 with the break behind a door, 24 full, 16 without drums, 24 with something new, 8 out. Wrong: the break as it was recorded, a bass as fast as the drums.
+Bass, chords and tune live at half that speed. One recorded break carries kick and snare, your snare under it on 2 and 4, and a second gives only its top. New order every 2 to 4 bars: two whole, one half, a stop. The tune comes once whole over the drums before it is chopped. 16 bars of tune, 16 with the break behind a door, 24 full, 16 without drums, 24 with something new, 8 out. Wrong: the break as it was recorded, a bass as fast as the drums.
 
 ## Slow dusty beats, 78 to 90
 
-One break with its own swing, or a kit with the snare 15 ms late. Two bars of recorded chords in four pieces, in another order each time. A noise opens it and goes when the drums come. 4 bars of the phrase, 16 with drums, 4 without, 16 in a new order, and it ends in mid-phrase. Wrong: four bars go round, with crackle over everything.
+One break with its own swing, or a kit with the snare 15 ms late. Two bars of recorded chords in four pieces, in another order each time. A noise opens it and goes when the drums come. 4 bars of the phrase, 16 with drums, 4 without, 16 in a new order, and it ends in mid-phrase. Wrong: four bars go round, crackle over everything.
 
 ## Big, 140 felt as 70
 
@@ -104,4 +104,4 @@ Three acts, three landings, each with something new, and a tail. The first act h
 
 ## Quiet, with no beat
 
-Write the chords with the seconds that each lasts, 6 to 12, then tempo and bars to fit. One long tone leads, and every 8 seconds something happens: a note, a breath, a chord that turns. The noise of a place opens it and goes. Wrong: a pad that stands still, a hall over everything, no last note.
+Write the chords with the seconds each lasts, 6 to 12, then tempo and bars to fit. One long tone leads, and every 8 seconds something happens: a note, a breath, a chord that turns. The noise of a place opens it and goes. Wrong: a pad that stands still, a hall over everything, no last note.

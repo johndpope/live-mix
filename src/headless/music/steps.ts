@@ -6,7 +6,7 @@
 
 import { listed } from '../names'
 import { amount, counted, quoted, shown } from '../say'
-import { barsOf, filled, Findings, MOST_NOTES, NEAR, repeats } from './bars'
+import { barsOf, filled, Findings, MOST_NOTES, NEAR } from './bars'
 import { type BarShape, type Reading, type StepHit, VELOCITY } from './types'
 
 /** A hit of a rhythm that something else is played to. */
@@ -182,7 +182,7 @@ function readRows(
   for (const bars of new Set(read.map((row) => row.bars))) {
     if (bars === 0 || bars >= shape.bars) continue
     const alike = read.filter((row) => row.bars === bars).map((row) => named(row.name))
-    found.mended(repeats(bars, shape.bars, ` of ${listed(alike)}`))
+    found.repeats(bars, shape.bars, ` of ${listed(alike)}`)
   }
 
   const end = shape.bars * perBar

@@ -37,7 +37,7 @@ Whose hand it is comes from the sound: its instrument, or for a recording what i
 - **What is under it** is struck 14 softer, and a little more the lower it lies.
 - **Each step is heard**: one of 127 is a third of a dB on a piano and a quarter on most others, about twice what they give by themselves.
 
-So a tune that climbs to the note it is going to, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others and 2 to 3 in a bass. One that stays where it is goes about two thirds as far.
+So a tune that climbs to its goal, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others and 2 to 3 in a bass. One that stays where it is goes about two thirds as far.
 
 What you do write is where the hand sets out from. A phrase that you write to grow by 50 of 127 stays as it is. One that grows by less can be levelled by what the hand adds: write more, or set `contour` to 0.
 
@@ -45,9 +45,9 @@ What you do write is where the hand sets out from. A phrase that you write to gr
 
 The line comes first, by 1.12 ms for each unit it is struck harder. The rest follows within 18 to 35 ms, rolled low to high. A note is held into the next, but not where held keys slide, and the last of a phrase is let go up to half a second early (by a bow 0.7): after three quarters by a bow, four fifths by a hand, and just over half where a full `pedal` holds it. `"length": 0` holds both as written.
 
-One clock is bent for all parts. The tune leads, and where it rests for more than a bar whoever plays on. The tempo pulls forward to the fullest note, the last beat of a phrase takes a fifth longer, and the next phrase is in tempo at once. Over the last six beats the piece slows down to 0.43 of its tempo, unless its own `tempo` falls there.
+One clock is bent for all parts. The tune leads, and where it rests for more than a bar whoever plays on. The tempo pulls forward to the fullest note, the last beat of a phrase takes a fifth longer, and the next phrase is in tempo at once. Over the last six beats the piece slows to 0.43 of its tempo, unless its own `tempo` falls there. A chord held all through hides it.
 
-A loop keeps the beat even for everybody. So does a drum, or a part that nobody performs, but for a `drone`, an `effect` and a `texture`. For an exact length, a recorded take beside it, or an end that fades out, write `"bend": 0, "close": 0`: a slow piece comes out seconds longer than written.
+A loop keeps the beat even for everybody. So does a drum, or a part that nobody performs, but for a `drone`, an `effect` and a `texture`. For an exact length, a recorded take beside it, or an end that fades out, write `"bend": 0, "close": 0`: a slow piece comes out seconds longer.
 
 ## Asking for less, or for more
 

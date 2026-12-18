@@ -81,6 +81,19 @@ export function roleNamed(word: string): Role | undefined {
   return WORDS.get(plainName(word)) ?? WORDS.get(plainName(word.replace(/[\s_.-]*\d+$/, '')))
 }
 
+/** What a drum of a kit is in a mix when it is a part of its own, for those whose names are no roles. */
+export const DRUM_ROLES: Readonly<Record<string, Role>> = {
+  rim: 'snare',
+  'closed hat': 'hats',
+  'open hat': 'hats',
+  crash: 'hats',
+  cowbell: 'percussion',
+  'low tom': 'percussion',
+  'high tom': 'percussion',
+  'low conga': 'percussion',
+  'high conga': 'percussion',
+}
+
 /** The role of each category of the bank. */
 export const CATEGORY_ROLES: Readonly<Record<string, Role>> = {
   pad: 'pad',

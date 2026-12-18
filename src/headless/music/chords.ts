@@ -6,7 +6,7 @@
 
 import { editDistance } from '../names'
 import { amount, counted, quoted, shown } from '../say'
-import { barsOf, filled, Findings, MOST_NOTES, NEAR, readBeats, repeats } from './bars'
+import { barsOf, filled, Findings, MOST_NOTES, NEAR, readBeats } from './bars'
 import { readPitchClass } from './pitch'
 import { type BarShape, type Chord, type Reading, type TimedChord } from './types'
 
@@ -364,7 +364,7 @@ export function readChords(
       `${counted(bars.length, 'bar')} of chords stand where the section has ${shape.bars}${why}`,
     )
   } else if (bars.length > 0 && bars.length < shape.bars) {
-    found.mended(repeats(bars.length, shape.bars, ' of chords'))
+    found.repeats(bars.length, shape.bars, ' of chords')
   }
   const count = Math.max(1, bars.length)
   if (chords.length * (shape.bars / count) > MOST_NOTES) {

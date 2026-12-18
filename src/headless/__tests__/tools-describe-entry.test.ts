@@ -335,7 +335,7 @@ describe('an instrument', () => {
       'notes: E2 to C5',
       'a note lasts as long as its recording: 3 s to 5 s. One that stops while it sounds rings on from there',
       'dies away over 0.4 s once let go',
-      'put right or left out: a filter that follows the keys is left out; a pan is left out',
+      'as it was read: a filter that follows the keys is left out; a pan is left out',
       'to play it: a part with {"sound":"lib:pianopianopi"}, and in a section notes: "C4:2". Its "params" are those of zone-sampler',
       `lies in: "${FOLDER}/Piano/Old upright.sfz"`,
     ])
@@ -412,6 +412,13 @@ describe('an instrument', () => {
     const zones = [...near, { ...near[0], sound: madeId(2) }]
     expect(await ofInstrument({ ...PIANO, zones })).toContain(
       'a note lasts as long as its recording: 3 s to 5 s. One that stops while it sounds rings on from there',
+    )
+  })
+
+  it('rings on where it is softer by then, where only its sound says what it is', async () => {
+    const family = { value: 'guitar', from: 'sound', sure: 0.7 } as const
+    expect(await ofInstrument({ ...PIANO, family })).toContain(
+      'a note lasts as long as its recording: 3 s to 5 s. One that stops while it sounds rings on from there, where it is 6 dB softer by then',
     )
   })
 
@@ -498,6 +505,12 @@ describe('where it lies', () => {
     expect(lines).toContain('to be said wherever it is heard: A player, of a pack')
     expect(lines.at(-1)).toBe(
       `it cannot be played now: it is gone. Near to it: ${madeId(2)} ("Kick 2")`,
+    )
+    // The library says it in whole sentences.
+    const gone = { said: 'It is gone. Look for it.', near: [madeId(2)] }
+    const said = await told(files, undefined, { missing: () => Promise.resolve(gone) })
+    expect(said.at(-1)).toBe(
+      `it cannot be played now: It is gone. Look for it. Near to it: ${madeId(2)} ("Kick 2")`,
     )
     const there = await told(files, undefined, { missing: () => Promise.resolve(null) })
     expect(there.at(-1)).toBe(`lies in: "${FOLDER}/Kick.wav"`)

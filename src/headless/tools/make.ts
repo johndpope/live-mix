@@ -487,10 +487,16 @@ export const listOf = (issues: readonly Issue[], most: number): string[] => [
   ...(issues.length > most ? [`- and ${issues.length - most} more`] : []),
 ]
 
-/** What was filled in or mended, with a line before it and an empty one after it. */
+/**
+ * What was filled in or mended, with a line before it and an empty one after it.
+ * What is as usual comes last, since there can be a lot of that.
+ */
 export function mendedLines(issues: readonly Issue[]): string[] {
   const mended = issues.filter((issue) => issue.kind === 'mended')
-  return mended.length === 0 ? [] : ['filled in or mended:', ...listOf(mended, MOST_MENDED), '']
+  if (mended.length === 0) return []
+  const usual = mended.filter((issue) => issue.usual)
+  const inOrder = [...mended.filter((issue) => !issue.usual), ...usual]
+  return ['filled in or mended:', ...listOf(inOrder, MOST_MENDED), '']
 }
 
 /** What is said of all that was rejected and is played all the same. A name with a mistake in it plays nothing. */

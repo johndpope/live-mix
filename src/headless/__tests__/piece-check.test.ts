@@ -298,7 +298,7 @@ describe('how long notes last', () => {
   })
 
   it('is said of a motif as well', async () => {
-    const document = applyChange(playing({ motif: 'call', hold: 0.25 }), {
+    const document = applyChange(playing({ motif: 'call', at: 0, hold: 0.25 }), {
       motifs: { call: 'D2:1 A2:1' },
     })
     expect(await told(document)).toEqual([])
@@ -739,9 +739,9 @@ describe('the whole of it', () => {
       groups: { air: { effects: ['tape'] } },
       motifs: { call: 'D4:1 F4:1', answer: 'A4:2', end: 'D4:4', idle: 'C4:4', 'late one': 'E4:4' },
       sections: {
-        A: { play: { keys: 'call' } },
+        A: { play: { keys: { motif: 'call', at: 0 } } },
         B: { play: { keys: answer } },
-        C: { like: 'A', play: { keys: { motif: 'end' } } },
+        C: { like: 'A', play: { keys: { motif: 'end', at: 0 } } },
         D: { like: 'C' },
       },
       form: 'A A B A',

@@ -141,6 +141,13 @@ function onDemand(
     correct: async (id, correction) => (await open()).correct(id, correction),
     add: async (folder, run) => (await open()).add(folder, run),
     forget: async (folder) => (await open()).forget(folder),
+    instruments: {
+      folder: join(options.home, 'instruments'),
+      named: (name) => opened?.instruments.named(name),
+      byId: (id) => opened?.instruments.byId(id),
+      text: async (its) => (await open()).instruments.text(its),
+      keep: async (...its) => (await open()).instruments.keep(...its),
+    },
     close: async () => (await opening?.catch(() => undefined))?.close(),
   }
 }

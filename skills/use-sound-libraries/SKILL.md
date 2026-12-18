@@ -131,4 +131,4 @@ Ask first, each time. Tell what it is, how large it is, what it costs and what i
 
 `credit` is what its makers ask to be said, and every report repeats it. Without `library` the link leads to one sound. At the command line add `--out ~/live-mix`, or it is kept in the folder you are in, which can be somebody's repository.
 
-A member of Splice finds more there: [sounds-from-splice](references/sounds-from-splice.md). To play recordings by notes, read [make-instruments-from-samples](../make-instruments-from-samples/SKILL.md).
+A member of Splice finds more there: [sounds-from-splice](references/sounds-from-splice.md). One call makes an instrument or a kit of recordings: [make-instruments-from-samples](../make-instruments-from-samples/SKILL.md).

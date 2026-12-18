@@ -1,18 +1,25 @@
 # An instrument as a text file
 
-How to write an `.sfz`, which says what sounds on which key.
+An `.sfz` by hand: which recording sounds on which key.
 
-Each `<region>` is one recording and the keys that play it. The file names its recordings by their paths from where it lies itself, and all of them have to be in the folder that was given to `add_sounds`. So ask the person whether you may put a file there, and keep yours in a folder of their own, such as `My instruments`. If you have no tool that writes files, give the person the text to save there. Then send `add_sounds` again. No recording is copied or changed.
+`make_instrument` writes such a file itself, and its answer ends with where that lies. Write one by hand when another sampler is to open it, or when you want what the tool has no word for: a loop inside a held note, a border between two keys, two recordings at once.
 
-## Recordings under any names
+Ask the person whether you may put a file into a folder of theirs, and keep yours in one of its own, such as `My instruments`. If you have no tool that writes files, give them the text to save there. Then send `add_sounds` again. A piece plays the instrument by the name of its file.
 
-Ask which note was heard in each:
+Finish it first: each change of the file, or of the `note` of a recording in it, gives it another id, and a piece with the old one no longer finds it. `find_sounds` with `"kind": "instrument"` tells the new one.
 
-```json find_sounds
-{ "in": "Bowls", "limit": 40 }
-```
+## Notes in the names
 
-The answer says "one-shot at D3". Write it down with the keys around it:
+Three files or more of a folder whose names differ in the note alone are an instrument by themselves, such as `Upright piano C3 p 1.wav`.
+
+- The note is a letter with its octave, such as `Bb3`. The number of a key is not read.
+- How loud is `p`, `mf`, `f`, or `v1`, `v2`, and the take stands apart from it: `f1` is the note F1. With the words "soft" and "loud" you get two instruments.
+- Where `describe_sounds` says "perhaps", as of "Upright" alone, say what it is with `label_sound` and its `family`.
+- One that is heard at another note than its name says is left out. Say which is right with `label_sound` and its `note`.
+
+## Notes
+
+Each `<region>` is one recording and the keys that play it:
 
 ```sfz My instruments/Kitchen bowls.sfz
 <control> default_path=../Bowls/
@@ -22,9 +29,26 @@ The answer says "one-shot at D3". Write it down with the keys around it:
 <region> sample=Bowl 4.wav pitch_keycenter=A4 lokey=G4 hikey=A5
 ```
 
-- `pitch_keycenter` is the note that was recorded. C4 is middle C. Where all of them are off by the same, the instrument is put right, and `describe_sounds` tells you. Where one is wrong among right ones, nothing does. So play every note once when you are done.
-- Each reaches halfway to the next. The lowest `lokey` and the highest `hikey` are the range of the instrument. A key that you forget in between is played by the nearest recording.
-- Where one is louder than the rest or a little out of tune, that is put right when it is played. `volume` does nothing here. In a take that a piece lays by `cut` nothing is put right: there a stroke that is out of tune gets a cut of its own, moved by a part of a half step, `{"cut": "4s-5.8s", "at": 4, "semitones": 0.3}`.
+- `sample` is a path from where the file itself lies, inside the folder that was added.
+- `pitch_keycenter` is the note that was recorded, as `find_sounds` tells it. C4 is middle C. Where all are off by the same, that is put right, and `describe_sounds` tells it. Where one is wrong among right ones, nothing does: play every note once when you are done.
+- Each reaches halfway to the next. The lowest `lokey` and the highest `hikey` are the range. A key that you forget is played by the nearest recording.
+- Levels and tuning are put right when it is played, so `volume` and `tune` do nothing. With `hint_as_written=1` behind `<control>` they count: `volume=-12` was 12 dB softer then, and as loud as the others without. In a take that a piece lays by `cut` nothing is put right: a stroke out of tune gets a cut of its own there, `{"cut": "4s-5.8s", "at": 4, "semitones": 0.3}`.
+- A part of a file is `offset=43218 end=127890`. They count samples: seconds times the rate that `describe_sounds` tells.
+
+## By an id
+
+Here a `sample` can be the id of a recording, from `find_sounds`, and then it may lie in any folder of the library. What stands behind `//` is for a reader:
+
+```sfz
+<control> hint_as_written=1
+<region> sample=lib:pdpzq7jew2im key=36 transpose=2 // BD 04
+<region> sample=lib:4zoony6wai7d faded 882 offset=43956 end=131998 key=60 // Evening take at 1 s
+```
+
+The files of `make_instrument` are written so. `faded` and `turned` behind an id say what was done to the end of a stretch and to its right side. `tune` in cents and `amplitude` in percent are what was put right, `transpose` in half steps and `volume` in dB are what you asked for. Of a drum's tuning the cents that are left are in `tune`.
+
+- **For another sampler** copy the file, and put a path in the place of each id with the words behind it. It knows no ids, and with them goes the fade at the end of a stretch: a note that is held until there can end with a click. No other sampler has been tried with it.
+- **To change it by hand**, copy `attic machine@2.sfz` to `attic machine@3.sfz` in the same folder, and write in the copy. It is the newest from then on. Never write in a version that a piece has played.
 
 ## A drum kit
 
@@ -34,76 +58,16 @@ The answer says "one-shot at D3". Write it down with the keys around it:
 <region> sample=Kick.wav key=36 lovel=64
 <region> sample=Snare 1.wav key=38 seq_length=2 seq_position=1
 <region> sample=Snare 2.wav key=38 seq_length=2 seq_position=2
-<region> sample=Closed Hat.wav key=42 volume=-4
-<region> sample=Open Hat.wav key=46 volume=-4
+<region> sample=Closed Hat.wav key=42 volume=-4 group=1
+<region> sample=Open Hat.wav key=46 volume=-4 off_by=1 off_mode=time off_time=0.012
 ```
 
 - `hivel` and `lovel`: the first is played up to this strength, the second from this one on. It goes from 0 to 127.
 - `seq_position`: whose turn it is among the `seq_length` on this key.
-- A kit stays as loud as it was recorded, so here `volume` counts, in dB.
+- `group` and `off_by`: a stroke of group 1 ends what still sounds of the open hat, within 12 ms.
+- A kit stays as loud as it was recorded, so here `volume` counts.
 
-In a piece a drum is called by what its file is: kick, snare, closed hat. Where those names say nothing, such as `Frying pan.wav`, the keys do, as on a drum machine: 36 is the kick, 38 the snare, 42 the closed hat and 46 the open one. But then give the `.sfz` a name with the word "drums" in it, such as `Kitchen drums.sfz`: by its keys alone it is no kit. `describe_sounds` lists the drums.
-
-An `o` is a soft stroke, which plays the soft kick. Drums alone have high peaks, so this piece is quieter than others:
-
-```json piece
-{
-  "title": "The attic kit",
-  "tempo": 96,
-  "mix": { "loudness": -22 },
-  "parts": { "drums": { "sound": "Attic kit" } },
-  "sections": {
-    "A": {
-      "bars": 2,
-      "play": {
-        "drums": {
-          "steps": {
-            "kick": "x... ..o. x... .... | x... ..o. .... x...",
-            "snare": ".... x... .... x... | .... x... .... x..o",
-            "closed hat": "x.o. x.o. x.o. x... | x.o. x.o. x.o. x...",
-            "open hat": ".... .... .... ..x. | .... .... .... ..x."
-          }
-        }
-      }
-    }
-  },
-  "form": "A"
-}
-```
-
-## One sound over all keys
-
-```sfz My instruments/Evening glass.sfz
-<region> sample=../Kitchen/Wine glass.wav pitch_keycenter=A4 lokey=C2 hikey=C7 ampeg_release=4
-```
-
-By itself the glass stops when its note is over. Here it rings on for 4 seconds, and has more keys. Where a file says nothing of it, its name decides: a piano is damped, and a bell rings.
-
-## One long recording
-
-Ask where its notes begin:
-
-```json describe_sounds
-{ "sounds": ["Evening take"] }
-```
-
-"hits, after: 1s 3s 5s": each of them is a region. If it tells beats and a tempo instead, the take was held for a loop: say `"loop": false` with `label_sound`, and ask again.
-
-Ask the person which note each of them is. If nobody knows, cut the take: `make_sound` with one `recorded` layer, its `start` and its `seconds` makes a file of one note. Put these into a folder of your own and add that, and the note of each is heard.
-
-`offset` and `end` count samples, so multiply the seconds by the rate that the answer gives, here 44100. Begin 0.02 s before the hit, and end 0.1 s before the next:
-
-```sfz My instruments/Evening piano.sfz
-<global> sample=../Old upright/Evening take.wav
-<region> offset=43218 end=127890 pitch_keycenter=C3 lokey=C2 hikey=C#3 hivel=63
-<region> offset=131418 end=216090 pitch_keycenter=D#3 lokey=D3 hikey=E3 hivel=63
-<region> offset=219618 end=304290 pitch_keycenter=F#3 lokey=F3 hikey=F#4 hivel=63
-<region> offset=307818 end=392490 pitch_keycenter=C3 lokey=C2 hikey=C#3 lovel=64
-<region> offset=396018 end=480690 pitch_keycenter=D#3 lokey=D3 hikey=E3 lovel=64
-<region> offset=484218 pitch_keycenter=F#3 lokey=F3 hikey=F#4 lovel=64
-```
-
-Count the hits first. A cough is one as well, and no more than 48 are told of one file.
+In a piece a drum is called by what its file is: kick, snare, closed hat. Where those names say nothing, such as `Frying pan.wav`, the keys do, as on a drum machine: 36 is the kick, 38 the snare, 42 the closed hat and 46 the open one. But then give the `.sfz` a name with the word "drums" in it, such as `Kitchen drums.sfz`: by its keys alone it is no kit.
 
 ## Notes that are held
 
@@ -118,4 +82,4 @@ A voice or a bow changes all the time, so going round is heard. Have those recor
 
 ## What is not read
 
-Filters, vibrato, and a closed hat that silences the open one. A filter or a vibrato goes on the part, in the piece: [movement](../../make-music/references/movement.md).
+Filters, vibrato and effects. A filter or a vibrato goes on the part, in the piece: [movement](../../make-music/references/movement.md). Of several ways to play on key switches one is read: `describe_sounds` says which, and what was left out.

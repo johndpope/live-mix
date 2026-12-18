@@ -1,7 +1,7 @@
 // All the tools, in the order a client lists them: first how it is done, then what
-// there is to make things of, how more of it gets in and gets its right names, then
-// the making, then the measuring, and last what a person hears and says. And what a
-// client is told once, before it has called any of them.
+// there is to make things of, how more of it gets in, gets its right names and
+// becomes an instrument, then the making, then the measuring, and last what a person
+// hears and says. And what a client is told once, before it has called any of them.
 
 import { addSounds } from './add-sounds'
 import { bakeGameAudio } from './bake-game-audio'
@@ -10,6 +10,7 @@ import { fetchSounds } from './fetch-sounds'
 import { findSoundsTool } from './find-sounds'
 import { keepVerdict } from './keep-verdict'
 import { labelSound } from './label-sound'
+import { makeInstrument } from './make-instrument'
 import { makeMusic } from './make-music'
 import { makeProfile } from './make-profile'
 import { makeReel } from './make-reel'
@@ -30,6 +31,7 @@ export const HEADLESS_TOOLS: readonly HeadlessTool[] = [
   addSounds,
   fetchSounds,
   labelSound,
+  makeInstrument,
   makeMusic,
   makeSound,
   rehearseGameAudio,

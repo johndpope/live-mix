@@ -19,7 +19,7 @@ import {
 } from '../../library/instrument-host'
 import { UNREADABLE, type SoundLibrary } from '../../library/library'
 import { directoryOf } from '../../library/sets'
-import { type LibrarySound, type SoundPlace } from '../../library/types'
+import { type LibrarySound, type SoundPlace, type SoundStretch } from '../../library/types'
 import { type Finder, type FoundFile, isBesideAlone, type Naming } from './find-sound'
 import { type Refused } from './inside'
 import { instrumentKind } from './kinds'
@@ -53,6 +53,8 @@ export interface ReadInstrument {
   readonly place: SoundPlace
   readonly made: MadeInstrument
   readonly file: InstrumentFile
+  /** The sounds that it names by their ids, those that are lacking as well. */
+  readonly ids: ReadonlySet<string>
 }
 
 /**
@@ -75,7 +77,8 @@ export async function readInstrument(
     if (!read.file) return read
     // What is wrong lies in the file, as where its reader refuses it. It named nothing by then.
     const file: InstrumentFile = { folder, path, given: [], lacked: [], readers: READERS }
-    return { place: { folder, ...read.file, path }, made: { refused: asRemembered(read) }, file }
+    const made = { refused: asRemembered(read) }
+    return { place: { folder, ...read.file, path }, made, file, ids: new Set() }
   }
   const names = new Names(at, path)
   const host: InstrumentHost = {
@@ -87,7 +90,7 @@ export async function readInstrument(
     () => names.settled(),
   )
   const file: InstrumentFile = { folder, path, ...names.found, readers: READERS }
-  return { place: { folder, ...read.file, path }, made, file }
+  return { place: { folder, ...read.file, path }, made, file, ids: names.ids }
 }
 
 /** The sound that lies at a place, as it is by what the library knows. */
@@ -107,11 +110,25 @@ export function reasonOf(library: SoundLibrary, place: SoundPlace): string | und
     .find(({ place: its }) => its.folder === folder && its.path === path && !its.stretch)?.reason
 }
 
+/**
+ * A stretch counted from the start of its file, where what it was counted from
+ * can be a stretch itself, with what is done to that.
+ */
+function stretchIn(whole: SoundStretch | undefined, asked: SoundStretch): SoundStretch {
+  const { from: start = 0, to: last = Infinity } = whole ?? {}
+  const [from, to] = [start + asked.from, Math.min(last, start + asked.to)]
+  // Its end fades only where that is the end of this as well.
+  const fade = asked.fade ?? (to === last ? whole?.fade : undefined)
+  const turned = asked.turned ?? whole?.turned
+  return { from, to, ...(fade !== undefined && { fade }), ...(turned !== undefined && { turned }) }
+}
+
 /** A file that was looked for, and why it gives no sound where that is known. */
 type Looked = (FoundFile & { readonly reason?: string }) | { readonly refused: Refused }
 
 /** What an instrument's file names, looked for and read as whoever reads that file asks for it. */
 class Names implements InstrumentHost {
+  readonly ids = new Set<string>()
   private readonly given = new Map<string, GivenFile>()
   private readonly lacked = new Map<string, string | NamedSound>()
   private readonly unsure = new Map<string, NamedSound>()
@@ -166,6 +183,7 @@ class Names implements InstrumentHost {
   ): Promise<LibrarySound | undefined> {
     const { library, signal, hear, take } = this.at
     signal.throwIfAborted()
+    if (named.id !== undefined) return this.byId(named, named.id, stretch, before)
     const found = await this.find(named)
     if ('refused' in found) {
       await before
@@ -173,7 +191,7 @@ class Names implements InstrumentHost {
     }
     const { folder, file, reason } = found
     const whole: SoundPlace = { folder: folder.id, ...file }
-    const place = stretch ? { ...whole, stretch: { from: stretch.from, to: stretch.to } } : whole
+    const place = stretch ? { ...whole, stretch: stretchIn(undefined, stretch) } : whole
     // One that is in a listing has been heard by the ear of today. Others are in none.
     const known = soundAt(library, place)
     const isToBeHeard = !known || known.heard.version < HEARING_VERSION
@@ -192,6 +210,42 @@ class Names implements InstrumentHost {
     this.give(found)
     if (found.isUnsure) this.keep(this.unsure, 'unsure', named)
     return sound
+  }
+
+  /**
+   * A sound that is named by its id. It is what it is wherever it lies, so the
+   * instrument has it also while its folder is away, and nothing is opened but
+   * for a stretch of it that nobody has heard yet.
+   */
+  private async byId(
+    named: NamedSound,
+    id: string,
+    stretch: NamedStretch | undefined,
+    before: Promise<unknown> | undefined,
+  ): Promise<LibrarySound | undefined> {
+    const { library, finder, hear, take } = this.at
+    this.ids.add(id)
+    const entry = library.get(id)
+    const sound = entry?.type === 'sound' ? entry : undefined
+    if (sound && !stretch) return sound
+    const places = (sound?.places ?? []).map((place): SoundPlace => ({
+      ...place,
+      stretch: stretch && stretchIn(place.stretch, stretch),
+    }))
+    for (const place of places) {
+      const known = soundAt(library, place)
+      if (known && known.heard.version >= HEARING_VERSION) return known
+    }
+    for (const place of places) {
+      const folder = finder.folderOf(place)
+      const read = folder && (await hear(place, folder.root))
+      await before
+      if (read) take(place, read, stretch?.name)
+      const heard = soundAt(library, place)
+      if (heard) return heard
+    }
+    await before
+    return this.lack(named, sound ? 'unreadable' : 'gone')
   }
 
   private find(named: NamedSound): Promise<Looked> {

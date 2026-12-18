@@ -80,7 +80,7 @@ src/
   headless/faults/    what is done to a piece to make it worse on purpose, to learn what a report misses and what an ear hears
   headless/listening/ what a person is asked and what comes of the answers: reels, passages for sounds side by side, verdicts
   headless/tools/     the tools a language model is given, the same from a terminal and from a server
-  library/            a person's own sounds, on the bytes of their files → its own entry: decode/, formats/ (what samplers write), hear/ (what its samples alone tell of a sound), playing/ (which notes it plays); judge.ts weighs what the file, the name and the samples say
+  library/            a person's own sounds, on the bytes of their files → its own entry: decode/, formats/ (what samplers write), instruments/ (one made of single strokes and notes), hear/ (what its samples alone tell of a sound), playing/ (which notes it plays); judge.ts weighs what the file, the name and the samples say
   game/               the sound of a game in a page: a bank, and what plays it → its own entry
   node/               what needs Node → its own entry: files, threads (pool), library/ on disk, output/ folder, mcp/ server; cli.ts and command/ are the program live-mix
 native/               shell.mjs → ./native/shell; host/ is the plug-in host in C++ (JUCE)

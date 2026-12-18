@@ -31,6 +31,19 @@ export interface ZoneRoundRobin {
   length?: number
 }
 
+/**
+ * Whose strokes end a zone, as a closed hat ends the open one. No device acts on
+ * it: whoever hands a device its notes ends them.
+ */
+export interface ZoneChoke {
+  /** The group that a stroke of the zone counts for; any whole number from 1. */
+  group?: number
+  /** The groups whose strokes end it. Its own is one of them only where a stroke of the zone is to end the one before. */
+  by?: readonly number[]
+  /** How long it takes to go then, in seconds (default: as fast as that is done without a click). */
+  fadeSec?: number
+}
+
 /** One sound mapped to keys. Only `sample` and `rootKey` are required. */
 export interface Zone {
   /** The name of the sound in the sample table: a path as a file format wrote it, or any id. */
@@ -56,6 +69,7 @@ export interface Zone {
   end?: number
   loop?: ZoneLoop
   roundRobin?: ZoneRoundRobin
+  choke?: ZoneChoke
 }
 
 /** A multi-sample instrument as JSON. */
@@ -86,6 +100,8 @@ export interface ResolvedZone {
     mode: 'continuous' | 'sustain'
   } | null
   roundRobin: { group: number; position: number; length: number } | null
+  /** Only on a zone that ends others or is ended by them. */
+  choke?: ZoneChoke
 }
 
 export interface ResolvedZoneMap {
@@ -129,6 +145,22 @@ function whole(value: unknown, fallback: number, low: number, high: number): num
 
 function real(value: unknown, fallback: number, low: number, high: number): number {
   return finite(value) ? clamp(value, low, high) : fallback
+}
+
+/** Groups count from 1, and one under that is none. */
+const isGroup = (value: unknown): value is number => finite(value) && value >= 1
+
+/** What there is of a zone's `choke`, or undefined where nothing ends anything. */
+function chokeOf(choke: ZoneChoke | undefined): ZoneChoke | undefined {
+  const group = isGroup(choke?.group) ? Math.round(choke.group) : undefined
+  const those = Array.isArray(choke?.by) ? (choke.by as readonly unknown[]) : []
+  const by = [...new Set(those.filter(isGroup).map(Math.round))].sort((a, b) => a - b)
+  if (group === undefined && by.length === 0) return undefined
+  const fadeSec = real(choke?.fadeSec, 0, 0, 60)
+  return {
+    ...(group !== undefined && { group }),
+    ...(by.length > 0 && { by, ...(fadeSec > 0 && { fadeSec }) }),
+  }
 }
 
 /** The most frames a zone can address: frame positions cross to the device as floats. */
@@ -196,6 +228,7 @@ export function normalizeZoneMap(map: ZoneMap): { map: ResolvedZoneMap; problems
       const position = whole(zone.roundRobin.position, 1, 1, 1024)
       roundRobin = { group, position, length: whole(zone.roundRobin.length, position, 1, 1024) }
     }
+    const choke = chokeOf(zone.choke)
     zones.push({
       sample: zone.sample,
       rootKey,
@@ -211,6 +244,7 @@ export function normalizeZoneMap(map: ZoneMap): { map: ResolvedZoneMap; problems
       end,
       loop,
       roundRobin,
+      ...(choke && { choke }),
     })
   })
   // A group has as many turns as its highest position, or more if it says so.
@@ -255,6 +289,7 @@ export function compactZone(zone: ResolvedZone): Zone {
     out.loop = loop
   }
   if (zone.roundRobin) out.roundRobin = { ...zone.roundRobin }
+  if (zone.choke) out.choke = { ...zone.choke }
   return out
 }
 

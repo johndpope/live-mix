@@ -3,6 +3,7 @@
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { clampParam } from '../../core/params'
+import { MOST_PHRASES } from '../../game/bank-music'
 import { type BankMusic, type BankPart } from '../../game/types'
 import { inside } from '../fields'
 import { type Issue, stops } from '../issues'
@@ -35,7 +36,13 @@ export async function musicThing(
   const { piece, kept } = found
   const issues = [
     ...found.issues.map((issue) => ({ ...issue, path: within(path, 'piece', issue.path) })),
-    ...(piece ? [...layerIssues(piece, music, path), ...partIssues(piece, music, path)] : []),
+    ...(piece
+      ? [
+          ...formIssues(piece, path),
+          ...layerIssues(piece, music, path),
+          ...partIssues(piece, music, path),
+        ]
+      : []),
   ]
   if (!piece || stops(issues)) return { issues }
   const inLayers = piece.parts.map((part) => [part.name, layerOf(layers, part.name)])
@@ -57,6 +64,13 @@ export const within = (path: string, field: string, place: string): string =>
   place === '' ? inside(path, field) : inside(inside(path, field), place)
 
 // --- What is wrong -----------------------------------------------------------------------
+
+/** Each section of the form is a phrase, and a game plays nothing of music that has too many. */
+function formIssues({ form }: Piece, path: string): Issue[] {
+  if (form.length <= MOST_PHRASES) return []
+  const message = `has ${form.length} sections in its form, and music of a game has ${MOST_PHRASES} at most: write fewer that are longer`
+  return [{ kind: 'wrong', path: inside(path, 'piece'), message }]
+}
 
 function layerIssues({ parts }: Piece, { layers = {} }: Written, path: string): Issue[] {
   const names = parts.map(({ name }) => name)
