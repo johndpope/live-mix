@@ -525,11 +525,14 @@ and so is one in a folder of the library.
   turned down in that place, so it has to play there. What is done to all that a part
   plays, `turned_down`, `turned_up`, `second_bass` and `late`, is heard through half of
   the place at the least. A drum that plays all through a place sounds in a third of it
-  or less, so it counts from each stroke to the next, where that comes within a second.
-  A `wrong_note`, `low_thirds` and a `rest` are over sooner, and are heard for a third
-  of a second at the least. What comes in the last half second of a place counts for
-  none of them. It counts as heard in a tenth of a second where it lies no more than the
-  same 25 dB under what is heard just then, and under what is heard in all of the place.
+  or less, so each stroke counts for a second after it. A `wrong_note`, `low_thirds` and
+  a `rest` are over sooner, and are heard for a third of a second at the least. Around
+  each place it is silent, so a `rest` at an end of one would pass for a place that
+  begins late or is over early: something is heard for as long before it and after it,
+  or half of the place is silent. What comes in the last half second of a place counts
+  for none of them. It counts as heard in a tenth of a second where it lies no more than
+  the same 25 dB under what is heard just then, and under what is heard in all of the
+  place.
 - **What it does not ask about.** `same_again`, `one_bar`, `sudden_end` and
   `cut_ending`. That a piece ends there, or what it has played by then, is heard in a
   few seconds only by somebody who is told to compare it. A file that is not blind asks
@@ -574,6 +577,13 @@ them the place would have been one in which it is heard for less in about 9 of t
 mostly because the part comes in at the end of it. In 17 a part would have come late that
 swells, or that has only such parts beside it. No piece is left without a blind file for
 the limits, and 1.1 faults were planted for one on average with them as without.
+
+What a silence has to have beside it was tried by itself. In those ten pieces and in three
+longer ones 72 can be planted that are heard in a place. Without the limit 36 draws in 100
+would have given a place with the silence at one of its ends and less than half of it
+silent, and with it none does. Seven of the 72 have no other place, so another fault is
+tried there. Twenty more blind files were worked out of each of these pieces and of one
+that takes no silence, and each had its spoilt place.
 
 Not known is whether three to five seconds are enough to judge a place by, whether
 the ticks are counted without trouble, whether a question means to a person what
@@ -1607,11 +1617,12 @@ to somebody who asks what nobody checked:
 Nobody looked at how it sounds from one small speaker, or whether it plays in time and its drums and hits are in tune with the rest.
 ```
 
-It is told once of a piece, of the version that was changed from no other, and
-wherever `measure_audio` tells of something that was made here. The versions after
-that name the notes in recordings alone, since a person can be asked whether those
-fit. One or another of the rest is true of nearly every piece, and a line that is
-always there is not read any more.
+It is told once of a piece, of the version that was changed from no other, where a
+version is told again as it is, and wherever `measure_audio` tells of something that
+was made here. Of a stretch of a piece that says what is true of all of it: nobody
+looked at more there. The versions after the first name the notes in recordings alone,
+since a person can be asked whether those fit. One or another of the rest is true of
+nearly every piece, and a line that is always there is not read any more.
 
 Neither names a part that is not heard, which is a problem of its own. Once they
 heard that very version nobody is asked, and what they said is `fine` or `wrong` is
@@ -1656,8 +1667,10 @@ Where a piece is made anew, a line that begins with `since` says what is
 different from the version it was changed from. With `"against"`,
 `measure_audio` says the same of any two sounds, in a line that begins with
 `beside`. Both are worked out from the two reports and, of what was made here,
-from the two documents. Whatever is another in those is named or counted, so a
-change that the line has nothing of was not taken.
+from the two documents. Whatever is another in those is named or counted. A change
+that the line has nothing of was not taken, or it left every note as it was. A field
+that is written out at the value it has anyway, such as `"fadeIn": 0`, is named all the
+same, though nothing sounds different.
 
 | What is told                                             | From how much on |
 | -------------------------------------------------------- | ---------------- |
@@ -1685,7 +1698,7 @@ Of a piece these are named as well:
   or the same notes harder or softer. What it plays is read from both documents: on
   which beat each note is struck, how long it lasts, which one it is and how hard it
   is played, and of a recording the pieces it is cut into. The same notes in another
-  spelling are no change,
+  spelling are no change, and a third of a beat is the same as `1/3` and as `.33`,
 - a section that is silent now, or no longer is,
 - a [sustain pedal](./pieces.md#the-sustain-pedal) that a part has now, has no
   longer or uses in another way, as in `a pedal now for "keys" (in B)`,

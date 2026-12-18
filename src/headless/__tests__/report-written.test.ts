@@ -123,7 +123,8 @@ describe('what the parts of two versions play', () => {
   const OTHER = ['"keys" plays something else']
 
   it('is told where its notes are others, as many as they are and wherever they lie', async () => {
-    for (const other of ['E3:2 C3:2', 'C3:1 E3:3', 'C3:2 E3:1 r:1', 'C3:2 r:.5 E3:1.5']) {
+    const others = ['E3:2 C3:2', 'C3:1 E3:3', 'C3:2 E3:1 r:1', 'C3:2 r:.5 E3:1.5']
+    for (const other of [...others, 'C3:2.01 E3:1.99']) {
       expect(await played(other, 'C3:2 E3:2'), other).toEqual(OTHER)
     }
     expect(await played('C3:4', 'off')).toEqual(OTHER)
@@ -181,6 +182,12 @@ describe('what the parts of two versions play', () => {
       ],
       ['(C3:1 D3:1)*2', 'C3:1 D3:1 C3:1 D3:1'],
       ['C3:1/3 D3:1/3 E3:1/3 r:3', 'C3:.33333 D3:.33333 E3:.33334 r:3'],
+      ['C3:1/3 D3:1/3 E3:1/3 r:3', 'C3:.333 D3:.333 E3:.334 r:3'],
+      ['C3:1/3 D3:1/3 E3:1/3 r:3', 'C3:.33 D3:.33 E3:.34 r:3'],
+      [
+        { notes: 'C3:1/3 D3:1/3 E3:1/3 r:3', hold: 0.5 },
+        { notes: 'C3:.33 D3:.33 E3:.34 r:3', hold: 0.5 },
+      ],
       ['[C3 E3]:4', ['E3:4', 'C3:4']],
       ['hold', { hold: true }],
       ['x...x...', { steps: 'x...x...' }],
@@ -253,6 +260,7 @@ describe('what the parts of two versions play', () => {
   it('is read for a recording by the pieces it is cut into, at whatever tempo', async () => {
     const loop = part('keys', { sound: 'loop' })
     expect(await played({ cut: '24-28', speed: 1 }, '24-28', loop)).toEqual(SAME)
+    expect(await played('r:.33 0-1:.33 r:3.34', 'r:1/3 0-1:1/3 r:10/3', loop)).toEqual(SAME)
     const others: JsonValue[] = [
       ...['4-0', '4-8', '0-2 0-2'],
       { cut: '0-4', speed: 0.5 },
@@ -261,6 +269,7 @@ describe('what the parts of two versions play', () => {
     for (const other of others) {
       expect(await played(other, '0-4', loop), JSON.stringify(other)).toEqual(OTHER)
     }
+    expect(await played('0-4:3 r:1', '0-4:2 r:2', loop)).toEqual(OTHER)
     const speech = part('keys', { sound: 'speech' })
     expect(await played('1.5s-3s', { cut: '1.5s-3s' }, speech)).toEqual(SAME)
     expect(await played('1.5s-2.5s', '1.5s-3s', speech)).toEqual(OTHER)

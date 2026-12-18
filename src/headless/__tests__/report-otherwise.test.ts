@@ -250,9 +250,16 @@ describe('what is told of two versions', () => {
     ])
   })
 
-  it('does not name again what it tells in dB, or of a part that came and a section that went', async () => {
+  it('takes the same in another order for no change', async () => {
+    const turned = Object.fromEntries(Object.entries(STRICT).reverse())
+    expect(await apart([PIECE, { ...PIECE, feel: turned }])).toEqual([NOTHING])
+  })
+
+  it('does not name again what it tells in dB, the preset of another sound, or of a part that came and a section that went', async () => {
     const level = { parts: { bass: { level: -3 } } }
     expect(await since(level, { bass: -3 })).toEqual(['"bass" -3.0 dB against the rest'])
+    const upright = { parts: { bass: { sound: 'string-bass', preset: 'Dark soft upright' } } }
+    expect(await since(upright)).toEqual(['another sound for "bass"'])
     const flute = {
       parts: { flute: { sound: 'organ', pan: 0.2, group: 'all' } },
       sections: {
@@ -290,13 +297,18 @@ describe('what is told of two versions', () => {
     const three = { parts: { lead: 'organ', keys: { group: 'all' }, bass: { group: null } } }
     const piece = withIn({ ...three, sections: { A: { play: { lead: 'D5:2' } } } })
     const louder = { bass: 3, keys: 3 }
-    const said = async (change: JsonObject): Promise<string[]> =>
-      apart([piece, changePiece(piece, change).document], 'since', louder)
+    const said = async (change: JsonObject, was = piece): Promise<string[]> =>
+      apart([was, changePiece(was, change).document], 'since', louder)
     expect(
       await said({ parts: { bass: { effects: ['tape'] } }, groups: { all: { effects: [] } } }),
     ).toEqual([
       '"bass" +3.0 dB and "keys" +3.0 dB against the rest',
       'also changed: "bass" (effects) and "all" (effects)',
+    ])
+    const { document: grouped } = changePiece(piece, { parts: { bass: { group: 'all' } } })
+    expect(await said({ groups: { all: { effects: [] } } }, grouped)).toEqual([
+      '"bass" +3.0 dB and "keys" +3.0 dB against the rest',
+      'also changed: "all" (effects)',
     ])
     // With nothing to tell them by, most of them are the rest.
     expect(await said({})).toEqual([

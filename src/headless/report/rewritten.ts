@@ -26,8 +26,10 @@ const LOOP: LoopFacts = { seconds: 64, hits: false }
 const LONG = 1e6
 /** The drums of a kit that is not known have numbers that are no note's. */
 const FIRST_DRUM = 128
-/** Digits behind the point. A third of a beat is written with more of them or with fewer. */
-const NEAR = 3
+/** Digits behind the point. */
+const DIGITS = 3
+/** A third of a beat is written with many digits or with two. What lies this near to a twelfth of a beat, in beats, is meant for it. */
+const NEAR = 0.007
 
 /**
  * How a part plays in a section beside how it did: something else, the same but
@@ -128,7 +130,7 @@ function strokesOf(line: Exclude<Line, { kind: 'follow' }>): Stroke[] {
       return line.notes.map((note) => [said('hold', note), '', ''])
     case 'cut':
       return line.pieces.map(({ beat, beats, velocity, from, to }) => [
-        said('cut', beat, beats, from, to, line.speed, line.semitones),
+        said('cut', meant(beat), meant(beats), from, to, line.speed, line.semitones),
         said(velocity),
         '',
       ])
@@ -140,13 +142,20 @@ const strokeOf = (
   { beat, beats, note, velocity, given, stroke }: BeatNote,
   rings = false,
 ): Stroke => [
-  said('note', note, beat, rings ? 'rings' : beats),
+  said('note', note, meant(beat), rings ? 'rings' : meant(beats)),
   said(velocity),
-  said(given, stroke),
+  said(meant(given), stroke),
 ]
 
+/** So many beats, or the twelfths of one that they stand for. */
+function meant(beats?: number): number | undefined {
+  if (beats === undefined) return undefined
+  const twelfths = Math.round(beats * 12) / 12
+  return Math.abs(beats - twelfths) < NEAR ? twelfths : beats
+}
+
 const said = (...all: readonly (string | number | undefined)[]): string =>
-  all.map((each) => (typeof each === 'number' ? rounded(each, NEAR) : each)).join(' ')
+  all.map((each) => (typeof each === 'number' ? rounded(each, DIGITS) : each)).join(' ')
 
 /** What is read for a part: what plays it, where that comes with the package, and what stands for all else. */
 function soundsFor(
