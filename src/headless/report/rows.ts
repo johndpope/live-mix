@@ -252,7 +252,8 @@ function behindWhole(
     high[at] > low[at] ? Math.max(0, Math.min(1, (power - low[at]) / (high[at] - low[at]))) : 1,
   )
   const laid = rows.map((_, n) => between(least[n], most[n], up))
-  // How loud a sound is said to be leaves out where next to nothing is, and behind a hiss that is nowhere. So all that they have is laid beside all that the file has.
+  // How loud a sound is said to be leaves out where next to nothing is, and behind a hiss that is
+  // nowhere. So all that they have is laid beside all that the file has.
   const [all, atMost] = [strengthOf(together(laid)), strengthOf(file) * gainOf(over) ** 2]
   const down = all > atMost ? atMost / all : 1
   return rows.map((each, n) => ({
