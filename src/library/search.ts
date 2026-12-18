@@ -17,7 +17,7 @@ import { isStruckOnce, kindWeights, onceWish } from './search-order'
 import {
   canBe,
   fitWish,
-  keyGrade,
+  isNearKey,
   keyWish,
   movedWish,
   noteWish,
@@ -186,7 +186,7 @@ function holds(
   const asksOfSound = key ?? tempo ?? seconds ?? brightness
   if (asksOfSound === undefined) return true
   if (entry.type === 'instrument' || !heard) return false
-  if (key && !(entry.key && keyGrade(entry.key.value, key) > 0)) return false
+  if (key && !isNearKey(entry, key)) return false
   if (tempo !== undefined && tempoGrade(entry, tempo) === 0) return false
   if (seconds && !within(heard.seconds, seconds)) return false
   return !brightness || (heard.brightnessHz !== null && within(heard.brightnessHz, brightness))

@@ -119,6 +119,10 @@ export function pitchClassName(pitchClass: number): string {
   return PITCHES[((pitchClass % 12) + 12) % 12]
 }
 
+/** A key that is known by its root alone. */
+export const rootName = (root: number): string =>
+  `${pitchClassName(root)}, major or minor not heard`
+
 /** A MIDI note by its name, 60 being C4. */
 export function noteName(note: number): string {
   const whole = Math.round(note)
@@ -247,6 +251,15 @@ function numbers<T extends readonly number[]>(count: T['length']): Read<T> {
       : undefined
 }
 
+/** The same, where each is what one of them has of a whole: from 0 to 1. */
+function shares<T extends readonly number[]>(count: T['length']): Read<T> {
+  const read = numbers<T>(count)
+  return (value, lost) => {
+    const all = read(value, lost)
+    return all?.every((share) => share >= 0 && share <= 1) ? all : undefined
+  }
+}
+
 const readTruth: Read<boolean> = (value) => (typeof value === 'boolean' ? value : undefined)
 const readText: Read<string> = (value) => (typeof value === 'string' ? value : undefined)
 const readNumber: Read<number> = (value) =>
@@ -342,6 +355,7 @@ const readHeard = record<HeardSound>({
   onsetsSec: list(readNumber),
   pitch: orNull(heardOf(readNumber)),
   key: orNull(heardOf(readKey)),
+  noteShares: maybe(shares<readonly number[]>(12)),
   tempo: orNull(
     heardOf(
       record<NonNullable<HeardSound['tempo']>['value']>({

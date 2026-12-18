@@ -11,9 +11,18 @@ import { mixOf } from '../playing/ground'
 import { stopOf } from '../ringing/stop'
 import { type Heard } from '../types'
 import { shareOf } from './alone'
-import { ANOTHER_NOTE } from './even'
+import { ANOTHER_NOTE, SURE } from './even'
+import { withoutHum } from './hum'
 import { goneIn, letGoIn } from './let-go'
+import { lowNoteIn } from './low-note'
+import { byItsLines, bySaid } from './own-lines'
 import { type Treatment, treated } from './treated'
+
+/** A note that was heard in a stroke. */
+export interface HeardNote extends Heard<number> {
+  /** The note of its loudest line, where its lines leave open which of the two it is. Another recording of its key can tell. */
+  readonly line?: number
+}
 
 /** What was measured of a stroke. Its frames count from the first of the recording it is in. */
 export interface Stroke extends Treatment {
@@ -29,7 +38,7 @@ export interface Stroke extends Treatment {
   /** How loud it is at its loudest, in dB: what the player goes by when it brings a soft stroke up to a hard one. */
   readonly loudestDb: number
   /** Its note over its first second, with its fraction. */
-  readonly note: Heard<number> | null
+  readonly note: HeardNote | null
   /** The note that it is said to be, as far off as its own partials have it. Left out where they do not bear it out. */
   readonly asSaid?: number
   /** How many cents its second half lies over its first. */
@@ -60,6 +69,8 @@ export interface Part {
   readonly to?: number
   /** The note that it is said to be, as a key. It can be meant in another octave. */
   readonly said?: number
+  /** The whole recording without the hum of its room, where somebody took that out before. */
+  readonly bare?: readonly Float32Array[]
 }
 
 /** What is ended soon after it was struck is ended after so many seconds: a sixteenth later at 100 beats in a minute. */
@@ -79,6 +90,8 @@ const HEARD = 1e-3
 /** How much of a stroke the ear takes its note from, and at how many places it is looked at. */
 const NOTE_SEC = 1.1
 const NOTE_PLACES = 8
+/** One that lies far down is looked at over so many seconds. */
+const LOW_SEC = 2.2
 /** It is the note that it is said to be where all that is none of that is so far under it, in dB. */
 const ALL_ELSE_DB = -10
 /** A low string can be further off its key than its partials are looked for. So they are looked for beside that as well, in half steps. */
@@ -103,7 +116,7 @@ const FADE_SHARE = 1 / 8
 export function strokeIn(
   channels: readonly Float32Array[],
   sampleRate: number,
-  { from = 0, to = channels[0]?.length ?? 0, said }: Part = {},
+  { from = 0, to = channels[0]?.length ?? 0, said, bare }: Part = {},
 ): Stroke {
   const recorded = channels.map((channel) => channel.subarray(from, to))
   const own = recorded.map((channel) => atRest(channel, sampleRate))
@@ -122,6 +135,13 @@ export function strokeIn(
   const turned = own.length === 2 ? turnedFrom(own[0], own[1], sampleRate) : undefined
   const played = treated(own, sampleRate, { turned })
   const ends = treated(played, sampleRate, { fade: Math.round(fade) })
+  // It is played with the hum of its room, and its note is read without that.
+  const quiet = own.map((channel, i) => {
+    if (!bare) return withoutHum(channel, sampleRate)
+    return bare[i] === channels[i] ? channel : atRest(bare[i].subarray(from, to), sampleRate)
+  })
+  const hums = quiet.some((channel, i) => channel !== own[i])
+  const read = hums ? treated(quiet, sampleRate, { turned }) : played
   const stop = isCut ? stopOf(after(ends, first), sampleRate) : undefined
   // Of one that was cut as well: where a room or a hiss is all that is left of it, that still sounds.
   const letGo = letGoOf(after(played, first), sampleRate)
@@ -137,7 +157,7 @@ export function strokeIn(
     db: loudness(after(played, first), sampleRate),
     soonDb: loudness(after(played, first), sampleRate, SOON_SEC),
     loudestDb: inDb(loudestPower(levels)),
-    ...noteOf(mixOf(played), sampleRate, { levels, shape, said }),
+    ...noteOf(mixOf(read), sampleRate, { levels, shape, said }),
     ringsSec: rungAt(levels) - begins,
   }
 }
@@ -254,11 +274,28 @@ function noteOf(
   const [early, late] = [places.slice(0, half), places.slice(half)].map((those) =>
     those.length > 0 ? pitchOf(those, sampleRate) : null,
   )
-  const asSaid = said === undefined ? undefined : borneOut(said, places)
+  const from = { mix, rate: sampleRate, fromSec: speaksSec, toSec: until, places }
+  const heard = places.length > 0 ? pitchOf(places, sampleRate) : null
+  const long: [number, number] = [speaksSec, Math.min(speaksSec + LOW_SEC, goneSec)]
+  const read = heard ?? (said === undefined ? lowNoteIn(mix, sampleRate, long) : null)
+  // Where another note was read than the one that was said, or none that is sure, that one's own line can tell it.
+  const isOther = read !== null && Math.abs(read.value - (said ?? NaN)) > ANOTHER_NOTE / 100
+  const isOpen = said !== undefined && (!read || isOther || read.sure < SURE)
+  const told = isOpen ? bySaid(said, from, isOther ? read.value : undefined) : undefined
+  const own =
+    read && (isOther && told !== undefined ? { note: told } : byItsLines(read.value, from))
+  const partials = said === undefined ? undefined : borneOut(said, places)
+  const byLine = told === undefined ? undefined : (own?.note ?? told)
+  const asSaid = partials === undefined ? byLine : byItsLines(partials, from).note
   return {
-    note: places.length > 0 ? pitchOf(places, sampleRate) : null,
+    note: read &&
+      own && {
+        ...{ value: own.note, sure: read.sure },
+        ...(own.line !== undefined && { line: own.line }),
+      },
     ...(asSaid !== undefined && { asSaid }),
-    bends: early && late ? movedBy(late.value - early.value) : 0,
+    // What was read went from one line to another where its own is a single one.
+    bends: early && late && own?.note === read?.value ? movedBy(late.value - early.value) : 0,
   }
 }
 

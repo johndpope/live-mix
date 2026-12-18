@@ -65,13 +65,15 @@ export interface ScanReport {
   readonly loops: number
   readonly families: Readonly<Partial<Record<SoundFamily, number>>>
   readonly instruments: number
-  /** The sounds that were in it once and are not there now. They are kept, for when they come back. */
+  /** The sounds that were in it once and whose files are not there now. They are kept, for when they come back. */
   readonly away: number
   /** How many files were known already and have not changed, and how many were read. */
   readonly known: number
   readonly read: number
   /** How many of those that were read have not changed either: an older version had read them. Left out where none was. */
   readonly again?: number
+  /** How many of them were read before and are other files since. Left out where none was. */
+  readonly changed?: number
   readonly passed: readonly PassedFiles[]
   readonly seconds: number
 }
@@ -125,6 +127,9 @@ export function countsIn(
   const isHere = (place: SoundPlace) => isOwn(place) && !place.away
   const all = library.sounds().filter(({ places }) => places.some(isOwn))
   const sounds = all.filter(({ places }) => places.some(isHere))
+  // What a file held before it was changed is kept as well, and the file is there.
+  const isGone = (place: SoundPlace) => isOwn(place) && !library.isChanged(place)
+  const gone = all.filter(({ places }) => !places.some(isHere) && places.some(isGone))
   const families = new Map<SoundFamily, number>()
   for (const { family } of sounds) {
     families.set(family.value, (families.get(family.value) ?? 0) + 1)
@@ -139,6 +144,6 @@ export function countsIn(
       .filter(({ made, places, zones }) =>
         made === 'names' ? zones.every(({ sound }) => here.has(sound)) : places.some(isHere),
       ).length,
-    away: all.length - sounds.length,
+    away: gone.length,
   }
 }

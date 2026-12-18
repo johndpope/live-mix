@@ -31,7 +31,7 @@ Then hold each for three beats. One piano lost 9 dB in a second at A#3 and 21 at
 
 **Then its overtones**, for a tune over C5, or it whistles. From G5 to D6 the upper mids of `tine-piano` lay at -24 dB, "Bell tines" -29, "Vibraphone" -28, the choir's "Soloist" -15, `felt-piano` -7, `clarinet` -1, `organ` +1. Under -12 another leads.
 
-What is bowed or blown stops dead where its recording ends: `describe_sounds` says when. A note that rings into the next needs a `release` in `params`, such as 0.25.
+What is bowed or blown ends with its recording unless it goes round: see `describe_sounds`. A note that rings into the next needs a `release` in `params`, such as 0.25.
 
 ## A row
 

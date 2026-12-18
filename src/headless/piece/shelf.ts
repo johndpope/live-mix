@@ -131,10 +131,10 @@ function zonesPlayed(
  * C4, so that a part that asks for that note hears it as it was recorded.
  */
 export function noteOf(sound: LibrarySound): number | null {
-  const { note, key, heard } = sound
+  const { note, key, keyRoot, heard } = sound
   if (!note) {
-    if (!key || isDrum(sound)) return null
-    const { root } = key.value
+    const root = key?.value.root ?? keyRoot?.value
+    if (root === undefined || isDrum(sound)) return null
     return root > 6 ? 48 + root : 60 + root
   }
   const apart = heard.pitch && heard.pitch.sure >= SURE ? heard.pitch.value - note.value : 0

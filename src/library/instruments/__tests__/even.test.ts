@@ -50,6 +50,19 @@ describe('the tuning of notes', () => {
     expect(takesOf(keys).map(({ cents }) => cents)).toEqual([-21, 9, undefined])
   })
 
+  it('is told by the others of the key where the lines of a recording leave it open', () => {
+    const open = (cents: number, line: number): Measured =>
+      heard(`${cents}`, { note: { value: 60 + cents / 100, sure: 0.8, line: 60 + line / 100 } })
+    const tuned = (...takes: readonly Measured[]) =>
+      takesOf(evened([{ key: 60, takes }])).map(({ cents }) => cents)
+    expect(tuned(open(11, 37), note(60, -20, 33))).toEqual([-37, -33])
+    expect(tuned(open(11, 37), open(-5, 38))).toEqual([-37, -38])
+    expect(tuned(open(-20, 1), open(-18, 2), note(60, -20, 3))).toEqual([-1, -2, -3])
+    // It stays as it was read where the others are there, and where no other is on its line.
+    expect(tuned(open(11, 37), note(60, -20, 14))).toEqual([-11, -14])
+    expect(tuned(open(11, 37), note(60, -20, -20))).toEqual([-11, 20])
+  })
+
   it('is to the key that a recording is brought to by the half steps that were asked for', () => {
     const at = (key: number, value: number, tune: number): MeasuredKey => ({
       ...{ key, takes: [heard(`${value}`, { note: { value, sure: 0.9 } }, { tune })] },

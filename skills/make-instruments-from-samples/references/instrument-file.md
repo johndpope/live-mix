@@ -2,7 +2,7 @@
 
 An `.sfz` by hand: which recording sounds on which key.
 
-`make_instrument` writes such a file itself, and its answer ends with where that lies. Write one by hand when another sampler is to open it, or when you want what the tool has no word for: a loop inside a held note, a border between two keys, two recordings at once.
+`make_instrument` writes such a file itself, and its answer ends with where that lies. Write one by hand when another sampler is to open it, or when you want what the tool has no word for: a loop of your own, a border between two keys, two recordings at once.
 
 Ask the person whether you may put a file into a folder of theirs, and keep yours in one of its own, such as `My instruments`. If you have no tool that writes files, give them the text to save there. Then send `add_sounds` again. A piece plays the instrument by the name of its file.
 
@@ -78,7 +78,7 @@ An organ or a synthesizer can go round in the middle of its recording. The way r
 <region> sample=Reed C3.wav pitch_keycenter=C3 lokey=C2 hikey=E3 loop_start=44100 loop_end=110175
 ```
 
-A voice or a bow changes all the time, so going round is heard. Have those recorded longer.
+A voice or a bow changes all the time: let `make_instrument` look for the place. It writes the same words.
 
 ## What is not read
 

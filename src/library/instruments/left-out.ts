@@ -24,6 +24,7 @@ const WHY: Readonly<Record<LeftOut, readonly [one: string, several: string]>> = 
     '1 is one more than the four that a key takes',
     '# are more than the four that a key takes',
   ],
+  noise: ['1 is taken for a noise', '# are taken for noises'],
 }
 
 /** Which strokes of a recording were left out, and why. Undefined where none was. */

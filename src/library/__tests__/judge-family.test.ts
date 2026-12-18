@@ -67,11 +67,11 @@ describe('what goes round and what is hit once, under one name', () => {
 })
 
 describe('a loop that is said to be music', () => {
-  it('is no beat for being heard as one, and has its key', () => {
+  it('is no beat for being heard as one, and has the root of its key', () => {
     for (const path of ['Music Loops/xy_120_G.wav', 'xy_melodic_loop_120_G.wav']) {
       const sound = madeSound(path, round())
       expect(sound.family.value).toBe('unknown')
-      expect(sound.key?.value).toEqual({ root: 7, mode: 'major' })
+      expect(sound.keyRoot?.value).toBe(7)
       expect(is(path, round('synth', 0.4)).value).toBe('synth')
     }
     expect(madeSound('Drum Loops/xy_120_G.wav', round()).family.value).toBe('beat')

@@ -119,7 +119,10 @@ function doubtsOf(evidence: Evidence, roots: readonly Root[], found: Believed): 
   return doubts
 }
 
-type Believed = Pick<LibrarySound, 'family' | 'loop' | 'tempo' | 'beats' | 'note' | 'key'>
+type Believed = Pick<
+  LibrarySound,
+  'family' | 'loop' | 'tempo' | 'beats' | 'note' | 'key' | 'keyRoot'
+>
 
 /** What is believed of a sound, by the order and the checks at the top of this file. */
 export function judge(evidence: Evidence): LibrarySound {
@@ -132,7 +135,7 @@ export function judge(evidence: Evidence): LibrarySound {
   const roots = rootsOf(evidence)
   const note = noteOf(evidence, roots, loop.value)
   const { group } = kindNamed(evidence, loop.value)
-  const key = keyOf(evidence, roots, {
+  const keyed = keyOf(evidence, roots, {
     family: family.value,
     group:
       family.value === 'unknown' || isHardly(family)
@@ -141,7 +144,7 @@ export function judge(evidence: Evidence): LibrarySound {
     loop: loop.value,
     isInTime: tempo !== null,
   })
-  const believed: Believed = { family, loop, note, key, tempo, beats }
+  const believed: Believed = { family, loop, note, ...keyed, tempo, beats }
 
   const { loop: sustain, kinds, texts = [] } = header.facts
   // The texts of a loop that was filed are words from lists. Any other is a title or a sentence.

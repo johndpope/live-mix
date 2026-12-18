@@ -443,6 +443,9 @@ describe('what a folder has', () => {
     expect(said(cellos(3))).toBe('3 loops (3 at 100 BPM in E minor): strings 3')
     const drums = many(4, 4, (i) => loop(`Drum loop ${i} 90bpm.wav`, i, 90))
     expect(said([...cellos(3), ...drums])).toContain('7 loops (4 at 90 BPM, drums): ')
+    // Those that are on one letter, and nobody knows whether they are major or minor.
+    const letters = many(3, 1, (i) => loop(`Cello ${i} 100bpm E.wav`, i, 100))
+    expect(said(letters)).toBe('3 loops (3 at 100 BPM in E, major or minor not heard): strings 3')
   })
 
   it('names the five kinds that it has the most of', () => {

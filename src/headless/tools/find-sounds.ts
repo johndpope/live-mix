@@ -38,7 +38,7 @@ import { noPlace, placeNamed } from './packs'
 import { type LeftOut, leftOutOf, type Rejected, rejectedIn } from './rejected'
 import { bankLine } from './say-bank'
 import { entryLine, pieceNamed } from './say-entry'
-import { noFolders, scanSaid } from './say-folders'
+import { noFolders, olderSaid, scanSaid } from './say-folders'
 import { leftOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type ListedWork } from './works'
@@ -434,6 +434,7 @@ async function findSounds(
     ...leftOutSaid(new Map(outs.flatMap((out) => [...out]))),
     ...(without.length + made.length === 0 ? unmet(found) : []),
     ...(own?.scan ? [scanSaid(own.scan)] : []),
+    ...(own ? olderSaid((await library?.newlyOlder?.()) ?? []) : []),
     ...(library && !own && look.where !== 'built-in' ? [noFolders(host)] : []),
     ...(isAnyNamed ? [await usage(told, host.works, lacks !== undefined)] : []),
   )

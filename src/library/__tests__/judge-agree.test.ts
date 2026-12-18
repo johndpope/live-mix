@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { keyName } from '../entry'
+import { keyName, rootName } from '../entry'
 import { type HeardSound, type LibrarySound } from '../types'
 import { type Making, madeSound } from './made-sounds'
 
@@ -23,11 +23,11 @@ const mix = (tonal: number, more: Partial<HeardSound> = {}): Making => ({
   },
 })
 
-const told = ({ family, loop, tempo, key, note }: LibrarySound) => ({
+const told = ({ family, loop, tempo, key, keyRoot, note }: LibrarySound) => ({
   family: family.value,
   loop: loop.value,
   tempo: tempo?.value ?? null,
-  key: key && keyName(key.value),
+  key: keyRoot ? rootName(keyRoot.value) : key && keyName(key.value),
   note: note?.value ?? null,
 })
 
@@ -46,7 +46,7 @@ describe('what is heard as a beat and has a tone and a key', () => {
 
   it('is no beat where its own name or its file gives it the key', () => {
     const named = told(madeSound('Copper Pack/xy_120_F#_lantern.wav', mix(0.7)))
-    expect(named).toMatchObject({ family: 'unknown', key: 'F# major' })
+    expect(named).toMatchObject({ family: 'unknown', key: 'F#, major or minor not heard' })
     const facts = { key: { root: 9, mode: 'minor' }, tempo: 120 } as const
     const filed = told(madeSound('Copper Pack/xy_lantern_9.wav', { ...mix(0.7), facts }))
     expect(filed).toMatchObject({ family: 'unknown', key: 'A minor' })
@@ -56,7 +56,7 @@ describe('what is heard as a beat and has a tone and a key', () => {
     const inFolder = told(madeSound('Copper Loops in Am/xy_lantern_9.wav', mix(0.7)))
     expect(inFolder).toMatchObject({ family: 'unknown', key: 'A minor' })
     const inKit = told(madeSound('Copper Kits/Lantern_B_120/xy_lantern_9.wav', mix(0.7)))
-    expect(inKit).toMatchObject({ family: 'unknown', key: 'B major' })
+    expect(inKit).toMatchObject({ family: 'unknown', key: 'B, major or minor not heard' })
   })
 
   it('is one where it has no tone, and the key of the kit is none of its own', () => {
@@ -257,11 +257,16 @@ describe('one note', () => {
   })
   // The overtones of a note are a major chord on it.
   const asChord = { key: { value: { root: 4, mode: 'major' }, sure: 0.71 } } as const
+  // Their seventh is no note of the major key on it. Where that is loud the minor key goes better.
+  const withSeventh = {
+    key: { value: { root: 4, mode: 'minor' }, sure: 0.54 },
+    noteShares: [0.02, 0.06, 0.26, 0.01, 0.26, 0.02, 0, 0.04, 0.1, 0, 0.1, 0.13],
+  } as const
   const asNote = { pitch: { value: 28.2, sure: 0.8 } }
   const coded = 'Copper Sampler/Old Upright Bass/QBRNTO2E1R03.wav'
 
   it('is no loop and has no key, by the letter that is joined to the codes of its name', () => {
-    for (const heard of [asChord, asNote]) {
+    for (const heard of [asChord, withSeventh, asNote]) {
       expect(told(madeSound(coded, once(heard)))).toEqual({
         ...{ family: 'bass', loop: false, tempo: null, key: null, note: 28 },
       })
@@ -275,9 +280,12 @@ describe('one note', () => {
       // Nothing else says that it has one.
       .toBeNull()
     // A minor chord is no single note, whatever its lowest is.
-    expect(madeSound(coded, once({ key: { value: { root: 4, mode: 'minor' }, sure: 0.71 } })).note)
+    const minor = { key: { value: { root: 4, mode: 'minor' }, sure: 0.71 } } as const
+    const thirds = [0, 0, 0, 0, 0.4, 0, 0, 0.3, 0, 0, 0, 0.3]
+    for (const chord of [minor, { ...minor, noteShares: thirds }]) {
       // So that is a chord on the letter, and not the note.
-      .toBeNull()
+      expect(madeSound(coded, once(chord)).note).toBeNull()
+    }
   })
 
   it('is written there with a sign or without, and with the one digit of an octave', () => {

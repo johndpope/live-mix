@@ -3,6 +3,7 @@
 // piece, and each put where it sounds.
 
 import { type PlanarAudio } from '../../core/render/encode'
+import { keyName as libraryKey } from '../../library/entry'
 import { fitLoop, type FitPlan, type LoopFacts, planFit } from '../../library/fit'
 import { BEFORE_SECONDS, findHits } from '../../library/fit-cut'
 import { around } from '../../library/fit-round'
@@ -33,6 +34,26 @@ export const planLoop = (
   bpm: number,
   key: MusicKey | undefined,
 ): ReturnType<typeof planFit> => planFit(loop, { bpm, key: key ? plainKey(key) : null })
+
+/** How the key of a sound is settled of which only the root is known, in a sentence. */
+export function settlesKey(root: number): string {
+  const [major, minor] = (['major', 'minor'] as const).map((mode) => libraryKey({ root, mode }))
+  return `label_sound with "key": "${major}" or "${minor}" settles it`
+}
+
+/**
+ * What is said of a loop that was brought to a piece, to stand after its name. Nothing where it is
+ * played as it is, unless its beats or the mode of its key had to be taken for granted for that.
+ */
+export function loopSaid(
+  { beats, tempo, key, keyRoot }: LoopFacts,
+  { how, said }: FitPlan,
+  piece: MusicKey | undefined,
+): string | undefined {
+  const isOpen = piece !== undefined && key === undefined && keyRoot !== undefined
+  if (how === 'as it is' && (beats ?? tempo) !== undefined && !isOpen) return undefined
+  return `is a loop: ${said}${isOpen ? `. ${settlesKey(keyRoot)}` : ''}`
+}
 
 /** A loop with the way it is brought to the piece, and how long one round of it then is. */
 export interface FittedLoop {

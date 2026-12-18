@@ -7,7 +7,7 @@ import { type FieldReader, type Fields, inside, type NumberRule } from '../field
 import { nearestPitches, readPitch } from '../music/pitch'
 import { amount, quoted, shown } from '../say'
 
-/** What can be asked for of a recording: a part of it in seconds, the strokes it is for, half steps, dB and a place from -1 to 1. */
+/** What can be asked for of a recording: a part of it in seconds, the strokes it is for, half steps, dB, a place from -1 to 1, and whether it goes round while its key is held. */
 export interface TakeFields {
   readonly from?: number
   readonly to?: number
@@ -15,6 +15,7 @@ export interface TakeFields {
   readonly tune?: number
   readonly level?: number
   readonly pan?: number
+  readonly loop?: boolean
 }
 
 /** A recording that is asked for, with where that stands in the call. */
@@ -51,9 +52,13 @@ interface Reading {
   readonly reader: FieldReader
   /** Whether it is a change to an instrument, where null takes away and fields can stand without a recording. */
   readonly isChange?: boolean
+  /** Whether it is a kit, whose drums are played to their end. */
+  readonly isKit?: boolean
 }
 
-const FIELDS = ['sound', 'from', 'to', 'strength', 'tune', 'level', 'pan'] as const
+/** What can stand beside a recording, on a drum and on the key of a note. */
+const ON_DRUMS = ['sound', 'from', 'to', 'strength', 'tune', 'level', 'pan'] as const
+const FIELDS = [...ON_DRUMS, 'loop'] as const
 const A_RECORDING = 'the name or the id of a recording'
 /** The most drums or keys there can be. */
 export const MOST_KEYS = 128
@@ -79,6 +84,9 @@ const STOPS = [
   '{"closed hat":["open hat"]}',
 ] as const
 type Meant = readonly [what: string, example: string]
+/** What a kit is told that has a word for what is held. */
+export const NO_ROUND =
+  'is for the notes of an instrument, which can be held. A drum is played to its end'
 
 /** The drums of a kit by the words that the call has for them. */
 export function drumsAsked(
@@ -88,7 +96,7 @@ export function drumsAsked(
 ): readonly AskedKey[] {
   const map = mapIn(value, path, reader, DRUMS)
   return entriesIn(map, path, ['drums', DRUMS], reader).flatMap(
-    ([word, on]) => onKey(word, on, inside(path, word), { reader, isChange }) ?? [],
+    ([word, on]) => onKey(word, on, inside(path, word), { reader, isChange, isKit: true }) ?? [],
   )
 }
 
@@ -100,7 +108,7 @@ export function notesAsked(
 ): AskedNotes | undefined {
   const sent = asMeant(value)
   if (typeof sent === 'string' || Array.isArray(sent)) {
-    if (!isChange) return { heard: takesIn(sent, path, reader, MOST_HEARD) ?? [] }
+    if (!isChange) return { heard: takesIn(sent, path, { reader }, MOST_HEARD) ?? [] }
   }
   const map = mapIn(sent, path, reader, KEYS)
   const keys = new Map<number, { readonly word: string; readonly on: unknown }>()
@@ -171,22 +179,18 @@ function entriesIn(
 }
 
 /** What is asked for on a drum or a key. */
-function onKey(
-  word: string,
-  on: unknown,
-  path: string,
-  { reader, isChange = false }: Reading,
-): AskedKey | undefined {
+function onKey(word: string, on: unknown, path: string, reading: Reading): AskedKey | undefined {
+  const { reader, isChange = false } = reading
   if (isChange && on === null) return { word, path, isGone: true }
   if (isChange && isMap(on) && on.sound === undefined) {
-    return { word, path, fields: changedIn(on, path, reader) }
+    return { word, path, fields: changedIn(on, path, reading) }
   }
   if (Array.isArray(on) && on.length === 0) {
     const gone = isChange ? 'null takes it away' : 'What has none is left out'
     reader.wrong(path, `has no recording in it. ${gone}`)
     return undefined
   }
-  const takes = takesIn(on, path, reader, MOST_TAKES)
+  const takes = takesIn(on, path, reading, MOST_TAKES)
   return takes && { word, path, takes }
 }
 
@@ -199,11 +203,12 @@ const isMap = (value: unknown): value is Fields =>
 function takesIn(
   value: unknown,
   path: string,
-  reader: FieldReader,
+  reading: Reading,
   most: number,
 ): readonly AskedTake[] | undefined {
+  const { reader } = reading
   if (!Array.isArray(value)) {
-    const take = takeIn(value, path, reader)
+    const take = takeIn(value, path, reading)
     return take && [take]
   }
   if (value.length === 0) {
@@ -211,17 +216,18 @@ function takesIn(
     return undefined
   }
   const list = reader.list(value, path, 'recordings', most) ?? []
-  return list.flatMap((each, i) => takeIn(each, inside(path, i), reader) ?? [])
+  return list.flatMap((each, i) => takeIn(each, inside(path, i), reading) ?? [])
 }
 
-function takeIn(value: unknown, path: string, reader: FieldReader): AskedTake | undefined {
+function takeIn(value: unknown, path: string, reading: Reading): AskedTake | undefined {
+  const { reader } = reading
   if (typeof value === 'string' && value.trim() !== '') return { path, sound: value.trim() }
   if (!isMap(value)) {
     reader.wrong(path, `is ${shown(value)}, where ${A_RECORDING} is meant`)
     return undefined
   }
   const { sound } = value
-  const fields = fieldsIn(value, path, reader)
+  const fields = fieldsIn(value, path, reading)
   if (typeof sound === 'string' && sound.trim() !== '') {
     return { path, sound: sound.trim(), ...fields }
   }
@@ -231,8 +237,9 @@ function takeIn(value: unknown, path: string, reader: FieldReader): AskedTake | 
 }
 
 /** What is asked for beside the recording. */
-function fieldsIn(map: Fields, path: string, reader: FieldReader): TakeFields {
-  reader.only(map, path, FIELDS, (key) => {
+function fieldsIn(map: Fields, path: string, { reader, isKit = false }: Reading): TakeFields {
+  reader.only(map, path, isKit ? ON_DRUMS : FIELDS, (key) => {
+    if (key === 'loop') return NO_ROUND
     const value = map[key]
     if (!['cents', 'fine'].includes(key)) return undefined
     const cents = typeof value === 'number' ? value : -8
@@ -243,23 +250,26 @@ function fieldsIn(map: Fields, path: string, reader: FieldReader): TakeFields {
       const value = reader.number(map[field], inside(path, field), NUMBERS[field])
       return value === undefined ? [] : [[field, value]]
     }),
-  ) as Omit<TakeFields, 'strength'>
+  ) as Omit<TakeFields, 'strength' | 'loop'>
   const { from = 0, to = Infinity } = numbers
   if (to <= from) {
     reader.wrong(path, `ends at ${amount(to)} s, before it begins at ${amount(from)} s`)
   }
   const strength = strengthIn(map.strength, inside(path, 'strength'), reader)
-  return { ...numbers, ...(strength && { strength }) }
+  const loop = isKit ? undefined : reader.flag(map.loop, inside(path, 'loop'))
+  return { ...numbers, ...(strength && { strength }), ...(loop !== undefined && { loop }) }
 }
 
-/** Fields of a change to what is there, where null takes one back. */
-function changedIn(map: Fields, path: string, reader: FieldReader): ChangedFields {
+/** Fields of a change to what is there, where null takes one back. That it goes round nowhere is taken back by a look at it. */
+function changedIn(map: Fields, path: string, reading: Reading): ChangedFields {
   const isBack = (field: string): boolean => map[field] === null
   const kept = Object.fromEntries(Object.entries(map).filter(([field]) => !isBack(field)))
-  const back = FIELDS.filter((field) => field !== 'sound' && isBack(field))
+  const back = (reading.isKit ? ON_DRUMS : FIELDS).filter(
+    (field) => field !== 'sound' && isBack(field),
+  )
   return {
-    ...fieldsIn(kept, path, reader),
-    ...Object.fromEntries(back.map((field) => [field, null])),
+    ...fieldsIn(kept, path, reading),
+    ...Object.fromEntries(back.map((field) => [field, field === 'loop' ? true : null])),
   }
 }
 

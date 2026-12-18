@@ -5,6 +5,8 @@
 // One transform of each gives two things that are heard by different means:
 // how well the wave repeats itself after every length of time, and the peaks
 // of its spectrum. What a note is (./pitch.ts) is believed when the two agree.
+// The first takes the transform back again, and that is half of the work. So
+// whoever asks for the peaks alone, as the key does, is spared it.
 
 import { Fft } from '../../core/devices/native/cleanup/fft'
 import { type Levels } from './level'
@@ -28,13 +30,17 @@ export interface Peak {
   readonly power: number
 }
 
-export interface Place {
+/** What the spectrum of a place holds. */
+export interface Peaks {
   /** Its mean power. */
   readonly power: number
   /** The peaks of its spectrum, low to high. */
   readonly peaks: readonly Peak[]
   /** How much of its power lies in those peaks, 0 to 1. */
   readonly inPeaks: number
+}
+
+export interface Place extends Peaks {
   /** How well it repeats itself after each number of samples: 1 is wholly, 0 not at all. */
   readonly repeats: Float64Array
 }
@@ -55,6 +61,30 @@ export function placesIn(
   toSec: number,
   most: number,
 ): Place[] {
+  const places: Place[] = []
+  lookAt([samples, rate, levels, fromSec, toSec, most], (seen, repeats) => {
+    const each = repeats()
+    seen.forEach((peaks, n) => places.push({ ...peaks, repeats: each[n] }))
+  })
+  return places
+}
+
+/** The same places for the peaks in them alone, in half the time. */
+export function peaksIn(...where: Parameters<typeof placesIn>): Peaks[] {
+  const places: Peaks[] = []
+  lookAt(where, (seen) => places.push(...seen))
+  return places
+}
+
+/**
+ * Looks at the places, transformed two at a time: one in the real part, one in the imaginary.
+ * `take` is handed what was seen in the two, and what works out how each of them repeats itself.
+ * That is to be asked at once: the next two are transformed where these were.
+ */
+function lookAt(
+  [samples, rate, levels, fromSec, toSec, most]: Parameters<typeof placesIn>,
+  take: (seen: readonly Peaks[], repeats: () => Float64Array[]) => void,
+): void {
   const size = placeSize(rate)
   const from = Math.max(0, Math.min(Math.round(fromSec * rate), samples.length - 1))
   const span = Math.max(0, Math.round(toSec * rate) - from - size)
@@ -70,21 +100,11 @@ export function placesIn(
     }
     if (loudest > QUIET * levels.loudest) starts.push(start)
   }
-  return lookedAt(samples, rate, starts, size)
-}
 
-/** The places that begin at `starts`, transformed two at a time: one in the real part, one in the imaginary. */
-function lookedAt(
-  samples: Float32Array,
-  rate: number,
-  starts: readonly number[],
-  size: number,
-): Place[] {
   const padded = 2 * size
   const fft = new Fft(padded)
   const re = new Float64Array(padded)
   const im = new Float64Array(padded)
-  const places: Place[] = []
   for (let pair = 0; pair < starts.length; pair += 2) {
     const two = starts.slice(pair, pair + 2)
     const parts = [re, im]
@@ -94,18 +114,16 @@ function lookedAt(
     im.fill(0, size)
     const energies = two.map((_, n) => runningEnergy(parts[n], size))
     fft.forward(re, im)
-    const spectra = two.map((_, n) => windowed(re, im, n))
-    plainPowers(re, im)
-    fft.inverse(re, im)
-    two.forEach((_, n) => {
-      places.push({
-        power: powers[n],
-        ...peaksOf(spectra[n], rate / padded),
-        repeats: repeatsOf(parts[n], energies[n], size),
-      })
+    const seen = powers.map((power, n) => ({
+      power,
+      ...peaksOf(windowed(re, im, n), rate / padded),
+    }))
+    take(seen, () => {
+      plainPowers(re, im)
+      fft.inverse(re, im)
+      return energies.map((energy, n) => repeatsOf(parts[n], energy, size))
     })
   }
-  return places
 }
 
 /**

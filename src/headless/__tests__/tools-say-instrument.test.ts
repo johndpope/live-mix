@@ -220,6 +220,25 @@ describe('how long a note of an instrument lasts', () => {
       'a note lasts as long as its recording: 2 s. One that stops while it sounds rings on from there, where it is 6 dB softer by then',
     ])
   })
+
+  it('is for good on the keys whose recordings go round, and is told of the others alone', () => {
+    const flute: LibraryInstrument = {
+      ...{ type: 'instrument', id: 'lib:fluteflute', name: 'evening flute', made: 'sfz' },
+      family: { value: 'winds', from: 'name', sure: 0.9 },
+      zones: [0, 1, 2, 2].map((up, i) => ({
+        ...{ sound: 'lib:evening', rootNote: 60 + up, lowNote: 60 + up, highNote: 60 + up },
+        startFrame: 48_000 * 10,
+        // One of the two recordings of the last key has no place to go round in.
+        ...(i < 3
+          ? { loop: { startFrame: 500_000, endFrame: 600_000 } }
+          : { endFrame: 48_000 * 12 }),
+      })),
+      ...{ lowNote: 60, highNote: 62, tags: [], notes: [], places: [] },
+    }
+    expect(lastsSaid(flute, () => HEARD)).toEqual([
+      'C4 and C#4 go round in their recordings, so a note of them lasts for as long as it is held. One of the others lasts no longer than its recording: 2 s',
+    ])
+  })
 })
 
 describe('how far an instrument with notes goes from soft to hard', () => {

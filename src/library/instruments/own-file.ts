@@ -14,7 +14,15 @@ import { formatNumber, parseKey } from '../../dsp/zones/report'
 import { noteName } from '../entry'
 import { type OwnFacts } from '../types'
 import { cleaned, plain } from '../words'
-import { isKit, layersOf, type OwnInstrument, type OwnKey, type Stops, type Take } from './own'
+import {
+  isKit,
+  layersOf,
+  type Loop,
+  type OwnInstrument,
+  type OwnKey,
+  type Stops,
+  type Take,
+} from './own'
 
 /** Says that levels, tuning and names are meant as they stand here, and are not to be worked out anew. */
 export const AS_WRITTEN = 'hint_as_written'
@@ -22,6 +30,11 @@ export const AS_WRITTEN = 'hint_as_written'
 const MARKED = new RegExp(AS_WRITTEN, 'i')
 /** Says of a recording that the notes before it still sound in it. */
 const RUNG = 'hint_rung'
+/** Says of one or of all that they are played to their end, however long their key is held. */
+const NO_LOOP = 'loop_mode=no_loop'
+/** The modes in which the format has a recording played once, and those in which it goes round. Points alone do neither. */
+const PLAYED_ONCE: ReadonlySet<string> = new Set(['no_loop', 'one_shot'])
+const GOES_ROUND: ReadonlySet<string> = new Set(['loop_continuous', 'loop_sustain'])
 /** What the format calls the name of a key. */
 const LABEL = /^label_key(\d{1,3})$/
 /** Lines that say what was put right, what is weak still, how loud the drums are beside each other, and which note the kick has. */
@@ -86,7 +99,7 @@ export const isOwnMark = (unread: string): boolean => {
 
 /** The file of an instrument. `title` is said at its top. */
 export function ownFile(title: string, instrument: OwnInstrument): string {
-  const { keys, stops, right, weak, levels, note } = instrument
+  const { keys, stops, right, weak, levels, note, loop } = instrument
   const kit = isKit(instrument)
   const { groupOf, endedBy, silent } = groupsOf(stops)
   const lines = [
@@ -107,7 +120,7 @@ export function ownFile(title: string, instrument: OwnInstrument): string {
     `${AS_WRITTEN}=1`,
     ...keys.flatMap(({ key, drum }) => (drum === undefined ? [] : [`label_key${key}=${drum}`])),
     '',
-    kit ? '<global> loop_mode=no_loop pitch_keytrack=0' : '<global> pitch_keytrack=100',
+    `<global>${kit || loop === false ? ` ${NO_LOOP}` : ''} pitch_keytrack=${kit ? 0 : 100}`,
   ]
   for (const own of keys) {
     const { key, drum = '' } = own
@@ -168,6 +181,7 @@ function regionOf(
     ...(from > 0 ? [`offset=${from}`] : []),
     // The format names the last frame that sounds.
     ...(to === undefined ? [] : [`end=${to - 1}`]),
+    ...loopSaid(take.loop),
     ...(rest === 0 ? [] : [`tune=${formatNumber(rest)}`]),
     ...(steps === 0 ? [] : [`transpose=${formatNumber(steps)}`]),
     ...(gainDb === 0 ? [] : [`amplitude=${formatNumber(Number(share.toPrecision(5)))}`]),
@@ -176,6 +190,14 @@ function regionOf(
     ...(take.rung ? [`${RUNG}=1`] : []),
   ]
   return `<region> ${said.join(' ')} // ${inComment(name)}`
+}
+
+function loopSaid(loop: Take['loop']): string[] {
+  if (loop === false) return [NO_LOOP]
+  if (loop === undefined || loop === true) return []
+  const { start, end, fadeSec } = loop
+  const fades = fadeSec > 0 ? [`loop_crossfade=${formatNumber(fadeSec)}`] : []
+  return ['loop_mode=loop_continuous', `loop_start=${start}`, `loop_end=${end - 1}`, ...fades]
 }
 
 /** How it is said in groups which drum ends which. */
@@ -273,11 +295,14 @@ export function readOwnFile(text: string): OwnInstrument | undefined {
   const above = HEADERS.map(() => new Map<string, string>())
   const keys = new Map<string, { key: number; low: number; high: number; takes: Take[] }>()
   const groups: { readonly drum: string; readonly group?: string; readonly by?: string }[] = []
+  let none = false
   for (const { header, said, comment } of tokensOf(text)) {
     const level = HEADERS.indexOf(header)
     if (level < 0) continue
     above.splice(level, HEADERS.length, said)
     while (above.length < HEADERS.length) above.push(new Map<string, string>())
+    // Drums are played to their end, and it is said of a kit all the same.
+    none = labels.size === 0 && isNoLoop(above[0])
     if (header !== 'region') continue
     // Asked of each section that hands down, the nearest last, and not laid together for each region.
     const all: Words = {
@@ -290,9 +315,10 @@ export function readOwnFile(text: string): OwnInstrument | undefined {
     if (drum !== undefined) groups.push({ drum, group: all.get('group'), by: all.get('off_by') })
     const take = takeOf(all, comment, drum !== undefined)
     if (!take) continue
+    const loop = loopIn(all, above[0])
     const id = `${place.key} ${place.low} ${place.high}`
     const own = keys.get(id) ?? { ...place, takes: [] }
-    own.takes.push(take)
+    own.takes.push({ ...take, ...(loop !== undefined && { loop }) })
     keys.set(id, own)
   }
   const those = [...keys.values()].sort((a, b) => a.key - b.key || a.low - b.low)
@@ -303,6 +329,7 @@ export function readOwnFile(text: string): OwnInstrument | undefined {
     }),
     stops: stopsIn(groups),
     ...saidIn(text),
+    ...(none && { loop: false }),
   }
 }
 
@@ -361,6 +388,18 @@ function takeOf(said: Words, comment: string, isDrum: boolean): Take | undefined
     ...((low > 0 || high < 127) && { strength: [low, high] as const }),
     ...(said.get(RUNG) === '1' && { rung: true }),
   }
+}
+
+const isNoLoop = (said: Words): boolean => PLAYED_ONCE.has(said.get('loop_mode') ?? '')
+
+/** Where a recording goes round, or that it is not to. What the top of the file has for all of them is no word about this one. */
+function loopIn(said: Words, top: Words): Loop | false | undefined {
+  if (isNoLoop(said)) return isNoLoop(top) ? undefined : false
+  if (!GOES_ROUND.has(said.get('loop_mode') ?? '')) return undefined
+  const [start, last, fadeSec] = ['loop_start', 'loop_end', 'loop_crossfade'].map((word) =>
+    Number(said.get(word) ?? 0),
+  )
+  return last > start && start >= 0 ? { start, end: last + 1, fadeSec: fadeSec || 0 } : undefined
 }
 
 /** Which drum ends which, by the groups they are in. Every take of a drum says it of that again. */

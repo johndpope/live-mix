@@ -48,6 +48,8 @@ export interface KeptFolder {
   /** When it was last looked through to its end, in milliseconds since 1970. Null when that is to be done. */
   readonly lookedMs: number | null
   readonly credits: readonly Credit[]
+  /** The `READERS` that has told a person of what an older one read in it. That is told once. */
+  readonly told?: number
 }
 
 /** A file that an instrument was made of. */

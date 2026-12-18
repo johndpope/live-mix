@@ -39,7 +39,7 @@ import {
 } from './play-fields'
 import { readCut } from './read-cut'
 import { holdsSpan, isOnePiece, namesNote } from './spans'
-import { planLoop } from './takes'
+import { loopSaid, planLoop } from './takes'
 
 /** A part that rests. */
 export const OFF = 'off'
@@ -570,9 +570,10 @@ class PlayReader {
       const instead = cutInstead(loop, { bpm: tempo[0], key }, shape)
       const how = instead === undefined ? '' : `. ${instead} plays it`
       this.reader.wrong(path, `${name} does not fit: ${plan.refused}${how}`)
-    } else if (plan.how !== 'as it is' || (loop.beats ?? loop.tempo) === undefined) {
-      this.reader.mended(path, `${name} is a loop: ${plan.said}`)
+      return
     }
+    const said = loopSaid(loop, plan, key)
+    if (said !== undefined) this.reader.mended(path, `${name} ${said}`)
   }
 
   // --- Shared -----------------------------------------------------------------------

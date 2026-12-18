@@ -269,22 +269,29 @@ describe('the key of a sound', () => {
   })
 
   it('comes from the letter on a loop, in the mode that was heard', () => {
-    const key = (root: number, mode: Mode) =>
-      madeSound('Synth Loop A.wav', { seconds: 8, heard: heardIn(root, mode, 0.2) }).key
+    const loop = (root: number, mode: Mode) =>
+      madeSound('Synth Loop A.wav', { seconds: 8, heard: heardIn(root, mode, 0.2) })
+    const key = (root: number, mode: Mode) => loop(root, mode).key
     expect(key(9, 'minor')).toMatchObject({ value: { root: 9, mode: 'minor' }, from: 'name' })
     expect(key(9, 'major')).toMatchObject({ value: { root: 9, mode: 'major' }, from: 'name' })
     // C major has the notes of A minor, and G major has those of neither.
     expect(key(0, 'major')?.value).toEqual({ root: 9, mode: 'minor' })
-    expect(key(7, 'major')?.value).toEqual({ root: 9, mode: 'major' })
+    expect(loop(7, 'major')).toMatchObject({ key: null, keyRoot: { value: 9, from: 'name' } })
   })
 
   it('is not made of the letter of a drum', () => {
-    expect(madeSound('Drum Loop B.wav', { seconds: 8 }).key).toBeNull()
     const heard = { pitch: { value: 38, sure: 0.9 }, loop: { value: true, sure: 0.9 } }
-    expect(madeSound('Kick Loop D.wav', { seconds: 8, heard }).key).toBeNull()
-    expect(madeSound('Bass Loop D.wav', { seconds: 8, heard }).key?.value.root).toBe(2)
-    // Something hit once with no pitch and no key that could be heard has neither.
-    expect(madeSound('Impact D.wav')).toMatchObject({ note: null, key: null })
+    for (const sound of [
+      madeSound('Drum Loop B.wav', { seconds: 8 }),
+      madeSound('Kick Loop D.wav', { seconds: 8, heard }),
+      // Something hit once with no pitch and no key that could be heard has neither.
+      madeSound('Impact D.wav'),
+    ]) {
+      expect(sound.key).toBeNull()
+      expect(sound).not.toHaveProperty('keyRoot')
+    }
+    expect(madeSound('Impact D.wav').note).toBeNull()
+    expect(madeSound('Bass Loop D.wav', { seconds: 8, heard }).keyRoot?.value).toBe(2)
   })
 
   it('is not made of the note that something hit once is named for', () => {

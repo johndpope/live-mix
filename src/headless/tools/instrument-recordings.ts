@@ -227,7 +227,7 @@ function strokeOf({ seconds, onsetsSec }: LibrarySound['heard']): { from: number
 
 /** A recording as the instrument has it, with the part of it that is played in frames. */
 export function takeOf(asked: AskedTake, { id, name, heard }: LibrarySound): Take {
-  const { from = 0, to, strength, tune, level, pan } = asked
+  const { from = 0, to, strength, tune, level, pan, loop } = asked
   const frames = (sec: number): number => Math.round(sec * heard.sampleRate)
   return {
     sound: id,
@@ -238,13 +238,14 @@ export function takeOf(asked: AskedTake, { id, name, heard }: LibrarySound): Tak
     ...(tune !== undefined && { tune }),
     ...(level !== undefined && { level }),
     ...(pan !== undefined && { pan }),
+    ...(loop !== undefined && { loop }),
   }
 }
 
 // --- Measured ----------------------------------------------------------------------------------
 
 /** A take that is to be measured. `stays` says that it was in the instrument before, and `moved` that it is tuned by other half steps now. */
-export interface Unmeasured extends Pick<Measured, 'take' | 'stays' | 'moved'> {
+export interface Unmeasured extends Pick<Measured, 'take' | 'stays' | 'moved' | 'wasIn'> {
   /** The note that it is said to be, where it is one. */
   readonly said?: number
 }

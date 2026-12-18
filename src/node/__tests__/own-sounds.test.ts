@@ -147,7 +147,7 @@ describe('a folder of a disk', () => {
     textOf(await callTool(addSounds, { folder: join(samples, 'Loops') }, host))
     // It is another folder to the library, and still the loop in it is no news.
     const text = textOf(await callTool(addSounds, { folder: samples }, host))
-    expect(text).toContain('1 file is new or was changed, and was read now. 1 was known already.')
+    expect(text).toContain('1 file is new, and was read now. 1 was known already.')
   })
 
   it.each<[string, () => string]>([

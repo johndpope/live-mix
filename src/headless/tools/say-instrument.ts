@@ -22,6 +22,7 @@ import { listed } from '../names'
 import { LEAST_RANGE, MOST_RANGE } from '../piece/range'
 import { amount, counted, quoted } from '../say'
 import { secondsSaid, stepsOf } from './say-entry'
+import { roundSaid } from './say-lasting'
 
 /** So many drums have a line of their own, and so many of what one plays are named. */
 const DRUMS = 24
@@ -76,8 +77,9 @@ export function instrumentLines(instrument: OwnInstrument, name?: string): strin
 /** How long a note can be. What is bowed or blown stops short where it is written longer than its recording. */
 export function lastsSaid(instrument: LibraryInstrument, heardIn: HeardIn): string[] {
   const { zones } = instrument
-  if (zones.every(({ loop }) => loop)) return ['a note lasts for as long as it is held']
-  const seconds = zones.flatMap(({ sound, startFrame = 0, endFrame = Infinity }) => {
+  const ending = zones.filter(({ loop }) => !loop)
+  if (ending.length === 0) return ['a note lasts for as long as it is held']
+  const seconds = ending.flatMap(({ sound, startFrame = 0, endFrame = Infinity }) => {
     const { seconds = 0, sampleRate = 1 } = heardIn(sound) ?? {}
     const its = Math.min(seconds, endFrame / sampleRate) - startFrame / sampleRate
     return its > 0 ? [its] : []
@@ -91,11 +93,15 @@ export function lastsSaid(instrument: LibraryInstrument, heardIn: HeardIn): stri
   const { ends, dies } = playable(instrument, heardIn)
   // Nobody can have held what is struck. Of anything else that has hardly got softer nobody can tell.
   const where = dies === undefined ? ', where it is 6 dB softer by then' : ''
-  return ends === 'alone' || ends === 'together'
-    ? [
-        `a note lasts as long as its recording: ${long}. One that stops while it sounds rings on from there${where}`,
-      ]
-    : [`a note lasts no longer than its recording: ${long}`]
+  const lasts =
+    ends === 'alone' || ends === 'together'
+      ? `lasts as long as its recording: ${long}. One that stops while it sounds rings on from there${where}`
+      : `lasts no longer than its recording: ${long}`
+  const over = new Set(ending.map(({ rootNote }) => rootNote))
+  const round = new Set(zones.map(({ rootNote }) => rootNote).filter((key) => !over.has(key)))
+  return round.size === 0
+    ? [`a note ${lasts}`]
+    : [`${roundSaid([...round].map(noteName))}. One of the others ${lasts}`]
 }
 
 /** How far an instrument goes from soft to hard as it was made, which a part has only where it asks for that. */
@@ -188,10 +194,11 @@ function takesSaid(takes: readonly Take[]): string {
 }
 
 /** A recording, with what was asked for of it. */
-function takeSaid({ name, level = 0, tune = 0, pan = 0 }: Take): string {
+function takeSaid({ name, level = 0, tune = 0, pan = 0, loop }: Take): string {
   const asked = Object.entries({ level, tune, pan }).flatMap(([field, value]) =>
     value === 0 ? [] : [`${field} ${amount(value)}`],
   )
+  if (loop === false) asked.push('loop false')
   return asked.length === 0 ? quoted(name) : `${quoted(name)} (${asked.join(', ')})`
 }
 

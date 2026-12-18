@@ -1448,7 +1448,7 @@ Then hold each for three beats. One piano lost 9 dB in a second at A#3 and 21 at
 
 **Then its overtones**, for a tune over C5, or it whistles. From G5 to D6 the upper mids of \`tine-piano\` lay at -24 dB, "Bell tines" -29, "Vibraphone" -28, the choir's "Soloist" -15, \`felt-piano\` -7, \`clarinet\` -1, \`organ\` +1. Under -12 another leads.
 
-What is bowed or blown stops dead where its recording ends: \`describe_sounds\` says when. A note that rings into the next needs a \`release\` in \`params\`, such as 0.25.
+What is bowed or blown ends with its recording unless it goes round: see \`describe_sounds\`. A note that rings into the next needs a \`release\` in \`params\`, such as 0.25.
 
 ## A row
 
@@ -3127,7 +3127,7 @@ The note of each is heard. Where you know it better, or have several of one note
 
 It answers with the keys: "C3 (soft and hard), Eb3 (soft and hard), F#3 (soft and hard). It is played from C2 to F#4". It takes the strokes that stand alone and long enough, and tells which it left out, with their times and why. So a stroke of 0.3 s that was cut in the middle of its sound is on no key.
 
-No name says how many keys a recording has: many give one, and some none. So find several with \`find_sounds\`, by the instrument and what it plays, as in "guitar melody": what it calls "slow" is slow to start. Send each with \`"check": true\`, which makes nothing, and take the one with the most keys. Strokes of drums are refused, with the call that makes a kit of them.
+No name says how many keys a recording has: many give one, and some none. So find several with \`find_sounds\`, by the instrument and what it plays, as in "guitar melody": what it calls "slow" is slow to start. Send each with \`"check": true\`, which makes nothing, and take the one with the most keys. A drum loop is refused with the call for a kit of it, and chords as several notes at once.
 
 ## Before you write with it
 
@@ -3163,7 +3163,7 @@ A wrong note, a noise or a buzz is in no number. The person hears it at once, so
 ## When you write with it
 
 - Stay where it was recorded. A note outside of it is refused, and at its edges each recording is moved the furthest. In the key of the take most notes are played as they were recorded.
-- What is struck or plucked rings on where its recording stops. A bow, a breath or a voice ends there: play it again, or have it recorded longer.
+- What is struck or plucked rings on where its recording stops. A bow, a breath or a voice goes round in it while its key is held, if it was held steadily for 4 s or longer: topic "record-an-instrument".
 - A piano, a harp or a guitar gets a foot, \`"pedal": "chords"\` on its part, or each note stops as its key goes up: topic "pedal".
 - A note with no number is struck at 91 of 127: the loudest of two or three layers. Write some as \`C3:1@60\` and some as \`C3:1@30\`, or nobody hears the others. Where a key has a soft and a hard recording, the answer tells how far they lay apart, and with which \`range\` on the part they do so again.
 - Where keys die too soon, another piano lies under them: a part with the same row and \`role\`, \`felt-piano\` with its preset "Bare", \`"level": -6\`, and \`"loose": 0\` in the \`feel\` of both. One had up to 7 dB more of a note after a second. But two strings of one note can eat each other: D5 of a grand began 8 dB softer, and 3 dB louder with a \`late\` of 1 ms, which another key did not want. So play each key alone again, and give the second only those that need it.
@@ -3314,17 +3314,18 @@ Give the person the first two parts before they begin. Three rounds of a piano a
 
 - The quietest room at its quietest hour, with the fridge, the heating and the phone's own sounds off. Take curtains and a carpet over bare walls: a room that was recorded stays in every note, and the piece adds its own.
 - A phone will do. Lay it on a cushion an arm's length away, and do not move it until the last note. If its recorder has a setting for quality, choose the one without loss.
+- Nobody touches the stand of the microphone or the table that it is on, and feet stay where they are, until the last note is gone.
 - With a microphone, record WAV at 44.1 or 48 kHz. Play the loudest note first, and let its peak be at about -6 dB. What went over the top stays broken.
 - Every note is brought to one loudness later, and the hiss of a soft one comes up with it. So "soft" is how one plays for somebody in the room, and not the softest there is.
 
 ## What to play
 
 - **Piano, guitar, marimba, bells:** C, D#, F# and A in each octave. Then no recording is moved by more than one semitone. Two octaves below the middle and two above it are 17 notes. Let each ring until it is gone, or for 8 seconds.
-- **Voice, bow, breath:** every second semitone, steady, for one breath or 10 seconds. A note can never be held for longer than it was recorded.
+- **Voice, bow, breath:** every second semitone, held steady for one breath or 10 seconds, and never for less than 4. Then a note goes round in its steady part, and a piece holds it for as long as it wants.
 - **Glasses, bowls, pans:** five to eight of them, each struck once softly and once hard. Water makes a glass lower.
 - **Drums:** a file for each of them, struck four times softly, four times in the middle and four times hard, and each time left to ring out. Then no two strokes are the same.
 
-One round goes from the lowest note to the highest at one strength: first all of them softly, then all in the middle, then all hard. Between two notes the hands are still for two seconds. Nobody speaks, counts or clicks. A note that went wrong is played once more: up to four of a key are kept, and the clean ones are taken.
+One round goes from the lowest note to the highest at one strength: first all of them softly, then all in the middle, then all hard. Once a note is gone the hands are still for two seconds before the next. Nobody speaks, counts or clicks. A note that went wrong is played once more: up to four of a key are kept, and the clean ones are taken.
 
 All rounds of an instrument go into one file, for soft and hard are told apart by what lies beside them. It may last ten minutes. If that is not enough, leave out the round in the middle. The name says what it is, such as \`Old upright.wav\`.
 
@@ -3335,11 +3336,24 @@ All rounds of an instrument go into one file, for soft and hard are told apart b
 \`\`\`
 
 1. Add the folder, and send this. A take of 15 notes in three rounds came out as 15 keys. Eleven of them had a recording of each round, and the four highest had one softer and one harder.
-2. Compare the keys with what was played. What was left out stands under \`weak\`, with its time and the reason. Most often a note was let go too soon, or the one before it still rang. One that rang for half a second before a finger came off it is no loss: it is played up to there, and rings on from there.
+2. Compare the keys with what was played. What was left out stands under \`weak\`, with its time and the reason. Most often a note was let go too soon, or the one before it still rang. A step or a chair after the last note is told as a noise, with the call that takes it in all the same. One that rang for half a second before a finger came off it is no loss: it is played up to there, and rings on from there.
 3. The person plays such a note once more into a file of its own, and a change puts it on its key: \`{"notes": {"F#3": "F sharp once more"}}\`. Or \`null\` takes the key out, and the notes beside it play it as well.
 4. Play every key as it is said in topic "make-instruments-from-samples", and have the person listen.
 
 A voice, a bow or a breath begins softly, and is found all the same: 26 notes of a bow in two rounds gave all 13 keys. With a click of the fingers before each note one key was lost, for every click is a stroke as well.
+
+## How long a held note lasts
+
+\`make_instrument\` looks in each new recording of a bow, a breath or a voice for a stretch that its note can go round in, where both ends are alike. The answer says what came of it:
+
+> A4, C5 and A5 go round in their recordings, so a note of them lasts for as long as it is held. E5 is over after 1.5 s: a recording of it that is held steadily for 4 s or longer can go round.
+
+- A piece says it when a note is held for too long: "E5 at 16 s is over 4.6 s too soon". Write that one shorter, or have it recorded once more. One that swells, fades or slides all the way comes nowhere back to what it was.
+- \`{"from": "evening flute", "change": {"loop": false}}\` has none of them go round, and \`null\` in its place takes that back. On a key it does so for that one: \`{"sound": "Flute low", "loop": false}\`.
+- \`"loop": true\` in a change looks at an instrument that was made before notes went round, and at one whose name does not say whether it was held, such as "hundred pipes".
+- No number says how it is heard where a note goes round. Let the person hear the first long one.
+
+## Drums and an old piano
 
 A drum goes into a kit by its strokes. \`describe_sounds\` tells when each begins, and each is a stretch: \`"snare": [{"sound": "Snare take", "from": 1, "to": 1.9}, …]\`. They are played in turn, and where they are 6 dB apart, softly and hard: topic "kits".
 
@@ -3351,7 +3365,7 @@ An old piano needs no tuner. A note that is up to half a semitone off is put rig
 
 An \`.sfz\` by hand: which recording sounds on which key.
 
-\`make_instrument\` writes such a file itself, and its answer ends with where that lies. Write one by hand when another sampler is to open it, or when you want what the tool has no word for: a loop inside a held note, a border between two keys, two recordings at once.
+\`make_instrument\` writes such a file itself, and its answer ends with where that lies. Write one by hand when another sampler is to open it, or when you want what the tool has no word for: a loop of your own, a border between two keys, two recordings at once.
 
 Ask the person whether you may put a file into a folder of theirs, and keep yours in one of its own, such as \`My instruments\`. If you have no tool that writes files, give them the text to save there. Then send \`add_sounds\` again. A piece plays the instrument by the name of its file.
 
@@ -3427,7 +3441,7 @@ An organ or a synthesizer can go round in the middle of its recording. The way r
 <region> sample=Reed C3.wav pitch_keycenter=C3 lokey=C2 hikey=E3 loop_start=44100 loop_end=110175
 \`\`\`
 
-A voice or a bow changes all the time, so going round is heard. Have those recorded longer.
+A voice or a bow changes all the time: let \`make_instrument\` look for the place. It writes the same words.
 
 ## What is not read
 
@@ -4386,8 +4400,8 @@ If they have none, say that most of what comes with Live Mix is computed and not
 
 - The folder is only read, and nothing leaves the computer. Say so when you ask.
 - Name the folder that all the packs lie in. Every pack in it can still be looked at by its name.
-- Every file is listened to once: what it is, whether it goes round, its tempo, its key or its note, how loud and how bright it is. That takes about five minutes for 20,000 sounds. A call answers within a minute, and the reading goes on by itself: the same call again waits for the rest, and you can search in the meantime. The command \`live-mix\` waits until all is read. Cut off, send it again: what was read is kept.
-- For what is new in the folder send the same call: only that is read.
+- Every file is listened to once: what it is, whether it goes round, its tempo, key or note, how loud and bright it is. 20,000 sounds take about five minutes. A call answers within a minute and the reading goes on: the same call again waits for the rest, and you can search meanwhile. The command \`live-mix\` waits for all. Where it is cut off, send it again.
+- For what is new or changed send the same call: only that is read. After an update \`sound_folders\` tells what to read again.
 
 ## What it cannot open
 

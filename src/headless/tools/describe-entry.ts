@@ -2,8 +2,9 @@
 // it: what it is and who says so, how it measures, on which beats its hits are,
 // where it lies, and what is written to play it in a piece.
 
-import { keyName, noteName } from '../../library/entry'
+import { keyName, noteName, pitchClassName, rootName } from '../../library/entry'
 import { beatsTake, type LoopFacts, planFit } from '../../library/fit'
+import { GUESS } from '../../library/judge-claims'
 import { isDrum, isHeld, loopOf } from '../../library/loop'
 import { type HeardIn } from '../../library/playable'
 import {
@@ -19,6 +20,7 @@ import { readKey } from '../music'
 import { speedFor } from '../piece/cut-plan'
 import { noteOf } from '../piece/shelf'
 import { drumsOf } from '../piece/shelf-kit'
+import { settlesKey } from '../piece/takes'
 import { listedShort, percent } from '../report/say'
 import { amount, counted } from '../say'
 import { besideBeat } from './beside-beat'
@@ -40,7 +42,7 @@ import {
 import { lastsSaid, rangeSaid } from './say-instrument'
 
 /** Who says so. */
-const SOURCES: Readonly<Record<FactSource, string>> = {
+export const SOURCES: Readonly<Record<FactSource, string>> = {
   person: 'as a person said',
   model: 'as a model said',
   file: 'as its file says',
@@ -97,7 +99,7 @@ const kindSaid = (family: Fact<SoundFamily>, or = ''): string[] =>
 // --- A recording ------------------------------------------------------------------------------
 
 function soundTold(sound: LibrarySound, piece: ForPiece): string[] {
-  const { family, heard, note, key, tempo, beats, doubts } = sound
+  const { family, heard, note, tempo, beats, doubts } = sound
   const loop = loopOf(sound)
   const placed = loop === undefined || loop === 'bed' ? undefined : placedIn(loop, piece)
   return [
@@ -105,7 +107,7 @@ function soundTold(sound: LibrarySound, piece: ForPiece): string[] {
     ...playsSaid(sound, loop),
     ...beatsSaid(beats, placed),
     ...factSaid('tempo', tempo, (bpm) => `${amount(Number(bpm.toFixed(1)))} BPM`),
-    ...factSaid('key', key, keyName),
+    ...keySaid(sound),
     ...factSaid('note', note, noteName),
     lengthSaid(sound),
     ...levelSaid(heard),
@@ -118,6 +120,18 @@ function soundTold(sound: LibrarySound, piece: ForPiece): string[] {
 }
 
 const written = (value: object): string => JSON.stringify(value)
+
+/** Its key, or the root of it where no more is known, and then what was heard beside that and how it is settled. */
+function keySaid({ key, keyRoot, heard }: LibrarySound): string[] {
+  if (!keyRoot) return factSaid('key', key, keyName)
+  const { value, from, also } = keyRoot
+  const others = [
+    ...(also ? [`${pitchClassName(also.value)} ${SOURCES[also.from]}`] : []),
+    ...(heard.key && heard.key.sure >= GUESS ? [`${keyName(heard.key.value)} by its sound`] : []),
+  ]
+  const other = others.length === 0 ? '' : ` (${others.join(', ')})`
+  return [`key: ${rootName(value)}, ${SOURCES[from]}${other}. ${settlesKey(value)}`]
+}
 
 /** Once, round or on. What goes on does so by its kind, whatever is said of it. */
 function playsSaid(sound: LibrarySound, loop: ReturnType<typeof loopOf>): string[] {

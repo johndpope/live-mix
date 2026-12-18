@@ -11,16 +11,16 @@ import { LoudnessAnalyzer } from '../../core/analysis/loudness'
 import { counted, oneChannel } from '../one-channel'
 import { type HeardSound } from '../types'
 import { familyOf } from './family'
-import { keyOf } from './key'
+import { keyOf, type Notes, notesOf } from './key'
 import { atRest, levelsOf, loudestPower, shapeOf } from './level'
 import { loopOf } from './loop'
 import { pitchOf } from './pitch'
-import { type Place, placesIn } from './places'
+import { peaksIn, type Place, placesIn } from './places'
 import { spectrumOf } from './spectrum'
 import { hitsOf, roundOf, tempoOf } from './tempo'
 
 /** Goes up when a figure's meaning or method changes, so that what was kept is heard again. */
-export const HEARING_VERSION = 4
+export const HEARING_VERSION = 5
 
 /** A sound that never gets over this is silent: 80 dB under full scale, or three steps of 16 bits. */
 const SILENT_PEAK = 1e-4
@@ -36,6 +36,8 @@ const KEY_CLEAR = 0.75
 /** Among this many hits one drum may have a note that is not the sound's, unless hardly anything else sounds. */
 const SEVERAL_HITS = 4
 const NOTE_CLEAR = 0.85
+/** A note that is less sure can be one of several. */
+const ONE_NOTE = 0.6
 
 const inDb = (power: number): number => 10 * Math.log10(power)
 
@@ -80,9 +82,8 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
     Math.ceil(shape.goneSec * sampleRate),
   )
   const spectrum = spectrumOf(sounding, sampleRate)
-  const placesOf = (most: number): Place[] =>
-    placesIn(samples, sampleRate, levels, shape.beginSec, shape.goneSec, most)
-  const places = placesOf(NOTE_PLACES)
+  const where = [samples, sampleRate, levels, shape.beginSec, shape.goneSec] as const
+  const places = placesIn(...where, NOTE_PLACES)
   const clear = places.reduce((sum, { inPeaks }) => sum + inPeaks, 0) / Math.max(1, places.length)
 
   // They are looked for in the sum of what is handed on, so not in sides that cancel.
@@ -92,7 +93,13 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
   const tempo = tempoOf(hits, seconds, loop.value ? round : undefined)
   const pitch =
     hits.length >= SEVERAL_HITS && clear < NOTE_CLEAR ? null : pitchOf(places, sampleRate)
-  const key = pitch || clear < KEY_CLEAR ? null : keyOf(placesOf(KEY_PLACES))
+  const keyed = !pitch && clear >= KEY_CLEAR ? notesOf(peaksIn(...where, KEY_PLACES)) : null
+  const key = keyed && keyOf(keyed)
+  // What is not clearly one note can have several, also where no key is told: under drums, beside a
+  // note that comes again and again, over one that is held. They are then those of the places at
+  // hand, and so cost nothing.
+  const isOneNote = hits.length < 2 && pitch !== null && pitch.sure >= ONE_NOTE
+  const notes = keyed ?? (!isOneNote && clear > NOISE_IN_PEAKS ? notesOf(places) : null)
 
   const heard = {
     ...about,
@@ -111,11 +118,16 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
     onsetsSec: hits.map(({ sec }) => sec),
     pitch,
     key,
+    ...(notes && { noteShares: sharesOf(notes) }),
     tempo,
     loop,
   }
   return { ...heard, family: familyOf(heard) }
 }
+
+/** The shares of the twelve notes to three digits: they are kept for every loop of a library. */
+const sharesOf = ({ shares }: Notes): number[] =>
+  Array.from(shares, (share) => Math.round(1000 * share) / 1000)
 
 /** The largest sample of any channel, of those that are a number. */
 function peakOf(channels: readonly Float32Array[], frames: number): number {
