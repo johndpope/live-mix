@@ -5,8 +5,7 @@
 import { keyName, noteName } from '../../library/entry'
 import { beatsTake, type LoopFacts, planFit } from '../../library/fit'
 import { isDrum, isHeld, loopOf } from '../../library/loop'
-import { type HeardIn, playable } from '../../library/playable'
-import { recordedRange } from '../../library/strength'
+import { type HeardIn } from '../../library/playable'
 import {
   type Fact,
   type FactSource,
@@ -18,14 +17,15 @@ import {
 } from '../../library/types'
 import { readKey } from '../music'
 import { speedFor } from '../piece/cut-plan'
-import { LEAST_RANGE, MOST_RANGE } from '../piece/range'
-import { entriesSaid, noteOf } from '../piece/shelf'
+import { noteOf } from '../piece/shelf'
 import { drumsOf } from '../piece/shelf-kit'
 import { listedShort, percent } from '../report/say'
 import { amount, counted } from '../say'
 import { type ToolLibrary } from './library'
 import { placesOf } from './named'
+import { ownOf, ownTold, type Telling } from './own-named'
 import {
+  awaySaid,
   fitSaid,
   type ForPiece,
   orKind,
@@ -36,6 +36,7 @@ import {
   STRUCK,
   SURE,
 } from './say-entry'
+import { lastsSaid, rangeSaid } from './say-instrument'
 
 /** Who says so. */
 const SOURCES: Readonly<Record<FactSource, string>> = {
@@ -54,15 +55,19 @@ const PLACES = 3
 /** A hit this near to a sixteenth is on it, in beats. */
 const ON_IT = 0.04
 
-/** An entry with all that is known of it. `piece` is the one it is for, and `isLeft` says what may be told of in its place. */
+/** An entry with all that is known of it. `piece` is the one it is for. */
 export async function entryTold(
   library: ToolLibrary,
   entry: LibraryEntry,
   piece: ForPiece = {},
-  isLeft: (id: string) => boolean = () => true,
+  beside: Telling = {},
 ): Promise<string> {
+  // What was made here has more to say of itself than anybody could read out of its zones.
+  const own = await ownOf(library, entry)
+  if (library.instruments && own) {
+    return (await ownTold(library, library.instruments, own, beside)).join('\n- ')
+  }
   const { id, name, tags } = entry
-  const missing = await library.missing(id)
   const credit = library.credit(id)
   return [
     `${id} ${JSON.stringify(name)}, in the library:`,
@@ -70,15 +75,8 @@ export async function entryTold(
     ...(tags.length === 0 ? [] : [`words: ${tags.join(', ')}`]),
     ...(credit === undefined ? [] : [`to be said wherever it is heard: ${credit}`]),
     ...liesIn(library, entry),
-    ...(missing
-      ? [`it cannot be played now: ${missing.said}${near(library, missing.near.filter(isLeft))}`]
-      : []),
+    ...(await awaySaid(library, id, beside.isLeft)),
   ].join('\n- ')
-}
-
-const near = (library: ToolLibrary, ids: readonly string[]): string => {
-  const names = entriesSaid(library, ids)
-  return names.length === 0 ? '' : `. Near to it: ${names.join(', ')}`
 }
 
 /** A fact with who says so, and what another says where that is something else. */
@@ -292,7 +290,7 @@ function instrumentTold(library: ToolLibrary, instrument: LibraryInstrument): st
           ...rangeSaid(instrument, heardIn),
         ]),
     ...(releaseSec === undefined ? [] : [`dies away over ${secondsSaid(releaseSec)} once let go`]),
-    ...(notes.length === 0 ? [] : [`put right or left out: ${notes.join('; ')}`]),
+    ...(notes.length === 0 ? [] : [`as it was read: ${notes.join('; ')}`]),
     `to play it: a part with ${written({ sound: id })}, and in a section ${played}. Its "params" are those of zone-sampler`,
   ]
 }
@@ -312,32 +310,6 @@ function madeSaid({ made, zones }: LibraryInstrument): string {
     ...(layers > 1 ? [`${layers} layers from soft to loud`] : []),
     ...(takes > 1 ? [`${takes} takes in turn`] : []),
   ].join(', ')
-}
-
-/** How long a note can be. What is bowed or blown stops short where it is written longer than its recording. */
-function lastsSaid(instrument: LibraryInstrument, heardIn: HeardIn): string[] {
-  const { zones } = instrument
-  if (zones.every(({ loop }) => loop)) return ['a note lasts for as long as it is held']
-  const seconds = zones.flatMap(({ sound }) => heardIn(sound)?.seconds ?? [])
-  if (seconds.length === 0) return []
-  const [least, most] = [Math.min(...seconds), Math.max(...seconds)].map(secondsSaid)
-  const long = least === most ? least : `${least} to ${most}`
-  const { ends } = playable(instrument, heardIn)
-  return ends === 'alone' || ends === 'together'
-    ? [
-        `a note lasts as long as its recording: ${long}. One that stops while it sounds rings on from there`,
-      ]
-    : [`a note lasts no longer than its recording: ${long}`]
-}
-
-/** How far it goes from soft to hard as it was made, which a part has only where it asks for that. */
-function rangeSaid(instrument: LibraryInstrument, heardIn: HeardIn): string[] {
-  const { zones, rangeDb = 0 } = instrument
-  const db = Math.round(recordedRange(zones, heardIn) + rangeDb)
-  if (db < LEAST_RANGE) return []
-  const by = `by its recordings${rangeDb === 0 ? '' : ' and its file'}`
-  const range = Math.min(MOST_RANGE, db)
-  return [`from pp to ff: ${db} dB ${by}. A part plays it so with "range":${range}`]
 }
 
 // --- Where it lies -----------------------------------------------------------------------------------

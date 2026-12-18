@@ -877,26 +877,34 @@ describe('how the lessons stand', () => {
   })
 })
 
-it('reads a thousand verdicts in a moment, on as many pieces or on one', () => {
+it('reads a thousand verdicts in about the time of ten times a hundred, on as many pieces or on one', () => {
   const words = (n: number): Label[] => [
     wrong(`timing: the bass is late ${n % 40}`, 'bass', 'timing'),
     { ...gone(['pad', 'bass', 'keys'][n % 3]), told: n % 2 === 0 },
     fine(HIDDEN, 'keys', HIDDEN, true),
   ]
-  const all = (work: (n: number) => Said): Verdict[] =>
-    history(...Array.from({ length: 1000 }, (_, n) => ({ ...work(n), said: `take ${n}` })))
+  const all = (length: number, work: (n: number) => Said): Verdict[] =>
+    history(...Array.from({ length }, (_, n) => ({ ...work(n), said: `take ${n}` })))
   // In time of the processor, so that what else runs beside it counts for little.
-  const took = (verdicts: readonly Verdict[]): number => {
+  const took = (verdicts: readonly Verdict[], times: number): number => {
     const began = process.cpuUsage()
-    lessonsOf(verdicts)
-    lessonCounts(verdicts)
-    wrongIn('harbour', verdicts)
+    for (let i = 0; i < times; i += 1) {
+      lessonsOf(verdicts)
+      lessonCounts(verdicts)
+      wrongIn('harbour', verdicts)
+    }
     const { user, system } = process.cpuUsage(began)
-    return (user + system) / 1000
+    return (user + system) / 1e6
   }
-  // It took 0.2 s for as many pieces and 0.4 s for one.
-  expect(
-    took(all((n) => said(`harbour ${'abcdefghij'[n % 10]}${n}`, 1, ...words(n)))),
-  ).toBeLessThan(3000)
-  expect(took(all((n) => said('harbour', n + 1, ...words(n))))).toBeLessThan(3000)
-}, 20_000)
+  for (const work of [
+    (n: number) => said(`harbour ${'abcdefghij'[n % 10]}${n}`, 1, ...words(n)),
+    (n: number) => said('harbour', n + 1, ...words(n)),
+  ]) {
+    const [thousand, hundred] = [all(1000, work), all(100, work)]
+    // How long it takes depends on the machine, so one is held against the other. It was up to four
+    // times as long, and with each verdict held against each of them it would be ten times.
+    const isMore = () => took(thousand, 1) > 7 * took(hundred, 10) + 0.05
+    // Once can be chance on a busy machine, and three times in a row is not.
+    expect(isMore() && isMore() && isMore()).toBe(false)
+  }
+}, 60_000)

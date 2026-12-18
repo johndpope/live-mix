@@ -186,7 +186,7 @@ export const rehearseGameAudio: HeadlessTool = {
       },
       picture: {
         type: 'boolean',
-        description: 'Shows its picture, which is kept beside the sound in any case.',
+        description: 'Shows its picture, which is always kept.',
       },
       stop: { type: 'boolean', description: 'Ends the making of the one in "from".' },
     },

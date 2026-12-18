@@ -17,6 +17,7 @@ import {
   type HeardSound,
   type InstrumentZone,
   type LibraryInstrument,
+  type OwnFacts,
   type SoundFamily,
   type SoundFormat,
   type SoundHeader,
@@ -254,6 +255,11 @@ const readNumber: Read<number> = (value) =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined
 const readId: Read<string> = (value) =>
   typeof value === 'string' && isId(value) ? value : undefined
+/** Numbers by their names, all of them or none. */
+const readNumbers: Read<Readonly<Record<string, number>>> = (value) =>
+  typeof value === 'object' && value !== null && Object.values(value).every(Number.isFinite)
+    ? { ...(value as Record<string, number>) }
+    : undefined
 const readPitchClass: Read<number> = (value) =>
   typeof value === 'number' && value in PITCHES ? value : undefined
 const readFamily = oneOf<SoundFamily>(SOUND_FAMILIES)
@@ -270,7 +276,12 @@ const readFile = record<Omit<SoundPlace, 'stretch'>>({
   changedMs: readNumber,
   away: maybe(readTruth),
 })
-const readStretch = record<SoundStretch>({ from: readNumber, to: readNumber })
+const readStretch = record<SoundStretch>({
+  from: readNumber,
+  to: readNumber,
+  fade: maybe(readNumber),
+  turned: maybe(readNumber),
+})
 
 /** Without its stretch, when that is malformed, it would be the place of the whole file, which is another sound. */
 const readPlace: Read<SoundPlace> = (value, lost) => {
@@ -386,6 +397,13 @@ const readZone = record<InstrumentZone>({
       of: readNumber,
     }),
   ),
+  choke: maybe(
+    record<NonNullable<InstrumentZone['choke']>>({
+      group: maybe(readNumber),
+      by: maybe(list(readNumber)),
+      fadeSec: maybe(readNumber),
+    }),
+  ),
 })
 
 /** What somebody said of an instrument is kept beside this list, and laid over it when it is read. */
@@ -409,6 +427,12 @@ const readInstrument = record<Omit<LibraryInstrument, 'rejected'>>({
     }),
   ),
   rangeDb: maybe(readNumber),
+  own: maybe(
+    record<OwnFacts>({
+      ...{ version: maybe(readNumber), drums: maybe(readNumbers), lacks: maybe(list(readText)) },
+      asked: maybe(list(readNumber)),
+    }),
+  ),
   lowNote: readNumber,
   highNote: readNumber,
   tags: list(readText),

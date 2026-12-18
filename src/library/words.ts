@@ -153,7 +153,7 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [1, 'balalaika, lap steel, pedal steel, steel string, nylon string>nylon'],
       [1, 'twelve string, 12 string>twelve string'],
       [1, 'saz, baglama, setar, dutar, sarod, tanpura, tambura, pipa, biwa, domra, cavaquinho'],
-      // A lute, and what a road is made of.
+      // And what a road is made of: see `isNoLute` in ./name-rules.ts.
       [0.8, 'tar'],
       [0.6, 'strum, nylon'],
     ],
@@ -213,7 +213,8 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     names: 'pad',
     kinds: [
       [0.8, 'drone'],
-      [0.4, 'wash, swell'],
+      // Anything can swell, so a folder says more of it, however far up that names what does.
+      [0.35, 'wash, swell'],
     ],
   },
   // What a sound does in a piece, which a guitar or a voice can do as well.
@@ -242,7 +243,7 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [0.6, 'arp, arpeggio>arp, arpeggiated>arp, supersaw'],
       [0.5, 'sequence, seq>sequence, saw wave>saw, square wave>square, sine wave>sine, sine'],
       [0.5, 'triangle wave>triangle'],
-      [0.5, 'chiptune, 8 bit>chiptune, wavetable, modular'],
+      [0.5, 'chiptune, 8 bit>chiptune, wavetable, waveform, single cycle, modular'],
     ],
   },
   voice: {
@@ -262,7 +263,8 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [0.4, 'rap, chop'],
     ],
   },
-  choir: { names: 'choir, choral' },
+  // That it sings is what a choir does, and names no other voice.
+  choir: { names: 'choir, choral, choir singing' },
   riser: {
     names: 'riser, uplifter, up lifter, upsweep',
     kinds: [
@@ -318,7 +320,7 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     names: 'ambience, ambiance, amb, field recording, field rec, room tone',
     kinds: [
       [1, 'thunder clap>thunder, thunder storm>thunder'],
-      [1, 'bird singing>bird, birds singing>bird, singing bird>bird'],
+      [1, 'bird singing>bird, birds singing>bird, singing bird>bird, lyre bird>bird'],
       [0.85, 'crowd, traffic, applause'],
       [0.7, 'rain, thunder, forest, bird, birdsong, cricket, insect, cafe'],
       [0.7, 'restaurant, market, airport, station, playground, water fall>waterfall, stream'],
@@ -356,10 +358,7 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [0.75, 'robot, alien, tape stop, scratch, record scratch>scratch, vinyl scratch>scratch'],
       [0.75, 'stutter, rewind, engine, car crash, car horn, veh horn>car horn, door bell'],
       [0.75, 'dog, cat, bark, zombie'],
-      [
-        0.75,
-        'phone, telephone>phone, gun, firework, heart beat>heartbeat, monster, creature, beast',
-      ],
+      [0.75, 'phone, telephone>phone, gun, firework, heart beat>heartbeat, monster, creature'],
       [0.6, 'ui, button, menu, notification, car'],
       [0.4, 'click, pop, game, radio'],
     ],
@@ -627,6 +626,9 @@ const isPlayed = (meaning: WordMeaning | undefined): meaning is WordMeaning =>
 export function meaningOfCode(text: string): WordMeaning | undefined {
   return text.length === 2 && Object.hasOwn(CODES, text) ? CODES[text] : undefined
 }
+
+/** Whether two letters are a drum's only where a kit is what the sound is of. */
+export const isKitCode = (low: string): boolean => Object.hasOwn(KIT_CODES, low.toUpperCase())
 
 /** What two letters say of a sound that is known to be of a kit, large or small. No drum: nothing. */
 export function meaningOfKitCode(low: string): WordMeaning | undefined {

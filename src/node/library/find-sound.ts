@@ -88,7 +88,9 @@ function sharedEnd(one: readonly string[], other: readonly string[]): number {
 
 /** Whether nothing is said of a sound but its path from the instrument's own folder. */
 export const isBesideAlone = (named: NamedSound): boolean =>
-  [named.whole, named.within, named.bytes, named.frames].every((each) => each === undefined)
+  [named.id, named.whole, named.within, named.bytes, named.frames].every(
+    (each) => each === undefined,
+  )
 
 /** Finds the files of sounds in the folders of a library, as the library knows those when it is made. */
 export class Finder {
@@ -104,6 +106,11 @@ export class Finder {
      */
     private readonly folders: () => readonly NamedFolder[],
   ) {}
+
+  /** The folder that a place is in, where that is there and can be looked in. */
+  folderOf({ folder, away }: SoundPlace): NamedFolder | undefined {
+    return away ? undefined : this.folders().find(({ id }) => id === folder)
+  }
 
   /** The file of a sound that an instrument names, or a word for why there is none. */
   async find(named: NamedSound, at: Naming): Promise<FoundFile | { readonly refused: Refused }> {

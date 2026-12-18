@@ -459,8 +459,7 @@ export const makeSound: HeadlessTool = {
     properties: {
       sound: {
         type: 'object',
-        description:
-          'A whole new recipe: at the least {"title": "…", "layers": {…}}. It is kept under its title: "Garden gate" is garden-gate@1.',
+        description: 'A whole new recipe: at the least {"title": "…", "layers": {…}}.',
       },
       from: {
         type: 'string',
@@ -478,8 +477,7 @@ export const makeSound: HeadlessTool = {
       },
       picture: {
         type: 'boolean',
-        description:
-          'Shows its picture: the sound over time and its spectrum. It is kept beside the sound in any case.',
+        description: 'Shows its picture, which is always kept.',
       },
       stop: { type: 'boolean', description: 'Ends the making of the one in "from".' },
     },

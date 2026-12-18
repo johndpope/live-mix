@@ -28,6 +28,8 @@ import { alikeTo, characterOf, meaningOf, singular, stem } from './words'
 
 /** An entry meets a wish that it is graded over this for. Any drum is graded so much for a snare. */
 export const NOT_MET = 0.25
+/** Over this an entry meets a wish by itself, and not as something else that is only called so. */
+export const MET_WELL = 0.6
 
 /** One thing asked for. */
 export interface Wish {
@@ -38,7 +40,7 @@ export interface Wish {
   readonly why: (card: Card) => string
   /** What to hand back when no entry meets it. */
   readonly word?: string
-  /** What an entry has to be graded over to meet that word, where it is more than NOT_MET. */
+  /** What an entry has to be graded over to meet it, where that is not NOT_MET. */
   readonly over?: number
   /** What it weighs in how well an entry is what was asked for, where that is not `weight`. */
   readonly meant?: number
@@ -59,7 +61,7 @@ export const WEIGHT = {
   thing: 1,
   /** An instrument and the way it is played: one thing, but it takes two words to say. */
   played: 1.25,
-  /** The note that it is to have. A sub that is at another is of less use than a bass that is no sub. */
+  /** The note it is to be at, which is more than any one word that was said of it. */
   note: 0.8,
   /** Which of that thing it is: closed, upright, brushed. */
   kind: 0.6,
@@ -199,7 +201,7 @@ const ALIKE = 0.75
 /** And so does the darkest pad of all, where another is called dark. */
 const MEASURED = 0.8
 /** What a piano that is called after the rain is worth as rain: under a half, which is none. */
-const CALLED_AFTER = 0.4
+export const CALLED_AFTER = 0.4
 /** What says nothing of a word is worth, where what it could say as well is the opposite. */
 const NOT_SAID = 0.15
 /**
@@ -374,18 +376,6 @@ export const isOneOf =
     instruments.length === 0 ||
     ((thing?.grade(card) ?? 0) > NOT_MET &&
       instruments.some(({ grade }) => grade(card) > CALLED_AFTER))
-
-/** What a tempo, a key or a note is worth that another instrument meets: a trumpet in the key of a piece is still no trombone. */
-const FITS_ANOTHER = 0.5
-
-/** A tempo, a key or a note, which another instrument than the one that was asked for meets by half. */
-export const fitWish = (wish: Wish, isOne: (card: Card) => boolean): Wish => ({
-  ...wish,
-  grade: (card) => {
-    const grade = wish.grade(card)
-    return grade <= 0 || isOne(card) ? grade : FITS_ANOTHER * grade
-  },
-})
 
 /** What is to go on, or to be struck once. */
 interface Going {

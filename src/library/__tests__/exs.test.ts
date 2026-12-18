@@ -226,7 +226,7 @@ describe('a zone of an .exs file', () => {
   it('says what it asks for that is not played', () => {
     const loops = { loops: true, frames: [1000, 20000] } as const
     const { map, unsupported } = read({
-      groups: [{ cuts: 3 }],
+      groups: [{ voices: 1 }],
       zones: [
         { options: 4 },
         { pan: -20, group: 0 },

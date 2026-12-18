@@ -15,6 +15,7 @@ import {
   shaped,
   tone,
 } from '../../library/__tests__/fixtures/made-audio'
+import { type InstrumentZone } from '../../library/types'
 import { inline, type Workers } from '../jobs'
 import { type Report } from '../report'
 import { type ToolHost } from '../tools/host'
@@ -258,6 +259,32 @@ describe('make_music', () => {
     // A part goes into the mix as what its sound is.
     await library.correct(snare, { by: 'person', family: 'bass' })
     expect(await alone()).toMatch(/^alone@2 is made\./)
+  })
+
+  it('makes it again where the file of a kit says now that one of its drums ends another', async () => {
+    const hats = [filed('Drums/Hat 01.wav', hit(1)), filed('Drums/Open Hat 01.wav', hit(2))]
+    const { path, instrument } = kitOf('Drums/Hats.sfz', [
+      [42, 1],
+      [46, 2],
+    ])
+    const ask = async (...chokes: InstrumentZone['choke'][]): Promise<string> => {
+      const zones = instrument.zones.map((zone, at) => ({
+        ...{ ...zone, sound: hats[at].found.id },
+        ...(chokes[at] && { choke: chokes[at] }),
+      }))
+      const kit = { path, instrument: { ...instrument, zones } }
+      host = { ...host, library: libraryOf({ '/home/me/Packs': [...hats, kit] }) }
+      const play = { it: { steps: { 'open hat': 'x... x...', hat: '..x. ..x.' } } }
+      const parts = { it: { sound: instrument.id } }
+      const piece = { title: 'Hats', tempo: 240, parts, sections: { A: { bars: 1, play } } }
+      return (await call({ piece })).text
+    }
+    expect(await ask()).toMatch(/^hats@1 is made\./)
+    expect(await ask()).toMatch(/^It is the same as hats@1, so nothing was made\./)
+    // It keeps its name for that.
+    expect(await ask({ group: 1 }, { by: [1] })).toMatch(/^hats@2 is made\./)
+    expect(await ask({ group: 1 }, { by: [1] })).toMatch(/^It is the same as hats@2/)
+    expect(await ask({ group: 1 }, { by: [1], fadeSec: 0.2 })).toMatch(/^hats@3 is made\./)
   })
 
   it('says how far it is, from the first part to the picture', async () => {

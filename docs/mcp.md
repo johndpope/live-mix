@@ -182,7 +182,7 @@ await client.close()
 It prints this, with the report of the owl in place of the dots:
 
 ```
-music_guide, find_sounds, sound_folders, describe_sounds, try_sounds, add_sounds, fetch_sounds, label_sound, make_music, make_sound, rehearse_game_audio, bake_game_audio, measure_audio, make_profile, make_reel, keep_verdict
+music_guide, find_sounds, sound_folders, describe_sounds, try_sounds, add_sounds, fetch_sounds, label_sound, make_instrument, make_music, make_sound, rehearse_game_audio, bake_game_audio, measure_audio, make_profile, make_reel, keep_verdict
 0% 0 of 1 variations are made
 97% drawing
 owl@1 is made.
@@ -330,24 +330,25 @@ download run to their end.
 ### Calls that take longer than a client waits
 
 A client gives up on a call after a while, both TypeScript libraries after 60
-seconds. A long piece takes longer, and so does a large folder or an archive. So
-`make_music`, `make_sound`, `rehearse_game_audio`, `bake_game_audio`, `try_sounds`,
-`make_reel`, `make_profile`, `add_sounds` and `fetch_sounds` wait 40 seconds for their work
-and then answer how far it is, while the work goes on:
+seconds. A long piece takes longer, and so does a large folder, an archive or an
+instrument out of a long recording. So `make_music`, `make_sound`, `rehearse_game_audio`,
+`bake_game_audio`, `try_sounds`, `make_reel`, `make_profile`, `add_sounds`, `fetch_sounds`
+and `make_instrument` wait 40 seconds for their work and then answer how far it is, while
+the work goes on:
 
 ```
 a-long-evening is being made: 90% is done, measuring.
 Call make_music again with {"from":"a-long-evening"} and nothing else: that waits for it, and answers with its report. {"from":"a-long-evening","stop":true} ends it.
 ```
 
-| The next call                                          | What it does                                                                                                                              |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `{"from": "a-long-evening"}`                           | Waits for up to 40 seconds more, and answers with the report or with how far it is                                                        |
-| `{"from": "a-long-evening", "stop": true}`             | Ends it. What was made before under that name is as it was. A new piece that was ended before it was done is not kept: send it again      |
-| `{"from": "a-long-evening", "change": {…}}`            | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening"}, and then send the change.` |
-| Any of the last five with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is read or fetched twice, and a link that has run out since does no harm     |
-| `add_sounds` with that folder and `"forget": true`     | Ends the reading and takes the folder out of the library                                                                                  |
-| `make_profile` with that name and `"forget": true`     | Ends the measuring and deletes the profile                                                                                                |
+| The next call                                         | What it does                                                                                                                                |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{"from": "a-long-evening"}`                          | Waits for up to 40 seconds more, and answers with the report or with how far it is                                                          |
+| `{"from": "a-long-evening", "stop": true}`            | Ends it. What was made before under that name is as it was. A new piece that was ended before it was done is not kept: send it again        |
+| `{"from": "a-long-evening", "change": {…}}`           | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening"}, and then send the change.`   |
+| Any of the last six with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is made, read or fetched twice, and a link that has run out since does no harm |
+| `add_sounds` with that folder and `"forget": true`    | Ends the reading and takes the folder out of the library                                                                                    |
+| `make_profile` with that name and `"forget": true`    | Ends the measuring and deletes the profile                                                                                                  |
 
 A rehearsal and a bake are waited for and ended by the name of the game, as a piece is by
 its own: `{"from": "mountain-hut"}` to `bake_game_audio` waits for the bake. What a bake had

@@ -19,7 +19,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { hostOf } from '../../headless/__tests__/tools-support'
@@ -140,17 +140,17 @@ describe('what packs a sound', () => {
   const wav = Uint8Array.of(1, 2, 3)
 
   it('is told what to write, and leaves nothing behind', async () => {
-    const before = new Set(await readdir(tmpdir()))
+    // A place of its own for what is left behind, since other tests make folders at the same time.
+    await mkdir(at('tmp'))
+    vi.stubEnv('TMPDIR', at('tmp'))
+    onTestFinished(() => void vi.unstubAllEnvs())
     const encode = encodeBy(await standIn())
     const said = new TextDecoder().decode(await encode(wav, { format: 'opus', kbps: 96 }))
     expect(said).toContain('-b:a 96k -c:a libopus')
     expect(said).toContain('-f webm')
     const other = new TextDecoder().decode(await encode(wav, { format: 'mp3', kbps: 192 }))
     expect(other).toContain('-b:a 192k -c:a libmp3lame')
-    const left = (await readdir(tmpdir())).filter(
-      (name) => name.startsWith('live-mix-') && !before.has(name),
-    )
-    expect(left).toEqual([])
+    expect(await readdir(at('tmp'))).toEqual([])
   })
 
   it('says why it did not, and the sounds are WAV then', async () => {

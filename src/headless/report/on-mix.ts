@@ -16,7 +16,8 @@ import { type MixOutline } from './types'
 const MOST = 8
 
 /** What the whole goes through. Undefined where nothing is on it. */
-export function throughOf({ mix: { effects }, moves, form }: Piece): MixOutline | undefined {
+export function throughOf({ mix, moves, form }: Piece): MixOutline | undefined {
+  const { effects, into } = mix
   if (effects.length === 0) return undefined
   const chain = chainThatIs(effects, STOCK_DEVICES)
   const turned = (all: readonly Move[]): ReturnType<typeof turnedBy> =>
@@ -25,6 +26,7 @@ export function throughOf({ mix: { effects }, moves, form }: Piece): MixOutline 
   return {
     ...(chain && { chain: chain.name }),
     effects: effects.map(({ deviceId }) => deviceId),
+    ...(into !== chain?.mix.into && { into: into ?? null }),
     turned: Object.fromEntries(turned(moves)),
     inSections: [...new Set(own)],
   }
@@ -43,12 +45,13 @@ function turnedBy(
 }
 
 /** What is on the mix, in words: the ready chain by its name, or its own effects by theirs. */
-export function throughSaid({ chain, effects, turned, inSections }: MixOutline): string {
+export function throughSaid({ chain, effects, into, turned, inSections }: MixOutline): string {
   const on = chain === undefined ? listedShort(effects, MOST) : `the chain ${quoted(chain)}`
   const its = Object.entries(turned).map(([name, to]) => {
     const all = to === null ? `${name} that moves` : `${name} at ${amount(to)}`
     return inSections.includes(name) ? `${all} where no section turns it` : all
   })
+  if (into !== undefined) its.unshift(into === null ? 'no "into"' : `"into" at ${amount(into)}`)
   its.push(
     ...inSections.filter((name) => !(name in turned)).map((name) => `${name} that sections turn`),
   )

@@ -1658,27 +1658,41 @@ describe('an entry with more in it than a code', () => {
 })
 
 it('an entry takes no longer to read than its length explains, a hundred thousand letters of it', async () => {
-  const { made, told } = talk()
   const sections = ['A', 'I', '2'].map((name) => ({ ...PIECE.sections[0], name }))
-  await made('Song', song({ problems: [covered('bass', ['A'])] }, { sections }))
-  const began = process.cpuUsage()
-  for (const words of [
-    ...['is gone ', 'has a lot less ', 'in A and ', 'I lose it '],
-    ...['in 2 and ', 'in bar 2, ', '2, 3, '],
-  ]) {
-    const long = `hidden_part: the bass ${words.repeat(100_000 / words.length)}`
-    expect((await told({ of: OF, wrong: [long] })).join().length).toBeLessThan(900)
+  /** Seconds this process works to be told an entry so many times, each time as the first. */
+  async function worked(words: string, times: number): Promise<number> {
+    let seconds = 0
+    for (let i = 0; i < times; i += 1) {
+      const { made, told } = talk()
+      await made('Song', song({ problems: [covered('bass', ['A'])] }, { sections }))
+      const began = process.cpuUsage()
+      const answer = await told({ of: OF, wrong: [words] })
+      const { user, system } = process.cpuUsage(began)
+      seconds += (user + system) / 1e6
+      expect(answer.join().length).toBeLessThan(900)
+    }
+    return seconds
   }
-  for (const words of [
-    ' and the claps in I and the keys in A',
-    ', the claps in I, the keys in A',
-  ]) {
-    const long = `timing: the bass in A${words.repeat(100_000 / words.length)}`
-    expect((await told({ of: OF, wrong: [long] })).join().length).toBeLessThan(900)
+  const entries: readonly (readonly [string, string])[] = [
+    ...[
+      ...['is gone ', 'has a lot less ', 'in A and ', 'I lose it '],
+      ...['in 2 and ', 'in bar 2, ', '2, 3, '],
+    ].map((more) => ['hidden_part: the bass ', more] as const),
+    ...[' and the claps in I and the keys in A', ', the claps in I, the keys in A'].map(
+      (more) => ['timing: the bass in A', more] as const,
+    ),
+  ]
+  for (const [begins, more] of entries) {
+    const long = (letters: number) => `${begins}${more.repeat(letters / more.length)}`
+    // How long it takes depends on the machine, so it is held against ten tenths of it, one after
+    // the other: they are as many letters and as much work.
+    const isMore = async (): Promise<boolean> => {
+      const tenths = await worked(long(10_000), 10)
+      return (await worked(long(100_000), 1)) > 3 * tenths + 0.05
+    }
+    // Once can be chance on a busy machine, and three times in a row is not.
+    expect((await isMore()) && (await isMore()) && (await isMore()), more).toBe(false)
   }
-  // What this process worked, whatever else the machine was doing.
-  const { user, system } = process.cpuUsage(began)
-  expect((user + system) / 1e6).toBeLessThan(8)
 })
 
 it('their words are kept with every space that is in them', async () => {

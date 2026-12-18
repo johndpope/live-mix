@@ -18,6 +18,7 @@ import {
 import { type Piece, type PiecePart, type Section } from '../piece/format'
 import { SHORTEST_SEC } from '../piece/slurs'
 import { STOCK_DEVICES } from '../piece/sounds'
+import { stopped } from '../piece/stopping'
 import { planLoop } from '../piece/takes'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { footedRound } from './goes-on'
@@ -104,7 +105,9 @@ export async function planMusic(
   const seconds = timeline.seconds - places[0].startSec
   const courses = coursesOf(piece, timeline, STOCK_DEVICES)
   const struck = await performs(piece, timeline)
-  const played = footedRound(struck, timeline, piece).map((each) => otherwise(each, seconds))
+  const footed = footedRound(struck, timeline, piece).map((each) => otherwise(each, seconds))
+  // Music goes round in a game also where its piece ends: a drum of its last bar is ended by one of its first.
+  const played = piece.loop ? footed : stopped(footed, piece, timeline, seconds)
   const split = played.map((each) => ({ part: each.part, ...splitUp(each, timeline, seconds) }))
   const phrases = places.map((place, index): PlannedPhrase => {
     const lasts = place.endSec - place.startSec
@@ -120,10 +123,10 @@ export async function planMusic(
   return { piece, timeline, courses, seconds, played, phrases }
 }
 
-/** All that something of a piece says, as text. What it has by name is in maps, of which JSON has nothing by itself. */
+/** All that something of a piece says, as text. JSON by itself has nothing of what is in a map or a set. */
 export const inText = (it: object): string =>
   JSON.stringify(it, (_, value: unknown) =>
-    value instanceof Map ? [...(value as Map<unknown, unknown>)] : value,
+    value instanceof Map || value instanceof Set ? [...(value as Iterable<unknown>)] : value,
   )
 
 /** The sections of a form, with the first one that is the same in the place of each that only has another name. */
@@ -295,15 +298,22 @@ export function soundOf(
   { piece }: PlannedMusic,
 ): string {
   const until = (sec: number): number => rounded(Math.min(sec, seconds))
+  /** Where a drum that another one ends is gone, also after the border: what comes there decides it. */
+  const goneAt = (sec: number, fadeSec?: number): number[] | undefined =>
+    fadeSec === undefined ? undefined : [sec, fadeSec].map(rounded)
   return JSON.stringify([
     piece.form.indexOf(place.section),
     parts.map(({ part, notes, held, shares }) => [
       part.name,
-      notes.map(({ atSec, durSec, note, gain, slurred, goesOn, cut }) => [
+      notes.map(({ atSec, durSec, note, gain, slurred, goesOn, cut, fadeSec }) => [
         ...[rounded(atSec), until(atSec + durSec), note, rounded(gain), slurred, goesOn],
         cut && [cut.from, cut.to, cut.semitones].map(rounded),
+        goneAt(atSec + durSec, fadeSec),
       ]),
-      held.map((each) => [each.note, until(each.durSec), strikeOf(each)]),
+      held.map((each) => [
+        ...[each.note, until(each.durSec), strikeOf(each)],
+        goneAt(each.durSec, each.fadeSec),
+      ]),
       shares.map((share) => shareName(share, seconds, part)),
     ]),
   ])

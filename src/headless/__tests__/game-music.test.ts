@@ -12,11 +12,13 @@ import { BUDGET } from '../../game/loader'
 import { type MusicSound, renderMusic, type RenderMusicOptions } from '../game/music'
 import { saidOfMusic } from '../game/music-said'
 import { truePeakOf } from '../piece/finish'
+import { type Piece } from '../piece/format'
 import { HeldRenders } from '../piece/held'
 import { mixOf } from '../piece/mix'
 import { renderPiece } from '../piece/render'
 import { dbOf, gainOf, hear, loudnessOf } from '../piece/series'
 import { apart, around, inARow, RATE, SOUNDS, summed } from './game-support'
+import { barOf, kitOf, pieceWith } from './kit-support'
 import { pieceOf, STRICT } from './piece-support'
 import { readAssetsFromSource } from './support'
 
@@ -56,6 +58,11 @@ const EVENING: JsonObject = {
 
 const LAYERS = { tune: { parts: ['bell'] }, beat: { parts: ['thud'] } }
 
+/** A piano of which nothing goes on by itself through the piece, which a phrase would begin anew. */
+const CLEAN: JsonObject = { sound: 'tine-piano', preset: 'Clean and open' }
+/** An open hat at the end of a bar, which the closed one at its start ends in the next. */
+const HATS: JsonObject = { steps: { hat: 'x...............', 'open hat': '..............x.' } }
+
 /** What several pieces here have in common is made once. */
 const RUN = { sampleRate: RATE, sliceMs: 0, held: new HeldRenders() }
 
@@ -70,10 +77,12 @@ const saidOf = async (document: JsonObject, made: MusicSound): Promise<string> =
   saidOfMusic(await pieceOf(document, ...SOUNDS), {}, made).join(' ')
 
 /** The mix of a piece before it is finished: with no limiter over it, and as loud as it comes. */
-const mixedOf = async (document: JsonObject) => {
-  const { prepared, parts } = await renderPiece(await pieceOf(document, ...SOUNDS), RUN)
+async function mixedFrom(piece: Piece): Promise<PlanarAudio> {
+  const { prepared, parts } = await renderPiece(piece, RUN)
   return mixOf(prepared, parts, { sliceMs: 0 })
 }
+const mixedOf = async (document: JsonObject): Promise<PlanarAudio> =>
+  mixedFrom(await pieceOf(document, ...SOUNDS))
 
 /** A piece goes out in its last twentieth of a second, and a phrase of it does not. */
 const beforeItGoesOut = ({ channels, sampleRate }: PlanarAudio): PlanarAudio => ({
@@ -145,8 +154,7 @@ describe('the phrases of a piece', () => {
   )
 
   it('go as deep as the piece where a hand performs it, also once a device is out of the mix', async () => {
-    // Nothing in this preset goes on by itself through the piece, which a phrase would begin anew.
-    const keys = { sound: 'tine-piano', preset: 'Clean and open', performing: true }
+    const keys = { ...CLEAN, performing: true }
     const document: JsonObject = {
       ...{ feel: STRICT, form: 'soft full', parts: { keys, thud: 'thud' } },
       sections: {
@@ -180,6 +188,20 @@ describe('the phrases of a piece', () => {
     expect(apart(round, await mixedOf(document), gainOf(-fileDb))).toBeLessThan(-60)
   })
 
+  it('go as hard into the effects of a group and of the whole as all of it did', async () => {
+    // One phrase alone: of two, the tail of the first does not go through them with the second.
+    const document: JsonObject = {
+      ...{ ...EVENING, form: 'busy' },
+      parts: { ...PARTS, bell: { sound: 'bell', group: 'strip', send: { hall: -6, echo: -9 } } },
+      groups: { strip: { effects: ['saturator'] } },
+      mix: { effects: ['saturator'], into: -12 },
+    }
+    const heard = beforeItGoesOut(await mixedOf(document))
+    const { phrases, fileDb } = await madeOf(document)
+    const row = inARow(phrases, heard.channels[0].length)
+    expect(apart(row, heard, gainOf(-fileDb))).toBeLessThan(-60)
+  })
+
   it('are the piece round after round, with a loop that is held all the way through it', async () => {
     const document: JsonObject = {
       ...{ feel: STRICT, loop: true, form: 'quiet busy' },
@@ -192,6 +214,28 @@ describe('the phrases of a piece', () => {
     const { phrases, fileDb } = await madeOf(document, { beat: { parts: ['drums'] } })
     const round = around(phrases, 6 * RATE)
     expect(apart(round, await mixedOf(document), gainOf(-fileDb))).toBeLessThan(-60)
+  })
+
+  it('are the piece round after round, where one ends a drum and lets a key go in the next', async () => {
+    const kit = await kitOf()
+    const document: JsonObject = {
+      // The foot stays down, so a key rings until it is struck again in the round after.
+      ...{ loop: true, parts: { kit: { sound: kit.id }, keys: { ...CLEAN, pedal: 'down' } } },
+      sections: { a: { bars: 1, play: { kit: HATS, keys: 'C4:1 E4:1 r:2' } } },
+    }
+    const piece = await pieceWith(document, kit)
+    const { phrases, fileDb } = await renderMusic(piece, RUN)
+    const round = around(phrases, 2 * RATE)
+    expect(apart(round, await mixedFrom(piece), gainOf(-fileDb))).toBeLessThan(-60)
+  })
+
+  it('end a drum at the start of a round also where the piece itself ends before it', async () => {
+    const kit = await kitOf()
+    const roundOf = async (loop: boolean): Promise<PlanarAudio> => {
+      const { phrases } = await renderMusic(await pieceWith(barOf(kit, HATS, { loop }), kit), RUN)
+      return around(phrases, 2 * RATE)
+    }
+    expect(apart(await roundOf(false), await roundOf(true))).toBeLessThan(-60)
   })
 
   it('step back at the start of a round for a stroke at the end of the one before', async () => {
@@ -294,6 +338,13 @@ describe('what is said of music in layers', () => {
     expect(await saidAt(-20)).toBe('')
   })
 
+  it('is nothing where what is left out did nothing, however loud the piece had to come to it', async () => {
+    const effects = [{ device: 'compressor', params: { threshold: -10, knee: 0 } }]
+    const made = await madeOf(one({ mix: { loudness: -20, effects, into: -34 } }), layers)
+    expect(made.leftOut).toEqual([{ device: 'compressor', where: 'mix' }])
+    expect(made.changedDb).toBeCloseTo(0, 1)
+  })
+
   it('is each room that every layer has one of its own of, and none that adds up', async () => {
     const parts = {
       thud: { sound: 'thud', send: { cave: -12 } },
@@ -330,6 +381,17 @@ describe('what is said of music in layers', () => {
     expect(await saidAt([-0.9, 0, 0.9], [0, 0, 0], 2)).toBe('')
     // Nobody hears how loud something is that is hardly heard.
     expect(await saidAt([0, 9, 0], [0, 50, 0], 2)).toBe('')
+  })
+
+  it('is each part that an instrument plays another way in the piece, for what it has in it there', async () => {
+    const document = one({})
+    const made = await madeOf(document)
+    const saidAt = (thud: number, bell: number): Promise<string> =>
+      saidOf(document, { ...made, partsDb: new Map(Object.entries({ thud, bell })) })
+    expect(await saidAt(1.4, -2.2)).toBe(
+      'Each phrase begins with its instruments at rest, and in the piece they still have in them what they played before. So "thud" is up to 1.4 dB louder and "bell" is up to 2.2 dB softer than there.',
+    )
+    expect(await saidAt(0.9, -0.9)).toBe('')
   })
 
   it('is no other loudness of a section than what is heard of it', async () => {
@@ -405,7 +467,7 @@ describe('what is said of music in layers', () => {
     // What much of it is, where there is something to do about that.
     expect(await saidOfSize(1.25 * BUDGET, { ringsOn: 0.2, again: 0.2 })).toBe(said)
     expect(await saidOfSize(1.25 * BUDGET, { ringsOn: 0.5 })).toMatch(
-      / 60\.0 MB of that rings on after its phrase, over the next one\. .*"pedal" is changed/,
+      / 60\.0 MB of that rings on after its phrase, .*"pedal" is changed .*"params" of an instrument/,
     )
     expect(await saidOfSize(1.25 * BUDGET, { again: 0.5 })).toMatch(
       / 60\.0 MB of that is sections that come again .* since the sections around them do something/,

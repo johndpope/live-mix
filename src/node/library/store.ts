@@ -346,7 +346,7 @@ const isGiven = (value: unknown): value is GivenFile =>
   isStamp(value) && isMaybe((value as GivenFile).folder, 'string')
 const isNamed = (value: unknown): value is NamedSound =>
   has(value, { name: 'string' }) &&
-  ['beside', 'within', 'pack', 'whole'].every((each) => isMaybe(value[each], 'string')) &&
+  ['id', 'beside', 'within', 'pack', 'whole'].every((each) => isMaybe(value[each], 'string')) &&
   ['bytes', 'frames', 'sampleRate'].every((each) => isMaybe(value[each], 'number'))
 const isInstrumentFile = (value: unknown): value is InstrumentFile =>
   has(value, { folder: 'string', path: 'string' }) &&

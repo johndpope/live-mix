@@ -91,7 +91,7 @@ names no hand, the sound says it:
 2. **A sound of a person's own**, by the family it was heard to be or was
    corrected to: a piano, an organ, strings, winds, brass, a voice, a guitar,
    what is plucked, a mallet, a bell. Strings whose name or tags say `pizzicato`
-   or `harp` are plucked.
+   or `harp` are plucked. A kit out of recordings is a kit whatever it is called.
 3. **By whole words in its name and its tags**, where that leaves it open:
    `grand`, `bowed`, `cello`, `ukulele`, `vibraphone`.
 4. What rings by itself once it is struck, by its role, is plucked. Everything

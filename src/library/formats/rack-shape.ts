@@ -102,6 +102,8 @@ const CHAIN = {
     /** A pad of a drum rack has these two in place of the ranges. */
     ReceivingNote: 'number',
     SendingNote: 'number',
+    /** The pads of one group silence each other. 0 is none. */
+    ChokeGroup: 'number',
   },
 } as const
 

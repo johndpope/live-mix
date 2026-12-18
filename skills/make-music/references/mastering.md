@@ -2,7 +2,7 @@
 
 A ready chain for the whole mix by its name, which one for which music, and how to set it.
 
-It is the last tenth. An arrival is written ([composing](composing.md)), and a balance is made in the parts ([mixing](mixing.md)).
+It is the last tenth: an arrival is written ([composing](composing.md)), a balance made in the parts ([mixing](mixing.md)).
 
 ## One name
 
@@ -34,7 +34,7 @@ It is the last tenth. An arrival is written ([composing](composing.md)), and a b
 }
 ```
 
-It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 4 dB, and `out` stood 2.4 dB over `quay` in place of 4.
+It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 4 dB, and `out` stood 2.4 dB over `quay`, not 4.
 
 | `preset`              | for                                                 | held down here |
 | --------------------- | --------------------------------------------------- | -------------- |
@@ -44,7 +44,7 @@ It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it h
 | `House and garage`    | music to dance to: dense, with its `peak` at -4     | 0.2 dB         |
 | `Bright and short`    | a spot, a jingle, a sound logo: its `peak` is -3    | 0.2 dB         |
 
-`ambient-eq` sets the tone, `compressor` holds it together, `tape` rounds the tips, `stereo-widener` takes 3 dB off the sides of the bass, and `saturator` cuts tips off, so that the limiter need not pump. The price is dirt, the most with the last two chains: not for one piano alone. `Quiet acoustic` has no clip, and with drums the limiter then held up to 8 dB. All of it comes out up to 4 dB narrower. A mix meets the chain at about -20 LUFS, however loud its parts are and whatever moves them.
+`ambient-eq` sets the tone, `compressor` holds it together, `tape` rounds the tips, `stereo-widener` takes 3 dB off the sides of the bass, and `saturator` cuts tips off, so the limiter need not pump. The price is dirt, the most with the last two chains: not for one piano alone. `Quiet acoustic` has no clip, and with drums the limiter then held up to 8 dB. All of it comes out up to 4 dB narrower. A mix meets the chain at -20 LUFS (`into`), whatever its levels, moves and rooms do.
 
 ## One knob
 
@@ -58,12 +58,12 @@ A value under `moves` is where the knob stands from start to end, and not how fa
 
 Online players bring all of it to about -14. What that costs your piece, the answer has as "peaks held down":
 
-- **With a beat** 1 dB at most, or it pumps: the second take below.
+- **With a beat** 1 dB at most, or it pumps: the second take.
 - **Quiet**, a piano alone or a scene, 3 dB at most. Where it is more, `"loudness": -16` goes beside the `preset`, or -18. One piano alone had 5.8 dB held at -14, 2.1 at -16 and 0.1 at -18.
 
 ## Three takes
 
-1. **Tone.** Bring the balance within 2 dB of where eight finished mixes made here lie: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain alone puts the low mids 3 dB further under the bass. Quiet music may be up to 7 dB darker in highs and air, and one piano alone keeps its own balance. With a `profile`, go by its line instead. What is off by more than 5 belongs to the parts, as do mids and highs, which have no knob. Of the rest first turn what is furthest off: 2 dB of `low` give 1.2 of sub, of `body` 1.1 of low mids, of `presence` 1.6 of upper mids, of `air` 1.5 and as much hiss. The chain itself takes up to 6 dB of upper mids: a mix that had few gets `presence` 0. Then measure the biggest section alone, with `measure_audio`, `from` and `to`: it may lack low mids that the whole has.
+1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music may have up to 11 dB less sub and 6 more mids, as five pieces did, and quiet music up to 7 less highs and air. One piano alone keeps its own balance. With a `profile`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids and highs, which have no knob. Of the rest first turn what is furthest off: 2 dB of `low` give 1.2 of sub, of `body` 1 of low mids, of `presence` 1.6 of upper mids, and of `air` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets `presence` 0. Then measure the biggest section alone (`measure_audio`, `from`, `to`): it may lack low mids.
 2. **Clip.** Where too much is held down, turn `saturator.driveDb` up by 1. If the peak lies over 1 dB under `peak`, turn it back by that. A `peak` 1 dB lower asks for 1 more.
 3. **Density.** If the loudest section lies more than 4 dB over the whole, its `moves` get `"mix.level": -1`, or -2.
 
@@ -74,12 +74,12 @@ One or two bands are often left. Stop there.
 - Dull: first the part that leads ([notation](notation.md)), then `air`, but over drums it makes the hats sharp. Where a recording ends at 5 kHz an EQ finds nothing to lift: on that part `analog-drive`, preset "Sheen" with `"mix": 0.3`, writes new highs.
 - Boomy: `body` 2 lower, and for too much bass a `parametric-eq` with `band1Freq` 110, `band1Gain` -4 and `band1Q` 0.7.
 - Harsh: one stroke of one part ([glue](glue.md)), then `presence` 2 lower, then the clip 1 dB less.
-- Narrow, the sides over 16 dB under the middle: pan the parts first, then `stereo-widener.width` 0.56. Higher in one section alone, it makes that softer on a phone.
+- Narrow, the sides over 16 dB under the middle: pan the parts first, then `stereo-widener.width` 0.56.
 - It pumps, or soft scenes come too near: the second take again, then `compressor.ratio` 1.
-- The big section is small: `"mix.level": 1.5` there gave 1.5 dB behind the chain.
+- The big section is small, or two came close: the tone takes low mids and gives bass, and once left 0.3 dB of 2.1. `"mix.level": 1.5` in one gave 1.4 dB.
 
 ## Before it goes out
 
 - **One channel.** A copy whose `effects` are those of the chain, as the answer printed them, and `{"device": "utility", "preset": "Mono"}` behind them: over 500 Hz no band falls by more than 2 dB. If one does, `stereo-widener.width` 0.38.
-- **Packed** as an mp3 of 128 kbit the peaks rose by up to 1.8 dB, once to 1 over 0. Hand over the WAV, or lower the `peak` by 1 (second take).
+- **Packed** as an mp3 of 128 kbit the peaks rose by up to 2 dB, once to 1 over 0. Hand over the WAV, or lower the `peak` by 1 (second take).
 - **Beside a mix that they love**: `measure_audio` with your piece as `of` and its file as `against` names each band that is off. Beside three or more: [by-ear](by-ear.md).

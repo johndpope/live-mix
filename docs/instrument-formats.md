@@ -42,8 +42,9 @@ Read: `sample`, `default_path`, `key`, `lokey`, `hikey`, `pitch_keycenter`,
 `lovel`, `hivel`, `tune`, `transpose`, `pitch_keytrack`, `volume`,
 `amplitude`, `pan`, `offset`, `end`, `loop_mode`, `loop_start`, `loop_end`,
 `loop_crossfade`, `seq_length`, `seq_position`, `note_offset`,
-`octave_offset`; `ampeg_attack` and `ampeg_release` as hints when the whole
-file agrees on them. `<control>`, `<global>`, `<master>`, `<group>` and
+`octave_offset`; `group`, `off_by`, `off_mode` and `off_time`
+([what ends what](#what-ends-what)); `ampeg_attack` and `ampeg_release` as hints when
+the whole file agrees on them. `<control>`, `<global>`, `<master>`, `<group>` and
 `<region>` inherit in that order, the nearest winning. `#define` is expanded;
 `#include`, on a line of its own or between two opcodes, is read through the
 `include` function the caller gives and reported when there is none. Note
@@ -116,6 +117,28 @@ Of 4 articulations on key switches the first, "sustain", is read. Left out: "sta
 
 Where nothing is left, the sentence says what kept everything out. There is no
 way to ask for another articulation or for the sounds of a release.
+
+### What ends what
+
+A closed hat ends the open one. A file says it with groups: a region is in one (`group`, also
+written `polyphony_group`), and names one whose strokes end it (`off_by`, or `offby`). 0 and
+-1 are none. The nearest of region, group, master and global wins, as with every opcode. A zone
+has it as `choke`: the `group` that its strokes count for, the groups that end it (`by`), and
+in how many seconds it goes (`fadeSec`).
+
+- **How fast it goes** is up to `off_mode`. `fast`, or no word of it, is as fast as goes without
+  a click. `normal` is the `ampeg_release` of the region. `time` is its `off_time`, in seconds,
+  and so is an `off_time` with no mode beside it.
+- **Regions that nobody hears**, such as `sample=*silence` and `end=-1`, can have a group: a
+  pedal that closes a hat ends more than its own sound does. What is heard on their keys gets their
+  group as well. One on a key where nothing is heard is counted in `unsupported`.
+- **Written** are `group`, `off_by`, and `off_mode=time` with the `off_time` of a zone that has
+  a time. A region names one group alone. Of a zone that several end, the first is written, and
+  a warning says so.
+
+No device acts on it. [A piece](./pieces.md#the-drums-of-a-kit) does for the drums of a kit,
+and 18 ms is what it takes for `fast`. The notes of an instrument with pitches last for as long
+as the piece says, whatever its file has.
 
 ### Loops in a sound's own file
 
@@ -267,7 +290,35 @@ that is the library of `@kieranklaassen/live-mix/node`.
   20,000 zones, and a rack with more than 100,000 samples, chains and devices in it or
   with elements more than 500 deep.
 
-What a file asks for that is not played stands in the instrument's `notes`.
+What a file asks for that is not played stands in the instrument's `notes`. So does what
+its drums end, as in `As its file says, "closed hat" stops "open hat".`
+
+### A sound by its id, and files that are made here
+
+In an `.sfz` a `sample` can be the id of a sound of the library in place of a path:
+
+```text
+<region> sample=lib:4zoony6wai7d faded 882 offset=43956 end=131998 pitch_keycenter=c3 // Evening take at 1 s
+```
+
+The host is asked for the sound with that `id`, so it can lie in any folder that was added. A
+`default_path` does not count for it, and one file can have paths and ids. What stands behind `//` is
+what it is called. A person reads that, and it is told where the library has no such sound.
+
+Behind the id can stand what is done to the samples each time they are read, in this order:
+`turned 300` turns the right side over above 300 Hz, or all of it with a 0, and `faded 882`
+fades the last 882 frames. The recording stays as it is. Other programs know no such ids.
+
+[`make_instrument`](./sound-library.md#made-with-one-call) writes its files so. Under
+`<control>` they have `hint_as_written=1`: levels, tuning and keys are meant as they stand, and
+nobody works them out anew, neither when the file is read nor when a piece plays it.
+`label_key36=kick` names the drum on a key there. With no such label it is an instrument with
+notes. `tune` and `amplitude` are what a recording was put right by, and `transpose`, `volume`
+and `pan` what was asked for. A drum is never put in tune, so there `transpose` and `tune` are
+both what was asked for: the whole half steps, and the cents that are left of them.
+`hint_rung=1` stands on a region in whose recording the notes before still sound. What was told
+when it was made is in the lines of comment above, `// Weak: …` and others, and is told from
+there again. An `.sfz` that a person writes can have the same hint.
 
 ### The note that is written is the note that is heard
 
@@ -430,9 +481,10 @@ a piece that plays the one before is told that there is no such entry.
 
 ### Where its sounds are looked for
 
-A file says where each sound lay when the instrument was saved, and by now it can lie
-somewhere else. The library of `@kieranklaassen/live-mix/node` looks for it in this
-order, and only inside the folders that a person named:
+A sound that is named by its id is that one, wherever it lies by now. Of any other a file
+says where it lay when the instrument was saved, and by now it can lie somewhere else. The
+library of `@kieranklaassen/live-mix/node` looks for it in this order, and only inside the
+folders that a person named:
 
 1. at its whole path, where that leads into one of those folders;
 2. beside the instrument, at the path from there;
@@ -472,6 +524,9 @@ paths of older files, which is 57 MB of text, was read in a second and a half wi
   they are is said in plain words, such as a delay for `CrossDelay`. The table for that is
   in `src/library/formats/rack-played.ts`. What is not in it is called by the words of its
   name.
+- **Pads that end each other.** Pads of a drum rack with one number in `ChokeGroup` end what the
+  others still play, and nothing of their own. 0 is none. The chains and layers of one pad are
+  one drum.
 - **The selector.** What it lets through where it stands is read, and what it keeps out
   is said. But many racks keep the takes of one sound apart with it, which nothing in
   the file says. Where the parts or the chains differ in nothing that is played, lie on
@@ -517,8 +572,8 @@ the velocity moves.
 
 Not read, and not said:
 
-- macros, which pads stop each other, and the chains that others send to, since how a
-  file has these was not seen. What a macro moves is read as it stands in the file;
+- macros, and the chains that others send to, since how a file has these was not seen.
+  What a macro moves is read as it stands in the file;
 - what a controller moves (`MidiCtrl`), since nothing is moved at rest;
 - what is played once a key is let go (`ReleaseLoop`), and a shift of the keys
   (`KeyZoneShift`) and a tuning of the loop alone (its `Detune`), which were 0 where
@@ -612,6 +667,10 @@ begins. All numbers have the low byte first.
   of it is heard to be several notes at once, unless one recording is heard to be its own
   note: low notes can be taken for chords too. A group in which nothing is heard stays, as
   the strings do that a hand holds down.
+- **Groups that end each other.** Groups with one number at byte 88 end what the others still
+  play. They do not end what they play themselves, since the hats of a real kit have three notes
+  at once there, nor what others play on a key of theirs, which are layers of one drum. The file
+  has no time for it.
 - **What plays when a key is let go** is left out and said by name.
 - **Ringing.** Where every zone rings to its end, so does the instrument, for as long as
   the sampler lets a note ring, which is twelve seconds. Where only some do, they end
@@ -628,9 +687,9 @@ otherwise.
 
 ### What is left out
 
-Said: zones played backwards (they are played forwards), groups that stop each other or
-sound one note at a time, places to the left and the right, and loops that lie outside
-of what their zone plays. A loop with nothing between its start and its end is none.
+Said: zones played backwards (they are played forwards), groups that sound one note at a
+time, places to the left and the right, and loops that lie outside of what their zone
+plays. A loop with nothing between its start and its end is none.
 
 Not known:
 
@@ -720,6 +779,12 @@ zone. Read again, what stays and had a pitch lies within 0.2 of a semitone of it
 Three chords of one guitar stay too, since none had a pitch. Whether several notes had been
 heard in them was not told. The rest was tried with made files.
 
+Which groups of an `.exs` file end each other was read off 66 real files, on that other
+computer too. The one rack that was at hand here has a `ChokeGroup` of 0 on every pad, so what
+any other number means goes by its name. No file of either kind in which a sound really ends
+another was at hand, and both were tried on files that were made for it. Of 821 real `.sfz`
+files 11 have drums or notes that end each other.
+
 Nobody has listened to what comes out beside the program that wrote the file.
 
 ## Tests
@@ -729,7 +794,7 @@ inheritance at every level, and odd input (empty files, a byte-order mark,
 unterminated elements, ranges the wrong way round, keys out of range, unknown
 opcodes). `velocity-range.test.ts` has what a file says of how loud a hard note is. No
 instrument file made by another tool is in the repository, so every test file was written
-here.
+here. `sfz-choke.test.ts` has what ends what.
 
 `src/library/__tests__/`: `rack*.test.ts`, `exs.test.ts`, `decode-caf.test.ts` and
 `decode-aiff.test.ts` each have a file that is written out byte by byte or line by
@@ -738,9 +803,11 @@ files some hundreds of times, from a seed, and has paths in them that lead out o
 every folder. `one-file.test.ts` reads an instrument whose notes lie in one file, and
 `loops.test.ts` finds a loop by its words. `heard-notes.test.ts` has instruments that sound
 off their roots, `heard-right.test.ts` those that are right and have to stay, and
-`heard-apart.test.ts` the groups that lie apart. `instrument-family.test.ts` says what they
-are. `sets.test.ts` has files named by note, and `sets-octaves.test.ts` how their names count
-octaves.
+`heard-apart.test.ts` the groups that lie apart. `rack-choke.test.ts` and
+`exs-choke.test.ts` have pads and groups that end each other, and `instrument-choke.test.ts`
+what is said of it. `instrument-by-id.test.ts` names sounds by their ids.
+`instrument-family.test.ts` says what they are. `sets.test.ts` has files named by note, and
+`sets-octaves.test.ts` how their names count octaves.
 
 `src/node/__tests__/`: `library-disk-heard.test.ts` makes recordings of known notes, has
 them read and heard from a disk, plays the instruments in a piece, and measures that each

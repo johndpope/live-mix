@@ -34,6 +34,7 @@ import { type ToolLibrary } from './library'
 import { setBack } from './look'
 import { noSound } from './memory-works'
 import { entryNamed, isFileName, isPlace } from './named'
+import { drumOfOwn, newestOf, readAs } from './own-played'
 import { namesLeft, type Rejected, rejectedIn } from './rejected'
 import { bankName } from './say-bank'
 import { saidOfRejected } from './say-rejected'
@@ -85,6 +86,7 @@ export function soundFinder(host: FinderHost): SoundFinder {
         (await byWork(asked, host)) ??
         (await byRecipe(asked, host)) ??
         (library ? await byEntry(asked, library, host, rejected) : idAlone(asked)) ??
+        (library ? await drumOfOwn(asked, library, host.workers) : undefined) ??
         (isFileName(asked) ? await ofFile(asked, host) : undefined) ??
         (await byPack(asked)) ??
         (await byPreset(asked)) ??
@@ -107,14 +109,18 @@ async function byEntry(
   // Each begins with its id, and has what it is called after it.
   const isLeft = (near: string): boolean => rejected.by({ id: near.split(' ')[0] }) === undefined
   const named = await entryNamed(library, asked, isOut)
-  if (!named || 'wrong' in named) return named
+  if (!named) return undefined
+  if ('wrong' in named) return { ...named, near: newestOf(asked, library, isOut) }
+  const { entry } = named
   // Signs do not count in a name, and "Tom 7" is no seventh version of "tom".
   const { version } = readWorkName(asked)
-  if (version !== undefined && readWorkName(named.entry.name).version !== version) return undefined
-  if (isOut(named.entry) && isKind(asked)) return undefined
-  const found = await shelfSound(library, named.entry.id, workers)
+  const its = library.instruments?.byId(entry.id) ?? readWorkName(entry.name)
+  if (version !== undefined && its.version !== version) return undefined
+  if (isOut(entry) && isKind(asked)) return undefined
+  const found = await shelfSound(library, entry.id, workers)
   if (found && 'wrong' in found) return { ...found, near: found.near?.filter(isLeft) }
-  return found && named.said !== undefined ? { ...found, said: named.said } : found
+  const said = named.said ?? readAs(asked, entry, library)
+  return found && said !== undefined ? { ...found, said } : found
 }
 
 const idAlone = (asked: string): FoundSound | undefined =>
@@ -331,8 +337,9 @@ async function nearestOwn(
   if (families.length === 0) return []
   const { hits } = await library.search({
     ...{ text: asked, limit: most },
-    // What goes round plays by itself, so it is taken where it was asked for.
-    ...(loop !== true && families[0].family !== 'beat' && { loop: false }),
+    // What goes round plays by itself, so it is taken where it was asked for. All else is played at
+    // the notes of the part, whichever it is at.
+    ...(loop !== true && families[0].family !== 'beat' && { loop: false, anyNote: true }),
   })
   return hits.filter(({ score }) => score >= LIKE)
 }

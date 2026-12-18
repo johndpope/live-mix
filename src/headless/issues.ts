@@ -19,6 +19,12 @@ export interface Issue {
   readonly bar?: number
   /** What exists and is spelled most like what was written, the nearest first. */
   readonly near?: readonly string[]
+  /**
+   * Whether it is no more than what is usual, as that what is shorter than
+   * its section comes again to fill it. A piece says so of dozens of rows,
+   * and it is told after all else.
+   */
+  readonly usual?: true
 }
 
 /** An issue as a reader of one text gives it: the caller knows where the text stood. */

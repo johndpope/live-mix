@@ -186,6 +186,19 @@ describe('what is wrong in a bank', () => {
     expect(things).toHaveLength(1)
   })
 
+  it('is also a piece of more sections than a game takes phrases', async () => {
+    const of = (sections: number) => ({
+      ...{ tempo: 240, parts: { bell: 'fm-glass' }, form: 'a '.repeat(sections).trim() },
+      sections: { a: { bars: 1, meter: '1/4', play: { bell: 'C5' } } },
+    })
+    const music = { most: { piece: of(256) }, more: { piece: of(257) } }
+    const { issues, things } = await thingsOf({ format: 1, music }, hostOf())
+    expect(issues.map(issueLine)).toEqual([
+      'music.more.piece: has 257 sections in its form, and music of a game has 256 at most: write fewer that are longer',
+    ])
+    expect(things.map(({ path }) => path)).toEqual(['music.most'])
+  })
+
   it('is also a part that two layers name, which stays in the first of them', async () => {
     const piece = {
       ...{ tempo: 120, parts: { bass: 'fm-bass', bell: 'fm-glass' }, form: 'a' },

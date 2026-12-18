@@ -24,9 +24,10 @@
 // finds no problem. A piece or a rehearsal that is longer than `SHORT` is only
 // checked. A row that comes again, a loop that is fitted, a file that the
 // library has too, a chain of the mix that is written out, the version of what a
-// bank names and the length of a script are no mistakes, though the answer tells
-// of them. The sounds of a person that the examples name are in guide-sounds.ts,
-// and what is done with the bank of a game in guide-game.ts.
+// bank names or that a name stands for, the drums that end others and the length
+// of a script are no mistakes, though the answer tells of them. The sounds of a
+// person that the examples name are in guide-sounds.ts, and what is done with the
+// bank of a game in guide-game.ts.
 
 import { EventEmitter } from 'node:events'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -39,8 +40,10 @@ import { parseSfz } from '../../dsp/zones/sfz'
 import { type GameBank, readBank } from '../../game'
 import { dullNoise, RATE } from '../../library/__tests__/fixtures/made-audio'
 import { readInstrumentFile } from '../../library/instrument-file'
-import { type NamedSound } from '../../library/instrument-host'
-import { type LibrarySound, type SoundStretch } from '../../library/types'
+import { type MadeInstrument, type NamedSound } from '../../library/instrument-host'
+import { isOwnMark } from '../../library/instruments/own-file'
+import { treated } from '../../library/instruments/treated'
+import { type LibraryInstrument, type LibrarySound, type SoundStretch } from '../../library/types'
 import { command } from '../../node/command'
 import { catalogueEntries } from '../catalogue'
 import { readScript } from '../game/script'
@@ -52,6 +55,7 @@ import { outlinePiece, PROBLEMS, REMARKS, type Report } from '../report'
 import { quoted } from '../say'
 import { soundFinder } from '../tools/finder'
 import { type ToolHost } from '../tools/host'
+import { type ToolLibrary } from '../tools/library'
 import { HEADLESS_TOOLS } from '../tools/list'
 import { makeMusic } from '../tools/make-music'
 import { makeSound } from '../tools/make-sound'
@@ -60,6 +64,7 @@ import { callTool, type HeadlessTool } from '../tools/tool'
 import { heldGames, UNPACKED } from './game-support'
 import { lackedBy, readWhole } from './guide-game'
 import { SOUNDS, SOUNDS_FOLDER } from './guide-sounds'
+import { ownInMemory } from './own-support'
 import { filed, type Filed, type FiledInstrument, hostOf, libraryOf } from './tools-support'
 import { workOf } from './works-cases'
 
@@ -162,8 +167,10 @@ const fileAt = (place: string): Promise<Filed> => {
 }
 
 /** A part of a recording, as if it were a file of its own. */
-function partOf({ found, audio }: Filed, { from, to }: SoundStretch): Filed {
-  const channels = audio?.channels.map((samples) => samples.slice(from, to)) ?? []
+function partOf({ found, audio }: Filed, stretch: SoundStretch): Filed {
+  const { from, to } = stretch
+  const cut = audio?.channels.map((samples) => samples.slice(from, to)) ?? []
+  const channels = treated(cut, RATE, stretch)
   const path = found.place.path.replace(/(?=\.\w+$)/, ` from ${from}`)
   return filed(path, { channels, sampleRate: RATE })
 }
@@ -181,7 +188,7 @@ const NOTHING_FOUND = /^Nothing (?:is really that|that comes with)/m
 const MENDED = /^filled in or mended:\n((?:- .*\n)+)/m
 /** What is told of how something is played, and is as it should be. */
 const TOLD =
-  /: (?:as .+? has it, )?\d+ bars?(?: of .+?)? repeats? to fill | is a loop: | is in the library, as |mix\.preset: the chain "[^"]+" is on, |: "[^"]+" is \S+@\d+$|seconds: is missing, so it is \d/
+  /: (?:as .+? has it, )?\d+ bars?(?: of .+?)? repeats? to fill | is a loop: | is in the library, as |mix\.preset: the chain "[^"]+" is on, |: "[^"]+" is .+@\d+$|seconds: is missing, so it is \d|^As its file says, /
 const DRAFT = /^It is kept as (\S+),/m
 
 const saidOf = (issues: readonly Issue[]): Wrong => {
@@ -203,7 +210,9 @@ const lastOf = (script: JsonValue | undefined): number =>
 /** What the file of an instrument says that nobody here understands. */
 function unreadIn(sfz: string): Wrong {
   const { warnings, unsupported } = parseSfz(sfz)
-  const unread = unsupported.map(({ name }) => `${name} is read by nothing here`)
+  const unread = unsupported
+    .filter(({ name }) => !isOwnMark(name))
+    .map(({ name }) => `${name} is read by nothing here`)
   return [...warnings, ...unread].join('\n') || undefined
 }
 
@@ -221,7 +230,10 @@ class Desk {
   private readonly disk: Record<string, (Filed | FiledInstrument)[]> = {
     [SOUNDS_FOLDER]: [...theirs().values()],
   }
-  private readonly library = libraryOf(this.disk)
+  private readonly library: ToolLibrary = {
+    ...libraryOf(this.disk),
+    instruments: ownInMemory((text, called) => this.own(text, called)),
+  }
   private readonly baked = heldGames(UNPACKED)
   private readonly host: ToolHost = hostOf({
     library: this.library,
@@ -288,12 +300,31 @@ class Desk {
 
   /** Lays the file of an instrument among the sounds of the person, and reads it as a scan does. */
   private async lay(path: string, text: string): Promise<Wrong> {
-    const folder = posix.dirname(path)
+    const made = await this.read(text, posix.basename(path, '.sfz'), posix.dirname(path))
+    if (!('zones' in made)) return 'refused' in made ? made.refused : made.without
+    await this.put({ path, instrument: made })
+    // What there is to say of it would be wrong with it.
+    return made.notes.filter((note) => !TOLD.test(note)).join('\n') || undefined
+  }
+
+  /** Takes in an instrument that a tool made out of recordings, by the text of its file. */
+  private async own(text: string, called: string): Promise<LibraryInstrument> {
+    const made = await this.read(text, called)
+    if (!('zones' in made)) throw new Error(`the file of ${called} cannot be read`)
+    await this.put({ path: `${called}.sfz`, instrument: made })
+    return made
+  }
+
+  /** What the text of an instrument comes to, whose file lies in a folder of the person. */
+  private read(text: string, called: string, folder = '.'): Promise<MadeInstrument> {
     const sound = async (
-      { beside = '' }: NamedSound,
+      { id, beside = '' }: NamedSound,
       stretch?: SoundStretch,
     ): Promise<LibrarySound | undefined> => {
-      const whole = theirs().get(posix.join(SOUNDS_FOLDER, folder, beside))
+      const whole =
+        id === undefined
+          ? theirs().get(posix.join(SOUNDS_FOLDER, folder, beside))
+          : [...theirs().values()].find(({ found }) => found.id === id)
       const file = whole && stretch ? partOf(whole, stretch) : whole
       if (!file) return undefined
       if (stretch) await this.put(file)
@@ -301,11 +332,7 @@ class Desk {
       return known?.type === 'sound' ? known : undefined
     }
     const host = { sound, include: () => Promise.resolve(undefined) }
-    const made = await readInstrumentFile(text, 'sfz', host, posix.basename(path, '.sfz'))
-    if (!('zones' in made)) return 'refused' in made ? made.refused : made.without
-    await this.put({ path, instrument: made })
-    // What there is to say of it would be wrong with it.
-    return made.notes.join('\n') || undefined
+    return readInstrumentFile(text, 'sfz', host, called)
   }
 
   private async put(file: Filed | FiledInstrument): Promise<void> {

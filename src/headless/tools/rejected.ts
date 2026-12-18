@@ -144,6 +144,13 @@ export const playedBy = ({ zones }: LibraryInstrument): readonly string[] => [
   ...new Set(zones.map(({ sound }) => sound)),
 ]
 
+/**
+ * Whether an instrument was made here. Its recordings are the person's without
+ * it, and its file lies among all that were made here, whatever they are of.
+ */
+export const isMadeHere = (entry: LibraryEntry): boolean =>
+  entry.type === 'instrument' && entry.own !== undefined
+
 /** One rejection of something in a folder of a library. */
 interface InFolder {
   /** What the series of that is called. */
@@ -169,7 +176,8 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
   /** The recordings of an instrument of a library: those it has now, and those it had when it was spoken of. */
   function recordingsOf({ id, plays = [] }: WhatIsOut): readonly string[] {
     const entry = library?.get(id)
-    return [...plays, ...(entry?.type === 'instrument' ? playedBy(entry) : [])]
+    const isWhole = entry?.type === 'instrument' && !isMadeHere(entry)
+    return [...plays, ...(isWhole ? playedBy(entry) : [])]
   }
   /** What each leaves in, an instrument with all that it plays. */
   const exceptions = new Map(
@@ -247,7 +255,7 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
         add(pathOf(within, id), { series: composed(series), ofAll: each })
       }
       const entry = isOfLibrary(each) ? library?.get(id) : undefined
-      if (!entry) continue
+      if (!entry || isMadeHere(entry)) continue
       const its = { series: composed(seriesOf(entry.name)) }
       for (const path of new Set(placesIn(entry).map(pathIn))) add(path, its)
     }
@@ -341,7 +349,7 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
       return left.length === places.length ? entry : { ...entry, places: left }
     },
     beside(entry) {
-      if (around().size === 0) return NOTHING_BESIDE
+      if (around().size === 0 || isMadeHere(entry)) return NOTHING_BESIDE
       const left = placesIn(entry).filter((place) => ofPlace(entry, place).length === 0)
       if (left.length === 0) return NOTHING_BESIDE
       const its = left.map((place) => aroundIn(pathIn(place), entry.name))
