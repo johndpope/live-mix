@@ -126,7 +126,12 @@ function comesOutOf(bands: Float32Array, sent: Float64Array): Omit<Rings, 'timeS
   }
 }
 
-/** What is given back of a sound that goes in at some second, the least or the most. Between two moments that is between what it is at the two. */
+/**
+ * What is given back of a sound that goes in at some second, the least or the
+ * most that it can be. Between two moments that is the least or the most of
+ * both: a filter on its way lets a tone through until it comes to it, and then
+ * no more, and when that is shows in the file.
+ */
 export function sharesAt(
   rings: readonly Rings[],
   which: 'least' | 'most',
@@ -135,15 +140,11 @@ export function sharesAt(
   const next = rings.findIndex(({ timeSec }) => timeSec > sec)
   // In a pickup the first of them is still to come.
   if (next <= 0) return rings[next === 0 ? 0 : rings.length - 1][which]
-  const [before, after] = [rings[next - 1], rings[next]]
-  const [from, to] = [before[which], after[which]]
+  const [from, to] = [rings[next - 1][which], rings[next][which]]
   if (from === to) return from
-  const on = (sec - before.timeSec) / (after.timeSec - before.timeSec)
+  const either = which === 'least' ? Math.min : Math.max
   const longer = from.length > to.length ? from : to
-  return longer.map((_, at) => {
-    const [one, other] = [from[at] ?? 0, to[at] ?? 0]
-    return one > 0 && other > 0 ? one ** (1 - on) * other ** on : one * (1 - on) + other * on
-  })
+  return longer.map((_, at) => either(from[at] ?? 0, to[at] ?? 0))
 }
 
 /** The same short noise for each of some, up to the end of the tenth of a second in which the last is. */

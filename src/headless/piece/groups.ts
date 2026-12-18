@@ -10,6 +10,7 @@
 // heard until it has. What they make of each band stays, and is told to whoever
 // asks how well a part of the group is heard.
 
+import { type Breakpoint } from '../../core/automation/ParamLane'
 import { type PatchDevice } from '../../core/devices/patch'
 import { canonicalJson, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
@@ -23,10 +24,11 @@ import { MIX, type PieceGroup } from './format'
 import { type Course, type Path, valueAt, valueOver } from './lanes'
 import { INTO_EFFECTS } from './levels'
 import { type PreparedPiece } from './prepare'
-import { gainOf, hear, HOP_SEC, loudnessOf } from './series'
+import { dbOf, gainOf, hear, HOP_SEC, loudnessOf } from './series'
 import { EDGE_SEC, fullest, heardThrough, MOST_DB, sumOf, TRIAL_SEC, TRIED_SEC } from './spaces'
 import { type RenderedStretch } from './stretch-job'
 import { TAIL_SEC } from './stretches'
+import { valueIn } from './waves'
 import { type Asked, seedFor } from './work'
 
 /** How long a group plays before what counts of it, so that its effects are at work by then. A piece that loops is taken up as long before its start. */
@@ -47,6 +49,12 @@ const MOST_WAYS = 17
  */
 const FAR = 0.3
 const STEPS = 4
+/**
+ * These are written in dB, and the effects that have them hold a gain. Halfway
+ * from one value to another it is halfway between two gains, which is nearer to
+ * the louder one than the middle of the two in dB is.
+ */
+const HELD_AS_GAINS = ['gainDb', 'makeupDb']
 /**
  * How much more is made up where the effects hold a group back than where they
  * let the most of it through, in dB. That is about what a compressor takes off
@@ -115,6 +123,10 @@ export function waysOf(
   const times = new Set(moved.flatMap(({ points }) => points.map(({ timeSec }) => timeSec)))
   const moments = [...times].sort((a, b) => a - b)
   const placeAt = (sec: number): Place => moved.map(({ at }) => steady(at(sec)))
+  const passingAt = (sec: number): Place =>
+    moved.map(({ control, points, at }) =>
+      steady(HELD_AS_GAINS.includes(control) ? dbOf(valueIn(inGains(points), sec)) : at(sec)),
+    )
   const places = (moments.length > 0 ? moments : [0]).map(placeAt)
   const isSized = moved.map(({ points: [first] }) => first.curve === 'exponential')
   const apart = apartAmong(places, isSized)
@@ -125,7 +137,7 @@ export function waysOf(
       : []
   })
   const turning = triedFor(places, apart, places.slice(0, 1))
-  const passing = triedFor(between.map(placeAt), apart, [...new Set(turning)])
+  const passing = triedFor(between.map(passingAt), apart, [...new Set(turning)])
   const ways = [...new Set([...turning, ...passing])]
   const turnsAt = (secs: readonly number[], tried: readonly Place[]): Turn[] =>
     secs.map((timeSec, n) => ({ timeSec, way: ways.indexOf(tried[n]) }))
@@ -143,6 +155,10 @@ export function waysOf(
     moments: [...turns, ...turnsAt(between, passing)].sort((a, b) => a.timeSec - b.timeSec),
   }
 }
+
+/** The points of a control that is written in dB, as gains. */
+const inGains = (points: readonly Breakpoint[]): Breakpoint[] =>
+  points.map((point) => ({ ...point, value: gainOf(point.value) }))
 
 /** How far one place is from another. */
 type Apart = (one: Place, other: Place) => number

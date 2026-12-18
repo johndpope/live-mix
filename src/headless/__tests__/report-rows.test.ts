@@ -555,6 +555,31 @@ describe('a part in the finished piece', () => {
     }
   })
 
+  it.each<[string, JsonValue, JsonObject]>([
+    [
+      'shuts on its way through all of its bands',
+      { device: 'filter', params: { type: 'Low pass' } },
+      { 'mix.frequency': [16_000, 60] },
+    ],
+    ['comes up from nothing', 'utility', { 'mix.gainDb': [-60, 0] }],
+    [
+      'comes up behind what holds it together',
+      { device: 'compressor', params: { threshold: 0, ratio: 1, knee: 0 } },
+      { 'mix.makeupDb': [0, 24] },
+    ],
+  ])(
+    'has in each of its bands what is measured of it alone while an effect over the whole %s',
+    async (_, effect, moves) => {
+      const rendered = await made({
+        parts: { wind: 'hiss' },
+        sections: { A: { bars: 4, play: { wind: { hold: true } }, moves } },
+        mix: { loudness: -40, effects: [effect] },
+      })
+      const { rows, bands } = await beside(rendered, 'wind')
+      expect(apart(spreadOf(withWet(rows)), spreadOf(bands), 40)).toBeLessThan(0.5)
+    },
+  )
+
   it('follows an echo over the whole that goes and comes again', async () => {
     // One is struck before the first bar, and what is struck last sounds on past the end of the last.
     const bar = 'C4:1 C4:1 C4:1 C4:0.75 C4:0.25'
