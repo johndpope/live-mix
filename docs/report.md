@@ -236,8 +236,14 @@ nothing was measured for. A report has no figure for how far off `low_thirds`, `
 `all_play`, `one_loudness`, `struck_at_once`, `one_touch`, `dry`, `clean` and
 `sudden_end` are, so a no to one of these holds however much of it there is by now.
 
-The versions of a piece are those with its title, so "Etude 1" and "Etude 2" are two
-pieces. A piece in another folder can have the same title, and a no counts for [the one
+The versions of a piece are those with its title, so for a no "Etude 1" and "Etude 2" are
+two pieces. What they called wrong and what they liked goes along such numbers all the
+same: whoever makes "Etude 2" is told it as said of an earlier one of this piece, since a
+line too many costs little. A no that went along them would silence the report on a piece
+that they never heard. So two pieces that are no versions of one another get names, and
+not numbers.
+
+A piece in another folder can have the same title, and a no counts for [the one
 that they said it of](#which-one-it-is-of) alone, also once the version that they heard
 was thrown away. Of a sound in several variations a reel is cut from one, and a no at a
 place of it is on that one alone.
@@ -1035,6 +1041,11 @@ one that others read, and live-mix sends none of it anywhere. What turns a call
 down leaves out what a person said, and so does an error. It tells back only what
 is to be put right, such as a name that nothing has, or a code that is written
 wrong.
+
+A call that comes again within 20 seconds and says the same of the same thing is
+that one call, since a program sends one again where its answer was lost. It is
+kept once, and has the answer of the first. Where more was said of any version of
+that in between, it is said again and counts again.
 
 The file has their words, what was counted of them, the mark of
 [the folder](#which-one-it-is-of) and a copy of what the

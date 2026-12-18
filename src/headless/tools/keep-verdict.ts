@@ -31,8 +31,9 @@ import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
 import { rejectedList } from './say-rejected'
 import { scoreText } from './say-score'
 import { anewLine, stillAgainstLines } from './say-verdict'
+import { sentOnce } from './sent-twice'
 import { soundOf } from './sound-names'
-import { type Heard, type Said, type Taken, takenOf } from './take-verdict'
+import { type Heard, type Said, type Taken } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { reelsUnread, unreadSaid } from './unread'
 import { type KeptWork, readWorkName, versionName, type WorkKind, type Works } from './works'
@@ -179,9 +180,9 @@ async function keep(
     }
   }
   const { works, workers } = host
-  const taken =
+  const sent =
     heard && isOfWork(asked)
-      ? await takenOf(heard, asked, { works, workers, signal, records, here, before, when })
+      ? await sentOnce(heard, asked, { works, workers, signal, records, here, before, when })
       : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
   const [never, again] = [reject, allow].map((names) =>
@@ -207,16 +208,16 @@ async function keep(
   const wrong = new Set([
     ...lacksIn(asked, heard),
     ...(typeof found === 'string' ? [found] : []),
-    ...(taken?.wrong ?? []),
+    ...(sent?.taken.wrong ?? []),
     ...('wrong' in sounds ? sounds.wrong : []),
   ])
   if (wrong.size > 0 || 'wrong' in sounds) {
     return refused(['Nothing was kept:', ...[...wrong].map((each) => `- ${each}`)].join('\n'))
   }
 
-  // Sent again after an error, a rejection takes the place of the one before. A verdict would be one more.
+  // Sent again after an error, a rejection takes the place of the one before. A verdict can be one more.
   const saidOfSounds = [...sounds.said, ...(await sounds.keep())]
-  if (!heard || !taken) {
+  if (!heard || !sent) {
     // What they reject has their words as its reason. What they allow again has none.
     const isLost = said !== undefined && reject.length === 0
     const still = await stillAgainst(sounds.again, host, records)
@@ -226,13 +227,8 @@ async function keep(
     return { text: lines.join('\n') }
   }
   const { work, name, isOnly } = heard
-  const turn = before.reduce((most, each) => Math.max(most, each.turn), 0) + 1
-  const folder = await here.mark()
-  await writeVerdict(records, work, {
-    ...{ of: name, kind: work.kind, title: work.title, ...taken.its, when, turn },
-    ...(folder !== undefined && { folder }),
-    ...(said !== undefined && { said }),
-  })
+  const { verdict, taken, isAgain } = sent
+  if (!isAgain) await writeVerdict(records, work, verdict)
   const lines = await linesOf(taken, records)
   const { cutFrom } = taken
   const what = [

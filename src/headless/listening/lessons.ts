@@ -163,7 +163,7 @@ const SITTING_MS = 8 * 60 * 60 * 1000
  * choice: those on one message follow each other within seconds, and to hear
  * something else takes longer.
  */
-const AT_ONCE_MS = 20 * 1000
+export const AT_ONCE_MS = 20 * 1000
 
 /** A message of theirs: which one it is, when it was sent, and what they said in it. */
 interface Message {

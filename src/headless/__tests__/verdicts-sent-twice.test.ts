@@ -1,0 +1,188 @@
+// A program sends a call again where its answer was lost, and a model repeats
+// itself. What a person said once is then kept and counted once, and the answer
+// is the one that was lost.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { BLIND, HARBOUR, NAME, REEL, studio } from './verdicts-support'
+import { soundOf } from './works-cases'
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:00:00Z') })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const OF = 'harbour-at-six@1'
+const TRIED = 'trial-of-chords@1'
+
+/** Somebody who has heard a piece, places of it by their numbers, and a few sounds one after another. */
+async function heard() {
+  const its = studio()
+  await its.made(HARBOUR.title, HARBOUR)
+  await its.reel()
+  await its.trial()
+  /** The same call twice, so many milliseconds after each other. */
+  const twice = async (args: JsonObject, after = 1000): Promise<[string[], string[]]> => {
+    const first = await its.told(args)
+    vi.setSystemTime(Date.now() + after)
+    return [first, await its.told(args)]
+  }
+  return { ...its, twice }
+}
+
+describe('the same call twice in a row', () => {
+  it.each<[string, JsonObject]>([
+    [
+      'of a piece',
+      { of: OF, said: 'mind the claps', liked: ['the groove'], wrong: ['late claps'] },
+    ],
+    ['with a code that the report had', { of: OF, wrong: ['hidden_part: bass'], fine: ['narrow'] }],
+    ['with nothing but their words', { of: OF, said: 'nice' }],
+    ['on the places of a reel', { of: NAME, yes: [1], no: [2], unsure: [3] }],
+    ['on a reel, in words', { of: NAME, wrong: ['it is dull'] }],
+    ['on what was tried', { of: TRIED, liked: ['2: like rain'], wrong: ['4', 'all too soft'] }],
+  ])('is one, and has one answer: %s', async (_, args) => {
+    const { twice, kept, score } = await heard()
+    const [first, second] = await twice(args)
+    expect(await kept()).toHaveLength(1)
+    expect(second).toEqual(first)
+    const once = await heard()
+    await once.told(args)
+    expect(await score()).toEqual(await once.score())
+  })
+
+  it('is said once', async () => {
+    const { twice, lessons } = await heard()
+    await twice({ of: OF, said: 'the claps come late', wrong: ['late claps'] })
+    expect(await lessons()).toEqual(['"late claps" of harbour-at-six, said once.'])
+  })
+
+  it('takes back what it took back the first time, and says so again', async () => {
+    const { hears, twice, kept } = await heard()
+    await hears({ of: OF, wrong: ['late claps'] })
+    const [first, second] = await twice({ of: OF, fine: ['late claps'] })
+    expect(first).toContain('That takes back what they said before: "late claps".')
+    expect(second).toEqual(first)
+    expect(await kept()).toHaveLength(2)
+  })
+
+  it('tells once more what the places of a blind reel were, and counts their answers once', async () => {
+    const its = studio()
+    await its.made(HARBOUR.title, HARBOUR)
+    await its.blindReel(undefined, BLIND)
+    await its.told({ of: NAME, no: [1], wrong: ['it hums'] })
+    const args = { of: NAME, yes: [2, 3], wrong: ['hidden_part: strings'] }
+    const first = await its.told(args)
+    expect(first.join('\n')).toContain('spoilt')
+    const [before, score] = [await its.kept(), await its.score()]
+    expect(await its.told(args)).toEqual(first)
+    expect(await its.kept()).toEqual(before)
+    expect(await its.score()).toEqual(score)
+  })
+
+  it('is one where something was said of another thing meanwhile', async () => {
+    const { made, told, kept } = await heard()
+    await made('Rain')
+    const args = { of: OF, wrong: ['late claps'] }
+    for (const each of [args, { of: 'rain@1', said: 'nice' }, args]) await told(each)
+    expect((await kept()).map(({ of }) => of)).toEqual([OF, 'rain@1'])
+  })
+
+  it('is one where another file of the same folder was heard meanwhile', async () => {
+    const { reel, told, kept } = studio()
+    const folder = `/home/ada/${'Bounces for the label/'.repeat(4)}`
+    for (const [name, digest] of Object.entries({
+      First: 'lib:aaaabbbbcccc',
+      Second: 'lib:dddd',
+    })) {
+      const cutFrom = { kind: 'file', digest } as const
+      await reel({ ...REEL, title: `Reel of ${name}`, of: `${folder}${name}.wav`, cutFrom })
+    }
+    const [one, other] = ['first', 'second'].map((name) => ({ of: `reel-of-${name}@1`, yes: [1] }))
+    for (const each of [one, other, one]) await told(each)
+    expect((await kept()).map(({ of }) => of)).toEqual([one.of, other.of])
+  })
+
+  it('is one within twenty seconds, and two from there on', async () => {
+    const args = { of: OF, wrong: ['late claps'] }
+    const close = await heard()
+    await close.twice(args, 19_999)
+    expect(await close.kept()).toHaveLength(1)
+    const later = await heard()
+    await later.twice(args, 20_000)
+    expect(await later.kept()).toHaveLength(2)
+    // A clock that was set back a little says no more than one that goes on.
+    const back = await heard()
+    await back.twice(args, -5000)
+    expect(await back.kept()).toHaveLength(1)
+  })
+})
+
+describe('two calls that are not the same', () => {
+  const SAID = { of: OF, said: 'hm', liked: ['the groove'], wrong: ['late claps'] }
+  const PLACES = { of: NAME, yes: [1], no: [2], unsure: [3] }
+
+  it.each<[string, JsonObject, JsonObject]>([
+    ['in what they said', SAID, { ...SAID, said: 'well' }],
+    ['in what they liked', SAID, { ...SAID, liked: ['the groove', 'the end'] }],
+    ['in what was wrong', SAID, { ...SAID, wrong: ['late claps', 'the hats'] }],
+    [
+      'in whether it was wrong or fine',
+      { of: OF, wrong: ['narrow'] },
+      { of: OF, fine: ['narrow'] },
+    ],
+    ['in which places have a yes', PLACES, { ...PLACES, yes: [1, 4] }],
+    ['in whether they heard it there', { of: NAME, yes: [1] }, { of: NAME, no: [1] }],
+    ['in where they cannot tell', PLACES, { ...PLACES, unsure: [3, 4] }],
+    ['in which sound they liked', { of: TRIED, liked: ['2'] }, { of: TRIED, liked: ['3'] }],
+    ['in whether they liked it', { of: TRIED, liked: ['2'] }, { of: TRIED, wrong: ['2'] }],
+  ])('are two: %s', async (_, one, other) => {
+    const { told, kept } = await heard()
+    await told(one)
+    await told(other)
+    expect(await kept()).toHaveLength(2)
+  })
+
+  it('are two where they are of two variations of a sound', async () => {
+    const { made, told, kept } = await heard()
+    await made('Steps', undefined, { kind: 'sound', audio: [soundOf(0), soundOf(1)] })
+    for (const of of ['steps@1-1', 'steps@1-2']) await told({ of, wrong: ['too sharp'] })
+    expect(await kept()).toHaveLength(2)
+  })
+
+  it('are three where they said the opposite in between', async () => {
+    const { told, kept, score } = await heard()
+    for (const list of ['wrong', 'fine', 'wrong']) await told({ of: OF, [list]: ['narrow'] })
+    expect(await kept()).toHaveLength(3)
+    expect(await score()).toEqual({ narrow: { heard: 1, not: 0 } })
+  })
+
+  it('are three where they said the opposite of its next version in between', async () => {
+    const { made, told, kept } = await heard()
+    await made(HARBOUR.title, HARBOUR)
+    const fine = { of: OF, fine: ['narrow'] }
+    for (const each of [fine, { of: 'harbour-at-six@2', wrong: ['narrow'] }, fine]) await told(each)
+    expect(await kept()).toHaveLength(3)
+  })
+
+  it('are three where that was said of the piece, and not of its reel', async () => {
+    const { told, kept, score } = await heard()
+    const yes = { of: NAME, yes: [2] }
+    for (const each of [yes, { of: OF, fine: ['narrow'] }, yes]) await told(each)
+    expect(await kept()).toHaveLength(3)
+    expect(await score()).toEqual({ narrow: { heard: 1, not: 0 } })
+  })
+
+  it('are two where another reel has the name by now, and the same numbers', async () => {
+    const its = await heard()
+    await its.told({ of: NAME, yes: [1] })
+    const other = studio({ ...its.host, works: studio().host.works })
+    await other.made(HARBOUR.title, HARBOUR, { document: { title: HARBOUR.title, count: 1 } })
+    await other.reel({ ...REEL, places: [...REEL.places].slice(0, 2) })
+    await other.told({ of: NAME, yes: [1] })
+    expect(await its.kept()).toHaveLength(2)
+  })
+})

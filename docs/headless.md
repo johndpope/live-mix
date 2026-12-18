@@ -771,7 +771,9 @@ not in the output folder, since that can be one that others read:
 | `reels`      | What each place of a reel is, which a blind one does not tell                                                       |
 
 Each record is a JSON file of its own, which can be read, carried to another computer or
-deleted. A folder is there from the first record in it on.
+deleted. What was said is carried to a home that has none of it yet: two homes are not put
+together, since each counts for itself which word came after which. A folder is there from
+the first record in it on.
 
 A record that cannot be read does not count, and nothing stops for it. A piece is made, a
 sound is found and a report is told all the same. The answer says in one line how much of

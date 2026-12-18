@@ -1,0 +1,67 @@
+// A program sends a call again where its answer was lost, and a model repeats
+// itself. What a person said once is then kept once, and both calls have the
+// answer of the first.
+
+import { type JsonObject, sameJson } from '../../core/json'
+import { AT_ONCE_MS } from '../listening/lessons'
+import { knownBy } from '../listening/spoken-of'
+import { type Verdict } from '../listening/verdicts'
+import { type Around, type Heard, type Said, type Taken, takenOf } from './take-verdict'
+
+/** What there is to be kept of a call, and what it comes to. */
+export interface Sent {
+  readonly verdict: Omit<Verdict, 'form'>
+  readonly taken: Taken
+  /** Whether it is the call before it once more, of which that is kept already. */
+  readonly isAgain: boolean
+}
+
+/** What they said, and of which thing. Left out is when that was, and what was known of the thing itself. */
+const saidIn = ({
+  form: _form,
+  when: _when,
+  turn: _turn,
+  on: _on,
+  report: _report,
+  ...said
+}: Partial<Verdict>): JsonObject =>
+  // As a record has it, in which nothing is undefined.
+  JSON.parse(JSON.stringify(said)) as JsonObject
+
+/**
+ * The newest word on something by the name that a call has for it, where the
+ * call comes so soon after it that it can be the same one. There is none where
+ * more was said since then of any version of that: what they say again after
+ * something else counts again.
+ */
+function lastOn(of: string, before: readonly Verdict[], when: string): Verdict | undefined {
+  const last = before.filter((its) => its.of === of).at(-1)
+  if (!last || before.filter((its) => knownBy(its) === knownBy(last)).at(-1) !== last) {
+    return undefined
+  }
+  return Math.abs(Date.parse(when) - Date.parse(last.when)) < AT_ONCE_MS ? last : undefined
+}
+
+export async function sentOnce(heard: Heard, asked: Said, around: Around): Promise<Sent> {
+  const { before, when, here } = around
+  const { name: of, work } = heard
+  const { said } = asked
+  const folder = await here.mark()
+  const sentAfter = async (all: readonly Verdict[]): Promise<Omit<Sent, 'isAgain'>> => {
+    const taken = await takenOf(heard, asked, { ...around, before: all })
+    const turn = all.reduce((most, each) => Math.max(most, each.turn), 0) + 1
+    const verdict = {
+      ...{ of, kind: work.kind, title: work.title, ...taken.its, when, turn },
+      ...(folder !== undefined && { folder }),
+      ...(said !== undefined && { said }),
+    }
+    return { verdict, taken }
+  }
+  const last = lastOn(of, before, when)
+  if (last) {
+    // What it comes to depends on what was said before, and that was not said yet.
+    const again = await sentAfter(before.filter((its) => its !== last))
+    if (sameJson(saidIn(again.verdict), saidIn(last))) return { ...again, isAgain: true }
+  }
+  return { ...(await sentAfter(before)), isAgain: false }
+}

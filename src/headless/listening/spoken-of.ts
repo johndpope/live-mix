@@ -51,11 +51,14 @@ export const elsewhereIn = (verdict: Verdict): { readonly isElsewhere?: true } =
 /**
  * What everything of one title is known by, in all its versions: a piece of this
  * folder by its name, and all else by its kind and its folder as well. No name
- * has the signs in it that those are written with.
+ * has the signs in it that those are written with. A file has no version, and is
+ * known by what is in it, or by its place where nobody knows that.
  */
 export function knownBy(verdict: Verdict): string {
   const { kind, elsewhere } = spokenOf(verdict)
-  const { series } = inSeries(verdict.work)
+  const { work, digest = work } = verdict
+  if (kind === 'file') return JSON.stringify([kind, digest])
+  const { series } = inSeries(work)
   return kind === 'piece' && elsewhere === undefined
     ? series
     : JSON.stringify([kind, elsewhere, series])
