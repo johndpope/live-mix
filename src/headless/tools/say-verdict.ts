@@ -96,7 +96,7 @@ function plainLines(labels: readonly Label[], { codes, on = 'piece' }: ReportCod
     `${words} ${stands} under what nothing looks for. Where one of these is meant, send ${it} again with that in front, as in "timing: late claps":`,
     ...(said.length > 0 ? [`- what the report said: ${listed(said)}`] : []),
     `- what ${codes ? 'it did not say' : 'a report can say'}: ${listed(others)}`,
-    `- what no report looks at: ${listed(can(UNSEEN))}`,
+    `- what a report looks at in part or not at all: ${listed(can(UNSEEN))}`,
   ]
 }
 

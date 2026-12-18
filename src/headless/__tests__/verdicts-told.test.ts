@@ -1222,7 +1222,7 @@ describe('the answer to what they said', () => {
     expect(lines.slice(0, 3)).toEqual([
       '- what the report said: silence_before',
       '- what it did not say: silent, clipped, cut_ending, lopsided, dark, narrow, silence_inside, sudden_end and over_full_scale',
-      '- what no report looks at: one_speaker and material',
+      '- what a report looks at in part or not at all: one_speaker and material',
     ])
     // What they send in front of it is taken all the same.
     expect(await told({ of: 'owl@1', wrong: ['dry: harsh'] })).toContain(
@@ -1245,7 +1245,7 @@ describe('the answer to what they said', () => {
     expect(lines).toEqual([
       '- what the report said: covered_line',
       '- what it did not say: silent, clipped, missing, never_heard, cut_music, lopsided, dark, narrow, silence_before, silence_inside, over_full_scale and as_made',
-      '- what no report looks at: one_speaker and material',
+      '- what a report looks at in part or not at all: one_speaker and material',
       'A change that answers what is wrong goes to rehearse_game_audio: {"from": "quay@1", "change": {…}}',
     ])
   })

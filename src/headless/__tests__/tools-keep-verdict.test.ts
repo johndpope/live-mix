@@ -265,7 +265,7 @@ describe('what a person said of a piece', () => {
       '"late claps" has no code, so it stands under what nothing looks for. Where one of these is meant, send it again with that in front, as in "timing: late claps":',
       '- what the report said: hidden_part, narrow and one_bar',
       `- what it did not say: ${listed(others)}`,
-      `- what no report looks at: ${listed(Object.keys(UNSEEN))}`,
+      `- what a report looks at in part or not at all: ${listed(Object.keys(UNSEEN))}`,
       'A change that answers what is wrong goes to make_music: {"from": "harbour-at-six@1", "change": {…}}',
     ])
   })
@@ -289,8 +289,8 @@ describe('what a person said of a piece', () => {
       expect.stringMatching(
         /^"late claps" has no code, so it stands under what nothing looks for\. /,
       ),
-      expect.stringMatching(/^- what it did not say: silent, .+ and over_full_scale$/),
-      expect.stringMatching(/^- what no report looks at: recorded_notes, /),
+      expect.stringMatching(/^- what it did not say: silent, .+ and [a-z_]+$/),
+      expect.stringMatching(/^- what a report looks at in part or not at all: recorded_notes, /),
       '"the groove" in "fine" is no code of a report, so it answers nothing. The report has no code in it. What they liked goes into "liked".',
       expect.stringMatching(/^A change that answers what is wrong goes to make_music: /),
     ])
@@ -1131,10 +1131,8 @@ describe('the answers to a reel', () => {
       'The report was right about hidden_part.',
       'They did not hear narrow (place 2), which the report said.',
       '"late claps" has no code, so it stands under what nothing looks for. Where one of these is meant, send it again with that in front, as in "timing: late claps":',
-      expect.stringMatching(
-        /^- what a report can say: silent, .+, hidden_part, .+ and over_full_scale$/,
-      ),
-      '- what no report looks at: recorded_notes, timing, one_speaker, rooms, hit_pitch and material',
+      expect.stringMatching(/^- what a report can say: silent, .+, hidden_part, .+ and [a-z_]+$/),
+      '- what a report looks at in part or not at all: recorded_notes, timing, one_speaker, rooms, hit_pitch and material',
       '"the groove" in "fine" is no code of a report, so it answers nothing. What they liked goes into "liked".',
       '1, 3 and 4 have no answer yet: one they cannot tell goes to "unsure".',
       'Whether the report said dark and dry is not known any more, so they do not count.',

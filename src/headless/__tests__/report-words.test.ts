@@ -13,8 +13,8 @@ import {
 } from '../report'
 import { type ProfileReport } from '../report/profile'
 import { clock } from '../report/say'
-import { type FineBand } from '../report/score'
-import { type SectionReport } from '../report/types'
+import { type FineBand, type Score } from '../report/score'
+import { type RemarkCode, type SectionReport } from '../report/types'
 import { fileText } from './docs-pages'
 
 const part = (name: string, more: Partial<PartReport> = {}): PartReport => ({
@@ -285,7 +285,9 @@ describe('a report as text', () => {
           part('kit', { range: undefined, drums: ['kick', 'snare', 'hat', 'clap', 'rim'] }),
           part('rain', { range: undefined, notes: 0 }),
           part('break', { range: undefined, notes: 0, pieces: 12 }),
-          part('horn', { notes: 4, pieces: 1 }),
+          part('horn', { notes: 4, pieces: 1, inside: 1 }),
+          part('voice', { range: undefined, notes: 0, pieces: 14, inside: 9 }),
+          part('whole', { range: undefined, notes: 0, pieces: 6, inside: 0 }),
         ],
       }),
     )
@@ -294,7 +296,9 @@ describe('a report as text', () => {
     expect(text).toContain('| 64 | kick, snare, hat and 2 more |')
     expect(text).toContain('| held | - |')
     expect(text).toContain('| 12 pieces | - |')
-    expect(text).toContain('| 4 and 1 piece | D3 to A4 |')
+    expect(text).toContain('| 4 and 1 piece, 1 begins inside a phrase | D3 to A4 |')
+    expect(text).toContain('| 14 pieces, 9 begin inside a phrase | - |')
+    expect(text).toContain('| 6 pieces | - |')
   })
 
   it('says that a rhythm goes round, and how often where that is not all the time', () => {
@@ -335,6 +339,34 @@ describe('a report as text', () => {
       'since @1: the whole +1.0 dB; 2 s longer; no other figure moved by much',
     )
     expect(since([])).toBe('since @1: no figure moved by much')
+  })
+
+  it('does not leave it at that no problem was found, where a listener minds something at once', () => {
+    const told = (
+      codes: readonly RemarkCode[],
+      more: Partial<Report> = {},
+      score: Score = {},
+    ): string[] => {
+      const remarks = codes.map((code) => ({ code, said: `"keys" has ${code}` }))
+      return reportText({ ...FULL, remarks, ...more }, { score }).split('\n')
+    }
+    expect(told(['dry'])[0]).toMatch(/^Harbour at six: no problem found\. /)
+    expect(told(['dry']).at(-1)).toMatch(/ Ask the person to listen before you change more\.$/)
+    const [one, two] = [told(['off_the_beat', 'dry']), told(['ringing_stroke', 'held_noise'])]
+    expect(one[0]).toMatch(/^Harbour at six: no problem found, but look at off_the_beat first\. /)
+    expect(two[0]).toMatch(/ found, but look at ringing_stroke and held_noise first\. /)
+    expect(one.at(-1)).toBe(
+      'This was measured, and nobody has heard it. Answer off_the_beat unless that is meant, in three rounds at most, then ask the person to listen.',
+    )
+    expect(two.at(-1)).toMatch(/ Answer ringing_stroke and held_noise unless that is meant, in /)
+    // Whoever has mostly not heard one of them is not sent to it first.
+    const seldom = told(['held_noise', 'off_the_beat'], {}, { held_noise: { heard: 1, not: 5 } })
+    expect(seldom[0]).toMatch(/ found, but look at off_the_beat first\. /)
+    expect(seldom.at(-1)).toMatch(/ Answer off_the_beat unless that is meant, /)
+    // A problem comes before it, and is what is asked for first.
+    const both = told(['off_the_beat'], { problems: [problem(0)] })
+    expect(both[0]).toMatch(/^Harbour at six: 1 problem\. /)
+    expect(both.at(-1)).toMatch(/ Answer the problems, in three rounds at most, /)
   })
 
   it('ends with who has to listen', () => {

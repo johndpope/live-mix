@@ -59,6 +59,10 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   // Nobody counted whether chords come back to a rhythm, and who joins them.
   no_figure: 2,
   bare: 2,
+  // Nobody listened for a stroke that rings on, a noise that is held and a recording that strays.
+  ringing_stroke: 2,
+  held_noise: 2,
+  off_the_beat: 2,
   // They went by how long a hand holds a note, and not by how long it is written.
   rubbing_notes: 2,
   low_thirds: 2,

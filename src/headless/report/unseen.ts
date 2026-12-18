@@ -10,20 +10,20 @@ import { type Report, type WholeReport } from './types'
 
 /**
  * What can be left unlooked at, and what each of them means. Nothing here
- * measures any of it. A person hears it all the same, so what they complain of
- * can be given under one of these, and the score says which would have caught
- * most.
+ * measures it, or only what its sentence names. A person hears it all the
+ * same, so what they complain of can be given under one of these, and the
+ * score says which would have caught most.
  */
 export const UNSEEN = {
   recorded_notes:
     'What is played in a recording was not read, so its notes were held against nothing.',
-  timing: 'Whether what is struck comes in time was not measured.',
+  timing: 'Whether what is struck comes in time was measured only of a recording beside a drum.',
   one_speaker: 'What is left of it where both sides come out of one speaker was not measured.',
   rooms:
     'Whether the rooms its recordings were made in go with each other and with the rest was not measured.',
   hit_pitch: 'Whether its drums and its hits are in tune with the rest was not measured.',
   material:
-    'Whether its recordings are good ones, with no noise, clicks or wrong cuts in them, was not measured.',
+    'Whether its recordings are good ones, with no clicks and no wrong cuts in them, was not measured. Only a tick that comes back at one pitch and a noise that never stops were looked for.',
 } as const
 
 export type UnseenCode = keyof typeof UNSEEN

@@ -6,6 +6,7 @@
 
 import { listed } from '../names'
 import { counted } from '../say'
+import { atOnceIn } from './at-once'
 import { type Compared, problemNamed } from './compare'
 import { gameLines } from './game-words'
 import { whenSaid } from './moments'
@@ -89,6 +90,8 @@ function textOf(
   const { title, problems, piece, game, credits } = report
   const found =
     problems.length === 0 ? 'no problem found' : `${counted(problems.length, 'problem')}`
+  const atOnce = atOnceIn(report, before)
+  const first = atOnce ? `, ${besideThem?.found ? 'and' : 'but'} look at ${atOnce} first` : ''
   const figures = [
     ...wholeLines(report, besideThem?.line),
     ...(piece
@@ -106,7 +109,7 @@ function textOf(
     ),
   ]
   return [
-    `${title}: ${found}${besideThem?.found ?? ''}. ${aboutIt(report)}`,
+    `${title}: ${found}${besideThem?.found ?? ''}${first}. ${aboutIt(report)}`,
     ...problemLines(problems, before),
     // One that is silent has none.
     ...(figures.length > 0 ? ['', ...figures] : []),
@@ -141,16 +144,18 @@ export function outlineText({ title, seconds, piece, remarks }: Outline): string
 function askedOf(report: Report, before: SaidBefore): string {
   const { problems } = report
   const isOutside = (leftBeside(report, before)?.outside.length ?? 0) > 0
+  const atOnce = atOnceIn(report, before)
   const measured = 'This was measured, and nobody has heard it.'
   const left = problems.filter((its) => !isFine(its, before))
-  if (left.length === 0 && !isOutside) {
+  if (left.length === 0 && !atOnce && !isOutside) {
     return `${measured} Ask the person to listen before you change more.`
   }
   const but = left.length < problems.length ? ', but for those the person said are fine' : ''
+  const answered = atOnce ? `${atOnce} unless that is meant` : `the problems${but}`
   const first =
-    left.length === 0
+    left.length === 0 && !atOnce
       ? 'Bring it nearer'
-      : `Answer the problems${but}${isOutside ? `${but && ','} and bring it nearer` : ''}`
+      : `Answer ${answered}${isOutside ? `${but && ','} and bring it nearer` : ''}`
   return `${measured} ${first}, in three rounds at most, then ask the person to listen.`
 }
 
@@ -353,9 +358,12 @@ function levelLines({ sections, parts }: PieceReport): string[] {
   ]
 }
 
-function strikes({ notes, pieces = 0 }: PartOutline): string {
+function strikes({ notes, pieces = 0, inside = 0 }: PartOutline & Partial<PartReport>): string {
   if (pieces === 0) return notes > 0 ? String(notes) : 'held'
-  return listed([...(notes > 0 ? [String(notes)] : []), counted(pieces, 'piece')])
+  const all = listed([...(notes > 0 ? [String(notes)] : []), counted(pieces, 'piece')])
+  return inside === 0
+    ? all
+    : `${all}, ${inside} ${inside === 1 ? 'begins' : 'begin'} inside a phrase`
 }
 
 function playsFrom({ range, drums = [] }: PartOutline): string {
