@@ -5,7 +5,7 @@
 // A piece of a recording is no note: which ones sound in it, nobody wrote.
 
 import { inKey, type MusicKey, pitchName, type TimedChord, usesFlats } from '../music'
-import { type Section } from '../piece/format'
+import { loopIn, type Section } from '../piece/format'
 import { type HeldNote, type PlayedNote, type PlayedPart } from '../piece/perform'
 import { type Cut } from '../piece/play-cut'
 import { groupOf } from '../piece/roles'
@@ -79,8 +79,8 @@ export function countNotes(
 }
 
 /** The note that is heard where one is held: a loop is brought to the key of the piece, away from that of its file. */
-function heardAt({ note, bpm, key }: HeldNote, { plays }: PlayedPart['part']['sound']): number {
-  const loop = plays.kind === 'recording' && plays.loop !== 'bed' ? plays.loop : undefined
+function heardAt({ note, bpm, key }: HeldNote, sound: PlayedPart['part']['sound']): number {
+  const loop = loopIn(sound)
   const plan = loop && planLoop(loop, bpm, key)
   return plan && 'semitones' in plan ? note + plan.semitones : note
 }

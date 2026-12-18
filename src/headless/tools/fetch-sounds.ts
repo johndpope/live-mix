@@ -9,7 +9,7 @@
 
 import { canonicalJson, type JsonObject } from '../../core/json'
 import { type LibraryEntry } from '../../library/types'
-import { quoted, sizeSaid } from '../say'
+import { messageOf, quoted, sizeSaid } from '../say'
 import { type ToolHost } from './host'
 import {
   type FetchedSounds,
@@ -21,16 +21,7 @@ import {
 } from './library'
 import { type HowFar, type Making } from './making'
 import { rejectedIn } from './rejected'
-import {
-  farSaid,
-  foundSaid,
-  hasSounds,
-  howFar,
-  messageOf,
-  nextSaid,
-  passedSaid,
-  WAITS,
-} from './say-added'
+import { farSaid, foundSaid, hasSounds, howFar, nextSaid, passedSaid, WAITS } from './say-added'
 import { entryLine } from './say-entry'
 import { pathSaid } from './say-folders'
 import { toldOfRejected } from './say-rejected'

@@ -36,9 +36,6 @@ export function farSaid(said: string, library: ToolLibrary): string {
   return `${said}. ${pathSaid(first.path)} is read before it${left}.`
 }
 
-export const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
 /** Whether anything in a folder can be played. */
 export const hasSounds = ({ sounds, instruments }: LibraryFound): boolean =>
   sounds + instruments > 0

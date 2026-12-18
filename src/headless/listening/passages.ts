@@ -20,6 +20,7 @@ import { listed } from '../names'
 import { type PartSound, type Role } from '../piece'
 import { planCut } from '../piece/cut-plan'
 import { drumNamed } from '../piece/drums'
+import { loopIn } from '../piece/format'
 import { groupOf, placeOf } from '../piece/roles'
 import { planLoop } from '../piece/takes'
 import { amount, counted, quoted } from '../say'
@@ -59,10 +60,6 @@ export interface Passage {
 interface Wrong {
   readonly wrong: string
 }
-
-/** What is known of a loop that has a beat. Undefined for any other sound. */
-const loopIn = ({ plays }: PartSound): LoopFacts | undefined =>
-  plays.kind === 'recording' && plays.loop !== 'bed' ? plays.loop : undefined
 
 /** Whether a tempo and a key that are given change the passage of a sound. */
 export const isFitted = (sound: PartSound): boolean => loopIn(sound) !== undefined
@@ -897,7 +894,6 @@ function chordsOf(key: MusicKey, move: boolean, bars: number): string[] {
     const root = pitchName(60 + ((key.root + above) % 12), usesFlats(key)).slice(0, -1)
     return `${root}${isMajor ? '' : 'm'}`
   })
-  // Where there is but one bar, both of them are in it.
   if (move && bars === 1) return [`${first} ${fourth}`]
   return Array.from({ length: bars }, (_, bar) => (move && bar % 2 === 1 ? fourth : first))
 }

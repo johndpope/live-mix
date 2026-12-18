@@ -77,3 +77,7 @@ export function counted(count: number, what: string): string {
 /** A size as a person says it: `12 KB`, `1.4 MB`. */
 export const sizeSaid = (bytes: number): string =>
   bytes < 2 ** 20 ? `${Math.ceil(bytes / 2 ** 10)} KB` : `${(bytes / 2 ** 20).toFixed(1)} MB`
+
+/** What went wrong, in the words of the error. What is thrown need not be one. */
+export const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)

@@ -7,7 +7,7 @@ import { nearestNames, plainName } from '../names'
 import { BALANCE_BANDS, type Report } from '../report'
 import { besideProfile, type Profile } from '../report/profile'
 import { listedShort } from '../report/say'
-import { quoted } from '../say'
+import { messageOf, quoted } from '../say'
 import { type ToolHost } from './host'
 import { type Making } from './making'
 import { recordName, recordOf, type Records, type Unread } from './records'
@@ -123,7 +123,7 @@ export async function notBeside(
     if (title !== undefined) return `${notYet(title)}, and then it can be named here.`
     return `${await noneCalled(name, records, making)} make_profile makes one of recordings that a person names, and "${EVEN_MIX}" stands for an even mix.`
   } catch (error) {
-    return saidBy(error)
+    return messageOf(error)
   }
 }
 
@@ -169,8 +169,6 @@ type Named = Pick<KeptWork, 'kind' | 'name' | 'document'>
 
 /** Something that was made, with the report that it has by itself. */
 type Reported = Named & Pick<KeptWork, 'report'>
-
-const saidBy = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 /** What a piece goes by, as far as anybody can say. */
 export interface GoesBy {
@@ -242,7 +240,7 @@ export async function keepBeside(
     return []
   } catch (error) {
     return [
-      `What this is read beside could not be kept, so the next version has to name it again. ${saidBy(error)}`,
+      `What this is read beside could not be kept, so the next version has to name it again. ${messageOf(error)}`,
     ]
   }
 }
@@ -265,7 +263,7 @@ async function meantBy(
           said: `The profile ${quoted(name)} was forgotten, so this is read beside an even mix until there is one of that name again. "profile" in make_music names another one, or "${EVEN_MIX}".`,
         }
   } catch (error) {
-    return { said: `${saidBy(error)} This is read beside an even mix.`, isUnread: true }
+    return { said: `${messageOf(error)} This is read beside an even mix.`, isUnread: true }
   }
 }
 

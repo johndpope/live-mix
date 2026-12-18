@@ -6,11 +6,11 @@
 
 import { type JsonObject } from '../../core/json'
 import { listed } from '../names'
-import { quoted } from '../say'
+import { messageOf, quoted } from '../say'
 import { type ToolHost } from './host'
 import { type LibraryFound, namedFolders, type ToolLibrary } from './library'
 import { type HowFar, type Making } from './making'
-import { farSaid, foundSaid, hasSounds, howFar, messageOf, nextSaid, WAITS } from './say-added'
+import { farSaid, foundSaid, hasSounds, howFar, nextSaid, WAITS } from './say-added'
 import { knownSaid, pathSaid } from './say-folders'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 

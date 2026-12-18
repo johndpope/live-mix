@@ -20,6 +20,7 @@ import {
   lasting,
   meanNear,
   strokesOf,
+  UNITS,
 } from '../music/performing'
 import { HELD_GAIN, type PlayedNote, type PlayedPart } from './perform'
 import { type PreparedPiece, workIn } from './prepare'
@@ -74,8 +75,6 @@ const ANSWERS_DB = 6
 const WITHIN = 30
 /** What everything else stands on goes this much of the way. */
 const OF_A_BASS = 0.5
-/** A full strike, in the units that how hard a note is struck is told in. */
-const FULL = 127
 /**
  * As soft as somebody strikes who can choose. What is meant softer than three
  * times that goes on down, to a third of how hard it is meant, so that what
@@ -301,7 +300,7 @@ function probesOf(prepared: PreparedPiece, { played, notes, strikes }: Probes): 
   const durSec = heldFor(played, prepared.timeline)
   const beside = { ...{ atSec: 0, durSec }, ...{ beat: 0, written: true } }
   return notes
-    .flatMap((note) => strikes.map((strike) => ({ ...beside, note, gain: strike / FULL })))
+    .flatMap((note) => strikes.map((strike) => ({ ...beside, note, gain: strike / UNITS })))
     .map((struck) => {
       const [{ key, stretch, job }] = workIn(still, { part, notes: [struck], held: [] })
       return {
@@ -354,7 +353,7 @@ function usualOf(notes: readonly Answers[]): Answers {
 const rangeOf = (answers: Answers): number =>
   answers.length === 0
     ? 0
-    : between(answers, 'strike', 'loud', FULL) - between(answers, 'strike', 'loud', SOFTEST)
+    : between(answers, 'strike', 'loud', UNITS) - between(answers, 'strike', 'loud', SOFTEST)
 
 /** What `of` comes to at a value of `by`, in straight lines from one answer to the next. */
 function between(
@@ -394,9 +393,9 @@ interface Line {
 
 /** The line of a section where nothing is struck: what is held in it is all alike. */
 const HELD_ON: Line = {
-  at: () => FULL * HELD_GAIN,
-  mean: FULL * HELD_GAIN,
-  top: FULL * HELD_GAIN,
+  at: () => UNITS * HELD_GAIN,
+  mean: UNITS * HELD_GAIN,
+  top: UNITS * HELD_GAIN,
 }
 
 /** What a part plays, each note struck as hard as it takes to be heard as it is meant. */
@@ -467,7 +466,7 @@ function lineOf(struck: readonly PlayedNote[], { part }: PlayedPart, beatsPerBar
   )
   if (line.length === 0) return HELD_ON
   const width = AROUND_BARS * beatsPerBar
-  const units = line.map(({ gain }) => FULL * gain)
+  const units = line.map(({ gain }) => UNITS * gain)
   const around = meanNear(line, units, width)
   const near = line.map(({ beat }, n) =>
     Math.min(Math.max(units[n], around(beat) - STANDS_OUT), around(beat) + STANDS_OUT),
@@ -528,7 +527,7 @@ function strikeBy(
   const loudAt = (units: number): number => between(usual, 'strike', 'loud', units)
   const share = Math.max(1, depth) * Math.min(1, rangeOf(usual) / (WITHIN * OVER_A_PHRASE))
   return ({ note, beat, gain }) => {
-    const units = FULL * gain
+    const units = UNITS * gain
     const least = Math.min(SOFTEST, units / SOFTER_THAN_MEANT)
     const countedBy = (most: number): number => {
       const [fullest, over] = [
@@ -536,7 +535,7 @@ function strikeBy(
         share * (standing(at(beat), units) - OVER_A_PHRASE * most),
       ]
       return over > 0
-        ? fullest + upTo(over, loudAt(FULL) - fullest)
+        ? fullest + upTo(over, loudAt(UNITS) - fullest)
         : Math.min(fullest - upTo(-over, fullest - loudAt(least)), loudAt(units))
     }
     const wanted = Math.min(countedBy(from(beat)), Math.max(countedBy(full), loudAt(units)))
@@ -545,7 +544,7 @@ function strikeBy(
     // As far as it goes from what its instrument would do by itself.
     const byItself = between(answers, 'strike', 'loud', units)
     const loud = byItself + Math.min(1, depth) * (wanted - byItself)
-    return Math.max(least, between(answers, 'loud', 'strike', loud)) / FULL
+    return Math.max(least, between(answers, 'loud', 'strike', loud)) / UNITS
   }
 }
 

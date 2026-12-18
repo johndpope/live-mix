@@ -8,7 +8,7 @@ import { readName } from '../../library/names'
 import { listed, nearestNamed, nearestNames } from '../names'
 import { type PartSound, shelfSound } from '../piece'
 import { bankSound } from '../piece/sounds'
-import { quoted } from '../say'
+import { messageOf, quoted } from '../say'
 import { recipeNamed } from '../sound'
 import { soundFinder } from './finder'
 import { type FileAudio, type FileRun, type ToolHost } from './host'
@@ -202,7 +202,7 @@ async function ofFile(
     const { name: title } = readName(asked)
     return { id: asked, title, what: 'a file', round: false, read: () => Promise.resolve(audio) }
   } catch (error) {
-    return inSentences({ wrong: error instanceof Error ? error.message : String(error) })
+    return inSentences({ wrong: messageOf(error) })
   }
 }
 

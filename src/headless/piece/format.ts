@@ -133,6 +133,10 @@ export interface PartSound {
   readonly plays: InstrumentSound | RecordedSound
 }
 
+/** What is known of the loop a sound plays, where it is one with a beat. */
+export const loopIn = ({ plays }: Pick<PartSound, 'plays'>): LoopFacts | undefined =>
+  plays.kind === 'recording' && plays.loop !== 'bed' ? plays.loop : undefined
+
 /** What ends a drum of a kit, as a closed hat ends the open one. */
 export interface Stop {
   /** The notes whose strokes do. Its own is one of them only where the kit says so. */

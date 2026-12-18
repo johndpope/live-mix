@@ -15,7 +15,7 @@ import {
   type PlayedNote,
   type PlayedPart,
 } from '../piece/perform'
-import { type Piece, type PiecePart, type Section } from '../piece/format'
+import { loopIn, type Piece, type PiecePart, type Section } from '../piece/format'
 import { SHORTEST_SEC } from '../piece/slurs'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { stopped } from '../piece/stopping'
@@ -321,8 +321,7 @@ export function soundOf(
 
 /** What a phrase hears of a span, where it is in what goes round. */
 function shareName({ span, fromSec, goesOn }: Share, seconds: number, part: PiecePart): unknown {
-  const { plays } = part.sound
-  const loop = plays.kind === 'recording' && plays.loop !== 'bed' ? plays.loop : undefined
+  const loop = loopIn(part.sound)
   const toSec = fromSec + seconds
   return [
     ...[fromSec < SAME && !span.round, goesOn],

@@ -67,6 +67,10 @@ export interface StruckAt {
   readonly pickup?: boolean
 }
 
+/** How many beats a note was given: what it says, or what its length comes to. */
+export const beatsOf = (note: StruckAt, beatAt: PieceAt['beatAt']): number =>
+  note.beats ?? beatAt(note.atSec + note.durSec) - beatAt(note.atSec)
+
 /** A section at one of the places it has in the form. */
 export interface SectionAt {
   readonly name: string

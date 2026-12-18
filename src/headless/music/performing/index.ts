@@ -13,7 +13,7 @@ import { momentOf } from '../feel'
 import { handed } from './hands'
 import { lengths, type Next, struck } from './timing'
 import { touched } from './touch'
-import { type PieceAt, type PlayerAt, type StruckAt } from './types'
+import { beatsOf, type PieceAt, type PlayerAt, type StruckAt } from './types'
 import { carrierOf, type Stroke, strokesOf } from './voices'
 
 export { type InLine, lasting, meanNear } from './around'
@@ -21,6 +21,7 @@ export { type Bend, bendTempo, factorAt, type Playing } from './bend'
 export { asItRings, byHand, handed, handFor, handNamed, handOf } from './hands'
 export { type Counted, countedFrom } from './onward'
 export { readPerforming } from './read'
+export { UNITS } from './touch'
 export {
   HANDS,
   type HandName,
@@ -56,7 +57,7 @@ export function performNotes<N extends StruckAt>(
   const round = loop ? roundOf(context) : undefined
   // Each note is marked with where it was given, since every step here answers with new notes.
   const marked = notes.map((note, place) => {
-    const held = note.held ?? note.beats ?? beatAt(note.atSec + note.durSec) - beatAt(note.atSec)
+    const held = note.held ?? beatsOf(note, beatAt)
     return { ...note, place, held, ...placeOf(note, context, round) }
   })
   const all = sections.map((section, n) => ({
