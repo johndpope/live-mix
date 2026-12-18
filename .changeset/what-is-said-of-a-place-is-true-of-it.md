@@ -17,8 +17,8 @@ says between 4 and 10 kHz where there is plenty over that.
 
 What is different since the version before is told where a figure moved by just as much as the page
 names, and not only where it moved further. A report now has `format` 2. Beside a version whose
-report was made before it could say a thing, or when it said it in fewer cases, the line does not
-tell that thing as new.
+report is of an older format, the line does not tell as new what that one could not say yet, or said
+in fewer cases.
 
 Once a person has heard a version, its report no longer asks whether the notes of its recordings
 fit, and it leaves out each part of whose notes they said how they are.

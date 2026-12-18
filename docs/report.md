@@ -1354,9 +1354,10 @@ one, whatever it is called: `"bars"` does what `"chords"` did where the harmony
 changes once a bar. Of a part that came or went nothing more than that is told.
 
 Each problem and each remark that came or went is named by its code and the part
-it is of, so of two parts with wrong notes the one that was mended is told. Where
-one of the two versions was made before a report could say a thing, or when it said
-it in fewer cases, the line does not tell that thing as new.
+it is of, so of two parts with wrong notes the one that was mended is told. Where the
+earlier of two reports was made before a report could say a thing, or when it said it
+in fewer cases, the line does not tell that thing as new. Of two that were both made
+then it tells whatever one of them says alone.
 
 [Beside recordings](#beside-recordings) both are read beside the same ones, and
 the line names each figure that lies outside of those in one of the two alone, as

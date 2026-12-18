@@ -38,8 +38,8 @@ const TOGETHER = 0.25
 
 /**
  * What a report could not say at first, or said in fewer cases than it does now,
- * and the format of those that say it as it is said now. Where only one of two
- * says it, and the other was made too early to, it is no news.
+ * and the format of those that say it as it is said now. Where only the later of
+ * two says it, and the other was made too early to, it is no news.
  */
 export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number>>> = {
   // It took nothing at all for silence, and not what is next to nothing.
@@ -49,14 +49,17 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   // It went by whole sections, then by one bar or two and by what comes in or dies away. Until 2
   // a part was not told of in bars in which one that it goes along with elsewhere did nothing.
   hidden_part: 2,
-  // It went by the whole, and not by some of its bars.
-  lopsided: 1,
+  // It went by whole sections, and not by the bars in which the bass is heard.
+  crowded_low_end: 2,
   too_peaky: 1,
   sudden_end: 1,
-  struck_at_once: 1,
-  one_touch: 1,
-  muddy_pedal: 1,
-  // Nobody counted whether chords come back to a rhythm, and who joins them.
+  // A space that no part is sent to counted, and so did the effects of a part that plays nothing.
+  dry: 1,
+  clean: 1,
+  // The first of format 1 had nothing of how a hand strikes either, nor of whether chords come back
+  // to a rhythm, and who joins them.
+  struck_at_once: 2,
+  one_touch: 2,
   no_figure: 2,
   bare: 2,
   // They went by how long a hand holds a note, and not by how long it is written.
@@ -436,17 +439,22 @@ const isBesideOne = (was?: ProfileReport, is?: ProfileReport): boolean =>
   was.of === is.of &&
   (was.oneOf ?? is.oneOf) === undefined
 
-/** The names of what each of two says, but for what one says alone and the other was made too early to say. */
-const knownToBoth = (
+/** The names of what each of two says, but for what the later one says alone and the other was made too early to say. */
+function knownToBoth(
   said: readonly ReadonlyMap<string, ProblemCode | RemarkCode>[],
   before: Report,
   after: Report,
-): string[][] =>
-  [after, before].map((other, n) =>
-    [...said[n]].flatMap(([name, code]) =>
-      said[1 - n].has(name) || formatOf(other) >= (SAID_FROM[code] ?? 0) ? [name] : [],
-    ),
-  )
+): string[][] {
+  const formats = [before, after].map(formatOf)
+  return said.map((its, n) => {
+    const [own, other] = [formats[n], formats[1 - n]]
+    return [...its].flatMap(([name, code]) => {
+      // One that was made no earlier could say all that this one could.
+      const isKnown = other >= own || other >= (SAID_FROM[code] ?? 0)
+      return isKnown || said[1 - n].has(name) ? [name] : []
+    })
+  })
+}
 
 /** Those that only the first of two has and those that only the second has, each under what is said of it. */
 function inOneAlone(names: readonly (readonly string[])[], [first, second]: Pair): string[] {
