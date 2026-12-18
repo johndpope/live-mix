@@ -32,7 +32,14 @@ import {
   type Subject,
   subjectOf,
 } from '../listening/labels'
-import { type Later, saidLater, type TakenBack, takenElsewhere } from '../listening/lessons'
+import {
+  type Later,
+  leftOnAll,
+  type OnAll,
+  saidLater,
+  type TakenBack,
+  takenElsewhere,
+} from '../listening/lessons'
 import {
   answeredIn,
   answersOf,
@@ -71,6 +78,7 @@ import {
   labelLines,
   laterLines,
   lessonsOffLines,
+  onAllLines,
   openLines,
   otherLine,
   readLines,
@@ -224,6 +232,8 @@ interface Back {
   readonly takenElsewhere: (label?: Label) => readonly TakenBack[]
   /** What was said of versions made later, which they have no say in. */
   readonly later: (label?: Label) => Later
+  /** What was said of all variations of a sound, where they are on one alone and have no say in that either. */
+  readonly onAll: (label?: Label) => OnAll
   /** What still stands of it. What was said of another variation of a sound is none of that. */
   readonly left: readonly Word[]
   /** Whether one of them stands by itself. What another entry says better stands there alone. */
@@ -251,6 +261,7 @@ async function backOf(
       takenBackBy(label ? now.filter((word) => word.label === label) : now, earlier),
     takenElsewhere: (label) => takenElsewhere(allWith(label)),
     later: (label) => saidLater(allWith(label)),
+    onAll: (label) => leftOnAll(allWith(label)),
     left: standing.filter(
       (word) =>
         word.label.heard && word.turn < before.length && now.some((its) => isOnSame(its, word)),
@@ -263,7 +274,7 @@ async function backOf(
 function wordLines(
   read: ReadWords,
   labels: readonly Label[],
-  { takenBy, takenElsewhere, later, left, stands }: Back,
+  { takenBy, takenElsewhere, later, onAll, left, stands }: Back,
   report: ReportCodes,
 ): string[] {
   // What takes back something else is told of with that, and what leaves it as it is as well.
@@ -271,7 +282,9 @@ function wordLines(
     (label) => !label.heard && !label.told && label.number === undefined && !label.aside,
   )
   const takes = idle.filter(
-    (label) => takenBy(label).length + takenElsewhere(label).length + later(label).wrong.length > 0,
+    (label) =>
+      takenBy(label).length + takenElsewhere(label).length > 0 ||
+      later(label).wrong.length + onAll(label).words.length > 0,
   )
   return [
     ...labelLines(
@@ -280,7 +293,8 @@ function wordLines(
     ),
     ...takenBackLines(takenBy(), labels, left),
     ...lessonsOffLines(takenElsewhere()),
-    ...laterLines(later()),
+    ...laterLines(later(), report),
+    ...onAllLines(onAll(), report),
     ...stillLines(
       idle.filter((label) => !takes.includes(label)),
       left,

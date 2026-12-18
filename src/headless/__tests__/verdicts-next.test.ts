@@ -8,7 +8,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { type JsonObject } from '../../core/json'
 import { type TrialDocument } from '../listening/kept'
 import { type ToolHost } from '../tools/host'
+import { makeMusic } from '../tools/make-music'
 import { digestOfDocument } from '../tools/records'
+import { callTool } from '../tools/tool'
 import { DISK, instrumentIn, PACKS } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { hostOf, libraryOf, markedWorks } from './tools-support'
@@ -49,15 +51,23 @@ describe('what they say of a version once they spoke of one that was made later'
   const stands = (of: string, what: string, sent = of): string =>
     `What they called wrong in ${of}, which ${of === sent ? 'was' : 'were'} made later, still stands: ${what}. If they mean the piece as a whole, send it in "fine" with "of": "${sent}" as well.`
   const right = (of: string, what: string): string =>
-    `They called ${what} fine in ${of}, which was made later. So the next version is not held to it.`
+    `They called ${what} fine in ${of}, which was made later. So the next version is held to it only where it is made from an older one.`
 
   /** Three versions of a piece, and somebody who hears one of them each evening. */
   async function evenings() {
     const its = studio()
     for (const version of [1, 2, 3]) {
-      await its.made(HARBOUR.title, HARBOUR, { document: { title: HARBOUR.title, version } })
+      const sections = { A: { bars: version, play: { keys: 'C4:4' } } }
+      const document = { title: HARBOUR.title, tempo: 240, parts: { keys: 'felt-piano' }, sections }
+      await its.made(HARBOUR.title, HARBOUR, { document })
     }
-    return { ...its, own: async () => under(await its.before(HARBOUR.title), OWN) }
+    const from = async (name: string, change: JsonObject = { tempo: 200 }): Promise<string> =>
+      (await callTool(makeMusic, { from: name, change, check: true }, its.host)).text
+    return {
+      ...{ ...its, from },
+      own: async () => under(await its.before(HARBOUR.title), OWN),
+      ownFrom: async (name: string) => under(await from(name), OWN),
+    }
   }
 
   it('takes nothing off that one, says so with its name, and is told beside what stands there', async () => {
@@ -202,6 +212,63 @@ describe('what they say of a version once they spoke of one that was made later'
     expect((await hears({ of: FIRST, wrong: ['narrow'] })).join()).not.toContain('made later')
   })
 
+  it('brings nothing back of whoever it is where the later one is fine by a code alone', async () => {
+    const { hears, own } = await evenings()
+    await hears({ of: SECOND, fine: ['hidden_part'] })
+    // No report says it of that one, and the code alone is on it all the same.
+    expect(await hears({ of: FIRST, wrong: ['hidden_part: lead'] })).toContain(
+      right(SECOND, 'hidden_part of "lead"'),
+    )
+    expect(await own()).toEqual([])
+  })
+
+  it('names the one that was made last of those that had it right, whichever they spoke of last', async () => {
+    const { hears, own } = await evenings()
+    await hears({ of: THIRD, wrong: [BASS] })
+    for (const of of [SECOND, FIRST]) await hears({ of, fine: [BASS] })
+    expect(await own()).toEqual([
+      `- "${BASS}" of bass, last said of ${THIRD}, in ${SECOND} they called it fine`,
+    ])
+  })
+
+  it('counts for what is made from that very one, whatever they called fine in a later one', async () => {
+    const { hears, own, ownFrom } = await evenings()
+    const [LATE, CODED] = ['the claps are late', 'timing: the claps are late']
+    await hears({ of: SECOND, fine: [BASS, LATE] })
+    await hears({ of: FIRST, wrong: [BASS, LATE] })
+    const last = `last said of ${FIRST}, in ${SECOND} they called it fine, 2 renders since`
+    const both = [`- "${BASS}" of bass, ${last}`, `- "${LATE}" of harbour-at-six, ${last}`]
+    expect(await ownFrom(FIRST)).toEqual(both)
+    for (const later of [SECOND, THIRD, 'harbour-at-six']) expect(await ownFrom(later)).toEqual([])
+    expect(await own()).toEqual([])
+    // It is no other where they put it better of a later one, and where they call it wrong in that one.
+    await hears({ of: SECOND, wrong: [CODED] })
+    expect(await ownFrom(FIRST)).toEqual([
+      `- "${CODED}" of claps, last said of ${SECOND}, 1 render since`,
+      both[0],
+    ])
+    await hears({ of: SECOND, fine: [CODED] })
+    expect(await ownFrom(FIRST)).toEqual(both)
+    // They take it back of that very one with a word on that one alone.
+    await hears({ of: FIRST, fine: [BASS, LATE] })
+    expect(await ownFrom(FIRST)).toEqual([])
+  })
+
+  it('counts so where they spoke of each in turn as well, and for one between the two', async () => {
+    const { hears, from, own, ownFrom } = await evenings()
+    await hears({ of: FIRST, wrong: [BASS] })
+    await hears({ of: SECOND, liked: ['the slow start'] })
+    await hears({ of: THIRD, fine: [BASS] })
+    const line = `- "${BASS}" of bass, last said of ${FIRST}, not said again of ${SECOND}, in ${THIRD} they called it fine, 2 renders since`
+    for (const older of [FIRST, SECOND]) expect(await ownFrom(older)).toEqual([line])
+    expect([...(await ownFrom(THIRD)), ...(await own())]).toEqual([])
+    // A draft of a change to it is made from it as well.
+    expect(await from(FIRST, { tempo: 'quick' })).toContain('Nothing was made')
+    expect(await ownFrom('harbour-at-six@draft')).toEqual([line])
+    // Under another title it is another piece, and what they said of that is not said of this one.
+    expect(await from(FIRST, { title: 'Rain' })).not.toContain(OWN)
+  })
+
   it('names nothing as right of which a part is still wrong', async () => {
     const { hears, own } = await evenings()
     await hears({ of: SECOND, wrong: ['hidden_part'] })
@@ -211,6 +278,38 @@ describe('what they say of a version once they spoke of one that was made later'
     ])
     await hears({ of: FIRST, fine: [BASS] })
     expect((await own())[0]).toContain(`in ${FIRST} they called it fine`)
+  })
+})
+
+describe('what they say of the pieces of a set, each of which has a number in its title', () => {
+  const BASS = 'hidden_part: bass'
+
+  it('is not older than what they said of one with a higher number', async () => {
+    const { made, hears, before } = studio()
+    const make = (number: number) =>
+      made(`Study ${number}`, report(`Study ${number}`, { problems: HARBOUR.problems }))
+    for (const number of [1, 2, 3, 4]) await make(number)
+    await hears({ of: 'study-4@1', fine: [BASS], wrong: ['the bells'] })
+    await hears({ of: 'study-1@1', wrong: [BASS] })
+    await make(1)
+    const lines = await hears({ of: 'study-1@2', wrong: [BASS], liked: ['the bells'] })
+    expect(lines.join('\n')).not.toContain('made later')
+    const text = await before('Study 1')
+    expect(under(text, OWN)).toEqual([`- "${BASS}" of bass, last said of study-1@2`])
+    expect(under(text, KEPT)).toEqual(['- study-1@2: "the bells"'])
+  })
+
+  it('stands where one message has it wrong in one and fine in another, and is not called silence', async () => {
+    const { made, hears, told, before } = studio()
+    for (const title of ['Study 1', 'Study 2']) {
+      await made(title, report(title, { problems: HARBOUR.problems }))
+    }
+    const said = 'the bass is gone in the first, and it is fine in the second'
+    await hears({ of: 'study-1@1', wrong: [BASS], said })
+    await told({ of: 'study-2@1', fine: [BASS], said })
+    expect(under(await before('Study 1'), OWN)).toEqual([
+      `- "${BASS}" of bass, last said of study-1@1, 1 render since`,
+    ])
   })
 })
 
@@ -248,6 +347,25 @@ describe('what they liked in one version', () => {
       [`- ${THIRD}: "the hush"`, start],
       [`- ${THIRD}: "the hush"`, start],
     ])
+  })
+
+  it('is to be kept in what is made from that very one, whatever they called wrong in a later one', async () => {
+    const its = studio()
+    for (const bars of [1, 2]) {
+      const sections = { A: { bars, play: { keys: 'C4:4' } } }
+      const document = { title: HARBOUR.title, tempo: 240, parts: { keys: 'felt-piano' }, sections }
+      await its.made(HARBOUR.title, HARBOUR, { document })
+    }
+    const kept = async (from: string): Promise<string[]> => {
+      const next = { from, change: { tempo: 200 }, check: true }
+      return under((await callTool(makeMusic, next, its.host)).text, KEPT)
+    }
+    await its.hears({ of: FIRST, liked: ['the hush'] })
+    await its.hears({ of: SECOND, wrong: ['the hush'] })
+    expect(await kept(FIRST)).toEqual([`- ${FIRST}: "the hush"`])
+    expect(await kept(SECOND)).toEqual([])
+    await its.hears({ of: FIRST, wrong: ['the hush'] })
+    expect(await kept(FIRST)).toEqual([])
   })
 
   it('is told again once they take back what they called wrong', async () => {

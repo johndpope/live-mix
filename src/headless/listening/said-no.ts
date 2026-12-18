@@ -21,7 +21,7 @@ import { KEPT } from '../report/moments'
 import { BANDS, bandsTold, strongestIn } from '../report/profile'
 import { CLEAR_BAND } from '../report/remarks'
 import { type FineBand } from '../report/score'
-import { readWorkName } from '../tools/works'
+import { inSeries, readWorkName } from '../tools/works'
 import {
   type AskedOf,
   bandIn,
@@ -34,7 +34,7 @@ import {
   questionOfAll,
 } from './questions'
 import { countedReels } from './reel-answers'
-import { knownBy, nameHeard } from './spoken-of'
+import { isOneVersion, knownBy, lastOf, nameHeard, versionMade } from './spoken-of'
 import { isBare, notesOf, standingOf, type Word, wordOf } from './standing'
 import {
   type BlindAnswer,
@@ -79,8 +79,9 @@ const isProblem = ({ code }: Claim): boolean => Object.hasOwn(PROBLEMS, code)
 
 /**
  * What they said no to of all that the report on this says, in any version of
- * it. Of several words on a place the newest counts, and where there is none,
- * the newest on another place.
+ * it. Of several words on a place the one on this very version counts, or else
+ * the one on the version that was made last. Where there is none on that place it
+ * goes so by those on another one.
  */
 export const noToIn = (name: string, report: Report, verdicts: readonly Verdict[]): NoTo =>
   noToThis(name, report, reportSaid(report, undefined), verdicts)
@@ -104,11 +105,12 @@ function noToThis(
       answers.filter(({ heard }) => heard || isSpoiltHeard),
     ),
   )
-  const words = byWork(own).flatMap((turns, version) =>
-    standingOf([...wordsIn(turns), ...turns.flatMap((turn) => blindWordsIn(turn, answers))])
+  const words = byWork(own).flatMap((turns) => {
+    const version = versionMade(turns[0].verdict)
+    return standingOf([...wordsIn(turns), ...turns.flatMap((turn) => blindWordsIn(turn, answers))])
       .filter(({ variation }) => variation === undefined || isOneOf(variation, its.variation))
-      .map((word) => ({ word, version })),
-  )
+      .map((word) => ({ word, version }))
+  })
   const { close = [] } = now
 
   /** Whether a no is one to what is there now. */
@@ -129,13 +131,19 @@ function noToThis(
       const isHere = isOn(word, asked, own[word.turn], report)
       const { label, turn } = word
       if (isHere === undefined || !(label.heard || counts(word, asked))) return []
-      return [{ heard: label.heard, turn, version, isHere }]
+      return [{ heard: label.heard, isAnswer: label.number !== undefined, turn, version, isHere }]
     })
     const here = on.filter(({ isHere }) => isHere)
     const those = here.length > 0 ? here : on
-    const [last] = [...those].sort((a, b) => b.turn - a.turn)
+    const onThis = those.filter(({ version }) => isOneVersion(version, inSeries(name)))
+    const newest = lastOf(onThis.length > 0 ? onThis : those)?.version
+    const there = those.filter(({ version }) => version === newest)
+    const last = lastOf(there.filter(({ heard }) => !heard))
     // They answer one place after another, so a no to the second takes back no yes to the first.
-    const isHeard = those.some(({ heard, version }) => heard && version === last.version)
+    // What they had said of all of it, or of every variation, holds here until they say no to this.
+    const isHeard = there.some(
+      ({ heard, isAnswer, turn }) => heard && (isAnswer || !last || turn > last.turn),
+    )
     return isHeard ? undefined : last
   }
 

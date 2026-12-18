@@ -47,6 +47,7 @@ interface Said {
   readonly when?: string
   readonly digest?: string
   readonly liked?: readonly string[]
+  readonly on?: Verdict['on']
 }
 
 const said = (work: string, version: number, ...labels: readonly Label[]): Said => ({
@@ -593,10 +594,49 @@ describe('a later word that something is fine', () => {
     const all = [1, 2, 3].map((version) => on(version, gone('pad')))
     expect(left(...all, on(2, there('pad')))).toEqual([['harbour@3']])
     expect(left(...all, on(3, there('pad')))).toEqual([])
-    // A number in the title says it as well, before that of the version.
-    const second = said('harbour 2', 1, gone('pad'))
-    expect(left(second, on(3, there('pad')))).toEqual([['harbour 2@1']])
-    expect(left({ ...second, labels: [there('pad')] }, on(3, gone('pad')))).toEqual([])
+  })
+
+  it('goes by the later word where a number in the title tells two apart, which can be made in any order', () => {
+    const left = (...all: readonly Said[]) =>
+      lessonsOf(history(...all)).map(({ versions }) => versions)
+    // The first study of a set was made again once they had heard the last one of it.
+    const [again, fourth] = [
+      (label: Label) => said('study 1', 2, label),
+      (label: Label) => said('study 4', 1, label),
+    ]
+    expect(left(fourth(there('pad')), again(gone('pad')))).toEqual([['study 1@2']])
+    expect(left(fourth(gone('pad')), again(there('pad')))).toEqual([])
+    expect(left(again(gone('pad')), fourth(there('pad')))).toEqual([])
+    // Of the versions of one study the one that was made later counts all the same.
+    const first = said('study 1', 1, there('pad'))
+    expect(left(again(gone('pad')), fourth(gone('pad')), first)).toEqual([['study 1@2']])
+    // In one message on both of them neither takes back what is said of the other.
+    const message = { said: 'the pad is gone in the first, and fine in the fourth' }
+    const both = [again(gone('pad')), fourth(there('pad'))].map((its) => ({ ...its, ...message }))
+    expect(left(...both)).toEqual([['study 1@2']])
+    expect(left(...[...both].reverse())).toEqual([['study 1@2']])
+  })
+
+  it('goes by the later word where a version was thrown away, whose number is given again', () => {
+    const on = (version: number, label: Label) => said('harbour', version, label)
+    const thrownAway = (its: Said): Said => ({
+      ...its,
+      ...{ digest: 'another', on: { kind: 'piece', isThrownAway: true } },
+    })
+    const left = (...all: readonly Said[]) =>
+      lessonsOf(history(...all)).map(({ versions }) => versions)
+    // The third is there no more, and the second was made after that or before it.
+    expect(left(thrownAway(on(3, gone('pad'))), on(2, there('pad')))).toEqual([])
+    expect(left(thrownAway(on(3, there('pad'))), on(2, gone('pad')))).toEqual([['harbour@2']])
+    expect(left(on(2, there('pad')), thrownAway(on(3, gone('pad'))))).toEqual([['harbour@3']])
+    // What is there was made after all that had its number or a lower one.
+    for (const version of [1, 3]) {
+      const before = thrownAway(inReel('harbour', version, answer(true, 'pad')))
+      expect(left(on(3, there('pad')), before)).toEqual([])
+      expect(left(on(3, gone('pad')), thrownAway(on(version, there('pad'))))).toEqual([
+        ['harbour@3'],
+      ])
+    }
   })
 
   it('goes so by a code alone too, and by one that they had given to the same words before', () => {

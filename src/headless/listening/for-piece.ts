@@ -6,9 +6,9 @@
 
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { groupOf, INSTRUMENT_ROLES, type Role, roleNamed } from '../piece/roles'
-import { inSeries, isAsLate, type ListedWork } from '../tools/works'
+import { inSeries, isAsLate, type ListedWork, readWorkName } from '../tools/works'
 import { knownIn, type Lesson, stillLiked } from './lessons'
-import { knownBy, spokenOf } from './spoken-of'
+import { knownBy, type MadeVersion, spokenOf } from './spoken-of'
 import { compared } from './standing'
 import { type Liked, likedIn, type Verdict } from './verdicts'
 
@@ -16,6 +16,8 @@ import { type Liked, likedIn, type Verdict } from './verdicts'
 export interface InHand {
   /** Its name, with the number it may have in its title. */
   readonly name: string
+  /** The version of it that it is made from, where it is made from one. */
+  readonly from?: MadeVersion
   /** What the pieces of its title that were made in other folders are known by. */
   readonly elsewhere: ReadonlySet<string>
   readonly roles: readonly Role[]
@@ -139,7 +141,7 @@ export function likedFor(verdicts: readonly Verdict[], inHand: InHand): Bearing<
   const likeness = likenessIn(inHand)
   // What they chose in a trial is for pieces. What they said of a sound that was made is of that alone,
   // and what they liked in a blind reel can be what was spoilt there on purpose.
-  const all = stillLiked(verdicts).filter(
+  const all = stillLiked(verdicts, inHand.from).filter(
     (its) => !its.blind && ['piece', 'trial'].includes(spokenOf(its).kind),
   )
   const isOwn = (its: Verdict): boolean => knownBy(its) === series
@@ -168,11 +170,14 @@ export function likedFor(verdicts: readonly Verdict[], inHand: InHand): Bearing<
 /**
  * How many versions of the piece in hand were made here since one that they
  * spoke of. Something was done after their word, and nobody knows if it helped.
+ * Of a piece with another number in its title the folder tells that, which has
+ * what was kept last first: what comes behind the one they spoke of was there.
  */
 export function madeSince(version: string, { made }: InHand): number {
   const said = inSeries(version)
-  return made
-    .filter(({ kind }) => kind === 'piece')
+  const pieces = made.filter(({ kind }) => kind === 'piece')
+  const at = pieces.findIndex(({ name }) => name === readWorkName(version).name)
+  return (at < 0 ? pieces : pieces.slice(0, at + 1))
     .flatMap(({ name, versions }) => versions.map((each) => inSeries(`${name}@${each}`)))
     .filter((its) => isAsLate(its, said) && !isAsLate(said, its)).length
 }

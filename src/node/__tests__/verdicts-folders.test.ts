@@ -73,6 +73,12 @@ const said = (words: string, version: number, isElsewhere = false): string =>
 const silent = (words: string, version: number, later: number): string =>
   `${said(words, version)}, not said again of main-theme@${later}`
 
+/** A piece of one part. How many bars it has tells it from any other. */
+const pieceOf = (title: string, play = 'C4:4', bars = 1): JsonObject => ({
+  ...{ title, tempo: 240, parts: { keys: { sound: 'felt-piano' } } },
+  sections: { A: { bars, play: { keys: play } } },
+})
+
 /** One folder of theirs, and what is done in it. */
 function at(folder: string) {
   const host: ToolHost = {
@@ -85,6 +91,17 @@ function at(folder: string) {
     if (failed) throw new Error(text)
     return text
   }
+  const told = async (args: JsonObject): Promise<Record<string, string[]>> => {
+    const lines = (await call(makeMusic, { ...args, check: true })).split('\n')
+    return Object.fromEntries(
+      HEADS.flatMap((head) => {
+        const from = lines.indexOf(head) + 1
+        if (from === 0) return []
+        const to = lines.findIndex((line, n) => n >= from && !line.startsWith('- '))
+        return [[head, lines.slice(from, to).map((line) => line.slice(2))]]
+      }),
+    )
+  }
   return {
     host,
     /** Keeps the next version of a title, whose report says that it is narrow. Its number tells it from every other one. */
@@ -96,21 +113,10 @@ function at(folder: string) {
       return call(keepVerdict, args)
     },
     /** What whoever makes a piece of this title is told of all that, under each head that is there. */
-    before: async (title = TITLE, play = 'C4:4'): Promise<Record<string, string[]>> => {
-      const piece = {
-        ...{ title, tempo: 240, parts: { keys: { sound: 'felt-piano' } } },
-        sections: { A: { bars: 1, play: { keys: play } } },
-      }
-      const lines = (await call(makeMusic, { piece, check: true })).split('\n')
-      return Object.fromEntries(
-        HEADS.flatMap((head) => {
-          const from = lines.indexOf(head) + 1
-          if (from === 0) return []
-          const to = lines.findIndex((line, n) => n >= from && !line.startsWith('- '))
-          return [[head, lines.slice(from, to).map((line) => line.slice(2))]]
-        }),
-      )
-    },
+    before: (title = TITLE, play = 'C4:4') => told({ piece: pieceOf(title, play) }),
+    /** The same for whoever makes the next one from a version that is there. */
+    beforeFrom: (version: number) =>
+      told({ from: `main-theme@${version}`, change: { tempo: 200 } }),
     /** Takes a version away with all of its files, as a person does. */
     throwAway: async (version: number): Promise<void> => {
       const shelf = join(base, folder, 'main-theme')
@@ -356,6 +362,67 @@ describe('a piece that stays the one they heard', () => {
     const { name, report, variations } = await b.make(6)
     const { saidNo } = await toldBefore(name, b.host, { report, variations })
     expect([name, saidNo?.(report.remarks[0])]).toEqual(['main-theme@2', undefined])
+  })
+})
+
+describe('what they say of a version once one with a higher number was thrown away', () => {
+  const BELLS = 'the bells'
+  const off = (version: number): string =>
+    `That takes off the lesson from what they said of main-theme@${version}: "${LONG}".`
+
+  it('is the newest word there is, also where that number is given again', async () => {
+    const a = at('a')
+    for (const number of [1, 2, 3]) await a.make(number)
+    await a.hears({ of: 'main-theme@3', wrong: [LONG], liked: [BELLS] })
+    await a.throwAway(3)
+    await a.throwAway(2)
+    expect((await a.make(4)).name).toBe('main-theme@2')
+    const lines = await a.hears({ of: 'main-theme@2', fine: [LONG], wrong: [BELLS] })
+    expect(lines).toContain(off(3))
+    expect(lines).not.toContain('made later')
+    expect(await a.before()).toEqual({ [OWN]: [said(BELLS, 2)] })
+    expect((await a.make(5)).name).toBe('main-theme@3')
+    expect(await a.before()).toEqual({ [OWN]: [`${said(BELLS, 2)}, 1 render since`] })
+    // What has that number now they called neither wrong nor fine, and what they say of it is the newest again.
+    await a.hears({ of: 'main-theme@3', liked: [BELLS] })
+    expect(await a.before()).toEqual({ [LIKED]: [`main-theme@3: "${BELLS}"`] })
+  })
+
+  it('is that too where the one before it is all there is left', async () => {
+    const a = at('a')
+    for (const number of [1, 2]) await a.make(number)
+    await a.hears({ of: 'main-theme@2', wrong: [LONG] })
+    await a.throwAway(2)
+    expect(await a.hears({ of: 'main-theme@1', fine: [LONG] })).toContain(off(2))
+    expect(await a.before()).toEqual({})
+  })
+
+  it('is none on what has that number by now, whose report goes by what they said since', async () => {
+    const a = at('a')
+    for (const number of [1, 2]) await a.make(number)
+    await a.hears({ of: 'main-theme@2', wrong: ['narrow'] })
+    await a.throwAway(2)
+    const { name, report, variations } = await a.make(3)
+    await a.make(4)
+    await a.hears({ of: 'main-theme@3', fine: ['narrow'] })
+    const { saidNo } = await toldBefore(name, a.host, { report, variations })
+    expect([name, saidNo?.(report.remarks[0])]).toEqual(['main-theme@2', 'main-theme@3'])
+  })
+
+  it('names none that had it right and is there no more to whoever goes on from an older one', async () => {
+    const a = at('a')
+    const make = (bars: number) =>
+      a.host.works.keep({ ...workOf(TITLE), document: pieceOf(TITLE, 'C4:4', bars) }, [soundOf(1)])
+    for (const bars of [1, 2]) await make(bars)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG] })
+    await a.hears({ of: 'main-theme@2', fine: [LONG] })
+    const right = `${said(LONG, 1)}, in main-theme@2 they called it fine, 1 render since`
+    expect(await a.beforeFrom(1)).toEqual({ [OWN]: [right] })
+    await a.throwAway(2)
+    expect(await a.beforeFrom(1)).toEqual({ [OWN]: [said(LONG, 1)] })
+    // Nobody has heard the one that has its number by now.
+    await make(3)
+    expect(await a.beforeFrom(1)).toEqual({ [OWN]: [`${said(LONG, 1)}, 1 render since`] })
   })
 })
 

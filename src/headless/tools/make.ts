@@ -75,7 +75,8 @@ export interface Craft<T> {
   base?(name: string): { readonly name: string; readonly document: JsonObject } | Nowhere
   /** The name of what comes with the package and is this document as it stands. Absent where there is no such thing. */
   comesAs?(document: JsonObject): string | undefined
-  read(document: JsonObject, host: ToolHost): Promise<Read<T>>
+  /** `from` is the version that it is made from, where it is made from one. */
+  read(document: JsonObject, host: ToolHost, from?: string): Promise<Read<T>>
   change(base: JsonObject, change: JsonObject): { document: JsonObject; issues: readonly Issue[] }
   /** Whether a document has what a whole one cannot do without, or else what it lacks, in words. */
   lacks(document: JsonObject): string | undefined
@@ -214,7 +215,7 @@ export async function makeWith<T>(
   const start = await startOf(craft, { whole, from, change, picture, profile }, host)
   if ('text' in start) return start
   const { document: sent } = start
-  const read = await craft.read(sent, host)
+  const read = await craft.read(sent, host, start.against)
   const begins = begunFrom(start.begins, craft.plays(sent))
   const { document, before: earlier = [] } = read
   // What a change could not mean stops it as well, though what is left of it can be made.

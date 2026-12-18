@@ -7,6 +7,7 @@
 // document of what they heard. Nothing else asks a folder whose a word is.
 
 import {
+  inSeries,
   type ListedWork,
   readWorkName,
   versionName,
@@ -14,7 +15,14 @@ import {
   type WorkKind,
   type Works,
 } from '../tools/works'
-import { type HeardKind, type HeardVersion, kindSaid, type SpokenOf } from './spoken-of'
+import {
+  type HeardKind,
+  type HeardVersion,
+  isElsewhere,
+  kindSaid,
+  type SpokenOf,
+  spokenOf,
+} from './spoken-of'
 import { digestIn, type Verdict } from './verdicts'
 
 /** How many are opened at a time. A system lets a program open some hundreds of files, and they can have spoken of more. */
@@ -71,6 +79,31 @@ const whichOf = (its: Verdict): string | undefined => {
 }
 
 /**
+ * The verdicts on something of this folder where it matters which of its
+ * versions were thrown away. The numbers tell which of two was made later, for as
+ * long as each is still the one that has its number. Where they spoke of each as
+ * it was made the later word is on the later one, whatever became of it since. So
+ * these are on what they spoke of in another order, and on all that has the title
+ * of what is `inHand`. To open every version that they ever spoke of takes a
+ * second and more once those are some hundreds.
+ */
+function outOfTurn(verdicts: readonly Verdict[], inHand?: string): readonly Verdict[] {
+  const own = verdicts.filter((its) => !isElsewhere(its) && spokenOf(its).kind !== 'file')
+  const newest = new Map<string, Verdict>()
+  const names = new Set<string>()
+  for (const its of own) {
+    const { name } = readWorkName(its.work)
+    const last = newest.get(name)
+    if (!last || inSeries(its.work).version > inSeries(last.work).version) newest.set(name, its)
+    else if ((whichOf(its) ?? its.work) !== (whichOf(last) ?? last.work)) names.add(name)
+  }
+  const title = inHand === undefined ? undefined : inSeries(inHand).series
+  return own.filter(
+    ({ work }) => names.has(readWorkName(work).name) || inSeries(work).series === title,
+  )
+}
+
+/**
  * All verdicts, each with what it is on beside this folder. One is of here
  *
  * - where it has the mark of this folder, whatever became of the version since;
@@ -83,11 +116,19 @@ const whichOf = (its: Verdict): string | undefined => {
  * All the rest are of another folder: of the one whose mark they have, or that
  * another one on the same document has. Where this one cannot be read, that is
  * said of none but those of which a mark says so.
+ *
+ * Where that can change which of several words is the last one, it is said of each
+ * version of this folder that was thrown away that it was. `inHand` is the name of
+ * what is made or told of just now.
  */
-export async function whose(verdicts: readonly Verdict[], here: Here): Promise<readonly Verdict[]> {
+export async function whose(
+  verdicts: readonly Verdict[],
+  here: Here,
+  inHand?: string,
+): Promise<readonly Verdict[]> {
   const mark = await here.mark()
   const isMarked = ({ folder }: Verdict): boolean => folder !== undefined && folder === mark
-  // Where all of it is of this folder, nothing in that is read.
+  // Where all of it is of this folder, nothing in that is read for this.
   const asked = verdicts.filter((its) => !isMarked(its))
   const made = asked.length > 0 ? await here.made() : []
   const byName = new Map((made ?? []).map((its) => [its.name, its]))
@@ -154,7 +195,18 @@ export async function whose(verdicts: readonly Verdict[], here: Here): Promise<r
     const isOfHere = isFound(its) || found.has(whichOf(its) ?? '') || isGone(its, kind)
     return isOfHere ? { kind } : { kind, elsewhere: folderOf(its) ?? '' }
   }
-  return verdicts.map((its) => ({ ...its, on: onWhat(its) }))
+  const all = verdicts.map((its) => ({ ...its, on: onWhat(its) }))
+  const those = new Set(outOfTurn(all, inHand))
+  if (those.size === 0) return all
+  const isThere = await areHere(
+    [...those].map(({ work, digest }) => ({ of: work, digest })),
+    here,
+  )
+  return all.map((its) =>
+    those.has(its) && !isThere(its.work, its)
+      ? { ...its, on: { ...its.on, isThrownAway: true as const } }
+      : its,
+  )
 }
 
 /** Whether a version is in this folder. With its name alone it is asked whether anything has that here. */

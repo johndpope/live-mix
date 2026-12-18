@@ -465,7 +465,7 @@ describe('the last line of a report', () => {
     expect((await lines()).at(-1)).toContain(' Ask the person to listen before you change more.')
   })
 
-  it('goes by what they said last of something, whichever version that is of', async () => {
+  it('goes by what they said of the version that was made last, whichever they spoke of last', async () => {
     const { made, told, host } = talk()
     const its = report(HARBOUR.title, { remarks: [NARROW] })
     const [one, two, last] = [
@@ -482,7 +482,9 @@ describe('the last line of a report', () => {
     await told({ of: two.name, wrong: ['narrow'] })
     expect(await fine()).toBeUndefined()
     await told({ of: one.name, fine: ['narrow'] })
-    expect(await fine()).toBe(one.name)
+    expect(await fine()).toBeUndefined()
+    await told({ of: two.name, fine: ['narrow'] })
+    expect(await fine()).toBe(two.name)
   })
 
   it('is of no other piece that has its title, such as one that was made in another folder', async () => {
@@ -1019,7 +1021,7 @@ describe('what they liked, as {} tells it', () => {
     const liked = likedIn(await told({}))
     // The lessons they left are told before this, and take the room first: what
     // they still call wrong is what the next piece is held to.
-    expect([liked.length, liked.at(-1)]).toEqual([2, '- and 23 more'])
+    expect([liked.length, liked.at(-1)]).toEqual([3, '- and 22 more'])
     // Of their words each has a line's worth, up to the end of a word.
     expect(liked[0]).toBe(
       '- a-piece-with-quite-a-long-name-12@1: "32 and then it goes on for a while and then it goes on for a while and..."',
@@ -1258,6 +1260,23 @@ describe('the answer to what they said', () => {
       '- what no report looks at: one_speaker and material',
       'A change that answers what is wrong goes to rehearse_game_audio: {"from": "quay@1", "change": {…}}',
     ])
+  })
+
+  it('says of a later sound or rehearsal that was fine that no next one is held to it', async () => {
+    for (const [kind, more] of [
+      ['sound', {}],
+      ['rehearsal', { game: GAME }],
+    ] as const) {
+      const { made, told } = talk()
+      const its: Report = report('Quay', { piece: undefined, ...more })
+      for (let n = 0; n < 2; n += 1) await made('Quay', its, { kind })
+      await told({ of: 'quay@2', fine: ['narrow'] })
+      nextDay()
+      // Whoever makes one of these from an older one is told nothing of what they said.
+      expect(await told({ of: 'quay@1', wrong: ['narrow'] })).toContain(
+        'They called narrow fine in quay@2, which was made later. So the next version is not held to it.',
+      )
+    }
   })
 
   it('takes a word for the code of a game where it is said of a rehearsal, and of nothing else', async () => {

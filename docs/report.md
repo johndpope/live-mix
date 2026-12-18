@@ -361,14 +361,22 @@ about. A code in `fine` is a no to all that the report said under it then: of ev
 part, in every section and in every band. In another section the same thing is asked
 about once there is nothing else left to ask.
 
-It is asked about again where they heard it after all, where it had only come near to
-being a problem and is one by now, where a wrong note is another one, where a band
-stands out that the report did not name then, and where it is over 3 dB further off by
-now than it was then. A silence that lasts twice as long is that, and so is a section
-that is played twice as often. The 3 dB are a choice that nothing was measured for. A
-report has no figure for how far off `low_thirds`, `muddy_pedal`, `one_bar`, `all_play`,
-`one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`, `clean` and
-`sudden_end` are, so a no to one of these holds however much of it there is by now.
+Of several words on one place the one on this very version counts, or else the one on
+the version that was made last. Of two on one version it is the later one. So a yes to
+an old reel of the first brings no question back on a second in which they called it
+fine. A no to one place, one part, one section or one variation of a sound counts there
+also where they had called all of it wrong before. A yes to one place of a reel and a no
+to another are two answers, and neither takes the other back.
+
+It is asked about again where the word that counts is that they heard it after all,
+where it had only come near to being a problem and is one by now, where a wrong note is
+another one, where a band stands out that the report did not name then, and where it is
+over 3 dB further off by now than it was then. A silence that lasts twice as long is
+that, and so is a section that is played twice as often. The 3 dB are a choice that
+nothing was measured for. A report has no figure for how far off `low_thirds`,
+`muddy_pedal`, `one_bar`, `all_play`, `one_loudness`, `struck_at_once`, `one_touch`,
+`no_figure`, `bare`, `dry`, `clean` and `sudden_end` are, so a no to one of these holds
+however much of it there is by now.
 
 The versions of a piece are those with its title, so for a no "Etude 1" and "Etude 2" are
 two pieces. What they called wrong and what they liked goes along such numbers all the
@@ -1200,10 +1208,13 @@ the verse and not in the chorus: both are kept, and the report was right, since 
 place is enough. If it spoke of the chorus alone, it missed the verse.
 
 A sound can have several variations, and its report is on the first, with what
-is wrong with the others. What is said of `footstep@1-3` is held against a report
-on the third, which is measured for that, and leaves what was said of the
-second. The answers to a reel that was cut from the third are on the third in the
-same way, and so are the words that come with them.
+is wrong with the others. What is said of `footstep@1-3` is held against a
+report on the third, which is measured for that, and leaves what was said of the
+second. `fine` on the third leaves what was said of all of them as well. The
+answer says that this still stands, and that `footstep@1` in `of` takes it off
+them all, for as long as that is there. The answers to a reel that was cut from
+the third are on the third in the same way, and so are the words that come with
+them.
 
 What a report says of the balance is said of bands, and an entry can name one:
 `lopsided: too much bass`. Where the report tells of other bands it did not say
@@ -1235,9 +1246,18 @@ first brings back nothing that they called fine in the second. The answer says s
 the name of the later one, so that whoever means the piece as a whole can send it of
 that. It does not where the same message speaks of that later one too, or of one made
 after it, since that tells them apart. Whoever makes the next version is told what
-stands, and with it in which older one they called it fine. Where one number was given
-twice, because the first was thrown away, the names do not tell which was made later.
-Then the word that was said later counts.
+stands, and with it in which older one they called it fine.
+
+What is made `from` an older version begins with all that this one has. So whoever makes
+that is told what they called wrong in it and in those before it, also where they called
+it fine in a later one, whose name stands beside it: `in tide@2 they called it fine`.
+What they liked in the older one is to be kept there, whatever they said of a later one.
+
+A number does not always tell which of two was made later. A version that is thrown away
+gives up its number, and the next one gets it. What is there by now was made after that
+one where it has the same number or a higher one, and of a lower one nobody knows. Nor
+does anybody of two numbers in a title, since "Etude 1" can be made again once "Etude 4"
+is there. Then the word that was said later counts.
 
 ### Which one it is of
 

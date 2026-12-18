@@ -84,7 +84,7 @@ export async function saidOfVersions(
   const found = await works.open(name).catch(() => undefined)
   // Of what cannot be opened nobody knows the kind, and it is taken for what they spoke of.
   const kind = found && 'work' in found ? found.work.kind : undefined
-  return (await whose(own, hereIn(works))).filter(
+  return (await whose(own, hereIn(works), name)).filter(
     (its) => !isElsewhere(its) && [undefined, spokenOf(its).kind].includes(kind),
   )
 }
