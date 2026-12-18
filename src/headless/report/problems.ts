@@ -224,8 +224,8 @@ function heardAgain(
     isHeard(roundedOr(loudnessOf(rows.power.map((power) => power * gainOf(db) ** 2))), whole)
   const [own, ofGroup] = [part.level, group?.level ?? 0].map((level) => Math.max(0, -level))
   const turnedDown = Math.max(own, ofGroup)
-  const byMix = takenByMix(heard, rows)
-  if (byMix > Math.max(turnedDown, taken) && isBackWith(byMix)) {
+  const { byMix, without } = takenByMix(heard, rows)
+  if (byMix > Math.max(turnedDown, taken) && without <= NOT_HEARD) {
     return {
       try: mixStilled(heard.document, bars),
       how: 'Or let the mix go down less where it plays',
@@ -244,16 +244,23 @@ function heardAgain(
 
 /**
  * How much what moves the mix takes from a part, beside what it takes from the
- * whole, in dB. One that plays only where all of it is down lies far under that.
+ * whole, and how far under the whole the part is without that, in dB. One that
+ * plays only where all of it is down lies far under it.
  */
-function takenByMix({ measures }: HeardPiece, { power, mixAt }: PartRows): number {
-  const under = (mix: PartRows['mixAt']): number => {
-    const [whole, own] = [measures.power, power].map((all) =>
-      loudnessOf(Float64Array.from(all, (each, row) => each / mix(row) ** 2)),
-    )
-    return Math.min(MEASURED_UNDER, whole - own)
+function takenByMix(
+  { measures }: HeardPiece,
+  { power, mixAt }: PartRows,
+): { byMix: number; without: number } {
+  const under = (ofWhole: PartRows['mixAt'], ofPart: PartRows['mixAt']): number => {
+    const loud = (all: ArrayLike<number>, mix: PartRows['mixAt']): number =>
+      loudnessOf(Float64Array.from(all, (each, row) => each / mix(row) ** 2))
+    return Math.min(MEASURED_UNDER, loud(measures.power, ofWhole) - loud(power, ofPart))
   }
-  return under(() => 1) - under(mixAt)
+  // The mix can step anywhere in a tenth of a second, and what is loud on one side of that is all that counts there.
+  const most = (row: number): number => Math.max(mixAt(row - 1), mixAt(row), mixAt(row + 1))
+  const without = under(most, mixAt)
+  const still = (): number => 1
+  return { byMix: under(still, still) - without, without }
 }
 
 /** The change after which the mix does not move any more in these bars. */

@@ -1,7 +1,8 @@
 // A piece made into sound. Its parts are rendered side by side, each of their
 // stretches once, and heard as they are made. From that follows how loud each
-// of them is. Then each is tried in the spaces it is sent to, and each group
-// in its effects, they are mixed, and the whole is finished.
+// of them is. Then each is tried in the spaces it is sent to, each group in its
+// effects, and what the effects over the whole give back. They are mixed, and
+// the whole is finished.
 
 import { inline, type JobRun, type Workers } from '../jobs'
 import { finish, type Finished } from './finish'
@@ -13,6 +14,7 @@ import { groupTrials, type Made, madeInto, mixOf, setInMix, type SoundingPart } 
 import { type PreparedPiece } from './prepare'
 import { TRIAL_SEC } from './spaces'
 import { type RenderedStretch } from './stretch-job'
+import { ringsOf, type Rings, type WholeTrial, wholeTrialOf } from './whole'
 import { type Asked } from './work'
 
 const USUAL_RATE = 48_000
@@ -40,6 +42,8 @@ export interface RenderedPiece extends Finished {
   readonly parts: readonly SoundingPart[]
   /** What all of it was turned up by on its way to the effects of the mix. */
   readonly up: number
+  /** What the effects over the whole give back of a sound, from each moment on. Absent where there are none. */
+  readonly rings?: readonly Rings[]
 }
 
 /** Renders a piece. The same one gives the same samples every time. */
@@ -57,15 +61,20 @@ export async function renderPiece(
   const made = (one: Asked): RenderedStretch => madeOf(one, open)
   try {
     const prepared = await prepareToPlay(piece, sampleRate, { open, workers, run })
-    const told = progressOf(prepared, workers.width, onProgress)
+    const whole = wholeTrialOf(prepared)
+    const told = progressOf(prepared, whole, workers.width, onProgress)
     const make = async (asked: readonly Asked[]): Promise<void> => {
       const missing = missingOf(asked, open)
       told.missing(missing)
       await makeAll(missing, open, workers, run, told.made)
     }
-    const parts = await soundingParts(prepared, { make, made }, run)
+    const parts = await soundingParts(prepared, { make, made }, run, whole?.ways)
     const { up, ...mix } = await mixOf(prepared, parts, { ...run, onProgress: told.mixed })
-    return { ...(await finish(mix, piece.mix, piece.loop, run)), prepared, parts, up }
+    return {
+      ...(await finish(mix, piece.mix, piece.loop, run)),
+      ...{ prepared, parts, up },
+      ...(whole && { rings: ringsOf(whole, made, sampleRate) }),
+    }
   } finally {
     open.close()
   }
@@ -77,11 +86,12 @@ export interface Maker {
   readonly made: Made
 }
 
-/** The parts of a piece made into sound, heard, and set in its mix. */
+/** The parts of a piece made into sound, heard, and set in its mix. What is `beside` them is made while they are tried. */
 export async function soundingParts(
   prepared: PreparedPiece,
   { make, made }: Maker,
   run: JobRun,
+  beside: readonly Asked[] = [],
 ): Promise<SoundingPart[]> {
   await make(prepared.parts.flatMap(({ work }) => work))
   const sounding = madeInto(prepared, made)
@@ -89,6 +99,7 @@ export async function soundingParts(
   await make([
     ...sounding.flatMap(({ trials }) => [...trials.values()]),
     ...groups.flatMap(({ ways }) => ways),
+    ...beside,
   ])
   return setInMix(prepared, sounding, groups, made)
 }
@@ -96,6 +107,7 @@ export async function soundingParts(
 /** Tells how far a render is, by the frames that are made of those it needs: the parts, then their trials, then the mix. */
 function progressOf(
   { parts, groups, courses, timeline, sampleRate }: PreparedPiece,
+  whole: WholeTrial | undefined,
   width: number,
   onProgress: RenderPieceOptions['onProgress'],
 ): {
@@ -111,7 +123,8 @@ function progressOf(
   const ways = groups
     .filter(({ effects }) => effects.length > 0)
     .reduce((sum, group) => sum + waysOf(group, courses).ways.length, 0)
-  let trials = (sends * TRIAL_SEC + ways * GROUP_TRIAL_SEC) * sampleRate
+  const beside = whole?.ways.reduce((sum, { frames }) => sum + frames, 0) ?? 0
+  let trials = (sends * TRIAL_SEC + ways * GROUP_TRIAL_SEC) * sampleRate + beside
   let all: number | undefined
   const toGo = (mixed: number): number =>
     ([...left.values()].reduce((sum, frames) => sum + frames, 0) + trials) / width +

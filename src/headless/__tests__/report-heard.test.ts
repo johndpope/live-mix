@@ -115,7 +115,8 @@ describe('how well a part is heard', () => {
     ['turns all of it up', [{ device: 'utility', params: { gainDb: 9 } }]],
     ['holds it together', [{ device: 'compressor' }, { device: 'tape' }]],
   ])('is what it was where an effect over the whole %s', async (_, effects) => {
-    const as = await reporter.of(CLEAN_PIECES.waltz)
+    // So soft that its limiter has nothing to hold back.
+    const as = await reporter.of({ ...CLEAN_PIECES.waltz, mix: { loudness: -18 } })
     const behind = await reporter.changed(as.document, { mix: { effects } })
     expect(problemsIn(behind.report)).toEqual([])
     for (const { name, heard, loudness } of as.report.piece?.parts ?? []) {
@@ -124,6 +125,23 @@ describe('how well a part is heard', () => {
       expect(Math.abs((part.loudness ?? 0) - (loudness ?? 0)), name).toBeLessThan(1.5)
     }
   })
+
+  it.each<[string, string | JsonObject]>([
+    ['a reverb', 'plate-reverb'],
+    ['an echo', ECHO],
+  ])(
+    'is told of as not heard where all there is in its place is what %s over the whole gives back of others',
+    async (_, effect) => {
+      const { parts, ...bedroom } = CLEAN_PIECES.bedroom
+      const { report } = await reporter.of({
+        ...bedroom,
+        parts: { ...(parts as JsonObject), dust: { sound: 'shortwave', level: -36 } },
+        mix: { effects: [effect] },
+      })
+      expect(problemsIn(report)).toEqual(['silent_part dust'])
+      expect(partOf(report, 'dust').heard).toBeLessThan(1)
+    },
+  )
 
   it.each<[string, string, string[], JsonObject]>([
     [

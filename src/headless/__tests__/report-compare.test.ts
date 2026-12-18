@@ -64,6 +64,15 @@ describe('two versions of a piece', () => {
     expect(await since({ title: 'Another name' })).toEqual([])
   })
 
+  it('are the same where one has an effect over the whole more that changes nothing', async () => {
+    // Two parts that meet in step come to more in the file than each of them by itself.
+    const twins = { ...THREE, parts: { low: 'low', high: 'high', wind: 'low' } }
+    const { document, report } = await reporter.of(twins)
+    const still = { device: 'utility', params: { gainDb: 0 } }
+    const after = await reporter.changed(document, { mix: { effects: [still] } })
+    expect(compareReports(report, after.report)).toEqual([])
+  })
+
   it('differ in the one part that moved, and how far the rest came up for it', async () => {
     const [part, rest] = await since({ parts: { wind: { level: -6 } } })
     expect(part).toMatch(/^"wind" -6\.0 dB against the rest$/)
