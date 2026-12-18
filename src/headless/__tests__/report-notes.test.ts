@@ -329,8 +329,13 @@ describe('notes outside the chord and the key', () => {
   describe('that rub', () => {
     /** A line over four chords, whose Fs rub against the C, as it is told where nobody performs it, where a hand does, and with a foot under that. */
     const told = async (line: JsonValue, sound: string, ...sounds: readonly PartSound[]) => {
+      const ways: readonly JsonObject[] = [
+        {},
+        { performing: true },
+        { performing: true, pedal: 'chords' },
+      ]
       const [nobody, hand, foot] = await Promise.all(
-        [{}, { performing: true }, { performing: true, pedal: 'chords' }].map(async (more) => {
+        ways.map(async (more) => {
           const { parts, timeline } = await performed(
             {
               ...{ key: 'C major', parts: { it: { sound, role: 'lead', ...more } } },

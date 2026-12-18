@@ -1803,7 +1803,8 @@ describe('a low end that two parts are in', () => {
   }
 
   it('names the sections in which both are heard down there, and none in which the one is turned down out of hearing', async () => {
-    const [{ sections, measured }] = await saidOf(later({ 'one.level': -60 }))
+    const { report } = await reporter.of(later({ 'one.level': -60 }))
+    const { sections, measured } = only(report, 'crowded_low_end')
     expect(measured).toBeGreaterThan(-3)
     expect(sections).toEqual(['A'])
   })
