@@ -338,7 +338,16 @@ describe('what a verdict is on', () => {
 
 const DULL = 'it is dull'
 const DROPS = 'the drops'
+const OWN = 'What they called wrong in this piece before:'
 const ELSEWHERE = 'What they called wrong in a piece of this title that was made in another folder:'
+const LIKED = 'What they liked in this piece, to be kept:'
+
+/** What is told under a head, line by line. */
+const under = (text: string, head: string): string[] => {
+  const [, its = ''] = text.split(`${head}\n`)
+  const told = /^(?:- .*\n?)*/.exec(its)?.[0] ?? ''
+  return told.split('\n').flatMap((line) => (line === '' ? [] : [line.slice(2)]))
+}
 
 describe('pieces of one title in several folders', () => {
   beforeEach(() => {
@@ -361,12 +370,6 @@ describe('pieces of one title in several folders', () => {
       await made('Rain', report('Rain', { remarks: [NARROW] }), { document })
     }
     return all
-  }
-  /** What is told under a head, line by line. */
-  const under = (text: string, head: string): string[] => {
-    const [, its = ''] = text.split(`${head}\n`)
-    const told = /^(?:- .*\n?)*/.exec(its)?.[0] ?? ''
-    return told.split('\n').flatMap((line) => (line === '' ? [] : [line.slice(2)]))
   }
   const said = (words: string): string =>
     `"${words}" of rain, last said of rain@1 in another folder`
@@ -610,6 +613,35 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     await made('Rain', report('Rain'), { kind: 'rehearsal' })
     expect(await turnedDown({ of: 'Rain', ...said })).toEqual([
       '"Rain" can be a piece, rain-2@1, or a rehearsal, rain-3@1. Say which one they heard.',
+    ])
+  })
+
+  it('leave the piece one with those before it in its title, also where a sound has the next number of that', async () => {
+    const { made, hears, before } = studio()
+    await made('Slow tide')
+    await hears({ of: 'slow-tide@1', wrong: ['the end is odd'], liked: ['the melody'] })
+    await made('Slow tide 2')
+    await hears({ of: 'slow-tide-2@1', wrong: ['it drags'], liked: ['the groove'] })
+    await made('Slow tide 3', report('Slow tide 3'), { kind: 'sound' })
+    const told = async (): Promise<readonly string[][]> => {
+      const text = await before('Slow tide 3')
+      expect(text).not.toContain(' in others')
+      return [under(text, OWN), under(text, LIKED)]
+    }
+    const drags = '"it drags" of slow-tide, last said of slow-tide-2@1'
+    const odd =
+      '"the end is odd" of slow-tide, last said of slow-tide@1, not said again of slow-tide-2@1, 1 render since'
+    const liked = ['slow-tide-2@1: "the groove"', 'slow-tide@1: "the melody"']
+    expect(await told()).toEqual([[drags, odd], liked])
+    // It has another name than its title gives it, and is none of the others for that.
+    expect((await made('Slow tide 3')).name).toBe('slow-tide-3-2@1')
+    expect(await told()).toEqual([[drags, odd], liked])
+    // What they take back on it is off, as on any later version.
+    const said = { wrong: ['too bright'], fine: ['it drags'], liked: ['the start'] }
+    await hears({ of: 'slow-tide-3-2@1', ...said })
+    expect(await told()).toEqual([
+      ['"too bright" of slow-tide-3, last said of slow-tide-3-2@1', odd],
+      ['slow-tide-3-2@1: "the start"', ...liked],
     ])
   })
 

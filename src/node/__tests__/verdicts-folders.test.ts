@@ -193,10 +193,15 @@ describe('two pieces of one title, in two folders', () => {
   it('are held to what both of them can be measured by', async () => {
     const [a, b] = [at('a'), at('b')]
     /** They say it of a new version, as it is kept where that has a part by this name. */
-    const isShort = async ({ host, make }: typeof a, about: string, day: number): Promise<void> => {
-      const work = await make(day)
+    const isShort = async (
+      { host, make }: typeof a,
+      about: string,
+      day: number,
+      title = TITLE,
+    ): Promise<void> => {
+      const work = await make(day, title)
       await writeVerdict(diskRecords(home), work, {
-        ...{ of: work.name, kind: 'piece', title: TITLE, work: work.name, digest: digestIn(work) },
+        ...{ of: work.name, kind: 'piece', title, work: work.name, digest: digestIn(work) },
         ...{ folder: await host.works.mark?.(), when: `2026-12-1${day}T18:00:00.000Z`, turn: day },
         labels: [{ words: SHORT, about, heard: true, told: false }],
       })
@@ -216,6 +221,10 @@ describe('two pieces of one title, in two folders', () => {
     await isShort(b, 'keys', 3)
     const { [AGAIN]: both = [] } = await b.before(TITLE, cut)
     expect(both.map((line) => line.includes(' in another folder, and'))).toEqual([false, true])
+    // Said of a piece of another title as well, it is no lesson of this title alone.
+    await isShort(a, 'keys', 4, 'Night ferry')
+    const { [AGAIN]: more = [] } = await b.before(TITLE, cut)
+    expect(more).toEqual([...both, expect.stringContaining('last said of night-ferry@1') as string])
   })
 
   it('are two works where all that was said is counted, and each is named with where it is', async () => {

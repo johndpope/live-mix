@@ -77,12 +77,12 @@ export async function saidBefore(
   const kept = await host.works.newest({ kind: 'piece', title }).catch(() => undefined)
   const name = kept?.name ?? nameOfTitle(title, 'piece')
   const { series } = inSeries(name)
-  const titles = [series, inSeries(nameOfTitle(title, 'piece')).series]
+  const titles = new Set([series, inSeries(nameOfTitle(title, 'piece')).series])
   const ofTitle = verdicts.filter(
-    (each) => spokenOf(each).kind === 'piece' && titles.includes(inSeries(each.work).series),
+    (each) => spokenOf(each).kind === 'piece' && titles.has(inSeries(each.work).series),
   )
   const inHand: InHand = {
-    name,
+    own: titles,
     elsewhere: new Set(ofTitle.filter(isElsewhere).map(knownBy)),
     roles: piece.parts.map(({ role }) => role),
     // A folder that cannot be read says so where something is kept in it.
@@ -90,15 +90,24 @@ export async function saidBefore(
   }
   // What was said of a sound or of a rehearsal is of those alone.
   const lessons = lessonsOf(verdicts).filter(({ kind = 'piece' }) => kind === 'piece')
-  const own = wrongIn(series, verdicts)
+  const own = wrongIn(titles, verdicts)
   const elsewhere = wrongElsewhere(inHand.elsewhere, verdicts)
-  // What they said of this very piece stands by itself, whatever they said of others since. A lesson
-  // that is of nothing else is that same one, and one of nothing but its title is told with those.
+  // What they said of this very piece stands by itself, whatever they said of others since, and so
+  // does what they said of each of its title elsewhere. A lesson of one of them alone is that same
+  // one. One of several is told with each, unless a part that is here is left out by that: they can
+  // have said the same words of another part since.
   const ofThese = [...own, ...elsewhere].filter(isHeld)
   const isOfTitle = (lesson: Lesson): boolean => {
     const works = knownIn(lesson)
-    const isThere = works.map((work) => inHand.elsewhere.has(work))
-    return isThere.includes(true) && works.every((work, n) => work === series || isThere[n])
+    const told = ofThese.filter(({ matter }) => matter === lesson.matter)
+    return (
+      works.length > 1 &&
+      works.every((work) => titles.has(work) || inHand.elsewhere.has(work)) &&
+      piece.parts.every(
+        ({ name: part }) =>
+          !lesson.parts.includes(part) || told.some(({ parts }) => parts.includes(part)),
+      )
+    )
   }
   const ofOthers = lessons
     .filter(isHeld)

@@ -12,6 +12,7 @@ import { memoryRecords, type Records } from '../tools/records'
 import { callTool } from '../tools/tool'
 import { readAssetsFromSource } from './support'
 import { hostOf as hostWith, markedWorks } from './tools-support'
+import { soundOf, workOf } from './works-cases'
 
 // A piece that is made is rendered from the sounds the package carries.
 beforeAll(readAssetsFromSource)
@@ -34,6 +35,12 @@ const CUT: JsonObject = {
 const WHOLE: JsonObject = {
   ...{ title: 'One bar', tempo: 240, parts: { keys: { sound: 'felt-piano' } } },
   sections: { A: { bars: 1, play: { keys: 'C4:4' } } },
+}
+
+/** Such a bar of two parts. */
+const TWO: JsonObject = {
+  ...{ ...CUT, parts: { keys: { sound: 'felt-piano' }, bass: { sound: 'string-bass' } } },
+  sections: { A: { bars: 1, play: { keys: 'C4:0.25 r:3.75', bass: 'C2:0.25 r:3.75' } } },
 }
 
 /** A verdict of a piece of their own, which says what they heard in it. */
@@ -78,16 +85,18 @@ const spoke = async (
     readonly message?: string
     /** What tells the piece from another one that has its name, where it is one that was made. */
     readonly digest?: string
+    /** The mark of the folder that it is in, where that is another one. */
+    readonly folder?: string
   },
 ): Promise<void> => {
-  const { wrong = [], liked, reel, message, digest = `digest-${work}` } = its
+  const { wrong = [], liked, reel, message, digest = `digest-${work}`, folder = FOLDER } = its
   await writeVerdict(
     records,
     { name: work, document: { title: work } },
     {
       ...{ of: reel ?? work, kind: reel === undefined ? 'piece' : 'reel' },
       ...{ title: work, work, digest },
-      ...{ folder: FOLDER, when: `2026-12-16T1${turn}:00:00.000Z`, turn, ...(liked && { liked }) },
+      ...{ folder, when: `2026-12-16T1${turn}:00:00.000Z`, turn, ...(liked && { liked }) },
       ...(message !== undefined && { said: message }),
       labels: wrong.map((label) => ({ words: '', heard: true, told: false, ...label })),
     },
@@ -296,19 +305,81 @@ describe('a piece read against what a person said before', () => {
   it('is held to what they said of this very piece and to what they said of others, each by itself', async () => {
     const records = memoryRecords()
     const host = hostOf({ records })
-    const bass = { sound: 'string-bass' }
-    const both: JsonObject = {
-      ...{ ...CUT, parts: { keys: { sound: 'felt-piano' }, bass } },
-      sections: { A: { bars: 1, play: { keys: 'C4:0.25 r:3.75', bass: 'C2:0.25 r:3.75' } } },
-    }
     await spoke(records, 'one-bar@1', 1, { wrong: [{ words: SHORT, about: 'keys' }] })
-    const [own] = under(await told(host, both), AGAIN)
+    const [own] = under(await told(host, TWO), AGAIN)
     expect(own).toContain(`they said "${SHORT}" of keys, last said of one-bar@1, and the longest`)
     await spoke(records, 'low-tide@1', 2, { wrong: [{ words: SHORT, about: 'bass' }] })
-    const [first, second, ...rest] = under(await told(host, both), AGAIN)
+    const [first, second, ...rest] = under(await told(host, TWO), AGAIN)
     expect(rest).toEqual([])
     expect(first).toBe(own)
     expect(second).toContain(`they said "${SHORT}" of keys and bass, last said of low-tide@1, and`)
+  })
+
+  /** A folder in which a sound has the title of the piece, which has another name than that by now. */
+  const withTwoNames = async (records: Records): Promise<ToolHost> => {
+    const host = hostOf({ records })
+    await host.works.keep(workOf('One bar 2', 1, 'sound'), [soundOf(1)])
+    expect((await host.works.keep(workOf('One bar 2', 2), [soundOf(2)])).name).toBe('one-bar-2-2@1')
+    return host
+  }
+  /** Of which parts it is told that they called them short, and of what they said that last. */
+  const calledShort = async (host: ToolHost, title = 'One bar'): Promise<string[]> =>
+    under(await told(host, { ...TWO, title }), AGAIN).map(
+      (line) => /they said ".*?" of (.*?), and the longest/.exec(line)?.[1] ?? line,
+    )
+
+  it.each([
+    ['is there', ['keys', 'bass']],
+    ['is gone', ['piano', 'keys']],
+  ] as const)(
+    'is held to what they said of two parts one after the other, wherever it is: the first one %s',
+    async (_, parts) => {
+      const spokeOf = async (folder?: string): Promise<Records> => {
+        const records = memoryRecords()
+        for (const [n, about] of parts.entries()) {
+          const wrong = [{ words: SHORT, about }]
+          await spoke(records, `one-bar@${n + 1}`, n + 1, { wrong, folder })
+        }
+        return records
+      }
+      const lines = (where = ''): string[] =>
+        [parts[1], parts.join(' and ')].map((of) => `${of}, last said of one-bar@2${where}`)
+      expect(await calledShort(hostOf({ records: await spokeOf() }))).toEqual(lines())
+      const named = await withTwoNames(await spokeOf())
+      expect(await calledShort(named, 'One bar 2')).toEqual(lines())
+      const elsewhere = hostOf({ records: await spokeOf('another-one') })
+      expect(await calledShort(elsewhere)).toEqual(lines(' in another folder'))
+    },
+  )
+
+  it('is told of each piece that has its title by itself, and of no part less for that', async () => {
+    const records = memoryRecords()
+    const short = (about: string, words = SHORT): Partial<Label> => ({ words, about })
+    const folder = 'another-one'
+    await spoke(records, 'one-bar@1', 1, { wrong: [short('keys')], folder })
+    await spoke(records, 'one-bar@2', 2, { wrong: [short('bass')], folder })
+    // The same of one part in other words is another complaint.
+    const wrong = [short('bass'), short('keys', 'chopped up')]
+    await spoke(records, 'one-bar@1', 3, { wrong, digest: 'digest-of-this' })
+    expect(await calledShort(hostOf({ records }))).toEqual([
+      ...['bass, last said of one-bar@1', 'keys, last said of one-bar@1'],
+      ...[
+        'bass, last said of one-bar@2 in another folder',
+        'keys and bass, last said of one-bar@1',
+      ],
+    ])
+  })
+
+  it('is told once for each name that it had what they said of it under both', async () => {
+    const records = memoryRecords()
+    const host = await withTwoNames(records)
+    for (const [n, work] of ['one-bar@1', 'one-bar-2-2@1'].entries()) {
+      await spoke(records, work, n + 1, { wrong: [{ words: SHORT, about: 'keys' }] })
+    }
+    // It is one piece, so nothing more is told of two.
+    expect(await calledShort(host, 'One bar 2')).toEqual([
+      ...['keys, last said of one-bar-2-2@1', 'keys, last said of one-bar@1'],
+    ])
   })
 
   it('is told in their words what they said of the rooms, though phrases are measured by the same ones', async () => {

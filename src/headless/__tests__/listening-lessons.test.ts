@@ -642,7 +642,7 @@ describe('a later word that something is fine', () => {
 })
 
 describe('what they called wrong in one piece', () => {
-  const its = (...all: readonly Said[]) => wrongIn('harbour', history(...all))
+  const its = (...all: readonly Said[]) => wrongIn(new Set(['harbour']), history(...all))
   const lines = (...all: readonly Said[]) =>
     its(...all).map(({ words, code, parts, versions }) =>
       [words ?? code, ...parts, ...versions].join(' | '),
@@ -890,7 +890,7 @@ it('reads a thousand verdicts in a moment, on as many pieces or on one', () => {
     const began = process.cpuUsage()
     lessonsOf(verdicts)
     lessonCounts(verdicts)
-    wrongIn('harbour', verdicts)
+    wrongIn(new Set(['harbour']), verdicts)
     const { user, system } = process.cpuUsage(began)
     return (user + system) / 1000
   }
