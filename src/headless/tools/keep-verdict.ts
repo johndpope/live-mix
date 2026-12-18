@@ -15,7 +15,6 @@ import {
   unseenFine,
 } from '../listening/lessons'
 import { unheldIn } from '../listening/reel-answers'
-import { isLeftToAsk } from '../listening/said-no'
 import { type HowOff, lessonStanding, MOST_SAID } from '../listening/say-lesson'
 import {
   digestIn,
@@ -41,6 +40,7 @@ import {
   toSendAgain,
 } from './heard'
 import { type ToolHost } from './host'
+import { leftToAsk } from './left-to-ask'
 import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { isNumber } from './named-units'
@@ -489,11 +489,13 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   )
   const waiting = tally.waiting.filter((_, n) => isThere[n])
   // Nor can what a report said of a version that is not here, and nothing is taken back of one.
-  // What they answered in another version is asked by no reel, so nobody is sent to one for it.
   const lessons = [...lessonsOf(all), ...(await ofOneHere(all, here))]
-  const asked = tally.open.map((each) => ({ ...each, of: each.work }))
-  const isHere = await areHere([...asked, ...lessons.flatMap(heardIn)], here)
-  const open = asked.filter((each) => isHere(each.of, each) && isLeftToAsk(each, all))
+  const isHere = await areHere([...tally.open, ...lessons.flatMap(heardIn)], here)
+  const left = await leftToAsk(
+    tally.open.filter((each) => isHere(each.of, each)),
+    all,
+    host,
+  )
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
@@ -516,7 +518,7 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   const [liked, disliked] = await stillOffered([tally.liked, tally.disliked], rejected, host)
   return {
     text: scoreText(
-      { ...tally, waiting, open, liked, disliked, complaints, fineSince: fine.matters },
+      { ...tally, waiting, left, liked, disliked, complaints, fineSince: fine.matters },
       never,
       standing,
       lost,

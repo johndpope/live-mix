@@ -1860,9 +1860,18 @@ What nothing looks for, in their words, the newest first:
 - harbour-at-six@1: "timing: late claps"
 One is taken off by its very words in "fine", with the newest version of that title in "of". The name in front of it in "of" alone tells them whole. One with no version here stays.
 Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.
+10 lessons from what they said and stand by:
+"timing: late claps" of claps, said once. If they say it is fine now: keep_verdict {"of":"harbour-at-six@1","fine":["timing: late claps"]}.
+"hidden_part: bass" of bass, said once. If they say it is fine now: keep_verdict {"of":"harbour-at-six@1","fine":["hidden_part: bass"]}.
+"timing: the clap drags" of station, said once. If they say it is fine now: keep_verdict {"of":"station@1","fine":["timing: the clap drags"]}.
+"dark" of station, said once. If they say it is fine now: keep_verdict {"of":"station@1","fine":["dark"]}.
+"it goes nowhere for a minute" of waltz, said once. If they say it is fine now: keep_verdict {"of":"waltz@1","fine":["it goes nowhere for a minute"]}.
+"narrow" of waltz, said once. If they say it is fine now: keep_verdict {"of":"waltz@1","fine":["narrow"]}.
+and 4 more
+10 lessons with no later word at all.
 What they liked, the newest first:
 - mill@1: "the wheel"
-No answer yet to one_bar in 1 version and all_play in 1, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".
+No answer yet to one_bar in arcade@1 and to all_play in mill@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".
 ```
 
 One version counts once for each code, however often they speak of it. Four versions of
@@ -1874,8 +1883,22 @@ name here. Nor is anything asked about what they answered in another version, fo
 long as [that answer holds](#the-seconds-in-doubt): it is counted as without an answer,
 and no reel would ask about it.
 
+What has no answer yet stands at the end, what is in the most versions first. Each has
+the version to ask it of, the newest one they spoke of that has it: `low_thirds (5
+versions) and dry in rainy-window@8`. That goes by what the report says of that version
+now, beside the recordings it goes by, and so does a reel of it. So what is named there
+for `make_reel` has a place in that reel, or the answer names it among what there was no
+room for. As long as there is anything that they never said a word on, nothing else is
+named. There are eight at most, and fewer where the names are long, and the others are
+counted.
+
 What nothing looks for is listed as long as they stand by it. How much of that they
-called fine since, in whichever version, is told by its number alone. Of all that they
+called fine since, in whichever version, is told by its number alone.
+
+All that they called wrong and stand by is told as lessons, which the next piece is held
+to: where each holds, how often they said it, and how it is taken off once they say that
+it is fine. Six have a line, and the others are counted. How many of them nobody has
+spoken of since comes after that, and is no sign that they are mended. Of all that they
 spoke of again and no longer call wrong, the three that they had said last are named and
 the others counted. Each has the version it was said of behind it, which tells it whole.
 

@@ -3,6 +3,7 @@
 // are long.
 
 import { whereItIs } from '../listening/spoken-of'
+import { together } from '../listening/together'
 import { type Complaint, type Liked, type Tally } from '../listening/verdicts'
 import { listed } from '../names'
 import { type Answers, REMARKS } from '../report'
@@ -10,6 +11,7 @@ import { BESIDE } from '../report/profile'
 import { listedShort } from '../report/say'
 import { isSeldom } from '../report/score'
 import { counted, quoted, quotedUpTo } from '../say'
+import { type LeftToAsk } from './left-to-ask'
 
 /** How long all of it can be, in characters: about a page. What they liked has the room that the rest leaves of it. */
 const LONGEST = 4000
@@ -23,8 +25,9 @@ const MOST_LIKED = 12
 const LEAST_LIKED = 1
 const MOST_DISLIKED = 3
 const MOST_WAITING = 3
-/** How long what they liked can be there, in characters. */
+/** How long what they liked can be there, in characters, and what has no answer yet with the versions to ask it of. */
 const LONGEST_LIKED = 72
+const LONGEST_ASKED = 200
 
 /** What is said while there is nothing to count. */
 const NOTHING_YET =
@@ -46,6 +49,8 @@ const inVersions = (counts: ReadonlyMap<string, number>): string =>
 interface Score extends Tally {
   /** How many matters that nothing looks for they called fine since. The complaints have none of them. */
   readonly fineSince?: number
+  /** What the reports said that is left to ask. Of what was not looked for in this folder nothing is told. */
+  readonly left?: readonly LeftToAsk[]
 }
 
 /**
@@ -231,22 +236,44 @@ function waitingLine({ waiting }: Tally): string[] {
 }
 
 /** What the reports said and they never spoke of, or else what they spoke of in some versions alone, and how that gets an answer. */
-function openLines({ codes, open, timed }: Tally): string[] {
-  const count = (code: string): number => open.filter((each) => each.code === code).length
-  const all = [...codes].filter(([code]) => count(code) > 0)
-  const never = all.filter(([, { heard, not }]) => heard + not === 0)
-  const asked = (never.length > 0 ? never : all).map(([code]) => [code, count(code)] as const)
-  const [inPlaces, ofAll] = [true, false].map(
-    (is) => new Map(asked.filter(([code]) => timed.has(code) === is)),
+function openLines({ codes, left = [] }: Score): string[] {
+  const never = left.filter(({ code }) => {
+    const { heard = 0, not = 0 } = codes.get(code) ?? {}
+    return heard + not === 0
+  })
+  const asked = never.length > 0 ? never : left
+  const [inPlaces, ofAll] = [true, false].map((is) =>
+    asked.filter(({ isInPlace }) => isInPlace === is),
   )
   return [
-    ...(inPlaces.size > 0
-      ? [`No answer yet to ${inVersions(inPlaces)}: make_reel cuts out the seconds to ask about.`]
+    ...(inPlaces.length > 0
+      ? [`No answer yet to ${inNewest(inPlaces)}: make_reel cuts out the seconds to ask about.`]
       : []),
-    ...(ofAll.size > 0
+    ...(ofAll.length > 0
       ? [
-          `No answer yet to ${inVersions(ofAll)}, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".`,
+          `No answer yet to ${inNewest(ofAll)}, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".`,
         ]
       : []),
   ]
+}
+
+/**
+ * `low_thirds (5 versions) and dry in rain@8 and to narrow in snow@1`: each with
+ * the newest version to ask it of. What is in most of them comes first, and what
+ * there is no room for is counted.
+ */
+function inNewest(all: readonly LeftToAsk[]): string {
+  const each = most(all, ({ count }) => count).map(({ code, of, count }, n) => ({
+    of,
+    said: count > 1 ? `${code} (${n === 0 ? counted(count, 'version') : count})` : code,
+  }))
+  const first = (n: number): string => {
+    const named = together(each.slice(0, n), ({ of }) => [of])
+    const those = named.map((its) => `${listed(its.map(({ said }) => said))} in ${its[0].of}`)
+    const more = each.length > n ? [`${each.length - n} more`] : []
+    return listed([...those, ...more].map((its, n) => (n === 0 ? its : `to ${its}`)))
+  }
+  let n = Math.min(each.length, MOST_NAMED)
+  while (n > 1 && first(n).length > LONGEST_ASKED) n -= 1
+  return first(n)
 }

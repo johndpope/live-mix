@@ -257,7 +257,7 @@ describe('two pieces of one title, in two folders', () => {
 
 describe('what is asked of them, and how a word is taken back', () => {
   /** What there still is to be answered, and how what they said goes. */
-  const asked = 'No answer yet to narrow in 1 version'
+  const asked = 'No answer yet to narrow in main-theme@1'
   const off = `If they say it is fine now: keep_verdict {"of":"main-theme@1","fine":["${LONG}"]}`
   const thrownAway = 'the same words in "fine" of another piece take it off.'
 

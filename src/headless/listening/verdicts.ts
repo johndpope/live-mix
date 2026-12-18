@@ -384,10 +384,11 @@ export interface Liked {
   readonly choice?: Choice
 }
 
-/** Something that a report said of a version, and that nobody answered. */
-export interface OpenCode extends Omit<HeardVersion, 'of'> {
-  readonly work: string
-  readonly code: string
+/** A version of which a report said something that nobody answered there. */
+export interface OpenVersion extends HeardVersion {
+  readonly codes: readonly string[]
+  /** All that they said of it. */
+  readonly turns: readonly Turn[]
 }
 
 /** All that was said so far, counted. One version of a work counts once for each code. */
@@ -400,10 +401,8 @@ export interface Tally {
   readonly undecided: number
   /** For each code that a report said of them: how often they heard it, did not, and said nothing of it. */
   readonly codes: ReadonlyMap<string, Answers & { readonly open: number }>
-  /** What a report said and they said nothing of, once for each version, by the name of that. */
-  readonly open: readonly OpenCode[]
-  /** The codes that a report had a time for, which is what a reel can ask about. */
-  readonly timed: ReadonlySet<string>
+  /** What a report said and they said nothing of, by the version it said it of. */
+  readonly open: readonly OpenVersion[]
   /** In how many versions they heard something that a report has a code for and did not say. */
   readonly missed: ReadonlyMap<string, number>
   /** In how many they heard something that a report says it does not look at. */
@@ -484,7 +483,8 @@ export function wordsIn(turns: readonly Turn[]): Word[] {
 
 /** What one work comes to. */
 interface Counted {
-  /** The first verdict on it, which says what it is. */
+  /** All verdicts on it, and the first that counts, which says what it is. */
+  readonly turns: readonly Turn[]
   readonly verdict: Verdict
   /** Whether they heard each code that the report said. Undefined where they said nothing of it. */
   readonly told: ReadonlyMap<string, boolean | undefined>
@@ -517,7 +517,7 @@ function countedIn(all: readonly Turn[]): Counted | undefined {
   }
   const besides = left.filter(({ label }) => label.heard && !label.told)
   return {
-    ...{ verdict: turns[0].verdict, told },
+    ...{ turns: all, verdict: turns[0].verdict, told },
     missed: besides.filter(({ label }) => !isUnseen(label)),
     unseen: besides.filter(({ label }) => isUnseen(label)),
   }
@@ -659,11 +659,12 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
       works: new Set(versions.map(({ verdict }) => titleOn(verdict))).size,
     },
     ...{ trials: chosen.length, undecided: trials.length - chosen.length },
-    ...{ codes, timed: timedIn(verdicts) },
-    open: versions.flatMap(({ verdict, told }) => {
-      const { work, digest } = verdict
-      const its = { work, ...(digest !== undefined && { digest }), ...elsewhereIn(verdict) }
-      return [...told].flatMap(([code, heard]) => (heard === undefined ? [{ ...its, code }] : []))
+    codes,
+    open: versions.flatMap(({ verdict, turns, told }) => {
+      const { work: of, digest } = verdict
+      const left = [...told].flatMap(([code, heard]) => (heard === undefined ? [code] : []))
+      const its = { of, ...(digest !== undefined && { digest }), ...elsewhereIn(verdict) }
+      return left.length > 0 ? [{ ...its, codes: left, turns }] : []
     }),
     missed: versionsByCode(versions.map(({ missed }) => missed)),
     unseen: versionsByCode(versions.map(({ unseen }) => unseen)),
@@ -682,14 +683,6 @@ const titleOn = (verdict: Verdict): string => {
   const { work, digest = work } = verdict
   return isOnFile(verdict) ? digest : JSON.stringify([kind, elsewhere, readWorkName(work).name])
 }
-
-/** The codes that a report had a time for. */
-const timedIn = (verdicts: readonly Verdict[]): ReadonlySet<string> =>
-  new Set(
-    verdicts
-      .flatMap(({ report }) => [...(report?.problems ?? []), ...(report?.remarks ?? [])])
-      .flatMap(({ code, at = [] }) => (at.length > 0 ? [code] : [])),
-  )
 
 /** All verdicts that can be read, with the line on what cannot: a report is worth telling without it. */
 export const verdictsRead = ({

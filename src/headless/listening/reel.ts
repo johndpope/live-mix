@@ -99,6 +99,8 @@ interface Beginning {
   readonly isBar: boolean
 }
 
+/** A sound that is over by then is heard whole, and no reel is cut from it. */
+export const SHORT_SEC = 10
 /** How long a place lasts, in seconds. In less nobody knows what they heard, and in more not which of it is meant. */
 const SHORTEST = 3
 const LONGEST = 5

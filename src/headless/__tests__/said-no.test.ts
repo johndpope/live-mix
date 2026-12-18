@@ -10,14 +10,12 @@ import { BLIND_QUESTION, type Claim, questionOf } from '../listening/questions'
 import {
   deniedIn,
   fineBandsIn,
-  isLeftToAsk,
   noToIn,
   type Said,
   type SaidTo,
   saidToIn,
 } from '../listening/said-no'
-import { tallyOf, verdictsOrNone } from '../listening/verdicts'
-import { hereIn, whose } from '../listening/whose'
+import { verdictsOrNone } from '../listening/verdicts'
 import {
   type Close,
   type Moment,
@@ -196,7 +194,7 @@ function person(host: ToolHost = hostOf()) {
       )
       await tell({ of, ...answers })
     },
-    tell,
+    ...{ tell, rewritten },
     /** All that they said so far is as it was kept before it said which reel each answer is to. */
     keptWithoutReel: () => rewritten((record) => without(record, 'reel')),
     /** The same before a report that is kept said where each section begins, or something else. */
@@ -1978,16 +1976,15 @@ describe('several of them', () => {
 })
 
 describe('what a report said of a version and nobody answered there', () => {
-  /** A person, and what there is left to ask of all that: each code with the version it was said of. */
-  function asked() {
-    const their = person()
+  /** A person in a folder, and what {} says there is left to ask: each code with the newest version that it is left of, and with how many those are. */
+  function asked(folder?: ToolHost) {
+    const their = person(folder)
     const { host, hears, tell } = their
-    const left = async (): Promise<string[]> => {
-      const all = await whose(await verdictsOrNone(host), hereIn(host.works))
-      return tallyOf(all)
-        .open.filter((each) => isLeftToAsk(each, all))
-        .map(({ code, work }) => `${code} of ${work}`)
-    }
+    const { told } = talk(host)
+    const left = async (): Promise<string[]> =>
+      (await told({})).flatMap(
+        (line) => /^No answer yet to (.*?)(?:: make_reel|, which no place)/.exec(line)?.[1] ?? [],
+      )
     /** Makes the next version with this report, of which they say nothing but that they like it. */
     const likes = async (its: Report): Promise<void> => {
       await hears(its)
@@ -2002,9 +1999,9 @@ describe('what a report said of a version and nobody answered there', () => {
     const { hears, likes, left, tell } = asked()
     const its = said({ remarks: [thirds([inBar(3)]), DARK] })
     await likes(its)
-    expect(await left()).toEqual(['low_thirds of harbour-at-six@1', 'dark of harbour-at-six@1'])
+    expect(await left()).toEqual(['low_thirds in harbour-at-six@1', 'dark in harbour-at-six@1'])
     await hears(its, { no: [1] })
-    expect(await left()).toEqual(['dark of harbour-at-six@1', 'dark of harbour-at-six@2'])
+    expect(await left()).toEqual(['dark (2 versions) in harbour-at-six@2'])
     await tell({ of: 'harbour-at-six@2', fine: ['dark'] })
     expect(await left()).toEqual([])
     // It is as it was where they said yes to it after that, which leaves nothing to ask of it either.
@@ -2022,8 +2019,7 @@ describe('what a report said of a version and nobody answered there', () => {
     await likes(said({ problems: [hidden([inBar(3)], { measured: 0.0125 })] }))
     await likes(its)
     expect(await left()).toEqual([
-      ...[2, 3].map((version) => `low_thirds of harbour-at-six@${version}`),
-      'hidden_part of harbour-at-six@4',
+      'low_thirds (2 versions) in harbour-at-six@3 and to hidden_part in harbour-at-six@4',
     ])
   })
 
@@ -2034,7 +2030,7 @@ describe('what a report said of a version and nobody answered there', () => {
     await likes(behindAnIntro(notes, 4))
     expect(await left()).toEqual([])
     await likes(said(wrong([wrongAt(3), wrongAt(6)], [3, 6])))
-    expect(await left()).toEqual(['wrong_notes of harbour-at-six@3'])
+    expect(await left()).toEqual(['wrong_notes in harbour-at-six@3'])
 
     const strong = (balance: readonly number[]): Report =>
       said({ remarks: [{ code: 'lopsided', said: 'so', at: [inBar(3)] }] }, { balance })
@@ -2042,8 +2038,7 @@ describe('what a report said of a version and nobody answered there', () => {
     await likes(strong([0, 9, 0, 0, 0, 0, 7]))
     await likes(strong([0, 7, 0, 0, 0, 0, 9]))
     expect(await left()).toEqual([
-      'wrong_notes of harbour-at-six@3',
-      'lopsided of harbour-at-six@6',
+      'wrong_notes in harbour-at-six@3 and to lopsided in harbour-at-six@6',
     ])
   })
 
@@ -2054,7 +2049,7 @@ describe('what a report said of a version and nobody answered there', () => {
     await other.hears(its)
     await other.hears(its, { no: [1] })
     await likes(its)
-    expect(await left()).toEqual(['low_thirds of harbour-at-six@1'])
+    expect(await left()).toEqual(['low_thirds in harbour-at-six@1'])
     await hears(its, { no: [1] })
     expect(await left()).toEqual([])
   })
@@ -2065,16 +2060,17 @@ describe('what a report said of a version and nobody answered there', () => {
     await hears(its, { no: [1] })
     await likes(its)
     expect(await left()).toEqual([])
-    const other = person(hostOf({ records: host.records, works: markedWorks('another-folder') }))
+    const other = asked(hostOf({ records: host.records, works: markedWorks('another-folder') }))
     // What was made there before tells its versions from the ones here.
     await other.hears({ ...another, title: 'Low tide' })
     for (let n = 0; n < 2; n += 1) await other.hears(another)
     await other.tell({ of: 'harbour-at-six@2', liked: ['it'] })
     // That is what is left there, and no word on this one.
-    expect(await left()).toEqual(['low_thirds of harbour-at-six@2'])
+    expect(await other.left()).toEqual(['low_thirds in harbour-at-six@2'])
+    expect(await left()).toEqual([])
   })
 
-  it('is left where what is kept does not say what a reel asks about it', async () => {
+  it('goes by the report on the version itself, also where less of it is kept with what they said', async () => {
     const { hears, likes, left, keptBefore } = asked()
     const at = [inBar(3)]
     const lopsided = said(
@@ -2085,7 +2081,7 @@ describe('what a report said of a version and nobody answered there', () => {
     await likes(lopsided)
     expect(await left()).toEqual([])
     await keptBefore('whole')
-    expect(await left()).toEqual(['lopsided of harbour-at-six@2'])
+    expect(await left()).toEqual([])
 
     // Beside recordings hits can stick out, and no more is kept of those than what they are called.
     const peaky = said({ remarks: [{ code: 'too_peaky', said: 'so', at }] })
@@ -2094,21 +2090,21 @@ describe('what a report said of a version and nobody answered there', () => {
     await hears(peaky, { no: [1] })
     await likes(peaky)
     await likes({ ...peaky, profile: recordings })
-    expect((await left()).slice(1)).toEqual(['too_peaky of harbour-at-six@5'])
+    expect(await left()).toEqual(['too_peaky in harbour-at-six@5'])
   })
 
   it('is left also under a code that a later version of this package kept, and that has no question here', async () => {
-    const { host, likes, tell, left } = asked()
+    const { likes, tell, left, rewritten } = asked()
     const its = said({ remarks: [thirds([inBar(3)]), DARK] })
-    await likes(its)
-    await likes(its)
-    await tell({ of: 'harbour-at-six@2', fine: ['dark'] })
-    for (const { name, record } of (await host.records?.all('verdicts')) ?? []) {
-      const later = JSON.stringify(record).replaceAll('low_thirds', 'new_low')
-      const kept = JSON.parse(later.replaceAll('"dark"', '"new_dark"')) as JsonObject
-      await host.records?.keep('verdicts', name, kept)
+    const later = <Its>(all: Its): Its => {
+      const text = JSON.stringify(all).replaceAll('low_thirds', 'new_low')
+      return JSON.parse(text.replaceAll('"dark"', '"new_dark"')) as Its
     }
-    expect(await left()).toEqual([1, 2].map((version) => `new_low of harbour-at-six@${version}`))
+    await likes(its)
+    await tell({ of: 'harbour-at-six@1', fine: ['dark'] })
+    await rewritten(later)
+    for (let n = 0; n < 2; n += 1) await likes(later(its))
+    expect(await left()).toEqual(['new_low (2 versions) in harbour-at-six@3'])
   })
 
   it('is left where the next word on that version was held against a report that says it no more', async () => {
@@ -2122,6 +2118,6 @@ describe('what a report said of a version and nobody answered there', () => {
       const report = { ...(record.report as JsonObject), remarks: [] }
       await host.records?.keep('verdicts', name, { ...record, report })
     }
-    expect(await left()).toEqual(['dark of harbour-at-six@1'])
+    expect(await left()).toEqual(['dark in harbour-at-six@1'])
   })
 })

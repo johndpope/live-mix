@@ -39,20 +39,12 @@ import {
   questionOfAll,
 } from './questions'
 import { countedReels } from './reel-answers'
-import {
-  isOneVersion,
-  knownBy,
-  lastOf,
-  type MadeVersion,
-  nameHeard,
-  versionMade,
-} from './spoken-of'
+import { isOneVersion, lastOf, type MadeVersion, versionMade } from './spoken-of'
 import { isBare, notesOf, standingOf, type Word, wordOf } from './standing'
 import {
   type BlindAnswer,
   byWork,
   type Label,
-  type OpenCode,
   reportSaid,
   type ReportSaid,
   type Turn,
@@ -126,16 +118,7 @@ export function noToIn(name: string, report: Report, verdicts: readonly Verdict[
 }
 
 /** The same with what they said yes to, or called wrong by its code, and that is there as it was. No reel asks about any of it. */
-export const saidToIn = (name: string, report: Report, verdicts: readonly Verdict[]): SaidTo =>
-  saidToThis(name, report, reportSaid(report, undefined), verdicts)
-
-/** The same by what is `now` said of it, and by what a question goes by. */
-function saidToThis(
-  name: string,
-  report: AskedOf,
-  now: ReportSaid,
-  verdicts: readonly Verdict[],
-): SaidTo {
+export function saidToIn(name: string, report: Report, verdicts: readonly Verdict[]): SaidTo {
   const its = readWorkName(name)
   const own = verdicts.filter(
     (each) =>
@@ -154,6 +137,7 @@ function saidToThis(
       .filter(({ variation }) => variation === undefined || isOneOf(variation, its.variation))
       .map((word) => ({ word, version }))
   })
+  const now = reportSaid(report, undefined)
   const { close = [] } = now
 
   /** Whether a no is one to what is there now, of this one alone: another part can have a note there that it had not. */
@@ -303,38 +287,6 @@ export function fineBandsIn(claim: Claim, noTo: NoTo, report: Report): readonly 
       : noes.filter(({ at }) => !Number.isNaN(at.seconds))
   })
 }
-
-/**
- * Whether something that a report said of a version, and that nobody answered
- * there, is left to ask: not where they said of all of it in another version what
- * no reel asks about again. It goes by the report that was kept with what they
- * said, for each of several variations by its own.
- */
-export function isLeftToAsk(
-  { work, digest, code }: OpenCode,
-  verdicts: readonly Verdict[],
-): boolean {
-  const own = verdicts.flatMap((its) =>
-    its.report && its.work === work && its.digest === digest
-      ? [[nameHeard(its), { its, report: its.report }] as const]
-      : [],
-  )
-  const asked = [...new Map(own)].flatMap(([name, { its, report }]) => {
-    const known = knownBy(its)
-    const theirs = verdicts.filter((each) => knownBy(each) === known)
-    const saidTo = saidToThis(name, { whole: report.whole, piece: report }, report, theirs)
-    return [...report.problems, ...report.remarks]
-      .filter((claim) => claim.code === code)
-      .map((claim) => !isAskedBy(claim, report) || answeredIn(claim, saidTo) === undefined)
-  })
-  return asked.length === 0 || asked.includes(true)
-}
-
-/** Whether a report that was kept still says what is asked about a claim. Of the recordings it has no more than their name, and somebody can have changed it. */
-const isAskedBy = ({ code }: Claim, { profile, whole }: ReportSaid): boolean =>
-  code === 'too_peaky'
-    ? profile === undefined
-    : code !== OF_BANDS || strongestIn(whole?.balance ?? []) >= 0
 
 /** Each band that a claim tells of, at each of its times and in each section that has none. */
 function bandsOf(

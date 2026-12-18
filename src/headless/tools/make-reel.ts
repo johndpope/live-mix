@@ -28,6 +28,7 @@ import {
   nameBeside,
   namesAt,
   namesOf,
+  SHORT_SEC,
 } from '../listening/reel'
 import { saidToIn } from '../listening/said-no'
 import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
@@ -53,8 +54,6 @@ import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionNa
 
 /** How long one is, in seconds, unless a call says it. */
 const USUAL_SEC = 25
-/** A sound that is over by then is heard whole. */
-const SHORT_SEC = 10
 /** One reel in so many is a blind one. */
 const ONE_IN = 4
 /** What a blind one has at the least that comes about by itself: the spoilt place, the clean one, and one to ask about. */

@@ -2011,7 +2011,7 @@ describe('the score', () => {
       '5 lessons with no later word at all.',
       'What they liked, the newest first:',
       '- "Slow glass", as chords, in trial-of-chords@1',
-      'No answer yet to one_bar in 3 versions and dry in 3, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".',
+      'No answer yet to one_bar (3 versions) in f@1 and to dry (3) in e@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".',
     ])
   })
 
@@ -2170,11 +2170,11 @@ describe('the score', () => {
     await call({ of: 'hail@1', wrong: ['narrow'] })
     const lines = (await told({})).split('\n')
     expect(lines).toContain('- dry: heard 1 time, no answer 1 time')
-    expect(lines.at(-1)).toMatch(/^No answer yet to dry in 1 version, which no place shows/)
+    expect(lines.at(-1)).toMatch(/^No answer yet to dry in hail@1, which no place shows/)
     // What was never answered at all is asked for before that.
     await call({ of: 'snow@1', liked: ['the end'] })
     expect((await told({})).split('\n').at(-1)).toBe(
-      'No answer yet to hidden_part in 1 version: make_reel cuts out the seconds to ask about.',
+      'No answer yet to hidden_part in snow@1: make_reel cuts out the seconds to ask about.',
     )
   })
 
@@ -2204,8 +2204,8 @@ describe('the score', () => {
       await call({ of: 'snow@1', liked: ['the end'] })
       const asked = (await told({})).split('\n').filter((line) => line.startsWith('No answer yet'))
       expect(asked).toEqual([
-        'No answer yet to low_thirds in 1 version: make_reel cuts out the seconds to ask about.',
-        'No answer yet to dry in 1 version, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".',
+        'No answer yet to low_thirds in snow@1: make_reel cuts out the seconds to ask about.',
+        'No answer yet to dry in snow@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".',
       ])
     },
   )
@@ -2218,7 +2218,7 @@ describe('the score', () => {
       await call({ of: `rain@${most === 2 ? 1 : 2}`, said: 'nice' })
     }
     expect(await told({})).toContain(
-      '\nNo answer yet to same_again in 2 versions, limited in 2, dark in 1, dry in 1, clean in 1, narrow in 1, one_bar in 1 and all_play in 1, which no place shows',
+      '\nNo answer yet to same_again (2 versions), limited (2), dark, dry, clean, narrow, one_bar and all_play in rain@2, which no place shows',
     )
   })
 
