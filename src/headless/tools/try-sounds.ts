@@ -89,12 +89,14 @@ interface Looking {
   readonly host: ToolHost
   /** Finds what a part of a piece plays. */
   readonly finder: SoundFinder
+  /** The role they are to be heard in, where the call says one. */
+  readonly role?: Role
   readonly rejected: Rejected
 }
 
 /** What a part of a piece plays that names this. */
-async function asInPiece(name: string, finder: SoundFinder): Promise<FoundSound> {
-  const found = await finder.find(name)
+async function asInPiece(name: string, { finder, role }: Looking): Promise<FoundSound> {
+  const found = await finder.find(name, { role })
   if (!('wrong' in found) || (found.near ?? []).length > 0) return found
   return { wrong: `${inSentences(found).wrong} find_sounds finds one by words.` }
 }
@@ -103,10 +105,11 @@ async function asInPiece(name: string, finder: SoundFinder): Promise<FoundSound>
  * Finds a sound as a part of a piece finds it, and before that by what a list of
  * sounds calls it: a device with its preset, and a sound effect by its title.
  */
-async function find(asked: string, { host, finder, rejected }: Looking): Promise<FoundSound> {
+async function find(asked: string, looking: Looking): Promise<FoundSound> {
+  const { host, rejected } = looking
   const name = await withoutItsName(asked)
   if (name === '') return { wrong: 'No name was given. Each has an id or a name in find_sounds.' }
-  const inPiece = (its: string): Promise<FoundSound> => asInPiece(its, finder)
+  const inPiece = (its: string): Promise<FoundSound> => asInPiece(its, looking)
   if (isPlace(name) || isId(name) || readWorkName(name).version !== undefined) return inPiece(name)
   const meant = await soundCalled(name, host, (its) => rejected.by(its) !== undefined)
   if (meant && 'wrong' in meant) return meant
@@ -368,7 +371,8 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
   const key = asked.key === undefined ? undefined : readKey(asked.key)
   // Where the library cannot be opened, all else is found without it.
   await library?.refresh().catch(() => undefined)
-  const looking = { host, finder: soundFinder(host), rejected: await rejectedIn(host) }
+  const [finder, rejected] = [soundFinder(host), await rejectedIn(host)]
+  const looking = { host, finder, role: asked.as, rejected }
   const found = await Promise.all(
     asked.sounds.map((name, index) => named(name, index + 1, looking)),
   )

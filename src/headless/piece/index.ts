@@ -29,4 +29,10 @@ export {
 } from './render'
 export { type Role, ROLES } from './roles'
 export { type Shelf, shelfSound } from './shelf'
-export { bankFinder, type FoundSound, presetSound, type SoundFinder } from './sounds'
+export {
+  type AskingPart,
+  bankFinder,
+  type FoundSound,
+  presetSound,
+  type SoundFinder,
+} from './sounds'

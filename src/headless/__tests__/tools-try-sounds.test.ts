@@ -766,6 +766,13 @@ describe('a sound of the package', () => {
     expect(its.sounds).toMatchObject([{ id: idOf(own), name: 'Owl' }])
   })
 
+  it('is what a part in the role that they are heard in would play', async () => {
+    const played = async (over: JsonObject): Promise<string> =>
+      (await trialOf({ sounds: ['crash'], ...over })).sounds[0].id
+    expect(await played({ as: 'texture' })).toBe('car-crash')
+    expect(await played({})).toBe('crash-cymbal')
+  })
+
   it('is one of a pack by its id, where the library has something that its words are near to', async () => {
     const packed = (await loadFactoryPacks()).find(
       ({ category, name }) => category === 'pad' && /\bpad\b/i.test(name),

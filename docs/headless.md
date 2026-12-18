@@ -621,7 +621,10 @@ What `sound` in a part names is looked for in this order:
    as plain words, though a preset is called "Short twang". A sound of the library that has
    every word in its name or its path comes before all of these.
 9. Plain words. The nearest sound of the library is taken where it is near enough,
-   then the nearest recipe, then an instrument.
+   then the nearest recipe, then an instrument. A crash and a splash are cymbals in a
+   part, and so is a `soft crash`. A `car crash` and a `splash of water` say what they are.
+   In a part with the role `texture` and in a sound effect the words alone mean the car and
+   the water.
 
 What was taken is written into the kept document, and the answer says it wherever
 the name was not that of one thing.
@@ -968,19 +971,21 @@ are told [before it is rendered and after](./report.md#whether-the-notes-go-toge
 name the two notes, the bar and the beat, and what would answer it.
 
 A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and the key),
-`rubbing_notes`, `low_thirds`, `muddy_pedal` (notes under C3 that a pedal lets ring on into
-another harmony), `close_tones` (two notes a half step apart that are likely meant so, with
-the reason), `struck_at_once` and `one_touch` (what shows that [no hand plays
-it](./report.md#whether-a-hand-plays-it)), `no_figure` (over drums that go round [the chords
-never do](./report.md#whether-the-chords-go-round)), `bare` (over such drums [hardly anybody
-joins them](./report.md#whether-anybody-joins-them)), `limited` (peaks held down by more
-than 6 dB), `too_peaky` (only beside recordings: its peaks are too high to be as dense as
-they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean` (nothing
-roughens it or holds it together), `narrow`, `one_loudness`, `all_play`, `same_again`,
-`one_bar`, `silence_before`, `silence_inside`, `sudden_end` (from 20 to 40 dB under the
-whole takes it less than half a second, as it also does at the end of a fade in a straight
-line that is shorter than five seconds) and `over_full_scale`. Three more are of what is
-[heard at once](./report.md#what-is-heard-at-once): `ringing_stroke` (a tick at one pitch),
+`rubbing_notes`, `low_thirds`, `drum_off_key` (a drum that [rings at notes of its
+own](./report.md#a-drum-that-rings-at-notes-of-its-own) does so outside the key),
+`muddy_pedal` (notes under C3 that a pedal lets ring on into another harmony), `close_tones`
+(two notes a half step apart that are likely meant so, with the reason), `struck_at_once`
+and `one_touch` (what shows that [no hand plays it](./report.md#whether-a-hand-plays-it)),
+`no_figure` (over drums that go round [the chords never
+do](./report.md#whether-the-chords-go-round)), `bare` (over such drums [hardly anybody joins
+them](./report.md#whether-anybody-joins-them)), `limited` (peaks held down by more than 6
+dB), `too_peaky` (only beside recordings: its peaks are too high to be as dense as they
+are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean` (nothing roughens
+it or holds it together), `narrow`, `one_loudness`, `all_play`, `same_again`, `one_bar`,
+`silence_before`, `silence_inside`, `sudden_end` (from 20 to 40 dB under the whole takes it
+less than half a second, as it also does at the end of a fade in a straight line that is
+shorter than five seconds) and `over_full_scale`. Three more are of what is [heard at
+once](./report.md#what-is-heard-at-once): `ringing_stroke` (a tick at one pitch),
 `held_noise` (rain or a hiss that never stops) and `off_the_beat` (a take that stumbles over
 the beat of a drum). A report that has no problem and one of these, `no_figure` or `bare`
 says so in its first line, and asks for an answer to it in its last. The codes of those that

@@ -109,6 +109,15 @@ export interface RecordedSound {
   readonly onsetsSec?: readonly number[]
   /** Its takes, at any rate, read when they are needed. They are played in turn. */
   readonly takes: () => Promise<readonly PlanarAudio[]>
+  /**
+   * How hard each of its takes was struck, 0 to 1, where they were not all struck
+   * alike. A stroke is played by those that were struck about as hard, in turn.
+   */
+  readonly struck?: readonly number[]
+  /** It rings on when it is struck again, as a cymbal does. Any other is cut off by its next stroke. */
+  readonly ringsOn?: boolean
+  /** It was made as a cymbal, which has no note. A recording of one is known by its name. */
+  readonly isCymbal?: boolean
 }
 
 /** Something a part can play, as whoever found it hands it over. */

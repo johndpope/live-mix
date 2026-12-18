@@ -10,6 +10,7 @@ import { SoundLibrary } from '../../library/library'
 import { type Correction } from '../../library/types'
 import { type Workers } from '../jobs'
 import { type PartSound, shelfSound } from '../piece'
+import { type RecordedSound } from '../piece/format'
 
 /** What was heard in a sound that has several takes, and none of its samples. */
 export interface HeardTakes {
@@ -31,6 +32,8 @@ export interface KnownSound {
   readonly facts?: KnownFacts
   /** What is to be said wherever it is heard. */
   readonly credit?: string
+  /** How its takes were struck, where that is known. */
+  readonly struck?: Pick<RecordedSound, 'struck' | 'ringsOn' | 'isCymbal'>
 }
 
 export type KnownFacts = Omit<Correction, 'by'>
@@ -58,7 +61,7 @@ export const heardOnce = (file: HeardFile): HeardTakes => ({
 /** A sound as a part plays it. `read` gives its takes, and is called when it is played. */
 export async function heardSound(
   { file, content, count, seconds }: HeardTakes,
-  { id, path, facts, credit }: KnownSound,
+  { id, path, facts, credit, struck }: KnownSound,
   read: () => Promise<readonly PlanarAudio[]>,
 ): Promise<PartSound> {
   const library = new SoundLibrary()
@@ -75,8 +78,9 @@ export async function heardSound(
   )
   if (!found || 'wrong' in found) throw new Error(`nothing was heard in ${id}`)
   const sound = { ...found.sound, id }
-  const { plays } = sound
-  return plays.kind === 'recording' && count > 1
+  if (sound.plays.kind !== 'recording') return sound
+  const plays = { ...sound.plays, ...struck }
+  return count > 1
     ? { ...sound, content, plays: { ...plays, seconds, takes: read } }
-    : sound
+    : { ...sound, plays }
 }

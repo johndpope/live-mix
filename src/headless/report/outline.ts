@@ -13,6 +13,7 @@ import { bareIn } from './bare'
 import { groovesIn, lockedIn, roundIn } from './groove'
 import { handsIn } from './hands'
 import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
+import { offKeyAsWritten } from './off-key-drums'
 import { throughOf } from './on-mix'
 import { whereUp } from './pedals'
 import { samenessIn, slipsIn } from './remarks'
@@ -44,6 +45,7 @@ export function outlinePiece(piece: Piece, tones?: OfTones): Outline {
     remarks: [
       ...[
         ...slipsIn(parts, timeline, tones ? toldIn(tones.told) : UNTOLD),
+        ...offKeyAsWritten(parts, timeline, ({ part }) => levelInGroup(part, piece.groups)),
         ...groovesIn(parts, timeline),
         ...bareIn(parts, timeline),
         ...handsIn(parts, lockedIn(parts, timeline, outline)),

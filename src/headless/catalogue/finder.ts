@@ -9,9 +9,11 @@ import { quoted } from '../say'
 import { catalogueEntries, entryOfPreset } from './entries'
 import { listingOf } from './listing'
 import { packedFor, packedPreset } from './packs'
+import { readRequest, type Wish } from './request'
 import { searchCatalogue, type Unwanted } from './search'
+import { isThing } from './sentence'
 import { namesMeant } from './spelling'
-import { type CatalogueEntry } from './types'
+import { type CatalogueEntry, type CatalogueHit } from './types'
 
 /**
  * How well a sound has to be what was asked for. Over it lie what is called so
@@ -58,6 +60,29 @@ export function isMisspelt(text: string, unwanted?: Unwanted): boolean {
     listing.calledBy(name).some(isPlayed),
   )
   return nearest?.isDoubted === false
+}
+
+/**
+ * The recipe that is nearest to some words. A crash is a car by itself and a cymbal in a piece, so
+ * where they name both, `inMusic` takes the one that is struck. It does not where something else
+ * is named beside it, as in a splash of water, or where they are the whole name of the other.
+ */
+export function nearestRecipe(
+  text: string,
+  inMusic: boolean,
+  unwanted?: Unwanted,
+): CatalogueHit | undefined {
+  const entries = catalogueEntries()
+  const nearest = (family?: 'drums') =>
+    searchCatalogue(entries, { text, kind: 'recipe', family, limit: 1 }, unwanted).hits.at(0)
+  const first = nearest()
+  const drum = inMusic ? nearest('drums') : undefined
+  if (!first || !drum || drum.score >= first.score) return drum ?? first
+  const { wishes, asked } = readRequest(text, listingOf(entries), 'recipe')
+  const isHow = ({ of, ways }: Wish): boolean => of === 'character' && !ways.some(isThing)
+  // Whichever of them is the softer or the longer, a soft crash and a long one are crashes.
+  const isAlone = wishes.every((wish) => asked.includes(wish) || isHow(wish))
+  return isAlone && first.score < 1 && drum.meets >= first.meets ? drum : first
 }
 
 const ofPack = async (asked: string) => {

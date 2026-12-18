@@ -173,11 +173,11 @@ A riser ends where the next section begins, so it lasts as long as the bars befo
 }
 ```
 
-`reverse-swell` rises in 1.6 seconds, and `whoosh` passes by in 1.35. `swell` is a chord, A major: give its layers the notes of your key.
+`reverse-swell` rises in 1.6 seconds, `cymbal-swell` in 3, and `whoosh` passes by in 1.35. `swell` is a chord, A major: give its layers the notes of your key.
 
 ## Buttons
 
-Make a set, never one: the same material, the same touch and the same loudness for all, under 0.3 seconds. Up means yes, and down means no. There are `ui-click`, `ui-confirm` and `ui-error` to begin from.
+Make a set, never one: the same material, the same touch and the same loudness for all, under 0.3 seconds. Up means yes, and down means no. Begin from `ui-click`, `ui-confirm` and `ui-error`.
 
 ```json sound
 {

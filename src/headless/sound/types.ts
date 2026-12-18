@@ -17,6 +17,7 @@ export type Amount = number | readonly number[]
 /** The kinds of layer there are. Each is a file of `./kinds`. */
 export const KIND_NAMES = [
   'struck',
+  'cymbal',
   'rubbed',
   'scattered',
   'burst',
@@ -134,7 +135,7 @@ export interface StartingRecipe {
   readonly recipe: SoundRecipe & { readonly about: string; readonly tags: readonly string[] }
 }
 
-/** What the recipes that ship are grouped by. */
+/** What the recipes that ship are grouped by. All but the last are sound effects. A part of a piece plays any of them. */
 export const SOUND_EFFECT_FAMILIES = [
   'interface',
   'objects',
@@ -147,5 +148,6 @@ export const SOUND_EFFECT_FAMILIES = [
   'impacts',
   'transitions',
   'places',
+  'drums',
 ] as const
 export type SoundEffectFamily = (typeof SOUND_EFFECT_FAMILIES)[number]

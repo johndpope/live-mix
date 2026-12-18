@@ -2,8 +2,8 @@
 // stands still under most of a piece. It is said once, with the part it comes
 // from. One that opens a piece and goes, or that lies far under the rest, is
 // how such a sound is meant, and so is one in a piece that has nothing but
-// such sounds. The breath of an instrument is what it sounds like, and so is
-// the noise of brushes. Nothing is said of those.
+// such sounds. The breath of an instrument is what it sounds like, and so are
+// the noise of brushes and the wash of a cymbal. Nothing is said of those.
 
 import { type PatchDevice } from '../../core/devices/patch'
 import { type PreparedPiece } from '../piece/prepare'
@@ -32,13 +32,15 @@ const UNDER = 3
 /** What effects call a noise that they add to what goes through them. */
 const ADDS_NOISE = ['hiss', 'noise', 'static']
 
-/** Whether the noise of a part is what it sounds like and nothing that came with it: the breath of an instrument, and brushes that go round. */
+/** Whether the noise of a part is what it sounds like and nothing that came with it: the breath of an instrument, a cymbal that rings on, and brushes that go round. */
 function isItsOwn(rows: PartRows, noises: readonly StillNoise[]): boolean {
   const { role, sound, effects } = rows.part.part
   if (isColour(role)) return false
-  return sound.plays.kind === 'recording'
-    ? groupOf(role) === 'drums' && isStirred(rows, noises)
-    : noiseOff(effects, '') === undefined
+  const { plays } = sound
+  const isRecorded = plays.kind === 'recording'
+  if (isRecorded && groupOf(role) === 'drums' && isStirred(rows, noises)) return true
+  // What an effect adds is neither breath nor wash.
+  return (!isRecorded || plays.ringsOn === true) && noiseOff(effects, '') === undefined
 }
 
 /** The noise that stands still under a piece, where there is one. */

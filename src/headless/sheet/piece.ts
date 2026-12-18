@@ -12,6 +12,7 @@ import { footToEnd } from '../piece/ringing'
 import { isSteady } from '../piece/strikes'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { whereUp } from '../report/pedals'
+import { asCymbal, playsCymbal } from './cymbals'
 import { drumPlayed } from './drum-map'
 import { foundBeside, listen, type ListenOptions } from './listen'
 import { drumStrokes } from './one-drum'
@@ -127,8 +128,20 @@ function pedalOf(played: PlayedPart, timeline: Timeline): Pick<SheetPart, 'pedal
   return { pedal: { up, foot } }
 }
 
-/** What a part sounds, from what was found out about its takes or its keys. */
+/** What a part sounds, from what was found out about its takes or its keys. A cymbal has its strokes alone. */
 function partOf(
+  played: PlayedPart,
+  takes: readonly TakeRead[],
+  voices: readonly Voice[],
+  timeline: Timeline,
+): SheetPart {
+  const part = soundingIn(played, takes, voices, timeline)
+  if (playsCymbal(played.part)) return asCymbal(part, 'known')
+  const isHeard = part.notes.length === 0 && takes.some(({ isCymbal }) => isCymbal)
+  return isHeard ? asCymbal(part, 'heard') : part
+}
+
+function soundingIn(
   played: PlayedPart,
   takes: readonly TakeRead[],
   voices: readonly Voice[],

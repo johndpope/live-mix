@@ -1,12 +1,25 @@
-# What a layer takes, from humming to recorded
+# What a layer takes, from cymbal to recorded
 
-What a layer takes that hums, walks, speaks, holds a tone or plays a recording.
+What a layer takes that is a cymbal, hum, step, voice, tone, note or recording.
 
 What every layer takes besides, and how these lines are read, is in [sound-kinds](sound-kinds.md).
 
 In a loop a recording is best a quarter of a second longer than the loop, or a loop of exactly that length. A shorter one is heard once in each round, with a gap before the next, and the answer tells you so.
 
-<!-- kinds: humming, walking, voiced, tone, played, recorded -->
+<!-- kinds: cymbal, humming, walking, voiced, tone, played, recorded -->
+
+## cymbal
+
+A cymbal is struck: a ping over a wash, a crash that opens up, a roll that swells. It ends by itself.
+
+- where, "bow", "bell" or "edge" (bow): where it is struck
+- size, 0 to 1 (0.7): from a splash to a large ride
+- strength, 0 to 1 (0.7): how hard it is struck. A soft stroke is darker
+- hardness, 0 to 1 (1): of what strikes it, from a felt mallet to a stick
+- ring, 0 to 1 (0.5): from held still to free to ring
+- wash, 0 to 1 (0.5): how much goes on under the click, from little to much
+- roll, 0 to 30 seconds (0): how long two mallets roll on it, from nothing to full. 0 is one stroke
+- choke, 0 to 30 seconds (0): how long until a hand stops it. 0 is never
 
 ## humming
 

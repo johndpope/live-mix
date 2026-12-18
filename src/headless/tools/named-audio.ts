@@ -7,6 +7,7 @@ import { isId, noteName } from '../../library/entry'
 import { readName } from '../../library/names'
 import { listed, nearestNamed, nearestNames } from '../names'
 import { type PartSound, shelfSound } from '../piece'
+import { type RecordedSound } from '../piece/format'
 import { bankSound } from '../piece/sounds'
 import { messageOf, quoted } from '../say'
 import { recipeNamed } from '../sound'
@@ -41,7 +42,7 @@ export function recordingOf(
   { library, openFile }: Pick<ToolHost, 'library' | 'openFile'>,
 ): Recording | undefined {
   const its = { credit, content }
-  if (plays.kind === 'recording') return { ...its, takes: plays.takes }
+  if (plays.kind === 'recording') return { ...its, takes: takesOf(plays) }
   if (library?.get(id)?.type === 'sound') {
     return { ...its, takes: async () => [await library.audio(id)] }
   }
@@ -49,6 +50,10 @@ export function recordingOf(
     ? { ...its, takes: async () => [await openFile(id)] }
     : undefined
 }
+
+/** The takes of one thing. Of a cymbal those are of one stroke, the one it comes with, and none of a softer or a fuller one. */
+const takesOf = ({ takes, struck }: RecordedSound): Recording['takes'] =>
+  struck ? async () => (await takes()).filter((_, take) => struck[take] === struck[0]) : takes
 
 /**
  * What was made under a name that the finder passes over. It looks for what a

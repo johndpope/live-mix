@@ -9,10 +9,11 @@ import { inline } from '../jobs'
 import { type Section } from '../piece/format'
 import { planLoop } from '../piece/takes'
 import { Timeline } from '../piece/timeline'
+import { asCymbal, withoutNotes } from './cymbals'
 import { type SheetOptions } from './piece'
 import { gridOf } from './readings'
 import { wholeTake } from './recorded'
-import { type Sheet } from './types'
+import { type Sheet, type SheetPart } from './types'
 
 /** A recording, and what is known of it before it is read. */
 export interface RecordingAsked {
@@ -23,6 +24,8 @@ export interface RecordingAsked {
   readonly loop?: LoopFacts | 'bed'
   /** The key it lies on, for one that is played by keys. */
   readonly note?: number
+  /** It is known to be a cymbal, which has no note. */
+  readonly isCymbal?: boolean
 }
 
 /** A recording that was read. */
@@ -40,7 +43,7 @@ const BY_SECONDS = 60
 
 /** Everything that one recording plays, from its start to its end. */
 export async function sheetOfRecording(
-  { id, title, audio, loop, note }: RecordingAsked,
+  { id, title, audio, loop, note, isCymbal = false }: RecordingAsked,
   { workers = inline, signal }: Pick<SheetOptions, 'workers' | 'signal'> = {},
 ): Promise<RecordingRead> {
   const { channels, sampleRate } = audio
@@ -57,6 +60,11 @@ export async function sheetOfRecording(
   }
   const timeline = new Timeline([section], grid !== undefined)
   const { seconds } = timeline
+  const part: SheetPart = {
+    ...{ name: title, sound: { id, name: title }, ...wholeTake(take, timeline) },
+    ...(take.struck && { struck: [take.struck] }),
+  }
+  const cymbal = isCymbal ? 'known' : take.isCymbal ? 'heard' : undefined
   return {
     sheet: {
       ...{ title, seconds, beats, pickup: 0, loop: timeline.loop },
@@ -64,14 +72,9 @@ export async function sheetOfRecording(
         ...{ name: title, bar, bars: section.bars, beat, beats, beatsPerBar },
         ...{ atSec: startSec, durSec: endSec - startSec, tempo: section.tempo, chords: [] },
       })),
-      parts: [
-        {
-          ...{ name: title, sound: { id, name: title }, ...wholeTake(take, timeline) },
-          ...(take.struck && { struck: [take.struck] }),
-        },
-      ],
+      parts: [cymbal ? asCymbal(part, cymbal) : part],
     },
-    playing: take.playing,
+    playing: cymbal ? withoutNotes(take.playing) : take.playing,
     ...(grid && { grid }),
   }
 }

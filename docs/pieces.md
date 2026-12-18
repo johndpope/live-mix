@@ -299,9 +299,10 @@ With `"hold": true` it runs from the start of the section:
 Notes and steps strike a recording: each starts it again from its beginning. A loop then
 plays at its own tempo, which is hardly ever what is meant.
 
-A step plays it as it was recorded. A note moves it up or down, as a tape would, where
-the recording has a note of its own, or a key, which counts as its root nearest to C4. It
-goes two octaves each way, and a note beyond is refused:
+A step plays it as it was recorded, and a [cymbal](#cymbals) as one that was struck
+about as hard. A note moves it up or down, as a tape would, where the recording has a
+note of its own, or a key, which counts as its root nearest to C4. It goes two octaves
+each way, and a note beyond is refused:
 `C4 is outside what "Glasses clink" has, G4 to G8`. A recording with neither, such as a
 door, sounds the same for every note. A single note whose file says where it goes round
 is an instrument here, and lasts for as long as it is written.
@@ -537,6 +538,32 @@ otherwise. For such a kit this holds:
 - What is written for the same moment sounds together, and nothing is ended.
 - A drum that others end rings for all of its recording where none of them comes, also when it
   is struck again.
+
+### Cymbals
+
+Seven of the [sound recipes](./sound-recipes.md#cymbal) that ship are cymbals: `ride-cymbal`,
+`ride-bell`, `flat-ride`, `crash-cymbal`, `crash-choke`, `splash-cymbal` and `cymbal-swell`. A
+part plays one as it plays any recording, beside a kit or without one. It is written
+`"ride": {"sound": "ride-cymbal"}`, and in a section `"ride": {"steps": "x.o.x.o."}`.
+
+In a part the words `crash` and `splash` lead to them as well
+([in plain words](./headless.md#make_music-and-make_sound)), and not to a car or to water.
+
+None of them has a note, so they stand in every key. The `ride` of `club-kit` rings at four,
+D7, A7, E8 and G8, which only the `tune` of the kit moves. Where the strongest of them lie
+outside the key, [the report says so](./report.md#a-drum-that-rings-at-notes-of-its-own).
+
+- **How hard a step is says what is struck**, and not only how loud it is. An `o` is a soft
+  stroke, and darker. An `x` is struck as the recipe says, and an `X` is a full stroke, the
+  brightest. What lies between goes to the nearest of the three. Each is there in four takes,
+  which are played in turn, and no two of the twelve are one stroke turned up or down.
+- **It rings on** when it is struck again, until it has rung out. So does a sound that was made
+  here with a layer `cymbal`, which has only the stroke that it was made with. A note with a
+  length, as in `C4:1`, is stopped by a hand after that.
+- **It lies as deep as [`hats`](#roles)** do, unless the part has another `role`.
+- **`cymbal-swell` is full 3 s after it begins**: two mallets roll on it from nothing. So it
+  begins that long before what it leads to, which is 6 beats at 120. One that is shorter is
+  [made from it](./sound-recipes.md#starting-from-another-recipe) with another `roll`.
 
 ## Effects
 

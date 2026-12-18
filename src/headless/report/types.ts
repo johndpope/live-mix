@@ -15,7 +15,7 @@ import { type Unseen } from './unseen'
  * What form a report is in. It goes up by one when a report can say something that
  * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
  */
-export const REPORT_FORMAT = 4
+export const REPORT_FORMAT = 5
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -99,6 +99,7 @@ export const REMARKS = {
   wrong_notes: 'Written notes lie outside both the chord and the key.',
   rubbing_notes: 'Long notes lie a half step over a note of the chord.',
   low_thirds: 'A part plays notes a third or less apart far down.',
+  drum_off_key: 'A drum that rings at notes of its own does so outside the key.',
   muddy_pedal: 'Low notes ring on under a pedal into another harmony.',
   close_tones: 'Two tones lie a half step apart, and something in the music asks for it.',
   struck_at_once: 'The notes of each chord of a part begin in one instant.',

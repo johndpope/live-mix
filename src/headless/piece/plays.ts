@@ -325,14 +325,16 @@ class PlayReader {
 
   /** The note a row of steps plays: a drum of a kit, or the note its name is. */
   private voice(voice: string, path: string): number | undefined {
-    const { drums, name } = this.context.sound
+    const { drums, name, plays } = this.context.sound
     const note = drums ? (drumNamed(voice, drums) ?? readPitch(voice)) : readPitch(voice)
     if (note !== undefined) return note
     if (!drums) {
-      this.reader.wrong(
-        path,
-        `${quoted(name)} is no drum kit, so each row is named by the note it plays, as in "C3"`,
-      )
+      // A recording is struck as it is, and at a low note it would be another sound.
+      const how =
+        plays.kind === 'recording'
+          ? 'is one sound and no drum kit, so its steps are one text, as in "steps": "x..."'
+          : 'is no drum kit, so each row is named by the note it plays, as in "C3"'
+      this.reader.wrong(path, `${quoted(name)} ${how}`)
       return undefined
     }
     const has = Object.keys(drums)

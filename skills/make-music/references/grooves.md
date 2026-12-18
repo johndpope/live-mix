@@ -94,9 +94,9 @@ Short, short, long, and in the second bar one short stroke more. Only the first 
 }
 ```
 
-Chords, sounds and form are one choice of many: an electric piano that the person has, a guitar, an organ or a stab carries a figure too.
+Chords, sounds and form are one choice of many: a guitar, an organ or a stab carries a figure too.
 
-A kick has a tone, and beside a bass in another key it rubs on every beat. That of `club-kit` is a G. `tune` moves the kit by half steps: 2 makes it an A, -5 a D. Its `ride` has three, D7, A7 and E8, 30 dB and more out of what lies around them: on every beat, over other chords, a toy bell.
+A kick has a tone, that of `club-kit` a G, and beside a bass in another key it rubs on every beat. `tune` moves the kit by half steps: 2 makes it an A, -5 a D. A ride is a part of its own with `ride-cymbal`, whose `o`, `x` and `X` are three strokes and which has no note, while the ride of `club-kit` rings at D7, A7, E8 and G8 in every key. An arrival takes `crash-cymbal` on its first beat, with `cymbal-swell` begun 3 s before it.
 
 ## Locked
 
@@ -104,12 +104,12 @@ Each stroke of the figure has its own lateness, 0 to 15 ms, and its own strength
 
 - `loose`, `touch` and `shape` are 0. As they come they moved one stroke by up to 10 ms and 3 dB from one time to the next.
 - `performing` is not there: it rolled each chord over more than 30 ms, and slowed the last bar down.
-- `pedal` is not there either: with `"chords"` a short stroke rings on like the long one.
+- Nor is `pedal`: with `"chords"` a short stroke rings on like the long one.
 - A `phaser` turns with the bars, two at a `rate` of tempo / 480. At its own, a stroke's mids moved by up to 7 dB.
 
 ## What changes
 
-Never the rhythm of the figure. Every four or eight bars one of these:
+Every four or eight bars one of these:
 
 - **What is open**: one filter over 8 or 16 bars ([movement](movement.md)). Here the `tone` of the keys gives 14 dB over 900 Hz from 0 to 0.8, and nothing from there to 1.
 - **The ground**: the same strokes over another bass.
@@ -117,10 +117,10 @@ Never the rhythm of the figure. Every four or eight bars one of these:
 - **What is gone**: the kick for eight bars, or all strokes for one beat before the return. Where the tune goes, another voice has its hole from the same bar on.
 - **A turn-round** in bar 8 or 16: three strokes of the snare.
 
-If it has to be full from bar one, keep two of these back for later.
+If it has to be full from bar one, keep two of these back.
 
 In the break, eight bars at most, the figure goes on, darker and with a longer `release`, and so do the tune and a soft long bass. The end is the long stroke, and `pedal` holds the bass as long as the chord.
 
 ## Count it
 
-With `"check": true` the last column of the parts counts it: the keys have `20, 4 different, 2-bar figure`, four kinds of bars and one rhythm.
+With `"check": true` the last column counts it: the keys have `20, 4 different, 2-bar figure`.

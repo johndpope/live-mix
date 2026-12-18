@@ -6,7 +6,7 @@
 import { GENERAL_MIDI } from '../../library/formats/drums'
 import { readWords } from '../../library/names'
 import { plainName } from '../names'
-import { type PartSound, type PiecePart } from '../piece'
+import { type PartSound, type PiecePart, type RecordedSound } from '../piece'
 import { groupOf, type Role } from '../piece/roles'
 
 /** A drum by its name, and its key in the General MIDI map. */
@@ -77,21 +77,26 @@ export function drumRecorded({
 const LASTS_SEC = 4
 
 /**
- * Which drum a part plays that has a recording of one. None for a deep kick with
- * a note that is the bass of its piece, which plays notes, and none for a ride on
- * a bus that is a texture there, which is a cymbal by its name alone.
+ * Whether a part strikes its recording as a drum is struck. A deep kick with a
+ * note that is the bass of its piece plays notes, and a ride on a bus that is a
+ * texture there is a cymbal by its name alone.
  */
+export const isStruckIn = ({
+  role,
+  plays,
+}: Pick<PiecePart, 'role'> & { readonly plays: RecordedSound }): boolean =>
+  role === 'texture'
+    ? plays.seconds < LASTS_SEC
+    : plays.note === null || role === 'effect' || groupOf(role) === 'drums'
+
+/** Which drum a part plays that has a recording of one. */
 export function drumPlayed({
   role,
   sound,
 }: Pick<PiecePart, 'role' | 'sound'>): MappedDrum | undefined {
   const { plays } = sound
   if (plays.kind !== 'recording') return undefined
-  const isStruck =
-    role === 'texture'
-      ? plays.seconds < LASTS_SEC
-      : plays.note === null || role === 'effect' || groupOf(role) === 'drums'
-  return isStruck ? drumRecorded(sound) : undefined
+  return isStruckIn({ role, plays }) ? drumRecorded(sound) : undefined
 }
 
 /** The drums of a kit by the keys that play them. What the map has no word for gets a key that nothing else in the kit has. */

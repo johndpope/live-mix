@@ -31,6 +31,8 @@ export interface TakeRead {
   readonly seconds: number
   /** What the key it is struck by sounds. Absent for one that is not played by keys. */
   readonly struck?: KeyStruck
+  /** All notes of it stood in it as those of a cymbal do, and were left out. */
+  readonly isCymbal?: boolean
 }
 
 /** A bed goes round with this much of its end over its start, in seconds, and with no more than a quarter of it. */

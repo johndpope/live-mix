@@ -151,6 +151,24 @@ describe('a piece with a slip in it', () => {
     ])
   })
 
+  it('names a drum over the steps of one sound, which has no rows by such names', async () => {
+    const steps = { ride: 'x... x...' }
+    const struck = (sound: string, play: JsonValue): Promise<string[]> => {
+      const piece = { title: 'A test', parts: { ride: sound }, sections: { A: { bars: 1, play } } }
+      return told(piece, recording('one stroke', { seconds: 3 }))
+    }
+    // A note that is offered for it would play it lower than it is.
+    expect(await struck('one stroke', { ride: { steps } })).toContain(
+      'wrong: sections.A.play.ride.steps.ride: "one stroke" is one sound and no drum kit, so its steps are one text, as in "steps": "x..."',
+    )
+    expect(await struck('one stroke', { ride: { steps: steps.ride } })).not.toContainEqual(
+      expect.stringContaining('wrong'),
+    )
+    expect(await struck('felt-piano', { ride: { steps } })).toContain(
+      'wrong: sections.A.play.ride.steps.ride: "Felt Piano" is no drum kit, so each row is named by the note it plays, as in "C3"',
+    )
+  })
+
   it('has a chord that is none', async () => {
     expect(await told(changed({ sections: { A: { chords: 'Dm9 | Hmaj7 | F6 | C6/9' } } }))).toEqual(
       [expect.stringMatching(/^wrong: sections\.A\.chords, bar 2: "Hmaj7" is no chord/)],

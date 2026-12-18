@@ -20,6 +20,7 @@ import {
   sheetText,
 } from '../sheet'
 import { laidSaid } from '../sheet/chords-said'
+import { cymbalSaid, playsCymbal } from '../sheet/cymbals'
 import { struckSaid } from '../sheet/keys-said'
 import { isAtOnce } from '../sheet/strikes'
 import { soundFinder } from './finder'
@@ -108,11 +109,15 @@ async function ofRecording(
     playing.kind === 'nothing' ? undefined : await host.works.keepNotes?.(called, midiOf(sheet))
   const [part] = sheet.parts
   const isOneStroke = part.struck?.some(isAtOnce) === true && playing.chords.length === 0
+  // That a cymbal has no note is said of it once, and not with how sure it is that nothing was read.
+  const hasNothing = part.cymbal !== undefined && playing.kind === 'nothing'
+  const read = isOneStroke ? onceSaid(playing) : playingText(playing, grid, { most: MOST })
   return answered(named, {
     ...{ midi, sheet },
     told: [
-      isOneStroke ? onceSaid(playing) : playingText(playing, grid, { most: MOST }),
+      hasNothing ? '' : read,
       laidSaid(part),
+      cymbalSaid(part),
       struckSaid(part, { isAlone: true }),
       midi !== undefined && !grid
         ? 'No beat is known of it, so a beat of the MIDI file is a second.'
@@ -132,11 +137,13 @@ function onceSaid({ notes, sure }: Playing): string {
 async function playedBy(
   id: string,
   host: ToolHost,
-): Promise<Pick<RecordingAsked, 'loop' | 'note'>> {
+): Promise<Pick<RecordingAsked, 'loop' | 'note' | 'isCymbal'>> {
   const found = await soundFinder(host).find(id)
   if ('wrong' in found) return {}
   const { plays } = found.sound
-  if (plays.kind === 'recording' && plays.loop) return { loop: plays.loop }
+  const isCymbal = playsCymbal({ role: found.sound.role, sound: found.sound })
+  if (plays.kind === 'recording' && plays.loop) return { loop: plays.loop, isCymbal }
+  if (isCymbal) return { isCymbal }
   // One that can be held is an instrument to a piece, which does not say its note.
   const entry = host.library?.get(id)
   const note =

@@ -19,6 +19,7 @@ import { isSilence, type SoundMeasures } from './measure'
 import { barsOf, endAt, type Found, holding, joined, type Spot, tenthFrom } from './moments'
 import { mudSaid } from './mud'
 import { barsPlayed, playsIn, strangeNotes, strangeSpots, thirdsIn } from './notes'
+import { offKeyAsHeard } from './off-key-drums'
 import { clock, listedShort, rounded } from './say'
 import { type Told } from './told'
 import {
@@ -86,6 +87,7 @@ export function remarksOf(
   const several = new Set(piece.sections.map(({ name }) => name)).size > 1 && loudness.length > 2
   return [
     ...slipsIn(parts, prepared.timeline, told),
+    ...offKeyAsHeard(heard),
     ...handsIn(parts, lockedIn(parts, prepared.timeline, piece)),
     ...remark(
       heldDb > HELD_HARD,

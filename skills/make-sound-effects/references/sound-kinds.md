@@ -4,7 +4,7 @@ What a layer takes that is struck, rubbed, scattered, burst, blown or poured.
 
 ## Every layer
 
-- `kind`: one of those six, or of the six in [more-sound-kinds](more-sound-kinds.md). No layer can do without it.
+- `kind`: one of those six, or of the seven in [more-sound-kinds](more-sound-kinds.md). No layer can do without it.
 - `at` (0): the second at which it begins.
 - `seconds`: how long it lasts. Left out, a kind that goes on lasts as long as the sound. In a `repeat`, and where the sound has no `seconds` either, it is one or two seconds, for a tone a third of one, and for a recording all of it.
 - `level` (0): in dB. Layers at 0 are equally loud, whatever their kind.

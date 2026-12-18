@@ -11,9 +11,13 @@ import {
   type DescribedPreset,
   type DescribedRecipe,
 } from '../catalogue'
+import { pitchName } from '../music'
 import { listed } from '../names'
+import { pingsOf } from '../piece/drums'
+import { amount } from '../say'
+import { ringsOn, type SoundRecipe, strokesOf } from '../sound'
 import { bankHead, bankName } from './say-bank'
-import { playedOnce, RUN, stepsOf } from './say-entry'
+import { playedOnce, RUN, stepsOf, STRUCK } from './say-entry'
 import { controlSaid, handleSaid } from './say-settings'
 
 /**
@@ -42,8 +46,18 @@ const written = (value: object): string => JSON.stringify(value)
 const below = (heading: string, lines: readonly string[]): string =>
   [`${heading}:`, ...lines.map((line) => `  - ${line}`)].join('\n')
 
-const drumsSaid = (drums: readonly string[] | undefined): string[] =>
-  drums ? [`drums: ${drums.join(', ')}`] : []
+/** The drums of a kit, and those of them that ring at notes of their own. */
+const drumsSaid = (drums: readonly string[] | undefined, deviceId: string): string[] =>
+  drums
+    ? [
+        `drums: ${drums.join(', ')}`,
+        ...Object.entries(pingsOf(deviceId)).flatMap(([drum, notes]) => {
+          if (!drums.includes(drum)) return []
+          const named = [...notes].sort((a, b) => a - b).map((note) => pitchName(note))
+          return `its ${drum} rings at ${listed(named)}, moved by "tune", and stands in a key only where those fit. "ride-cymbal" is a ride with no note`
+        }),
+      ]
+    : []
 
 /** What a section has for a kit. What has notes is written as any part is. */
 const inSection = (drums: readonly string[] | undefined): string =>
@@ -63,7 +77,7 @@ function ofDevice({ entry, controls, presets, drums }: DescribedDevice, letters:
     kind === 'effect'
       ? `to use it: ${written({ device: id, ...named, ...first })} in "effects"`
       : `to play it: a part with ${written({ sound: id, ...named, ...first })}${inSection(drums)}`,
-    ...drumsSaid(drums),
+    ...drumsSaid(drums, id),
     ...(presets.length === 0
       ? []
       : [`presets: ${presets.map((each) => JSON.stringify(each.preset)).join(', ')}`]),
@@ -83,7 +97,7 @@ function ofPreset({ entry, instrument, effects, maker, drums }: DescribedPreset)
   const whole = { sound: device, ...set, ...(effects.length > 0 && { effects }) }
   return [
     `to play it: a part with ${written({ sound: entry.id })}${inSection(drums)}. "params" are those of ${device}, and go over what it has`,
-    ...drumsSaid(drums),
+    ...drumsSaid(drums, device),
     `the same as a part of its own, to change more of it: ${written(whole)}`,
     ...(maker ? [`${makerSaid(maker)}, and only the preset does that`] : []),
   ]
@@ -115,11 +129,12 @@ const ofChain = ({ entry, effects }: DescribedChain): string[] => [
 
 function ofRecipe({ entry: { id, facts }, recipe, kinds }: DescribedRecipe): string[] {
   const [layer] = Object.keys(recipe.layers)
-  const played = recipe.loop ? RUN : playedOnce(facts?.seconds ?? 0)
   const change = { layers: { [layer]: { level: -6 } } }
+  const { steps, more } = playedSaid(id, recipe, facts?.seconds ?? 0)
   return [
     `to make it: make_sound with ${written({ from: id })}, or with what is to be different, as in ${written({ from: id, change })}`,
-    `to play it as it is: a part with ${written({ sound: id })}, and in a section ${played}`,
+    `to play it as it is: a part with ${written({ sound: id })}, and in a section ${steps}`,
+    ...more,
     `written out: ${written(recipe)}`,
     ...Object.entries(kinds).map(([kind, { about, handles }]) =>
       below(
@@ -128,4 +143,27 @@ function ofRecipe({ entry: { id, facts }, recipe, kinds }: DescribedRecipe): str
       ),
     ),
   ]
+}
+
+/** The tempo at which it is said how many beats something lasts. */
+const TEMPO = 120
+
+/** What a section has for a recipe, and what else is to be known of playing it. */
+function playedSaid(
+  id: string,
+  recipe: SoundRecipe,
+  seconds: number,
+): { readonly steps: string; readonly more: readonly string[] } {
+  if (recipe.loop) return { steps: RUN, more: [] }
+  if (strokesOf(recipe).length > 0) {
+    const said =
+      'an "o" is a softer and darker stroke of its own, and an "X" the hardest and brightest. Each rings on under the next. A note with a length, as in "C4:1", is stopped by a hand after that'
+    return { steps: STRUCK, more: [said] }
+  }
+  const rolled = Object.entries(recipe.layers).find(([, { roll }]) => typeof roll === 'number')
+  if (!ringsOn(recipe) || !rolled) return { steps: playedOnce(seconds), more: [] }
+  const [layer, { roll }] = rolled
+  const shorter = { from: id, change: { layers: { [layer]: { roll: 2 } } } }
+  const said = `it is full ${amount(Number(roll))} s after it begins, so begin it that long before what it leads to: ${amount((Number(roll) * TEMPO) / 60)} beats at ${TEMPO}. To have another length, make it with ${written(shorter)} and play what comes of that`
+  return { steps: '"x... ...."', more: [said] }
 }
