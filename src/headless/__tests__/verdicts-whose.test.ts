@@ -510,6 +510,8 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     expect((await told({ of: 'Rain', ...said }))[0]).toBe(
       'Kept for rain-2@1, the only version there is.',
     )
+    // With its version it is a name and no title, also where something has a title that reads like it.
+    await made('Rain draft')
     expect(await turnedDown({ of: 'rain@draft', ...said })).toEqual([isDraft])
     await made('Rain', report('Rain'), { kind: 'rehearsal' })
     expect(await turnedDown({ of: 'Rain', ...said })).toEqual([
