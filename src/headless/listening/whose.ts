@@ -97,22 +97,6 @@ export async function whose(verdicts: readonly Verdict[], here: Here): Promise<r
     digest !== undefined && digests.get(work) === digest
   const nameHere = ({ work }: Verdict) => byName.get(readWorkName(work).name)
 
-  // An answer to a reel did not always say what that was cut from. What is here does, or what else they said of it.
-  const kinds = new Map(
-    verdicts.flatMap((its) => {
-      const [which, kind] = [whichOf(its), kindSaid(its)]
-      return which !== undefined && kind ? [[which, kind] as const] : []
-    }),
-  )
-  const kindOf = (its: Verdict): HeardKind => {
-    const which = whichOf(its)
-    return (
-      kindSaid(its) ??
-      (which === undefined || isThat(its) ? nameHere(its)?.kind : kinds.get(which)) ??
-      'piece'
-    )
-  }
-
   const inFolder = ({ folder, work }: Verdict): string | undefined =>
     folder === undefined ? undefined : JSON.stringify([folder, readWorkName(work).name])
   const came = new Set(asked.filter(isThat).flatMap((its) => inFolder(its) ?? []))
@@ -127,6 +111,24 @@ export async function whose(verdicts: readonly Verdict[], here: Here): Promise<r
     }),
   )
   const folderOf = (its: Verdict): string | undefined => its.folder ?? marks.get(whichOf(its) ?? '')
+
+  // An answer to a reel did not always say what that was cut from. What is here does, or what else they said of it.
+  const kinds = new Map(
+    verdicts.flatMap((its) => {
+      const [which, kind] = [whichOf(its), kindSaid(its)]
+      return which !== undefined && kind ? [[which, kind] as const] : []
+    }),
+  )
+  const kindOf = (its: Verdict): HeardKind => {
+    const which = whichOf(its)
+    // What has its name here says nothing of one that is known to be in another folder.
+    const isNamed = which === undefined && (isFound(its) || its.folder === undefined)
+    return (
+      kindSaid(its) ??
+      (isNamed || isThat(its) ? nameHere(its)?.kind : kinds.get(which ?? '')) ??
+      'piece'
+    )
+  }
 
   /** Whether what has that name here is of that kind, and has come to that version or past it. */
   const hasComeTo = (version: string, kind: WorkKind): boolean => {

@@ -187,7 +187,20 @@ describe('the kind of thing that a verdict is on', () => {
     ],
     [
       'is that of what is here where a reel does not say it',
-      [onReel('tick@2', { digest: tick }), onReel('tick@1')],
+      [onReel('tick@2', { digest: tick }), onReel('tick@1'), onReel('tick@1', { folder: HERE })],
+      ['sound', 'sound', 'sound'],
+    ],
+    [
+      'is not that of what has its name here where it is of another folder',
+      [onReel('tick@1', { folder: THERE })],
+      ['piece'],
+    ],
+    [
+      'is that of what is here also where its folder had another place',
+      [
+        onReel('tick@1', { folder: THERE }),
+        on('tick@2', { digest: tick, kind: 'sound', folder: THERE }),
+      ],
       ['sound', 'sound'],
     ],
     [
