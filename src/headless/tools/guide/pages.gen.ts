@@ -191,9 +191,10 @@ A lesson is their own complaint, read again as something a piece can be held to.
 \`make_music\` tells you what they said before in a place of its own, ahead of what was filled in or mended, whether you sent \`"check": true\` or made the piece:
 
 - **What this piece does again that they called wrong.** What the piece does and what it was held to, with their words. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. Mend it before they hear it.
-- **What they called wrong in this piece before.** That is every earlier version of its title, also where the title has a number at its end: \`Slow tide 3\` is a later \`Slow tide\`. Go through all of them before you change anything else. Under another title it is a new piece, and what was said of it is told as said of others.
+- **What they called wrong in this piece before.** That is every earlier version of its title in this folder, also where the title has a number at its end: \`Slow tide 3\` is a later \`Slow tide\`. Go through all of them before you change anything else. Under another title it is a new piece, and what was said of it is told as said of others. Their words go along such a number, since a line too many costs little. A no of theirs does not, since the report would then be silent on a piece they never heard. So give two pieces that are no versions of one another names and not numbers.
+- **What they called wrong in a piece of this title that was made in another folder.** It can be the same piece, begun again in another place, and it can be another piece. Ask which, where they did not say it. If it is the same one, all of it counts as if it were said of this one.
 - **What they called wrong in others.** First what is of the kinds of parts this piece has, last what is of parts it has none of.
-- **What they liked,** in this piece and in others. A change that mends a complaint and loses what they liked is no better.
+- **What they liked,** under the same three. A change that mends a complaint and loses what they liked is no better.
 
 A matter marked \`not said again of\` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
 

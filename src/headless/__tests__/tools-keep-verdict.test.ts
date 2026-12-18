@@ -1089,7 +1089,7 @@ describe('the answers to a reel', () => {
     const song = { ...REEL, title: 'Reel of a song', of: '/home/me/song.wav' }
     await reel(song)
     expect(await told({ of: 'reel-of-a-song@1', yes: [1] })).toContain(
-      'Kept for reel-of-a-song@1, which was cut from /home/me/song.wav. No report of that is here, so none is kept beside it.\n',
+      'Kept for reel-of-a-song@1, which was cut from song.wav. No report of that is here, so none is kept beside it.\n',
     )
     expect(await scoreIn(host)).toEqual({ hidden_part: { heard: 1, not: 0 } })
     host = hostOf()

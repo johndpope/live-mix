@@ -122,6 +122,17 @@ describe('a disk that gives a path another form', () => {
     expect(await folder().open('서울 낮')).toMatchObject({ near: ['서울-밤'] })
     expect(await folder().open('부산항')).toMatchObject({ near: ['부산'] })
   })
+
+  it('is one folder by its mark before anything lies in it and after that', async () => {
+    makes((path) => path.normalize('NFD'))
+    const typed = ['NFC', 'NFD'].map(
+      (form) => new OutputFolder(join(out, 'Café'.normalize(form)), '0.1.0'),
+    )
+    const marks = [await typed[0].mark()]
+    await typed[0].keep(workOf('Rain', 1), [soundOf(1)])
+    for (const each of typed) marks.push(await each.mark())
+    expect(new Set(marks).size).toBe(1)
+  })
 })
 
 describe('a disk that takes nothing away', () => {

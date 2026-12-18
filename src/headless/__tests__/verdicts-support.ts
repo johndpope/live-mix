@@ -2,7 +2,7 @@
 // a reel and a trial, and a talk in which a model passes on what the person says
 // and is told what comes of it.
 
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
@@ -23,9 +23,10 @@ import {
 } from '../report'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
+import { makeMusic } from '../tools/make-music'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { type KeptWork, type WorkKind } from '../tools/works'
-import { hostOf } from './tools-support'
+import { hostOf, markedWorks } from './tools-support'
 import { soundOf } from './works-cases'
 
 // --- A piece, and what its report says ------------------------------------------------------------
@@ -200,5 +201,37 @@ export function talk(host: ToolHost = hostOf()) {
     /** The labels of what was said last. */
     labels: async (): Promise<string[]> => inShort((await kept()).at(-1)?.labels ?? []),
     score: () => scoreIn(host),
+  }
+}
+
+/**
+ * Somebody who makes things of every kind, and is told what they say of them on
+ * one evening after the other. The clock is to be one that a test sets.
+ */
+export function studio(host: ToolHost = hostOf({ works: markedWorks() })) {
+  const its = talk(host)
+  return {
+    ...its,
+    hears: (args: JsonObject): Promise<string[]> => {
+      vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000)
+      return its.told(args)
+    },
+    /** What whoever makes a piece of this title is told of all that they said. */
+    before: async (title = 'Rain'): Promise<string> => {
+      const piece = {
+        ...{ title, tempo: 240, parts: { keys: { sound: 'felt-piano' } } },
+        sections: { A: { bars: 1, play: { keys: 'C4:4' } } },
+      }
+      const { text } = await callTool(makeMusic, { piece, check: true }, its.host)
+      return text
+    },
+    /** The lessons as {} tells them, each up to how it is taken off. */
+    lessons: async (): Promise<string[]> => {
+      const lines = await its.told({})
+      const from = lines.findIndex((line) => /^\d+ lessons? from what they said/.test(line))
+      if (from < 0) return []
+      const all = lines.slice(from + 1).map((line) => line.split(' If they say it is fine now: '))
+      return all.flatMap(([lesson, ...call]) => (call.length > 0 ? [lesson] : []))
+    },
   }
 }

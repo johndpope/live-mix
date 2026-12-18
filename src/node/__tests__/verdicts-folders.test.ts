@@ -1,0 +1,428 @@
+// One person and several folders. What they say is kept by them, in one home,
+// and what is made by a folder. So another piece can have the title of this one,
+// a folder is moved and copied, and a number is given again once a version was
+// thrown away. A word is of the very piece that they heard all the same: it is
+// told to whoever goes on with that one as said of it, and to nobody else.
+
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { hostOf } from '../../headless/__tests__/tools-support'
+import { soundOf, workOf } from '../../headless/__tests__/works-cases'
+import { type JsonObject } from '../../core/json'
+import { digestIn, writeVerdict } from '../../headless/listening/verdicts'
+import { toldBefore } from '../../headless/tools/heard'
+import { type ToolHost } from '../../headless/tools/host'
+import { keepVerdict } from '../../headless/tools/keep-verdict'
+import { makeMusic } from '../../headless/tools/make-music'
+import { callTool, type HeadlessTool } from '../../headless/tools/tool'
+import { type KeptWork } from '../../headless/tools/works'
+import { OutputFolder } from '../output'
+import { diskRecords } from '../records'
+
+// Much else can be going on at the machine.
+vi.setConfig({ testTimeout: 30_000 })
+
+/** A folder of the test's own, in which all the others lie, and the home of the one who listens. */
+let base: string
+let home: string
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:00:00Z') })
+  base = await realpath(await mkdtemp(join(tmpdir(), 'live-mix-folders-')))
+  home = join(base, 'home')
+})
+
+afterEach(async () => {
+  vi.useRealTimers()
+  await rm(base, { recursive: true })
+})
+
+const TITLE = 'Main theme'
+const LONG = 'it is too long'
+const SHORT = 'the phrases are cut too short'
+
+const AGAIN = 'This piece does again what they called wrong:'
+const OWN = 'What they called wrong in this piece before:'
+const ELSEWHERE = 'What they called wrong in a piece of this title that was made in another folder:'
+const OTHERS = 'What they called wrong in others, the nearest to this one first:'
+const LIKED = 'What they liked in this piece, to be kept:'
+const LIKED_ELSEWHERE = 'What they liked in a piece of this title that was made in another folder:'
+const LIKED_OTHERS = 'What they liked in others:'
+const HEADS = [AGAIN, OWN, ELSEWHERE, OTHERS, LIKED, LIKED_ELSEWHERE, LIKED_OTHERS]
+
+/** What is told of `words`, said of a version of the piece: here, or in another folder. */
+const said = (words: string, version: number, isElsewhere = false): string =>
+  `"${words}" of main-theme, last said of main-theme@${version}${isElsewhere ? ' in another folder' : ''}`
+/** The same where they heard a later one since, and were silent on it. */
+const silent = (words: string, version: number, later: number): string =>
+  `${said(words, version)}, not said again of main-theme@${later}`
+
+/** One folder of theirs, and what is done in it. */
+function at(folder: string) {
+  const host: ToolHost = {
+    ...hostOf(),
+    works: new OutputFolder(join(base, folder), '0.1.0'),
+    records: diskRecords(home),
+  }
+  const call = async (tool: HeadlessTool, args: JsonObject): Promise<string> => {
+    const { text, failed } = await callTool(tool, args, host)
+    if (failed) throw new Error(text)
+    return text
+  }
+  return {
+    host,
+    /** Keeps the next version of a title, whose report says that it is narrow. Its number tells it from every other one. */
+    make: (number: number, title = TITLE): Promise<KeptWork> =>
+      host.works.keep(workOf(title, number), [soundOf(number)]),
+    /** What they say of what they heard, on another evening than what they said before. */
+    hears: (args: JsonObject): Promise<string> => {
+      vi.setSystemTime(Date.now() + DAY_MS)
+      return call(keepVerdict, args)
+    },
+    /** What whoever makes a piece of this title is told of all that, under each head that is there. */
+    before: async (title = TITLE, play = 'C4:4'): Promise<Record<string, string[]>> => {
+      const piece = {
+        ...{ title, tempo: 240, parts: { keys: { sound: 'felt-piano' } } },
+        sections: { A: { bars: 1, play: { keys: play } } },
+      }
+      const lines = (await call(makeMusic, { piece, check: true })).split('\n')
+      return Object.fromEntries(
+        HEADS.flatMap((head) => {
+          const from = lines.indexOf(head) + 1
+          if (from === 0) return []
+          const to = lines.findIndex((line, n) => n >= from && !line.startsWith('- '))
+          return [[head, lines.slice(from, to).map((line) => line.slice(2))]]
+        }),
+      )
+    },
+    /** Takes a version away with all of its files, as a person does. */
+    throwAway: async (version: number): Promise<void> => {
+      const shelf = join(base, folder, 'main-theme')
+      const files = (await readdir(shelf)).filter((file) =>
+        file.startsWith(`main-theme@${version}.`),
+      )
+      expect(files).not.toEqual([])
+      for (const file of files) await rm(join(shelf, file))
+    },
+  }
+}
+
+/** Makes what they said look as it was kept before a verdict had the mark of its folder. */
+async function unmarked(): Promise<void> {
+  for (const file of await readdir(join(home, 'verdicts'))) {
+    const path = join(home, 'verdicts', file)
+    const its = JSON.parse(await readFile(path, 'utf8')) as { record: JsonObject }
+    // What is undefined is not written.
+    const record = { ...its.record, folder: undefined }
+    await writeFile(path, JSON.stringify({ ...its, record }))
+  }
+}
+
+describe('two pieces of one title, in two folders', () => {
+  it('are two: what was said of the one is told to the other as said of another piece', async () => {
+    const [a, b] = [at('a'), at('b')]
+    await a.make(1)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG], liked: ['the slow start'] })
+    expect(await a.before()).toEqual({
+      [OWN]: [said(LONG, 1)],
+      [LIKED]: ['main-theme@1: "the slow start"'],
+    })
+    // The second folder has nothing in it yet, and then a piece of its own.
+    const told = {
+      [ELSEWHERE]: [said(LONG, 1, true)],
+      [LIKED_ELSEWHERE]: ['main-theme@1 in another folder: "the slow start"'],
+    }
+    expect(await b.before()).toEqual(told)
+    await b.make(2)
+    expect(await b.before()).toEqual(told)
+    // To a piece of another title both are others.
+    await b.hears({ of: 'main-theme@1', wrong: ['it is dull'] })
+    expect(await b.before('Night ferry')).toEqual({
+      [OTHERS]: [said('it is dull', 1), said(LONG, 1, true)],
+      [LIKED_OTHERS]: told[LIKED_ELSEWHERE],
+    })
+  })
+
+  it('are each told what was said of themselves, whatever was called fine in the other', async () => {
+    for (const [one, other] of [
+      ['a', 'b'],
+      ['c', 'd'],
+    ]) {
+      const [first, second] = [at(one), at(other)]
+      await first.make(1)
+      await second.make(2)
+      await first.hears({ of: 'main-theme@1', wrong: [LONG] })
+      expect(await second.hears({ of: 'main-theme@1', fine: [LONG] })).toContain(
+        `That takes off the lesson from what they said of main-theme@1 in another folder: "${LONG}".`,
+      )
+      // In the very same words it is off for every other piece, as between two titles. The one it was said of has it still.
+      expect(await second.before()).toEqual({})
+      expect(await first.before()).toEqual({ [OWN]: [said(LONG, 1)] })
+      await first.hears({ of: 'main-theme@1', fine: [LONG] })
+      expect(await first.before()).toEqual({})
+    }
+  })
+
+  it('keep a complaint each under one code, where a word on the report of the one is none on the other', async () => {
+    const [a, b] = [at('a'), at('b')]
+    await a.make(1)
+    await b.make(2)
+    await a.hears({ of: 'main-theme@1', wrong: ['narrow'] })
+    // Its own report says it as well, and they do not hear it there.
+    expect(await b.hears({ of: 'main-theme@1', fine: ['narrow'] })).not.toContain('takes off')
+    expect(await a.before()).toEqual({ [OWN]: [said('narrow', 1)] })
+    expect(await b.before()).toEqual({ [ELSEWHERE]: [said('narrow', 1, true)] })
+  })
+
+  it('are held to what both of them can be measured by', async () => {
+    const [a, b] = [at('a'), at('b')]
+    /** They say it of a new version, as it is kept where that has a part by this name. */
+    const isShort = async ({ host, make }: typeof a, about: string, day: number): Promise<void> => {
+      const work = await make(day)
+      await writeVerdict(diskRecords(home), work, {
+        ...{ of: work.name, kind: 'piece', title: TITLE, work: work.name, digest: digestIn(work) },
+        ...{ folder: await host.works.mark?.(), when: `2026-12-1${day}T18:00:00.000Z`, turn: day },
+        labels: [{ words: SHORT, about, heard: true, told: false }],
+      })
+    }
+    const cut = 'C4:0.25 r:0.75 E4:0.25 r:0.75'
+    await isShort(a, 'keys', 1)
+    const { [AGAIN]: broken = [], ...rest } = await b.before(TITLE, cut)
+    expect(broken).toHaveLength(1)
+    expect(broken[0]).toContain('last said of main-theme@1 in another folder, and')
+    expect(rest).toEqual({})
+    // Where it is not so in the piece in hand there is nothing to tell.
+    expect(await b.before()).toEqual({})
+    // They said it of the one here as well, of a part of that role that is gone: that makes no third one of both.
+    await isShort(b, 'piano', 2)
+    expect(await b.before(TITLE, cut)).toEqual({ [AGAIN]: broken })
+    // Of a part that is there it is told of each.
+    await isShort(b, 'keys', 3)
+    const { [AGAIN]: both = [] } = await b.before(TITLE, cut)
+    expect(both.map((line) => line.includes(' in another folder, and'))).toEqual([false, true])
+  })
+
+  it('are two works where all that was said is counted, and each is named with where it is', async () => {
+    const [a, b] = [at('a'), at('b')]
+    await a.make(1)
+    await b.make(2)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG], liked: ['the start'] })
+    await b.hears({ of: 'main-theme@1', wrong: ['it is dull'], liked: ['the end'] })
+    const score = await a.hears({})
+    expect(score).toContain('They spoke of 2 works.')
+    expect(score).toContain(
+      `- main-theme@1 in another folder: "it is dull"\n- main-theme@1: "${LONG}"`,
+    )
+    expect(score).toContain(
+      '- main-theme@1 in another folder: "the end"\n- main-theme@1: "the start"',
+    )
+  })
+})
+
+describe('what is asked of them, and how a word is taken back', () => {
+  /** What there still is to be answered, and how what they said goes. */
+  const asked = 'No answer yet to narrow in 1 version'
+  const off = `If they say it is fine now: keep_verdict {"of":"main-theme@1","fine":["${LONG}"]}`
+  const thrownAway = 'the same words in "fine" of another piece take it off.'
+
+  it('is on what is here alone, and on nothing that only has its name', async () => {
+    const [a, b] = [at('a'), at('b')]
+    await a.make(1)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG] })
+    const own = await a.hears({})
+    expect(own).toContain(asked)
+    expect(own).toContain(`\n"${LONG}" of main-theme, said once. ${off}.\n`)
+    // In a folder with nothing in it, and then beside another piece of that name.
+    const before = await b.hears({})
+    expect(before).not.toContain('No answer yet')
+    expect(before).toContain(
+      `said once. main-theme@1 is not in this folder. ${off} in the folder it is in. If it was thrown away, ${thrownAway}`,
+    )
+    await b.make(2)
+    const beside = await b.hears({})
+    expect(beside).not.toContain('No answer yet')
+    expect(beside).toContain(
+      `said once. What is called main-theme@1 here is not the one they heard. ${off} in the folder of that one. If it was thrown away, ${thrownAway}`,
+    )
+  })
+
+  it('is not on what has the number of a version by now that was thrown away', async () => {
+    const a = at('a')
+    await a.make(1)
+    await a.make(2)
+    await a.hears({ of: 'main-theme@2', wrong: [LONG] })
+    await a.throwAway(2)
+    expect((await a.make(3)).name).toBe('main-theme@2')
+    const score = await a.hears({})
+    expect(score).not.toContain('No answer yet')
+    expect(score).toContain('What is called main-theme@2 here is not the one they heard.')
+    // It is what was made since they said it, as whatever comes after it is.
+    expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 1 render since`] })
+    await a.make(4)
+    expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 2 renders since`] })
+  })
+})
+
+describe('a piece that stays the one they heard', () => {
+  it('is that one where its folder has another name or another place by now', async () => {
+    const a = at('a')
+    for (const number of [1, 2, 3]) {
+      await a.make(number)
+      await a.hears({ of: `main-theme@${number}`, wrong: [`fault ${number}`] })
+    }
+    // What was thrown away before that went with it.
+    await a.throwAway(3)
+    await rename(join(base, 'a'), join(base, 'moved'))
+    const all = [said('fault 3', 3), silent('fault 2', 2, 3)]
+    expect(await at('moved').before()).toEqual({
+      [OWN]: [...all, `${silent('fault 1', 1, 3)}, 1 render since`],
+    })
+    // What they say from now on is of the folder where it is now.
+    await at('moved').hears({ of: 'main-theme@2', fine: ['fault 1'] })
+    expect(await at('moved').before()).toEqual({ [OWN]: all })
+  })
+
+  it('is that one in both places where a person made a copy of it', async () => {
+    const [a, b] = [at('a'), at('b')]
+    await a.make(1)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG] })
+    await b.make(5, 'Low tide')
+    await cp(join(base, 'a', 'main-theme'), join(base, 'b', 'main-theme'), { recursive: true })
+    for (const each of [a, b]) expect(await each.before()).toEqual({ [OWN]: [said(LONG, 1)] })
+  })
+
+  it('is that one where it is reached by a link', async () => {
+    const a = at('a')
+    await a.make(1)
+    await a.make(2)
+    await symlink(join(base, 'a'), join(base, 'link'))
+    await at('link').hears({ of: 'main-theme@1', wrong: [LONG] })
+    await a.throwAway(1)
+    await a.throwAway(2)
+    await a.make(3)
+    for (const each of [a, at('link')]) {
+      expect(await each.before()).toEqual({ [OWN]: [`${said(LONG, 1)}, 1 render since`] })
+    }
+  })
+
+  it('is in the same folder before anything is kept there and after that', async () => {
+    await mkdir(join(base, 'work'))
+    await symlink(join(base, 'work'), join(base, 'link'))
+    const marks: (string | undefined)[] = []
+    for (const folder of ['work/music', 'link/music']) {
+      const { host, make } = at(folder)
+      marks.push(await host.works.mark?.())
+      await make(marks.length)
+      marks.push(await host.works.mark?.())
+    }
+    expect(new Set(marks).size).toBe(1)
+    expect(await at('music').host.works.mark?.()).not.toBe(marks[0])
+  })
+
+  it('has what they said of a version that was thrown away, also once its number is given again', async () => {
+    const a = at('a')
+    await a.make(1)
+    await a.make(2)
+    await a.hears({ of: 'main-theme@2', fine: ['narrow'], wrong: [LONG] })
+    const fine = async ({ name, report, variations }: KeptWork): Promise<string | undefined> => {
+      const { saidNo } = await toldBefore(name, a.host, { report, variations })
+      return saidNo?.(report.remarks[0])
+    }
+    await a.throwAway(2)
+    const again = await a.make(3)
+    expect(again.name).toBe('main-theme@2')
+    expect(await fine(again)).toBe('main-theme@2')
+    expect(await fine(await a.make(4))).toBe('main-theme@2')
+    expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 2 renders since`] })
+    // Another folder comes to that number by itself, with a piece that they never heard.
+    const b = at('b')
+    await b.make(5)
+    const { name, report, variations } = await b.make(6)
+    const { saidNo } = await toldBefore(name, b.host, { report, variations })
+    expect([name, saidNo?.(report.remarks[0])]).toEqual(['main-theme@2', undefined])
+  })
+})
+
+describe('what was kept before a verdict said of which folder it is', () => {
+  it('is of what is here where that is the piece they heard, and by its number where that was thrown away', async () => {
+    const a = at('a')
+    for (const number of [1, 2, 3, 4]) {
+      await a.make(number)
+      await a.hears({ of: `main-theme@${number}`, wrong: [`fault ${number}`] })
+    }
+    await a.throwAway(2)
+    await a.throwAway(4)
+    // With the mark of this folder all of it is of this piece.
+    expect(await a.before()).toEqual({
+      [OWN]: [
+        said('fault 4', 4),
+        silent('fault 3', 3, 4),
+        `${silent('fault 2', 2, 4)}, 1 render since`,
+        `${silent('fault 1', 1, 4)}, 1 render since`,
+      ],
+    })
+    await unmarked()
+    // Without it nobody can tell a number that nothing here has come to from one of another folder.
+    const four = { [ELSEWHERE]: [said('fault 4', 4, true)] }
+    expect(await a.before()).toEqual({
+      [OWN]: [
+        said('fault 3', 3),
+        `${silent('fault 2', 2, 3)}, 1 render since`,
+        `${silent('fault 1', 1, 3)}, 1 render since`,
+      ],
+      ...four,
+    })
+    // And here is another one under that number, which they did not hear.
+    await a.make(5)
+    expect(await a.before()).toEqual({
+      [OWN]: [
+        `${said('fault 3', 3)}, 1 render since`,
+        `${silent('fault 2', 2, 3)}, 2 renders since`,
+        `${silent('fault 1', 1, 3)}, 2 renders since`,
+      ],
+      ...four,
+    })
+    // Where nothing of the name is, all of it is of another folder.
+    expect(await at('b').before()).toEqual({
+      [ELSEWHERE]: [
+        ...four[ELSEWHERE],
+        ...[3, 2, 1].map(
+          (n) => `${said(`fault ${n}`, n, true)}, not said again of main-theme@4 there`,
+        ),
+      ],
+    })
+  })
+})
+
+describe('the record of what they said', () => {
+  it('has the mark of the folder and no place on the computer', async () => {
+    const [a, b] = [at('a'), at('b')]
+    await a.make(1)
+    await b.make(2)
+    for (const each of [a, b, a]) await each.hears({ of: 'main-theme@1', wrong: [LONG] })
+    const folder = join(home, 'verdicts')
+    const texts = await Promise.all(
+      (await readdir(folder)).map((file) => readFile(join(folder, file), 'utf8')),
+    )
+    const marks = texts.map((text) => (JSON.parse(text) as { record: JsonObject }).record.folder)
+    expect(new Set(marks).size).toBe(2)
+    for (const mark of marks) expect(mark).toMatch(/^[a-z0-9]{12}$/)
+    expect(texts.join('\n')).not.toContain(base)
+  })
+})

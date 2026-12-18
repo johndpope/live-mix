@@ -2,6 +2,7 @@
 // far. It is told to them alone, so it has their own words, cut short where they
 // are long.
 
+import { whereItIs } from '../listening/spoken-of'
 import { type Complaint, type Liked, type Tally } from '../listening/verdicts'
 import { listed } from '../names'
 import { type Answers, REMARKS } from '../report'
@@ -131,15 +132,25 @@ function codeLine([code, answers]: readonly [string, Answers & { readonly open: 
   return [`- ${code}: ${counts.join(', ')}`, ...where].join('. ')
 }
 
-/** What nothing looks for, and how one of them is taken off again: by its very words, which "of" alone tells whole. */
+/**
+ * What nothing looks for, and how one of them is taken off again: by its very
+ * words, which "of" alone tells whole. Two works in two other folders can have
+ * one line, and that is told once.
+ */
 function complaintLines(complaints: readonly Complaint[]): string[] {
   if (complaints.length === 0) return []
-  const more = complaints.length - MOST_COMPLAINTS
+  const lineOf = (its: Complaint) => `- ${its.work}${whereItIs(its)}: ${quoted(its.words)}`
+  const all = [...new Map(complaints.map((its) => [lineOf(its), its]))]
+  const told = all.slice(0, MOST_COMPLAINTS)
+  const more = all.length - told.length
+  const there = told.some(([, { isElsewhere }]) => isElsewhere)
+    ? ' One in another folder is taken off there.'
+    : ''
   return [
     'What nothing looks for, in their words, the newest first:',
-    ...complaints.slice(0, MOST_COMPLAINTS).map(({ work, words }) => `- ${work}: ${quoted(words)}`),
+    ...told.map(([line]) => line),
     ...(more > 0 ? [`- and ${more} more`] : []),
-    'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
+    `One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.${there}`,
   ]
 }
 
@@ -152,19 +163,21 @@ function unseenLine(unseen: Tally['unseen']): string[] {
   ]
 }
 
-/** The newest of what they liked, as many as there is room for in so many characters. */
+/** The newest of what they liked, each line once and as many as there is room for in so many characters. */
 function likedLines(liked: readonly Liked[], room: number): string[] {
   if (liked.length === 0) return []
-  const all = [
-    'What they liked, the newest first:',
-    ...liked.slice(0, MOST_LIKED).map(({ of, sound, as, words }) => {
+  const each = new Set(
+    liked.map((its) => {
+      const { sound, as, words } = its
+      const of = `${its.of}${whereItIs(its)}`
       const what =
         sound === undefined || as === undefined ? of : `${quoted(sound)}, as ${as}, in ${of}`
       return `- ${what}${words === undefined ? '' : `: ${quotedUpTo(words, LONGEST_LIKED)}`}`
     }),
-  ]
+  )
+  const all = ['What they liked, the newest first:', ...[...each].slice(0, MOST_LIKED)]
   const lines = all.filter((_, n) => n <= LEAST_LIKED || lengthOf(all.slice(0, n + 1)) <= room)
-  const more = liked.length + 1 - lines.length
+  const more = each.size + 1 - lines.length
   return [...lines, ...(more > 0 ? [`- and ${more} more`] : [])]
 }
 

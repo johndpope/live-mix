@@ -10,7 +10,7 @@ import { type Problem, reportSound } from '../report'
 import { memoryWorks } from '../tools/memory-works'
 import { outlineOf } from './pedal-support'
 import { hiss, take } from './piece-support'
-import { hostOf } from './tools-support'
+import { hostOf, markedWorks } from './tools-support'
 import { HARBOUR, NAME, NARROW, part, PIECE, REEL, report, talk } from './verdicts-support'
 
 afterEach(() => {
@@ -586,10 +586,10 @@ it('the line under what nothing looks for says how one is taken off, and that wa
 })
 
 it('one on what was thrown away stays, as that line says', async () => {
-  const { made, told, host } = talk()
+  const { made, told, host } = talk(hostOf({ works: markedWorks() }))
   await made(HARBOUR.title, HARBOUR)
   await told({ of: OF, wrong: ['late claps'] })
-  const later = talk({ ...host, works: memoryWorks() })
+  const later = talk({ ...host, works: markedWorks() })
   expect(await later.turnedDown({ of: OF, fine: ['late claps'] })).toEqual([
     `There is nothing named "${OF}": nothing has been made yet.`,
   ])

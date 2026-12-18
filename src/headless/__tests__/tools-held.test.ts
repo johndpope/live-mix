@@ -5,18 +5,24 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
-import { type Label, writeVerdict } from '../listening/verdicts'
+import { digestIn, type Label, writeVerdict } from '../listening/verdicts'
 import { type ToolHost } from '../tools/host'
 import { makeMusic } from '../tools/make-music'
 import { memoryRecords, type Records } from '../tools/records'
 import { callTool } from '../tools/tool'
 import { readAssetsFromSource } from './support'
-import { hostOf } from './tools-support'
+import { hostOf as hostWith, markedWorks } from './tools-support'
 
 // A piece that is made is rendered from the sounds the package carries.
 beforeAll(readAssetsFromSource)
 
 const SHORT = 'the phrases are cut too short'
+
+/** What tells the folder that all of it was made in, and mostly thrown away again, from any other. */
+const FOLDER = 'this-folder'
+
+const hostOf = (its: Partial<ToolHost> = {}): ToolHost =>
+  hostWith({ works: markedWorks(FOLDER), ...its })
 
 /** A bar of strokes a quarter of a beat each, which no phrase lasts a bar of. */
 const CUT: JsonObject = {
@@ -45,7 +51,7 @@ const said = async (
     { name: work, document: { title: work } },
     {
       ...{ of: `${work}@1`, kind: 'piece', title: work, work, digest: `digest-${turn}` },
-      ...{ when: `2026-12-16T1${turn}:00:00.000Z`, turn },
+      ...{ folder: FOLDER, when: `2026-12-16T1${turn}:00:00.000Z`, turn },
       labels: [
         {
           ...{ words, heard, told: false },
@@ -70,16 +76,18 @@ const spoke = async (
     readonly liked?: readonly string[]
     readonly reel?: string
     readonly message?: string
+    /** What tells the piece from another one that has its name, where it is one that was made. */
+    readonly digest?: string
   },
 ): Promise<void> => {
-  const { wrong = [], liked, reel, message } = its
+  const { wrong = [], liked, reel, message, digest = `digest-${work}` } = its
   await writeVerdict(
     records,
     { name: work, document: { title: work } },
     {
       ...{ of: reel ?? work, kind: reel === undefined ? 'piece' : 'reel' },
-      ...{ title: work, work, digest: `digest-${work}` },
-      ...{ when: `2026-12-16T1${turn}:00:00.000Z`, turn, ...(liked && { liked }) },
+      ...{ title: work, work, digest },
+      ...{ folder: FOLDER, when: `2026-12-16T1${turn}:00:00.000Z`, turn, ...(liked && { liked }) },
       ...(message !== undefined && { said: message }),
       labels: wrong.map((label) => ({ words: '', heard: true, told: false, ...label })),
     },
@@ -440,7 +448,9 @@ describe('a piece read against what a person said before', () => {
     const records = memoryRecords()
     const host = hostOf({ records })
     await told(host, WHOLE, { check: false })
-    await spoke(records, 'one-bar@1', 1, { wrong: [{ words: 'it is dull' }] })
+    const made = await host.works.open('one-bar@1')
+    const digest = 'work' in made ? digestIn(made.work) : undefined
+    await spoke(records, 'one-bar@1', 1, { wrong: [{ words: 'it is dull' }], digest })
     expect(under(await told(host, WHOLE), OWN)[0]).not.toContain(' since')
     await told(host, { ...WHOLE, tempo: 200 }, { check: false })
     await told(host, { ...WHOLE, tempo: 180 }, { check: false })

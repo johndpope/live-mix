@@ -5,7 +5,7 @@
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
 import { readTrial, reelKnown } from '../listening/kept'
-import { lessonCounts, lessonsOf } from '../listening/lessons'
+import { heardIn, lessonCounts, lessonsOf } from '../listening/lessons'
 import { lessonStanding } from '../listening/say-lesson'
 import {
   digestIn,
@@ -17,10 +17,12 @@ import {
   verdictsRead,
   writeVerdict,
 } from '../listening/verdicts'
+import { areHere, hereIn, whose } from '../listening/whose'
 import { listedShort } from '../report/say'
+import { quoted } from '../say'
 import { leftLines, saidOf, soFarLines } from './heard'
 import { type ToolHost } from './host'
-import { saidWhole } from './memory-works'
+import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { isNumber } from './named-units'
 import { type Records, type Unread } from './records'
@@ -28,12 +30,13 @@ import { rejectedBy } from './rejected'
 import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
 import { rejectedList } from './say-rejected'
 import { scoreText } from './say-score'
-import { stillAgainstLines } from './say-verdict'
+import { anewLine, stillAgainstLines } from './say-verdict'
+import { sentOnce } from './sent-twice'
 import { soundOf } from './sound-names'
-import { type Heard, type Said, type Taken, takenOf } from './take-verdict'
+import { type Heard, type Said, type Taken } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { reelsUnread, unreadSaid } from './unread'
-import { readWorkName, versionName, type WorkKind, type Works } from './works'
+import { type KeptWork, readWorkName, versionName, type WorkKind, type Works } from './works'
 
 // --- What is sent -------------------------------------------------------------------------------
 
@@ -87,17 +90,34 @@ async function heardAs(
   const { work } = found
   const { version, variation } = readWorkName(asked, work.kind)
   const isOnly = version === undefined
-  if (isOnly) {
-    const { name } = readWorkName(work.name)
-    const { versions = [] } = (await works.all()).find((each) => each.name === name) ?? {}
-    if (versions.length > 1) {
-      const names = [...versions].reverse().map((each) => versionName(name, each))
-      return `"${name}" has several versions: ${listedShort(names)}. Say which one they heard.`
-    }
-  }
+  const several = isOnly ? await severalOf(asked, work, works) : undefined
+  if (several !== undefined) return `${several}. Say which one they heard.`
   return variation !== undefined && work.variations > 1
     ? { work, name: `${work.name}-${variation}`, variation, isOnly }
     : { work, name: work.name, isOnly }
+}
+
+/** What a name with no version can mean, where that is more than the one thing it leads to. Undefined where it is not. */
+async function severalOf(asked: string, work: KeptWork, works: Works): Promise<string | undefined> {
+  const all = await works.all()
+  const versionsOf = (its: KeptWork): string[] => {
+    const { name } = readWorkName(its.name)
+    const { versions = [] } = all.find((each) => each.name === name) ?? {}
+    return [...versions].reverse().map((each) => versionName(name, each))
+  }
+  // Something of another kind can have the title too. That has a number behind it in its name.
+  const others = await Promise.all(
+    KINDS.filter((kind) => kind !== work.kind).map((kind) => works.newest({ kind, title: asked })),
+  )
+  const kinds = [work, ...others.filter((each) => each !== undefined)]
+  if (kinds.length > 1) {
+    const each = kinds.map((its) => `a ${its.kind}, ${listedShort(versionsOf(its))}`)
+    return `${quoted(asked)} can be ${each.slice(0, -1).join(', ')}, or ${each.at(-1)}`
+  }
+  const names = versionsOf(work)
+  return names.length > 1
+    ? `"${readWorkName(work.name).name}" has several versions: ${listedShort(names)}`
+    : undefined
 }
 
 // --- Kept --------------------------------------------------------------------------------------------
@@ -144,23 +164,25 @@ async function keep(
   const { of, said, reject, whole, allow } = asked
   const when = new Date().toISOString()
   const missed: Unread[] = []
-  const before = await verdictsIn(records, (each) => missed.push(each))
+  const kept = await verdictsIn(records, (each) => missed.push(each))
   const unread = unreadSaid('verdicts', missed)
+  const here = hereIn(host.works)
+  const before = await whose(kept, here)
   const found = of === undefined ? undefined : await heardAs(of, host.works)
   const heard = typeof found === 'string' ? undefined : found
   if (heard && !isOfWork(asked) && !isOfSounds(asked) && whole === undefined) {
     const { work } = heard
     const own = await saidOf(work, before, records)
     const soFar = soFarLines(heard, own)
-    const left = work.kind === 'reel' ? await leftLines(work, own, records) : [toSend(heard)]
+    const left = work.kind === 'reel' ? await leftLines(work, own, records, here) : [toSend(heard)]
     if (soFar.length + unread.length > 0) {
       return { text: [...unread, ...soFar, ...left].join('\n') }
     }
   }
   const { works, workers } = host
-  const taken =
+  const sent =
     heard && isOfWork(asked)
-      ? await takenOf(heard, asked, { works, workers, signal, records, before, when })
+      ? await sentOnce(heard, asked, { works, workers, signal, records, here, before, when })
       : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
   const [never, again] = [reject, allow].map((names) =>
@@ -186,16 +208,16 @@ async function keep(
   const wrong = new Set([
     ...lacksIn(asked, heard),
     ...(typeof found === 'string' ? [found] : []),
-    ...(taken?.wrong ?? []),
+    ...(sent?.taken.wrong ?? []),
     ...('wrong' in sounds ? sounds.wrong : []),
   ])
   if (wrong.size > 0 || 'wrong' in sounds) {
     return refused(['Nothing was kept:', ...[...wrong].map((each) => `- ${each}`)].join('\n'))
   }
 
-  // Sent again after an error, a rejection takes the place of the one before. A verdict would be one more.
+  // Sent again after an error, a rejection takes the place of the one before. A verdict can be one more.
   const saidOfSounds = [...sounds.said, ...(await sounds.keep())]
-  if (!heard || !taken) {
+  if (!heard || !sent) {
     // What they reject has their words as its reason. What they allow again has none.
     const isLost = said !== undefined && reject.length === 0
     const still = await stillAgainst(sounds.again, host, records)
@@ -205,11 +227,8 @@ async function keep(
     return { text: lines.join('\n') }
   }
   const { work, name, isOnly } = heard
-  const turn = before.reduce((most, each) => Math.max(most, each.turn), 0) + 1
-  await writeVerdict(records, work, {
-    ...{ of: name, kind: work.kind, title: work.title, ...taken.its, when, turn },
-    ...(said !== undefined && { said }),
-  })
+  const { verdict, taken, isAgain } = sent
+  if (!isAgain) await writeVerdict(records, work, verdict)
   const lines = await linesOf(taken, records)
   const { cutFrom } = taken
   const what = [
@@ -219,9 +238,11 @@ async function keep(
   ].join(', ')
   const gone =
     cutFrom && !cutFrom.isHere ? ' No report of that is here, so none is kept beside it.' : ''
+  const anew = cutFrom?.isAnew ? [anewLine(cutFrom.name)] : []
   // What was said just now counts as well: they can like it in the same breath.
   const still = await stillAgainst(sounds.again, host, records)
-  return { text: [`${what}.${gone}`, ...unread, ...lines, ...saidOfSounds, ...still].join('\n') }
+  const all = [`${what}.${gone}`, ...anew, ...unread, ...lines, ...saidOfSounds, ...still]
+  return { text: all.join('\n') }
 }
 
 /**
@@ -237,8 +258,10 @@ async function stillAgainst(
   const { works, library } = host
   const units = again.map((unit) => ({ ...unit, why: '', when: '' }))
   const offered = rejectedBy(units, library)
+  const all = await whose(await verdictsIn(records), hereIn(works))
   const trials = await Promise.all(
-    notLikedIn(await verdictsIn(records)).map(async ({ of, digest, sounds }) => {
+    notLikedIn(all).map(async ({ sounds, digest, ...its }) => {
+      const { of } = its
       const found = await works.open(of).catch(() => undefined)
       const work = found && 'work' in found ? found.work : undefined
       const trial = work && digestIn(work) === digest ? readTrial(work) : undefined
@@ -251,7 +274,7 @@ async function stillAgainst(
           return offered.anywhere(its.entry ?? its).length > 0 ? [number] : []
         }),
       )
-      return { of, numbers: numbers.flat(), isHere: trial !== undefined }
+      return { ...its, numbers: numbers.flat(), isHere: trial !== undefined }
     }),
   )
   return stillAgainstLines(trials.filter(({ numbers }) => numbers.length > 0))
@@ -293,7 +316,9 @@ async function whyNotCounted(
 }
 
 async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
-  const { its: all, unread } = await verdictsRead(host)
+  const { its, unread } = await verdictsRead(host)
+  const here = hereIn(host.works)
+  const all = await whose(its, here)
   const tally = tallyOf(all)
   // A reel that was thrown away cannot be answered any more, and another one can have its name by now.
   const isThere = await Promise.all(
@@ -304,26 +329,21 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
     }),
   )
   const waiting = tally.waiting.filter((_, n) => isThere[n])
-  // Nor can what a report said of a version that was thrown away, and nothing is taken back of one.
-  const made = await host.works.all().catch(() => undefined)
-  const here = made?.flatMap(({ name, versions }) =>
-    versions.map((each) => versionName(name, each)),
-  )
-  const isHere = (of: string): boolean => {
-    const { name, version } = readWorkName(of)
-    return version === undefined || (here?.includes(versionName(name, version)) ?? true)
-  }
-  const open = tally.open.filter(({ work }) => isHere(work))
+  // Nor can what a report said of a version that is not here, and nothing is taken back of one.
+  const lessons = lessonsOf(all)
+  const asked = tally.open.map((each) => ({ ...each, of: each.work }))
+  const isHere = await areHere([...asked, ...lessons.flatMap(heardIn)], here)
+  const open = asked.filter((each) => isHere(each.of, each))
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
-  const lessons = lessonStanding(lessonsOf(all), lessonCounts(all), isHere)
+  const standing = lessonStanding(lessons, lessonCounts(all), isHere)
   const lost = [...unread, ...reelsUnread(await whyNotCounted(all, host, records))]
   return {
-    text: scoreText({ ...tally, waiting, open }, await rejectedList(host), lessons, lost),
+    text: scoreText({ ...tally, waiting, open }, await rejectedList(host), standing, lost),
     data: data as unknown as JsonObject,
   }
 }

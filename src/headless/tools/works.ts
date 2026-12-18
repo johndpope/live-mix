@@ -129,6 +129,13 @@ export interface Works {
   audio(name: string): Promise<readonly PlanarAudio[]>
   /** Its picture, as a PNG file. Undefined where it has none, or none any more. */
   picture(name: string): Promise<Uint8Array | undefined>
+  /**
+   * What tells the folder it is all kept in from any other, in a few signs that
+   * do not say where that is. What a person says is kept apart from what is
+   * made, and two folders can each have a piece of one title. Absent where there
+   * is no folder.
+   */
+  mark?(): Promise<string>
 }
 
 // --- Names ------------------------------------------------------------------------

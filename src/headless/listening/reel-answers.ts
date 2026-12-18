@@ -12,9 +12,16 @@ interface Numbered {
   readonly number: number
 }
 
-/** Which reel of its name it is, by what its places are: one that was thrown away can have had that name before. */
-export const reelOf = (places: readonly Numbered[]): NonNullable<Verdict['reel']> => ({
-  digest: digestOf(JSON.stringify(places)),
+/**
+ * Which reel of its name it is, by what its places are, and by what it was cut
+ * from where it says so: one that was thrown away can have had that name before,
+ * and one in another folder can have it. Both can ask the same.
+ */
+export const reelOf = (
+  places: readonly Numbered[],
+  cutFrom?: string,
+): NonNullable<Verdict['reel']> => ({
+  digest: digestOf(JSON.stringify(cutFrom === undefined ? places : [cutFrom, places])),
   places: places.map(({ number }) => number),
 })
 

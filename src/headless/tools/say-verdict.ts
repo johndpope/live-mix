@@ -8,6 +8,7 @@ import { onWhat, type ReadWords } from '../listening/labels'
 import { type TakenBack } from '../listening/lessons'
 import { isHeardUntold } from '../listening/questions'
 import { isSpoiltHeard, type OnBlindReel } from '../listening/reel-answers'
+import { whereItIs } from '../listening/spoken-of'
 import { isBare, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
 import { listed } from '../names'
@@ -186,7 +187,7 @@ export function takenBackLines(
 export function lessonsOffLines(all: readonly TakenBack[]): string[] {
   if (all.length === 0) return []
   const what = once(all.map(({ word }) => wordSaid(word)))
-  const of = once(all.map((its) => its.of))
+  const of = once(all.map((its) => `${its.of}${whereItIs(its)}`))
   return [
     `That takes off the ${what.length === 1 ? 'lesson' : 'lessons'} from what they said of ${listedShort(of, MOST_WORDS)}: ${listedShort(what, MOST_WORDS)}.`,
   ]
@@ -302,6 +303,10 @@ export const unsureLines = (unsure: readonly number[], before: readonly number[]
 export const otherLine = (of: string): string =>
   `What is called ${of} now is another piece: its report says nothing of what this reel asks about. So this is kept, and does not count.`
 
+/** The same where the reel says which one it was cut from, so that what they say is on that one. */
+export const anewLine = (of: string): string =>
+  `What is called ${of} here was made since, and is not what they heard. So this counts for the one that they did.`
+
 // --- A blind reel -----------------------------------------------------------------------------------
 
 /** What is said of a blind reel that is still closed: what one place was would tell what another is. */
@@ -328,9 +333,12 @@ export const unknownPlaces = (unread?: string): string =>
     ...(unread === undefined ? [] : [unread]),
   ].join(' ')
 
-/** What there is to send once it was told what the places of a blind reel were. */
-export const toldLine = (of: string): string =>
-  `What each of its places was has been told, so no answer to them counts any more. What they say of the piece itself goes with "of": "${of}".`
+/** What there is to send once it was told what the places of a blind reel were. `of` is the piece, where that is here. */
+export const toldLine = (of: string | undefined): string =>
+  [
+    'What each of its places was has been told, so no answer to them counts any more.',
+    ...(of === undefined ? [] : [`What they say of the piece itself goes with "of": "${of}".`]),
+  ].join(' ')
 
 /** What each place of a blind reel was, when it is in the piece, and whether they heard it. */
 export function truthLines(
@@ -478,6 +486,7 @@ export function choiceLines(
 /** A trial in which they did not like some of what is offered again, by its numbers, and whether it is still here to be spoken of. */
 export interface Against {
   readonly of: string
+  readonly isElsewhere?: true
   readonly numbers: readonly number[]
   readonly isHere: boolean
 }
@@ -489,8 +498,8 @@ export interface Against {
 export function stillAgainstLines(trials: readonly Against[]): string[] {
   if (trials.length === 0) return []
   const what = trials.map(
-    ({ of, numbers }) =>
-      `number${numbers.length === 1 ? '' : 's'} ${listed(numbers.map(String))} of ${of}`,
+    ({ of, numbers, ...its }) =>
+      `number${numbers.length === 1 ? '' : 's'} ${listed(numbers.map(String))} of ${of}${whereItIs(its)}`,
   )
   const open = trials.find(({ isHere }) => isHere)
   const { of, numbers = [] } = open ?? {}
