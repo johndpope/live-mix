@@ -160,6 +160,8 @@ export interface SheetPart {
   readonly struck?: readonly KeyStruck[]
   /** Of a recording: what was read in it. */
   readonly reading?: SheetReading
+  /** It strikes a cymbal, which has no note: one that is `known` for one, or a recording that is only `heard` to ring as one does. */
+  readonly cymbal?: 'known' | 'heard'
 }
 
 /** A section at one of the places it has in the piece. */

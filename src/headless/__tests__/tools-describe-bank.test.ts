@@ -49,6 +49,15 @@ describe('an instrument', () => {
     expect(drums).toMatch(/^drums: kick, crash, snare, ride, /)
   })
 
+  it('that has a drum with notes of its own says which, and what has none', async () => {
+    const said =
+      'its ride rings at D7, A7, E8 and G8, moved by "tune", and stands in a key only where those fit. "ride-cymbal" is a ride with no note'
+    expect(await linesOf('club-kit')).toContain(said)
+    // Whatever is made of it has the same one.
+    expect(await linesOf('club-deep-round')).toContain(said)
+    expect((await linesOf('drum-kit')).join('\n')).not.toContain('rings at')
+  })
+
   it('has the first sentence of each setting where they are longer than there is room for', async () => {
     const told = await described('felt-piano')
     const whole = bankTold(told, ROOM)
@@ -146,6 +155,24 @@ describe('a sound effect', () => {
       /^what can be said of a layer that is poured \(Water: .*[^.]\)\. What moves takes a list as well, as in \[0\.2, 0\.9\]:\n {2}- amount, 0 to 1 \(0\.4\), moves: from a drip to a waterfall\n/,
     )
     expect(more).toEqual([])
+  })
+
+  it('that is a cymbal is struck however long it rings, and in three ways', async () => {
+    const [, , played, ways] = await linesOf('ride-cymbal')
+    expect(played).toBe(
+      'to play it as it is: a part with {"sound":"ride-cymbal"}, and in a section "x... x..."',
+    )
+    expect(ways).toBe(
+      'an "o" is a softer and darker stroke of its own, and an "X" the hardest and brightest. Each rings on under the next. A note with a length, as in "C4:1", is stopped by a hand after that',
+    )
+  })
+
+  it('that swells says how long before an arrival it begins, and how to have it longer', async () => {
+    const [, , played, ways] = await linesOf('cymbal-swell')
+    expect(played).toMatch(/, and in a section "x\.\.\. \.\.\.\."$/)
+    expect(ways).toBe(
+      'it is full 3 s after it begins, so begin it that long before what it leads to: 6 beats at 120. To have another length, make it with {"from":"cymbal-swell","change":{"layers":{"cymbal":{"roll":2}}}} and play what comes of that',
+    )
   })
 
   it('is struck where it is short, and runs where it lasts or goes round', async () => {

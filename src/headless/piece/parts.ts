@@ -16,7 +16,7 @@ import { meansMoves } from './long-moves'
 import { meansPedal, readPedal } from './pedal'
 import { rangeOn, rangeWords, readRange } from './range'
 import { DRUM_ROLES, groupOf, insideOf, type Role, roleNamed, ROLES } from './roles'
-import { bankPreset, bankSound, type SoundFinder } from './sounds'
+import { type AskingPart, bankPreset, bankSound, type SoundFinder } from './sounds'
 
 export const MOST_PARTS = 32
 const FIELDS = [
@@ -126,7 +126,7 @@ async function readPart(
     const near = nearestNames(asked, ROLES, 3, true)
     reader.wrong(inside(path, 'role'), `${quoted(asked)} is nothing a part can be in a mix`, near)
   }
-  const found = await readSound(fields, path, context)
+  const found = await readSound(fields, path, { role: role ?? roleNamed(name) }, context)
   if (!found) return undefined
   const { sound, kept } = found
   const is = role ?? roleByName(name, sound)
@@ -180,6 +180,7 @@ function tellDrum({ name, sound }: PiecePart, path: string, reader: FieldReader)
 async function readSound(
   fields: Fields,
   path: string,
+  part: AskingPart,
   { finder, devices, reader }: PartsContext,
 ): Promise<{ sound: PartSound; kept: JsonObject } | undefined> {
   const asked = reader.text(fields.sound, inside(path, 'sound'), 'the name of a sound', 400)
@@ -200,7 +201,7 @@ async function readSound(
   }
   const known = bankSound(asked)
   if (known) return withSettings(known, preset, fields, path, devices, reader)
-  const found = await finder.find(asked)
+  const found = await finder.find(asked, part)
   if ('wrong' in found) {
     reader.wrong(inside(path, 'sound'), found.wrong, found.near)
     return undefined

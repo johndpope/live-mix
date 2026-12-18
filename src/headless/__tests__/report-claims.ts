@@ -713,6 +713,20 @@ export const CLAIMS = {
       said: /^"lead" plays thirds or less/,
     },
   ],
+  drum_off_key: [
+    {
+      ...piece(
+        tones(
+          { kit: { sound: 'club-kit' } },
+          { key: 'C minor' },
+          { play: { kit: { steps: { ride: 'x...' } } } },
+        ),
+        { key: 'C major' },
+      ),
+      when: 'a ride that rings at A7 and E8 in C minor, and not in C major',
+      said: /^the ride of "kit" rings at .* and A7 and E8 lie outside C minor/,
+    },
+  ],
   muddy_pedal: [
     {
       ...piece(pianoOf('down'), pedal('chords')),

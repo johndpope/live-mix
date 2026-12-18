@@ -83,6 +83,8 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   unwritten_notes: 4,
   gone_in_mono: 4,
   close_tones: 4,
+  // Nobody asked at what notes a drum rings.
+  drum_off_key: 5,
 }
 /** What is only said of a piece whose tones were held against each other. */
 const OF_TONES: readonly (ProblemCode | RemarkCode)[] = [...TONE_CODES, 'close_tones']

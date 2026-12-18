@@ -50,6 +50,15 @@ const KITS: Readonly<Record<string, readonly string[]>> = {
   ],
 }
 
+/**
+ * The drums of a stock kit that ring at notes of their own, whatever is played
+ * beside them, each with those notes, the strongest first: A7, E8, D7 and G8.
+ * The `tune` of a kit moves them.
+ */
+const PINGS: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>> = {
+  'club-kit': { ride: [105, 112, 98, 115] },
+}
+
 /** Other words for a drum, and which drums can be meant, the likeliest first. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
   bd: ['kick'],
@@ -115,6 +124,10 @@ export function kitDrums(deviceId: string): Readonly<Record<string, number>> | u
   if (!Object.hasOwn(KITS, deviceId)) return undefined
   return Object.fromEntries(KITS[deviceId].map((name, key) => [name, 60 + key]))
 }
+
+/** The drums of a stock kit that ring at notes of their own, with those, the strongest first. */
+export const pingsOf = (deviceId: string): Readonly<Record<string, readonly number[]>> =>
+  Object.hasOwn(PINGS, deviceId) ? PINGS[deviceId] : {}
 
 /** The stock kits that have a drum of this name. */
 export function kitsWith(word: string): string[] {

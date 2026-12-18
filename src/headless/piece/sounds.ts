@@ -27,9 +27,19 @@ export type FoundSound =
     }
   | { readonly wrong: string; readonly near?: readonly string[] }
 
+/** The part of a piece that a sound is looked up for. */
+export interface AskingPart {
+  /** What it is in the mix, where the piece says it. */
+  readonly role?: Role
+}
+
 /** Who knows of sounds beside the engine's own: a library, made sounds, files beside the piece. */
 export interface SoundFinder {
-  find(asked: string): Promise<FoundSound>
+  /**
+   * What a name or some words lead to. A crash is a cymbal in a piece, and an accident by itself,
+   * so a part says that it is one. No part is given for a sound that is to be heard alone.
+   */
+  find(asked: string, part?: AskingPart): Promise<FoundSound>
 }
 
 /** Every device there is, the browser's own nodes among them. */

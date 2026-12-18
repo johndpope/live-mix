@@ -44,6 +44,17 @@ describe('the stretches of a part', () => {
     expect({ ...there[0], at: 0 }).toEqual({ ...here[0], at: 0 })
   })
 
+  it('take each stroke from the takes that were struck about as hard, one after the other', () => {
+    const line = [0.72, 0.42, 0.72, 0.96, 0.1, 0.72, 0.42].map((gain, atSec) => ({ atSec, gain }))
+    const turnsOf = (plays: JsonObject): unknown[] =>
+      stretchesOf(part(line, [], { kind: 'recording', ...plays }), RATE)[0].sounds.map(
+        ({ turn }) => turn,
+      )
+    expect(turnsOf({ struck: [0.7, 0.4, 0.4, 1, 0.7] })).toEqual([0, 1, 4, 3, 2, 0, 1])
+    // Where nothing is said of how hard, they are takes of one stroke.
+    expect(turnsOf({})).toEqual([0, 1, 2, 3, 4, 5, 6])
+  })
+
   it('say which notes are on one bow with another, in a piece that goes round as well', () => {
     const line = [{ atSec: 1, goesOn: true }, { atSec: 2, slurred: true }, { atSec: 3 }]
     const drone = { atSec: 0, durSec: 5, round: true }

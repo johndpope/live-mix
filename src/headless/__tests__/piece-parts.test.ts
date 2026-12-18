@@ -138,6 +138,33 @@ describe('what plays a part', () => {
     })
   })
 
+  it('is looked for as that of a part, with what its role or its name says it is', async () => {
+    const asked: unknown[] = []
+    const finder: SoundFinder = {
+      find: (text, part) => {
+        asked.push([text, part])
+        return Promise.resolve({ sound: TAPE })
+      },
+    }
+    const parts = {
+      splash: 'a splash',
+      pool: { sound: 'a splash', role: 'field' },
+      Textures: { sound: 'a splash' },
+      keys: { sound: 'a splash', role: 'hats' },
+      piano: { sound: 'felt-piano' },
+    }
+    await checkPiece(
+      { title: 'A test', parts, sections: { A: { bars: 1, play: { splash: 'x...' } } } },
+      { finder },
+    )
+    expect(asked).toEqual([
+      ['a splash', { role: undefined }],
+      ['a splash', { role: 'texture' }],
+      ['a splash', { role: 'texture' }],
+      ['a splash', { role: 'hats' }],
+    ])
+  })
+
   it('has its settings put on it', async () => {
     const { part, said } = await read({ sound: 'organ', params: { tone: 900 } })
     expect(said).toEqual([])

@@ -64,6 +64,7 @@ where the file does, and one that begins after that is left out.
 | `gone_in_mono`                            | Each note that is gone there                                                           |
 | `wrong_notes`, `rubbing_notes`            | Each of those notes, wherever it is played. The longest first                          |
 | `low_thirds`                              | The bars in which one begins                                                           |
+| `drum_off_key`                            | Each stroke of that drum that rings outside the key. The hardest first                 |
 | `muddy_pedal`                             | Each harmony into which low notes ring on. The most, the longest and the hardest first |
 | `lopsided`                                | The bars in which the band that is furthest over an even mix is over it                |
 | `same_again`                              | Each time the section is played from the third on. The last time first                 |
@@ -212,6 +213,25 @@ read off how long each is written, whoever plays them. A hand that holds a note 
 next makes no rub that is not in the music, and one that lets go of it before its end
 takes none away. The problems [further down](#whether-the-notes-go-together) go by what
 sounds instead.
+
+## A drum that rings at notes of its own
+
+A drum has no notes in a piece, and most of them ring at none that could be named. The ride
+of `club-kit` and of its presets does: at D7, A7, E8 and G8 in every key, moved by the `tune`
+of the kit and by nothing else. `drum_off_key` says so once for each part that strikes it
+where one of the three strongest, A7, E8 and D7, lies outside the key of the section. It
+names those notes, and a ride that has none, `ride-cymbal`.
+
+- Before a piece is made, with `"check": true`, it goes by how loud such a stroke is written:
+  no more than 14 dB under the depth of the role, with the `level` and with how hard it is.
+- In a piece that is made it goes by what is heard. Up to sixteen of those strokes are looked
+  at, each for 85 ms from 30 ms after it. It is said where in more than half of them one of
+  these notes stands more than 14 dB over what lies within a sixth of an octave around it.
+  In plain noise that comes to 3 dB, and to 7 dB once in a hundred times.
+
+It goes by the key alone and not by the chord, and in a piece with no `key` nothing is said.
+A tom or a conga has a pitch as well, and so can a recording. The notes of that ride are the
+only ones that are known, so nothing else is looked at.
 
 ## Whether the chords go round
 
@@ -417,6 +437,12 @@ none is written. A drum has no say in any of this. It is held against the chord 
 scale as any note is, and has no line that would excuse it: it is no blue note, and it does
 not lead to another one.
 
+A cymbal has no note, so nothing of it is held against anything, however strong a low line of
+it is: what is called one and nothing else, by itself or in a kit, what was
+[made as one](./sound-recipes.md#cymbal), and a recording with any other name that rings as one
+does. Such a recording has at least 16 lines over 1,480 Hz beside most of the notes that are
+heard in it, with a third of the power, and a fifth of all its lines belong to no note.
+
 Where a chord is only read, two notes of the scale may rub for 0.65 seconds, because nobody
 can say there what they are on the way to. In the lows they may do so where all that sounds
 is 14 dB louder.
@@ -616,6 +642,12 @@ What is known to be missed:
   or longer, and the row of the twelve notes goes by the same. A kick that is over sooner,
   or that lies between two keys, is not held against the bass. Its pitch falls while it
   sounds, and which note a person hears in it was not tried.
+- A recorded cymbal that no name calls one is known by how it rings in eight of nine. Of 63
+  whose names were taken away 7 were still held against chords in some of the 24 keys, before
+  the render or after it. A gong is no cymbal by its name, and is held to what it rings on. One
+  that is struck hard can ring as a cymbal does, and is then heard as one.
+- A recorded chord of a pad whose lows are cut away can ring on as many lines as a cymbal
+  does, and is then taken for one. Of six chords of one such pad no note was read.
 - In a recording a note an octave or a twelfth over a louder one is taken for its overtone.
 - An instrument that sounds another note than the key it is given is found out where that
   note is less than an octave away and lies within 30 cents of a key. One that sounds an
@@ -715,12 +747,12 @@ over 3 dB further off by now than it was then. A silence that lasts twice as lon
 that, and so are a section that is played twice as often, a part that is twice as far
 out of tune, and notes that do not go together in twice as many places. The 3 dB are a
 choice that nothing was measured for. A report has no figure for how far off
-`low_thirds`, `muddy_pedal`, `close_tones`, `one_bar`, `all_play`, `one_loudness`,
-`struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`, `clean` and `sudden_end` are,
-so a no to one of these holds however much of it there is by now. Of `ringing_stroke`,
-`held_noise` and `off_the_beat` it has one in words alone, and a no to those holds in
-the same way. So does one to `unwritten_notes`, whose figure says which other note
-sounds and not how often.
+`low_thirds`, `drum_off_key`, `muddy_pedal`, `close_tones`, `one_bar`, `all_play`,
+`one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`, `clean` and
+`sudden_end` are, so a no to one of these holds however much of it there is by now. Of
+`ringing_stroke`, `held_noise` and `off_the_beat` it has one in words alone, and a no to
+those holds in the same way. So does one to `unwritten_notes`, whose figure says which
+other note sounds and not how often.
 
 The versions of a piece are those with its title, so "Etude 1" and "Etude 2" are two
 pieces. What a person says is kept for them, and what is made is kept in a folder, so a
@@ -775,6 +807,7 @@ only a report uses. Where something only came near, the answer and the document
 | `wrong_notes`                                 | Does a note of the lead sound wrong here?                                                                                                                                                                                           |
 | `rubbing_notes`                               | Does a note of the lead clash with the others here?                                                                                                                                                                                 |
 | `low_thirds`                                  | Do the low notes of the pad sound muddy here?                                                                                                                                                                                       |
+| `drum_off_key`                                | Does something in the hats ring out of tune here?                                                                                                                                                                                   |
 | `muddy_pedal`                                 | Do the low notes of the keys ring on for too long here?                                                                                                                                                                             |
 | `lopsided`, by the band that is furthest over | Does it rumble too much here? Is there too much bass here? Does it sound boomy here? Does it sound boxed in here, as if through a telephone? Is it hard on the ear here? Does it sound too sharp here? Is there too much hiss here? |
 | `same_again`                                  | By the time the piece gets here, have you heard what plays here too often?                                                                                                                                                          |
@@ -1891,8 +1924,10 @@ The second of the two is for what is meant. Rain that opens a piece and goes, a 
 crash, and rain far under the rest are all let be. So a document says that such a noise
 is meant by playing it in no more than a third of the piece, or by a lower `level`. In a
 piece whose parts are all textures or effects it is let be as well, since such a piece
-is made of these sounds. So are the breath of an instrument, and brushes that are
-stirred, whose noise goes up and down by more than 2 dB with the hand.
+is made of these sounds. So are the breath of an instrument, a cymbal that rings on under
+its next stroke, as `ride-cymbal` does, and brushes that are stirred, whose noise goes up
+and down by more than 2 dB with the hand. What an effect adds to the breath or to the cymbal
+is told of all the same.
 
 Whose noise it is, is looked for just as closely in what each part plays: a tenth of a
 second of fast hats is as full up there as one of rain. The figure and the times that
@@ -2208,11 +2243,12 @@ them than what is kept.
   [heard as well](#whether-the-notes-go-together). `muddy_pedal` reads what is
   held too.
 - **What nobody spoilt.** Not every code has a fault that should raise it. Among
-  those with none are `far_part`, `cut_ending`, `rubbing_notes`, `muddy_pedal`,
-  `same_again` and `gone_in_mono`, so how often they stay silent is not known. That
-  each is said and goes again is held ([below](#what-holds-it-to-its-claims)). How
-  often a wrong note that sounds is told of was counted
-  [in other pieces](#how-far-it-can-be-believed) than these ten.
+  those with none are `far_part`, `cut_ending`, `rubbing_notes`, `drum_off_key`,
+  `muddy_pedal`, `same_again` and `gone_in_mono`, so how often they stay silent is
+  not known. That each is said and goes again is held
+  ([below](#what-holds-it-to-its-claims)). How often a wrong note that sounds is
+  told of was counted [in other pieces](#how-far-it-can-be-believed) than these
+  ten.
 - **How much there is of a room.** `dry` and `clean` read what the sounds go
   through, and not how much of it is heard. A room that is turned down 24 dB is
   still a room.

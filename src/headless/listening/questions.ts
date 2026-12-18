@@ -88,6 +88,7 @@ const QUESTIONS = {
   rubbing_notes: (claim, at, report) =>
     `Does a note of ${oneOf(playing(claim, at, report.piece))} clash with the others here?`,
   low_thirds: ({ parts }) => `Do the low notes of ${oneOf(parts)} sound muddy here?`,
+  drum_off_key: ({ parts }) => `Does something in ${oneOf(parts)} ring out of tune here?`,
   muddy_pedal: ({ parts }) => `Do the low notes of ${oneOf(parts)} ring on for too long here?`,
   close_tones: clashHere,
   struck_at_once: {

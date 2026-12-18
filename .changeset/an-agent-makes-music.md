@@ -7,7 +7,7 @@ with no browser. A piece of music is a document: its parts with their sounds and
 sections with the notes, chords, steps and loops they play, its form and its mix. `checkPiece`
 reads one and says what is wrong where, with the nearest thing that is right, and `renderPiece`
 makes the samples, the same ones every time. `renderSound` does so for a recipe of a sound
-effect, and 227 of those are in `RECIPES`. `reportPiece` and `reportSound` say what came out:
+effect, and 234 of those are in `RECIPES`. `reportPiece` and `reportSound` say what came out:
 loudness, the balance of the parts, what hides what, and the problems worth mending, measured and
 never heard.
 

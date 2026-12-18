@@ -611,6 +611,15 @@ describe('what rings out', () => {
     expect(lengths(a)).toEqual([0.5, 1.2, 0.5, 1.2])
   })
 
+  it('goes on under the next stroke where it is a thing that rings on, as a cymbal is', async () => {
+    const ride = recording('ride', { seconds: 1.2, ringsOn: true })
+    const { a } = await played(one('x...x...........', {}, { sound: 'ride' }), ride)
+    expect(lengths(a)).toEqual([1.2, 1.2, 1.2, 1.2])
+    // A length that is written is a hand that stops it.
+    const stopped = await played(one('C4:1 C4:3 | C4:4', {}, { sound: 'ride' }), ride)
+    expect(lengths(stopped.a)).toEqual([0.5, 1.2, 1.2])
+  })
+
   it('is let go as written where its notes are written, and is shorter the higher it is', async () => {
     const hit = recording('hit', { seconds: 1.2, note: 60 })
     const { a } = await played(one('C4:1 C4:3 | C5:3 C6:1', {}, { sound: 'hit' }), hit)

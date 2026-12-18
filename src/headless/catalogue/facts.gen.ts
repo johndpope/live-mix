@@ -5873,5 +5873,12 @@ jungle|-18 3300 14
 beach|-18 1200 14
 swamp|-23 1300 12
 volcano|-14 240 12
+ride-cymbal|-13 3500 0 2.4 2.4
+ride-bell|-11 3600 0 2.7 2.7
+crash-cymbal|-8 2500 0 3.7 3.7
+crash-choke|-8 2400 0 .61 .61
+cymbal-swell|-8 2900 2.5 3.8 6.9
+flat-ride|-13 4200 0 1.7 1.7
+splash-cymbal|-9 3000 0 2.1 2.1
 `,
 }

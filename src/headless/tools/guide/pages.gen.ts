@@ -44,7 +44,7 @@ Each topic named above is a page, and so are these. \`music_guide\` answers with
 - story-listeners: Ten questions to somebody who does not know the story.
 - sound-families: Steps, weather, machines, magic, risers and buttons, with a recipe for each.
 - sound-kinds: What a layer takes that is struck, rubbed, scattered, burst, blown or poured.
-- more-sound-kinds: What a layer takes that hums, walks, speaks, holds a tone or plays a recording.
+- more-sound-kinds: What a layer takes that is a cymbal, hum, step, voice, tone, note or recording.
 - sounds-from-splice: How to find a sound on Splice, and get it once the person says yes.`,
   },
   {
@@ -963,9 +963,9 @@ Short, short, long, and in the second bar one short stroke more. Only the first 
 }
 \`\`\`
 
-Chords, sounds and form are one choice of many: an electric piano that the person has, a guitar, an organ or a stab carries a figure too.
+Chords, sounds and form are one choice of many: a guitar, an organ or a stab carries a figure too.
 
-A kick has a tone, and beside a bass in another key it rubs on every beat. That of \`club-kit\` is a G. \`tune\` moves the kit by half steps: 2 makes it an A, -5 a D. Its \`ride\` has three, D7, A7 and E8, 30 dB and more out of what lies around them: on every beat, over other chords, a toy bell.
+A kick has a tone, that of \`club-kit\` a G, and beside a bass in another key it rubs on every beat. \`tune\` moves the kit by half steps: 2 makes it an A, -5 a D. A ride is a part of its own with \`ride-cymbal\`, whose \`o\`, \`x\` and \`X\` are three strokes and which has no note, while the ride of \`club-kit\` rings at D7, A7, E8 and G8 in every key. An arrival takes \`crash-cymbal\` on its first beat, with \`cymbal-swell\` begun 3 s before it.
 
 ## Locked
 
@@ -973,12 +973,12 @@ Each stroke of the figure has its own lateness, 0 to 15 ms, and its own strength
 
 - \`loose\`, \`touch\` and \`shape\` are 0. As they come they moved one stroke by up to 10 ms and 3 dB from one time to the next.
 - \`performing\` is not there: it rolled each chord over more than 30 ms, and slowed the last bar down.
-- \`pedal\` is not there either: with \`"chords"\` a short stroke rings on like the long one.
+- Nor is \`pedal\`: with \`"chords"\` a short stroke rings on like the long one.
 - A \`phaser\` turns with the bars, two at a \`rate\` of tempo / 480. At its own, a stroke's mids moved by up to 7 dB.
 
 ## What changes
 
-Never the rhythm of the figure. Every four or eight bars one of these:
+Every four or eight bars one of these:
 
 - **What is open**: one filter over 8 or 16 bars (topic "movement"). Here the \`tone\` of the keys gives 14 dB over 900 Hz from 0 to 0.8, and nothing from there to 1.
 - **The ground**: the same strokes over another bass.
@@ -986,13 +986,13 @@ Never the rhythm of the figure. Every four or eight bars one of these:
 - **What is gone**: the kick for eight bars, or all strokes for one beat before the return. Where the tune goes, another voice has its hole from the same bar on.
 - **A turn-round** in bar 8 or 16: three strokes of the snare.
 
-If it has to be full from bar one, keep two of these back for later.
+If it has to be full from bar one, keep two of these back.
 
 In the break, eight bars at most, the figure goes on, darker and with a longer \`release\`, and so do the tune and a soft long bass. The end is the long stroke, and \`pedal\` holds the bass as long as the chord.
 
 ## Count it
 
-With \`"check": true\` the last column of the parts counts it: the keys have \`20, 4 different, 2-bar figure\`, four kinds of bars and one rhythm.`,
+With \`"check": true\` the last column counts it: the keys have \`20, 4 different, 2-bar figure\`.`,
   },
   {
     topic: 'layers',
@@ -4125,11 +4125,11 @@ A riser ends where the next section begins, so it lasts as long as the bars befo
 }
 \`\`\`
 
-\`reverse-swell\` rises in 1.6 seconds, and \`whoosh\` passes by in 1.35. \`swell\` is a chord, A major: give its layers the notes of your key.
+\`reverse-swell\` rises in 1.6 seconds, \`cymbal-swell\` in 3, and \`whoosh\` passes by in 1.35. \`swell\` is a chord, A major: give its layers the notes of your key.
 
 ## Buttons
 
-Make a set, never one: the same material, the same touch and the same loudness for all, under 0.3 seconds. Up means yes, and down means no. There are \`ui-click\`, \`ui-confirm\` and \`ui-error\` to begin from.
+Make a set, never one: the same material, the same touch and the same loudness for all, under 0.3 seconds. Up means yes, and down means no. Begin from \`ui-click\`, \`ui-confirm\` and \`ui-error\`.
 
 \`\`\`json sound
 {
@@ -4166,7 +4166,7 @@ What a layer takes that is struck, rubbed, scattered, burst, blown or poured.
 
 ## Every layer
 
-- \`kind\`: one of those six, or of the six in topic "more-sound-kinds". No layer can do without it.
+- \`kind\`: one of those six, or of the seven in topic "more-sound-kinds". No layer can do without it.
 - \`at\` (0): the second at which it begins.
 - \`seconds\`: how long it lasts. Left out, a kind that goes on lasts as long as the sound. In a \`repeat\`, and where the sound has no \`seconds\` either, it is one or two seconds, for a tone a third of one, and for a recording all of it.
 - \`level\` (0): in dB. Layers at 0 are equally loud, whatever their kind.
@@ -4269,13 +4269,26 @@ Water: a drip, a stream, a pour, bubbles, rain on a floor, surf. It goes on for 
   },
   {
     topic: 'more-sound-kinds',
-    text: `# What a layer takes, from humming to recorded
+    text: `# What a layer takes, from cymbal to recorded
 
-What a layer takes that hums, walks, speaks, holds a tone or plays a recording.
+What a layer takes that is a cymbal, hum, step, voice, tone, note or recording.
 
 What every layer takes besides, and how these lines are read, is in topic "sound-kinds".
 
 In a loop a recording is best a quarter of a second longer than the loop, or a loop of exactly that length. A shorter one is heard once in each round, with a gap before the next, and the answer tells you so.
+
+## cymbal
+
+A cymbal is struck: a ping over a wash, a crash that opens up, a roll that swells. It ends by itself.
+
+- where, "bow", "bell" or "edge" (bow): where it is struck
+- size, 0 to 1 (0.7): from a splash to a large ride
+- strength, 0 to 1 (0.7): how hard it is struck. A soft stroke is darker
+- hardness, 0 to 1 (1): of what strikes it, from a felt mallet to a stick
+- ring, 0 to 1 (0.5): from held still to free to ring
+- wash, 0 to 1 (0.5): how much goes on under the click, from little to much
+- roll, 0 to 30 seconds (0): how long two mallets roll on it, from nothing to full. 0 is one stroke
+- choke, 0 to 30 seconds (0): how long until a hand stops it. 0 is never
 
 ## humming
 

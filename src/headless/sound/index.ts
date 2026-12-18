@@ -17,6 +17,7 @@ export {
   type WordHandle,
 } from './kinds/kind'
 export { renderSound, type RenderSoundOptions } from './render'
+export { isCymbal, ringsOn, type Stroke, strokesOf } from './strokes'
 export {
   type Amount,
   KIND_NAMES,

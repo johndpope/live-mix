@@ -25,7 +25,11 @@ export interface Sounding {
   readonly note: number
   /** How hard it is struck, 0 to 1. */
   readonly gain: number
-  /** How many strokes of its part came before it. What is held is none, and has none, as a piece of a recording has. */
+  /**
+   * Which take it is, counted on past the last of them: how many strokes of its
+   * part came before it, unless the takes were struck unlike each other. What is
+   * held is no stroke, and has none, as a piece of a recording has.
+   */
   readonly turn?: number
   /** It goes on from the note before it, on the same bow or breath. */
   readonly slurred?: boolean
@@ -81,12 +85,13 @@ export function stretchesOf(
     at: frames(atSec),
     frames: Math.max(1, frames(ringsSec)),
   })
+  const turnOf = inTurn(part.sound)
   const sounds: Sounding[] = [
     ...notes
       .filter(({ cut }) => !cut)
-      .map(({ note, gain, slurred, goesOn, fadeSec, ...each }, turn) => ({
+      .map(({ note, gain, slurred, goesOn, fadeSec, ...each }) => ({
         ...placed(each),
-        ...{ note, gain, turn },
+        ...{ note, gain, turn: turnOf(gain) },
         ...(slurred && { slurred }),
         ...(goesOn && { goesOn }),
         ...(fadeSec !== undefined && { fadeSec }),
@@ -111,6 +116,25 @@ export function stretchesOf(
   if (isCut || sounds.some(({ hold }) => hold?.round))
     return [goingRound(sounds, lap, rest, frames(JOIN_SEC), frames(LEADS_SEC))]
   return split(row, rest)
+}
+
+/** Which take each stroke of a part is, one after the other as they are asked for by how hard they are. */
+function inTurn({ plays }: PartSound): (gain: number) => number {
+  let count = 0
+  const struck = plays.kind === 'recording' ? plays.struck : undefined
+  if (!struck) return () => count++
+  const near = new Map<number, { readonly takes: readonly number[]; next: number }>()
+  return (gain) => {
+    const apart = (each: number): number => Math.abs(each - gain)
+    const nearest = struck.reduce((best, each) => (apart(each) < apart(best) ? each : best))
+    const those = near.get(nearest) ?? {
+      takes: struck.flatMap((each, take) => (each === nearest ? [take] : [])),
+      next: 0,
+    }
+    near.set(nearest, those)
+    those.next += 1
+    return those.takes[(those.next - 1) % those.takes.length]
+  }
 }
 
 /** Cuts what is sounding where nothing has for longer than `rest`. */

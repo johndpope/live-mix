@@ -547,6 +547,7 @@ describe('two versions of a piece', () => {
     [2, ['struck_at_once', 'one_touch', 'no_figure', 'bare']],
     [2, ['ringing_stroke', 'held_noise', 'off_the_beat']],
     [3, ['as_made']],
+    [5, ['drum_off_key']],
   ])(
     'call new beside a report of format %d, and of none before, that it is %j',
     async (from, codes) => {

@@ -3,6 +3,7 @@
 import { type KindName } from '../types'
 import { blown } from './blown'
 import { burst } from './burst'
+import { cymbal } from './cymbal'
 import { humming } from './humming'
 import { type Kind } from './kind'
 import { played } from './played'
@@ -17,6 +18,7 @@ import { walking } from './walking'
 
 export const KINDS: Readonly<Record<KindName, Kind>> = {
   struck,
+  cymbal,
   rubbed,
   scattered,
   burst,

@@ -99,6 +99,7 @@ describe('a question', () => {
     ['wrong_notes', ['lead'], 'Does a note of the lead sound wrong here?'],
     ['rubbing_notes', ['lead'], 'Does a note of the lead clash with the others here?'],
     ['low_thirds', ['keys'], 'Do the low notes of the keys sound muddy here?'],
+    ['drum_off_key', ['hats'], 'Does something in the hats ring out of tune here?'],
     ['muddy_pedal', ['keys'], 'Do the low notes of the keys ring on for too long here?'],
     ['close_tones', ['keys'], 'Do the notes of the keys clash here?'],
     ['limited', [], 'Do the hits sound pressed flat here?'],

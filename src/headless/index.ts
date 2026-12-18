@@ -41,6 +41,7 @@ export { type Encode, type GameFolder, type Games, type PackedFormat } from './g
 export { issueLine, type Issue, type IssueKind } from './issues'
 export { inline, type JobAsked, type JobRun, type Jobs, type PatchJob, type Workers } from './jobs'
 export {
+  type AskingPart,
   bankFinder,
   changePiece,
   type CheckedPiece,

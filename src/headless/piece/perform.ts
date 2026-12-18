@@ -321,7 +321,10 @@ function togetherIn(played: readonly Strike[]): Together[] {
   }))
 }
 
-/** Hits that are not let go: each sounds until the next of its kind, or until it has rung out. */
+/**
+ * Hits that are not let go: each sounds until the next of its kind, or until it
+ * has rung out. What rings on when it is struck again does so every time.
+ */
 function rungOut(
   notes: readonly PlayedNote[],
   sound: PartSound,
@@ -330,6 +333,10 @@ function rungOut(
   // Each drum of a kit rings by itself. A recording is one thing, and is struck again.
   const kind = (note: PlayedNote): number => (sound.drums ? note.note : 0)
   const last = [...notes].sort((a, b) => b.atSec - a.atSec)
+  const { plays } = sound
+  if (plays.kind === 'recording' && plays.ringsOn) {
+    return last.map((note) => ({ ...note, durSec: lengthOf(sound, note.note) }))
+  }
   /** The hit of each kind that comes after the one that is looked at, and when that one ends. */
   const after = new Map<number, { atSec: number; until: number }>()
   for (const note of loop ? last : []) {
@@ -341,7 +348,7 @@ function rungOut(
     // What is struck at the same time rings with it.
     const until = next.atSec > atSec + SHORTEST_SEC ? next.atSec : next.until
     after.set(kind(note), { atSec, until })
-    const rings = sound.plays.kind === 'recording' ? lengthOf(sound, note.note) : DRUM_RINGS
+    const rings = plays.kind === 'recording' ? lengthOf(sound, note.note) : DRUM_RINGS
     return { ...note, durSec: Math.min(rings, until - atSec) }
   })
 }
