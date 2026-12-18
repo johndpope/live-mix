@@ -1,5 +1,5 @@
 // What a person calls something that was made for them is hardly ever its name:
-// they speak of "the rainy one". No tool takes that for the piece itself, and
+// they speak of "the foggy one". No tool takes that for the piece itself, and
 // each that finds nothing under it names what can be meant. A search for a
 // sound says that something else was made here by those words.
 
@@ -34,11 +34,11 @@ async function hostWith(...made: readonly Made[]): Promise<ToolHost> {
   return host
 }
 
-const RAINY: readonly Made[] = [
-  ['Rainy window'],
+const FOGGY: readonly Made[] = [
+  ['Foggy pier'],
   ['The long road'],
-  ['Rainy window'],
-  ['Reel of Rainy window', 'reel'],
+  ['Foggy pier'],
+  ['Reel of Foggy pier', 'reel'],
 ]
 
 describe('what a person calls a piece, where that is not its name', () => {
@@ -56,52 +56,50 @@ describe('what a person calls a piece, where that is not its name', () => {
     ['make_music', makeMusic, (from) => ({ from })],
     ['make_sound', makeSound, (from) => ({ from })],
   ])('is no name to %s, which says what has a word of it for its title', async (_, tool, args) => {
-    const host = await hostWith(...RAINY)
-    for (const asked of ['the rainy one', 'Rainy', 'that rainy thing of yesterday']) {
+    const host = await hostWith(...FOGGY)
+    for (const asked of ['the foggy one', 'Foggy', 'that foggy thing of yesterday']) {
       const { text, failed } = await callTool(tool, args(asked), host)
       expect(failed, asked).toBe(true)
-      expect(text, asked).toMatch(/ Nearest: rainy-window@2, reel-of-rainy-window[.,]/)
+      expect(text, asked).toMatch(/ Nearest: foggy-pier@2, reel-of-foggy-pier[.,]/)
       expect(text, asked).not.toContain('the-long-road')
     }
   })
 
   it('has each with its newest version where it has several, and so as keep_verdict takes it', async () => {
-    const host = await hostWith(['Rainy window'], ['Rainy road'], ['Rainy window'])
-    const names = await nearest('the rainy one', host)
-    expect(names).toEqual(['rainy-window@2', 'rainy-road'])
+    const host = await hostWith(['Foggy pier'], ['Foggy road'], ['Foggy pier'])
+    const names = await nearest('the foggy one', host)
+    expect(names).toEqual(['foggy-pier@2', 'foggy-road'])
     for (const of of names) {
       const { text, failed } = await callTool(keepVerdict, { of, said: 'nice' }, host)
       expect(failed, text).toBeFalsy()
     }
     // The name alone is answered with the versions, and they would be asked which one they heard.
-    const { text } = await callTool(keepVerdict, { of: 'rainy-window', said: 'nice' }, host)
-    expect(text).toContain(
-      '"rainy-window" has several versions: rainy-window@2 and rainy-window@1.',
-    )
+    const { text } = await callTool(keepVerdict, { of: 'foggy-pier', said: 'nice' }, host)
+    expect(text).toContain('"foggy-pier" has several versions: foggy-pier@2 and foggy-pier@1.')
   })
 
   it('names three at most, and of those that fit as well the last ones made', async () => {
-    const titles = ['Rainy day', 'Rainy night', 'Rainy road', 'Rainy field']
+    const titles = ['Foggy day', 'Foggy night', 'Foggy road', 'Foggy field']
     const host = await hostWith(...titles.map((title): Made => [title]))
-    expect(await nearest('the rainy one', host)).toEqual([
-      ...['rainy-field', 'rainy-road', 'rainy-night'],
+    expect(await nearest('the foggy one', host)).toEqual([
+      ...['foggy-field', 'foggy-road', 'foggy-night'],
     ])
   })
 
   it('names what has the most of the words first', async () => {
-    const host = await hostWith(['A harbour in the rain'], ['Rainy road'], ['Rainy field'])
-    expect((await nearest('that rainy harbour', host))[0]).toBe('a-harbour-in-the-rain')
+    const host = await hostWith(['A harbour in the fog'], ['Foggy road'], ['Foggy field'])
+    expect((await nearest('that foggy harbour', host))[0]).toBe('a-harbour-in-the-fog')
   })
 
   it('names a piece before the reels and the trials', async () => {
-    const host = await hostWith(['Night, rainy'], ['Rainy cuts', 'reel'], ['Rainy pads', 'trial'])
-    expect(await nearest('the rainy one', host)).toEqual([
-      ...['night-rainy', 'rainy-pads', 'rainy-cuts'],
+    const host = await hostWith(['Night, foggy'], ['Foggy cuts', 'reel'], ['Foggy pads', 'trial'])
+    expect(await nearest('the foggy one', host)).toEqual([
+      ...['night-foggy', 'foggy-pads', 'foggy-cuts'],
     ])
     // What they say of a reel has more in common with that.
-    const reels = await hostWith(...RAINY)
-    expect(await nearest('the rainy reel', reels)).toEqual([
-      ...['reel-of-rainy-window', 'rainy-window@2'],
+    const reels = await hostWith(...FOGGY)
+    expect(await nearest('the foggy reel', reels)).toEqual([
+      ...['reel-of-foggy-pier', 'foggy-pier@2'],
     ])
   })
 
@@ -141,27 +139,27 @@ describe('what a person calls a piece, where that is not its name', () => {
   })
 
   it('never leads to a draft, which nobody has heard', async () => {
-    const host = await hostWith(['Rainy window'])
-    await host.works.draft({ kind: 'piece', title: 'A long walk in the rain', document: {} })
-    expect(await nearest('the rainy one', host)).toEqual(['rainy-window'])
+    const host = await hostWith(['Foggy pier'])
+    await host.works.draft({ kind: 'piece', title: 'A long walk in the fog', document: {} })
+    expect(await nearest('the foggy one', host)).toEqual(['foggy-pier'])
     // A slip in its name does, also where something else has a word of that.
     await host.works.keep(workOf('Long road'), [])
-    expect(await nearest('a-long-walk-in-the-rian', host)).toEqual([
-      ...['long-road', 'a-long-walk-in-the-rain'],
+    expect(await nearest('a-long-walk-in-the-fgo', host)).toEqual([
+      ...['long-road', 'a-long-walk-in-the-fog'],
     ])
   })
 
   it('leads to what was turned down only where that can be spoken of again', async () => {
-    const host = await hostWith(['Rainy roof', 'sound'], ['Rainy road', 'sound'])
-    await say(host, { reject: ['rainy-road@1'], said: 'never that one' })
-    expect(await nearest('the rainy one', host, measureAudio)).toEqual(['rainy-roof'])
-    expect(await nearest('the rainy one', host)).toEqual(['rainy-road', 'rainy-roof'])
+    const host = await hostWith(['Foggy roof', 'sound'], ['Foggy road', 'sound'])
+    await say(host, { reject: ['foggy-road@1'], said: 'never that one' })
+    expect(await nearest('the foggy one', host, measureAudio)).toEqual(['foggy-roof'])
+    expect(await nearest('the foggy one', host)).toEqual(['foggy-road', 'foggy-roof'])
   })
 })
 
 describe('a search for a sound by the words of a title', () => {
   const library = libraryOf({
-    '/home/me/Packs': [listed('Field/Rainy Window.wav', { number: 1, seconds: 9 })],
+    '/home/me/Packs': [listed('Field/Foggy Pier.wav', { number: 1, seconds: 9 })],
   })
   const find = async (args: JsonObject, host: ToolHost): Promise<string> =>
     (await callTool(findSoundsTool, args, host)).text
@@ -170,12 +168,12 @@ describe('a search for a sound by the words of a title', () => {
   const START = '"from":"made" finds'
 
   it('says what was made here under it, and what finds that', async () => {
-    const host = await hostWith(...RAINY)
-    const text = await find({ text: 'the rainy window' }, host)
-    expect(text.split('\n\n')).toContain(lineOf('rainy-window@2 and reel-of-rainy-window@1'))
+    const host = await hostWith(...FOGGY)
+    const text = await find({ text: 'the foggy pier' }, host)
+    expect(text.split('\n\n')).toContain(lineOf('foggy-pier@2 and reel-of-foggy-pier@1'))
     // The call finds them.
-    const found = await find({ text: 'the rainy window', from: 'made' }, host)
-    for (const name of ['rainy-window@2', 'reel-of-rainy-window@1']) {
+    const found = await find({ text: 'the foggy pier', from: 'made' }, host)
+    for (const name of ['foggy-pier@2', 'reel-of-foggy-pier@1']) {
       expect(found).toContain(`\n- ${name} "`)
     }
   })
@@ -196,31 +194,31 @@ describe('a search for a sound by the words of a title', () => {
     ['for the tempo of a piece', { tempo: 90 }],
     ['for the key of a piece', { key: 'C minor' }],
     ['in a folder', { in: 'Field' }],
-    ['like another', { like: 'Rainy Window' }],
+    ['like another', { like: 'Foggy Pier' }],
     ["among a person's own", { from: 'library' }],
     ['among what comes with the package', { from: 'built-in' }],
   ])('says nothing of it to who looks for a sound %s', async (_, args) => {
-    const host = { ...(await hostWith(...RAINY)), library }
-    expect(await find({ text: 'rainy window', ...args }, host)).not.toContain(START)
-    expect(await find({ text: 'rainy window' }, host)).toContain(START)
+    const host = { ...(await hostWith(...FOGGY)), library }
+    expect(await find({ text: 'foggy pier', ...args }, host)).not.toContain(START)
+    expect(await find({ text: 'foggy pier' }, host)).toContain(START)
   })
 
   it('says nothing of what has one of the words alone, or none in its title', async () => {
     const host = hostOf()
     const { document, ...its } = workOf('Slow evening')
-    await host.works.keep({ ...its, document: { ...document, tags: ['rainy', 'window'] } }, [])
-    await host.works.keep(workOf('Rainy road'), [])
-    expect(await find({ text: 'rainy window' }, host)).not.toContain(START)
+    await host.works.keep({ ...its, document: { ...document, tags: ['foggy', 'pier'] } }, [])
+    await host.works.keep(workOf('Foggy road'), [])
+    expect(await find({ text: 'foggy pier' }, host)).not.toContain(START)
     // "The" and "one" are words of a title that say nothing of it.
     await host.works.keep(workOf('The one'), [])
     expect(await find({ text: 'the one' }, host)).not.toContain(START)
   })
 
   it('tells of a sound that was made here with the others, and not again', async () => {
-    const host = await hostWith(['Rainy window', 'sound'], ['Rainy window'])
-    const text = await find({ text: 'rainy window' }, host)
-    expect(text).toContain('Made here before:\n- rainy-window@1 "Rainy window": a sound')
-    expect(text).toContain(lineOf('rainy-window-2@1'))
+    const host = await hostWith(['Foggy pier', 'sound'], ['Foggy pier'])
+    const text = await find({ text: 'foggy pier' }, host)
+    expect(text).toContain('Made here before:\n- foggy-pier@1 "Foggy pier": a sound')
+    expect(text).toContain(lineOf('foggy-pier-2@1'))
   })
 
   it('names four of them at most, the pieces first, and says how many more there are', async () => {
@@ -235,12 +233,12 @@ describe('a search for a sound by the words of a title', () => {
   })
 
   it('leaves out what was turned down of it, and says so', async () => {
-    const host = await hostWith(['Rainy cuts', 'rehearsal'], ['Rainy window'], ['Rainy window'])
-    await say(host, { reject: ['rainy-window@2'], said: 'never that one' })
-    const text = await find({ text: 'rainy window' }, host)
-    expect(text).toContain(lineOf('rainy-window@1'))
+    const host = await hostWith(['Foggy cuts', 'rehearsal'], ['Foggy pier'], ['Foggy pier'])
+    await say(host, { reject: ['foggy-pier@2'], said: 'never that one' })
+    const text = await find({ text: 'foggy pier' }, host)
+    expect(text).toContain(lineOf('foggy-pier@1'))
     expect(text).toContain(
-      '1 was left out, because it was rejected: rainy-window@2 "Rainy window" ("never that one").',
+      '1 was left out, because it was rejected: foggy-pier@2 "Foggy pier" ("never that one").',
     )
   })
 })

@@ -1,5 +1,5 @@
 // What a person can mean by a name that nothing here has. Whoever heard
-// "Rainy window" speaks of "the rainy one", and by its letters that is hardly
+// "Foggy pier" speaks of "the foggy one", and by its letters that is hardly
 // like it: what tells is a word that both have. No name of this kind is ever
 // taken for the thing itself. An answer that finds nothing under it says what
 // it can be, and whoever asked sends that.

@@ -24,7 +24,7 @@ folder in the library, or a sound that comes with the package, is never to be he
 no says what it takes the place of. What a person asked for by its name, out of all that they had
 turned down, stays on offer whatever a model says against it.
 
-Whoever heard "Rainy window" speaks of "the rainy one". Where `keep_verdict`, `make_reel`,
+Whoever heard "Foggy pier" speaks of "the foggy one". Where `keep_verdict`, `make_reel`,
 `measure_audio`, `describe_sounds`, `make_music` or `make_sound` finds nothing of that name, the
 answer names what was made here with a word of it in its title, and `find_sounds` says it of a piece
 that has all the words it was asked for. None of them takes such a name for the piece itself. A

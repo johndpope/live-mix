@@ -547,10 +547,10 @@ Arguments that a tool does not have are refused, with the nearest one it does
 have. `live-mix help make-music` prints what a tool does and takes.
 
 What a person calls something that was made for them is often not its name: they
-speak of "the rainy one". No tool takes that for the thing itself. The answer says that
+speak of "the foggy one". No tool takes that for the thing itself. The answer says that
 there is nothing of that name, and names three things at most that were made here and
 have a word of it in their title, a piece before its reels and trials, and each with its
-newest version where it has several: `rainy-window@12`, `reel-of-rainy-window`. What is
+newest version where it has several: `foggy-pier@12`, `reel-of-foggy-pier`. What is
 only spelled like it comes behind them.
 
 ### `music_guide`

@@ -1247,7 +1247,7 @@ the place of its file, as an answer gives both. A name without its number will d
 where there is only one version. Where there are more, where a sound and a piece
 both have that title, or where the one that is named is not there, the answer
 names those that are, and nothing is kept: words beside another version than the
-one they were said of are worse than none. "The rainy one" is no name either,
+one they were said of are worse than none. "The foggy one" is no name either,
 and is answered with what has a word of it in its title. Nothing is kept of any
 other file either, a copy of one that was made here among them. The same goes for
 the rest of a call. It is read whole, and where a part of it is wrong nothing of

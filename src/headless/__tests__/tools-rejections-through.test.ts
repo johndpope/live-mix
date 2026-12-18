@@ -45,7 +45,7 @@ const [KICK, SNARE, HAT, CLAP, TOM] = ['Kick', 'Snare', 'Hat', 'Clap', 'Tom'].ma
 )
 /** One that they turn down, one of nothing but its recordings, and one that has others as well. */
 const OLD = kitWith('Kits/Old Kit.sfz', [KICK, SNARE, HAT])
-const BELLS = kitWith('Kits/Attic Bells.sfz', [KICK, SNARE])
+const BELLS = kitWith('Kits/Shed Bells.sfz', [KICK, SNARE])
 const MIXED = kitWith('Kits/Mixed Kit.sfz', [KICK, CLAP, TOM])
 /** The same as the second, made here. */
 const MADE = kitWith('own/tape drums@1.sfz', [KICK, SNARE])
@@ -56,7 +56,7 @@ const OWN = {
 
 const called = ({ instrument: { id, name } }: { readonly instrument: LibraryInstrument }): string =>
   `${id} "${name}"`
-const [OLD_KIT, ATTIC_BELLS, TAPE_DRUMS] = [OLD, BELLS, OWN].map(called)
+const [OLD_KIT, SHED_BELLS, TAPE_DRUMS] = [OLD, BELLS, OWN].map(called)
 const soundIn = ({ found }: typeof KICK): string =>
   `${found.id} "${found.place.path.replace(/^.*\/|\.wav$/g, '')}"`
 
@@ -112,17 +112,17 @@ describe.each(WAYS)('an instrument whose recordings went %s', (_, no, why) => {
   const { id } = BELLS.instrument
 
   it('is left out of a search, and is counted by its own name', async () => {
-    const { own, text } = await instruments('attic bells')
+    const { own, text } = await instruments('shed bells')
     expect(own).not.toContain(id)
     expect(text).toContain(
-      `1 was left out, because it was rejected: ${ATTIC_BELLS} ${why}. keep_verdict {"allow":["${id}"]} offers it again.`,
+      `1 was left out, because it was rejected: ${SHED_BELLS} ${why}. keep_verdict {"allow":["${id}"]} offers it again.`,
     )
     await say(host, liftIn(text))
-    expect((await instruments('attic bells')).own).toContain(id)
+    expect((await instruments('shed bells')).own).toContain(id)
   })
 
   it('is told of as any other sound that was rejected', async () => {
-    const was = `${ATTIC_BELLS} was rejected ${why}`
+    const was = `${SHED_BELLS} was rejected ${why}`
     expect(await inPiece(id)).toContain(anyway('parts.hit.sound', was, id))
     expect((await tried(host, [id], 'drums')).text).toContain(anyway('number 1', was, id))
     expect(await described(id)).toContain(
@@ -132,9 +132,9 @@ describe.each(WAYS)('an instrument whose recordings went %s', (_, no, why) => {
   })
 
   it('is passed over by words, which say so', async () => {
-    const text = await inPiece('bells from the attic')
+    const text = await inPiece('bells from the shed')
     expect(text).toContain(
-      `"bells from the attic" would be ${ATTIC_BELLS}, which was rejected ${why}: keep_verdict {"allow":["${id}"]} offers it again.`,
+      `"bells from the shed" would be ${SHED_BELLS}, which was rejected ${why}: keep_verdict {"allow":["${id}"]} offers it again.`,
     )
     expect(text).not.toContain('They asked never to hear')
   })
@@ -181,22 +181,22 @@ describe('an instrument that plays nothing but what was turned down', () => {
     await say(host, { reject: [KICK.found.id], said: 'thin' })
     await say(host, { reject: [`${SAMPLES}/Drums`], said: 'boomy' })
     expect(await inPiece(BELLS.instrument.id)).toContain(
-      `${ATTIC_BELLS} was rejected with the folder "Drums" ("boomy")\n`,
+      `${SHED_BELLS} was rejected with the folder "Drums" ("boomy")\n`,
     )
   })
 
   it('comes back with what it says stays out of it', async () => {
     await say(host, { reject: [KICK.found.id], said: 'thin' })
     await say(host, { reject: [SNARE.found.id], said: 'dull' })
-    const { text } = await instruments('attic bells')
-    expect(text).toContain(`${ATTIC_BELLS} with all that it plays ("thin") and ("dull"). `)
+    const { text } = await instruments('shed bells')
+    expect(text).toContain(`${SHED_BELLS} with all that it plays ("thin") and ("dull"). `)
     for (const { id, name } of [BELLS.instrument, OWN.instrument]) {
       expect(await say(host, { allow: [id] })).toBe(
         `${id} "${name}" is offered again. 2 of it are still left out, because they were rejected: ${soundIn(KICK)} ("thin") and ${soundIn(SNARE)} ("dull"). keep_verdict {"allow":["${KICK.found.id}","${SNARE.found.id}"]} offers them again.`,
       )
     }
     expect(await answerOf(keepVerdict, {}, host)).toContain(
-      `- "${KICK.found.id}" ("Kick One"): "thin", on 2031-04-05, but for "${BELLS.instrument.id}" ("Attic Bells") and "${OWN.instrument.id}" ("tape drums")`,
+      `- "${KICK.found.id}" ("Kick One"): "thin", on 2031-04-05, but for "${BELLS.instrument.id}" ("Shed Bells") and "${OWN.instrument.id}" ("tape drums")`,
     )
   })
 
@@ -206,26 +206,26 @@ describe('an instrument that plays nothing but what was turned down', () => {
     // The kits lie in the one, and their recordings went with the other.
     const { id } = BELLS.instrument
     expect(await say(host, { allow: [id] })).toBe(
-      `${ATTIC_BELLS} is offered again. The rest of the folder "Kits" stays out (2 sounds). The rest of ${OLD_KIT} stays out (1 sound).`,
+      `${SHED_BELLS} is offered again. The rest of the folder "Kits" stays out (2 sounds). The rest of ${OLD_KIT} stays out (1 sound).`,
     )
-    expect((await instruments('attic bells')).own).toContain(id)
+    expect((await instruments('shed bells')).own).toContain(id)
   })
 
   it('is told once where it is out itself', async () => {
     await say(host, { reject: [OLD.instrument.id], said: 'not that kit' })
     await say(host, { reject: [BELLS.instrument.id], said: 'nor those' })
     const text = await inPiece(BELLS.instrument.id)
-    expect(text).toContain(`${ATTIC_BELLS} was rejected ("nor those")\n`)
-    expect(text.match(/Attic Bells/g)).toHaveLength(1)
+    expect(text).toContain(`${SHED_BELLS} was rejected ("nor those")\n`)
+    expect(text.match(/Shed Bells/g)).toHaveLength(1)
     expect(await described(BELLS.instrument.id)).toMatch(
       /it was rejected \("nor those"\), on 2031-04-05\. Only/,
     )
   })
 
   it('cannot be liked in the call that turns down all of it', async () => {
-    const said = { liked: ['attic bells'], reject: [OLD.instrument.id], said: 'not that kit' }
+    const said = { liked: ['shed bells'], reject: [OLD.instrument.id], said: 'not that kit' }
     expect(await wrongIn(host, said)).toEqual([
-      `"attic bells" is in "liked", and it goes with ${OLD_KIT}, which would be rejected. "allow":["attic bells"] in the same call keeps it.`,
+      `"shed bells" is in "liked", and it goes with ${OLD_KIT}, which would be rejected. "allow":["shed bells"] in the same call keeps it.`,
     ])
   })
 
@@ -246,13 +246,13 @@ describe('an instrument that plays nothing but what was turned down', () => {
     }
     const { id } = BELLS.instrument
     const call = `label_sound {"sound":"${KICK.found.id}","rejected":null}, and the same with each of the others,`
-    expect((await instruments('attic bells')).text).toContain(
-      `${ATTIC_BELLS} with all that it plays (a model said "it hums"). ${call} offers it again.`,
+    expect((await instruments('shed bells')).text).toContain(
+      `${SHED_BELLS} with all that it plays (a model said "it hums"). ${call} offers it again.`,
     )
     expect(await inPiece(id)).toContain(
       [
         'A model turned this down, and not the person, and it is played all the same:',
-        `- parts.hit.sound: ${ATTIC_BELLS} was rejected with all that it plays (a model said "it hums")`,
+        `- parts.hit.sound: ${SHED_BELLS} was rejected with all that it plays (a model said "it hums")`,
         `Take another in its place. Where that is not so any more, ${call} takes it back.`,
       ].join('\n'),
     )
