@@ -20,6 +20,7 @@ import {
   namesOf,
   placesOf,
   rowsIn,
+  splitAt,
   thingsIn,
 } from './reading'
 import { compared, isTakenBack, isUnseen, type Word, wordOf } from './standing'
@@ -188,7 +189,7 @@ function readOne(
   }
   const { code, written, behind, isAlone } = found
   // "As well" is no more than "too".
-  const items = itemsIn(behind.replace(/\bas\s+well\b/gi, 'too'), sections, parts)
+  const items = itemsIn(behind.replace(/(?<!\bnot\s+)\bas\s+well\b/gi, 'too'), sections, parts)
   // With an underscore in it, it can be nothing but the code, whatever is called so.
   const canBeName = isAlone && items.length > 0 && !written.includes('_')
   if (canBeName && isNamed(text, written, subject)) return { labels: [plain], isNamed: true }
@@ -273,7 +274,15 @@ function eachPlaced(items: readonly Item[], subject: Subject, heard: boolean): (
  * named first, or for each section where they name no part.
  */
 function unseenLabels(label: Label, items: readonly Item[], subject: Subject): Label[] {
-  const rows = rowsIn(items).map((row) => sorted(row, subject))
+  const isSection = sectionIn(subject)
+  // A "fine" is of the first parts and places in a row where another place comes behind those: in "they are
+  // fine in the chorus and the bass in the verse now" the verse is where the bass is.
+  const upTo = (row: readonly string[]): readonly string[] => {
+    const runs = splitAt(row, (name, first = name) => isSection(name) !== isSection(first))
+    const isMore = !label.heard && runs.slice(2).flat().some(isSection)
+    return isMore ? runs.slice(0, 2).flat() : row
+  }
+  const rows = rowsIn(items).map((row) => sorted(upTo(row), subject))
   const [parts = []] = rows.map(([its]) => its).filter((its) => its.length > 0)
   const places = rows.map(([, its]) => its).filter((its) => its.length > 0)
   // A complaint is on all the places in it, or one could get lost. In "tighter in the verse than in the
