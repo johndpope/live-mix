@@ -32,6 +32,7 @@ import {
   type Report,
   reportSound,
 } from '../report'
+import { trackOf } from '../report/profile'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
@@ -39,6 +40,7 @@ import { makeMusic } from '../tools/make-music'
 import { makeReel } from '../tools/make-reel'
 import { Making } from '../tools/making'
 import { measureAudio } from '../tools/measure-audio'
+import { keepBeside, profileRecord } from '../tools/profiles'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { type Records } from '../tools/records'
 import { type KeptWork, type Work } from '../tools/works'
@@ -821,6 +823,24 @@ describe('a reel of a piece that make_music made', () => {
       expect(nothing).toMatch(/^(No place|The report) of .*Let the person hear the whole of it/)
       expect(lines.at(-1)).toMatch(told(ends))
     }
+  })
+
+  it('is read beside the recordings that the piece goes by, also where that is of its file alone', async () => {
+    const { document } = doubted.work
+    const parts = { ...(document.parts as JsonObject), pad: { sound: 'lib:abcdefghijkl' } }
+    const work = { ...{ kind: 'piece' as const, title: 'Gone' }, document: { ...document, parts } }
+    const audio = noiseOf(14)
+    const { name } = await host.works.keep({ ...work, report: fromBefore() }, [audio])
+    const itHas = async (): Promise<string> =>
+      (await refusal({ of: name, only: ['hidden_part'] })).split('\n')[0]
+    expect(await itHas()).not.toContain('narrow')
+    // They are like that noise, with twenty dB more at the sides.
+    const its = trackOf((await reportSound('Noise', { audio })).report.whole)
+    const title = 'Wide rooms'
+    const tracks = [{ ...its, width: (its.width ?? 0) + 20 }]
+    await records().keep('profiles', title, profileRecord({ title, tracks }))
+    await keepBeside(await kept(name), title, host)
+    expect(await itHas()).toContain('narrow')
   })
 })
 

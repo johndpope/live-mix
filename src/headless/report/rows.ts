@@ -17,7 +17,7 @@ import { gainOf, HOP_SEC, pannedPower } from '../piece/series'
 import { weighed } from './ear'
 
 /** How often in a tenth of a second the gain of a part is looked at: it can step back and be back in three of them. */
-const LOOKS = 4
+export const LOOKS = 4
 /** What is softer than one step of a file of 16 bits is as good as nothing, as power. */
 const NEXT_TO_NOTHING = 2 ** -30
 

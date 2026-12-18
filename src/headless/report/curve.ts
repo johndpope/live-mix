@@ -18,6 +18,12 @@ export interface Limit {
   readonly way: 'least' | 'most'
 }
 
+/** A stretch in which a level comes in or dies away, with what it goes through on all of that way, also beside its section. */
+export interface Faded {
+  readonly span: Span
+  readonly levels: readonly number[]
+}
+
 /** Points nearer to a line than this lie on it, in dB. */
 const ON_THE_LINE = 0.01
 
@@ -61,7 +67,7 @@ export function heldTo(
   limit: Limit,
   stretches: readonly Span[],
   beats: number,
-  fades: readonly Span[] = [],
+  fades: readonly Faded[] = [],
 ): Curve {
   const { db, way } = limit
   const hold = (value: number): number =>
@@ -70,8 +76,12 @@ export function heldTo(
     -reachedFrom(turnedRound(curve), -from, limit),
     reachedFrom(curve, to, limit),
   ])
-  const faded = fades.map((span) => ({ span, up: broughtUp(valuesIn(curve, span), db) }))
-  const stops = new Set([0, beats, ...curve.map(([beat]) => beat), ...[...held, ...fades].flat()])
+  const faded = fades.map(({ span, levels }) => ({
+    span,
+    up: broughtUp([...valuesIn(curve, span), ...levels], db),
+  }))
+  const spans = [...held, ...fades.map(({ span }) => span)]
+  const stops = new Set([0, beats, ...curve.map(([beat]) => beat), ...spans.flat()])
   const inTurn = [...stops].sort((a, b) => a - b)
   return withoutRests(
     inTurn.slice(1).flatMap((to, index): Point[] => {
