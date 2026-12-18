@@ -232,6 +232,30 @@ describe('the notes of a sound', () => {
     }
   })
 
+  it('are kept of what swells and goes as one, though nothing in it begins and it has a note', () => {
+    const swell =
+      (seconds: number) =>
+      (sec: number): number =>
+        Math.sin((Math.PI * sec) / seconds) ** 2
+    const bowed = (note: number, seconds: number) =>
+      shaped(tone(seconds, hertz(note), [[1, 1]]), swell(seconds))
+    // A long D, and over it harmonics that come and go: D, A, E, and the major or the minor third.
+    const swelling = (third: number) =>
+      laid(7, [
+        [0, bowed(50, 7), 0.25],
+        ...[62, 69, 76, third, 69].map((note, i) => [i, bowed(note, 3), 0.2] as const),
+      ])
+    for (const [mode, third] of [
+      ['major', 66],
+      ['minor', 65],
+    ] as const) {
+      const { pitch, onsetsSec, loop, key, noteShares } = hearSound([swelling(third)], RATE)
+      expect(pitch, mode).not.toBeNull()
+      expect([onsetsSec.length, loop.value, key], mode).toEqual([0, false, null])
+      expect(noteShares && modeAt(2, noteShares)?.value, mode).toBe(mode)
+    }
+  })
+
   it('are heard of what was kept without them, since the version went up with them', () => {
     // The fourth kept no shares, and weighed a key with other numbers.
     expect(HEARING_VERSION).toBeGreaterThan(4)

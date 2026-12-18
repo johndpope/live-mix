@@ -36,6 +36,8 @@ const KEY_CLEAR = 0.75
 /** Among this many hits one drum may have a note that is not the sound's, unless hardly anything else sounds. */
 const SEVERAL_HITS = 4
 const NOTE_CLEAR = 0.85
+/** A note that is less sure can be one of several. */
+const ONE_NOTE = 0.6
 
 const inDb = (power: number): number => 10 * Math.log10(power)
 
@@ -91,16 +93,13 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
   const tempo = tempoOf(hits, seconds, loop.value ? round : undefined)
   const pitch =
     hits.length >= SEVERAL_HITS && clear < NOTE_CLEAR ? null : pitchOf(places, sampleRate)
-  const isKeyed = !pitch && clear >= KEY_CLEAR
-  // What goes on can have several notes also where no key is told, as under drums or beside a note
-  // that comes again and again. They are then those of the places at hand, and so cost nothing.
-  const goesOn = hits.length > 1 || (loop.value && !pitch)
-  const notes = isKeyed
-    ? notesOf(peaksIn(...where, KEY_PLACES))
-    : goesOn && clear > NOISE_IN_PEAKS
-      ? notesOf(places)
-      : null
-  const key = isKeyed && notes ? keyOf(notes) : null
+  const keyed = !pitch && clear >= KEY_CLEAR ? notesOf(peaksIn(...where, KEY_PLACES)) : null
+  const key = keyed && keyOf(keyed)
+  // What is not clearly one note can have several, also where no key is told: under drums, beside a
+  // note that comes again and again, over one that is held. They are then those of the places at
+  // hand, and so cost nothing.
+  const isOneNote = hits.length < 2 && pitch !== null && pitch.sure >= ONE_NOTE
+  const notes = keyed ?? (!isOneNote && clear > NOISE_IN_PEAKS ? notesOf(places) : null)
 
   const heard = {
     ...about,
