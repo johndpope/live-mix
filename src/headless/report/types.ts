@@ -291,7 +291,7 @@ export interface PedalOutline {
 }
 
 export interface PartReport extends PartOutline {
-  /** How loud it is in the finished piece. */
+  /** How loud it is in the finished piece, but for what its last limiter holds down. */
   readonly loudness: number | null
   /**
    * How clear it is beside everything else, together with the parts that go

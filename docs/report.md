@@ -2076,6 +2076,10 @@ them than what is kept.
   In 52 behind effects that shift a sound in time or in pitch it was 11 of 234
   parts, 1 dB on average and 4.6 dB at the most. In 28 behind effects that put out
   a noise of their own it was 20 of 112 parts, 1.2 dB and 10 dB.
+- **What the last limiter holds down.** How loud each part is said to be is as it
+  was before that limiter, with effects over the whole and without. In ten pieces
+  made for -14 LUFS it held the peaks of three down by 8 to 10 dB. All the parts
+  of each of those together are told as 3.5 to 4.7 dB louder than its file.
 - **How a piece ends.** Its file ends with its last sound, so nothing is said of
   a last section that falls silent early, or is silent all through. A piece that
   goes round and one with a `fadeOut` last to the end of their last bar, and
