@@ -627,6 +627,18 @@ describe('no reel is made', () => {
     expect(await refusal({ of: 'harbour-at-six', only: ['muddy'] })).toMatch(/has no problem and/)
   })
 
+  it('about a section that its report names, and has no time of', async () => {
+    const hidden = { ...HIDDEN, sections: ['A', 'B'] }
+    await harbour({ problems: [hidden, CROWDED], remarks: [] })
+    expect(await refusal({ of: 'harbour-at-six', only: ['hidden_part pad B'] })).toBe(
+      'The report of harbour-at-six@1 has no time of hidden_part pad B. It has hidden_part and crowded_low_end.',
+    )
+    expect(asksIn(await done({ of: 'harbour-at-six', only: ['hidden_part A'] }))).toHaveLength(2)
+    expect(await refusal({ of: 'harbour-at-six', only: ['hidden_part C', 'dry'] })).toMatch(
+      /^The report of harbour-at-six@1 has no hidden_part C or dry\./,
+    )
+  })
+
   it('of a sound that is over in ten seconds', async () => {
     for (const [seconds, title] of [
       [3.5, 'Click'],

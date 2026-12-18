@@ -223,7 +223,9 @@ of its own, and what there was no room for. It has the call that asks about thos
 but for one that is of the same part in the same section as what was asked about.
 `{"of": "harbour-at-six@2", "only": ["hidden_part pad"]}` asks about some of a
 report alone: `only` takes codes, and a code with a part after it, with a section,
-or with both.
+or with both. With a section it asks at the times in there alone. A call for a
+section that the report names and has no time in is turned down, and the answer
+says so.
 
 What the person said no to is not asked about again, in any version of it: a place of a
 reel that they answered with no, and a code in `fine`. A no counts for what they were
