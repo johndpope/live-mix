@@ -5,6 +5,7 @@
  */
 
 import { type JsonObject } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
 import { type JobRun, type Workers, inline } from '../jobs'
 import { type RenderedPiece } from '../piece/render'
 import { loudnessOf } from '../piece/series'
@@ -13,6 +14,7 @@ import { atFirstHearing, besideNoise } from './at-first-hearing'
 import { begunInside } from './begun-inside'
 import { clearnessOf } from './crowd'
 import { drawnOf } from './drawn'
+import { type Harmony, harmonyOf } from './harmony'
 import { heardPiece, type HeardPiece } from './heard'
 import { isSilent, type MeasureJob, type SoundMeasures } from './measure'
 import { type Claims, type Found, heardIn, withSections, withTimes, type Wrong } from './moments'
@@ -21,6 +23,7 @@ import { pictureOf } from './picture'
 import { problemsOf, soundProblems } from './problems'
 import { remarksOf, soundRemarks } from './remarks'
 import { rounded, roundedOr } from './say'
+import { toldIn, UNTOLD } from './told'
 import { type PieceReport, type Remark, type Report, REPORT_FORMAT } from './types'
 import { unseenOf } from './unseen'
 import { stretchesOf, wholeOf } from './whole'
@@ -98,31 +101,48 @@ export async function reportEverywhere(
 ): Promise<Everywhere> {
   const { timeline, piece: asked } = rendered.prepared
   const { title, loop } = asked
-  const measures = await workers.run(
+  const measured = workers.run(
     'measure',
     { audio: rendered.audio, round: loop, closely: true },
     run,
   )
+  // Measuring takes one thread. The tones are heard on the others meanwhile.
+  const listen = (): Promise<Harmony> => harmonyOf(rendered, document, workers, run)
+  const listening = isLoud(rendered.audio) ? listen() : undefined
+  // Where measuring goes wrong, nobody asks for them any more.
+  listening?.catch(() => undefined)
+  const measures = await measured
   const heard = heardPiece(rendered, document, measures)
   const whole = wholeOf(measures)
   const piece = pieceOf(heard, await begunInside(heard))
+  const harmony = isSilent(measures) ? undefined : await (listening ?? listen())
   const claims = claimsOf(
     measures,
-    problemsOf(heard),
+    [...problemsOf(heard), ...(harmony?.problems ?? [])],
     whole.loudness === null
       ? []
-      : besideNoise([...atFirstHearing(heard), ...remarksOf(heard, whole, piece)]),
+      : besideNoise([
+          ...atFirstHearing(heard),
+          ...remarksOf(heard, whole, piece, harmony ? toldIn(harmony.told) : UNTOLD),
+          ...(harmony?.remarks ?? []),
+        ]),
   )
   return {
     claims,
     report: {
       ...{ format: REPORT_FORMAT, title, ...saidOf(claims, timeline) },
-      ...{ whole, piece, unseen: unseenOf(rendered.parts, whole) },
+      ...{ whole, piece: { ...piece, ...(harmony && { twelve: harmony.twelve }) } },
+      unseen: unseenOf(rendered.parts, whole, harmony?.read ?? new Set()),
       ...creditsOf(rendered.parts.map(({ part }) => part.sound)),
     },
     picture: () => pictureOf(drawnOf(rendered, measures.bands)),
   }
 }
+
+/** Whether a sound is loud at any moment, so that it is hardly silent on the whole. */
+const isLoud = ({ channels }: PlanarAudio): boolean =>
+  channels.some((channel) => channel.some((value) => Math.abs(value) > LOUD))
+const LOUD = 0.01
 
 const claimsOf = (
   { whole: { seconds } }: SoundMeasures,

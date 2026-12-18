@@ -81,6 +81,8 @@ export interface StretchJob {
   readonly onlyHeard?: boolean
   /** Set for one of those that is heard in each band as well. */
   readonly inBands?: boolean
+  /** Set for one that is made only for its sound: how loud it is is not worked out, nor in which bands. */
+  readonly onlySound?: boolean
 }
 
 export interface RenderedStretch extends Heard {
@@ -115,8 +117,10 @@ export async function renderStretch(job: StretchJob, run: JobRun): Promise<Rende
           OVER_DB,
         ),
   }
+  const nothing = new Float32Array(0)
+  if (job.onlySound) return { audio, power: nothing, common: nothing, bands: nothing }
   const { onlyHeard = false, inBands = !onlyHeard } = job
-  const heard = { ...hear(audio), bands: inBands ? bandsOf(audio) : new Float32Array(0) }
+  const heard = { ...hear(audio), bands: inBands ? bandsOf(audio) : nothing }
   if (!onlyHeard) return { audio, ...heard, ...(into !== undefined && { into }) }
   return { audio: { sampleRate, channels: channels.map(() => new Float32Array(0)) }, ...heard }
 }

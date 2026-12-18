@@ -12,8 +12,9 @@ import { HELD_GAIN, type HeldNote, type PlayedNote, type PlayedPart } from '../p
 import { ringsIn } from '../piece/ringing'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { quoted } from '../say'
-import { type Found, type Spot } from './moments'
+import { type Found, type Spot, type Stretch } from './moments'
 import { listedShort, rounded } from './say'
+import { type Told, UNTOLD } from './told'
 import { type Remark } from './types'
 
 /** What rings on from under C3 into another harmony is heard as mud. */
@@ -44,10 +45,19 @@ const WHYS = {
 } as const
 type Why = keyof typeof WHYS
 
-/** Each part whose low notes ring on into another harmony for its pedal, with the places, and what to do. */
-export const mudSaid = (parts: readonly PlayedPart[], timeline: Timeline): Found<Remark>[] =>
+/**
+ * Each part whose low notes ring on into another harmony for its pedal, with
+ * the places, and what to do. Where one of its notes, low or not, was heard to
+ * rub there for that pedal, it is told by itself, and one change answers both.
+ * So does a change of the pedal that is told for another place of the section.
+ */
+export const mudSaid = (
+  parts: readonly PlayedPart[],
+  timeline: Timeline,
+  told: Told = UNTOLD,
+): Found<Remark>[] =>
   parts.flatMap((played) => {
-    const mud = mudIn(played, timeline)
+    const mud = mudIn(played, timeline, told)
     const { name } = played.part
     return (['over', 'held'] as const).flatMap((why): Found<Remark>[] => {
       const { places, sections, where } = mud[why]
@@ -69,10 +79,12 @@ const keysOf = ({ notes, held }: PlayedPart, timeline: Timeline): Key[] => [
     .map((key) => ({ ...key, beat: timeline.beatAt(key.atSec), gain: HELD_GAIN })),
 ]
 
-/** A low note of a part that has a pedal, and until when it is heard. */
-interface LowNote {
+/** A note of a part that has a pedal, and until when it is heard. */
+interface RungNote {
   readonly beat: number
   readonly atSec: number
+  /** Its key, and the tone that is nearest to that. */
+  readonly note: number
   readonly pitch: number
   readonly gain: number
   /** When its key is let go. */
@@ -99,11 +111,16 @@ interface Mud {
   readonly where: Spot[]
 }
 
-function mudIn(played: PlayedPart, timeline: Timeline): Record<Why, Mud> {
+function mudIn(
+  played: PlayedPart,
+  timeline: Timeline,
+  { isTold, isLetUp }: Told,
+): Record<Why, Mud> {
   const none = (): Mud => ({ places: new Map(), sections: new Set(), where: [] })
   const found = { over: none(), held: none() }
   const keys = keysOf(played, timeline)
-  const low = lowNotesOf(played, keys, timeline)
+  const rung = rungNotesOf(played, keys, timeline)
+  const low = rung.filter(({ pitch }) => pitch < LOW)
   if (low.length === 0) return found
   const harmonies = harmoniesOf(keys, timeline)
   const foot = [0, ...(timeline.loop ? [timeline.seconds] : [])].flatMap((lapSec) =>
@@ -115,7 +132,7 @@ function mudIn(played: PlayedPart, timeline: Timeline): Record<Why, Mud> {
   )
 
   /** Why a note is mud in a harmony, or nothing where it is none. */
-  const whyOf = (note: LowNote, i: number): Why | undefined => {
+  const whyOf = (note: RungNote, i: number): Why | undefined => {
     const { beat, atSec } = harmonies[i]
     const mayLast = beatsFor(note.pitch, harmonies[i])
     if (mayLast === Infinity) return undefined
@@ -134,34 +151,49 @@ function mudIn(played: PlayedPart, timeline: Timeline): Record<Why, Mud> {
   }
 
   harmonies.forEach((harmony, i) => {
-    const left = low
-      .filter(({ beat, untilSec }) => beat < harmony.beat - NEAR && untilSec > harmony.atSec)
-      .map((note) => ({ note, why: whyOf(note, i) }))
+    const during = lastsIn(harmony, harmonies[i + 1]?.atSec, timeline)
+    const isLeft = ({ beat, untilSec }: RungNote): boolean =>
+      beat < harmony.beat - NEAR && untilSec > harmony.atSec
+    const isAnswered = (note: RungNote): boolean =>
+      isLeft(note) && note.untilSec > note.letGoSec + NEAR && isTold(played.part.name, note, during)
+    if (rung.some(isAnswered)) return
+    const left = low.filter(isLeft).map((note) => ({ note, why: whyOf(note, i) }))
     for (const why of ['over', 'held'] as const) {
       const notes = left.filter((each) => each.why === why).map(({ note }) => note)
-      if (notes.length === 0) continue
+      const { section } = harmony.place
+      if (notes.length === 0 || (why === 'over' && isLetUp(played.part.name, section.name)))
+        continue
       const { places, sections, where } = found[why]
       const at = whereIs(harmony, timeline)
       if (!places.has(at)) places.set(at, `${namesOf(notes, harmony)} ${at}`)
-      sections.add(harmony.place.section.name)
-      where.push(heardIn(harmony, harmonies[i + 1]?.atSec, notes, timeline))
+      sections.add(section.name)
+      where.push(heardIn(harmony, during, notes, timeline))
     }
   })
   return found
 }
 
-/** When some notes are heard in a harmony, until the next one comes. The more of them ring on, the longer and the harder they were struck, the worse it is. */
+/** When a harmony is heard, until the next one comes. It is over with its round, as everything is that is told of. */
+function lastsIn(
+  { atSec, isAgain = false }: Placed,
+  nextSec: number | undefined,
+  { seconds }: Timeline,
+): Stretch {
+  const before = isAgain ? seconds : 0
+  return {
+    startSec: atSec - before,
+    endSec: Math.min(nextSec ?? Infinity, before + seconds) - before,
+  }
+}
+
+/** When some notes are heard in a harmony. The more of them ring on, the longer and the harder they were struck, the worse it is. */
 function heardIn(
   { beat, atSec, isAgain = false }: Placed,
-  nextSec: number | undefined,
-  notes: readonly LowNote[],
-  { seconds, beats }: Timeline,
+  { startSec, endSec }: Stretch,
+  notes: readonly RungNote[],
+  { beats }: Timeline,
 ): Spot {
-  // It is over with its round, as everything is that is told of.
-  const [before, endsSec] = isAgain ? [seconds, 2 * seconds] : [0, seconds]
-  const until = Math.min(nextSec ?? Infinity, endsSec)
-  const lasts = notes.map(({ untilSec }) => Math.min(untilSec, until) - atSec)
-  const startSec = atSec - before
+  const lasts = notes.map(({ untilSec }) => Math.min(untilSec - atSec, endSec - startSec))
   return {
     ...{ startSec, endSec: startSec + Math.max(...lasts) },
     weight: notes.reduce((sum, { gain }, i) => sum + gain * lasts[i], 0),
@@ -181,16 +213,15 @@ function beatsFor(pitch: number, { tones, bass, struck }: Placed): number {
   return canBe && !struck.some(isBeside) ? Infinity : FOREIGN_BEATS
 }
 
-function lowNotesOf(played: PlayedPart, keys: readonly Key[], timeline: Timeline): LowNote[] {
+function rungNotesOf(played: PlayedPart, keys: readonly Key[], timeline: Timeline): RungNote[] {
   if (!played.pedal) return []
   // None for a sound that rings as long without a pedal, which is not to blame for it.
   const heardSec = fadesIn(played.part.sound)
   const rings = ringsIn(played, keys, timeline)
-  return keys.flatMap(({ beat, atSec, durSec, note, gain }, i): LowNote[] => {
-    const pitch = Math.round(note)
-    const untilSec = atSec + Math.min(rings[i], heardSec)
-    return pitch < LOW ? [{ beat, atSec, pitch, gain, letGoSec: atSec + durSec, untilSec }] : []
-  })
+  return keys.map(({ beat, atSec, durSec, note, gain }, i) => ({
+    ...{ beat, atSec, note, pitch: Math.round(note), gain },
+    ...{ letGoSec: atSec + durSec, untilSec: atSec + Math.min(rings[i], heardSec) },
+  }))
 }
 
 /** The harmonies of a piece, one after the other. Those of a loop come round once more, for what rings on over its end. */
@@ -227,7 +258,7 @@ function whereIs({ beat, place }: Placed, timeline: Timeline): string {
   return `(${place.section.name}, bar ${bar}, beat ${rounded(inBar.beat, 2)})`
 }
 
-function namesOf(notes: readonly LowNote[], { symbol, place }: Placed): string {
+function namesOf(notes: readonly RungNote[], { symbol, place }: Placed): string {
   const { key } = place.section
   const flats = key !== undefined && usesFlats(key)
   const names = [...new Set(notes.map(({ pitch }) => pitchName(pitch, flats)))]

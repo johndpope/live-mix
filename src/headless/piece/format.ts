@@ -329,6 +329,8 @@ export interface Section {
   readonly name: string
   readonly bars: number
   readonly beatsPerBar: number
+  /** The note its meter counts a bar in: 8 for 6/8, and 4 for 3/4, whose bars are as long. Absent where no document has it, as for a recording. */
+  readonly countedIn?: number
   /** Beats of a bar that stands before the first. */
   readonly pickup: number
   /** Beats per minute at its start and at its end. */

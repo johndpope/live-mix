@@ -1,6 +1,7 @@
 // How far a call is, for whoever waits for it at the standard error. At a
 // terminal it is one line that is written over, and gone once the answer is
-// there. In a log every line stays, so there are few of them.
+// there. In a log every line stays, so there are few of them, and what follows
+// the first sentence of one is not said again in the next.
 
 import { type Writable } from 'node:stream'
 
@@ -27,6 +28,7 @@ export function progressOn(stderr: ErrorStream): Progress {
   let isOver = false
   let saidMs = -Infinity
   let line = ''
+  let rest = ''
   let later: ReturnType<typeof setTimeout> | undefined
   const log = (said: string): void => {
     clearTimeout(later)
@@ -39,7 +41,10 @@ export function progressOn(stderr: ErrorStream): Progress {
       return
     }
     saidMs = performance.now()
-    stderr.write(`${said}\n`)
+    const [first] = said.split('. ', 1)
+    const isSaid = rest !== '' && said.slice(first.length) === rest
+    rest = said.slice(first.length)
+    stderr.write(`${isSaid ? first : said}\n`)
   }
   const show = (said: string): void => {
     const { columns = 0 } = stderr

@@ -33,6 +33,21 @@ const classes = (notes: readonly number[]): number[] =>
 const clear = (chord: readonly number[]): boolean =>
   chord.every((note, i) => i === 0 || note >= 48 || note - chord[i - 1] >= 3)
 
+/**
+ * Whether two notes of a chord rub because they lie low: a half step apart
+ * under E3, or with no third note beside them, a half step and an octave over
+ * a note under D4 that has no major third over it, or a major seventh under D3.
+ */
+const rubs = (chord: readonly number[]): boolean =>
+  chord.some((low) => {
+    const over = new Set(chord.map((note) => (note - low + 120) % 12))
+    return chord.some((note) => {
+      const half = note - low
+      if (half === 1) return low < 52 || (note < 62 && over.size < 3)
+      return (half === 13 && low < 62 && !over.has(4)) || (half === 11 && note < 50)
+    })
+  })
+
 const moved = (from: readonly number[], to: readonly number[]): number =>
   to.reduce((sum, note, i) => sum + Math.abs(note - from[i]), 0)
 
@@ -101,8 +116,11 @@ describe('chords that are held', () => {
           expect(voicing[0], name).toBeGreaterThanOrEqual(low)
           expect(voicing[voicing.length - 1], name).toBeLessThanOrEqual(high)
           expect(clear(voicing), name).toBe(true)
+          const ways = arrangements(voicing, low, high)
+          const clean = ways.filter((way) => !rubs(way))
+          expect(rubs(voicing), name).toBe(clean.length === 0)
           if (voicings[i - 1]?.length !== voicing.length) return
-          const least = arrangements(voicing, low, high).reduce(
+          const least = (clean.length > 0 ? clean : ways).reduce(
             (best, way) => Math.min(best, moved(voicings[i - 1], way)),
             Infinity,
           )
@@ -110,6 +128,33 @@ describe('chords that are held', () => {
         })
       }
     }
+  })
+
+  it('go past a way in which two notes rub low down, to the nearest in which none do', () => {
+    const next = (symbol: string, from: number[], more: Partial<FollowOptions> = {}): number[][] =>
+      struck(follow(progression(symbol), options({ from, ...more })).notes)
+    // Eb4 lies a half step and an octave over D3. With Eb3 and D4 each moves by one, and no more.
+    expect(next('Ebmaj7', [50, 58, 63, 67])).toEqual([[51, 58, 62, 67]])
+    // Eb3 and D3 are a half step apart under E3, and Eb4 is as near to D3 as it was.
+    expect(next('Ebmaj7', [50, 51, 55, 58])).toEqual([[51, 55, 58, 62]])
+    // C#2 and C3 are a major seventh apart under D3, and two of the four go four half steps to part them.
+    expect(next('Dbmaj7', [37, 48, 53, 56], { low: 36 })).toEqual([[37, 44, 53, 60]])
+  })
+
+  it('keep what rubs where the chord is called after it, or where it lies high enough', () => {
+    const stays = (symbol: string, from: number[]): void => {
+      expect(struck(follow(progression(symbol), options({ from })).notes), symbol).toEqual([from])
+    }
+    // The flat ninth over its root, with the third between them.
+    stays('A7b9', [57, 61, 67, 70])
+    stays('Cmaj7', [59, 60, 64, 67])
+    stays('Ebmaj7', [62, 67, 70, 75])
+  })
+
+  it('have the nearest notes where each way has two that rub', () => {
+    // One octave has one place for each of them, and D#3 lies right under E3.
+    const { notes } = follow(progression('Emaj7'), options({ high: 60 }))
+    expect(struck(notes)).toEqual([[51, 52, 56, 59]])
   })
 
   it('begin near the middle of the range, or where the chords before ended', () => {

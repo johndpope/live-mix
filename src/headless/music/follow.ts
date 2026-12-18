@@ -9,6 +9,7 @@ import { seededUnit } from '../../core/clips/chance'
 import { mod } from '../../core/makers/key'
 import { momentOf } from './feel'
 import { NEAR } from './bars'
+import { areMud, areMudInHand } from './rubs'
 import { type RhythmHit } from './steps'
 import { type BarShape, type BeatNote, type Chord, type TimedChord, VELOCITY } from './types'
 
@@ -95,19 +96,30 @@ function classesOf(chord: Chord, voices: number, low: number, high: number): num
  */
 const taste = (gap: number, away: number): number => (gap < 3 || gap > 12 ? 0.02 : 0) + away / 2000
 
+/** A way to set out a chord. */
+interface Laid {
+  /** Its notes, the lowest first. */
+  readonly notes: readonly number[]
+  /** How far they are from where they were wanted, with the taste of it. */
+  readonly cost: number
+  /** The notes that it had to do without. */
+  readonly barred: ReadonlySet<number>
+}
+
 /**
  * The notes of `classes` between `low` and `high` that are in all nearest to
- * `targets`, the lowest to the lowest and so on up. None when there is no
- * such way. They are placed from the lowest up, and of every two ways that
- * placed the same classes up to the same note only the better is kept, which
- * leaves the best of all at the end.
+ * `targets`, the lowest to the lowest and so on up, and none of them `barred`.
+ * Nothing when there is no such way. They are placed from the lowest up, and
+ * of every two ways that placed the same classes up to the same note only the
+ * better is kept, which leaves the best of all at the end.
  */
 function arranged(
   classes: readonly number[],
   targets: readonly number[],
   low: number,
   high: number,
-): number[] {
+  barred: ReadonlySet<number>,
+): Laid | undefined {
   const kinds = [...new Set(classes)]
   const times = kinds.map((kind) => classes.filter((other) => other === kind).length)
   // How often each class has been placed, as the digits of one number: placing a note adds to it.
@@ -129,7 +141,7 @@ function arranged(
         if (placed[k] === times[k]) continue
         for (let note = free + mod(kinds[k] - free, 12); note <= high; note += 12) {
           const gap = last === 0 ? LOW_GAP : note - free + 1
-          if (note < C3 && gap < LOW_GAP) continue
+          if ((note < C3 && gap < LOW_GAP) || barred.has(note)) continue
           const away = Math.abs(note - (low + high) / 2)
           const cost = costs[at] + Math.abs(note - target) + taste(gap, away)
           const to = (state + units[k]) * span + note - low + 1
@@ -142,10 +154,55 @@ function arranged(
   }
   let at = (states - 1) * span
   for (let end = at; end < states * span; end += 1) if (costs[end] < costs[at]) at = end
+  const cost = costs[at]
+  if (cost === Infinity) return undefined
   const notes: number[] = []
-  if (costs[at] === Infinity) return notes
   for (; at > 0; at = cameFrom[at]) notes.push(low + (at % span) - 1)
-  return notes.reverse()
+  return { notes: notes.reverse(), cost, barred }
+}
+
+/** The first two notes of a chord that rub where they lie, however well they go together higher up. */
+function rubIn(notes: readonly number[]): readonly number[] {
+  for (const [i, low] of notes.entries()) {
+    const over = new Set(notes.map((note) => mod(note - low, 12)))
+    const other = notes.slice(i + 1).find((note) => {
+      return areMud(low, note) && areMudInHand(low, note, over)
+    })
+    if (other !== undefined) return [low, other]
+  }
+  return []
+}
+
+/** After so many ways in which two notes rub, the nearest is taken. Of 15,000 chords in ranges of every kind none took more than 24. */
+const MOST_WAYS = 100
+
+/**
+ * The nearest way to set out `classes` in which no two notes rub, or the
+ * nearest of all where each has two that do. Of two notes that rub one has to
+ * go, so the search goes on without the one and without the other, from the
+ * way that moves the least each time: the first in which nothing rubs is the
+ * nearest of those.
+ */
+function clearest(
+  classes: readonly number[],
+  targets: readonly number[],
+  low: number,
+  high: number,
+): readonly number[] {
+  const without = (barred: ReadonlySet<number>): Laid[] => {
+    const way = arranged(classes, targets, low, high, barred)
+    return way ? [way] : []
+  }
+  const [nearest] = without(new Set())
+  let ways = nearest ? [nearest] : []
+  for (let looked = 0; looked < MOST_WAYS && ways.length > 0; looked += 1) {
+    const least = ways.reduce((best, way) => (way.cost < best.cost ? way : best))
+    const rub = rubIn(least.notes)
+    if (rub.length === 0) return least.notes
+    ways = ways.filter((way) => way !== least)
+    for (const note of rub) ways.push(...without(new Set([...least.barred, note])))
+  }
+  return nearest?.notes ?? []
 }
 
 /** Where `count` voices would stand if nothing moved: as before, or spread round the middle at the start. */
@@ -160,7 +217,7 @@ function targetsFor(before: readonly number[], count: number, middle: number): r
   })
 }
 
-/** A chord set out as near to `before` as it goes, in fewer notes where there is no room for all. */
+/** A chord set out as near to `before` as it goes with no two notes that rub, in fewer notes where there is no room for all. */
 function voicing(
   chord: Chord,
   before: readonly number[],
@@ -170,8 +227,8 @@ function voicing(
 ): number[] {
   for (let count = voices; count > 0; count -= 1) {
     const classes = classesOf(chord, count, low, high)
-    const notes = arranged(classes, targetsFor(before, classes.length, (low + high) / 2), low, high)
-    if (notes.length > 0) return notes
+    const notes = clearest(classes, targetsFor(before, classes.length, (low + high) / 2), low, high)
+    if (notes.length > 0) return [...notes]
   }
   return []
 }

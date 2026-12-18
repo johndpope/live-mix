@@ -496,6 +496,42 @@ describe('how far a call is', () => {
     expect([out, err]).toEqual(['done\n', '0%  what was sent is kept as rain@draft\n'])
   })
 
+  it('says once in a log what every line of a call goes on with', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] })
+    const { tool, going } = slow()
+    const { ended, stderr } = start(['do-it'], { tools: [tool] })
+    const { onProgress, finish } = await going
+    const lines = [
+      '1 of 2. It rubs. Write A3',
+      '2 of 2. It rubs. Write A3',
+      'mixing',
+      'done. It rubs',
+    ]
+    for (const [n, line] of lines.entries()) {
+      onProgress?.(n / 4, line)
+      vi.advanceTimersByTime(5000)
+    }
+    finish('done')
+    await ended
+    expect(stderr.text()).toBe(
+      '0%  1 of 2. It rubs. Write A3\n25%  2 of 2\n50%  mixing\n75%  done. It rubs\n',
+    )
+  })
+
+  it('goes by what was said, and not by what came too soon to be', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] })
+    const { tool, going } = slow()
+    const { ended, stderr } = start(['do-it'], { tools: [tool] })
+    const { onProgress, finish } = await going
+    onProgress?.(0, '1 of 3. It rubs. Write A3')
+    onProgress?.(0.3, '2 of 3. Nothing rubs')
+    onProgress?.(0.6, '3 of 3. It rubs. Write A3')
+    vi.advanceTimersByTime(5000)
+    finish('done')
+    await ended
+    expect(stderr.text()).toBe('0%  1 of 3. It rubs. Write A3\n60%  3 of 3\n')
+  })
+
   it('is not said any more once the call is over', async () => {
     const { tool, going } = slow()
     const stderr = kept({ isTTY: true })

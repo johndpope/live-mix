@@ -4,8 +4,8 @@
 import { availableParallelism } from 'node:os'
 import { Worker } from 'node:worker_threads'
 
-import { type JobRun, type Jobs, type Workers } from '../headless/jobs'
-import { type FromThread, type ToThread } from './pool-jobs'
+import { type JobAsked, type Jobs, type Workers } from '../headless/jobs'
+import { type FromThread, memoryOf, type ToThread } from './pool-jobs'
 
 /** A thread with nothing to do is kept this long, unless told otherwise. */
 const IDLE_MS = 30_000
@@ -24,6 +24,8 @@ export interface PoolOptions {
 
 interface Task {
   message: ToThread
+  /** What of it is handed over and not copied. */
+  gives: readonly ArrayBuffer[]
   resolve: (made: unknown) => void
   reject: (reason: unknown) => void
 }
@@ -65,13 +67,16 @@ export class Pool implements Workers {
   run<Name extends keyof Jobs>(
     name: Name,
     input: Parameters<Jobs[Name]>[0],
-    { signal }: JobRun = {},
+    { signal, gives }: JobAsked = {},
   ): ReturnType<Jobs[Name]> {
     let done = (): void => undefined
     const work = new Promise<unknown>((resolve, reject) => {
       signal?.throwIfAborted()
       if (this.closed) throw new Error(CLOSED)
-      const task: Task = { message: { name, input }, resolve, reject }
+      const task: Task = {
+        ...{ message: { name, input }, gives: [...memoryOf(gives)] },
+        ...{ resolve, reject },
+      }
       const stop = (): void => this.stop(task, signal?.reason)
       signal?.addEventListener('abort', stop, { once: true })
       done = () => signal?.removeEventListener('abort', stop)
@@ -102,7 +107,7 @@ export class Pool implements Workers {
       const thread = free ?? this.start()
       clearTimeout(thread.idle)
       try {
-        thread.worker.postMessage(task.message)
+        thread.worker.postMessage(task.message, task.gives)
       } catch (error) {
         // It holds something no other thread can be sent.
         task.reject(error)

@@ -5,7 +5,7 @@
 // and what hides what is told from the two.
 
 import { type PlanarAudio } from '../../core/render/encode'
-import { Fft } from '../../core/devices/native/cleanup/fft'
+import { PairedFft } from '../../core/devices/native/cleanup/paired-fft'
 import { HOP_SEC } from './series'
 
 /**
@@ -37,44 +37,36 @@ export function bandsOf(
   const rows = Math.ceil(length / hop)
   const out = new Float32Array(rows * BANDS)
   const size = 2 ** Math.ceil(Math.log2(WINDOW_SEC * sampleRate))
-  const fft = new Fft(size)
   const window = Float64Array.from(
     { length: size },
     (_, i) => Math.sin((Math.PI * (i + 0.5)) / size) ** 2,
   )
   const weight = window.reduce((sum, w) => sum + w * w, 0)
+  const fft = new PairedFft(size, window)
   const firstBin = BAND_EDGES.map((hz) => Math.min(size / 2, Math.ceil((hz * size) / sampleRate)))
   const shares = Float64Array.from({ length: size / 2 }, (_, bin) =>
     share((bin * sampleRate) / size),
   )
   const [left, right] = channels
-  const re = new Float64Array(size)
-  const im = new Float64Array(size)
+  /** The last sample so far that is no silence, and up to which one that was asked. */
+  let sounds = -1
+  let asked = 0
   for (let row = 0; row < rows; row += 1) {
     for (let n = 0; n < WINDOWS; n += 1) {
       const start = Math.round((row + (n + 0.5) / WINDOWS) * hop) - size / 2
-      const [first, last] = [Math.max(0, -start), Math.min(size, length - start)]
-      // What lies outside of it is silence.
-      if (last - first < size) {
-        re.fill(0)
-        im.fill(0)
+      for (const end = Math.min(length, start + size); asked < end; asked += 1) {
+        if (left[asked] !== 0 || right[asked] !== 0) sounds = asked
       }
-      let sounds = 0
-      for (let i = first; i < last; i += 1) {
-        re[i] = left[start + i] * window[i]
-        im[i] = right[start + i] * window[i]
-        sounds += Math.abs(re[i]) + Math.abs(im[i])
-      }
-      if (sounds === 0) continue
+      if (sounds < start) continue
       // Both channels go through one transform: the two halves of it hold them.
-      fft.forward(re, im)
+      fft.take(0, left, start)
+      fft.take(1, right, start)
+      fft.forward()
+      const power = fft.powers(firstBin[BANDS], 1)
       for (let band = 0; band < BANDS; band += 1) {
         let sum = 0
         for (let bin = firstBin[band]; bin < firstBin[band + 1]; bin += 1) {
-          const other = size - bin
-          sum +=
-            shares[bin] *
-            (re[bin] * re[bin] + im[bin] * im[bin] + re[other] * re[other] + im[other] * im[other])
+          sum += shares[bin] * power[bin]
         }
         out[row * BANDS + band] += sum / (size * weight * WINDOWS)
       }

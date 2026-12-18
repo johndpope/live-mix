@@ -19,6 +19,11 @@ import { type Flaws, flawsIn, type RingJob, rung } from '../library/ringing/ring
 import { type HeardSound } from '../library/types'
 import { type RenderedStretch, renderStretch, type StretchJob } from './piece/stretch-job'
 import { type MeasureJob, measureSound, type SoundMeasures } from './report/measure'
+import { hearTones, type PartTones, type TonesJob } from './report/tones'
+import { type ReadJob, readTake } from './sheet/readings'
+import { type TakeRead } from './sheet/recorded'
+import { strikeKey, type StrikeJob } from './sheet/strikes'
+import { type KeyStruck } from './sheet/types'
 import { renderSound, type RenderSoundOptions } from './sound/render'
 import { type SoundRecipe } from './sound/types'
 
@@ -69,11 +74,23 @@ export const JOBS = {
   /** Finds the strokes of a recording that an instrument can be made of. */
   strokes: ({ audio, heard }: TakeJob): Promise<FoundStrokes> =>
     Promise.resolve(strokesIn(audio, heard)),
+  /** Reads what a take of a recording plays. */
+  read: (job: ReadJob): Promise<TakeRead> => Promise.resolve(readTake(job)),
+  /** Strikes a key of an instrument and hears what it sounds. */
+  strike: (job: StrikeJob, run: JobRun): Promise<KeyStruck> => strikeKey(job, run),
   /** Measures a finished sound for its report. */
   measure: (job: MeasureJob): Promise<SoundMeasures> => Promise.resolve(measureSound(job)),
+  /** Hears which tones sound in a part of a finished piece. */
+  tones: (job: TonesJob): Promise<PartTones> => Promise.resolve(hearTones(job)),
 }
 
 export type Jobs = typeof JOBS
+
+/** How a job is given out. */
+export interface JobAsked extends JobRun {
+  /** Samples of its input that whoever asks has no more use for. A thread takes them over, and they are gone here: all others are copied. */
+  readonly gives?: readonly Float32Array[]
+}
 
 /** Who does the jobs. */
 export interface Workers {
@@ -82,7 +99,7 @@ export interface Workers {
   run<Name extends keyof Jobs>(
     name: Name,
     input: Parameters<Jobs[Name]>[0],
-    run?: JobRun,
+    asked?: JobAsked,
   ): ReturnType<Jobs[Name]>
 }
 

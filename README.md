@@ -62,23 +62,26 @@ live-mix make-music '{"piece": {
 }}'
 ```
 
-The answer names a WAV file of 14 s and a picture of it, and says what was
-measured. The program does not hear what it makes: listening is up to you.
+The answer names a WAV file of 14 s, a MIDI file of its notes and a picture. It says
+what was measured, and which notes do not go together where there are any. The program
+does not hear what it makes: listening is up to you.
 
-`live-mix make-sound from=owl` makes a sound effect. `live-mix rehearse-game-audio`
-plays all the sound of a game before there is a game, and `live-mix bake-game-audio`
-makes the files that the game ships. With `live-mix mcp` a program that has a language
-model in it gets the same tools, so that you can ask for music in your own words.
+`live-mix read-notes of=four-chords` tells those notes by bars and beats, and does the
+same for a recording of your own. `live-mix make-sound from=owl` makes a sound effect.
+`live-mix rehearse-game-audio` plays all the sound of a game before there is a game,
+and `live-mix bake-game-audio` makes the files that the game ships. With `live-mix mcp`
+a program that has a language model in it gets the same tools, so that you can ask for
+music in your own words.
 
-| For                                                                                | Read                                                            |
-| ---------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| The program step by step, the same from code, and every tool                       | [Music and sound effects without a browser](./docs/headless.md) |
-| Everything that can be written in a piece of music                                 | [Pieces](./docs/pieces.md)                                      |
-| Everything that can be written in a sound effect, and the 227 that ship            | [Sound recipes](./docs/sound-recipes.md)                        |
-| Your own loops and samples, and the kits and instruments made of them              | [A person's own sounds](./docs/sound-library.md)                |
-| The effects, the music and the rooms of a game                                     | [The sound of a game](./docs/game-audio.md)                     |
-| What is measured of a finished piece, beside what, and what a person's answer does | [The report, and how far it can be believed](./docs/report.md)  |
-| Every option of the program, and how a client starts it as a server                | [The command line and the MCP server](./docs/mcp.md)            |
+| For                                                                                                               | Read                                                            |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| The program step by step, the same from code, and every tool                                                      | [Music and sound effects without a browser](./docs/headless.md) |
+| Everything that can be written in a piece of music                                                                | [Pieces](./docs/pieces.md)                                      |
+| Everything that can be written in a sound effect, and the 227 that ship                                           | [Sound recipes](./docs/sound-recipes.md)                        |
+| Your own loops and samples, and the kits and instruments made of them                                             | [A person's own sounds](./docs/sound-library.md)                |
+| The effects, the music and the rooms of a game                                                                    | [The sound of a game](./docs/game-audio.md)                     |
+| What is measured of a finished piece, beside what, whether its notes go together, and what a person's answer does | [The report, and how far it can be believed](./docs/report.md)  |
+| Every option of the program, and how a client starts it as a server                                               | [The command line and the MCP server](./docs/mcp.md)            |
 
 ### Let an agent make it
 
@@ -739,7 +742,7 @@ engine does, but for a strip set before the render, which starts at its value.
 | `@kieranklaassen/live-mix/wam`              | `WamDevice`: WebAudioModules 2.0 plugins as devices (`@webaudiomodules/sdk` + `api` are optional peers)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `@kieranklaassen/live-mix/separation`       | A finished track taken apart: `separateTrack` gives the stems a separator names (four when it names none) and a remainder that add up to the track, `separationTracks` lays the parts on a score as tracks that bounce back to it, `joinSeparators` makes one separator of several, `splitPart` splits a part with a second separator, `createSegmentSeparator` runs a model over a track in one pass or more, and `createHybridModel`, `createWaveformModel` and `createSpectrogramModel` run three kinds of model through the ONNX runtime and session a host hands in; the library imports no runtime and ships no model ([docs/separation.md](./docs/separation.md))                                                                                                                                                                                                |
 | `@kieranklaassen/live-mix/analysis`         | What a stretch of sound measures: `Measurer` takes one or two channels a chunk at a time and `measure` a whole buffer; a `Measurement` holds integrated, momentary and short-term loudness, the loudness range, true and sample peak, crest factor, the level in seven bands for the sound, its mid and its side, width, correlation and DC offset, each a number or null; plain arrays, no Web Audio ([docs/analysis.md](./docs/analysis.md))                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@kieranklaassen/live-mix/headless`         | The engine with no browser: `checkPiece`, `renderPiece` and `reportPiece` for a piece of music written as one document, with five ready chains for its mix (`MIX_PRESETS`), `readRecipe` and `renderSound` for a sound effect, with the 227 that ship (`RECIPES`), `bounceScore` for a score, `HEADLESS_TOOLS` and `callTool` with which a language model makes and measures these and the sound of a game, and `HeadlessContext`, the offline audio context that all of it renders on ([docs/headless.md](./docs/headless.md), [docs/pieces.md](./docs/pieces.md), [docs/sound-recipes.md](./docs/sound-recipes.md), [docs/report.md](./docs/report.md))                                                                                                                                                                                                               |
+| `@kieranklaassen/live-mix/headless`         | The engine with no browser: `checkPiece`, `renderPiece` and `reportPiece` for a piece of music written as one document, with five ready chains for its mix (`MIX_PRESETS`), `readRecipe` and `renderSound` for a sound effect, with the 227 that ship (`RECIPES`), `sheetOf`, `sheetText` and `midiOf` for the notes of a piece as text and as a MIDI file, `bounceScore` for a score, `HEADLESS_TOOLS` and `callTool` with which a language model makes and measures these and the sound of a game, and `HeadlessContext`, the offline audio context that all of it renders on ([docs/headless.md](./docs/headless.md), [docs/pieces.md](./docs/pieces.md), [docs/sound-recipes.md](./docs/sound-recipes.md), [docs/report.md](./docs/report.md))                                                                                                                      |
 | `@kieranklaassen/live-mix/library`          | A person's own sounds, on the bytes of their files: `decodeSound` and `readSoundHeader` read one, `hearSound` says what it is (its family, loop or not, tempo, key, note), `SoundLibrary` keeps them and finds them by words, `planFit` and `fitLoop` bring a loop to another tempo and key, `readInstrumentFile` reads what a sampler has written ([docs/sound-library.md](./docs/sound-library.md))                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `@kieranklaassen/live-mix/game`             | The sound of a game: `createGameAudio` plays a bank of sounds with variations and limits, music that follows a state, stings, ambience, rooms, dials and speech, `readBank` says what is wrong in one, `SPACES` has the places a room can be ([docs/game-audio.md](./docs/game-audio.md))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `@kieranklaassen/live-mix/node`             | The engine in Node. Importing it is what lets the engine read its own files from disk; `Pool` renders on every core, `nodeHost` is what the tools work with at a computer, `DiskLibrary` keeps the folders of a person's sounds, `serveStdio` serves the tools to a client of the Model Context Protocol. The program `live-mix` is made of these ([docs/mcp.md](./docs/mcp.md))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -752,8 +755,9 @@ engine does, but for a strip set before the render, which starts at its value.
 
 The engine needs `AudioContext`, `AudioWorklet` and WebAssembly — current
 Chrome, Edge, Firefox and Safari, desktop and mobile. More than sixty of its
-devices are built with WASM SIMD (Safari 16.4 or later). It never needs
-`SharedArrayBuffer`, so no COOP/COEP headers: `spaceKernel` uses one where the
+devices are built with WASM SIMD (Safari 16.4 or later), and `./headless` needs
+that for every piece, because it listens to the notes of what it renders. The
+engine never needs `SharedArrayBuffer`, so no COOP/COEP headers: `spaceKernel` uses one where the
 page is cross-origin isolated and leaves rooms to the browser where it is not.
 Where a browser lacks
 `cancelAndHoldAtTime` (Firefox) the lane writers fall back to cancel + set.

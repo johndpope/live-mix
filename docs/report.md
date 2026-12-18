@@ -4,9 +4,9 @@
 wrong with a piece and what answers that, how loud it and each of its parts
 are, and what its notes show. Whoever made the piece cannot hear it, and works
 from this. The report is measured and nobody listened, so this page says what
-it rests on: when in a piece it speaks of, what it compares with, how a person
-is asked, what their answers are kept for, what it says of two versions, and how
-often it stays silent.
+it rests on: when in a piece it speaks of, whether its notes go together, what it
+compares with, how a person is asked, what their answers are kept for, what it says of
+two versions, and how often it stays silent.
 
 ## When it is heard
 
@@ -34,7 +34,9 @@ a problem of a part: also those that none of its times is in. `same_again` has
 none, since it is said of a section, and neither has `loudness_missed`, which is
 said of the whole piece. The words of a report say the worst time of each problem
 that they tell in full, `at 0:20 (bar 11)`, or `worst at` where there are more,
-and no time of a remark.
+and no time of a remark. What is wrong with [the notes](#whether-the-notes-go-together)
+names its place and its time in what is said of it, so they are not said again
+after that.
 
 A time is found by what found the problem, from the figures it had already. In a
 piece that is done bar by bar. Bars that follow on each other are told as one
@@ -54,6 +56,12 @@ where the file does, and one that begins after that is left out.
 | `loudness_missed`, `limited`, `too_peaky` | The peaks that are held down hard, each on its beat                                    |
 | `clipped`, `over_full_scale`              | The tenth of a second in which it is flat, or goes over full scale                     |
 | `cut_ending`, `sudden_end`                | The last two seconds. In words it is the second at which the sound ends                |
+| `clash`, `clash_in_part`, `tone_outside`  | Each place where it sounds. The longest, the lowest and the loudest first              |
+| `chord_rings_on`                          | Each change of the chord over which it rings. The loudest first                        |
+| `overtone_clash`, `close_tones`           | Each place where the two sound together. The plainest first                            |
+| `out_of_tune`                             | Each note that is off, or all that the part plays where all of it is off               |
+| `unwritten_notes`                         | Where such a note is in the way of another, or else each time one sounds               |
+| `gone_in_mono`                            | Each note that is gone there                                                           |
 | `wrong_notes`, `rubbing_notes`            | Each of those notes, wherever it is played. The longest first                          |
 | `low_thirds`                              | The bars in which one begins                                                           |
 | `muddy_pedal`                             | Each harmony into which low notes ring on. The most, the longest and the hardest first |
@@ -202,7 +210,8 @@ it is struck as evenly, the remark names the tune as what a hand can play.
 Which notes rub (`rubbing_notes`) and which low ones lie a third apart (`low_thirds`) is
 read off how long each is written, whoever plays them. A hand that holds a note into the
 next makes no rub that is not in the music, and one that lets go of it before its end
-takes none away.
+takes none away. The problems [further down](#whether-the-notes-go-together) go by what
+sounds instead.
 
 ## Whether the chords go round
 
@@ -312,6 +321,335 @@ What it does not know:
   as a `hidden_part` once the piece is made.
 - In which octave they play. Three that join in down in the lows can leave the highs empty.
 
+## Whether the notes go together
+
+Each part of a finished piece is also heard by itself, as loud as it is in the mix, and
+what sounds in it is held against what sounds in the others at that moment: which notes,
+from when to when, how loud, and how far each of them lies from its key. What is written,
+and what was read of a recording, helps to find them, but what counts is what sounds. So
+a note counts for as long as it rings, under a pedal as well, a part that has faded away
+is in nobody's way, and an instrument that sounds another note than the one it is given is
+found out. Eight things are told as problems:
+
+| What is said      | What is wrong                                                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clash`           | Notes of two parts are a half step apart, in whichever octave, and the music has no reason for it                                                                                        |
+| `clash_in_part`   | Two notes that one part plays are so, and the lower of them lies under D4                                                                                                                |
+| `chord_rings_on`  | A low note of the chord before is still louder than the new note beside it, 0.2 seconds after the change, because it is held, or because a room gives it back                            |
+| `overtone_clash`  | The third or the fifth partial of a note under D3 is as loud as a note of another part, and a half step beside it                                                                        |
+| `out_of_tune`     | A part lies 15 cents or more beside the others as a whole, or one of its notes beside the rest of it each time, or a held note beside the same note, a fourth or a fifth of another part |
+| `tone_outside`    | A note is held for a beat or longer that neither the chord nor the scale around it has                                                                                                   |
+| `unwritten_notes` | An instrument sounds other notes than are written, or a second note with each                                                                                                            |
+| `gone_in_mono`    | Half of what a part plays is softer by 6 dB or more where left and right come out of one speaker                                                                                         |
+
+A clash lasts for 0.4 of a beat or longer, and for three quarters of a beat where its two
+notes lie further apart than two octaves and a half step. A shorter one is told where the
+same two notes meet in three bars or more. The two are no more than 20 dB apart, and neither
+lies more than 22 dB under all that sounds then. What is wrong with one part is one problem,
+however often it comes. It is told by its worst place, and the report has the others as well.
+
+What a room gives back is in none of the parts, so it is looked for in the finished mix, and
+only of the parts that can ring on there. Those are the parts that are sent to a space, and
+those whose group, or the whole mix, goes through an effect that holds a sound on, such as a
+room or an echo.
+
+### What has a reason
+
+Two notes a half step apart are often what somebody wants. So it is no problem where the
+chord that is written, or heard, has both of them, and none where one of the two
+
+- is a colour of the chord, such as its ninth,
+- is held, or struck again and again, while the chords change over it,
+- is passed by a line that comes to it and leaves it by a step, or leads on by a half step, and
+  stays for a little over a beat at most,
+- falls by a step to a note of the chord within two beats,
+- is held over from the chord before, and goes on by a step within two beats of the change,
+- is of the chord after, and comes no more than a beat before it,
+- is in a voice that goes up or down by half steps,
+- is a blue note,
+- doubles one of two notes that another part has right beside each other,
+- only rings on after its key, and is on its way out,
+- comes from an instrument that plays notes of its own under the key it is given.
+
+The plainest of these are told in one remark, `close_tones`, with their reason, so that
+a person can be asked about them.
+
+A voice goes by half steps where three of its notes follow each other so in one direction,
+or four where the chord is written. It stays on each of them for a little over four beats at
+most.
+
+A note that neither the chord nor the scale has is passed by half steps only, as E flat is on
+the way from E to D. One that a line comes to or leaves by a whole step stands where a note of
+the scale should be. A note that is passed so, that leads on by a half step, that is a blue note
+or that is in a voice that goes by half steps is no `tone_outside` either.
+
+A bass that walks passes more notes that neither the chord nor the scale has. Such a note
+stays a little over a beat at most, comes half a beat after the chord or later, and is come
+to by a step and left by one. To the last note before the next chord the bass may leap. Its
+overtones go with it. A part that follows the chords and walks plays such notes by itself. In
+a recording such a note has no reason, because nobody chose it for these chords. A part is
+taken for a bass where the middle one of its notes lies under C3, and the lowest line of a
+piece also where that lies under G3.
+
+A chord with a seventh has more notes in it than its name may say. One that is written without
+its minor seventh has it where the part that plays its third plays that as well, for half of
+the chord or longer, and where no part plays the major seventh. Its flat ninth is a colour
+where the scale has that note, as on the way home in minor. And what one hand plays over the
+root itself is right in any key: the major third and the minor seventh, and with them a ninth
+that is a half step lower or higher than the plain one.
+
+It is a blues where six in ten of the chords near have a major third and a minor seventh. It
+is one as well where somebody wrote a part two or three of the notes that a blues has and the
+key lacks, and no other that the key lacks. The minor third, the flat fifth and the minor
+seventh of the key are blue notes there. A line may have a minor seventh over any other major
+chord too, as long as that has no major one. `wrong_notes` still names it, and nothing else
+does.
+
+Beside a note under B flat 3 a colour is a reason only where the chord has it in its name,
+or where the two are a major seventh apart and more of their chord sounds with them.
+
+Where no chord is written, one is read of what sounds in each half of a bar. The key that
+is written has a say in it, and so has the chord before, so that one wrong note makes no
+other chord of it. The scale around a chord is the one that takes in the most of the chords
+within eight bars of it. Where several take in as many, it is the one with more of what is
+played, and then the one that is nearest to the key, or to the key of the first chord where
+none is written. A drum has no say in any of this. It is held against the chord and the
+scale as any note is, and has no line that would excuse it: it is no blue note, and it does
+not lead to another one.
+
+Where a chord is only read, two notes of the scale may rub for 0.65 seconds, because nobody
+can say there what they are on the way to. In the lows they may do so where all that sounds
+is 14 dB louder.
+
+Down low no chord is a reason. A half step is told where both notes lie under D4, a half
+step and an octave where the lower one does, and a major seventh where both lie under D3.
+That is so from a quarter of a second on, and where neither is more than 10 dB softer than
+the other. What counts there is how much of each note lies low: one whose lows are cut off
+is heard further up. These are left alone:
+
+- the flat ninth of a chord that has its third as well,
+- a half step from E3 up in one hand that strikes three different notes or more, unless one
+  of the two only rings on from the chord before and is not in the new one,
+- a note that only doubles one that another part has in such a half step of its own, in
+  whichever octave,
+- a note that is held through the chords, that a walking bass passes, or that is in a voice
+  that goes by half steps,
+- where no chord is written, a colour of the chord that a line passes, or holds over the
+  change and leaves by a step, and a note from which a line falls by a step to the other
+  one in another octave.
+
+Where both notes lie under D3 only a bass that walks is left alone, and a note of the chord
+after comes three quarters of a beat before it at most.
+
+### What answers it
+
+Each problem says what would answer it. What can be written as a change stands in `try`,
+and can be sent as it is. What another note should be is for whoever wrote it to choose, so
+that is told in words: `Write D4 or F4 for Eb4 in A, bar 2, beat 1`.
+
+| What is wrong with                                 | What answers it                                                                                           |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A note that is written                             | The two nearest notes that would fit there, or the beat before which it has to end                        |
+| A part that is a half step beside the key          | All of its notes in that section a half step up or down                                                   |
+| A part that follows the chords                     | A note less in each chord, or another range: the smallest such change after which no two of its notes rub |
+| A drum that rings on a note                        | Another note for all of its strokes, another tuning of its kit, or another sound                          |
+| A recording                                        | The height at which all of it fits, or the piece of it to leave out                                       |
+| A note that only its pedal holds                   | A pedal that comes up with the harmony, or the beat on which to let it up                                 |
+| A chord that rings on                              | Notes that end sooner, or less of the room that gives it back                                             |
+| An overtone                                        | A narrow cut at that overtone, or a shorter note over it                                                  |
+| A part, or a note of a recording, that is off tune | By how many `semitones` it has to be moved, or how its instrument is tuned                                |
+| An instrument that sounds other notes              | Another height for its notes, or another sound                                                            |
+| A part that is gone on one speaker                 | Another sound, or none of what widens it                                                                  |
+
+One change can answer two problems, and the second says so then.
+
+Of two notes that rub, the one that lies further outside the chord and the scale has to
+change. Where no chord is written and one of the two is out of a recording, that is the
+written one, as long as the scale has the other: a written note can be another one, and a
+recording can only be cut or moved as a whole.
+
+### One fault, told once
+
+The report also reads what is written, and finds some of the same faults in that. Each is
+told once, by whichever names the other note, the place and the change.
+
+- `wrong_notes` and `rubbing_notes` leave out every note that a problem or `close_tones`
+  speaks of, every note outside the chord that rubs with one that sounds, for one of the
+  reasons above, and every note that a line passes by half steps. They still name a wrong note
+  that is over before it is told as one, and one beside a note of the chord that no part plays.
+  So they do with a note that the scale lacks and that only leads on by a half step, because a
+  slip that is put right with the next note looks the same.
+- Where no chord is written, `wrong_notes` leaves out a note outside the key that has its
+  chord in what is heard: the root and two more notes of that chord are played while it
+  sounds, or another part plays the same note with it, or it stands on a root that is such a
+  note itself. And a part that the piece itself tunes to other keys is held to key and chord
+  by the notes that it sounds, and called by the ones that are written.
+- `low_thirds` is about thirds. Two notes of one part a half step apart, as low, are a
+  `clash_in_part`.
+- `muddy_pedal` leaves out the harmonies in which a note that the pedal holds is told of
+  already, and the sections in which the change of a problem has that pedal come up with
+  the harmony.
+- A note outside the scale that rubs with another is told with that, and is no
+  `tone_outside` besides. An overtone is not told where one of its two notes has to go
+  anyhow, and a note that nobody wrote is `unwritten_notes` whatever it rubs with.
+- A note that rubs in its own hand and with another part is told as a `clash`, with both.
+- A part that lies beside the others as a whole is told of for that, and not for each of
+  its notes. So is one that lies a half step beside the key in all of a section: four
+  different notes of it or more are outside the key there, and right a half step further,
+  while the others are in the key.
+- Two notes that an instrument sounds in more than one octave are one place.
+
+### Before anything is rendered
+
+With `"check": true` a piece is held to the same rules before it is made. For that a few
+keys of each instrument are struck through the effects of its part and heard, so that it is
+known what the instrument adds to a key and how long and how loud it sounds, and what was
+read of a recording stands for it. Every note is as loud as its role, its moves and the mix
+have it, comes when a hand plays it, and rings for as long as its pedal is down. In a part
+that a hand [performs](./pieces.md#performing) it is struck as hard as that hand comes to
+strike it, and counts as loud as its instrument was heard to be for that. `make_music` does
+the same while it makes a piece, and says it with how far it is, so that a piece that needs
+another note can be ended and mended first.
+
+What only the finished sound shows is left to its report: how a note rings on once it is
+damped, what a room gives back, the overtones of a recording, what the effects behind a
+recording or a group do to its notes, and what a drum rings on, whether of a kit or by
+itself. Of those effects only the low cut of an equaliser is reckoned with before. The check
+ends with what of that a piece has. How loud a note comes to be is known less well before it
+is rendered, and one that was read of a recording counts as loud until it is over, though it
+may have died away by then. So what lies right at a limit can be told by one of the two
+alone. In the ten pieces [with nothing wrong](#how-often-it-stays-silent) neither of them
+tells of a problem between their notes.
+
+### How far it can be believed
+
+It was tried on 164 short pieces that were made for it, some of notes that are written and
+some of recordings, in which every note is known. They are not in the repository. In 83 of
+them something is wrong on purpose: a bass that is a half step off for a bar, a wrong third
+in the chords, a loop moved by five half steps, a part 17 to 43 cents beside the others, an
+instrument with a fifth over every key. One half of them was at hand while the rules were
+written. The other was kept aside for trying them, and was looked at again when they were
+brought into this version.
+
+| What                                                                         | The first half | The second half |
+| ---------------------------------------------------------------------------- | -------------- | --------------- |
+| Faults that are told                                                         | 42 of 42       | 39 of 41        |
+| Places of a clash of a beat or longer, its two notes within 10 dB            | 85 of 91       | 95 of 107       |
+| Of these the ones with the lower note under C3                               | 37 of 41       | 31 of 38        |
+| Places where two held notes lie 15 cents or more beside each other           | 134 of 135     | 132 of 134      |
+| Notes that an instrument adds and nobody wrote                               | 70 of 70       | 73 of 73        |
+| Places told where nothing is wrong, in pieces with nothing wrong             | 0 in 174 bars  | 0 in 176 bars   |
+| Places told where nothing is wrong, in the other bars of pieces with a fault | 0 in 164 bars  | 10 in 164 bars  |
+
+Of those 10 nine are of one guitar, which plays in two of the pieces.
+
+In whole pieces it is known less well what is right. 22 finished ones of 0:19 to 2:43 were
+held to these rules, which are younger than the pieces. In 13 of them nothing is told as a
+problem once they are rendered. In the other nine there are 20 problems: nine times a part or
+a note lies 15 to 43 cents beside the others, nine times two notes rub, and two notes are
+outside the chord and the scale. Each of the 20 was looked for at the place it names by
+another transform than the one of the check, and was there. Which of them a person minds,
+nobody has said yet.
+
+Faults of six kinds were then put into three of these pieces and one that was made for it,
+eight in all: a part a half step up in one section, a loop 40 cents high, a wrong root in the
+bass, a major third in the chords over a minor one, a pedal held over two harmonies, and a
+kick that rings on a note beside the key. Each was told once, at its place, and was gone with
+the change that was named. The kick and the pedal were told only in the finished piece.
+
+Which of two notes is the wrong one is known best where the key and the chords are written.
+Of 600 little pieces that were put together by chance, those in which no problem was told had
+one of their notes moved by a half step:
+
+| What is written        | Notes that were moved | A problem names that note | It names another one | No problem is told |
+| ---------------------- | --------------------: | ------------------------: | -------------------: | -----------------: |
+| The key and the chords |                   180 |                       145 |                    0 |                 35 |
+| The key                |                   174 |                       108 |                    7 |                 59 |
+| The chords             |                    63 |                        50 |                    0 |                 13 |
+| Neither                |                    64 |                        31 |                    6 |                 27 |
+
+A note that was moved can still fit, so not every one that no problem names was missed, and
+ten of them are named by `wrong_notes`. Of the notes that were named in its place 671 take the
+rub away, and 5 do not.
+
+Then 102 turns of music that are right were held to the rules, of four bars each, all with a
+half step in them or a note outside the key: suspensions, ninths, leading notes, voices that go
+by half steps, blues, chords out of other keys. Of these a problem is told in a few all the
+same, and 22 such turns in which none is told are among the tests:
+
+| What is written                                          | Turns in which a problem is told |
+| -------------------------------------------------------- | -------------------------------: |
+| The key and the chords                                   |                         3 of 102 |
+| The key and the chords, without what a hand adds to them |                         5 of 102 |
+| The chords                                               |                         3 of 102 |
+| The key                                                  |                         3 of 102 |
+| Neither                                                  |                         2 of 102 |
+
+What a part that [follows the chords](./pieces.md#following-the-chords) plays by itself was
+held to the rules as well, over chords made by chance: 40 pieces of 32 bars with a bass that
+walks, and 30 each with a bass on roots, on fifths and on octaves, and with chords that are
+struck, broken and strummed. Nothing is told of them.
+
+It costs time, more beside a fast render than beside a slow one. In seconds of one processor:
+
+| A piece                                          | Its render | Reading and checking its notes before | Hearing them after |
+| ------------------------------------------------ | ---------- | ------------------------------------- | ------------------ |
+| 2:03, 14 parts, all of them out of recordings    | 121        | 7                                     | 6                  |
+| 2:20, 16 parts, 11 of them out of recordings     | 62         | 6                                     | 7                  |
+| 2:03, 22 parts, 12 of them out of recordings     | 61         | 8                                     | 8                  |
+| 3:01, 8 parts of what comes with the package     | 31         | 6.7                                   | 7.1                |
+| 2:20, 6 parts, all of them out of recordings     | 27         | 13                                    | 3                  |
+| 1:18, 4 parts of what comes with the package     | 6.9        | 3.1                                   | 2.2                |
+| 0:47, 4 such parts: [the kettle](./pieces.md)    | 4.2        | 3.0                                   | 1.7                |
+| 0:30, 4 such parts: [First light](./headless.md) | 2.7        | 2.3                                   | 0.6                |
+
+Where most of a piece is recordings that is 6 to 47 in 100 of its render before it, and 5 to
+12 in 100 after it. Where no part is one, the two together take a little less than half of the
+render of three minutes, three quarters of that of 1:18, and a little more than that of the two
+short pieces: what is struck before a render goes by how many keys the parts play, and not by
+how long they play. A server holds what it heard for as long as it runs: a part that a change
+left as it was, or only made louder or softer, is not listened to again.
+
+What is known to be missed:
+
+- A drum under A2 is a note only where it rings within 15 cents of a key for 0.6 seconds
+  or longer, and the row of the twelve notes goes by the same. A kick that is over sooner,
+  or that lies between two keys, is not held against the bass. Its pitch falls while it
+  sounds, and which note a person hears in it was not tried.
+- In a recording a note an octave or a twelfth over a louder one is taken for its overtone.
+- An instrument that sounds another note than the key it is given is found out where that
+  note is less than an octave away and lies within 30 cents of a key. One that sounds an
+  octave over its keys is taken for one that sounds them, and so, most of the time, is one
+  that sounds a fifth under them, because these notes share overtones with the keys. Where
+  the note lies between two keys it can be that no tone is heard in it at all, and then
+  nothing that it plays is held against the rest.
+- Two notes of one part a half step apart under D4 can be heard as one in the finished
+  piece, and the one that only rings can be heard softer than it is. Where a pedal holds
+  them `muddy_pedal` still names them, by what is written.
+- Where no chord is written it is read from what sounds. A wrong note can be taken for one
+  of the chord then.
+- A wrong note that by chance lies between two notes of its line, a half step from each, looks
+  like one that the line passes.
+- Of the notes of a bass that follows the chords and walks, over chords made by chance, 9 in
+  100 are in neither the chord nor the scale. Two in three of these go on by a half step.
+  None of them is told, and nobody has listened to how the others sound.
+- A note that lies right at a limit is told in one version and not in the next. The limits
+  are figures: 0.4 of a beat, 10 dB, 15 cents.
+
+What is known to be told though it is right:
+
+- A figure that goes on as it is while the chords change, where one of its notes rubs with the
+  new chord. That note looks like a wrong one there.
+- The third of a minor chord that a tune has an octave and a half step over its ninth, low down,
+  in a chord that is built of fourths.
+- A major seventh over a minor chord whose name leaves it out.
+- A raised fourth over a major chord, and a row of whole steps, where no chord is written: what
+  is read there has neither.
+
+Nobody has listened. That two notes a half step apart in the lows are mud to a person was
+said of finished pieces by whoever asked for this check, and the figures above say how often
+such places are found. They do not say how often a person minds them.
+
 ## The seconds in doubt
 
 `make_reel` cuts the seconds that a report is in doubt about out of the finished
@@ -364,22 +702,25 @@ What the person said no to is not asked about again, in any version of it: a pla
 reel that they answered with no, and a code in `fine`. A no counts for what they were
 asked and for nothing else. At a place that is each part that the question names, in
 that section, wherever the section is played by now. Of `crowded_low_end` it is those
-two parts together, and neither of them beside a third. Of a wrong or a rubbing note it
-is that bar of the section alone, and of `lopsided` the one band that the question is
-about. A code in `fine` is a no to all that the report said under it then: of every
-part, in every section and in every band. In another section the same thing is asked
-about once there is nothing else left to ask.
+two parts together, and neither of them beside a third, and so it is of a `clash`. Of a
+wrong or a rubbing note it is that bar of the section alone, and of `lopsided` the one
+band that the question is about. A code in `fine` is a no to all that the report said
+under it then: of every part, in every section and in every band. In another section the
+same thing is asked about once there is nothing else left to ask.
 
 It is asked about again where they heard it after all, where it had only come near to
 being a problem and is one by now, where the same part has another wrong note in the
 same bar, where a band stands out that the report did not name then, and where it is
 over 3 dB further off by now than it was then. A silence that lasts twice as long is
-that, and so is a section that is played twice as often. The 3 dB are a choice that
-nothing was measured for. A report has no figure for how far off `low_thirds`,
-`muddy_pedal`, `one_bar`, `all_play`, `one_loudness`, `struck_at_once`, `one_touch`,
-`no_figure`, `bare`, `dry`, `clean` and `sudden_end` are, so a no to one of these holds
-however much of it there is by now. Of `ringing_stroke`, `held_noise` and `off_the_beat`
-it has one in words alone, and a no to those holds in the same way.
+that, and so are a section that is played twice as often, a part that is twice as far
+out of tune, and notes that do not go together in twice as many places. The 3 dB are a
+choice that nothing was measured for. A report has no figure for how far off
+`low_thirds`, `muddy_pedal`, `close_tones`, `one_bar`, `all_play`, `one_loudness`,
+`struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`, `clean` and `sudden_end` are,
+so a no to one of these holds however much of it there is by now. Of `ringing_stroke`,
+`held_noise` and `off_the_beat` it has one in words alone, and a no to those holds in
+the same way. So does one to `unwritten_notes`, whose figure says which other note
+sounds and not how often.
 
 The versions of a piece are those with its title, so "Etude 1" and "Etude 2" are two
 pieces. What a person says is kept for them, and what is made is kept in a folder, so a
@@ -424,6 +765,13 @@ only a report uses. Where something only came near, the answer and the document
 | `too_peaky`                                   | Do the hits stick out from the rest here? Or, where they lie no further over the rest than those of the recordings: Do the hits sound pressed flat here?                                                                            |
 | `clipped`, `over_full_scale`                  | Does it crackle or sound torn here?                                                                                                                                                                                                 |
 | `cut_ending`, `sudden_end`                    | It ends here. Does it stop too suddenly?                                                                                                                                                                                            |
+| `clash`, `close_tones`                        | Do the notes of the keys and the lead clash here?                                                                                                                                                                                   |
+| `clash_in_part`                               | Do two notes of the keys clash with each other here?                                                                                                                                                                                |
+| `chord_rings_on`                              | Do the notes of the keys ring on for too long here?                                                                                                                                                                                 |
+| `overtone_clash`                              | Does something in the sound of the bass clash with the pad here?                                                                                                                                                                    |
+| `out_of_tune`                                 | Do you find the strings out of tune with the rest here?                                                                                                                                                                             |
+| `tone_outside`                                | Does a note of the lead sound wrong here?                                                                                                                                                                                           |
+| `unwritten_notes`                             | Do the notes of the lead sound like the wrong ones here?                                                                                                                                                                            |
 | `wrong_notes`                                 | Does a note of the lead sound wrong here?                                                                                                                                                                                           |
 | `rubbing_notes`                               | Does a note of the lead clash with the others here?                                                                                                                                                                                 |
 | `low_thirds`                                  | Do the low notes of the pad sound muddy here?                                                                                                                                                                                       |
@@ -446,6 +794,7 @@ has none.
 | What is said     | What is asked about the whole                                                      |
 | ---------------- | ---------------------------------------------------------------------------------- |
 | `silent`         | Is there nothing to hear in it, from beginning to end?                             |
+| `gone_in_mono`   | Do you miss the pad when you play it on one speaker?                               |
 | `struck_at_once` | Do the chords of the piano sound to you as if a machine strikes them?              |
 | `one_touch`      | Do the notes of the piano sound too even to you, all about as loud?                |
 | `no_figure`      | Over these drums, do you miss a rhythm in the chords of the piano that comes back? |
@@ -472,10 +821,11 @@ What each place is, nobody is told before every place has an answer. The tool
 answers a model, and one that knew would lead the person. So the answer and the document
 of a blind file have numbers and that one question, and no time, section, bar or
 code: beside the report a time would say as much as a name. All places are as
-long as each other, and their order is drawn. Nothing measures such a file, and
-nothing that is measured plays it: `measure_audio`, `make_reel`, `make_sound`,
-`make_music`, `try_sounds` and the sound of a game do not take it, by its name or
-by its place, because a report would say at which second something is wrong.
+long as each other, and their order is drawn. Nothing measures such a file or reads
+its notes, and nothing that is measured plays it: `measure_audio`, `read_notes`,
+`make_reel`, `make_sound`, `make_music`, `try_sounds` and the sound of a game do not
+take it, by its name or by its place, because a report would say at which second
+something is wrong, and so would its notes.
 `describe_sounds` tells what it asks and nothing of what was measured. A profile
 takes it, as twelve numbers of all of it, which say nothing of a place.
 
@@ -498,14 +848,15 @@ and so is one in a folder of the library.
   is rendered again. The two renders are brought to one level and one is taken
   from the other, and the place is one of those where most is left of that, as
   the ear weighs it. Another fault is tried where what is left lies 25 dB under
-  what is heard there, or where nothing but the spoilt part is heard. That a part
-  comes late is heard where one of its notes begins beside one of another part, so
-  the place has both. Where notes were changed one of those begins in the place:
-  a bass of one voice goes on in another phase after them, which is left over just
-  as much and which nobody hears. A hand gives and takes time by what it plays, so
-  with another note all that comes after it can move, in one of the ten pieces by 0.8
-  seconds. A fault that moves a bar is passed over, since every place after it would
-  differ as much as its own.
+  what is heard there, or where nothing but the spoilt part is heard. A part that is
+  turned down leaves the others a little louder at the end of the mix, also where it
+  rests, so the place is one in which it plays. That a part comes late is heard where
+  one of its notes begins beside one of another part, so the place has both. Where
+  notes were changed one of those begins in the place: a bass of one voice goes on in
+  another phase after them, which is left over just as much and which nobody hears. A
+  hand gives and takes time by what it plays, so with another note all that comes after
+  it can move, in one of the ten pieces by 0.8 seconds. A fault that moves a bar is
+  passed over, since every place after it would differ as much as its own.
 - **What it does not ask about.** `same_again`, `one_bar`, `sudden_end` and
   `cut_ending`. That a piece ends there, or what it has played by then, is heard in a
   few seconds only by somebody who is told to compare it. A file that is not blind asks
@@ -768,7 +1119,10 @@ Several sounds would do for a part, and which one is right is for an ear to say.
 another in one file:
 
 ```json
-{ "sounds": ["felt-piano", "organ: Harmonium", "lib:abcdefghijkl"], "as": "chords" }
+{
+  "sounds": ["felt-piano", "organ: Harmonium", "lib:abcdefghijkl"],
+  "as": "chords"
+}
 ```
 
 Before each come as many ticks as its number. The answer has a line for each
@@ -1349,12 +1703,18 @@ in the report names what nothing looked at, as far as this piece has it:
 
 | Code             | What was not looked at                                                                                                                                                                                                     |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recorded_notes` | The notes in a loop, in a slice of a recording, or in one whose note nobody knows                                                                                                                                          |
+| `recorded_notes` | The notes of a recording that could not be made out                                                                                                                                                                        |
 | `timing`         | Whether what is struck comes in time, but for a recording that plays beside a drum ([below](#a-take-that-strays-from-the-beat))                                                                                            |
-| `one_speaker`    | What is left of it where both sides come out of one speaker                                                                                                                                                                |
+| `one_speaker`    | What is left of it on one speaker, but for the notes of its parts                                                                                                                                                          |
 | `rooms`          | Whether the rooms its recordings were made in go with each other and with the rest                                                                                                                                         |
-| `hit_pitch`      | Whether its drums and its hits are in tune with the rest                                                                                                                                                                   |
+| `hit_pitch`      | Whether its drums and its hits are in tune with the rest, but for two cases                                                                                                                                                |
 | `material`       | Whether its recordings are good ones, with no clicks and no wrong cuts in them. Only a [tick](#a-tick-at-one-pitch) that comes back at one pitch and a [noise](#a-noise-that-stands-still) that never stops are looked for |
+
+A drum or a hit is held against the rest in two cases. One is where its tone rubs with
+another note, an octave and a half step away at the most. The other is where it lies under
+A2, on a key that neither the chord nor the scale has, and rings on there for a beat. A
+drum down there that is over within 0.6 seconds is left out of both, because its pitch
+still falls.
 
 The text of a report has a line for the first of these alone, with the names of
 the parts, since a person can be asked whether those notes fit. It leaves out a
@@ -1435,13 +1795,19 @@ Of a piece these are named as well:
   is named where it is so in all that both versions play,
 - another range from soft to hard, as in
   `from pp to ff: "flute" 24 dB (before as it comes)`,
+- which of the twelve notes are heard more or less, from 5 % of the time on, and from
+  2 % where the note is outside the key and is heard more, as in
+  `notes heard: F# 4 to 10% (outside D minor)`,
+- how much is left of something that is still wrong with [the
+  notes](#whether-the-notes-go-together), where that is another figure than before, as in
+  `still: clash "keys" in 1 place (before 3)`,
 - what [moves](./pieces.md#moves) now, moves no longer or moves in another way, of
   a part, a group, a space or the mix, as in
   `moves now: "pad.level" (in waves, over the whole piece)`. How it goes is told
   where that is no straight way: `in waves`, `on a curve` or `in steps`.
 
-The last three are read from the documents of both, since a report has too little
-of them. A pedal that comes up on the same beats and goes as far down is no other
+The range, the pedal and what moves are read from the documents of both, since a report
+has too little of them. A pedal that comes up on the same beats and goes as far down is no other
 one, whatever it is called: `"bars"` does what `"chords"` did where the harmony
 changes once a bar. Of a part that came or went nothing more than that is told.
 
@@ -1449,7 +1815,9 @@ Each problem and each remark that came or went is named by its code and the part
 it is of, so of two parts with wrong notes the one that was mended is told. Where the
 earlier of two reports was made before a report could say a thing, or when it said it
 in fewer cases, the line does not tell that thing as new. Of two that were both made
-then it tells whatever one of them says alone.
+then it tells whatever one of them says alone. A report from before its notes were
+heard is not compared in them. What was worth a look in the notes of a part and is a
+problem of the same part now is told as new, and not as gone besides.
 
 [Beside recordings](#beside-recordings) both are read beside the same ones, and
 the line names each figure that lies outside of those in one of the two alone, as
@@ -1688,53 +2056,56 @@ that is new it is no miss, but whoever reads it is not told what is wrong.
 
 <!-- survey:start -->
 
-Of 1165 faults that were planted the report missed 603, which is 52 in 100.
+Of 1165 faults that were planted the report missed 585, which is 50 in 100.
 
 | What the report says of a fault                                  | Faults | Missed |
 | ---------------------------------------------------------------- | -----: | -----: |
-| What it is                                                       |    430 |      0 |
-| Something else that is new                                       |    132 |      0 |
-| Nothing new, and it said the same of the piece without the fault |     41 |     41 |
-| Nothing new                                                      |    486 |    486 |
+| What it is                                                       |    435 |      0 |
+| Something else that is new                                       |    145 |      0 |
+| Nothing new, and it said the same of the piece without the fault |     37 |     37 |
+| Nothing new                                                      |    472 |    472 |
 | No code looks for it                                             |     76 |     76 |
-| All                                                              |   1165 |    603 |
+| All                                                              |   1165 |    585 |
 
 At how many of the places where it was planted the report says what the fault is, at each strength. `turned_down`, `turned_up`, `silenced`, `emptied`, `tilt` are planted at each place that they fit: each part, each section or each band. The others are planted once in a piece: at its first place in the first piece, at its second in the second and so on, or at the next one that they fit. Another part, note, chord or moment of a piece may be told of from another strength on.
 
-| Fault              | What is done                                                              | Looked for by                    | Weakest      | Second        | Third        | Strongest    |     Missed |
-| ------------------ | ------------------------------------------------------------------------- | -------------------------------- | ------------ | ------------- | ------------ | ------------ | ---------: |
-| `turned_down`      | a part turned down (dB)                                                   | `hidden_part`, `silent_part`     | 6: 2 of 40   | 12: 9 of 40   | 18: 14 of 40 | 24: 22 of 40 |  87 of 160 |
-| `turned_up`        | a part turned up over the others (dB)                                     | `hidden_part`, `crowded_low_end` | 3: 0 of 40   | 6: 2 of 40    | 9: 3 of 40   | 12: 6 of 39  | 112 of 159 |
-| `wrong_note`       | a written note a half step off its chord and its key (beats)              | `wrong_notes`                    | 0.25: 9 of 9 | 0.5: 9 of 9   | 1: 9 of 9    | 2: 9 of 9    |    0 of 36 |
-| `second_bass`      | a second part that plays as low as the bass (dB beside the bass)          | `crowded_low_end`                | -12: 0 of 9  | -6: 3 of 9    | 0: 9 of 9    | 6: 9 of 9    |    9 of 36 |
-| `late`             | a part that comes late (ms)                                               | nothing                          | 15: 0 of 9   | 30: 0 of 9    | 45: 0 of 9   | 60: 0 of 9   |   36 of 36 |
-| `low_thirds`       | two low notes a third apart where one stood (beats)                       | `low_thirds`                     | 1: 7 of 9    | 2: 7 of 9     | 4: 6 of 8    | 8: 5 of 7    |    8 of 33 |
-| `rest`             | everything silent for a moment in the middle of a section (beats)         | nothing                          | 1: 0 of 10   | 2: 0 of 10    | 4: 0 of 10   | 8: 0 of 10   |   40 of 40 |
-| `silenced`         | a part turned far down (dB)                                               | `hidden_part`, `silent_part`     | 28: 29 of 40 | 32: 34 of 40  | 36: 39 of 40 | 40: 36 of 36 |  14 of 156 |
-| `one_bar`          | a part that plays one of its bars over and over (bars in a row)           | `one_bar`                        | 4: 0 of 7    | 8: 0 of 5     | 12: 1 of 2   | 16: 5 of 5   |    5 of 19 |
-| `emptied`          | a section that falls silent before it is over (% of its bars)             | `empty_section`                  | 25: 0 of 14  | 50: 0 of 14   | 75: 13 of 14 | 100: 7 of 8  |   12 of 50 |
-| `too_loud`         | the mix asked louder than it was (LUFS)                                   | `limited`, `loudness_missed`     | -12: 4 of 10 | -10: 10 of 10 | -8: 10 of 10 | -6: 10 of 10 |    6 of 40 |
-| `filtered`         | a filter over the whole that takes away its highs (octaves under 8000 Hz) | `dark`                           | 1: 4 of 10   | 2: 4 of 10    | 3: 4 of 10   | 4: 4 of 10   |   23 of 40 |
-| `tilt`, bass       | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   33 of 40 |
-| `tilt`, low mids   | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 2 of 10    | 9: 4 of 10   | 12: 7 of 10  |   23 of 40 |
-| `tilt`, mids       | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 4 of 10   | 12: 6 of 10  |   28 of 40 |
-| `tilt`, upper mids | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 1 of 10  |   33 of 40 |
-| `tilt`, highs      | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   35 of 40 |
-| `tilt`, sub        | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   35 of 40 |
-| `to_the_middle`    | everything moved to the middle (% of the sides taken away)                | `narrow`                         | 50: 6 of 10  | 75: 7 of 10   | 90: 7 of 10  | 100: 7 of 10 |   13 of 40 |
-| `no_rooms`         | its rooms turned down, and at last taken away (dB)                        | `dry`                            | 6: 0 of 8    | 12: 0 of 8    | 24: 0 of 8   | 60: 8 of 8   |   21 of 32 |
-| `short_fade`       | the end faded out, and faster than it died away (halvings of 32 beats)    | `sudden_end`                     | 1: 0 of 9    | 2: 1 of 9     | 3: 4 of 9    | 4: 8 of 9    |   22 of 36 |
-| `thrown_rhythm`    | chords that are struck somewhere else each time (bars of every 4)         | `no_figure`                      | 1: 0 of 3    | 2: 0 of 3     | 3: 2 of 3    | 4: 2 of 3    |    8 of 12 |
+| Fault              | What is done                                                              | Looked for by                                           | Weakest      | Second        | Third        | Strongest    |     Missed |
+| ------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------- | ------------ | ------------- | ------------ | ------------ | ---------: |
+| `turned_down`      | a part turned down (dB)                                                   | `hidden_part`, `silent_part`                            | 6: 2 of 40   | 12: 8 of 40   | 18: 15 of 40 | 24: 23 of 40 |  83 of 160 |
+| `turned_up`        | a part turned up over the others (dB)                                     | `hidden_part`, `crowded_low_end`                        | 3: 0 of 40   | 6: 1 of 40    | 9: 3 of 40   | 12: 6 of 39  | 105 of 159 |
+| `wrong_note`       | a written note a half step off its chord and its key (beats)              | `clash`, `clash_in_part`, `tone_outside`, `wrong_notes` | 0.25: 9 of 9 | 0.5: 9 of 9   | 1: 8 of 9    | 2: 9 of 9    |    1 of 36 |
+| `second_bass`      | a second part that plays as low as the bass (dB beside the bass)          | `crowded_low_end`                                       | -12: 0 of 9  | -6: 3 of 9    | 0: 9 of 9    | 6: 9 of 9    |    9 of 36 |
+| `late`             | a part that comes late (ms)                                               | nothing                                                 | 15: 0 of 9   | 30: 0 of 9    | 45: 0 of 9   | 60: 0 of 9   |   36 of 36 |
+| `low_thirds`       | two low notes a third apart where one stood (beats)                       | `low_thirds`                                            | 1: 7 of 9    | 2: 7 of 9     | 4: 6 of 8    | 8: 5 of 7    |    2 of 33 |
+| `rest`             | everything silent for a moment in the middle of a section (beats)         | nothing                                                 | 1: 0 of 10   | 2: 0 of 10    | 4: 0 of 10   | 8: 0 of 10   |   40 of 40 |
+| `silenced`         | a part turned far down (dB)                                               | `hidden_part`, `silent_part`                            | 28: 30 of 40 | 32: 36 of 40  | 36: 39 of 40 | 40: 36 of 36 |  11 of 156 |
+| `one_bar`          | a part that plays one of its bars over and over (bars in a row)           | `one_bar`                                               | 4: 0 of 7    | 8: 0 of 5     | 12: 1 of 2   | 16: 5 of 5   |    6 of 19 |
+| `emptied`          | a section that falls silent before it is over (% of its bars)             | `empty_section`                                         | 25: 0 of 14  | 50: 0 of 14   | 75: 13 of 14 | 100: 7 of 8  |   12 of 50 |
+| `too_loud`         | the mix asked louder than it was (LUFS)                                   | `limited`, `loudness_missed`                            | -12: 4 of 10 | -10: 10 of 10 | -8: 10 of 10 | -6: 10 of 10 |    6 of 40 |
+| `filtered`         | a filter over the whole that takes away its highs (octaves under 8000 Hz) | `dark`                                                  | 1: 5 of 10   | 2: 5 of 10    | 3: 5 of 10   | 4: 5 of 10   |   19 of 40 |
+| `tilt`, bass       | one band of the whole lifted over the others (dB)                         | `lopsided`                                              | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   33 of 40 |
+| `tilt`, low mids   | one band of the whole lifted over the others (dB)                         | `lopsided`                                              | 3: 0 of 10   | 6: 1 of 10    | 9: 4 of 10   | 12: 8 of 10  |   25 of 40 |
+| `tilt`, mids       | one band of the whole lifted over the others (dB)                         | `lopsided`                                              | 3: 0 of 10   | 6: 0 of 10    | 9: 4 of 10   | 12: 6 of 10  |   29 of 40 |
+| `tilt`, upper mids | one band of the whole lifted over the others (dB)                         | `lopsided`                                              | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 1 of 10  |   35 of 40 |
+| `tilt`, highs      | one band of the whole lifted over the others (dB)                         | `lopsided`                                              | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   35 of 40 |
+| `tilt`, sub        | one band of the whole lifted over the others (dB)                         | `lopsided`                                              | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   35 of 40 |
+| `to_the_middle`    | everything moved to the middle (% of the sides taken away)                | `narrow`                                                | 50: 5 of 10  | 75: 7 of 10   | 90: 7 of 10  | 100: 7 of 10 |   14 of 40 |
+| `no_rooms`         | its rooms turned down, and at last taken away (dB)                        | `dry`                                                   | 6: 0 of 8    | 12: 0 of 8    | 24: 0 of 8   | 60: 8 of 8   |   21 of 32 |
+| `short_fade`       | the end faded out, and faster than it died away (halvings of 32 beats)    | `sudden_end`                                            | 1: 0 of 9    | 2: 1 of 9     | 3: 4 of 9    | 4: 8 of 9    |   22 of 36 |
+| `thrown_rhythm`    | chords that are struck somewhere else each time (bars of every 4)         | `no_figure`                                             | 1: 0 of 3    | 2: 0 of 3     | 3: 2 of 3    | 4: 2 of 3    |    6 of 12 |
 
 Where each code begins to speak: the weakest strength at which it is said at any of those places, and the one from which on it is said at half of them and at all of them.
 
 | Code              | Fault              | Counted in                | Speaks first at | At half of them from | At all of them from |
 | ----------------- | ------------------ | ------------------------- | --------------: | -------------------: | ------------------: |
-| `hidden_part`     | `turned_down`      | dB                        |               6 |                never |               never |
+| `hidden_part`     | `turned_down`      | dB                        |               6 |                   24 |               never |
 | `silent_part`     | `turned_down`      | dB                        |              24 |                never |               never |
 | `hidden_part`     | `turned_up`        | dB                        |               6 |                never |               never |
 | `crowded_low_end` | `turned_up`        | dB                        |           never |                never |               never |
-| `wrong_notes`     | `wrong_note`       | beats                     |            0.25 |                 0.25 |                0.25 |
+| `clash`           | `wrong_note`       | beats                     |               1 |                    2 |               never |
+| `clash_in_part`   | `wrong_note`       | beats                     |           never |                never |               never |
+| `tone_outside`    | `wrong_note`       | beats                     |               1 |                never |               never |
+| `wrong_notes`     | `wrong_note`       | beats                     |            0.25 |                never |               never |
 | `crowded_low_end` | `second_bass`      | dB beside the bass        |              -6 |                    0 |                   0 |
 | `low_thirds`      | `low_thirds`       | beats                     |               1 |                    1 |               never |
 | `hidden_part`     | `silenced`         | dB                        |              28 |                never |               never |
@@ -1743,7 +2114,7 @@ Where each code begins to speak: the weakest strength at which it is said at any
 | `empty_section`   | `emptied`          | % of its bars             |              75 |                   75 |               never |
 | `limited`         | `too_loud`         | LUFS                      |             -12 |                  -10 |               never |
 | `loudness_missed` | `too_loud`         | LUFS                      |             -12 |                  -10 |                  -8 |
-| `dark`            | `filtered`         | octaves under 8000 Hz     |               1 |                never |               never |
+| `dark`            | `filtered`         | octaves under 8000 Hz     |               1 |                    1 |               never |
 | `lopsided`        | `tilt`, bass       | dB                        |           never |                never |               never |
 | `lopsided`        | `tilt`, low mids   | dB                        |               6 |                   12 |               never |
 | `lopsided`        | `tilt`, mids       | dB                        |               9 |                   12 |               never |
@@ -1759,26 +2130,26 @@ Each fault in each piece, from its weakest strength to its strongest. Where each
 
 | Fault              | harbour             | glasshouse          | station                  | waltz               | bedroom                  | arcade                   | alone | chapel              | four                     | loop                |
 | ------------------ | ------------------- | ------------------- | ------------------------ | ------------------- | ------------------------ | ------------------------ | ----- | ------------------- | ------------------------ | ------------------- |
-| `turned_down`      | ...x ...x .... .... | .... .... ..xx .xxx | oooo oooo oxxx ooxx xxxx | ...x .xxx .xxx .... | ...x .... oooo .... ...x | ooxx .xxx ...x xxxx ..xx | ----  | ..oo .xxx .... .ooo | ..xx .... ...x oooo .... | .... .... ...x .xxx |
-| `turned_up`        | ..oo .... ..oo .... | .... .... ...o .... | oooo ..xx .xxx .xxx .... | ...o .... ...x .ooo | ...o ..oo ..oo ...o .... | ...o ..o. ...x ...o ..oo | ----  | ...x .... ..oo .... | ..oo .ooo .ooo .... .... | .... .... ..oo ...- |
-| `wrong_note`       | xxxx                | xxxx                | xxxx                     | xxxx                | xxxx                     | xxxx                     | xxxx  | xxxx                | ----                     | xxxx                |
+| `turned_down`      | ooo. ...x .... ...x | .... .... ..xx .xxx | oooo oooo oxxx ooxx xxxx | ..xx .xxx .xxx .... | ...x .... oooo .... ...x | ooxx .xxx ...x xxxx ..xx | ----  | ..oo .xxx .... .ooo | ..xx .... ...x oooo .... | .... ...x ..xx ...x |
+| `turned_up`        | ..oo .... ..oo .ooo | .... .... ...o .ooo | oooo ..xx .xxx ..xx .... | ...o .... ...x .ooo | ...o ..oo ..oo ...o .... | ...o ..o. ...x ...o ..oo | ----  | ...x .... ..oo .... | ..oo .ooo .ooo .... .... | ..oo .... ..oo ...- |
+| `wrong_note`       | xxxx                | xxxx                | xxxx                     | xxxx                | xx.x                     | xxxx                     | xxxx  | xxxx                | ----                     | xxxx                |
 | `second_bass`      | .xxx                | ooxx                | oxxx                     | oxxx                | ..xx                     | ..xx                     | ----  | ..xx                | ..xx                     | ooxx                |
 | `late`             | ....                | ....                | ....                     | ....                | ....                     | ....                     | ----  | ....                | ....                     | ....                |
-| `low_thirds`       | xxxx                | ....                | xx--                     | xxxx                | xxxx                     | ----                     | xxx-  | xxxx                | xxxx                     | ....                |
-| `rest`             | ....                | ....                | ....                     | ....                | ....                     | ....                     | ....  | ....                | ....                     | ....                |
-| `silenced`         | xxxx xxx- ..xx xxxx | xxxx .xx- xxxx xxxx | xxxx oxxx xxxx xxxx xxxx | xxxx xxxx xxxx .xxx | xxxx ..xx xxxx ..xx xxxx | xxxx xxxx xxxx xxxx xxxx | ----  | xxxx xxxx .xx- ooox | xxxx .xxx xxxx xxxx ..xx | xxx- ..xx xxxx xxxx |
-| `one_bar`          | o=-x                | o-x-                | ooox                     | .--x                | =--x                     | o--x                     | -.--  | -o--                | ----                     | .o--                |
-| `thrown_rhythm`    | ----                | ----                | ..xx                     | ----                | ..xx                     | ----                     | ----  | ----                | ....                     | ----                |
+| `low_thirds`       | xxxx                | oooo                | xx--                     | xxxx                | xxxx                     | ----                     | xxx-  | xxxx                | xxxx                     | .o.o                |
+| `rest`             | .o..                | ....                | oo..                     | ....                | ....                     | ....                     | ....  | ....                | ....                     | ....                |
+| `silenced`         | xxxx xxx- xxxx xxxx | xxxx .xx- xxxx xxxx | xxxx oxxx xxxx xxxx xxxx | xxxx xxxx xxxx .xxx | xxxx ..xx xxxx ..xx xxxx | xxxx xxxx xxxx xxxx xxxx | ----  | xxxx xxxx .xx- ooox | xxxx .xxx xxxx xxxx ..xx | .xx- xxxx xxxx xxxx |
+| `one_bar`          | o=-x                | o-x-                | ooox                     | .--x                | =--x                     | o--x                     | -.--  | -.--                | ----                     | .o--                |
+| `thrown_rhythm`    | ----                | ----                | .oxx                     | ----                | .oxx                     | ----                     | ----  | ----                | ....                     | ----                |
 | `emptied`          | ooxx ..xx           | ooxx ..xx           | ..xx oooo                | oox-                | ..xx ooxx                | oox-                     | oox-  | oox-                | ..x-                     | ..x-                |
 | `too_loud`         | xxxx                | .xxx                | xxxx                     | .xxx                | =xxx                     | xxxx                     | .xxx  | .xxx                | xxxx                     | .xxx                |
-| `filtered`         | ====                | ====                | xxxx                     | ===o                | xxxx                     | xxxx                     | ====  | ====                | xxxx                     | ====                |
-| `tilt`, bass       | ....                | ...o                | ..oo                     | ..oo                | ...o                     | ...o                     | ....  | ....                | ....                     | ....                |
-| `tilt`, low mids   | .xxx                | ..xx                | .oox                     | ..xx                | ...o                     | .o..                     | .xxx  | ....                | ...x                     | ...x                |
-| `tilt`, mids       | ....                | ..xx                | .oox                     | ..xx                | ....                     | ..xx                     | ....  | ...x                | ....                     | ..xx                |
-| `tilt`, upper mids | ....                | ...x                | .ooo                     | ....                | ....                     | ..oo                     | ....  | ....                | ...o                     | ....                |
+| `filtered`         | ====                | ====                | xxxx                     | ===o                | xxxx                     | xxxx                     | ====  | ====                | xxxx                     | xxxx                |
+| `tilt`, bass       | ....                | ....                | ..oo                     | ..oo                | ...o                     | ...o                     | ....  | ....                | ....                     | ...o                |
+| `tilt`, low mids   | ..xx                | ..xx                | ..ox                     | ..xx                | ...x                     | .o..                     | .xxx  | ....                | ...x                     | ...x                |
+| `tilt`, mids       | ....                | ..xx                | ..ox                     | ..xx                | ....                     | ..xx                     | ....  | ...x                | ....                     | ..xx                |
+| `tilt`, upper mids | ....                | ...x                | .ooo                     | ....                | ....                     | ....                     | ....  | ....                | ...o                     | ....                |
 | `tilt`, highs      | ....                | ....                | .ooo                     | ....                | ....                     | ....                     | ....  | ....                | ..oo                     | ....                |
 | `tilt`, sub        | ....                | ....                | ..oo                     | ...o                | ...o                     | ...o                     | ....  | ....                | ....                     | ....                |
-| `to_the_middle`    | ====                | .xxx                | xxxx                     | xxxx                | ====                     | xxxx                     | xxxx  | xxxx                | ====                     | xxxx                |
+| `to_the_middle`    | ====                | .xxx                | xxxx                     | xxxx                | ====                     | xxxx                     | xxxx  | xxxx                | ====                     | .xxx                |
 | `no_rooms`         | ..ox                | ...x                | ...x                     | ..ox                | ...x                     | ----                     | ..ox  | ...x                | ----                     | ...x                |
 | `short_fade`       | ..xx                | ...x                | o.xx                     | ..xx                | ...x                     | .xxx                     | ...x  | ...x                | .===                     | ----                |
 
@@ -1786,15 +2157,18 @@ What is new where the report says something else. One fault can bring more than 
 
 | What else is new  | Faults |
 | ----------------- | -----: |
-| `sudden_end`      |     27 |
+| `sudden_end`      |     26 |
 | `limited`         |     26 |
 | `loudness_missed` |     23 |
-| `dark`            |     20 |
+| `dark`            |     22 |
+| `clash`           |     17 |
 | `narrow`          |     16 |
-| `hidden_part`     |     12 |
 | `lopsided`        |     11 |
-| `rubbing_notes`   |      7 |
+| `hidden_part`     |      6 |
 | `one_touch`       |      5 |
+| `close_tones`     |      3 |
+| `rubbing_notes`   |      2 |
+| `struck_at_once`  |      2 |
 | `silent_part`     |      1 |
 
 <!-- survey:end -->
@@ -1823,16 +2197,22 @@ them than what is kept.
   lie so far under that mix that they can be lifted a long way first. Lifted by
   12 dB, neither the bass nor the highs nor the sub is told of in any of the ten
   pieces.
-- **Sides that cancel each other.** Where one side is the other upside down,
-  nothing is left of both on one speaker. No problem and no remark says so. The
-  report has it in its figures alone, as sides far over the middle.
+- **Sides that cancel each other, but in a part.** Where one side is the other
+  upside down, nothing is left of both on one speaker. `gone_in_mono` says so of
+  a part of a piece. No problem and no remark says so of a sound that is no piece,
+  or of what an effect over the whole mix does to the sides. The report has that
+  in its figures alone, as sides far over the middle.
 - **What is held.** `wrong_notes`, `rubbing_notes` and `low_thirds` read the
-  notes that are struck. What a part holds with `hold` is not looked at, so a
-  third over a held bass is missed. `muddy_pedal` reads what is held as well.
+  notes that are struck, and not what a part holds with `hold`. So a third over a
+  held bass is missed. A half step beside it is not, because what sounds is
+  [heard as well](#whether-the-notes-go-together). `muddy_pedal` reads what is
+  held too.
 - **What nobody spoilt.** Not every code has a fault that should raise it. Among
-  those with none are `far_part`, `cut_ending`, `rubbing_notes`, `muddy_pedal` and
-  `same_again`, so how often they stay silent is not known. That each is said and
-  goes again is held ([below](#what-holds-it-to-its-claims)).
+  those with none are `far_part`, `cut_ending`, `rubbing_notes`, `muddy_pedal`,
+  `same_again` and `gone_in_mono`, so how often they stay silent is not known. That
+  each is said and goes again is held ([below](#what-holds-it-to-its-claims)). How
+  often a wrong note that sounds is told of was counted
+  [in other pieces](#how-far-it-can-be-believed) than these ten.
 - **How much there is of a room.** `dry` and `clean` read what the sounds go
   through, and not how much of it is heard. A room that is turned down 24 dB is
   still a room.
@@ -1859,6 +2239,10 @@ them than what is kept.
   twelve times at least, and nothing else in all of the piece.
 - **Chords that lose their figure in half of their bars.** `no_figure` is said where
   they never settle, and in the other half they still do.
+- **A wrong note that a line passes by half steps.** One that lies a half step
+  under the note before it and a half step over the note after it, or the other way
+  round, is taken for a note on the way, however it came there. One of the planted
+  ones is such a note, for a beat, and is not told.
 - **More of what was so before.** Some of the pieces are dark, narrow or dry as
   they are, one ends suddenly, in three the limiter holds the peaks down by more
   than 6 dB, and in eight a part strikes all of its notes about as hard. A fault
@@ -1894,6 +2278,10 @@ other 13 have tests now. One of the two that are left changes nothing that is
 said. Under the other a group is named, and not the part in it, where both are
 turned down by as much.
 
+The code that hears the notes of a piece, judges them and writes them out was
+changed in the same way when it came into this version, in 77 places. The tests
+that were there noticed 71 of them, and the other six have tests now.
+
 All of this ran on Linux with Node 22, with sounds that come with the package or
 are made by the tests. On four cores that others used as well the whole survey
 took about an hour, and the part of it in the suite a minute or two. What
@@ -1907,6 +2295,12 @@ well, with the sounds of the package and with sounds that the tests make.
 - Every part of `pnpm check` passes.
 - Thirty pieces and sounds were rendered without what this page tells of and
   with it, and are the same to the last sample.
+- All that the examples of the guide make and the pieces under
+  [examples/](../examples/), 50 pieces and 39 sounds, was rendered with the version
+  from before the notes were listened to and with this one, and 83 of them are the
+  same to the last sample. In the other six a part
+  [follows the chords](./pieces.md#following-the-chords), and no two of its low notes
+  rub any more. With that taken out again those six are the same as well.
 - `src/node/__tests__/by-ear.test.ts` goes three ways with the tools alone, each
   from an empty folder: a piece is asked about where it is in doubt, with a blind
   reel at the end; a sound is chosen among three, and one of them is turned down

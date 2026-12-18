@@ -9,6 +9,7 @@ import { counted } from '../say'
 import { atOnceIn } from './at-once'
 import { type Compared, problemNamed } from './compare'
 import { gameLines } from './game-words'
+import { toldInFull, twelveLine } from './harmony-words'
 import { whenSaid } from './moments'
 import { throughSaid } from './on-mix'
 import { type Outline } from './outline'
@@ -45,6 +46,8 @@ const CLEAR = 3.5
 const BEHIND = 1.4
 /** What is no further apart than this is as loud each time it is played, in dB: a hand and what rings on from before make so much. */
 const AS_LOUD = 1.5
+/** What a problem of the tones says names its worst place itself: `in A, bar 3, beat 1 (0:12)`. */
+const HAS_TIME = /\(\d+:\d\d\)/
 
 /**
  * What is said last of a sound that was not made here. A finished mix in which
@@ -98,6 +101,7 @@ function textOf(
       ? [
           ...['', ...sectionLines(piece), '', ...partLines(piece, report.whole.loudness)],
           ...levelLines(piece),
+          ...twelveLine(piece),
         ]
       : stretchLine(report)),
     ...(game ? gameLines(game) : []),
@@ -184,11 +188,14 @@ function aboutPiece({ bars, tempo: [from, to], key, loop }: PieceOutline): strin
   ].join(', ')
 }
 
-function problemLines(problems: readonly Problem[], before: SaidBefore): string[] {
+/** What is wrong, each with what answers it. */
+export function problemLines(problems: readonly Problem[], before: SaidBefore = {}): string[] {
   const all = fineLast(problems, before)
-  const lines = all.slice(0, IN_FULL).flatMap((problem, index) => {
+  const told = fineLast(toldInFull(all, IN_FULL), before)
+  const lines = told.flatMap((problem, index) => {
     const { code, said, try: change, how } = problem
-    const line = `${index + 1}. ${code}: ${said}${whenSaid(problem)}${fineWhen(problem, before)}`
+    const when = HAS_TIME.test(said) ? '' : whenSaid(problem)
+    const line = `${index + 1}. ${code}: ${said}${when}${fineWhen(problem, before)}`
     // What is fine by them stays as it is, so no change to it is told.
     if (isFine(problem, before)) return [line]
     const written = change ? JSON.stringify(change) : ''
@@ -199,7 +206,9 @@ function problemLines(problems: readonly Problem[], before: SaidBefore): string[
       ...(how === undefined ? [] : [`   ${how}`]),
     ]
   })
-  const rest = all.slice(IN_FULL).map((its) => `${problemNamed(its)}${fineSaid(its, before)}`)
+  const rest = all
+    .filter((each) => !told.includes(each))
+    .map((its) => `${problemNamed(its)}${fineSaid(its, before)}`)
   return rest.length > 0 ? [...lines, `and: ${listedShort(rest, 8)}`] : lines
 }
 

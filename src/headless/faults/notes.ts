@@ -142,7 +142,7 @@ export const wrongNote: Fault = {
   of: 'place',
   unit: 'beats',
   strengths: [0.25, 0.5, 1, 2],
-  raises: ['wrong_notes'],
+  raises: ['clash', 'clash_in_part', 'tone_outside', 'wrong_notes'],
   plant: (piece, strength, pick) => {
     // The sound of a part has the notes that it plays, and nobody says here which others.
     const ranges = rangesOf(piece)

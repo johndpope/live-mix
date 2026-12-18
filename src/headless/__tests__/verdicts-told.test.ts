@@ -152,7 +152,7 @@ describe('the last line of a report', () => {
       const parts = ['lead', 'strings']
       const its = report(HARBOUR.title, { unseen: [{ code: 'recorded_notes', parts }] })
       const lineOf = async (of: string): Promise<string | undefined> =>
-        /^not looked at: the notes in (.+)$/m.exec(
+        /^not made out: the notes in (.+)$/m.exec(
           (await callTool(measureAudio, { of }, host)).text,
         )?.[1]
       const ASKED = '"lead" and "strings", which are recordings. Ask the person whether they fit.'

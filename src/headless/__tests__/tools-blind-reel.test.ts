@@ -1,6 +1,7 @@
 // What is wrong in a blind reel is for a person to find. Whatever plays one is
 // measured, and that tells it as well as measuring the reel would. So none of
-// the tools that make something plays one, by its name or by its file.
+// the tools that make something plays one, by its name or by its file, and
+// none reads its notes.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,6 +15,7 @@ import { type ToolHost } from '../tools/host'
 import { makeMusic } from '../tools/make-music'
 import { makeProfile } from '../tools/make-profile'
 import { makeSound } from '../tools/make-sound'
+import { readNotes } from '../tools/read-notes'
 import { rehearseGameAudio } from '../tools/rehearse-game-audio'
 import { callTool, type HeadlessTool, type ToolAnswer } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
@@ -104,6 +106,18 @@ describe('a blind reel', () => {
         expect(failed, text).toBeUndefined()
       }
     })
+  })
+
+  it('has no notes to read, by its name, its title or its file', async () => {
+    const itsOnly = `${BLIND}-1`
+    for (const of of [BLIND, itsOnly, 'reel-of-in-doubt', 'Reel of In doubt', fileOf(BLIND)]) {
+      expect(await callTool(readNotes, { of }, host), of).toEqual({ text: SAID, failed: true })
+    }
+    // A plain one has, and so has a file that only has its title.
+    for (const of of [PLAIN, fileOf(PLAIN), OWN]) {
+      const { text, failed } = await callTool(readNotes, { of }, host)
+      expect(failed, text).toBeUndefined()
+    }
   })
 
   it('is no layer by its title either, which means the newest', async () => {

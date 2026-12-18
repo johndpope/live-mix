@@ -37,6 +37,10 @@ interface Planted {
   readonly change: JsonObject
   /** The code of the problem, and the part or the section it is of. */
   readonly found: `${ProblemCode} ${string}` | ProblemCode
+  /** What else is wrong with it, which has an answer of its own. */
+  readonly beside?: readonly `${ProblemCode} ${string}`[]
+  /** What of that is left once this one is answered. */
+  readonly left?: readonly `${ProblemCode} ${string}`[]
   /** The change that is named. */
   readonly answer: JsonObject
 }
@@ -100,6 +104,9 @@ const PLANTED: readonly Planted[] = [
       sections: { A: { play: { pad: { follow: 'chords', range: ['D1', 'D3'] } } } },
     },
     found: 'crowded_low_end pad',
+    // Its A2 is a major seventh over the Bb1 of the bass, however thin it is cut. The E1 under its own F2 goes with the cut.
+    beside: ['clash pad', 'clash_in_part pad'],
+    left: ['clash pad'],
     answer: {
       parts: {
         pad: { effects: ['auto-filter', { device: 'parametric-eq', params: { lowCut: ANY } }] },
@@ -222,7 +229,7 @@ const PLANTED: readonly Planted[] = [
   {
     piece: 'glasshouse',
     what: 'rain that is no more than a thought',
-    change: level('rain', -14),
+    change: level('rain', -18),
     found: 'hidden_part rain',
     answer: level('rain', ANY),
   },
@@ -240,14 +247,15 @@ const PLANTED: readonly Planted[] = [
 ]
 
 describe('a fault that was planted', () => {
-  it.each(PLANTED)('in $piece: $what', async ({ piece, change, found, answer }) => {
+  it.each(PLANTED)('in $piece: $what', async ({ piece, change, found, answer, ...more }) => {
+    const { beside = [], left = [] } = more
     const planted = await reporter.changed(CLEAN_PIECES[piece], change)
-    expect(problemsIn(planted.report)).toEqual([found])
+    expect(problemsIn(planted.report)).toEqual([found, ...beside])
     const [problem] = planted.report.problems
     expect(problem.try).toEqual(answer)
     // It is written into a document, so no number in it is finer than a tenth.
     expect(JSON.stringify(problem.try)).not.toMatch(/\.\d\d/)
-    expect(problemsIn(await reporter.answered(planted, problem))).toEqual([])
+    expect(problemsIn(await reporter.answered(planted, problem))).toEqual(left)
   })
 })
 

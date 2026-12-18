@@ -616,6 +616,7 @@ describe('a piece that goes round', () => {
       },
     }
     await reportPiece(rendered, document, { workers })
-    expect(asked).toEqual([['measure', loop]])
+    expect(asked).toContainEqual(['measure', loop])
+    expect(asked).not.toContainEqual(['measure', !loop])
   })
 })

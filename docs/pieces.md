@@ -45,8 +45,9 @@ live-mix make-music piece=two-dusty-bars.json
 `piece=` takes a file that holds the piece alone. A file that is named by itself holds
 the whole call, `{"piece": {…}}` ([how arguments are written](./mcp.md#arguments)).
 
-The answer names a WAV file of 5.1 s that goes round and a picture of it, and
-reports what was measured ([what is kept](./headless.md#what-is-kept-and-where)).
+The answer names a WAV file of 5.1 s that goes round, a MIDI file of what plays in it
+and a picture, and reports what was measured
+([what is kept](./headless.md#what-is-kept-and-where)).
 
 One part plays here, a kit of drums. Each row says when one of its drums is
 struck: `x` is a stroke, `X` a hard one, `o` a soft one and `.` a rest. Each sign
@@ -842,9 +843,11 @@ The part works out its own notes from the `chords` of the section.
 
 Each chord is set out so that as little as possible moves from the one before it, in
 the same section or in the section before. Notes under C3 stand at least three
-semitones apart. With fewer notes than the chord has, a plain fifth goes first, then the
-root, then what lies over the octave, and the third stays the longest. With more, the root
-comes twice, and then the fifth.
+semitones apart. Where two low notes of a chord would lie a half step apart, an octave and a
+half step, or lower still a major seventh, it is set out in the nearest way in which none do,
+if its range has one ([what is low](./report.md#what-has-a-reason)). With fewer notes than
+the chord has, a plain fifth goes first, then the root, then what lies over the octave, and
+the third stays the longest. With more, the root comes twice, and then the fifth.
 
 <!-- fields: follow -->
 
@@ -1454,12 +1457,42 @@ answer has room for fewer of them ([how many](./headless.md#make_music-and-make_
 
 ## The notes of a finished piece
 
-A tool that reads what a piece plays, by bars and beats, and a MIDI file beside each WAV
-are on their way ([tools that are on their way](./headless.md#tools-that-are-on-their-way)).
-So is a check of a finished mix for notes of two parts that do not go together. Until then a
-report holds each part to the chords and the key alone: it names notes that are in neither,
-long ones a half step over a note of the chord, and thirds that lie too low to be clear
-([the report](./headless.md#the-report)).
+Beside the WAV file of every piece lies a MIDI file of the same name, for a person to open
+in the program they write music with. The answer says where it is, after `midi:`. It has a
+track for each part: for one that follows the chords with the notes it makes of them, and
+for one that plays a recording with those that were heard in it
+([what is in it, and what is not](./headless.md#read_notes)).
+
+`read_notes` tells the same in words, one part under the other, in the notation of this
+page:
+
+```sh
+live-mix read-notes of=kettle-on-the-stove@1 section=A part=bass
+```
+
+```
+This is kettle-on-the-stove@1 ("Kettle on the stove"), a piece that was made here.
+midi: /home/you/songs/live-mix/kettle-on-the-stove/kettle-on-the-stove@1.mid
+
+"Kettle on the stove" is 0:44 long: 16 bars at 88 BPM in Bb major.
+
+bass (String Bass): made of the chords, 40 notes, E1 to G2.
+
+Keys of which nothing is said sound their own note alone, struck once.
+
+A, bars 1 to 4
+chords as written: Bbmaj9 | G7b9 | Cm9 | F13
+bass: Bb1:2 F2:2 | G1:2 D2:2 | C2:2 G2:2 | F1:2 C2:2
+```
+
+The place of the file is shortened here.
+
+Whether the notes of all parts go together is looked at twice. `make_music` with
+`"check": true` tells it before the piece is rendered, and the report tells it of the
+finished sound. Both name the two notes with their bar and beat, and say what would answer
+it ([what is told, and what has a reason](./report.md#whether-the-notes-go-together)).
+Where a section has no `chords`, they are heard in what the parts play. Written ones are
+surer.
 
 ## What was checked, and what was not
 
@@ -1477,7 +1510,7 @@ as how far a level is turned up on its way through the mix, were read in the cod
 All four were rendered whole in Node 22 on a Linux container with 4 processors. `two-dusty-bars`
 came to 5.1 s and -14.8 LUFS, with its peaks held down by 5.7 dB, `kettle-on-the-stove` to 47.2 s
 and -18.0 LUFS, its change to 47.4 s and -20.0 LUFS, and `dusty-bars-cut-up` to 21.0 s and -14.4
-LUFS, with 5.6 dB held down. The report found no problem in any of them. The first and the last
+LUFS, with 5.2 dB held down. The report found no problem in any of them. The first and the last
 say nothing of a mix: with the [chain](#a-chain-by-name) `Breaks with strings` on theirs, nothing
 was held down in either. What the engine does with a document is held by the `piece-*` and
 `music-*` tests in `src/headless/__tests__`.

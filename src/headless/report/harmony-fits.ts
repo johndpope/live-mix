@@ -1,0 +1,122 @@
+// The notes that could be heard in the place of a wrong one: they are of the
+// chord or of the scale, near to it, and rub with nothing that sounds there.
+// Whether two tones would rub is asked of the rules that tell of those that do,
+// so that a change is not told of itself.
+
+import { areMud } from '../music/rubs'
+import { type Place } from './harmony-groups'
+import { judged } from './harmony-reasons'
+import { meetingsOf, TENSE } from './harmony-rubs'
+import { type PlacedTone, type Scene } from './harmony-scene'
+import { around } from './tones-figures'
+
+/** How many of them are named. */
+const NAMED = 2
+/** The furthest a note is moved, in half steps, and how many more one of the scale counts for that the chord has not. */
+const REACH = { furthest: 4, scale: 1.5 } as const
+/** A drum is moved to where this share of its strokes fit. */
+const MOST = 0.75
+
+/** The notes that could be heard in the place of one, the nearest first. */
+export function fitting(scene: Scene, { mine, beside, fault }: Place): number[] {
+  const key = Math.round(mine.note)
+  const isFree = freeOf(scene, mine, beside)
+  // Both are of the chord, and one of them has room higher up. A line stays where it is.
+  const isInLine = mine.isAlone && (mine.before ?? mine.after) !== undefined
+  if (fault.because === 'low' && beside && (fault.half ?? 1) < 12 && !isInLine) {
+    const higher = [12, 24, 36].map((up) => key + up).find(isFree)
+    if (higher !== undefined) return [higher]
+  }
+  return waysOf(scene, mine, isFree)
+    .sort((a, b) => a.off - b.off)
+    .slice(0, NAMED)
+    .map(({ by }) => key + by)
+}
+
+/**
+ * By how many half steps the strokes of a drum are moved, which has one pitch
+ * for all of them: to where the most of them fit, and of such heights the
+ * nearest. Undefined where many of them would fit nowhere.
+ */
+export function fittingAll(scene: Scene, strokes: readonly PlacedTone[]): number | undefined {
+  const heights = new Map<number, { count: number; off: number }>()
+  for (const mine of strokes) {
+    for (const { by, off } of waysOf(scene, mine, freeOf(scene, mine))) {
+      const before = heights.get(by) ?? { count: 0, off: 0 }
+      heights.set(by, { count: before.count + 1, off: before.off + off })
+    }
+  }
+  const [best] = [...heights].sort(([, a], [, b]) => b.count - a.count || a.off - b.off)
+  return best && best[1].count >= MOST * strokes.length ? best[0] : undefined
+}
+
+/** Whether nothing that sounds beside a tone would be told of if that lay on another key. */
+function freeOf(scene: Scene, mine: PlacedTone, beside?: PlacedTone): (at: number) => boolean {
+  // Another part that lies off its key as a whole is moved itself.
+  const there = scene
+    .during(mine.from, Math.max(mine.from + 1, mine.letGo))
+    .filter((tone) => tone !== mine && !tone.isStruck)
+    .filter((tone) => tone.part === mine.part || !tone.isOffKey)
+  return (at) =>
+    there.every((tone) =>
+      tone.part !== mine.part && tone !== beside
+        ? !rubs(scene, mine.movedTo(at), tone)
+        : !isTaken(scene, mine.movedTo(at), tone, tone === beside),
+    )
+}
+
+/** Another key for a tone, and how far off that is. */
+interface Way {
+  readonly by: number
+  readonly off: number
+}
+
+/** Every key near to a tone that is free, and of the chord or of the scale for as long as that is held. */
+function waysOf(scene: Scene, mine: PlacedTone, isFree: (at: number) => boolean): Way[] {
+  const key = Math.round(mine.note)
+  const [from, to] = [mine.from, Math.max(mine.from + 1, mine.letGo)]
+  const share = (rule: (frame: number) => boolean): number => {
+    let count = 0
+    for (let frame = from; frame < to; frame += 1) if (rule(frame)) count += 1
+    return count / (to - from)
+  }
+  const all: Way[] = []
+  for (let by = -REACH.furthest; by <= REACH.furthest; by += 1) {
+    const at = key + by
+    const pitchClass = around(at)
+    if (by === 0 || !isFree(at)) continue
+    const inChord = share((frame) => scene.isInChord(frame, pitchClass))
+    if (inChord < 0.6) {
+      const inScale = share((frame) => scene.chordAt(frame).scale.has(pitchClass))
+      // What lies a half step over a tone of the chord goes with no chord, whatever scale it is of.
+      const isOver = share((frame) => scene.isInChord(frame, around(at - 1))) >= 0.6
+      if (inScale < 0.9 || isOver) continue
+    }
+    all.push({ by, off: Math.abs(by) + (inChord < 0.6 ? REACH.scale : 0) })
+  }
+  return all
+}
+
+/** Whether two tones of two parts would be told of. */
+const rubs = (scene: Scene, one: PlacedTone, other: PlacedTone): boolean =>
+  meetingsOf(scene, one, other, TENSE).some(
+    (meeting) => meeting.kind === 'clash' && !judged(scene, meeting, TENSE).meant,
+  )
+
+/**
+ * Whether a tone would be one that its own part has down for a part of a beat,
+ * or lie a half step beside it where the chord has not both or they are too low
+ * for that. With the tone that it is moved away from it may not do so for any
+ * time. What only rings on once its key is up is in nobody's way.
+ */
+function isTaken(scene: Scene, moved: PlacedTone, tone: PlacedTone, isBeside: boolean): boolean {
+  const since = Math.max(moved.from, tone.from)
+  const until = Math.min(Math.max(moved.from + 1, moved.letGo), tone.letGo)
+  if (until - since < 0.4 * scene.beatFrom(moved.from) && !isBeside) return false
+  if (Math.round(tone.note) === moved.note) return tone.part === moved.part
+  const apart = around(moved.note - tone.note)
+  if (Math.min(Math.abs(apart - 1), Math.abs(apart - 11)) > 0.4) return false
+  if (areMud(moved.note, tone.note)) return true
+  const halfway = Math.trunc((since + until) / 2)
+  return !(scene.isInChord(halfway, moved.pitchClass) && scene.isInChord(halfway, tone.pitchClass))
+}

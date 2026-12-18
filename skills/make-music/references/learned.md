@@ -38,3 +38,15 @@ Nothing here measures what has no figure beside it, such as a sound they did not
 ## A lesson and a `taste.md`
 
 Where a lesson and a `taste.md` beside their music say different things, follow the lesson: it is what they said of pieces you made, and the file may be older than any of them. Say which one you followed and why, and ask. Their answer, in `keep_verdict`, settles it for the next piece.
+
+## From their words to a change
+
+- **The same part again, after a mend**: the idea is wrong, not the detail. Hear the piece without it, and write another.
+- **Like a machine**: a hand and its strengths ([performing](performing.md)), a foot ([pedal](pedal.md)), or a recording in place of notes.
+- **Boring**: the story ([composing](composing.md)), what opens and what stops ([movement](movement.md)), then the last column of the parts ([checking](checking.md)).
+- **Heard that already**: what is new in each hearing ([variation](variation.md)).
+- **It sits apart, is sharp, is late**: stroke by stroke ([glue](glue.md)).
+- **Fake**: the sound that has the tune, key by key ([notation](notation.md)). **Too clean**: dirt on the drums, and no rain or crackle. **Noisy**: what lies under everything ([mixing](mixing.md)).
+- **Not big enough**: the bars before it. **Empty, thin**: who fills a groove ([layers](layers.md)).
+- **The tune is lost, muddy, too busy**: who leads, and what lies in its place ([mixing](mixing.md)).
+- **A wrong note, out of tune**: what rubs there, and the change that takes it off ([lining-up](lining-up.md)).

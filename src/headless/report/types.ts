@@ -15,7 +15,7 @@ import { type Unseen } from './unseen'
  * What form a report is in. It goes up by one when a report can say something that
  * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
  */
-export const REPORT_FORMAT = 3
+export const REPORT_FORMAT = 4
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -32,6 +32,15 @@ export const PROBLEMS = {
   loudness_missed: 'The piece could not be made as loud as was asked.',
   clipped: 'The sound is cut off at full scale.',
   cut_ending: 'The sound stops while it is still loud.',
+  clash:
+    'Two parts hold tones a half step apart, in whichever octave, and nothing in the music asks for it.',
+  clash_in_part: 'One part holds two low notes a half step apart, in whichever octave.',
+  chord_rings_on: 'A low tone of the chord before is louder than the new one it rubs with.',
+  overtone_clash: 'A strong overtone of a low part rubs with a tone that another part holds.',
+  out_of_tune: 'A part, or one of its tones, lies 15 cents or more beside the others.',
+  tone_outside: 'A part holds a tone that neither the chord nor the scale has.',
+  unwritten_notes: 'An instrument sounds other notes than its keys, or a second one with each.',
+  gone_in_mono: 'A part is all but gone where left and right come out of one speaker.',
   missing: 'Something that a game asks for could not be had.',
   never_heard:
     'Something that a game asks for was dropped every time, since too much else was heard or it had waited too long.',
@@ -91,6 +100,7 @@ export const REMARKS = {
   rubbing_notes: 'Long notes lie a half step over a note of the chord.',
   low_thirds: 'A part plays notes a third or less apart far down.',
   muddy_pedal: 'Low notes ring on under a pedal into another harmony.',
+  close_tones: 'Two tones lie a half step apart, and something in the music asks for it.',
   struck_at_once: 'The notes of each chord of a part begin in one instant.',
   one_touch: 'A part strikes all of its notes about as hard.',
   no_figure: 'Over drums that go round, the chords never settle on a rhythm that comes back.',
@@ -212,6 +222,8 @@ export interface PieceReport extends PieceOutline {
   readonly overLoudness?: number | null
   readonly sections: readonly SectionReport[]
   readonly parts: readonly PartReport[]
+  /** How much of what is heard each of the twelve notes has, from C to B, in percent. */
+  readonly twelve?: readonly number[]
 }
 
 export interface SectionOutline {

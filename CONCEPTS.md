@@ -258,6 +258,20 @@ Where in a sound something is heard: its second, and in a Piece also the section
 
 A report gives the worst moment first. What is true of all of a piece has none.
 
+### Sheet
+
+What a Piece or a recording plays, note by note: the key of each, from when to when it sounds, the chords, and the strokes of the drums.
+_Avoid:_ score, which is the document that the engine plays
+
+It goes by what sounds and not by what is written, so a Part that follows the chords stands in it with the notes it makes of them. What was read of a recording comes with how sure that is. A sheet is told as text and written as a MIDI file.
+
+### Rub
+
+Two notes that sound together a half step apart, in whichever octaves, with no reason for it in the music.
+_Avoid:_ dissonance, which a chord can have on purpose
+
+A colour of the chord is such a reason, and so is a note that passes on or leads to the next. Down low no chord is one. A rub is a problem of the piece and not a matter of taste, and it is told before a Piece is rendered as well as after.
+
 ### Reel
 
 A short file of the seconds of a sound that a report is in doubt about. Each is announced by as many ticks as its number and comes with one question that is answered with yes, no or cannot tell.

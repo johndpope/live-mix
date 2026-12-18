@@ -20,6 +20,7 @@ import {
 } from '../piece'
 import { bandsOf } from '../piece/bands'
 import { timelineOf } from '../piece/clock'
+import { type SoundingPart } from '../piece/mix'
 import { type PlayedNote } from '../piece/perform'
 import { gainOf, hear, HOP_SEC } from '../piece/series'
 import { type Timeline } from '../piece/timeline'
@@ -298,6 +299,10 @@ async function spoil(
         parts.length > 1 && isSpoilt.size > 0 && withIt < strengthIn(heard, cut) * under(WITH_IT)
       )
     }
+    // Where it rests, all that changes is how far the limiter turns the others down. By that nobody finds it.
+    const its = [piece.rendered, rendered].flatMap((made) =>
+      made.parts.filter(({ part }) => isSpoilt.has(part.name)),
+    )
     const moved = movedIn(piece.rendered, rendered)
     // While it is held a note sounds as it did. That it came late is heard where it begins, beside one that did not.
     const isLate = (cut: Stretch): boolean =>
@@ -307,6 +312,7 @@ async function spoil(
     const there = toSpoil.filter(
       (cut) =>
         !isAlone(cut) &&
+        (isSpoilt.size === 0 || its.some(playsIn(cut))) &&
         (moved.length === 0 || isLate(cut)) &&
         (rewritten.length === 0 || beginIn(cut)(rewritten)),
     )
@@ -361,6 +367,18 @@ function movedIn(was: RenderedPiece, now: RenderedPiece): PlayedNote[] {
       : []
   })
 }
+
+/** Whether a part is heard to play in a place, for a tenth of a second at the least, before the last half second of that. */
+const playsIn =
+  (cut: Stretch) =>
+  ({ notes, held }: SoundingPart): boolean => {
+    const isIn = (atSec: number, lasts: number): boolean =>
+      atSec < butItsLast(cut).endSec && atSec + lasts > cut.startSec + HOP_SEC
+    return (
+      notes.some(({ atSec, durSec, ringsSec = durSec }) => isIn(atSec, ringsSec)) ||
+      held.some(({ atSec, durSec }) => isIn(atSec, durSec))
+    )
+  }
 
 /** Whether one of some notes begins in a place, before the last half second of that. */
 const beginIn =

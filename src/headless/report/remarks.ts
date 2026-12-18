@@ -18,8 +18,9 @@ import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
 import { isSilence, type SoundMeasures } from './measure'
 import { barsOf, endAt, type Found, holding, joined, type Spot, tenthFrom } from './moments'
 import { mudSaid } from './mud'
-import { barsPlayed, playsIn, strangeSpots, thirdsIn } from './notes'
+import { barsPlayed, playsIn, strangeNotes, strangeSpots, thirdsIn } from './notes'
 import { clock, listedShort, rounded } from './say'
+import { type Told } from './told'
 import {
   BALANCE_BANDS,
   type NoteReport,
@@ -73,17 +74,18 @@ const HAS_AN_END_SEC = 10
 /** How many notes are named. */
 const NAMED = 3
 
-/** What to look at in a finished piece, what is most likely a slip first. */
+/** What to look at in a finished piece, what is most likely a slip first. Nothing is said of a note that is told of already. */
 export function remarksOf(
   heard: HeardPiece,
   whole: WholeReport,
   piece: PieceReport,
+  told: Told,
 ): Found<Remark>[] {
   const { prepared, heldDb, parts } = heard.rendered
   const loudness = piece.sections.flatMap((each) => each.loudness ?? [])
   const several = new Set(piece.sections.map(({ name }) => name)).size > 1 && loudness.length > 2
   return [
-    ...slipsIn(parts, prepared.timeline, piece),
+    ...slipsIn(parts, prepared.timeline, told),
     ...handsIn(parts, lockedIn(parts, prepared.timeline, piece)),
     ...remark(
       heldDb > HELD_HARD,
@@ -113,36 +115,40 @@ export function remarksOf(
   ]
 }
 
-/** The notes that are most likely a slip, which nothing has to be heard for. */
-export const slipsIn = (
+/** The notes that are most likely a slip, which nothing has to be heard for: those that nothing was heard of. */
+export function slipsIn(
   parts: readonly PlayedPart[],
   timeline: Timeline,
-  { outside, rubbing }: PieceOutline,
-): Found<Remark>[] => [
-  ...notesSaid(
-    'wrong_notes',
-    outside,
-    'outside both the chord and the key',
-    strangeSpots(parts, timeline, 'outside'),
-  ),
-  ...notesSaid(
-    'rubbing_notes',
-    rubbing,
-    'a half step over a note of the chord, and long',
-    strangeSpots(parts, timeline, 'rubbing'),
-  ),
-  ...parts.flatMap((part) => {
-    const bars = thirdsIn(part, timeline)
-    return remark(
-      bars.size > 0,
-      'low_thirds',
-      `${quoted(part.part.name)} plays thirds or less under B flat 2 in ${counted(bars.size, 'bar')}, where they blur: an octave up they are clear`,
-      joined([...bars.values()]),
-      [part.part.name],
-    )
-  }),
-  ...mudSaid(parts, timeline),
-]
+  told: Told,
+): Found<Remark>[] {
+  const { isTold } = told
+  const { outside, rubbing } = strangeNotes(parts, timeline, told)
+  return [
+    ...notesSaid(
+      'wrong_notes',
+      outside,
+      'outside both the chord and the key',
+      strangeSpots(parts, timeline, 'outside', told),
+    ),
+    ...notesSaid(
+      'rubbing_notes',
+      rubbing,
+      'a half step over a note of the chord, and long',
+      strangeSpots(parts, timeline, 'rubbing', told),
+    ),
+    ...parts.flatMap((part) => {
+      const bars = thirdsIn(part, timeline, isTold)
+      return remark(
+        bars.size > 0,
+        'low_thirds',
+        `${quoted(part.part.name)} plays thirds or less under B flat 2 in ${counted(bars.size, 'bar')}, where they blur: an octave up they are clear`,
+        joined([...bars.values()]),
+        [part.part.name],
+      )
+    }),
+    ...mudSaid(parts, timeline, told),
+  ]
+}
 
 /** What stays the same for long, which nothing has to be heard for either. */
 export function samenessIn(
