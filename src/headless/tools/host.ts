@@ -34,6 +34,8 @@ export interface InFolder {
   readonly folders: readonly string[]
   /** How many more folders are in it, where only those are in `folders` that lead to a sound file. */
   readonly others?: number
+  /** How many of those others were not looked into to the end, so that one can lie in them all the same. */
+  readonly unseen?: number
 }
 
 export interface ToolHost {

@@ -397,7 +397,8 @@ they measure under what the person calls that music:
 
 `of` takes files, sounds of the library, what was made here, and a folder for
 the sound files that lie in it. With none in a folder itself, the answer names
-those folders in it that lead to one, and says how many others there are.
+those folders in it that lead to one, and says how many others there are and how
+many of those it [did not look into to the end](./mcp.md#what-it-answers).
 `"add": true` adds to a profile. `"forget": true` takes out what `of` names, and
 without `of` it deletes the profile and ends what is still being measured for it.
 A call with nothing in it lists them all, with what the recordings reached and
