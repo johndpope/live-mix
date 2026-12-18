@@ -3,7 +3,7 @@
 // `@kieranklaassen/live-mix/react/styles.css` for the defaults, or set the
 // tokens yourself (`themeStyle`, `jaxaZenLight`, `jaxaZenDark`, and the grid
 // themes `graphite`, `paper`, `water`, `dusk`, `night`, `sand`, `groovebox`,
-// `chalk`, `mist`).
+// `chalk`, `mist`, `iris`).
 
 export {
   clamp,
@@ -50,6 +50,7 @@ export {
   dusk,
   graphite,
   groovebox,
+  iris,
   jaxaZenDark,
   jaxaZenLight,
   LM_TOKENS,

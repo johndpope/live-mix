@@ -135,7 +135,7 @@ const geometry: LiveMixTheme = {
 
 /**
  * Geometry of the grid themes (`graphite`, `paper`, `water`, `dusk`, `night`,
- * `sand`, `groovebox`, `chalk`, `mist`): everything sits on a 40 × 20 px module, corners are square, a knob fills one column, and the
+ * `sand`, `groovebox`, `chalk`, `mist`, `iris`): everything sits on a 40 × 20 px module, corners are square, a knob fills one column, and the
  * type is a regular-weight geometric sans (Jost first, because Futura's
  * regular face on macOS is Medium and reads bold at 11 px).
  */
@@ -587,6 +587,72 @@ export const night: Required<LiveMixTheme> = {
 }
 
 /**
+ * Iris: a near-black grid theme after the software-craft dark interfaces.
+ * Blue-black ground, charcoal panels stepped up one shade at a time, hairline
+ * borders, light grey ink, and one lavender accent for focus, the meter and a
+ * lit control. Paint in muted label colours with pale ink.
+ */
+export const iris: Required<LiveMixTheme> = {
+  ...jaxaZenDark,
+  ...(gridGeometry as Required<LiveMixTheme>),
+  font: "'SF Pro Text', -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', ui-sans-serif, system-ui, sans-serif",
+  bg: '#08090a',
+  panel: '#0f1011',
+  raised: '#191a1b',
+  sunken: '#050506',
+  border: '#23252a',
+  hairline: '#34343a',
+  text: '#f7f8f8',
+  muted: '#a3a8b0',
+  dim: '#8a8f98',
+  accent: '#7c86e6',
+  'accent-soft': '#5e6ad240',
+  'control-value': '#f7f8f8',
+  danger: '#ec6a4f',
+  solo: '#f2c94c',
+  mute: '#f7f8f8',
+  meter: '#828fff',
+  'meter-hot': '#ec6a4f',
+  'meter-rms': '#8a8f98',
+  'meter-lufs': '#4ea7fc',
+  'meter-track': '#050506',
+  'meter-border': 'transparent',
+  playhead: '#f7f8f8',
+  clip: '#191a1b',
+  'clip-border': '#7c86e6',
+  'clip-active': '#5e6ad240',
+  focus: '#7c86e6',
+  'grid-line': '#121314',
+  'grid-line-strong': '#23252a',
+  rule: '#010102',
+  automation: '#f2994a',
+  'brush-1': '#4c55a8',
+  'brush-2': '#2f6fa8',
+  'brush-3': '#2f7a55',
+  'brush-4': '#2a6f74',
+  'brush-5': '#7a6a2a',
+  'brush-6': '#4a4d55',
+  'brush-7': '#c0384e',
+  'brush-8': '#7c55be',
+  'brush-ink-1': '#e0e3ff',
+  'brush-ink-2': '#d6ebff',
+  'brush-ink-3': '#d3f2e2',
+  'brush-ink-4': '#d1eff0',
+  'brush-ink-5': '#f5ecc9',
+  'brush-ink-6': '#e4e6ea',
+  'brush-ink-7': '#fdf9f9',
+  'brush-ink-8': '#fbf9fd',
+  stage: '#050506',
+  scrim: '#010102b8',
+  removed: '#f7f8f814',
+  record: '#ec6a4f',
+  note: '#d9a0e8',
+  'note-soft': '#d9a0e833',
+  'note-mark': '#e6a8f5',
+  'mark-edge': '#0f1211',
+}
+
+/**
  * Sand: a warm light grid theme. Oat surfaces, brown ink, a terracotta accent,
  * and paint in clay, ochre, sage and dusty blue.
  */
@@ -851,6 +917,7 @@ export const themes = {
   groovebox,
   chalk,
   mist,
+  iris,
 } as const
 
 export type LiveMixThemeName = keyof typeof themes

@@ -124,6 +124,7 @@ describe('entries', () => {
     'groovebox',
     'chalk',
     'mist',
+    'iris',
     'BRUSH_COUNT',
     // Device meters
     'useDeviceMeter',
@@ -291,6 +292,7 @@ describe('entries', () => {
     'groovebox',
     'chalk',
     'mist',
+    'iris',
   ] as const)(
     'the stylesheet carries the %s theme exactly as the tokens module does',
     async (name) => {
@@ -343,7 +345,7 @@ describe('entries', () => {
     expect(overrides).toHaveLength(1)
     const themed = (selectors: string[]) =>
       selectors.flatMap((selector) => /^\[data-lm-theme='([a-z-]+)'\]$/.exec(selector)?.[1] ?? [])
-    expect(themed(overrides[0].selectors)).toEqual(['dark', 'graphite', 'water', 'dusk', 'night'])
+    expect(themed(overrides[0].selectors)).toEqual(['dark', 'graphite', 'water', 'dusk', 'night', 'iris'])
     expect(overrides[0].selectors.filter((selector) => !selector.startsWith('['))).toEqual([
       '.lm-dark',
     ])

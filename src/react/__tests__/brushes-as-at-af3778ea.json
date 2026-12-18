@@ -166,5 +166,19 @@
     "brush-ink-5": "#4a3d08",
     "brush-6": "#b6c1cd",
     "brush-ink-6": "#2c3743"
+  },
+  "iris": {
+    "brush-1": "#4c55a8",
+    "brush-ink-1": "#e0e3ff",
+    "brush-2": "#2f6fa8",
+    "brush-ink-2": "#d6ebff",
+    "brush-3": "#2f7a55",
+    "brush-ink-3": "#d3f2e2",
+    "brush-4": "#2a6f74",
+    "brush-ink-4": "#d1eff0",
+    "brush-5": "#7a6a2a",
+    "brush-ink-5": "#f5ecc9",
+    "brush-6": "#4a4d55",
+    "brush-ink-6": "#e4e6ea"
   }
 }

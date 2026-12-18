@@ -145,7 +145,7 @@
 
 /*
  * The grid themes (`graphite`, `paper`, `water`, `dusk`, `night`, `sand`,
- * `groovebox`, `chalk`, `mist` in tokens.ts): a 40 px column by 20 px row module, square controls, a Futura-style sans in regular weight.
+ * `groovebox`, `chalk`, `mist`, `iris` in tokens.ts): a 40 px column by 20 px row module, square controls, a Futura-style sans in regular weight.
  * Load Jost and JetBrains Mono yourself; the stacks fall back to system fonts.
  */
 
@@ -869,6 +869,86 @@
   --lm-transition: 80ms;
 }
 
+[data-lm-theme='iris'] {
+  --lm-bg: #08090a;
+  --lm-panel: #0f1011;
+  --lm-raised: #191a1b;
+  --lm-sunken: #050506;
+  --lm-border: #23252a;
+  --lm-hairline: #34343a;
+  --lm-text: #f7f8f8;
+  --lm-muted: #a3a8b0;
+  --lm-dim: #8a8f98;
+  --lm-accent: #7c86e6;
+  --lm-accent-soft: #5e6ad240;
+  --lm-control-value: #f7f8f8;
+  --lm-danger: #ec6a4f;
+  --lm-solo: #f2c94c;
+  --lm-mute: #f7f8f8;
+  --lm-meter: #828fff;
+  --lm-meter-hot: #ec6a4f;
+  --lm-meter-rms: #8a8f98;
+  --lm-meter-lufs: #4ea7fc;
+  --lm-meter-track: #050506;
+  --lm-meter-border: transparent;
+  --lm-playhead: #f7f8f8;
+  --lm-clip: #191a1b;
+  --lm-clip-border: #7c86e6;
+  --lm-clip-active: #5e6ad240;
+  --lm-focus: #7c86e6;
+  --lm-grid-line: #121314;
+  --lm-grid-line-strong: #23252a;
+  --lm-rule: #010102;
+  --lm-automation: #f2994a;
+  --lm-brush-1: #4c55a8;
+  --lm-brush-2: #2f6fa8;
+  --lm-brush-3: #2f7a55;
+  --lm-brush-4: #2a6f74;
+  --lm-brush-5: #7a6a2a;
+  --lm-brush-6: #4a4d55;
+  --lm-brush-7: #c0384e;
+  --lm-brush-8: #7c55be;
+  --lm-brush-ink-1: #e0e3ff;
+  --lm-brush-ink-2: #d6ebff;
+  --lm-brush-ink-3: #d3f2e2;
+  --lm-brush-ink-4: #d1eff0;
+  --lm-brush-ink-5: #f5ecc9;
+  --lm-brush-ink-6: #e4e6ea;
+  --lm-brush-ink-7: #fdf9f9;
+  --lm-brush-ink-8: #fbf9fd;
+  --lm-stage: #050506;
+  --lm-scrim: #010102b8;
+  --lm-removed: #f7f8f814;
+  --lm-record: #ec6a4f;
+  --lm-note: #d9a0e8;
+  --lm-note-soft: #d9a0e833;
+  --lm-note-mark: #e6a8f5;
+  --lm-mark-edge: #0f1211;
+  --lm-font: 'SF Pro Text', -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --lm-font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --lm-font-size: 11px;
+  --lm-label-size: 9px;
+  --lm-read-size: 13px;
+  --lm-radius: 0px;
+  --lm-space-1: 4px;
+  --lm-space-2: 8px;
+  --lm-space-3: 12px;
+  --lm-knob-size: 28px;
+  --lm-fader-width: 12px;
+  --lm-fader-height: 40px;
+  --lm-meter-width: 6px;
+  --lm-strip-width: 76px;
+  --lm-stroke: 1.5px;
+  --lm-lane-height: 40px;
+  --lm-row: 20px;
+  --lm-col: 40px;
+  --lm-bar-height: 40px;
+  --lm-panel-width: 320px;
+  --lm-lane-head-width: 200px;
+  --lm-handle-size: 7px;
+  --lm-transition: 80ms;
+}
+
 /* --- Grounds and depth -------------------------------------------------------
  * Tokens derived from a theme's own: three grounds (`bar` under `pane` under
  * `head`), two lines (`edge` around a block, `line` and `hair` inside one), the
@@ -907,6 +987,7 @@
 [data-lm-theme='water'],
 [data-lm-theme='dusk'],
 [data-lm-theme='night'],
+[data-lm-theme='iris'],
 .lm-dark {
   --lm-edge: color-mix(in srgb, var(--lm-text) 24%, var(--lm-panel));
   --lm-bar: color-mix(in srgb, var(--lm-panel) 74%, #000);
