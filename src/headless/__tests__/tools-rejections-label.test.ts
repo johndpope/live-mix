@@ -189,7 +189,7 @@ describe('what else a label turns down', () => {
     for (const sound of [KICK.found.id, FIRST, kit]) {
       await label({ sound, rejected: 'it hums', person: true })
     }
-    expect(library.rejected()).toHaveLength(3)
+    expect(library.rejected?.()).toHaveLength(3)
     expect(await keptIn(host)).toEqual([])
   })
 
@@ -220,6 +220,26 @@ describe('the word of a model on an instrument that the person turned down', () 
     expect(kept).toMatchObject([{ why: 'too dull' }])
     expect(kept[0]).not.toHaveProperty('by')
   })
+
+  it('is theirs once they say the same of it, also where that is written in the library alone', async () => {
+    await label({ sound: keys, rejected: 'it hums' })
+    expect(await listed()).toMatch(/^What a model turned down/m)
+    // An older live-mix keeps what a label says in no other place.
+    await library.correct(keys, { by: 'person', rejected: 'it hums' })
+    const text = await listed()
+    expect(text).toContain(`"${keys}" ("Bright Keys") with all that it plays: "it hums"`)
+    expect(text).not.toMatch(/^What a model turned down/m)
+  })
+
+  it('gives way to theirs where both are kept of the same instrument', async () => {
+    const its = { what: 'instrument', id: keys, name: 'Bright Keys', when: WHEN }
+    const plays = KEYS.map(({ found }) => found.id)
+    await host.records?.keep('rejections', 'one', { ...its, plays, why: 'it hums', by: 'model' })
+    await host.records?.keep('rejections', 'two', { ...its, plays, why: 'too dull' })
+    const { text } = await callTool(labelSound, { sound: keys, rejected: null }, host)
+    expect(text).toContain('it is rejected ("too dull"), and their word stands over yours.')
+    expect(await keptIn(host)).toHaveLength(2)
+  })
 })
 
 // --- Taken back ----------------------------------------------------------------------------------------------
@@ -243,7 +263,7 @@ describe('an instrument that has another id since it was rejected', () => {
     await back(await noted('A4'))
     expect(await noted('G4')).toBe(keys)
     expect(await offered()).toEqual([keys])
-    expect(library.rejected()).toEqual([])
+    expect(library.rejected?.()).toEqual([])
   })
 
   it.each<readonly [what: string, said: () => object]>([
@@ -257,5 +277,14 @@ describe('an instrument that has another id since it was rejected', () => {
     await say(host, { allow: [now] })
     expect(await noted('G4')).toBe(keys)
     expect(await offered()).toEqual([keys])
+  })
+
+  it('stays turned down in the library too while something else is said', async () => {
+    await say(host, { reject: [keys], said: 'like a toy' })
+    await noted('A4')
+    await say(host, { reject: [KICK.found.id], said: 'boomy' })
+    expect(await noted('G4')).toBe(keys)
+    const ids = library.rejected?.().map(({ id }) => id)
+    expect(ids?.sort()).toEqual([keys, KICK.found.id].sort())
   })
 })

@@ -4,7 +4,7 @@
 // was thrown away and its number was given again. A no is of the very sound that
 // they heard, whoever asks for it, and of no other one that has its name.
 
-import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as after } from 'node:timers/promises'
@@ -181,6 +181,17 @@ describe('a sound of another folder that has the name of one that was rejected',
     expect(await game.saidBy('door@1')).toEqual(ASKING)
   })
 
+  it('takes nothing back where its title is that of a piece here, and says so', async () => {
+    const [game, film] = [at('game'), at('film')]
+    await game.make(0.1)
+    await film.host.works.keep(workOf('Door'), [])
+    await game.says(NO)
+    expect(await film.says({ allow: ['Door'] })).toBe(
+      'Another door@1 "Door" stays rejected ("far too shrill"): it was made in another folder, or thrown away since.',
+    )
+    expect(await game.saidBy('door@1')).toEqual(ASKING)
+  })
+
   it('is rejected by itself, and allowed by itself', async () => {
     const [game, film] = [at('game'), at('film')]
     await game.make(0.1)
@@ -260,6 +271,29 @@ describe('one of the variations of a sound', () => {
     await game.says({ reject: ['door@1-2'], said: 'this one squeaks' })
     expect(await saidByOne(game, 'door@1-2')).toEqual(OF_ONE)
     expect(await saidByOne(game, 'door@1-3')).toEqual([])
+    expect(await saidByOne(film, 'door@1-2')).toEqual([])
+  })
+
+  it('is no part of what has the name of its version in another folder', async () => {
+    const [game, film] = [at('game'), at('film')]
+    await game.make(0.1, { variations: 3 })
+    await film.make(0.6, { variations: 3 })
+    await game.says({ reject: ['door@1-2'], said: 'this one squeaks' })
+    const none = 'door@1 "Door" is not rejected, so nothing was changed.'
+    expect(await film.says({ allow: ['door@1'] })).toBe(none)
+    expect(await game.says({ allow: ['door@1'] })).toBe(
+      `${none} 1 of it is still left out, because it was rejected: door@1-2 "Door" ("this one squeaks"). keep_verdict {"allow":["door@1-2"]} offers it again.`,
+    )
+  })
+
+  it('is out where all of them were rejected, in that folder alone', async () => {
+    const [game, film] = [at('game'), at('film')]
+    await game.make(0.1, { variations: 3 })
+    await film.make(0.6, { variations: 3 })
+    await game.says(NO)
+    // What was made there is told apart from it by what of it was rejected.
+    await film.says({ reject: ['door@1-3'], said: 'this one squeaks' })
+    expect(await saidByOne(game, 'door@1-2')).toEqual(OF_ONE)
     expect(await saidByOne(film, 'door@1-2')).toEqual([])
   })
 
@@ -374,6 +408,14 @@ describe('a title with several versions', () => {
 })
 
 describe('a trial of a sound that was made here', () => {
+  /** Makes the first trial one of before it kept what a sound was made from. */
+  async function withNoDigest(): Promise<void> {
+    const file = join(base, 'here', 'doors', 'doors@1.json')
+    const text = await readFile(file, 'utf8')
+    expect(text).toContain('"digest"')
+    await writeFile(file, text.replaceAll(/"digest": *"\w+",/g, ''))
+  }
+
   it('is another one for another sound of that name, and the same one for the same', async () => {
     const here = at('here')
     await here.make(0.1)
@@ -406,6 +448,17 @@ describe('a trial of a sound that was made here', () => {
     expect(await here.saidBy('door@1')).toEqual(ASKING)
   })
 
+  it('has none rejected that the same call allows by its name, also once that was thrown away', async () => {
+    const here = at('here')
+    await here.make(0.1)
+    await here.tried()
+    await here.throwAway('door')
+    await expect(here.says({ of: 'doors@1', reject: ['1'], allow: ['door@1'] })).rejects.toThrow(
+      'door@1 "Door" is in "reject" and in "allow". Leave it out of one.',
+    )
+    expect(await here.rejected()).toEqual([])
+  })
+
   it('has what they did not like in it told of that sound alone once it is offered again', async () => {
     const here = at('here')
     await here.make(0.1)
@@ -428,16 +481,26 @@ describe('a trial of a sound that was made here', () => {
     await here.make(0.1)
     await film.make(0.6)
     await here.tried()
-    const file = join(base, 'here', 'doors', 'doors@1.json')
-    const text = await readFile(file, 'utf8')
-    expect(text).toContain('"digest"')
-    await writeFile(file, text.replaceAll(/"digest": *"\w+",/g, ''))
+    await withNoDigest()
     expect((await here.tried()).text).toContain('doors@2 is made: 1 sound')
     const no = { of: 'doors@1', reject: ['1'], said: 'it slams' }
     expect(await here.says(no)).toContain('door@1 "Door" is not offered again ("it slams").')
     expect(await recordAt()).not.toHaveProperty('digest')
     expect(await here.saidBy('door@1')).toEqual(ASKING)
     expect(await film.saidBy('door@1')).toEqual(ASKING)
+  })
+
+  it('has none liked and rejected in one call, and says no more than that, whenever it was made', async () => {
+    const here = at('here')
+    await here.make(0.1)
+    await here.tried()
+    const both = { of: 'doors@1', liked: ['1'], reject: ['door@1'] }
+    const wrong = new Error(
+      'Nothing was kept:\n- 1 is in "liked" and in "reject". Send it in one of the two.',
+    )
+    await expect(here.says(both)).rejects.toThrow(wrong)
+    await withNoDigest()
+    await expect(here.says(both)).rejects.toThrow(wrong)
   })
 })
 
@@ -479,5 +542,15 @@ describe('two programs that keep something of one rejection at the same moment',
     await say(one, { allow: [id] })
     await labelled
     expect(await recordAt()).toMatchObject({ why: 'it clicks', except: [{ what: 'sound', id }] })
+  })
+
+  it('write nothing for what was not rejected, and say so where they cannot write either', async () => {
+    const game = at('game')
+    await game.make(0.1)
+    const said = 'door@1 "Door" is not rejected, so nothing was changed.'
+    expect(await game.says({ allow: ['door@1'] })).toBe(said)
+    expect(await readdir(base)).toEqual(['game'])
+    await symlink('/no such disk/home', home)
+    expect(await game.says({ allow: ['door@1'] })).toBe(said)
   })
 })

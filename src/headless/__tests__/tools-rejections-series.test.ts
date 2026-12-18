@@ -14,7 +14,17 @@ import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
 import { memoryRecords } from '../tools/records'
 import { rejectedIn } from '../tools/rejected'
-import { answerOf, keptIn, kicks, say, searched, WHEN, wrongIn } from './rejections-support'
+import {
+  answerOf,
+  instrumentIn,
+  keptIn,
+  kicks,
+  pianoNotes,
+  say,
+  searched,
+  WHEN,
+  wrongIn,
+} from './rejections-support'
 import { type Filed, hostOf, kitOf, libraryOf, listed } from './tools-support'
 
 const PACKS = '/home/me/Packs'
@@ -177,6 +187,32 @@ describe('an instrument', () => {
     await say(host, { reject: [ids[0]], whole: 'series' })
     expect(await keptIn(host)).toMatchObject([{ what: 'series', id: 'Kits', series: 'Grand #' }])
     expect(await leftOf(ids)).toEqual([])
+  })
+
+  it('is so where the names of its recordings make it, and by none of those', async () => {
+    folder.push(...pianoNotes('Kits', 'Grand 1', 100))
+    library = libraryOf({ [PACKS]: folder })
+    host = hostOf({ library })
+    const id = await instrumentIn(library, 'Grand 1')
+    await say(host, { reject: [id], whole: 'series' })
+    expect(await keptIn(host)).toMatchObject([{ what: 'series', id: 'Kits', series: 'Grand #' }])
+    expect(await leftOf([id])).toEqual([])
+  })
+})
+
+describe('a sound that is a part of a file', () => {
+  it('is of a series by its own name, and not with all that lies in that file', async () => {
+    const parts = ['Tom 1', 'Tom 2', 'Rim'].map((name, index): Filed => {
+      const { found } = listed('Kits/Take 7.wav', { number: 6 + index })
+      const stretch = { from: 100 * index, to: 100 * index + 100 }
+      return { found: { ...found, name, place: { ...found.place, stretch } } }
+    })
+    library = libraryOf({ [PACKS]: [...folder, ...parts] })
+    host = hostOf({ library })
+    const ids = parts.map(({ found }) => found.id)
+    await say(host, { reject: [ids[0]], whole: 'series' })
+    expect(await keptIn(host)).toMatchObject([{ what: 'series', id: 'Kits', series: 'Tom #' }])
+    expect(await leftOf(ids)).toEqual([ids[2]])
   })
 })
 

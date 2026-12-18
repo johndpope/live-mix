@@ -19,7 +19,7 @@ import { memoryRecords } from '../tools/records'
 import { callTool, type HeadlessTool } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
 import { answerOf, beep, DISK, MORE, PACKS, pieceOf } from './rejections-support'
-import { type Disk, filed, hostOf, libraryOf, listed } from './tools-support'
+import { type Disk, filed, hostOf, libraryOf } from './tools-support'
 
 const LONE = 'Lone Kick'
 const FILES: Disk = {

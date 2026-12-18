@@ -37,7 +37,7 @@ export async function partsOut(
 ): Promise<PartsOut> {
   const entry = isId(id) ? library?.get(id) : undefined
   if (entry?.type === 'instrument') return { out: recordingsOut(entry, rejected, library) }
-  if (heard === 0 || !rejected.hasTakeOut(id)) return NOTHING
+  if (!rejected.hasTakeOut(id)) return NOTHING
   const found = await works.open(id).catch(() => undefined)
   if (!found || !('work' in found)) return NOTHING
   const { variations, document } = found.work

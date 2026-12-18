@@ -267,7 +267,7 @@ describe('the list of all that was turned down', () => {
         isOpen = true
         return library.refresh()
       },
-      rejected: () => (isOpen ? library.rejected() : []),
+      rejected: () => (isOpen ? (library.rejected?.() ?? []) : []),
     }
     host = hostOf({ library: closed })
     expect(await all()).toContain(`- "${ONE}" ("Kick One"): "it hums"`)

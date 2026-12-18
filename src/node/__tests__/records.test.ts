@@ -276,7 +276,7 @@ describe('records on a disk', () => {
       return who
     }
     const [one, two, three] = await Promise.allSettled(
-      ['one', 'two', 'three'].map((who) => diskRecords(home).alone?.(changing(who))),
+      ['one', 'two', 'three'].map(async (who) => diskRecords(home).alone?.(changing(who))),
     )
     expect(one).toEqual({ status: 'fulfilled', value: 'one' })
     expect(two).toMatchObject({ status: 'rejected', reason: new Error('the disk is full') })

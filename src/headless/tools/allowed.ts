@@ -169,7 +169,7 @@ export async function lifting(
       const now = named.find(({ alone }) => isSame(unit, alone))
       return { unit: now?.alone ?? unit, its: now?.its }
     })
-    const allowed = [...onceEach(its), ...also.map((each) => allowedOf(each, rejected))]
+    const allowed = [...its, ...also.map((each) => allowedOf(each, rejected))]
     return allowed.length > 0 ? { allowed } : { offered: named.map(asOffered), others }
   }
   if (isHeard) {
