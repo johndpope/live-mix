@@ -3,12 +3,13 @@
 // none of them.
 
 import { numbersSaid } from '../listening/answers'
+import { isOfBand } from '../listening/claims'
 import { type ReelRecord, type ReelTruth } from '../listening/kept'
 import { onWhat, type ReadWords } from '../listening/labels'
-import { type TakenBack } from '../listening/lessons'
+import { type Later, type SaidLater, type TakenBack } from '../listening/lessons'
 import { isHeardUntold } from '../listening/questions'
-import { isSpoiltHeard, type OnBlindReel } from '../listening/reel-answers'
-import { whereItIs } from '../listening/spoken-of'
+import { heardBeside, isSpoiltHeard, type OnBlindReel } from '../listening/reel-answers'
+import { type HeardVersion, whereItIs } from '../listening/spoken-of'
 import { isBare, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
 import { listed } from '../names'
@@ -16,6 +17,8 @@ import { type Role } from '../piece'
 import { canSay, PROBLEMS, REMARKS, type ReportOn, UNSEEN } from '../report'
 import { clock, listedShort } from '../report/say'
 import { quoted } from '../say'
+import { type SaidRejected, stillOut } from './say-rejected'
+import { type Played } from './sound-names'
 
 /** How many of their words an answer has. */
 const MOST_WORDS = 3
@@ -33,6 +36,8 @@ export interface ReportCodes {
   readonly codes?: readonly string[]
   /** What it is on. That is taken for a piece where it is not known either. */
   readonly on?: ReportOn
+  /** The bands that it tells of, where it says something of the balance. */
+  readonly bands?: readonly string[]
 }
 
 /** What is said where their words were sent and nothing of them can be counted. `codes` is what the report said. */
@@ -69,6 +74,7 @@ export function labelLines(all: readonly Label[], report: ReportCodes = {}): str
       those(false, false, ({ code, number }) => code !== undefined && number === undefined),
       (what) => `The report did not say ${what}, so there is nothing to answer in that.`,
     ),
+    ...bandLines(labels, report),
     ...plainLines(
       those(true, false, ({ code }) => code === undefined),
       report,
@@ -81,6 +87,12 @@ export function labelLines(all: readonly Label[], report: ReportCodes = {}): str
     ),
   ]
 }
+
+/** Of which bands the report speaks, where they named another one. */
+const bandLines = (labels: readonly Label[], { bands = [] }: ReportCodes): string[] =>
+  bands.length > 0 && labels.some((label) => isOfBand(label) && !label.told)
+    ? [`The report says lopsided of ${listed(bands.map(quoted))}.`]
+    : []
 
 /** What has no code, and all codes there are: with one of those in front it counts for more. */
 function plainLines(labels: readonly Label[], { codes, on = 'piece' }: ReportCodes): string[] {
@@ -190,6 +202,38 @@ export function lessonsOffLines(all: readonly TakenBack[]): string[] {
   const of = once(all.map((its) => `${its.of}${whereItIs(its)}`))
   return [
     `That takes off the ${what.length === 1 ? 'lesson' : 'lessons'} from what they said of ${listedShort(of, MOST_WORDS)}: ${listedShort(what, MOST_WORDS)}.`,
+  ]
+}
+
+/** Some versions that were made after the one in hand: `harbour-at-six@2, which was made later`. */
+const madeLater = (all: readonly HeardVersion[]): string => {
+  const of = once(all.map((its) => `${its.of}${whereItIs(its)}`))
+  return `${listedShort(of, MOST_WORDS)}, which ${of.length === 1 ? 'was' : 'were'} made later`
+}
+
+/**
+ * What they said of versions that were made after the one in hand, which is the
+ * word that counts. Where they mean the piece as a whole and not the older one
+ * alone, that is said of the last of them, and takes it off all of them.
+ */
+export function laterLines({ wrong, fine }: Later): string[] {
+  const said = (all: readonly SaidLater[]): { readonly what: string; readonly it: string } => {
+    const each = once(all.map(({ word }) => wordSaid(word)))
+    return { what: listedShort(each, MOST_WORDS), it: each.length === 1 ? 'it' : 'them' }
+  }
+  const newest = wrong.at(-1)
+  const [stands, right] = [said(wrong), said(fine)]
+  return [
+    ...(newest === undefined
+      ? []
+      : [
+          `What they called wrong in ${madeLater(wrong)}, still stands: ${stands.what}. If they mean the piece as a whole, send ${stands.it} in "fine" with "of": "${newest.of}" as well.`,
+        ]),
+    ...(fine.length === 0
+      ? []
+      : [
+          `They called ${right.what} fine in ${madeLater(fine)}. So the next version is not held to ${right.it}.`,
+        ]),
   ]
 }
 
@@ -396,18 +440,25 @@ export function truthLines(
           `The report says this of all of the piece, so a yes at any place can be about it: ${everywhere.join('; ')}.`,
         ]),
     ...(truth.some(({ what }) => what === 'spoilt')
-      ? [...(isLate ? [] : idleLines(idle)), 'Tell the person which place was spoilt on purpose.']
+      ? [
+          ...(isLate ? [] : idleLines(idle, given)),
+          'Tell the person which place was spoilt on purpose.',
+        ]
       : []),
   ]
 }
 
-/** What there is to say of a no at what the report speaks of, where they did not hear what was spoilt. */
-const idleLines = (idle: readonly ReelTruth[]): string[] =>
-  idle.length === 0
-    ? []
-    : [
-        `They did not hear what was spoilt, so their no at ${placesSaid(idle.map(({ number }) => number))} is no word on what the report says there. A reel that is not blind asks about that by its name.`,
-      ]
+/** What there is to say of a no at what the report speaks of, where nothing shows that they heard what was spoilt. */
+function idleLines(idle: readonly ReelTruth[], given: readonly BlindAnswer[]): string[] {
+  if (idle.length === 0) return []
+  const yes = given.find(({ heard, truth }) => heard && truth?.what === 'spoilt')
+  const why = yes
+    ? `Their yes at ${yes.number} does not show that they heard what was spoilt`
+    : 'They did not hear what was spoilt'
+  return [
+    `${why}, so their no at ${placesSaid(idle.map(({ number }) => number))} is no word on what the report says there. A reel that is not blind asks about that by its name.`,
+  ]
+}
 
 const whereSaid = ({ number, at: { seconds, section, bar } }: ReelTruth): string =>
   [
@@ -429,6 +480,10 @@ function wasSaid({ what, said, code, strength, unit }: ReelTruth): string {
 /** What they said of a place, and what that shows. */
 function answerSaid(its: ReelTruth, { heard }: BlindAnswer, of?: string): string {
   const { what } = its
+  const beside = heardBeside(its)
+  if (heard && beside.length > 0) {
+    return `They said yes. The report says ${listed(beside)} there as well, so it can be about that.`
+  }
   if (what !== 'clean') {
     // They were not asked what it was. Where nothing was spoilt it can be something else.
     if (heard)
@@ -473,6 +528,7 @@ export function choiceLines(
     wrong,
     has,
     isRejected,
+    out,
   }: {
     /** The words that name none of its sounds. */
     readonly liked: readonly string[]
@@ -481,21 +537,23 @@ export function choiceLines(
     readonly has: string
     /** Whether something is told in the same answer of what they never want again. */
     readonly isRejected: boolean
+    /** What there is to say of each of these that is not offered. */
+    readonly out: ReadonlyMap<Played, SaidRejected>
   },
 ): string[] {
   const chosen = sounds.map((its) => {
     const what = `${its.number}, ${quoted(its.name)}, as ${as}`
+    if (!its.liked) return `They did not like ${what}.`
+    const said = out.get(its)
     const { id: sound, preset } = its
     const plays = JSON.stringify({ sound, ...(preset !== undefined && { preset }) })
-    return its.liked
-      ? `They liked ${what}. A part plays it with ${plays}.`
-      : `They did not like ${what}.`
+    return `They liked ${what}. ${said ? stillOut(said) : `A part plays it with ${plays}.`}`
   })
   const other = [...liked, ...wrong]
   const [name, are] = other.length === 1 ? ['names', 'is'] : ['name', 'are']
   return [
     ...chosen,
-    ...(sounds.some((its) => !its.liked) && !isRejected
+    ...(sounds.some((its) => !its.liked && !out.has(its)) && !isRejected
       ? ['What they did not like is still offered: "reject" is for what they never want again.']
       : []),
     ...(other.length === 0

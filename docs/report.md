@@ -509,7 +509,9 @@ and so is one in a folder of the library.
   is not blind would ask about, so that those are in it too. Where there is room for
   one of the two alone, or something is said of nearly every bar, there is no place
   in which nothing was found. The answer says so and why, and where nothing is free
-  the one that is spoilt lies anywhere.
+  the one that is spoilt lies anywhere. Then the report can have something to say of
+  the very seconds that were spoilt. That is kept with what was done to them, since [a
+  yes there can be about it](#answers-by-number).
 - **What is left to chance.** The fault, its strength, the places and their order
   are drawn anew each time. What was done in the last blind file of the piece is not
   done in the same place again, unless nothing else can be.
@@ -1143,13 +1145,17 @@ said of that very version. `keep_verdict` takes all of it in one call:
 ```
 
 `said` has their own words, whole and in their language, and the lists have
-what can be counted of them. `of` is the version they heard. A name without its
-number will do where there is only one version. Where there are more, where a
-sound and a piece both have that title, or where the one that is named is not
-there, the answer names those that are, and nothing is
-kept: words beside another version than the one they were said of are worse than
-none. The same goes for the rest of a call. It is read whole, and where a part
-of it is wrong nothing of it is kept and all that is wrong is told at once.
+what can be counted of them. `of` is the version they heard, by its name or by
+the place of its file, as an answer gives both. A name without its number will do
+where there is only one version. Where there are more, where a sound and a piece
+both have that title, or where the one that is named is not there, the answer
+names those that are, and nothing is kept: words beside another version than the
+one they were said of are worse than none. So nothing is kept of any other file
+either, a copy of one that was made here among them. The same goes for the rest
+of a call. It is read whole, and where a part of it is wrong nothing of it is kept
+and all that is wrong is told at once. An entry of `liked` or `wrong` with no
+letter and no digit in it, such as `"?!"`, says nothing of anything and is wrong
+in that way.
 
 What each thing in the lists comes to depends on what the report said:
 
@@ -1195,7 +1201,15 @@ place is enough. If it spoke of the chorus alone, it missed the verse.
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others. What is said of `footstep@1-3` is held against a report
 on the third, which is measured for that, and leaves what was said of the
-second.
+second. The answers to a reel that was cut from the third are on the third in the
+same way, and so are the words that come with them.
+
+What a report says of the balance is said of bands, and an entry can name one:
+`lopsided: too much bass`. Where the report tells of other bands it did not say
+that. It counts as missed then, and the answer says of which bands the report
+speaks. Where an entry names none, it is on all that the report tells of. A part
+that is called like a band is the band there, since the balance is that of the
+whole.
 
 ### What takes a word back
 
@@ -1210,6 +1224,18 @@ was taken back. Where an entry in `fine` takes nothing back and is no answer to
 the report either, it says what still stands. A complaint that nothing looks for
 is also taken back by its very words in `liked`. What is said again after that
 counts again.
+
+Of two words on one matter in two versions of a piece the one on the version that was
+made later counts, whichever of them was said first. `fine` takes off what was said of
+that version and of those before it, and leaves what stands on a later one. So "in the
+first one the bass was fine" is no word on the second, and a yes to an old reel of the
+first brings back nothing that they called fine in the second. The answer says so, with
+the name of the later one, so that whoever means the piece as a whole can send it of
+that. It does not where the same message speaks of that later one too, or of one made
+after it, since that tells them apart. Whoever makes the next version is told what
+stands, and with it in which older one they called it fine. Where one number was given
+twice, because the first was thrown away, the names do not tell which was made later.
+Then the word that was said later counts.
 
 ### Which one it is of
 
@@ -1263,19 +1289,20 @@ that one call, since a program sends one again where its answer was lost. It is
 kept once, and has the answer of the first. Where more was said of any version of
 that in between, it is said again and counts again.
 
-The file has their words, what was counted of them, the mark of
-[the folder](#which-one-it-is-of) and a copy of what the report said: each problem and
-remark with its times, what was measured and what was wanted, the figures of the whole,
-the bands that `lopsided` named, where each section begins, the profile it was read
-beside and the version of live-mix that made it. An answer to a reel of a sound in
-several variations has the one that it was cut from. One to a reel of a file has the
-place that the file had, as the reel has it, and what tells it from another file at that
-place. So it still counts when the piece was thrown away, and a limit can be looked at
-again with the figures that were held against it. What a report said is what was told of
-the piece, which can be something else beside recordings than beside an even mix. A host
-without a disk keeps them in memory, for as long as it runs. One that keeps no records
-says that nothing was kept. What cannot be read of what they said does not count, and a
-report, a reel and `keep_verdict` say so in a line, with the file and what to do
+The file has their words, what was counted of them, the mark of [the
+folder](#which-one-it-is-of) and a copy of what the report said: each problem and remark
+with its times, what was measured and what was wanted, the figures of the whole, the
+bands that `lopsided` named, where each section begins, the profile it was read beside
+and the version of live-mix that made it. An answer to a reel of a sound in several
+variations has the one that it was cut from, and is of the sound that this is one of.
+One to a reel of a file has the place that the file had, as the reel has it, and what
+tells it from another file at that place. So it still counts when the piece or the sound
+was thrown away, and a limit can be looked at again with the figures that were held
+against it. What a report said is what was told of the piece, which can be something
+else beside recordings than beside an even mix. A host without a disk keeps them in
+memory, for as long as it runs. One that keeps no records says that nothing was kept.
+What cannot be read of what they said does not count, and a report, a reel and
+`keep_verdict` say so in a line, with the file and what to do
 ([more](./headless.md#what-is-kept-and-where)). What they say meanwhile comes after all
 of it, also once that can be read again.
 
@@ -1287,8 +1314,9 @@ fine. That has 320 characters at most, so what is long is cut there. Of a list
 that has no room it names the first few and counts the others, and what was wrong
 goes before the rest. It does not say then that nobody has heard it, and asks
 nobody to listen. Where they answered no more than a reel of it, it says that they
-heard places of it. A new version is heard by nobody yet, whatever was said of the
-one before.
+heard places of it, and of a sound in several variations a report on the one that the
+reel was cut from says so. A new version is heard by nobody yet, whatever was said of
+the one before.
 
 What they said no to is told all the same, and as long as [that no
 holds](#the-seconds-in-doubt) the report says so behind it:
@@ -1340,20 +1368,27 @@ versions of one piece count four times, and the first line says then that they
 are versions of one work. Where a report said something of two parts and they
 heard it of one, it was right. What was said of a version that was thrown away
 goes on counting, and nothing is asked about it any more. The same goes for one that is
-in another folder, whatever has its name here.
+in another folder, whatever has its name here. Nor is anything asked about what they
+said no to in another version, for as long as [that no holds](#the-seconds-in-doubt): it
+is counted as without an answer, and no reel would ask about it.
 
-What they liked is a sound of a trial with what it was heard as, or anything else
-in their words. There are a dozen of them at most, and fewer where there is much
-else to tell, since all of it is to stay about a page. For the same reason eight
-codes at most have a line of their own, those with the most answers, and any other
-line names nine at most and counts the rest.
+What they liked is a sound of a trial with what it was heard as, or anything else in
+their words. There are a dozen of them at most, and fewer where there is much else to
+tell, since all of it is to stay about a page. For the same reason eight codes at most
+have a line of their own, those with the most answers, and any other line names nine at
+most and counts the rest. What they did not like in trials comes before what they liked,
+the newest three of it: a sound, or in their words all of a trial. That is no rejection,
+and such a sound is still offered.
 
 Before that come the sounds they [never want to hear
 again](#left-out-of-every-search), the newest first: each as `allow` takes it,
 with all they said against it, what they heard it in and when, and what of it is
 offered all the same. Something that was made says so too where another one has
 its name here, or nothing has. A dozen are told like that, and the others are counted.
-What a model turned down comes after them, under a heading of its own.
+What a model turned down comes after them, under a heading of its own. A sound that they
+turned down stands there and in neither of the other two lists, whatever they said of it
+before. That is kept, the name of the trial in `of` tells it, and it stands in its list
+again once the sound may be offered again.
 
 The score moves one thing in a report. A remark that has an answer in four
 versions or more, and was heard in a quarter of them at most, is told after the
@@ -1403,6 +1438,12 @@ answer says so where it was like that. Of what a blind reel [does not ask
 about](#one-place-that-was-spoilt-on-purpose) an answer that was given before is counted
 nowhere, neither a yes nor a no.
 
+Where the report says something of the very seconds that were spoilt, a yes there can be
+about that, and shows as little of their ear. The answer says what the report says there.
+Such a yes is not counted among what they heard of what was spoilt, and the noes of that
+reel count as if they had not heard it. A no there counts as at every spoilt place. What a
+blind reel does not ask about changes nothing in this, since a few seconds do not show it.
+
 A reel says which piece it was cut from: by its name, and by what tells that
 very one from another that gets the name later. That tells the reel itself from
 another one of its name as well, also where both ask the same. A yes and a no
@@ -1425,10 +1466,18 @@ after the other, are two, and one that was moved is still the same. An answer
 calls it by its name, without the folder that it lies in. What nothing looks for
 is listed under the name of the reel, and that name in `of` takes it off.
 
-In a trial, `liked` and `wrong` take the numbers of its sounds. What they chose
-is kept by the sound and its preset, with what it was heard as, and a file goes
-by what is in it there as well. A sound they did not like is still offered, and
-`reject` is for what they never want again.
+In a trial, `liked` and `wrong` take the numbers of its sounds. What they chose is kept
+by the sound and its preset, with what it was heard as. A file goes by what is in it
+there as well, and what was made here by what it was made from. A sound they did not
+like is still offered, and `reject` is for what they never want again. Whoever makes a
+piece in which a part plays one of these, as what it was heard as, is told so with their
+words, and can take another. Of what they liked nobody who makes a piece is told a sound
+that was rejected since. Where they like one that is, the answer says that it is still
+left out, and why, with the `allow` that offers it again: a liking takes no rejection
+back.
+
+What they liked in a blind reel is told to nobody who makes a piece, since it can be
+what was spoilt there. With nothing in it the tool tells it, under the name of the reel.
 
 ### What was not looked at
 

@@ -2,7 +2,7 @@
 // and not beside what was made, that it says which live-mix made the report it
 // is of, and that the next program counts it, whatever became of the work.
 
-import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -94,6 +94,33 @@ describe('what a person said', () => {
     expect(await read(file)).toMatchObject({
       record: { of: 'rain@1', said: 'it is not wide', report: { liveMix: '0.1.0' } },
     })
+  })
+
+  it('is on what was made here by the place of its file as well, and on no other file', async () => {
+    const { files: its } = await make('Rain')
+    const [place] = its?.audio ?? []
+    expect(place).toBe(join(out, 'rain', 'rain@1.wav'))
+    expect(await told({ of: place, said: 'it is not wide', wrong: ['narrow'] })).toMatch(
+      /^Kept for rain@1\.\n/,
+    )
+    expect(await told({ of: place })).toContain('it is not wide')
+    const [file] = await files()
+    expect(await read(file)).toMatchObject({ record: { of: 'rain@1', work: 'rain@1' } })
+    // Each of several variations has a file of its own.
+    const both = await program().works.keep(workOf('Steps'), [soundOf(1), soundOf(2)])
+    const [, second] = both.files?.audio ?? []
+    expect(await told({ of: second, liked: ['it'] })).toMatch(/^Kept for steps@1-2\.\n/)
+
+    // A copy can be another sound by now, and the picture and the document are none.
+    const copy = join(base, 'rain@1.wav')
+    await copyFile(place, copy)
+    for (const of of [copy, 'rain@1.wav', place.replace('.wav', '.json')]) {
+      const { text, failed } = await callTool(keepVerdict, { of, said: 'nice' }, program())
+      expect([failed, text]).toEqual([
+        true,
+        expect.stringContaining('"of" is something that was made here, by its name') as string,
+      ])
+    }
   })
 
   it('is counted by the next program, also when the work is gone', async () => {

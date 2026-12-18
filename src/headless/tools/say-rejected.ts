@@ -19,6 +19,7 @@ import { asHere, digestHere, isOfOne } from './made-here'
 import { type PlayedAt } from './played'
 import {
   isOfLibrary,
+  type KeptRejection,
   type LeftOut,
   type Rejected,
   rejectedIn,
@@ -30,6 +31,7 @@ import { type Rejection, type WhatIsOut } from './rejections'
 import { pathOf } from './roots'
 import { bankName, calledBy } from './say-bank'
 import { bankNamed, type Meant, type Played, soundOf } from './sound-names'
+import { type AsRead } from './unread'
 
 /** How many rejections an answer names. The others are counted. */
 const NAMED = 3
@@ -44,7 +46,7 @@ const LETTERS = 120
 const NO_REASON = 'no reason was given'
 
 /** Whether the person said it. A model can turn a sound down by a label, and that is not their word. */
-const isTheirs = ({ by }: Pick<Rejection, 'by'>): boolean => by === undefined
+export const isTheirs = ({ by }: Pick<Rejection, 'by'>): boolean => by === undefined
 
 /** What the person said before what a model did, also where that is narrower. */
 const theirsFirst = (all: readonly Rejection[]): readonly Rejection[] => [
@@ -251,6 +253,38 @@ export async function saidOfRejected(
     back: isTheirs(rejection) ? allowCall([handle]) : labelCall([rejection]),
   }
 }
+
+/**
+ * What there is to say of each of some sounds that was rejected, by that sound.
+ * They are looked up as what a piece plays is. With nothing rejected no file has
+ * to be heard for it.
+ */
+export async function outAmong(
+  sounds: readonly Played[],
+  rejected: Rejected,
+  host: Pick<ToolHost, 'works' | 'library' | 'hearFile'>,
+): Promise<ReadonlyMap<Played, SaidRejected>> {
+  if (!rejected.isAny) return new Map()
+  const all = await Promise.all(
+    sounds.map(async (each) => [each, await saidOfRejected(each, rejected, host)] as const),
+  )
+  return new Map(all.flatMap(([each, said]) => (said ? [[each, said] as const] : [])))
+}
+
+/** Of some lists of what they said of sounds, and of other things, those of which no sound is rejected now. */
+export async function stillOffered<Its extends { readonly choice?: Played }>(
+  lists: readonly (readonly Its[])[],
+  rejected: Rejected,
+  host: Pick<ToolHost, 'works' | 'library' | 'hearFile'>,
+): Promise<readonly (readonly Its[])[]> {
+  const sounds = lists.flat().flatMap(({ choice }) => choice ?? [])
+  const out = await outAmong(sounds, rejected, host)
+  return lists.map((list) => list.filter(({ choice }) => !choice || !out.has(choice)))
+}
+
+/** That something they like is left out all the same. That is no word on whether it may be offered again. */
+export const stillOut = ({ was, by, handle, back }: SaidRejected): string =>
+  `It ${was}, and is still left out. ${isTheirs(by) ? onlyIfSaid([handle]) : `${back} takes that back.`}`
 
 /**
  * What there is to say of a sound that was asked for by the name of a preset
@@ -538,6 +572,18 @@ function handleSaid(unit: WhatIsOut): string {
 }
 
 /**
+ * All that was rejected, for whoever tells all of it. What a model turned down
+ * is known to the library alone, and not before that was opened. One that cannot
+ * be is in the way of nothing that is kept beside it.
+ */
+export async function allRejected(
+  host: Pick<ToolHost, 'records' | 'library'>,
+): Promise<AsRead<readonly KeptRejection[]>> {
+  await host.library?.refresh().catch(() => undefined)
+  return rejectionsRead(host)
+}
+
+/**
  * All that is rejected, the newest first, in a line each: what it is as `allow`
  * takes it, the whole reason, what it was heard in, and what of it is offered
  * all the same. What a model turned down comes after what the person did, and
@@ -545,11 +591,9 @@ function handleSaid(unit: WhatIsOut): string {
  */
 export async function rejectedList(
   host: Pick<ToolHost, 'records' | 'library'> & Partial<Pick<ToolHost, 'works'>>,
+  read?: AsRead<readonly KeptRejection[]>,
 ): Promise<string[]> {
-  // What a model turned down is known to the library alone, and not before that was opened. One that
-  // cannot be is in the way of nothing that is kept beside it.
-  await host.library?.refresh().catch(() => undefined)
-  const { its: kept, unread } = await rejectionsRead(host)
+  const { its: kept, unread } = read ?? (await allRejected(host))
   const all = kept.map(({ rejection }) => rejection)
   const theirs = all.filter(isTheirs).sort((a, b) => b.when.localeCompare(a.when))
   const others = all.filter((each) => !isTheirs(each))

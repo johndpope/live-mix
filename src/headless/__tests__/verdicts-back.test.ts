@@ -352,14 +352,14 @@ describe('what takes off a lesson from another version, or from another piece', 
   const off = (what: string, of = OF, lesson = 'lesson'): string =>
     `That takes off the ${lesson} from what they said of ${of}: ${what}.`
 
-  /** Two versions of one piece and another one, and a talk with a minute between two messages. */
-  const three = async () => {
+  /** Two versions of one piece and another one, and a talk with a minute between two messages. The reel is of the first. */
+  const three = async (reelOf = OF) => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const { made, reel, told } = talk()
     await made(HARBOUR.title, HARBOUR)
     await made(HARBOUR.title, HARBOUR)
     await made('Low tide')
-    await reel()
+    await reel({ ...REEL, of: reelOf })
     const say = (said: JsonObject): Promise<string[]> => {
       vi.advanceTimersByTime(60_000)
       return told(said)
@@ -406,9 +406,9 @@ describe('what takes off a lesson from another version, or from another piece', 
   })
 
   it('says so of a no at a place of a reel, by the version that was heard and not by the reel', async () => {
-    const { say } = await three()
-    await say({ of: LATER, wrong: ['hidden_part: bass'] })
-    expect(await say({ of: NAME, no: [1] })).toContain(off('hidden_part of "bass"', LATER))
+    const [{ say: ofLater }, { say }] = [await three(LATER), await three()]
+    await ofLater({ of: OF, wrong: ['hidden_part: bass'] })
+    expect(await ofLater({ of: NAME, no: [1] })).toContain(off('hidden_part of "bass"'))
     await say({ of: NAME, yes: [2] })
     expect(await say({ of: LATER, fine: ['narrow'] })).toContain(off('narrow (place 2)'))
   })

@@ -25,7 +25,7 @@ const PIECES: Craft<Piece> = {
     return {
       ...{ thing: piece, document, recordings: piece?.parts.flatMap(knownBy) },
       issues,
-      before: piece ? await saidBefore(piece, host) : [],
+      before: piece && document ? await saidBefore(piece, document, host) : [],
     }
   },
   change: changePiece,

@@ -21,6 +21,7 @@ const MOST_NAMED = 8
 const MOST_COMPLAINTS = 6
 const MOST_LIKED = 12
 const LEAST_LIKED = 1
+const MOST_DISLIKED = 3
 const MOST_WAITING = 3
 /** How long what they liked can be there, in characters. */
 const LONGEST_LIKED = 72
@@ -53,7 +54,7 @@ export function scoreText(
   lessons: readonly string[] = [],
   unread: readonly string[] = [],
 ): string {
-  const { codes, missed, unseen, complaints, liked, blind } = tally
+  const { codes, missed, unseen, complaints, liked, disliked, blind } = tally
   const before = [
     ...unread,
     ...spokenLine(tally),
@@ -63,6 +64,7 @@ export function scoreText(
     ...unseenLine(unseen),
     ...turnedDown,
     ...lessons,
+    ...dislikedLines(disliked),
   ]
   const after = [...blindLine(blind), ...waitingLine(tally), ...openLines(tally)]
   const lines = [
@@ -163,22 +165,39 @@ function unseenLine(unseen: Tally['unseen']): string[] {
   ]
 }
 
-/** The newest of what they liked, each line once and as many as there is room for in so many characters. */
-function likedLines(liked: readonly Liked[], room: number): string[] {
-  if (liked.length === 0) return []
-  const each = new Set(
-    liked.map((its) => {
+/** A line for each thing that they liked or did not, each line once. */
+const linesOn = (all: readonly Liked[]): readonly string[] => [
+  ...new Set(
+    all.map((its) => {
       const { sound, as, words } = its
       const of = `${its.of}${whereItIs(its)}`
       const what =
         sound === undefined || as === undefined ? of : `${quoted(sound)}, as ${as}, in ${of}`
       return `- ${what}${words === undefined ? '' : `: ${quotedUpTo(words, LONGEST_LIKED)}`}`
     }),
-  )
-  const all = ['What they liked, the newest first:', ...[...each].slice(0, MOST_LIKED)]
+  ),
+]
+
+/** The newest of what they liked, as many as there is room for in so many characters. */
+function likedLines(liked: readonly Liked[], room: number): string[] {
+  if (liked.length === 0) return []
+  const each = linesOn(liked)
+  const all = ['What they liked, the newest first:', ...each.slice(0, MOST_LIKED)]
   const lines = all.filter((_, n) => n <= LEAST_LIKED || lengthOf(all.slice(0, n + 1)) <= room)
-  const more = each.size + 1 - lines.length
+  const more = each.length + 1 - lines.length
   return [...lines, ...(more > 0 ? [`- and ${more} more`] : [])]
+}
+
+/** What they did not like in trials. All of it is offered still, so it is none of what they turned down. */
+function dislikedLines(disliked: readonly Liked[]): string[] {
+  if (disliked.length === 0) return []
+  const each = linesOn(disliked)
+  const more = each.length - MOST_DISLIKED
+  return [
+    'What they did not like in trials, the newest first:',
+    ...each.slice(0, MOST_DISLIKED),
+    ...(more > 0 ? [`- and ${more} more`] : []),
+  ]
 }
 
 /** How often they said yes to each kind of place, which tells an ear that hears a fault from one that says yes to all. */

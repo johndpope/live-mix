@@ -341,6 +341,9 @@ describe('what was said of a file in a trial', () => {
     sounds: [{ number: 1, id, ...(content !== undefined && { content }), name: 'take' }],
   })
   const LIKED = '- "take", as pad, in trial-of-pads@1: "like warm bread"'
+  /** What is told once they did not like it any more: that alone. */
+  const NOT_ANY_MORE =
+    'They chose in 2 trials.\nWhat they did not like in trials, the newest first:\n- "take", as pad, in trial-of-pads@2: "harsh"'
 
   /** Tries what lies at a place, and says that they like it or do not. */
   async function hear(
@@ -373,7 +376,7 @@ describe('what was said of a file in a trial', () => {
     const its = studio()
     await hear(its, trialOf(ONE), { liked: ['1: like warm bread'] })
     await hear(its, trial, { wrong: ['1: harsh'] })
-    expect(await allOf(its)).not.toContain('take')
+    expect(await allOf(its)).toBe(NOT_ANY_MORE)
     await hear(its, trialOf(ONE), { liked: ['1'] })
     expect(await notLiked(its)).toEqual([])
   })
@@ -383,7 +386,7 @@ describe('what was said of a file in a trial', () => {
     await hear(its, trialOf(), { liked: ['1: like warm bread'] })
     expect(await allOf(its)).toContain(LIKED)
     await hear(its, trialOf(ONE), { wrong: ['1: harsh'] })
-    expect(await allOf(its)).not.toContain('take')
+    expect(await allOf(its)).toBe(NOT_ANY_MORE)
     // And the other way round.
     const other = studio()
     await hear(other, trialOf(), { wrong: ['1: harsh'] })

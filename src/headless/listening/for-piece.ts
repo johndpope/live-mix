@@ -7,7 +7,7 @@
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { groupOf, INSTRUMENT_ROLES, type Role, roleNamed } from '../piece/roles'
 import { inSeries, isAsLate, type ListedWork } from '../tools/works'
-import { knownIn, type Lesson } from './lessons'
+import { knownIn, type Lesson, stillLiked } from './lessons'
 import { knownBy, spokenOf } from './spoken-of'
 import { compared } from './standing'
 import { type Liked, likedIn, type Verdict } from './verdicts'
@@ -137,8 +137,11 @@ export function likedFor(verdicts: readonly Verdict[], inHand: InHand): Bearing<
   const { series } = inSeries(inHand.name)
   const kinds = kindsOf(inHand.roles)
   const likeness = likenessIn(inHand)
-  // What they chose in a trial is for pieces. What they said of a sound that was made is of that alone.
-  const all = verdicts.filter((its) => ['piece', 'trial'].includes(spokenOf(its).kind))
+  // What they chose in a trial is for pieces. What they said of a sound that was made is of that alone,
+  // and what they liked in a blind reel can be what was spoilt there on purpose.
+  const all = stillLiked(verdicts).filter(
+    (its) => !its.blind && ['piece', 'trial'].includes(spokenOf(its).kind),
+  )
   const isOwn = (its: Verdict): boolean => knownBy(its) === series
   const isThere = (its: Verdict): boolean => inHand.elsewhere.has(knownBy(its))
   const bears = ({ as, words }: Liked): boolean =>

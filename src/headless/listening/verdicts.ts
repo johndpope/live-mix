@@ -26,13 +26,15 @@ import { bandsTold } from '../report/profile'
 import { type ToolHost } from '../tools/host'
 import { digestOf, digestOfDocument, recordOf, type Records, type Unread } from '../tools/records'
 import { type AsRead, asRead } from '../tools/unread'
-import { type KeptWork, readWorkName, type WorkKind } from '../tools/works'
+import { type KeptWork, readWorkName, wholeOf, type WorkKind } from '../tools/works'
 import { type ReelTruth } from './kept'
 import { countedReels, type OnBlindReel, onBlindReels } from './reel-answers'
 import {
   elsewhereIn,
   type HeardKind,
   type HeardVersion,
+  kindSaid,
+  nameHeard,
   type SpokenOf,
   spokenOf,
 } from './spoken-of'
@@ -92,6 +94,8 @@ export interface Choice {
   readonly preset?: string
   /** For a file, whose id is its place, what it is known by wherever it lies. Absent where nobody knows. */
   readonly content?: string
+  /** For something that was made here, what it was made from. Absent where nobody knows. */
+  readonly digest?: string
   readonly name: string
   readonly liked: boolean
   /** What they said of it, where they did. */
@@ -227,7 +231,7 @@ export async function keptVerdicts(
   unread?: (its: Unread) => void,
 ): Promise<ReadonlyMap<string, Verdict>> {
   const kept = (await records.all('verdicts', unread)).flatMap(({ name, record }) => {
-    if (isVerdict(record)) return [[name, record as unknown as Verdict] as const]
+    if (isVerdict(record)) return [[name, asKept(record as unknown as Verdict)] as const]
     const isNewer = typeof record.form === 'number' && record.form > FORM
     unread?.({
       path: records.where?.('verdicts', name) ?? name,
@@ -244,6 +248,18 @@ export const verdictsIn = async (
   records: Records,
   unread?: (its: Unread) => void,
 ): Promise<Verdict[]> => [...(await keptVerdicts(records, unread)).values()]
+
+/**
+ * A verdict as it would be kept now. An answer to a reel of one variation of a
+ * sound that was gone by then had the name of that variation for its work, which
+ * is the name of no work.
+ */
+function asKept(its: Verdict): Verdict {
+  const { kind, work, reel } = its
+  const whole = wholeOf(work)
+  if (kind !== 'reel' || kindSaid(its) === 'file' || whole === work) return its
+  return { ...its, work: whole, ...(reel && { reel: { ...reel, of: reel.of ?? work } }) }
+}
 
 /** Whether each of these is a text, or is not there. */
 const areTexts = (...values: readonly unknown[]): boolean =>
@@ -279,7 +295,11 @@ const isLabel = ({ words, heard, told, code, about, section, number, at }: JsonO
 const isAnswer = ({ number, heard, truth }: JsonObject): boolean =>
   typeof number === 'number' &&
   typeof heard === 'boolean' &&
-  (truth === undefined || (isJsonObject(truth) && isJsonObject(truth.at) && isTimed(truth.at)))
+  (truth === undefined ||
+    (isJsonObject(truth) &&
+      isJsonObject(truth.at) &&
+      isTimed(truth.at) &&
+      isListOfTexts(truth.saidThere)))
 
 /** Whether something is what a report says, with whom it is of and when that is. */
 const isSaid = ({ code, said, parts, sections, at }: JsonObject): boolean =>
@@ -302,12 +322,12 @@ const isReport = (its: unknown): boolean =>
   canBeListOf(its.sections, isSection) &&
   isListOfTexts(its.bands)
 
-const isChoice = ({ number, id, name, preset, content, words, liked }: JsonObject): boolean =>
+const isChoice = ({ number, id, name, liked, ...its }: JsonObject): boolean =>
   typeof number === 'number' &&
   typeof id === 'string' &&
   typeof name === 'string' &&
   typeof liked === 'boolean' &&
-  areTexts(preset, content, words)
+  areTexts(its.preset, its.content, its.digest, its.words)
 
 /** Whether a record can be counted, and told of. A person can have changed it, and a later version can have written it. */
 function isVerdict(record: JsonObject): boolean {
@@ -343,7 +363,7 @@ export interface Complaint {
   readonly words: string
 }
 
-/** Something they liked: a sound of a trial for what it was heard as, or anything in their words. */
+/** Something they liked, or did not: a sound of a trial for what it was heard as, or anything in their words. */
 export interface Liked {
   /** What they heard it in, and whether that is in another folder. */
   readonly of: string
@@ -351,6 +371,8 @@ export interface Liked {
   readonly sound?: string
   readonly as?: Role
   readonly words?: string
+  /** That sound as it is found again: it can have been rejected since. */
+  readonly choice?: Choice
 }
 
 /** Something that a report said of a version, and that nobody answered. */
@@ -381,6 +403,8 @@ export interface Tally {
   readonly complaints: readonly Complaint[]
   /** What they liked, the newest first. */
   readonly liked: readonly Liked[]
+  /** What they did not like in trials, the newest first. It is no rejection. */
+  readonly disliked: readonly Liked[]
   /** Their answers to blind reels: to what was spoilt, to what was clean, and to what the report speaks of. */
   readonly blind: Readonly<Record<ReelTruth['what'], Answers>>
   /** The blind reels that wait for more answers, and are not counted yet. */
@@ -432,9 +456,9 @@ export function wordsIn(turns: readonly Turn[]): Word[] {
     ),
   )
   const words = turns.flatMap(({ verdict, turn }): Word[] => {
-    const { kind, of, work, labels, report, blind, liked = [] } = verdict
-    const isOfOne = kind !== 'reel' && of !== work
-    const beside = { turn, report, ...(isOfOne && { variation: of }) }
+    const { work, labels, report, blind, liked = [] } = verdict
+    const heard = nameHeard(verdict)
+    const beside = { turn, report, ...(heard !== work && { variation: heard }) }
     const counts = ({ aside, number = 0 }: Label): boolean =>
       !aside && (unsure.get(placeIn(verdict, number)) ?? turn) <= turn
     return [
@@ -521,44 +545,62 @@ function complaintsIn(versions: readonly Counted[], verdicts: readonly Verdict[]
  * What stands for a sound of a trial and what it was heard as there. The later
  * word on one counts. An instrument as it comes is one of its presets, whether
  * its trial says so or not. A file is known by what is in it, since another one
- * can lie at its place later on. `place` stands for it in what was said before
- * that was kept.
+ * can lie at its place later on, and what was made here by what it was made from
+ * too. `place` stands for it in what was said before that was kept.
  */
 function heardAs(
   as: Role | undefined,
-  { id, preset = soundAsItComes(id), content = id }: Choice,
+  { id, preset = soundAsItComes(id), digest, content = id }: Choice,
 ): { readonly sound: string; readonly place: string } {
-  const standing = (what: string): string => JSON.stringify([as, what, preset])
-  return { sound: standing(content), place: standing(id) }
+  const standing = (...what: readonly (string | undefined)[]): string =>
+    JSON.stringify([as, preset, ...what])
+  return { sound: standing(content, digest), place: standing(id, undefined) }
 }
 
-/** What they liked, the last word on each, and the newest first. */
-export function likedIn(verdicts: readonly Verdict[]): Liked[] {
-  const all = new Map<string, Liked>()
-  const say = (name: string, its: Liked | undefined): void => {
+/** The last word on something, and whether that is that they liked it. */
+interface LastWord extends Liked {
+  readonly isLiked: boolean
+}
+
+/** The last word on each thing that they liked, or did not like in a trial. The newest first. */
+function lastWordsIn(verdicts: readonly Verdict[]): LastWord[] {
+  const all = new Map<string, LastWord>()
+  const say = (name: string, its: LastWord | undefined): void => {
     all.delete(name)
     if (its) all.set(name, its)
   }
   for (const verdict of verdicts) {
-    const { of, labels, liked = [], chosen } = verdict
+    const { of, kind, labels, liked = [], chosen } = verdict
     const its = { of, ...elsewhereIn(verdict) }
     const inWords = (words: string): string =>
       JSON.stringify([of, spokenOf(verdict).elsewhere, compared(words)])
-    for (const { heard, words } of labels) if (heard) say(inWords(words), undefined)
-    for (const words of liked) say(inWords(words), { ...its, words })
-    for (const each of chosen?.sounds ?? []) {
+    for (const { heard, words } of labels) {
+      if (heard)
+        say(inWords(words), kind === 'trial' ? { ...its, words, isLiked: false } : undefined)
+    }
+    for (const words of liked) say(inWords(words), { ...its, words, isLiked: true })
+    for (const choice of chosen?.sounds ?? []) {
       const { as } = chosen ?? {}
-      const { name: sound, words } = each
-      const heard = heardAs(as, each)
+      const { name: sound, words, liked: isLiked } = choice
+      const heard = heardAs(as, choice)
       say(heard.place, undefined)
-      say(
-        heard.sound,
-        each.liked ? { ...its, sound, as, ...(words !== undefined && { words }) } : undefined,
-      )
+      say(heard.sound, {
+        ...{ ...its, sound, as, choice, isLiked },
+        ...(words !== undefined && { words }),
+      })
     }
   }
   return [...all.values()].reverse()
 }
+
+const lastWords = (verdicts: readonly Verdict[], isLiked: boolean): Liked[] =>
+  lastWordsIn(verdicts).flatMap(({ isLiked: is, ...its }) => (is === isLiked ? [its] : []))
+
+/** What they liked, the last word on each, and the newest first. */
+export const likedIn = (verdicts: readonly Verdict[]): Liked[] => lastWords(verdicts, true)
+
+/** The same of what they did not like in trials: a sound, or in their words all of one. */
+export const dislikedIn = (verdicts: readonly Verdict[]): Liked[] => lastWords(verdicts, false)
 
 /** A trial, and what they did not like in it and have not liked since. */
 export interface NotLiked extends HeardVersion {
@@ -567,20 +609,11 @@ export interface NotLiked extends HeardVersion {
 
 /** The trials in which they did not like something, for what it was heard as, and said no other word on it since. The newest first. */
 export function notLikedIn(verdicts: readonly Verdict[]): NotLiked[] {
-  const last = new Map(
-    verdicts.flatMap(({ chosen }) =>
-      (chosen?.sounds ?? []).flatMap((each) => {
-        const { sound, place } = heardAs(chosen?.as, each)
-        return [[place, each] as const, [sound, each] as const]
-      }),
-    ),
-  )
+  const last = new Set(dislikedIn(verdicts).map(({ choice }) => choice))
   const all = byWork(verdicts).flatMap((turns): NotLiked[] => {
     const [{ verdict }] = turns
     const sounds = turns.flatMap(({ verdict: { chosen } }) =>
-      (chosen?.sounds ?? []).filter(
-        (each) => !each.liked && last.get(heardAs(chosen?.as, each).sound) === each,
-      ),
+      (chosen?.sounds ?? []).filter((each) => last.has(each)),
     )
     // One of which nobody knows the folder can have been thrown away, and then it is in none.
     const isElsewhere = Boolean(spokenOf(verdict).elsewhere)
@@ -626,7 +659,8 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
     }),
     missed: versionsByCode(versions.map(({ missed }) => missed)),
     unseen: versionsByCode(versions.map(({ unseen }) => unseen)),
-    ...{ complaints: complaintsIn(versions, verdicts), liked: likedIn(verdicts) },
+    ...{ complaints: complaintsIn(versions, verdicts) },
+    ...{ liked: likedIn(verdicts), disliked: dislikedIn(verdicts) },
     blind: {
       ...{ spoilt: answersTo('spoilt'), clean: answersTo('clean'), found: answersTo('found') },
     },
