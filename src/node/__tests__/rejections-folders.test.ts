@@ -4,7 +4,7 @@
 // was thrown away and its number was given again. A no is of the very sound that
 // they heard, whoever asks for it, and of no other one that has its name.
 
-import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as after } from 'node:timers/promises'
@@ -542,5 +542,15 @@ describe('two programs that keep something of one rejection at the same moment',
     await say(one, { allow: [id] })
     await labelled
     expect(await recordAt()).toMatchObject({ why: 'it clicks', except: [{ what: 'sound', id }] })
+  })
+
+  it('write nothing for what was not rejected, and say so where they cannot write either', async () => {
+    const game = at('game')
+    await game.make(0.1)
+    const said = 'door@1 "Door" is not rejected, so nothing was changed.'
+    expect(await game.says({ allow: ['door@1'] })).toBe(said)
+    expect(await readdir(base)).toEqual(['game'])
+    await symlink('/no such disk/home', home)
+    expect(await game.says({ allow: ['door@1'] })).toBe(said)
   })
 })

@@ -313,9 +313,13 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
     ),
   )
   const unread = missed.filter(({ path }) => !written.has(path))
+  // Where nothing is rejected or lifted nothing is written, so it takes no turn and begins no folder.
+  const isChanged = things.length + allowed.length > 0
   return {
     said: [...unreadSaid('rejections', unread), ...new Set(lines)],
-    keep: () => inTurn(records, () => keepRejections({ said, things, allowed }, records, host)),
+    keep: isChanged
+      ? () => inTurn(records, () => keepRejections({ said, things, allowed }, records, host))
+      : nothingToKeep,
     again: [...allowed, ...offered].map(({ unit }) => unit),
   }
 }
