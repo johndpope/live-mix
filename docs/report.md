@@ -127,6 +127,9 @@ For the part that is whatever takes the most from it: its level or that of its g
 moves, stepping back for another part, or what moves the mix. For a section in which something
 is played it is a level that goes so far down there over the whole piece, that of a part, a
 group or the mix. Any other section is left out of the form at the times when it is silent.
+Where it is played several times in a row, one right beside those can be heard only for what
+rings on out of the time before it, or for what leads into the time after it. It would be as
+silent without that, and is left out too.
 
 What came near to being a problem is in `close`, with its times: a part that is
 covered for one bar alone, or while it comes in or dies away, and a figure within a
