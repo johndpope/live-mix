@@ -1,13 +1,14 @@
 // One writer at a time, among all the programs that have one library open. A
-// lock is a file that only one of them can make. It says whose it is, and it is
-// touched for as long as it is held: a program can end without letting go, and
-// what it leaves must not keep everybody else out.
+// lock is a file that only one of them can make. It says whose it is from the
+// moment it is there, and it is touched for as long as it is held: a program can
+// end without letting go, and what it leaves must not keep everybody else out.
 
 import { randomUUID } from 'node:crypto'
 import {
   link,
   mkdir,
   open,
+  readdir,
   readFile,
   rename,
   rm,
@@ -16,7 +17,7 @@ import {
   type FileHandle,
 } from 'node:fs/promises'
 import { hostname } from 'node:os'
-import { dirname } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { setTimeout as after } from 'node:timers/promises'
 
 import { cleaned } from '../../library/words'
@@ -27,6 +28,8 @@ const LEFT_MS = 60_000
 const TOUCH_MS = 15_000
 /** How long to wait before one that is held for a moment is asked for again. */
 const AGAIN_MS = 10
+/** How the name of a lock ends that is still being written: `scan.lock.<a name of its own>.new`. */
+const FRESH = '.new'
 
 /** Who holds a lock. */
 export interface Holder {
@@ -81,13 +84,16 @@ export class Lock {
     // Two locks of one process are told apart by more than the moment they were taken in.
     const text = JSON.stringify({ ...holder, key: randomUUID() })
     for (;;) {
-      if (await make(path, text)) return new Lock(path, text)
       const found = await look(path)
-      // It was let go of since.
-      if (!found) continue
+      if (!found) {
+        // Another can have been quicker.
+        if (!(await make(path, text))) continue
+        await tidy(path)
+        return new Lock(path, text)
+      }
       if (isLeft(found)) await clear(path, found.text)
       else if (found.holder) return found.holder
-      // It was made this moment, and whose it is comes next.
+      // On some disks it is made first, and whose it is comes next.
       else await after(AGAIN_MS)
     }
   }
@@ -130,22 +136,62 @@ interface Found {
   readonly holder?: Holder
 }
 
-/** Makes the file of a lock, and answers whether there was none. */
+/**
+ * Makes the file of a lock, and answers whether there was none. It is written
+ * under a name of its own first and gets the lock's name when it is whole. A
+ * program that is ended in between would leave a lock that says nothing, and
+ * that keeps everybody waiting for a minute.
+ */
 async function make(path: string, text: string): Promise<boolean> {
-  let file: FileHandle | undefined
+  const fresh = `${path}.${randomUUID()}${FRESH}`
   try {
     // A person can have thrown the folder away while the library was open.
     await mkdir(dirname(path), { recursive: true })
+    await write(fresh, text)
+    // Not every disk can have one file under two names.
+    return (await named(fresh, path)) ?? (await write(path, text))
+  } catch (error) {
+    throw cannotBe('written', path, error)
+  } finally {
+    // Where that fails it takes up room, and does no other harm.
+    await rm(fresh, { force: true }).catch(() => undefined)
+  }
+}
+
+/** Writes a file that was not there, and answers whether its name was free. */
+async function write(path: string, text: string): Promise<boolean> {
+  let file: FileHandle | undefined
+  try {
     file = await open(path, 'wx')
     await file.writeFile(text)
     return true
   } catch (error) {
     if (codeOf(error) === 'EEXIST') return false
-    // The disk is full. One that says nothing would keep everybody waiting for a minute.
+    // The disk is full, and half a lock is none.
     if (file) await rm(path, { force: true })
-    throw cannotBe('written', path, error)
+    throw error
   } finally {
     await file?.close()
+  }
+}
+
+/** Gives a file a second name, and answers whether that was free, or nothing where that cannot be done. */
+async function named(file: string, name: string): Promise<boolean | undefined> {
+  try {
+    await link(file, name)
+    return true
+  } catch (error) {
+    return codeOf(error) === 'EEXIST' ? false : undefined
+  }
+}
+
+/** Takes away what a program has left that was ended while it asked for this lock. */
+async function tidy(path: string): Promise<void> {
+  const folder = dirname(path)
+  for (const left of await readdir(folder).catch((): string[] => [])) {
+    if (!left.startsWith(`${basename(path)}.`) || !left.endsWith(FRESH)) continue
+    // Whoever is about to use it finds that the lock is taken.
+    await rm(join(folder, left), { force: true }).catch(() => undefined)
   }
 }
 

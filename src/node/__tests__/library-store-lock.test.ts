@@ -5,6 +5,7 @@
 // written after another.
 
 import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import {
   mkdtemp,
   open,
@@ -144,6 +145,80 @@ describe('a lock', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('says whose it is from the moment it is there', async () => {
+    // A program that is ended between the two would keep the next one waiting for a minute.
+    const seen: string[] = []
+    const looking = () => void (existsSync(path) && seen.push(readFileSync(path, 'utf8')))
+    const file = await open(join(folder, 'any'), 'w')
+    const writing = Object.getPrototypeOf(file) as FileHandle
+    const { writeFile: write } = writing
+    await file.close()
+    await rm(join(folder, 'any'))
+    const spy = vi.spyOn(writing, 'writeFile').mockImplementation(function (
+      this: FileHandle,
+      ...given
+    ) {
+      looking()
+      return write.apply(this, given)
+    })
+    meanwhile.act = () => Promise.resolve(looking())
+    const lock = await taking()
+    await lock.release()
+    spy.mockRestore()
+    expect(seen.length).toBeGreaterThan(1)
+    for (const text of seen) expect(JSON.parse(text)).toMatchObject({ pid: process.pid })
+  })
+
+  it('is had by one, at whatever moment another comes for it', async () => {
+    meanwhile.asked = 0
+    await (await taking()).release()
+    const moments = meanwhile.asked
+    expect(moments).toBeGreaterThan(3)
+    for (let moment = 1; moment <= moments; moment += 1) {
+      meanwhile.asked = 0
+      let other: Lock | Holder | undefined
+      meanwhile.act = async () => {
+        if (meanwhile.asked < moment) return
+        delete meanwhile.act
+        other = await take()
+      }
+      const mine = await take()
+      delete meanwhile.act
+      const have = [mine, other].filter((got) => got instanceof Lock)
+      expect(have, `at moment ${moment}`).toHaveLength(1)
+      expect(await have[0].isHeld(), `at moment ${moment}`).toBe(true)
+      await have[0].release()
+      expect(await readdir(folder)).toEqual([])
+    }
+  })
+
+  it.each(['EPERM', 'ENOTSUP', 'ENOSYS'])(
+    'is had on a disk that gives no file a second name, which answers %s',
+    async (code) => {
+      meanwhile.act = (what) =>
+        what === 'link'
+          ? Promise.reject(Object.assign(new Error(`${code}: not here`), { code }))
+          : Promise.resolve()
+      const lock = await taking()
+      expect(await take()).toMatchObject({ pid: process.pid })
+      expect(await lock.isHeld()).toBe(true)
+      expect(await readdir(folder)).toEqual(['scan.lock'])
+      await lock.release()
+      expect(await readdir(folder)).toEqual([])
+    },
+  )
+
+  it('takes away what a program has left that ended while it asked for one', async () => {
+    const theirs = 'corrections.lock.0a1b.new'
+    // One that was set aside can be given back yet.
+    const aside = 'scan.lock.0a1b'
+    for (const name of ['scan.lock.0a1b.new', aside, theirs]) {
+      await writeFile(join(folder, name), 'left')
+    }
+    await taking()
+    expect((await readdir(folder)).sort()).toEqual([theirs, 'scan.lock', aside])
+  })
+
   it('waits for one that was made this moment to say whose it is', async () => {
     await writeFile(path, '')
     let looks = 0
@@ -240,7 +315,12 @@ describe('waiting for a lock', () => {
     })
     // Long enough for it to have asked more than once.
     const asked = meanwhile.asked
+    const calls: string[] = []
+    meanwhile.act = (what) => Promise.resolve(void calls.push(what))
     await until(() => expect(meanwhile.asked).toBeGreaterThan(asked + 6))
+    delete meanwhile.act
+    // Whoever waits looks, and writes nothing a hundred times a second.
+    expect(new Set(calls)).toEqual(new Set(['readFile', 'stat']))
     order.push('first is done')
     await first.release()
     await second
