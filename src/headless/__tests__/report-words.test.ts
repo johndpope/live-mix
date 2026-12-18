@@ -341,6 +341,10 @@ describe('a report as text', () => {
       'since @1: the whole +1.0 dB; 2 s longer; no other figure moved by much',
     )
     expect(since([])).toBe('since @1: no figure moved by much')
+    // Where nothing at all is another, that says all of it.
+    for (const all of ['nothing in it is different', 'nothing in it is different but its title']) {
+      expect(since([all])).toBe(`since @1: ${all}`)
+    }
   })
 
   it('does not leave it at that no problem was found, where a listener minds something at once', () => {

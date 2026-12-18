@@ -708,10 +708,14 @@ describe('a sound beside another', () => {
   it('that is the same sound is told of as that, since it is no word on either', async () => {
     await made('Tone', [steady(1), steady(1, 0.2)])
     const same = '\nBoth are the same, so nothing can be different.'
-    for (const of of ['tone', 'tone@1-2']) {
+    // What it was made from is read for all of its variations and not for one of them.
+    for (const [of, said] of [
+      ['tone', 'nothing in it is different'],
+      ['tone@1-2', 'no figure is much different'],
+    ]) {
       const text = await done({ of, against: of })
       expect(text).toContain(`${same}\n`)
-      expect(text).toContain('no figure is much different')
+      expect(text).toContain(`: ${said}\n`)
     }
     // A stretch that was to be set beside all of it is set beside that stretch.
     for (const span of [{ from: 0.5 }, { to: 0.5 }] as JsonObject[]) {
@@ -730,10 +734,16 @@ describe('a sound beside another', () => {
     )
     // What no figure tells is in what both are written as.
     const { document, ...open } = pieceOf('Night')
-    const keys = { sound: 'felt-piano', moves: { level: [-6, 0] } }
-    await host.works.keep({ ...open, document: { ...document, parts: { keys } } }, [steady(1)])
-    expect(await done({ of: 'night@3', against: 'night@1' })).toContain(
-      '\nbeside night@1 ("Night"): moves here alone: "keys.level" (over the whole piece); no other figure',
+    const fields: JsonObject[] = [{}, { moves: { level: [-6, 0] } }, { pan: 0.2 }]
+    for (const more of fields) {
+      const parts = { keys: { sound: 'felt-piano', ...more } }
+      await host.works.keep({ ...open, document: { ...document, parts } }, [steady(1)])
+    }
+    expect(await done({ of: 'night@4', against: 'night@3' })).toContain(
+      '\nbeside night@3 ("Night"): moves here alone: "keys.level" (over the whole piece); no other figure',
+    )
+    expect(await done({ of: 'night@5', against: 'night@3' })).toContain(
+      '\nbeside night@3 ("Night"): different: "keys" (pan); no other figure is much different\n',
     )
     expect(jobs).toEqual([])
     // A piece beside a sound is told as any two sounds are.

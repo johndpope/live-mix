@@ -1,19 +1,20 @@
-// What two versions of a piece write of a pedal, of how much louder harder is
-// and of what moves. A report has little of these, and a figure shows at the
-// most that one of them is another, so the documents are read. Both of them
-// could be made, so nothing is told here of what is wrong in one.
+// What two versions of a piece write of what their parts play, of a pedal, of
+// how much louder harder is and of what moves. A report has little of these, and
+// a figure shows at the most that one of them is another, so the documents are
+// read. Both of them could be made, so nothing is told here of what is wrong in
+// one.
 
-import { canonicalJson, type JsonObject, type JsonValue } from '../../core/json'
+import { type JsonObject } from '../../core/json'
 import { FieldReader } from '../fields'
-import { plainName } from '../names'
 import { MIX } from '../piece/format'
-import { curveMeant, inOurWords, inPairs, isMap } from '../piece/moving-words'
 import { type Pedalling, readPedal } from '../piece/pedal'
-import { readRange } from '../piece/range'
-import { amount, quoted } from '../say'
+import { quoted } from '../say'
 import { movedBy, partIn, sectionIn } from './document'
 import { mapIn } from './heard'
+import { type OtherField } from './otherwise'
+import { type Played, playedApart } from './rewritten'
 import { listedShort } from './say'
+import { moveKey, moveNamed, moveSays, rangeSays, STRAIGHT } from './says'
 import { type PieceReport } from './types'
 
 /** What is said of what only the first of two has, and of what only the second has. */
@@ -36,33 +37,44 @@ export interface Versions {
   readonly sections: readonly string[]
 }
 
-/** The most that are named of one kind. */
-const MOST = 6
-/** How a move goes that says nothing of it. */
-const STRAIGHT = 'straight'
+/** What the second of two versions writes otherwise in what both of them have. */
+export interface WrittenApart {
+  /** In words. */
+  readonly said: readonly string[]
+  /** The parts, the groups and the spaces that this is told of. */
+  readonly of: ReadonlySet<string>
+  /** Whether that tells of a field which is another, or it says what it did in other words. */
+  readonly isTold: (its: OtherField) => boolean
+}
 
-/** What the second of two versions writes otherwise, in words, and the parts that are heard otherwise for it. */
+/** The most that are named of one kind. */
+export const MOST = 6
+
 export function writtenApart(
   versions: Versions,
   { there, pedals, moves }: WrittenWords,
-): { readonly said: readonly string[]; readonly touched: ReadonlySet<string> } {
+): WrittenApart {
   const { documents, parts, sections } = versions
+  const { played, motifs } = playedApart(documents, parts, sections)
   const foot = apart(versions, pedalsIn)
   const moved = apart(versions, movesIn)
   const ranges = parts.flatMap((part) => {
-    const [was, is] = documents.map((document) => rangeIn(document, part))
+    const [was, is] = documents.map((document) => rangeSays(partIn(document, part)))
     return was === is ? [] : [{ of: part, said: `${quoted(part)} ${is} (${there} ${was})` }]
   })
   const told = (before: string, some: readonly string[]): string[] =>
     some.length > 0 ? [`${before} ${listedShort(some, MOST)}`] : []
   const all = [foot, moved].flatMap(({ first, second, other }) => [...first, ...second, ...other])
-  const changed = new Set([...all, ...ranges].map(({ of }) => of))
-  const isTouched = (part: string): boolean => {
-    const groups = documents.map((document) => partIn(document, part).group)
-    return [part, ...groups].some((name) => typeof name === 'string' && changed.has(name))
-  }
+  const keys = new Set(all.flatMap(({ key, ofPart = key }) => [key, ofPart]))
+  const isBoth = (kind: OtherField['kind'], of: string): boolean =>
+    kind !== 'parts' || parts.includes(of)
+  const players = [...played].flatMap(([part, its]) =>
+    [...its.values()].some((how) => how !== 'same' && how !== 'rests') ? [part] : [],
+  )
   return {
     said: [
+      ...playing('others', 'something else', played),
+      ...playing('strengths', 'harder or softer', played),
       ...told(`${pedals[0]} for`, placed(foot.first, sections)),
       ...told(`${pedals[1]} for`, placed(foot.second, sections)),
       ...told('another pedal for', placed(foot.other, sections)),
@@ -74,14 +86,55 @@ export function writtenApart(
       ...told(`${moves[0]}:`, placed(moved.first)),
       ...told('moves in another way:', placed(moved.other)),
     ],
-    touched: new Set(parts.filter(isTouched)),
+    of: new Set([...players, ...[...all, ...ranges].map(({ of }) => of)]),
+    isTold({ kind, of, field, each = '', only }) {
+      const inSection = kind === 'sections'
+      switch (field) {
+        case 'play': {
+          const how = played.get(each)?.get(of)
+          const isSame = how === 'same' || how === 'rests'
+          return how === 'others' || how === 'strengths' || (isSame && only === undefined)
+        }
+        case 'motifs':
+          return motifs.has(each)
+        case 'pedal':
+          return keys.has(inSection ? keyOf(field, each, of) : keyOf(field, of))
+        case 'moves':
+          return inSection ? keys.has(keyOf(field, moveKey(each), of)) : isBoth(kind, of)
+        default:
+          return field === 'range' && isBoth(kind, of)
+      }
+    },
   }
+}
+
+/** The parts that play in this way, with where: once if that is the same for all, and not at all if it is wherever they play. */
+function playing(
+  how: Played,
+  said: string,
+  played: ReadonlyMap<string, ReadonlyMap<string, Played>>,
+): string[] {
+  const all = [...played].flatMap(([part, its]) => {
+    const plays = [...its].filter(([, each]) => each !== 'rests')
+    const within = plays.flatMap(([section, each]) => (each === how ? [section] : []))
+    if (within.length === 0) return []
+    const isAll = within.length === plays.length
+    return [{ part, where: isAll ? '' : ` (in ${listedShort(within, MOST)})` }]
+  })
+  if (all.length === 0) return []
+  const [{ where: first }] = all
+  const isOne = all.every(({ where }) => where === first)
+  const names = all.map(({ part, where }) => `${quoted(part)}${isOne ? '' : where}`)
+  const play = all.length === 1 ? 'plays' : 'play'
+  return [`${listedShort(names, MOST)} ${play} ${said}${isOne ? first : ''}`]
 }
 
 /** A pedal or a move, as one version writes it for one place. */
 interface Written {
   /** What tells it from the others: what it is of, and where. */
   readonly key: string
+  /** The key of the pedal that the part has over the whole piece, where the section has none of its own. */
+  readonly ofPart?: string
   /** `keys`, or `pad.level`. */
   readonly name: string
   /** The part, the group, the space or the mix that it is of. */
@@ -142,11 +195,8 @@ function placed(some: readonly Written[], sections?: readonly string[]): string[
 
 // --- What one version says ---------------------------------------------------------------
 
-/** How much louder a part is where it is played harder. */
-function rangeIn(document: JsonObject, part: string): string {
-  const range = readRange(partIn(document, part), '', new FieldReader())
-  return range ? `${amount(range.db)} dB` : 'as it comes'
-}
+const keyOf = (field: 'pedal' | 'moves', of: string, section?: string): string =>
+  JSON.stringify([field, of, section ?? null])
 
 /**
  * The pedal of each part in each section: as that says it, or else as the part
@@ -159,14 +209,16 @@ function pedalsIn({ documents, pieces, parts, sections }: Versions, which: 0 | 1
   return parts.flatMap((part) => {
     const rows = pieces[which].parts.find(({ name }) => name === part)?.pedal
     return own.flatMap(([section, pedals]) => {
-      const value = Object.hasOwn(pedals, part) ? pedals[part] : partIn(document, part).pedal
+      const isOwn = Object.hasOwn(pedals, part)
+      const value = isOwn ? pedals[part] : partIn(document, part).pedal
       const read = readPedal(value, '', undefined, new FieldReader())
       if (!read || read.change === 'off') return []
       const row = rows?.find((each) => each.section === section)
-      const key = JSON.stringify([part, section])
       return [
         {
-          ...{ key, section, name: part, of: part, says: JSON.stringify(read) },
+          ...{ key: keyOf('pedal', part, section), section, name: part, of: part },
+          ...(!isOwn && { ofPart: keyOf('pedal', part) }),
+          says: JSON.stringify(read),
           comes: rows && comesOf(read, row?.changes),
         },
       ]
@@ -193,9 +245,7 @@ function movesIn({ documents, parts, sections }: Versions, which: 0 | 1): Writte
   ]
   const long = movers.flatMap(([of, its]) =>
     Object.entries(mapIn(its, 'moves')).map(([control, value]) => {
-      // It may say whose it is, which is clear from where it stands.
-      const name = control.startsWith(`${of}.`) ? control : `${of}.${control}`
-      return { of, name, section: undefined, value }
+      return { of, name: moveNamed(control, of), section: undefined, value }
     }),
   )
   const own = sections.flatMap((section) =>
@@ -207,29 +257,6 @@ function movesIn({ documents, parts, sections }: Versions, which: 0 | 1): Writte
   return [...long, ...own]
     .filter(({ of }) => parts.includes(of) || !Object.hasOwn(all, of))
     .map(({ value, ...its }) => {
-      // One control can be spelled in more than one way.
-      const key = JSON.stringify([its.section ?? null, plainName(its.name)])
-      return { ...its, ...wayOf(value), key }
+      return { ...its, ...moveSays(value), key: keyOf('moves', moveKey(its.name), its.section) }
     })
-}
-
-/** What a move says, and how it goes from one value to the next. */
-function wayOf(value: JsonValue): Pick<Written, 'says' | 'how'> {
-  // What moves and in which meter is another thing: both versions are read alike.
-  const usual = { beatsPerBar: 4, isEven: true }
-  const read = isMap(value) ? inOurWords(value, '', usual, new FieldReader()) : undefined
-  const { fields = { values: value }, isLfo = false } = read ?? {}
-  const { values = [], curve = STRAIGHT, phase = 0, fade = 0, ...others } = fields
-  // Each value with its beat, where it has one, and the curve from there to the next.
-  const points = [inPairs(values)].flat().map((point: unknown) => {
-    const [beat, to, by] = Array.isArray(point) ? (point as unknown[]) : [null, point]
-    return [beat, to, by === undefined ? curve : curveMeant(by, usual.isEven).curve]
-  })
-  const bent = points.slice(0, -1).filter(([, , by]) => by !== STRAIGHT)
-  const isInSteps = bent.length > 0 && bent.every(([, , by]) => by === 'steps')
-  const says = { ...others, points, curve, phase, fade }
-  return {
-    says: JSON.stringify(canonicalJson(says as JsonObject)),
-    how: isLfo ? 'in waves' : isInSteps ? 'in steps' : bent.length > 0 ? 'on a curve' : STRAIGHT,
-  }
 }

@@ -147,15 +147,15 @@ A | 4 | bar 1 (0:00) | -15.5 | 4.0 | tune and bass
 B | 4 | bar 5 (0:13) | -13.1 | 16 | all
 
 part | sound | role | LUFS | heard | notes | what | bars
-tune | felt-piano | lead | -17.8 | clear | 24 | E4 to F#5 | 8, 4 different
-keys | tine-piano | chords | -22.6 | clear | 16 | F#3 to D5 | 4, 4 different
-bass | string-bass | bass | -17.4 | clear | 8 | E1 to D2 | 8, 4 different
-drums | drum-kit | drums | -14.8 | clear | 32 | kick, brush and closed hat | 4, all alike
+tune | felt-piano | lead | -17.9 | clear | 24 | E4 to F#5 | 8, 4 different
+keys | tine-piano | chords | -22.7 | clear | 16 | F#3 to D5 | 4, 4 different
+bass | string-bass | bass | -18.0 | clear | 8 | E1 to D2 | 8, 4 different
+drums | drum-kit | drums | -14.9 | clear | 32 | kick, brush and closed hat | 4, all alike
 
 each part in each section, in dB beside the whole of it:
 part | A | B
 tune | -2 | -5
-keys | . | -9
+keys | . | -10
 bass | -2 | -5
 drums | . | -2
 
@@ -184,7 +184,7 @@ first-light@2 is made.
 whole: -14.0 LUFS (asked -14), peak -1.5 dBTP, range 4.8 LU, sides 15.2 dB under the middle
 mix: the chain "Breaks with strings", with stereo-widener.width at 0.56 (0.5 in the chain)
 
-since first-light@1: moves now: "mix.stereo-widener.width" (over the whole piece); "tune" -0.5 dB against the rest; its sides +2.5 dB; no longer worth a look: narrow; no other figure moved by much
+since first-light@1: moves now: "mix.stereo-widener.width" (over the whole piece); "tune" -0.5 dB against the rest; also changed: "tune" (pan) and "keys" (pan); its sides +2.5 dB; no longer worth a look: narrow; no other figure moved by much
 ```
 
 `first-light@1` is still there. Listen to both: that is the part no report does.
@@ -253,7 +253,7 @@ WAV file it writes holds the same bytes as the one of the command above.
 | `renderPiece(piece, options?)`                    | The sound: `audio` (planar samples with their `sampleRate`), `loudness`, `peak`, `gainDb` (what all of it was turned up by), `heldDb` (how far peaks were held down), `up` (the gain at which it came to the effects of its mix: 1 but where that says `into`), and what it was made of in `prepared` and `parts`                                                                               |
 | `reportPiece(rendered, document, options?)`       | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                                                                                                                     |
 | `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one                                                                                                                                                                                                                                                                           |
-| `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it tells of the pedals, the ranges and the moves of two pieces as well, which no figure does                                                                                        |
+| `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it names all that is another in what was written, and says where nothing is. Without them it goes by what is in the two reports                                                     |
 | `outlinePiece(piece)`, `outlineText(outline)`     | What a piece comes to with nothing rendered: its bars, seconds, sections and parts                                                                                                                                                                                                                                                                                                              |
 | `encodeWav(audio, options)`                       | From the main entry. `bitDepth` 16, 24 or 32 (16 unless given), and `dither: { seed }`, which gives the same bytes every time                                                                                                                                                                                                                                                                   |
 
@@ -874,10 +874,10 @@ What it rests on, how far it can be believed and how often it misses something i
 `bars` of a part ends with `2-bar figure` where its rhythm goes round, whatever its notes
 are ([what counts as one](./report.md#whether-the-chords-go-round)).
 
-`since` tells each figure that moved by more than a little, the parts that have another
-sound or play something else, a pedal, a range and a move that came, went or is another
-one, and the problems and remarks that came or went. It leaves out what is small and ends
-with `no other figure moved by much`
+`since` names whatever is another in what was written: the parts that have another sound or
+play something else, a pedal, a range and a move, and every other field by its key. It tells
+each figure that moved by more than a little, and the problems and remarks that came or went,
+and ends with `no other figure moved by much`
 ([from how much on each is told](./report.md#what-is-different-since-the-version-before)).
 
 A problem has a code, what was measured, [when it is heard](./report.md#when-it-is-heard),

@@ -69,7 +69,7 @@ Now it is 6 dB. What a phone plays tells a copy with a title of its own, and the
 }
 ```
 
-The line `since second-bridge@1` tells what moved. What moved unmeant is the next round.
+The line `since second-bridge@1` names all that changed. What did so unmeant is next.
 
 ## Before the last render
 

@@ -151,7 +151,7 @@ function wholes(sections: ReadonlyMap<string, Fields>, reader: FieldReader): Map
 }
 
 /** The rows of steps in what a part plays, by their names. */
-function rowsIn(play: unknown): [name: string, signs: unknown][] {
+export function rowsIn(play: unknown): [name: string, signs: unknown][] {
   if (Array.isArray(play)) return play.flatMap(rowsIn)
   const { steps } = asFields(play)
   return Object.entries(asFields(steps))

@@ -1642,8 +1642,9 @@ about as long again where all thousand were on one version of it.
 Where a piece is made anew, a line that begins with `since` says what is
 different from the version it was changed from. With `"against"`,
 `measure_audio` says the same of any two sounds, in a line that begins with
-`beside`. Both are worked out from the two reports, and of two pieces from what
-is written in them as well.
+`beside`. Both are worked out from the two reports and, of what was made here,
+from the two documents. Whatever is another in those is named or counted, so a
+change that the line has nothing of was not taken.
 
 | What is told                                             | From how much on |
 | -------------------------------------------------------- | ---------------- |
@@ -1667,15 +1668,14 @@ Of a piece these are named as well:
 - another tempo, another key and another form,
 - a part that came or went,
 - one that has another sound or another preset,
-- one that plays something else: more or fewer notes, in more or fewer bars, in
-  another range or on other drums. In another form of the same sections a part
-  plays more or less of the same, so there its number of notes says nothing and
-  only the rest counts. Where a section came in or went, nothing is said of what
-  the parts play,
+- one that plays something else, as in `"piano" plays something else (in Landing)`,
+  or the same notes harder or softer. What it plays is read from both documents: on
+  which beat each note is struck, how long it lasts, which one it is and how hard it
+  is played, and of a recording the pieces it is cut into. The same notes in another
+  spelling are no change,
 - a section that is silent now, or no longer is,
 - a [sustain pedal](./pieces.md#the-sustain-pedal) that a part has now, has no
-  longer or uses in another way, as in `a pedal now for "keys" (in B)`. No section
-  is named where it is so in all that both versions play,
+  longer or uses in another way, as in `a pedal now for "keys" (in B)`,
 - another range from soft to hard, as in
   `from pp to ff: "flute" 24 dB (before as it comes)`,
 - what [moves](./pieces.md#moves) now, moves no longer or moves in another way, of
@@ -1683,10 +1683,30 @@ Of a piece these are named as well:
   `moves now: "pad.level" (in waves, over the whole piece)`. How it goes is told
   where that is no straight way: `in waves`, `on a curve` or `in steps`.
 
-The last three are read from the documents of both, since a report has too little
-of them. A pedal that comes up on the same beats and goes as far down is no other
-one, whatever it is called: `"bars"` does what `"chords"` did where the harmony
-changes once a bar. Of a part that came or went nothing more than that is told.
+No section is named where it is so wherever the part plays, and of a pedal where it
+is so in all that both versions play. A pedal that comes up on the same beats and
+goes as far down is no other one, whatever it is called: `"bars"` does what
+`"chords"` did where the harmony changes once a bar. Of a part that came or went
+nothing more than that is told.
+
+Every other field that is another is named after these, by whose it is and by the key
+it stands under in the document:
+
+```
+since first-light@2: "keys" and "bass" (in B) play something else; also changed: "keys" (params, effects), section B (chords) and the mix (fadeIn); 0.1 s shorter; no other figure moved by much
+```
+
+What it was and what it is now is not told, since that stands in the documents. A
+group, a space or a section that only one of the two has is `new` or `gone`. Six are
+named and the others are counted. Of a sound its layers are named in this way, and
+`the sound` where a field says something of all of it. Of two pieces with different
+titles that differ in more than six, `beside` has no list, and says that `much else is
+different`.
+
+Of two that say the same in every field the line says `nothing in it is different`.
+Another title is told only there, as in `nothing in it is different but its title`.
+A file, one variation of a sound and a stretch of something longer have no document
+here, so of those only the figures are told.
 
 Each problem and each remark that came or went is named by its code and the part
 it is of, so of two parts with wrong notes the one that was mended is told. Where the
@@ -1707,9 +1727,8 @@ alone: bass`, where `there` is the sound that the other is set against. So it is
 with a pedal, `a pedal here alone for "keys"`, and with what moves.
 
 The line ends with `no other figure moved by much`, or with `no other figure is
-much different` where it began with `beside`, and that is all it can say. Other
-notes that are as many and in the same range, and a control of an instrument that
-was turned a little, are not seen in a report.
+much different` where it began with `beside`. That says nothing of whether anybody
+hears what is different.
 
 ## What is heard at once
 

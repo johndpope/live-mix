@@ -50,6 +50,9 @@ const KITS: Readonly<Record<string, readonly string[]>> = {
   ],
 }
 
+/** Every drum that a stock kit has. */
+export const STOCK_DRUMS: readonly string[] = [...new Set(Object.values(KITS).flat())]
+
 /** Other words for a drum, and which drums can be meant, the likeliest first. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
   bd: ['kick'],

@@ -7,7 +7,7 @@
 import { listed } from '../names'
 import { counted } from '../say'
 import { atOnceIn } from './at-once'
-import { type Compared, problemNamed } from './compare'
+import { type Compared, NOTHING, problemNamed } from './compare'
 import { gameLines } from './game-words'
 import { whenSaid } from './moments'
 import { throughSaid } from './on-mix'
@@ -417,5 +417,7 @@ function remarkLines(
 const againstLine = (how: Compared, { name, changes }: Against): string => {
   const figure = changes.length === 0 ? 'no figure' : 'no other figure'
   const alike = how === 'since' ? 'moved by much' : 'is much different'
-  return `${how} ${name}: ${[...changes, `${figure} ${alike}`].join('; ')}`
+  // Where nothing is another, no figure is.
+  const rest = changes[0]?.startsWith(NOTHING) ? [] : [`${figure} ${alike}`]
+  return `${how} ${name}: ${[...changes, ...rest].join('; ')}`
 }
