@@ -1,12 +1,14 @@
 // The tool a piece of music is made with. A whole document goes in, or a
-// change to one that was made before, and a sound file, a picture and a report
-// come out.
+// change to one that was made before, and a sound file, a MIDI file, a picture
+// and a report come out.
 
 import { idOfText } from '../../library/entry'
 import { listed } from '../names'
 import { changePiece, checkPiece, MIX_PRESETS_SAID, type Piece, renderPiece } from '../piece'
 import { outlinePiece, outlineText, reportPiece } from '../report'
+import { beforeLines, harmonyBefore, worstBefore } from '../report/harmony-before'
 import { quoted } from '../say'
+import { midiOf, sheetOf } from '../sheet'
 import { soundFinder } from './finder'
 import { type Craft, makeWith } from './make'
 import { playedInPiece } from './played'
@@ -35,16 +37,35 @@ const PIECES: Craft<Piece> = {
   },
   outline: (piece) => outlineText(outlinePiece(piece)),
   plays: playedInPiece,
+  async before(piece, document, { workers, held }, { signal }) {
+    const sheet = await sheetOf(piece, { workers, held, signal })
+    const before = await harmonyBefore(piece, document, sheet, { workers, held, signal })
+    const wrong = 'It can be made, but not all of its notes go together.'
+    return {
+      ...{ lines: beforeLines(before), outline: outlineText(outlinePiece(piece, before)) },
+      ...(before.problems.length > 0 && { wrong }),
+    }
+  },
   async make(piece, document, { workers, held }, { signal, onProgress }) {
+    // What it plays is known before anything of it is rendered, and whether that goes together.
+    const sheet = await sheetOf(piece, { workers, held, signal })
+    const worst = worstBefore(
+      await harmonyBefore(piece, document, sheet, { workers, held, signal }),
+    )
+    const says = (done: number, said: string): void =>
+      onProgress(done, worst === undefined ? said : `${said}. ${worst}`)
     const rendered = await renderPiece(piece, {
       ...{ workers, held, signal },
       onProgress: ({ done, parts, of }) =>
-        onProgress(RENDERED * done, parts < of ? `${parts} of ${of} parts are made` : 'mixing'),
+        says(RENDERED * done, parts < of ? `${parts} of ${of} parts are made` : 'mixing'),
     })
-    onProgress(RENDERED, 'measuring')
+    says(RENDERED, 'measuring')
     const { report, picture } = await reportPiece(rendered, document, { workers, signal })
-    onProgress(MEASURED, 'drawing')
-    return { audio: [rendered.audio], report, picture: await picture() }
+    says(MEASURED, 'drawing')
+    return {
+      ...{ audio: [rendered.audio], report, picture: await picture() },
+      midi: midiOf(sheet),
+    }
   },
 }
 
@@ -66,9 +87,9 @@ export const makeMusic: HeadlessTool = {
   name: 'make_music',
   title: 'Make a piece of music',
   description: [
-    'Makes a piece of music from a document, and answers with a WAV file, what was measured of it and what to change. Read music_guide first: it has the whole format, and how to write and mix well. A piece as short as one can be:',
+    'Makes a piece of music from a document, and answers with a WAV file, a MIDI file, what was measured of it and what to change. Read music_guide first: it has the whole format, and how to write and mix well. A piece as short as one can be:',
     '{"title":"Harbour at six","tempo":84,"key":"D minor","parts":{"keys":{"sound":"felt-piano"},"bass":{"sound":"string-bass"}},"sections":{"A":{"bars":4,"chords":"Dm9 | Bbmaj7 | F6 | C6","play":{"keys":"D4:1 F4:.5 A4:.5 C5:2 | D5:1.5 C5:.5 A4:2 | [F4 A4 D5]:4 | r:1 G4:1 A4:2","bass":{"follow":"bass"}}}},"form":"A A"}',
-    'A part can play a recording too, such as a loop of drums or a phrase that someone played. {"hold":true} lets it run, fitted to the tempo and the key of the piece, and {"cut":"0-4 2-4 6-4"} plays pieces of it by their beats, in any order, the last of these backwards.',
+    'A part can play a recording too, a loop of drums or a phrase that someone played. {"hold":true} lets it run, fitted to the tempo and the key of the piece, and {"cut":"0-4 2-4 6-4"} plays pieces of it by their beats, in any order, the last one backwards.',
     `"mix":{"preset":"…"} finishes the whole with a ready chain for its kind of music: ${MIX_PRESETS_SAID}.`,
     'All that is made stays, as versions of its title. The next version comes of a change to one, which names only what is different, and null takes a thing away:',
     '{"from":"harbour-at-six@1","change":{"parts":{"bass":{"level":-3}}}}',
@@ -93,7 +114,8 @@ export const makeMusic: HeadlessTool = {
       },
       check: {
         type: 'boolean',
-        description: 'Tells what is wrong with it and what it comes to, and makes nothing.',
+        description:
+          'Tells what is wrong with it, which of its notes rub and what it comes to, and makes nothing.',
       },
       picture: {
         type: 'boolean',

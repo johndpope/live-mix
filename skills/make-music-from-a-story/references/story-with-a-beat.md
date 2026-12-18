@@ -87,10 +87,10 @@ A man tries running shoes on the belt in the shop. Its seam knocks once a round.
 
 ## The phrase is the tune
 
-- **Whole**, from just before its first stroke to before the next breath ([recordings](../../make-music/references/recordings.md)). A player cut into small pieces is one more machine.
-- **On the beat, most of the way.** A slow line may float once its first stroke lies on a bar. A take with strokes is laid on the beat first, or it stumbles, and with few cuts: a stroke that is a piece of its own loses its ring ([glue](../../make-music/references/glue.md)).
+- **Whole**, from just before its first stroke to before the next breath ([recordings](../../make-music/references/recordings.md)). A player in small pieces is one more machine. Read its notes before a bass goes under it ([lining-up](../../make-music/references/lining-up.md)).
+- **On the beat, most of the way.** A slow line may float once its first stroke lies on a bar. A take with strokes is laid on the beat first, with few cuts, or it stumbles ([glue](../../make-music/references/glue.md)).
 - **Few, and again.** Two or three phrases carry three minutes. Each comes where something else starts or stops, and with something new: the ground, who is silent, only half of it. After one that is not the tune its head comes back: a third other one in a row was heard as a hand that looks for something.
-- **Whole before 0:50**, and there for half of the time, not much more. A silence is shorter here too, under 2 s.
+- **Whole before 0:50**, and there for half of the time, not much more. A silence is shorter too, under 2 s.
 - **Treated and in company.** Take the thick band out of a loop, give it the tape and the room of the others, and a real hand beside it. A keyboard stays plain and is played by a hand: `"performing": true` on its part, not on the piece ([performing](../../make-music/references/performing.md)). Dirt is for drums, bass, recordings and the mix.
 
 ## The machine and the players

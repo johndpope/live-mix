@@ -29,6 +29,7 @@ import { checkPiece } from '../piece/check'
 import { renderPiece } from '../piece/render'
 import { shelfSound } from '../piece/shelf'
 import { asItComes } from '../piece/sounds'
+import { clock } from '../report/say'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
@@ -352,6 +353,28 @@ describe('what is said of each', () => {
       expect(lineOf(text, 1)).toMatch(/It plays and makes no sound that can be heard\.$/)
     },
   )
+
+  it('tells of notes that rub with the rest, by the time they have in the file', async () => {
+    // Both names say C major. The notes of the second loop lie a half step over the key of its name.
+    const loops = [0, 1].map((over) => {
+      const chord = [60, 64, 67].map((note) =>
+        shaped(tone(1.95, hertz(note + over), harmonics(1, 5)), dying(1.5)),
+      )
+      const each = [0, 2, 4, 6].flatMap((at) => chord.map((sound) => [at, sound, 0.2] as const))
+      return filed(`Loops/${over ? 'Wrong' : 'Right'} Keys 120bpm C maj.wav`, mono(laid(8, each)))
+    })
+    const host = hostWith({ library: libraryOf({ '/home/me/Sounds': loops }) })
+    const asked = { sounds: loops.map(idOf), as: 'chords', tempo: 120, key: 'C major' }
+    const { text, sounds } = await trialOf(asked, host)
+    expect(lineOf(text, 1)).not.toContain('rubs')
+    // Each is alone for two bars of two seconds, and the bass plays its C from the third one on.
+    const at = clock(Math.floor(sounds[1].from + 6))
+    expect(lineOf(text, 2)).toMatch(
+      new RegExp(
+        `It rubs with the bass: C#4 beside C2, .* for [\\d.]+ beats where the others play, at ${at}, and in 1 more place\\.`,
+      ),
+    )
+  })
 
   it('tells how far its balance is from an even one, where that is far', async () => {
     const organ = shaped(tone(2, hertz(64), [[1, 0.5]]), dying(6))

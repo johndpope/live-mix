@@ -135,7 +135,10 @@ function struckIn(keys: readonly Key[], lapSec: number | undefined): Struck[] {
  * When a key is let go as a foot has it. What is struck while the pedal is
  * changed is held until that is down again, however short it is written.
  */
-function letGoAt({ atSec, durSec }: Key, foot: readonly FootPoint[]): number {
+export function letGoAt(
+  { atSec, durSec }: Pick<Key, 'atSec' | 'durSec'>,
+  foot: readonly FootPoint[],
+): number {
   const place = placeAt(foot, atSec)
   const [is, next] = [foot[place], foot[place + 1]] as const
   const changes = is?.depth === 0 && !is.idle && next && next.atSec - is.atSec <= CHANGE_SEC
@@ -252,9 +255,9 @@ export function pedalled(
   if (pedal.length === 0) return played
 
   const lapSec = timeline.loop ? timeline.seconds : undefined
+  const foot = footToEnd({ part, notes, pedal }, timeline)
   // On a bow the note before has become the one that goes on from it.
   const keys: readonly Key[] = [...struck.filter(({ goesOn }) => !goesOn), ...holds]
-  const foot = timeline.loop ? pedal : withEnd(pedal, struck, sound, timeline.seconds)
   const rings =
     pedalControl(sound) === undefined
       ? ringsOf(keys, foot, { ...stringsOf(sound), lengthOf, lapSec })
@@ -270,16 +273,16 @@ export function pedalled(
 }
 
 /**
- * What a foot does until all that it holds is let go. What is struck last dies
- * away, and what would sound for ever goes with the last bar.
+ * What the foot of a part does until all that it holds is let go. What is
+ * struck last dies away, and what would sound for ever goes with the last bar.
+ * A piece that loops has no end, and its foot goes on as it began.
  */
-function withEnd(
-  foot: readonly FootPoint[],
-  struck: readonly Key[],
-  sound: PartSound,
-  seconds: number,
+export function footToEnd(
+  { part: { sound }, notes, pedal: foot = [] }: Pick<PlayedPart, 'part' | 'notes' | 'pedal'>,
+  { loop, seconds }: Timeline,
 ): readonly FootPoint[] {
-  const last = struck.reduce((sec, { atSec }) => Math.max(sec, atSec), -Infinity)
+  if (loop || foot.length === 0) return foot
+  const last = notes.reduce((sec, { atSec, cut }) => (cut ? sec : Math.max(sec, atSec)), -Infinity)
   const diesAway = fadesIn(sound) < Infinity
   return [...foot, { atSec: Math.max(seconds, diesAway ? last + RINGS_SEC : 0), depth: 0 }]
 }

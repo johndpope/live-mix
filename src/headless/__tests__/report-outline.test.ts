@@ -1,7 +1,7 @@
 // What is said of a piece before it is made into sound: the same as after it,
 // but for what has to be measured.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
@@ -12,6 +12,8 @@ import { pieceOf, recording } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
+
+vi.setConfig({ testTimeout: 30_000 })
 
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))

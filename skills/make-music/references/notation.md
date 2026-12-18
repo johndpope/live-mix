@@ -88,7 +88,7 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
         "right": [
           { "motif": "call", "up": 7 },
           { "motif": "call", "up": 9, "at": 8 },
-          "r:2 [G4 B4]:1.5@50 r:.5 | r:1 [C4 E4]:2@45 r:1"
+          "r:2 [E4 B4]:1.5@50 r:.5 | r:1 [C4 E4]:2@45 r:1"
         ]
       },
       "moves": { "right.dynamics": ["mp", "f", "p"], "left.dynamics": ["mp", "f", "p"] }

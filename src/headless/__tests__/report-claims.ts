@@ -38,6 +38,7 @@ import {
 import { besideProfile } from '../report/profile'
 import { LOW, pianoOf } from './pedal-support'
 import { click, hiss, recording, STRICT, take, tone } from './piece-support'
+import { TONE_CLAIMS } from './report-claims-tones'
 import { Reporter } from './report-support'
 
 // --- What a row is ------------------------------------------------------------------
@@ -82,7 +83,7 @@ type Figure =
   | `report.${Exclude<keyof Report, GivenOfReport | HasRows | HasNoRow>}`
 
 /** Something that is reported on twice: as it is, and with the cause of one thing in it taken away. */
-interface Twice {
+export interface Twice {
   readonly in: 'piece' | 'sound'
   readonly of: () => Promise<Report>
   readonly without: () => Promise<Report>
@@ -477,6 +478,9 @@ const noteOf = (report: Report, end: 0 | 1): number | undefined =>
 // --- The rows ------------------------------------------------------------------------
 
 export const CLAIMS = {
+  // What is said of tones beside each other.
+  ...TONE_CLAIMS,
+
   // Problems, each said on one side of its limit and not on the other.
   silent: [
     {

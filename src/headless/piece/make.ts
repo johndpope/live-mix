@@ -32,7 +32,8 @@ export interface MakingWith {
   readonly run: JobRun
 }
 
-const hearing =
+/** Hears each sound by itself, and holds what was heard of it. */
+export const hearing =
   ({ open, workers, run }: MakingWith): Hears =>
   async (asked) => {
     await makeAll(missingOf(asked, open), open, workers, run, () => undefined)
@@ -59,7 +60,7 @@ export const struckOn =
   async (piece: Piece, timeline: Timeline): Promise<PlayedPart[]> => {
     const prepared = prepare(piece, sampleRate, timeline)
     const struck = await struckInDepth(prepared, hearing(how))
-    return prepared.parts.map(({ played }) => struck.get(played) ?? played)
+    return prepared.parts.map(({ played }) => struck.get(played)?.played ?? played)
   }
 
 /**

@@ -71,6 +71,7 @@ export function looksOf(samples: Float32Array, rate: number, round: boolean): Lo
   const re = new Float64Array(size)
   const im = new Float64Array(size)
   const window = windowOf(length)
+  const both = new Float64Array(2)
   const fill = (hop: number, into: Float64Array): void =>
     lookAt(samples, Math.round(hop * LOOK_SEC * rate) - (length >> 1), window, round, into)
   const bins = EDGES_HZ.map((hz) => Math.max(1, Math.round((hz * size) / rate)))
@@ -82,17 +83,10 @@ export function looksOf(samples: Float32Array, rate: number, round: boolean): Lo
     fill(hop + 1, im)
     fft.forward(re, im)
     for (let part = 0; part < PARTS; part += 1) {
-      let first = 0
-      let second = 0
-      for (
-        let k = bins[part];
-        k < Math.min(size / 2, Math.max(bins[part] + 1, bins[part + 1]));
-        k += 1
-      ) {
-        const other = size - k
-        first += (re[k] + re[other]) ** 2 + (im[k] - im[other]) ** 2
-        second += (im[k] + im[other]) ** 2 + (re[other] - re[k]) ** 2
-      }
+      const from = bins[part]
+      addUp(re, im, from, Math.min(size / 2, Math.max(from + 1, bins[part + 1])), both)
+      const first = both[0]
+      const second = both[1]
       power[hop * PARTS + part] = first
       loudest = Math.max(loudest, first)
       if (hop + 1 < hops) {
@@ -103,6 +97,25 @@ export function looksOf(samples: Float32Array, rate: number, round: boolean): Lo
   }
   const there = fillOver(power, loudest)
   return { hops, power, loudest, round, there }
+}
+
+/** What the bins from one up to another have in each of two looks that went through one transform. */
+function addUp(
+  re: Float64Array,
+  im: Float64Array,
+  from: number,
+  to: number,
+  both: Float64Array,
+): void {
+  let first = 0
+  let second = 0
+  for (let k = from; k < to; k += 1) {
+    const other = re.length - k
+    first += (re[k] + re[other]) ** 2 + (im[k] - im[other]) ** 2
+    second += (im[k] + im[other]) ** 2 + (re[other] - re[k]) ** 2
+  }
+  both[0] = first
+  both[1] = second
 }
 
 /**
@@ -127,7 +140,8 @@ function fillOver(power: Float32Array, loudest: number): number {
 /** How much of the spectrum steps up at every look, 0 to 1. What was taken to go on says nothing of its own. */
 function stepsOf({ hops, power, loudest, round, there }: Looks): Float32Array {
   const floor = loudest * 10 ** (-DEEPEST_DB / 10) + 1e-30
-  const level = Float32Array.from(power, (value) => 10 * Math.log10(value + floor))
+  const level = new Float32Array(power.length)
+  for (let i = 0; i < level.length; i += 1) level[i] = 10 * Math.log10(power[i] + floor)
   const at = (hop: number, part: number): number =>
     level[
       (round ? ((hop % hops) + hops) % hops : Math.min(hops - 1, Math.max(0, hop))) * PARTS + part

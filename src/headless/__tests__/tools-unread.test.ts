@@ -169,10 +169,12 @@ async function talkOfBoomy(): Promise<ReturnType<typeof talk>> {
 
 type Where = (text: string, line: string) => string
 
+/** The end of what an answer says first. How the notes of a piece go together belongs to that where it is only checked. */
+const HEAD = /\n\n(?:Its notes go together.*\n\n)?/
 /** By itself, right behind what the answer says first. */
-const behindHead: Where = (text, line) => text.replace('\n\n', () => `\n\n${line}\n\n`)
+const behindHead: Where = (text, line) => text.replace(HEAD, (end) => `${end}${line}\n\n`)
 /** The same where there is more to tell of that: it is the first line of it. */
-const overIt: Where = (text, line) => text.replace('\n\n', () => `\n\n${line}\n`)
+const overIt: Where = (text, line) => text.replace(HEAD, (end) => `${end}${line}\n`)
 /** The last of what the answer says first. */
 const endOfHead: Where = (text, line) => text.replace('\n\n', () => `\n${line}\n\n`)
 const onTop: Where = (text, line) => `${line}\n\n${text}`

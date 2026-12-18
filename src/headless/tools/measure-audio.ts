@@ -253,12 +253,11 @@ export const measureAudio: HeadlessTool = {
       of: {
         type: 'string',
         description:
-          'What to measure: harbour-at-six@2, or harbour-at-six for the newest, footstep@1-3 for the third variation of a sound, a sound of the library by its id or its whole name, or a file by its place, such as ~/Music/reference.wav.',
+          'harbour-at-six@2, or harbour-at-six for the newest, footstep@1-3 for the third variation of a sound, a sound of the library by its id or its whole name, or a file by its place.',
       },
       against: {
         type: 'string',
-        description:
-          'Another sound, named in the same way. The report says what is different in "of" beside it.',
+        description: 'Another sound, named in the same way.',
       },
       from: {
         type: 'number',

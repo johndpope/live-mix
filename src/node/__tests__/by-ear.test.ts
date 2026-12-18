@@ -153,7 +153,9 @@ it('what is said of a piece is asked about where it is heard, and one place is s
   expect(blind).toContain('It is a blind one, as every fourth is.')
   // Whoever sends the answers cannot tell which place it is, nor find out.
   expect(blind).not.toMatch(TIME)
-  expect((await answer('measure_audio', { of: 'reel-of-late-light@4' })).failed).toBe(true)
+  for (const tool of ['measure_audio', 'read_notes']) {
+    expect((await answer(tool, { of: 'reel-of-late-light@4' })).failed, tool).toBe(true)
+  }
   const beside = join(base, 'made/reel-of-late-light')
   const texts = (await readdir(beside)).filter((name) => name.endsWith('@4.json'))
   expect(texts).toHaveLength(1)
@@ -166,7 +168,7 @@ it('what is said of a piece is asked about where it is heard, and one place is s
   expect(spoilt, told).not.toBeNull()
 
   const score = await call('keep_verdict')
-  expect(score).toMatch(/\n- (wrong_notes|low_thirds): heard 1 time\n/)
+  expect(score).toMatch(/\n- (clash|low_thirds): heard 1 time\n/)
   const isHeard = !said.no.includes(Number(spoilt?.[1]))
   const times = isHeard ? '1 time' : '0 times'
   expect(score).toContain(`\nIn blind reels they said yes to what was spoilt ${times} in 1`)
@@ -263,7 +265,9 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   const first = await call('make_music', { piece: { ...PIECE, mix: { loudness: -9 } }, profile })
   expect(first).toMatch(/ outside "evening takes" in /)
   expect(first).toContain(beside)
-  expect(first).toMatch(/; its last limiter [^;]*makes it [\d.]+ dB denser[^;]*: leave /)
+  expect(first).toMatch(
+    /; (?:at -9 LUFS )?its last limiter [^;]*makes it [\d.]+ dB denser[^;]*: leave /,
+  )
   const next = await call('make_music', { from: 'late-light', ...louder(-9.5) })
   expect(next).toContain(beside)
   expect(next).toContain('\nsince late-light@1: ')

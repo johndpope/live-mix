@@ -187,7 +187,7 @@ describe('the picture', () => {
     }
     const { picture } = await reportPiece(rendered, document, { workers })
     expect(isPicture(await picture())).toBe(true)
-    expect(asked).toEqual(['measure'])
+    expect(asked).toEqual(['measure', 'tones'])
   })
 
   it('goes with the report on a sound that is no piece', async () => {

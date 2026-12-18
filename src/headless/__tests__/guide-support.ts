@@ -22,10 +22,11 @@
 //
 // What is made is right when nothing in it had to be mended and its report
 // finds no problem. A piece or a rehearsal that is longer than `SHORT` is only
-// checked. A row that comes again, a loop that is fitted, a file that the
-// library has too, a chain of the mix that is written out, the version of what a
-// bank names or that a name stands for, the drums that end others and the length
-// of a script are no mistakes, though the answer tells of them. The sounds of a
+// checked, and what that has to say of the notes of a piece is wrong with it as
+// well. A row that comes again, a loop that is fitted, a file that the library
+// has too, a chain of the mix that is written out, the version of what a bank
+// names or that a name stands for, the drums that end others and the length of a
+// script are no mistakes, though the answer tells of them. The sounds of a
 // person that the examples name are in guide-sounds.ts, and what is done with the
 // bank of a game in guide-game.ts.
 
@@ -67,12 +68,6 @@ import { SOUNDS, SOUNDS_FOLDER } from './guide-sounds'
 import { ownInMemory } from './own-support'
 import { filed, type Filed, type FiledInstrument, hostOf, libraryOf } from './tools-support'
 import { workOf } from './works-cases'
-
-/** Tools that texts may name before they are there. Their examples only have to be JSON. */
-export const STILL_TO_COME: readonly string[] = [
-  // Tells which notes a recording or a finished piece plays, bar by bar.
-  'read_notes',
-]
 
 /** The tools of the server of Splice that texts send an agent to. Nothing here can say what they do. */
 const OF_SPLICE: readonly string[] = [
@@ -190,6 +185,8 @@ const MENDED = /^filled in or mended:\n((?:- .*\n)+)/m
 const TOLD =
   /: (?:as .+? has it, )?\d+ bars?(?: of .+?)? repeats? to fill | is a loop: | is in the library, as |mix\.preset: the chain "[^"]+" is on, |: "[^"]+" is .+@\d+$|seconds: is missing, so it is \d|^As its file says, /
 const DRAFT = /^It is kept as (\S+),/m
+/** What is told of a piece that is only checked, where two of its notes rub. */
+const RUBS = 'It can be made, but not all of its notes go together.'
 
 const saidOf = (issues: readonly Issue[]): Wrong => {
   const lines = issues.map(issueLine).filter((line) => !TOLD.test(line))
@@ -258,10 +255,6 @@ class Desk {
     const [, named = ''] = /^json (\w+)$/.exec(says) ?? []
     const tool = TOOLS.get(named)
     if (tool) return this.call(tool, asObject(text))
-    if (STILL_TO_COME.includes(named)) {
-      asObject(text)
-      return undefined
-    }
     const [, path] = /^sfz (\S.*\.sfz)$/.exec(says) ?? []
     if (path !== undefined) return unreadIn(text) ?? this.lay(path, text)
     switch (says) {
@@ -362,7 +355,7 @@ class Desk {
     const isLong = await this.isLong(tool, sent)
     const order = isLong ? { ...sent, check: true } : sent
     const { text, data, failed } = await callTool(tool, order, this.host)
-    if (failed || NOTHING_FOUND.test(text)) return text
+    if (failed || NOTHING_FOUND.test(text) || text.startsWith(RUBS)) return text
     const [, all = ''] = MENDED.exec(text) ?? []
     const mended = all.split('\n').filter((line) => line !== '' && !TOLD.test(line))
     if (mended.length > 0) return `had to be mended:\n${mended.join('\n')}`
@@ -424,7 +417,7 @@ export async function problemsIn(page: string, before = ''): Promise<string[]> {
     if (wrong !== undefined) problems.push(`line ${block.line}, "${block.says}": ${wrong}`)
   }
   const known = new Set([
-    ...['live-mix', ...STILL_TO_COME, ...OF_SPLICE, ...desk.names],
+    ...['live-mix', ...OF_SPLICE, ...desk.names],
     ...Object.keys({ ...PROBLEMS, ...REMARKS }),
     ...catalogueEntries().map(({ id }) => id),
     ...namesIn(JSON.stringify([...TOOLS.values()])),

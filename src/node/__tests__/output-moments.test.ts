@@ -504,6 +504,38 @@ describe('two servers at the same moment, one of which is killed', () => {
   })
 })
 
+describe('the notes of a recording', () => {
+  const midi = Uint8Array.of(77, 84, 104, 100)
+  const read = () => folder().keepNotes('loop', midi)
+  const path = () => join(out, 'Notes read', 'loop.mid')
+  /** All that a person sees there. */
+  const seen = () => all().filter((name) => !isHidden(name))
+
+  it('are one file where two servers read them at the same moment', async () => {
+    let happened = true
+    for (let step = 1; happened; step += 1) {
+      await beginAgain()
+      const paths: string[] = []
+      const readOnce = async () => void paths.push(await read())
+      happened = await meanwhile(step, readOnce, readOnce)
+      if (!happened) break
+      expect(paths).toEqual([path(), path()])
+      expect(all()).toEqual(['Notes read', join('Notes read', 'loop.mid')])
+    }
+  })
+
+  it('are there as a whole or not at all where a server is killed', async () => {
+    await eachStep(async (step, halfway) => {
+      await beginAgain()
+      const name = await killedAt(step, halfway, read)
+      if (existsSync(path())) expect([...readFileSync(path())]).toEqual([...midi])
+      expect(await read()).toBe(path())
+      expect(seen()).toEqual(['Notes read', join('Notes read', 'loop.mid')])
+      return name
+    })
+  })
+})
+
 describe('what a server has left that was killed', () => {
   it('is taken away a day later and not before, since it may be at work still', async () => {
     await eachStep(async (step, halfway) => {

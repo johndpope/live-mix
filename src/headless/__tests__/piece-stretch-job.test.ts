@@ -130,6 +130,18 @@ describe('a stretch', () => {
     expect(heard.bands).toHaveLength(0)
   })
 
+  it('is the same sound, and nothing is known of it, where it is made only for that', async () => {
+    const asked = job({ patch: patch([{ deviceId: 'tape' }]), recordings: struck(tone(997, 1)) })
+    const made = await renderStretch(asked, {})
+    const alone = await renderStretch({ ...asked, onlySound: true }, {})
+    expect(peak(alone.audio)).toBeGreaterThan(0.1)
+    expect(alone.audio).toEqual(made.audio)
+    for (const row of ['power', 'common', 'bands'] as const) {
+      expect(made[row].length).toBeGreaterThan(0)
+      expect(alone[row]).toHaveLength(0)
+    }
+  })
+
   it('keeps a recording where it is struck through effects that take time', async () => {
     const late = ['saturator', 'compressor', 'tape'].map((deviceId) => ({ deviceId }))
     const audio = await render(

@@ -16,12 +16,14 @@ import { type Report, type WholeReport } from './types'
  */
 export const UNSEEN = {
   recorded_notes:
-    'What is played in a recording was not read, so its notes were held against nothing.',
+    'What is played in a recording could not be made out, so its notes were held against nothing.',
   timing: 'Whether what is struck comes in time was measured only of a recording beside a drum.',
-  one_speaker: 'What is left of it where both sides come out of one speaker was not measured.',
+  one_speaker:
+    'What is left of it where both sides come out of one speaker was not measured, but for the tones of its parts.',
   rooms:
     'Whether the rooms its recordings were made in go with each other and with the rest was not measured.',
-  hit_pitch: 'Whether its drums and its hits are in tune with the rest was not measured.',
+  hit_pitch:
+    'Whether its drums and its hits are in tune with the rest was not measured, but for one whose tone rubs with another, and a low one that rings on outside the key.',
   material:
     'Whether its recordings are good ones, with no clicks and no wrong cuts in them, was not measured. Only a tick that comes back at one pitch and a noise that never stops were looked for.',
 } as const
@@ -64,16 +66,17 @@ function hasUnread(its: PlayedPart): boolean {
   )
 }
 
-/** What was not looked at in a piece, of the parts that play in it. */
+/** What was not looked at in a piece, of the parts that play in it. Those that are `read` are the ones in which tones were heard. */
 export function unseenOf(
   parts: readonly PlayedPart[],
   { loudness, width }: Pick<WholeReport, 'loudness' | 'width'>,
+  read: ReadonlySet<string>,
 ): Unseen[] {
   // One in which nothing is heard has that to answer first.
   if (loudness === null) return []
   const where = (code: UnseenCode, holds: boolean, of?: readonly PlayedPart[]): Unseen[] =>
     holds ? [{ code, ...(of && { parts: of.map(({ part }) => part.name) }) }] : []
-  const unread = parts.filter(hasUnread)
+  const unread = parts.filter((its) => hasUnread(its) && !read.has(its.part.name))
   const recorded = parts.filter(isRecorded)
   const hits = parts.filter((its) => isDrum(its) || its.part.role === 'effect')
   return [
@@ -98,7 +101,7 @@ export interface HeardOf {
 }
 
 /**
- * What was not looked at, in the words of a report: the notes nobody could
+ * What was not looked at, in the words of a report: the notes that could not be
  * read, because a model can ask about those. It asks nobody who heard the piece,
  * and leaves out a part whose notes they spoke of. Nobody can say it of a part
  * that is not heard, and the report has a problem with that. One or another of
@@ -121,5 +124,5 @@ export function unseenLines(
   )
   const are = parts.length === 1 ? 'is a recording' : 'are recordings'
   const ask = heard === undefined ? ' Ask the person whether they fit.' : ''
-  return [`not looked at: the notes in ${named}, which ${are}.${ask}`]
+  return [`not made out: the notes in ${named}, which ${are}.${ask}`]
 }

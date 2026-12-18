@@ -52,6 +52,9 @@ const torn: Asks = () => 'Does it crackle or sound torn here?'
 const pressedFlat: Asks = () => 'Do the hits sound pressed flat here?'
 const stopsHere: Asks = () => 'It ends here. Does it stop too suddenly?'
 const silentFrom: Asks = (_, at) => `From here on it is silent for ${long(at)}. Is that too long?`
+// Where more than two parts are named, each time says which two are meant.
+const clashHere: Asks = ({ parts = [] }, at) =>
+  `Do the notes of ${listed((at.parts ?? parts).slice(0, NAMED).map(the))} clash here?`
 
 const QUESTIONS = {
   silent: { ofAll: () => 'Is there nothing to hear in it, from beginning to end?' },
@@ -65,12 +68,28 @@ const QUESTIONS = {
   loudness_missed: () => 'Do the loudest moments stick out too far here?',
   clipped: torn,
   cut_ending: stopsHere,
+  clash: clashHere,
+  clash_in_part: ({ parts }) => `Do two notes of ${oneOf(parts)} clash with each other here?`,
+  // The part that has to change comes first, and after it what it does not fit with.
+  chord_rings_on: ({ parts }) =>
+    `Do the notes of ${oneOf(parts?.slice(0, 1))} ring on for too long here?`,
+  overtone_clash: ({ parts = [] }) =>
+    `Does something in the sound of ${oneOf(parts.slice(0, 1))} clash with ${oneOf(parts.slice(1))} here?`,
+  out_of_tune: ({ parts }) =>
+    `Do you find ${oneOf(parts?.slice(0, 1))} out of tune with the rest here?`,
+  tone_outside: ({ parts }) => `Does a note of ${oneOf(parts)} sound wrong here?`,
+  unwritten_notes: ({ parts }) =>
+    `Do the notes of ${oneOf(parts?.slice(0, 1))} sound like the wrong ones here?`,
+  gone_in_mono: {
+    ofAll: ({ parts }) => `Do you miss ${oneOf(parts)} when you play it on one speaker?`,
+  },
   wrong_notes: (claim, at, report) =>
     `Does a note of ${oneOf(playing(claim, at, report.piece))} sound wrong here?`,
   rubbing_notes: (claim, at, report) =>
     `Does a note of ${oneOf(playing(claim, at, report.piece))} clash with the others here?`,
   low_thirds: ({ parts }) => `Do the low notes of ${oneOf(parts)} sound muddy here?`,
   muddy_pedal: ({ parts }) => `Do the low notes of ${oneOf(parts)} ring on for too long here?`,
+  close_tones: clashHere,
   struck_at_once: {
     ofAll: ({ parts }) =>
       `Do the chords of ${oneOf(parts)} sound to you as if a machine strikes them?`,

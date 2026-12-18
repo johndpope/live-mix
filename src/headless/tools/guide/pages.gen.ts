@@ -11,14 +11,14 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 
 ## How to work
 
-1. **Ask** what it is for, how long, how it should feel and where their sounds are. Then see what \`make_profile\` with \`{}\` lists: the recordings that they gave for earlier pieces. If some are of the kind that they want, send their name as \`profile\` with the piece. If none are, ask for three recordings or more of that kind (topic "by-ear"). What they said of earlier pieces \`keep_verdict\` with \`{}\` tells (topic "learned"), and a \`taste.md\` beside their music, which no tool finds. If it should tell a story or go somewhere, follow the steps of topic "make-music-from-a-story" in place of these: it names the pages here that it needs. Other kinds: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
+1. **Ask** what it is for, how long, how it should feel and where their sounds are. Then see what \`make_profile\` with \`{}\` lists: the recordings they gave for earlier pieces. If some are of the kind they want, send their name as \`profile\` with the piece. If none are, ask for three or more of that kind (topic "by-ear"). What they said of earlier pieces \`keep_verdict\` with \`{}\` tells (topic "learned"), and a \`taste.md\` beside their music, which no tool finds. If it should tell a story or go somewhere, follow the steps of topic "make-music-from-a-story" in place of these: it names those here that it needs. Other kinds: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
 2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: topic "composing". If a recording is to have the tune, do step 3 first, and the film comes out of what it plays. The tune comes back, told differently each time: topic "variation", which has the glitches too. Where a drum machine goes round, chords and bass stay one figure each to the end, without the \`performing\` of step 5: topic "grooves". That alone is bare, and what fills it is in topic "layers". Where a chord is held or a synth plays, each scene says what opens and what stops: topic "movement".
-3. **Find what leads**: a recording in which somebody plays, first of all one that they made themselves, or one instrument of theirs, whichever is more alive. How to ask for their folders and search them: topic "use-sound-libraries". Then others from beside it: topic "recordings". Single notes that they recorded become an instrument: topic "make-instruments-from-samples". What comes with Live Mix is computed: it is for a deep bass or a pad behind them. In music for synths the one with the tune leads. With no recordings, or none in which somebody plays, say so and begin, with an instrument that was recorded key by key if they have one. If a computed one must have the tune: over C5 \`tine-piano\` has hardly an overtone, and whistles (topic "notation").
-4. **Know what each of them plays** before two sound together. \`read_notes\`, where your version has it, says it of a recording: topic "lining-up". Of an instrument you learn it key by key: topic "notation". Whether a take fits a machine or a loop, and how it is laid on the beat: topic "glue".
-5. **Write** four bars with two or three parts and send them with \`"check": true\`, which only tells what is wrong: topic "document". A piano, and all that is struck and should ring, has a foot: topic "pedal", before its notes. Then a hand plays them with \`"performing": true\`: topic "performing". Beside a drum machine it goes on each part that a hand plays, the bass too, and not on the machine, nor on a figure of bass or chords that goes round with it. Where bass and kick strike together, the bass rests for a quarter beat before: topic "mixing".
+3. **Find what leads**: a recording in which somebody plays, first of all one that they made themselves, or one instrument of theirs, whichever is more alive. How to ask for their folders and search them: topic "use-sound-libraries". Then others from beside it: topic "recordings". Single notes they recorded become an instrument: topic "make-instruments-from-samples". What comes with Live Mix is computed: it is for a deep bass or a pad behind them. In music for synths the one with the tune leads. With no recordings, or none in which somebody plays, say so and begin, with an instrument that was recorded key by key if they have one. If a computed one must have the tune: over C5 \`tine-piano\` has hardly an overtone, and whistles (topic "notation").
+4. **Know what each of them plays** before two sound together. \`read_notes\` says it of a recording: topic "lining-up". Of an instrument you learn it key by key: topic "notation". Whether a take fits a machine or a loop, and how it is laid on the beat: topic "glue".
+5. **Write** four bars with two or three parts and send them with \`"check": true\`, which only tells what is wrong and which notes rub: topic "document". A piano, and all that is struck and should ring, has a foot: topic "pedal", before its notes. Then a hand plays them with \`"performing": true\`: topic "performing". Beside a drum machine it goes on each part that a hand plays, the bass too, not on the machine, nor on a figure of bass or chords that goes round with it. Where bass and kick strike together, the bass rests for a quarter beat before: topic "mixing".
 6. **Make it**, and read topic "checking" beside the report. Stay at \`"loudness": -24\` until step 7, or a limiter evens out what you compare. Then read the pages of steps 2 to 5 again: much of it was passed over.
-7. **Mix** when the notes are right: topic "mixing". What comes from several recordings is still several records: topic "glue" makes one of them. Then a ready chain on the whole, by its name: \`{"mix": {"preset": "Breaks with strings"}}\` takes the place of the -24 too, and the piece comes out at -14. Which one for which music, and how to set it: topic "mastering". Before the last render comes the list in topic "checking".
-8. **Let the person listen**, and before them somebody who does not know its story (topic "checking"). You cannot hear it, and no number says it is good. Send its path and one question about one place, or the seconds that you doubt, cut out for them: topic "by-ear". Change what they name and leave the rest.
+7. **Mix** when the notes are right: topic "mixing". What comes from several recordings is still several records: topic "glue" makes one of them. Then a ready chain on the whole, by its name: \`{"mix": {"preset": "Breaks with strings"}}\` takes the place of the -24 too, and the piece comes out at -14. Which one for which music, and how to set it: topic "mastering". Before the last render: the list in topic "checking".
+8. **Let the person listen**, and before them somebody who does not know its story (topic "checking"). You cannot hear it, and no number says it is good. Send its path and one question about one place, or the seconds that you doubt, cut out: topic "by-ear". Who writes music gets its notes too: topic "lining-up". Change what they name and leave the rest.
 9. **Pass on word for word** what the report wants "to be said wherever it is heard". Whether music made of bought recordings may be shared, their licence says.
 
 ## Small whole pieces
@@ -104,7 +104,7 @@ Give them the file and the names by number. Ask which they like, and which they 
 
 ## The seconds in doubt
 
-This tune has an F# over D minor. No number knows whether that is a mistake or the best note of all:
+Two notes that rub are a problem: you mend them, and ask nobody (topic "checking"). This tune has an F# over D minor that rubs with nothing. No number knows whether that is a mistake or the best note of all:
 
 \`\`\`json make_music
 {
@@ -127,7 +127,7 @@ This tune has an F# over D minor. No number knows whether that is a mistake or t
         "chords": "Dm7 | Bbmaj7 | F6 | C",
         "play": {
           "keys": { "hold": true },
-          "tune": "A4:1 F#4:1 D4:2 | F4:1 E4:1 D4:2 | C5:2 A4:2 | G4:4"
+          "tune": "A4:1 D4:1 F#4:.5 D4:1.5 | F4:1 E4:1 D4:2 | C5:2 A4:2 | G4:4"
         }
       },
       "B": { "like": "A", "play": { "bow": { "hold": true } } }
@@ -210,7 +210,19 @@ Nothing here measures what has no figure beside it, such as a sound they did not
 
 ## A lesson and a \`taste.md\`
 
-Where a lesson and a \`taste.md\` beside their music say different things, follow the lesson: it is what they said of pieces you made, and the file may be older than any of them. Say which one you followed and why, and ask. Their answer, in \`keep_verdict\`, settles it for the next piece.`,
+Where a lesson and a \`taste.md\` beside their music say different things, follow the lesson: it is what they said of pieces you made, and the file may be older than any of them. Say which one you followed and why, and ask. Their answer, in \`keep_verdict\`, settles it for the next piece.
+
+## From their words to a change
+
+- **The same part again, after a mend**: the idea is wrong, not the detail. Hear the piece without it, and write another.
+- **Like a machine**: a hand and its strengths (topic "performing"), a foot (topic "pedal"), or a recording in place of notes.
+- **Boring**: the story (topic "composing"), what opens and what stops (topic "movement"), then the last column of the parts (topic "checking").
+- **Heard that already**: what is new in each hearing (topic "variation").
+- **It sits apart, is sharp, is late**: stroke by stroke (topic "glue").
+- **Fake**: the sound that has the tune, key by key (topic "notation"). **Too clean**: dirt on the drums, and no rain or crackle. **Noisy**: what lies under everything (topic "mixing").
+- **Not big enough**: the bars before it. **Empty, thin**: who fills a groove (topic "layers").
+- **The tune is lost, muddy, too busy**: who leads, and what lies in its place (topic "mixing").
+- **A wrong note, out of tune**: what rubs there, and the change that takes it off (topic "lining-up").`,
   },
   {
     topic: 'short-forms',
@@ -455,7 +467,7 @@ What one hears in front is played by the person's own recorded instruments, each
       "play": {
         "violins": "[A4 A5]:1.5@120 [B4 B5]:.5 [C#5 C#6]:1 [E5 E6]:1 | [D5 D6]:3 r:1 | [B4 B5]:1.5 [C#5 C#6]:.5 [D5 D6]:1 [F#5 F#6]:1 | [E5 E6]:4",
         "horns": "A3:1.5@120 B3:.5 C#4:1 E4:1 | D4:3 r:1 | B3:1.5 C#4:.5 D4:1 F#4:1 | E4:4",
-        "violas": "([A4 D5]:.5)*8 | ([F#4 B4]:.5)*8 | ([G4 B4]:.5)*8 | ([A4 C#5]:.5)*8",
+        "violas": "([F#4 A4]:.5)*8 | ([F#4 B4]:.5)*8 | ([G4 B4]:.5)*8 | ([A4 C#5]:.5)*8",
         "cellos": "D3:2 A3:2 | B2:2 F#3:2 | G2:2 D3:2 | A2:4",
         "low": "D1:4 | B0:4 | G1:4 | A1:4",
         "drum": "D2:1 r:3 | B1:1 r:3 | G1:1 r:3 | A1:4",
@@ -1293,7 +1305,7 @@ The tune, the chords and the beat are people who play. \`measure_audio\` tells b
 
 ## Look one pack through
 
-Choose the recording that the piece is about, with a figure that comes back and can be hummed. \`read_notes\`, where your version has it, shows a tune as one line. Then look beside it.
+Choose the recording that the piece is about, with a figure that comes back and can be hummed. \`read_notes\` shows a tune as one line. Then look beside it.
 
 \`\`\`json sound_folders
 { "in": "Porch session" }
@@ -1305,7 +1317,7 @@ Choose the recording that the piece is about, with a figure that comes back and 
 
 ## What goes over what
 
-Before two sound together, read what each plays: topic "lining-up".
+First \`read_notes\` of each, and \`"check": true\` before every render: topic "lining-up".
 
 The main recording gives the tempo and is not stretched. The others follow:
 
@@ -1493,7 +1505,7 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
         "right": [
           { "motif": "call", "up": 7 },
           { "motif": "call", "up": 9, "at": 8 },
-          "r:2 [G4 B4]:1.5@50 r:.5 | r:1 [C4 E4]:2@45 r:1"
+          "r:2 [E4 B4]:1.5@50 r:.5 | r:1 [C4 E4]:2@45 r:1"
         ]
       },
       "moves": { "right.dynamics": ["mp", "f", "p"], "left.dynamics": ["mp", "f", "p"] }
@@ -1526,19 +1538,17 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 
 Which notes go together, and what to do where they rub.
 
-Read every recording with a pitch before it sounds with another:
+**Read every recording with a pitch** before you write a note to it or lay it over another:
 
 \`\`\`json read_notes
 { "of": "Porch bass 84bpm Dm" }
 \`\`\`
 
-**If your version has no \`read_notes\`**, let one recording with a pitch lead, write the rest in the key that \`describe_sounds\` tells, and ask the person for its chords.
-
 ## What it says
 
-- \`notes: D2:1 r:0.5 D2:0.5 A2:0.5 …\` is the line of the bass. Under \`60 percent sure\` a reading is a hint, and a cello that is read as drums, or as nothing, was not read: take another, or ask the person. A bass whose strings ring into each other comes back as chords, with notes that nobody played: then its row \`low:\` is the line. Trust the \`notes:\` of a voice or a bow and the chord names of a piano.
+- \`notes: D2:1.5 D2:0.5 A2:0.5 …\` is the line of the bass. Under \`60 percent sure\` a reading is a hint, and a cello that is read as drums, or as nothing, was not read: take another, or ask the person. A bass whose strings ring into each other comes back as chords, with notes that nobody played: then its row \`low:\` is the line. Trust the \`notes:\` of a voice or a bow and the chord names of a piano.
 - \`Its notes fit F major and D minor best.\` Where one of them lies outside the key in its name, believe the notes and tell \`label_sound\`, or a piece moves it wrongly: \`{"sound": "…", "key": "C# minor"}\`. A key that the person gave stays: ask them.
-- \`It is tuned 32 cents low\`: a third of a half step. \`"semitones": 0.32\` puts it right. It goes with a \`cut\`, and not with \`hold\`.
+- \`It is tuned 31 cents low\`: a third of a half step. \`"semitones": 0.31\` puts it right. It goes with a \`cut\`, and not with \`hold\`.
 
 ## Choose the key
 
@@ -1548,75 +1558,75 @@ The report says how far a loop was moved. One in D minor goes down three half st
 
 **Before a bass goes under a take**, count the thirds in its chords, by half bars. Where they are missing and one low note is held, it leads nowhere, though no note is wrong: there the bass moves, or the tune sings the third.
 
-## Put them together
+## Put them together, and have it checked
 
-\`\`\`json piece
+Send it with \`"check": true\` before it is made. That reads the recordings, strikes the keys of the instruments and holds all that sounds together against each other, under a pedal too:
+
+\`\`\`json make_music
 {
-  "title": "Three on a porch",
-  "tempo": 84,
-  "key": "D minor",
-  "parts": {
-    "keys": { "sound": "Felt chords 84bpm Dm" },
-    "bass": { "sound": "Porch bass 84bpm Dm" },
-    "harp": { "sound": "Old harp 84bpm Dm" },
-    "voice": { "sound": "Sung lines", "role": "lead" },
-    "sub": { "sound": "sub-bass" }
-  },
-  "sections": {
-    "A": {
-      "bars": 4,
-      "chords": "Dm7 | Bbmaj7 | F6 | C",
-      "play": {
-        "keys": { "hold": true },
-        "bass": { "hold": true },
-        "harp": { "cut": "0-16", "semitones": 0.32 },
-        "voice": { "cut": "4.1s-6.5s", "at": [0, 8] },
-        "sub": "D1:2 r:2 | Bb0:2 r:2 | F1:2 r:2 | C1:2 r:2"
+  "check": true,
+  "piece": {
+    "title": "Three on a porch",
+    "tempo": 84,
+    "key": "D minor",
+    "parts": {
+      "keys": { "sound": "Felt chords 84bpm Dm" },
+      "bass": { "sound": "Porch bass 84bpm Dm" },
+      "harp": { "sound": "Old harp 84bpm Dm" },
+      "voice": { "sound": "Sung lines", "role": "lead" },
+      "sub": { "sound": "sub-bass" }
+    },
+    "sections": {
+      "A": {
+        "bars": 4,
+        "chords": "Dm7 | Bbmaj7 | F6 | C",
+        "play": {
+          "keys": { "hold": true },
+          "bass": { "hold": true },
+          "harp": { "cut": "0-16", "semitones": 0.31 },
+          "voice": { "cut": "4.1s-6.5s", "at": [0, 8] },
+          "sub": "D1:2 r:2 | Bb0:2 r:2 | F1:2 r:2 | C1:2 r:2"
+        }
       }
     }
   }
 }
 \`\`\`
 
-- The first line of the voice begins with an E flat, and stood for half a beat a half step over the D of the keys. So its second line sings here.
+- With the first line of the voice, \`0.6s-3.1s\`, it answered \`"voice" rubs with "keys", "harp" and 2 more: Eb4 beside the D4 of "harp", a half step apart, for 0.46 beats in A, bar 1, beat 1\`, and \`Leave out 0.6 s to 1 s of its recording, or take another one\`. So its second line sings here.
+- \`chords\` is what \`read_notes\` gave for the keys. It says what is meant: a note of the chord that lies close to another is no rub, except down low.
 - The sub rests where the recorded bass walks. Two basses are one voice: the same note, or silence.
-- \`chords\` is the row that \`read_notes\` gave for the keys. With it even a check names each note that you write a half step over them: \`B4 over Bbmaj7 ("tune" in A, bar 2, beat 3)\`.
 
-Then read what you made, all parts as they sound:
-
-\`\`\`json read_notes
-{ "of": "three-on-a-porch", "section": "A" }
-\`\`\`
-
-Go through it beat by beat: each low note against its chord, the half beat under an upbeat too, then each long note of the tune against both.
-
-- **A rub** is a half step, with or without octaves between, that is not in the chord: the A over the B flat of \`Bbmaj7\` is none. It is heard where both notes last a sixth of a second or longer, most where it comes back.
-- **A passing note** is short and goes on by a step. Held, it is a wrong note.
-- **A fourth, a seventh or a ninth over the bass** is a colour: one is a choice, nine in a tune are not.
+\`{"from": "three-on-a-porch@draft"}\` makes it. After every change of notes, check again.
 
 ## Mend it, the cheapest first
+
+Each problem brings the change to send, or says in words what would fit. All of them are mended. Where its answer costs you the tune:
 
 1. Another whole phrase of the recording, or the same one over a chord that it fits. Hold it against the one it replaces: its chords, their thirds, its lowest note.
 2. A shorter note, which ends before the chord changes.
 3. Of a written part, another note of the chord, or the same one an octave away.
-4. This one piece moved: \`{"cut": "0.6s-1s", "semitones": 2}\`. Look first whether another note rings in a plucked one: a third moves along, and is wrong there.
+4. This one piece moved: \`{"cut": "0.6s-1s", "semitones": 2}\`. Another note that rings in it moves along.
 5. The part out for a beat.
 6. Another recording. A layer that needs three mends in four bars does not belong here.
 
 A pad or a chord that you write yourself never holds the note a half step beside the tune, and it ends before the chord changes.
 
-## What no row shows
+## What only the render tells
 
-Of what recordings play the report knows nothing: a piece full of rubs has "no problem found". So read every version again after a change of notes, and look for these:
-
-- A low note rings a twelfth higher as well, and two octaves and a third: C#2 brings a G#3 that rubs with a held G3. End one of the two sooner, or low-pass the bass. A driven sub writes a major third: low-pass it at 150 Hz.
-- A hit has a pitch, and so have a knock, a chair and a soft drum. Where \`read_notes\` says \`It rings on G2\`, move it with \`semitones\`, or keep its first 150 ms: \`{"cut": "0s-0.15s", "at": [2, 6]}\`.
-- **A hand drum is a voice.** Write it a line in tones of the chords, such as D, C, A, G: a recorded stroke takes notes. In \`club-kit\` the congas ring on G3 and D4, the kick on G1, in the kit "Deep" on F1. A move of its \`tune\` takes them elsewhere, a tenth of a beat before the stroke.
-- A key of an instrument can sound another note than its own, or two at once. Play its keys alone first (topic "notation"). Where \`Its keys sound a note 7 semitones over their own\`, write seven half steps lower. The report still counts what you wrote. Where a second note rings beside each, choose chords that have both.
+- A rub that lay just under what the check tells of. Make the piece and read its report, even after \`Nothing is wrong with it.\`
+- What rings over a change of the chord once its key is up, and what the room gives back: \`chord_rings_on\`. End those notes sooner, or send less to the room.
+- The overtones of a recorded bass, and what a drive adds to them: C#2 rings a G#3 along, which rubs with a held G3 (\`overtone_clash\`).
+- What a drum rings on, in a kit or by itself. \`read_notes\` says \`It rings on G2\` of a hit, a knock or a chair: strike it at another note, move it with \`semitones\`, or keep its first 150 ms: \`{"cut": "0s-0.15s", "at": [2, 6]}\`.
+- **A hand drum is a voice.** Write it a line in tones of the chords: a recorded stroke takes notes. In \`club-kit\` the congas ring on G3 and D4, the kick on G1, in the kit "Deep" on F1. A move of its \`tune\` takes them elsewhere, a tenth of a beat before the stroke.
 
 ## What stays
 
-What one player played in one take stays, with every rub in it: somebody meant it. So do blue notes, a seventh or a ninth high up, an overtone beside another note of its chord, and a half step that you wrote on purpose. But where everybody listens, at the start and after a stop, a crushed note is over in 0.08 s or lies 8 dB under the next. Mend what two players hold against each other.`,
+What one player played in one take stays, with every rub in it: somebody meant it, and nothing here holds a recording against itself. So do blue notes, and a seventh or a ninth high up. But one fourth, seventh or ninth over the bass is a choice, and nine in a tune are not. And where everybody listens, at the start and after a stop, a crushed note is over in 0.08 s or lies 8 dB under the next.
+
+## The notes for the person
+
+Beside the sound of each version lies the same as notes: \`three-on-a-porch@1.mid\`, a track for each part, with the tempo and the pedal. \`read_notes\` writes one of a recording too, and says where. Send the path to somebody who writes music: their program opens it, laid under the sound it fits beat by beat, and any part can be played anew by another instrument. What was read of a recording can be wrong, so say which parts were.`,
   },
   {
     topic: 'glue',
@@ -1626,12 +1636,12 @@ How a played take, a loop and a drum machine become one record.
 
 ## 1. Is it a part for this beat?
 
-What was played to no beat is no part for a machine, however well it is cut. Ask first:
+What was played to no beat is no part for a machine, however well it is cut:
 
 - **Does it keep a beat?** \`hits\` in \`describe_sounds\` are its strokes, and \`(seconds - first) * tempo / 30\` counts eighths. Take thirty and try tempos from 60 to 140 in steps of 0.1: in whole ones a steady hand looks lost. At its best a steady take had every stroke within 30 ms of an eighth, one that wandered half. In sixteenths, by \`/ 15\`, the steady one had all, the other three quarters: still a no.
-- **Do its chords change where bars begin? Could one sing its line?** \`read_notes\` shows it, where your version has it. Or ask the player.
+- **Do its chords change where bars begin? Could one sing its line?** \`read_notes\` shows both: read it before you write a note to it. Before a render \`"check": true\` tells what rubs (topic "lining-up").
 
-If not, take another, or it stands alone, or drums come and go around it, or its best four bars are played anew as written notes. Three steady takes needed 18 cuts for 89 strokes, three that wandered 78, thirty into chords that rang: a record that skips.
+If not, take another, or it stands alone, or drums come and go around it, or an instrument plays its best four bars. Three steady takes needed 18 cuts for 89 strokes, three that wandered 78: a record that skips.
 
 This take is steady:
 
@@ -1706,7 +1716,7 @@ What a stroke is over or under a whole eighth, times \`30000 / tempo\`, is its l
 
 ## 3. Somebody under the machine
 
-A machine's strokes are alike, so from bar one a hand plays under it: a hand drum, a shaker, the top of a break. If none is recorded, write it: a strength for each stroke, two or three holes a bar, never the same ones, but always one before each stroke of a figure in the keys (topic "layers"). Some styles want none. Chords and bass go round with the machine: topic "grooves". Accents go by their place in the bar: \`x\` is only 2.5 dB under \`X\`, \`o\` 7. A clap cut to \`0s-0.05s\` is over after a tenth of a second.
+A machine's strokes are alike, so from bar one a hand plays under it: a hand drum, a shaker, the top of a break. If none is recorded, write it: a strength for each stroke, two or three holes a bar, never the same ones, but always one before each stroke of a figure in the keys (topic "layers"). Some styles want none. Chords and bass go round with the machine: topic "grooves". Accents go by their place in the bar: \`x\` is only 2.5 dB under \`X\`, \`o\` 7. A clap cut to \`0s-0.05s\` lasts a tenth of a second.
 
 ## 4. One room, one width, one bus
 
@@ -2184,10 +2194,21 @@ What the report says, and the list before the last render.
 2. **The sections, in LUFS**: the form as it is heard. One loud chord carries the number of its scene: measure the bars before it.
 3. **Each part in each section.** The highest number leads there, by 2 at least. If you meant another, this is the round. \`behind\` under \`heard\` says that the others cover most of a part.
 4. **The last column of the parts.** If all have \`20, 4 different\`, the piece only went round (topic "variation"). Over a drum machine chords want \`figure\` there (topic "grooves").
-5. **\`pedal:\` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings into the next chord (topic "pedal").
+5. **\`pedal:\` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings on (topic "pedal").
 6. **Worth a look.** What the first line names, a listener minds at once: mend it too, unless you meant it. Low thirds, notes beside the chord and how a hand strikes (topic "performing") are more than taste: look at each. Of the rest answer one line, or none.
 
 In the picture look for a lane that never rests, and a straight right edge: a sound cut off.
+
+## Where notes rub
+
+\`"check": true\` tells most of it before a sound is made (topic "lining-up"): send it before every render. These are faults and not taste: mend each, by its change or its words:
+
+- \`clash\`, \`clash_in_part\`: notes a half step apart, in whichever octave, of two parts or, low down, of one.
+- \`chord_rings_on\`: a low note of the chord before lies over the new one. \`overtone_clash\`: an overtone rubs.
+- \`tone_outside\`: held for a beat, in neither chord nor scale. \`unwritten_notes\`: an instrument sounds more than its key.
+- \`out_of_tune\`: a part, or one note of it, beside the others. \`gone_in_mono\`: a part lost on one speaker.
+
+Two can be meant: a colour of a chord, not told once \`chords\` has it, unless it lies low, and a recording that is to beat against another. The remark \`close_tones\` is what a chord or a line explains.
 
 ## A round
 
@@ -2258,7 +2279,7 @@ Go through it all at the final loudness. Only the copy for a phone stays at -24,
 7. For a dance floor the kick lies 6 dB over the bass, without the ready chain (topic "mixing").
 8. In its longest rest something rings on, no half second under -60, yet one second lies 30 dB under the whole, or noise runs under all of it.
 9. A player ends it, and the last ten seconds fall evenly, on a phone too (topic "composing"). One last piano chord loses 10 dB in its first second: leave it so.
-10. The notes again, row beside row: topic "lining-up".
+10. The notes once more: nothing rubs, and what \`notes heard\` names outside the key is meant.
 
 ## Then somebody hears it
 
@@ -2266,18 +2287,7 @@ Go through it all at the final loudness. Only the copy for a phone stays at -24,
 
 **Then the person.** After three rounds send the path, what was measured, and one question about one place (topic "by-ear"). If nobody answers, stop when the list is done.
 
-Send their own words to \`keep_verdict\` and to \`taste.md\` beside the music.
-
-## From their words to a change
-
-- **The same part again, after a mend**: the idea is wrong, not the detail. Hear the piece without it, and write another.
-- **Like a machine**: a hand and its strengths (topic "performing"), a foot (topic "pedal"), or a recording in place of notes.
-- **Boring**: the story (topic "composing"), what opens and what stops (topic "movement"), then the last column.
-- **Heard that already**: what is new in each hearing (topic "variation").
-- **It sits apart, is sharp, is late**: stroke by stroke (topic "glue").
-- **Fake**: the sound that has the tune, key by key (topic "notation"). **Too clean**: dirt on the drums, and no rain or crackle. **Noisy**: what lies under everything (topic "mixing").
-- **Not big enough**: the bars before it. **Empty, thin**: who fills a groove (topic "layers").
-- **The tune is lost, muddy, too busy**: who leads, and what lies in its place (topic "mixing").`,
+What they say goes to \`keep_verdict\`, word for word, and into \`taste.md\` beside the music. What to change then: topic "learned".`,
   },
   {
     topic: 'mastering',
@@ -2689,7 +2699,7 @@ The piece, for \`make_music\`:
         "piano": ["home", "[Bb2 F3]:4 | [A2 E3]:4"],
         "pulse": "Bb1:.5 Bb1 r:1 Bb1:.5 Bb1 r:1 | A1:.5 A1 r:1 A1:.5 A1 r:1",
         "brass": { "motif": "home", "semitones": -12 },
-        "bows": "(Bb4:.25 Bb4 F5 Bb4)*4 | (A4 A4 E5 C#5)*4"
+        "bows": "(D5:.25 D5 F5 D5)*4 | (A4 A4 E5 C#5)*4"
       }
     }
   },
@@ -3434,10 +3444,10 @@ Nobody who listens gets to read the story. They hear one song, and each time it 
 ## The way
 
 1. **What it is for**, how long, what plays it, and what the person said of earlier pieces: \`keep_verdict\` with \`{}\`, and a \`taste.md\` beside their music: nothing in its last line comes again. If it is about somebody or some place of theirs, ask for one small thing that happened there, and what could be heard. If nobody answers, make one up and say so at the end.
-2. **A story**, ten sentences or a page, the best of eight situations (topic "story-scenes"), and under it one line: what one hears happen. If recordings are to carry the piece, look at them first and find one phrase that somebody plays and that one can hum (topic "recordings"). Then the story comes out of what that phrase does: it waits, it breaks off. Go on when somebody with eyes shut could hear where it turns.
+2. **A story**, ten sentences or a page, the best of eight situations (topic "story-scenes"), and under it one line: what one hears happen. If recordings carry the piece, find a phrase in them that somebody plays and one can hum: \`read_notes\` shows its line (topic "recordings"). Then the story comes out of what that phrase does: it waits, it breaks off. Go on when one can hear with eyes shut where it turns.
 3. **A table of its scenes**, with the columns of topic "story-scenes". Go on when each line says what happens to the tune there and what one waits for, and the last one what is different for good. Draw how loud the scenes are as one line: not soft, loud, soft, unless the story has no other.
 4. **A tune**, the best of three or the phrase that you found. It lies where the instrument sings, so play all its keys first: topic "notation", also for how to write it. Then **the whole piece as two lines**: the tune, and the one thing that turns (a pulse, a figure, a low note). Each scene is a section with these two in it, their rests, and nothing else: topic "document". Go on when four notes are enough to know the tune, the sections are as long as your table says, and the turn is there in these two alone.
-5. **The first verse and its return**, 30 to 60 s, made at \`"loudness": -24\` and measured: topic "story-for-piano", topic "story-with-a-beat", or topic "orchestra" for other players. Go on when the report has the sections in the order of your table, from the softest to the loudest. How to read it: topic "checking".
+5. **The first verse and its return**, 30 to 60 s, made at \`"loudness": -24\` and measured: topic "story-for-piano", topic "story-with-a-beat", or topic "orchestra" for other players. Go on when no two notes rub and the report has the sections in the order of your table, from soft to loud. How to read it: topic "checking".
 6. **All of it**, roughly. Read table and notes side by side: what a line promises stands in the notes. Go on after the third version, ready or not. What a listener will miss is missing in the first one already: polish does not bring it.
 7. **Ten answers of a stranger**: topic "story-listeners". Go on when they can hum it, say what turned and where, and that it ended.
 8. **The scenes that lost them, written anew.** What held them stays note for note. Then another stranger, once.
@@ -3724,10 +3734,10 @@ A man tries running shoes on the belt in the shop. Its seam knocks once a round.
 
 ## The phrase is the tune
 
-- **Whole**, from just before its first stroke to before the next breath (topic "recordings"). A player cut into small pieces is one more machine.
-- **On the beat, most of the way.** A slow line may float once its first stroke lies on a bar. A take with strokes is laid on the beat first, or it stumbles, and with few cuts: a stroke that is a piece of its own loses its ring (topic "glue").
+- **Whole**, from just before its first stroke to before the next breath (topic "recordings"). A player in small pieces is one more machine. Read its notes before a bass goes under it (topic "lining-up").
+- **On the beat, most of the way.** A slow line may float once its first stroke lies on a bar. A take with strokes is laid on the beat first, with few cuts, or it stumbles (topic "glue").
 - **Few, and again.** Two or three phrases carry three minutes. Each comes where something else starts or stops, and with something new: the ground, who is silent, only half of it. After one that is not the tune its head comes back: a third other one in a row was heard as a hand that looks for something.
-- **Whole before 0:50**, and there for half of the time, not much more. A silence is shorter here too, under 2 s.
+- **Whole before 0:50**, and there for half of the time, not much more. A silence is shorter too, under 2 s.
 - **Treated and in company.** Take the thick band out of a loop, give it the tape and the room of the others, and a real hand beside it. A keyboard stays plain and is played by a hand: \`"performing": true\` on its part, not on the piece (topic "performing"). Dirt is for drums, bass, recordings and the mix.
 
 ## The machine and the players
@@ -4351,7 +4361,7 @@ Their own sounds come first in whatever you make. Look at what is known of them:
 {}
 \`\`\`
 
-It tells what the library holds. On a Mac and on Windows it also names the folders of Splice and Ableton Live that nobody added yet, and on a Mac those of Logic and GarageBand. Packs that lie anywhere else are in no such list. So ask the person which of these you may read, and where else they keep sounds: another disk, old projects, recordings of their own.
+It tells what the library holds. On a Mac and on Windows it also names the folders of Splice and Ableton Live that nobody added yet, and on a Mac those of Logic and GarageBand. Packs that lie elsewhere are in no such list. So ask the person which of these you may read, and where else they keep sounds: another disk, old projects, recordings of their own.
 
 If they do not know where, ask whether you may look for sound files by their names alone. Count the \`.wav\` and \`.aif\` files in Music, Downloads and Documents, on the desktop and on every connected disk, show the person where the most are, and add what they choose.
 
@@ -4363,14 +4373,14 @@ If they have none, say that most of what comes with Live Mix is computed and not
 
 - The folder is only read, and nothing leaves the computer. Say so when you ask.
 - Name the folder that all the packs lie in. Every pack in it can still be looked at by its name.
-- Every file is listened to once: what it is, whether it goes round, its tempo, its key or its note, how loud and how bright it is. That takes about five minutes for 20,000 sounds. A call answers within a minute, and the reading goes on by itself: the same call again waits for the rest, and you can search in the meantime. The command \`live-mix\` waits until all is read. Where it is cut off, send it again: what was read is kept.
-- When something new is in the folder, send the same call. Only what is new is read.
+- Every file is listened to once: what it is, whether it goes round, its tempo, its key or its note, how loud and how bright it is. That takes about five minutes for 20,000 sounds. A call answers within a minute, and the reading goes on by itself: the same call again waits for the rest, and you can search in the meantime. The command \`live-mix\` waits until all is read. Cut off, send it again: what was read is kept.
+- For what is new in the folder send the same call: only that is read.
 
 ## What it cannot open
 
-The answer tells what it passed over, why, and what to do about it. Tell the person, or they will wonder where it is.
+The answer tells what it passed over, why, and what to do about it. Tell the person.
 
-- Only Kontakt opens its own instruments (\`.nki\`, \`.nkx\`, \`.ncw\`). REX loops (\`.rx2\`) and SoundFonts (\`.sf2\`) are not read here either. Have them exported as WAV files from a program that opens them, into a folder of their own, and add that.
+- Only Kontakt opens its own instruments (\`.nki\`, \`.nkx\`, \`.ncw\`). REX loops (\`.rx2\`) and SoundFonts (\`.sf2\`) are not read here either. Have them exported as WAV files from a program that opens them, and add their folder.
 - A pack that was bought and not installed, and a file that lies only in a cloud, has to be fetched to the disk first.
 - MP3, M4A and OGG are unpacked by \`ffmpeg\`, which has to be installed. A Mac unpacks MP3 and M4A without it.
 
@@ -4384,7 +4394,7 @@ The answer tells what it passed over, why, and what to do about it. Tell the per
 - With the \`tempo\` and the \`key\` of your piece, each loop comes with what has to be done to it: "fits the piece 2% faster and 2 semitones up". Take the one that needs the least. Its length is changed by a quarter at most, and a piano or a voice bears less than drums do.
 - \`like\` finds more of one that you have, \`in\` stays within one pack, and \`"seconds": [0, 1]\` leaves out what is longer.
 
-Then look the whole pack through before you choose. What was recorded together goes together, since it has one player, one room and one tuning:
+Then look the whole pack through before you choose. What was recorded together goes together, with one player, one room and one tuning:
 
 \`\`\`json sound_folders
 { "in": "Felt piano" }
@@ -4409,6 +4419,8 @@ Put right what is wrong. This glass is "perhaps pluck, by its sound", so nobody 
 \`\`\`
 
 A \`note\`, a \`key\`, a \`tempo\` and whether it is a \`loop\` are put right in the same way. Say only what you know from the person, from the page of its makers or from a measurement. \`"person": true\` is for their own words alone, for nothing that you say later changes those. No file is renamed.
+
+\`read_notes\` tells its notes and how it is tuned, and writes a MIDI file: topic "lining-up".
 
 Several sounds can have one name, and something that comes with Live Mix can have it too. So write the id into what you make, such as \`lib:cmvz2k5dq7xa\`.
 

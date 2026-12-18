@@ -8,7 +8,7 @@ The tune, the chords and the beat are people who play. `measure_audio` tells by 
 
 ## Look one pack through
 
-Choose the recording that the piece is about, with a figure that comes back and can be hummed. `read_notes`, where your version has it, shows a tune as one line. Then look beside it.
+Choose the recording that the piece is about, with a figure that comes back and can be hummed. `read_notes` shows a tune as one line. Then look beside it.
 
 ```json sound_folders
 { "in": "Porch session" }
@@ -20,7 +20,7 @@ Choose the recording that the piece is about, with a figure that comes back and 
 
 ## What goes over what
 
-Before two sound together, read what each plays: [lining-up](lining-up.md).
+First `read_notes` of each, and `"check": true` before every render: [lining-up](lining-up.md).
 
 The main recording gives the tempo and is not stretched. The others follow:
 

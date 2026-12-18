@@ -194,7 +194,7 @@ await client.close()
 It prints this, with the report of the owl in place of the dots:
 
 ```
-music_guide, find_sounds, sound_folders, describe_sounds, try_sounds, add_sounds, fetch_sounds, label_sound, make_instrument, make_music, make_sound, rehearse_game_audio, bake_game_audio, measure_audio, make_profile, make_reel, keep_verdict
+music_guide, find_sounds, sound_folders, describe_sounds, try_sounds, add_sounds, fetch_sounds, label_sound, make_instrument, make_music, make_sound, rehearse_game_audio, bake_game_audio, measure_audio, read_notes, make_profile, make_reel, keep_verdict
 0% 0 of 1 variations are made
 97% drawing
 owl@1 is made.
@@ -379,6 +379,11 @@ Other tools can be called meanwhile, and so can the same tool for something else
 When the client closes the server, what is being made ends with it. The draft of a
 piece, a sound effect or a rehearsal stays, and the next server makes it by that name.
 
+`read_notes`, `measure_audio` and `make_music` with `"check": true` make no sound, and
+answer only when they are done. Reading the notes of a piece and checking them both listen
+to its recordings and to a few keys of each of its instruments. What was heard for the one
+is held for the other for as long as the server runs, so the second call answers sooner.
+
 A command in a terminal waits as long as its work takes and never answers this way.
 Code can choose: `waitMs` of [`nodeHost`](./headless.md#the-tools-as-functions).
 
@@ -497,8 +502,11 @@ longer than 40 seconds, and the example. The two libraries and their versions ar
 ones named above, and the programs are not part of the repository.
 
 The two tools for a game came later. With them the server was asked by hand, over its
-standard streams and through neither library: for the list of tools as it is printed
-above, and for a bake that took longer than 40 seconds and was waited for by its name.
+standard streams and through neither library: for the list of tools, and for a bake that
+took longer than 40 seconds and was waited for by its name. `read_notes` came after those,
+and the server was asked in the same way: for the list of tools as it is printed above,
+for the notes of a piece that was made, for those of a draft, which it refuses, and for a
+check of that piece with a wrong note in it.
 The same bake was then begun anew, ended on its way with `"stop": true` and sent once more,
 and it found five of its ten things made already.
 

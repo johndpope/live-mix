@@ -63,7 +63,7 @@ export function waysIn(map: Fields): (typeof WAYS)[number][] {
 }
 
 /** Whether it is a row of steps and nothing else: no note is written with these signs alone. */
-const isSteps = (text: string): boolean => /[xXo]/.test(text) && /^[xXo.\-|\s]*$/.test(text)
+export const isSteps = (text: string): boolean => /[xXo]/.test(text) && /^[xXo.\-|\s]*$/.test(text)
 
 /** What each way of following the chords plays between, when nothing is said. */
 const RANGES: Readonly<Record<FollowOptions['style'], readonly [number, number]>> = {

@@ -48,7 +48,7 @@ Their own sounds come first in whatever you make. Look at what is known of them:
 {}
 ```
 
-It tells what the library holds. On a Mac and on Windows it also names the folders of Splice and Ableton Live that nobody added yet, and on a Mac those of Logic and GarageBand. Packs that lie anywhere else are in no such list. So ask the person which of these you may read, and where else they keep sounds: another disk, old projects, recordings of their own.
+It tells what the library holds. On a Mac and on Windows it also names the folders of Splice and Ableton Live that nobody added yet, and on a Mac those of Logic and GarageBand. Packs that lie elsewhere are in no such list. So ask the person which of these you may read, and where else they keep sounds: another disk, old projects, recordings of their own.
 
 If they do not know where, ask whether you may look for sound files by their names alone. Count the `.wav` and `.aif` files in Music, Downloads and Documents, on the desktop and on every connected disk, show the person where the most are, and add what they choose.
 
@@ -60,14 +60,14 @@ If they have none, say that most of what comes with Live Mix is computed and not
 
 - The folder is only read, and nothing leaves the computer. Say so when you ask.
 - Name the folder that all the packs lie in. Every pack in it can still be looked at by its name.
-- Every file is listened to once: what it is, whether it goes round, its tempo, its key or its note, how loud and how bright it is. That takes about five minutes for 20,000 sounds. A call answers within a minute, and the reading goes on by itself: the same call again waits for the rest, and you can search in the meantime. The command `live-mix` waits until all is read. Where it is cut off, send it again: what was read is kept.
-- When something new is in the folder, send the same call. Only what is new is read.
+- Every file is listened to once: what it is, whether it goes round, its tempo, its key or its note, how loud and how bright it is. That takes about five minutes for 20,000 sounds. A call answers within a minute, and the reading goes on by itself: the same call again waits for the rest, and you can search in the meantime. The command `live-mix` waits until all is read. Cut off, send it again: what was read is kept.
+- For what is new in the folder send the same call: only that is read.
 
 ## What it cannot open
 
-The answer tells what it passed over, why, and what to do about it. Tell the person, or they will wonder where it is.
+The answer tells what it passed over, why, and what to do about it. Tell the person.
 
-- Only Kontakt opens its own instruments (`.nki`, `.nkx`, `.ncw`). REX loops (`.rx2`) and SoundFonts (`.sf2`) are not read here either. Have them exported as WAV files from a program that opens them, into a folder of their own, and add that.
+- Only Kontakt opens its own instruments (`.nki`, `.nkx`, `.ncw`). REX loops (`.rx2`) and SoundFonts (`.sf2`) are not read here either. Have them exported as WAV files from a program that opens them, and add their folder.
 - A pack that was bought and not installed, and a file that lies only in a cloud, has to be fetched to the disk first.
 - MP3, M4A and OGG are unpacked by `ffmpeg`, which has to be installed. A Mac unpacks MP3 and M4A without it.
 
@@ -81,7 +81,7 @@ The answer tells what it passed over, why, and what to do about it. Tell the per
 - With the `tempo` and the `key` of your piece, each loop comes with what has to be done to it: "fits the piece 2% faster and 2 semitones up". Take the one that needs the least. Its length is changed by a quarter at most, and a piano or a voice bears less than drums do.
 - `like` finds more of one that you have, `in` stays within one pack, and `"seconds": [0, 1]` leaves out what is longer.
 
-Then look the whole pack through before you choose. What was recorded together goes together, since it has one player, one room and one tuning:
+Then look the whole pack through before you choose. What was recorded together goes together, with one player, one room and one tuning:
 
 ```json sound_folders
 { "in": "Felt piano" }
@@ -106,6 +106,8 @@ Put right what is wrong. This glass is "perhaps pluck, by its sound", so nobody 
 ```
 
 A `note`, a `key`, a `tempo` and whether it is a `loop` are put right in the same way. Say only what you know from the person, from the page of its makers or from a measurement. `"person": true` is for their own words alone, for nothing that you say later changes those. No file is renamed.
+
+`read_notes` tells its notes and how it is tuned, and writes a MIDI file: [lining-up](../make-music/references/lining-up.md).
 
 Several sounds can have one name, and something that comes with Live Mix can have it too. So write the id into what you make, such as `lib:cmvz2k5dq7xa`.
 

@@ -10,10 +10,21 @@ What the report says, and the list before the last render.
 2. **The sections, in LUFS**: the form as it is heard. One loud chord carries the number of its scene: measure the bars before it.
 3. **Each part in each section.** The highest number leads there, by 2 at least. If you meant another, this is the round. `behind` under `heard` says that the others cover most of a part.
 4. **The last column of the parts.** If all have `20, 4 different`, the piece only went round ([variation](variation.md)). Over a drum machine chords want `figure` there ([grooves](grooves.md)).
-5. **`pedal:` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings into the next chord ([pedal](pedal.md)).
+5. **`pedal:` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings on ([pedal](pedal.md)).
 6. **Worth a look.** What the first line names, a listener minds at once: mend it too, unless you meant it. Low thirds, notes beside the chord and how a hand strikes ([performing](performing.md)) are more than taste: look at each. Of the rest answer one line, or none.
 
 In the picture look for a lane that never rests, and a straight right edge: a sound cut off.
+
+## Where notes rub
+
+`"check": true` tells most of it before a sound is made ([lining-up](lining-up.md)): send it before every render. These are faults and not taste: mend each, by its change or its words:
+
+- `clash`, `clash_in_part`: notes a half step apart, in whichever octave, of two parts or, low down, of one.
+- `chord_rings_on`: a low note of the chord before lies over the new one. `overtone_clash`: an overtone rubs.
+- `tone_outside`: held for a beat, in neither chord nor scale. `unwritten_notes`: an instrument sounds more than its key.
+- `out_of_tune`: a part, or one note of it, beside the others. `gone_in_mono`: a part lost on one speaker.
+
+Two can be meant: a colour of a chord, not told once `chords` has it, unless it lies low, and a recording that is to beat against another. The remark `close_tones` is what a chord or a line explains.
 
 ## A round
 
@@ -84,7 +95,7 @@ Go through it all at the final loudness. Only the copy for a phone stays at -24,
 7. For a dance floor the kick lies 6 dB over the bass, without the ready chain ([mixing](mixing.md)).
 8. In its longest rest something rings on, no half second under -60, yet one second lies 30 dB under the whole, or noise runs under all of it.
 9. A player ends it, and the last ten seconds fall evenly, on a phone too ([composing](composing.md)). One last piano chord loses 10 dB in its first second: leave it so.
-10. The notes again, row beside row: [lining-up](lining-up.md).
+10. The notes once more: nothing rubs, and what `notes heard` names outside the key is meant.
 
 ## Then somebody hears it
 
@@ -92,15 +103,4 @@ Go through it all at the final loudness. Only the copy for a phone stays at -24,
 
 **Then the person.** After three rounds send the path, what was measured, and one question about one place ([by-ear](by-ear.md)). If nobody answers, stop when the list is done.
 
-Send their own words to `keep_verdict` and to `taste.md` beside the music.
-
-## From their words to a change
-
-- **The same part again, after a mend**: the idea is wrong, not the detail. Hear the piece without it, and write another.
-- **Like a machine**: a hand and its strengths ([performing](performing.md)), a foot ([pedal](pedal.md)), or a recording in place of notes.
-- **Boring**: the story ([composing](composing.md)), what opens and what stops ([movement](movement.md)), then the last column.
-- **Heard that already**: what is new in each hearing ([variation](variation.md)).
-- **It sits apart, is sharp, is late**: stroke by stroke ([glue](glue.md)).
-- **Fake**: the sound that has the tune, key by key ([notation](notation.md)). **Too clean**: dirt on the drums, and no rain or crackle. **Noisy**: what lies under everything ([mixing](mixing.md)).
-- **Not big enough**: the bars before it. **Empty, thin**: who fills a groove ([layers](layers.md)).
-- **The tune is lost, muddy, too busy**: who leads, and what lies in its place ([mixing](mixing.md)).
+What they say goes to `keep_verdict`, word for word, and into `taste.md` beside the music. What to change then: [learned](learned.md).

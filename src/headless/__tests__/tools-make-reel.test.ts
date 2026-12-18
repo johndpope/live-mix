@@ -883,7 +883,9 @@ describe('the bars of a piece that goes round', () => {
     const sections = { A, B: covered(5, { bass: BASS }) }
     const piece = { ...DOUBTED, title: 'Round', loop: true, sections, form: 'A B' }
     await callTool(makeMusic, { piece }, host)
-    expect((await kept('round@1')).report.problems.map(({ code }) => code)).toEqual(['hidden_part'])
+    // What lies over the pad rubs with it and with the bass, and an E over the F of that does as well.
+    const { problems } = (await kept('round@1')).report
+    expect(problems.map(({ code }) => code)).toEqual(['hidden_part', 'clash', 'clash'])
     await done({ of: 'round', only: ['hidden_part'], blind: false })
     const { places } = await documentOf('reel-of-round')
     expect(places.map(({ at }) => at?.bar).sort()).toEqual([13, 3])
@@ -1495,13 +1497,15 @@ describe('whether a reel is a blind one', () => {
     const { text } = await done({ of: 'in-doubt' })
     expect(text).not.toContain('blind')
     const name = text.split(' ')[0]
-    // The first of them is the end of the piece, which is silent before the place is over.
-    const [, { cut: { seconds = 0, lasts = 0 } = {} }] = (await documentOf(name)).places
+    // One of them is the end of the piece, which is silent before the place is over.
+    const { places } = await documentOf(name)
+    const which = places.findIndex(({ code }) => code !== 'sudden_end')
+    const { seconds = 0, lasts = 0 } = places[which].cut ?? {}
     const [first, last] = [seconds, seconds + lasts].map((sec) => Math.round(sec * 48_000))
     const its = was.channels[0].subarray(first + 1000, last - 1000)
     const reel = await soundOf(name)
-    const [, heard] = heardIn(reel).filter(([from, to]) => to - from > 0.05 * 48_000)
-    const place = reel.channels[0].subarray(...heard)
+    const heard = heardIn(reel).filter(([from, to]) => to - from > 0.05 * 48_000)
+    const place = reel.channels[0].subarray(...heard[which])
     const at = place.indexOf(its[0])
     expect(at).toBeGreaterThan(0)
     expect(its.every((x, i) => place[at + i] === x)).toBe(true)

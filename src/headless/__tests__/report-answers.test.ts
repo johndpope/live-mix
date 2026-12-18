@@ -20,8 +20,11 @@ vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
 
-/** Tones that lie in one band, each a little beside the others, so that together they are as strong as their powers. */
-const NEAR = [990, 1000, 1010, 1020, 1030, 980, 1040]
+/**
+ * Tones that lie in one band, each a little beside the others, so that together they are as strong
+ * as their powers. None is as far as a half step from another, which would be a problem of its own.
+ */
+const NEAR = [990, 1000, 1010, 1020, 1005, 995, 1015]
 const high = tone(500, 0.2)
 const low = tone(80, 0.2)
 /** Pads of a low tone and a softer one higher up, which is most of what a cut leaves of it. */

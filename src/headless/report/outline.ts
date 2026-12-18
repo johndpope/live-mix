@@ -17,6 +17,7 @@ import { throughOf } from './on-mix'
 import { whereUp } from './pedals'
 import { samenessIn, slipsIn } from './remarks'
 import { rounded } from './say'
+import { toldIn, type ToldOfTones, UNTOLD } from './told'
 import { type PartOutline, type PieceOutline, type Remark } from './types'
 
 /** A piece as it stands on paper. */
@@ -27,20 +28,29 @@ export interface Outline {
   readonly remarks: readonly Remark[]
 }
 
-/** What a piece comes to, with nothing rendered. */
-export function outlinePiece(piece: Piece): Outline {
+/** What is told of a piece by its tones, and what of that is worth a look and no more. */
+interface OfTones {
+  readonly told: ToldOfTones
+  readonly remarks: readonly Remark[]
+}
+
+/** What a piece comes to, with nothing rendered. Of the notes that its tones tell of it says nothing. */
+export function outlinePiece(piece: Piece, tones?: OfTones): Outline {
   const timeline = timelineOf(piece)
   const parts = perform(piece, timeline).filter(({ notes, held }) => notes.length + held.length > 0)
   const outline = outlineOf(piece, timeline, parts)
   return {
     ...{ title: piece.title, seconds: rounded(timeline.seconds, 3), piece: outline },
     remarks: [
-      ...slipsIn(parts, timeline, outline),
-      ...groovesIn(parts, timeline),
-      ...bareIn(parts, timeline),
-      ...handsIn(parts, lockedIn(parts, timeline, outline)),
-      ...samenessIn(parts, timeline, outline),
-    ].map(({ its }) => its),
+      ...[
+        ...slipsIn(parts, timeline, tones ? toldIn(tones.told) : UNTOLD),
+        ...groovesIn(parts, timeline),
+        ...bareIn(parts, timeline),
+        ...handsIn(parts, lockedIn(parts, timeline, outline)),
+        ...samenessIn(parts, timeline, outline),
+      ].map(({ its }) => its),
+      ...(tones?.remarks ?? []),
+    ],
   }
 }
 

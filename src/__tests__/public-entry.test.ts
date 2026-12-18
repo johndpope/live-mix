@@ -892,6 +892,7 @@ const headlessSymbols = [
   'memoryRecords',
   'memoryWorks',
   'MIX_PRESETS',
+  'midiOf',
   'outlinePiece',
   'outlineText',
   'PIECE_FORMAT',
@@ -907,6 +908,9 @@ const headlessSymbols = [
   'ROLES',
   'searchCatalogue',
   'seededDevices',
+  'sheetOf',
+  'sheetOfRecording',
+  'sheetText',
   'TOOL_INSTRUCTIONS',
 ] as const
 

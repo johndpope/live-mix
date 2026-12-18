@@ -50,7 +50,7 @@ export function sectionsOf({ document, report: { piece } }: FinishedPiece): Writ
     const said = (field: string): JsonValue | undefined => fields[field] ?? document[field]
     const key = said('key')
     const shape = {
-      beatsPerBar: readMeter(said('meter'), '', new FieldReader()) ?? 4,
+      beatsPerBar: readMeter(said('meter'), '', new FieldReader())?.beatsPerBar ?? 4,
       bars: count,
       pickup: numberIn(fields, 'pickup') ?? 0,
     }

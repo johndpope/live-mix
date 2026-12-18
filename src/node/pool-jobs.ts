@@ -34,7 +34,7 @@ export function doJobs(
 }
 
 /** The memory the samples in `value` are in, which is handed over and not copied. */
-function memoryOf(value: unknown, found = new Set<ArrayBuffer>()): Set<ArrayBuffer> {
+export function memoryOf(value: unknown, found = new Set<ArrayBuffer>()): Set<ArrayBuffer> {
   if (ArrayBuffer.isView(value)) {
     if (value.buffer instanceof ArrayBuffer) found.add(value.buffer)
   } else if (typeof value === 'object' && value !== null) {
