@@ -97,7 +97,13 @@ export interface Said extends Numbers {
   readonly fine: readonly string[]
   /** What they never want again. It is told of elsewhere, and is not to be liked as well. */
   readonly reject: readonly string[]
+  /** What they want back, of which it is told elsewhere too. */
+  readonly allow: readonly string[]
 }
+
+/** Whether something is said of sounds: that they are not to be offered again, or may be. */
+export const isOfSounds = ({ reject, allow }: Pick<Said, 'reject' | 'allow'>): boolean =>
+  reject.length + allow.length > 0
 
 /** A version of something that was made here, by the name a person heard it under. */
 export interface Heard {
@@ -596,9 +602,12 @@ function ofTrial({ work, name }: Heard, said: Said, around: Around): Taken {
     },
     lines: told(new Map()),
     ...(sounds.length > 0 && {
-      whenKept: async () => ({
-        lines: told(await outAmong(sounds, await rejectedIn(around), around)),
-      }),
+      whenKept: async () => {
+        const rejected = await rejectedIn(around)
+        // A call that is of sounds as well tells itself what cannot be read of what was rejected.
+        const unread = isOfSounds(said) ? [] : rejected.unread
+        return { lines: [...unread, ...told(await outAmong(sounds, rejected, around))] }
+      },
     }),
     wrong: [
       ...(hasNumbers(said)

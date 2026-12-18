@@ -35,7 +35,7 @@ import { scoreText } from './say-score'
 import { anewLine, stillAgainstLines } from './say-verdict'
 import { sentOnce } from './sent-twice'
 import { soundOf } from './sound-names'
-import { type Heard, type Said, type Taken } from './take-verdict'
+import { type Heard, isOfSounds, type Said, type Taken } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { fileNamed } from './unmeasured'
 import { reelsUnread, unreadSaid } from './unread'
@@ -47,7 +47,6 @@ import { type KeptWork, readWorkName, versionName, type WorkKind, type Works } f
 interface Asked extends Said {
   readonly of?: string
   readonly whole?: SaidOfSounds['whole']
-  readonly allow: readonly string[]
 }
 
 function askedIn(args: JsonObject): Asked {
@@ -65,9 +64,6 @@ function askedIn(args: JsonObject): Asked {
     ...{ reject: texts('reject'), allow: texts('allow') },
   }
 }
-
-/** Whether something is said of sounds: that they are not to be offered again, or may be. */
-const isOfSounds = ({ reject, allow }: Asked): boolean => reject.length + allow.length > 0
 
 /** Whether something is said of what they heard. */
 const isOfWork = ({ said, liked, wrong, fine, yes, no, unsure }: Asked): boolean =>

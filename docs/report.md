@@ -1043,12 +1043,13 @@ memory for as long as it runs, once it is given
 rejection, and says so. Calls that are sent at once are kept one after another,
 also by two programs, so none of them undoes another.
 
-One whose file cannot be read does not count, and nothing stops for that. Whatever
-searches, makes, tries or describes a sound says before all it tells of sounds that
-what was turned down may come up again, which file it is and what to do
-([more](./headless.md#what-is-kept-and-where)). What is offered again meanwhile can
-be left out once more as soon as its file can be read. Where that is so the answer
-says it, with that file and with what to send then.
+One whose file cannot be read does not count, and nothing stops for that.
+Whatever searches, makes, tries or describes a sound says before all it tells of
+sounds that what was turned down may come up again, which file it is and what to
+do ([more](./headless.md#what-is-kept-and-where)). The answer to what they chose
+in a trial does as well. What is offered again meanwhile can be left out once
+more as soon as its file can be read. Where that is so the answer says it, with
+that file and with what to send then.
 
 That of a sound or an instrument of a library stands beside it in the library as
 well, where `find_sounds` tells of it, and `sound_folders` in a folder with few

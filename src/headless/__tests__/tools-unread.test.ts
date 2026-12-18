@@ -782,6 +782,24 @@ describe('keep_verdict, where some of what is kept cannot be read', () => {
     expect(again.filter((each) => each === line)).toHaveLength(1)
   })
 
+  it.each([false, true])(
+    'says of what they choose in a trial that what they turned down may not be known (all of it: %s)',
+    async (isWhole) => {
+      const { name: of } = await own.trial()
+      await say({ reject: ['organ'] })
+      const [first, ...others] = (await say({ of, liked: ['1'] })).split('\n')
+      const line = await lose(host, 'rejections', isWhole)
+      expect((await say({ of, liked: ['1'] })).split('\n')).toEqual([first, line, ...others])
+      if (isWhole) return
+      // A call that rejects or allows something as well has said what cannot be read of that.
+      const { message } = newer('rejections', ofWhat({ what: 'instrument', id: 'organ' }))
+      const onSounds: readonly JsonObject[] = [{ reject: ['sub-bass'] }, { allow: ['organ'] }]
+      for (const more of onSounds) {
+        expect((await say({ of, liked: ['1'], ...more })).split(message)).toHaveLength(2)
+      }
+    },
+  )
+
   it('fails where nothing could be kept, or where all of it is asked for', async () => {
     await say({ of: 'harbour-at-six@1', wrong: ['narrow'] })
     await say({ reject: ['organ'] })
