@@ -2,9 +2,16 @@
 // in a line, so that nobody asks them to listen to what they have heard, and
 // whoever asks for it alone is told all of it.
 
-import { readReel, reelKnown } from '../listening/kept'
+import { readReel, reelKnown, type ReelRecord } from '../listening/kept'
 import { onWhat } from '../listening/labels'
-import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
+import {
+  blindSoFar,
+  onBlindReels,
+  onReel,
+  openIn,
+  reelOf,
+  unheldIn,
+} from '../listening/reel-answers'
 import { deniedAt, deniedIn, fineBandsIn, noToIn } from '../listening/said-no'
 import { isOnSame, standingOf } from '../listening/standing'
 import {
@@ -24,7 +31,7 @@ import { listedShort } from '../report/say'
 import { counted, lengthQuoted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { type Records } from './records'
-import { closedLines, leftLine, toldLine, unknownPlaces } from './say-verdict'
+import { closedLines, leftLine, sendAgainSaid, toldLine, unknownPlaces } from './say-verdict'
 import { type Heard } from './take-verdict'
 import { type KeptWork, readWorkName, type Works } from './works'
 
@@ -298,7 +305,25 @@ export async function leftLines(
   const { reel, earlier, isTold } = blindSoFar(work.name, record.truth, before)
   if (isTold) return [toldLine(of)]
   const [its] = onBlindReels([...earlier, { of: work.name, reel, blind: [] }])
-  return closedLines(its, false)
+  const again = toSendAgain(work.name, record, before)
+  return [...again.map((why) => `Not all of that counts yet: ${why}`), ...closedLines(its, false)]
+}
+
+/**
+ * Why some of what they answered of a blind reel does not count, though it can be
+ * read what its places were: it could not be when they did. Nothing where that is
+ * so of none of it, or where it was told by now what each place was.
+ */
+export function toSendAgain(
+  name: string,
+  { truth, when }: ReelRecord,
+  own: readonly Verdict[],
+): string[] {
+  // What was said before this one was made is of another one that had its name.
+  const answers = unheldIn(own.filter((its) => its.when >= when))
+  return answers.size === 0 || !truth || blindSoFar(name, truth, own).isTold
+    ? []
+    : [sendAgainSaid(name, answers)]
 }
 
 const written = (words: string): string => JSON.stringify(words)

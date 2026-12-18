@@ -65,10 +65,28 @@ function notCounted(
   return [`${some(whys.length)} ${verb} not count here${so}${before} ${first}`]
 }
 
-/** The line where nobody can say what there is of a kind. */
-export function noneRead(kind: keyof typeof KINDS, error: unknown): string {
-  const { all, so } = KINDS[kind]
-  return `${all} not count here${so}: ${error instanceof Error ? error.message : String(error)}`
+/** The line where nobody can say what there is of a kind. `so` is what comes of that, where it is something else than usual. */
+export const noneRead = (
+  kind: keyof typeof KINDS,
+  error: unknown,
+  so: string = KINDS[kind].so,
+): string =>
+  `${KINDS[kind].all} not count here${so}: ${error instanceof Error ? error.message : String(error)}`
+
+/**
+ * Of something that is offered again though nobody can read what was kept
+ * against it: that this counts again once it can be read. `again` is what takes
+ * it back then. Where a line right before this one says why it cannot be read,
+ * it is not said twice.
+ */
+export function untilReadSaid(
+  its: string,
+  why: string,
+  again: string,
+  before: readonly string[] = [],
+): string {
+  const because = before.some((line) => line.endsWith(why)) ? '.' : `: ${why}`
+  return `${its} is left out again once what was kept against it can be read${because} Then send ${again} again.`
 }
 
 /** What could be read of a kind, with the line on what could not. */

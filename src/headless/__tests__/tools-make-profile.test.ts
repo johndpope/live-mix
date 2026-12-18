@@ -529,16 +529,23 @@ it('names eight of many where one is not there, and counts the rest', async () =
 // --- A folder ------------------------------------------------------------------------------------------
 
 describe('a folder', () => {
-  /** A disk with these folders, what lies in each of them by name, and how many more folders do. */
+  /** A disk with these folders, what lies in each of them by name, how many more folders do, and how many of those were not looked into to the end. */
   function withFolders(
     folders: Readonly<
-      Record<string, readonly [sounds: string[], folders: string[], others?: number]>
+      Record<
+        string,
+        readonly [sounds: string[], folders: string[], others?: number, unseen?: number]
+      >
     >,
   ) {
     const openFolder: ToolHost['openFolder'] = (place) => {
       if (!Object.hasOwn(folders, place)) return Promise.resolve(undefined)
-      const [sounds, named, others] = folders[place]
-      return Promise.resolve({ sounds, folders: named, ...(others !== undefined && { others }) })
+      const [sounds, named, others, unseen] = folders[place]
+      const more = {
+        ...(others !== undefined && { others }),
+        ...(unseen !== undefined && { unseen }),
+      }
+      return Promise.resolve({ sounds, folders: named, ...more })
     }
     host = { ...host, openFolder }
   }
@@ -605,7 +612,7 @@ describe('a folder', () => {
     expect(both.length).toBeLessThan(3500)
   })
 
-  it.each<[string, [names: string[], others?: number], string]>([
+  it.each<[string, [names: string[], others?: number, unseen?: number], string]>([
     [
       'has others in it',
       [['Early', 'Late']],
@@ -645,6 +652,41 @@ describe('a folder', () => {
       'is empty',
       [[], 0],
       `There is no sound file in "${EVENING}", and no folder. Name another one, or the files.`,
+    ],
+    [
+      'has some in it that were not looked into to the end',
+      [[], 450, 50],
+      `There is no sound file in "${EVENING}", and none was found in the 450 folders in it, but 50 of them were not looked into to the end. Name one further in by its place, or the files.`,
+    ],
+    [
+      'has some in it of which none was looked into to the end',
+      [[], 450, 450],
+      `There is no sound file in "${EVENING}", and none was found in the 450 folders in it, but none of them was looked into to the end. Name one further in by its place, or the files.`,
+    ],
+    [
+      'has one in it that was not looked into to the end, and one that was',
+      [[], 2, 1],
+      `There is no sound file in "${EVENING}", and none was found in the 2 folders in it, but one of them was not looked into to the end. Name one further in by its place, or the files.`,
+    ],
+    [
+      'has one in it, which was not looked into to the end',
+      [[], 1, 1],
+      `There is no sound file in "${EVENING}", and none was found in the folder in it, but it was not looked into to the end. Name one further in by its place, or the files.`,
+    ],
+    [
+      'has some in it that have some, and more that were not looked into to the end',
+      [['Early', 'Late'], 200, 7],
+      `There is no sound file in "${EVENING}" itself. The folders in it that have some: "Early" and "Late". Name one of them by its place, or the files. In the 200 others none was found, but 7 of them were not looked into to the end, so one further in can be named too.`,
+    ],
+    [
+      'has one in it that has some, and one that was not looked into to the end',
+      [['Early'], 1, 1],
+      `There is no sound file in "${EVENING}" itself. The folder in it that has some: "Early". Name one of them by its place, or the files. In the other one none was found, but it was not looked into to the end, so one further in can be named too.`,
+    ],
+    [
+      'has some in it that were all looked into to the end',
+      [['Early'], 7, 0],
+      `There is no sound file in "${EVENING}" itself. The folder in it that has some: "Early". Name one of them by its place, or the files. In the 7 others none was found.`,
     ],
   ])('without a sound file is told as one that %s', async (_, folders, said) => {
     withFolders({ [EVENING]: [[], ...folders], [LATER]: [['last.wav'], []] })

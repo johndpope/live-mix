@@ -509,23 +509,50 @@ export async function keptRejections(
   return [...known, ...[...labelled.values()].map((rejection) => ({ rejection }))]
 }
 
+/**
+ * Those of the rejections which cannot be read that count for nothing here, and
+ * of which nothing else is said. A sound that the library itself says is
+ * rejected stays out, whatever lies beside it. `said` are told of by themselves.
+ */
+export function uncounted(
+  missed: readonly Unread[],
+  { records, library }: Pick<ToolHost, 'records' | 'library'>,
+  said: readonly Unit[] = [],
+): readonly Unread[] {
+  if (missed.length === 0) return missed
+  const others = new Set(
+    [...labelledIn(library), ...said].map((each) => records?.where?.('rejections', ofWhat(each))),
+  )
+  return missed.filter(({ path }) => !others.has(path))
+}
+
 /** All rejections that can be read, with the line on what cannot. What the library itself says is among them in any case. */
 export const rejectionsRead = (
   host: Pick<ToolHost, 'records' | 'library'>,
+  said?: readonly Unit[],
 ): Promise<AsRead<readonly KeptRejection[]>> =>
   asRead<readonly KeptRejection[]>(
     'rejections',
-    (unread) => keptRejections(host, unread),
+    async (unread) => {
+      const missed: Unread[] = []
+      const kept = await keptRejections(host, (each) => missed.push(each))
+      for (const each of uncounted(missed, host, said)) unread(each)
+      return kept
+    },
     () => labelledIn(host.library).map((rejection) => ({ rejection })),
   )
 
 /**
  * Answers for all that was rejected so far. It is read once for each question
  * that is asked of all sounds. What cannot be read is in the way of nobody who
- * makes, plays or looks for something, and `unread` says that it does not count.
+ * makes, plays or looks for something, and `unread` says that it does not count,
+ * but for what whoever asks says by itself.
  */
-export async function rejectedIn(host: Pick<ToolHost, 'records' | 'library'>): Promise<Rejected> {
-  const { its, unread } = await rejectionsRead(host)
+export async function rejectedIn(
+  host: Pick<ToolHost, 'records' | 'library'>,
+  said?: readonly Unit[],
+): Promise<Rejected> {
+  const { its, unread } = await rejectionsRead(host, said)
   const all = its.map(({ rejection }) => rejection)
   return { ...rejectedBy(all, host.library), unread }
 }

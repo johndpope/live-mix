@@ -238,13 +238,19 @@ async function outOfFolders(
 }
 
 /** What is said of a folder that has no sound file, with the folders in it that may have some. How many have none is told, and not what they are called. */
-function noneIn({ name, folders, others = 0 }: InFolder & { readonly name: string }): string {
+function noneIn({
+  name,
+  folders,
+  others = 0,
+  unseen = 0,
+}: InFolder & { readonly name: string }): string {
+  const cut = cutShort(unseen, others)
   if (folders.length === 0) {
     const none =
       others === 0
         ? 'no folder'
-        : `none was found in ${others === 1 ? 'the folder' : `the ${others} folders`} in it`
-    return `There is no sound file in ${name}, and ${none}. Name another one, or the files.`
+        : `none was found in ${others === 1 ? 'the folder' : `the ${others} folders`} in it${cut}`
+    return `There is no sound file in ${name}, and ${none}. Name ${cut ? 'one further in by its place' : 'another one'}, or the files.`
   }
   const [its, have] = folders.length === 1 ? ['The folder', 'has'] : ['The folders', 'have']
   return [
@@ -253,8 +259,18 @@ function noneIn({ name, folders, others = 0 }: InFolder & { readonly name: strin
     'Name one of them by its place, or the files.',
     ...(others === 0
       ? []
-      : [`In the ${others === 1 ? 'other one' : `${others} others`} none was found.`]),
+      : [
+          `In the ${others === 1 ? 'other one' : `${others} others`} none was found${cut}${cut && ', so one further in can be named too'}.`,
+        ]),
   ].join(' ')
+}
+
+/** Behind the folders in which none was found: how many of them were not looked into to the end, or nothing where all were. */
+function cutShort(unseen: number, others: number): string {
+  if (unseen === 0) return ''
+  if (others === 1) return ', but it was not looked into to the end'
+  const not = unseen === 1 ? 'one of them was not' : `${unseen} of them were not`
+  return `, but ${unseen === others ? 'none of them was' : not} looked into to the end`
 }
 
 /** As many of some names as there is room for, and how many more there are. Each is told whole, since it is sent again. */

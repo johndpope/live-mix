@@ -134,6 +134,26 @@ export function countedReels(verdicts: readonly Verdict[]): CountedReel[] {
 export const isSpoiltHeard = (answers: readonly BlindAnswer[]): boolean =>
   answers.some(({ heard, truth }) => heard && truth?.what === 'spoilt')
 
+/**
+ * What was answered of one blind reel while nobody could read what its places
+ * were, and is held against none of them: the last of each place, where nothing
+ * was answered since. Where they could tell of none there is nothing to count.
+ */
+export function unheldIn(own: readonly Verdict[]): OnBlindReel['answers'] {
+  const last = new Map(
+    own.flatMap((its) =>
+      [...answersOf(its)].map(([number, answer]) => {
+        const isHeld = its.reel !== undefined || answer?.truth !== undefined
+        return [number, { answer, isHeld }] as const
+      }),
+    ),
+  )
+  const unheld = [...last].flatMap(([number, { answer, isHeld }]) =>
+    isHeld ? [] : [[number, answer] as const],
+  )
+  return new Map(unheld.some(([, answer]) => answer) ? unheld : [])
+}
+
 /** Where the answers to a blind reel stand. */
 export interface BlindSoFar {
   readonly reel: Verdict['reel']

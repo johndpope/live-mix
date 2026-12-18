@@ -296,7 +296,9 @@ sends that to the client and to nobody else. What the client does with it, such 
 handing it to a model that runs somewhere else, is up to the client. Where `make_profile`
 is given a folder with no sound file in it, it names those folders in it that have one, in
 themselves or up to two levels further in. Of the others it says how many there are, and
-not what they are called. It looks into 400 folders at most.
+not what they are called. It looks into 400 folders at most, and into none that the system
+does not let it open. How many of the others were not looked into to the end it says too,
+since there can be sound files in those all the same.
 
 ### How far a call is
 

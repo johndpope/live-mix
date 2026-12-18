@@ -563,6 +563,8 @@ describe('a blind reel', () => {
     expect((await told({ of: NAME, yes: [2] }))[1]).toMatch(
       /^Of its places 2 has an answer, and 1 and 3 are open\. /,
     )
+    // It was known what the places of that one were, so nobody is to send those answers for this one.
+    expect((await told({})).join()).not.toContain('Send this again')
   })
 
   it('is told with no words from before it stayed closed, which can be on another one', async () => {

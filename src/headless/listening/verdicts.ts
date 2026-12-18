@@ -199,7 +199,7 @@ export async function writeVerdict(
 
 /**
  * All verdicts there are by the names they are kept under, in the order in which
- * they were said. Each has the number after the last one, and a clock can be set
+ * they were said. Each has a higher number than the last one, and a clock can be set
  * back between two of them. `unread` is told of each that cannot be read, or be
  * counted.
  */
