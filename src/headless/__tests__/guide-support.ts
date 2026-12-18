@@ -51,7 +51,7 @@ import { at, type Issue, issueLine } from '../issues'
 import { readPhrase } from '../music'
 import { listed } from '../names'
 import { checkPiece } from '../piece'
-import { outlinePiece, PROBLEMS, REMARKS, type Report } from '../report'
+import { outlinePiece, PROBLEMS, REMARKS, type Report, UNSEEN } from '../report'
 import { quoted } from '../say'
 import { soundFinder } from '../tools/finder'
 import { type ToolHost } from '../tools/host'
@@ -425,7 +425,7 @@ export async function problemsIn(page: string, before = ''): Promise<string[]> {
   }
   const known = new Set([
     ...['live-mix', ...STILL_TO_COME, ...OF_SPLICE, ...desk.names],
-    ...Object.keys({ ...PROBLEMS, ...REMARKS }),
+    ...Object.keys({ ...PROBLEMS, ...REMARKS, ...UNSEEN }),
     ...catalogueEntries().map(({ id }) => id),
     ...namesIn(JSON.stringify([...TOOLS.values()])),
     ...writtenPages().flatMap(([path]) => namesIn(path)),

@@ -112,7 +112,7 @@ export async function toldBefore(
   { works, records }: Pick<ToolHost, 'works' | 'records'>,
   its?: Pick<KeptWork, 'report' | 'variations'>,
 ): Promise<
-  Pick<WordsOptions, 'score' | 'heard' | 'saidNo' | 'saidOfNotes' | 'fineBands'> & {
+  Pick<WordsOptions, 'score' | 'heard' | 'saidNo' | 'saidOfNotes' | 'codesSaid' | 'fineBands'> & {
     readonly unread?: readonly string[]
   }
 > {
@@ -129,18 +129,19 @@ export async function toldBefore(
   const found = await works.open(name).catch(() => undefined)
   if (!found || !('work' in found)) return before
   const said = await saidOf(found.work, all, records)
-  const saidOfNotes = onNotes(said)
-  return {
-    ...{ ...before, heard: heardLine(name, found.work, said) },
-    ...(saidOfNotes.length > 0 && { saidOfNotes }),
-  }
+  return { ...before, heard: heardLine(name, found.work, said), ...byCode(said) }
 }
 
-/** Whose notes they said fit or do not fit, of those in a recording, which nothing here can read. */
-const onNotes = (all: readonly Verdict[]): (string | undefined)[] =>
-  byWork(all)
+/** The codes they spoke of, and whose notes they said fit or do not fit, of those in a recording, which nothing here can read. */
+function byCode(all: readonly Verdict[]): Pick<WordsOptions, 'saidOfNotes' | 'codesSaid'> {
+  const labels = byWork(all)
     .flatMap((turns) => standingOf(wordsIn(turns)))
-    .flatMap(({ label: { code, about } }) => (code === 'recorded_notes' ? [about] : []))
+    .map(({ label }) => label)
+  return {
+    saidOfNotes: labels.filter(({ code }) => code === 'recorded_notes').map(({ about }) => about),
+    codesSaid: labels.flatMap(({ code }) => code ?? []),
+  }
+}
 
 /** What of a report they said is fine, with the version they said it of: all of it, or some of its times or its bands. Nothing where that is none of it. */
 function fineBefore(

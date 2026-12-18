@@ -283,7 +283,7 @@ describe('a rehearsal in words', () => {
     )
   })
 
-  it('tells what was said when its sounds were made, of more of them than what is by taste', () => {
+  it('tells what was said when its sounds were made, of more of them than of what is worth a look in a piece', () => {
     const remarks = Array.from({ length: 10 }, (_, n) => ({
       ...{ code: 'as_made' as const, said: `sounds.s${n}: It is silent.` },
     }))

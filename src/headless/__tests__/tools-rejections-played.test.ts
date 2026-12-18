@@ -188,7 +188,7 @@ describe('a part that names a preset with its instrument', () => {
     await say(host, { reject: [written], said: 'no' })
     for (const sound of [written, called]) {
       const text = await toldOfPiece(host, pieceOf({ low: 'sub-bass', keys: { sound } }))
-      expect(text).toContain(`\nkeys | ${device} |`)
+      expect(text).toContain(`\nkeys | ${written} |`)
       expect(toldIn(text).split('\n')).toEqual([
         ONE,
         `- parts.keys.sound: ${called} was rejected ("no")`,

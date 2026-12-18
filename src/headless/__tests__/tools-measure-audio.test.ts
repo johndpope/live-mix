@@ -437,22 +437,68 @@ describe('what was made, and is named whole', () => {
     expect(jobs).toEqual([])
   })
 
-  it('is told of by its files, and a sound that it is set beside is not', async () => {
-    const { works } = host
-    const open: Works['open'] = async (text) => {
+  /** The same works, each of them with files in a folder. */
+  const inFolder = (works: Works): Works => ({
+    ...works,
+    open: async (text) => {
       const found = await works.open(text)
       if (!('work' in found)) return found
       const file = `/music/${found.work.name}`
       const files = { audio: [`${file}.wav`], document: `${file}.json` }
       return { work: { ...found.work, files } }
-    }
+    },
+  })
+
+  it('is told of by its files, and a sound that it is set beside is not', async () => {
+    const { works } = host
     await works.keep(workOf('Rain', 1, 'sound'), [hit(0.3), hit(0.3, 2)])
     await works.keep(workOf('Rain', 2, 'sound'), [hit(0.3), hit(0.3, 2)])
-    host = { ...host, works: { ...works, open } }
+    host = { ...host, works: inFolder(works) }
     const { text, data } = await call({ of: 'rain@2', against: 'rain@1' })
     expect(text.match(/^file: .*$/gm)).toEqual(['file: /music/rain@2.wav'])
     expect(text).toContain('It has 2 variations, rain@1-1 to rain@1-2.')
     expect(data).toMatchObject({ files: { audio: ['/music/rain@2.wav'] } })
+  })
+
+  it('says where the rest of its report can be read, which is beside its file where it has one', async () => {
+    const { report, ...rain } = workOf('Rain', 1, 'sound')
+    const codes = ['dry', 'clean', 'narrow', 'dark'] as const
+    const remarks = codes.map((code) => ({ code, said: `it is ${code}` }))
+    await host.works.keep({ ...rain, report: { ...report, remarks } }, [hit(0.3)])
+    const rest = async (): Promise<string | undefined> =>
+      /^- and 1 more.*/m.exec(await done({ of: 'rain' }))?.[0]
+    expect(await rest()).toBe('- and 1 more in the report: dark')
+    host = { ...host, works: inFolder(host.works) }
+    expect(await rest()).toBe(
+      '- and 1 more, whole under "report" in the .json beside its file: dark',
+    )
+  })
+
+  it('says what nobody looked at in it, whichever version it is', async () => {
+    const lineOf = async (args: JsonObject): Promise<string | undefined> =>
+      /^Nobody looked at .*/m.exec(await done(args))?.[0]
+    const speaker = 'how it sounds from one small speaker'
+    const wide = alone(noise(1, 0.3), noise(1, 0.3, 2))
+    await made('Rain', [steady(1), wide])
+    await made('Wind', [wide])
+    expect(await lineOf({ of: 'wind' })).toBe(`Nobody looked at ${speaker}.`)
+    // One variation of a sound, and a stretch, have a report of their own.
+    expect(await lineOf({ of: 'rain@1-2' })).toBe(`Nobody looked at ${speaker}.`)
+    expect(await lineOf({ of: 'wind', to: 0.5 })).toBe(`Nobody looked at ${speaker}.`)
+    // Of one whose sides are the same, one speaker leaves all.
+    expect(await lineOf({ of: 'rain' })).toBeUndefined()
+
+    const night = pieceOf('Night')
+    const unseen = [{ code: 'timing' }, { code: 'one_speaker' }] as const
+    const { name: from } = await host.works.keep(night, [steady(1)])
+    await host.works.keep({ ...night, from, report: { ...night.report, unseen } }, [steady(1)])
+    const all = `Nobody looked at ${speaker}, or whether it plays in time.`
+    expect(await lineOf({ of: 'night@2' })).toBe(all)
+    expect(await lineOf({ of: 'night@2', against: from })).toBe(all)
+    // Of a file nobody knows as much, and its last line says so.
+    host = { ...host, ...withFiles({ './door.wav': wide }) }
+    const text = await done({ of: './door.wav' })
+    expect(text.match(/looked at/g)).toEqual(['looked at'])
   })
 })
 

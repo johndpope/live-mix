@@ -107,7 +107,7 @@ describe('the outline of a piece', () => {
       'keys | felt-piano | chords | -2.0 | 7 | C4 to G4 | 5, 3 different',
       'bass | string-bass | bass | 0.0 | held | C2 | 4, all alike',
       '',
-      'worth a look, by taste:',
+      'worth a look:',
       '- one note is outside both the chord and the key: F#4 ("keys" in A, bar 1, beat 3, 2 times)',
     ])
   })

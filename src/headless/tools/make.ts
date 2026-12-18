@@ -663,7 +663,7 @@ async function madeAnswer<T>(
       ...(await anywayLines(craft, work.document, { issues, sent, begins }, host)),
       ...earlierLines(said, unread),
       ...mendedLines(issues),
-      reportText(report, { since, ...told }),
+      reportText(report, { since, kept: work.files !== undefined, ...told }),
       `A change to it is sent as ${changeTo(work.name)}.`,
     ].join('\n'),
     data: dataOf({ ...work, report }),
@@ -698,7 +698,10 @@ async function toldAgain<T>(
     ...mendedLines(issues),
   ]
   return {
-    text: [said, ...lines, reportText(report, before)].join('\n'),
+    text: [
+      ...[said, ...lines],
+      reportText(report, { kept: work.files !== undefined, ...before }),
+    ].join('\n'),
     data: dataOf({ ...work, report }),
     ...(picture ? { pictures: [picture] } : {}),
   }

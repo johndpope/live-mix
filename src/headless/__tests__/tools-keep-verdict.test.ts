@@ -2259,7 +2259,7 @@ describe('the reports that are told afterwards', () => {
 
     const before = await remarksOf(make('One'))
     expect(before).toEqual([
-      'worth a look, by taste (lopsided, dark and dry):',
+      'worth a look (lopsided, dark and dry):',
       expect.stringMatching(/^- it has far more low mids/),
       expect.stringMatching(/^- there is little over 4 kHz/),
       expect.stringMatching(/^- nothing in it stands in a room/),
@@ -2271,7 +2271,7 @@ describe('the reports that are told afterwards', () => {
       await call({ of: `${title.toLowerCase()}@1`, fine: ['lopsided'] })
     }
     const after = [
-      'worth a look, by taste (dark, dry and clean):',
+      'worth a look (dark, dry and clean):',
       ...before.slice(2, 4),
       expect.stringMatching(/^- it is as clean as it was made/) as string,
       '- and 2 more in the report: narrow and lopsided (heard 0 times in 4)',

@@ -1588,29 +1588,42 @@ what was spoilt there. With nothing in it the tool tells it, under the name of t
 ### What was not looked at
 
 A report that says nothing of a thing reads as if that were in order. `unseen`
-in the report names what nothing looked at, as far as this piece has it:
+in the report names what nothing looked at, as far as this piece has it, and its
+text says it in a few words of its own:
 
-| Code             | What was not looked at                                                                                                                                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recorded_notes` | The notes in a loop, in a slice of a recording, or in one whose note nobody knows                                                                                                                                          |
-| `timing`         | Whether what is struck comes in time, but for a recording that plays beside a drum ([below](#a-take-that-strays-from-the-beat))                                                                                            |
-| `one_speaker`    | What is left of it where both sides come out of one speaker                                                                                                                                                                |
-| `rooms`          | Whether the rooms its recordings were made in go with each other and with the rest                                                                                                                                         |
-| `hit_pitch`      | Whether its drums and its hits are in tune with the rest                                                                                                                                                                   |
-| `material`       | Whether its recordings are good ones, with no clicks and no wrong cuts in them. Only a [tick](#a-tick-at-one-pitch) that comes back at one pitch and a [noise](#a-noise-that-stands-still) that never stops are looked for |
+| Code             | In the text                                          | What was not looked at                                                                                                                                                                                                     |
+| ---------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `one_speaker`    | how it sounds from one small speaker                 | What is left of it where both sides come out of one speaker                                                                                                                                                                |
+| `timing`         | whether it plays in time                             | Whether what is struck comes in time, but for a recording that plays beside a drum ([below](#a-take-that-strays-from-the-beat))                                                                                            |
+| `rooms`          | whether the rooms of its recordings go together      | Whether the rooms its recordings were made in go with each other and with the rest                                                                                                                                         |
+| `hit_pitch`      | whether its drums and hits are in tune with the rest | Whether its drums and its hits are in tune with the rest                                                                                                                                                                   |
+| `material`       | whether its recordings are clean                     | Whether its recordings are good ones, with no clicks and no wrong cuts in them. Only a [tick](#a-tick-at-one-pitch) that comes back at one pitch and a [noise](#a-noise-that-stands-still) that never stops are looked for |
+| `recorded_notes` | the notes in "strings"                               | The notes in a loop, in a slice of a recording, or in one whose note nobody knows                                                                                                                                          |
 
-The text of a report has a line for the first of these alone, with the names of
-the parts, since a person can be asked whether those notes fit. It leaves out a
-part that is not heard, which is a problem of its own. Once they heard that very
-version it asks nobody, and it leaves out each part of whose notes they said that
-they are `fine` or `wrong`, as in `recorded_notes: strings`. One or another of the
-rest is true of nearly every piece, and a line that is always there is not read
-any more. A complaint can be given under each of the six, as `timing` is above,
-and the score tells which of them would have caught most.
+All that is true of a piece stands in one sentence, in words that can be passed on
+to somebody who asks what nobody checked:
+
+```
+Nobody looked at how it sounds from one small speaker, or whether it plays in time and its drums and hits are in tune with the rest.
+```
+
+It is told once of a piece, of the version that was changed from no other, and
+wherever `measure_audio` tells of something that was made here. The versions after
+that name the notes in recordings alone, since a person can be asked whether those
+fit. One or another of the rest is true of nearly every piece, and a line that is
+always there is not read any more.
+
+Neither names a part that is not heard, which is a problem of its own. Once they
+heard that very version nobody is asked, and what they said is `fine` or `wrong` is
+left out: `timing` by its code, and notes by the part they are in, as in
+`recorded_notes: strings`. A complaint can be given under each of the six, as
+`timing` is above, and the score tells which of them would have caught most.
 
 A sound that is no piece has no `unseen`, since nothing is known of what plays in
-it. Of one that was not made here `measure_audio` ends with a sentence instead: that
-nobody looked at its notes, at its timing, or for noise and clicks in it.
+it. Where its two sides are not the same, `measure_audio` says that nobody looked at
+how it sounds from one small speaker. Of one that was not made here it ends with a
+sentence of its own instead: that nobody looked at its notes, at its timing, or for
+noise and clicks in it.
 
 ### What it does not know
 

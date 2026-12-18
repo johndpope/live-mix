@@ -156,7 +156,7 @@ It has a question for each place. Give the person the file with the questions, a
 
 ## What they say of a piece
 
-All that they say of it goes there too. \`wrong\` takes a code of the report or a few words:
+All that they say of it goes there too. \`wrong\` takes words or a code, of the report or of what nobody looked at: \`timing\`, \`one_speaker\`, \`rooms\`, \`hit_pitch\` (drums out of tune), \`material\` (clicks), \`recorded_notes\`.
 
 \`\`\`json keep_verdict
 {

@@ -159,9 +159,10 @@ keys | . | -10
 bass | -2 | -5
 drums | . | -2
 
-worth a look, by taste (narrow):
+worth a look (narrow):
 - the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
 
+Nobody looked at how it sounds from one small speaker, or whether it plays in time and its drums and hits are in tune with the rest.
 This was measured, and nobody has heard it. Ask the person to listen before you change more.
 A change to it is sent as {"from": "first-light@1", "change": {…}}.
 ```
@@ -252,7 +253,7 @@ WAV file it writes holds the same bytes as the one of the command above.
 | `changePiece(document, change)`                   | `{ document, issues }`: a document with a change merged into it, by names, and what went because of that. `null` takes a field away. The new `document` goes to `checkPiece`                                                                                                                                                                                                                    |
 | `renderPiece(piece, options?)`                    | The sound: `audio` (planar samples with their `sampleRate`), `loudness`, `peak`, `gainDb` (what all of it was turned up by), `heldDb` (how far peaks were held down), `up` (the gain at which it came to the effects of its mix: 1 but where that says `into`), and what it was made of in `prepared` and `parts`                                                                               |
 | `reportPiece(rendered, document, options?)`       | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                                                                                                                     |
-| `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one                                                                                                                                                                                                                                                                           |
+| `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one. With `kept` it says that what it only names stands whole in the `.json` beside the file. With `allUnseen` it names all that nobody looked at, as it does by itself of a piece without `since`                                                                            |
 | `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it names all that is another in what was written, and says where nothing is. Without them it goes by what is in the two reports                                                     |
 | `outlinePiece(piece)`, `outlineText(outline)`     | What a piece comes to with nothing rendered: its bars, seconds, sections and parts                                                                                                                                                                                                                                                                                                              |
 | `encodeWav(audio, options)`                       | From the main entry. `bitDepth` 16, 24 or 32 (16 unless given), and `dither: { seed }`, which gives the same bytes every time                                                                                                                                                                                                                                                                   |
@@ -895,7 +896,7 @@ and where there is one a change that answers it:
 | `clipped`         | A sound is cut off flat at full scale                                  |
 | `cut_ending`      | A sound stops while it is still loud                                   |
 
-A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and the
+A remark is no problem, since it can be meant: `wrong_notes` (outside the chord and the
 key), `rubbing_notes`, `low_thirds`, `muddy_pedal` (notes under C3 that a pedal lets
 ring on into another harmony), `struck_at_once` and `one_touch` (what shows that [no
 hand plays it](./report.md#whether-a-hand-plays-it)), `no_figure` (over drums that go
@@ -914,10 +915,16 @@ has no problem and one of these, `no_figure` or `bare` says so in its first line
 for an answer to it in its last. The codes of those that are told stand in the line over
 them, so that a person's answer can name them.
 
+Three problems and three remarks are told in full, and eight remarks of a game: of the
+remarks one of each code before a second one of any. The others are only named. All of
+them stand under `report` in the `.json` beside the file, and where any are only named the
+text says so.
+
 An empty list of problems means that nothing this looks for was found. It does
 not mean that the piece is good. What nothing looked at is in `unseen` of the
-report ([what that can be](./report.md#what-was-not-looked-at)), and faults that were
-planted on purpose show [how often it stays silent](./report.md#how-often-it-stays-silent).
+report, and the text of a first version names it in one sentence
+([what that can be](./report.md#what-was-not-looked-at)). Faults that were planted on
+purpose show [how often it stays silent](./report.md#how-often-it-stays-silent).
 
 Five more codes are [of a rehearsal](./game-audio.md#bake-and-rehearse) alone.
 
