@@ -133,6 +133,7 @@ export function sharesAt(
   sec: number,
 ): Float32Array {
   const next = rings.findIndex(({ timeSec }) => timeSec > sec)
+  // In a pickup the first of them is still to come.
   if (next <= 0) return rings[next === 0 ? 0 : rings.length - 1][which]
   const [before, after] = [rings[next - 1], rings[next]]
   const [from, to] = [before[which], after[which]]

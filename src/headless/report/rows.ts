@@ -14,9 +14,10 @@ import { duckingOf, strokesFor, valueAt, valueOver } from '../piece/lanes'
 import { levelInGroup } from '../piece/levels'
 import { type SoundingPart } from '../piece/mix'
 import { type RenderedPiece } from '../piece/render'
-import { gainOf, HOP_SEC, pannedPower } from '../piece/series'
+import { gainOf, HOP_SEC, loudnessOf, pannedPower } from '../piece/series'
 import { type Rings, sharesAt } from '../piece/whole'
 import { BAND_WEIGHTS, weighed } from './ear'
+import { isHeard, roundedOr } from './say'
 
 /** How often in a tenth of a second the gain of a part is looked at: it can step back and be back in three of them. */
 const LOOKS = 4
@@ -57,10 +58,26 @@ export interface PartRows {
 /** What there is of a part behind some effects: what was given back at once, and what came later. */
 type Laid = Pick<PartRows, 'power' | 'bands' | 'wet'>
 
-/** Every part of a finished piece as it is in the file, which is `file` in rows of `BANDS`. */
-export function rowsOf(
+/**
+ * Every part of a finished piece as it is in the file, which is `file` in rows
+ * of `BANDS`. That is over where all of it stays far under its loudest. A part
+ * that nobody hears before that is followed for as long as it plays: what takes
+ * it away is told from there.
+ */
+export function rowsOf(rendered: RenderedPiece, file: Float32Array): PartRows[] {
+  const rows = rowsIn(rendered, file, () => false)
+  const whole = roundedOr(rendered.loudness)
+  const isLost = rows.map(({ power }) => !isHeard(roundedOr(loudnessOf(power)), whole))
+  return isLost.includes(true) && rendered.prepared.lap === undefined
+    ? rowsIn(rendered, file, (n) => isLost[n])
+    : rows
+}
+
+/** The same, each part for as long as the file lasts, or past its end where it is followed. */
+function rowsIn(
   { prepared, parts, rings, audio, gainDb }: RenderedPiece,
   file: Float32Array,
+  isFollowed: (part: number) => boolean,
 ): PartRows[] {
   const { sampleRate, lap, courses, timeline, spaces } = prepared
   const hops = Math.ceil(audio.channels[0].length / sampleRate / HOP_SEC)
@@ -97,7 +114,7 @@ export function rowsOf(
     return wet
   }
   const turnedUp = gainOf(gainDb)
-  const rows = parts.map((part): PartRows => {
+  const rows = parts.map((part, index): PartRows => {
     const { name, level, pan, duck } = part.part
     const group = part.within?.group
     const own = valueOver(courses, { kind: 'level', of: name }, gainOf(level), lapSec)
@@ -106,33 +123,29 @@ export function rowsOf(
       : () => 1
     const panned = valueOver(courses, { kind: 'pan', of: name }, pan, lapSec)
     const by = parts.find((other) => other.part.name === duck?.by)?.notes ?? []
-    // The file is over where all of it stays far under its loudest. A part that has nothing in it
-    // before that is followed for as long as it plays: what takes it away is told from there.
-    const all = lap === undefined ? Math.max(hops, endOf(part, sampleRate)) : hops
-    const laid = { power: new Float64Array(all), bands: new Float32Array(all * BANDS) }
-    // How far into a tenth of a second it comes in: what moves before that in it moves nothing of the part.
-    const into = new Float64Array(all)
-    for (const { at, made } of part.sounds) {
-      const start = Math.round(at / sampleRate / HOP_SEC)
-      for (let n = 0; n < made.power.length; n += 1) {
-        const row = lap === undefined ? start + n : (start + n) % hops
-        if (n === 0) into[row] = at / sampleRate / HOP_SEC - start
-        const there = pannedPower(made.power[n], made.common[n], panned((row + 0.5) * HOP_SEC))
-        const share = made.power[n] > 0 ? there / made.power[n] : 0
-        laid.power[row] += there
-        for (let band = 0; band < BANDS; band += 1) {
-          laid.bands[row * BANDS + band] += made.bands[n * BANDS + band] * share
-        }
-      }
-    }
-    const isIn = Math.max(...laid.power.subarray(0, hops)) > NEXT_TO_NOTHING
-    const length = isIn ? hops : all
-    const power = laid.power.slice(0, length)
-    const bands = laid.bands.slice(0, length * BANDS)
+    const length = isFollowed(index) ? Math.max(hops, endOf(part, sampleRate)) : hops
     const steps = duck
       ? duckingOf(duck.down, strokesFor(duck, by, timeline), 0, length * HOP_SEC, lapSec)
       : []
     const ducked = new ParamLane({ breakpoints: steps })
+    const power = new Float64Array(length)
+    const bands = new Float32Array(length * BANDS)
+    // How far into a tenth of a second it comes in: what moves before that in it moves nothing of the part.
+    const into = new Float64Array(length)
+    for (const { at, made } of part.sounds) {
+      const start = Math.round(at / sampleRate / HOP_SEC)
+      for (let n = 0; n < made.power.length; n += 1) {
+        const row = lap === undefined ? start + n : (start + n) % hops
+        if (row >= length) break
+        if (n === 0) into[row] = at / sampleRate / HOP_SEC - start
+        const there = pannedPower(made.power[n], made.common[n], panned((row + 0.5) * HOP_SEC))
+        const share = made.power[n] > 0 ? there / made.power[n] : 0
+        power[row] += there
+        for (let band = 0; band < BANDS; band += 1) {
+          bands[row * BANDS + band] += made.bands[n * BANDS + band] * share
+        }
+      }
+    }
     const sounds = Math.max(...power) > NEXT_TO_NOTHING
     const made = power.slice()
     // What its moves and its stepping back each leave of what it has by itself.

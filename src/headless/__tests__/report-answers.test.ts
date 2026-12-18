@@ -41,6 +41,15 @@ const reporter = new Reporter(
   ...[hum('mid', 1000, 'lead'), hum('deep', 60, 'bass'), hum('as deep', 80, 'pad')],
   hum('high', 6300, 'pad'),
   recording(
+    'high, and slow to come',
+    {
+      seconds: 8,
+      takes: () =>
+        Promise.resolve([take(8, (sec) => tone(6300, 0.2)(sec) * Math.min(1, sec / 3) ** 2)]),
+    },
+    { role: 'pad' },
+  ),
+  recording(
     'deep and high',
     { seconds: 4, takes: () => Promise.resolve([take(4, (sec) => low(sec) + high(sec))]) },
     { role: 'pad' },
@@ -539,6 +548,16 @@ describe('a part that begins once the file has ended', () => {
       },
     )
   const without = (move: string): JsonObject => ({ sections: { B: { moves: { [move]: null } } } })
+  /** Where the pad plays the lead is struck on, and nobody hears it. */
+  const STRUCK = {
+    A: { bars: 2, play: { lead: 'C4:8' } },
+    B: {
+      ...{ bars: 2, play: { lead: 'r:4 | C4:1 C4:1 C4:1 C4:1', pad: 'r:4 C4:4' } },
+      moves: { 'lead.level': -60, 'mix.level': -25 },
+    },
+  }
+  /** The file ends within the pad's first tenth of a second, which has next to nothing in it. */
+  const SLOW = { ...STRUCK, B: { bars: 2, play: { pad: 'C4:8' }, moves: { 'mix.level': -60 } } }
   const down = [
     [0, 0],
     [8, 0],
@@ -559,6 +578,16 @@ describe('a part that begins once the file has ended', () => {
     ],
     ['a move of its own', late({}, { 'pad.level': -60 }), [without('pad.level')]],
     [
+      'the lead that it steps back for',
+      late({ duck: { by: 'lead', down: 40, back: 16 } }, {}, { sections: STRUCK }),
+      [{ parts: { pad: { duck: { by: 'lead', down: 6, back: 0.5 } } } }],
+    ],
+    [
+      'a move of the mix, of which only the first is still in the file,',
+      late({ sound: 'high, and slow to come' }, {}, { sections: SLOW }),
+      [without('mix.level')],
+    ],
+    [
       'its own level and that of its group',
       late({ level: -40, group: 'air' }, {}, { groups: { air: { level: -40 } } }),
       [level('pad', 0), { groups: { air: { level: 0 } } }],
@@ -570,6 +599,16 @@ describe('a part that begins once the file has ended', () => {
       '"pad" is not heard: it lies more than 60 dB under the whole',
     )
     expect(await answers(document)).toEqual(changes)
+  })
+
+  it('is told of with nothing to change in it where the effects of its group take it away', async () => {
+    const shut = { device: 'utility', params: { gainDb: -80 } }
+    const { report } = await reporter.of(
+      late({ group: 'one' }, {}, { groups: { one: { effects: [shut] } } }),
+    )
+    expect(problemsIn(report)).toEqual(['silent_part pad'])
+    expect(report.problems[0]).not.toHaveProperty('try')
+    expect(report.problems[0].how).toContain('What is done to "one" takes it away')
   })
 
   it('is told of as silent where no sound was made for it', async () => {
