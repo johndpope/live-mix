@@ -4,7 +4,7 @@
 // in a line, which reads the same everywhere: how much it is, where the first
 // of it lies, why it cannot be read and what there is to do.
 
-import { counted } from '../say'
+import { counted, messageOf } from '../say'
 import { type Unread } from './records'
 
 /** What is wrong with a record that is there, and what to do about it. */
@@ -70,8 +70,7 @@ export const noneRead = (
   kind: keyof typeof KINDS,
   error: unknown,
   so: string = KINDS[kind].so,
-): string =>
-  `${KINDS[kind].all} not count here${so}: ${error instanceof Error ? error.message : String(error)}`
+): string => `${KINDS[kind].all} not count here${so}: ${messageOf(error)}`
 
 /**
  * Of something that is offered again though nobody can read what was kept

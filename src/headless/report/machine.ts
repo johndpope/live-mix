@@ -6,6 +6,7 @@
 // drums to look at, so it goes by how often each of its bars comes.
 
 import { readWords } from '../../library/names'
+import { loopIn } from '../piece/format'
 import { type PlayedPart } from '../piece/perform'
 import { FAMILY_ROLES, groupOf, type Role } from '../piece/roles'
 import { type Timeline } from '../piece/timeline'
@@ -75,9 +76,8 @@ function struck(drum: Notes, timeline: Timeline): Drum {
 
 /** What is played of a recording, as one drum. How many bars of it there are to come again is known of a loop that is held, where its beats are, and counted where it is cut into pieces. */
 function recorded(played: PlayedPart, timeline: Timeline): Drum {
-  const { plays } = played.part.sound
   const bars = [...barsPlayed(played, barsOf(timeline), timeline)]
-  const loop = plays.kind === 'recording' && plays.loop !== 'bed' ? plays.loop : undefined
+  const loop = loopIn(played.part.sound)
   const different =
     played.held.length > 0
       ? (loop?.beats ?? Infinity) / beatsInBar(timeline)

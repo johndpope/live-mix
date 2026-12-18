@@ -36,7 +36,7 @@ import { timelineOf } from '../piece/clock'
 import { type Timeline } from '../piece/timeline'
 import { type Report, reportEverywhere, reportSound, withoutItsEnd } from '../report'
 import { rounded } from '../report/say'
-import { amount } from '../say'
+import { amount, messageOf } from '../say'
 import { soundFinder } from './finder'
 import { saidOfVersions } from './heard'
 import { type ToolHost } from './host'
@@ -483,9 +483,6 @@ const recordOfReel = (name: string, { of }: ReelDocument, hidden?: Hidden): Reel
   ...{ name, of, blind: hidden !== undefined, when: new Date().toISOString() },
   ...hidden,
 })
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 // --- What is answered ----------------------------------------------------------------------------------
 

@@ -5,7 +5,7 @@
 
 import { applyFeel } from '../music'
 import { planCut } from './cut-plan'
-import { type Line, type PiecePart } from './format'
+import { type Line, loopIn, type PiecePart } from './format'
 import { type PlayedNote } from './perform'
 import { SHORTEST_SEC } from './slurs'
 import { type FittedLoop } from './takes'
@@ -54,14 +54,14 @@ export function cutsOf(part: PiecePart, timeline: Timeline, seed: number): Cut[]
 
 /** How a loop is brought to a section, the same thing for every section that brings it there alike. */
 function loopsOf({
-  sound: { plays },
+  sound,
 }: PiecePart): (line: CutLine, place: PlacedSection) => FittedLoop | undefined {
+  const loop = loopIn(sound)
   const plans = new Map<string, FittedLoop>()
   return ({ speed, semitones }, { section: { tempo, key } }) => {
-    if (plays.kind !== 'recording' || !plays.loop || plays.loop === 'bed') return undefined
+    if (!loop) return undefined
     const name = JSON.stringify([tempo[0], key, speed, semitones])
-    const plan =
-      plans.get(name) ?? planCut(plays.loop, { bpm: tempo[0], key }, { speed, semitones })
+    const plan = plans.get(name) ?? planCut(loop, { bpm: tempo[0], key }, { speed, semitones })
     // Told where the piece was read: one that cannot be fitted never comes here.
     if ('refused' in plan) throw new Error(`live-mix: a loop does not fit, since ${plan.refused}`)
     plans.set(name, plan)

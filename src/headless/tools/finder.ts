@@ -28,7 +28,7 @@ import {
   type SoundFinder,
 } from '../piece'
 import { bankSound } from '../piece/sounds'
-import { quoted } from '../say'
+import { messageOf, quoted } from '../say'
 import { recipeNamed, type StartingRecipe } from '../sound'
 import { writtenOf } from './bank-names'
 import { heardOnce, heardSound, type HeardTakes, heardTakes, type KnownFacts } from './heard-sound'
@@ -68,8 +68,6 @@ const SAYS = 3
 /** A sound that is struck again and again is another take each time, of so many. */
 const TAKES = 4
 const MOST_TAKES = 8
-
-const saidOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 /** A finder over all that a host has. */
 export function soundFinder(host: FinderHost): SoundFinder {
@@ -148,7 +146,7 @@ async function ofFile(asked: string, host: FinderHost): Promise<FoundSound> {
   try {
     file = await hearFile(place)
   } catch (error) {
-    return { wrong: saidOf(error) }
+    return { wrong: messageOf(error) }
   }
   // One that the library has as well is known by more than its own name, and found wherever it goes.
   const own = library && (await shelfSound(library, file.id, workers))
@@ -180,7 +178,7 @@ async function byWork(asked: string, host: FinderHost): Promise<FoundSound | und
   try {
     heard = await heardTakes(await read(), workers)
   } catch (error) {
-    return { wrong: saidOf(error) }
+    return { wrong: messageOf(error) }
   }
   const { title, report } = work
   const known = { id, path: title, facts: factsOf(work, heard.seconds) }
