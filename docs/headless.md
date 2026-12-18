@@ -777,14 +777,16 @@ A record that cannot be read does not count, and nothing stops for it. A piece i
 sound is found and a report is told all the same. The answer says in one line how much of
 what was kept does not count, where the first of it lies, why it cannot be read and what to
 do, as it does where all of a folder cannot be read. Only a call that asks for that very
-record, or that would keep or take back something where nothing can be read, does not do
-what it was asked, and says why. What a newer live-mix wrote is neither written over nor
-deleted by this one. What else lies in these folders is passed over, such as what an editor
-left there or a copy under another name.
+record, that would have to write over one it may not, or that would keep or take back
+something where nothing can be read, does not do what it was asked, and says why. What a
+newer live-mix wrote is neither written over nor deleted by this one. What the system does
+not let the program open is not written over either, since nobody could say what is lost with
+it. What was cut off is written over by what is kept there next. What else lies in these
+folders is passed over, such as what an editor left there or a copy under another name.
 
-That was tried on Linux, with files that were cut off, changed or of a later form, and with
-a file where a folder should be. Not tried: a file that the system does not let the program
-read, and other systems.
+That was tried on Linux, with files that were cut off, changed or of a later form, with
+files and folders that the system does not let the program open, and with a file where a
+folder should be. Not tried: other systems.
 
 A picture shows, from the top, the sections with their bars, the notes of every
 part (darker is harder), with a grey line under them where its pedal is down, the
