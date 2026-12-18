@@ -13,7 +13,7 @@ import { amount, counted, quoted } from '../say'
 import { readRecipe, RECIPES } from '../sound'
 import { type Allowed, type Offering } from './allowed'
 import { type ToolLibrary } from './library'
-import { isOfOne } from './made-here'
+import { asCalledHere, isOfOne } from './made-here'
 import { liesIn } from './named'
 import { isHeardAs, numberIn } from './named-units'
 import { digestOfDocument } from './records'
@@ -83,15 +83,17 @@ export interface Named {
   readonly its?: Meant
   /** What was offered all the same until now. */
   readonly ended: readonly WhatIsOut[]
+  /** Whether what was kept against it before did not say which one of its name it is of. */
+  readonly wasOfAny: boolean
 }
 
 /** What is not offered again, what goes with it and what does not. */
 export async function rejectedSaid(
   rejection: Rejection,
-  { its, ended }: Named,
+  { its, ended, wasOfAny }: Named,
   outcome: Outcome,
 ): Promise<string> {
-  const { what, within } = rejection
+  const { what, within, id } = rejection
   const isWide = within !== undefined
   const no = isWide
     ? `Nothing ${what === 'folder' ? 'in' : 'of'} ${wholePath(rejection)} is offered again`
@@ -102,6 +104,11 @@ export async function rejectedSaid(
     ...(what === 'preset' ? presetSaid(rejection, outcome) : []),
     ...(what === 'sound' ? await madeSaid(rejection, outcome) : []),
     ...(ended.length === 0 ? [] : [`That ends what was allowed of it: ${inARow(ended)}.`]),
+    ...(wasOfAny
+      ? [
+          `What an earlier live-mix kept against ${id} is of this one alone now: another ${id}, in another folder, is offered again until it is rejected there.`,
+        ]
+      : []),
     ...(its?.said === undefined ? [] : [`${its.said}.`]),
   ].join(' ')
 }
@@ -258,7 +265,8 @@ function stillSaid(unit: WhatIsOut, outcome: Outcome): string[] {
 
 function stillOut(unit: WhatIsOut, { all, rejected, library, entries }: Outcome): LeftOut {
   if (unit.within === undefined && !isId(unit.id)) {
-    return new Map(all.filter((each) => isPartOf(each, unit)).map((each) => [each, 1]))
+    const parts = all.filter((each) => isPartOf(each, unit))
+    return new Map(parts.map((each) => [asCalledHere(each, unit), 1]))
   }
   const alone = rejectedBy([{ ...unit, why: '', when: '' }], library)
   const its = entries.filter((entry) => rejected.by(entry) && alone.anywhere(entry).length > 0)

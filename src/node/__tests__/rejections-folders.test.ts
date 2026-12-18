@@ -257,13 +257,100 @@ describe('a sound that got the number of one that was thrown away', () => {
   })
 })
 
-describe('one of the variations of a sound', () => {
-  /** What asks for one of them: lists have them all as one, and nothing is begun from one alone. */
-  const OF_ONE: readonly Asking[] = ['described', 'played']
-  type Its = ReturnType<typeof at>
-  const saidByOne = async ({ saidBy }: Its, name: string): Promise<Asking[]> =>
-    (await saidBy(name)).filter((each) => OF_ONE.includes(each))
+/** What asks for one variation: lists have them all as one, and nothing is begun from one alone. */
+const OF_ONE: readonly Asking[] = ['described', 'played']
+const saidByOne = async ({ saidBy }: ReturnType<typeof at>, name: string): Promise<Asking[]> =>
+  (await saidBy(name)).filter((each) => OF_ONE.includes(each))
 
+describe('the recipe of one that was rejected, made again under another number', () => {
+  it('is the sound that they said it of, and is told and allowed by the name that it has there', async () => {
+    const [game, film] = [at('game'), at('film')]
+    await game.make(0.1)
+    for (const ring of [0.6, 0.1]) await film.make(ring)
+    await game.says(NO)
+    expect(await film.saidBy('door@2')).toEqual(ASKING)
+    expect(await film.saidBy('door@1')).toEqual([])
+    const { text } = await callTool(findSoundsTool, { from: 'made' }, film.host)
+    expect(text).toContain(
+      '1 was left out, because it was rejected: door@2 "Door" ("far too shrill"). keep_verdict {"allow":["door@2"]} offers it again.',
+    )
+    for (const [{ host }, name] of [[game, 'door@1'] as const, [film, 'door@2'] as const]) {
+      expect(await answerOf(describeSoundsTool, { sounds: [name] }, host)).toContain(
+        `it was rejected ("far too shrill"), ${ON}.`,
+      )
+    }
+    expect(await film.says({ allow: ['door@2'] })).toBe('door@2 "Door" is offered again.')
+    expect([await film.saidBy('door@2'), await game.saidBy('door@1')]).toEqual([[], []])
+  })
+
+  it('is out in the same folder, where another one has the number of the first by now', async () => {
+    const here = at('here')
+    await here.make(0.1)
+    await here.says(NO)
+    await here.throwAway('door')
+    for (const ring of [0.6, 0.1]) await here.make(ring)
+    expect(await here.offered()).toEqual(['door@1'])
+    expect(await here.saidBy('door@2')).toEqual(ASKING)
+  })
+
+  it('is out where a piece has its title, so that its name got a number for that', async () => {
+    const [game, film] = [at('game'), at('film')]
+    await game.make(0.1)
+    await film.host.works.keep(workOf('Door'), [])
+    expect(await film.make(0.1)).toBe('door-2@1')
+    await game.says(NO)
+    expect(await film.saidBy('door-2@1')).toEqual(ASKING)
+  })
+
+  it('is told once, with the later word, where it is rejected there as well', async () => {
+    const [game, film] = [at('game'), at('film')]
+    await game.make(0.1)
+    for (const ring of [0.6, 0.1]) await film.make(ring)
+    await game.says(NO)
+    await film.says({ reject: ['door@2'], said: 'too dull' })
+    expect(await film.rejected()).toEqual([`- "door@2": "too dull", ${ON}`])
+    expect(await game.says({ allow: ['Door'] })).toBe('door@1 "Door" is offered again.')
+    expect(await kept()).toEqual([])
+  })
+
+  it('is out with the variations that were rejected of the first, and with no other', async () => {
+    const [game, film] = [at('game'), at('film')]
+    await game.make(0.1, { variations: 3 })
+    for (const ring of [0.6, 0.1]) await film.make(ring, { variations: 3 })
+    await game.says({ reject: ['door@1-2'], said: 'this one squeaks' })
+    expect(await saidByOne(film, 'door@2-2')).toEqual(OF_ONE)
+    expect(await saidByOne(film, 'door@2-3')).toEqual([])
+    expect(await saidByOne(film, 'door@1-2')).toEqual([])
+    const playing = { piece: pieceOf({ hit: { sound: 'door@2' } }), check: true }
+    expect(await answerOf(makeMusic, playing, film.host)).toContain(
+      'door@2 plays door@2-2 too, which was rejected ("this one squeaks"); door@2-1 and door@2-3 are left',
+    )
+    expect(await film.says({ allow: ['door@2'] })).toBe(
+      'door@2 "Door" is not rejected, so nothing was changed. 1 of it is still left out, because it was rejected: door@2-2 "Door" ("this one squeaks"). keep_verdict {"allow":["door@2-2"]} offers it again.',
+    )
+  })
+
+  it('has those of its variations left in that were allowed of the first', async () => {
+    const [game, film] = [at('game'), at('film')]
+    await game.make(0.1, { variations: 3 })
+    for (const ring of [0.6, 0.1]) await film.make(ring, { variations: 3 })
+    await game.says(NO)
+    expect(await answerOf(describeSoundsTool, { sounds: ['door@2-3'] }, film.host)).toContain(
+      `it was rejected with door@2 "Door" ("far too shrill"), ${ON}.`,
+    )
+    await game.says({ allow: ['door@1-3'] })
+    expect(await answerOf(describeSoundsTool, { sounds: ['door@2'] }, film.host)).toContain(
+      `it was rejected ("far too shrill"), ${ON}, but for door@2-3 "Door".`,
+    )
+    expect(await saidByOne(film, 'door@2-3')).toEqual([])
+    // One is allowed by the name that it has there as well.
+    await film.says({ allow: ['door@2-2'] })
+    expect(await saidByOne(game, 'door@1-2')).toEqual([])
+    expect(await saidByOne(game, 'door@1-1')).toEqual(OF_ONE)
+  })
+})
+
+describe('one of the variations of a sound', () => {
   it('is rejected in its folder alone', async () => {
     const [game, film] = [at('game'), at('film')]
     await game.make(0.1, { variations: 3 })
@@ -307,6 +394,34 @@ describe('one of the variations of a sound', () => {
     expect(await saidByOne(game, 'door@1-2')).toEqual([])
     expect(await saidByOne(game, 'door@1-3')).toEqual(OF_ONE)
     expect(await saidByOne(film, 'door@1-2')).toEqual(OF_ONE)
+  })
+
+  it('is left in where it is allowed from a folder that has nothing of that name', async () => {
+    const [game, empty] = [at('game'), at('empty')]
+    await game.make(0.1, { variations: 3 })
+    await game.says({ reject: ['door@1-3'], said: 'this one squeaks' })
+    await game.says(NO)
+    expect(await empty.says({ allow: ['door@1-3'] })).toBe(
+      'door@1-3 "Door" is offered again. The rest of door@1 "Door" stays out.',
+    )
+    expect(await saidByOne(game, 'door@1-3')).toEqual([])
+    expect(await saidByOne(game, 'door@1-2')).toEqual(OF_ONE)
+  })
+
+  it('leaves nothing of its version to offer once each of the others was rejected too', async () => {
+    const here = at('here')
+    await here.make(0.1)
+    for (const ring of [0.2, 0.3]) await here.make(ring, { variations: 2 })
+    await here.says({ reject: ['door@3-1', 'door@2-1', 'door@2-2'], said: 'it squeaks' })
+    expect(await here.offered()).toEqual(['door@3'])
+    await here.says({ reject: ['door@3-2'], said: 'it rattles' })
+    expect(await here.offered()).toEqual(['door@1'])
+    const { text } = await callTool(findSoundsTool, { text: 'door' }, here.host)
+    expect(text).toContain(
+      '1 was left out, because it was rejected: door@3-1 "Door" ("it squeaks"). door@3-2 "Door" ("it rattles") was rejected as well. keep_verdict {"allow":["door@3-1"]} offers it again.',
+    )
+    await here.says({ allow: ['door@3-1'] })
+    expect(await here.offered()).toEqual(['door@3'])
   })
 
   it('is left in of a rejection that was kept before, in its folder alone', async () => {
@@ -353,6 +468,35 @@ describe('a rejection that was kept before what the sound was made from was kept
     expect(await recordAt()).toMatchObject({ id: 'door@1', why: 'far too shrill' })
     expect(await game.saidBy('door@1')).toEqual(ASKING)
     expect(await film.saidBy('door@1')).toEqual([])
+  })
+
+  it('is told to be of that one alone from then on, once it is rejected again', async () => {
+    const [game, film] = [at('game'), at('film')]
+    await game.make(0.1)
+    await film.make(0.6)
+    await game.before('door@1')
+    const no = 'door@1 "Door" is not offered again ("too dull").'
+    expect(await film.says({ reject: ['door@1'], said: 'too dull' })).toBe(
+      `${no} What an earlier live-mix kept against door@1 is of this one alone now: another door@1, in another folder, is offered again until it is rejected there.`,
+    )
+    expect(await film.says({ reject: ['door@1'], said: 'too dull' })).toBe(no)
+    // What comes with the package is the same one in every folder.
+    for (const said of ['too shrill', 'far too shrill']) {
+      expect(await film.says({ reject: ['owl'], said })).toBe(
+        `owl is not offered again ("${said}").`,
+      )
+    }
+  })
+
+  it('ends what was allowed of it once it is rejected again, and says so', async () => {
+    const here = at('here')
+    await here.make(0.1, { variations: 2 })
+    await here.before('door@1', { except: [{ what: 'sound', id: 'door@1-2', name: 'Door' }] })
+    expect(await saidByOne(here, 'door@1-2')).toEqual([])
+    expect(await here.says({ reject: ['door@1'], said: 'too dull' })).toContain(
+      'That ends what was allowed of it: door@1-2 "Door".',
+    )
+    expect(await saidByOne(here, 'door@1-2')).toEqual(OF_ONE)
   })
 
   it('stays where another sound that had its name is rejected by its number in a trial', async () => {
@@ -404,6 +548,10 @@ describe('a title with several versions', () => {
     await here.says({ reject: ['glass@1'], said: 'it rings' })
     expect(await openedFor(here.offered)).toEqual(offered)
     expect(await openedFor(play)).toEqual(played)
+    // Nor what was rejected before of a variation of another version.
+    await here.before('door@3-2')
+    expect(await openedFor(here.offered)).toEqual(offered)
+    expect(await openedFor(play)).toEqual(played)
   })
 })
 
@@ -448,6 +596,19 @@ describe('a trial of a sound that was made here', () => {
     expect(await here.saidBy('door@1')).toEqual(ASKING)
   })
 
+  it('does not say that what has its name now is offered, where that was rejected before', async () => {
+    const here = at('here')
+    await here.make(0.1)
+    await here.tried()
+    await here.throwAway('door')
+    await here.make(0.6)
+    await here.says(NO)
+    const no = { of: 'doors@1', reject: ['1'], said: 'it slams' }
+    expect((await here.says(no)).split('\n')).toContain(
+      'door@1 "Door" is not offered again ("it slams"). What is called door@1 here is another sound by now.',
+    )
+  })
+
   it('has none rejected that the same call allows by its name, also once that was thrown away', async () => {
     const here = at('here')
     await here.make(0.1)
@@ -474,6 +635,36 @@ describe('a trial of a sound that was made here', () => {
     await here.make(0.6)
     await here.says(NO)
     expect(await here.says({ allow: ['door@1'] })).toBe(again)
+  })
+
+  it('has what they did not like in it told of no sound of another folder that has the name', async () => {
+    const [here, film, empty] = [at('here'), at('film'), at('empty')]
+    await here.make(0.1)
+    await film.make(0.6)
+    await here.tried()
+    await here.says({ of: 'doors@1', wrong: ['1'], said: 'it slams' })
+    const again = 'door@1 "Door" is offered again.'
+    await film.says(NO)
+    expect(await film.says({ allow: ['door@1'] })).toBe(again)
+    // Where nothing has the name it is allowed wherever it was made.
+    await here.says(NO)
+    expect((await empty.says({ allow: ['door@1'] })).split('\n')).toEqual([
+      again,
+      'What they said against number 1 of doors@1 in another folder stays.',
+    ])
+  })
+
+  it('has that told by the name where it was made before what they heard was kept', async () => {
+    const here = at('here')
+    await here.make(0.1)
+    await here.tried()
+    await withNoDigest()
+    await here.says({ of: 'doors@1', wrong: ['1'], said: 'it slams' })
+    await here.says(NO)
+    expect((await here.says({ allow: ['door@1'] })).split('\n')).toEqual([
+      'door@1 "Door" is offered again.',
+      expect.stringMatching(/^What they said against number 1 of doors@1 stays/),
+    ])
   })
 
   it('goes by the name where it was made before that was kept, and is made anew', async () => {

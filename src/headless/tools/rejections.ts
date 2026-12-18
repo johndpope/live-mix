@@ -15,6 +15,7 @@ import { inTurn, type Records, type Unread } from './records'
 import {
   countsFor,
   isOfLibrary,
+  isOneRecipe,
   isSame,
   keptRejections,
   labelledIn,
@@ -159,7 +160,9 @@ async function beforeIn(
     await Promise.all(asked.map(async ({ id }) => [id, await digestHere(id, works)] as const)),
   )
   return (kept, unit) =>
-    isSame(kept, unit) || (isOlder(kept, unit) && here.get(unit.id) === unit.digest)
+    isSame(kept, unit) ||
+    isOneRecipe(kept, unit) ||
+    (isOlder(kept, unit) && here.get(unit.id) === unit.digest)
 }
 
 /** What is rejected by a call, each once, with the reason that was given for it now or before. */
@@ -291,10 +294,15 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
     const left = rejection.except ?? []
     return except.filter((unit) => !isFresh(unit) && !left.some((each) => isSame(each, unit)))
   }
+  const wasOfAny = (rejection: Rejection): boolean =>
+    rejection.digest !== undefined &&
+    before.some((each) => each.digest === undefined && isBefore(each, rejection))
   const rejects = things.flatMap(({ units, its }) =>
     all
       .filter((each) => units.some((unit) => isSame(each, unit)))
-      .map((each) => rejectedSaid(each, { its, ended: endedBy(each) }, outcome)),
+      .map((each) =>
+        rejectedSaid(each, { its, ended: endedBy(each), wasOfAny: wasOfAny(each) }, outcome),
+      ),
   )
   // What is offered again and was kept against in a way that nobody can read.
   const lost = lifts.flatMap((each, index) => {

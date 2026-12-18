@@ -315,7 +315,8 @@ async function madeHere(asked: Asked, { works }: ToolHost, rejected: Rejected) {
   const { left, out } = await leftOfMade(works, rejected)
   const among = (its: readonly ListedWork[], most?: number): Promise<ListedWork[]> =>
     madeSounds({ all: () => Promise.resolve(its) }, asked, most)
-  return { made: await among(left), out: madeLeftOut(await among(out, Infinity), rejected) }
+  const its = await among(out, Infinity)
+  return { made: await among(left), out: await madeLeftOut(its, rejected, works) }
 }
 
 /** What is told of: no more of any than was asked for. */

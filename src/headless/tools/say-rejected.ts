@@ -15,7 +15,7 @@ import { listedShort } from '../report/say'
 import { amount, cutAt, quoted } from '../say'
 import { writtenOf } from './bank-names'
 import { type ToolHost } from './host'
-import { asHere, digestHere, isOfOne } from './made-here'
+import { asCalledHere, asHere, digestHere, isOfOne } from './made-here'
 import { type PlayedAt } from './played'
 import {
   isOfLibrary,
@@ -216,13 +216,14 @@ export interface SaidRejected {
 
 /** What rejected something, with nothing said of that where it was rejected by itself. */
 function withSaid(rejection: Rejection, its: Meant, asked: Pick<Played, 'preset'>): string {
-  const { what, id, preset } = rejection
+  const here = asCalledHere(rejection, its)
+  const { what, id, preset } = here
   const isAlone =
     what === 'preset'
       ? id === its.id || preset === its.id
       : // An instrument that was rejected takes each of its presets along.
         id === its.id && (what === 'sound' || (what === 'instrument' && asked.preset === undefined))
-  return isAlone ? '' : ` with ${unitSaid(rejection)}`
+  return isAlone ? '' : ` with ${unitSaid(here)}`
 }
 
 /**
@@ -477,7 +478,7 @@ export async function toldOfRejected(
 
 /** `it was rejected ("thin"), on 2031-04-05, and with the folder "Hits" ("boomy")` */
 function wasSaid(all: readonly Rejection[], its: Meant): string {
-  const said = theirsFirst(all).map((each, index) => {
+  const said = theirsFirst(all.map((each) => asCalledHere(each, its))).map((each, index) => {
     const over = withSaid(each, its, its)
     const alone = index === 0 ? '' : ' by itself'
     return `${over === '' ? alone : over} ${whySaid(each)}${whenSaid(each)}${over === '' ? butFor(each) : ''}`

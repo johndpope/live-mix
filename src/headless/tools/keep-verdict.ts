@@ -27,7 +27,7 @@ import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { isNumber } from './named-units'
 import { type Records, type Unread } from './records'
-import { rejectedBy } from './rejected'
+import { rejectedBy, type Unit } from './rejected'
 import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
 import { rejectedList } from './say-rejected'
 import { scoreText } from './say-score'
@@ -266,7 +266,7 @@ async function stillAgainst(
   const all = await whose(await verdictsIn(records), hereIn(works))
   const trials = await Promise.all(
     notLikedIn(all).map(async ({ sounds, digest, ...its }) => {
-      const { of } = its
+      const { of, isElsewhere } = its
       const found = await works.open(of).catch(() => undefined)
       const work = found && 'work' in found ? found.work : undefined
       const trial = work && digestIn(work) === digest ? readTrial(work) : undefined
@@ -276,7 +276,11 @@ async function stillAgainst(
           // The trial knows what was in a file, which can be somewhere else by now.
           const heard = trial?.sounds.find((each) => each.number === number) ?? choice
           const its = await soundOf(heard, host)
-          return offered.anywhere(its.entry ?? its).length > 0 ? [number] : []
+          // What was made in another folder is not what has its name here.
+          const isAnother = ({ digest }: Unit): boolean =>
+            Boolean(isElsewhere) && digest !== undefined
+          const found = offered.anywhere(its.entry ?? its)
+          return found.some((each) => !isAnother(each)) ? [number] : []
         }),
       )
       return { ...its, numbers: numbers.flat(), isHere: trial !== undefined }

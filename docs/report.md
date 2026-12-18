@@ -1029,6 +1029,12 @@ sounds were, and of a sound which of its takes, its recordings or its presets.
 folder that it was put into. With nothing rejected every search answers as it did
 before.
 
+What was made before is not looked into again. A piece that a game takes by its
+name, and a sound effect with a layer that was rejected since, are played with no
+word of that. `make_instrument` says nothing of a recording that it is told to take
+either: the answer comes where the instrument is played. A change to such a piece or
+sound effect says it, since all of its document is read then.
+
 ### Where a rejection is kept
 
 Each is a file of its own in the folder `rejections` beside the library's index:
@@ -1080,13 +1086,16 @@ What was made here goes by what it was made from, and not by its name alone. Eac
 folder numbers for itself what is made in it, and the next sound of a title gets the
 number of one that was thrown away. So where `door@1` was rejected in one folder, the
 `door@1` of another is still offered, and so is the next one in the same folder that
-gets that name. The same recipe made again is the one that was rejected. By its number
+gets that name. The same recipe made again is the one that was rejected, whatever number
+it got. It is told and allowed by the name that it has there, and its takes are as well. A
+version of which every take was rejected, one by one, is left out as a whole. By its number
 in a trial the sound that they heard is meant, whatever has its name by now. `allow`
 takes back the one that has the name here. Where that was not rejected and another one
 of its name was, it takes nothing back and says so, and where nothing here has the
 name, it takes back all that had it. A rejection that an earlier live-mix kept, and a
 number in a trial that one made, do not know what the sound was made from. They count
-for every sound of that name, as they did, until it is allowed, or rejected again.
+for every sound of that name, as they did, until it is allowed, or rejected again. From
+then on it is that one alone which is rejected, and the answer says so.
 
 A folder goes by the one that was named to the library and the way from there. So
 of two packs that each have a folder `Kicks` one can be rejected and the other
