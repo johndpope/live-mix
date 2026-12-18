@@ -295,6 +295,7 @@ describe('the word of a model on what the person asked for out of all that they 
     expect(both).toContain('- tags: "warm" put on')
     expect(both).not.toContain('muddy')
     expect(both.split('\n')).toContain(STAYS)
+    expect(await label({ sound: its(), tags: ['soft'] })).not.toContain('asked for this one')
     expect(await keptIn(host)).toEqual(kept)
     expect(await left()).toEqual(before)
     // What they say themselves is their later word.

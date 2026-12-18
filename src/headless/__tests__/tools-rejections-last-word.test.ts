@@ -26,7 +26,7 @@ import {
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { hostOf, libraryOf, listed } from './tools-support'
-import { upTo } from './works-cases'
+import { soundOf, upTo, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 120_000 })
 beforeAll(readAssetsFromSource)
@@ -105,6 +105,18 @@ describe('what was allowed of something, once that goes with something else', ()
       expect((await rejectedIn(host)).by({ id: LOWEST })).toBeUndefined()
       expect(await leftIn()).toContain(LOWEST)
     }
+  })
+
+  it('is no other one that has its name in another folder', async () => {
+    const door = workOf('Door', 1, 'sound')
+    await host.works.keep(door, [1, 2, 3].map(soundOf))
+    await say(host, { reject: ['door@1'], said: 'dull' })
+    await say(host, { allow: ['door@1-2'] })
+    const { records } = host
+    const elsewhere = hostOf({ records })
+    await elsewhere.works.keep({ ...door, document: { title: 'Another door' } }, [soundOf(1)])
+    await say(elsewhere, { reject: ['door@1'], said: 'thin' })
+    expect(await leftIn()).toEqual([LOWEST, 'door@1-2'])
   })
 })
 

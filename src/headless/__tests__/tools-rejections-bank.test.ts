@@ -157,6 +157,7 @@ describe('the preset that a patch is made of, once that patch was rejected', () 
 
   it.each([
     ['has settings of its own', 'panning-tine-keys', 'fm-glass'],
+    ['has three of them', 'warm-chorus-pad', 'ember'],
     ['plays a second instrument', 'companion-voice-flute-bell', 'flute'],
   ])('is none where the patch %s', async (_, id, device) => {
     const said = await say(host, { reject: [id], said: NO })

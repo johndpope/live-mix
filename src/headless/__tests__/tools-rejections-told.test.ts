@@ -634,6 +634,41 @@ describe('a list of folders', () => {
     expect(named[1]).toMatch(/^- kick \(40\): "Kick 1", "Kick 2", .*, "Kick 12" and 28 more$/)
   })
 
+  it('names fewer of each kind where that would be long', async () => {
+    const long = ['Kick', 'Snare', 'Clap', 'Tom', 'Rim'].flatMap((kind, at) =>
+      Array.from({ length: 12 }, (_, index) =>
+        listed(`Old/${kind} ${index + 1} ${'of an old machine '.repeat(6)}end.wav`, {
+          ...{ number: 20 * at + index + 1, seconds: 0.4 },
+        }),
+      ),
+    )
+    host = hostOf({ library: libraryOf({ [SAMPLES]: long }) })
+    await say(host, { reject: ['Old'], whole: 'folder', said: 'old' })
+    const { named = [] } = outIn(await folders({ in: 'Old' }))
+    const [, ...lines] = named.map((line) => line.replace(/"[^"]+"/g, '"…"'))
+    expect(lines.sort()).toEqual(
+      ['clap', 'kick', 'rim', 'snare', 'tom'].map(
+        (kind) => `- ${kind} (12): ${'"…", '.repeat(5)}"…" and 6 more`,
+      ),
+    )
+  })
+
+  it('has the call for one that they turned down, and none for what a model did', async () => {
+    const byModel = async (...numbers: readonly number[]): Promise<void> => {
+      for (const number of numbers) {
+        await answerOf(labelSound, { sound: madeId(number), rejected: 'it hums' }, host)
+      }
+    }
+    const all = '- kick (4): "Kick 1", "Kick 2", "Kick 3" and "Kick Round"'
+    await byModel(1)
+    await say(host, { reject: ['Kick 2', 'Kick 3', 'Kick Round'], said: 'boomy' })
+    expect(outIn(await folders({ in: 'Dusty Drums' })).named).toEqual([oneBack('Kick 2'), all])
+    const drums = kicks('Dusty Drums', ['1', '2', '3', 'Round'], 1)
+    host = hostOf({ library: libraryOf({ [SAMPLES]: drums }) })
+    await byModel(1, 2, 3, 4)
+    expect(outIn(await folders({ in: 'Dusty Drums' })).named).toEqual(['Rejected, by name:', all])
+  })
+
   it('tells of a sound only from the folders it is still offered from', async () => {
     const drums = (folder: string, count: number, from: number) =>
       kicks(

@@ -166,6 +166,25 @@ describe('an instrument that plays nothing but what was turned down', () => {
     expect(inFolder).not.toContain('rejected as well')
   })
 
+  it('is counted once with the one of its recordings that has the words as well', async () => {
+    const [bell, other] = ['Bell Low', 'Rattle'].map((name, index) =>
+      filed(`Drums/${name}.wav`, beep(60 + 5 * index)),
+    )
+    const kit = kitWith('Kits/Bell Kit.sfz', [bell, other])
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [bell, other, kit] }) })
+    await say(host, { reject: [`${SAMPLES}/Drums`], said: 'boomy' })
+    const { text } = await searched(host, { text: 'bell', from: 'library', limit: 20 })
+    expect(text).toContain('1 was left out, because it was rejected: the folder "Drums" ("boomy")')
+  })
+
+  it('is told with what took all of it, whatever else was said of some of it', async () => {
+    await say(host, { reject: [KICK.found.id], said: 'thin' })
+    await say(host, { reject: [`${SAMPLES}/Drums`], said: 'boomy' })
+    expect(await inPiece(BELLS.instrument.id)).toContain(
+      `${ATTIC_BELLS} was rejected with the folder "Drums" ("boomy")\n`,
+    )
+  })
+
   it('comes back with what it says stays out of it', async () => {
     await say(host, { reject: [KICK.found.id], said: 'thin' })
     await say(host, { reject: [SNARE.found.id], said: 'dull' })
