@@ -125,6 +125,11 @@ describe('the last line of a report', () => {
 
   it.each([
     ['nothing of them', { said: 'lovely' }, '"lead" and "strings", which are recordings.'],
+    [
+      'something else of one of them',
+      { wrong: ['hidden_part: strings'] },
+      '"lead" and "strings", which are recordings.',
+    ],
     ['that they fit', { fine: ['recorded_notes'] }, undefined],
     ['that they do not', { wrong: ['recorded_notes'] }, undefined],
     [

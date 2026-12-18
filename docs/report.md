@@ -135,6 +135,9 @@ For the part that is whatever takes the most from it: its level or that of its g
 moves, stepping back for another part, or what moves the mix. For a section in which something
 is played it is a level that goes so far down there over the whole piece, that of a part, a
 group or the mix. Any other section is left out of the form at the times when it is silent.
+Where it is played several times in a row, one right beside those can be heard only for what
+rings on out of the time before it, or for what leads into the time after it. It would be as
+silent without that, and is left out too.
 
 What came near to being a problem is in `close`, with its times: a part that is
 covered for one bar alone, or while it comes in or dies away, and a figure within a
@@ -1443,9 +1446,10 @@ one, whatever it is called: `"bars"` does what `"chords"` did where the harmony
 changes once a bar. Of a part that came or went nothing more than that is told.
 
 Each problem and each remark that came or went is named by its code and the part
-it is of, so of two parts with wrong notes the one that was mended is told. Where
-one of the two versions was made before a report could say a thing, or when it said
-it in fewer cases, the line does not tell that thing as new.
+it is of, so of two parts with wrong notes the one that was mended is told. Where the
+earlier of two reports was made before a report could say a thing, or when it said it
+in fewer cases, the line does not tell that thing as new. Of two that were both made
+then it tells whatever one of them says alone.
 
 [Beside recordings](#beside-recordings) both are read beside the same ones, and
 the line names each figure that lies outside of those in one of the two alone, as
