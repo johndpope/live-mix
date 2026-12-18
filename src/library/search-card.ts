@@ -29,14 +29,22 @@ export interface Card {
   readonly tags: string
   readonly name: string
   readonly folders: string
-  /** The letters that the words of all three begin with. */
+  /** The letters that the words of those begin with. */
   readonly begins: number
+  /** What its other files are called. One sound often lies in a library more than once. */
+  readonly also: readonly Called[]
   /** What was heard in it. An instrument is measured by the recording in its middle. */
   readonly heard: HeardSound | null
   /** Whether it goes round, or goes on for a while all the same, as rain does and a phrase that was sung once. */
   readonly goes: 'round' | 'on' | null
   readonly away: boolean
   readonly silent: boolean
+}
+
+/** A name as it is written, and the stems of it. */
+interface Called {
+  readonly written: string
+  readonly stems: string
 }
 
 // --- How it is called -----------------------------------------------------------------------
@@ -96,9 +104,10 @@ export function namedBy(text: string): (card: Card) => boolean {
   if (words.length < NAME) return () => false
   const asked = (stems([words.join(' ')]).match(/\S+/g) ?? []).map((word) => ` ${word} `)
   const isPart = words.some(isOfName)
-  return ({ entry, name }) =>
-    asked.every((word) => name.includes(word)) &&
-    (isPart || wordsOf(entry.name).length <= words.length)
+  const isSo = (its: Called): boolean =>
+    asked.every((word) => its.stems.includes(word)) &&
+    (isPart || wordsOf(its.written).length <= words.length)
+  return ({ entry, name, also }) => isSo({ written: entry.name, stems: name }) || also.some(isSo)
 }
 
 /** Whether an entry has every one of some words in its own name, from two on, or another that says the same. */
@@ -202,6 +211,7 @@ export function cardOf(library: Searchable, entry: LibraryEntry): Card {
     .join('')
   const card: Card = {
     ...{ entry, tags, name, folders, begins: beginsOf(tags + name + folders) },
+    also: otherNamesOf(entry),
     heard: recording?.type === 'sound' ? recording.heard : null,
     goes: entry.type === 'sound' ? goingOf(entry) : null,
     away: isAway(library, entry),
@@ -209,6 +219,18 @@ export function cardOf(library: Searchable, entry: LibraryEntry): Card {
   }
   cards.set(entry, card)
   return card
+}
+
+/** What the files of an entry are called that have another name, without those that are gone where one is there. */
+function otherNamesOf({ name, places }: LibraryEntry): readonly Called[] {
+  const files = places.filter(({ stretch }) => !stretch)
+  const here = files.filter(({ away }) => !away)
+  const names = (here.length > 0 ? here : files).map(({ path }) =>
+    path.slice(path.lastIndexOf('/') + 1).replace(ENDING, ''),
+  )
+  return [...new Set(names)]
+    .filter((each) => each !== name)
+    .map((written) => ({ written, stems: stems(foundBy(written)) }))
 }
 
 /** Where an entry lies. An instrument with no file of its own lies where its recordings do. */

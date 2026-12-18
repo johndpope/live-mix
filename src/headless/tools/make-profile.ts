@@ -22,7 +22,7 @@ import { type InFolder, type ToolHost } from './host'
 import { type HowFar, type Making, type Order, type Outcome } from './making'
 import { saidWhole } from './memory-works'
 import { isPlace } from './named'
-import { audioNamed, type NamedAudio } from './named-audio'
+import { audioNamed, channelsSaid, type NamedAudio } from './named-audio'
 import {
   EVEN_MIX,
   meantIn,
@@ -349,11 +349,8 @@ async function trackIn(
   const about = said === undefined ? [] : [`${said}.`]
   const measure = async () => {
     const { channels, sampleRate } = await read()
-    const heard = channels.slice(0, 2)
-    if (channels.length > heard.length) {
-      about.push(`${id} has ${channels.length} channels, and the first two were measured.`)
-    }
-    const audio = { channels: heard, sampleRate }
+    about.push(...channelsSaid(id, channels))
+    const audio = { channels: channels.slice(0, 2), sampleRate }
     return (await reportSound(title, { audio }, { workers, signal })).report
   }
   try {

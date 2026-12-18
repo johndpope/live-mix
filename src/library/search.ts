@@ -61,7 +61,7 @@ export interface SoundQuery {
   readonly text?: string
   /** The piece it is for. What has to be changed least to go round in it comes first. */
   readonly piece?: { readonly bpm?: number; readonly key?: SoundKey }
-  /** What it is called, however that is written: `dusty-kick-01` is "Dusty Kick 01". */
+  /** What it or one of its files is called, however that is written: `dusty-kick-01` is "Dusty Kick 01". */
   readonly named?: string
   /** An instrument, or a recording. */
   readonly type?: LibraryEntry['type']
@@ -164,10 +164,18 @@ function liesIn(
 }
 
 /** What an entry has to be, whatever is wished for. */
-function holds({ entry, heard, goes }: Card, query: SoundQuery, like: Card | undefined): boolean {
+function holds(
+  { entry, heard, goes, also }: Card,
+  query: SoundQuery,
+  like: Card | undefined,
+): boolean {
   const { named, type, family, loop, key, tempo, seconds, brightness } = query
   if (type !== undefined && entry.type !== type) return false
-  if (named !== undefined && plain(entry.name) !== plain(named)) return false
+  if (named !== undefined) {
+    const asked = plain(named)
+    const isSo = plain(entry.name) === asked || also.some(({ written }) => plain(written) === asked)
+    if (!isSo) return false
+  }
   if (family !== undefined && entry.family.value !== family) return false
   if (like) {
     const group = SOUND_FAMILIES[like.entry.family.value]

@@ -5,7 +5,7 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId, noteName } from '../../library/entry'
 import { readName } from '../../library/names'
-import { nearestNamed, nearestNames } from '../names'
+import { listed, nearestNamed, nearestNames } from '../names'
 import { type PartSound, shelfSound } from '../piece'
 import { bankSound } from '../piece/sounds'
 import { quoted } from '../say'
@@ -66,6 +66,21 @@ export async function madeCalled(asked: string, host: ToolHost): Promise<KeptWor
   if (sound) return sound
   const other = recipeNamed(asked.trim()) ?? (library && (await ownNamed(library, asked)))
   return other ? undefined : found.work
+}
+
+/** A channel that never gets further from nothing than this, 80 dB under full scale, has no sound in it. */
+const NOTHING = 1e-4
+
+/** What there is to say of a sound with more channels than the two that are measured, and of where it is heard in others alone. */
+export function channelsSaid(id: string, channels: readonly Float32Array[]): string[] {
+  if (channels.length <= 2) return []
+  const said = `${id} has ${channels.length} channels, and the first two were measured.`
+  const heard = channels.flatMap((channel, index) =>
+    channel.some((x) => Math.abs(x) > NOTHING) ? [index + 1] : [],
+  )
+  if (heard.length === 0 || heard[0] <= 2) return [said]
+  const where = `${heard.length === 1 ? 'channel' : 'channels'} ${listed(heard.map(String))}`
+  return [`${said} They are silent, and its sound is in ${where}.`]
 }
 
 // --- Whatever a name leads to ------------------------------------------------------------------

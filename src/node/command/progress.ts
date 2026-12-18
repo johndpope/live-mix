@@ -27,10 +27,18 @@ export function progressOn(stderr: ErrorStream): Progress {
   let isOver = false
   let saidMs = -Infinity
   let line = ''
+  let later: ReturnType<typeof setTimeout> | undefined
   const log = (said: string): void => {
-    const nowMs = performance.now()
-    if (nowMs - saidMs < APART_MS) return
-    saidMs = nowMs
+    clearTimeout(later)
+    const leftMs = saidMs + APART_MS - performance.now()
+    if (leftMs > 0) {
+      // What comes too soon is said once it is time, unless something newer is by
+      // then. It can be all that there is to say for minutes.
+      later = setTimeout(log, leftMs, said)
+      later.unref()
+      return
+    }
+    saidMs = performance.now()
     stderr.write(`${said}\n`)
   }
   const show = (said: string): void => {
@@ -47,6 +55,7 @@ export function progressOn(stderr: ErrorStream): Progress {
     },
     end() {
       if (line !== '') stderr.write('\r\x1b[K')
+      clearTimeout(later)
       isOver = true
     },
   }

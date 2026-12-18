@@ -394,6 +394,24 @@ describe('what is said of music in layers', () => {
     expect(await saidAt(0.9, -0.9)).toBe('')
   })
 
+  it('is each part whose recording is cut past the end of a section, and is gone with it', async () => {
+    /** Two seconds with so much of a recording laid half a second in. */
+    const saidWith = async (cut: string): Promise<string> => {
+      const document = one({
+        ...{ parts: { thud: 'thud', beats: 'beats' }, form: 'a b' },
+        sections: {
+          a: { bars: 1, play: { thud: 'x...............', beats: { cut, at: 1 } } },
+          b: { bars: 1, play: { thud: 'x...............' } },
+        },
+      })
+      return saidOf(document, await madeOf(document))
+    }
+    expect(await saidWith('0s-1s')).not.toContain('cut out of')
+    expect(await saidWith('0s-2s')).toContain(
+      '"beats" is cut out of a recording past the end of a section, and each section has it up to its own end: where the music stops or a layer leaves, it is gone at once.',
+    )
+  })
+
   it('is no other loudness of a section than what is heard of it', async () => {
     // Of a stroke and a long rest a meter counts the stroke alone, or its last breath as well.
     const document = one({

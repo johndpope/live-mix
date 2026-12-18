@@ -118,6 +118,19 @@ describe('what lies in a place', () => {
     ])
     expect((await inPlace('Drums', twice)).sort()).toEqual(['Kick in /a/Drums', 'Kick in /b/Drums'])
   })
+
+  it('is not told of where it has gone, unless the folder that was named is not there itself', async () => {
+    const { found } = listed('Drums/Snare.wav', { number: 2 })
+    const gone = { found: { ...found, place: { ...found.place, away: true } } }
+    const left = libraryOf({ '/a': [listed('Drums/Kick.wav', { number: 1 }), gone] })
+    expect(await inPlace('/a', left)).toEqual(['Kick in /a | Drums'])
+    // It is on a disk that can be put in again.
+    const folders = () => left.folders().map((folder) => ({ ...folder, there: false }))
+    expect((await inPlace('/a', { ...left, folders })).sort()).toEqual([
+      'Kick in /a | Drums',
+      'Snare in /a | Drums',
+    ])
+  })
 })
 
 describe('a folder that is not there', () => {

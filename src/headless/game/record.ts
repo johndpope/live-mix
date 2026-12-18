@@ -12,9 +12,9 @@ import { freeName } from './file-names'
 import { type GameFolder } from './games'
 import { type Baked, type Thing, type ThingKind } from './thing'
 
-/** The bank that a game reads, and what the next bake reads. */
+/** The bank that a game reads, and what the next bake reads. Until one is done the second of them lies there alone. */
 export const BANK_FILE = 'bank.json'
-const RECORD_FILE = 'bake.json'
+export const RECORD_FILE = 'bake.json'
 
 /** What was made is written down with what comes next, or after so long where nothing does, in milliseconds. */
 const SOON_MS = 1000

@@ -24,6 +24,8 @@ live-mix find-sounds text="rain on a roof"
 
 What is too long for a line goes into a file as JSON: `live-mix make-music piece.json`, where the file holds `{"piece": {…}}`.
 
+A long piece or a whole game takes minutes to make, so give such a command ten of them, or let it run in the background. Where it is ended before it is done, nothing that you wrote is lost: `live-mix make-music from=first-light@draft` goes on from a piece called "First light", and the same bake sent again makes only the rest.
+
 If neither is there, ask the person whether you may install it, and where. It runs on their computer and needs Node 22. Today it is built from its repository, which takes a minute or two and 2 GB of memory, in a folder of its own, outside of any project:
 
 ```sh install
@@ -50,10 +52,10 @@ Every block of JSON here can be sent as it is. The word behind `json` says where
 Someone wants a heavy wooden door in a stone hall. Find a recipe to begin with:
 
 ```json find_sounds
-{ "text": "wooden door shuts", "kind": "recipe" }
+{ "text": "wooden door", "kind": "recipe" }
 ```
 
-Search for the thing and what it does. Where nothing fits, search for what makes the noise: "wood knocks" for a boat that bumps into a jetty. What is special about yours, such as "heavy", "old" or "scary", goes into the next call:
+The thing alone finds all that it does. Where nothing fits, search for what makes the noise: "wood knocks" for a boat that bumps into a jetty. What is special about yours, such as "heavy", "old" or "scary", goes into the next call:
 
 ```json make_sound
 {

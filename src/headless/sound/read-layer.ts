@@ -4,7 +4,7 @@
 
 import { readEffect } from '../devices'
 import { type FieldReader, inside, type NumberRule } from '../fields'
-import { listed } from '../names'
+import { listed, nearestNames } from '../names'
 import { amount, counted, shown } from '../say'
 import { RENDERED_DEVICES } from './devices'
 import { readAmount, readHandle } from './handles'
@@ -95,6 +95,13 @@ const FIELDS: Reads = {
   effects: readEffects,
 }
 
+/** The kind that a word with a slip in it is the name of, so that what is wrong beside it is told with it. */
+function kindLike(word: unknown): Kind | undefined {
+  const near = typeof word === 'string' ? nearestNames(word, KIND_NAMES) : []
+  const [name] = KIND_NAMES.filter((each) => each === near[0])
+  return near.length === 1 ? KINDS[name] : undefined
+}
+
 /** A layer that was read, or nothing when it cannot be told what it is. */
 export function readLayer(
   value: unknown,
@@ -109,19 +116,20 @@ export function readLayer(
   }
   const name = reader.word(map.kind, inside(path, 'kind'), 'a kind of layer', KIND_NAMES)
   const kind = name === undefined ? undefined : KINDS[name]
-  if (kind) reader.only(map, path, ['kind', ...Object.keys(FIELDS), ...Object.keys(kind.handles)])
+  const meant = kind ?? kindLike(map.kind)
+  if (meant) reader.only(map, path, ['kind', ...Object.keys(FIELDS), ...Object.keys(meant.handles)])
 
   let layer: Record<string, unknown> = { kind: name }
   for (const field of Object.keys(FIELDS) as (keyof typeof FIELDS)[]) {
     const read = FIELDS[field](map[field], inside(path, field), reader, around)
     if (read !== undefined) layer[field] = read
   }
-  for (const [handle, what] of Object.entries(kind?.handles ?? {})) {
+  for (const [handle, what] of Object.entries(meant?.handles ?? {})) {
     const read = readHandle(handle, what, map[handle], inside(path, handle), reader)
     if (read !== undefined) layer[handle] = read
   }
-  if (kind?.check) {
-    layer = { ...layer, ...kind.check(layer, path, reader, heardFor(layer, around)) }
+  if (meant?.check) {
+    layer = { ...layer, ...meant.check(layer, path, reader, heardFor(layer, around)) }
   }
   if (kind && layer.fade !== undefined && goesRound(kind, layer, around)) {
     delete layer.fade

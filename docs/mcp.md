@@ -107,8 +107,17 @@ is written over in a terminal, and one line every five seconds at most in a log.
 | 130           | Ctrl-C ended it                                                                  |
 | 143           | It was told to end, as `timeout` tells a program                                 |
 
-A command waits for its work for as long as it takes. When the program ends, so
-does all it had running.
+A command waits for its work for as long as it takes, and a long piece takes minutes:
+one of 2:24 with 14 parts out of recordings took [one to
+three](./headless.md#speed-and-memory). A script or an agent that gives a command less
+than that ends it on its way, so give it more, or let it run in the background.
+
+When the program ends, so does all it had running. What was written for a piece, a
+sound effect or a rehearsal is not lost with it: it is kept as a draft before anything
+is made of it, the first line on the standard error says so, and
+`live-mix make-music from=first-light@draft` goes on from it. A bake keeps no draft and
+needs none: what it had made by then is in the folder of the game, and the same command
+makes the rest.
 
 ### When a command is wrong
 
@@ -150,9 +159,10 @@ the whole path. And the official client libraries hand on `HOME`, `PATH` and a f
 more variables and nothing else, so `LIVE_MIX_HOME` has to stand in the client's own
 settings.
 
-It was tried with the two official client libraries of the protocol, as below. No
-other client was tried: where one asks for a command and its arguments, these are
-they.
+It was tried with the two official client libraries of the protocol, as below. Of
+other clients only the first step was tried: Claude Code takes the line in the
+[README](../README.md#let-an-agent-make-it), and nobody has seen it start the server.
+Where a client asks for a command and its arguments, these are they.
 
 ### From TypeScript
 
@@ -278,7 +288,9 @@ effect takes, and how the sound of a whole game is made.
   kept, and `openWorldHint`, true for the one that goes to the network, `fetch_sounds`.
   The two are `make_profile`, which deletes what was measured, and `bake_game_audio`,
   which writes over what a bake made before under the same title. That a sound is offered
-  again, after a no that was kept, is not counted as deleting.
+  again, after a no that was kept, is not counted as deleting. All seventeen as a model
+  is given them, each with its name, its description and its inputs, come to about 28,900
+  characters of JSON, and a test keeps them under 30,000.
 - **An answer** has a text first. With `"picture": true` a PNG picture follows it,
   as `image/png` in base64.
 - **`isError`** is true when a tool did not do what was asked. The text says why, and
@@ -342,26 +354,30 @@ the work goes on:
 
 ```
 a-long-evening is being made: 90% is done, measuring.
-Call make_music again with {"from":"a-long-evening"} and nothing else: that waits for it, and answers with its report. {"from":"a-long-evening","stop":true} ends it.
+Call make_music again with {"from":"a-long-evening@draft"} and nothing else: that waits for it, and answers with its report. {"from":"a-long-evening","stop":true} ends it.
+What was sent is kept as a-long-evening@draft, so that call makes it where the server was ended in between.
 ```
 
-| The next call                                         | What it does                                                                                                                                |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{"from": "a-long-evening"}`                          | Waits for up to 40 seconds more, and answers with the report or with how far it is                                                          |
-| `{"from": "a-long-evening", "stop": true}`            | Ends it. What was made before under that name is as it was. A new piece that was ended before it was done is not kept: send it again        |
-| `{"from": "a-long-evening", "change": {…}}`           | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening"}, and then send the change.`   |
-| Any of the last six with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is made, read or fetched twice, and a link that has run out since does no harm |
-| `fetch_sounds` as it was sent, with `"stop": true`    | Ends the download. Nothing of it is kept, unless all of it had come                                                                         |
-| `add_sounds` with that folder and `"forget": true`    | Ends the reading and takes the folder out of the library                                                                                    |
-| `make_profile` with that name and `"forget": true`    | Ends the measuring and deletes the profile                                                                                                  |
+| The next call                                                                    | What it does                                                                                                                                    |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{"from": "a-long-evening@draft"}`                                               | Waits for up to 40 seconds more, and answers with the report or with how far it is. Where the server was ended in between, it makes it anew     |
+| `{"from": "a-long-evening", "stop": true}`                                       | Ends it. What was made before under that name is as it was, and what was sent is there to go on from as `a-long-evening@draft`                  |
+| `{"from": "a-long-evening", "change": {…}}`                                      | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening@draft"}, and then send the change.` |
+| `bake_game_audio`, or one of the six after it, with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is made, read or fetched twice, and a link that has run out since does no harm     |
+| `fetch_sounds` as it was sent, with `"stop": true`                               | Ends the download. Nothing of it is kept, unless all of it had come                                                                             |
+| `add_sounds` with that folder and `"forget": true`                               | Ends the reading and takes the folder out of the library                                                                                        |
+| `make_profile` with that name and `"forget": true`                               | Ends the measuring and deletes the profile                                                                                                      |
 
 A rehearsal and a bake are waited for and ended by the name of the game, as a piece is by
-its own: `{"from": "mountain-hut"}` to `bake_game_audio` waits for the bake. What a bake had
-made when it was ended stays, and the next one makes the rest. What `make_profile` did for
-a call, and what was undone since, it does once more when that call is sent again.
+its own: `{"from": "mountain-hut"}` to `bake_game_audio` waits for the bake. Its answer still
+asks for the same call again: where the server was ended in between, the call as it was sent
+makes the rest. Of a bank that was sent whole the name alone only tells then that its bake was
+ended before it was done. What a bake had made when it was ended stays. What `make_profile`
+did for a call, and what was undone since, it does once more when that call is sent again.
 
 Other tools can be called meanwhile, and so can the same tool for something else.
-When the client closes the server, what is being made ends with it.
+When the client closes the server, what is being made ends with it. The draft of a
+piece, a sound effect or a rehearsal stays, and the next server makes it by that name.
 
 A command in a terminal waits as long as its work takes and never answers this way.
 Code can choose: `waitMs` of [`nodeHost`](./headless.md#the-tools-as-functions).
@@ -492,5 +508,20 @@ own answer, and a call that was cancelled, or that the client gave up on, ended 
 had running. Held by tests: `command.test.ts`, `cli.test.ts`, `mcp.test.ts`,
 `mcp-calls.test.ts` and `mcp-stdio.test.ts` in `src/node/__tests__/`.
 
-Not tried: any other client, Windows, a client on another computer, and a client that
-was started from a desktop and not from a terminal.
+Three assistants that had never seen the tools were each given the server and nothing
+else, one with a large language model and two with the same small one, and asked for a
+minute of piano with strings for the end of a film, the sound of an old door and the
+sound of a small browser game. In 609, 21 and 53 calls they made all nine, as files
+that can be opened and with no problem left in their reports. Of these calls 19, none
+and 10 were refused: where a field had been guessed or a recording cut past its end,
+the answer said what to send instead, and the next call or the one after it was right.
+No answer told of two other faults, which the guide and the answer of a bake name now:
+a piece faded for its last 24 seconds under a bass nobody had asked for, 8 dB louder
+than the piano, and a person was told that a dial changes the music where it turned only
+the wind. Nobody has heard any of it, no browser has played the three games, and the
+program that stood in for their client ended the server after each call, which lost what
+was still being made. Since then what is sent for a piece, a sound effect or a rehearsal
+is kept as a draft.
+
+Not tried: whether any other client starts the server, Windows, a client on another
+computer, and a client that was started from a desktop and not from a terminal.

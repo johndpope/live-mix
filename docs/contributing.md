@@ -13,7 +13,7 @@ pnpm typecheck        # library + the motion entry without the DOM + playground 
 pnpm lint             # eslint + prettier --check (docs/*.md included). src/headless is linted by itself: in one go with the rest it needs more memory than Node allows itself
 pnpm dev              # build, and again after each change in src/: the scripts within seconds, then their types
 pnpm build            # the entries and the worklets with esbuild, their types with TypeScript, a copy of the wasm and of styles.css; checks no type: `pnpm typecheck` does
-pnpm pack:check       # pack a tarball and verify every export resolves; optional peers stay out of `.`/`./dsp`/`./testing` and none is bundled; `./motion` imports nothing; Node's own modules stay behind `./node`; installed in an empty folder it renders a patch and a score from a script and a piece with `live-mix`
+pnpm pack:check       # pack a tarball and verify every export resolves; optional peers stay out of `.`/`./dsp`/`./testing` and none is bundled; `./motion` imports nothing; Node's own modules stay behind `./node`; installed in an empty folder it renders a patch and a score from a script, and with `live-mix` it makes a piece, reads a folder of sounds and asks the server for one of them
 pnpm test:native      # C++ device harnesses with the system compiler (CXX=g++ where c++ is a header-less clang)
 pnpm build:wasm       # rebuild src/dsp/wasm/*.wasm (needs Emscripten 4.0.15)
 pnpm build:faust      # regenerate cpp/faust/generated + src/dsp/devices/faust from *.dsp (builds Faust 2.88.0 into tmp/)
@@ -41,6 +41,14 @@ smoke spec when Google Chrome is installed (`--skip-playground` leaves it out;
 and the `github:` install path (`GITHUB_TOKEN`, `--skip-git-install`). The
 workflow runs on every pull request and on every push to `main`. Do not count on
 it to have run: run `pnpm check` yourself.
+
+Where a computer has no `ffmpeg`, `pnpm test` skips twenty tests and passes: the
+sixteen of `src/node/__tests__/library-ffmpeg.test.ts` that have it write and read
+MP3, Ogg, M4A, FLAC and WebM, and the four of `src/node/__tests__/games.test.ts` on
+the sounds that a bake packs. `pnpm test:browser` skips the four of
+`browser-tests/specs/baked-bank.spec.ts`, which play such files in a browser. The
+machines of the workflow have none and it installs none, so all of them are skipped
+there. After a change to what goes through `ffmpeg`, run them where there is one.
 
 ## Layout
 
@@ -85,8 +93,9 @@ src/
   node/               what needs Node → its own entry: files, threads (pool), library/ on disk, output/ folder, mcp/ server; cli.ts and command/ are the program live-mix
 native/               shell.mjs → ./native/shell; host/ is the plug-in host in C++ (JUCE)
 playground/           Vite demo app (not published): score-driven demo, mixer, devices, agent console, grid, bounce
-examples/readme/      the README's code samples as modules, type-checked against src/ (examples/tsconfig.json) and pinned to README.md by src/__tests__/readme-examples.test.ts
+examples/readme/      the README's code samples as modules, type-checked against src/ (examples/tsconfig.json), and its first piece, pinned to README.md by src/__tests__/readme-examples.test.ts
 examples/pieces/, sounds/   the pieces and the sound recipes that their two pages show
+examples/library/     calls with a person's own sounds in them, as sound-library.md shows them
 examples/headless/    the code that the other pages on music and sound show; banks/ and scripts/ have the bank of a game and what it is rehearsed with
 browser-tests/        Playwright real-audio golden (harness over /dist, Web Audio call recorder, fingerprints) + the playground smoke spec + every visual style drawn
 cpp/
@@ -201,7 +210,8 @@ it; `docs/README.md` is the map. Prettier checks Markdown, so run
 `pnpm format` before pushing. The code samples in the repository README are
 files under `examples/readme/`: edit the file, then paste it into the block
 that follows its `<!-- example: … -->` marker — `pnpm typecheck` compiles the
-files against `src/` and `pnpm test` fails when a block and its file differ.
+files against `src/` and `pnpm test` fails when a block and its file differ. The
+first piece there is held as well: it has to be right, and as long as the README says.
 
 The pages on music and sound are held to the code further than that. A table
 under a mark such as `<!-- fields: part -->`, and an example under
@@ -214,7 +224,9 @@ ranges and what a wrong value is told are held as well. The marks are part of
 the tests: leave them where they stand. The first of the two tests also follows
 the links between the files here, in `recipes/`, in the README, in
 `CONCEPTS.md` and in `examples/README.md`, and fails on one that leads to no file
-or to no heading.
+or to no heading. The calls that name a person's own sounds are
+made as well, over made-up sounds of those names, by
+`src/node/__tests__/docs-library.test.ts`.
 
 Every file here but `docs/plans/` and `docs/solutions/` is also a page of the
 public site, built from the Markdown where it lies; a link between two docs is

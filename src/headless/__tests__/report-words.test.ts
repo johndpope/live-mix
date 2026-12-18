@@ -155,7 +155,9 @@ describe('a report as text', () => {
     )
     const house = { chain: 'House and garage', effects }
     const turned = under({ ...house, turned: { 'ambient-eq.air': 3 }, inSections: [] })
-    expect(turned).toBe('mix: the chain "House and garage", with ambient-eq.air at 3')
+    expect(turned).toBe(
+      'mix: the chain "House and garage", with ambient-eq.air at 3 (1 in the chain)',
+    )
     // It is the line that the docs print.
     expect(fileText('docs/pieces.md')).toContain(`\`${turned}\``)
     const both = { 'ambient-eq.air': 1.5, 'tape.drive': null }

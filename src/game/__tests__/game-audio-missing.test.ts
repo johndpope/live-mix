@@ -184,6 +184,14 @@ describe('where something is missing', () => {
     expect(audio.state().missing[0]).toMatch(/bank/)
   })
 
+  it('a game that is made with nothing at all goes on as well, and is told that it has no bank', () => {
+    for (const nothing of [undefined, null]) {
+      const audio = createGameAudio(nothing as never)
+      everyCall(audio)
+      expect(audio.state().missing[0]).toMatch(/is nothing, where a bank is meant/)
+    }
+  })
+
   it('every call does nothing in a place with no audio at all, and says so', async () => {
     const audio = createGameAudio({ bank })
     expect(audio.state().running).toBe('unavailable')

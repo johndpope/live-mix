@@ -879,7 +879,8 @@ describe('what cannot be tried', () => {
 
   it('is told what a call takes where "as" goes by another name', async () => {
     const text = await refusedWith({ sounds: ['Hat Thin'], role: 'hats' })
-    expect(text).toContain(
+    expect(text).toContain('- "role" is not a known property. Was "as" meant?')
+    expect(await refusedWith({ sounds: ['Hat Thin'], role: 'top' })).toContain(
       '- "role" is not a known property. It takes sounds, as, tempo, key, title',
     )
   })

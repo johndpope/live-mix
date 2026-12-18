@@ -1948,7 +1948,7 @@ Decide it with the form. Pianists have it down for about 70 % of a piece. Dry is
 | A tune in steps, a run                   | \`{"change": "chords", "depth": 0.5}\` |
 | Both hands in one part                   | the same with 0.75                   |
 | A low note that stays under new chords   | \`[0, [4, 0.3], [4.3, 1]]\`            |
-| One harmony, its bass struck once        | \`"down"\`                             |
+| One harmony, its bass struck here        | \`"down"\`                             |
 | One harmony that opens slowly            | \`[[0, 0], [4, 0.5], [12, 1]]\`        |
 | A waltz: up on the third beat            | \`[0, [2, 0], 3, [5, 0]]\`             |
 | A breath before the bass on 8            | \`[0, 4, [7, 0], 8]\`                  |
@@ -2436,9 +2436,9 @@ Two whole pieces, written out: one of loops that builds up, and one of written n
 \`\`\`
 
 - \`"hold": true\` lets a loop run, fitted to tempo and key. \`"cut"\` plays pieces of it by their beats, in any order: \`0-4\` is its first bar.
-- \`D2:3\` is a note of three beats, \`r:1\` a rest. The bass has the root of each chord in the keys.
+- \`D2:3\` is a note of three beats, \`r:1\` a rest. The bass has the root of each chord in the keys, under the beat. A piece with no beat, such as one for piano and strings, needs none. What has the tune gets \`"role": "lead"\`. A part called \`keys\` is chords without it, and 4 dB softer.
 - B is A and what it adds. Beat and bass wait for it, so it arrives: 6 dB louder, and 5 on a phone. The tune goes up with them, or it lies as deep as the drums.
-- The end is the first bar at half speed, falling in one line. There one second of a take fills two, and its hiss and clicks lie an octave lower: a filter at 5000 that hid them goes to 2500, by \`"keys.filter.frequency": 2500\` in the \`moves\` of \`End\`.
+- The end is the first bar at half speed, falling in one line over its two bars. There one second of a take fills two, and its hiss and clicks lie an octave lower: a filter at 5000 that hid them goes to 2500, by \`"keys.filter.frequency": 2500\` in the \`moves\` of \`End\`. A longer end stands first, and falls in its last two bars alone: \`"mix.level": [[0, 0], [16, 0], [24, -36]]\` in one of six bars.
 - The \`mix\` is bare while you write. Last comes \`{"mix": {"preset": "Breaks with strings"}}\`, a ready chain (topic "mastering"): it comes out at -14, and the limiter holds nothing down.
 
 ## The other way round
@@ -2542,7 +2542,7 @@ All the sound of a game in one document, its bank, which the game plays by name.
 ## What a bank has
 
 - **Sounds** answer the player: a step, a door, a button. Nothing is heard as often, so they are soft and have variations.
-- **Music** is a piece for each state that lasts, such as waiting or danger. Layers in it come and go with what happens.
+- **Music** is a piece for each state that lasts, such as waiting or danger, and the game asks for each by its name. A dial never changes the piece: it brings layers of one in and out.
 - **Ambience** is the place: beds that go round under everything, and a sound of its own now and then.
 - **Stings** are a few seconds of music for what matters: found, won, lost.
 - **Lines** are recordings of somebody who speaks.
@@ -2729,20 +2729,20 @@ Its layers, in the bank:
 
 ## When danger comes, something leaves
 
-Two parts that stay under two that come are only 3 dB softer than all four: one still hears the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes in a bar and not 5.
+Two parts that stay under two that come are only 3 dB softer than all four: one still hears the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes in a bar, not 5.
 
 - **Little is always there**, or nothing.
 - **The tune stays, in another voice**: an octave lower in the brass.
 - **The danger is denser and brighter**: sixteenths in high bows, and drums, where the calm has long notes.
 - **A step comes before it**: the pulse, alone under the calm.
 
-Rehearse it with the dial at 0, 0.3 and 1, three sections each. If the report has the danger less than 6 dB over the calm, take something from the calm or let more come.
+Rehearse it with the dial at 0, 0.3 and 1, three sections each. Where the danger is less than 6 dB over the calm, take something from the calm or let more come.
 
 ## A piece of its own
 
-What lasts for minutes, and any other place, is a piece of its own. It makes room when it is over. \`make_music\` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
+What lasts for minutes, and any other place, is a piece of its own. \`make_music\` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
 
-All pieces come out equally loud, each with all of its layers. This piano was at -22 LUFS as a layer, and at -14 alone, as loud as the danger. So a calm piece gets a \`level\` in the bank: \`{ "piece": "meadow", "level": -6 }\`.
+All pieces come out equally loud, each with all of its layers. This piano was at -22 LUFS as a layer, and -14 alone, as loud as the danger. So a calm piece gets a \`level\` in the bank: \`{ "piece": "meadow", "level": -6 }\`.
 
 ## What each piece needs
 
@@ -2752,7 +2752,7 @@ All pieces come out equally loud, each with all of its layers. This piano was at
 - **What moves over the whole piece comes back** with each round: end it where it began (topic "movement").
 - **Room for voices** in the middle: move the parts aside with \`pan\`, and leave rests in the tune.
 - **Effects on the parts.** A compressor, tape, drive or limiter on the \`mix\` is left out once parts come and go. Of a ready chain its tone and width stay.
-- **Three layers at most**: a minute of one takes 22 MB of memory, and a game holds 96. What rings on counts too: with the pedal \`"down"\` a recorded piano took 16 MB where \`"chords"\` took 6.
+- **Three layers at most**: a minute of one takes 22 MB of memory, and a game holds 96. What rings on after each section counts, so many short ones take more. With the pedal \`"down"\` a recorded piano took 16 MB where \`"chords"\` took 6.
 
 A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to four sections, and is away for two or more. After a few minutes ask for no music, and let the place sound.
 
@@ -2834,7 +2834,7 @@ What a bank says of sounds, places, rooms, lines and levels.
 }
 \`\`\`
 
-What \`music\` and \`stings\` can say is in topic "game-music". A finished recording is a piece of one part that has \`"hold": true\` in each section. It runs on through them, so give the piece its tempo and the sections the length of its own.
+What \`music\` and \`stings\` can say is in topic "game-music". A finished recording is a piece of one part that has \`"hold": true\` in each section. It runs on through them, so give the piece its tempo and the sections the length of its own. One laid by \`cut\` ends with its section.
 
 ## Sounds
 
@@ -2859,7 +2859,7 @@ What \`music\` and \`stings\` can say is in topic "game-music". A finished recor
 
 - Ask for one file for each line, spoken near and in a dry room. Its path begins with \`~/\`, or goes on from the \`folder\` that you name beside the bank.
 - One that nobody has recorded yet stands there with the file it will have. It is told as missing, and all else plays.
-- All of them are brought to one loudness, and silence at their ends is left out.
+- All are brought to one loudness, and silence at their ends is left out.
 - One is spoken at a time, and the others wait. Two of one \`who\` follow closer. \`text\` is for people only.
 - Under a voice music and stings step back by 9 dB and the ambience by 6. Effects do not.
 
@@ -2871,7 +2871,7 @@ Begin with the numbers of this page: music at -10, beds from -8 to -18, what is 
 
 ## Names and dials
 
-A name has 48 characters at most: letters, digits, spaces and \`- _ . ' & +\`. It starts with a letter or a digit, and ends with one or with \`_ ' +\`. A dial is something that the game knows, from 0 to 1, such as \`rain\`, \`danger\` or \`late\`, and never \`drums\`. Then one dial brings the drums, a bed and the wind, and that can be changed without the programmer. In \`dials\` stands where each begins. It glides, and is there after about three seconds.`,
+A name has 48 characters at most: letters, digits, spaces and \`- _ . ' & +\`. Begin and end it with a letter or a digit. A dial is something that the game knows, from 0 to 1, such as \`rain\`, \`danger\` or \`late\`, and never \`drums\`. Then one dial brings the drums, a bed and the wind, and can be changed without the programmer. In \`dials\` stands where each begins. It glides, and is there after about three seconds.`,
   },
   {
     topic: 'game-script',
@@ -3860,10 +3860,10 @@ Every block of JSON here can be sent as it is. The word behind \`json\` says whe
 Someone wants a heavy wooden door in a stone hall. Find a recipe to begin with:
 
 \`\`\`json find_sounds
-{ "text": "wooden door shuts", "kind": "recipe" }
+{ "text": "wooden door", "kind": "recipe" }
 \`\`\`
 
-Search for the thing and what it does. Where nothing fits, search for what makes the noise: "wood knocks" for a boat that bumps into a jetty. What is special about yours, such as "heavy", "old" or "scary", goes into the next call:
+The thing alone finds all that it does. Where nothing fits, search for what makes the noise: "wood knocks" for a boat that bumps into a jetty. What is special about yours, such as "heavy", "old" or "scary", goes into the next call:
 
 \`\`\`json make_sound
 {
@@ -4174,7 +4174,7 @@ What a layer takes that is struck, rubbed, scattered, burst, blown or poured.
 - \`fade\`: the seconds it takes to come in and to go out, as in \`[0.2, 1]\`.
 - \`lowCut\` and \`highCut\`: in Hz. Nothing under the one is heard, and nothing over the other.
 - \`reverse\`: \`true\` plays it backwards.
-- \`effects\`: six at most, each its id, or \`{"device": "tape", "preset": "Seasick"}\`.
+- \`effects\`: six at most, each its id, or \`{"device": "tape", "preset": "Seasick"}\`. The EQ here is \`ambient-eq\`: \`parametric-eq\`, \`compressor\`, \`filter\`, \`delay\` and \`utility\` are for pieces alone.
 - \`repeat\`: again and again, \`every\` so many seconds. A ball that comes to rest, each bounce sooner and softer:
 
 \`\`\`json sound
@@ -4274,6 +4274,8 @@ Water: a drip, a stream, a pour, bubbles, rain on a floor, surf. It goes on for 
 What a layer takes that hums, walks, speaks, holds a tone or plays a recording.
 
 What every layer takes besides, and how these lines are read, is in topic "sound-kinds".
+
+In a loop a recording is best a quarter of a second longer than the loop, or a loop of exactly that length. A shorter one is heard once in each round, with a gap before the next, and the answer tells you so.
 
 ## humming
 

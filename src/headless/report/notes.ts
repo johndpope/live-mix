@@ -8,6 +8,8 @@ import { inKey, type MusicKey, pitchName, type TimedChord, usesFlats } from '../
 import { type Section } from '../piece/format'
 import { type HeldNote, type PlayedNote, type PlayedPart } from '../piece/perform'
 import { type Cut } from '../piece/play-cut'
+import { groupOf } from '../piece/roles'
+import { planLoop } from '../piece/takes'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { type Bar, barsOf, type InBar, placeOf, type Spot } from './moments'
 import { type NoteReport, type PartOutline } from './types'
@@ -53,10 +55,10 @@ export function countNotes(
   }
   for (const each of held) {
     for (const { number } of all.filter((bar) => isHeldIn(each, bar, timeline))) {
-      enter(number, `held ${each.note}`)
+      enter(number, `held ${heardAt(each, sound)}`)
     }
   }
-  const struck = [...written, ...held].map(({ note }) => note)
+  const struck = [...written.map(({ note }) => note), ...held.map((each) => heardAt(each, sound))]
   const named = (note: number): string => pitchName(note, key ? usesFlats(key) : false)
   const least = struck.reduce((low, note) => Math.min(low, note), Infinity)
   const most = struck.reduce((high, note) => Math.max(high, note), -Infinity)
@@ -74,6 +76,13 @@ export function countNotes(
     bars: bars.size,
     different: new Set([...bars.values()].map((bar) => bar.sort().join())).size,
   }
+}
+
+/** The note that is heard where one is held: a loop is brought to the key of the piece, away from that of its file. */
+function heardAt({ note, bpm, key }: HeldNote, { plays }: PlayedPart['part']['sound']): number {
+  const loop = plays.kind === 'recording' && plays.loop !== 'bed' ? plays.loop : undefined
+  const plan = loop && planLoop(loop, bpm, key)
+  return plan && 'semitones' in plan ? note + plan.semitones : note
 }
 
 /** Whether it is a piece of a recording, and no note. */
@@ -158,13 +167,17 @@ interface Strange {
 /** How long a note is meant to be: as long as it is written, whoever plays it. */
 export const lasting = ({ durSec, writtenSec = durSec }: PlayedNote): number => writtenSec
 
+/** Whether it is a recorded drum at the pitch it has, which nobody wrote. */
+const isAsItIs = ({ note }: PlayedNote, { role, sound: { plays } }: PlayedPart['part']): boolean =>
+  plays.kind === 'recording' && note === plays.note && groupOf(role) === 'drums'
+
 /** Every time a written note lies outside both the chord and the key, or rubs against the chord. */
 function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator<Strange> {
   for (const { part, notes } of parts) {
     if (!isPitched(part.sound)) continue
     for (const note of notes) {
       const place = placeOf(note.beat, timeline)
-      if (!note.written || isPiece(note) || !place) continue
+      if (!note.written || isPiece(note) || isAsItIs(note, part) || !place) continue
       const { section } = place
       const chord = chordAt(section.chords, note.beat - place.beat)
       const tones = chord ? [chord.bass, ...chord.tones.map((tone) => chord.root + tone)] : []

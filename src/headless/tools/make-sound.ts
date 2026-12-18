@@ -485,13 +485,13 @@ export const makeSound: HeadlessTool = {
   name: 'make_sound',
   title: 'Make a sound effect',
   description: [
-    'Makes a sound effect from a recipe, and answers with a WAV file for each variation, what was measured of it and what to change. A recipe is made of layers, and each says what happens, as one would tell it: what is struck, how large it is and when. One that is whole:',
+    'Makes a sound effect from a recipe, and answers with a WAV file for each variation and what was measured of it. A recipe has layers, and each says what happens: what is struck, how large it is and when. One that is whole:',
     '{"title":"Garden gate","layers":{"hinge":{"kind":"rubbed","material":"metal","speed":[0.1,0.4,0.2],"stick":0.8,"seconds":1.2,"level":-6},"latch":{"kind":"struck","material":"metal","size":0.3,"at":1.2}},"space":"outdoors","variations":2}',
-    `The kinds are ${listed(KIND_NAMES)}. A list of numbers is a move, such as the speed of that hinge. A layer of the kind "recorded" plays what its "sound" names: a sound of the library, a file by its place, or something that was made.`,
+    `The kinds are ${listed(KIND_NAMES)}. A list of numbers is a move, like the speed of that hinge. A layer of the kind "recorded" plays what its "sound" names: a sound of the library, a file by its place, or something that was made.`,
     `Most sounds are best begun from one of the ${RECIPES.length} recipes that come with the package. A change names only what is different:`,
     '{"from":"footstep-gravel","change":{"title":"Heavy step","layers":{"step":{"weight":1},"pebbles":{"kind":"scattered","material":"stone","size":0.1,"at":0.1,"seconds":0.4,"level":-12}}}}',
-    'find_sounds with "kind": "recipe" finds one by words, and music_guide has every kind with all that can be said of it.',
-    'All that is made stays, as versions of its title: heavy-step@1, and heavy-step@1-3 is the third variation of that. A change to one is sent in the same way. A layer that is null or "off" is taken out. "loop": true with "seconds" goes round with no seam. A recording in it has to be a quarter of a second longer than that, or be a loop of that length itself. A recipe with mistakes is not made: all of them are told at once, and it is kept as a draft, so that a change puts it right.',
+    'find_sounds with "kind": "recipe" finds one by words, and music_guide has all that can be said of each kind.',
+    'What is made stays, as versions of its title: heavy-step@1, and heavy-step@1-3 is its third variation. A layer that is null or "off" is taken out. "loop": true with "seconds" goes round with no seam. A recipe with mistakes is not made: all are told at once, and it is kept as a draft, which a change puts right.',
   ].join('\n'),
   input: {
     type: 'object',

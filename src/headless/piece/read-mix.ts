@@ -82,7 +82,7 @@ function withChain(given: JsonObject, reader: FieldReader): JsonObject {
   }
   reader.mended(
     path,
-    `the chain "${chain.name}" is on, and is kept as what it stands for: ${JSON.stringify(stands)}. A change turns one of its knobs by its name: {"mix": {"moves": {"ambient-eq.air": …}}}`,
+    `the chain "${chain.name}" is on, and is kept as what it stands for: ${JSON.stringify(stands)}. A change sets one of its knobs to another value by its name: {"mix": {"moves": {"ambient-eq.air": …}}}`,
   )
   const rest = Object.entries(given).filter(([key]) => !['preset', ...CHAIN_FIELDS].includes(key))
   return { ...stands, ...Object.fromEntries(rest) }

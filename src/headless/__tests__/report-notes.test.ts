@@ -118,6 +118,32 @@ describe('what a part plays', () => {
     expect(await low('D2', false)).toMatchObject({ bars: 3, different: 2 })
   })
 
+  it('is, of a loop that is held, the note that the key of the piece brings it to', async () => {
+    const key = { root: 5, mode: 'minor' } as const
+    const loop = { tempo: 120, beats: 8, seconds: 4, hits: false, key }
+    const riff = recording('riff', { seconds: 4, note: 65, loop })
+    const heldIn = async (...keys: readonly string[]) => {
+      const sections = keys.map((its, n) => [
+        'AB'[n],
+        { bars: 2, key: its, play: { a: { hold: true } } },
+      ])
+      const { named, timeline } = await played(
+        {
+          parts: { a: 'riff' },
+          sections: Object.fromEntries(sections),
+          form: ['A', 'B'].slice(0, keys.length).join(' '),
+        },
+        riff,
+      )
+      return countNotes(named('a'), timeline, undefined)
+    }
+    expect(await heldIn('F minor')).toMatchObject({ range: ['F4', 'F4'], bars: 2, different: 1 })
+    expect(await heldIn('D minor')).toMatchObject({ range: ['D4', 'D4'], bars: 2, different: 1 })
+    expect(await heldIn('F minor', 'D minor')).toMatchObject({
+      ...{ range: ['D4', 'F4'], bars: 4, different: 2 },
+    })
+  })
+
   it('is counted by the bar over all parts', async () => {
     const { parts, timeline } = await played({
       parts: { keys: 'felt-piano', bass: 'string-bass' },
@@ -402,6 +428,29 @@ describe('notes outside the chord and the key', () => {
     expect(outside.map(({ note }) => note)).toEqual(['Gb4'])
     const { rubbing } = await horn(69.6)
     expect(rubbing.map(({ note }) => note)).toEqual(['Bb4'])
+  })
+
+  it('are none of a drum that is a part of its own, which sounds at the pitch it has', async () => {
+    const kick = recording('kick', { seconds: 0.4, note: 44 }, { role: 'kick' })
+    const strangeAs = async (part: JsonValue, low: JsonValue = { steps: 'x...x...x...x...' }) => {
+      const sections = { A: { bars: 1, chords: 'C', play: { low } } }
+      const { parts, timeline } = await played(
+        { key: 'C major', parts: { low: part }, sections },
+        kick,
+      )
+      return strangeNotes(parts, timeline)
+    }
+    expect(await strangeAs('kick')).toEqual({ outside: [], rubbing: [] })
+    // The same hits are notes where they are what a bass plays.
+    const { outside } = await strangeAs({ sound: 'kick', role: 'bass' })
+    expect(outside.map(({ note, beat }) => `${note} on ${beat}`)).toEqual(
+      [1, 2, 3, 4].map((beat) => `G#2 on ${beat}`),
+    )
+    // A tune is written, whichever drum it is for.
+    for (const drum of ['kick', 'night-drum']) {
+      const { outside: wrong } = await strangeAs(drum, 'F#2:2 A2:2')
+      expect(wrong.map(({ note, beat }) => `${note} on ${beat}`)).toEqual(['F#2 on 1'])
+    }
   })
 
   it('are looked for in what was written, and not in what follows the chords', async () => {

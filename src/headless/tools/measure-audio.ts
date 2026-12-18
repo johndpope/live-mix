@@ -13,7 +13,7 @@ import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
 import { madeHere } from './make-reel'
 import { type Nowhere, saidWhole } from './memory-works'
-import { audioNamed, type NamedAudio, type Stretch } from './named-audio'
+import { audioNamed, channelsSaid, type NamedAudio, type Stretch } from './named-audio'
 import { notBeside, profileInstead, toldBeside, toldOnce } from './profiles'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { whyUnmeasured } from './unmeasured'
@@ -213,11 +213,8 @@ async function cutOut(
   }
   const isCut = end - first < length
   const goesRound = round && !isCut
-  const heard = channels.slice(0, 2)
-  const asRead = {
-    channels: isCutOut ? heard : heard.map((channel) => channel.subarray(first, end)),
-    sampleRate,
-  }
+  const stretch = isCutOut ? channels : channels.map((channel) => channel.subarray(first, end))
+  const asRead = { channels: stretch.slice(0, 2), sampleRate }
   const easeSec = Math.min(EASE_SEC, ((end - first) / sampleRate) * MOST_EASED)
   const audio = isCut ? eased(asRead, easeSec, { start: first > 0, end: end < length }) : asRead
   // What goes round has no end, and what a person is to answer ends where its last question does.
@@ -228,9 +225,7 @@ async function cutOut(
     lines: [
       ...(said === undefined ? [] : [`${said}.`]),
       ...(goesRound ? [`${id} was measured as one that goes round.`] : []),
-      ...(channels.length > heard.length
-        ? [`${id} has ${channels.length} channels, and the first two were measured.`]
-        : []),
+      ...channelsSaid(id, stretch),
     ],
     async measure() {
       const job = { audio, round: goesRound }

@@ -95,6 +95,15 @@ describe('a sound of the library', () => {
     })
   })
 
+  it('is found by what any of its files is called', async () => {
+    const copies = ['Places/A copy of the glass.wav', 'Tones/Glass C4.wav']
+    const own = libraryOf({ '/music': copies.map((path) => filed(path, deep)) })
+    expect(await found({ library: own }, 'Glass C4')).toMatchObject({
+      sound: { id: filed('', deep).found.id },
+      said: '"Glass C4" is a file of what the library calls "A copy of the glass"',
+    })
+  })
+
   it('that is not where it was, and an id that nobody has, are refused', async () => {
     expect(await found({ library }, 'Kick 09')).toMatchObject({
       wrong: '"Kick 09" is not where it was',
@@ -448,6 +457,24 @@ describe('plain words', () => {
     expect(await found({ library: knocks }, asked)).toMatchObject({
       sound: { id: knock.found.id },
     })
+  })
+
+  it('are the name of what ships where they have a slip in it, though a person has what is like them', async () => {
+    const held = filed('Strings/String Ensemble C3.wav', audioOf(tone(2, 130.8)))
+    const own = libraryOf({ '/music': [held] })
+    expect(await taken({ library: own }, 'a string')).toMatchObject({ id: held.found.id })
+    expect(await found({ library: own }, 'string-bas')).toMatchObject({
+      sound: { id: 'string-bass' },
+      said: '"string-bas" is the name of no sound, and the nearest to it was taken: string-bass',
+    })
+  })
+
+  it('are what a person has where that has all of them, though a name that ships is a letter away', async () => {
+    const held = filed('Keys/Cream piano C4.wav', audioOf(tone(2, 261.6)))
+    const own = libraryOf({ '/music': [held] })
+    expect(await taken({ library: own }, 'cream piano')).toMatchObject({ id: held.found.id })
+    // Whoever has none of it is led to the name.
+    expect(await found({ library }, 'cream piano')).toMatchObject({ preset: 'Creak piano' })
   })
 
   it('take a loop only where they ask for one', async () => {

@@ -1,11 +1,13 @@
 // A word that is written wrong, set right: the nearest of those that the tables
 // have and that something in the list is called by. It is asked for only where
 // nothing has the word as it is, and most of such words are written right: the
-// bank has no planet, and who asks for one means no plane.
+// bank has no planet, and who asks for one means no plane. The same for a whole
+// name, which is looked at as one: a "west-cost" costs nothing.
 
-import { editDistance } from '../names'
+import { editDistance, plainName } from '../names'
 import { type Listing } from './listing'
-import { saysNothing, sensesOf, wordsKnown } from './thesaurus'
+import { plainWords, stemOf } from './stems'
+import { isWord, saysNothing, sensesOf, wordsKnown } from './thesaurus'
 
 /** A word without what people get wrong in it: which vowel it is, what is there twice, and where an h goes. */
 const bones = (word: string): string =>
@@ -47,4 +49,52 @@ export function setRight(word: string, listing: Listing): { word?: string; doubt
   if (sure) return { word: nearest.word }
   // Taken for a word that says nothing, it would be dropped, and nobody told.
   return saysNothing(nearest.word) ? {} : { word: nearest.word, doubted: true }
+}
+
+/** A name that a text was meant to be. */
+export interface Meant {
+  /** As names are compared. */
+  readonly name: string
+  /** Whether the text may as well be a word of its own, that nothing has. */
+  readonly isDoubted: boolean
+}
+
+/** A shorter text is a letter from too many words to be sure of. */
+const SURE = 8
+/** One of so many letters is, where the slip is one that people make. */
+const SURE_ALIKE = 5
+/** From this length on, two letters of a name can be wrong. */
+const LONG = 10
+/** And two of one word, where that is as long as this. */
+const LONG_WORD = 8
+
+const numbers = (name: string): string => name.replace(/\D/g, '')
+
+/**
+ * The names that a text was meant to be, the nearest first: a letter of it is
+ * wrong, left out or put in, or two stand the wrong way round. That is in a word
+ * that nobody asks by and that is in no name: a "dub bass" is no sub bass, and a
+ * grey seal no "Grey sea". None where something has all of its words.
+ */
+export function namesMeant(text: string, listing: Listing): readonly Meant[] {
+  const asked = plainName(text)
+  const words = plainWords(text)
+  const wrong = words.filter((word) => !isWord(word) && !listing.names().has(word))
+  const isRight = wrong.length === 0 || listing.matches(words.map(stemOf)).size > 0
+  if (asked.length < 4 || isRight) return []
+  const letters = wrong.reduce((sum, word) => sum + (word.length < LONG_WORD ? 1 : 2), 0)
+  const near: (Meant & { readonly cost: number })[] = []
+  for (const name of listing.whole()) {
+    const most = Math.max(name.length, asked.length) < LONG ? 1 : Math.min(letters, 2)
+    if (Math.abs(name.length - asked.length) > most) continue
+    const apart = editDistance(asked, name)
+    const isSwapped = sorted(asked) === sorted(name)
+    if (apart > most || (!name.startsWith(asked[0]) && !isSwapped)) continue
+    // A number tells one of many from the next.
+    if (numbers(name) !== numbers(asked)) continue
+    const isAlike = bones(asked) === bones(name)
+    const isDoubted = !isSwapped && asked.length < (isAlike ? SURE_ALIKE : SURE)
+    near.push({ name, isDoubted, cost: isSwapped || isAlike ? apart - 0.5 : apart })
+  }
+  return near.sort((a, b) => a.cost - b.cost)
 }

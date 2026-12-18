@@ -7,8 +7,10 @@
 import { bankSound, type FoundSound, presetSound, type SoundFinder } from '../piece/sounds'
 import { quoted } from '../say'
 import { catalogueEntries, entryOfPreset } from './entries'
+import { listingOf } from './listing'
 import { packedFor, packedPreset } from './packs'
 import { searchCatalogue, type Unwanted } from './search'
+import { namesMeant } from './spelling'
 import { type CatalogueEntry } from './types'
 
 /**
@@ -44,6 +46,18 @@ async function byWords(asked: string, unwanted?: Unwanted): Promise<FoundSound> 
     ...{ sound, ...(preset !== undefined && { preset }) },
     said: `${quoted(asked)} is the name of no sound, and the nearest to it was taken: ${written(its)}`,
   }
+}
+
+/** Whether a text is the name of something to play that comes with the package, but for a slip in it. */
+export function isMisspelt(text: string, unwanted?: Unwanted): boolean {
+  const entries = catalogueEntries()
+  const listing = listingOf(entries)
+  const isPlayed = (index: number): boolean =>
+    entries[index].kind !== 'effect' && unwanted?.isOut(entries[index]) !== true
+  const nearest = namesMeant(text, listing).find(({ name }) =>
+    listing.calledBy(name).some(isPlayed),
+  )
+  return nearest?.isDoubted === false
 }
 
 const ofPack = async (asked: string) => {

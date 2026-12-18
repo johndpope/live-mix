@@ -18,8 +18,8 @@ import { callTool, type ToolAnswer } from '../tools/tool'
 import { type Disk, type Filed, hostOf, libraryOf, listed } from './tools-support'
 import { workOf } from './works-cases'
 
-// The first words that are asked load all that can be found by words.
-vi.setConfig({ testTimeout: 30_000 })
+// The first words that are asked load all that can be found by words, and the first miss the packs.
+vi.setConfig({ testTimeout: 60_000 })
 
 /** A loop of sixteen beats. */
 const loop = (path: string, number: number, bpm: number): Filed =>
@@ -535,6 +535,20 @@ describe('what is not there', () => {
     expect(own).toEqual([])
     expect(builtIn.length).toBeGreaterThan(0)
     expect(text).toMatch(/^Nothing in the library is that\.\n\nWhat comes with Live Mix:\n- /)
+  })
+
+  it('is said where a person has only others of its kind, and the example is what is called so', async () => {
+    const keys = libraryOf({ [OWN]: [loop('Keys/Night Keys 100bpm Emin loop.wav', 1, 100)] })
+    const { text, own } = await told({ text: 'celesta' }, { library: keys })
+    expect(own).toEqual(['Night Keys 100bpm Emin loop'])
+    expect(text).toMatch(/^Nothing in the library is called "celesta"\. The nearest in it:\n- lib:/)
+    expect(text).toContain('A part plays one with {"sound":"mallets","preset":"Celesta"}.')
+    // Where that is all there is, it is the example.
+    const alone = await told({ text: 'celesta', from: 'library' }, { library: keys })
+    expect(alone.text).toContain(`A part plays one with {"sound":"${madeId(1)}"}.`)
+    const called = await told({ text: 'keys' }, { library: keys })
+    expect(called.text).toMatch(/^In the library:\n/)
+    expect(called.text).toContain(`A part plays one with {"sound":"${madeId(1)}"}.`)
   })
 
   it('is said with the condition that stands in the way', async () => {
