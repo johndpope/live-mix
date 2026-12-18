@@ -1210,7 +1210,8 @@ What a report says of the balance is said of bands, and an entry can name one:
 that. It counts as missed then, and the answer says of which bands the report
 speaks. Where an entry names none, it is on all that the report tells of. A part
 that is called like a band is the band there, since the balance is that of the
-whole.
+whole. One that is named beside a band is where they hear it, and is not
+counted: `lopsided: the pad has too much bass` is one for the bass.
 
 ### What takes a word back
 

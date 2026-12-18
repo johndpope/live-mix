@@ -15,7 +15,7 @@ import { makeReel } from '../tools/make-reel'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool } from '../tools/tool'
 import { markedWorks } from './tools-support'
-import { BLIND, HARBOUR, NAME, studio, talk, TRUTH } from './verdicts-support'
+import { BLIND, HARBOUR, NAME, part, PIECE, studio, talk, TRUTH } from './verdicts-support'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:00:00Z') })
@@ -279,6 +279,12 @@ describe('words on the balance that name a band', () => {
       ['lopsided: the bass is too loud', 'bass', MIDS],
       ['lopsided, far too much air', 'air', MIDS],
       ['lopsided: low mids', 'low mids', MIDS],
+      // A part that they name beside it is where they hear that, and the report tells of no part.
+      ['lopsided: the strings have too much bass', 'bass', MIDS],
+      ['lopsided: too much bass in the strings', 'bass', MIDS],
+      ['lopsided: the claps and the bass', 'bass', MIDS],
+      ['lopsided: the strings, too much air', 'air', MIDS],
+      ['lopsided: bass, from the strings', 'bass', MIDS],
     ] as const) {
       const { told, score } = await begin(its)
       const text = await told({ of: OF, wrong: [words] })
@@ -294,13 +300,17 @@ describe('words on the balance that name a band', () => {
   })
 
   it('is on what the report says where that tells of it, and where they name no band', async () => {
+    const guitar = { ...PIECE, parts: [...PIECE.parts, part('bass guitar')] }
     for (const [words, what] of [
       ['lopsided: too much of the mids', 'lopsided of "mids"'],
+      ['lopsided: in the bridge the strings are all mids', 'lopsided of "mids" in "bridge"'],
       ['lopsided', 'lopsided'],
       ['lopsided: too boomy', 'lopsided'],
       ['lopsided: the claps', 'lopsided of "claps"'],
+      ['lopsided: the claps, and not the bass', 'lopsided of "claps"'],
+      ['lopsided: the bass guitar', 'lopsided of "bass guitar"'],
     ]) {
-      const { told, score } = await begin(MIDS)
+      const { told, score } = await begin({ ...MIDS, piece: guitar })
       const text = await told({ of: OF, wrong: [words] })
       expect(text[1]).toBe(`The report was right about ${what}.`)
       expect(text).not.toContain(IS_MIDS)
