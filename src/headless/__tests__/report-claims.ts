@@ -842,9 +842,9 @@ export const CLAIMS = {
   ],
   too_peaky: [
     {
-      ...besideDense(16, piece(clacks(-9.5, -17), level('clacks', -11))),
-      when: 'peaks that are held down by 6.7 dB to be as dense as a recording, and not by 4.8',
-      said: /^at -17 LUFS its last limiter holds 6\.\d dB and makes it 3\.\d dB denser, nearly as dense as that of "some": leave 3\.\d dB of that to the limiter, and 0\.\d dB to drive /,
+      ...besideDense(16, piece(clacks(-9, -17), level('clacks', -9.5))),
+      when: 'peaks that are held down by 7.4 dB to be as dense as a recording, and not by 6.7',
+      said: /^at -17 LUFS its last limiter holds 7\.\d dB and makes it 4\.\d dB denser, nearly as dense as that of "some": leave 3\.\d dB of that to the limiter, and 0\.[5-9] dB to drive /,
     },
   ],
   lopsided: [

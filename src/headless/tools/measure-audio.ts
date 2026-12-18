@@ -10,9 +10,10 @@ import { compareReports, type Report, reportSound, reportText, withoutItsEnd } f
 import { amount, quoted } from '../say'
 import { toldBefore } from './heard'
 import { type ToolHost } from './host'
-import { dataOf, fileLines, variationLines } from './make'
+import { asCall, dataOf, fileLines, variationLines } from './make'
 import { madeHere } from './make-reel'
 import { type Nowhere, saidWhole } from './memory-works'
+import { isPlace } from './named'
 import { audioNamed, channelsSaid, type NamedAudio, type Stretch } from './named-audio'
 import { notBeside, profileInstead, toldBeside, toldOnce } from './profiles'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
@@ -53,6 +54,8 @@ interface Side {
   readonly lines: readonly string[]
   /** Whether nobody is asked to change it. */
   readonly found: boolean
+  /** Whether less than all of it is measured. */
+  readonly isCut: boolean
   readonly measure: () => Promise<{
     readonly report: Report
     readonly picture: () => Promise<Uint8Array | undefined>
@@ -108,9 +111,10 @@ async function measureNamed(
   )
   const piece = its.work?.kind === 'piece' ? its.work : undefined
   const isWhole = its.work ? isAll(its.work) : !isStretch
-  const { report, lines } = await toldOnce(plain, profile, host, piece)
-  // What is worth a look in both can be compared only where they are read beside the same.
-  const setBeside = set && (await toldBeside(set.report, report.profile?.title, host)).report
+  const { isCut } = side
+  const { report, lines } = await toldOnce(plain, profile, host, piece, isCut)
+  // What is worth a look in both can be compared only where they are read beside the same, in the same way.
+  const setBeside = set && (await toldBeside(set.report, report.profile?.title, host, isCut)).report
   const { unread = [], ...told } = await toldBefore(
     side.id,
     host,
@@ -134,7 +138,7 @@ async function measureNamed(
         : []),
       ...unread,
       '',
-      reportText(report, {
+      reportText(toldWhole(report), {
         found: side.found,
         beside: setBeside && {
           name: beside.name,
@@ -153,6 +157,10 @@ async function measureNamed(
   }
 }
 
+/** A report whose text names each figure that lies outside of recordings: where a sound lies beside them is what is asked here. */
+const toldWhole = ({ profile, ...report }: Report): Report =>
+  profile ? { ...report, profile: { ...profile, isToldWhole: true } } : report
+
 /** A host whose files are read no further once a call is ended. */
 function endedBy(signal: AbortSignal | undefined, host: ToolHost): ToolHost {
   const { openFile, hearFile } = host
@@ -163,19 +171,36 @@ function endedBy(signal: AbortSignal | undefined, host: ToolHost): ToolHost {
   }
 }
 
-/** Why a field leads to no sound. With the name of a profile in it, that is said, and the call that reads a sound beside one. */
+/**
+ * Why a field leads to no sound. With the name of a profile in it, that is
+ * said, and the call that reads a sound beside one. With a folder it is mostly
+ * the recordings in it that are meant, and what measures those is another tool.
+ */
 async function lostSaid(
   field: 'of' | 'against',
   lost: Nowhere,
   { against, ...asked }: Asked,
   host: ToolHost,
 ): Promise<string> {
-  const instead = await profileInstead((field === 'of' ? asked.of : against) ?? '', host)
-  if (!instead) return `${field}: ${saidWhole(lost)}`
+  const name = (field === 'of' ? asked.of : against) ?? ''
+  const instead = await profileInstead(name, host)
+  if (!instead) {
+    const inIt = isPlace(name) && (await host.openFolder?.(name).catch(() => undefined))
+    return `${field}: ${inIt ? folderSaid(name) : saidWhole(lost)}`
+  }
   const { title, said } = instead
   const call = JSON.stringify({ ...asked, ...(field === 'of' && { of: '…' }), profile: title })
   return `${field}: ${said} ${call} reads a sound beside it.`
 }
+
+/** What is said of a folder: what its recordings are for, which are no sounds to play. */
+const folderSaid = (place: string): string =>
+  [
+    `"${place}" is a folder.`,
+    `make_profile ${asCall({ name: '…', of: [place] })} keeps what the recordings in it measure, and "profile" then reads a piece beside them.`,
+    'One of them is measured where its own file is named.',
+    'add_sounds is for sounds to play, which finished records are not.',
+  ].join(' ')
 
 const called = (id: string, title: string): string => `${id} (${quoted(title)})`
 
@@ -185,7 +210,7 @@ function kept(work: KeptWork, { title, what }: NamedAudio, { works }: ToolHost):
   const name = called(id, title)
   return {
     ...{ id, files, document, name, about: `${name}, ${what}` },
-    ...{ lines: variationLines(work), found: false },
+    ...{ lines: variationLines(work), found: false, isCut: false },
     measure: () => Promise.resolve({ report, picture: () => works.picture(id) }),
   }
 }
@@ -220,7 +245,7 @@ async function cutOut(
   // What goes round has no end, and what a person is to answer ends where its last question does.
   const hasEnd = end === length && !round && !(kind && isAnswered(kind))
   return {
-    ...{ id, name, found: kind === undefined },
+    ...{ id, name, found: kind === undefined, isCut },
     about: `${name}, ${what}${isCut ? `, from ${seconds(first)} to ${seconds(end)}` : ''}`,
     lines: [
       ...(said === undefined ? [] : [`${said}.`]),

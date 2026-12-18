@@ -518,8 +518,14 @@ describe('what the person said is fine', () => {
     expect(lastOf({ problems })).toBe(
       `${measured}Answer the problems, in three rounds at most, then ask the person to listen.`,
     )
-    // It is still to come nearer to recordings that it lies outside of.
-    const profile = { ...BESIDE, outside: [{ figure: 'range', by: 6 }] }
+    // It is still to come nearer to recordings that it lies outside of, where it is told by what.
+    const [profile, ranging] = ['sides', 'range'].map((figure) => ({
+      ...BESIDE,
+      outside: [{ figure, by: -9 }],
+    }))
+    expect(lastOf({ problems, profile: ranging }, 'keys', 'bass')).toBe(
+      `${measured}Ask the person to listen before you change more.`,
+    )
     expect(lastOf({ problems, profile }, 'keys', 'bass')).toBe(
       `${measured}Bring it nearer, in three rounds at most, then ask the person to listen.`,
     )
@@ -533,14 +539,14 @@ describe('what the person said is fine', () => {
     const profile = { ...BESIDE, outside: [{ figure: 'sides', by: -9 }] }
     const its = { profile, remarks: [NARROW, LIMITED] }
     const lineOf = (...those: readonly string[]): string | undefined =>
-      linesOf(its, { saidNo: fine(...those) }).find((line) => line.startsWith('beside '))
+      linesOf(its, { saidNo: fine(...those) }).find((line) => line.includes('beside "ours", '))
     const outside = 'outside in sides -9.0 dB from it'
     expect(lineOf('limited')).toBe(
-      `beside "ours", one recording alone (narrow): ${outside}; "pan" moves parts aside, and a space opens it`,
+      `narrow beside "ours", one recording alone: ${outside}; "pan" moves parts aside, and a space opens it`,
     )
     // There is nothing to do about what is fine by them, and nothing to come nearer in.
     expect(lineOf('narrow', 'limited')).toBe(
-      `beside "ours", one recording alone (narrow${FINE}): ${outside}`,
+      `narrow${FINE} beside "ours", one recording alone: ${outside}`,
     )
     const told = linesOf(its, { saidNo: fine('narrow', 'limited') })
     expect(told).toContain(`- this is limited${FINE}`)

@@ -184,7 +184,7 @@ const keep = (title: string): Promise<void> | undefined => {
 
 describe('what a piece is to be read beside, which cannot be read', () => {
   const piece = pieceOf({ low: { sound: 'sub-bass' } })
-  const BESIDE = '\nbeside "late pianos", one recording alone'
+  const BESIDE = ' beside "late pianos", one recording alone'
   const line = (path: string, why: string): string =>
     `What this was to be read beside does not count here, so it is read beside an even mix: "${path}" ${why} "profile" in make_music names it again.`
   beforeEach(async () => {
