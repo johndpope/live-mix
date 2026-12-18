@@ -8,7 +8,7 @@ What the report says, and the list before the last render.
 
 1. **Problems.** Mend them all first, and read "filled in or mended": a value past its range is changed. A `hidden_part` is not too soft: something else fills its range ([mixing](mixing.md)).
 2. **The sections, in LUFS**: the form as it is heard. But one loud chord carries the number of its scene: measure the bars before it alone.
-3. **Each part in each section.** The highest number leads there, by 2 at least. If that is not the part you meant, this is the round. `behind` under `heard` says that the others cover most of a part. The table is taken before the effects of the `mix`, and tells nothing of a phone.
+3. **Each part in each section.** The highest number leads there, by 2 at least. If that is not the part you meant, this is the round. `behind` under `heard` says that the others cover most of a part. The table is taken behind the effects of the `mix`, and tells nothing of a phone.
 4. **The last column of the parts.** `8, all alike` only went round. Where all have `20, 4 different`, the piece did ([variation](variation.md)).
 5. **`pedal:` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings into the next chord ([pedal](pedal.md)).
 6. **Worth a look.** Low thirds, notes beside the chord and how a hand strikes ([performing](performing.md)) are more than taste: look at each. Of the rest answer one line, or none.
