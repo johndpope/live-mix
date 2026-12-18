@@ -95,17 +95,19 @@ describe('a report as text', () => {
     }
     const since = { name: '@3', changes: ['"keys" -2.0 dB against the rest', '2.4 s longer'] }
     const made = { since, kept: true }
-    expect(reportText(most, made).length).toBeLessThan(3800)
-    // Also where each part has another preset, and in a first version, which says what nobody looked at.
+    // No instrument with its preset has a longer name than this one.
     const sound = { sound: 'ringing-order', preset: 'Reeds round a chord' }
-    const presets = report({ sections, parts: NAMES.map((name) => part(name, sound)) })
+    const { piece } = report({ sections, parts: NAMES.map((name) => part(name, sound)) })
+    const presets = { ...most, piece }
+    expect(reportText(presets, made).length).toBeLessThan(3800)
+    // Also in a first version, which says what nobody looked at.
     const unseen = (Object.keys(UNSEEN) as UnseenCode[]).map((code) => ({ code, parts: NAMES }))
-    const first = reportText({ ...most, piece: presets.piece, unseen }, { kept: true })
+    const first = reportText({ ...presets, unseen }, { kept: true })
     expect(first).toMatch(/^bells \| ringing-order: Reeds round a chord \|.*^Nobody looked at /ms)
     expect(first.length).toBeLessThan(3800)
     // Also where they said of all of it that it is fine, or of all but the worst time of each.
     const saidNo = (): string => 'harbour-at-six@12'
-    expect(reportText(most, { ...made, saidNo }).length).toBeLessThan(3800)
+    expect(reportText(presets, { ...made, saidNo }).length).toBeLessThan(3800)
     const at = [83, 43, 123].map((seconds) => ({ seconds, bar: 40, section: 'chorus' }))
     const timed = {
       ...{ ...most, problems: most.problems.map((each) => ({ ...each, at })) },
@@ -256,7 +258,9 @@ describe('a report as text', () => {
         .split('\n')
         .filter((line) => /^(- )?and/.test(line))
     const there = 'whole under "report" in the .json beside its file'
-    expect(rest(its, true)).toEqual([`- and 1 more, ${there}: lopsided`])
+    for (const problems of [[], [0, 1, 2].map(problem)]) {
+      expect(rest({ ...its, problems }, true)).toEqual([`- and 1 more, ${there}: lopsided`])
+    }
     // It is said once.
     expect(rest(more, true)).toEqual([
       `and, ${there}: hidden_part "lead"`,
@@ -380,11 +384,15 @@ describe('a report as text', () => {
         ?.split(' | ')[1]
     expect(cell('ladder-bass', 'Warm growl')).toBe('ladder-bass: Warm growl')
     expect(cell('ringing-order', 'Reeds round a chord')).toBe('ringing-order: Reeds round a chord')
-    // As it comes it goes by its own name, and so does what begins from settings no preset has.
-    expect(cell('ladder-bass', soundAsItComes('ladder-bass'))).toBe('ladder-bass')
+    // By its own name an instrument is turned down with all of its presets, also where it plays the one it comes with.
+    expect(cell('ladder-bass', soundAsItComes('ladder-bass'))).toBe('ladder-bass: Sequence bass')
+    // Some come with settings that no preset has. Another name than its own is there for none of those.
+    expect(soundAsItComes('drum-kit')).toBeUndefined()
+    expect(cell('drum-kit', 'Brushed')).toBe('drum-kit: Brushed')
     expect(cell('drum-kit', null)).toBe('drum-kit')
-    // A preset of the bank and a recording have no presets.
+    // A preset of the bank and a recording have no presets, also where an effect has the id of the first.
     expect(cell('crystal-pad-drift', 'Drift')).toBe('crystal-pad-drift')
+    expect(cell('overtone-singer', 'Drift')).toBe('overtone-singer')
     expect(cell('footsteps-on-a-wet-wooden-stair@12')).toBe('footsteps-on-a-wet-wooden-stair@12')
   })
 

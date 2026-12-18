@@ -5,7 +5,7 @@
 // of it is in the report itself.
 
 import { listed } from '../names'
-import { soundAsItComes } from '../piece/sounds'
+import { STOCK_DEVICES } from '../piece/sounds'
 import { counted } from '../say'
 import { atOnceIn } from './at-once'
 import { type Compared, NOTHING, problemNamed } from './compare'
@@ -77,6 +77,8 @@ export interface WordsOptions extends SaidBefore, HeardOf {
    * alone. Unless that is said, it does for a piece that is changed from no other.
    */
   readonly allUnseen?: boolean
+  /** The report on all of a piece, where this one can be on a stretch of it: what nobody looked at is known from there. */
+  readonly cutFrom?: Report
 }
 
 /** A report as text. Of the recordings it is read beside it says as much as there is room for. */
@@ -95,7 +97,7 @@ export function reportText(report: Report, options: WordsOptions = {}): string {
 function textOf(report: Report, options: WordsOptions, besideThem?: BesideThem): string {
   const { since, beside, found: foundHere = false, kept = false, heard, ...before } = options
   const { title, problems, piece, game, credits } = report
-  const { allUnseen = piece !== undefined && !since } = options
+  const { allUnseen = piece !== undefined && !since, cutFrom = report } = options
   const found =
     problems.length === 0 ? 'no problem found' : `${counted(problems.length, 'problem')}`
   const atOnce = atOnceIn(report, before)
@@ -127,7 +129,7 @@ function textOf(report: Report, options: WordsOptions, besideThem?: BesideThem):
     ...(beside ? ['', againstLine('beside', beside)] : []),
     ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
     '',
-    ...(foundHere ? [] : unseenLines(report, options, allUnseen)),
+    ...(foundHere ? [] : unseenLines(cutFrom, options, allUnseen)),
     heard ?? (foundHere ? NOT_HEARD_HERE : askedOf(report, before)),
   ].join('\n')
 }
@@ -341,14 +343,13 @@ function partLines(piece: PieceOutline | PieceReport, whole: number | null): str
 }
 
 /**
- * What a part plays, by the name under which a sound is turned down and tried:
- * with its preset, where that is another one than its instrument comes with. A
- * name that is cut short leads nowhere, so this one never is.
+ * What a part plays, by the name under which that alone is turned down and
+ * tried: an instrument with its preset, also where it is the one it comes with,
+ * for its own name is that of all its presets. A name that is cut short leads
+ * nowhere, so this one never is.
  */
-const soundSaid = ({ sound, preset }: PartOutline): string => {
-  const usual = soundAsItComes(sound)
-  return usual !== undefined && preset && preset !== usual ? `${sound}: ${preset}` : sound
-}
+const soundSaid = ({ sound, preset }: PartOutline): string =>
+  preset && STOCK_DEVICES.describe(sound)?.category === 'instrument' ? `${sound}: ${preset}` : sound
 
 /** How clear a part is beside the others. */
 function heardAs({ loudness, heard }: PartReport, whole: number | null): string {

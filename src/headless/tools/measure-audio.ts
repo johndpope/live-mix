@@ -136,6 +136,7 @@ async function measureNamed(
       '',
       reportText(report, {
         ...{ found: side.found, kept: side.files !== undefined, allUnseen: true },
+        cutFrom: piece?.report,
         beside: setBeside && {
           name: beside.name,
           changes: compareReports(

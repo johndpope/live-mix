@@ -265,6 +265,22 @@ describe('the line a report has for it', () => {
     expect(lineIn(its, { since: BEFORE, allUnseen: true })).toBe(lineIn(its))
   })
 
+  it('says of a stretch of a piece what is true of all of it, and of the same parts', () => {
+    const its = {
+      ...ofPiece([{ code: 'timing' }, { code: 'recorded_notes', parts: ['singer', 'roof'] }]),
+      problems: [{ code: 'silent_part', said: '"roof" is not heard', parts: ['roof'] } as const],
+    }
+    const stretch: WordsOptions = { allUnseen: true, cutFrom: its }
+    expect(lineIn(report(), stretch)).toBe(
+      'Nobody looked at whether it plays in time, or the notes in "singer".',
+    )
+    expect(lineIn(report(), { ...stretch, codesSaid: ['timing'] })).toBe(
+      'Nobody looked at the notes in "singer".',
+    )
+    // A report from before this was kept says nothing of it.
+    expect(lineIn(report(), { ...stretch, cutFrom: ofPiece() })).toBeUndefined()
+  })
+
   it('names in it no part that is not heard or of whose notes they spoke', () => {
     const its = ofPiece([{ code: 'timing' }, { code: 'recorded_notes', parts: ['singer', 'roof'] }])
     const silent = { code: 'silent_part', said: '"roof" is not heard', parts: ['roof'] } as const

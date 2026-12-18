@@ -147,10 +147,10 @@ A | 4 | bar 1 (0:00) | -15.5 | 4.0 | tune and bass
 B | 4 | bar 5 (0:13) | -13.1 | 16 | all
 
 part | sound | role | LUFS | heard | notes | what | bars
-tune | felt-piano | lead | -17.9 | clear | 24 | E4 to F#5 | 8, 4 different
-keys | tine-piano | chords | -22.7 | clear | 16 | F#3 to D5 | 4, 4 different
-bass | string-bass | bass | -18.0 | clear | 8 | E1 to D2 | 8, 4 different
-drums | drum-kit | drums | -14.9 | clear | 32 | kick, brush and closed hat | 4, all alike
+tune | felt-piano: Felt | lead | -17.9 | clear | 24 | E4 to F#5 | 8, 4 different
+keys | tine-piano: Soft suitcase | chords | -22.7 | clear | 16 | F#3 to D5 | 4, 4 different
+bass | string-bass: Warm fingers | bass | -18.0 | clear | 8 | E1 to D2 | 8, 4 different
+drums | drum-kit: Brushed | drums | -14.9 | clear | 32 | kick, brush and closed hat | 4, all alike
 
 each part in each section, in dB beside the whole of it:
 part | A | B
@@ -253,7 +253,7 @@ WAV file it writes holds the same bytes as the one of the command above.
 | `changePiece(document, change)`                   | `{ document, issues }`: a document with a change merged into it, by names, and what went because of that. `null` takes a field away. The new `document` goes to `checkPiece`                                                                                                                                                                                                                    |
 | `renderPiece(piece, options?)`                    | The sound: `audio` (planar samples with their `sampleRate`), `loudness`, `peak`, `gainDb` (what all of it was turned up by), `heldDb` (how far peaks were held down), `up` (the gain at which it came to the effects of its mix: 1 but where that says `into`), and what it was made of in `prepared` and `parts`                                                                               |
 | `reportPiece(rendered, document, options?)`       | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                                                                                                                     |
-| `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one. With `kept` it says that what it only names stands whole in the `.json` beside the file. With `allUnseen` it names all that nobody looked at, as it does by itself of a piece without `since`                                                                            |
+| `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one. With `kept` it says that what it only names stands whole in the `.json` beside the file. With `allUnseen` it names all that nobody looked at, as it does by itself of a piece without `since`. `cutFrom` is the report on all of a piece, for one on a stretch of it     |
 | `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it names all that is another in what was written, and says where nothing is. Without them it goes by what is in the two reports                                                     |
 | `outlinePiece(piece)`, `outlineText(outline)`     | What a piece comes to with nothing rendered: its bars, seconds, sections and parts                                                                                                                                                                                                                                                                                                              |
 | `encodeWav(audio, options)`                       | From the main entry. `bitDepth` 16, 24 or 32 (16 unless given), and `dither: { seed }`, which gives the same bytes every time                                                                                                                                                                                                                                                                   |
@@ -871,6 +871,10 @@ What it rests on, how far it can be believed and how often it misses something i
 | `over time`                       | For a sound of 2 s or more that is no piece: how loud it is in each of twelve stretches, or in one for each whole second where it is shorter than 12 s                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+An instrument is named with the preset it plays, as in `ladder-bass: Sequence bass`, also
+where that is the one it comes with: by that name [a person's no](./report.md#left-out-of-every-search)
+turns down that one alone, and by `ladder-bass` all of its presets.
 
 `bars` of a part ends with `2-bar figure` where its rhythm goes round, whatever its notes
 are ([what counts as one](./report.md#whether-the-chords-go-round)).

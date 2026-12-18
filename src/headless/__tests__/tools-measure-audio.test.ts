@@ -490,11 +490,14 @@ describe('what was made, and is named whole', () => {
 
     const night = pieceOf('Night')
     const unseen = [{ code: 'timing' }, { code: 'one_speaker' }] as const
-    const { name: from } = await host.works.keep(night, [steady(1)])
-    await host.works.keep({ ...night, from, report: { ...night.report, unseen } }, [steady(1)])
+    const { name: from } = await host.works.keep(night, [wide])
+    await host.works.keep({ ...night, from, report: { ...night.report, unseen } }, [wide])
     const all = `Nobody looked at ${speaker}, or whether it plays in time.`
     expect(await lineOf({ of: 'night@2' })).toBe(all)
     expect(await lineOf({ of: 'night@2', against: from })).toBe(all)
+    // Nobody looked at more in a stretch of a piece. Of one from before that was kept nothing is known.
+    expect(await lineOf({ of: 'night@2', from: 0.2, to: 0.7 })).toBe(all)
+    expect(await lineOf({ of: from, from: 0.2 })).toBeUndefined()
     // Of a file nobody knows as much, and its last line says so.
     host = { ...host, ...withFiles({ './door.wav': wide }) }
     const text = await done({ of: './door.wav' })
