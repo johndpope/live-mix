@@ -2,9 +2,10 @@
 // parts were heard once, where they were rendered, and once in each space that
 // they are sent to. What was done to them since is a gain that changes over
 // time, so how loud each is in the file, and where it lies from low to high,
-// follows without rendering it again. The effects of a group do more than
-// that, and what they make of each band is known from where the group was tried
-// in them. What effects over the whole make of the parts is read off the file.
+// follows without rendering it again. Effects do more than that. What those of
+// a group make of each band is known from where the group was tried in them, and
+// what those over the whole give back of it, and when, from where they were
+// tried by themselves.
 
 import { ParamLane } from '../../core/automation/ParamLane'
 import { BANDS } from '../piece/bands'
@@ -14,7 +15,8 @@ import { levelInGroup } from '../piece/levels'
 import { type SoundingPart } from '../piece/mix'
 import { type RenderedPiece } from '../piece/render'
 import { gainOf, HOP_SEC, pannedPower } from '../piece/series'
-import { weighed } from './ear'
+import { type Rings, sharesAt } from '../piece/whole'
+import { BAND_WEIGHTS, weighed } from './ear'
 
 /** How often in a tenth of a second the gain of a part is looked at: it can step back and be back in three of them. */
 const LOOKS = 4
@@ -30,7 +32,10 @@ export interface PartRows {
   readonly made: Float64Array
   /** The same in each band, not weighed, in rows of `BANDS`. */
   readonly bands: Float32Array
-  /** What its spaces add to that, in the same rows: what they give back of it, and what the two come to where they meet. */
+  /**
+   * What its spaces add to that, and what the effects over the whole give back
+   * of it later, in the same rows: with what they come to where they meet it.
+   */
   readonly wet: Float32Array
   /** Whether what was made for it is more than next to nothing. However soft it is, the mix brings it to its place. */
   readonly sounds: boolean
@@ -45,19 +50,21 @@ export interface PartRows {
   readonly levelAt: (row: number) => number
   /** The same of its group. 1 for a part that is in none. */
   readonly groupAt: (row: number) => number
-  /** The same of the mix, which every part goes through. 1 where nothing moves it. */
+  /** The same of the mix, which every part goes through, for as long as this one sounds in that. 1 where nothing moves it, and 0 where no row is. */
   readonly mixAt: (row: number) => number
 }
 
+/** What there is of a part behind some effects: what was given back at once, and what came later. */
+type Laid = Pick<PartRows, 'power' | 'bands' | 'wet'>
+
 /** Every part of a finished piece as it is in the file, which is `file` in rows of `BANDS`. */
 export function rowsOf(
-  { prepared, parts, audio, gainDb }: RenderedPiece,
+  { prepared, parts, rings, audio, gainDb }: RenderedPiece,
   file: Float32Array,
 ): PartRows[] {
   const { sampleRate, lap, courses, timeline, spaces } = prepared
   const hops = Math.ceil(audio.channels[0].length / sampleRate / HOP_SEC)
   const lapSec = lap === undefined ? undefined : lap / sampleRate
-  const seconds = hops * HOP_SEC
   const ofMix = valueOver(courses, { kind: 'level', of: MIX }, 1, lapSec)
   /** A level that moves, as a factor on power in each tenth of a second. */
   const inRows = (at: (sec: number) => number): Float64Array =>
@@ -67,8 +74,12 @@ export function rowsOf(
     name,
     up: inRows(valueOver(courses, { kind: 'level', of: name }, gainOf(level), lapSec)),
   }))
-  /** What its spaces give back of a part that has this in its bands. */
-  const givenBack = ({ back }: SoundingPart, bands: Float32Array): Float32Array => {
+  /** What its spaces give back of a part that has this in its bands, which the level of the mix is in already. */
+  const givenBack = (
+    { back }: SoundingPart,
+    bands: Float32Array,
+    byMix: Float64Array,
+  ): Float32Array => {
     const wet = new Float32Array(bands.length)
     for (const { name, up } of ofSpaces) {
       back.get(name)?.forEach((share, late) => {
@@ -76,7 +87,7 @@ export function rowsOf(
           const to = lap === undefined ? row + late : (row + late) % hops
           if (to >= hops) break
           // It is as loud as the space and the whole are when it comes back.
-          const gain = (share * up[to] * whole[to]) / whole[row]
+          const gain = (share * up[to] * whole[to]) / byMix[row]
           for (let band = 0; band < BANDS; band += 1) {
             wet[to * BANDS + band] += bands[row * BANDS + band] * gain
           }
@@ -95,37 +106,48 @@ export function rowsOf(
       : () => 1
     const panned = valueOver(courses, { kind: 'pan', of: name }, pan, lapSec)
     const by = parts.find((other) => other.part.name === duck?.by)?.notes ?? []
-    const steps = duck
-      ? duckingOf(duck.down, strokesFor(duck, by, timeline), 0, seconds, lapSec)
-      : []
-    const ducked = new ParamLane({ breakpoints: steps })
-    const power = new Float64Array(hops)
-    const bands = new Float32Array(hops * BANDS)
+    // The file is over where all of it stays far under its loudest. A part that has nothing in it
+    // before that is followed for as long as it plays: what takes it away is told from there.
+    const all = lap === undefined ? Math.max(hops, endOf(part, sampleRate)) : hops
+    const laid = { power: new Float64Array(all), bands: new Float32Array(all * BANDS) }
+    // How far into a tenth of a second it comes in: what moves before that in it moves nothing of the part.
+    const into = new Float64Array(all)
     for (const { at, made } of part.sounds) {
       const start = Math.round(at / sampleRate / HOP_SEC)
       for (let n = 0; n < made.power.length; n += 1) {
         const row = lap === undefined ? start + n : (start + n) % hops
-        if (row >= hops) break
+        if (n === 0) into[row] = at / sampleRate / HOP_SEC - start
         const there = pannedPower(made.power[n], made.common[n], panned((row + 0.5) * HOP_SEC))
         const share = made.power[n] > 0 ? there / made.power[n] : 0
-        power[row] += there
+        laid.power[row] += there
         for (let band = 0; band < BANDS; band += 1) {
-          bands[row * BANDS + band] += made.bands[n * BANDS + band] * share
+          laid.bands[row * BANDS + band] += made.bands[n * BANDS + band] * share
         }
       }
     }
+    const isIn = Math.max(...laid.power.subarray(0, hops)) > NEXT_TO_NOTHING
+    const length = isIn ? hops : all
+    const power = laid.power.slice(0, length)
+    const bands = laid.bands.slice(0, length * BANDS)
+    const steps = duck
+      ? duckingOf(duck.down, strokesFor(duck, by, timeline), 0, length * HOP_SEC, lapSec)
+      : []
+    const ducked = new ParamLane({ breakpoints: steps })
     const sounds = Math.max(...power) > NEXT_TO_NOTHING
     const made = power.slice()
     // What its moves and its stepping back each leave of what it has by itself.
-    const [afterMoves, afterDucking] = [new Float64Array(hops), new Float64Array(hops)]
-    for (let row = 0; row < hops; row += 1) {
+    const [afterMoves, afterDucking] = [new Float64Array(length), new Float64Array(length)]
+    const byMix = new Float64Array(length)
+    for (let row = 0; row < length; row += 1) {
       let gain = 0
       for (let look = 0; look < LOOKS; look += 1) {
-        const sec = (row + (look + 0.5) / LOOKS) * HOP_SEC
+        const sec = (row + Math.max(into[row], (look + 0.5) / LOOKS)) * HOP_SEC
         // With nothing in it a lane is at 0, and a part that never steps back is at 1.
         const back = steps.length > 0 ? ducked.valueAt(sec) : 1
         const set = own(sec) * ofGroup(sec)
-        gain += (set * ofMix(sec) * turnedUp * back * part.gain) ** 2 / LOOKS
+        const inMix = ofMix(sec)
+        gain += (set * inMix * turnedUp * back * part.gain) ** 2 / LOOKS
+        byMix[row] += inMix ** 2 / LOOKS
         afterMoves[row] += (made[row] * set ** 2) / LOOKS
         afterDucking[row] += (made[row] * back ** 2) / LOOKS
       }
@@ -143,16 +165,16 @@ export function rowsOf(
     return {
       ...{ part, ...heard, made, sounds },
       // What it sends to its spaces goes there past the effects of its group.
-      wet: givenBack(part, bands),
-      ...{ moved: movedIn(0, hops), ducked: duckedIn(0, hops) },
+      wet: givenBack(part, bands, byMix),
+      ...{ moved: movedIn(0, length), ducked: duckedIn(0, length) },
       takenIn: (from, to) => -movedIn(from, to) - duckedIn(from, to),
-      behindGroup: leftOf(power, heard.power, 0, hops),
+      behindGroup: leftOf(power, heard.power, 0, length),
       levelAt: (row) => own((row + 0.5) * HOP_SEC),
       groupAt: (row) => ofGroup((row + 0.5) * HOP_SEC),
-      mixAt: (row) => ofMix((row + 0.5) * HOP_SEC),
+      mixAt: (row) => Math.sqrt(byMix[row] ?? 0),
     }
   })
-  return meeting(prepared.piece.mix.effects.length > 0 ? behindEffects(rows, file) : rows, file)
+  return meeting(rings ? behindWhole(rows, rings, file, lap !== undefined) : rows, file)
 }
 
 /** What is left of a sound behind effects that make so much of each band in each row, as a factor on its power. */
@@ -171,31 +193,87 @@ function behind(
 }
 
 /**
- * The parts behind effects over the whole. What those make of a sound is not
- * known here, but what they were given is, and what came of it is in the file.
- * Whatever they do to a band at a moment, they do to every part in it.
+ * The parts behind the effects over the whole. Some of those let less of a loud
+ * sound through than of a soft one, and some more of the sides than of the
+ * middle. What they make of a part in the midst of the others lies between the
+ * least and the most that they make of a sound by itself, and where between
+ * shows in the file: they are taken to do the same to all that sounds in a band
+ * at a moment. What the file has over the most of it is of none of the parts.
  */
-function behindEffects(rows: readonly PartRows[], file: Float32Array): PartRows[] {
-  const made = madeOf(file, rows)
-  return rows.map((each) => ({
-    ...each,
-    ...behind(each, (row, band) => made[row * BANDS + band]),
-    wet: each.wet.map((power, at) => power * made[at]),
-  }))
+function behindWhole(
+  rows: readonly PartRows[],
+  rings: readonly Rings[],
+  file: Float32Array,
+  round: boolean,
+): PartRows[] {
+  const [least, most] = (['least', 'most'] as const).map((which) =>
+    laidBehind(rows, (row) => sharesAt(rings, which, (row + 0.5) * HOP_SEC), round),
+  )
+  const together = (parts: readonly Laid[]): Float32Array =>
+    file.map((_, at) => parts.reduce((sum, { bands, wet }) => sum + bands[at] + wet[at], 0))
+  // A stroke on the edge between two rows can lie in the one here and in the other there.
+  const [low, high, has] = [together(least), together(most), file].map((of) =>
+    of.map((power, at) => (of[at - BANDS] ?? 0) + power + (of[at + BANDS] ?? 0)),
+  )
+  const up = has.map((power, at) =>
+    high[at] > low[at] ? Math.max(0, Math.min(1, (power - low[at]) / (high[at] - low[at]))) : 1,
+  )
+  return rows.map((each, n) => ({ ...each, ...between(least[n], most[n], up) }))
 }
 
 /**
- * What the file has in each band and row for what the parts come to there, as
- * a factor on their power. The rows before and after count with each: a stroke
- * on the edge between two can lie in the one here and in the other there.
+ * What comes of each part behind effects that give back such a share of what
+ * goes into them in a row. What they give back at once is where it was, and
+ * what they give back later is where that is. In a piece that goes `round` it
+ * comes round with it.
  */
-function madeOf(file: Float32Array, parts: readonly PartRows[]): Float32Array {
-  const around = (bands: Float32Array, at: number): number =>
-    (bands[at - BANDS] ?? 0) + bands[at] + (bands[at + BANDS] ?? 0)
-  return file.map((_, at) => {
-    const all = parts.reduce((sum, { bands, wet }) => sum + around(bands, at) + around(wet, at), 0)
-    return all > 0 ? around(file, at) / all : 0
+function laidBehind(
+  rows: readonly PartRows[],
+  sharesIn: (row: number) => Float32Array,
+  round: boolean,
+): Laid[] {
+  const laid = rows.map(({ power, bands, wet }) => ({
+    power: new Float64Array(power.length),
+    bands: new Float32Array(bands.length),
+    wet: new Float32Array(wet.length),
+  }))
+  const longest = Math.max(0, ...rows.map(({ power }) => power.length))
+  for (let row = 0; row < longest; row += 1) {
+    const shares = sharesIn(row)
+    for (const [n, { power, bands, wet }] of rows.entries()) {
+      const before = weighed(bands, row)
+      if (!(before > 0) && !(weighed(wet, row) > 0)) continue
+      for (let late = 0; late * BANDS < shares.length; late += 1) {
+        const to = round ? (row + late) % power.length : row + late
+        if (to >= power.length) break
+        const lies = late === 0 ? laid[n].bands : laid[n].wet
+        let left = 0
+        for (let band = 0; band < BANDS; band += 1) {
+          const share = shares[late * BANDS + band]
+          const own = bands[row * BANDS + band] * share
+          left += own * BAND_WEIGHTS[band]
+          lies[to * BANDS + band] += own
+          laid[n].wet[to * BANDS + band] += wet[row * BANDS + band] * share
+        }
+        if (before > 0) laid[n].power[to] += (power[row] * left) / before
+      }
+    }
+  }
+  return laid
+}
+
+/** What lies so far up from the least to the most that comes of a part, in each band and row. */
+function between(least: Laid, most: Laid, up: Float32Array): Laid {
+  // A part that is followed past the end of the file is taken for the most there.
+  const at = (from: Float32Array, to: Float32Array): Float32Array =>
+    to.map((top, n) => from[n] + (top - from[n]) * (up[n] ?? 1))
+  const [bands, wet] = [at(least.bands, most.bands), at(least.wet, most.wet)]
+  const all = most.bands.map((dry, n) => dry + most.wet[n])
+  const { power } = behind({ power: most.power, bands: all }, (row, band) => {
+    const n = row * BANDS + band
+    return all[n] > 0 ? (bands[n] + wet[n]) / all[n] : 0
   })
+  return { power, bands, wet }
 }
 
 /**
@@ -214,9 +292,17 @@ function meeting(rows: readonly PartRows[], file: Float32Array): PartRows[] {
   })
   return rows.map((each, n) => ({
     ...each,
-    wet: each.wet.map((back, at) => back + most[n][at] * inStep[at]),
+    // A part that is followed past the end of the file meets nothing there.
+    wet: each.wet.map((back, at) => back + most[n][at] * (inStep[at] ?? 0)),
   }))
 }
+
+/** When the last that was made for a part is over, in tenths of a second. */
+const endOf = ({ sounds }: SoundingPart, sampleRate: number): number =>
+  Math.max(
+    0,
+    ...sounds.map(({ at, made }) => Math.round(at / sampleRate / HOP_SEC) + made.power.length),
+  )
 
 const sumOf = (row: Float64Array, from: number, to: number): number => {
   let sum = 0

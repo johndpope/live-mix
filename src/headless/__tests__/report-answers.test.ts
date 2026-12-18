@@ -98,6 +98,20 @@ async function answered(document: JsonObject): Promise<Problem> {
   return problem
 }
 
+/** What a piece is answered with, one change after the other, until nothing is wrong with it. */
+async function answers(document: JsonObject): Promise<JsonObject[]> {
+  const changes: JsonObject[] = []
+  let made = await reporter.of(document)
+  while (made.report.problems.length > 0 && changes.length < 3) {
+    const { try: change } = made.report.problems[0]
+    if (!change) break
+    changes.push(change)
+    made = await reporter.changed(made.document, change)
+  }
+  expect(problemsIn(made.report)).toEqual([])
+  return changes
+}
+
 // What is left of a tone beside others in its place follows from how much power
 // it has beside them. Six dB under them it keeps ten and a half in a hundred of
 // its loudness, which is one and a half times the least there has to be.
@@ -447,6 +461,95 @@ describe('a part that is played only where the whole mix is down', () => {
     )
     expect(problem).toMatchObject({ code: 'silent_part', parts: ['pad'] })
     expect(problem.try).toEqual({ sections: { A: { moves: { 'mix.level': null } } } })
+  })
+
+  // Two bars are over where a tenth of a second begins, and at 0.67, 0.34, 0.1 and 0.92 of one.
+  describe.each([120, 121, 122, 126, 130])(
+    'whose section is over in the midst of a tenth of a second at %d',
+    (tempo) => {
+      const LOST = { 'mix.level': -60 }
+      /** What brings the pad back, among what else is wrong with the piece. */
+      const change = async (pad: JsonObject, its: JsonObject): Promise<JsonValue | undefined> => {
+        const { report } = await reporter.of(
+          tones({ ...LEAD, pad: { ...parts.pad, ...pad } }, { ...its, tempo }),
+        )
+        return report.problems.find(({ code }) => code === 'silent_part')?.try
+      }
+
+      it('is heard once nothing moves the mix there, be it before what is loud or after it', async () => {
+        const still = (name: string): JsonObject => ({
+          sections: { [name]: { moves: { 'mix.level': null } } },
+        })
+        const quiet = { ...sections.A, moves: LOST }
+        const before = { A: quiet, B: sections.B }
+        expect(await change({}, { sections: before, form: 'A B B' })).toEqual(still('A'))
+        const after = { A: sections.B, B: quiet }
+        expect(await change({}, { sections: after, form: 'A B' })).toEqual(still('B'))
+      })
+
+      it('is heard once it is at its place where it is too soft before the mix goes down as well', async () => {
+        const play = { lead: 'C4:8', pad: 'C4:8' }
+        const down = { A: { bars: 2, play }, B: { bars: 2, play, moves: LOST } }
+        expect(await change({ level: -40 }, { sections: down, form: 'A B' })).toEqual(
+          level('pad', 0),
+        )
+      })
+    },
+  )
+})
+
+describe('a part that begins once the file has ended', () => {
+  // It ends where all that is left of a piece lies 60 dB under the loudest of it: here with the lead, two seconds sooner.
+  const late = (pad: JsonObject, moves: JsonObject = {}, more: JsonObject = {}): JsonObject =>
+    tones(
+      { ...LEAD, pad: { sound: 'high', ...pad } },
+      {
+        sections: {
+          A: { bars: 2, play: { lead: 'C4:8' } },
+          B: { bars: 2, play: { pad: 'r:4 C4:4' }, moves },
+        },
+        ...{ form: 'A B', ...more },
+      },
+    )
+  const without = (move: string): JsonObject => ({ sections: { B: { moves: { [move]: null } } } })
+  const down = [
+    [0, 0],
+    [8, 0],
+    [8, -60],
+  ]
+
+  it.each<[by: string, document: JsonObject, changes: JsonObject[]]>([
+    ['a move of the mix there', late({}, { 'mix.level': -60 }), [without('mix.level')]],
+    [
+      'a move of the mix there, though it is soft without that as well,',
+      late({ level: -20 }, { 'mix.level': -60 }),
+      [without('mix.level')],
+    ],
+    [
+      'a move of the mix over the whole piece',
+      late({}, {}, { mix: { moves: { level: down } } }),
+      [{ mix: { moves: { level: null } } }],
+    ],
+    ['a move of its own', late({}, { 'pad.level': -60 }), [without('pad.level')]],
+    [
+      'its own level and that of its group',
+      late({ level: -40, group: 'air' }, {}, { groups: { air: { level: -40 } } }),
+      [level('pad', 0), { groups: { air: { level: 0 } } }],
+    ],
+  ])('comes back once %s no longer takes it away', async (_, document, changes) => {
+    const { report } = await reporter.of(document)
+    expect(problemsIn(report)).toEqual(['silent_part pad'])
+    expect(report.problems[0].said).toBe(
+      '"pad" is not heard: it lies more than 60 dB under the whole',
+    )
+    expect(await answers(document)).toEqual(changes)
+  })
+
+  it('is told of as silent where no sound was made for it', async () => {
+    const shut = { device: 'gate', params: { threshold: 0, range: -80 } }
+    const { report } = await reporter.of(late({ effects: [shut] }, { 'mix.level': -60 }))
+    expect(problemsIn(report)).toEqual(['silent_part pad'])
+    expect(report.problems[0].said).toMatch(/makes no sound that can be heard/)
   })
 })
 

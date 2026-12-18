@@ -125,6 +125,23 @@ describe('how well a part is heard', () => {
     }
   })
 
+  it.each<[string, string | JsonObject]>([
+    ['a reverb', 'plate-reverb'],
+    ['an echo', ECHO],
+  ])(
+    'is told of as not heard where all there is in its place is what %s over the whole gives back of others',
+    async (_, effect) => {
+      const { parts, ...bedroom } = CLEAN_PIECES.bedroom
+      const { report } = await reporter.of({
+        ...bedroom,
+        parts: { ...(parts as JsonObject), dust: { sound: 'shortwave', level: -36 } },
+        mix: { effects: [effect] },
+      })
+      expect(problemsIn(report)).toEqual(['silent_part dust'])
+      expect(partOf(report, 'dust').heard).toBeLessThan(1)
+    },
+  )
+
   it.each<[string, string, string[], JsonObject]>([
     [
       'lift what it plays',
