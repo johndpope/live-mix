@@ -1,0 +1,19 @@
+---
+'@kieranklaassen/live-mix': patch
+---
+
+What a report says of a part behind the effects of the `mix` is true of that part. What still rings
+in a reverb or an echo is of the part that it came from, and no longer of whatever part has a trace
+in its place. So `silent_part` and `hidden_part` tell of a part that nobody hears behind a reverb as
+well, and `crowded_low_end` is not said of one that plays nothing down there. What the effects put
+out by themselves, such as a hiss, is of no part. A mix without effects is read in the same way, so
+a version with one effect more that changes nothing is not said to have parts that moved.
+`docs/report.md` says how near all of that comes, and behind which effects it is further off.
+
+The effects of a group are followed on their way as well where they open and shut within a second,
+so a part behind a filter that moves with each beat is not said to be covered where it is heard. A
+part that plays only where the mix is moved far down, to the end of the piece, comes back with that
+move taken out, and is not told of as one whose sound makes nothing.
+
+None of this changes a sample of a piece. A report takes longer where an effect over the whole rings
+for long: behind a reverb of twelve seconds about two seconds more, for ten parts and three minutes.
