@@ -882,7 +882,8 @@ describe('keep_verdict, where they answered a blind reel while what its places w
   })
 
   it('says nothing of it where they could not tell, or knew by then what each place was', async () => {
-    for (const before of [{ unsure: [1] }, { yes: [2], no: [1, 3] }]) {
+    const answers: readonly JsonObject[] = [{ unsure: [1] }, { yes: [2], no: [1, 3] }]
+    for (const before of answers) {
       const { told, lose, find } = await blind()
       await told({ of: NAME, ...before })
       const all = [await told({}), (await told({ of: NAME })).at(-1)]
@@ -902,7 +903,8 @@ describe('keep_verdict, where they answered a blind reel while what its places w
     const later = talk({ ...host, works: memoryWorks() })
     await later.made('Harbour at six', HARBOUR)
     await later.blindReel({ ...TRUTH, when: new Date(Date.now() + 1000).toISOString() })
-    for (const args of [{}, { of: NAME }]) {
+    const calls: readonly JsonObject[] = [{}, { of: NAME }]
+    for (const args of calls) {
       expect((await later.told(args)).join()).not.toContain('Send this again')
     }
   })
