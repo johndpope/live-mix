@@ -30,7 +30,7 @@ import { DiskLibrary } from '../library/disk-library'
 import { list } from '../library/listing'
 import { Reader } from '../library/read-file'
 import { Scan } from '../library/scan'
-import { Tally, type PassedFiles } from '../library/scan-report'
+import { type PassedFiles, type ScanReport, Tally } from '../library/scan-report'
 
 // Much else can be going on at the machine. A wait ends as soon as what it is for has come.
 vi.setConfig({ testTimeout: 30_000 })
@@ -290,6 +290,27 @@ describe('what a scan says', () => {
     })
   })
 
+  // Other systems do not let a file have such a name.
+  it.runIf(process.platform === 'linux')(
+    'is that a name is not in UTF-8 where that is why',
+    async () => {
+      const inOneByteEach = (name: string) =>
+        Buffer.concat([Buffer.from(`${samples}/`), Buffer.from(name, 'latin1')])
+      await mkdir(inOneByteEach('Küche'))
+      await writeFile(inOneByteEach('Küche/Kick.wav'), wav(KICK))
+      await writeFile(inOneByteEach('Café.wav'), wav(SNARE))
+      await put('Café 2.wav', wav(SNARE))
+      const report = await (await opening()).add(samples)
+      expect(report.sounds).toBe(1)
+      const said =
+        'Its name is not in UTF-8, as older programs leave one, so it cannot be opened here. Give it another name.'
+      expect(passedFor(report.passed, 'unreadable')?.examples).toEqual([
+        { path: 'Caf\ufffd.wav', said },
+        { path: 'K\ufffdche', said },
+      ])
+    },
+  )
+
   it('is that an instrument is too large also where it has grown since it was listed', async () => {
     await put('Keys.sfz', '<region> sample=C4.wav')
     disk.before = (path) => {
@@ -338,12 +359,23 @@ describe('what is read again', () => {
     await inIndex((kept) => age(kept, idOf(KICK)))
 
     const next = await opening()
-    expect(await openedBy(() => next.add(samples))).toEqual(['Kick.wav'])
+    const looks: ScanReport[] = []
+    const look = async () => void looks.push(await next.add(samples))
+    expect(await openedBy(look)).toEqual(['Kick.wav'])
     const entry = next.get(idOf(KICK))
     expect(entry?.type === 'sound' && entry.heard).toMatchObject({ version: HEARING_VERSION })
     expect(entry?.type === 'sound' && entry.heard.tonal).not.toBe(0.123)
     expect(entry).toMatchObject({ name: 'Mine', places: [{ path: 'Kick.wav' }] })
-    expect(await openedBy(() => next.add(samples))).toEqual([])
+    expect(await openedBy(look)).toEqual([])
+    // It is not told as one that is new, nor is one that is there with it.
+    await put('Tick.wav', wav(tick(0.1)))
+    await inIndex((kept) => age(kept, idOf(KICK)))
+    await look()
+    expect(looks.map(({ known, read, again }) => ({ known, read, again }))).toEqual([
+      { known: 1, read: 1, again: 1 },
+      { known: 2, read: 0, again: undefined },
+      { known: 1, read: 2, again: 1 },
+    ])
   })
 
   it('is what only ffmpeg reads, once that is there and works while the library is open', async () => {
@@ -624,6 +656,65 @@ describe('what is read again', () => {
     })
     delete disk.before
     expect(await library.add(samples)).toMatchObject({ sounds: 1, instruments: 2, passed: [] })
+  })
+})
+
+describe('a folder that lies above another one, or below it', () => {
+  const pathsOf = (library: DiskLibrary, sound: Float32Array) =>
+    library.get(idOf(sound))?.places.map(({ path }) => path)
+
+  it('has nothing opened that the other has too, and says how much that is', async () => {
+    await put('Packs/Drums/Snare.wav', wav(SNARE))
+    await put('Packs/Keys.sfz', '<region> sample=Kick.wav')
+    await put('Packs/Kick.wav', wav(KICK))
+    await put('Bass.wav', wav(note(33)))
+    const library = await opening()
+    await library.add(at('Packs'))
+    const opened = async (folder: string) => {
+      let report = {}
+      const files = await openedBy(async () => (report = await library.add(folder)))
+      return { files, ...report }
+    }
+    expect(await opened(samples)).toMatchObject({
+      files: ['Bass.wav', 'Packs/Keys.sfz'],
+      ...{ sounds: 3, instruments: 1, known: 2, read: 2 },
+    })
+    expect(await opened(at('Packs/Drums'))).toMatchObject({ files: [], known: 1, read: 0 })
+    expect(pathsOf(library, SNARE)).toEqual([
+      ...['Drums/Snare.wav', 'Packs/Drums/Snare.wav', 'Snare.wav'],
+    ])
+    // All of it is known by its own name from then on.
+    await library.forget(at('Packs'))
+    expect(await opened(samples)).toMatchObject({ files: [], sounds: 3, known: 4, read: 0 })
+  })
+
+  it('has one opened that was written again since, or that an older ear heard', async () => {
+    await put('Packs/Bass.wav', wav(note(33)))
+    await put('Packs/Kick.wav', wav(KICK))
+    await put('Packs/Snare.wav', wav(SNARE))
+    await (await opening()).add(at('Packs'))
+    await inIndex((kept) => age(kept, idOf(KICK)))
+    await put('Packs/Snare.wav', wav(note(50)))
+    const next = await opening()
+    expect(await openedBy(() => next.add(samples))).toEqual(['Packs/Kick.wav', 'Packs/Snare.wav'])
+    expect(pathsOf(next, note(50))).toEqual(['Packs/Snare.wav'])
+  })
+
+  it('has the copies of a sound in the order in which it lists them', async () => {
+    // The same samples in a larger file, with an empty chunk at its end.
+    const copy = Uint8Array.of(...wav(KICK), ...new TextEncoder().encode('junk\0\0\0\0'))
+    await put('A kick.wav', copy)
+    await put('Packs/Kick.wav', wav(KICK))
+    await put('Quick.wav', copy)
+    const library = await opening()
+    await library.add(at('Packs'))
+    await library.add(samples)
+    expect(pathsOf(library, KICK)).toEqual([
+      'Kick.wav',
+      'A kick.wav',
+      'Quick.wav',
+      'Packs/Kick.wav',
+    ])
   })
 })
 

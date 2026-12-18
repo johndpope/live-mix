@@ -114,8 +114,10 @@ export class Finder {
 
   /** The file of a sound that an instrument names, or a word for why there is none. */
   async find(named: NamedSound, at: Naming): Promise<FoundFile | { readonly refused: Refused }> {
-    const all = this.calledLike(named.name)
-    const inFull = named.whole === undefined ? undefined : await this.atWholePath(named.whole, all)
+    this.known ??= seenIn(this.library)
+    const { name, whole } = named
+    const inFull =
+      whole === undefined ? undefined : await this.atWholePath(whole, this.calledLike(name))
     if (inFull) return inFull
 
     const beside = named.beside ?? (isBesideAlone(named) ? named.name : undefined)
@@ -125,6 +127,8 @@ export class Finder {
       if (!('refused' in found)) return { folder: at.folder, file: stampOf(found) }
       refused = found.refused
     }
+    // Asked for only here: every instrument of a library can have a sound called C3.
+    const all = this.calledLike(name)
     const moved = (await this.withinOne(named, at, all)) ?? (await this.byName(named, all))
     return moved ?? { refused }
   }

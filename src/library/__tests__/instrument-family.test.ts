@@ -8,9 +8,8 @@ import { noteName } from '../entry'
 import { familyOf as nameFamily } from '../formats/family'
 import { readInstrumentFile } from '../instrument-file'
 import { playable } from '../playable'
-import { findInstruments } from '../sets'
 import { type HeardSound, type LibraryInstrument, type SoundFamily } from '../types'
-import { madeHeard, madeSound, type Making } from './made-sounds'
+import { findInstruments, madeHeard, madeSound, type Making } from './made-sounds'
 
 /** A recording: its path, the keys it lies on as an sfz file has them, and what was heard in it. */
 type Laid = readonly [path: string, keys: string | number, heard?: Partial<HeardSound>]

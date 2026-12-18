@@ -172,6 +172,22 @@ describe('an instrument that is made here', () => {
     expect((await keep(library, 'plucks', plucks({ level: 1 }))).version).toBe(2)
   })
 
+  it('is the same to whoever plays it and to whoever changes it, in whatever letters a person saved it', async () => {
+    const library = await opening()
+    await library.add(at('One'))
+    await keep(library, 'cordes grêles', plucks({ name: 'Corde grêle' }))
+    const text = await readFile(at(`${OURS}/cordes grêles@1.sfz`), 'utf8')
+    const louder = text.replace(/(sample=\S+)/, '$1 volume=-3')
+    const saved = [Buffer.from(louder, 'latin1'), Buffer.from(`\ufeff${louder}`, 'utf16le')]
+    for (const [i, bytes] of saved.entries()) {
+      await put(`${OURS}/cordes grêles@${i + 2}.sfz`, bytes)
+      await library.refresh()
+      expect(named(library, 'cordes grêles').zones).toMatchObject([{ sound: lowId, gainDb: -3 }])
+      const newest = { name: 'cordes grêles', version: i + 2 }
+      expect(await library.instruments.text(newest)).toBe(louder)
+    }
+  })
+
   it('is told of a recording that is away by its name, and is the same one when that is back', async () => {
     const library = await opening()
     await library.add(at('One'))

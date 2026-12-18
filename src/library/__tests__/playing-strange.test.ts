@@ -159,6 +159,26 @@ describe('what is no music', () => {
     const { notes, chords, phrases } = heardIn(SOUNDS['a click'])
     expect([...notes, ...chords, ...phrases]).toEqual([])
   })
+
+  it('has no note where it is a tone over all notes, of which hardly anything is left below', () => {
+    for (const [hz, rate] of [
+      [10_000, 44_100],
+      [15_000, 44_100],
+      [12_000, 48_000],
+      [15_000, 48_000],
+      [15_000, 96_000],
+      [15_000, 192_000],
+    ]) {
+      const frames = 2 * rate
+      const tone = Float32Array.from({ length: frames }, (_, i) => {
+        return (
+          0.5 * Math.sin((2 * Math.PI * hz * i) / rate) * Math.min(1, i / 400, (frames - i) / 400)
+        )
+      })
+      const { notes, chords } = playingOf([tone], rate, hearSound([tone], rate))
+      expect([...notes, ...chords], `${hz} Hz at ${rate}`).toEqual([])
+    }
+  })
 })
 
 describe('one note', () => {

@@ -70,6 +70,8 @@ export interface ScanReport {
   /** How many files were known already and have not changed, and how many were read. */
   readonly known: number
   readonly read: number
+  /** How many of those that were read have not changed either: an older version had read them. Left out where none was. */
+  readonly again?: number
   readonly passed: readonly PassedFiles[]
   readonly seconds: number
 }

@@ -19,7 +19,7 @@ import { Making } from '../headless/tools/making'
 import { SoundLibrary } from '../library/library'
 import { readFromDisk } from './files'
 import { gamesIn } from './games'
-import { NAME as CREDIT, toBeSaid } from './library/credits'
+import { checkCredit, NAME as CREDIT, toBeSaid } from './library/credits'
 import { decoderOf } from './library/decoder'
 import { DiskLibrary, type LibraryOptions } from './library/disk-library'
 import { fetchLibrary, type FetchProgress } from './library/fetch-library'
@@ -34,7 +34,7 @@ import {
   Reader,
   type Taken,
 } from './library/read-file'
-import { takeIn, type TakeInOptions, type TakenIn } from './library/take-in'
+import { clearLeft, takeIn, type TakeInOptions, type TakenIn } from './library/take-in'
 import { OutputFolder } from './output'
 import { Pool, type PoolOptions } from './pool'
 import { diskRecords } from './records'
@@ -82,7 +82,7 @@ export function nodeHost(options: NodeHostOptions): Promise<NodeHost> {
     ...{ held: new HeldRenders(), liveMix: version, records: diskRecords(home) },
     openFolder: (place) => insideOf(wholeFrom(cwd, place)),
     knownFolders: () => knownFolders().filter(({ there }) => there),
-    fetchSounds: fetchingInto(works.folder, ffmpeg, signal),
+    fetchSounds: fetchingInto(works.folder, { ffmpeg, workers }, signal),
     games: gamesIn(works.folder, ffmpeg),
     async close() {
       const reason = new Error('The program was ended.')
@@ -297,7 +297,7 @@ const FETCHED = 0.9
 /** Fetches into two folders beside what is made: one for all single sounds, and one with a folder for each library. */
 function fetchingInto(
   out: string,
-  ffmpeg: string | null | undefined,
+  { ffmpeg, workers }: Pick<TakeInOptions, 'ffmpeg' | 'workers'>,
   closing: AbortSignal,
 ): FetchSounds {
   return async (order, { onProgress, signal: its } = {}) => {
@@ -313,7 +313,7 @@ function fetchingInto(
     }
     const folder = join(out, 'Fetched sounds')
     const options: TakeInOptions = {
-      ...{ into: folder, name, ffmpeg, signal },
+      ...{ into: folder, name, ffmpeg, workers, signal },
       onBytes: (done, total) => told({ doing: 'fetching', done, total }),
     }
     const { path: file, bytes } =
@@ -342,6 +342,8 @@ async function takeInWithCredit(order: FetchOrder, options: TakeInOptions): Prom
   const { into } = options
   const part = join(into, `.${randomUUID()}.part`)
   try {
+    checkCredit(order.credit)
+    await clearLeft(into)
     const taken = await takeIn(order.link, { ...options, into: part })
     await writeFile(join(part, CREDIT), toBeSaid(order))
     const file = basename(taken.path)

@@ -170,7 +170,7 @@ async function rootOf(folder: string): Promise<Root> {
 }
 
 /** The rest of a path that lies in a folder, empty for the folder itself. */
-function under(folder: string, path: string): string | undefined {
+export function under(folder: string, path: string): string | undefined {
   if (path === folder) return ''
   const start = folder.endsWith(sep) ? folder : folder + sep
   return path.startsWith(start) ? path.slice(start.length) : undefined

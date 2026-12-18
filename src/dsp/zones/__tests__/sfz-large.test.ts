@@ -35,9 +35,62 @@ describe('a large instrument', () => {
     expect(unsupported[0]).toEqual({ name: 'eq0_gain', count: 20_000 })
     expect(warnings).toHaveLength(1)
   })
+
+  it('is read whole where names stand for much of each of its regions', () => {
+    const played =
+      'ampeg_attack=0.002 ampeg_decay=0.4 ampeg_sustain=80 ampeg_release=0.35 volume=-3 tune=2'
+    const { map, warnings } = parseSfz(
+      [
+        `#define $PLAYED ${played}`,
+        ...Array.from({ length: 40_000 }, (_, i) => `<region> sample=${i}.wav $PLAYED`),
+      ].join('\n'),
+    )
+    expect(map.zones).toHaveLength(40_000)
+    expect(map.zones.at(-1)).toMatchObject({ sample: '39999.wav', gainDb: -3, tuneCents: 2 })
+    expect(warnings).toEqual([])
+  })
 })
 
 describe('a file that is made to take for ever', () => {
+  it('is read in a moment where every region is handed a path that no system takes', () => {
+    const { map, warnings } = parseSfz(
+      [
+        `<control> default_path=${'a'.repeat(100_000)}/`,
+        ...Array.from({ length: 1000 }, (_, i) => `<region> sample=${i}.wav`),
+        '<control> default_path=near/',
+        '<region> sample=b.wav',
+      ].join('\n'),
+    )
+    expect(map.zones.map(({ sample }) => sample)).toEqual(['near/b.wav'])
+    expect(warnings).toEqual([
+      '1000 region(s) were left out: the path of their sample is longer than 4096 signs, and no system takes one.',
+    ])
+  })
+
+  it('is read in a moment where another end of a line stands in what a name stands for', () => {
+    const { map, unsupported, warnings } = parseSfz(
+      `#define $A${' '.repeat(100_000)}a\u2028b.wav\n<region> sample=$A`,
+    )
+    expect(map.zones.map(({ sample }) => sample)).toEqual(['a\u2028b.wav'])
+    expect([...unsupported, ...warnings]).toEqual([])
+  })
+
+  it('has little of a long value repeated for each region that it is handed down to', () => {
+    const under = (global: string) => parseSfz(`<global> ${global}\n${'<region>\n'.repeat(2000)}`)
+    const long = 'x'.repeat(4000)
+    const short = 'x'.repeat(80)
+    const { warnings } = under(`sample=a.wav loop_mode=${long} off_by=1 off_mode=${long}`)
+    expect(warnings).toHaveLength(4000)
+    expect([...new Set(warnings)]).toEqual([
+      `off_mode=${short} is not a way to end a sound`,
+      `loop_mode=${short} is not a loop mode`,
+    ])
+    for (const group of ['', ' group=1']) {
+      const name = `sample=*${short.slice(1)}`
+      expect(under(`sample=*${long}${group}`).unsupported).toEqual([{ name, count: 2000 }])
+    }
+  })
+
   it('is read as far as there is room for what every region inherits', () => {
     const inherited = Array.from({ length: 30_000 }, (_, i) => `a${i}=1`).join('\n')
     const { map, warnings } = parseSfz(
@@ -100,6 +153,21 @@ describe('a file that is made to take for ever', () => {
     expect(map.zones).toHaveLength(1)
     expect(warnings.filter((said) => said.includes('#define'))).toEqual([
       'only the first 1000 #define names were read',
+    ])
+  })
+
+  it('is read in a moment where a short name stands for much, and is on every line', () => {
+    const { map, warnings } = parseSfz(
+      [
+        `#define $a ${'k=1 '.repeat(2400)}`,
+        '<region> sample=a.wav',
+        ...Array.from({ length: 2000 }, () => '$a'),
+        '<region> sample=b.wav',
+      ].join('\n'),
+    )
+    expect(map.zones).toHaveLength(2)
+    expect(warnings.filter((said) => said.includes('#define'))).toEqual([
+      'the lines with #define names in them were read up to here alone: what those stand for makes the file more than 5000000 signs longer',
     ])
   })
 })

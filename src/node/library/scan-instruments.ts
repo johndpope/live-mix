@@ -103,11 +103,8 @@ function soundAt(library: SoundLibrary, place: SoundPlace): LibrarySound | undef
 
 /** Why a file that has not changed since gives no sound. Undefined for one that does, or that nobody has read. */
 export function reasonOf(library: SoundLibrary, place: SoundPlace): string | undefined {
-  if (library.known(place) !== UNREADABLE) return undefined
-  const { folder, path } = place
-  return library
-    .unread()
-    .find(({ place: its }) => its.folder === folder && its.path === path && !its.stretch)?.reason
+  const unread = library.unreadAt(place)
+  return unread?.place.away ? undefined : unread?.reason
 }
 
 /**

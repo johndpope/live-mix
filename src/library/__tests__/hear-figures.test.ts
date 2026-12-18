@@ -17,6 +17,13 @@ function numbersIn(value: unknown): number[] {
 const click = new Float32Array(4410)
 click[2000] = 1
 
+/** A tone with one sample of another value in it. */
+function withOne(value: number): Float32Array {
+  const sound = tone(1, 441)
+  sound[7000] = value
+  return sound
+}
+
 const EDGES: Readonly<Record<string, readonly [audio: readonly Float32Array[], rate: number]>> = {
   'no channels': [[], RATE],
   'a file of no frames': [[new Float32Array(0)], RATE],
@@ -30,6 +37,9 @@ const EDGES: Readonly<Record<string, readonly [audio: readonly Float32Array[], r
   'a hundred samples of noise': [[noise(100 / RATE)], RATE],
   'a tone at 8 kHz': [[tone(0.5, 300, [[1, 0.5]], 8000)], 8000],
   'a tone at 192 kHz': [[tone(0.5, 300, [[1, 0.5]], 192000)], 192000],
+  'a sample that is no number': [[withOne(NaN)], RATE],
+  'an infinite sample': [[withOne(-Infinity), withOne(Infinity)], RATE],
+  'the largest sample there is': [[withOne(3.4e38)], RATE],
 }
 
 describe('the figures of a sound', () => {
@@ -45,6 +55,18 @@ describe('the figures of a sound', () => {
       sampleRate: rate,
       seconds: (audio[0]?.length ?? 0) / rate,
     })
+  })
+
+  it('are of what is around a sample that is no number, as if there were nothing in its place', () => {
+    const sound = hearSound([withOne(0)], RATE)
+    for (const broken of [NaN, Infinity, -Infinity]) {
+      expect(hearSound([withOne(broken)], RATE)).toEqual(sound)
+    }
+    // One that is a number is still the largest there is: that is how the file would play.
+    const { peakDb, ...others } = sound
+    expect(peakDb).toBeCloseTo(-6, 1)
+    const loud = expect.closeTo(200, 3) as number
+    expect(hearSound([withOne(1e10)], RATE)).toEqual({ ...others, peakDb: loud })
   })
 
   it('are of the stretch that every channel has', () => {

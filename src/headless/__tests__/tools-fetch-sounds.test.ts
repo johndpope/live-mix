@@ -280,6 +280,22 @@ describe('what takes longer to come than a call waits', () => {
     expect(going).toHaveLength(1)
   })
 
+  it('is ended by the same call with "stop", and only what is on its way can be', async () => {
+    const { host, going } = slowHost()
+    const first = call(WHOLE, host)
+    await vi.advanceTimersByTimeAsync(WAIT_MS)
+    expect(await textOf(first)).toContain('The same with "stop": true ends it.')
+    const stop = { ...WHOLE, stop: true }
+    expect(await textOf(call(stop, host))).toBe(
+      'The fetching of "Kettle Choir" was ended, and nothing of it is kept unless all of it had come.',
+    )
+    expect(going[0].signal?.aborted).toBe(true)
+    expect(await textOf(call(stop, host), true)).toBe(
+      'Nothing is being fetched under the name "Kettle Choir".',
+    )
+    expect(going).toHaveLength(1)
+  })
+
   it('is told with the folder that is read before it, once it has come', async () => {
     const library = libraryOf(DISK, [SOUNDS])
     const folders = () =>

@@ -265,6 +265,19 @@ describe('the samples of a WAV file', () => {
     expect(readSoundHeader(file.subarray(0, 44), file.length).frames).toBe(3)
   })
 
+  it('takes 0 at its word in a file that was closed, and not the chunks behind it for samples', () => {
+    const texts = little().text('INFO').chunk('ISFT', little().text('A desk, 11.2').done()).done()
+    for (const [id, body] of [['LIST', texts], ODD, ['bext', new Uint8Array(602)]] as const) {
+      const file = small(0, { after: [[id, body]] })
+      expect(refusal(() => decodeSound(file)).reason).toBe('empty')
+      expect(refusal(() => readSoundHeader(file.subarray(0, 60), file.length)).reason).toBe('empty')
+    }
+    // One that was never closed says of all its lengths what it said at the start, whatever comes.
+    const data = little().u16(16384).u16(0x4c4c).u16(0x4c4c).u16(8).u16(0).done()
+    const file = joinBytes(small(0), data)
+    expect(decodeSound(file).frames).toBe(5)
+  })
+
   it('reads to the end where a stream left nothing in the ds64 chunk either', () => {
     const body = little()
       .text('WAVE')

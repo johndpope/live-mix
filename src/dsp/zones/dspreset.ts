@@ -20,6 +20,7 @@ import {
   mostCommon,
   parseKey,
   rangeDbOf,
+  repeated,
   Tally,
   type ParsedInstrument,
   type StruckZone,
@@ -64,6 +65,15 @@ const LEVELLED = new Set(['volume', 'globalTuning', 'groupTuning'])
 /** Attributes that say nothing about the sound. */
 const DESCRIPTIVE = new Set(['name', 'enabled'])
 
+/** What an element says that nothing here reads. */
+const unread = ({ attributes }: XmlElement): string[] =>
+  Object.keys(attributes).filter(
+    (name) => !INHERITED.has(name) && !LEVELLED.has(name) && !DESCRIPTIVE.has(name),
+  )
+
+/** No system takes a longer path, and nothing else that a group hands down to its samples is as long. */
+const MAX_PATH = 4096
+
 const isTrue = (value: string | undefined): boolean =>
   value !== undefined && ['true', '1', 'yes'].includes(value.trim().toLowerCase())
 
@@ -88,6 +98,11 @@ export function parseDspreset(text: string, options: DspresetReadOptions = {}): 
   const struck: StruckZone[] = []
   const robins = new Map<string, number>()
   let namedKeys = false
+  let tooLong = 0
+  /** Each path once: the samples of a group share one text for it, however long it is. */
+  const paths = new Map<string, string>()
+  /** How many samples a <group> or a <groups> hands its attributes down to. */
+  const samplesOf = new Map<XmlElement, number>()
 
   const root = document.roots.find((element) => element.name === 'DecentSampler')
   if (!root) warnings.push('no <DecentSampler> element was found')
@@ -97,14 +112,15 @@ export function parseDspreset(text: string, options: DspresetReadOptions = {}): 
 
   const readSample = (sample: XmlElement, group: XmlElement, groups: XmlElement) => {
     const levels = [sample, group, groups]
+    // One sign more than a path can have, so that one which is longer is still told.
     const get = (name: string): string | undefined =>
-      note(levels.map((element) => element.attributes[name]))
+      note(levels.map((element) => element.attributes[name]))?.slice(0, MAX_PATH + 1)
     const number = (name: string, fallback: number): number => {
       const value = get(name)
       if (value === undefined) return fallback
       const parsed = Number(value)
       if (value.trim() !== '' && Number.isFinite(parsed)) return parsed
-      warnings.push(`${name}="${value}" is not a number`)
+      warnings.push(`${name}="${repeated(value)}" is not a number`)
       return fallback
     }
     const key = (name: string, fallback: number): number => {
@@ -113,22 +129,19 @@ export function parseDspreset(text: string, options: DspresetReadOptions = {}): 
       // A note name here is read with middle C as C4, which the format does not promise.
       const parsed = parseKey(value)
       if (parsed === undefined) {
-        warnings.push(`${name}="${value}" is not a key`)
+        warnings.push(`${name}="${repeated(value)}" is not a key`)
         return fallback
       }
       if (!/^\s*-?\d+\s*$/.test(value)) namedKeys = true
       return parsed
     }
-    for (const [element, label] of [
-      [sample, 'sample'],
-      [group, 'group'],
-      [groups, 'groups'],
-    ] as const) {
-      for (const name of Object.keys(element.attributes)) {
-        if (!INHERITED.has(name) && !LEVELLED.has(name) && !DESCRIPTIVE.has(name)) {
-          unsupported.add(`${label}@${name}`)
-        }
-      }
+    for (const name of unread(sample)) unsupported.add(`sample@${name}`)
+    // Told at the first sample beneath each, and counted for the others once all are known.
+    for (const element of [group, groups]) {
+      const samples = samplesOf.get(element) ?? 0
+      if (samples === 0)
+        for (const name of unread(element)) unsupported.add(`${element.name}@${name}`)
+      samplesOf.set(element, samples + 1)
     }
     for (const child of sample.children) unsupported.add(`<${child.name}> in <sample>`)
 
@@ -137,14 +150,20 @@ export function parseDspreset(text: string, options: DspresetReadOptions = {}): 
       warnings.push('a <sample> without a path was left out')
       return
     }
+    if (path.length > MAX_PATH) {
+      tooLong += 1
+      return
+    }
     const trigger = (get('trigger') ?? 'attack').toLowerCase()
     if (trigger !== 'attack') {
-      unsupported.add(`trigger=${trigger}`)
+      unsupported.add(`trigger=${repeated(trigger)}`)
       return
     }
     const rootKey = key('rootNote', 60)
+    const file = path.replace(/\\/g, '/')
+    if (!paths.has(file)) paths.set(file, file)
     const zone: Zone = {
-      sample: path.replace(/\\/g, '/'),
+      sample: paths.get(file) ?? file,
       rootKey,
       loKey: key('loNote', 0),
       hiKey: key('hiNote', 127),
@@ -164,9 +183,9 @@ export function parseDspreset(text: string, options: DspresetReadOptions = {}): 
     // Each level is a gain stage of its own.
     let gain = 0
     for (const element of levels) {
-      const level = volumeDb(element.attributes.volume)
-      if (level === undefined)
-        warnings.push(`volume="${element.attributes.volume}" is not a volume`)
+      const { volume } = element.attributes
+      const level = volumeDb(volume?.slice(0, MAX_PATH))
+      if (level === undefined) warnings.push(`volume="${repeated(volume)}" is not a volume`)
       else gain += level
     }
     if (gain !== 0) zone.gainDb = Math.max(-96, gain)
@@ -196,7 +215,7 @@ export function parseDspreset(text: string, options: DspresetReadOptions = {}): 
     const mode = (get('seqMode') ?? 'always').toLowerCase()
     if (mode !== 'always') {
       // Takes chosen at random are played in turn instead.
-      if (mode !== 'round_robin') unsupported.add(`seqMode=${mode}`)
+      if (mode !== 'round_robin') unsupported.add(`seqMode=${repeated(mode)}`)
       const position = number('seqPosition', 1)
       const length = number('seqLength', position)
       const signature = `${zone.loKey}:${zone.hiKey}:${loVel}:${hiVel}`
@@ -236,6 +255,14 @@ export function parseDspreset(text: string, options: DspresetReadOptions = {}): 
         else unsupported.add(`<${sample.name}> in <group>`)
       }
     }
+  }
+  for (const [element, samples] of samplesOf) {
+    for (const name of unread(element)) unsupported.add(`${element.name}@${name}`, samples - 1)
+  }
+  if (tooLong > 0) {
+    warnings.push(
+      `${tooLong} <sample>(s) were left out: their path is longer than ${MAX_PATH} signs, and no system takes one.`,
+    )
   }
   if (namedKeys) warnings.push('note names were read with middle C as C4')
   if (zones.length === 0) warnings.push('no playable sample was found')

@@ -235,6 +235,15 @@ describe('no note', () => {
     ]),
     'a bass line that keeps coming back to its lowest note': line([33, 33, 45, 33, 40, 33, 43, 45]),
     'a line that leaves its note twice in eight': line([40, 40, 40, 40, 40, 40, 43, 45]),
+    // Over the highest note of a piano nobody names one, and none of the notes under it is there.
+    'a beep of 5 kHz': tone(1, 5000),
+    'a beep of 10 kHz': tone(1, 10_000),
+    'a cricket': shaped(tone(1, 6500), (sec) => Math.max(0, Math.sin(2 * Math.PI * 20 * sec))),
+    'a triangle': tone(1, 5230, [
+      [1, 0.3],
+      [1.68, 0.2],
+      [2.35, 0.1],
+    ]),
   }
 
   it.each(Object.entries(without))('is heard in %s', (_, sound) => {

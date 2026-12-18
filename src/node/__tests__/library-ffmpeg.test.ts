@@ -25,6 +25,7 @@ import {
   decodeWith,
   encodeWith,
   findFfmpeg,
+  mostBytesFor,
   sniffForFfmpeg,
   type WrittenFormat,
 } from '../library/ffmpeg'
@@ -249,6 +250,13 @@ describe('how it is started', () => {
     // are taken for what they are, which is no sound here.
     expect(await handedOver(4_608_000)).toBe('This MP3 file has no sound in it.')
     expect(await handedOver(4_608_001)).toBe('This file holds more sound than is read at once.')
+  })
+
+  it('is ended once it has written all that a library takes of one sound, however long that is', () => {
+    // Ten minutes of two channels at 192,000 samples a second are nearly a gigabyte, and are refused.
+    const most = 4 * 2 ** 27
+    expect(mostBytesFor(600)).toBeGreaterThan(most)
+    expect(mostBytesFor(600)).toBeLessThan(1.001 * most)
   })
 
   it('says why in one line of its own words, with no path in it', async () => {

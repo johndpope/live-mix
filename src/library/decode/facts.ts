@@ -13,23 +13,37 @@ const LONGEST_TEXT = 300
 export const MOST_MARKERS = 1000
 
 /**
- * A text as a file holds it: up to its first zero byte, in UTF-8, or in
- * Latin-1 where the bytes are not UTF-8. What cannot be printed is taken out.
+ * Bytes as a text: in UTF-8, or in Latin-1 where they are not UTF-8, with the
+ * letters and the signs that Windows has beside that. `isCut` is for the start
+ * of a longer text, so that a letter the cut went through is no error.
  */
+export function lettersOf(bytes: Uint8Array, isCut = false): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: isCut })
+  } catch {
+    return new TextDecoder('latin1').decode(bytes)
+  }
+}
+
+/**
+ * All of a file that is a text. Whoever wrote it wrote it for another program,
+ * which can be of a time before every system wrote UTF-8. One in UTF-16 says so
+ * in its first two bytes.
+ */
+export function textOf(bytes: Uint8Array): string {
+  const [first, second] = bytes
+  if (first === 0xff && second === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
+  if (first === 0xfe && second === 0xff) return new TextDecoder('utf-16be').decode(bytes)
+  return lettersOf(bytes)
+}
+
+/** A text as a file holds it: up to its first zero byte. What cannot be printed is taken out. */
 export function readText(bytes: Uint8Array): string {
   const end = bytes.indexOf(0)
   const whole = end < 0 ? bytes : bytes.subarray(0, end)
   // No letter takes more than four bytes, so the rest would be cut off anyway.
   const used = whole.subarray(0, 4 * LONGEST_TEXT)
-  let text: string
-  try {
-    // Read as a stream when it was cut, so that a letter the cut went through is no error.
-    const stream = used.length < whole.length
-    text = new TextDecoder('utf-8', { fatal: true }).decode(used, { stream })
-  } catch {
-    text = new TextDecoder('latin1').decode(used)
-  }
-  return text
+  return lettersOf(used, used.length < whole.length)
     .replace(/[\p{C}\s]+/gu, ' ')
     .trim()
     .slice(0, LONGEST_TEXT)

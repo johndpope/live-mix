@@ -9,7 +9,7 @@
 
 import { Tally } from '../../dsp/zones/report'
 import { type ZoneLoop } from '../../dsp/zones/zone-map'
-import { readText } from '../decode/facts'
+import { lettersOf, readText } from '../decode/facts'
 import { inWords } from '../decode/pcm'
 import { type NamedSound } from '../instrument-host'
 import { plain } from '../words'
@@ -280,12 +280,7 @@ function sampleAt(part: Part): ExsSample {
 /** A path as it was written, every space of it: it is looked for, and not shown. */
 function pathIn(bytes: Uint8Array): string {
   const end = bytes.indexOf(0)
-  const used = end < 0 ? bytes : bytes.subarray(0, end)
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(used)
-  } catch {
-    return new TextDecoder('latin1').decode(used)
-  }
+  return lettersOf(end < 0 ? bytes : bytes.subarray(0, end))
 }
 
 /**

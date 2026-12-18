@@ -85,11 +85,24 @@ function layoutOf(
 }
 
 /**
+ * Whether a chunk begins here that ends in the file. A recording that nobody
+ * closed says that it has no samples, and so does one of nothing. Behind the
+ * second come the chunks that say what it is of, and they are no sound.
+ */
+function isChunkAt(bytes: Uint8Array, at: number, fileSize: number, little: boolean): boolean {
+  const next = chunksFrom(bytes, at, little).next()
+  return !next.done && next.value.start + next.value.size <= fileSize
+}
+
+/**
  * Reads a WAV file up to its samples and past them. `bytes` can be only its
  * start, with the size of the whole as `fileSize`.
  */
 export function openWav(bytes: Uint8Array, fileSize: number): OpenFile {
   const little = bytes[3] !== 'X'.charCodeAt(0)
+  const head = new Bytes(bytes, little)
+  head.skip(4)
+  const isClosed = 8 + head.u32() === fileSize
   let longSize: number | undefined
   let format: Uint8Array | undefined
   let data: { start: number; size: number } | undefined
@@ -98,7 +111,9 @@ export function openWav(bytes: Uint8Array, fileSize: number): OpenFile {
     if (id !== 'data') return size
     // A stream leaves the long size at nothing as well.
     if (size === OPEN && longSize) return longSize
-    return size === 0 || size === OPEN ? Math.max(0, fileSize - start) : size
+    const isOpen =
+      size === OPEN || (size === 0 && !(isClosed && isChunkAt(bytes, start, fileSize, little)))
+    return isOpen ? Math.max(0, fileSize - start) : size
   }
   for (const { id, start, size, body } of chunksFrom(bytes, 12, little, sizeOf)) {
     if (id === 'ds64' && body.length >= 16) {

@@ -18,6 +18,7 @@ import {
   rm,
   symlink,
   truncate,
+  utimes,
   writeFile,
 } from 'node:fs/promises'
 import { type ClientRequest, type IncomingMessage, type RequestOptions } from 'node:http'
@@ -750,6 +751,33 @@ describe('a sound from a link', () => {
     const { file = '' } = await fetchSounds({ ...credited, name: 'Rain\nWherever it is heard' })
     expect(await readFile(join(file, '../credit.txt'), 'utf8')).toBe(
       'Rain Wherever it is heard is from https://makers.example/rain\nWherever it is heard, say: Rain by Nobody, CC BY\n',
+    )
+  })
+
+  it('is not asked for where a report would not repeat all that is to be said', async () => {
+    const { fetchSounds } = await hostIn()
+    // Nothing is at the link any more, and that would be said of it once it was asked for.
+    answers.clear()
+    expect(await saidBy(fetchSounds({ ...credited, credit: 'x'.repeat(501) }))).toBe(
+      'What its makers want said is 501 letters long, and 500 is the most that is repeated. Give the words that they ask for, and not all of a licence.',
+    )
+  })
+
+  it.each([
+    ['with a credit', credited],
+    ['with none', order],
+  ])('clears what was broken off long ago, and nothing else: %s', async (_, its) => {
+    const left = '.0d3a08f8-3a52-4c1d-9f5e-2b7c1a90e6d4.part'
+    const now = '.7b1f6c2e-58a4-4e0b-8c3d-6f2a9d41c7e5.part'
+    const mine = '.notes.part'
+    for (const name of [left, now, mine]) await put(`made/Fetched sounds/${name}/a.wav`, 'half')
+    const longAgo = new Date(Date.now() - 2 * 3_600_000)
+    for (const name of [left, mine]) {
+      for (const at of [`${name}/a.wav`, name]) await utimes(join(folder(), at), longAgo, longAgo)
+    }
+    await (await hostIn()).fetchSounds(its)
+    expect((await readdir(folder())).filter((name) => name.startsWith('.')).sort()).toEqual(
+      [now, mine].sort(),
     )
   })
 

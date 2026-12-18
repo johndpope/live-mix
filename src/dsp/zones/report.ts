@@ -37,14 +37,17 @@ export interface WrittenInstrument {
 export class Tally {
   private readonly counts = new Map<string, number>()
 
-  add(name: string): void {
-    this.counts.set(name, (this.counts.get(name) ?? 0) + 1)
+  add(name: string, times = 1): void {
+    this.counts.set(name, (this.counts.get(name) ?? 0) + times)
   }
 
   list(): UnsupportedFeature[] {
     return [...this.counts.entries()].map(([name, count]) => ({ name, count }))
   }
 }
+
+/** A value as it is repeated in a warning: a section can hand a long one down to all of its zones. */
+export const repeated = (value: string): string => value.slice(0, 80)
 
 /** The value most of `values` share, and whether they all do. */
 export function mostCommon(values: readonly number[]): { value?: number; uniform: boolean } {

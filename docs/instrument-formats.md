@@ -31,7 +31,8 @@ const { text: out, warnings: lost } = writeSfz(map)
 Reading never throws. A file that makes no sense gives no zones and says why
 in `warnings`; anything a file asks for that a zone map cannot say is counted
 in `unsupported` by the name the file uses, and the rest of the file is still
-read. Writing reports what the format could not hold.
+read. A sample whose path is longer than 4,096 signs is left out, and that is
+said. Writing reports what the format could not hold.
 
 The others are read by [the sound library](#in-the-sound-library), which takes SFZ
 and Decent Sampler files as well.
@@ -45,7 +46,8 @@ Read: `sample`, `default_path`, `key`, `lokey`, `hikey`, `pitch_keycenter`,
 `octave_offset`; `group`, `off_by`, `off_mode` and `off_time`
 ([what ends what](#what-ends-what)); `ampeg_attack` and `ampeg_release` as hints when
 the whole file agrees on them. `<control>`, `<global>`, `<master>`, `<group>` and
-`<region>` inherit in that order, the nearest winning. `#define` is expanded;
+`<region>` inherit in that order, the nearest winning. `#define` is expanded, up to
+5,000,000 signs more than the file has;
 `#include`, on a line of its own or between two opcodes, is read through the
 `include` function the caller gives and reported when there is none. Note
 names (`c4`, `f#3`) are read with C4 as 60. Comments, and sample paths with
@@ -247,7 +249,9 @@ It opens nothing. For each sound it asks `host.sound(named, stretch?)`, with all
 that the file says of where the sound lay: its name, its path from the instrument,
 from the top of a library or a pack and from the top of the disk, its size and its
 length. Whoever opens files looks for it and decides what may be opened. In Node
-that is the library of `@kieranklaassen/live-mix/node`.
+that is the library of `@kieranklaassen/live-mix/node`. It reads the text of an `.sfz`
+or a `.dspreset` in UTF-8, in UTF-16, or in one byte for each letter, as older
+programs wrote it.
 
 - **Each sound is asked for once, and all of them at the same time.**
 - **A file can hold every note of an instrument**, one after another. Where the

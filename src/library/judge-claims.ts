@@ -47,6 +47,9 @@ export const groupOf = (family: SoundFamily): SoundGroup => SOUND_FAMILIES[famil
 /** How sure something is that two sources bear out. */
 export const surer = (sure: number, by: number): number => 1 - (1 - sure) * (1 - by)
 const rounded = (sure: number): number => Math.round(Math.min(sure, 0.99) * 100) / 100
+/** Whether it was only heard and is less than a guess, which says nothing of what else a sound has. */
+export const isHardly = ({ from, sure }: Pick<Fact<unknown>, 'from' | 'sure'>): boolean =>
+  from === 'sound' && sure < GUESS
 /** Whether somebody said it of this very sound. No measurement makes that less sure. */
 export const isTold = (from: FactSource): boolean => from === 'person' || from === 'model'
 

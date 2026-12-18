@@ -15,9 +15,8 @@ import {
   wordWish,
   worldWish,
 } from '../search-wish'
-import { findInstruments } from '../sets'
 import { type Fact, type LibrarySound, type SoundFamily, type SoundKey } from '../types'
-import { type Making, madeSound } from './made-sounds'
+import { findInstruments, type Making, madeSound } from './made-sounds'
 
 const named = <T>(value: T, sure = 0.9): Fact<T> => ({ value, from: 'name', sure })
 

@@ -4,6 +4,7 @@
 // such libraries in it, each in a folder of its own. So a file speaks for all
 // that lies beside and under it, and the nearest one counts.
 
+import { textOf } from '../../library/decode/facts'
 import { type SoundLibrary } from '../../library/library'
 import { directoryOf } from '../../library/sets'
 import { type SoundPlace } from '../../library/types'
@@ -11,7 +12,7 @@ import { cleaned } from '../../library/words'
 import { type FileStamp } from './read-file'
 import { type OpenFolder } from './scan-instruments'
 import { type Tally } from './scan-report'
-import { type Credit, type KeptFolder } from './store'
+import { type Credit, isOfOlder, type KeptFolder, READERS } from './store'
 
 /** What such a file is called. */
 export const NAME = 'credit.txt'
@@ -19,6 +20,18 @@ export const NAME = 'credit.txt'
 export const ASKS = 'Wherever it is heard, say: '
 /** The words of a licence with a name and an address in them are a tenth of this. */
 const LONGEST = 500
+
+/**
+ * Refuses words that are longer than what is repeated of them. The end would be
+ * cut off, and the licence stands there as often as not.
+ */
+export function checkCredit(credit = ''): void {
+  const { length } = cleaned(credit, Infinity)
+  if (length <= LONGEST) return
+  throw new Error(
+    `What its makers want said is ${length} letters long, and ${LONGEST} is the most that is repeated. Give the words that they ask for, and not all of a licence.`,
+  )
+}
 
 /** What such a file says of something that was fetched: a line for where it is from, and one for what its makers ask. */
 export const toBeSaid = ({
@@ -41,9 +54,27 @@ export const toBeSaid = ({
 export const isCredit = (path: string): boolean => path === NAME || path.endsWith(`/${NAME}`)
 
 /**
+ * The last line of such a file that asks for something. Its makers may have put
+ * in a file of that name themselves, with ours after it, and theirs can be
+ * written another way. So a line is found by how it begins, which has the same
+ * bytes in all of them but UTF-16, and is then read by itself.
+ */
+function askedIn(content: string | Uint8Array): string | undefined {
+  const lastIn = (text: string) =>
+    text
+      .split(/\r?\n/)
+      .filter((each) => each.startsWith(ASKS))
+      .at(-1)
+  if (typeof content === 'string') return lastIn(content)
+  const line = lastIn(Buffer.from(content).toString('latin1'))
+  return line === undefined ? lastIn(textOf(content)) : textOf(Buffer.from(line, 'latin1'))
+}
+
+/**
  * Reads the files of a folder that say whom to name. One that has not changed
- * since `before` is not opened. What one said counts until it says something
- * else: a licence does not end when its file is thrown away, or is only in a cloud.
+ * since `before` is not opened, but where an older version read it: that one can
+ * have lost letters of it. What one said counts until it says something else: a
+ * licence does not end when its file is thrown away, or is only in a cloud.
  */
 export async function readCredits(
   { reader, root, signal }: Pick<OpenFolder, 'reader' | 'root' | 'signal'>,
@@ -55,19 +86,14 @@ export async function readCredits(
   for (const { path, size, changedMs } of files.values()) {
     if (!isCredit(path)) continue
     const known = credits.get(path)
-    if (known?.size === size && known.changedMs === changedMs) continue
-    const read = await reader.text(root, path, { signal })
+    if (known?.size === size && known.changedMs === changedMs && !isOfOlder(known)) continue
+    const read = await reader.instrument(root, path, 'bytes', { signal })
     if ('passed' in read) {
       tally.add(read.passed, path, read.said === undefined ? {} : { said: read.said })
       continue
     }
-    // The makers may have put in a file of that name themselves, with ours after it.
-    const line = read.made
-      .split(/\r?\n/)
-      .filter((each) => each.startsWith(ASKS))
-      .at(-1)
-    const say = cleaned(line?.slice(ASKS.length) ?? '', LONGEST) || null
-    credits.set(path, { ...read.file, path, say })
+    const say = cleaned(askedIn(read.made)?.slice(ASKS.length) ?? '', LONGEST) || null
+    credits.set(path, { ...read.file, path, say, readers: READERS })
   }
   return [...credits.values()]
 }

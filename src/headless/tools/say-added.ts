@@ -75,24 +75,37 @@ function howMuch({ sounds, loops, instruments, families }: LibraryFound): string
   return `${all}${round}. The sounds by kind: ${listedShort(kinds, KINDS)}${more}.`
 }
 
-/** How many of its files were read now, and how many were known before. A file that is known from another folder is read again. */
-function newSaid({ read, known }: LibraryFound): string[] {
-  const files = counted(read, 'file')
+/**
+ * How many of its files were read now, and how many were known before. One that a folder above or below it has as well
+ * is known from there. A copy that lies elsewhere is read again.
+ */
+function newSaid({ read, known, again = 0 }: LibraryFound): string[] {
   if (read === 0) {
     if (known === 0) return []
     const all = known === 1 ? 'the one file in it was' : `all ${known} files were`
     return [`Nothing in it is new: ${all} known already.`]
   }
-  if (known === 0) {
-    return [
-      read === 1
-        ? `${files} was read now, and it was not known in this folder before.`
-        : `${files} were read now, and none of them was known in this folder before.`,
-    ]
+  const files = (count: number, one: string, more: string): string[] =>
+    count === 0 ? [] : [`${counted(count, 'file')} ${count === 1 ? one : more}`]
+  if (known + again === 0) {
+    return files(
+      read,
+      'was read now, and it was not known in this folder before.',
+      'were read now, and none of them was known in this folder before.',
+    )
   }
   return [
-    `${files} ${read === 1 ? 'is new or was changed, and was' : 'are new or were changed, and were'} read now.`,
-    `${known} ${known === 1 ? 'was' : 'were'} known already.`,
+    ...files(
+      read - again,
+      'is new or was changed, and was read now.',
+      'are new or were changed, and were read now.',
+    ),
+    ...files(
+      again,
+      'has not changed and was read again, since an older live-mix had read it in another way.',
+      'have not changed and were read again, since an older live-mix had read them in another way.',
+    ),
+    ...(known === 0 ? [] : [`${known} ${known === 1 ? 'was' : 'were'} known already.`]),
   ]
 }
 

@@ -11,8 +11,10 @@ import { type ClientRequest, type IncomingMessage, type RequestOptions } from 'n
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { build } from 'esbuild'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { hostOf } from '../../headless/__tests__/tools-support'
@@ -25,7 +27,7 @@ import { Making } from '../../headless/tools/making'
 import { callTool, type ToolAnswer } from '../../headless/tools/tool'
 import { hertz, laid, RATE, thump, tick, tone } from '../../library/__tests__/fixtures/made-audio'
 import { soundId } from '../../library/entry'
-import { nodeHost } from '../host'
+import { type NodeHost, nodeHost } from '../host'
 import { DiskLibrary } from '../library/disk-library'
 import { wavOf } from './library-kit'
 
@@ -143,11 +145,9 @@ describe('a folder of a disk', () => {
   it('is not said to be new to the library where a folder inside it was there before', async () => {
     const host = await started()
     textOf(await callTool(addSounds, { folder: join(samples, 'Loops') }, host))
-    // It is another folder to the library, so all of it is read, and its loop is no news.
+    // It is another folder to the library, and still the loop in it is no news.
     const text = textOf(await callTool(addSounds, { folder: samples }, host))
-    expect(text).toContain(
-      '2 files were read now, and none of them was known in this folder before.',
-    )
+    expect(text).toContain('1 file is new or was changed, and was read now. 1 was known already.')
   })
 
   it.each<[string, () => string]>([
@@ -208,10 +208,30 @@ function holding(): { readonly begun: Promise<void>; readonly workers: Workers }
 // --- A link ---------------------------------------------------------------------------------------
 
 describe('a link', () => {
+  /** Where the script of the threads is, which read what was fetched. */
+  let dist: string
+  const hosts: NodeHost[] = []
+
+  beforeAll(async () => {
+    dist = await mkdtemp(join(tmpdir(), 'live-mix-own-dist-'))
+    await build({
+      entryPoints: [fileURLToPath(new URL('../pool-worker.ts', import.meta.url))],
+      outfile: join(dist, 'pool-worker.mjs'),
+      ...{ bundle: true, format: 'esm', platform: 'node', target: 'es2022' },
+    })
+  })
+
+  afterEach(() => Promise.all(hosts.splice(0).map((host) => host.close())))
+  afterAll(() => rm(dist, { recursive: true }))
+
   /** A host that fetches as one on a computer does. */
   async function fetching(): Promise<ToolHost> {
-    const { fetchSounds: fetch } = await nodeHost({ out: join(base, 'made'), ffmpeg: null })
-    return started({ fetchSounds: fetch })
+    const host = await nodeHost({
+      ...{ out: join(base, 'made'), ffmpeg: null },
+      pool: { threads: 1, script: pathToFileURL(join(dist, 'pool-worker.mjs')) },
+    })
+    hosts.push(host)
+    return started({ fetchSounds: host.fetchSounds })
   }
 
   /** What a call answers, and all that was said on the way. Nothing of it has the link in it. */

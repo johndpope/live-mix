@@ -433,11 +433,20 @@ function said(
   })
   const told = new Map<DrumHeard, number[]>()
   for (const { name, level } of heard.flat()) {
-    if (level !== undefined) told.set(name, [...(told.get(name) ?? []), level])
-  }
-  const beside = ({ name, level }: (typeof heard)[number][number]): number => {
+    if (level === undefined) continue
     const levels = told.get(name)
-    return levels ? (level ?? shareUnder(levels, 0.5)) - shareUnder(levels, 1) : 0
+    if (levels) levels.push(level)
+    else told.set(name, [level])
+  }
+  // Known once for each drum: a beat of ten minutes has thousands of strokes.
+  const known = new Map(
+    [...told].map(([name, levels]) => {
+      return [name, { usual: shareUnder(levels, 0.5), most: shareUnder(levels, 1) }] as const
+    }),
+  )
+  const beside = ({ name, level }: (typeof heard)[number][number]): number => {
+    const its = known.get(name)
+    return its ? (level ?? its.usual) - its.most : 0
   }
   const loudest = shareUnder(
     strokes.map(({ sums }) => sums.all),

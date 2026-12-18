@@ -84,6 +84,22 @@ describe('a sound that an instrument names by its id', () => {
     })
   })
 
+  it('is not called by a comment that stands under it', async () => {
+    const text = [
+      `<region> key=60 sample=${NOBODYS}`,
+      '// The low one is the older of the two.',
+      `<region> key=48 sample=${low.id} // Low Pluck`,
+    ]
+    expect((await read(text.join('\n'))).notes).toEqual([
+      `1 of its 2 sounds was not found: "${NOBODYS}".`,
+    ])
+  })
+
+  it('is read in a moment where a comment names thousands of them', async () => {
+    const text = `//${` ${NOBODYS}`.repeat(60_000)}\n<region> key=48 sample=${low.id}`
+    expect((await read(text)).zones).toMatchObject([{ sound: low.id }])
+  })
+
   it('is asked for in stretches where several of it are played', async () => {
     const host = libraryOf(low)
     const text = [

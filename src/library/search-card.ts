@@ -260,7 +260,8 @@ export const FIGURES: Readonly<Record<Figure, (heard: HeardSound) => number | nu
   attack: ({ attackSec }) => attackSec,
   length: ({ seconds }) => seconds,
   clear: ({ tonal }) => tonal,
-  loudness: ({ lufs, loudestDb }) => lufs ?? loudestDb,
+  // What is too short to have a loudness has a loudest moment too, and all stand on one scale.
+  loudness: ({ loudestDb }) => loudestDb,
 }
 
 /** What having less and more of a figure is called. */

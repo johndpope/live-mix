@@ -6,7 +6,8 @@
 
 import { camelotDistance } from '../core/music/camelot'
 import { keyName, noteName, pitchClassName } from './entry'
-import { planFit, semitonesBetween } from './fit'
+import { FARTHEST, MOST_CHANGED, planFit, semitonesBetween } from './fit'
+import { signature } from './keys'
 import { loopOf } from './loop'
 import { type AskedFamily, type Named, type NamedNote } from './names'
 import { type Card } from './search-card'
@@ -63,9 +64,8 @@ export function tempoWish(asked: AskedTempo): Wish {
 }
 
 /** Where a key stands on the circle of fifths, 1 to 12. A key and its relative share a place. */
-function placeOf({ root, mode }: SoundKey): number {
-  const major = mode === 'major' ? root : root + 3
-  return ((major * 7 + 7) % 12) + 1
+function placeOf(key: SoundKey): number {
+  return ((signature(key) * 7 + 7) % 12) + 1
 }
 
 export function keyGrade(key: SoundKey, asked: SoundKey): number {
@@ -203,8 +203,6 @@ const CHANGED = 0.8
 const RECOUNTED = 0.5
 /** What a single note is worth where something that goes on is asked for: it is in no tempo and in no key. */
 const SINGLE = 0.5
-/** As much as the length of a loop can be changed, as a part of it, and its pitch, in semitones. */
-const MOST = { length: 0.25, pitch: 6 }
 
 /** Whether a tempo is another one counted at half or at double. */
 const isRecounted = (told: number, bpm: number): boolean => Math.abs(Math.log2(bpm / told)) > 0.5
@@ -229,7 +227,7 @@ export function pieceTempoWish(bpm: number, goesOn: boolean): Wish {
       if ('refused' in plan) return 0
       const { beats, tempo, heard } = entry
       const told = tempo?.value ?? (beats ? (beats.value * 60) / heard.seconds : bpm)
-      const changed = Math.min(1, Math.abs(plan.ratio - 1) / MOST.length)
+      const changed = Math.min(1, Math.abs(plan.ratio - 1) / MOST_CHANGED)
       const known = trust(Math.max(beats?.sure ?? 0, tempo?.sure ?? 0))
       return (1 - CHANGED * changed) * known * (isRecounted(told, bpm) ? RECOUNTED : 1)
     },
@@ -257,7 +255,7 @@ export function pieceKeyWish(asked: SoundKey, goesOn: boolean): Wish {
       // What goes on is moved there, and so is what can be played as another note.
       if (card.goes || (card.entry.type === 'sound' && card.entry.note)) {
         const steps = Math.abs(semitonesBetween(key.value, asked))
-        return (1 - (CHANGED * steps) / MOST.pitch) * known
+        return (1 - (CHANGED * steps) / FARTHEST) * known
       }
       return staying(key, asked) * known
     },

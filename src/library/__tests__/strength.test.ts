@@ -67,6 +67,19 @@ describe('how far recordings go from pp to ff', () => {
   })
 })
 
+describe('an instrument of thousands of takes', () => {
+  it('is levelled in a moment, and its range is told', () => {
+    const takes = Array.from({ length: 40_000 }, (_, i) =>
+      i % 2 === 0
+        ? zone(-30, { ...SOFT, ...take(1, i / 2, 20_000) })
+        : zone(-12, { ...HARD, ...take(2, (i - 1) / 2, 20_000) }),
+    )
+    expect(recordedRange(takes, heardIn)).toBeCloseTo(18, 6)
+    const levels = levelled(takes, heardIn).map(({ gainDb = 0 }) => gainDb)
+    expect(new Set(levels)).toEqual(new Set([18, 0]))
+  })
+})
+
 describe('recordings that are levelled', () => {
   const gains = (...zones: InstrumentZone[]): number[] =>
     levelled(zones, heardIn).map(({ gainDb = 0 }) => gainDb)

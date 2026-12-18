@@ -2,6 +2,7 @@
 // in a name can be either, a label or a word, and what was heard tells which.
 
 import { type Claim, CLEARLY, type Evidence, GUESS, settle, told } from './judge-claims'
+import { signature } from './keys'
 import {
   type Fact,
   type FactSource,
@@ -106,10 +107,6 @@ export function noteOf(
   }
   return settle(claims, (a, b) => (a === b ? 1 : (a - b) % 12 === 0 ? 0 : -1))
 }
-
-/** The major key that shares a key's notes, as its root. */
-export const signature = ({ root, mode }: SoundKey): number =>
-  mode === 'major' ? root : (root + 3) % 12
 
 /** How many notes of one key are not in the other, which is how far apart they are on the circle of fifths. */
 function apart(a: SoundKey, b: SoundKey): number {

@@ -194,7 +194,7 @@ async function troubleAt(
     const now = `${its} another sound now, with the id ${known}`
     return { fact: `its file ${file} was written over, and ${now}.`, again: root }
   }
-  const { reason } = library.index().unreadable.find(({ place }) => isSamePlace(place, now)) ?? {}
+  const reason = library.unreadAt(now)?.reason
   return { fact: `its file ${file} was written over. ${reason}`, again: root }
 }
 
@@ -212,14 +212,6 @@ async function lookFor(at: Looking, root: string, path: string): Promise<FileSta
   if ('refused' in found) return notRead(notOpened(found.refused), root, path)
   return (await isShut(at, root, path)) ? notRead({ passed: 'ffmpeg' }, root, path) : found
 }
-
-const isSamePlace = (one: SoundPlace, other: SoundPlace): boolean =>
-  one.folder === other.folder &&
-  one.path === other.path &&
-  one.stretch?.from === other.stretch?.from &&
-  one.stretch?.to === other.stretch?.to &&
-  one.stretch?.fade === other.stretch?.fade &&
-  one.stretch?.turned === other.stretch?.turned
 
 /** Whether a file has to be unpacked elsewhere, as it was when it was heard, and nothing here does that any more. */
 async function isShut({ reader, signal }: Looking, root: string, path: string): Promise<boolean> {

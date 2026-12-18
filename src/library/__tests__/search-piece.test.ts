@@ -4,9 +4,8 @@
 
 import { describe, expect, it } from 'vitest'
 import { searchLibrary, type SoundQuery } from '../search'
-import { findInstruments } from '../sets'
 import { type LibrarySound, type SoundKey } from '../types'
-import { type Making, madeSound } from './made-sounds'
+import { findInstruments, type Making, madeSound } from './made-sounds'
 
 type Made = readonly [path: string, making?: Making]
 

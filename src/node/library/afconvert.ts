@@ -62,7 +62,11 @@ async function decodeWith(
       { signal, into: to, mostBytes },
     )
     const wav = well ? await readFile(to).catch(() => undefined) : undefined
-    if (wav) return soundIn(new Uint8Array(wav), called, maxSeconds)
+    if (wav) {
+      // What was read and no copy of it, since it can be half a gigabyte.
+      const { buffer, byteOffset, length } = wav
+      return soundIn(new Uint8Array(buffer, byteOffset, length), called, maxSeconds)
+    }
     const why = itsWords('afconvert', said, from, to)
     const { bavail, bsize } = await statfs(folder)
     const left = bavail * bsize

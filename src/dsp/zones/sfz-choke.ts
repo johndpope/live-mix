@@ -5,6 +5,7 @@
 // map has no such zones, so what is heard on their keys counts for their groups
 // as well. Where that makes it several groups, those get one number together.
 
+import { repeated } from './report'
 import { type Zone } from './zone-map'
 
 /** What a region says of who ends whom. Groups count from 1: 0 and what is under it are none. */
@@ -31,7 +32,7 @@ export function endingOf(
   // Whoever writes a time and no mode means the time.
   const mode = words.get('off_mode') ?? (time === undefined ? 'fast' : 'time')
   if (offBy !== undefined && !['fast', 'normal', 'time'].includes(mode)) {
-    said.push(`off_mode=${mode} is not a way to end a sound`)
+    said.push(`off_mode=${repeated(mode)} is not a way to end a sound`)
   }
   const fadeSec =
     mode === 'normal' ? numbers.get('ampeg_release') : mode === 'time' ? time : undefined

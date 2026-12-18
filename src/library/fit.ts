@@ -12,6 +12,7 @@ import { keyName } from './entry'
 import { cutLoop, findHits, mendJoin } from './fit-cut'
 import { atLength, atPitch } from './fit-speed'
 import { stretchLoop } from './fit-stretch'
+import { signature } from './keys'
 import { type SoundKey } from './types'
 
 /** What has to be known of a loop before it is fitted. */
@@ -40,9 +41,13 @@ export interface FitPlan {
   readonly said: string
 }
 
-/** The least and the most a loop's length is changed to, new over old. */
-const SHORTEST = 0.75
-const LONGEST = 1.25
+/** As much as a loop's length is changed, as a part of it. */
+export const MOST_CHANGED = 0.25
+/** The least and the most it is changed to, new over old. */
+const SHORTEST = 1 - MOST_CHANGED
+const LONGEST = 1 + MOST_CHANGED
+/** No two keys are farther apart than this, in semitones: it is half way round the twelve. */
+export const FARTHEST = 6
 /**
  * A tempo this near another is the same one: a loop's file is easily some
  * frames longer or shorter than its beats, and nobody hears that.
@@ -52,9 +57,8 @@ const SAME = 0.005
 const WHOLE = 0.03
 /** The counts a loop is likely to hold, for one that nothing says the tempo of. */
 const COUNTS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 64]
-
-/** The root of the major key with the same seven notes. */
-const majorRoot = (key: SoundKey): number => (key.mode === 'minor' ? key.root + 3 : key.root)
+/** And those that few hold: they are asked only where none of the likely ones can be brought to the piece. */
+const RARER = [48, 96, 128, 192, 256]
 
 /**
  * The shortest way from the notes of one key to those of another, in
@@ -62,8 +66,8 @@ const majorRoot = (key: SoundKey): number => (key.mode === 'minor' ? key.root + 
  * minor are not, and the way between them is the one to E flat major.
  */
 export function semitonesBetween(from: SoundKey, to: SoundKey): number {
-  const up = (((majorRoot(to) - majorRoot(from)) % 12) + 12) % 12
-  return up > 6 ? up - 12 : up
+  const up = (((signature(to) - signature(from)) % 12) + 12) % 12
+  return up > FARTHEST ? up - 12 : up
 }
 
 /** A number as it is said, with no more digits after the point than tell something. */
@@ -129,7 +133,9 @@ export function planFit(
 
   if (loop.beats === undefined && loop.tempo === undefined) {
     const apart = (beats: number): number => Math.abs(ratioOf(beats) - 1)
-    const beats = COUNTS.reduce((best, count) => (apart(count) < apart(best) ? count : best))
+    const nearest = (counts: readonly number[]): number =>
+      counts.reduce((best, count) => (apart(count) < apart(best) ? count : best))
+    const beats = [COUNTS, RARER].map(nearest).find(fits) ?? nearest(COUNTS)
     const guess = `nothing says its tempo; as ${counted(beats, 'beat')} `
     if (!fits(beats)) return { refused: guess + tooFar(tempoOf(beats), to.bpm) }
     const tempo = `it is at ${shown(tempoOf(beats))} BPM, the nearest to the piece,`

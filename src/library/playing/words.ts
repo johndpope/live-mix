@@ -1,8 +1,9 @@
 // The sentences a playing is told in, beside its rows: how it is counted, what
 // key its notes fit, how it is tuned, and where in it something is.
 
+import { className, keyName, usesFlats } from '../keys'
 import { type Count } from './beats'
-import { className, keyName, noteName, tuningOf, usesFlats } from './spelling'
+import { noteName, tuningOf } from './spelling'
 import { strokesSure } from './sure'
 import { type DrumHeard, type Playing } from './types'
 

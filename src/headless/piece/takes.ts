@@ -4,7 +4,7 @@
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { fitLoop, type FitPlan, type LoopFacts, planFit } from '../../library/fit'
-import { findHits } from '../../library/fit-cut'
+import { BEFORE_SECONDS, findHits } from '../../library/fit-cut'
 import { around } from '../../library/fit-round'
 import { resample } from '../../separation/resample'
 import { type MusicKey, plainKey } from '../music'
@@ -20,7 +20,7 @@ const BESIDE = 4096
 const RISES = 4
 const SIDE_SEC = 0.01
 /** A stroke is told to begin this long before it is struck. */
-export const HAIR_SEC = 0.0005
+export const HAIR_SEC = BEFORE_SECONDS
 /** How much of a recording is heard on each side of an onset to find its stroke, and how far that may be from there. */
 const LISTENS_SEC = 0.1
 const OFF_SEC = 0.025

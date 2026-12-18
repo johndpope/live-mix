@@ -2,12 +2,12 @@
 // holds every note there is and not much more, and what is known of it moment by
 // moment. A moment is a hundredth of a second.
 
+import { counted, oneChannel } from '../one-channel'
+
 /** Time between two moments. */
 export const HOP_SEC = 0.01
 /** The rate notes are looked for at is not under this: the highest note of a piano has its octave in it. */
 const LEAST_RATE = 14000
-/** A mix of the channels with less than this of their power has lost them: one is the other turned over. */
-const CANCELLED = 0.1
 
 /** One channel at a lower rate, in moments. */
 export interface Ground {
@@ -20,42 +20,9 @@ export interface Ground {
   readonly round: boolean
 }
 
-/** No recording holds a sample this far over full scale. What is, or is no number at all, is broken. */
-const BROKEN = 1e6
-
-/** A channel with silence for what is broken: one such sample would spoil every sum it is in. */
-const counted = (channel: Float32Array): Float32Array =>
-  channel.every((value) => Math.abs(value) < BROKEN)
-    ? channel
-    : channel.map((value) => (Math.abs(value) < BROKEN ? value : 0))
-
-/** All channels as one, or the loudest of them where together they cancel. */
-export function mixOf(channels: readonly Float32Array[]): Float32Array {
-  if (channels.length === 0) return new Float32Array(0)
-  const audio = channels.map(counted)
-  if (audio.length === 1) return audio[0]
-  const frames = audio.reduce((least, { length }) => Math.min(least, length), Infinity)
-  const mix = new Float32Array(frames)
-  let loudest = audio[0]
-  let most = -1
-  let all = 0
-  for (const channel of audio) {
-    let power = 0
-    for (let i = 0; i < frames; i += 1) {
-      const value = channel[i]
-      power += value * value
-      mix[i] += value / audio.length
-    }
-    all += power / audio.length
-    if (power > most) {
-      most = power
-      loudest = channel
-    }
-  }
-  let mixed = 0
-  for (let i = 0; i < frames; i += 1) mixed += mix[i] * mix[i]
-  return mixed < CANCELLED * all ? loudest.subarray(0, frames) : mix
-}
+/** All channels as one, with silence for what is broken in them. */
+export const mixOf = (channels: readonly Float32Array[]): Float32Array =>
+  oneChannel(channels.map(counted)).samples
 
 /** Every `by`th sample, with what lies over the new rate taken out first. */
 function thinned(samples: Float32Array, by: number): Float32Array {

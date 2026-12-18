@@ -464,6 +464,12 @@ describe('what plays nothing', () => {
     expect(text).toContain('0.0 s to 5.0 s')
     expect(playingText(made({ kind: 'nothing', sure: 1, phrases: [] }))).toMatch(/silent/)
   })
+
+  it('is not called silent where it can be heard: a click alone has no phrase either', () => {
+    expect(playingText(made({ kind: 'nothing', sure: 0.9, phrases: [] }))).toBe(
+      'It has no notes, chords or strokes that can be told, 90 percent sure.',
+    )
+  })
 })
 
 describe('any playing at all', () => {

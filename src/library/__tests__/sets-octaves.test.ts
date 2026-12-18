@@ -5,9 +5,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { noteName } from '../entry'
-import { findInstruments } from '../sets'
 import { type LibrarySound } from '../types'
-import { madeSound, type Making } from './made-sounds'
+import { findInstruments, madeSound, type Making } from './made-sounds'
 
 /** A recording of one note: named as the path says, and heard at `pitch`. */
 function recording(path: string, pitch: number | null, making: Making = {}): LibrarySound {

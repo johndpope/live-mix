@@ -195,6 +195,31 @@ label_key46=open hat
   })
 })
 
+describe('a file that says it was made here, and was made to keep its reader busy', () => {
+  const words = '<control> hint_as_written=1 label_key36=kick\n'
+
+  it('is read in a moment where every take of a drum ends every other', () => {
+    const all = `<global> key=36 group=1 off_by=1 sample=${KICK}\n`
+    const read = readOwnFile(`${words}${all}${'<region>\n'.repeat(40_000)}`)
+    expect(read?.keys.map(({ takes }) => takes.length)).toEqual([40_000])
+    expect(read?.stops).toEqual({ kick: ['kick'] })
+  })
+
+  it('is read in a moment where much is handed down to thousands of regions', () => {
+    const much = Array.from({ length: 5000 }, (_, i) => `hint_${i}=1`).join(' ')
+    const all = `<global> key=36 pan=20 ${much}\n`
+    const region = `<region> sample=${KICK}\n`
+    const read = readOwnFile(`${words}${all}${region.repeat(20_000)}`)
+    expect(read?.keys[0].takes.at(-1)).toEqual({ sound: KICK, name: KICK, pan: 0.2 })
+  })
+
+  it('is read in a moment where a word stands far behind the one before it', () => {
+    const far = ' '.repeat(80_000)
+    const text = `${words}<region> key=36 hint_far=a${far}b sample=${KICK}${far} // kick`
+    expect(readOwnFile(text)?.keys[0].takes).toEqual([{ sound: KICK, name: 'kick' }])
+  })
+})
+
 describe('the file of an instrument with notes', () => {
   const text = ownFile('evening guitar, version 3', GUITAR)
 

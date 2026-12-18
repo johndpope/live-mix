@@ -34,8 +34,11 @@ const SIDES_SECONDS = [0.003, 0.01, 0.03]
 const BEGUN = 1e-5
 /** A hit stands out where the sound moves this much more in the longest side after it than before: 4.5 dB. */
 const STRUCK = 2.8
-/** And it is taken from a hair before, for what of it is too soft to tell. */
-const BEFORE_SECONDS = 0.0005
+/**
+ * And it is taken from a hair before, for what of it is too soft to tell. Whoever
+ * puts the hit itself in its place adds this again.
+ */
+export const BEFORE_SECONDS = 0.0005
 /** A hit this near the loop's join begins at it: there is no room between the two to mend anything in. */
 const NEAR_SECONDS = 0.005
 /** A file that was eased in and out is whole again this far from its ends. */

@@ -398,7 +398,7 @@ describe('the key of a folder', () => {
   })
 
   it('does not where that letter is by the tempo of the name, as a key is', () => {
-    expect(key('xy_122_C#_lantern_strings', other)).toBe('C# major')
+    expect(key('xy_122_C#_lantern_strings', other)).toBe('Db major')
   })
 })
 
