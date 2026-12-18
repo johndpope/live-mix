@@ -9,6 +9,8 @@ import { type JobRun, type Workers, inline } from '../jobs'
 import { type RenderedPiece } from '../piece/render'
 import { loudnessOf } from '../piece/series'
 import { type Timeline } from '../piece/timeline'
+import { atFirstHearing, besideNoise } from './at-first-hearing'
+import { begunInside } from './begun-inside'
 import { clearnessOf } from './crowd'
 import { drawnOf } from './drawn'
 import { heardPiece, type HeardPiece } from './heard'
@@ -96,13 +98,19 @@ export async function reportEverywhere(
 ): Promise<Everywhere> {
   const { timeline, piece: asked } = rendered.prepared
   const { title, loop } = asked
-  const measures = await workers.run('measure', { audio: rendered.audio, round: loop }, run)
+  const measures = await workers.run(
+    'measure',
+    { audio: rendered.audio, round: loop, closely: true },
+    run,
+  )
   const heard = heardPiece(rendered, document, measures)
   const whole = wholeOf(measures)
-  const piece = pieceOf(heard)
+  const piece = pieceOf(heard, await begunInside(heard))
   const claims = claimsOf(
     problemsOf(heard),
-    whole.loudness === null ? [] : remarksOf(heard, whole, piece),
+    whole.loudness === null
+      ? []
+      : besideNoise([...atFirstHearing(heard), ...remarksOf(heard, whole, piece)]),
   )
   return {
     claims,
@@ -173,7 +181,10 @@ export function creditsOf(sounds: Iterable<{ readonly credit?: string }>): Pick<
   return credits.length > 0 ? { credits } : {}
 }
 
-function pieceOf({ rendered, measures, masking, places, crowds }: HeardPiece): PieceReport {
+function pieceOf(
+  { rendered, measures, masking, places, crowds }: HeardPiece,
+  inside: readonly (number | undefined)[],
+): PieceReport {
   const { prepared, parts, heldDb, overLoudness } = rendered
   const outline = outlineOf(prepared.piece, prepared.timeline, parts)
   return {
@@ -194,6 +205,7 @@ function pieceOf({ rendered, measures, masking, places, crowds }: HeardPiece): P
       ...part,
       loudness: roundedOr(loudnessOf(masking.parts[index].power)),
       heard: rounded(clearnessOf(crowds, index)),
+      ...(inside[index] !== undefined && { inside: inside[index] }),
     })),
   }
 }

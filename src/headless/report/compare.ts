@@ -8,6 +8,7 @@ import { type JsonObject } from '../../core/json'
 import { listed } from '../names'
 import { dbOf, gainOf } from '../piece/series'
 import { counted, quoted } from '../say'
+import { AT_ONCE } from './at-once'
 import { gamesApart } from './game-words'
 import { BESIDE, besideEvenMix, figureRemarks, type ProfileReport } from './profile'
 import { listedShort, rounded, signed } from './say'
@@ -41,8 +42,7 @@ const SAID_SINCE: readonly RemarkCode[] = [
   'sudden_end',
   'struck_at_once',
   'one_touch',
-  'no_figure',
-  'bare',
+  ...AT_ONCE,
 ]
 
 /** Whether one of them was changed into the other, or is another sound that it is set beside. */

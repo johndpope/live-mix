@@ -439,7 +439,8 @@ describe('two versions of a piece', () => {
       parts: ['keys'],
     } as const
     const hands = ['struck_at_once', 'one_touch', 'no_figure', 'bare'] as const
-    const since = ['sudden_end', 'too_peaky', ...hands] as const
+    const atOnce = ['ringing_stroke', 'held_noise', 'off_the_beat'] as const
+    const since = ['sudden_end', 'too_peaky', ...hands, ...atOnce] as const
     const [end, ...others] = since.map((code) => ({ code, said: `It is ${code}.` }))
     const its = (...remarks: readonly Remark[]): Report => ({ ...report, remarks })
     expect(compareReports(before, its(slip, end, ...others))).toEqual([

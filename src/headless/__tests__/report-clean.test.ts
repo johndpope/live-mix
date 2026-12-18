@@ -1,13 +1,15 @@
 // Ten pieces with nothing wrong in how they are mixed, each of another kind.
 // The report finds no problem in any of them, and none that a ready chain on
-// the mix would make.
+// the mix would make. Nothing in their sound is heard at once, though there are
+// hats in them, rain, a sea and the crackle of a radio. Two of them are a groove
+// that nobody joins, and are told so.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { MIX_PRESETS } from '../piece'
-import { reportText } from '../report'
+import { type RemarkCode, reportText } from '../report'
 import { CLEAN_PIECES } from './report-pieces'
 import { problemsIn, Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -17,10 +19,26 @@ vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
 
+/** What a person says of a piece that they hear for the first time. */
+const AT_ONCE: readonly RemarkCode[] = [
+  'ringing_stroke',
+  'held_noise',
+  'off_the_beat',
+  'no_figure',
+  'bare',
+]
+/** What is said at once of the two that have a keyboard, a bass and drums, and little else. */
+const SAID: Readonly<Record<string, readonly RemarkCode[]>> = {
+  station: ['bare'],
+  bedroom: ['bare'],
+}
+
 describe('a piece with nothing wrong', () => {
   it.each(Object.keys(CLEAN_PIECES))('%s', async (name) => {
     const { report, rendered } = await new Reporter().of(CLEAN_PIECES[name])
     expect(problemsIn(report)).toEqual([])
+    const said = report.remarks.map(({ code }) => code).filter((code) => AT_ONCE.includes(code))
+    expect(said).toEqual(SAID[name] ?? [])
     expect(Math.abs((report.whole.loudness ?? 0) - -14)).toBeLessThan(0.7)
     expect(report.piece?.parts.map(({ name: part }) => part)).toEqual(
       rendered.parts.map(({ part }) => part.name),
