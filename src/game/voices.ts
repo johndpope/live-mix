@@ -6,6 +6,7 @@ import { dbToGain, FLAT_CUT_Q_DB } from '../core/devices/native/units'
 import { createPan } from '../core/pan'
 import { HELD } from './held'
 import { type Loader } from './loader'
+import { type Lost } from './lost'
 import { type Entry, type Mixer } from './mixer'
 import { type HeardPlace, SPACE } from './place'
 import { type Report } from './report'
@@ -15,6 +16,8 @@ export interface Stage {
   readonly context: BaseAudioContext
   readonly mixer: Mixer
   readonly loader: Loader
+  /** What could not be had. */
+  readonly lost: Lost
   readonly report: Report
   /** What chance is drawn from. */
   readonly seed: number

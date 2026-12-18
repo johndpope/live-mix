@@ -6,7 +6,7 @@ import { readAssetsFromSource } from '../../headless/__tests__/support'
 import { createGameAudio, type GameAudio } from '../game-audio'
 import { type GameBank } from '../types'
 import { live } from './page-support'
-import { fileOf, shelf, tone } from './support'
+import { encoded, fileOf, shelf, tone } from './support'
 
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
@@ -111,6 +111,62 @@ describe('getting ready', () => {
     expect(ready).toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(10_000)
     expect(made).toBe(2)
+  })
+
+  it('makes the rooms that are asked for by name, and none of them again', async () => {
+    const lengths: number[] = []
+    const { seen, clock } = live({
+      other: {
+        createBuffer(numberOfChannels: number, length: number, sampleRate: number) {
+          lengths.push(length)
+          return new HeadlessBuffer({ numberOfChannels, length, sampleRate })
+        },
+      },
+    })
+    const rooms = { hall: { space: 'hall' }, box: { space: 'box' }, cave: { space: 'cave' } }
+    const audio = createGameAudio({ bank: { format: 1, rooms }, context: () => seen, clock })
+    await audio.prepare({ rooms: ['cave', 'attic'] })
+    expect(lengths).toHaveLength(1)
+    expect(audio.state().missing).toContain('The bank has no room called "attic".')
+    await audio.prepare({ rooms: ['box', 'cave'] })
+    expect(lengths).toHaveLength(2)
+    expect(lengths[1]).toBeLessThan(lengths[0])
+    audio.wake()
+    audio.room('cave')
+    expect(lengths).toHaveLength(2)
+  })
+
+  it('asks for nothing more once the game has ended its sound, though that still fades', async () => {
+    vi.useFakeTimers()
+    const asked: string[] = []
+    const comes: (() => void)[] = []
+    const { seen, clock } = live()
+    const sounds = Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [`s${i}`, { files: [fileOf(`s${i}.wav`, CLICK)] }]),
+    )
+    const phrases = Array.from({ length: 12 }, (_, i) => ({
+      ...{ section: 'A', seconds: 1 },
+      files: { main: fileOf(`m${i}.wav`, CLICK) },
+    }))
+    const audio = createGameAudio({
+      bank: { format: 1, sounds, music: { long: { phrases } } },
+      ...{ context: () => seen, clock },
+      load(url) {
+        asked.push(url)
+        return new Promise((resolve) => {
+          comes.push(() => resolve(encoded(CLICK)))
+        })
+      },
+    })
+    void audio.prepare()
+    audio.wake()
+    await vi.advanceTimersByTimeAsync(10)
+    const before = asked.length
+    void audio.dispose()
+    for (const come of comes) come()
+    await vi.advanceTimersByTimeAsync(20)
+    expect(before).toBeGreaterThan(4)
+    expect(asked).toHaveLength(before)
   })
 
   it('has what is asked for by name, and by itself what a game begins with', async () => {

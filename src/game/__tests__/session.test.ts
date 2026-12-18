@@ -5,6 +5,7 @@ import { asAudioContext } from '../../headless/context'
 import { contextOf, RATE } from '../../headless/__tests__/context-support'
 import { readAssetsFromSource } from '../../headless/__tests__/support'
 import { createLoader } from '../loader'
+import { createLost } from '../lost'
 import { createReport } from '../report'
 import { createSession } from '../session'
 import { type GameBank, type GameClock, type MakePlayer } from '../types'
@@ -44,9 +45,10 @@ function sessionOf({ broken = '', player }: { broken?: string; player?: MakePlay
     },
   }
   const report = createReport()
+  const lost = createLost(clock.now)
   const loader = createLoader({
     ...{ base: '', load: shelf({ 'word.wav': [WORD] }).load, budgetBytes: 2 ** 20 },
-    ...{ now: clock.now, tell: report.tell },
+    ...{ lost, tell: report.tell },
   })
   const session = createSession({
     ...{ context: asAudioContext(context), bank: BANK, clock: counted, report, seed: 1 },
@@ -62,7 +64,7 @@ function sessionOf({ broken = '', player }: { broken?: string; player?: MakePlay
       },
     },
     players: player ? { own: player } : {},
-    ...{ describe: () => undefined, isHeard: () => true },
+    ...{ lost, describe: () => undefined, isHeard: () => true },
   })
   return { context, session, loader, report, at, render, asked }
 }

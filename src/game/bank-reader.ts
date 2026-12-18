@@ -6,7 +6,7 @@
 
 import { FieldReader, type Fields, inside, type NumberRule } from '../headless/fields'
 import { isName, listed, nearestNames, REFUSED_KEYS } from '../headless/names'
-import { amount, quoted, shown } from '../headless/say'
+import { amount, quoted, quotedName, shown } from '../headless/say'
 import { type BankFile, type SoundSource, type When } from './types'
 
 // --- The whole of it ----------------------------------------------------------------
@@ -74,7 +74,8 @@ export function lookOver(value: unknown, reader: FieldReader): void {
  */
 const MOST_COMPARED = 10_000
 
-const LEVEL = { what: 'a level in dB', least: -60, most: 24, bring: true }
+/** What a level in a bank can be. */
+export const LEVEL = { what: 'a level in dB', least: -60, most: 24, bring: true }
 const MARK = { what: 'a mark on a dial', least: 0, most: 1 }
 
 /** Reads one thing of a bank. The last it is told is the name the thing stands under. */
@@ -120,7 +121,7 @@ export class BankReader extends FieldReader {
       if (known.includes(key)) continue
       // One key at a time: a map can hold ever so many that nothing knows.
       if (this.mayCompare(known.length)) super.only({ [key]: null }, path, known)
-      else this.wrong(inside(path, key), `there is no ${quoted(key)} here`)
+      else this.wrong(inside(path, key), `there is no ${quotedName(key)} here`)
     }
   }
 
@@ -129,7 +130,7 @@ export class BankReader extends FieldReader {
     if (names.has(name)) return true
     const near = this.mayCompare(names.size) ? nearestNames(name, names, 3, true) : []
     const none = names.size === 0 ? ', and no other either' : ''
-    this.wrong(path, `there is no ${what} ${quoted(name)}${none}`, near)
+    this.wrong(path, `there is no ${what} ${quotedName(name)}${none}`, near)
     return false
   }
 

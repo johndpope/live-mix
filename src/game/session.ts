@@ -14,6 +14,7 @@ import { createBeds } from './beds'
 import { createCues, type Cues } from './cues'
 import { createDials, type Readings } from './dials'
 import { type Loader } from './loader'
+import { type Lost } from './lost'
 import { createMixer, type Mixer } from './mixer'
 import { createNotePlayers, type DescribeDevice } from './notes'
 import { createPieces, type Pieces } from './pieces'
@@ -47,6 +48,8 @@ export interface SessionOptions {
   readonly wishes: Readonly<Wishes>
   readonly clock: GameClock
   readonly loader: Loader
+  /** Where the loader writes down what could not be had. The music does so as well. */
+  readonly lost: Lost
   readonly report: Report
   readonly seed: number
   readonly players: Readonly<Record<string, MakePlayer>>
@@ -78,7 +81,7 @@ export interface Session {
 
 /** Makes everything that sounds on a context, and asks for what is wished for. */
 export function createSession(options: SessionOptions): Session {
-  const { context, bank, wishes, loader, report, seed, players, describe, isHeard } = options
+  const { context, bank, wishes, loader, lost, report, seed, players, describe, isHeard } = options
   // Where the game moves the clock itself, what breaks here must not break that.
   const clock: GameClock = {
     now: () => options.clock.now(),
@@ -99,7 +102,7 @@ export function createSession(options: SessionOptions): Session {
     meters = options.meters?.(context) ?? {}
   })
   const mixer = createMixer(engine, bank, (sentence) => report.tell('mixer', sentence), meters)
-  const stage = { context, mixer, loader, report, seed, isHeard }
+  const stage = { context, mixer, loader, lost, report, seed, isHeard }
   const cues = createCues(bank.sounds ?? {}, stage)
   const speech = createSpeech(bank.lines ?? {}, stage)
   const beds = createBeds(bank.ambience ?? {}, stage)

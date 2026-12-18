@@ -29,7 +29,8 @@ export const PROBLEMS = {
   clipped: 'The sound is cut off at full scale.',
   cut_ending: 'The sound stops while it is still loud.',
   missing: 'Something that a game asks for could not be had.',
-  never_heard: 'Something that a game asks for was dropped every time.',
+  never_heard:
+    'Something that a game asks for was dropped every time, since too much else was heard or it had waited too long.',
   covered_line: 'What plays under a spoken line is too near to it.',
   cut_music: 'Music was left in the middle of a phrase, since none of its phrases ended in time.',
 } as const

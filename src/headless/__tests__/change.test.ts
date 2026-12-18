@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { type JsonValue } from '../../core/json'
 import { applyChange, refusedKeys } from '../change'
 import { issueLine, stops } from '../issues'
-import { isName, nearestNames } from '../names'
+import { isName, NAME_RULE, nearestNames } from '../names'
 
 const parsed = (text: string): JsonValue => JSON.parse(text) as JsonValue
 
@@ -65,6 +65,17 @@ describe('names', () => {
     for (const name of ['', ' keys', 'keys ', '../x', 'a/b', '.hidden', 'x\n', '__proto__', '-'])
       expect(isName(name), name).toBe(false)
     expect(isName('x'.repeat(49))).toBe(false)
+  })
+
+  it('says of every sign that can be in a name whether one can end with it', () => {
+    const [, ends = '', holds = ''] =
+      /ends with one of them or with (.+), and holds .+ spaces and (.+), 48 /.exec(NAME_RULE) ?? []
+    const signs = holds.split(' ')
+    expect(signs).toHaveLength(6)
+    for (const sign of signs) {
+      expect(isName(`a${sign}b`), sign).toBe(true)
+      expect(isName(`a${sign}`), sign).toBe(ends.split(' ').includes(sign))
+    }
   })
 
   it('finds what a mistyped name was meant to be', () => {

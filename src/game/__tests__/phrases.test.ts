@@ -3,6 +3,7 @@ import { describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createEngine } from '../../core/Engine'
 import { asAudioContext, type HeadlessContext } from '../../headless/context'
 import { contextOf, RATE, rendered } from '../../headless/__tests__/context-support'
+import { MUSIC } from '../director'
 import { createPhrasePlayer, type FileHad } from '../phrases'
 import { type BankFile, type BankPhrase } from '../types'
 import { at, peakDb, rmsDb, tone } from './support'
@@ -21,6 +22,8 @@ interface Playing {
   context: HeadlessContext
   player: ReturnType<typeof createPhrasePlayer>
   files: Map<string, AudioBuffer | null | undefined>
+  /** The files it asked for, and whether that was at once. */
+  asked: [string, 'now' | 'ahead'][]
 }
 
 /** The player of a piece whose files hold `sounds`. */
@@ -37,10 +40,14 @@ function playerOf(
     buffer.copyToChannel(samples, 0)
     files.set(url, buffer as never)
   }
-  const had: FileHad = ({ url }) => files.get(url)
+  const asked: Playing['asked'] = []
+  const had: FileHad = ({ url }, when) => {
+    asked.push([url, when])
+    return files.get(url)
+  }
   const out = context.destination as never
   const stage = { engine, out, room: out, name: 'piece', music: { phrases }, seed: 1 }
-  return { context, files, player: createPhrasePlayer(stage, had) }
+  return { context, files, asked, player: createPhrasePlayer(stage, had) }
 }
 
 const layers = (...names: string[]) => ({ dials: {}, layers: new Set(names) })
@@ -136,6 +143,23 @@ describe('phrases', () => {
     const step = (0.5 * 2 * Math.PI * 437) / RATE
     const steps = left.map((sample, i) => Math.abs(sample - (left[i - 1] ?? 0)))
     expect(Math.max(...steps.subarray(1.69 * RATE, 1.8 * RATE))).toBeLessThan(1.5 * step)
+  })
+
+  it('do not come in late where the piece is over by then', async () => {
+    const long = tone(437, 1.5, 0.5)
+    const main = fileOf('a', long.length)
+    const { context, player } = playerOf(1.5, [{ section: 'A', seconds: 1.5, files: { main } }], {
+      a: long,
+    })
+    player.begin(0)
+    // The page stood still as it began, and the first that is said after that is where it ends.
+    at(context, 0.5, () => {
+      const end = context.currentTime + MUSIC.lead
+      player.end(end)
+      player.schedule(end, layers())
+    })
+    const [left] = await rendered(context)
+    expect(peakDb(left, 0, 1.5)).toBe(-Infinity)
   })
 
   it('tell where they end, and which is heard', () => {
@@ -276,6 +300,16 @@ describe('files that are not there', () => {
     const [left] = await rendered(context)
     expect(rmsDb(left, 0.75, 1.5)).toBeCloseTo(-9, 0)
     expect(rmsDb(left, 1.5, 2.25)).toBeCloseTo(-29, 0)
+  })
+
+  it('are asked for at once where they come next, and the others when it is their turn', () => {
+    const { player, asked } = playerOf(1.5, phrases, { a: one })
+    player.begin(0)
+    player.schedule(0.8, layers())
+    expect(asked.filter(([url]) => url !== 'a')).toEqual([
+      ['b', 'now'],
+      ['c', 'ahead'],
+    ])
   })
 
   it('leave the rest of their phrase to be heard', async () => {

@@ -16,7 +16,7 @@ import { createDirector, MUSIC } from './director'
 import { createLineup, type Lineup } from './layers'
 import { fileOf, type Wanted } from './loader'
 import { HAIR } from './phrase-clock'
-import { createPhrasePlayer, type SectionPlayer } from './phrases'
+import { createPhrasePlayer, type FileHad, type SectionPlayer } from './phrases'
 import { reasonOf } from './report'
 import { createStings } from './stings'
 import {
@@ -36,8 +36,6 @@ const TIMES = {
   ahead: 1,
   /** How long a piece that fades is there. After seven of its time constants it is 60 dB down. */
   fade: 7 * MUSIC.fadeOut,
-  /** How long a player that could not be made is left alone before it is tried again. */
-  again: 30,
   /** How often the layers are asked for a player that does not say where its phrases end. */
   phrase: 8,
   /** How long a render waits at most for a player that is made in the middle of it. */
@@ -118,14 +116,12 @@ function isBaked({ phrases = [], parts, live, player }: BankMusic): boolean {
 /** Makes what plays the music of a bank. */
 export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
   const { engine, music: bank, players, notes } = options
-  const { context, mixer, loader, report, seed } = stage
+  const { context, mixer, loader, lost, report, seed } = stage
   const director = createDirector()
   const stings = createStings(options.stings, director, stage)
   const lineups = new Map<string, Lineup>()
   /** Those that have not begun, the one that was wanted last at the end. */
   const spares = new Map<string, Piece>()
-  /** When one could not be had, or broke, in the time of the context. */
-  const lost = new Map<string, number>()
   /** The one that plays, or is about to. Once it is to end it is one of those that leave. */
   let current: Piece | null = null
   let leaving: Piece[] = []
@@ -149,16 +145,20 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
   }
 
   const fail = (name: string, error: unknown): void => {
-    lost.set(name, context.currentTime)
+    lost.add(`music ${name}`)
     report.tell(`music ${name}`, `The music "${name}" cannot be played: ${reasonOf(error)}.`)
   }
 
-  const fileHad = (name: string, file: BankFile): AudioBuffer | null | undefined => {
+  const fileHad = (
+    name: string,
+    file: BankFile,
+    when: 'now' | 'ahead' = 'now',
+  ): AudioBuffer | null | undefined => {
     const wanted = wantedOf(name, file)
     const there = loader.get(wanted)
     if (there) return there
     if (loader.isLost(wanted)) return null
-    void loader.load(wanted)
+    void loader.load(wanted, when)
     return undefined
   }
 
@@ -176,7 +176,7 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
       ...{ reach: Infinity, next: Infinity, phrases: [], end: Infinity },
     }
     if (isBaked(music)) {
-      const had = (file: BankFile) => fileHad(name, file)
+      const had: FileHad = (file, when) => fileHad(name, file, when)
       piece.player = createPhrasePlayer({ engine, out, room, name, music, seed }, had)
       return piece
     }
@@ -220,6 +220,16 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
     return piece
   }
 
+  /**
+   * Whether a piece could not be had, or broke, a moment ago. Once it may be tried again another is
+   * made, since the one that failed may be half of one.
+   */
+  const isLost = (name: string): boolean => {
+    if (lost.has(`music ${name}`)) return true
+    if (lost.forget(`music ${name}`)) putAway(name)
+    return false
+  }
+
   // ---------------------------------------------------------------- what is wished for
 
   const load = (name: string): Promise<unknown> => {
@@ -230,7 +240,6 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
 
   /** Whether a piece can begin. */
   const standing = (piece: Piece): 'ready' | 'coming' | 'lost' => {
-    if (lost.has(piece.name)) return 'lost'
     if (!isBaked(piece.music)) return piece.player ? 'ready' : 'coming'
     // It can with the first phrase of which something came, once none before it is on its way any more.
     for (const { files = {} } of piece.music.phrases ?? []) {
@@ -244,13 +253,7 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
   /** What the director is to go by. */
   const goal = (): string | null => {
     if (wished === null || current?.name === wished) return wished
-    const since = lost.get(wished)
-    if (since !== undefined) {
-      if (context.currentTime - since < TIMES.again) return null
-      // Another is made, since the one that failed may be half of one.
-      lost.delete(wished)
-      putAway(wished)
-    }
+    if (isLost(wished)) return null
     const stands = standing(spareOf(wished))
     if (stands === 'ready') return wished
     return stands === 'coming' ? (current?.name ?? null) : null
@@ -276,6 +279,8 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
   const end = (piece: Piece, at: number): void => {
     for (const { gain } of [piece.out, piece.room]) gain.setTargetAtTime(0, at, MUSIC.fadeOut)
     piece.lineup.clear()
+    // The layers that are in stay until then.
+    piece.next = Infinity
     piece.end = at
     leaving.push(piece)
     current = null
@@ -283,9 +288,9 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
     tried(piece, (player) => player.end(at))
   }
 
-  /** Tells the player everything up to `TIMES.ahead` from now. */
+  /** Tells the player everything up to `TIMES.ahead` from now, and nothing after the end of its piece. */
   const goOn = (piece: Piece, player: MusicPlayer, now: number, dials: Readings): void => {
-    const horizon = now + TIMES.ahead
+    const horizon = Math.min(now + TIMES.ahead, piece.end)
     if (piece.reach >= horizon) return
     do {
       const { next, lineup } = piece
@@ -341,8 +346,10 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
         else if (step.do === 'step back') stings.play(step.at, step.until)
         else if (current) end(current, step.at)
       }
-      const playing = current
-      if (playing) tried(playing, (player) => goOn(playing, player, now, dials))
+      // The end of a piece can be fixed long before its player was told everything up to there.
+      for (const piece of [...leaving, ...(current ? [current] : [])]) {
+        tried(piece, (player) => goOn(piece, player, now, dials))
+      }
 
       const isOver = (piece: Piece): boolean => piece.end + TIMES.fade <= now
       for (const piece of leaving) if (isOver(piece)) takeDown(piece)
@@ -350,7 +357,9 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
       stings.step(now)
     },
     async prepare(name) {
-      await Promise.all([load(name), spareOf(name).coming])
+      // One that plays has its player, and one that was lost a moment ago is left alone.
+      const isToCome = current?.name !== name && !isLost(name)
+      await Promise.all([load(name), isToCome && spareOf(name).coming])
     },
     state(now) {
       const piece = heardAt(now)

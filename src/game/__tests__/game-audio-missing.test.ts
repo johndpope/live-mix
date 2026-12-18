@@ -93,6 +93,36 @@ describe('where something is missing', () => {
     ])
   })
 
+  it('what could not be had is asked for again after a while, though the sound stood still for all of it', async () => {
+    vi.useFakeTimers()
+    try {
+      let made = 0
+      const { load, asked } = shelf({})
+      const { seen } = live()
+      const audio = createGameAudio({
+        bank: { ...BANK, music: { own: { player: 'own' } } },
+        ...{ context: () => seen, load },
+        players: {
+          own() {
+            made += 1
+            throw new Error('it has no strings')
+          },
+        },
+      })
+      const names = { sounds: ['click'], music: ['own'] }
+      await audio.prepare(names)
+      await vi.advanceTimersByTimeAsync(25_000)
+      await audio.prepare(names)
+      expect([seen.currentTime, asked.length, made]).toEqual([0, 1, 1])
+      await vi.advanceTimersByTimeAsync(10_000)
+      await audio.prepare(names)
+      expect([seen.currentTime, asked.length, made]).toEqual([0, 2, 2])
+      void audio.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('a bank that is full of mistakes plays what can be read of it', async () => {
     const { audio, at, render } = await gameOf(
       3,

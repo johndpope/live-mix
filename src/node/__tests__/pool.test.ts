@@ -81,6 +81,14 @@ describe('the pool', () => {
     expect(pool.size).toBe(2)
   })
 
+  it('is not made for a number of threads with which nothing would ever be done', () => {
+    poolOf('trial-worker')
+    for (const threads of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const message = `live-mix: a pool has 1 thread or more, got ${threads}`
+      expect(() => new Pool({ threads })).toThrow(new RangeError(message))
+    }
+  })
+
   it('rejects a job that fails with what it failed with, and gives its thread the next one', async () => {
     poolOf('trial-worker', { threads: 1 })
     const [failed, next] = await Promise.allSettled([trial('fail'), trial('echo', 'next')])
@@ -134,6 +142,16 @@ describe('the pool', () => {
     expect(pool.size).toBe(1)
     await vi.waitFor(() => expect(pool.size).toBe(0))
     expect(await trial('echo', 2)).toBe(2)
+  })
+
+  it('keeps a thread for as long as it is told to, also when that is for good', async () => {
+    for (const idleMs of [Number.POSITIVE_INFINITY, 2 ** 31]) {
+      poolOf('trial-worker', { threads: 1, idleMs })
+      await trial('echo', 1)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(pool.size).toBe(1)
+      await pool.close()
+    }
   })
 
   it('rejects what is under way and what waits when it is closed', async () => {

@@ -3,6 +3,7 @@ import {
   compressorLookaheadSamples,
   compressorNodeCurve,
 } from '../../core/devices/native/Compressor'
+import { type HeadlessNode } from '../context/node'
 import { RATE, apart, contextOf, noise, ones, playing, rendered } from './context-support'
 
 const sine = (hz: number, length: number, level = 0.5): Float32Array =>
@@ -146,6 +147,20 @@ describe('a buffer source', () => {
     expect(left[501]).toBeCloseTo((sound[200] + sound[201]) / 2, 6)
   })
 
+  it('never plays the sample behind its loop, though the end lands a hair past its frame', async () => {
+    const end = 510
+    expect((end / RATE) * RATE).toBeGreaterThan(end)
+    const context = contextOf(6000)
+    const source = playing(context, [new Float32Array(900).fill(0.05, 0, end).fill(0.8, end)])
+    source.loop = true
+    source.loopStart = 200 / RATE
+    source.loopEnd = end / RATE
+    source.connect(context.destination)
+    source.start()
+    const [left] = await rendered(context)
+    expect(apart(left, new Float32Array(6000).fill(0.05))).toBe(0)
+  })
+
   it('says once that it has ended', async () => {
     const context = contextOf(2000)
     const heard: number[] = []
@@ -256,6 +271,36 @@ describe('channels', () => {
     ).toBeLessThan(1e-6)
   })
 
+  it('are counted by a whole number from 1 to 32, and by no other', () => {
+    const context = contextOf(100)
+    for (const node of [context.createGain(), context.destination]) {
+      for (const count of [0, -1, 0.5, 33, Number.NaN, Infinity]) {
+        expect(() => (node.channelCount = count)).toThrow('from 1 to 32 channels')
+        expect(node.channelCount).toBe(2)
+      }
+      node.channelCount = 32
+      expect(node.channelCount).toBe(32)
+    }
+  })
+
+  it('are mixed to those of the render, whatever its end was told to count', async () => {
+    const [a, b] = [noise(4, 500), noise(5, 500)]
+    const mean = a.map((sample, i) => (sample + b[i]) / 2)
+    const heard = async (channels: number, told: (end: HeadlessNode) => void) => {
+      const context = contextOf(500, { numberOfChannels: channels })
+      told(context.destination)
+      const source = playing(context, channels === 1 ? [a, b] : [a])
+      source.connect(context.destination)
+      source.start()
+      return rendered(context)
+    }
+    const [only] = await heard(1, (end) => (end.channelCount = 2))
+    expect(apart(only, mean)).toBeLessThan(1e-7)
+    const [left, right] = await heard(2, (end) => (end.channelCountMode = 'max'))
+    expect(apart(left, a)).toBe(0)
+    expect(apart(right, a)).toBe(0)
+  })
+
   it('are taken apart and put together the other way round', async () => {
     const context = contextOf(500)
     const [a, b] = [noise(4, 500), noise(5, 500)]
@@ -328,6 +373,30 @@ describe('a delay', () => {
       const wanted = new Float32Array(3000)
       wanted.set(sound, frames)
       expect(apart(left, wanted), `${frames} frames`).toBe(0)
+    }
+  })
+
+  it('has nothing left of an earlier sound after a rest, however long its line is', async () => {
+    // Neither line is a whole number of blocks. The second is what the engine lines its ways up with.
+    for (const [sampleRate, seconds, late, again] of [
+      [48000, 0.25, 11520, 13312],
+      [44100, 1, 480, 45440],
+    ]) {
+      const context = contextOf(again + late + 2000, { sampleRate })
+      // Cut off near the end of a block: the last of it is what a rest that comes too soon leaves behind.
+      const sound = noise(9, 1020)
+      const delay = context.createDelay(seconds)
+      delay.delayTime.value = late / sampleRate
+      delay.connect(context.destination)
+      for (const at of [0, again]) {
+        const source = playing(context, [sound])
+        source.connect(delay)
+        source.start(at / sampleRate)
+      }
+      const [left] = await rendered(context)
+      const wanted = new Float32Array(left.length)
+      for (const at of [0, again]) wanted.set(sound, at + late)
+      expect(apart(left, wanted), `${seconds} s at ${sampleRate} Hz`).toBe(0)
     }
   })
 
@@ -572,6 +641,26 @@ describe('a compressor', () => {
     // It begins as if something loud had just gone by, and has let go well within a second.
     const wanted = quiet.subarray(RATE / 2 - late, RATE - late).map((sample) => sample * makeup)
     expect(apart(left.subarray(RATE / 2), wanted)).toBeLessThan(1e-5)
+  })
+
+  it('lets out all of a sound before it rests, and nothing of it with the next one', async () => {
+    const context = contextOf(RATE + 16_000)
+    const compressor = context.createDynamicsCompressor()
+    // Nothing is turned down, and nothing made up for.
+    compressor.threshold.value = 0
+    compressor.knee.value = 0
+    compressor.connect(context.destination)
+    // Cut off near the end of a block, and after it has let go of what it begins with.
+    const sound = noise(18, 1020)
+    const wanted = new Float32Array(context.length)
+    for (const at of [RATE, RATE + 12_800]) {
+      const source = playing(context, [sound])
+      source.connect(compressor)
+      source.start(at / RATE)
+      wanted.set(sound, at + compressorLookaheadSamples(RATE))
+    }
+    const [left] = await rendered(context)
+    expect(apart(left, wanted)).toBeLessThan(1e-4)
   })
 })
 

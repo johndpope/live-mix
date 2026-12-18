@@ -11,7 +11,7 @@ import { type GameAudio } from '../../game/game-audio'
 import { type GameBank, type GameBus, type Spot } from '../../game/types'
 import { type Checked, FieldReader, type Fields, inside, type NumberRule } from '../fields'
 import { listed, nearestNames, plainName } from '../names'
-import { amount, quoted, shown } from '../say'
+import { amount, quoted, quotedName, shown } from '../say'
 
 /** How long a rehearsal may be, in seconds. */
 export const MOST_SECONDS = 600
@@ -447,7 +447,7 @@ class CueReader {
   private lacks(path: string, what: string, name: string, names: readonly string[]): void {
     const none = names.length === 0 ? ', and no other either' : ''
     const near = nearestNames(name, names, 3, true)
-    this.reader.wrong(path, `there is no ${what} ${quoted(name)}${none}`, near)
+    this.reader.wrong(path, `there is no ${what} ${quotedName(name)}${none}`, near)
   }
 }
 
