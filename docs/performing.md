@@ -362,7 +362,7 @@ How early the last note of a phrase is let go goes with the `length` of the
 hand, and so does the half second. A bow, at 1.4, keeps three quarters of what is
 written, and of a chord of sixteen seconds all but 0.7. `"length": 0` holds the
 note to its end, and every other one as long as it is written. A quarter of it is
-left however much is asked for.
+left however much is asked for, which is **chosen** too, so that a note stays one.
 
 A few instruments make something else of their keys than one strike for each.
 `src/headless/piece/voices.ts` says which. On three of them a key that comes too
