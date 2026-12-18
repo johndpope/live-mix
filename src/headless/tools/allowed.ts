@@ -244,7 +244,8 @@ export const isLeftOut = (
 /** What is wider than something that was allowed, and would keep it out. */
 function widerThan({ unit, its }: Allowed, rejected: Rejected): readonly Rejection[] {
   if (unit.within !== undefined) return rejected.over(unit)
-  const all = its ? rejected.anywhere(its.entry ?? its) : []
+  // What is not here goes by its name, as a variation of a sound of another folder does.
+  const all = rejected.anywhere(its?.entry ?? its ?? { id: unit.id })
   // An instrument of the package is wider than each of its presets.
   return all.filter((each) => !(unit.what === 'instrument' && each.what === 'preset'))
 }

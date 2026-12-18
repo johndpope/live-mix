@@ -155,10 +155,17 @@ describe.each(WHO)('an instrument that %s turned down by a label', (_, who, by) 
     expect(await listed()).not.toContain('like a toy')
   })
 
-  it('leaves in what of it the person allowed, whatever is said against it again', async () => {
-    await no()
+  it('leaves in what of it the person allowed, whatever is said against it again, and says so', async () => {
+    expect(await no()).not.toContain('still offered')
     await say(host, { allow: [FIRST] })
-    await no('it hums')
+    const call = `keep_verdict ${JSON.stringify({ reject: [keys], said: 'it hums' })}`
+    // A model does not reject in their name what they allowed.
+    const left = `What they allowed of it is still offered: ${FIRST} "Bright Keys C3".${'by' in by ? '' : ` ${call} rejects that too.`}`
+    expect((await no('it hums')).split('\n')).toContain(left)
+    const whose = 'by' in by ? 'a model' : 'a person'
+    expect((await no('it hums')).split('\n')).toEqual(
+      expect.arrayContaining([`So already: rejected ("it hums", as ${whose} said).`, left]),
+    )
     const { own } = await searched(host, { text: 'bright keys', from: 'library', limit: 40 })
     expect(own.filter((id) => KEYS.some(({ found }) => found.id === id))).toEqual([FIRST])
     expect(await keptIn(host)).toMatchObject([{ why: 'it hums', except: [{ id: FIRST }] }])
@@ -211,6 +218,30 @@ describe('the word of a model on an instrument that the person turned down', () 
     }
     expect(await keptIn(host)).toEqual([theirs])
     expect(await offered()).toEqual([])
+  })
+
+  it('leaves theirs what it is where it is word for word the same', async () => {
+    await say(host, { reject: [keys], said: 'too dull' })
+    const [theirs] = await keptIn(host)
+    expect(await label({ sound: keys, rejected: 'too dull' })).toContain('as a person said')
+    expect(await keptIn(host)).toEqual([theirs])
+    // So no model takes it back once the instrument goes by another id.
+    const now = await withAnother()
+    const { text } = await callTool(labelSound, { sound: now, rejected: null }, host)
+    expect(text).toContain('it is rejected ("too dull"), and their word stands over yours.')
+    expect(await offered()).toEqual([])
+  })
+
+  it.each<readonly [how: string, back: () => Promise<unknown>]>([
+    ['keep_verdict', () => say(host, { allow: [keys] })],
+    ['label_sound', () => label({ sound: keys, rejected: null, person: true })],
+  ])('is kept nowhere once they took theirs back by %s', async (_, back) => {
+    await say(host, { reject: [keys], said: 'too dull' })
+    await back()
+    const { text } = await callTool(labelSound, { sound: keys, rejected: 'it hums' }, host)
+    expect(text).toContain('it is not rejected, and their word stands over yours.')
+    expect(await keptIn(host)).toEqual([])
+    expect(await offered()).toEqual([keys])
   })
 
   it('gives way to what they say after it', async () => {

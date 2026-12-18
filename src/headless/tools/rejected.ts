@@ -13,11 +13,12 @@ import { asItComes } from '../piece/sounds'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { composed } from './likeness'
-import { isOfOne, madeFrom } from './made-here'
+import { isOfOne, madeFrom, recipeOf, titleIn, versionOf } from './made-here'
+import { movedTo } from './moved'
 import { liesIn, placesOf, upFrom } from './named'
 import { type Unread } from './records'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
-import { folderAt, movedTo, nameOfFolder, pathOf, type Roots, rootsOf } from './roots'
+import { folderAt, nameOfFolder, pathOf, type Roots, rootsOf } from './roots'
 import { filesIn, namedAt, seriesOf } from './series'
 import { type Offered } from './sound-names'
 import { type AsRead, asRead } from './unread'
@@ -44,9 +45,9 @@ export interface Rejected {
   over(its: Unit): readonly Rejection[]
   /** What rejected all that lies in the folder with this path: it by itself, or one that it lies in. */
   inFolder(path: string): readonly Rejection[]
-  /** Whether one of this name was rejected, or left in, by what it was made from. Of no other that has to be known. */
+  /** Whether one of this title was rejected, or left in, by what it was made from. Of no other that has to be known. */
   isByDigest(its: Offered): boolean
-  /** Whether one of the takes of this version was rejected by itself. */
+  /** Whether one of the takes of this version can have been rejected by itself. */
   hasTakeOut(version: string): boolean
   /** An entry that may be offered, with only those of its places that were not rejected. */
   left(entry: LibraryEntry): LibraryEntry
@@ -84,24 +85,33 @@ export const isSame = (a: Unit, b: Unit): boolean => ofWhat(a) === ofWhat(b)
 const nameOf = (unit: Unit): string =>
   ofWhat(unit.digest === undefined ? unit : { ...unit, digest: undefined })
 
+/** Whether two were made from the same, whatever numbers they got. */
+export const isOneRecipe = (said: Unit, its: Unit): boolean =>
+  recipeOf(said) !== undefined && recipeOf(said) === recipeOf(its)
+
 /**
- * Whether what was said of one thing counts for another: they have one name,
- * and nothing says that the name is that of two. What was kept of something that
- * was made here before its digest was kept as well goes by the name alone.
+ * Whether what was said of one thing counts for another: they were made from the
+ * same, or they have one name and nothing says that this is that of two. What was
+ * kept of something that was made here before its digest was kept as well goes by
+ * the name alone.
  */
 export const countsFor = (said: Unit, its: Unit): boolean =>
-  nameOf(said) === nameOf(its) && isOfOne(said, its)
+  isOneRecipe(said, its) || (nameOf(said) === nameOf(its) && isOfOne(said, its))
 
 /** Answers which of some count for a thing. Of two that are of the same the last one does. */
 function countingFrom<Its extends Unit>(all: readonly Its[]): (unit: Unit) => readonly Its[] {
   const named = new Map<string, Map<string | undefined, Its>>()
+  const made = new Map(all.map((each) => [recipeOf(each), each]))
+  made.delete(undefined)
   for (const each of all) {
     const name = nameOf(each)
     named.set(name, (named.get(name) ?? new Map<string | undefined, Its>()).set(each.digest, each))
   }
   return (unit) => {
-    const found = named.get(nameOf(unit))
-    return found ? [...found.values()].filter((each) => isOfOne(each, unit)) : []
+    const called = named.get(nameOf(unit))
+    const found = called ? [...called.values()].filter((each) => isOfOne(each, unit)) : []
+    const again = made.get(recipeOf(unit))
+    return again && !found.includes(again) ? [again, ...found] : found
   }
 }
 
@@ -142,14 +152,11 @@ function asRejection(record: JsonObject): Rejection | undefined {
 
 // --- What was rejected ---------------------------------------------------------------------------
 
-/** The version that a variation is of: `footstep@2-3` is one of the sounds that `footstep@2` is. Undefined for all else. */
-const versionOf = (id: string): string | undefined => /^(.+@\d+)-\d+$/.exec(id)?.[1]
-
 /** Whether something that lies in no folder is a part of another: a preset of an instrument, a variation of what was made here. */
 export function isPartOf(its: Unit, whole: Unit): boolean {
   if (whole.what === 'instrument') return its.what === 'preset' && its.id === whole.id
-  const isOfIt = whole.what === 'sound' && versionOf(its.id) === whole.id
-  return isOfIt && its.what === 'sound' && isOfOne(its, whole)
+  const version = its.what === 'sound' ? versionOf(its.id) : undefined
+  return version !== undefined && countsFor({ ...its, id: version }, whole)
 }
 
 /** Whether it is of something in a library, which goes by an id that nothing else has. */
@@ -244,15 +251,18 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
 
   // --- What was made here
 
-  /** The versions that something says what they were made from. */
+  /** The titles of which something says what a version was made from. */
   const byDigest = new Set(
     rejections
       .flatMap((each): readonly Unit[] => [each, ...(each.except ?? [])])
-      .flatMap(({ id, digest }) => (digest === undefined ? [] : [versionOf(id) ?? id])),
+      .flatMap(({ id, digest }) => (digest === undefined ? [] : [titleIn(id)])),
   )
-  /** The versions of which a take was rejected by itself. */
+  /** Of what a take was rejected by itself: the titles, and the versions where nobody knows what those were made from. */
   const inTakes = new Set(
-    rejections.flatMap(({ what, id }) => (what === 'sound' ? (versionOf(id) ?? []) : [])),
+    rejections.flatMap(({ what, id, digest }) => {
+      const version = what === 'sound' ? versionOf(id) : undefined
+      return version === undefined ? [] : [digest === undefined ? version : titleIn(id)]
+    }),
   )
   function ofMade({ id, digest }: Offered): readonly Rejection[] {
     const own: Unit = { what: 'sound', id, digest }
@@ -397,8 +407,8 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
       return without(ofFolder(what === 'folder' ? upFrom(path) : path), unit)
     },
     inFolder: ofFolder,
-    isByDigest: ({ id }) => byDigest.has(versionOf(id) ?? id),
-    hasTakeOut: (version) => inTakes.has(version),
+    isByDigest: ({ id }) => byDigest.has(titleIn(id)),
+    hasTakeOut: (version) => inTakes.has(version) || inTakes.has(titleIn(version)),
     left(entry) {
       if (!isAnyWide) return entry
       const places = library ? placesOf(library, entry) : entry.places
@@ -508,9 +518,8 @@ async function asItIsNow(
   const instruments = hits.flatMap(({ entry }) =>
     entry.type === 'instrument' && entry.made === 'names' ? [entry] : [],
   )
-  function renewed<T extends WhatIsOut>(unit: T): T {
+  function renewed<T extends WhatIsOut>(unit: T, within: string | undefined): T {
     const { what, id, plays = [] } = unit
-    const within = library && movedTo(unit, library, roots)
     const its = { ...unit, ...(within !== undefined && { within }) }
     return {
       ...its,
@@ -520,10 +529,19 @@ async function asItIsNow(
       ...(isOlder(unit) && hasFiles(its) && { files: true }),
     }
   }
-  return kept.map((each) => ({
-    ...renewed(each),
-    ...(each.except && { except: each.except.map(renewed) }),
-  }))
+  return Promise.all(
+    kept.map(async (each) => {
+      const within = await movedTo(each, library, roots)
+      const except = (each.except ?? []).map(async (unit) =>
+        // What was allowed in a folder goes where that goes, also with nothing left in it.
+        renewed(unit, unit.within === each.within ? within : await movedTo(unit, library, roots)),
+      )
+      return {
+        ...renewed(each, within),
+        ...(each.except && { except: await Promise.all(except) }),
+      }
+    }),
+  )
 }
 
 /** What the library itself says is not to be used again. It knows neither when that was said nor what it was heard in. */

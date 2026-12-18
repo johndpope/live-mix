@@ -8,7 +8,7 @@ import { type ToolHost } from './host'
 import { digestOfDocument } from './records'
 import { playedBy, type Rejected } from './rejected'
 import { type Rejection } from './rejections'
-import { type Meant } from './sound-names'
+import { type Meant, type Offered } from './sound-names'
 
 /** A part of a sound, with all that rejected it. */
 export interface PartOut {
@@ -52,6 +52,18 @@ export async function partsOut(
     out: takes.slice(0, heard).filter(isOut),
     left: takes.filter((take) => !isOut(take)).map(({ its }) => its.id),
   }
+}
+
+/** All that rejected something that was made here: it by itself, or each of its takes, after which nothing of it is left. */
+export async function allOut(
+  its: Offered,
+  rejected: Rejected,
+  works: ToolHost['works'],
+): Promise<readonly Rejection[]> {
+  const own = rejected.all(its)
+  if (own.length > 0) return own
+  const { out, left } = await partsOut(its.id, rejected, { works })
+  return left?.length === 0 ? out.flatMap(({ by }) => by.slice(0, 1)) : []
 }
 
 /** The recordings of an instrument that are out for more than that they belong to one that is. */

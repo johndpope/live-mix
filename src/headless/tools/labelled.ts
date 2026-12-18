@@ -12,7 +12,7 @@ import { type ToolLibrary } from './library'
 import { thingOf } from './named-units'
 import { inTurn } from './records'
 import { isSame, type KeptRejection, keptRejections, ofWhat } from './rejected'
-import { type Rejection } from './rejections'
+import { type Rejection, type WhatIsOut } from './rejections'
 
 /** What a label says of whether a sound can be used: why it cannot, or null where it can. */
 export interface SaidOfUse extends Pick<Correction, 'by'> {
@@ -51,34 +51,36 @@ export async function withKeptNo(
 function recordOf(
   entry: LibraryEntry,
   { rejected: why = '', by }: Correction,
-  before: Rejection | undefined,
+  except: readonly WhatIsOut[],
 ): Rejection {
   return {
     ...thingOf({ id: entry.id, name: entry.name, entry }).alone,
     ...{ why: why ?? '', when: new Date().toISOString() },
     ...(by === 'model' && { by }),
-    ...(before?.except && { except: before.except }),
+    ...(except.length > 0 && { except }),
   }
 }
 
 /**
  * Keeps what a label says against an entry beside the library as well, where
  * the id does not hold it, and takes away what it takes back. It rejects where
- * that cannot be done. The label itself is written by then.
+ * that cannot be done. The label itself is written by then. It gives what of it
+ * was allowed by itself before, which is offered still where it is turned down.
  */
 export async function keepLabelled(
   entry: LibraryEntry,
   { by, rejected }: SaidOfUse,
   host: ToolHost,
-): Promise<void> {
+): Promise<readonly WhatIsOut[]> {
   const { records, library } = host
   const isByNames = entry.type === 'instrument' && entry.made === 'names'
-  if (!records || (rejected !== null && !isByNames)) return
-  await inTurn(records, async () => {
+  if (!records || (rejected !== null && !isByNames)) return []
+  return await inTurn(records, async () => {
     const before = await keptAgainst(entry, host)
     const own = ofWhat({ what: entry.type, id: entry.id })
+    const { except = [] } = before.at(-1)?.rejection ?? {}
     if (rejected !== null) {
-      const record = recordOf(entry, { by, rejected }, before.at(-1)?.rejection)
+      const record = recordOf(entry, { by, rejected }, except)
       await records.keep('rejections', own, record as unknown as JsonObject)
     }
     const others = before.flatMap(({ name }) => (name === undefined || name === own ? [] : [name]))
@@ -89,5 +91,6 @@ export async function keepLabelled(
     for (const { was } of before) {
       if (was !== undefined) await library?.correct(was, { by, rejected: null })
     }
+    return except
   })
 }

@@ -37,9 +37,10 @@ import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
 import { sentenceOf } from './own-named'
 import { placeNamed } from './packs'
 import { isSame, rejectedIn, type Unit } from './rejected'
+import { type WhatIsOut } from './rejections'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
-import { stillOutSaid } from './say-rejected'
+import { inARow, stillOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
 import { untilReadSaid } from './unread'
 import { MAKERS } from './works'
@@ -207,7 +208,8 @@ function soBefore({ asked, said, before, after, still }: Outcome): string[] {
     ...untag.filter((each) => !before.tags.includes(each)).map((each) => `${quoted(each)} is not`),
   ]
   // It says of itself that it can be used, and is left out with what is wider.
-  const isOut = (field: Field): boolean => field === 'rejected' && still.length > 0
+  const isOut = (field: Field): boolean =>
+    field === 'rejected' && asked.rejected === null && still.length > 0
   const same = [
     ...FIELDS.filter(
       (field) => asked[field] !== undefined && !other.includes(field) && !isOut(field),
@@ -361,8 +363,13 @@ async function label(
   const by = person ? 'person' : 'model'
   const after = isKept ? await library.correct(before.id, { by, ...counts }) : before
   const { rejected } = counts
-  // What is kept of it elsewhere is kept, or taken back, with it.
-  const inTheWay = rejected === undefined ? [] : await besideIt(before, { by, rejected }, host)
+  // What is kept of it elsewhere is kept, or taken back, with it. A no of a model stands nowhere
+  // where the person has said of it that it can be used, or has said the same no.
+  const isOver = rejected !== null && !person && after?.rejected?.from !== 'model'
+  const { left, inTheWay } =
+    rejected === undefined || isOver
+      ? { left: [], inTheWay: [] }
+      : await besideIt(before, { by, rejected }, host)
   if (!after) {
     return refused(
       [
@@ -373,7 +380,9 @@ async function label(
   }
   const whole = wholeSaid(was, hasNote ? await wholesOf(after, library) : [], library)
   const still =
-    rejected === null ? await stillSaid(after, inTheWay, host, person) : inTheWay.map(notBesideSaid)
+    rejected === null
+      ? await stillSaid(after, inTheWay, host, person)
+      : [...inTheWay.map(notBesideSaid), ...leftInSaid(after, left, person)]
   return outcomeSaid({ asked, said, notes, before, after, whole, still }, library, {
     isKept,
     whose: person ? 'the word of the person' : 'your word',
@@ -382,20 +391,32 @@ async function label(
 
 /**
  * Has what is kept beside the library say the same as the label does, and
- * answers with what is in the way of that. The label is changed by then, so it is
- * only told.
+ * answers with what of it stays allowed, and with what is in the way of that. The
+ * label is changed by then, so it is only told.
  */
 async function besideIt(
   entry: LibraryEntry,
   said: SaidOfUse,
   host: ToolHost,
-): Promise<readonly string[]> {
+): Promise<{ readonly left: readonly WhatIsOut[]; readonly inTheWay: readonly string[] }> {
   try {
-    await keepLabelled(entry, said, host)
-    return []
+    return { left: await keepLabelled(entry, said, host), inTheWay: [] }
   } catch (error) {
-    return [error instanceof Error ? error.message : String(error)]
+    return { left: [], inTheWay: [error instanceof Error ? error.message : String(error)] }
   }
+}
+
+/** What of something that is turned down was allowed before by itself, and how the person takes that back too. */
+function leftInSaid(
+  { id, rejected }: LibraryEntry,
+  left: readonly WhatIsOut[],
+  isPerson: boolean,
+): readonly string[] {
+  if (left.length === 0) return []
+  const call = JSON.stringify({ reject: [id], said: rejected?.value })
+  return [
+    `What they allowed of it is still offered: ${inARow(left)}.${isPerson ? ` keep_verdict ${call} rejects that too.` : ''}`,
+  ]
 }
 
 /** That a no to an instrument is known by its id alone, which changes with what lies in its folder. */

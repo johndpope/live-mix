@@ -596,6 +596,26 @@ describe('the folders', () => {
     expect(ids(later)).toEqual(['f7', 'f8'])
   })
 
+  it('are known by what no other was before, also where an older live-mix writes beside this one', async () => {
+    const others = join(base, 'Others')
+    await put('Kick.wav', wav(KICK))
+    await put('Snare.wav', wav(SNARE), others)
+    const library = await opening()
+    await library.add(samples)
+    await library.add(others)
+    const [first, second] = library.folders().map(({ id }) => id)
+    await library.forget(others)
+    // That one keeps the folders alone, and not which id was the last.
+    const file = join(home, 'library/folders.json')
+    const { version, folders } = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>
+    await writeFile(file, JSON.stringify({ version, folders }))
+    await library.refresh()
+    await library.add(others)
+    const [stays, next] = library.folders().map(({ id }) => id)
+    expect(stays).toBe(first)
+    expect([first, second]).not.toContain(next)
+  })
+
   it.each(['index.json', 'folders.json'])(
     'stay when they cannot be taken out of %s, and the next one is another',
     async (name) => {
