@@ -81,6 +81,7 @@ describe('a number in a bank', () => {
     ['sounds.door.files[0].sampleRate', 3000, 768_000, 1, 'wrong'],
     ['music.town.level', -60, 24, 0.1, 'brought'],
     ['music.town.layers.low.chance', 0, 1, 0.01, 'wrong'],
+    ['music.town.layers.low.swell', 0, 10, 0.1, 'brought'],
     ['music.town.layers.low.when.danger', 0, 1, 0.01, 'wrong'],
     ['music.town.phrases[0].seconds', 0.1, 3600, 0.01, 'wrong'],
     ['music.town.phrases[0].notes.pad[0].at', 0, 3600, 0.1, 'wrong'],

@@ -30,11 +30,14 @@ export const LINEUP = {
   stay: [2, 4],
   away: 2,
   /**
-   * How long it takes a layer to come in or to go, in seconds. It is let finish
-   * before it turns round.
+   * How long it takes a layer to come in or to go, in seconds, unless its bank
+   * has another time for its coming. It is let finish before it turns round.
    */
   swell: 1.5,
 } as const
+
+/** How long a layer takes to come in, in seconds. */
+export const swellOf = ({ swell = LINEUP.swell }: BankLayer = {}): number => swell
 
 /** Two phrases that begin this close together are one phrase, asked about twice. */
 const SAME_PHRASE = 0.1
@@ -119,7 +122,9 @@ export function createLineup(
       if (at - asked < SAME_PHRASE) return { layers: here, came: [], left: [] }
       asked = at
       count += 1
-      const free = seats.filter((seat) => at - seat.turned >= LINEUP.swell)
+      const free = seats.filter(
+        (seat) => at - seat.turned >= Math.max(LINEUP.swell, seat.in ? swellOf(seat.layer) : 0),
+      )
       const leaving = free.filter(
         (seat) => seat.in && (count >= seat.until || !wanted(seat.layer.when, dials, true)),
       )

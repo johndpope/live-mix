@@ -1261,7 +1261,7 @@ describe('the answer to what they said', () => {
     expect(first).toMatch(/^"harsh" has no code/)
     expect(lines).toEqual([
       '- what the report said: covered_line',
-      '- what it did not say: silent, clipped, missing, never_heard, cut_music, lopsided, dark, narrow, silence_before, silence_inside, over_full_scale and as_made',
+      '- what it did not say: silent, clipped, missing, never_heard, held_down, cut_music, lopsided, dark, narrow, silence_before, silence_inside, over_full_scale and as_made',
       '- what a report looks at in part or not at all: one_speaker and material',
       'A change that answers what is wrong goes to rehearse_game_audio: {"from": "quay@1", "change": {…}}',
     ])

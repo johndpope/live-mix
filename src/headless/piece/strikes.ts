@@ -4,7 +4,16 @@
 // notes placed by its player after that. How hard they are struck beside what
 // is written, and what is held beside them, is made of them later.
 
-import { applyFeel, type BeatNote, endOf, follow, momentOf, strokeOf } from '../music'
+import {
+  applyFeel,
+  type BeatNote,
+  endOf,
+  follow,
+  type FollowOptions,
+  goOver,
+  momentOf,
+  strokeOf,
+} from '../music'
 import { performNotes, type PieceAt, type PlayerAt, type StruckAt } from '../music/performing'
 import { footOf } from './foot'
 import {
@@ -19,7 +28,7 @@ import { controlsOf } from './pedal'
 import { type PlayedNote } from './perform'
 import { SHORTEST_SEC } from './slurs'
 import { type PlacedSection, type Timeline } from './timeline'
-import { chordSecOf, joinsHeld } from './voices'
+import { carriesOver, chordSecOf, joinsHeld } from './voices'
 
 /** How far the loosest part strays from its time at most, in seconds, and in how hard it plays. */
 export const LOOSEST_SEC = 0.03
@@ -29,6 +38,10 @@ const LOOSEST_TOUCH = 0.4
  * change places, and half of the time between them is left for a chord to roll in.
  */
 const NEAREST = 0.25
+/** Two beats that are no further apart than this are one, whatever sums they came from. */
+const NEAR = 1e-6
+/** A note goes on under no more than this much of the chord after its own, however slowly that comes up. */
+const MOST_CARRIED = 1 / 4
 /** A foot holds what is let go where the dampers are at least so far off the strings, of all the way. */
 const NEARLY_DOWN = 0.9
 
@@ -38,7 +51,9 @@ export interface Strike {
   readonly of: BeatNote
   /** It sounds until the next of its kind, or until it has rung out. */
   readonly ring?: boolean
-  /** How long it is written to be held, in seconds, where somebody performs it. */
+  /** It goes over into the next chord, which is in how long it lasts. */
+  readonly carried?: boolean
+  /** How long it is written to be held, in seconds, where that is not how long it lasts, or somebody performs it. */
   readonly writtenSec?: number
 }
 
@@ -58,6 +73,7 @@ interface Said {
   readonly notes: readonly BeatNote[]
   readonly written: boolean
   readonly ring?: boolean
+  readonly carried?: boolean
 }
 
 /** What a part strikes from the start of the piece to its end, one place of the form after another. */
@@ -83,7 +99,7 @@ export function strikesOf(piece: Piece, part: PiecePart, timeline: Timeline): St
         ...strike.note,
         ...{ atSec: Math.max(0, atSec), durSec: Math.max(SHORTEST_SEC, durSec), gain },
       }
-      return { ...strike, note, writtenSec: strike.note.durSec }
+      return { ...strike, note, writtenSec: strike.writtenSec ?? strike.note.durSec }
     }),
   }))
 }
@@ -216,7 +232,7 @@ function inTime(
     felt.map(({ beat }, i) => [momentOf(notes[i].beat), secondsAt(beat)]),
     feel.loose * LOOSEST_SEC,
   )
-  return struck.map(({ of, high, written, ring }, i) => {
+  return struck.map(({ of, high, written, ring, carried }, i) => {
     const { beat, beats, note, velocity } = felt[i]
     const on = start + of.beat
     const whole = notes[i]
@@ -232,7 +248,12 @@ function inTime(
     const atSec = Math.max(0, begins + high * roll + strum)
     const durSec = Math.max(SHORTEST_SEC, begins + lasts - atSec)
     const played = { atSec, durSec, note, gain: velocity, beat: loop && on < 0 ? on + all : on }
-    return { of, ring, note: { ...played, written } }
+    // What it goes over into is another chord, and nothing of that is written.
+    const over = secondsAt(beat + beats) - secondsAt(beat + (whole.given ?? beats))
+    return {
+      ...{ of, ring, note: { ...played, written } },
+      ...(carried && { carried, writtenSec: Math.max(SHORTEST_SEC, durSec - over) }),
+    }
   })
 }
 
@@ -272,15 +293,46 @@ function saidIn(
   return linesOf(part, place).flatMap((line, index): Said[] => {
     if (line.kind === 'hold' || line.kind === 'cut') return []
     if (line.kind === 'notes') return [{ notes: line.notes, written: true, ring: line.ring }]
-    const followed = following(line.options, part, place, seed, timeline, voicings.get(index))
+    const carried = goOver(line.options) ? carriedIn(part, place, timeline) : undefined
+    const from = voicings.get(index)
+    const followed = following({ ...line.options, carried }, part, place, seed, timeline, from)
     voicings.set(index, followed.last)
-    return [{ notes: followed.notes, written: false }]
+    return [{ notes: followed.notes, written: false, carried: carried !== undefined }]
   })
+}
+
+/** For how many beats a part holds a note on under the chord that begins on a beat of a section, for one that does. */
+function carriedIn(
+  part: PiecePart,
+  { section, index, beat: start }: PlacedSection,
+  timeline: Timeline,
+): FollowOptions['carried'] {
+  const { plays, hand } = part.sound
+  // A recording goes on for as long as it is, and has its own way from one note to the next.
+  if (plays.kind !== 'instrument' || plays.zones || plays.ready) return undefined
+  const { deviceId } = plays.patch.instrument
+  const seconds = carriesOver(deviceId, controlsOf(plays), hand)
+  if (seconds === undefined) return undefined
+  const next = timeline.places[index + 1] ?? (timeline.loop ? timeline.places[0] : undefined)
+  const goesOn =
+    next !== undefined &&
+    linesOf(part, next).some((line) => line.kind === 'follow' && line.options.style === 'chords')
+  const end = section.bars * section.beatsPerBar
+  // The first chord of the next section begins where this one ends.
+  const chords = [
+    ...section.chords,
+    ...(goesOn ? next.section.chords : []).map((its) => ({ ...its, beat: its.beat + end })),
+  ]
+  return (beat) => {
+    const its = chords.find((each) => each.chord && Math.abs(each.beat - beat) < NEAR)
+    const comesUp = (seconds * timeline.tempoAt(start + beat)) / 60
+    return Math.min(comesUp, MOST_CARRIED * (its?.beats ?? 0))
+  }
 }
 
 /** What a line that follows the chords plays in a section. */
 function following(
-  options: Extract<Line, { kind: 'follow' }>['options'],
+  options: Extract<Line, { kind: 'follow' }>['options'] & Pick<FollowOptions, 'carried'>,
   part: PiecePart,
   { section, round, index }: PlacedSection,
   seed: number,

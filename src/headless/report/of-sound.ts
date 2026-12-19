@@ -30,6 +30,7 @@ const OF_A_GAME: readonly (ProblemCode | RemarkCode)[] = [
   'missing',
   'never_heard',
   'covered_line',
+  'held_down',
   'cut_music',
   'as_made',
 ]

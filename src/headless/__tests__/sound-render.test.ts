@@ -209,9 +209,14 @@ describe('a layer that comes again', () => {
       })
       expect(last - before, JSON.stringify(repeat)).toBeCloseTo(-repeat.fall, 0)
     }
-    expect(
-      Math.abs((await beside({ ...pip, repeat: { times: 41, fall: -24, every: 0.05 } })) - once),
-    ).toBeLessThan(1)
+    for (const repeat of [
+      { times: 41, fall: -24 },
+      { times: 20, fall: -5, quicken: 0.95 },
+      { times: 100, fall: -24, quicken: 0.97 },
+    ]) {
+      const louder = { ...pip, repeat: { ...repeat, every: 0.05 } }
+      expect(Math.abs((await beside(louder)) - once), JSON.stringify(repeat)).toBeLessThan(1)
+    }
   })
 
   it('stands at another place each time', async () => {
@@ -401,6 +406,36 @@ describe('the length of a sound', () => {
         }
       }
     }
+  })
+
+  it('comes in and dies away as it is asked to, with its place, and its peak is where it was', async () => {
+    const bell = { kind: 'struck', material: 'metal', size: 0.4 }
+    const held = { kind: 'tone', pitch: 300, seconds: 3 }
+    const of = { seconds: 3, layers: { bell, held }, space: { name: 'cathedral', wet: 0.4 } }
+    const [plain, fading] = [await rendered(of), await rendered({ ...of, fade: [0.5, 1] })]
+    expect(fading.seconds).toBe(3)
+    expect(truePeak(fading)).toBeCloseTo(-1, 1)
+    const at = (sound: Heard, from: number): number => decibels(part(sound, from, from + 0.02).mid)
+    /** How far under the plain one it is there, but for what its peak lets it be louder. */
+    const under = (from: number): number =>
+      at(fading, from) - at(plain, from) - (at(fading, 1.2) - at(plain, 1.2))
+    expect(under(1.8)).toBeCloseTo(0, 1)
+    // Half way through either fade half of it is left, and at its end next to nothing.
+    expect(under(0.24)).toBeCloseTo(-6, 0)
+    expect(under(2.49)).toBeCloseTo(-6, 0)
+    expect(at(fading, 2.98) - at(fading, 1.8)).toBeLessThan(-50)
+  })
+
+  it('fades over no more than there is of it', async () => {
+    const layers = { held: { kind: 'tone', seconds: 1 } }
+    const sound = await rendered({ seconds: 1, layers, fade: [30, 10] })
+    const each = Array.from({ length: 10 }, (_, n) =>
+      decibels(part(sound, n / 10, (n + 1) / 10).mid),
+    )
+    // Three quarters of it come in, and the last of them goes out.
+    expect(each.indexOf(Math.max(...each))).toBe(7)
+    expect(each[0]).toBeLessThan(each[7] - 20)
+    expect(each[9]).toBeLessThan(each[7] - 10)
   })
 
   it('is never over a minute, however long its layers go on', async () => {

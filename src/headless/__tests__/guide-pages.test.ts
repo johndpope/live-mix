@@ -1,13 +1,16 @@
 // The pages of the guide, which a script makes of the Markdown under skills/:
 // that those which are committed are what it makes today, and that it takes no
 // page that a reader could not find, open or afford. Whether what a page says
-// is true, is for the test of its examples.
+// is true, is for the test of its examples. A list of names that is written by
+// hand is held to the code here.
 
 import { describe, expect, it } from 'vitest'
 
 // @ts-expect-error: plain ESM build script without types.
 import * as script from '../../../scripts/gen-guide.mjs'
+import { SPACES } from '../../game/spaces'
 import { type GuidePage } from '../tools/guide/page'
+import { GUIDE_PAGES } from '../tools/guide/pages.gen'
 
 interface Guide {
   readonly files: ReadonlyMap<string, string>
@@ -70,6 +73,12 @@ describe('the pages of the guide that are committed', () => {
   it('are what scripts/gen-guide.mjs makes of the Markdown today', async () => {
     expect(await staleOutputs()).toEqual([])
   }, 60_000)
+
+  it('name every place that a sound can be heard in, and no other', () => {
+    const { text = '' } = GUIDE_PAGES.find(({ topic }) => topic === 'more-sound-kinds') ?? {}
+    const [, places = ''] = /puts the whole sound in a place: (.+?)\./.exec(text) ?? []
+    expect([...places.matchAll(/`([^`]+)`/g)].map(([, name]) => name)).toEqual(Object.keys(SPACES))
+  })
 })
 
 describe('a page of the guide', () => {

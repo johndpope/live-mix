@@ -82,16 +82,16 @@ It says only what is different:
 
 Every part is first brought to one loudness, by all it plays: strengths compare only inside one part. Then its role puts it in its place, so many LU under the mix: `voice` 5, `lead` 6, all drums together 6 (`snare` 2 under the `kick`, `percussion` 8, `hats` 10), `bass` 8, `chords` 10, `pluck` 11, `bell` 12, `pad` and `effect` 13, `drone` 14, `texture` 20. `"level": 2` is 2 dB over that place.
 
-Parts of one role share its place, measured over all they play: a third `lead` in one scene turned the other two down by 1 dB everywhere. A shaker with no other drum is as loud as the tune: `level` -10.
+Parts of one role share its place, measured over all they play: a third `lead` turned the other two down by 1 dB. What is all peak, as a tick, is brought up only until its peaks are 12 dB over the mix. A shaker with no other drum is 2 to 4 dB under the tune: `level` -6.
 
-A part with the name of a role has it, and so have `keys`, `sub`, `clap` or `ride`. For any other the kind of its sound decides, so say it: without `lead` this cello would lie far back, without `percussion` congas came as loud as the kick.
+A part with the name of a role has it, and so have `keys`, `sub`, `clap` or `ride`. For any other the kind of its sound decides, so say it: without `lead` this cello would lie far back, and a `ui-tick` is taken for a snare.
 
 ## The way through
 
 The effects of the part, then its level and its pan. There a share leaves for the room, and `send` says how far under the part it comes back, in any room. Then the effects of the group and its level, `mix.level`, the effects of the mix or the chain its `preset` names ([mastering](mastering.md)), and last the loudness.
 
 - What the EQ of a group cuts still sounds in the room: that has its own `lowCut`.
-- What an effect does to loudness is taken back: only `level` counts. `describe_sounds` lists its controls and presets.
+- What an effect does to loudness is taken back: only `level` counts.
 
 ## Moves
 

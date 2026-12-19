@@ -4,7 +4,7 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { peakOf } from '../../dsp/patch-render'
@@ -42,11 +42,18 @@ const BURST = recording(
   { role: 'percussion' },
 )
 
+/** Two drums that are both that click. */
+const KIT = recording(
+  'kit',
+  { seconds: 0.01, takes: () => Promise.resolve([take(0.01, click(0.5))]) },
+  { role: 'drums', drums: { kick: 36, rim: 37 } },
+)
+
 type Mix = (change?: (part: SoundingPart) => SoundingPart) => Promise<PlanarAudio>
 
 /** The mix of a piece before it is finished, with what is made of its parts. */
 async function mixing(document: JsonObject): Promise<Mix> {
-  const piece = await pieceOf({ feel: STRICT, ...document }, CLACK, HISS, BURST)
+  const piece = await pieceOf({ feel: STRICT, ...document }, CLACK, KIT, HISS, BURST)
   const { prepared, parts } = await renderPiece(piece, { sliceMs: 0 })
   return (change = (part) => part) => mixOf(prepared, parts.map(change), { sliceMs: 0 })
 }
@@ -170,6 +177,31 @@ describe('the mix of a piece', () => {
       sections: { A: { bars: 1, play: { clack: bar(4) } } },
     })
     expect(Math.abs(struckAt(await mix()) - 0.5 * RATE)).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('a part that is all peak', () => {
+  /** How far its peaks stand over a hiss beside it, in dB. */
+  const over = async (sound: JsonObject, play: JsonValue): Promise<number> => {
+    const mix = await mixing({
+      parts: { one: sound, air: 'hiss' },
+      sections: { A: { bars: 2, play: { one: play, air: { hold: true } } } },
+    })
+    const peak = dbOf(peakOf((await mix(only('one'))).channels))
+    return peak - levelOf(await mix(only('air')), 1, 3)
+  }
+
+  it('comes no higher at a side than in the middle', async () => {
+    const middle = await over({ sound: 'clack' }, bar(4))
+    for (const pan of [0.5, -1]) {
+      expect(await over({ sound: 'clack', pan }, bar(4))).toBeCloseTo(middle, 1)
+    }
+  })
+
+  it('is held back where it is one drum of a kit, and not where it is two', async () => {
+    const one = await over({ sound: 'kit' }, { rim: bar(4) })
+    const two = await over({ sound: 'kit' }, { rim: bar(4), kick: bar(12) })
+    expect(two - one).toBeGreaterThan(5)
   })
 })
 

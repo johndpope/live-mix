@@ -10,6 +10,7 @@ import {
   validateSchema,
 } from '../../agent/jsonSchema'
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { type Issue } from '../issues'
 import { editDistance, nearestNames } from '../names'
 import { messageOf, quoted, shown } from '../say'
 import { type ToolHost } from './host'
@@ -30,6 +31,12 @@ export interface ToolRun {
   readonly onProgress?: (done: number, said: string) => void
   /** Hears under which name what was sent is kept, before anything is made of it. */
   readonly onKept?: (name: string) => void
+}
+
+/** The same, with what a tool is told of what was sent. */
+export interface CallRun extends ToolRun {
+  /** What was mended in it before the tool had it, which its answer tells with the rest. */
+  readonly mended?: readonly Issue[]
 }
 
 export interface ToolAnswer {
@@ -59,7 +66,7 @@ export interface HeadlessTool {
    */
   readonly deletes?: boolean
   /** `args` has passed `input`. */
-  run(args: JsonObject, host: ToolHost, run: ToolRun): Promise<ToolAnswer>
+  run(args: JsonObject, host: ToolHost, run: CallRun): Promise<ToolAnswer>
 }
 
 /** An answer that says what stood in the way. */
@@ -76,8 +83,9 @@ export async function callTool(
   host: ToolHost,
   run: ToolRun = {},
 ): Promise<ToolAnswer> {
-  const args = argumentsOf(tool, sent)
-  if (typeof args === 'string') return refused(`${tool.name}: ${args}`)
+  const read = argumentsOf(tool, sent)
+  if (typeof read === 'string') return refused(`${tool.name}: ${read}`)
+  const { args, mended } = inItsPlace(tool, read)
   const issues = validateSchema(tool.input, args)
   if (issues.length > 0) {
     const said = issues.map((issue) => `- ${issueSaid(issue, tool.input, args)}`)
@@ -89,7 +97,7 @@ export async function callTool(
     run.onKept?.(name)
   }
   try {
-    return await tool.run(args, host, { ...run, onKept })
+    return await tool.run(args, host, { ...run, onKept, ...(mended && { mended }) })
   } catch (error) {
     if (run.signal?.aborted) throw error
     return refused([`${tool.name} failed: ${messageOf(error)}`, ...kept].join('\n'))
@@ -111,6 +119,39 @@ function argumentsOf({ input }: HeadlessTool, sent: unknown): JsonObject | strin
       return [name, asTexts(wanted?.type === 'array' && isList(read) ? read : value, wanted)]
     }),
   )
+}
+
+/** What a making tool takes a whole one of, by the name of its argument, and fields that only such a one has. */
+const WHOLE = ['piece', 'sound', 'bank']
+const OF_A_WHOLE = ['title', 'parts', 'sections', 'layers', 'sounds', 'music']
+
+/**
+ * A call that has the fields of a piece, a recipe or a bank where the arguments of its tool belong:
+ * that itself was sent, and it is put where it belongs. What is wrong with one of its fields is
+ * then said by whoever reads it.
+ */
+function inItsPlace(
+  { input: { properties = {} } }: HeadlessTool,
+  args: JsonObject,
+): { readonly args: JsonObject; readonly mended?: readonly Issue[] } {
+  const whole = WHOLE.find((name) => properties[name]?.type === 'object')
+  if (
+    whole === undefined ||
+    [whole, 'from', 'change'].some((name) => args[name] !== undefined) ||
+    !OF_A_WHOLE.some((name) => Object.hasOwn(args, name) && !Object.hasOwn(properties, name))
+  ) {
+    return { args }
+  }
+  /** A field can be called as an argument is: the `format` of a bank is a number, and that of its files a word. */
+  const isArgument = ([name, value]: [string, JsonValue]): boolean =>
+    Object.hasOwn(properties, name) && validateSchema(properties[name], value).length === 0
+  const all = Object.entries(args)
+  const own = Object.fromEntries(all.filter((each) => !isArgument(each)))
+  const message = `was sent by itself, and was read as {"${whole}": {…}}`
+  return {
+    args: { ...Object.fromEntries(all.filter(isArgument)), [whole]: own },
+    mended: [{ kind: 'mended', path: whole, message }],
+  }
 }
 
 /** A list with its numbers as the texts they stand for, where it is one of texts: a sound can be named by its number. */
@@ -183,6 +224,19 @@ function takerOf(
   return takers.length === 1 && !Object.hasOwn(args, takers[0]) ? takers[0] : undefined
 }
 
+/** The one argument that a tool needs and was not sent, where one was that it does not know. */
+function lackingIn(
+  args: JsonObject,
+  { properties = {}, required = [] }: JsonSchema,
+): string | undefined {
+  const lacking = required.filter((name) => !Object.hasOwn(args, name))
+  const unknown = Object.keys(args).filter((name) => !Object.hasOwn(properties, name))
+  return lacking.length === 1 && unknown.length === 1 ? lacking[0] : undefined
+}
+
+/** Letters that are wrong in a name where only one other can be meant. */
+const FEW = 2
+
 function issueSaid({ path, message }: SchemaIssue, input: JsonSchema, args: JsonObject): string {
   const { properties = {} } = input
   const what = path === '' ? 'it' : quoted(path)
@@ -194,9 +248,10 @@ function issueSaid({ path, message }: SchemaIssue, input: JsonSchema, args: Json
     return `${said}. Write it as ${looksLike(wanted)}${about}`
   }
   if (path === '' || Object.hasOwn(properties, name)) return said
-  const near =
-    nearestNames(path, Object.keys(properties), 1).find((each) => isSlip(path, each)) ??
-    takerOf(args[path], input, args)
+  const like = nearestNames(path, Object.keys(properties), 1).find((each) => isSlip(path, each))
+  const isMeant = like !== undefined && editDistance(path, like) <= FEW
+  // Nothing goes without the one that is lacking, so where the word fits no other that is what it was sent for.
+  const near = isMeant ? like : (takerOf(args[path], input, args) ?? lackingIn(args, input) ?? like)
   return near === undefined
     ? `${said}. It takes ${Object.keys(properties).join(', ')}`
     : `${said}. Was ${quoted(near)} meant?`

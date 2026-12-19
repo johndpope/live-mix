@@ -15,11 +15,25 @@ interface RoleFacts {
   readonly group: string
   /** Where it lies inside its group, in LU from the loudest of them. */
   readonly inside: number
+  /**
+   * How far over the mix its peaks are brought at the most, in dB, counted from
+   * where its place is counted from. A sound that is all peak has next to no
+   * loudness: by that alone a tick would be brought up until it stood over all else.
+   */
+  readonly peak: number
   /** Other words for it. */
   readonly also: readonly string[]
 }
 
 const DRUMS = -6
+
+/**
+ * How far that is for most of them. What is struck beside the beat stays
+ * further down: about where a tambourine comes to by itself, and a tick under a
+ * kick. A groove on a kit goes by neither (levels.ts).
+ */
+const PEAK = 16
+const PEAK_BESIDE = 12
 
 const facts = <Name extends string>(table: Record<Name, RoleFacts>): Record<Name, RoleFacts> =>
   table
@@ -28,6 +42,7 @@ const alone = (group: string, place: number, ...also: string[]): RoleFacts => ({
   place,
   group,
   inside: 0,
+  peak: PEAK,
   also,
 })
 
@@ -35,8 +50,11 @@ const drum = (inside: number, ...also: string[]): RoleFacts => ({
   place: DRUMS,
   group: 'drums',
   inside,
+  peak: PEAK,
   also,
 })
+
+const beside = (its: RoleFacts): RoleFacts => ({ ...its, peak: PEAK_BESIDE })
 
 const ROLE_FACTS = facts({
   lead: alone('lead', -6, 'melody', 'tune', 'solo', 'theme', 'topline', 'hook'),
@@ -45,14 +63,16 @@ const ROLE_FACTS = facts({
   drums: drum(0, 'drum', 'drum kit', 'kit', 'beat', 'groove', 'break'),
   kick: drum(0, 'kick drum', 'bass drum', 'bd'),
   snare: drum(-2, 'clap', 'snare drum', 'backbeat'),
-  hats: drum(-10, 'hat', 'hihat', 'hihats', 'hi hats', 'ride', 'cymbals'),
-  percussion: drum(-8, 'perc', 'shaker', 'congas', 'bongos', 'toms', 'tambourine'),
+  hats: beside(drum(-10, 'hat', 'hihat', 'hihats', 'hi hats', 'ride', 'cymbals')),
+  percussion: beside(drum(-8, 'perc', 'shaker', 'congas', 'bongos', 'toms', 'tambourine')),
   chords: alone('chords', -10, 'keys', 'piano', 'guitar', 'organ', 'harmony', 'rhythm', 'stabs'),
   pluck: alone('pluck', -11, 'arp', 'arpeggio', 'plucks', 'harp', 'mallets', 'sequence'),
   bell: alone('bell', -12, 'bells', 'chimes', 'glass'),
   pad: alone('pad', -13, 'pads', 'strings', 'choir', 'warmth', 'bed'),
   drone: alone('drone', -14),
-  effect: alone('effect', -13, 'effects', 'fx', 'sfx', 'riser', 'impact', 'sweep', 'transition'),
+  effect: beside(
+    alone('effect', -13, 'effects', 'fx', 'sfx', 'riser', 'impact', 'sweep', 'transition'),
+  ),
   texture: alone('texture', -20, 'textures', 'ambience', 'atmosphere', 'noise', 'foley', 'field'),
 })
 
@@ -69,6 +89,9 @@ export const groupOf = (role: Role): string => ROLE_FACTS[role].group
 
 /** Where a role lies inside its group, in LU. */
 export const insideOf = (role: Role): number => ROLE_FACTS[role].inside
+
+/** How far over the mix the peaks of a role are brought at the most, in dB. */
+export const highestOf = (role: Role): number => ROLE_FACTS[role].peak
 
 const WORDS = new Map<string, Role>(
   ROLES.flatMap((role) =>

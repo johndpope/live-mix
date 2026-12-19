@@ -30,6 +30,8 @@ export interface NumberRule {
    * was meant.
    */
   readonly bring?: boolean
+  /** What to write for what is meant by a value under the least one, as a sentence with no stop. */
+  readonly under?: string
 }
 
 /** The place of a key in a document: `parts.bass`, and `form[2]` for a place in a list. */
@@ -187,9 +189,10 @@ export class FieldReader {
         return undefined
       }
       const near = Math.min(rule.most, Math.max(rule.least, read))
+      const instead = read < rule.least && rule.under !== undefined ? `. ${rule.under}` : ''
       this.mended(
         path,
-        `${rule.what} goes ${range(rule)}: ${amount(read)} was brought to ${amount(near)}`,
+        `${rule.what} goes ${range(rule)}: ${amount(read)} was brought to ${amount(near)}${instead}`,
       )
       return near
     }

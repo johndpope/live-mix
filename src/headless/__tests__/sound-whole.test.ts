@@ -92,6 +92,63 @@ describe('the effects of a whole sound', () => {
     expect(decibels(end.mid) - decibels(start.mid)).toBeLessThan(-50)
   })
 
+  // A radio hisses louder after a louder sound, and a tone that is held is one.
+  const HELD = { kind: 'tone', seconds: 0.5 }
+  it.each([
+    { hisses: 'a tape', effect: { device: 'tape', preset: 'Cassette four-track' }, layer: PIP },
+    { hisses: 'an old record', effect: { device: 'vinyl', preset: 'Ruined record' }, layer: PIP },
+    { hisses: 'a noise that never ends', effect: 'noise-floor', layer: PIP },
+    { hisses: 'a radio', effect: 'radio', layer: HELD },
+  ])('are over with the sound where $hisses would hiss on', async ({ effect, layer }) => {
+    const plain = await rendered({ layers: { layer } })
+    const { seconds } = await rendered({ layers: { layer }, effects: [effect] })
+    expect(seconds).toBeGreaterThan(plain.seconds - 0.01)
+    expect(seconds).toBeLessThan(plain.seconds + 0.2)
+  })
+
+  it('are over with the last of a sound that has a pause, in which a tape falls asleep', async () => {
+    const knock = { kind: 'struck', ring: 0.2 }
+    const layers = { first: knock, second: { ...knock, at: 2 } }
+    const plain = await rendered({ layers })
+    const { seconds } = await rendered({
+      layers,
+      effects: [{ device: 'tape', preset: 'Cassette four-track' }],
+    })
+    expect(seconds).toBeGreaterThan(plain.seconds - 0.01)
+    expect(seconds).toBeLessThan(plain.seconds + 0.2)
+  })
+
+  it('are over as soon where two of them hiss, and a hall between the two rings on', async () => {
+    const knock = { kind: 'struck', material: 'wood', size: 0.3 }
+    const hall = { device: 'hall-reverb', params: { mix: 1 } }
+    const tape = { device: 'tape', preset: 'Cassette four-track' }
+    const of = (effects: object[]): Promise<Heard> =>
+      rendered({ layers: { knock: { ...knock, effects } } })
+    const [clean, taped] = [await of([hall]), await of([tape, hall, tape])]
+    expect(taped.seconds).toBeGreaterThan(clean.seconds - 0.01)
+    expect(taped.seconds).toBeLessThan(clean.seconds + 0.6)
+  })
+
+  it('leave under a hiss what still comes of the sound', async () => {
+    const tape = { device: 'tape', preset: 'Cassette four-track' }
+    const of = (effects: object[]): Promise<Heard> => rendered({ layers: { PIP }, effects })
+    const late = { ...echo(900), params: { time: 900, feedback: 0, mix: 0.5 } }
+    const [clean, taped] = [await of([late]), await of([late, tape])]
+    const again = (sound: Heard): number =>
+      decibels(part(sound, 0.9, 0.95).mid) - decibels(part(sound, 0, 0.05).mid)
+    expect(Math.abs(again(taped) - again(clean))).toBeLessThan(1.5)
+    // Between the two the tape is still heard, and after the second it is gone.
+    expect(decibels(part(taped, 0.6, 0.8).mid)).toBeGreaterThan(-50)
+    expect(taped.seconds).toBeLessThan(clean.seconds + 0.2)
+  })
+
+  it('ring on where they rattle at a sound, which is no hiss', async () => {
+    const beads = { device: 'buzzing-bridge', preset: 'Seeds in the next room' }
+    const plain = await rendered({ layers: { PIP } })
+    const { seconds } = await rendered({ layers: { PIP }, effects: [beads] })
+    expect(seconds).toBeGreaterThan(plain.seconds + 0.3)
+  })
+
   it('know at the start of a loop what came at its end', async () => {
     const loop = { seconds: 2, loop: true, layers: { pip: { ...PIP, at: 1.8 } } }
     const again = async (effects: object[]): Promise<number> => {

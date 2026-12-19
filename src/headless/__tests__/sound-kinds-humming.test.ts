@@ -264,4 +264,25 @@ describe('what turns or beats', () => {
     expect(apart(first.left, other.left)).toBeGreaterThan(0.05)
     expect(Math.abs(loudest(first) - loudest(other))).toBeLessThan(1)
   })
+
+  it('is one animal in each of its takes, however much it wavers', async () => {
+    const wings = { kind: 'humming', pitch: 240, strokes: 0, roughness: 0.3, wobble: 0.85 }
+    const recipe = {
+      layers: { one: { ...wings, brightness: 0.95, body: 0, air: 0, seconds: 0.8 } },
+    }
+    const all: number[] = []
+    for (let variation = 0; variation < 10; variation += 1) {
+      const { mid, rate } = await rendered(recipe, { variation })
+      const { power, step } = spectrum(mid, rate)
+      // Where its lowest tone lies on average, as it sways.
+      let [sum, places] = [0, 0]
+      for (let k = Math.ceil(160 / step); k < 340 / step; k += 1) {
+        sum += power[k]
+        places += power[k] * 12 * octaves(k * step)
+      }
+      all.push(places / sum)
+    }
+    // Ten of them within two semitones: a third and more apart they are heard as others.
+    expect(Math.max(...all) - Math.min(...all)).toBeLessThan(2.1)
+  })
 })

@@ -377,12 +377,13 @@ such as a step, needs five or more. The draws come from the `seed` of
 
 A sound with `"placed": true` is heard from where the game says it is:
 
-| The game says | What it means                                                                             | Unless given                                           |
-| ------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `x`           | From -1 at the left edge of the picture to 1 at the right. Beyond them it is out of sight | A side worked out from `id`, or the middle without one |
-| `distance`    | Metres from whoever listens                                                               | 1                                                      |
-| `behind`      | `true`: there is a wall between                                                           | false                                                  |
-| `strength`    | From 0 to 1, how hard it happens. It counts for sounds that are not placed as well        | 1                                                      |
+| The game says | What it means                                                                                                                 | Unless given                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `x`           | From -1 at the left edge of the picture to 1 at the right. Beyond them it is out of sight                                     | A side worked out from `id`, or the middle without one |
+| `distance`    | Metres from whoever listens                                                                                                   | 1                                                      |
+| `behind`      | `true`: there is a wall between                                                                                               | false                                                  |
+| `strength`    | From 0 to 1, how hard it happens. It counts for sounds that are not placed as well                                            | 1                                                      |
+| `level`       | How much louder or softer it is than the bank has it, in dB, from -60 to 24. It counts for sounds that are not placed as well | 0                                                      |
 
 | Distance        | Level    | Low-pass  | Into the room |
 | --------------- | -------- | --------- | ------------- |
@@ -401,8 +402,9 @@ is heard as room.
 A sound at the edge of the picture is panned to 0.6 and one that is out of sight to
 0.7. Nothing goes all the way to one side.
 
-A strength of 0.5 takes 3.7 dB and one of 0.1 takes 8.6 dB. Nothing takes more than
-10.5 dB, and at 0 nothing plays.
+A strength of 0.5 takes 3.7 dB and one of 0.1 takes 8.6 dB. No strength takes more than
+10.5 dB, and at 0 nothing plays. So what is to come up out of nothing, or to die away, is
+said with a `level`, which goes as far down as -60 dB.
 
 ### Sounds that go on
 
@@ -416,6 +418,10 @@ picture that is drawn is fine.
 - It ends 0.3 s after `letGo('fire', 'hut-fire')`, or when it is said with a
   `strength` of 0.004 or less, or when nothing was said of it for 1.6 s. So a thing
   that left the game without a word is not heard for ever.
+- What is said of a thing takes the place of all that was said of it before. A game
+  draws how loud it gets over time with the `level` that it says each time, and the sound
+  follows with the time constants above. In a [script](#bake-and-rehearse) a `level` of two
+  numbers is a line from the one to the other.
 - Two things of one sound begin at different places in it, so that they are not in
   step.
 - To take the place of another sound of its own `priority` it has to be 3 dB louder.
@@ -480,10 +486,19 @@ minute a change comes late, or in the middle.
 | `parts`  | The parts of the piece that are in it, 32 at most. A part that no layer names is always there                                                                |
 | `when`   | A mark for each dial it goes by: the least it has to read, or the least and the most, `[0.2, 0.6]`. All of them have to agree. Left out, it is wanted always |
 | `chance` | From 0 to 1, how likely it is to come in at a phrase that wants it. 1 unless given                                                                           |
+| `swell`  | How long it takes to come in, in seconds, from 0 to 10. 1.5 unless given                                                                                     |
 
 Layers are asked for once a phrase, about a second before it begins, and take 1.5 s
-to come or to go. Two come in at one phrase at most: first those with no chance in
-them, then whoever has been away longest.
+to go. Two come in at one phrase at most: first those with no chance in them, then
+whoever has been away longest.
+
+A layer plays from the first beat of the phrase on, and what it plays in its first 1.5 s
+lies under its swell. Only with the first phrase of its music is it there at once. A note
+that is struck on the first beat has faded before the swell is over. Its loudest 50 ms were
+10 to 14 dB softer for it on a piano, and 36 dB softer for a tick of a clock. So a layer
+that begins with a stroke has `"swell": 0`, and is there at once. Or its first bar is a
+rest, or an upbeat to the second. Music that is [played from notes](#music-from-notes) has
+no swell: each layer begins with its first note.
 
 A layer with a `chance` under 1 is a visitor. It stays for two to four phrases,
 leaves by itself, and is away for two at least.
@@ -849,20 +864,20 @@ A limiter keeps the whole under -1 dBTP, and one of its own keeps the voice unde
 
 <!-- fields: GameAudioOptions -->
 
-| Option        | What it is                                                                                                                                                                                                                          | Unless given            |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `bank`        | Needed. The bank, as it came out of JSON                                                                                                                                                                                            | -                       |
-| `base`        | The address of the folder its files are in, with a slash at the end                                                                                                                                                                 | The page's own          |
-| `load`        | Fetches a file: gets an address, answers with a promise of an `ArrayBuffer`                                                                                                                                                         | `fetch`                 |
-| `render`      | Makes a sound that has no files: gets the thing out of the bank and the number of the variation, and answers with a promise of `{ channels, sampleRate }`                                                                           | Such a sound is missing |
-| `device`      | Finds an instrument or an effect by its id, for [music from notes](#music-from-notes)                                                                                                                                               | There are none          |
-| `players`     | Players of the game's own, by name                                                                                                                                                                                                  | None                    |
-| `seed`        | What all chance is drawn from                                                                                                                                                                                                       | 1                       |
-| `budgetBytes` | How much decoded sound is kept. What plays is kept beside it, however much that is ([more](#loading-and-memory))                                                                                                                    | 96 MB                   |
-| `onEvent`     | Is told of each thing as it happens                                                                                                                                                                                                 | -                       |
-| `meters`      | Makes what measures the mix: gets the audio context, and answers with a node for any of `music`, `ambience`, `effects`, `voice` and `rooms`, which hears that group as it is heard. `rooms` is what the rooms give back of all four | Nothing measures        |
-| `context`     | Makes the audio context. It is called again when one will not start, and closed at the end                                                                                                                                          | `new AudioContext()`    |
-| `clock`       | `now()` in seconds and `every(seconds, run)`, which answers with what stops it. Where nothing plays aloud a program hands in one that it moves itself ([an example](#without-a-page))                                               | The context's own time  |
+| Option        | What it is                                                                                                                                                                                                                                                                                         | Unless given            |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `bank`        | Needed. The bank, as it came out of JSON                                                                                                                                                                                                                                                           | -                       |
+| `base`        | The address of the folder its files are in, with a slash at the end                                                                                                                                                                                                                                | The page's own          |
+| `load`        | Fetches a file: gets an address, answers with a promise of an `ArrayBuffer`                                                                                                                                                                                                                        | `fetch`                 |
+| `render`      | Makes a sound that has no files: gets the thing out of the bank and the number of the variation, and answers with a promise of `{ channels, sampleRate }`                                                                                                                                          | Such a sound is missing |
+| `device`      | Finds an instrument or an effect by its id, for [music from notes](#music-from-notes)                                                                                                                                                                                                              | There are none          |
+| `players`     | Players of the game's own, by name                                                                                                                                                                                                                                                                 | None                    |
+| `seed`        | What all chance is drawn from                                                                                                                                                                                                                                                                      | 1                       |
+| `budgetBytes` | How much decoded sound is kept. What plays is kept beside it, however much that is ([more](#loading-and-memory))                                                                                                                                                                                   | 96 MB                   |
+| `onEvent`     | Is told of each thing as it happens                                                                                                                                                                                                                                                                | -                       |
+| `meters`      | Makes what measures the mix: gets the audio context, and answers with a node for any of `music`, `ambience`, `effects`, `voice`, `rooms` and `mix`, which hears that group as it is heard. `rooms` is what the rooms give back of all four, and `mix` is all of it as it comes to the last ceiling | Nothing measures        |
+| `context`     | Makes the audio context. It is called again when one will not start, and closed at the end                                                                                                                                                                                                         | `new AudioContext()`    |
+| `clock`       | `now()` in seconds and `every(seconds, run)`, which answers with what stops it. Where nothing plays aloud a program hands in one that it moves itself ([an example](#without-a-page))                                                                                                              | The context's own time  |
 
 Nothing is loaded or made before `prepare` or `wake`.
 
@@ -872,23 +887,23 @@ No call throws, whatever goes wrong, and none has to wait for another.
 
 <!-- fields: GameAudio -->
 
-| Call                                                   | What it does                                                                                                        |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `prepare(names?)`                                      | Loads what the first minute needs, or what is named. Settles within five seconds ([more](#loading-and-memory))      |
-| `wake()`                                               | Lets the sound run. Call it from every press                                                                        |
-| `play(name, { x, distance, behind, id, strength })`    | Plays a sound once, if it may                                                                                       |
-| `hold(name, id, { x, distance, behind, strength })`    | Keeps a sound going for one thing. Without a place it stays where it was                                            |
-| `letGo(name, id)`                                      | Ends that                                                                                                           |
-| `music(name)`, `ambience(name)`, `room(name)`          | What is wished for from now on, or `null` for none. The same wish again changes nothing                             |
-| `sting(name)`                                          | Lays a short piece over the music                                                                                   |
-| `dial(name, value)`                                    | Turns a dial                                                                                                        |
-| `say(line, { urgent, x, distance, behind })`, `hush()` | Has a line said, and ends all speech                                                                                |
-| `volume(group, value)`                                 | Sets a volume from 0 to 1                                                                                           |
-| `mute(on)`                                             | Shuts the sound, which goes on unheard, or lets it out                                                              |
-| `pause()`, `resume()`                                  | Everything stands still where it is, and goes on from there                                                         |
-| `reset()`                                              | Lets go what is held and forgets gaps, waits and lines: for a game that begins again. Music, ambience and room stay |
-| `state()`                                              | How it all stands                                                                                                   |
-| `dispose()`                                            | Fades what sounds and gives everything back. Every call after it does nothing                                       |
+| Call                                                       | What it does                                                                                                        |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `prepare(names?)`                                          | Loads what the first minute needs, or what is named. Settles within five seconds ([more](#loading-and-memory))      |
+| `wake()`                                                   | Lets the sound run. Call it from every press                                                                        |
+| `play(name, { x, distance, behind, id, strength, level })` | Plays a sound once, if it may                                                                                       |
+| `hold(name, id, { x, distance, behind, strength, level })` | Keeps a sound going for one thing. Without a place it stays where it was                                            |
+| `letGo(name, id)`                                          | Ends that                                                                                                           |
+| `music(name)`, `ambience(name)`, `room(name)`              | What is wished for from now on, or `null` for none. The same wish again changes nothing                             |
+| `sting(name)`                                              | Lays a short piece over the music                                                                                   |
+| `dial(name, value)`                                        | Turns a dial                                                                                                        |
+| `say(line, { urgent, x, distance, behind })`, `hush()`     | Has a line said, and ends all speech                                                                                |
+| `volume(group, value)`                                     | Sets a volume from 0 to 1                                                                                           |
+| `mute(on)`                                                 | Shuts the sound, which goes on unheard, or lets it out                                                              |
+| `pause()`, `resume()`                                      | Everything stands still where it is, and goes on from there                                                         |
+| `reset()`                                                  | Lets go what is held and forgets gaps, waits and lines: for a game that begins again. Music, ambience and room stay |
+| `state()`                                                  | How it all stands                                                                                                   |
+| `dispose()`                                                | Fades what sounds and gives everything back. Every call after it does nothing                                       |
 
 ### Before the first press, and out of sight
 
@@ -1065,7 +1080,7 @@ in](./headless.md#the-same-from-code)):
   played: { step: 2 },
   dropped: { step: { gap: 1 }, stpe: { missing: 1 } },
   missing: [
-    'The mix does without audio worklets: AudioWorkletNode is not defined. Plainer nodes turn the music down under a voice and hold the loud moments, less exactly.',
+    'The mix does without audio worklets: AudioWorkletNode is not defined. Plainer nodes turn the music down under a voice and hold the loud moments, less exactly, and no change to the bank brings them back.',
     'The bank has no sound called "stpe".'
   ]
 }
@@ -1195,7 +1210,8 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
 WAV file, a picture and a report: when the music changed and why then, which layers
 came and went, how loud the music was with each set of them, how many of each sound
 were heard and how many were dropped and why, how far the rest was under each line,
-and what is missing. How loud the music was is measured from 2 s after anything in it
+and what is missing. Of a sound that an ambience calls `now_and_then` it says when it
+was heard, since no script does. How loud the music was is measured from 2 s after anything in it
 changed, and not under a line or a sting. A line is covered when
 all else together is less than 10 dB under it. That is told as a problem, with the
 change to the mix that turns the music and the ambience down as far as it takes. Where
@@ -1203,13 +1219,34 @@ effects or stings are less than 13 dB under it, the answer says which to keep qu
 while somebody speaks, or to give a lower `level`: turned down in the mix, they would
 be softer all the time.
 
+No peak of a game comes out over -1 dBTP: the limiter at its end holds down what would,
+and everything that sounds at the same time with it. The answer says how far it held
+the three strongest peaks down and when, what was loud then by its names in the bank,
+and for how long there were such peaks in all. Up to 6 dB that is a line under the
+loudness of the groups. Over that it is a problem, and what is named there takes a
+lower `level`, or all four groups are turned down alike.
+
+The three loudest moments are told with who made them: the groups that came near to the
+loudest of them just then, and what was heard in each by its names in the bank, what began
+last first. Of the beds of an ambience those are named that were loudest. A moment is 400 ms
+long here, which is what a meter calls momentary. The `loudest moment` in the line of the
+whole is told over 400 ms too, and before that over 50 ms, which is about as long as a tick.
+That one lies some dB higher. To ask what is heard at any other second, have a `stretch` of
+the script made around it, `[26, 27]`.
+
+What goes round, a bed or a sound that is held, is told with how long one round of it lasts
+and when the first whole one began. A bed begins with the start of its file, and a held
+sound somewhere inside of it. Of a sound with several variations it says which one went
+round. From this a crack that is heard in the rehearsal is found in the recipe: in a bed
+whose rounds last 12 s and begin at 0.1 s, what is heard at 30.6 s is 6.5 s into it.
+
 A rehearsal has all that its script asks for loaded before it begins. In a page a
 sound or a sting that `prepare()` did not load is not heard the first time, and is
 dropped as `missing`. So name in [`prepare({ ... })`](#loading-and-memory) what a level
 needs.
 
 Its report has the [codes](./headless.md#the-report) that any sound can have, but for
-those on how it ends, since a rehearsal stops when its time is over. Five more are of a
+those on how it ends, since a rehearsal stops when its time is over. Six more are of a
 rehearsal alone. The last of them is a remark, and the others are problems:
 
 | Code           | What it says                                                                                               |
@@ -1217,6 +1254,7 @@ rehearsal alone. The last of them is a remark, and the others are problems:
 | `missing`      | Something that the script asks for could not be had, such as a line whose file is not there                |
 | `never_heard`  | Something that it asks for was dropped every time, since too much else was heard or it had waited too long |
 | `covered_line` | What plays under a spoken line is too near to it                                                           |
+| `held_down`    | So much is loud at once that the end holds the peaks down by more than 6 dB, and all else with them        |
 | `cut_music`    | Music was left in the middle of a phrase, since none of its phrases ended in time                          |
 | `as_made`      | Something came out otherwise than the bank or the script has it, such as a bed that does not go round      |
 
@@ -1290,17 +1328,19 @@ live-mix rehearse-game-audio bank=mountain-hut.json script=evening-walk.json
 Of the 41 s that come of it the report tells this among other things:
 
 ```
-each group while it is heard, in LUFS: music -20.5, ambience -33.0, effects -24.5, voice silent, rooms -35.9
+each group while it is heard, in LUFS: music -20.4, ambience -33.0, effects -22.4, voice silent, rooms -32.6
+loudest, each time over 400 ms: -13.4 LUFS at 18.3 s (music: drums of evening and evening), -13.6 LUFS at 15.2 s (effects: door; music: drums of evening and evening), -14.6 LUFS at 25.6 s (music: drums of evening and evening)
+held down at the end, since no peak comes out over -1 dBTP: 2.4 dB at 17 s (effects: plank and fire at 2.9 of its 12 s), 0.7 dB at 19.5 s (effects: plank and fire at 5.4 of its 12 s), 0.2 dB at 13.7 s (effects: step). In all there were such peaks for 0.7 s
 
 music | asked at | the one before ended | began | why then
 evening | 0 | - | 0.1 | nothing else played
 none | 25 | 29.2 | - | what played went on to the end of its phrase
-layers: drums of evening from 14.7 to 29.2
+layers: drums of evening from 14.7 to 29.2 (swells in over 1.5 s)
 never came in: music.evening.layers.bells. Who comes in is settled shortly before a phrase begins, by where the dials have got to by then: a dial takes some seconds to glide to where it is turned. No more than 2 come in at one phrase, and one with a "chance" only now and then.
 
 music | a section lasts, in s | layers that were in | for, in s | how loud with no line or sting over it, in LUFS
-evening | 14.6 | none | 14.5 | -21.3
-evening | 14.6 | drums | 14.5 | -20.0
+evening | 14.6 | none | 14.5 | -21.1
+evening | 14.6 | drums | 14.5 | -19.8
 
 sound | played | dropped
 step | 26 | -
@@ -1308,22 +1348,28 @@ plank | 11 | -
 door | 1 | -
 bell | 1 | -
 fire | 1 | -
-owl | 1 | -
+owl | 1, at 4 | -
 found (sting) | 1 | -
+
+goes round | from | to | a round lasts, in s | the first whole one begins at
+wind of outside | 0.1 | 36 | 12 | 0.1
+storm of outside | 0.1 | 36 | 12 | 0.1
+fire | 16 | 30 | 12 | 26.1
 ```
 
 `danger` was turned to 1 at 10 s, and the drums came in with the next phrase, at
 14.7. They made the music 1.3 dB louder ([why so little](#layers)). The bells have a
 `chance` of 0.5, and in the two phrases that began they were not drawn.
 
-| Input of `rehearse_game_audio` | What it is                                                        |
-| ------------------------------ | ----------------------------------------------------------------- |
-| `bank`                         | A whole bank                                                      |
-| `script`                       | What the game does, as a list of cues                             |
-| `seconds`                      | How long it lasts. A little longer than its last cue unless given |
-| `folder`                       | The folder that the files of the lines are in                     |
-| `from`, `change`               | A rehearsal that was made, and what is different in its bank      |
-| `check`, `picture`, `stop`     | As for [`make_music`](./headless.md#make_music-and-make_sound)    |
+| Input of `rehearse_game_audio` | What it is                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `bank`                         | A whole bank                                                                                       |
+| `script`                       | What the game does, as a list of cues                                                              |
+| `seconds`                      | How long it lasts. A little longer than its last cue unless given                                  |
+| `stretch`                      | Which of its seconds are heard: `[14, 18]`, or `[14]` for all after that. `[0]` is all of it again |
+| `folder`                       | The folder that the files of the lines are in                                                      |
+| `from`, `change`               | A rehearsal that was made, and what is different in its bank                                       |
+| `check`, `picture`, `stop`     | As for [`make_music`](./headless.md#make_music-and-make_sound)                                     |
 
 A cue says when, in `at`, and one or more things that the game does then:
 
@@ -1341,15 +1387,42 @@ A cue says when, in `at`, and one or more things that the game does then:
 | `until`                            | With `hold`, and with `play` that has `every`: when it ends. The end of the rehearsal unless given                              |
 | `x`, `distance`, `behind`          | With `play`, `hold` and `say`: where it is. -10 to 10, 0 to 1,000 metres, and `true` behind a wall                              |
 | `strength`                         | With `play` and `hold`: how hard, 0 to 1                                                                                        |
+| `level`                            | With `play` and `hold`: how much louder or softer than the bank has it, -60 to 24 dB                                            |
 | `id`                               | With `play` and `hold`: which one it is, where there are several                                                                |
 | `urgent`                           | With `say`: `true` has it go first                                                                                              |
 
-A list of two at `x`, `distance` or `strength` is a move from the one to the other,
-on the way from `at` to `until`. It goes with `hold`, and with `play` that has
-`every`. A rehearsal lasts 600 s at most and has at most 1,000 cues, which make at
+A list of two at `x`, `distance`, `strength` or `level` is a move from the one to the
+other, on the way from `at` to `until`. It goes with `hold`, and with `play` that has
+`every`. Cues that hold a thing by one `id`, each from where the last of them ends, make a
+line with corners of it. Here a motor runs up, goes on, and dies away:
+
+```json
+[
+  { "at": 2, "hold": "motor", "id": "lift", "until": 5, "level": [-30, 0] },
+  { "at": 5, "hold": "motor", "id": "lift", "until": 9 },
+  { "at": 9, "hold": "motor", "id": "lift", "until": 11, "level": [0, -40] }
+]
+```
+
+A rehearsal lasts 600 s at most and has at most 1,000 cues, which make at
 most 100,000 calls of the game's sound, and what is held is said again ten times a
 second. So a `hold` that is not over at a `reset` begins again after it. Without
 `seconds` a rehearsal ends 5 s after the last time that a cue names.
+
+A script can be long, and one moment of it wrong. `"stretch": [31, 36]` has those five
+seconds heard as they are in the whole: the music, the ambience, what is held, the dials
+and the room are where they would be by then. The file begins at 31 s, and all that is
+told of it goes by the seconds of the script. `measure_audio` counts from the start of the
+file, as with any other, and says so. Whatever was played once and more than 36 s
+before the stretch is taken to be over, but for a recording and for what its recipe has go
+on for longer. Where a room of the script rings for more than 6 s, those 36 s are as much
+longer. Music that other music took the place of by then is over too. Nothing of that is
+made, so a stretch is there sooner where there is much of it. Every line that was asked for
+before is read, since one may have waited for another. The music that is heard in a stretch
+is made whole. A change is heard in the same stretch, until `"stretch": [0]` has all of the
+script heard again. What is different since the version before is told where both are of the
+same seconds. Where they are not the answer says so, since one moment of a rehearsal is not
+meant to be as loud as another, or as all of it.
 
 Each rehearsal is kept as a version of the bank's title, and `bake_game_audio` with
 `{"from": "mountain-hut@2"}` bakes what was rehearsed. Both need the same output

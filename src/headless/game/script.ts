@@ -7,8 +7,10 @@
 // Nobody hears a rehearsal, and a mistake in a cue would be a silence with no
 // reason. All of them are told here, before anything is rendered.
 
+import { LEVEL } from '../../game/bank-reader'
 import { type GameAudio } from '../../game/game-audio'
-import { type GameBank, type GameBus, type Spot } from '../../game/types'
+import { type HeldSpot } from '../../game/held'
+import { type GameBank, type GameBus } from '../../game/types'
 import { type Checked, FieldReader, type Fields, inside, type NumberRule } from '../fields'
 import { listed, nearestNames, plainName } from '../names'
 import { amount, quoted, quotedName, shown } from '../say'
@@ -33,6 +35,10 @@ export interface Call {
   readonly name?: string | null
   /** Whether it says where it is heard. */
   readonly placed?: boolean
+  /** Which of the things with that name is held or let go. */
+  readonly id?: string
+  /** What a dial is set to. */
+  readonly to?: number
   readonly run: (game: GameAudio) => void
 }
 
@@ -55,6 +61,7 @@ const BESIDE: Readonly<Record<string, readonly Word[]>> = {
   distance: ['play', 'hold', 'say'],
   behind: ['play', 'hold', 'say'],
   strength: ['play', 'hold'],
+  level: ['play', 'hold'],
   id: ['play', 'hold'],
   urgent: ['say'],
   every: ['play'],
@@ -71,6 +78,7 @@ const MOVES = {
   x: { what: 'a place from left to right', least: -10, most: 10 },
   distance: { what: 'a distance in metres', least: 0, most: 1000 },
   strength: { what: 'a strength', least: 0, most: 1 },
+  level: LEVEL,
 } as const satisfies Readonly<Record<string, NumberRule>>
 type Moving = keyof typeof MOVES
 
@@ -99,7 +107,7 @@ interface Hold {
   readonly id: string
   readonly from: number
   readonly to: number
-  readonly spotAt: (time: number) => Spot & { strength?: number }
+  readonly spotAt: (time: number) => HeldSpot
 }
 
 /** Reads the script of a rehearsal of `bank`. Its value is null where anything in it is wrong. */
@@ -209,13 +217,13 @@ class CueReader {
     return Math.min(seconds, until ?? seconds)
   }
 
-  /** Where the thing of the cue is at a time, and how strong. */
+  /** Where the thing of the cue is at a time, how strong and how loud. */
   private spots(
     cue: Fields,
     at: number,
     goesOn: number | undefined,
     path: string,
-  ): (time: number) => Spot & { strength?: number } {
+  ): (time: number) => HeldSpot {
     const { reader } = this
     const behind = reader.flag(cue.behind, inside(path, 'behind'))
     const moves = (Object.keys(MOVES) as Moving[]).flatMap((field) => {
@@ -262,8 +270,12 @@ class CueReader {
   private ask(word: Word, cue: Fields, path: string, when: When): void {
     const { at } = when
     const value = cue[word]
-    const once = (name: string | null | undefined, run: Call['run'], placed?: boolean): void => {
-      const call = { at, what: word, run, placed, ...(name !== undefined && { name }) }
+    const once = (
+      name: string | null | undefined,
+      run: Call['run'],
+      more: Pick<Call, 'placed' | 'to'> = {},
+    ): void => {
+      const call = { at, what: word, run, ...more, ...(name !== undefined && { name }) }
       this.runs.push({ count: 1, calls: () => [call] })
     }
     switch (word) {
@@ -286,7 +298,7 @@ class CueReader {
       case 'dial': {
         const dials = Object.keys(this.bank.dials ?? {})
         for (const [dial, to] of this.shares(value, path, 'a dial', dials)) {
-          once(dial, (game) => game.dial(dial, to))
+          once(dial, (game) => game.dial(dial, to), { to })
         }
         return
       }
@@ -309,7 +321,7 @@ class CueReader {
         const spot = when.spotAt(at)
         const how = { ...spot, ...(urgent !== undefined && { urgent }) }
         const placed = Object.keys(spot).length > 0
-        if (name !== undefined) once(name, (game) => game.say(name, how), placed)
+        if (name !== undefined) once(name, (game) => game.say(name, how), { placed })
         return
       }
       case 'play':
@@ -362,11 +374,11 @@ class CueReader {
       .filter((time) => !isHeldBy(later, time))
       .map((time): Call => {
         const spot = spotAt(time)
-        return { at: time, what: 'hold', name, run: (game) => game.hold(name, id, spot) }
+        return { at: time, what: 'hold', name, id, run: (game) => game.hold(name, id, spot) }
       })
     const isLetGo = to < this.seconds && !isHeldBy(same, to)
     return isLetGo
-      ? [...said, { at: to, what: 'letGo', name, run: (game) => game.letGo(name, id) }]
+      ? [...said, { at: to, what: 'letGo', name, id, run: (game) => game.letGo(name, id) }]
       : said
   }
 
@@ -455,7 +467,7 @@ class CueReader {
 interface When {
   readonly at: number
   readonly goesOn: number | undefined
-  readonly spotAt: (time: number) => Spot & { strength?: number }
+  readonly spotAt: (time: number) => HeldSpot
   /** The place of the cue in the document. */
   readonly path: string
 }

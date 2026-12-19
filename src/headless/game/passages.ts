@@ -29,6 +29,8 @@ export interface Beside {
   /** The bank with what was made of it, which has how long its sections and its stings are. */
   readonly made: GameBank
   readonly seconds: number
+  /** From when on it is heard, in seconds, where that is not from its start. */
+  readonly from?: number
 }
 
 /**
@@ -37,11 +39,11 @@ export interface Beside {
  */
 export function passagesIn(
   power: Float32Array,
-  { told, layers, lines, made, seconds }: Beside,
+  { told, layers, lines, made, seconds, from = 0 }: Beside,
 ): PassageReport[] {
   const plays = playsIn(told, seconds)
   const unsettled = [
-    ...plays.map(({ span: [from] }): Span => [from, from]),
+    ...plays.map(({ span: [start] }): Span => [start, start]),
     ...layers.flatMap(({ fromSec, toSec }): Span[] => [
       [fromSec, fromSec],
       [toSec, toSec],
@@ -50,7 +52,7 @@ export function passagesIn(
     ...told
       .filter(({ what }) => what === 'sting')
       .map(({ name, at }): Span => [at, at + longestOf(made.stings?.[name])]),
-  ].map(([from, to]): Span => [from, to + SETTLES])
+  ].map(([start, end]): Span => [start, end + SETTLES])
 
   return [...new Set(plays.map(({ name }) => name))].flatMap((name) => {
     const { layers: known = {}, phrases = [] } = made.music?.[name] ?? {}
@@ -58,7 +60,7 @@ export function passagesIn(
     const its = layers.filter(({ music }) => music === name)
     const sets = new Map<string, { readonly layers: string[]; tenths: number; power: number[] }>()
     for (const { span } of plays.filter((play) => play.name === name)) {
-      for (const tenth of tenthsIn(span)) {
+      for (const tenth of tenthsIn([Math.max(span[0], from), span[1]])) {
         const isIn = Object.keys(known).filter((layer) =>
           its.some((each) => each.layer === layer && holds([each.fromSec, each.toSec], tenth)),
         )
@@ -78,7 +80,7 @@ export function passagesIn(
 }
 
 /** When music played, each time it did. */
-function playsIn(
+export function playsIn(
   told: readonly ToldEvent[],
   seconds: number,
 ): { readonly name: string; readonly span: Span }[] {

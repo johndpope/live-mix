@@ -12,7 +12,7 @@ import { isSetting, nameOf } from './goes-on'
 import { type Layers } from './layers'
 import { type SharedDevice } from './left-out'
 import { type LiveMusic } from './live'
-import { type MusicSound } from './music'
+import { type MusicSound, type PhraseSound } from './music'
 
 /** What is louder or softer than it was by more than this is told of, in dB: the whole of a mix, and a section or a part of it. */
 const MUCH = 2
@@ -35,7 +35,7 @@ export function saidOfMusic(piece: Piece, layers: Layers, made: MusicSound): str
       ? [`Its mix came out ${byDb(changedDb)}${why}, which the level of the music makes up for.`]
       : []),
     ...apartSaid(apart),
-    ...phrasesSaid(made),
+    ...phrasesSaid(piece, made),
     ...partsSaid(made),
     ...cutSaid(piece, made),
     ...pickupSaid(piece),
@@ -75,9 +75,13 @@ function apartSaid(apart: readonly SharedDevice[]): string[] {
 
 /**
  * The sections that are not as loud beside the rest as they were, each once.
- * The rest is as much of the music as is louder or softer by the same.
+ * The rest is as much of the music as is louder or softer by the same. A
+ * section that comes again is one sound for all of its times, and the piece
+ * plays no two of them alike: each note is struck anew, and a sound has more
+ * than one take. So it is held against all of them, and nothing is told of one
+ * that is as loud as any of them was.
  */
-function phrasesSaid({ phrases, leftOut, heldDb }: MusicSound): string[] {
+function phrasesSaid({ mix }: Piece, { phrases, leftOut, heldDb }: MusicSound): string[] {
   const heard = phrases.filter(({ underDb }) => underDb < HARDLY_HEARD)
   const lastsAt = (db: number): number =>
     sumOf(heard.map(({ louderDb, seconds }) => (Math.abs(louderDb - db) > APART ? 0 : seconds)))
@@ -87,18 +91,34 @@ function phrasesSaid({ phrases, leftOut, heldDb }: MusicSound): string[] {
       const more = lastsAt(b) - lastsAt(a) || Math.abs(a) - Math.abs(b)
       return more > 0 ? b : a
     }, 0)
+  /** How far it is from every one of its times: nothing where it lies between two of them. */
+  const apartBy = (phrase: PhraseSound): number => {
+    const times = heard
+      .filter((each) => isOneSound(each, phrase))
+      .map(({ louderDb }) => louderDb - rest)
+    return Math.min(Math.max(0, Math.min(...times)), Math.max(...times))
+  }
   const apart = new Map<string, number>()
-  for (const { section, louderDb } of heard) {
-    const [by, most] = [louderDb - rest, apart.get(section) ?? 0]
-    if (Math.abs(by) > Math.max(APART, Math.abs(most))) apart.set(section, by)
+  for (const phrase of heard) {
+    const [by, most] = [apartBy(phrase), apart.get(phrase.section) ?? 0]
+    if (Math.abs(by) > Math.max(APART, Math.abs(most))) apart.set(phrase.section, by)
   }
   if (apart.size === 0) return []
   const each = [...apart].map(([section, db]) => `${quoted(section)} is ${byDb(db)}`)
   const why = leftOut.length > 0 || heldDb > 0 ? ': nothing holds the mix any more' : ''
+  const said = `Beside the rest of the music, ${listed(each)} than in the piece as it was written${why}.`
+  // What was left out has said already how it stays. The limiter has nothing to do in a softer piece.
+  if (leftOut.length > 0 || heldDb === 0) return [said]
+  const loudness = Math.floor(mix.loudness - heldDb)
   return [
-    `Beside the rest of the music, ${listed(each)} than in the piece as it was written${why}.`,
+    `${said} At ${quoted('loudness')} ${loudness} in its ${quoted('mix')} the piece is not held down either, and is as the game has it.`,
   ]
 }
+
+/** Whether two phrases are the same sound, each layer of them. */
+const isOneSound = ({ layers }: PhraseSound, other: PhraseSound): boolean =>
+  layers.size === other.layers.size &&
+  [...layers].every(([name, sound]) => other.layers.get(name) === sound)
 
 /** The parts that are not as loud as they were, for what their instruments had in them in the piece. */
 function partsSaid({ partsDb }: MusicSound): string[] {

@@ -2779,6 +2779,12 @@ async function highestOf(document: JsonObject, change: JsonObject): Promise<numb
   return at / sampleRate
 }
 
+/**
+ * A hit that comes as far up as its loudness alone would bring it. It is all peak, and an effect is
+ * brought no further up than to 12 dB over the mix by that, which holds this one back by so many dB.
+ */
+const hitUp = (heldBack: number): JsonObject => ({ sound: 'hit', level: heldBack })
+
 describe('what is worth a look in a piece', () => {
   it('has the time of the peak that was held down most', async () => {
     const { report } = await reporter.changed(CLEAN_PIECES.four, { mix: { loudness: -13 } })
@@ -2798,7 +2804,7 @@ describe('what is worth a look in a piece', () => {
   it('has no time of a peak that was held down a little beside one that was held down hard', async () => {
     const { report, where } = await heldIn(
       {
-        ...{ feel: STRICT, tempo: 120, parts: { one: 'hit', bed: 'soft' } },
+        ...{ feel: STRICT, tempo: 120, parts: { one: hitUp(6.5), bed: 'soft' } },
         sections: {
           A: {
             bars: 4,
@@ -2817,7 +2823,7 @@ describe('what is worth a look in a piece', () => {
     // Twelve dB, and four less where it is struck more softly.
     const { report, where } = await heldIn(
       {
-        ...{ feel: STRICT, tempo: 120, parts: { one: 'hit', bed: 'soft' } },
+        ...{ feel: STRICT, tempo: 120, parts: { one: hitUp(7.8), bed: 'soft' } },
         sections: {
           A: {
             bars: 4,

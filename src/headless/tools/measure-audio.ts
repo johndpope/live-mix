@@ -7,6 +7,7 @@
 import { type JsonObject } from '../../core/json'
 import { eased } from '../listening/line-up'
 import { compareReports, type Report, reportSound, reportText, withoutItsEnd } from '../report'
+import { rounded } from '../report/say'
 import { amount, quoted } from '../say'
 import { toldBefore } from './heard'
 import { type ToolHost } from './host'
@@ -192,9 +193,23 @@ function kept(work: KeptWork, { title, what }: NamedAudio, { works, liveMix }: T
   }
 }
 
+/** From when to when a file that is a stretch of a game is of its script, by whose seconds its report is told. */
+const ofScript = ([from, to]: readonly [number, number]): string =>
+  `It is the script from ${amount(from)} to ${amount(to)} s, and here the seconds of its file count, from 0 on`
+
+/** The seconds of such a file for those of the script that were asked for. Nothing where they are not in it. */
+function inFile(
+  { from: asked = 0, to: until = Infinity }: Stretch,
+  [from, to]: readonly [number, number],
+): string {
+  if (asked < from || asked >= to || until <= asked) return ''
+  const its = { from: rounded(asked - from, 3), to: rounded(Math.min(until, to) - from, 3) }
+  return `: ${JSON.stringify(its)} has what the script has there`
+}
+
 /** Reads a sound, or a stretch of it, or says why nothing of it is there. */
 async function cutOut(
-  { id, title, kind, what, said, round, read }: NamedAudio,
+  { id, title, kind, what, said, round, read, work }: NamedAudio,
   { from = 0, to }: Stretch,
   { workers }: ToolHost,
   signal: AbortSignal | undefined,
@@ -207,27 +222,32 @@ async function cutOut(
   const end = to === undefined ? length : Math.min(length, Math.round(to * sampleRate))
   const name = called(id, title)
   const seconds = (frames: number): string => `${amount(frames / sampleRate)} s`
+  const stretch = work?.report.game?.stretch
   if (end <= first) {
     const asked = `from ${amount(from)} s ${to === undefined ? 'on' : `to ${amount(to)} s`}`
+    const more = stretch ? ` ${ofScript(stretch)}${inFile({ from, to }, stretch)}.` : ''
     return {
-      wrong: `${name} is ${seconds(length)} long. There is nothing of it ${asked}: "from" has to be less than that, and "to" more than "from".`,
+      wrong: `${name} is ${seconds(length)} long. There is nothing of it ${asked}: "from" has to be less than that, and "to" more than "from".${more}`,
     }
   }
   const isCut = end - first < length
   const goesRound = round && !isCut
-  const stretch = isCutOut ? channels : channels.map((channel) => channel.subarray(first, end))
-  const asRead = { channels: stretch.slice(0, 2), sampleRate }
+  const cut = isCutOut ? channels : channels.map((channel) => channel.subarray(first, end))
+  const asRead = { channels: cut.slice(0, 2), sampleRate }
   const easeSec = Math.min(EASE_SEC, ((end - first) / sampleRate) * MOST_EASED)
   const audio = isCut ? eased(asRead, easeSec, { start: first > 0, end: end < length }) : asRead
-  // What goes round has no end, and what a person is to answer ends where its last question does.
-  const hasEnd = end === length && !round && !(kind && isAnswered(kind))
+  // What goes round has no end. What a person is to answer ends where its last question does, and a
+  // rehearsal where its script does.
+  const isStopped = kind !== undefined && (kind === 'rehearsal' || isAnswered(kind))
+  const hasEnd = end === length && !round && !isStopped
   return {
     ...{ id, name, found: kind === undefined },
     about: `${name}, ${what}${isCut ? `, from ${seconds(first)} to ${seconds(end)}` : ''}`,
     lines: [
       ...(said === undefined ? [] : [`${said}.`]),
+      ...(stretch ? [`${ofScript(stretch)}.`] : []),
       ...(goesRound ? [`${id} was measured as one that goes round.`] : []),
-      ...channelsSaid(id, stretch),
+      ...channelsSaid(id, cut),
     ],
     async measure() {
       const job = { audio, round: goesRound }

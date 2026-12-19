@@ -83,7 +83,13 @@ export function onEachBeat<T>(all: readonly T[], beatOf: (each: T) => number): T
  * Notes of which some go on from others: those that do, with what they go on
  * from let go where they begin. `lapSec` is how long the piece is.
  */
-export function slurred<Played extends { readonly note: PlayedNote; readonly of: BeatNote }>(
+export function slurred<
+  Played extends {
+    readonly note: PlayedNote
+    readonly of: BeatNote
+    readonly carried?: boolean
+  },
+>(
   played: readonly Played[],
   slurs: ReadonlyMap<BeatNote, readonly BeatNote[]>,
   lapSec: number,
@@ -96,7 +102,9 @@ export function slurred<Played extends { readonly note: PlayedNote; readonly of:
     }
   }
   return played.map((each) => {
-    const { note, of } = each
+    const { note, of, carried } = each
+    // What goes over into the next chord is held until that has come up, and is not cut where it begins.
+    if (carried) return each
     const then = next.get(of)
     // What goes on from the end of a piece that loops is in the round after.
     const at = then !== undefined && then < note.atSec ? then + lapSec : then

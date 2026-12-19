@@ -12,11 +12,11 @@ import { throughEffects } from './effects'
 import { KINDS } from './kinds'
 import { factor, loudestPower, scaled } from './loudness'
 import { type Job, makeLayer } from './make-layer'
-import { closeAround, inPlace, USUAL_WET } from './place'
+import { closeAround, inPlace } from './place'
 import { plain } from './plain'
 import { LONGEST } from './read-layer'
 import { readWhole } from './read-recipe'
-import { edges, goneAt, type Sides } from './shape'
+import { faded, goneAt, type Sides } from './shape'
 import { type SoundRecipe } from './types'
 
 export interface RenderSoundOptions {
@@ -40,7 +40,7 @@ export interface RenderSoundOptions {
 /** The peak of a file in dBTP when the recipe names none. */
 const USUAL_LEVEL = -1
 /** A sound is over where it has fallen this far under its loudest. */
-const OVER_DB = 60
+export const OVER_DB = 60
 
 /**
  * Renders a recipe to a left and a right. Throws, with everything that is
@@ -131,18 +131,18 @@ async function mixed(job: Job): Promise<Sides> {
   let sound = bus.sides
   if (sound[0].length === 0) sound = [new Float32Array(1), new Float32Array(1)]
   sound = await throughEffects(sound, recipe.effects ?? [], { rate, round, most, sliceMs, signal })
-  if (recipe.space !== undefined) {
-    const space = typeof recipe.space === 'string' ? { name: recipe.space } : recipe.space
-    sound = await inPlace(sound, space.name, space.wet ?? USUAL_WET[space.name], heard)
-  }
-  return round ? sound : ended(sound, recipe.seconds, rate)
+  if (recipe.space !== undefined) sound = await inPlace(sound, recipe.space, heard)
+  return round ? sound : ended(sound, recipe, rate)
 }
 
 /** Seconds in which what is left of a sound that is over is let go of. */
 const REST_SEC = 0.01
 
-/** A sound cut to its length, its last sample nothing. */
-function ended(sound: Sides, seconds: number | undefined, rate: number): Sides {
+/** The seconds in which a sound is let go of that is stopped after so many while it still rings. */
+export const letGoSec = (seconds: number): number => Math.min(0.15, seconds / 10)
+
+/** A sound cut to its length, coming in and going out as it is asked to, its last sample nothing. */
+function ended(sound: Sides, { seconds, fade = [0, 0] }: SoundRecipe, rate: number): Sides {
   const most = Math.round((seconds ?? LONGEST) * rate)
   const gone = goneAt(sound, rate, OVER_DB)
   const after = Math.min(sound[0].length, gone + Math.round(REST_SEC * rate))
@@ -150,16 +150,16 @@ function ended(sound: Sides, seconds: number | undefined, rate: number): Sides {
   // One that is stopped while it rings is let go of over a tenth of its length.
   // One that came to its own end is left as it is up to there: the last thing
   // in it may be a click, which is no longer than a fade.
-  const out =
-    gone >= most ? Math.min(0.15, most / rate / 10) : Math.min(REST_SEC, (frames - gone) / rate)
+  const out = gone >= most ? letGoSec(most / rate) : Math.min(REST_SEC, (frames - gone) / rate)
   const cut = (x: Float32Array): Float32Array => {
     const y = new Float32Array(frames)
     y.set(x.subarray(0, frames))
-    edges(y, rate, 0, out)
-    y[frames - 1] = 0
     return y
   }
-  return [cut(sound[0]), cut(sound[1])]
+  const whole: Sides = [cut(sound[0]), cut(sound[1])]
+  faded(whole, fade[0], Math.max(fade[1], out), rate)
+  for (const y of whole) y[frames - 1] = 0
+  return whole
 }
 
 function toPeak(sound: Sides, peak: number, rate: number, round: boolean): void {

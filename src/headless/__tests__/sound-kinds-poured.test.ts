@@ -304,4 +304,23 @@ describe('water', () => {
     expect(apart(first.left, other.left)).toBeGreaterThan(0.05)
     expect(Math.abs(loudest(first) - loudest(other))).toBeLessThan(1)
   })
+
+  it('is one drop where there is no time for a second, and a clean one', async () => {
+    const drop = { kind: 'poured', amount: 0, size: 0.3, depth: 0, seconds: 0.4 }
+    const recipe = { vary: 0.6, layers: { drop } }
+    for (let variation = 0; variation < 8; variation += 1) {
+      const sound = await rendered(recipe, { variation, sampleRate: 48_000 })
+      const most = (x: Float32Array): number => x.reduce((y, z) => Math.max(y, Math.abs(z)), 0)
+      const { left, right } = sound
+      const peak = 20 * Math.log10(Math.max(most(left), most(right)))
+      // It is over at once, and nothing falls after it.
+      const after = part(sound, 0.08, 0.4)
+      expect(decibels(after.mid), `variation ${variation}`).toBeLessThan(peak - 40)
+      // No needle, and no push to one side under it.
+      expect(peak - loudest(sound), `variation ${variation}`).toBeLessThan(18)
+      expect(band(sound, 1, 60), `variation ${variation}`).toBeLessThan(
+        band(sound, 60, 20_000) - 25,
+      )
+    }
+  })
 })

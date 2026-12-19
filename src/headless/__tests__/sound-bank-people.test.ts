@@ -37,7 +37,7 @@ describe('the starting recipes of what a body does', () => {
     const asked = [
       ...GROUNDS,
       ...['cloth-rustle', 'hand-clap', 'applause', 'finger-snap', 'heartbeat', 'punch'],
-      ...['body-fall', 'bite', 'swallow'],
+      ...['body-fall', 'bite', 'swallow', 'breathing'],
     ]
     for (const id of asked) expect(recipeNamed(id)?.family, id).toBe('people')
   })

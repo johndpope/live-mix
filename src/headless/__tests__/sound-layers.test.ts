@@ -158,6 +158,30 @@ describe('one time a layer comes and the next', () => {
     }
   })
 
+  /** How loud the first of a row of knocks is against another layer, in dB. */
+  async function firstKnock(repeat: object): Promise<number> {
+    const other = { kind: 'tone', pitch: 200, seconds: 0.2 }
+    const knock = { kind: 'struck', material: 'metal', size: 0.12, ring: 0.5, at: 1 }
+    const row = { ...knock, repeat: { every: 0.15, quicken: 0.92, ...repeat } }
+    const sound = await rendered({ layers: { other, knock: row } })
+    return loudest(part(sound, 1, 1.14)) - loudest(part(sound, 0, 0.3))
+  }
+
+  it('are each as loud however many they are, though they end as a crowd', async () => {
+    const few = await firstKnock({ times: 6 })
+    for (const times of [11, 20, 40]) {
+      expect(Math.abs((await firstKnock({ times })) - few)).toBeLessThan(0.1)
+    }
+  })
+
+  it('are at their level at last where each is louder than the one before, though they hurry', async () => {
+    for (const times of [6, 11, 20, 40]) {
+      // The first lies under the last by what each is louder.
+      const last = (await firstKnock({ times, fall: -1 })) + (times - 1)
+      expect(Math.abs(last), `${times} times`).toBeLessThan(2)
+    }
+  })
+
   it('are as far apart as is drawn from between two waits', async () => {
     const one = { ...pip, repeat: { every: [0.2, 0.6], vary: 0 } }
     const at = onsets(await rendered({ seconds: 8, layers: { one } }))
@@ -280,6 +304,18 @@ describe('the loudest moment of a layer', () => {
       // Twice the power is 3 dB more.
       expect(loud(ms, ms + 48.5) - loud(ms), `at ${ms} ms`).toBeCloseTo(3.01, 1)
     }
+  })
+})
+
+describe('a level that moves', () => {
+  it('comes to every point it is given, however many there are', async () => {
+    const level = Array.from({ length: 60 }, (_, n) => (n === 30 ? -5 : 0))
+    const { mid, rate } = await layered({ kind: 'tone', pitch: 1000, seconds: 3, level })
+    const at = (seconds: number): number =>
+      decibels(mid.subarray((seconds - 0.002) * rate, (seconds + 0.002) * rate))
+    // A point every 51 ms: the lower one is reached, and half way to it half of it.
+    expect(at(1) - at((30 / 59) * 3)).toBeCloseTo(5, 0)
+    expect(at(1) - at((29.5 / 59) * 3)).toBeCloseTo(2.5, 0)
   })
 })
 

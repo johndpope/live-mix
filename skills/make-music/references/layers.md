@@ -13,7 +13,7 @@ Ask of each eight bars:
 
 With two or fewer it is bare, unless one holds and the other moves: `"check": true` counts that and says `bare`. The first three are in within half a minute.
 
-That counts notes. The report measures the hole `between the strokes of the chords`, in dB: `one 35, two 40`. Filled as below it is 7 and 6. From 10 on, for sixteen bars in four-four, `bare` or `hollow` says where it lies and what fills it: who has to come up and to which `level`, or a left hand that holds the two lowest notes of each chord to the next stroke, 4 dB under the chords, with a `duck` under the kick.
+That counts notes. The report measures the hole `between the strokes of the chords`, in dB: `one 35, two 40`. Filled as below it is 7 and 7. From 10 on, for sixteen bars in four-four, `bare` or `hollow` says where it lies and what fills it: who has to come up and to which `level`, or a left hand that holds the two lowest notes of each chord to the next stroke, 4 dB under the chords, with a `duck` under the kick.
 
 ## Four who fill
 
@@ -118,7 +118,7 @@ Filled:
 }
 ```
 
-- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 dB under the keys in the last table of the report.
+- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 to 6 dB under the keys in the report's last table.
 - **A shaker moves**, left, in three strengths: 10 dB under.
 - **A plucked string answers**, right, twice in eight bars, at the same place: 13 dB under.
 - **Flutes go on**, in a line that falls over the other four bars: 12 dB under.

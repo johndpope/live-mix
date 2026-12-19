@@ -186,6 +186,8 @@ function readSound(document: JsonObject): Promise<Tried> {
 
 const KNOCK: JsonObject = { kind: 'struck' }
 export const RECIPE: JsonObject = { title: 'A test', seconds: 0.5, layers: { knock: KNOCK } }
+/** It comes in and goes out over as long. */
+const fade: Way = { as: (sec) => [sec, sec] }
 
 const inRecipe = (
   at: readonly string[],
@@ -197,12 +199,23 @@ const inRecipe = (
 export const OF_A_RECIPE: Readonly<Record<string, Thing>> = {
   recipe: {
     ...{ within: (fields) => fields, fields: RECIPE, read: readSound },
-    ways: { tags: { wrong: true }, layers: { one: KNOCK }, effects, format: { wrong: 2 } },
+    ways: { tags: { wrong: true }, layers: { one: KNOCK }, effects, fade, format: { wrong: 2 } },
   },
   layer: inRecipe(['layers', 'knock'], KNOCK, {
-    ways: { at: { other: 0.1 }, fade: { as: (sec) => [sec, sec] }, effects },
+    ways: { at: { other: 0.1 }, fade, effects },
     elsewhere: Object.keys(KINDS.struck.handles),
   }),
   repeat: inRecipe(['layers', 'knock', 'repeat'], { every: 0.1, times: 3 }),
-  place: inRecipe(['space'], { name: 'hall' }),
+  place: inRecipe(
+    ['space'],
+    { name: 'hall' },
+    {
+      ways: {
+        // One with no name is a room that rings for so long.
+        name: { beside: { decaySec: 2 } },
+        // A number under 0 is one in dB.
+        wet: { past: [2, 3] },
+      },
+    },
+  ),
 }

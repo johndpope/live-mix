@@ -44,7 +44,7 @@ describe('the starting recipes of things in a house', () => {
       ...['keys-jingle', 'glass-clink', 'glass-break', 'plate-set-down', 'page-turn'],
       ...['paper-rustle', 'paper-tear', 'box-drop', 'wood-knock', 'metal-clang', 'chain-rattle'],
       ...['switch-flick', 'zipper', 'cork-pop', 'can-open', 'coin-drop', 'dice-roll'],
-      ...['bell-small', 'saw', 'hammer-nail'],
+      ...['bell-small', 'saw', 'hammer-nail', 'iron-hinge'],
     ]
     for (const id of asked) expect(recipeNamed(id)?.family, id).toBe('objects')
   })

@@ -12,7 +12,7 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 ## How to work
 
 1. **Ask** what it is for, how long, how it should feel and where their sounds are. See what \`make_profile\` with \`{}\` lists: the recordings they gave before. If some are of the kind they want, send their name as \`profile\` with the piece. If none are, ask for three or more of that kind (topic "by-ear"). What they said of earlier pieces \`keep_verdict\` with \`{}\` tells (topic "learned", topic "said-before"), and a \`taste.md\` beside their music, which no tool finds. If it should tell a story or go somewhere, follow the steps of topic "make-music-from-a-story" in place of these: it names those here that it needs. Other kinds: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
-2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: topic "composing". If a recording is to have the tune, do step 3 first, and the film comes out of what it plays. The tune comes back, told differently each time: topic "variation", which has the glitches too. Where a drum machine goes round, chords and bass stay one figure each to the end, without the \`performing\` of step 5: topic "grooves". That alone is bare, and what fills it is in topic "layers". Where a chord is held or a synth plays, each scene says what opens and what stops: topic "movement".
+2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: topic "composing". If a recording is to have the tune, do step 3 first, and the film comes out of what it plays. The tune comes back, told differently each time: topic "variation", which has the glitches too. Where a drum machine goes round, chords and bass stay one figure each to the end, without the \`performing\` of step 5: topic "grooves". What fills that is in topic "layers". Where a chord is held or a synth plays, each scene says what opens and what stops: topic "movement".
 3. **Find what leads**: a recording in which somebody plays, first of all one that they made themselves, or one instrument of theirs, whichever is more alive. How to ask for their folders and search them: topic "use-sound-libraries". Then others from beside it: topic "recordings". Single notes they recorded become an instrument: topic "make-instruments-from-samples". What comes with Live Mix is computed: it is for a deep bass or a pad behind them. In music for synths the one with the tune leads. With no recordings, or none in which somebody plays, say so and begin, with an instrument that was recorded key by key if they have one. If a computed one must have the tune: over C5 \`tine-piano\` has hardly an overtone, and whistles (topic "notation").
 4. **Know what each of them plays** before two sound together. \`read_notes\` says it of a recording: topic "lining-up". Of an instrument you learn it key by key: topic "notation". Whether a take fits a machine or a loop, and how it is laid on the beat: topic "glue".
 5. **Write** four bars with two or three parts and send them with \`"check": true\`, which only tells what is wrong and which notes rub: topic "document". A piano, and all that is struck and should ring, has a foot: topic "pedal", before its notes. Then a hand plays them with \`"performing": true\`: topic "performing". Beside a drum machine it goes on each part that a hand plays, the bass too, not on the machine, nor on a figure of bass or chords that goes round with it. Where bass and kick strike together, the bass rests for a quarter beat before: topic "mixing".
@@ -23,9 +23,9 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 
 ## Small whole pieces
 
-Two are written out in topic "a-piece": one of loops, one of written notes that begins at its top.
+Two are in topic "a-piece": one of loops, one of written notes.
 
-In these pages a block \`piece\` or \`change\` goes to \`make_music\`, any other to the tool it names. Their recordings stand for those you find. A door, rain or a click has a guide of its own (topic "make-sound-effects"), and so has the sound of a game (topic "make-game-audio").
+In these pages a block \`piece\` or \`change\` goes to \`make_music\`, any other to the tool it names. Their recordings stand for those you find. A door or rain has a guide of its own (topic "make-sound-effects"), and so has the sound of a game (topic "make-game-audio").
 
 ## More topics
 
@@ -43,6 +43,7 @@ Each topic named above is a page, and so are these. \`music_guide\` answers with
 - story-with-a-beat: A phrase that somebody played, and the machine it lives beside.
 - story-listeners: Ten questions to somebody who does not know the story.
 - sound-families: Steps, weather, machines, magic, risers and buttons, with a recipe for each.
+- sound-craft: Which settings make rain, a lock, a cat or a bee.
 - sound-kinds: What a layer takes that is struck, rubbed, scattered, burst, blown or poured.
 - more-sound-kinds: What a layer takes that is a cymbal, hum, step, voice, tone, note or recording.
 - sounds-from-splice: How to find a sound on Splice, and get it once the person says yes.`,
@@ -396,7 +397,7 @@ Wrong: a whole tune, a bell that never dies away and so becomes an organ, a whoo
 
 ## Let the person choose
 
-Make six to ten, all with the same \`mix\`. They are heard on a phone in a noisy room: make the copy for a phone of each (topic "checking"), and set those side by side by their loudest moment, which \`measure_audio\` tells of the file itself.
+Make six to ten, all with the same \`mix\`. They are heard on a phone in a noisy room: make the copy for a phone of each (topic "checking"), and set those side by side by their loudest moment over 400 ms, which \`measure_audio\` tells of the file itself.
 
 At the end of a commercial it is the last bar: in the same key and tempo, its stroke where the last hit falls, its notes out of the hook, so that the rest of the piece has taught it (topic "short-forms").`,
   },
@@ -1023,7 +1024,7 @@ Ask of each eight bars:
 
 With two or fewer it is bare, unless one holds and the other moves: \`"check": true\` counts that and says \`bare\`. The first three are in within half a minute.
 
-That counts notes. The report measures the hole \`between the strokes of the chords\`, in dB: \`one 35, two 40\`. Filled as below it is 7 and 6. From 10 on, for sixteen bars in four-four, \`bare\` or \`hollow\` says where it lies and what fills it: who has to come up and to which \`level\`, or a left hand that holds the two lowest notes of each chord to the next stroke, 4 dB under the chords, with a \`duck\` under the kick.
+That counts notes. The report measures the hole \`between the strokes of the chords\`, in dB: \`one 35, two 40\`. Filled as below it is 7 and 7. From 10 on, for sixteen bars in four-four, \`bare\` or \`hollow\` says where it lies and what fills it: who has to come up and to which \`level\`, or a left hand that holds the two lowest notes of each chord to the next stroke, 4 dB under the chords, with a \`duck\` under the kick.
 
 ## Four who fill
 
@@ -1128,7 +1129,7 @@ Filled:
 }
 \`\`\`
 
-- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 dB under the keys in the last table of the report.
+- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 to 6 dB under the keys in the report's last table.
 - **A shaker moves**, left, in three strengths: 10 dB under.
 - **A plucked string answers**, right, twice in eight bars, at the same place: 13 dB under.
 - **Flutes go on**, in a line that falls over the other four bars: 12 dB under.
@@ -1433,7 +1434,7 @@ Notes, chords and drums as text, and how a hand plays them.
 
 ## First, each key alone
 
-Before an instrument gets a line, play every key of it for one second, all alike:
+First play every key of an instrument for one second, all alike:
 
 \`\`\`json piece
 {
@@ -1452,13 +1453,13 @@ Before an instrument gets a line, play every key of it for one second, all alike
 { "of": "keys-alone@1", "from": 0, "to": 9 }
 \`\`\`
 
-\`over time\` gives each key its loudness, twelve at most. \`felt-piano\` has E4 11 dB over D4, its preset "Bare" only 4. Where it jumps, another recording begins: keep the tune on one side, or give a weak key its own \`@\`: \`@113\` for \`@90\` gives this piano 3 dB. Soft strokes lie further apart, 23 dB in one octave at \`@40\`, 12 with \`"range": 24\` on the part.
+\`over time\` gives each key its loudness, twelve at most. \`felt-piano\` has E4 11 dB over D4, its preset "Bare" only 4. Where it jumps, another recording begins: keep the tune on one side, or give a weak key more: \`@113\` for \`@90\` is 3 dB here. \`"performing": true\` evens the keys, where the part has no \`range\`. The soft strokes of \`felt-piano\` lie further apart, 23 dB in one octave at \`@40\`, 12 with \`"range": 24\` on the part, and its softest swell: E4 took 195 ms to come up at \`@25\`, 11 with \`"thump": 1\`.
 
 Then hold each for three beats. One piano lost 9 dB in a second at A#3 and 21 at B3: the long notes of a tune go on keys that sing.
 
-**Then strike one \`@30\`, \`@75\` and \`@120\`**, and measure each. Where it gets louder and its balance stands still, no strengths make a line live. \`tine-piano\` "Dark felt" came 12 dB louder at E4, its upper mids moved by 7. Open it: \`"hardness": 1, "bark": 0.6, "tone": 0.5, "drive": 0\` moved them by 22.
+**Then strike one \`@30\`, \`@75\` and \`@120\`.** Where it gets louder and its balance stands still, no strengths make a line live. \`tine-piano\` "Dark felt" came 12 dB louder at E4, its upper mids moved by 7. Open it: \`"hardness": 1, "bark": 0.6, "tone": 0.5, "drive": 0\` moved them by 22.
 
-**Then its overtones**, for a tune over C5. \`bare_tone\` in the report says where eight notes of it or more are nearly plain sines, as on \`tine-piano\`, and names what has more: a preset, an instrument, a drive, or the filter that is closed on it.
+**Then its overtones**, for a tune over C5. \`bare_tone\` in the report says where eight notes of it are nearly plain sines, as on \`tine-piano\`, and names what has more.
 
 What is bowed or blown ends with its recording unless it goes round: see \`describe_sounds\`. A note that rings into the next needs a \`release\` in \`params\`, such as 0.25.
 
@@ -1532,16 +1533,16 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 
 \`"performing": true\` strikes, joins and times the notes as one does: topic "performing". The rest is yours:
 
-- **A phrase.** The program finds it by its rests and lets it grow to its highest note and fall. So write rests, after two bars at the latest. Its first note comes softer than its top: \`@110\` where a big section begins on it.
-- **Touch** is one long line, up to the fullest note and home, some 12 dB from softest to fullest. In a phrase the hand draws it, by pitch and place, over a section \`dynamics\` does, as here. Where nothing is said all lies round \`f\`. The \`feel\` strays on top, \`loose\` in time, \`touch\` in strength. A jump has a reason: a short note falls away under the long one it leaves, an upbeat too, and the one a phrase walks to may stand up. At the biggest place \`level\` lifts the tune, not \`@127\` on every note.
-- **Two hands** in two parts have a foot each (topic "pedal"), \`level\` sets one against the other, and only \`late\` brings the tune first. In two rows of one part it comes first by itself, and strengths count, in a hand that accompanies too: topic "story-for-piano".
+- **A phrase.** The program finds it by its rests and lets it grow to its highest note and fall. So write rests, every two bars at least. Its first note comes softer than its top: \`@110\` where a big section begins on it.
+- **Touch** is one long line, up to the fullest note and home, some 12 dB from softest to fullest. In a phrase the hand draws it, by pitch and place, over a section \`dynamics\` does. Where nothing is said all lies round \`f\`. The \`feel\` strays on top, \`loose\` in time, \`touch\` in strength. A jump has a reason: a short note falls away under the long one it leaves. At the biggest place \`level\` lifts the tune.
+- **Two hands** in two parts have a foot each (topic "pedal"), \`level\` sets one against the other, and only \`late\` brings the tune first. In two rows of one part it comes first by itself, and strengths count: topic "story-for-piano".
 - **Two notes alike** of a sampled bow or breath melt into one. \`"release": 0.05\` in its \`params\` and \`{"notes": "G4:1 G4:1", "hold": 0.9}\` part them.
 - **Exactly**: \`{"notes": [[0.95, 6, "E4", 96]]}\` is beat, length, note, strength, and rings over the end of its section. \`performing\` takes it as a row.
 
 ## Motifs, chords, drums
 
 - \`{"motif": "call", "up": 3, "stretch": 0.5, "at": [8, 12]}\`: \`up\` goes by steps of the key, \`semitones\` by half steps, \`back\` from the end, \`flip\` upside down. It takes no \`velocity\`: a row with a strength of its own is written as \`notes\`.
-- \`chords\` stands on the section, a chord to a bar, and the report checks every note against it. \`Am7:2 D7:2 |\` is one bar with two, \`%\` the same again, \`C/E\` has E in the bass. \`{"follow": "chords", "range": ["E3", "E4"]}\` makes a part of them.
+- \`chords\` stands on the section, a chord to a bar, and the report checks every note against it. \`Am7:2 D7:2 |\` is one bar with two, \`%\` the same again, \`C/E\` has E in the bass. \`{"follow": "chords", "range": ["E3", "E4"]}\` makes a part of them. What is bowed, blown or sung goes over from chord to chord, and \`"hold": 1\` strikes each anew.
 - \`{"steps": {"kick": "X... ..x. X... ...o", "snare": ".... X..o .... X..."}}\` is a kit: a sign is a sixteenth, strong, plain or soft. \`"swing": 0.56\` with \`"grid": 0.25\` holds back every second one. As keys the drums take a strength each, from C4 up in the order of \`describe_sounds\`: \`F4:.5@40\` is the closed hat of \`club-kit\`. A kit of their own strokes: topic "kits".`,
   },
   {
@@ -1834,16 +1835,16 @@ It says only what is different:
 
 Every part is first brought to one loudness, by all it plays: strengths compare only inside one part. Then its role puts it in its place, so many LU under the mix: \`voice\` 5, \`lead\` 6, all drums together 6 (\`snare\` 2 under the \`kick\`, \`percussion\` 8, \`hats\` 10), \`bass\` 8, \`chords\` 10, \`pluck\` 11, \`bell\` 12, \`pad\` and \`effect\` 13, \`drone\` 14, \`texture\` 20. \`"level": 2\` is 2 dB over that place.
 
-Parts of one role share its place, measured over all they play: a third \`lead\` in one scene turned the other two down by 1 dB everywhere. A shaker with no other drum is as loud as the tune: \`level\` -10.
+Parts of one role share its place, measured over all they play: a third \`lead\` turned the other two down by 1 dB. What is all peak, as a tick, is brought up only until its peaks are 12 dB over the mix. A shaker with no other drum is 2 to 4 dB under the tune: \`level\` -6.
 
-A part with the name of a role has it, and so have \`keys\`, \`sub\`, \`clap\` or \`ride\`. For any other the kind of its sound decides, so say it: without \`lead\` this cello would lie far back, without \`percussion\` congas came as loud as the kick.
+A part with the name of a role has it, and so have \`keys\`, \`sub\`, \`clap\` or \`ride\`. For any other the kind of its sound decides, so say it: without \`lead\` this cello would lie far back, and a \`ui-tick\` is taken for a snare.
 
 ## The way through
 
 The effects of the part, then its level and its pan. There a share leaves for the room, and \`send\` says how far under the part it comes back, in any room. Then the effects of the group and its level, \`mix.level\`, the effects of the mix or the chain its \`preset\` names (topic "mastering"), and last the loudness.
 
 - What the EQ of a group cuts still sounds in the room: that has its own \`lowCut\`.
-- What an effect does to loudness is taken back: only \`level\` counts. \`describe_sounds\` lists its controls and presets.
+- What an effect does to loudness is taken back: only \`level\` counts.
 
 ## Moves
 
@@ -1919,7 +1920,7 @@ Send it with \`"check": true\` first, and read the line under each part: \`pedal
 - It strikes a new bass on another beat: the old one rings on under it, such as \`F2 under Ebmaj7 (A, bar 3, beat 1)\`.
 - It still holds a low key 0.15 s after the change: that rings through the next bar. So no \`hold\` over 1.
 
-Under "worth a look" the report calls the last two a muddy pedal and names the beat. This is no taste. Mend it.
+Under "worth a look" the report calls the last two a muddy pedal and names the beat. Mend it.
 
 ## What the fingers write
 
@@ -1967,11 +1968,11 @@ Decide it with the form. Pianists have it down for about 70 % of a piece. Dry is
 | A chord that rings on into this section  | \`[[0, 1], 4]\`                        |
 | Repeated notes, a rhythm, a game's sting | \`"off"\`                              |
 
-A list does not come again: write it for the whole section. Each value holds until the next, and the last to the end. \`[4, 0.3], [4.3, 1]\` is half a change: what lies above E flat 3 is cleared, the rest rings on, so strike only the bass down there. With both hands in one part, set one where the tune moves on. Never \`"beats"\` under a broken chord: it damps the bass, and no remark tells you.
+Two sections \`"down"\` ring into each other: \`[0]\` clears that. A list does not come again: write it for the whole section. Each value holds until the next, and the last to the end. \`[4, 0.3], [4.3, 1]\` is half a change: what lies above E flat 3 is cleared, the rest rings on, so strike only the bass down there. With both hands in one part, set one where the tune moves on. Never \`"beats"\` under a broken chord: it damps the bass.
 
 ## The last chord
 
-It rings in a section of its own of 12 s or more, the tune with all of the pedal too, the rests written out (a short row comes again), and \`"mix.level": [0, 0, -20]\`. Without that move a grand is cut off where the section ends, while it still rings. With \`performing\` the piece slows before this chord by itself, and not in its ring.
+It rings in a section of its own of 12 s or more, the tune with all of the pedal too, the rests written out, and \`"mix.level": [0, 0, -20]\`. Without that move a grand is cut off where the section ends, while it still rings. With \`performing\` the piece slows before this chord by itself, and not in its ring.
 
 ## Instruments
 
@@ -2660,11 +2661,9 @@ Music that follows a game: calm and danger in one piece, and stings.
 
 ## How fast it follows
 
-- **At once**: a sting, or a sound.
+- **At once**: a sting, or a sound: what a player has to know now.
 - **As a dial glides**, in about three seconds: a bed with a \`dial\`.
-- **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next.
-
-So what a player has to know now is a sound or a sting.
+- **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next. A dial has to be past its mark by then.
 
 ## A calm and a danger in one piece
 
@@ -2737,36 +2736,36 @@ Its layers, in the bank:
 }
 \`\`\`
 
-\`[0, 0.5]\` is from 0 to 0.5, a single number the least that the dial has to be. Several dials all have to agree. A part that no layer names is always there. At most two layers come in at one section.
+\`[0, 0.5]\` is from 0 to 0.5, one number the least it has to be. Several all have to agree. A part that no layer names is always there. Two layers at most come in at one section. One swells in over 1.5 s. If it begins with a stroke: \`"swell": 0\`.
 
 ## When danger comes, something leaves
 
-Two parts that stay under two that come are only 3 dB softer than all four: one still hears the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes in a bar, not 5.
+Two parts that stay under two that come are only 3 dB softer than all four: one still hears the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes a bar, not 5.
 
 - **Little is always there**, or nothing.
 - **The tune stays, in another voice**: an octave lower in the brass.
 - **The danger is denser and brighter**: sixteenths in high bows, and drums, where the calm has long notes.
 - **A step comes before it**: the pulse, alone under the calm.
 
-Rehearse it with the dial at 0, 0.3 and 1, three sections each. Where the danger is less than 6 dB over the calm, take something from the calm or let more come.
+Rehearse it with the dial at 0, 0.3 and 1, three sections each. If the danger is less than 6 dB over the calm, take something from it or let more come.
 
 ## A piece of its own
 
 What lasts for minutes, and any other place, is a piece of its own. \`make_music\` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
 
-All pieces come out equally loud, each with all of its layers. This piano was at -22 LUFS as a layer, and -14 alone, as loud as the danger. So a calm piece gets a \`level\` in the bank: \`{ "piece": "meadow", "level": -6 }\`.
+All pieces come out equally loud, each with all of its layers, however soft its sections are. This piano was at -22 LUFS as a layer, and -14 alone, like the danger. So give a calm piece a \`level\` in the bank: \`{ "piece": "meadow", "level": -6 }\`.
 
 ## What each piece needs
 
 - **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts \`beats * 60 / tempo\` seconds: a bar of 4/4 has four beats, one of 6/8 three.
-- **A long round**, with \`"loop": true\`: a minute or more for what plays for ten, unlike this one. The tune changes from section to section, and rests in one.
-- **No beginning and no end**: no intro, no last chord. \`performing\` bends the time, and sections get longer than written: \`{ "bend": 0, "close": 0 }\` keeps them even.
+- **A long round**, with \`"loop": true\`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one.
+- **No beginning, no end**: no intro, no last chord. \`performing\` bends the time, and sections get longer than written: \`{ "bend": 0, "close": 0 }\` keeps them even.
 - **What moves over the whole piece comes back** with each round: end it where it began (topic "movement").
 - **Room for voices** in the middle: move the parts aside with \`pan\`, and leave rests in the tune.
 - **Effects on the parts.** A compressor, tape, drive or limiter on the \`mix\` is left out once parts come and go. Of a ready chain its tone and width stay.
-- **Three layers at most**: a minute of one takes 22 MB of memory, and a game holds 96. What rings on after each section counts, so many short ones take more. With the pedal \`"down"\` a recorded piano took 16 MB where \`"chords"\` took 6.
+- **Three layers at most**: a minute of one takes 22 MB, and a game holds 96. What rings on after each section counts too: a recorded piano took 6 with the pedal \`"chords"\`, 16 with \`"down"\`.
 
-A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to four sections, and is away for two or more. After a few minutes ask for no music, and let the place sound.
+A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to four sections, and is away for two or more. After some minutes ask for no music: let the place sound.
 
 ## Stings
 
@@ -2852,19 +2851,19 @@ What \`music\` and \`stings\` can say is in topic "game-music". A finished recor
 
 - \`sound\` is a recipe that comes with Live Mix, a sound that you made or one of the library, by the name that \`find_sounds\` tells. Or it is a recipe written out, as in topic "make-sound-effects".
 - What is heard often needs \`variations\`: 6 to 12 for a step, 4 for a door. One is drawn each time, and never one of the last two. Up to 5 seconds long they are WAV files, so 8 of these steps are 1.2 MB to fetch.
-- Every ground is a sound of its own, such as \`step gravel\` and \`step wood\`. The game knows what is under the foot.
+- Every ground is a sound of its own, such as \`step gravel\` and \`step wood\`.
 - \`gap\` is the least time to the next one, in seconds, and what comes sooner is dropped, never played late. \`voices\` is how many of it sound at once, and of more than that the softest makes way. Without them it is 0.05 and 4.
 - \`priority\` goes from 0 to 10, and is 5 if you say nothing. More than 32 sounds at once are too many, and then the lowest goes first. So steps are low, and what the player has to hear is high.
 - \`placed\` stands in the world, with a side, a distance and a room around it. Leave it out for a button, a message and what the player holds.
-- \`held\` goes on for as long as the game holds it, such as a fire or a tap. Nothing changes its pitch. So an engine that speeds up is two of them, slow and fast, and the game gives each its \`strength\`.
+- \`held\` goes on for as long as the game holds it, such as a fire or a tap, and is gone 0.3 seconds after it is let go. So what a hand turns off is held, and never a bed. Nothing changes its pitch: an engine that speeds up is two of them, slow and fast, and the game gives each its \`level\`.
 
 ## Places
 
-- One ambience is on at a time, and goes over into the next in four seconds. Places with the same weather share one, and what only one of them has, such as surf, is a bed with a dial of that place, \`sea\`. With one for each, the same rain is fetched for each.
+- One ambience is on at a time, and goes over into the next in four seconds. Places with the same weather share one, and what only one of them has, such as surf, is a bed with a dial of that place, \`sea\`.
 - A bed with a \`dial\` is silent at 0 and whole at 1. At 0.5 it is 12 dB softer.
-- \`now_and_then\` plays a sound of the bank by itself, here every 15 to 60 seconds, and each time from another side if it is \`placed\`. Keep it rare: what calls every ten seconds is soon known by heart. \`when\` asks here for a dial between 0 and 0.3. A single number is the least that the dial has to be.
+- \`now_and_then\` plays a sound of the bank by itself, here every 15 to 60 seconds, and each time from another side if it is \`placed\`. Keep it rare: every ten seconds is soon known by heart. \`when\` asks here for a dial between 0 and 0.3. A single number is the least it has to be.
 - Beds and what is \`held\` have to go round. A recipe does with \`"loop": true\` and \`"seconds"\`, and where one does not, the answer says what to write. Most that come with Live Mix last 12 seconds. Make a bed 20 or longer, and no two that sound together equally long.
-- A room is heard around what is \`placed\`. Its \`space\` has a name, such as \`corridor\`, \`hall\`, \`street\`, \`forest\` or \`tunnel\`, and \`"space": "?"\` is answered with all of them. Or it has measures, as in \`{ "decaySec": 2.5 }\`. \`wet\` is how much of it, in dB. \`muffle\`, from 0 to 1, is what its walls keep out: at 0.5 the ambience is 6 dB softer, and dull.
+- A room is heard around what is \`placed\`. Its \`space\` has a name, such as \`corridor\`, \`hall\`, \`street\` or \`forest\`: all are in topic "more-sound-kinds". Or it has measures, as in \`{ "decaySec": 2.5 }\`. \`wet\` is how much of it, in dB. \`muffle\`, from 0 to 1, is what its walls keep out: at 0.5 the ambience is 6 dB softer, and dull.
 - Many recipes have a place of their own, and would be heard in two. \`{ "from": "door-open", "space": null }\` takes it away.
 
 ## Lines
@@ -2877,9 +2876,9 @@ What \`music\` and \`stings\` can say is in topic "game-music". A finished recor
 
 ## How loud
 
-A \`level\` is in dB, over or under what the thing was made at, and \`mix\` moves all of \`music\`, \`ambience\`, \`effects\` or \`voice\`. With nothing in \`mix\` the music was only 2 to 8 dB under a voice, and with -10 it was 12 to 18.
+A \`level\` is in dB, over or under what the thing was made at, and \`mix\` moves all of \`music\`, \`ambience\`, \`effects\` or \`voice\` on top of that: a piece made at -24 LUFS, with a \`level\` of -6 and -10 in \`mix\`, came to -41, 10 dB under the effects.
 
-Begin with the numbers of this page: music at -10, beds from -8 to -18, what is near at -4 to -6, and steps at -8, or at -12 if people walk while somebody speaks. Then let the report of a rehearsal decide.
+Begin with the numbers of this page, and with steps at -12 if people walk while somebody speaks. The -10 for the music is for a voice, which was 12 to 18 dB over it, and only 2 to 8 with nothing in \`mix\`. Then let a rehearsal decide.
 
 ## Names and dials
 
@@ -2952,33 +2951,36 @@ What a cue can say, and how to read the report of a rehearsal.
 }
 \`\`\`
 
-Play what a player really does, and the worst moment of it: somebody speaks while the music is full, it rains and two people walk. Ask for other music in the middle of a section, and leave some silence.
+Play what a player really does, and the worst moment of it: somebody speaks while the music is full, it rains and two walk. Leave silence as well.
 
-- \`at\` is the second. A cue can ask for several things.
+- \`at\` is the second, and one cue can ask for several.
 - **How things are** holds until a cue says otherwise: \`music\`, \`ambience\` and \`room\` by name, or \`null\` for none, and each \`dial\` from 0 to 1.
 - **What happens** comes once: \`play\`, \`sting\` and \`say\`. With \`every\` and \`until\` a sound is played again and again.
-- **What goes on** is a \`hold\`. It ends at \`until\`.
+- **What goes on** is a \`hold\`. It ends at \`until\`. The next one with its \`id\` takes it on from there.
 - **Where**: \`x\` is -1 at the left edge of the picture and 1 at the right, and more is out of sight. \`distance\` is in metres, and twice as far is 3.5 dB softer. \`behind\` is a wall between. Two numbers in a list are a move.
-- \`strength\` goes from 0 to 1. A step at 0.5 is 4 dB softer.
+- **How loud**: \`strength\` goes from 0 to 1. At 0.5 it is 4 dB softer, and near 0 10.5 at most. \`level\` takes a sound from its level in the bank by -60 to 24 dB: with \`[-40, 0]\` a \`hold\` comes up out of nothing.
 - \`id\` says whose it is. Two who walk need one each, or the steps of one count for the \`gap\` of the other.
 - An \`urgent\` line goes before all that wait, and can cut the one that is spoken.
 
-What a player does to the game is a cue too. \`{ "at": 4, "volume": { "music": 0.5 } }\` is 12 dB softer, for \`music\`, \`ambience\`, \`effects\`, \`voice\` or \`all\`. \`pause\`, \`resume\`, \`hush\`, \`reset\` and \`mute\` stand with \`true\`, and \`mute\` with \`false\` when it is over. In a pause a game stands still, and a rehearsal goes on unheard, as it does when it is muted. \`hush\` ends what is spoken and what waits. \`reset\` is a new game: it lets go what is held and forgets every wait.
+What a player does to the game is a cue too. \`{ "at": 4, "volume": { "music": 0.5 } }\` is 12 dB softer, for a group or for \`all\`. \`pause\`, \`resume\`, \`hush\`, \`reset\` and \`mute\` stand with \`true\`, and \`mute\` with \`false\` when it is over. \`hush\` ends what is spoken and what waits, and \`reset\` lets go what is held as well.
 
 ## What the report says
 
-- **\`asked at\` and \`ended\`** of the music. If they are more than eight seconds apart, write shorter sections. \`left in the middle of a phrase\`: that section is longer than 22 seconds.
-- **\`layers that were in\`**, with how long a section lasts and how loud the music was then: topic "game-music" has how far apart a calm and a danger lie.
+- **\`asked at\` and \`ended\`** of the music. If they are more than eight seconds apart, write shorter sections.
+- **\`layers that were in\`**, with how loud the music was then: topic "game-music".
 - **\`never came in\`**, of a layer. Its dial was not up when a section began. Leave it up longer, or lower the mark in \`when\`.
-- **\`dropped\`**, with why. A few steps are no harm. \`too soon after the one before\`: a \`gap\` that is too long, or two that share an \`id\`. \`as many of it as may sound at once\`: more \`voices\`, or a shorter sound. \`too much sounded that matters more\`: a higher \`priority\`, or fewer sounds.
-- **\`the rest under it\`**, for each line. From 10 dB on a voice is clear. If it is less, the answer has the change that mends it, or names the effects and stings to keep quiet while somebody speaks.
-- **\`each group\`**, in LUFS. In this one, where every line was clear, the voice was at -21, the music and the effects at -28 and the ambience at -44.
+- **\`dropped\`**, with why. \`too soon after the one before\`: a \`gap\` that is too long, or two that share an \`id\`. \`as many of it as may sound at once\`: more \`voices\`, or a shorter sound. \`too much sounded that matters more\`: a higher \`priority\`, or fewer sounds.
+- **\`the rest under it\`**, for each line. From 10 dB on a voice is clear. If it is less, the answer says what mends it.
+- **\`each group\`**, in LUFS. Here the voice was at -21, the effects -27, the music -28 and the ambience -44.
+- **\`loudest\`**: three moments with who made them. \`fire at 3.9 of its 12 s\` is the place in that recipe.
+- **\`held_down\`**: so much was loud at once that the end held it down by over 6 dB. Give what is named a lower \`level\`.
+- **\`goes round\`**: how long one round of a bed or of a held sound lasts.
 - **\`never asked for\`** and **\`not called by the ambience\`**: nobody has heard that. Let the next script play it.
-- **\`missing\`**: a file or a sound that is not there. In the game it is silence. So is the first call of one that \`prepare\` did not load (topic "game-code"), which no rehearsal tells: it begins with all loaded.
+- **\`missing\`**: a file or a sound that is not there. In the game it is silence, and so is the first call of one that \`prepare\` did not load (topic "game-code").
 
 ## The next round
 
-Send only what is different: \`{"from": "station-in-the-rain@1", "change": {"sounds": {"step": {"level": -15}}}}\`. Another \`script\` goes beside it, whole. A round makes again all that its script asks for, which takes minutes with several pieces of music. After a change to one thing send a script about that alone. The answer says what moved \`since\` the last round. \`"check": true\` tells what is wrong and makes nothing.`,
+Send only what is different: \`{"from": "station-in-the-rain@1", "change": {"sounds": {"step": {"level": -15}}}}\`. Another \`script\` goes beside it, whole. A round makes again all that is heard in it, which can take minutes. \`"stretch": [14, 18]\` beside a change has only those seconds heard, as they are in the whole, until \`[0]\` has all again. The answer says what moved \`since\` a round of the same seconds. \`"check": true\` tells what is wrong and makes nothing.`,
   },
   {
     topic: 'game-code',
@@ -3011,7 +3013,8 @@ audio.dial('late', 0.7)
 await audio.prepare()
 
 // What goes on. Say it with every picture: 1.6 seconds after the last word of it, it ends.
-audio.hold('train', 'last train', { x: 0.9, distance: 40, strength: 0.8 })
+// A \`level\` is in dB over what the bank has, and from -40 on it comes up out of nothing.
+audio.hold('train', 'last train', { x: 0.9, distance: 40, level: -12 })
 audio.letGo('train', 'last train')
 // What happens once.
 audio.play('step', { id: 'player', x: -0.4, distance: 2, strength: 0.7 })
@@ -3875,7 +3878,7 @@ How a sound effect is made out of layers. You write a recipe, in which each thin
 ## How to work
 
 1. Ask where it will be heard, how often, and how long it may be. A sound heard all day is short, soft and plain.
-2. Begin from a recipe or a recording. What each family is made of, with a recipe to begin from, is in topic "sound-families". Every kind of layer, with all that it takes, is in topic "sound-kinds" and topic "more-sound-kinds".
+2. Begin from a recipe or a recording. What each family is made of, with a recipe to begin from, is in topic "sound-families", and which settings worked, from rain to a bee, in topic "sound-craft". All that a layer takes is in topic "sound-kinds" and topic "more-sound-kinds".
 3. Change one or two things at a time. Every version stays.
 4. After three rounds stop and ask. Nobody has heard it: give the person the paths of the files, say what was measured, and ask what is wrong with it.
 
@@ -3904,7 +3907,7 @@ The thing alone finds all that it does. Where nothing fits, search for what make
 }
 \`\`\`
 
-- All that you do not name stays as it is in the recipe. The slab was 0.68 and is larger now, so it is heavier. At 0.95 much of it lies under 60 Hz, where a phone plays nothing.
+- All that you do not name stays as it is in the recipe. The slab was 0.68 and is heavier now.
 - First the few metres around the door, as an effect, and then a little of the hall behind them. In a hall alone a short sound drowns.
 - A recipe that "goes round" stays a loop, however short you make it. For something that happens once send \`"loop": false\` with your \`seconds\`, and a \`fade\` such as \`[0.05, 0.3]\` for each layer that goes on.
 
@@ -3936,14 +3939,14 @@ A layer with a new name is added. A list of numbers is a move: the hinge begins 
 ## What makes it real
 
 - **Tell what happens, in its order.** Give each thing a layer: what is struck, with what, what it shakes, where it stands. Three to six layers do.
-- **Small, late sounds.** The latch after the door, the gravel that settles after the boot: 20 to 100 ms later and 10 to 20 dB softer. They tell the ear what it was.
+- **Small, late sounds.** The latch after the door, the gravel that settles after the boot: 20 to 100 ms later and 10 to 20 dB softer.
 - **No two alike.** Whatever is heard again needs \`variations\`: 4 for a door, 6 to 12 for a step, a hit or a click. Tell whoever plays them to take them in a random order and none twice in a row.
-- **A place.** A short sound takes a \`wet\` of 0.05 to 0.15 in a large one, and what goes on takes more. What is far away has more of it, and is duller: give its layers a \`highCut\`. Leave the place out for a button, and for a game that puts its own rooms around sounds.
+- **A place.** A short sound takes a \`wet\` of 0.05 to 0.15 in a large one, and what goes on takes more. What is far away has more of it, and is duller: give its layers a \`highCut\`. Leave the place out for a button, and for a game that puts its own rooms around sounds. All 21 are in topic "more-sound-kinds".
 - **Size.** What is large is low, begins a little later, lasts longer and has nothing else around it. A small sound that is turned up is only nearer.
 
 ## When a recording is better
 
-A voice, an animal, cloth, food, a crowd or an engine that somebody knows is mostly better recorded, and you say so. Look with \`find_sounds\` among the person's own sounds first. If there is none, a phone held close records one in a minute. Then it is a layer like any other:
+Words, food and an engine that somebody knows are better recorded, and you say so. Look with \`find_sounds\` among the person's own sounds first. If there is none, a phone held close records one in a minute. It is a layer like any other:
 
 \`\`\`json sound
 {
@@ -3970,9 +3973,9 @@ For a game (topic "make-game-audio") or a program write the list first: what hap
 
 Where a recipe says nothing of it, the highest peak of its file is at -1 dB. That is far too loud for a button: \`"level": -10\` at the top of the recipe brings it to -10 dB.
 
-The ear goes by the loudest moment, which each report tells, and \`level\` moves that by as many dB. In a set, sounds that are equally large and near lie within 3 dB of each other, and what is small, such as a click, is at least 6 dB softer. For a bed read the LUFS of the whole, since its peak is only one drop of the rain: it lies about 15 dB under the others, and about 20 dB under a voice.
+The ear goes by the loudest moment, over 50 ms, which each answer tells, and this \`level\` moves that by as many dB. Turn the layer with the highest peak down, and the others come up: the peak of the file stays. In a set, sounds that are equally large and near lie within 3 dB of each other, and what is small, such as a click, is at least 6 dB softer. For a bed read the LUFS of the whole, since its peak is only one drop of the rain: it lies about 15 dB under the others, and about 20 dB under a voice.
 
-In a piece a part plays what you made by its name, such as \`heavy-door-in-a-hall@1\`, with steps, or with \`"hold": true\` where it goes round. There it gets the level of its role, so a piece with all of them in a row says nothing of how loud the files are.`,
+In a piece a part plays what you made by its name, such as \`heavy-door-in-a-hall@1\`, with steps, or with \`"hold": true\` where it goes round. There its role sets how loud it is, and not the file.`,
   },
   {
     topic: 'sound-families',
@@ -3980,7 +3983,7 @@ In a piece a part plays what you made by its name, such as \`heavy-door-in-a-hal
 
 Steps, weather, machines, magic, risers and buttons, with a recipe for each.
 
-How a door is made is in topic "make-sound-effects".
+How a door is made is in topic "make-sound-effects", and what worked for animals, wings and locks in topic "sound-craft".
 
 ## Steps
 
@@ -3993,7 +3996,7 @@ A layer that is \`walking\` draws every step anew. For a game make one step many
 }
 \`\`\`
 
-For a film make the walk, with its \`seconds\` and a \`pace\`: 70 steps a minute for somebody careful, 96 to 110 for a walk, 165 for a run.
+For a film make the walk, with its \`seconds\` and a \`pace\`: 70 steps a minute for somebody careful, 96 to 110 for a walk, 180 to 220 for a run, in which the foot lands flatter.
 
 \`\`\`json make_sound
 {
@@ -4006,7 +4009,7 @@ For a film make the walk, with its \`seconds\` and a \`pace\`: 70 steps a minute
 }
 \`\`\`
 
-Each ground has its own, such as \`footstep-snow\`. \`shoe\` and \`weight\` say who walks. Cloth or keys are a soft layer beside it.
+Each ground has its own, such as \`footstep-snow\`. \`shoe\` and \`weight\` say who walks.
 
 ## Rain, wind and other beds
 
@@ -4084,7 +4087,7 @@ What turns is \`humming\`, and its \`pitch\` is how fast it turns. A list of eig
 }
 \`\`\`
 
-A \`repeat\` with \`quicken\` is no motor, for it gets faster without end. What runs on and on begins from \`motor-small\`, \`fan\` or \`engine-idle\`.
+What runs on and on begins from \`motor-small\`, \`fan\` or \`engine-idle\`.
 
 ## Magic, and what nobody has ever heard
 
@@ -4185,6 +4188,94 @@ Make a set, never one: the same material, the same touch and the same loudness f
 \`\`\``,
   },
   {
+    topic: 'sound-craft',
+    text: `# What works for what
+
+Which settings make rain, a lock, a cat or a bee.
+
+Each line was made and measured, and nobody has listened. A name with a number is what a network that names sounds took it for, and how sure it was, from 0 to 1, mostly the mean of six takes. That is a hint and no judge.
+
+## Begin from the bank
+
+Most of what is hard to build is there, and \`find_sounds\` with \`"kind": "recipe"\` finds it, up to 40 at once with a \`limit\`. \`crow-caw\`, \`frog\`, \`bees\`, \`crickets\`, \`heartbeat\`, \`rain-on-roof\` and \`cat-meow\` were taken for what they are at 0.95 and more, \`breathing\` at 0.74 and \`boil\` at 0.59. Change one of them before you build your own.
+
+## Water, fire and thunder
+
+- **Rain is \`poured\`**, in small drops: \`amount\` 0.6, \`size\` 0.2, \`depth\` 0.15, \`splash\` 0.6 (rain 0.65). With a duller layer of it far away, and water \`scattered\` on leaves 8 dB softer, it was 0.90.
+- **Water that is only \`scattered\` is no rain.** Sparse it was hands (0.71), denser it was crumpled paper (0.58).
+- **One drop** is \`poured\` with \`amount\` 0 and less than 0.8 seconds.
+- **Fire is \`scattered\` embers** at a \`density\` of 0.5, with \`clumps\` at 0.7 (crackle 0.49). At 0.7 they were fireworks (0.66).
+- **Thunder is more than one \`burst\`.** One alone was an explosion (0.73).
+
+## Steps, doors and metal
+
+- **A run** is \`walking\` with a \`pace\` of 180 or more. The foot rolls from heel to toe in 0.07 s at 180, and lands flat at 250. In a step of your own the ball of the foot comes 9 dB softer than the heel (footsteps 0.22, and 0.15 at 3 dB).
+- **Steps behind a door** have a hard sole: on wood, with a \`highCut\` from 1000 to 2100 as they come nearer (knock 0.93). With a soft one they were music (0.99).
+- **A knock** is wood of \`size\` 0.78 with \`hollow\` at 0.65. Each is the same door: a \`pitch\` within 4 %, another \`hardness\`, \`hollow\` and \`level\` (0.98). The crack of the knuckles lies 14 dB under it (0.84). At 3 dB it was half a knock (0.48) and half something that bounces (0.41).
+- **A door that shuts is wood and air** (knock 0.68). Metal that rings in it made a bell of it (0.61).
+- **A bolt does not sing.** Metal parts \`scattered\` on metal for 0.03 s, with \`ring\` 0.1 and cuts at 1900 and 4300 Hz, over wood under 700 Hz, are gone in 0.03 s. Struck with a \`pitch\` it rang for 0.27 s and was glass (0.78).
+- **What spins and comes to rest** keeps its note: \`quicken\` under 1 and \`climb\` 0. A coin with 0.2 was a frog (0.68). Its last stroke sits on the end of the whirr.
+- **A place can hide it.** \`door-knock\` was a knock in a \`small room\` (0.87), and in a \`corridor\` music or a drum machine.
+
+## Throats, wings and whistling
+
+- **A call falls at its end.** A \`voiced\` one of \`size\` 0.17 and 0.7 seconds, with the \`vowel\` \`["i", "e", "a", "o"]\`, the \`pitch\` \`[420, 560, 590, 570, 500]\` and the \`level\` \`[-14, 0, -1, -8]\`, was a cat (0.80). Where it only rose it was less of one (0.45), and with "i" and "o" alone hardly one (0.22).
+- **A roll in a call** is its \`pitch\` up and down by 4 % and its \`level\` by 8 dB, 25 times a second, in lists of 61 values. In the first half of 0.6 seconds it took a cat from 0.65 to 0.88.
+- **Wings are one tone, uneven and bright**, as below (insect 0.98). With \`strokes\` at 0.8 they were a synthesizer (0.80), and with \`air\` at 0.5 an engine or nothing.
+- **Breath is \`voiced\`** with \`breath\` 1, and with \`roughness\` and \`wobble\` at 0, as in \`breathing\`. With 0.1 of both it was less so (0.52 in place of 0.74), and air that is \`blown\` was no breath at all.
+- **A whistled tune** is a sine between 1200 and 1800 Hz that glides from note to note, with its \`level\` 5 dB down between two (whistling 0.69). With \`steps\` it was a beep (0.69). Air \`blown\` around each note, its cuts 6 % beside it and 19 dB softer, and some over 2000 Hz made it 0.87.
+- **Steam lies 12 dB under the whistle** of a kettle (whistle 0.82). At 2 dB it was fireworks first (0.86).
+- **What creaks goes slowly**, with stalls in it: \`iron-hinge\` and \`door-creak\` have the numbers. Wood at a \`speed\` of 0.05 to 0.2 without a stall was a tool or a gear.
+- **What trembles evenly is a machine.** Give \`wobbleRate\` and \`flutterRate\` a list, such as \`[5, 7, 6]\`.
+
+## A stroke that stays too soft, or too dull
+
+- Its peak comes long before it is loud. \`{ "device": "saturator", "params": { "driveDb": 12, "toneDb": -5 } }\` in its \`effects\` made \`match-strike\` 10 dB louder at the same peak, \`finger-snap\` 6 and \`wood-knock\` 5. \`toneDb\` keeps it from getting sharp.
+- For grit add a layer: \`scattered\` stone of \`size\` 0.05 for 0.06 s, 12 dB softer, gave \`door-knock\` 10 dB more over 5000 Hz. No drive did.
+
+## Take the best of six
+
+The six of \`iron-hinge\` were a creak at 0.19 to 0.60, and those of \`metal-clang\` a clang at 0.09 to 0.75. So ask for six \`variations\` of what matters, and let the person choose. The first has the times that you wrote, and the others are up to 4 % quicker or slower. A \`recorded\` layer plays one by its name, such as \`iron-hinge@1-2\`. So what needs more than 16 layers is made of sounds.
+
+Measure a last change beside what it replaces: the newer one is not always the better. And a bed of noise goes on under the small sounds in it, and does not come and go with them.
+
+## A bee at the window
+
+The bank has \`bees\` and a \`fly\`, and none that bumps into glass. All of six takes were an insect (0.99):
+
+\`\`\`json sound
+{
+  "title": "A bee at the window",
+  "layers": {
+    "wings": {
+      "kind": "humming",
+      "pitch": [225, 238, 220, 232],
+      "strokes": 0,
+      "roughness": 0.6,
+      "brightness": 0.95,
+      "air": 0,
+      "wobble": 0.8,
+      "body": 0,
+      "lowCut": 300,
+      "seconds": 4,
+      "level": [-14, -3, -8, 0, -5, -2, -18],
+      "pan": [-0.5, 0.3, 0, 0.4]
+    },
+    "glass": {
+      "kind": "struck",
+      "material": "glass",
+      "hardness": 0.3,
+      "ring": 0.1,
+      "at": 1,
+      "level": -14,
+      "repeat": { "times": 4, "every": [0.3, 0.8] }
+    }
+  },
+  "variations": 6
+}
+\`\`\``,
+  },
+  {
     topic: 'sound-kinds',
     text: `# What a layer takes, from struck to poured
 
@@ -4192,16 +4283,18 @@ What a layer takes that is struck, rubbed, scattered, burst, blown or poured.
 
 ## Every layer
 
-- \`kind\`: one of those six, or of the seven in topic "more-sound-kinds". No layer can do without it.
+A sound has 16 layers at most.
+
+- \`kind\`, needed: one of those six, or of the seven in topic "more-sound-kinds".
 - \`at\` (0): the second at which it begins.
 - \`seconds\`: how long it lasts. Left out, a kind that goes on lasts as long as the sound. In a \`repeat\`, and where the sound has no \`seconds\` either, it is one or two seconds, for a tone a third of one, and for a recording all of it.
-- \`level\` (0): in dB. Layers at 0 are equally loud, whatever their kind.
+- \`level\` (0): in dB. Layers at 0 are equally loud, whatever their kind and their cuts.
 - \`pan\` (0): from -1, left, to 1, right. \`width\`: from 0, a point, to 1, all around.
-- \`fade\`: the seconds it takes to come in and to go out, as in \`[0.2, 1]\`.
+- \`fade\`: the seconds it takes to come in and to go out, as in \`[0.2, 1]\`. At the top of the recipe it is that of the whole, its place with it.
 - \`lowCut\` and \`highCut\`: in Hz. Nothing under the one is heard, and nothing over the other.
 - \`reverse\`: \`true\` plays it backwards.
-- \`effects\`: six at most, each its id, or \`{"device": "tape", "preset": "Seasick"}\`. The EQ here is \`ambient-eq\`: \`parametric-eq\`, \`compressor\`, \`filter\`, \`delay\` and \`utility\` are for pieces alone.
-- \`repeat\`: again and again, \`every\` so many seconds. A ball that comes to rest, each bounce sooner and softer:
+- \`effects\`: six at most, each its id, or \`{"device": "tape", "preset": "Seasick"}\`. \`find_sounds\` with \`"kind": "effect"\` has them, and ready chains, such as \`empty-stairwell\`, which take no settings. For tone take \`ambient-eq\`: \`parametric-eq\`, \`eq3\`, \`filter\`, \`compressor\`, \`delay\` and \`utility\` are for a piece alone.
+- \`repeat\`: again and again, \`every\` so many seconds, from 0.005 on. A ball that comes to rest, each bounce sooner and softer:
 
 \`\`\`json sound
 {
@@ -4218,11 +4311,11 @@ What a layer takes that is struck, rubbed, scattered, burst, blown or poured.
 }
 \`\`\`
 
-Two numbers in \`every\` are the shortest and the longest wait. Without \`times\` it goes on until the sound ends. \`climb\` raises each by so many semitones, \`vary\` (0.3) says how unlike they are, and \`spread\` (0) how far apart they stand from left to right.
+Two numbers in \`every\` are the shortest and the longest wait. Without \`times\` it goes on until the sound ends. \`climb\` raises each by so many semitones, \`vary\` (0.3) says how unlike they are, and \`spread\` (0) how far apart they stand from left to right. A list runs anew in every stroke, that of \`level\` and of the cuts too: only \`pan\` moves once over all of them, and \`fall\` makes each softer than the last. For any other move over them all make the row by itself, and play it as \`recorded\`. Two layers that strike together need the same \`every\`, \`quicken\`, \`vary\` and \`spread\`.
 
 ## How to read a kind
 
-A line is a name, what it takes, in brackets what it is when you leave it out, and what its two ends mean. What moves also takes a list, as in \`[0.1, 0.9, 0.3]\`, and goes through it while the layer lasts. So do \`level\`, \`pan\`, \`lowCut\` and \`highCut\`.
+A line is a name, what it takes, in brackets what it is when you leave it out, and what its two ends mean. What moves also takes a list of up to 64 values, as in \`[0.1, 0.9, 0.3]\`, and goes through it while the layer lasts. So do \`level\`, \`pan\`, \`lowCut\` and \`highCut\`.
 
 ## struck
 
@@ -4255,7 +4348,7 @@ Many small things: pebbles, coins, shards, drops, crackles, leaves. It goes on f
 
 - material, "wood", "metal", "glass", "stone", "skin", "plastic", "ceramic", "ice", "paper", "cloth", "leaves", "water" or "embers" (stone): what they are made of
 - size, 0 to 1 (0.3): from dust to a fist
-- density, 0 to 1 (0.5), moves: from one now and then to too many to count
+- density, 0 to 1 (0.5), moves: from one now and then to too many to count: some 10 a second at 0.3, 45 at 0.5
 - on, "nothing", "wood", "metal", "glass", "stone", "skin", "plastic", "ceramic", "ice", "paper", "cloth", "leaves", "water" or "embers" (nothing): what they land on
 - hardness, 0 to 1 (0.6): from a soft landing to a hard one
 - ring, 0 to 1 (0.4): from held still to free to ring
@@ -4301,7 +4394,18 @@ What a layer takes that is a cymbal, hum, step, voice, tone, note or recording.
 
 What every layer takes besides, and how these lines are read, is in topic "sound-kinds".
 
-In a loop a recording is best a quarter of a second longer than the loop, or a loop of exactly that length. A shorter one is heard once in each round, with a gap before the next, and the answer tells you so.
+## What a layer can play
+
+- \`played\` takes notes on an instrument, or on a sound of the bank that is one with settings of its own, such as \`short-wood-marimba\`. For a button take one that is struck: \`fm-glass\`, \`twin-bars\`, \`handpan\` and \`mallets\` are at their height within 10 ms, and \`ice\` takes 60.
+- \`recorded\` takes all that is no instrument: a sound of the library by its name, a WAV file by its path, a recipe such as \`door-creak\` as it comes, and what you made. \`bell@1-2\` is the second variation of the first \`bell\`, and is made anew where its file is gone. What was made in another folder is named by the path of its file.
+- A name that is not there is refused, with the names that come nearest. Plain words take the nearest recording, and the answer says which.
+- In a loop a recording is best a quarter of a second longer than the loop, or a loop of exactly that length. A shorter one is heard once in each round, with a gap before the next, and the answer tells you so.
+
+## Where it is heard
+
+\`space\` at the top of the recipe puts the whole sound in a place: \`box\`, \`car\`, \`closet\`, \`small room\`, \`living room\`, \`tiled room\`, \`corridor\`, \`workshop\`, \`wooden barn\`, \`garage\`, \`stone cellar\`, \`hall\`, \`church\`, \`cathedral\`, \`tunnel\`, \`cave\`, \`sewer\`, \`street\`, \`forest\`, \`outdoors\` or \`canyon\`.
+
+\`{ "name": "hall", "wet": 0.1, "decaySec": 1.5 }\` says how much of it is heard, a quarter to a half if you say nothing, and how long it rings. Where the recipe has \`seconds\` the place ends with them, and the answer says so. For a sound of a length that somebody asked for, let all of it die away by then: \`"seconds": 6, "fade": [0, 2]\`. For any other give the layers their \`seconds\`, and the recipe none.
 
 ## cymbal
 
@@ -4335,7 +4439,7 @@ Steps on a ground: one, or as many as its seconds hold. It comes once, or again 
 - ground, "gravel", "wood", "stone", "grass", "snow", "mud", "water", "metal", "leaves", "sand" or "carpet" (stone): what is walked on
 - weight, 0 to 1 (0.5): from a child on its toes to a giant
 - shoe, "bare", "soft", "hard", "boot" or "heel" (hard): what is on the foot
-- pace, 20 to 300 steps a minute (110): how many steps there are in a minute
+- pace, 20 to 300 steps a minute (110): how many steps there are in a minute, and how fast a foot rolls
 - wet, 0 to 1 (0): from dry to soaked
 - scuff, 0 to 1 (0.2): from a clean step to one that drags
 
@@ -4359,7 +4463,7 @@ An electronic tone: for interfaces, alarms, lasers, magic, risers. It goes on fo
 - pitch, a note or 10 to 16000 Hz (A4), moves: its pitch, or several it glides through
 - steps, true or false (false): several pitches are jumped to one by one, and not glided through
 - brightness, 0 to 1 (0.6), moves: from dull to bright; a sine is plain up to 0.6 and richer above
-- wobble, 0 to 1 (0), moves: how far its pitch sways, from not at all to an octave each way
+- wobble, 0 to 1 (0), moves: how far its pitch sways, from not at all to an octave each way, and a semitone at 0.3
 - wobbleRate, 0.05 to 200 Hz (6), moves: how fast it sways
 - flutter, 0 to 1 (0), moves: how far its level sways, from not at all to silence
 - flutterRate, 0.05 to 200 Hz (8), moves: how fast its level sways
@@ -4371,7 +4475,7 @@ An electronic tone: for interfaces, alarms, lasers, magic, risers. It goes on fo
 
 Notes on an instrument of the package. It ends by itself.
 
-- sound, the id of an instrument, needed: the id of the instrument
+- sound, the id of an instrument, needed: the id of the instrument, or of a sound of the bank
 - preset, the name of a preset: one of its presets
 - params, a map: its controls by name
 - notes, a line of notes, needed: what it plays, where :1 is one second: C5:0.1 E5:0.1 G5:0.4
@@ -4380,7 +4484,7 @@ Notes on an instrument of the package. It ends by itself.
 
 A sound of the person's library, or a file. It goes on for its \`seconds\`.
 
-- sound, the reference of a sound, needed: its reference
+- sound, the reference of a sound, needed: its name in the library, the path of a file, a recipe that ships, or what you made, as in bell@1-2
 - pitch, -48 to 48 semitones (0), moves: how far it is moved, its speed with it
 - start, 0 to 3600 seconds (0): where in it to begin`,
   },

@@ -10,4 +10,4 @@ There are figures too for what is a matter of taste: how deep the hole is in eac
 
 `one_touch` no longer asks of a figure over drums that go round whether all of its notes are struck about as hard, since each round is to be like the one before it. It asks whether the strokes inside the figure are all alike, within 1.5 dB, from three strokes in a bar and eight bars on.
 
-A report is in format 7 now. One that was kept before is read as it was, and nothing of this is told as new beside it.
+A report is in format 8 now. One that was kept before is read as it was, and nothing of this is told as new beside it.

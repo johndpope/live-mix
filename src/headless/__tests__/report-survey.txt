@@ -128,7 +128,7 @@ waltz | tilt | upper mids | . | . | . | .
 waltz | tilt | highs | . | . | . | .
 waltz | tilt | sub | . | . | . | o narrow
 waltz | to_the_middle |  | x narrow | x narrow | x narrow | x narrow
-waltz | no_rooms |  | . | . | . | x sudden_end dry
+waltz | no_rooms |  | . | . | . | x dry
 waltz | short_fade |  | . | . | x sudden_end | x sudden_end
 bedroom | turned_down | keys | . | . | o bare | x hidden_part bare
 bedroom | turned_down | bass | . | . | . | .
@@ -224,7 +224,7 @@ alone | short_fade |  | . | . | . | x sudden_end
 chapel | turned_down | choir | . | . | o sudden_end | o sudden_end
 chapel | turned_down | organ | . | x hidden_part | x hidden_part | x hidden_part
 chapel | turned_down | bell | . | . | . | .
-chapel | turned_down | low | . | o lopsided | o lopsided | o lopsided
+chapel | turned_down | low | . | . | o lopsided | o lopsided
 chapel | turned_up | choir | . | . | . | x hidden_part
 chapel | turned_up | organ | . | . | . | .
 chapel | turned_up | bell | . | . | . | o limited
