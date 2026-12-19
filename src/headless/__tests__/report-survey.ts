@@ -127,14 +127,15 @@ export function answerTo(
 /**
  * Each thing a report says, with what it is said of: the part or the section of
  * a problem, and what a remark has in quotes. That is a name, or a word that
- * stands in the remark whatever it is said of.
+ * stands in the remark whatever it is said of. A change that is written in it is
+ * none of that: of one room it can be another each time.
  */
 function claimsOf({ problems, remarks }: Told): { code: Code; claim: string }[] {
   const inProblems = problemsIn({ problems })
   return [
     ...problems.map(({ code }, at) => ({ code, claim: inProblems[at] })),
     ...remarks.flatMap(({ code, said }) => {
-      const quotes = [...said.matchAll(/"[^"]+"/g)].map(([quote]) => quote)
+      const quotes = [...said.replace(/\{.*\}/, '').matchAll(/"[^"]+"/g)].map(([quote]) => quote)
       return (quotes.length > 0 ? quotes : ['']).map((of) => ({ code, claim: `${code} ${of}` }))
     }),
   ]

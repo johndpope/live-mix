@@ -44,6 +44,8 @@ export interface PartRows {
   readonly part: SoundingPart
   /** Its power in each tenth of a second, as the ear weighs it. */
   readonly power: Float64Array
+  /** The same as its spaces get it, which is past the effects of its group: what those take away is still sent there. */
+  readonly sent: Float64Array
   /** The same as it was made, before anything set how loud it is. */
   readonly made: Float64Array
   /** The same in each band, not weighed, in rows of `BANDS`. */
@@ -217,7 +219,7 @@ function rowsIn(
       ? behind({ power, bands }, (row, band) => valueAt(makes[band], (row + 0.5) * HOP_SEC))
       : { power, bands }
     return {
-      ...{ part, ...heard, made, sounds },
+      ...{ part, ...heard, sent: power, made, sounds },
       // What it sends to its spaces goes there past the effects of its group.
       wet: givenBack(part, bands, byMix),
       ...{ moved: besideLevel(afterMoves, 0, length), ducked: leftOf(made, afterDucking) },
@@ -342,6 +344,10 @@ function behindWhole(
     ...each,
     ...laid[n],
     power: laid[n].power.map((power) => power * down),
+    // What its spaces give back goes through the same effects.
+    sent: each.sent.map((was, row) =>
+      each.power[row] > 0 ? (was * laid[n].power[row] * down) / each.power[row] : 0,
+    ),
     gainAt: (row: number) => each.gainAt(row) * ofMost(each.bands, laid[n].bands, row) * down,
   }))
   return knowingWithout(inFile, rows, file.length, {

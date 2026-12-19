@@ -55,7 +55,7 @@ If npm says that a script of it was blocked, leave that so: it has run by then. 
 2. **Agree on the names** with whoever writes the game: one for each thing that happens, each place and each dial. The code has only these names in it, so all but a name can change later.
 3. **Make each piece of music by itself** until it is right: [game-music](references/game-music.md).
 4. **Write the bank**: [game-bank](references/game-bank.md). Begin with one piece, one place and the three sounds that are heard most.
-5. **Rehearse it** with a script of what a player really does in a minute: [game-script](references/game-script.md). Put right what the report finds, in three rounds at most.
+5. **Rehearse it** with a script of what a player really does in a minute: [game-script](references/game-script.md). Put right what the report finds, in three rounds at most. Through a server of tools a second round takes seconds.
 6. **Let the person listen** to the rehearsal, and ask about one second of it.
 7. **Bake it**, and put it into the game: [game-code](references/game-code.md).
 
@@ -134,7 +134,7 @@ What is different goes into the next call: `{"from": "small-station@1", "change"
 { "from": "small-station" }
 ```
 
-The folder in the answer is all that the game needs. The answer also says how much of it a player fetches and what weighs most, and names the files of earlier bakes that nothing plays any more: take those away before the folder goes out.
+The folder in the answer is all that the game needs. The answer also says how much of it a player fetches and what weighs most, and names the files of earlier bakes that nothing plays any more: with `"tidy": true` they are taken away. `"check": true` says what a bake would make, and makes nothing.
 
 ## Whose recordings they are
 

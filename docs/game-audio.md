@@ -232,18 +232,18 @@ what has none only where the page [makes it itself](#before-there-are-files).
 
 <!-- fields: GameBank -->
 
-| Field      | What it holds                                                                                                    | At most |
-| ---------- | ---------------------------------------------------------------------------------------------------------------- | ------- |
-| `format`   | `1`. It can be left out                                                                                          |         |
-| `title`    | What the game is called. A bake names its folder by it                                                           |         |
-| `sounds`   | What the game asks for when something happens ([sounds](#sounds))                                                | 500     |
-| `music`    | Pieces that play for as long as they are wished for ([music](#music))                                            | 64      |
-| `stings`   | Short pieces laid over the music ([stings](#stings))                                                             | 64      |
-| `ambience` | What a place sounds like when nothing happens in it ([ambience](#ambience))                                      | 64      |
-| `rooms`    | What is heard around what stands in the world ([rooms](#rooms))                                                  | 64      |
-| `lines`    | Recordings of somebody who speaks ([speech](#speech))                                                            | 2,000   |
-| `dials`    | What the game turns while it runs, by name, each with the value from 0 to 1 it begins at ([dials](#dials))       | 64      |
-| `mix`      | dB for each of the four groups: `music`, `ambience`, `effects` and `voice`, 0 unless given ([the mix](#the-mix)) |         |
+| Field      | What it holds                                                                                              | At most |
+| ---------- | ---------------------------------------------------------------------------------------------------------- | ------- |
+| `format`   | `1`. It can be left out                                                                                    |         |
+| `title`    | What the game is called. A bake names its folder by it                                                     |         |
+| `sounds`   | What the game asks for when something happens ([sounds](#sounds))                                          | 500     |
+| `music`    | Pieces that play for as long as they are wished for ([music](#music))                                      | 64      |
+| `stings`   | Short pieces laid over the music ([stings](#stings))                                                       | 64      |
+| `ambience` | What a place sounds like when nothing happens in it ([ambience](#ambience))                                | 64      |
+| `rooms`    | What is heard around what stands in the world ([rooms](#rooms))                                            | 64      |
+| `lines`    | Recordings of somebody who speaks ([speech](#speech))                                                      | 2,000   |
+| `dials`    | What the game turns while it runs, by name, each with the value from 0 to 1 it begins at ([dials](#dials)) | 64      |
+| `mix`      | How loud each of the four groups is, and how high all of it may come ([the mix](#the-mix))                 |         |
 
 Everything but `format`, `title` and `mix` is a map from names to things. The names
 are yours, and they are what the game calls. A name starts with a letter or a digit,
@@ -267,6 +267,10 @@ Sounds, stings and the beds of an ambience have these three:
 
 One of `sound` and `files` is needed. The engine does not look inside `sound`:
 whoever makes the files does.
+
+A thing is made softer or louder with its `level` in the bank. The `level` of a layer
+inside a recipe only shifts how much there is of that layer beside the others, since a
+recipe is brought to one peak as a whole ([how](./sound-recipes.md#how-a-sound-is-made)).
 
 ### A file
 
@@ -422,8 +426,9 @@ picture that is drawn is fine.
   draws how loud it gets over time with the `level` that it says each time, and the sound
   follows with the time constants above. In a [script](#bake-and-rehearse) a `level` of two
   numbers is a line from the one to the other.
-- Two things of one sound begin at different places in it, so that they are not in
-  step.
+- It begins somewhere inside its round, and two things of one sound at different places
+  in it, so that they are not in step. What has a beginning of its own, such as a motor
+  that starts, is a sound that is played, and the held one comes after it.
 - To take the place of another sound of its own `priority` it has to be 3 dB louder.
   One of a lower `priority` makes way for it however loud that is.
 - The file goes round as it is. One that is no loop has a seam: a recipe with
@@ -461,6 +466,36 @@ and is tried again after 30 s.
 
 So sections of two to eight bars make a piece that follows a game. In one of a
 minute a change comes late, or in the middle.
+
+### At once, or in a time of its own
+
+A door falls shut and the storm is outside, or a light goes out and the music with it.
+What turns on a moment like that is said with the seconds that the change is to take,
+from 0 up:
+
+```ts
+audio.room('hut', { over: 0 })
+audio.ambience(null, { over: 0 })
+audio.music('dark', { over: 1.5 })
+```
+
+- **`0` is as soon as it can be without a click**, which is 10 ms.
+- **Music waits for nothing then**, not for the end of its phrase and not for the 0.8 s
+  that a wish has to hold. What plays goes to nothing in a straight line in that time, its
+  layers with it, and what comes after it begins there, 0.05 s from now at the soonest. Its
+  first note is as loud as it is, and does not swell in. Load it
+  [ahead](#loading-and-memory): one that is not there yet begins when it is, and what plays
+  goes on until then.
+- **Said again with `over`**, a wish for music that still waits for the end of a phrase
+  waits no longer. For the ambience and the room the same name again changes nothing.
+- **What was on its way out already**, from a change before, goes in this time too where it
+  would take longer. Only music that has gone down by itself for more than 1.35 s is left to
+  that, since it is 26 dB down by then.
+- **Music asked for without `over`** does not take back a change that has one and is still
+  going on. What was to come begins, and goes where its phrase ends.
+- **A room that is left** still rings out with what it was given, also with `0`.
+
+A change without `over` takes the time that it always does.
 
 ### Layers
 
@@ -554,7 +589,11 @@ beginning. So it goes round as one phrase:
 One of `files` and `notes` is needed. A phrase whose files have not come is left
 out, and the next one plays.
 
-After the last phrase comes the first, also where the piece has no `"loop"`. So where
+After the last phrase comes the first, also where the piece has no `"loop"`. It does so
+too where that is `false`, and the answers of a bake and of a rehearsal say so then. A piece
+that is to end, with its last chord ringing out, gets a section with nothing in it at its
+end, as long as that chord rings, and the game asks for no music there. As a
+[sting](#stings) a piece is played once. So where
 the closed hat of a kit ends the open one ([its drums](./pieces.md#the-drums-of-a-kit)),
 one at the start of a piece ends the open one at its end.
 
@@ -711,6 +750,9 @@ does not sit on it. A short one with no pulse is safest. As a sting a piece is p
 once, so a hand that [performs](./performing.md) it slows down for its end. In the music
 it does not.
 
+With a `sound` in place of a piece it is a blow that stands alone: the music goes back
+by `under` dB for it, which it does for none of the `sounds`.
+
 The music comes back with a time constant of 0.6 s. Of two stings at once both are
 heard, and the music stays back for the longer one. It does so for all of a sting,
 which goes on until it is 60 dB under its loudest. Under a
@@ -721,7 +763,7 @@ of a bake says so then.
 ## Ambience
 
 One ambience is on at a time: `audio.ambience('outside')`, or `null` for none. From
-one to the next takes four seconds.
+one to the next takes four seconds, or [a time of its own](#at-once-or-in-a-time-of-its-own).
 
 <!-- fields: BankAmbience -->
 
@@ -769,8 +811,9 @@ What is heard in it: sounds that are `placed`, the placed moments of the ambienc
 line that is said from somewhere, and the parts of live music with a `room`. Music
 from files, stings and beds are not.
 
-From one room to the next takes four seconds, and what the first one was given rings
-out in it. Somebody who turns round in the door is back at once. Where there was no
+From one room to the next takes four seconds, or [a time of its
+own](#at-once-or-in-a-time-of-its-own), and what the first one was given rings out in it.
+Somebody who turns round in the door is back at once. Where there was no
 room before, the new one rings at once, and its walls close in four seconds. Only a
 room that is named before the first press, or within 0.2 s of it, has its walls from
 the beginning.
@@ -859,8 +902,17 @@ the player's own settings, for a group or for `'all'`, from 0 to 1. It is heard 
 its square: 0.5 is 12 dB down. A volume that is set before the first press holds
 from the beginning.
 
-A limiter keeps the whole under -1 dBTP, and one of its own keeps the voice under
--4, so that a shout does not turn the music down.
+<!-- fields: BankMix -->
+
+| Field                                   | What it is                                                                   |
+| --------------------------------------- | ---------------------------------------------------------------------------- |
+| `music`, `ambience`, `effects`, `voice` | The level of that group, -60 to 24 dB, 0 unless given                        |
+| `ceiling`                               | The true peak over which nothing comes out, -6 to -0.5 dBTP, -1 unless given |
+
+A limiter at the end keeps the whole under the `ceiling`, and one of its own keeps the voice
+under -4 dBTP, so that a shout does not turn the music down. Under a `ceiling` lower than
+that it does. What comes in over the ceiling is held down with all else that sounds then,
+so where a lower one is asked for, turn the groups down as well.
 
 ## `createGameAudio`
 
@@ -889,23 +941,23 @@ No call throws, whatever goes wrong, and none has to wait for another.
 
 <!-- fields: GameAudio -->
 
-| Call                                                       | What it does                                                                                                        |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `prepare(names?)`                                          | Loads what the first minute needs, or what is named. Settles within five seconds ([more](#loading-and-memory))      |
-| `wake()`                                                   | Lets the sound run. Call it from every press                                                                        |
-| `play(name, { x, distance, behind, id, strength, level })` | Plays a sound once, if it may                                                                                       |
-| `hold(name, id, { x, distance, behind, strength, level })` | Keeps a sound going for one thing. Without a place it stays where it was                                            |
-| `letGo(name, id)`                                          | Ends that                                                                                                           |
-| `music(name)`, `ambience(name)`, `room(name)`              | What is wished for from now on, or `null` for none. The same wish again changes nothing                             |
-| `sting(name)`                                              | Lays a short piece over the music                                                                                   |
-| `dial(name, value)`                                        | Turns a dial                                                                                                        |
-| `say(line, { urgent, x, distance, behind })`, `hush()`     | Has a line said, and ends all speech                                                                                |
-| `volume(group, value)`                                     | Sets a volume from 0 to 1                                                                                           |
-| `mute(on)`                                                 | Shuts the sound, which goes on unheard, or lets it out                                                              |
-| `pause()`, `resume()`                                      | Everything stands still where it is, and goes on from there                                                         |
-| `reset()`                                                  | Lets go what is held and forgets gaps, waits and lines: for a game that begins again. Music, ambience and room stay |
-| `state()`                                                  | How it all stands                                                                                                   |
-| `dispose()`                                                | Fades what sounds and gives everything back. Every call after it does nothing                                       |
+| Call                                                                        | What it does                                                                                                                                                                   |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `prepare(names?)`                                                           | Loads what the first minute needs, or what is named. Settles within five seconds ([more](#loading-and-memory))                                                                 |
+| `wake()`                                                                    | Lets the sound run. Call it from every press                                                                                                                                   |
+| `play(name, { x, distance, behind, id, strength, level })`                  | Plays a sound once, if it may                                                                                                                                                  |
+| `hold(name, id, { x, distance, behind, strength, level })`                  | Keeps a sound going for one thing. Without a place it stays where it was                                                                                                       |
+| `letGo(name, id)`                                                           | Ends that                                                                                                                                                                      |
+| `music(name, { over })`, `ambience(name, { over })`, `room(name, { over })` | What is wished for from now on, or `null` for none, and in how many seconds where that is said ([more](#at-once-or-in-a-time-of-its-own)). The same wish again changes nothing |
+| `sting(name)`                                                               | Lays a short piece over the music                                                                                                                                              |
+| `dial(name, value)`                                                         | Turns a dial                                                                                                                                                                   |
+| `say(line, { urgent, x, distance, behind })`, `hush()`                      | Has a line said, and ends all speech                                                                                                                                           |
+| `volume(group, value)`                                                      | Sets a volume from 0 to 1                                                                                                                                                      |
+| `mute(on)`                                                                  | Shuts the sound, which goes on unheard, or lets it out                                                                                                                         |
+| `pause()`, `resume()`                                                       | Everything stands still where it is, and goes on from there                                                                                                                    |
+| `reset()`                                                                   | Lets go what is held and forgets gaps, waits and lines: for a game that begins again. Music, ambience and room stay                                                            |
+| `state()`                                                                   | How it all stands                                                                                                                                                              |
+| `dispose()`                                                                 | Fades what sounds and gives everything back. Every call after it does nothing                                                                                                  |
 
 ### Before the first press, and out of sight
 
@@ -1137,6 +1189,8 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
 | `from`                     | In place of it, the name of a rehearsal (`mountain-hut@2`), or of a bake that goes on                                          |
 | `format`                   | `opus` unless given, `mp3` or `wav`: of music, stings, lines, beds and effects over five seconds. Short effects are always WAV |
 | `folder`                   | The folder that the files of the lines are in                                                                                  |
+| `check`                    | `true` says what is wrong, what a bake would make and what stands there already. Nothing is made and nothing is written        |
+| `tidy`                     | `true` takes away the files of earlier bakes that this bank does not name, once it is baked                                    |
 | `stop`                     | `true` ends the bake in `from`                                                                                                 |
 
 - **The folder** has `bank.json`, which the game reads, `bake.json`, which the next
@@ -1147,8 +1201,13 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   address of its own, in `base`. All of it can go out with the game: what a recording of
   yours is called, and where it lies, is not in there.
 - **A second bake makes only what changed.** A level, a dial or a room costs
-  nothing. Nothing that a bake did not make is written over. Files that are not used
-  any more stay, and are named: take them away before the folder goes out.
+  nothing. Nothing that a bake did not make is written over.
+- **Files that are not used any more** stay, and are named. With `"tidy": true` they go
+  once the bank is baked, and the answer says how many went and what they weighed. Only what
+  `bake.json` names as written by a bake goes, and only out of the folder of this title.
+  `bank.json` and `bake.json` never go, and what is a link by now stays and is named.
+  Where a bake did not come to its end nothing goes, since the bank from before still plays
+  them.
 - **By the name of a rehearsal** with no version its newest one is baked, and the
   answer says which that was. While a newer one is being made, wait for that first,
   or bake the one before it by its version.
@@ -1184,6 +1243,10 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   what does not end where it began jumps back at that seam, and the answer names it.
   Let it end where it begins, and give an LFO a round that goes into the beats of the
   piece.
+- **What [moves in a section](./pieces.md#to-and-fro) ends with it**, in a game as in the
+  piece. A level that was taken down to -9 dB is back at 0 where the next section begins, and
+  a note that still sounds there comes up by those 9 dB. The answers name each place of more
+  than 6 dB, with what carries it over.
 - **What rings on after a phrase** is in its file, once for each layer, so many short
   sections take more memory than a few long ones. Sixteen bars at 84 beats a minute, as
   three layers with a hall, were 66.1 MB decoded as eight sections of two bars, and
@@ -1225,8 +1288,9 @@ effects or stings are less than 13 dB under it, the answer says which to keep qu
 while somebody speaks, or to give a lower `level`: turned down in the mix, they would
 be softer all the time.
 
-No peak of a game comes out over -1 dBTP: the limiter at its end holds down what would,
-and everything that sounds at the same time with it. The answer says how far it held
+No peak of a game comes out over the `ceiling` of its [mix](#the-mix), -1 dBTP unless
+given: the limiter at its end holds down what would, and everything that sounds at the same
+time with it. The answer says how far it held
 the three strongest peaks down and when, what was loud then by its names in the bank,
 and for how long there were such peaks in all. Up to 6 dB that is a line under the
 loudness of the groups. Over that it is a problem, and what is named there takes a
@@ -1379,23 +1443,24 @@ fire | 16 | 30 | 12 | 26.1
 
 A cue says when, in `at`, and one or more things that the game does then:
 
-| Field of a cue                     | What it is                                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `at`                               | Needed. The second at which it comes, 0 to 600                                                                                  |
-| `music`, `ambience`, `room`        | The name of one, or `null` for none                                                                                             |
-| `sting`, `say`                     | The name of a sting, or of a line                                                                                               |
-| `play`                             | The name of a sound that is not `held` in the bank                                                                              |
-| `hold`                             | The name of a sound that is `held` in the bank                                                                                  |
-| `dial`, `volume`                   | Names with values from 0 to 1. The groups are `all`, `music`, `ambience`, `effects` and `voice`                                 |
-| `mute`                             | `true` or `false`                                                                                                               |
-| `hush`, `pause`, `resume`, `reset` | `true`. After a `pause` nothing is heard until `resume`, and the rehearsal goes on meanwhile. In a page everything stands still |
-| `every`                            | With `play`: it comes again after this many seconds, 0.05 to 600                                                                |
-| `until`                            | With `hold`, and with `play` that has `every`: when it ends. The end of the rehearsal unless given                              |
-| `x`, `distance`, `behind`          | With `play`, `hold` and `say`: where it is. -10 to 10, 0 to 1,000 metres, and `true` behind a wall                              |
-| `strength`                         | With `play` and `hold`: how hard, 0 to 1                                                                                        |
-| `level`                            | With `play` and `hold`: how much louder or softer than the bank has it, -60 to 24 dB                                            |
-| `id`                               | With `play` and `hold`: which one it is, where there are several                                                                |
-| `urgent`                           | With `say`: `true` has it go first                                                                                              |
+| Field of a cue                     | What it is                                                                                                                          |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `at`                               | Needed. The second at which it comes, 0 to 600                                                                                      |
+| `music`, `ambience`, `room`        | The name of one, or `null` for none                                                                                                 |
+| `over`                             | With `music`, `ambience` and `room`: in how many seconds the change comes about, 0 to 30 ([more](#at-once-or-in-a-time-of-its-own)) |
+| `sting`, `say`                     | The name of a sting, or of a line                                                                                                   |
+| `play`                             | The name of a sound that is not `held` in the bank                                                                                  |
+| `hold`                             | The name of a sound that is `held` in the bank                                                                                      |
+| `dial`, `volume`                   | Names with values from 0 to 1. The groups are `all`, `music`, `ambience`, `effects` and `voice`                                     |
+| `mute`                             | `true` or `false`                                                                                                                   |
+| `hush`, `pause`, `resume`, `reset` | `true`. After a `pause` nothing is heard until `resume`, and the rehearsal goes on meanwhile. In a page everything stands still     |
+| `every`                            | With `play`: it comes again after this many seconds, 0.05 to 600                                                                    |
+| `until`                            | With `hold`, and with `play` that has `every`: when it ends. The end of the rehearsal unless given                                  |
+| `x`, `distance`, `behind`          | With `play`, `hold` and `say`: where it is. -10 to 10, 0 to 1,000 metres, and `true` behind a wall                                  |
+| `strength`                         | With `play` and `hold`: how hard, 0 to 1                                                                                            |
+| `level`                            | With `play` and `hold`: how much louder or softer than the bank has it, -60 to 24 dB                                                |
+| `id`                               | With `play` and `hold`: which one it is, where there are several                                                                    |
+| `urgent`                           | With `say`: `true` has it go first                                                                                                  |
 
 A list of two at `x`, `distance`, `strength` or `level` is a move from the one to the
 other, on the way from `at` to `until`. It goes with `hold`, and with `play` that has
@@ -1407,6 +1472,17 @@ line with corners of it. Here a motor runs up, goes on, and dies away:
   { "at": 2, "hold": "motor", "id": "lift", "until": 5, "level": [-30, 0] },
   { "at": 5, "hold": "motor", "id": "lift", "until": 9 },
   { "at": 9, "hold": "motor", "id": "lift", "until": 11, "level": [0, -40] }
+]
+```
+
+A scene that turns on a moment is said with `over`. Here a door falls shut on the storm, and
+later the music stops dead. The report says of such a change of music that it was given a
+time of its own:
+
+```json
+[
+  { "at": 16, "play": "door", "room": "hut", "ambience": null, "over": 0 },
+  { "at": 25, "music": null, "over": 0 }
 ]
 ```
 
@@ -1434,11 +1510,39 @@ Each rehearsal is kept as a version of the bank's title, and `bake_game_audio` w
 `{"from": "mountain-hut@2"}` bakes what was rehearsed. Both need the same output
 folder for that: a rehearsal in `live-mix` is not found with `--out public`.
 
+### A second round
+
+What was made is held for as long as the program runs. So the next rehearsal makes only what
+is different in it, and a bake of what was just rehearsed packs and writes. The answers say
+how much that was:
+
+```
+Of its 10 things 1 was made, and 9 were there from before.
+```
+
+Two calls of `live-mix` on the command line are two programs, and between them nothing is
+held: there each rehearsal makes everything anew. A program that stays open is the quick way,
+which is [`live-mix mcp`](./mcp.md), or one of your own that hands the same `held` to each
+call ([its host](./headless.md#the-same-from-code)).
+
+| Processor time, in s                | The first round | One cue moved | One sound changed | A bake after that |
+| ----------------------------------- | --------------- | ------------- | ----------------- | ----------------- |
+| The hut, 41 s with 10 things        | 12.5            | 3.6           | 3.6               | 0.3               |
+| A fuller scene, 30 s with 32 things | 82.4            | 3.0           | 2.9               | 4.4               |
+
+That was with one thread, and the bakes wrote WAV, so the time of packing comes on top. What
+is left in a second round is the playing and the measuring, which take the longer the longer
+the script is and the more is heard in it. A change of a piece makes that piece anew, and one
+of a sound all of its variations. A `level`, a dial or a room costs nothing. What is held
+takes 1 GB at most, together with the pieces of `make_music`, and what was used longest ago
+goes first. Of a round that is what its music was made of, which only a change of that piece
+asks for again, and then the things themselves. What failed or was ended is not held.
+
 ## What it cannot do
 
 - It plays in a page. There is no version of it for a native engine.
-- Music changes where a phrase ends, and a sting begins where it is asked for.
-  Neither waits for a beat.
+- Music changes where a phrase ends, or in the time that it is given, and a sting begins
+  where it is asked for. None of them waits for a beat.
 - Effects do not step back under speech, and music from files is not heard in the
   room.
 - A sound has one place and no movement of its own, and no change of pitch with
@@ -1476,12 +1580,17 @@ it:
   out of the built package as well. Without those folders it was silent, and `missing`
   named each file that was not there.
 - What the tables and the lists of this page say in dB, in Hz and in seconds of a
-  distance, a wall, a strength, a side, a change of music, a sting, a line, a held
-  sound, a dial on a bed, a volume, the walls of a room and the ceiling was measured
+  distance, a wall, a strength, a side, a change of music, one with a time of its own, a
+  sting, a line, a held sound, a dial on a bed, a volume, the walls of a room and the
+  ceiling was measured
   in what the engine renders in Node, with tones for sounds.
 - The sizes are of the examples as one file each, made with esbuild out of the
   package, which was laid out as an install lays it out. Made from the sources, the
-  first is 288 KB and 93 KB gzipped.
+  first is 292 KB and 95 KB gzipped.
+- The times of [a second round](#a-second-round) are of one program in Node 22 that called
+  the two tools one after another. The hut's rounds were held against ones that made
+  everything anew: the samples and the reports were the same, and so were the files of the
+  bake, byte for byte. Of the fuller scene that was done for the first two.
 
 Held by tests: the examples are checked by the compiler, every bank on this page is
 read with nothing wrong in it, and each table has the fields of its shape in the

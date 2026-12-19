@@ -787,6 +787,17 @@ describe('the list of all that is rejected', () => {
     expect(await rejectedList(host)).toEqual([])
   })
 
+  it('has an instrument that was made here without what it plays, which is offered as before', async () => {
+    const sounds = kicks('Attic', ['1', '2', '3', '4', '5'], 1)
+    const { instrument, ...its } = kitWith('Kits/attic box@1.sfz', sounds, 60)
+    const own = { ...instrument, own: { version: 1 } }
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [...sounds, { ...its, instrument: own }] }) })
+    await say(host, { reject: [own.id], said: 'a toy', when: on(1) })
+    const [, ...lines] = await rejectedList(host)
+    expect(lines).toEqual([`- "${own.id}" ("attic box@1"): "a toy", on 2031-04-01`])
+    expect((await searched(host, { text: 'kick' })).own).toContain(madeId(1))
+  })
+
   it('has a dozen in full, the newest of them, and counts the others', async () => {
     // They are not said in the order of their days.
     for (const day of [14, 1, 13, 2, 12, 3, 11, 4, 10, 5, 9, 6, 8, 7]) {

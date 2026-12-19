@@ -109,6 +109,20 @@ describe('what a report makes of a fault', () => {
     })
   })
 
+  it('is nothing where a remark names the same part and another change', () => {
+    const wet = (part: string, change: string) => ({
+      code: 'wet' as const,
+      said: `most of it is "${part}" in "hall": {"spaces":{"hall":{${change}}}} takes it away`,
+    })
+    const [shorter, softer] = ['"params":{"lowDecay":1.2}', '"level":-11']
+    const loud = faultOf('loud', ['wet'])
+    const before = remarks(wet('keys', shorter))
+    expect(answerTo(loud, before, remarks(wet('keys', softer)))).toEqual({
+      ...{ answer: 'before', news: [] },
+    })
+    expect(answerTo(loud, before, remarks(wet('pad', shorter))).answer).toBe('named')
+  })
+
   it('is never the name of one that nothing looks for', () => {
     expect(answerTo(odd, nothing, remarks(dark)).answer).toBe('else')
     expect(answerTo(odd, nothing, nothing).answer).toBe('nothing')

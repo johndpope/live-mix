@@ -6,7 +6,7 @@
 import { type JsonObject } from '../../core/json'
 import { BUDGET } from '../../game/loader'
 import { type GameBank, type When } from '../../game/types'
-import { type Bake, type BakedThing } from '../game/bake'
+import { type Bake, type BakedThing, type Foreseen } from '../game/bake'
 import { SHORT_SEC } from '../game/pack'
 import { BANK_FILE } from '../game/record'
 import { type Thing, type ThingKind } from '../game/thing'
@@ -46,19 +46,21 @@ export interface Found {
 
 /** All of it as a text. `name` is that of the folder. */
 export function bakeText(name: string, its: Bake, { issues, missing, source }: Found): string {
-  const { folder, things, unused, bank } = its
+  const { folder, things, unused, bank, tidied } = its
   return [
     `${name} is baked: ${doneSaid(its, missing)}`,
     `folder: ${folder}`,
     `bank: ${folder}/${BANK_FILE}`,
     ...(source ? [sourceLine(source)] : []),
     ...namedLine('made', madeOf(its)),
+    ...thereLine(its),
     '',
     ...mendedLines(issues),
     ...(filesOf(things).length === 0 ? [] : [...costLines(things), ...plainSaid(its), '']),
     ...lookLines(its, missing),
     ...recordingLines(things),
-    ...unusedLines(unused),
+    ...unusedLines(unused, tidied !== undefined),
+    ...tidiedLines(tidied, unused),
     ...dialLines(bank),
     playedSaid(bank),
   ].join('\n')
@@ -66,7 +68,7 @@ export function bakeText(name: string, its: Bake, { issues, missing, source }: F
 
 /** The same for a program. */
 export function bakeData(name: string, its: Bake, { missing, source }: Found): JsonObject {
-  const { folder, things, unused } = its
+  const { folder, things, unused, tidied } = its
   const made = madeOf(its)
   const [bytes, decoded] = sizeOf(things)
   return {
@@ -74,7 +76,51 @@ export function bakeData(name: string, its: Bake, { missing, source }: Found): J
     ...(source && { from: source.name }),
     stood: things.map(({ thing }) => thing.path).filter((path) => !made.includes(path)),
     ...{ bytes, decoded, unused: [...unused], missing: [...missing.keys()] },
+    ...(tidied && { tidied: { ...tidied } }),
   }
+}
+
+/** What a bake would do, as a text. `name` is that of the folder. */
+export function foreseenText(
+  name: string,
+  its: Foreseen,
+  { issues, missing, source }: Found,
+): string {
+  const { folder, stands } = its
+  return [
+    `${name} was looked at, and nothing was made or written.`,
+    `folder: ${folder}`,
+    ...(source ? [sourceLine(source)] : []),
+    `a bake would make ${toMakeSaid(its)}`,
+    ...namedLine('stands there already', stands),
+    '',
+    ...mendedLines(issues),
+    ...missingLines(missing),
+  ].join('\n')
+}
+
+/** The same for a program. */
+export const foreseenData = (
+  name: string,
+  { folder, make, stands }: Foreseen,
+  { missing }: Found,
+): JsonObject => ({
+  ...{ name, folder, check: true, make: [...make], stands: [...stands] },
+  missing: [...missing.keys()],
+})
+
+function toMakeSaid({ make, there, stands }: Foreseen): string {
+  const all = make.length + stands.length
+  if (make.length === 0) {
+    return all === 0
+      ? 'nothing: there is nothing in it to make.'
+      : `nothing: all of its ${counted(all, 'thing')} stand there already.`
+  }
+  const which = `${make.length} of its ${counted(all, 'thing')}: ${listedShort(make, NAMED)}`
+  if (there === 0) return which
+  const every = make.length === 1 ? 'It' : make.length === 2 ? 'Both' : 'All of these'
+  const who = there === make.length ? every : `${there} of these`
+  return `${which}. ${who} had been made before, and would only be packed and written.`
 }
 
 /** Which one it was baked from: whoever sent a name alone may have meant one that came after it. */
@@ -103,17 +149,43 @@ function doneSaid({ things, isNewBank }: Bake, missing: Found['missing']): strin
   return stood === 0 ? `${was(made)} made.` : `${was(made)} made, and ${stood} stood there already.`
 }
 
+/** What a bake after a rehearsal has not to do again. */
+function thereLine({ there, things }: Bake): string[] {
+  if (there === 0) return []
+  const all = things.filter(({ isNew }) => isNew).length
+  const which = there === all ? 'All of that' : `${there} of these`
+  const was = there === all || there === 1 ? 'was' : 'were'
+  return [`${which} had been made before, and ${was} only packed and written.`]
+}
+
 const namedLine = (what: string, names: readonly string[]): string[] =>
   names.length === 0 ? [] : [`${what}: ${listedShort(names, NAMED)}`]
 
-function unusedLines(unused: readonly string[]): string[] {
+function unusedLines(unused: readonly string[], isTidied: boolean): string[] {
   if (unused.length === 0) return []
   const names = listedShort(unused, UNUSED)
+  const why = isTidied ? ', since a bake takes no link away' : ''
+  const how = isTidied ? '' : ', or bake with "tidy": true'
   return [
-    `not used any more, and left where they are: ${names}. Take them away before the folder goes out.`,
+    `not used any more, and left where they are${why}: ${names}. Take them away before the folder goes out${how}.`,
     '',
   ]
 }
+
+function tidiedLines(tidied: Bake['tidied'], left: Bake['unused']): string[] {
+  if (!tidied || (tidied.files === 0 && left.length > 0)) return []
+  const { files, bytes } = tidied
+  return [
+    files === 0
+      ? 'taken away: nothing, since every file that a bake wrote here is named by this bank.'
+      : `taken away: ${counted(files, 'file')} of earlier bakes that this bank does not name, ${sizeSaid(bytes)} in all.`,
+    '',
+  ]
+}
+
+/** The lines that there is no recording of. */
+const missingLines = (missing: Found['missing']): string[] =>
+  [...missing].map(([path, why]) => `- ${path}: It is not in there. ${why}`)
 
 /** The files of some things. Music that is played live has none. */
 const filesOf = (things: readonly BakedThing[]): string[] =>
@@ -184,7 +256,7 @@ function lookLines({ things, bank }: Bake, missing: Found['missing']): string[] 
       const all = [...said, loud.get(path) ?? []].flat()
       return all.length === 0 ? [] : [`- ${path}: ${all.join(' ')}`]
     }),
-    ...[...missing].map(([path, why]) => `- ${path}: It is not in there. ${why}`),
+    ...missingLines(missing),
   ]
   const more = lines.length - MOST_LINES
   return lines.length === 0

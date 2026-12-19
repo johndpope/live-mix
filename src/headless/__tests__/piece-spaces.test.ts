@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 
+import { BAND_EDGES, BANDS, bandsOf } from '../piece/bands'
 import { type PieceSpace } from '../piece/format'
 import { hear } from '../piece/series'
 import { correctionOf, sharesBack, type Trial, trialOf } from '../piece/spaces'
@@ -53,6 +54,25 @@ describe('a part that is tried in a space', () => {
     const gainOf = async ({ job }: Trial) => (await job()).recordings?.hits[0].gain ?? 0
     expect((await gainOf(soft)) / (await gainOf(loud))).toBeCloseTo(50, 3)
     expect((await soft.job()).onlyHeard).toBe(true)
+  })
+
+  it('is told with how much of it lies in each band, as the ear weighs it', () => {
+    const sumOf = (of: Iterable<number>): number => [...of].reduce((sum, each) => sum + each, 0)
+    const liesOf = (sound: (sec: number) => number): number[] => {
+      const [channel] = take(4, sound).channels
+      const audio = { sampleRate: RATE, channels: [channel, channel.slice()] }
+      const [its] = [{ ...hear(audio), audio, bands: bandsOf(audio) }]
+      const { lies = [] } = trialOf(HALL, [{ key: 'a', made: its }], RATE, 1) ?? {}
+      // The shares of all that goes in.
+      return Array.from(lies, (each) => each / sumOf(its.power))
+    }
+    const tone = liesOf((sec) => 0.3 * Math.sin(2 * Math.PI * 1000 * sec))
+    expect(tone.indexOf(Math.max(...tone))).toBe(BAND_EDGES.findIndex((hz) => hz > 1000) - 1)
+    expect(Math.max(...tone)).toBeGreaterThan(0.9)
+    // Noise goes on above the highest band. What lies there counts as in that one.
+    const noise = liesOf(hiss(0.3))
+    expect(sumOf(noise)).toBeCloseTo(1, 4)
+    expect(noise[BANDS - 1]).toBeGreaterThan(2 * noise[BANDS - 2])
   })
 
   it('is tried at that level too where it is so soft that loudness counts all of it as silence', async () => {

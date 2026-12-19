@@ -12,7 +12,7 @@
 // a key of F minor is no way to make a sound.
 
 import { type SoundGroup } from './types'
-import { type Figure, stem } from './words'
+import { characterOf, type Figure, stem } from './words'
 
 /**
  * How something is played, which says more of a sound than how that feels. In each row stand
@@ -487,6 +487,11 @@ const FIGURED: ReadonlyMap<string, readonly (readonly [Figure, 1 | -1])[]> = (()
   return all
 })()
 
-/** What a word for a way of playing or for a room means in what was measured. Empty where nothing is measured of it. */
-export const figuresOf = (word: string): readonly (readonly [figure: Figure, way: 1 | -1])[] =>
-  FIGURED.get(stemmed(word)) ?? []
+/**
+ * What a word means in what was measured: one for how a sound feels, or else one for a way of
+ * playing or for a room. Empty where nothing is measured of it.
+ */
+export function figuresOf(word: string): readonly (readonly [figure: Figure, way: 1 | -1])[] {
+  const character = characterOf(word)
+  return character.length > 0 ? character : (FIGURED.get(stemmed(word)) ?? [])
+}

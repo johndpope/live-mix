@@ -347,6 +347,18 @@ describe('where a part goes', () => {
     ])
   })
 
+  it('is told which drums of a kit are near to one that it does not have', async () => {
+    expect(await duck('beat.snar')).toEqual([
+      'parts.one.duck: there is no part and no drum "beat.snar". Nearest: beat.snare.',
+    ])
+    expect(await duck({ by: 'beat', voice: 'snar' })).toEqual([
+      'parts.one.duck.by: there is no part and no drum "snar" in "beat". Nearest: beat.snare.',
+    ])
+    // The kit alone would mean its kick, which nobody asked for.
+    const [line] = (await duck('beat.gong')) as string[]
+    expect(line).toMatch(/Nearest: beat\.[a-z ]+, beat\.[a-z ]+, beat\.[a-z ]+\.$/)
+  })
+
   it('makes room for several, and for each of them once', async () => {
     const both = [
       { part: 'tick', note: undefined },

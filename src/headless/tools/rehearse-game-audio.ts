@@ -11,6 +11,7 @@ import { type GameBank } from '../../game/types'
 import { applyChange } from '../change'
 import { askedIn, isAsked, placesIn, unaskedIn } from '../game/asked'
 import { withFolderSaid } from '../game/line'
+import { howMadeSaid } from '../game/make-things'
 import { hashOf } from '../game/record'
 import { rehearse, type RehearsalOrder } from '../game/rehearse'
 import { readScript } from '../game/script'
@@ -150,9 +151,10 @@ const REHEARSALS: Craft<RehearsalOrder> = {
   },
   plays: ({ bank }) => (isMap(bank) ? playedInBank(bank) : []),
   async make(order, _document, host, run) {
-    const { audio, report, picture } = await rehearse(order, host, run)
+    const { audio, report, picture, things } = await rehearse(order, host, run)
     run.onProgress(MEASURED, 'drawing')
-    return { audio: [audio], report, picture: await picture() }
+    const took = things.made + things.there === 0 ? undefined : howMadeSaid(things)
+    return { audio: [audio], report, picture: await picture(), took }
   },
 }
 

@@ -90,13 +90,18 @@ export function readBank(value: unknown): Checked<GameBank | null> {
 const readDial: Read<number> = (value, path, reader) =>
   reader.number(value, path, { what: 'the value a dial begins with', least: 0, most: 1 }) ?? 0
 
+/** One that is out of reach is wrong, and not brought in: who needs a lower one would ship what is too loud. */
+const CEILING = { what: 'the highest true peak that comes out, in dBTP,', least: -6, most: -0.5 }
+
 function readMix(value: unknown, reader: BankReader): GameBank['mix'] {
   const buses = ['music', 'ambience', 'effects', 'voice'] as const
-  const map = reader.open(value, 'mix', 'a level for each group', buses)
+  const map = reader.open(value, 'mix', 'a level for each group', [...buses, 'ceiling'])
   if (!map) return undefined
-  return given(
-    Object.fromEntries(buses.map((bus) => [bus, reader.level(map[bus], inside('mix', bus))])),
-  )
+  const levels = buses.map((bus) => [bus, reader.level(map[bus], inside('mix', bus))])
+  return given({
+    ...(Object.fromEntries(levels) as GameBank['mix']),
+    ceiling: reader.number(map.ceiling, inside('mix', 'ceiling'), CEILING),
+  })
 }
 
 // --- Sounds -------------------------------------------------------------------------

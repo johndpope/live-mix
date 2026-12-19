@@ -170,8 +170,11 @@ describe('a piece that is changed', () => {
     expect(await render(changed({ parts: { pad: { level: -4, pan: 0.2 } } }))).toBe(0)
     const note = { sections: { A: { play: { bass: 'D2:2 D2:2 | Bb1:2 Bb1:1 D2:1' } } } }
     expect(await render(changed(note))).toBe(1)
-    // It is tried in the space it is sent to, and nothing is tried in the other.
-    expect(await render(SPACIOUS)).toBe(1)
+    // It is tried in the space it is sent to, which is knocked on. Nothing is made for the other.
+    expect(await render(SPACIOUS)).toBe(2)
+    // Sent there louder it is tried by what is held, and nobody knocks again.
+    const more = applyChange(SPACIOUS, { parts: { pad: { send: { hall: -6 } } } }) as JsonObject
+    expect(await render(more)).toBe(0)
   })
 
   it('is the same piece as one that is made from nothing', async () => {
@@ -232,6 +235,21 @@ describe('what is said of a render on the way', () => {
     const told: number[] = []
     const onProgress = ({ done }: PieceProgress): number => told.push(done)
     await renderPiece(await pieceOf(SPACIOUS), { sliceMs: 1, onProgress })
+    expect(told).toEqual([...told].sort((a, b) => a - b))
+    expect(told.at(-1)).toBeCloseTo(1, 6)
+  })
+
+  it('never goes back where the spaces are knocked on after a part was tried in them', async () => {
+    const told: number[] = []
+    const onProgress = ({ done }: PieceProgress): number => told.push(done)
+    // Twelve seconds of a part are tried at the most, so nothing else makes up for the knocks.
+    const long = {
+      tempo: 96,
+      parts: { bass: { sound: 'string-bass', send: { hall: -12, plate: -12, echo: -12 } } },
+      spaces: { hall: 'hall-reverb', plate: 'plate-reverb', echo: 'tape-echo' },
+      sections: { A: { bars: 5, play: { bass: 'D2:4 | Bb1:4 | D2:4 | Bb1:4 | D2:4' } } },
+    }
+    await renderPiece(await pieceOf(long), { sliceMs: 1, onProgress })
     expect(told).toEqual([...told].sort((a, b) => a - b))
     expect(told.at(-1)).toBeCloseTo(1, 6)
   })

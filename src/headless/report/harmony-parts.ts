@@ -4,6 +4,7 @@
 // spaces give back, and the effects of its group, are in no part.
 
 import { ParamLane } from '../../core/automation/ParamLane'
+import { type PlanarAudio } from '../../core/render/encode'
 import { idOfText, soundId } from '../../library/entry'
 import { type JobRun, type Workers } from '../jobs'
 import { MIX, type PiecePart } from '../piece/format'
@@ -16,7 +17,7 @@ import { type Key, ringsIn } from '../piece/ringing'
 import { groupOf } from '../piece/roles'
 import { gainOf } from '../piece/series'
 import { type Timeline } from '../piece/timeline'
-import { cymbalsIn, playsCymbal, surelyPlays } from '../sheet/cymbals'
+import { cymbalsIn, isCalledCymbal, playsCymbal, surelyPlays } from '../sheet/cymbals'
 import { voicesOf } from '../sheet/voices'
 import { type PartHeard } from './harmony-scene'
 import {
@@ -63,7 +64,7 @@ export async function partsHeard(
   beside.set(workers, held)
   const own = new Set<string>()
   const { parts } = rendered
-  const called = parts.filter(isCalledCymbal)
+  const called = parts.filter(({ part }) => isCalledCymbal(part))
   const tunes = called.length > 0 ? await tunesIn(called, workers, run) : new Set<SoundingPart>()
   const heard: PartHeard[] = []
   /** The part that comes next, which is made ready while those before it are heard: no thread waits for it. */
@@ -109,9 +110,8 @@ function letGo(held: Map<string, PartTones>, own: ReadonlySet<string>): void {
 const bytesOf = ({ power, tones }: PartTones): number =>
   tones.reduce((sum, { level }) => sum + level.byteLength + A_TONE, power.byteLength)
 
-/** Whether nothing but its name says that a part strikes a cymbal. */
-const isCalledCymbal = ({ part }: SoundingPart): boolean =>
-  part.sound.plays.kind === 'recording' && !part.sound.plays.isCymbal && playsCymbal(part)
+/** Whether notes are surely played in a stretch, by its sound: one that a change to the piece left as it was is not read again. */
+const tuneful = new WeakMap<PlanarAudio, boolean>()
 
 /** Those of some parts that are called a cymbal which surely play notes all the same, as a loop that is called a joy ride can. */
 async function tunesIn(
@@ -124,8 +124,11 @@ async function tunesIn(
   const tunes = called.map(async (part) => {
     const [longest] = [...part.sounds].sort((a, b) => lengthOf(b) - lengthOf(a))
     if (!longest) return []
-    const { playing } = await workers.run('read', { audio: longest.made.audio }, { signal })
-    return surelyPlays(playing) ? [part] : []
+    const { audio } = longest.made
+    const isTune =
+      tuneful.get(audio) ?? surelyPlays((await workers.run('read', { audio }, { signal })).playing)
+    tuneful.set(audio, isTune)
+    return isTune ? [part] : []
   })
   return new Set((await Promise.all(tunes)).flat())
 }

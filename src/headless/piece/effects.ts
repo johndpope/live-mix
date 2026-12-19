@@ -15,7 +15,7 @@ import { MIX_PRESETS, type MixPreset, mixPresetNamed, placeOfChain } from './mix
 const MOST_EFFECTS = 16
 
 /** The effects of a chain of the bank, by its id or its name. */
-export function chainNamed(asked: string): readonly PatchDevice[] | undefined {
+function chainNamed(asked: string): readonly PatchDevice[] | undefined {
   const plain = plainName(asked)
   const chain =
     FACTORY_CHAINS.find(({ id }) => id === asked) ??

@@ -72,7 +72,8 @@ export function evened<Key extends MeasuredKey>(keys: readonly Key[]): readonly 
 
 const mean = (values: readonly number[]): number =>
   values.reduce((sum, value) => sum + value, 0) / values.length
-function median(values: readonly number[]): number {
+/** The one in the middle, or the mean of the two that are. */
+function middleOf(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b)
   const middle = sorted.length >> 1
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
@@ -127,7 +128,7 @@ export function offTogether({ key, takes }: MeasuredKey): number | undefined {
     return off === undefined || Math.abs(off) > ANOTHER_NOTE ? [] : [off]
   })
   const apart = Math.max(...near) - Math.min(...near)
-  return near.length > 0 && apart <= ONE_STRING ? median(near) : undefined
+  return near.length > 0 && apart <= ONE_STRING ? middleOf(near) : undefined
 }
 
 /**
@@ -251,8 +252,8 @@ function lineOver(keys: readonly MeasuredKey[]): ((key: number) => number) | und
     }),
   )
   const isTold = points.length >= TELLING_KEYS && slopes.length > 0
-  const slope = isTold ? Math.min(STEEPEST, Math.max(-STEEPEST, median(slopes))) : 0
-  const middle = median(points.map(({ level, key }) => level - slope * key))
+  const slope = isTold ? Math.min(STEEPEST, Math.max(-STEEPEST, middleOf(slopes))) : 0
+  const middle = middleOf(points.map(({ level, key }) => level - slope * key))
   return (key) => middle + slope * key
 }
 

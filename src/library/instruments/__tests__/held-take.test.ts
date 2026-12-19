@@ -82,6 +82,23 @@ describe('a note that is held with a vibrato', () => {
     expect(strokes.map(({ atSec }) => Math.round(10 * atSec) / 10)).toEqual([0.5, 1.9, 3])
     expect(strokes[0].key).toBe(74)
   })
+
+  it('is one stroke each time that it is blown, where nothing at all is heard in between', () => {
+    // Takes that were put together have no hiss of a room between them.
+    const audio = laid(7.5, [
+      [0, blown(65, 1.2, [5, 2])],
+      [1.35, blown(65, 1.4, [5, 2])],
+      [2.8, blown(69, 1.4, [5, 2])],
+      [4.25, blown(72, 1.4, [5, 2])],
+      [5.7, blown(60, 1.6, [5, 2])],
+    ])
+    const { strokes } = strokesIn(
+      { channels: [audio], sampleRate: RATE },
+      hearSound([audio], RATE),
+      { isHeld: true },
+    )
+    expect(strokes.map(({ kept }) => kept?.key)).toEqual([65, 65, 69, 72, 60])
+  })
 })
 
 describe('a note that is held with a bow', () => {

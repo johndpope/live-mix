@@ -44,10 +44,8 @@ export interface Strike extends Moment {
  * early stays where it was read, as one that is not struck: the stroke before
  * it ends there.
  */
-export function strikesIn(
-  moments: readonly Moment[],
-  { channels, mix, sampleRate }: Recorded,
-): readonly Strike[] {
+export function strikesIn(moments: readonly Moment[], recorded: Recorded): readonly Strike[] {
+  const { channels, mix, sampleRate } = recorded
   const highs = highsOf(channels, sampleRate, false)
   const isSame = alikeIn(mix, sampleRate)
   const strikes = moments.flatMap((one, i): readonly Strike[] => {
@@ -61,7 +59,7 @@ export function strikesIn(
         one.notes.length === 1 &&
         sec < one.atSec + EARLY_SEC &&
         highs.loudAt(sec) > highs.loudAt(one.atSec) &&
-        risesBy(mix, sampleRate, note.note, sec) > PLUCKED,
+        risesBy(recorded, note.note, sec) > PLUCKED,
     )
     const from = own ?? one.atSec
     const highest = Math.max(0, ...one.notes.map((its) => its.note))

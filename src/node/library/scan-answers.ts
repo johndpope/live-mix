@@ -33,6 +33,8 @@ export function nearest(
     { sounds: () => sounds, instruments: () => [], get: () => undefined },
     {
       ...query,
+      // They have only the path in their own folder to go by.
+      within: query.within && { ...query.within, folder: undefined },
       family: query.family ?? like,
       limit: NEAREST,
       // Nobody has heard them yet.
@@ -87,7 +89,7 @@ export function byName(path: string): LibrarySound {
     bits: null,
     tags,
     doubts: [],
-    places: [],
+    places: [{ folder: '', path, size: 0, changedMs: 0 }],
   }
 }
 

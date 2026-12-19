@@ -80,6 +80,14 @@ describe('a stroke that a hand stopped soon after it was struck', () => {
   })
 })
 
+describe('a stroke that was left out', () => {
+  it('stays so where one of the same second is kept', () => {
+    const [kept] = strokesOf([{ key: 60 }])
+    const both: readonly FoundStroke[] = [{ atSec: kept.atSec, left: 'several' }, kept]
+    expect(chosen(both, RATE).map((one) => one.left ?? one.kept?.key)).toEqual(['several', 60])
+  })
+})
+
 describe('a stroke in which its note is struck again and again', () => {
   const roll = { key: 60, rings: 3, rolled: true }
 

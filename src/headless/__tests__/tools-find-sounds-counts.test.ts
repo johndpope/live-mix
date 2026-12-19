@@ -120,7 +120,8 @@ describe('how many more takes a folder has', () => {
       { text: 'kick', from: 'library', limit: 5 },
       hostOf({ library }),
     )
-    const [, said] = /"Kick Low \d+".*?(\d+) with this folder as "in" too/.exec(text) ?? []
+    const [, higher, others] =
+      /"Kick Low \d+".*, (\d+) more takes? with a higher "limit"(.*)$/m.exec(text) ?? []
     const there = await callTool(
       findSoundsTool,
       { text: 'kick', from: 'library', limit: 40, in: 'Samples' },
@@ -129,8 +130,9 @@ describe('how many more takes a folder has', () => {
     const told = (text.match(/"Kick Low \d+"/g) ?? []).length
     const brought = (there.text.match(/"Kick Low \d+"/g) ?? []).length
     expect(brought).toBeLessThan(40)
+    expect(Number(higher)).toBe(brought - told)
     // Where the folder brings no more than the limit does, it is not spoken of.
-    expect(said === undefined ? brought - told : Number(said)).toBe(brought - told)
+    expect(others).toBe('')
   })
 })
 

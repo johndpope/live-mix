@@ -18,6 +18,7 @@ import { rungIn } from './harmony-hands'
 import { movedInTune, movedToFit, stepsSaid } from './harmony-heights'
 import { type OffKey } from './harmony-off-key'
 import {
+  isPlayed,
   type Mend,
   type Mending,
   partOf,
@@ -76,7 +77,7 @@ export function mendOf(mending: Mending, trouble: Trouble, all: readonly Trouble
 function isCut(mending: Mending, { part, places }: Trouble): boolean {
   if (partOf(mending, part)?.part.sound.plays.kind !== 'recording') return false
   const by = playerOf(mending, places[0].mine)
-  return by === undefined || !isStruck(by) || by.cut !== undefined
+  return by === undefined || !isPlayed(by) || by.cut !== undefined
 }
 
 // --- Notes that are written -----------------------------------------------------------
@@ -136,8 +137,6 @@ interface Wrong {
   readonly at: string
 }
 
-const isStruck = (note: PlayedNote | HeldNote): note is PlayedNote => 'beat' in note
-
 /** Every note that is wrong once, however often its section is played. */
 function wrongNotes(mending: Mending, places: readonly Place[]): Wrong[] {
   const { timeline } = mending.scene
@@ -145,7 +144,7 @@ function wrongNotes(mending: Mending, places: readonly Place[]): Wrong[] {
   for (const place of places) {
     const note = playerOf(mending, place.mine)
     if (!note) continue
-    const at = beatSaid(timeline, isStruck(note) ? note.beat : timeline.beatAt(note.atSec))
+    const at = beatSaid(timeline, isPlayed(note) ? note.beat : timeline.beatAt(note.atSec))
     const name = `${at} ${Math.round(note.note)}`
     if (!found.has(name)) found.set(name, { place, note, at })
   }
@@ -185,7 +184,7 @@ function rewritten(mending: Mending, trouble: Trouble): Mend {
   const wrong = wrongNotes(mending, [...places, ...outside])
   if (wrong.length === 0) return { how: 'Write another note there, or let it rest' }
   const player = partOf(mending, part)?.part
-  if (player && wrong.every(({ note }) => isStruck(note) && !note.written)) {
+  if (player && wrong.every(({ note }) => isPlayed(note) && !note.written)) {
     return laidOutAnew(mending, player, places)
   }
   // Two notes of its own rub as well a half step further.
@@ -199,13 +198,13 @@ function rewritten(mending: Mending, trouble: Trouble): Mend {
       const { timeline } = mending.scene
       return `let the pedal up in ${beatSaid(timeline, beatOf(mending.scene, from))}, where ${name(Math.round(rung.note))} rings on`
     }
-    const end = isStruck(note) ? endOf(mending, place, trouble.every) : undefined
+    const end = isPlayed(note) ? endOf(mending, place, trouble.every) : undefined
     if (end !== undefined) return `end ${name(note.note)} in ${at} before ${end}`
     // What is heard of a key may be another note, as it is of a recording that is no C.
     const up = Math.round(note.note) - Math.round(mine.note)
     const fits = fitting(mending.scene, place).map((heard) => name(heard + up))
     if (fits.length === 0) return `leave out ${name(note.note)} in ${at}`
-    const write = isStruck(note) ? 'write' : 'hold'
+    const write = isPlayed(note) ? 'write' : 'hold'
     return `${write} ${fits.join(' or ')} for ${name(note.note)} in ${at}`
   })
   const left = others.length - notes.length

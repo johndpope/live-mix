@@ -15,7 +15,7 @@ import { lineThing } from './line'
 import { musicThing, within } from './music-thing'
 import { contentOf, pieceOf, usedIn } from './piece-source'
 import { type Ending, sourceOf } from './source'
-import { type FoundThing, type MadeThing, type Thing, type ThingKind } from './thing'
+import { asFiles, type FoundThing, type MadeThing, type Thing, type ThingKind } from './thing'
 
 export interface FindThingsOptions extends JobRun {
   /** The folder that the files of the lines are in. Left out, each says its own. */
@@ -126,7 +126,7 @@ async function soundThing(
           sounds: all.map((audio, n) => ({
             ...{ audio, round: goesOn && end.round, end: n === 0 ? '' : `_${n + 1}` },
           })),
-          baked: (files) => ({ files: [...files] }),
+          baked: asFiles,
           said: endSaid(end),
         }
       },
@@ -180,7 +180,7 @@ async function stingThing(name: string, sting: BankSting, host: ToolHost): Promi
     const rendered = await renderPiece(piece, { workers, held, onlySound: true, ...run })
     return {
       sounds: [{ audio: rendered.audio, round: false, end: '' }],
-      baked: (files) => ({ files: [...files] }),
+      baked: asFiles,
       said: ringsSaid(rendered),
     }
   }

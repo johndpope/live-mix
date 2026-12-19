@@ -13,7 +13,8 @@ In one long recording of single notes a step on the floor or a hand on the stand
 which lies far under the notes and is far softer, is no key any more: the answer says at which second
 it was heard, why it was left out and which call takes it in all the same. A hum that goes on all the
 while and a clock that ticks are told from what is played. A note that is held with a vibrato is one
-note for as long as it goes on, and is no longer cut where the vibrato comes up. A low string that is
+note for as long as it goes on, and is no longer cut where the vibrato comes up. One that is blown again
+after a moment with nothing in it at all is one stroke each time. A low string that is
 played softly is a note, and so is a rod or a bar, which has tones of its own over its note, and one
 that is struck far up.
 

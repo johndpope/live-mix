@@ -16,6 +16,7 @@ import { createLost } from './lost'
 import { type DescribeDevice } from './notes'
 import { type GameNames, loadFirst, loadNamed } from './ready'
 import { createReport } from './report'
+import { SOONEST } from './rooms'
 import { createSession, type Session, type Wishes } from './session'
 import {
   type Dropped,
@@ -76,6 +77,15 @@ export interface GameAudioOptions {
   meters?: (context: BaseAudioContext) => GameMeters
 }
 
+/** How a change of the music, of the ambience or of the room comes about. */
+export interface ChangeTime {
+  /**
+   * In how many seconds: 0 is as soon as it can be without a click. Left out, it takes the time that
+   * it always does, and music waits for the end of its phrase.
+   */
+  over?: number
+}
+
 /** The sound of a game. No call of it throws, whatever goes wrong. */
 export interface GameAudio {
   /**
@@ -95,12 +105,15 @@ export interface GameAudio {
   /** Keeps a held sound going for one thing, and says where it is now. Say it again at least every second. */
   hold(name: string, id: string, where?: HeldSpot): void
   letGo(name: string, id: string): void
-  /** The music wished for, or null for none. */
-  music(name: string | null): void
+  /**
+   * The music wished for, or null for none. With a time of its own the change waits for nothing: what
+   * plays goes in that time, and the next one begins then.
+   */
+  music(name: string | null, how?: ChangeTime): void
   /** Lays a short piece over the music, which steps back for it. */
   sting(name: string): void
-  ambience(name: string | null): void
-  room(name: string | null): void
+  ambience(name: string | null, how?: ChangeTime): void
+  room(name: string | null, how?: ChangeTime): void
   /** Turns a dial of the bank to a value from 0 to 1. It gets there in a second or two. */
   dial(name: string, value: number): void
   /** Has a line said, in its turn. It stands somewhere only if it is told where. */
@@ -209,14 +222,21 @@ export function createGameAudio(options: GameAudioOptions): GameAudio {
     return false
   }
 
-  const wish = (what: 'music' | 'ambience' | 'room', name: string | null): void =>
+  const wish = (
+    what: 'music' | 'ambience' | 'room',
+    name: string | null,
+    how: ChangeTime | undefined,
+  ): void =>
     quietly((session) => {
+      const said = how?.over
       const isThere = name !== null && has(what === 'room' ? 'rooms' : what, name)
       const wished = isThere ? name : null
-      // A game may well say with every picture it draws where it is.
-      if (wishes[what] === wished) return
+      const over = Number.isFinite(said) ? Math.max(SOONEST, said ?? 0) : undefined
+      // A game may well say with every picture it draws where it is. Music can still wait for the end of
+      // its phrase by then, and with a time of its own it waits no longer.
+      if (wishes[what] === wished && (what !== 'music' || over === undefined)) return
       wishes[what] = wished
-      session?.follow(what)
+      session?.follow(what, over)
     })
 
   return {
@@ -251,15 +271,15 @@ export function createGameAudio(options: GameAudioOptions): GameAudio {
         session?.cues.hold(name, id, where, now())
       }),
     letGo: (name, id) => quietly((session) => session?.cues.letGo(name, id, now())),
-    music: (name) => wish('music', name),
+    music: (name, how) => wish('music', name, how),
     sting: (name) =>
       quietly((session) => {
         has('stings', name)
         if (session) session.pieces.sting(name, now())
         else report.dropped(name, 'silent', 0)
       }),
-    ambience: (name) => wish('ambience', name),
-    room: (name) => wish('room', name),
+    ambience: (name, how) => wish('ambience', name, how),
+    room: (name, how) => wish('room', name, how),
     dial: (name, value) =>
       quietly((session) => {
         if (!has('dials', name) || !Number.isFinite(value)) return

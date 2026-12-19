@@ -27,6 +27,7 @@ import { farUnder, isBareIn, noiseIn, type Played, type Sign } from './strays'
 import { letGoAfter, movedBy, overIn, type Stroke, strokeIn } from './stroke'
 import { type Ending } from './struck'
 import { type Strike, strikesIn } from './struck-again'
+import { type Beat } from './sure-snare'
 import { surelyPlayed, withoutRumble } from './surely-played'
 
 /** Why a stroke is left out of an instrument. */
@@ -117,11 +118,15 @@ const STILL_LOUD = 10 ** -1.5
 const PLACE_SEC = 0.14
 const MOST_PLACES = 24
 
-/** The strokes of a recording. `heard` is what was heard of the whole of it before, and `ending` what is known of how its notes end. */
+/**
+ * The strokes of a recording. `heard` is what was heard of the whole of it before,
+ * `ending` what is known of how its notes end, and `beat` what is known of a loop.
+ */
 export function strokesIn(
   { channels, sampleRate }: PlanarAudio,
   heard: HeardSound,
   ending: Ending = {},
+  beat?: Beat,
 ): FoundStrokes {
   const bare = channels.map((channel) => withoutHum(channel, sampleRate))
   const mix = mixOf(bare)
@@ -129,7 +134,7 @@ export function strokesIn(
   const isDrums = heardAs.kind === 'strokes'
   const playing = (isDrums ? bassAloneIn(heardAs, mix, sampleRate) : undefined) ?? heardAs
   const { kind: plays, sure } = playing
-  const drums = drumsAlone(playing, { mix, sampleRate })
+  const drums = drumsAlone(playing, { mix, sampleRate }, beat)
   const its = { plays, sure, struck: drumsCounted(playing), drums }
   if (plays === 'strokes') return { ...its, strokes: [] }
   const recorded = { channels, bare, mix, sampleRate }
@@ -210,8 +215,7 @@ function judged(
     .filter((each) => atSec - each.atSec < RINGING_SEC)
     .flatMap((each) => each.notes.map(({ note: its }) => its))
   /** Whether a note of before is struck once more here, with another. */
-  const isAgain = (its: number, other?: number): boolean =>
-    comesUp(mix, sampleRate, its, atSec, other)
+  const isAgain = (its: number, other?: number): boolean => comesUp(recorded, its, atSec, other)
   /** Those of before that only ring on in a note. */
   const rangIn = (own: number): number[] =>
     ringing.filter((its) => Math.abs(its - own) > 0.5 && !isAgain(its, own))

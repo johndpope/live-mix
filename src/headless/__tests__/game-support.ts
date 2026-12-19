@@ -142,6 +142,11 @@ export function heldGames(encode?: Encode): HeldGames {
       files.set(`${name}/${file}`, content)
       return Promise.resolve()
     },
+    remove: (file) => {
+      const content = files.get(`${name}/${file}`)
+      files.delete(`${name}/${file}`)
+      return Promise.resolve(content?.length)
+    },
   })
   return { games: { folder, ...(encode && { encode }) }, files, written }
 }

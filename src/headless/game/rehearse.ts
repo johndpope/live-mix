@@ -26,7 +26,7 @@ import { type ToolRun } from '../tools/tool'
 import { isAsked } from './asked'
 import { bankOf } from './baked'
 import { happened } from './happened'
-import { makeThings } from './make-things'
+import { type HowMade, makeThings } from './make-things'
 import { type Loaded, playScript } from './play-script'
 import { type Call, MOST_SECONDS, type Script } from './script'
 import { atRest, partOf, type Stretch } from './stretch'
@@ -58,12 +58,14 @@ export interface Rehearsal {
   readonly report: Report
   /** Draws it, as the bytes of a PNG file. */
   readonly picture: () => Promise<Uint8Array>
+  /** What it took: nothing that was there from an earlier round is made again. */
+  readonly things: HowMade
 }
 
 /** Makes what the script asks for, and plays it. */
 export async function rehearse(
   { bank, things, missing, script, stretch }: RehearsalOrder,
-  { workers }: Pick<ToolHost, 'workers'>,
+  { workers, held }: Pick<ToolHost, 'workers' | 'held'>,
   { signal, onProgress }: ToolRun = {},
 ): Promise<Rehearsal> {
   const { asked, over, ambience, workedFrom, ...part } = partOf(script, stretch, bank, things)
@@ -76,9 +78,9 @@ export async function rehearse(
     files.set(url, loaded)
     return { url, start: 0, frames, sampleRate: GAME_RATE }
   }
-  await makeThings(
+  const howMade = await makeThings(
     heard,
-    { workers, signal, onProgress: (done, what) => onProgress?.(done * MADE, what) },
+    { workers, held, signal, onProgress: (done, what) => onProgress?.(done * MADE, what) },
     ({ path, kind }, made) => {
       // A sound can have the name that the second variation of another would get, and no number.
       const its = made.sounds.map(({ audio }, number) =>
@@ -156,6 +158,7 @@ export async function rehearse(
       ...creditsOf(heard.flatMap(({ uses }) => uses)),
     },
     picture,
+    things: howMade,
   }
 }
 

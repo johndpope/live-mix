@@ -622,8 +622,9 @@ piece that a sound is for. What it reads in `text`:
   as a mood does: for a `dusty house clap` one of a house pack comes before the dustiest of all.
 - **A mood** is found only where somebody wrote it, or another word for it, into a name or a
   tag: `sad` brings `Melancholy keys` as well.
-- **What is not to be in it**: `drum loop, no kick`, `without vocals`, `apart from strings` or
-  `noise-free`. What says that it has it is left out, and what says that it has none comes first.
+- **What is not to be in it**: `drum loop, no kick`, `kickless drum loop`, `without vocals`,
+  `apart from strings`, `keys other than a piano` or `noise-free`. What says that it has it is left
+  out, and what says that it has none comes first.
 - **Its own name**: its whole name, or three words of it or more, bring that very sound first. A
   name that has every word that was asked for comes before what is only more surely of that kind.
 - **The thing first**: what stands before `with`, `for`, `of` or `like` is what is asked for. A
@@ -631,7 +632,7 @@ piece that a sound is for. What it reads in `text`:
 - **A single stroke**: a kick, a snare, an 808 or a sub is meant to be struck once, and a loop of
   one comes after that, unless `loop`, `roll`, `build`, `fill` or a tempo is said.
 - **A whole loop** comes before its parts, such as its top, its fill or its hats alone, unless one
-  of those is asked for.
+  of those is asked for, or no kick is wanted, which a top has none of.
 - **What goes on** without a beat is found with `kind=loop` too: an ambience, a texture or a noise
   of four seconds or more.
 - **Of two words for a kind** the one that fewer are called by tells more, unless it is for what any
@@ -660,9 +661,13 @@ stand among the first five where something else fits as well. Nothing takes the 
 fits less: no loop where one stroke was asked for, nothing in another key, and nothing short where
 something long was. The line says how many more there are and what brings them, as in `3 more takes
 with a higher "limit"`, or `6 more takes with a higher "limit", and 21 with this folder as "in" too`
-where not all come with the highest. Where a `kind`, a `tempo` or another field leaves out what is
-asked for, the answer says that too: `"kind" leaves out 4 more that fit.` So many more come when
-the same is asked without that field.
+where not all come with the highest. Where a `kind`, a folder or a length leaves out what is asked
+for, and fewer come than `limit` allows, the answer says that too: `"kind" leaves out 4 more that
+fit.` So many more come when the same is asked without that field.
+
+**How many there are** is told where not all of them are: `In the library, 5 of 16:` tells of five,
+and sixteen have every word that these five have. With a higher `limit` others are told of as well,
+which have fewer of the words, so the second number can grow with it.
 
 **The first line says what is not there.** It names a word only where nothing in the library is
 called by it, nor by another that says the same, whatever a field of the call leaves out:
@@ -901,14 +906,20 @@ it is heard.
 A recording that has several notes at once is refused, and told as that before anything else. So is
 a drum loop, with the drums that are heard in it, with what the library has it for, and with the
 call that makes a kit of those that are struck by themselves. Each stroke is asked by itself what it
-is once it is cut out, whatever it is told as beside the others. A drum that no stroke surely is by
-itself is left out of the kit, as a tom always is, and the answer says which. A hand drum or a stick
-on the rim can still be taken for a snare, so listen to a kit before you use it. Where none of them
-is struck by itself, the answer says that no kit comes of it. What is called a bass or a guitar is
-taken for one, though a thumb on its strings can be told as a kick. So is a bass that plays alone,
-whatever it is called, where it has two notes or more and they begin on their pitch and stay there.
-One whose notes last 0.2 s can still be taken for drums. Where no stroke is heard the sound is even
-from its start to its end, or silent.
+is once it is cut out, whatever it is told as beside the others. A clap, a wood block or a hand drum
+can have the figures of a snare by itself. So the snare of a loop has to be one of its loudest
+strokes, and something that sounds like it has to come again half a bar further on, or a bar or
+more. A loop whose snare is struck only once gives a kit with none. That is not asked where somebody
+strikes the drums of a set one by one to have each by itself: each once, each a few times in a row,
+or all of them and then all of them again in the same order. A drum that no stroke surely is by
+itself is left out of the kit, as a tom always is, and the answer says which. A clap, a hand drum, a
+tom or a stick on the rim that is as loud as the snare would be and comes again can still be taken
+for one, so listen to a kit before you use it. Where none of them is struck by itself, the answer
+says that no kit comes of it. What is called a bass or a guitar is taken for one, though a thumb on
+its strings can be told as a kick. So is a bass that plays alone, whatever it is called, where it
+has two notes or more and they begin on their pitch and stay there. One whose notes last 0.2 s can
+still be taken for drums. Where no stroke is heard the sound is even from its start to its end, or
+silent.
 
 #### Notes that are held
 
@@ -1130,9 +1141,20 @@ tempo of the piece either way:
   minute goes from 74 to 122. Its length is then 1.25 to 0.75 of what it was. Half and
   double count as the same tempo where that is nearer. Within half a percent it is played
   as it is.
-- **How**: what is struck is cut at its hits. They are moved and stay as they are, and only
-  what rings on after each is made longer or shorter. What is bowed, blown, sung or held is
-  stretched whole.
+- **How**: what is struck is cut at its hits. They are moved, and each goes on from there as it did,
+  frame for frame, so a drum falls and a string dies away as before. Made shorter it breaks off
+  right before the next hit. Made longer it goes back once, by as much as is missing, so that its
+  last 60 ms lead up to the next hit as they did in the loop. Where hits are less than 240 ms apart
+  that is the last quarter. What dies away was louder there, so it is laid as loud as what it
+  follows and comes back to its own level on the way to the next hit. Where it is softer there it is
+  brought up by 6 dB at most. The one joint takes 12 ms, or one and a half waves of a low tone, up
+  to 30 ms, and has no hole where a tone stands against itself. A held note that is let go before
+  the next hit is let go at its place in the beat, and a short one stays as long as it was. What
+  swells or slides all the way to the next hit is made longer or shorter evenly. A soft hit that was
+  not heard as one is moved as well where it stands out, and so is a note that begins and gets no
+  louder, as a bound note or an inner voice does, where its tone is new. If it leads up to the next
+  hit, as a grace note does, it stays as long before that as it was. What is bowed, blown, sung or
+  held is stretched whole.
 - **Its key** is brought to that of the piece the shortest way, by six semitones at most.
   A minor and C major have the same notes and count as one. Drums stay as they are. Where
   the key of a loop is not known, or was only heard and is told with `perhaps`, its pitch is
@@ -1145,7 +1167,71 @@ tempo of the piece either way:
   said.
 
 Hits land within 0.02 ms of where they belong between 0.8 and 1.25 of a loop's own tempo,
-measured on made loops. A hit that is not heard as one can be cut in two.
+measured on 60 made loops, 20 of them drums, percussion and noise and 40 of notes and chords.
+They are made by formula or put together out of single recordings.
+
+What follows a hit was held against the loop on the same 60, each moved in three or four ways. After
+half of the hits it is the loop, frame for frame, for 76 percent of the way to the next one or more,
+and after nine in ten for 63 percent or more. From 60 ms after a hit to 60 ms before the next one
+its level was measured below 120 Hz, from there to 400 Hz and above that, wherever it is less than
+30 dB under its loudest. All three stay within 3 dB of the loop at the same time after the hit in 94
+cases of 100 where nothing swells or is let go before the next hit: 92 of 100 with drums, percussion
+and noise, and 96 with notes and chords. Of all that are further off two in five are of one drum
+set. A loop that is moved up is played faster for it, so what follows a hit falls faster too: in
+three quarters of the time at five semitones up.
+
+Between two hits nine notes in ten lie within 4.3 cents of the same notes played in the new key,
+measured on 25 made loops of plucked strings, keys, guitar, bass and mallets whose hits were told,
+and 12 in 100 are more than 3 cents off. It is the joint that puts them off: in the last of three
+stretches between two hits, where it lies, nine in ten are within 20 cents, and in the two before it
+within 1.6. With their hits as they are heard 12 of the 25 are cut, and nine notes in ten of those
+lie within 7.4 cents. The other 13 are stretched whole, and theirs lie within 4. Of 13 chords with
+19 to 31 Hz from note to note, each moved in four ways, 27 of the 52 stayed within 22 cents all the
+way. The others were further off for the moment of the joint, 13 of them by more than 100 cents and
+3 by more than 200.
+
+Recorded loops are harder, since in them something nearly always rings on over the next hit. 142 of
+them, out of one person's own library, were each moved in up to ten ways. From a hit to 60 ms before
+the next one half of the strokes lie within 1.8 cents of the loop and nine in ten within 33, and in
+the last 60 ms within 1 and within 25. What rings on falls as it did in the loop, within 2.9 dB
+after nine in ten. Of 65 kicks, each moved to nine tenths and to eleven tenths of its tempo and up
+by three semitones, 11 to 16 had more than 3 dB more or less body than in the loop.
+
+Some things are not held:
+
+- Where a loop goes back its waves do not go on as they were. A tone turns round in its wave there,
+  and is off its pitch for as long as the joint takes. The notes of a chord do so each by another
+  part of a wave, so one of them may be softer for that moment. So may a low tone that sounds under
+  soft noise. A plucked bass of 41 to 62 Hz with a hit every 125 ms, made a quarter longer, was 200
+  cents or more off for a moment there after 12 of its 16 hits.
+- What is softer for a moment just where a loop goes back, and soon after as loud as before, is up to
+  4 dB louder there than in the loop for some 30 ms, measured on two tones made by formula.
+- In a recorded loop the joint can leave a short hole or a bump right before the next hit. In the 142
+  loops above there were 3,661 holes of more than 6 dB and bumps of more than 4 dB in the six ways in
+  which a loop is made longer, and 1,275 in the four in which it is made shorter. Two in three of
+  them are in loops of notes.
+- A note that trembles or glides is at another place in that where it goes back.
+- Under a swell that goes up to the next hit everything is made longer or shorter evenly, so a
+  drum that sounds with it falls more slowly or faster than it did.
+- A soft hit that does not stand out, such as an open hat in the tail of another, is not moved
+  as one. Of 120 soft hats between the hits of five drum sets, each moved to two other tempos,
+  one in ten came 25 ms or more off its place, and none more than 50.
+- A note that begins and gets no louder is not always heard. Of 155 soft notes that were not heard
+  as hits, in 19 phrases made by formula or put together out of single recordings, 115 were found,
+  but of the inner voices of a piano 12 of 36. Each was moved in four ways. Of those 620 notes 590
+  were there once and 30 were missing, half of them within 1 ms of their place in the beat and nine
+  in ten within 39 ms.
+- One that is not heard comes too early or too late, by more the longer it is to the next hit. Of
+  twelve soft notes over chords a second apart, put together out of single recordings of keys, none
+  was heard. Each was moved in five ways. Half of them came 45 ms or more beside their place and
+  one in ten 118 ms or more.
+- A filter that whistles makes one overtone after another louder, and some of them are taken for
+  notes, so the loop has a joint there that it does not need. In six minutes of basses made by
+  formula, with 180 settings of such a filter, that was so 64 times.
+- A soft note right before a hit may be cut off where the loop is made shorter, and be there twice
+  where it is made longer. Of 100 such notes, 10 dB softer than the note that rings under them and
+  25 to 90 ms before a hit, each moved in four ways, 235 of the 400 were there as often as in the
+  loop, 120 more often and 45 less often.
 
 What cannot go round is refused with the tempos that would fit, and with a way to play it
 all the same. No other loop is named: `find_sounds` with the `tempo` of the piece has
@@ -1351,8 +1437,8 @@ only what ships, unless it is handed a `finder`.
 
 ### In a page
 
-`@kieranklaassen/live-mix/library` works on bytes, with no disk. A page hands in the files
-that somebody dropped on it:
+`@kieranklaassen/live-mix/library` works on bytes, with no disk. Of Safari it needs 16.4 or later.
+A page hands in the files that somebody dropped on it:
 
 | Function                                                   | What it does                                                                                                                                    |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |

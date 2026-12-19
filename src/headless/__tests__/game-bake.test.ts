@@ -773,4 +773,41 @@ describe('a file that is not used any more', () => {
     const back = { ...less, sounds: { ...less.sounds, 'Old door': { sound: KNOCK } } }
     expect(await baked(back)).toEqual(['harbour/bake.json', 'harbour/bank.json'])
   })
+
+  const { step, motor } = HARBOUR.sounds as Record<string, JsonObject>
+  const less = { ...HARBOUR, sounds: { motor, step: { ...step, variations: 1 } } }
+  const gone = ['harbour/sounds/old-door.wav', 'harbour/sounds/step_2.wav']
+
+  it('is taken away where that is asked for, and no file goes that a bake did not write', async () => {
+    const { files, baked, bake } = baking()
+    await baked()
+    files.set('harbour/sounds/mine.wav', 'a file of somebody')
+    const bytes = gone.reduce((sum, file) => sum + (files.get(file)?.length ?? 0), 0)
+    // Asked for without it first: that it goes is no part of what was made then.
+    expect((await bake(less)).data).toMatchObject({
+      unused: [expect.anything(), expect.anything()],
+    })
+    const { data } = await bake(less, { tidy: true })
+    expect(data).toMatchObject({ made: [], unused: [], tidied: { files: 2, bytes } })
+    for (const file of gone) expect(files.has(file)).toBe(false)
+    expect(files.has('harbour/sounds/mine.wav')).toBe(true)
+    for (const { url } of filesOf(shipped({ files })))
+      expect(files.has(`harbour/${url}`)).toBe(true)
+    // It is not in the record any more either, so it is made anew where it comes back.
+    expect(String(files.get('harbour/bake.json'))).not.toContain('old-door')
+    expect(await baked()).toContain('harbour/sounds/old-door.wav')
+  })
+
+  it('stays, though it was to go, where the bake did not come to its end', async () => {
+    const held = heldGames(UNPACKED)
+    await baking({}, held).baked()
+    const before = [...held.files.keys()]
+    const { village } = HARBOUR.music as Record<string, JsonObject>
+    const music = {
+      village: { ...village, piece: { ...(village.piece as JsonObject), tempo: 200 } },
+    }
+    const { failed } = await withoutMusic(held).bake({ ...less, music }, { tidy: true })
+    expect(failed).toBe(true)
+    expect([...held.files.keys()]).toEqual(expect.arrayContaining(before))
+  })
 })

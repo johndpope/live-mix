@@ -2331,11 +2331,11 @@ describe('the reports that are told afterwards', () => {
 
     const before = await remarksOf(make('One'))
     expect(before).toEqual([
-      'worth a look (lopsided, dark and dry):',
+      'worth a look (lopsided, dry and clean):',
       expect.stringMatching(/^- it has far more low mids/),
-      expect.stringMatching(/^- there is little over 4 kHz/),
       expect.stringMatching(/^- nothing in it stands in a room/),
-      '- and 2 more in the report: clean and narrow',
+      expect.stringMatching(/^- it is as clean as it was made/),
+      '- and 1 more in the report: narrow',
     ])
     await call({ of: 'one@1', fine: ['lopsided'] })
     for (const title of ['Two', 'Three', 'Four']) {
@@ -2343,10 +2343,10 @@ describe('the reports that are told afterwards', () => {
       await call({ of: `${title.toLowerCase()}@1`, fine: ['lopsided'] })
     }
     const after = [
-      'worth a look (dark, dry and clean):',
+      'worth a look (dry, clean and narrow):',
       ...before.slice(2, 4),
-      expect.stringMatching(/^- it is as clean as it was made/) as string,
-      '- and 2 more in the report: narrow and lopsided (heard 0 times in 4)',
+      expect.stringMatching(/^- the sides lie .* dB under the middle/) as string,
+      '- and 1 more in the report: lopsided (heard 0 times in 4)',
     ]
     expect(await remarksOf(make('Five'))).toEqual(after)
     // One that was made before is told again in the same way, with what they said of that very one.

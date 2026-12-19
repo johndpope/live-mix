@@ -7,7 +7,7 @@
 
 import { canonicalJson, type JsonObject } from '../../core/json'
 import { readBank } from '../../game/bank'
-import { bake, type Bake } from '../game/bake'
+import { bake, type Bake, foresee } from '../game/bake'
 import { withFolderSaid } from '../game/line'
 import { type Games } from '../game/games'
 import { type GameFormat } from '../game/pack'
@@ -24,7 +24,7 @@ import { asCall } from './make'
 import { type HowFar, type Order, whileMade } from './making'
 import { nameInTurn, saidWhole } from './memory-works'
 import { playedInBank } from './played'
-import { bakeData, bakeText, type Found } from './say-bake'
+import { bakeData, bakeText, foreseenData, foreseenText, type Found } from './say-bake'
 import { playedAnyway } from './say-rejected'
 import { type CallRun, type HeadlessTool, refused, type ToolAnswer } from './tool'
 import { type Draft, type KeptWork, MAKERS, nameOfTitle, readWorkName } from './works'
@@ -37,6 +37,8 @@ interface Asked {
   readonly from?: string
   readonly format?: GameFormat
   readonly folder?: string
+  readonly tidy?: boolean
+  readonly check?: boolean
   readonly stop?: boolean
 }
 
@@ -50,7 +52,7 @@ type Baked =
     })
 
 async function bakeNamed(
-  { bank, from, format, folder: lines, stop = false }: Asked,
+  { bank, from, format, folder: lines, tidy = false, check = false, stop = false }: Asked,
   host: ToolHost,
   run: CallRun,
 ): Promise<ToolAnswer> {
@@ -71,7 +73,8 @@ async function bakeNamed(
   if (asked && stop) return stopped(asked.name, making)
   // A name with no version is the newest one, and that is the one being baked. With
   // more than the name it is asked for in another way than it may be made in.
-  if (asked && asked.version === undefined && format === undefined && lines === undefined) {
+  const isMore = format !== undefined || lines !== undefined || tidy || check
+  if (asked && asked.version === undefined && !isMore) {
     const outcome = await making.join<Baked>(whileBaked(asked.name), run)
     if (outcome) return answered(asked.name, outcome)
   }
@@ -105,7 +108,23 @@ async function bakeNamed(
   }
 
   const name = await nameFor(title, games)
-  const its = { bank: named.bank ?? {}, format: format ?? null, folder: folder ?? null }
+  if (check) {
+    if (making.isGoingOn(whileBaked(name))) return refused(beingBaked(name))
+    const { things, missing, ...found } = await thingsOf(value, host, {
+      ...{ folder, signal: run.signal },
+    })
+    const all = onceEach([...before, ...found.issues])
+    if (stops(all)) return notBaked(all)
+    const seen = await foresee(games.folder(name), { things, format }, host, run.signal)
+    if ('wrong' in seen) return refused(`Nothing was baked. ${seen.wrong}`)
+    const about = { issues: all, missing, source: named.source }
+    return { text: foreseenText(name, seen, about), data: foreseenData(name, seen, about) }
+  }
+  // What was baked without a word on what goes is not what is asked for with one.
+  const its = {
+    ...{ bank: named.bank ?? {}, format: format ?? null, folder: folder ?? null },
+    ...(tidy && { tidy }),
+  }
   const order: Order<Baked> = {
     name: whileBaked(name),
     content: JSON.stringify(canonicalJson(its)),
@@ -118,7 +137,8 @@ async function bakeNamed(
       if (stops(all)) return { mistakes: all }
       // What was rejected goes by what finds it again, and a bank can have that by its name alone.
       const anyway = await playedAnyway(playedInBank(pinned(value, things)), host)
-      const baked = await bake(games.folder(name), { bank: value, things, format }, host, how)
+      const toBake = { bank: value, things, format, tidy }
+      const baked = await bake(games.folder(name), toBake, host, how)
       return { baked, issues: all, missing, anyway, source: named.source }
     },
   }
@@ -330,6 +350,16 @@ export const bakeGameAudio: HeadlessTool = {
       folder: {
         type: 'string',
         description: 'Where the files of the lines are counted from, as /home/ada/voices.',
+      },
+      tidy: {
+        type: 'boolean',
+        description:
+          'true takes away the files of earlier bakes that this bank does not name, once it is baked.',
+      },
+      check: {
+        type: 'boolean',
+        description:
+          'true says what is wrong, what would be made and what stands. Nothing is made or written.',
       },
       stop: { type: 'boolean', description: 'Ends the bake of the one in "from".' },
     },

@@ -197,8 +197,11 @@ const REMARKED: readonly Remarked[] = [
   },
   {
     code: 'dark',
-    when: 'there is next to nothing up high',
-    of: piano('[C3 G3]:4 | [C3 G3]:4'),
+    when: 'there is next to nothing up high, and it is no piano by itself, which is meant to be dark',
+    of: piano('[C3 G3]:4 | [C3 G3]:4', {
+      parts: { keys: 'felt-piano', low: { sound: 'sub-bass', level: -6 } },
+      sections: { A: { bars: 2, play: { keys: '[C3 G3]:4 | [C3 G3]:4', low: 'C2:4 | C2:4' } } },
+    }),
     said: /^there is little over 4 kHz, \d\d(\.\d)? dB less than in an even mix, .* a curtain: brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let it out$/,
     not: {
       parts: { keys: 'felt-piano', rain: { sound: 'rain', level: 6 } },
@@ -524,6 +527,25 @@ describe('what shows that no hand plays it', () => {
     },
   )
 
+  it('is told of no bass that plays with drums, which is meant to be as even as they are', async () => {
+    /** Quarter notes that nobody plays, with a drum that plays as many bars or none. */
+    const beside = async (role: string, hits: JsonValue, sound = 'string-bass') => {
+      const { parts, sections, ...song } = byTurns({ sound, role }, 81)
+      const { A } = sections as { A: JsonObject & { play: JsonObject } }
+      return await saidOf({
+        ...{ ...song, performing: false },
+        parts: { ...(parts as JsonObject), beat: { sound: 'drum-kit', role: 'kick' } },
+        sections: { A: { ...A, play: { ...A.play, beat: hits } } },
+      })
+    }
+    const hits = { steps: { kick: 'x...x...x...x...' } }
+    expect(await beside('bass', hits)).toEqual([])
+    expect(await beside('bass', hits, 'sub-bass')).toEqual([])
+    // With no drum to lean on it is a voice like any other, and what leads is one over any drum.
+    expect(await beside('bass', 'off')).toEqual([['one_touch', 'it']])
+    expect(await beside('lead', hits)).toEqual([['one_touch', 'it']])
+  })
+
   it.each(Object.entries(CLEAN_PIECES))(
     'is told of nothing that a hand plays in %s as it plays anything',
     async (_, document) => {
@@ -611,6 +633,89 @@ describe('what shows that no hand plays it', () => {
         /^"keys" \(70 to 75 of 127\) and "tines" \(90 to 100 of 127\) each strike all of their notes about as hard: .* a move of "keys\.dynamics" lets/,
       ),
     ])
+  })
+})
+
+describe('the same bar over and over', () => {
+  const [ONE, TWO_BARS] = ['x.x.x.x.x.x.x.x.', 'x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.xx']
+  const CHANGING = Array<string>(4).fill('C4:4 | E4:4 | G4:4 | F4:4').join(' | ')
+  /** Sixteen bars twice, for a kick, a hat and keys. */
+  const beat = (
+    { kick = 'x...x...x...x...', hats = ONE, keys = CHANGING }: Record<string, string> = {},
+    later: JsonObject = {},
+  ): JsonObject => ({
+    parts: {
+      kick: { sound: 'drum-kit', role: 'kick' },
+      hats: { sound: 'drum-kit', role: 'hats' },
+      keys: 'felt-piano',
+    },
+    sections: {
+      A: {
+        ...{ bars: 16, play: { kick: { steps: { kick } }, keys } },
+        ...(hats && { play: { kick: { steps: { kick } }, hats: hitsOf(hats), keys } }),
+      },
+      B: { like: 'A', play: later },
+    },
+    form: 'A B',
+  })
+  const hitsOf = (hats: string): JsonObject => ({ steps: { 'closed hat': hats } })
+  const saidOf = async (document: JsonObject): Promise<Remark | undefined> =>
+    outlinePiece(await pieceOf(document)).remarks.find(({ code }) => code === 'one_bar')
+
+  it('is told of no drum by itself: a figure that goes round is what a groove is', async () => {
+    expect(await saidOf(beat({ hats: TWO_BARS }))).toBeUndefined()
+  })
+
+  it('is told once of all drums where nothing changes in them from the first bar to the last', async () => {
+    expect(await saidOf(beat())).toMatchObject({
+      said: expect.stringMatching(/^"kick" and "hats" play the same bar each over/) as unknown,
+      parts: ['kick', 'hats'],
+    })
+    // One that rests for a while or comes in later is a change, and so is a fill.
+    expect(await saidOf(beat({}, { hats: 'off' }))).toBeUndefined()
+    expect(await saidOf(beat({}, { kick: 'off', hats: 'off' }))).toBeUndefined()
+    expect(
+      await saidOf(beat({}, { kick: { steps: { kick: 'x...x...x.x.x...' } } })),
+    ).toBeUndefined()
+  })
+
+  it('is told of any other part as before, whatever the drums do', async () => {
+    const keys = Array<string>(16).fill('C4:4').join(' | ')
+    expect((await saidOf(beat({ hats: TWO_BARS, keys })))?.parts).toEqual(['keys'])
+    expect((await saidOf(beat({ keys })))?.parts).toEqual(['kick', 'hats', 'keys'])
+  })
+})
+
+describe('a piece that is dark', () => {
+  /** What is played by these, all of it low. */
+  const isDark = async (parts: Record<string, JsonValue>): Promise<boolean> => {
+    const play = Object.fromEntries(
+      Object.keys(parts).map((name) => [name, '[C3 G3]:4 | [C3 G3]:4']),
+    )
+    const { report } = await reporter.of({ parts, sections: { A: { bars: 2, play } } })
+    return report.remarks.some(({ code }) => code === 'dark')
+  }
+  const PIANO = 'felt-piano'
+
+  it('is not told so where all that plays is a piano, which is dark by itself', async () => {
+    expect(await isDark({ keys: PIANO })).toBe(false)
+    // Two hands of one piano are still one, and so are two presets of it.
+    expect(await isDark({ left: PIANO, right: { sound: PIANO, preset: 'Close and creaky' } })).toBe(
+      false,
+    )
+    expect(await isDark({ low: 'bowed-string', high: 'chamber-strings' })).toBe(false)
+  })
+
+  it('is told so of a mix, and of drums by themselves', async () => {
+    expect(await isDark({ keys: PIANO, low: 'sub-bass' })).toBe(true)
+    // The same kind of hand plays them, and they are still a mix.
+    expect(await isDark({ low: 'string-bass', harp: 'harp', bars: 'mallets' })).toBe(true)
+    expect(await isDark({ organ: 'organ', choir: 'choir' })).toBe(true)
+    const { report } = await reporter.of({
+      parts: { kick: { sound: 'drum-kit', role: 'kick' } },
+      sections: { A: { bars: 2, play: { kick: { steps: { kick: 'x...x...x...x...' } } } } },
+    })
+    expect(report.remarks.map(({ code }) => code)).toContain('dark')
   })
 })
 

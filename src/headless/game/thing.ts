@@ -40,6 +40,8 @@ export interface Thing {
   readonly lasts?: number
   /** Of music: its phrases and how long each is, which is known before it is made. */
   readonly phrases?: () => readonly Pick<BankPhrase, 'section' | 'seconds'>[]
+  /** Of music: its layers in the order of the bank, also one that no part is in. What is said of it can name each. */
+  readonly layers?: readonly string[]
   readonly make: (run?: JobRun) => Promise<MadeThing>
 }
 
@@ -76,6 +78,9 @@ export interface Baked {
   /** What a game has to turn it up by beside what the bank says, in dB. */
   readonly levelDb?: number
 }
+
+/** What a bank has of a thing that is no more than its files. It stands by itself, since one that is made on the way holds on to all that was at hand there. */
+export const asFiles = (files: readonly BankFile[]): Baked => ({ files: [...files] })
 
 /** What was found for one thing. It is absent where something is wrong, and where nothing of it is to be made. */
 export interface FoundThing {

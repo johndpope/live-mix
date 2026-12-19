@@ -4,13 +4,13 @@ Music that follows a game: calm and danger in one piece, and stings.
 
 ## How fast it follows
 
-- **At once**: a sting, or a sound: what a player has to know now.
+- **At once**: a sting, a sound, and any change with [`over`](game-script.md): what a player has to know now.
 - **As a dial glides**, in about three seconds: a bed with a `dial`.
 - **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next. A dial has to be past its mark by then.
 
 ## A calm and a danger in one piece
 
-The piece, for `make_music`:
+The piece:
 
 ```json piece
 {
@@ -96,19 +96,19 @@ Rehearse it with the dial at 0, 0.3 and 1, three sections each. If the danger is
 
 What lasts for minutes, and any other place, is a piece of its own. `make_music` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
 
-All pieces come out equally loud, each with all of its layers, however soft its sections are. This piano was at -22 LUFS as a layer, and -14 alone, like the danger. So give a calm piece a `level` in the bank: `{ "piece": "meadow", "level": -6 }`.
+All pieces come out equally loud, each with all of its layers, however soft its sections are. So give a calm piece a `level` in the bank: `{ "piece": "meadow", "level": -6 }`.
 
 ## What each piece needs
 
 - **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts `beats * 60 / tempo` seconds: a bar of 4/4 has four beats, one of 6/8 three.
 - **A long round**, with `"loop": true`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one.
-- **No beginning, no end**: no intro, no last chord. `performing` bends the time, and sections get longer than written: `{ "bend": 0, "close": 0 }` keeps them even.
+- **No beginning, no end**: no intro, no last chord. It goes round also with `"loop": false`. One that is to end gets an empty section to ring out in. `performing` bends the time, and sections get longer than written: `{ "bend": 0, "close": 0 }` keeps them even.
 - **What moves over the whole piece comes back** with each round: end it where it began ([movement](../../make-music/references/movement.md)).
 - **Room for voices** in the middle: move the parts aside with `pan`, and leave rests in the tune.
 - **Effects on the parts.** A compressor, tape, drive or limiter on the `mix` is left out once parts come and go. Of a ready chain its tone and width stay.
 - **Three layers at most**: a minute of one takes 22 MB, and a game holds 96. What rings on after each section counts too: a recorded piano took 6 with the pedal `"chords"`, 16 with `"down"`.
 
-A layer with `"chance": 0.6` is a visitor in a long wait: it stays for two to four sections, and is away for two or more. After some minutes ask for no music: let the place sound.
+A layer with `"chance": 0.6` is a visitor in a long wait: it stays for two to four sections, and is away for two or more.
 
 ## Stings
 
@@ -129,6 +129,6 @@ A layer with `"chance": 0.6` is a visitor in a long wait: it stays for two to fo
 }
 ```
 
-It begins at once, not on the beat, so it has no pulse of its own. It stays in the key of the music, which steps back `under` it, by 9 dB if you say nothing, until it has rung out. So keep it to three seconds, with no pedal or `"pedal": [0, [4, 0]]`: with `"chords"` this one rang for seven. `sound` in place of `piece` takes a sound effect.
+It begins at once, not on the beat, so it has no pulse of its own. It stays in the key of the music, which steps back `under` it, by 9 dB if you say nothing, until it has rung out. So keep it to three seconds, with no pedal or `"pedal": [0, [4, 0]]`: with `"chords"` this one rang for seven. With a `sound` in place of `piece` it is a blow that stands alone.
 
-Where all is lost the music goes too, with `null`. It still plays to the end of its section, so give that sting `"under": 24`.
+Where all is lost the music goes too: `{ "sting": "lost", "music": null, "over": 0.5 }` in a script.

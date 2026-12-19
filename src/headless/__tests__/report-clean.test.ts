@@ -4,6 +4,8 @@
 // hats in them, rain, a sea and the crackle of a radio. Two of them are a groove
 // that hardly anybody joins, by the notes alone. What rings on between their
 // chords fills them, so once their sound is measured nothing is said of that.
+// Five of the eight that stand in a room stand in more of it than leaves the next
+// note alone. That can be meant, and it is a remark and no problem.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -31,6 +33,12 @@ const AT_ONCE: readonly RemarkCode[] = [
   'hollow',
   'bare_tone',
 ]
+/**
+ * A piano by itself in a long hall, a guitar and a felt piano each in a room that
+ * rings for some three seconds, bells in one that rings for five, and a waltz
+ * that lies a little over the line.
+ */
+const RING_ON: readonly string[] = ['alone', 'bedroom', 'harbour', 'glasshouse', 'waltz']
 /** The two that have a keyboard, a bass and drums, and little else. */
 const FEW_JOIN: readonly string[] = ['station', 'bedroom']
 
@@ -40,6 +48,7 @@ describe('a piece with nothing wrong', () => {
     expect(problemsIn(report)).toEqual([])
     const said = report.remarks.map(({ code }) => code).filter((code) => AT_ONCE.includes(code))
     expect(said).toEqual([])
+    expect(report.remarks.some(({ code }) => code === 'wet')).toBe(RING_ON.includes(name))
     const { timeline } = rendered.prepared
     expect(bareIn(rendered.parts, timeline).length > 0).toBe(FEW_JOIN.includes(name))
     expect(Math.abs((report.whole.loudness ?? 0) - -14)).toBeLessThan(0.7)

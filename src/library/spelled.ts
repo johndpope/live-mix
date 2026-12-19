@@ -3,10 +3,10 @@
 // words knows a saxophone, "8 bars" and a female voice. And the makers of packs write two
 // words as one, "basslick" and "congafill", which are found by each of the two.
 //
-// None of this changes what a sound is labelled as. It serves the search alone.
+// None of this changes what a sound is labelled as.
 
 import { isListed, playersIn } from './same-words'
-import { characterOf, meaningOf, singular, stem } from './words'
+import { characterOf, LONGEST_JOINED, meaningOf, singular, stem } from './words'
 
 // --- Misspelt, or said in another form ----------------------------------------------------------
 
@@ -118,8 +118,15 @@ export function writtenOut(text: string): string {
     .replace(/[a-z]{3,}/gi, (word: string) => {
       const low = word.toLowerCase()
       if (low === 'waves' && isWaveform) return word
-      return SLIPS.get(low) ?? FORMS_OF.get(low) ?? partsOf(low)?.join(' ') ?? word
+      const meant = SLIPS.get(low) ?? FORMS_OF.get(low) ?? partsOf(low)?.join(' ')
+      return meant ?? typedOnce(low) ?? word
     })
+}
+
+/** The word for a thing that is meant where its last letter was typed twice: "pianoo". */
+function typedOnce(word: string): string | undefined {
+  const meant = /(.)\1$/.test(word) && !isKnown(word) ? word.slice(0, -1) : ''
+  return meaningOf(meant)?.family && meant
 }
 
 // --- Two words in one -----------------------------------------------------------------------------
@@ -171,6 +178,7 @@ const joined = new Map<string, readonly string[] | null>()
  * "kickfree" is said to have no kick.
  */
 export function partsOf(word: string): readonly string[] | null {
+  if (word.length > LONGEST_JOINED) return null
   const known = joined.get(word)
   if (known !== undefined) return known
   const found = readParts(word)

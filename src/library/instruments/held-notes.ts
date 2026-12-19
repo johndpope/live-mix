@@ -62,7 +62,7 @@ export function heldIn(
   moments: readonly Moment[],
   { mix, sampleRate }: Pick<Recorded, 'mix' | 'sampleRate'>,
 ): readonly HeldStroke[] {
-  const copy = copyOf(mix, sampleRate)
+  const copy = copyOf(mix, sampleRate, COPIED_HZ)
   const runs = runsOf(notes)
   const begins = runs.map((run, i) => beginOf(copy, run, runs[i - 1]))
   const heard = moments.filter(({ isStruck }) => isStruck).map(({ atSec }) => atSec)
@@ -157,7 +157,8 @@ function strokesOf(
     ),
     ...lost.map(({ to }) => to),
   ].filter((at) => at < last)
-  const from = [0, ...cuts].sort((a, b) => a - b)
+  // Where nothing at all is heard for a while, each step of that is a dip, and all of them lead to one place.
+  const from = [...new Set([0, ...cuts])].sort((a, b) => a - b)
   const all = from.map((at, i): Stretch => {
     const next = from[i + 1] ?? loud.length
     const its = lost.find((each) => each.from > at && each.from < next)
@@ -274,8 +275,9 @@ interface Copy {
   readonly rate: number
 }
 
-function copyOf(mix: Float32Array, sampleRate: number): Copy {
-  const every = Math.max(1, Math.floor(sampleRate / COPIED_HZ))
+/** A recording with about `hz` samples in a second, each the mean of those that it stands for. */
+export function copyOf(mix: Float32Array, sampleRate: number, hz: number): Copy {
+  const every = Math.max(1, Math.floor(sampleRate / hz))
   const samples = Float32Array.from({ length: Math.floor(mix.length / every) }, (_, i) => {
     let sum = 0
     for (let n = 0; n < every; n += 1) sum += mix[i * every + n]

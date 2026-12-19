@@ -74,3 +74,12 @@ export function bandsOf(
   }
   return out
 }
+
+/** How much of a sound there is in each band, of rows of them. */
+export function inEachBand(rows: Float32Array): Float64Array {
+  const sums = new Float64Array(BANDS)
+  rows.forEach((power, at) => {
+    sums[at % BANDS] += power
+  })
+  return sums
+}

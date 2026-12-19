@@ -211,6 +211,10 @@ function whyNoStroke(
 /** Whether it goes round by its name, by its file, or because somebody said so. */
 export const isCalledLoop = ({ loop }: LibrarySound): boolean => loop.value && loop.from !== 'sound'
 
+/** Whether it goes round or is a beat, by whatever the library has that from. */
+export const isLoopOrBeat = ({ loop, family }: LibrarySound): boolean =>
+  loop.value || family.value === 'beat'
+
 /** Whether it is heard to go round to a beat. What is held steadily goes round as well, and has none. */
 const isHeardToABeat = ({ loop, tempo }: LibrarySound): boolean =>
   loop.value && tempo !== null && tempo.sure >= SURE

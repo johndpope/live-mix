@@ -3,10 +3,10 @@
 // Whether two tones would rub is asked of the rules that tell of those that do,
 // so that a change is not told of itself.
 
-import { areMud, NEAR_HALF } from '../music/rubs'
+import { areMud } from '../music/rubs'
 import { type Place } from './harmony-groups'
 import { judged } from './harmony-reasons'
-import { meetingsOf, TENSE } from './harmony-rubs'
+import { areBeside, meetingsOf, TENSE } from './harmony-rubs'
 import { type PlacedTone, type Scene } from './harmony-scene'
 import { around } from './tones-figures'
 
@@ -118,8 +118,7 @@ function isTaken(scene: Scene, moved: PlacedTone, tone: PlacedTone, isBeside: bo
   const until = Math.min(Math.max(moved.from + 1, moved.letGo), tone.letGo)
   if (until - since < TENSE * scene.beatFrom(moved.from) && !isBeside) return false
   if (Math.round(tone.note) === moved.note) return tone.part === moved.part
-  const apart = around(moved.note - tone.note)
-  if (Math.min(Math.abs(apart - 1), Math.abs(apart - 11)) > NEAR_HALF) return false
+  if (!areBeside(around(moved.note - tone.note))) return false
   if (areMud(moved.note, tone.note)) return true
   const halfway = Math.trunc((since + until) / 2)
   return !(scene.isInChord(halfway, moved.pitchClass) && scene.isInChord(halfway, tone.pitchClass))

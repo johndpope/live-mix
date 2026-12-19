@@ -98,11 +98,10 @@ function keysOf(
 
 /** After how many seconds some keys are over: `E5 is over after 1.3 s and A4 after 3.4 s`. */
 function overSaid(those: readonly Ending[]): string {
-  const [first, ...others] = those.map((one) => [one.name, `after ${longSaid(one)}`])
-  return inARow(
-    [[first[0], 'is over', first[1]].join(' '), ...others.map((words) => words.join(' '))],
-    `after ${mostOf(those)}`,
+  const words = those.map(
+    (one, i) => `${one.name}${i === 0 ? ' is over' : ''} after ${longSaid(one)}`,
   )
+  return inARow(words, `after ${mostOf(those)}`)
 }
 
 /** Some of which a few are named, and how many more there are, with what is said of all these. */

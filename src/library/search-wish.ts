@@ -369,13 +369,12 @@ export function wordWish(
     kindOf === undefined && !isThing
       ? measuring(word, sounds, { isStyled, isBeside })
       : NOT_MEASURED
-  const said = characterOf(word)
-  const figures = said.length > 0 ? said : figuresOf(word)
+  const isMeasured = figuresOf(word).length > 0
   const worth = {
     group: beside,
     // What a word for how something feels says is said by no other as well.
-    same: said.length > 0 || others.length > 0 ? ALIKE : SAME,
-    near: kindOf !== undefined && !isAlone ? NEAR_KIND : figures.length > 0 ? NEAR_FIGURE : NEAR,
+    same: characterOf(word).length > 0 || others.length > 0 ? ALIKE : SAME,
+    near: kindOf !== undefined && !isAlone ? NEAR_KIND : isMeasured ? NEAR_FIGURE : NEAR,
   }
   const inOther = inOtherWords(word, { ...worth, asked: all })
   // What the request says as well counts by itself, and what is called by it is still called so.

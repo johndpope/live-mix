@@ -39,6 +39,8 @@ export interface Call {
   readonly id?: string
   /** What a dial is set to. */
   readonly to?: number
+  /** In how many seconds a change comes about that has a time of its own. */
+  readonly over?: number
   readonly run: (game: GameAudio) => void
 }
 
@@ -66,11 +68,13 @@ const BESIDE: Readonly<Record<string, readonly Word[]>> = {
   urgent: ['say'],
   every: ['play'],
   until: ['play', 'hold'],
+  over: ['room', 'ambience', 'music'],
 }
 const FIELDS = ['at', ...WORDS, ...Object.keys(BESIDE)]
 const LET_GO = 'is said by the "until" of the "hold" that it ends'
 
 const TIME: NumberRule = { what: 'a time in seconds', least: 0, most: MOST_SECONDS }
+const OVER: NumberRule = { what: 'how long a change takes, in seconds,', least: 0, most: 30 }
 const EVERY: NumberRule = { what: 'the time to the next one, in seconds,', least: 0.05, most: 600 }
 const SHARE: NumberRule = { what: 'what a dial or a volume is set to', least: 0, most: 1 }
 /** What a thing can do on its way. */
@@ -182,7 +186,9 @@ class CueReader {
     }
     const goesOn = this.until(cue, at, path)
     const spotAt = this.spots(cue, at, goesOn, path)
-    for (const word of asked) this.ask(word, cue, inside(path, word), { at, goesOn, spotAt, path })
+    const over = reader.number(cue.over, inside(path, 'over'), OVER)
+    const when: When = { at, goesOn, spotAt, path, ...(over !== undefined && { over }) }
+    for (const word of asked) this.ask(word, cue, inside(path, word), when)
   }
 
   // ---------------------------------------------------------------- when, and where
@@ -268,12 +274,12 @@ class CueReader {
   // ---------------------------------------------------------------- what
 
   private ask(word: Word, cue: Fields, path: string, when: When): void {
-    const { at } = when
+    const { at, over } = when
     const value = cue[word]
     const once = (
       name: string | null | undefined,
       run: Call['run'],
-      more: Pick<Call, 'placed' | 'to'> = {},
+      more: Pick<Call, 'placed' | 'to' | 'over'> = {},
     ): void => {
       const call = { at, what: word, run, ...more, ...(name !== undefined && { name }) }
       this.runs.push({ count: 1, calls: () => [call] })
@@ -307,7 +313,9 @@ class CueReader {
       case 'music': {
         const kind = word === 'room' ? 'rooms' : word
         const name = value === null ? null : this.named(kind, value, path, ', or null for none,')
-        if (name !== undefined) once(name, (game) => game[word](name))
+        if (name === undefined) return
+        if (over === undefined) once(name, (game) => game[word](name))
+        else once(name, (game) => game[word](name, { over }), { over })
         return
       }
       case 'sting': {
@@ -468,6 +476,8 @@ interface When {
   readonly at: number
   readonly goesOn: number | undefined
   readonly spotAt: (time: number) => HeldSpot
+  /** How long a change of the cue takes, where that is said. */
+  readonly over?: number
   /** The place of the cue in the document. */
   readonly path: string
 }

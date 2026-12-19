@@ -5,6 +5,7 @@
 
 import { isId } from '../../library/entry'
 import { versionName } from '../../library/instruments/own-file'
+import { placesOf } from '../../library/search-card'
 import { upFrom, type Within } from '../../library/search-within'
 import { type LibraryEntry, type SoundPlace } from '../../library/types'
 import { plainName } from '../names'
@@ -289,7 +290,7 @@ function begunBy(roots: readonly Root[], names: readonly string[], isFromTop = f
 }
 
 /** Each folder that was named and begins a path, with the way from there. */
-export const inNamed = (roots: readonly Root[], names: readonly string[]): readonly Within[] =>
+const inNamed = (roots: readonly Root[], names: readonly string[]): readonly Within[] =>
   begunBy(roots, names).flatMap(({ path, roots: its }) =>
     its.map(({ id }) => ({ folder: id, path })),
   )
@@ -311,28 +312,12 @@ export const placesMeant = (roots: readonly Root[], asked: string): readonly Wit
   ]
 }
 
-export { upFrom, type Within }
+export { placesOf, upFrom, type Within }
 
 /** Where something is. A library keeps the places that a file has left, and those count where it is in no other. */
 export function liesIn(places: readonly SoundPlace[]): readonly SoundPlace[] {
   const there = places.filter(({ away }) => !away)
   return there.length > 0 ? there : places
-}
-
-const isBeside = (a: SoundPlace, b: SoundPlace): boolean =>
-  a.folder === b.folder && upFrom(a.path) === upFrom(b.path)
-
-/**
- * Where an entry lies. An instrument that names make has no file, and lies in
- * the folder that all of its recordings are in: one of them can be elsewhere too.
- */
-export function placesOf(library: ToolLibrary, entry: LibraryEntry): readonly SoundPlace[] {
-  if (entry.type !== 'instrument' || entry.places.length > 0) return entry.places
-  const [first, ...others] = entry.zones.map(({ sound }) => library.get(sound)?.places ?? [])
-  if (first.length < 2) return first
-  return first.filter((place) =>
-    others.every((places) => places.some((each) => isBeside(each, place))),
-  )
 }
 
 /** What the file of an entry is called, or the entry where it has none. */

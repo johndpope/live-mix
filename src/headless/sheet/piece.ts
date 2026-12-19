@@ -12,7 +12,7 @@ import { footToEnd } from '../piece/ringing'
 import { isSteady } from '../piece/strikes'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { whereUp } from '../report/pedals'
-import { asCymbal, playsCymbal, surelyPlays } from './cymbals'
+import { asCymbal, isCalledCymbal, playsCymbal, surelyPlays } from './cymbals'
 import { drumPlayed } from './drum-map'
 import { foundBeside, listen, type ListenOptions } from './listen'
 import { drumStrokes } from './one-drum'
@@ -136,9 +136,7 @@ function partOf(
   timeline: Timeline,
 ): SheetPart {
   const part = soundingIn(played, takes, voices, timeline)
-  const { plays } = played.part.sound
-  const isMade = plays.kind === 'recording' && plays.isCymbal
-  const isTune = !isMade && takes.some(({ playing }) => surelyPlays(playing))
+  const isTune = isCalledCymbal(played.part) && takes.some(({ playing }) => surelyPlays(playing))
   if (playsCymbal(played.part) && !isTune) return asCymbal(part, 'known')
   const isHeard = part.notes.length === 0 && takes.some(({ isCymbal }) => isCymbal)
   return isHeard ? asCymbal(part, 'heard') : part

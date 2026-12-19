@@ -4,7 +4,7 @@
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { clampParam } from '../../core/params'
 import { MOST_PHRASES } from '../../game/bank-music'
-import { type BankMusic, type BankPart } from '../../game/types'
+import { type BankMusic, type BankPart, type BankPhrase } from '../../game/types'
 import { inside } from '../fields'
 import { type Issue, stops } from '../issues'
 import { type JobRun } from '../jobs'
@@ -20,7 +20,7 @@ import { renderMusic } from './music'
 import { saidOfLive, saidOfMusic } from './music-said'
 import { phraseLengths } from './phrases'
 import { contentOf, pieceOf, usedIn } from './piece-source'
-import { type FoundThing, inDb, type MadeSound, type MadeThing } from './thing'
+import { type Baked, type FoundThing, inDb, type MadeSound, type MadeThing } from './thing'
 
 /** Music that is to be made from a piece. */
 type Written = BankMusic & Required<Pick<BankMusic, 'piece'>>
@@ -37,6 +37,7 @@ export async function musicThing(
   const { piece, kept } = found
   const issues = [
     ...found.issues.map((issue) => ({ ...issue, path: within(path, 'piece', issue.path) })),
+    ...(found.isToEnd ? [goesRound(path)] : []),
     ...(piece
       ? [
           ...formIssues(piece, path),
@@ -56,6 +57,7 @@ export async function musicThing(
         parts: live ? ((parts ?? null) as unknown as JsonValue) : null,
       },
       phrases: () => phraseLengths(piece),
+      layers: Object.keys(layers),
       make: (run) => (live ? madeLive : madeToFiles)(piece, music, host, run),
     },
   }
@@ -66,6 +68,14 @@ export const within = (path: string, field: string, place: string): string =>
   place === '' ? inside(path, field) : inside(inside(path, field), place)
 
 // --- What is wrong -----------------------------------------------------------------------
+
+/** Who writes that a piece does not go round means it to end, and in a game no music does by itself. */
+const goesRound = (path: string): Issue => ({
+  kind: 'mended',
+  path: within(path, 'piece', 'loop'),
+  message:
+    'is false, and a game plays its music round and round: after the last section comes the first. For one that is to end, write a section with nothing in it at its end, as long as the last notes ring, and ask for no music there',
+})
 
 /** Each section of the form is a phrase, and a game plays nothing of music that has too many. */
 function formIssues({ form }: Piece, path: string): Issue[] {
@@ -169,18 +179,28 @@ async function madeToFiles(
       return [layer, sounds.length - 1] as const
     })
   })
-  return {
-    sounds,
-    said: saidOfMusic(piece, layers, made),
-    baked: (files) => ({
-      levelDb: inDb(made.levelDb),
-      phrases: made.phrases.map(({ section, seconds }, index) => ({
-        ...{ section, seconds },
-        files: Object.fromEntries(places[index].map(([layer, at]) => [layer, files[at]])),
-      })),
-    }),
-  }
+  const phrases = made.phrases.map(({ section, seconds }, index) => {
+    return { section, seconds, its: places[index] }
+  })
+  const baked = inFiles(phrases, inDb(made.levelDb))
+  return { sounds, said: saidOfMusic(piece, layers, made), baked }
 }
+
+/** A phrase, and for each of its layers where the sound of it is among all. */
+interface Placed extends Pick<BankPhrase, 'section' | 'seconds'> {
+  readonly its: readonly (readonly [layer: string, at: number])[]
+}
+
+/** What a bank has of music in files. Made here, it holds on to nothing else that the making had at hand. */
+const inFiles =
+  (phrases: readonly Placed[], levelDb: number): MadeThing['baked'] =>
+  (files) => ({
+    levelDb,
+    phrases: phrases.map(({ its, ...phrase }) => ({
+      ...phrase,
+      files: Object.fromEntries(its.map(([layer, at]) => [layer, files[at]])),
+    })),
+  })
 
 async function madeLive(
   piece: Piece,
@@ -193,6 +213,9 @@ async function madeLive(
   return {
     sounds: [],
     said: saidOfLive(made),
-    baked: () => ({ phrases, parts, levelDb: inDb(levelDb) }),
+    baked: asNotes({ phrases, parts, levelDb: inDb(levelDb) }),
   }
 }
+
+/** The same of music that is written as notes. */
+const asNotes = (its: Baked) => (): Baked => its

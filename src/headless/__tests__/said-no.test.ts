@@ -1041,11 +1041,14 @@ describe('what a no is not to', () => {
     {
       limited = 1,
       overLoudness = 12,
+      late = -20,
       deep,
       ...whole
     }: Partial<WholeReport> & {
       readonly limited?: number
       readonly overLoudness?: number
+      /** How loud its rooms still are half a second later. */
+      readonly late?: number
       /** How deep the hole is in the last of its sections. In the others it is 2 dB. */
       readonly deep?: number
     } = {},
@@ -1055,6 +1058,7 @@ describe('what a no is not to', () => {
         remarks: [{ code, said: 'so far off', ...(code !== 'dark' && { at: [inBar(3)] }) }],
         piece: {
           ...{ ...PIECE, parts: PARTS.map(part), limited, overLoudness },
+          rooms: { all: late + 8, late, space: 'hall', part: 'pad' },
           sections: SECTIONS.map((section, index) => ({
             ...section,
             ...(deep && {
@@ -1216,6 +1220,13 @@ describe('what a no is not to', () => {
       remark('dark', balance(5, -9)),
       remark('dark', balance(5, -16)),
       remark('dark', balance(5, -16.1)),
+    ],
+    [
+      'wet',
+      remark('wet', { late: -20 }),
+      remark('wet', { late: -24 }),
+      remark('wet', { late: -17 }),
+      remark('wet', { late: -16.9 }),
     ],
     [
       'over_full_scale',

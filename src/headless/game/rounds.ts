@@ -3,7 +3,7 @@
 // held does not begin at the start of it. So a crack in one, heard at some second
 // of the script, is found in its recipe only by where in its round it stood then.
 
-import { GONE } from '../../game/beds'
+import { goneAfter } from '../../game/beds'
 import { beginsAt } from '../../game/held'
 import { createPicker } from '../../game/pick'
 import { TURN } from '../../game/session'
@@ -49,19 +49,27 @@ const roundOf = (
   startSec: rounded(from + late(frames / sampleRate), 2),
 })
 
+/** When a bed begins that is asked for: with the next turn of the engine, of which the first is not at once. One with a time of its own begins with the call. */
+const beginOf = (at: number, over: number | undefined): number =>
+  over === undefined ? TURN * Math.max(1, Math.ceil(at / TURN - HAIR)) : at
+
 /** The beds of each ambience for as long as it was on. One that comes back before they are gone finds them still going. */
 function bedsIn({ calls, made, seconds }: Going): RoundReport[] {
   const turns = calls.filter(({ what }) => what === 'ambience')
   // A game may say again what it said before, and means nothing by it.
   const changes = turns.filter(({ name }, index) => index === 0 || name !== turns[index - 1].name)
-  const times: Lasted[] = []
-  for (const [index, { name, at }] of changes.entries()) {
+  const times: (Lasted & { goneAt: number })[] = []
+  for (const [index, { name, at, over }] of changes.entries()) {
+    // A time that is said is for all that is still heard, also of an ambience from before the last.
+    const gone = over === undefined ? Infinity : at + goneAfter(over)
+    for (const each of times) each.goneAt = Math.min(each.goneAt, gone)
     if (!name) continue
-    const to = changes.at(index + 1)?.at ?? seconds
+    const next = changes.at(index + 1)
+    const to = next?.at ?? seconds
+    const goneAt = to + goneAfter(next?.over)
     const before = times.filter((each) => each.name === name).at(-1)
-    if (before && at - before.to < GONE) before.to = to
-    // It begins with the next turn of the engine, of which the first is not at once.
-    else times.push({ name, from: TURN * Math.max(1, Math.ceil(at / TURN - HAIR)), to })
+    if (before && at < before.goneAt) Object.assign(before, { to, goneAt })
+    else times.push({ name, from: beginOf(at, over), to, goneAt })
   }
   return times.flatMap(({ name: ambience, ...time }) =>
     Object.entries(made.ambience?.[ambience]?.beds ?? {}).flatMap(([name, { files = [] }]) =>

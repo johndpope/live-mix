@@ -687,6 +687,7 @@ const FAR_OFF: Readonly<Partial<Record<ProblemCode | RemarkCode, FarOff>>> = {
   lopsided: ({ who = '' }, { whole }) => levelOf(whole?.balance?.[BANDS.indexOf(who)]),
   dark: (_, { whole }) => -levelOf(whole?.balance?.[CLEAR_BAND]),
   narrow: (_, { whole }) => -levelOf(whole?.width),
+  wet: (_, { late = NaN }) => late,
   over_full_scale: (_, { whole }) => levelOf(whole?.peak),
   silence_before: asLong,
   silence_inside: asLong,

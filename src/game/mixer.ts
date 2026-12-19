@@ -60,6 +60,9 @@ export const CEILINGS = {
   voice: { ceilingDb: -4, releaseMs: 120 },
 } as const
 
+/** The true peak over which nothing of a game with this bank comes out, in dB. */
+export const ceilingOf = ({ mix }: GameBank): number => mix?.ceiling ?? CEILINGS.mix.ceilingDb
+
 /** Time constants in seconds: of a volume, and of the music on its way back for a sting and forward again. */
 const MOVES = { volume: 0.04, back: 0.1, forward: 0.6 } as const
 
@@ -99,8 +102,8 @@ export interface Mixer {
   speak(at: number, until: number): void
   /** It ends at `at` after all. */
   hush(at: number): void
-  /** The room somebody is in from `at` on. */
-  enter(room: string | null, at: number): void
+  /** The room somebody is in from `at` on, and in how many seconds they come into it where that is said. */
+  enter(room: string | null, at: number, over?: number): void
   /** Makes the sound of a room ahead. */
   prepareRoom(room: string): void
   /** Asked now and then: what has rung out is taken down. */
@@ -218,7 +221,8 @@ export function createMixer(
     await plain()
   }
 
-  const { mix, voice } = CEILINGS
+  const { voice } = CEILINGS
+  const mix = { ...CEILINGS.mix, ceilingDb: ceilingOf(bank) }
   const joining = [
     join(
       async () => duckWith(await createWorkletDucking(engine, ducked, groups.voice.out)),
@@ -289,11 +293,11 @@ export function createMixer(
       spoken = null
       ducking?.stop(at)
     },
-    enter(room, at) {
+    enter(room, at, over) {
       const atOnce = at < begun + JUST_BEGUN
-      rooms.enter(room, at, atOnce)
+      rooms.enter(room, at, atOnce, over)
       const { muffle = 0 } = (room === null ? undefined : bank.rooms?.[room]) ?? {}
-      walls.close(muffle, at, atOnce)
+      walls.close(muffle, at, atOnce, over)
     },
     prepareRoom(room) {
       rooms.prepare(room)

@@ -9,6 +9,7 @@ import { withoutFormat } from './name-folders'
 import { ALSO, LISTED, wordsOf } from './name-pieces'
 import { sameAs } from './same-words'
 import { isOfName } from './search-words'
+import { upFrom } from './search-within'
 import { alsoIn } from './spelled'
 import {
   type HeardSound,
@@ -16,6 +17,7 @@ import {
   type LibraryInstrument,
   type LibrarySound,
   type SoundFamily,
+  type SoundPlace,
 } from './types'
 import { alikeTo, type Figure, meaningOf, singular, stem } from './words'
 
@@ -67,7 +69,7 @@ export const stems = (phrases: readonly string[]): string =>
   phrases
     .map((phrase) => ` ${phrase.split(' ').map(stem).join(' ')} `)
     .map((phrase) => phrase.replace(/ (?:no|not|without|less) (?=\D|[89]0[89])/g, ' no_'))
-    .map((phrase) => phrase.replace(/ (lo|hi) fi (?=)/g, ' $1fi '))
+    .map((phrase) => phrase.replace(/ (lo|hi) fi /g, ' $1fi '))
     .join('')
 
 /**
@@ -234,7 +236,8 @@ const ownOf = (tags: string, folders: string): string =>
   (tags.match(/\S+/g) ?? []).filter((each) => !folders.includes(` ${each} `)).join(' ')
 
 // An entry is never changed, only replaced, so what was read of it stays true. But an instrument
-// is the same one when the disk with its recordings goes.
+// is the same one when the disk with its recordings goes. Where those are heard anew it is put in
+// again after them.
 const cards = new WeakMap<LibraryEntry, Card>()
 
 export function cardOf(library: Searchable, entry: LibraryEntry): Card {
@@ -288,11 +291,24 @@ function otherNamesOf({ name, places }: LibraryEntry): readonly Called[] {
     .map((written) => ({ written, stems: stems(foundAs(written)) }))
 }
 
-/** Where an entry lies. An instrument with no file of its own lies where its recordings do. */
-export function placesOf(library: Searchable, entry: LibraryEntry): LibraryEntry['places'] {
-  const isMade = entry.type === 'instrument' && entry.places.length === 0
-  return ((isMade ? library.get(entry.zones.at(0)?.sound ?? '') : undefined) ?? entry).places
+/**
+ * Where an entry lies. An instrument that names make has no file, and lies in the folder that
+ * all of its recordings are in: one of them can be elsewhere too.
+ */
+export function placesOf(
+  library: Pick<Searchable, 'get'>,
+  entry: LibraryEntry,
+): LibraryEntry['places'] {
+  if (entry.type !== 'instrument' || entry.places.length > 0) return entry.places
+  const [first = [], ...others] = entry.zones.map(({ sound }) => library.get(sound)?.places ?? [])
+  if (first.length < 2) return first
+  return first.filter((place) =>
+    others.every((places) => places.some((each) => isBeside(each, place))),
+  )
 }
+
+const isBeside = (a: SoundPlace, b: SoundPlace): boolean =>
+  a.folder === b.folder && upFrom(a.path) === upFrom(b.path)
 
 /** What is struck so often and lasts so many seconds is a phrase, and not one note that rings. */
 const PHRASE = { strikes: 4, seconds: 2 }
@@ -358,8 +374,26 @@ export const COMPARED: Readonly<Record<Figure, readonly [less: string, more: str
   loudness: ['quieter', 'louder'],
 }
 
-/** The values of a figure in order, for each family. */
-type Spread = ReadonlyMap<SoundFamily, readonly number[]>
+/** The values of one thing that is measured of sounds in order, for each family. */
+export type Spread = ReadonlyMap<SoundFamily, readonly number[]>
+
+/** Such values of some sounds. One of which there is none is left out. */
+export function sortedByFamily(
+  sounds: readonly LibrarySound[],
+  valueOf: (sound: LibrarySound) => number | null,
+): Spread {
+  const byFamily = new Map<SoundFamily, number[]>()
+  for (const sound of sounds) {
+    const value = valueOf(sound)
+    if (value === null) continue
+    const some = byFamily.get(sound.family.value)
+    if (some) some.push(value)
+    else byFamily.set(sound.family.value, [value])
+  }
+  for (const values of byFamily.values()) values.sort((a, b) => a - b)
+  return byFamily
+}
+
 const spreads = new WeakMap<readonly LibrarySound[], Map<Figure, Spread>>()
 
 export function spreadOf(sounds: readonly LibrarySound[], figure: Figure): Spread {
@@ -367,16 +401,8 @@ export function spreadOf(sounds: readonly LibrarySound[], figure: Figure): Sprea
   spreads.set(sounds, known)
   let spread = known.get(figure)
   if (!spread) {
-    const byFamily = new Map<SoundFamily, number[]>()
-    for (const { heard, family } of sounds) {
-      const value = FIGURES[figure](heard)
-      if (value === null) continue
-      const some = byFamily.get(family.value)
-      if (some) some.push(value)
-      else byFamily.set(family.value, [value])
-    }
-    for (const values of byFamily.values()) values.sort((a, b) => a - b)
-    known.set(figure, (spread = byFamily))
+    spread = sortedByFamily(sounds, ({ heard }) => FIGURES[figure](heard))
+    known.set(figure, spread)
   }
   return spread
 }

@@ -51,7 +51,7 @@ const MEANT = 0.5
 /** What lies this far under the whole is not noticed, as a share of its power. */
 const FAR_UNDER = 0.01
 
-export const isDrum = ({ part: { part } }: PartRows): boolean =>
+export const isDrum = ({ part: { part } }: { readonly part: PlayedPart }): boolean =>
   groupOf(part.role) === 'drums' || part.sound.drums !== undefined
 
 /** Whether a part is there to be in time, and is heard. */

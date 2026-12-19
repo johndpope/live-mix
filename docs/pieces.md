@@ -1512,6 +1512,8 @@ in the change it becomes the first version of a piece of its own.
   where the piece has it as a text, a number or a list: `{"hold": 0.5}` for a part that plays
   `"D4:1 F4:3"` makes `{"notes": "D4:1 F4:3", "hold": 0.5}`. Of several effects in a list, or
   several things that sound together, nobody can tell which is meant, and that is refused.
+  An object that says all of what it is, such as one with a `device`, takes the place of
+  such a list, which is told: a list is written whole, with each of them in it.
 - **A text, a number and a list are replaced whole:** a title, a level, the effects.
 - **A text where an object can stand is one field of it,** and what else was said there
   stays. `"tune": "flute"` is `"tune": {"sound": "flute"}`, and the part keeps its level,
@@ -1567,7 +1569,7 @@ it. These are changes to the kettle, and what comes back:
 | `{"parts": {"keys": {"send": {"hall": -12}}}}`                                                                      | `parts.keys.send.hall: there is no space "hall". Nearest: room.`                                                                                                                              |
 | `{"mix": {"volume": 0}}`                                                                                            | `mix.volume: there is no "volume" here, where preset, loudness, peak, effects, into, fadeIn, fadeOut and moves can stand`                                                                     |
 | `{"mix": {"preset": "Techno"}}`                                                                                     | `mix.preset: "Techno" is not a chain for the mix, which is one of Quiet acoustic, Slow and wide, Breaks with strings, House and garage or Bright and short`                                   |
-| `{"sections": {"A": {"play": {"tune": {"motif": "cal"}}}}}`                                                         | `sections.A.play.tune.motif: there is no motif "cal". Nearest: call.`                                                                                                                         |
+| `{"sections": {"B": {"play": {"tune": {"motif": "cal"}}}}}`                                                         | `sections.B.play.tune.motif: there is no motif "cal". Nearest: call.`                                                                                                                         |
 | `{"sections": {"A": {"play": {"tune": "x..x"}}}}`                                                                   | `sections.A.play.tune: "x..x" says when and not what: name the note, as in {"steps": {"C3": "x..x"}}`                                                                                         |
 | `{"sections": {"A": {"play": {"drums": {"steps": {"cowbell": "x..."}, "step": 4}}}}}`                               | `sections.A.play.drums.steps.cowbell: "Drum Kit" has no "cowbell". It has kick, sub, snare, brush, rim, closed hat, shaker, open hat, clap, low tom, tick and high tom, and club-kit has one` |
 | `{"sections": {"B": {"moves": {"keys.level": [[8, 0], [4, -3]]}}}}`                                                 | `sections.B.moves.keys.level[1]: stands on beat 4, and the value before it on 8: they go on in time`                                                                                          |

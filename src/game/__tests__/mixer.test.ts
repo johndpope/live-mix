@@ -299,6 +299,21 @@ describe('the ceilings', () => {
     expect(voice).toBeGreaterThan(-5)
   })
 
+  it.each([true, false])(
+    'hold the mix as low as its bank has it, with worklets: %s',
+    async (worklets) => {
+      const loud = tone(440, 1, 2)
+      const peakAt = async (mix: GameBank['mix']): Promise<number> =>
+        truePeakDb(
+          await mixed(1, into('effects'), loud, undefined, { worklets, bank: { ...BANK, mix } }),
+        )
+      const [usual, low] = [await peakAt(undefined), await peakAt({ ceiling: -5 })]
+      // Plain nodes hold it less exactly.
+      expect(low - usual).toBeCloseTo(-4, worklets ? 1 : 0)
+      expect(low).toBeLessThan(worklets ? -4.99 : -4)
+    },
+  )
+
   it('let go soon after a blow', async () => {
     const blow = tone(1000, 1, SOFT).map((sample, i) => (i < 0.3 * RATE ? 20 * sample : sample))
     for (const group of ['effects', 'voice'] as const) {

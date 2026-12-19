@@ -926,6 +926,27 @@ describe('an exact list of notes', () => {
     expect(stops(readNoteList([[-1.5, 1, 60]], section(1, 4, 1)).issues)).toBe(true)
   })
 
+  it('has what begins less than a hundredth of a beat before it begin with it, and says so once', () => {
+    const { value, issues } = readNoteList(
+      [
+        [-0.003, 1, 60],
+        [-0.009, 1, 64],
+        [2, 1, 62],
+      ],
+      section(1),
+    )
+    expect(value.map(({ beat }) => beat)).toEqual([0, 0, 2])
+    expect(issues.map(({ kind, message }) => [kind, message])).toEqual([
+      [
+        'mended',
+        'what begins less than 0.01 beats before the section was taken to begin with it: 2 notes',
+      ],
+    ])
+    const early = readNoteList([[-1.003, 1, 60]], section(1, 4, 1))
+    expect(early.value.map(({ beat }) => beat)).toEqual([-1])
+    expect(stops(readNoteList([[-0.01, 1, 60]], section(1)).issues)).toBe(true)
+  })
+
   it('mends a share of full, and takes 1 for full beside one', () => {
     const reading = readNoteList(
       [

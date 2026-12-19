@@ -47,6 +47,12 @@ export interface KeptThing {
   readonly sizes: Readonly<Record<string, readonly [file: number, decoded: number]>>
 }
 
+/** Files that were taken away: how many, and what they weighed in bytes. */
+export interface Tidied {
+  readonly files: number
+  readonly bytes: number
+}
+
 /** A thing as it is written down: with what the rest of it is known by, so that a change by hand shows. */
 type WrittenThing = KeptThing & { readonly known: string }
 
@@ -95,7 +101,9 @@ export class BakeRecord {
     { banks, files, things }: typeof NOTHING,
   ) {
     this.banks = banks
-    this.ours = new Set(files.filter((file) => there.has(file)))
+    // The bank and the record are no sound of a thing, whatever is written in a record: what is ours may be taken away.
+    const isSound = (file: string): boolean => file !== BANK_FILE && file !== RECORD_FILE
+    this.ours = new Set(files.filter((file) => there.has(file) && isSound(file)))
     this.foreign = [...there].filter((file) => !this.ours.has(file))
     this.things = new Map(Object.entries(things))
   }
@@ -260,6 +268,31 @@ export class BakeRecord {
       isNewBank: now !== known(this.bank),
       unused: [...this.ours].filter((file) => !used.has(file)).sort(),
     }
+  }
+
+  /**
+   * Takes files of earlier bakes away, of those that `close` named, and answers
+   * how many went and what they weighed in bytes, with those that are left: what
+   * is a link is none of ours any more. What was made of the others is known no
+   * more either: where it comes back it is made anew.
+   */
+  async tidy(
+    files: readonly string[],
+  ): Promise<{ readonly tidied: Tidied; readonly unused: readonly string[] }> {
+    const gone = new Map<string, number>()
+    for (const file of files) {
+      const bytes = await this.folder.remove(file)
+      if (bytes !== undefined) gone.set(file, bytes)
+    }
+    for (const file of gone.keys()) this.ours.delete(file)
+    this.things = new Map(
+      [...this.things].filter(
+        ([, { sizes }]) => !Object.keys(sizes).some((each) => gone.has(each)),
+      ),
+    )
+    await this.save()
+    const bytes = [...gone.values()].reduce((sum, each) => sum + each, 0)
+    return { tidied: { files: gone.size, bytes }, unused: files.filter((file) => !gone.has(file)) }
   }
 
   /**

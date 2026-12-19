@@ -42,4 +42,6 @@ export interface GameFolder {
   readonly read: (file: string) => Promise<string>
   /** Writes a file whole or not at all, in the place of the one that is there. */
   readonly write: (file: string, content: string | Uint8Array) => Promise<void>
+  /** Takes a file away, and answers how many bytes it had. What is no file is left, and answered with undefined. */
+  readonly remove: (file: string) => Promise<number | undefined>
 }

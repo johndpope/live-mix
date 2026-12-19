@@ -15,7 +15,7 @@ import { type Unseen } from './unseen'
  * What form a report is in. It goes up by one when a report can say something that
  * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
  */
-export const REPORT_FORMAT = 8
+export const REPORT_FORMAT = 9
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -117,6 +117,7 @@ export const REMARKS = {
     'One of its bands is far over what an even mix has there, or over what the recordings span that it is read beside.',
   dark: 'Its highs are far under what an even mix has there, or under what those recordings span.',
   dry: 'Nothing in it stands in a room or has an echo.',
+  wet: 'Its rooms still ring half a second later, louder than leaves the next note room.',
   clean: 'Nothing drives, holds together or roughens any of its sounds.',
   narrow: 'Left and right are nearly the same, or its sides are under what those recordings span.',
   one_loudness: 'All of its sections are about as loud.',
@@ -241,6 +242,8 @@ export interface PieceReport extends PieceOutline {
    * this was kept.
    */
   readonly kickOver?: number
+  /** How loud its rooms are. Absent where no part is sent to one, and in a report from before this was kept. */
+  readonly rooms?: RoomReport
   readonly sections: readonly SectionReport[]
   readonly parts: readonly PartReport[]
   /** How much of what is heard each of the twelve notes has, from C to B, in percent. */
@@ -275,6 +278,26 @@ export interface SectionReport extends SectionOutline {
    * this was kept.
    */
   readonly small?: number
+  /** How loud the rooms are in it. Absent where nothing comes back late in it, and in a report from before this was kept. */
+  readonly rooms?: RoomReport
+}
+
+/**
+ * How loud the rooms are beside what is played at once, in dB: each time the
+ * mean over what is heard, a moment after another, from -40 to 20. An echo is no
+ * room.
+ */
+export interface RoomReport {
+  /** All that they give back. */
+  readonly all: number
+  /**
+   * What of it comes half a second after it was played, and later. What comes back
+   * of a note that is still held is not counted, where its sound does not die away.
+   */
+  readonly late: number
+  /** The space and the part that give most of that. */
+  readonly space: string
+  readonly part: string
 }
 
 /** Where the middle of a groove falls away furthest, 250 to 2500 Hz, for two sixteenths in every two bars. */

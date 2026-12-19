@@ -11,6 +11,7 @@ import {
   readdir,
   readFile,
   realpath,
+  rename,
   rm,
   stat,
   symlink,
@@ -122,6 +123,57 @@ describe('the folder of a game', () => {
     const { folder: forest } = { folder: gamesIn(at('out'), null).folder('forest') }
     await symlink(folder.path, forest.path)
     await expect(forest.files()).rejects.toThrow('is a link to another place')
+  })
+})
+
+describe('a file of a game that is to go', () => {
+  it('goes with what it weighed told, and nothing goes that is none or lies elsewhere', async () => {
+    const { folder, its } = harbour()
+    await folder.write('sounds/door.wav', 'door')
+    await folder.write('sounds/bell.wav', 'bell')
+    expect(await folder.remove('sounds/door.wav')).toBe(4)
+    expect(await folder.files()).toEqual(['sounds/bell.wav'])
+    expect(await folder.remove('sounds/door.wav')).toBeUndefined()
+
+    await mkdir(at('elsewhere'))
+    await writeFile(at('elsewhere', 'mine.wav'), 'mine')
+    await symlink(at('elsewhere', 'mine.wav'), its('sounds', 'link.wav'))
+    await mkdir(its('sounds', 'folder.wav'))
+    await symlink(at('elsewhere'), its('music'))
+    const before = await allIn(base)
+    expect(await folder.remove('sounds/link.wav')).toBeUndefined()
+    expect(await folder.remove('sounds/folder.wav')).toBeUndefined()
+    await expect(folder.remove('music/mine.wav')).rejects.toThrow('is a link to another place')
+    await expect(folder.remove('../../../elsewhere/mine.wav')).rejects.toThrow('outside')
+    expect(await allIn(base)).toEqual(before)
+  })
+
+  it('is no bank, no record and nothing of another game, whatever a damaged record names', async () => {
+    const host = hostOf({ games: gamesIn(at('out'), null) })
+    const knock = { title: 'Knock', layers: { wood: { kind: 'struck', ring: 0.1 } } }
+    const bake = (title: string, names: readonly string[], more = {}) => {
+      const sounds = Object.fromEntries(names.map((name) => [name, { sound: knock }]))
+      return callTool(bakeGameAudio, { bank: { title, sounds }, ...more }, host)
+    }
+    await bake('Town', ['door'])
+    await bake('Harbour', ['door', 'bell', 'oar'])
+    const { its } = harbour()
+    // One of its files was put elsewhere since, with a link to it in its place.
+    await rename(its('sounds', 'oar.wav'), at('oar.wav'))
+    await symlink(at('oar.wav'), its('sounds', 'oar.wav'))
+    const record = JSON.parse(await readFile(its('bake.json'), 'utf8')) as { files: unknown[] }
+    const others = ['bank.json', 'bake.json', '../town/bank.json', at('oar.wav'), 'sounds', '', 5]
+    const files = [...record.files, ...others]
+    await writeFile(its('bake.json'), JSON.stringify({ ...record, files }))
+    const { data, text } = await bake('Harbour', ['bell'], { tidy: true })
+    expect(data).toMatchObject({ tidied: { files: 1 }, unused: ['sounds/oar.wav'] })
+    expect(text).toContain('left where they are, since a bake takes no link away: sounds/oar.wav.')
+    expect(await allIn(join(at('out'), 'game_audio'))).toEqual([
+      ...['harbour', 'harbour/bake.json', 'harbour/bank.json', 'harbour/sounds'],
+      ...['harbour/sounds/bell.wav', 'harbour/sounds/oar.wav'],
+      ...['town', 'town/bake.json', 'town/bank.json', 'town/sounds', 'town/sounds/door.wav'],
+    ])
+    expect((await readFile(at('oar.wav'))).length).toBeGreaterThan(1000)
   })
 })
 

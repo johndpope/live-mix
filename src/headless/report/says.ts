@@ -3,9 +3,9 @@
 // is wrong in it.
 
 import { canonicalJson, type JsonObject, type JsonValue } from '../../core/json'
-import { FieldReader } from '../fields'
+import { FieldReader, isMap } from '../fields'
 import { plainName } from '../names'
-import { curveMeant, inOurWords, inPairs, isMap } from '../piece/moving-words'
+import { curveMeant, inOurWords, inPairs } from '../piece/moving-words'
 import { readPedal } from '../piece/pedal'
 import { readRange } from '../piece/range'
 import { amount } from '../say'

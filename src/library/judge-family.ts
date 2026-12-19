@@ -33,12 +33,11 @@ function filedFamily(
   name: string,
 ): Claim<SoundFamily>[] {
   const isSung = named !== null && groupOf(named.value) === 'voice'
-  const said = readWords(name).families
   for (const kind of kinds) {
     const { families, group } = readWords(kind)
     const family = families.find(isOfOne)?.family ?? (group === 'drums' ? 'beat' : undefined)
     if (!family) continue
-    const isSaid = said.some((one) => one.family === family)
+    const isSaid = readWords(name).families.some((one) => one.family === family)
     const sure = isSung && !isSaid && groupOf(family) === 'tuned' ? FILED_WITH_VOICE : FILED
     return [{ value: family, from: 'file', sure }]
   }

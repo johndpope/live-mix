@@ -604,12 +604,18 @@ export function meaningOfEnd(word: string): WordMeaning | undefined {
 
 /** No word for a family that is joined to another is shorter than this. */
 const SHORTEST = 3
+/**
+ * No two words that are written as one are longer than this together. A file that somebody pasted
+ * into a request can be one word of many thousand letters, and to try each place in that takes seconds.
+ */
+export const LONGEST_JOINED = 40
 
 /**
  * What plays in a word that is two of them joined, and that the table does not have: the
  * flute and the guitar of "fluteguitar". A padlock has no pad in it, nor a tomcat a tom.
  */
 export function meaningsIn(word: string): readonly WordMeaning[] {
+  if (word.length > LONGEST_JOINED) return []
   for (let at = SHORTEST; at <= word.length - SHORTEST; at += 1) {
     const front = TABLE.meanings.get(word.slice(0, at))
     const both = isPlayed(front) ? [front, meaningOf(word.slice(at))] : []

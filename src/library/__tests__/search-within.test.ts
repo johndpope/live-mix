@@ -33,6 +33,26 @@ const PACKS = [
   'Mine/Dusty Breaks.wav',
 ]
 
+describe('an instrument that names make', () => {
+  it('lies in the folder that all of its recordings are in, and in none where one of them is as well', () => {
+    const sounds = ['C3', 'F3', 'A3'].map((note, number) =>
+      madeSound(`Pianos/Upright/Alder Piano ${note}.wav`, { number }),
+    )
+    const copy = madePlace('Favourites/Alder Piano C3.wav')
+    const [first, ...others] = sounds
+    const copied = [{ ...first, places: [copy, ...first.places] }, ...others]
+    const instruments = findInstruments(sounds)
+    const all = new Map([...copied, ...instruments].map((one) => [one.id, one]))
+    const library: Library = {
+      ...{ sounds: () => copied, instruments: () => instruments },
+      get: (id: string) => all.get(id),
+    }
+    const text = 'piano'
+    expect(found(library, { text, within: { path: 'Favourites' } })).toEqual(['Alder Piano C3'])
+    expect(found(library, { text, within: { path: 'Upright' } })).toHaveLength(4)
+  })
+})
+
 describe('a search in one place', () => {
   const library = libraryOf(PACKS)
 

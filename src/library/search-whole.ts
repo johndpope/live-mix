@@ -30,9 +30,11 @@ function isPart(word: string): boolean {
   return SOUND_FAMILIES[family] === 'drums' || family === 'bass'
 }
 
-/** Whether a word of a request asks for a part of a loop. */
+/** Whether a word of a request asks for a part of a loop. Of what is refused only the kick does: without it a loop is a top. */
 const asksForPart = (word: string): boolean =>
-  word.startsWith('no ') || PART.has(stem(word)) || isPart(word)
+  word.startsWith('no ')
+    ? meaningOf(word.slice(3))?.family === 'kick'
+    : PART.has(stem(word)) || isPart(word)
 
 /** That it is the whole of a loop, or nothing where a part was asked for. `words` are all of the request. */
 export function wholeWish(

@@ -209,8 +209,18 @@ export interface GameBank {
   lines?: Record<string, BankLine>
   /** What the game turns while it runs, each from 0 to 1, and where it begins. */
   dials?: Record<string, number>
-  /** dB for each of the four groups (default 0). */
-  mix?: Partial<Record<GameBus, number>>
+  /** The level of each of the four groups, and the ceiling of all of it. */
+  mix?: BankMix
+}
+
+/** How the four groups of a game are mixed, each in dB (default 0), and how high all of it may come. */
+export interface BankMix {
+  music?: number
+  ambience?: number
+  effects?: number
+  voice?: number
+  /** The true peak over which nothing comes out at the end, in dBTP: -6 to -0.5 (default -1). */
+  ceiling?: number
 }
 
 /** The four groups a game's sound is mixed in, each with a volume of its own. */

@@ -25,6 +25,9 @@ audio.ambience('platform')
 audio.room('platform')
 audio.dial('late', 0.7)
 await audio.prepare()
+// A door falls shut, and all of that turns at once, or in so many seconds.
+audio.ambience(null, { over: 0 })
+audio.music(null, { over: 0.5 })
 
 // What goes on. Say it with every picture: 1.6 seconds after the last word of it, it ends.
 // A `level` is in dB over what the bank has, and from -40 on it comes up out of nothing.
@@ -34,12 +37,14 @@ audio.letGo('train', 'last train')
 audio.play('step', { id: 'player', x: -0.4, distance: 2, strength: 0.7 })
 audio.sting('arrived')
 audio.say('late', { urgent: true, x: 0.5, distance: 6, behind: true })
+// Ends what is spoken and what waits.
 audio.hush()
 // What the player does to the game itself.
 audio.volume('music', 0.5)
 audio.mute(false)
 audio.pause()
 audio.resume()
+// For a game that begins again: it lets go what is held as well.
 audio.reset()
 ```
 

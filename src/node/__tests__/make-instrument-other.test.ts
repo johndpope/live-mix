@@ -16,6 +16,7 @@ import {
   tick,
   tone,
 } from '../../library/__tests__/fixtures/made-audio'
+import { hat, kick, snare } from '../../library/instruments/__tests__/made-drums'
 import { pluck } from '../../library/instruments/__tests__/made-plucks'
 import { type Attic, atticOf } from './instrument-kit'
 
@@ -60,6 +61,24 @@ function lowBeat(): Float32Array {
   return laid(16 * EIGHTH, steps.flat())
 }
 
+/** Two bars at 120 beats a minute with a snare on their second and fourth beats, or with something on them that rattles as one does and is so much softer. */
+function backBeat(softerDb = 0): Float32Array {
+  const [step, rattles] = [0.125, softer(snare(), softerDb)]
+  const on = (every: number, first: number, sound: Float32Array) =>
+    Array.from({ length: 32 / every }, (_, i) => [step * (first + every * i), sound] as const)
+  return laid(4, [...on(8, 0, kick()), ...on(4, 2, hat()), ...on(8, 4, rattles)])
+}
+
+/** A set of drums that somebody strikes one after another, with a single stroke of the snare. They come as evenly as a beat, and by its sound it is taken for one. */
+const oneByOne = (): Float32Array =>
+  laid(
+    4,
+    [kick(), kick(), kick(), snare(), hat(), hat(), hat()].map((drum, i) => [0.5 * i, drum]),
+  )
+
+const softer = (sound: Float32Array, byDb: number): Float32Array =>
+  sound.map((value) => value * 10 ** (-byDb / 20))
+
 /** Drums over a bass that goes from one note to the next. */
 function rehearsal(): Float32Array {
   const [step, long] = [0.25, 0.5]
@@ -96,7 +115,10 @@ beforeAll(async () => {
   attic = await atticOf({
     'Takes/long chord.wav': chord,
     'Loops/Low Beat 80.wav': lowBeat,
+    'Loops/Back Beat 120.wav': backBeat,
+    'Loops/Rattle Beat 120.wav': () => backBeat(14),
     'Takes/rehearsal.wav': rehearsal,
+    'Takes/one by one.wav': oneByOne,
     'Takes/walked away.wav': walkedAway,
   })
 })
@@ -129,6 +151,26 @@ describe('no instrument', () => {
     expect(answer.text).toMatch(
       /^"low machine" would be a kit of \d drums? out of (?:\d strokes of )?one recording/,
     )
+  })
+
+  it('comes of a loop with a snare in it, and the kit has none where no stroke surely is one', async () => {
+    const kitOf = async (of: string) => {
+      const said = await whyNot('back machine', of)
+      const [, how, kit] = /struck by itself in it(.*?) (\{.*\})$/.exec(said) ?? []
+      return { how, drums: Object.keys((JSON.parse(kit) as { drums: JsonObject }).drums) }
+    }
+    expect(await kitOf('Back Beat 120')).toEqual({
+      how: ', where a clap, a hand drum or a stick on the rim can be taken for a snare, is',
+      drums: ['kick', 'snare', 'hat'],
+    })
+    // What rattles as a snare does and is far softer than the kick can be a shaker or a hand.
+    expect(await kitOf('Rattle Beat 120')).toEqual({
+      how: ' has no snare, since none could be told surely (one that you know of goes in with its "from" and "to"):',
+      drums: ['kick', 'hat'],
+    })
+    // Nothing comes again where each drum is struck by itself, one after another, and that is no beat.
+    expect(await whyNot('back machine', 'one by one')).toContain('the library has it as a beat')
+    expect((await kitOf('one by one')).drums).toEqual(['kick', 'snare', 'hat'])
   })
 
   it('comes of drums over a bass, which is told as both', async () => {

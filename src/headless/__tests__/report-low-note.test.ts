@@ -11,6 +11,10 @@ import { noteFrequency } from '../../dsp/note-frequency'
 import { type PartSound } from '../piece/format'
 import { type Role } from '../piece/roles'
 import { type Remark } from '../report'
+import { heardPiece } from '../report/heard'
+import { lowNoteStops } from '../report/low-note'
+import { measureSound } from '../report/measure'
+import { UNTOLD } from '../report/told'
 import { recording, STRICT, take, tone } from './piece-support'
 import { type Made, problemsIn, Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -119,6 +123,19 @@ describe('the low note of the last chord', () => {
     const tick = { steps: `${'.'.repeat(48)}x${'.'.repeat(15)}` }
     const parts = { bass: 'low', pad: 'high', tick: { sound: 'tick', role: 'effect' } }
     expect((await saidOf(last({ tick }, { parts })))?.parts).toEqual(['bass'])
+  })
+
+  it('is low by what is heard where its piece tunes it, and is called by the key that is written', async () => {
+    const { rendered, document } = await reporter.of(last({ bass: 'C3:8 r:8' }))
+    const heard = heardPiece(rendered, document, measureSound({ audio: rendered.audio }))
+    const tuned = (by: number): string[] =>
+      lowNoteStops(heard, { ...UNTOLD, tunedBy: (part) => (part === 'bass' ? by : 0) }).map(
+        ({ its }) => its.said,
+      )
+    expect(tuned(0)).toEqual([])
+    expect(tuned(-12)).toEqual([
+      expect.stringMatching(/^"bass" lets go of C3 under the last chord/),
+    ])
   })
 
   it('is not said to stop where it is told to be another note, which comes first', async () => {

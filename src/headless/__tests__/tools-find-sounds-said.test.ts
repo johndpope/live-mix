@@ -258,10 +258,11 @@ describe('a thing that a person has none of', () => {
     expect(headOf(own)).toBe('In the library:')
   })
 
-  it('is said to be missing in both, where it is in neither', async () => {
+  it('is said to be missing once, before what comes with the package is told', async () => {
     const library = libraryOf({ '/sounds': STRINGS })
     const { text } = await callTool(findSoundsTool, { text: 'didgeridoo' }, hostOf({ library }))
-    expect(text).not.toMatch(/There is no "didgeridoo" in the library\.[^]*Nothing has to do with/)
+    expect(text).toMatch(/^Nothing in the library is that\.\n\nWhat comes with Live Mix:\n- /)
+    expect(text).not.toMatch(/There is no "didgeridoo"|Nothing has to do with/)
   })
 })
 

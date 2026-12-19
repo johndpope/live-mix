@@ -7,7 +7,7 @@ import { peakOf } from '../../dsp/patch-render'
 const LOOK_SEC = 0.01
 const CUT_SEC = 0.05
 /** One that still sounds where its time is up goes out over this much of it. */
-const GOES_SEC = 3
+export const GOES_SEC = 3
 
 /** From 0 to 1 with no corner at either end. */
 const eased = (along: number): number => 0.5 - 0.5 * Math.cos(Math.PI * along)

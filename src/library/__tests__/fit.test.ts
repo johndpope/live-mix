@@ -593,44 +593,72 @@ function copiedAt(
   return null
 }
 
-/**
- * Where in a loop what is heard `t` seconds into it once it is cut comes from.
- * A hit and the 60 ms after it, or half the way to the next, are as they were;
- * what follows is spread out over what is left up to the next.
- */
-function cameFrom(t: number, hits: readonly number[], seconds: number, ratio: number): number {
+/** The hit of a loop that `t` seconds into it once it is cut come after, and how long it was up to the next. */
+function hitBefore(
+  t: number,
+  hits: readonly number[],
+  seconds: number,
+  ratio: number,
+): { readonly hit: number; readonly gap: number } {
   let i = hits.length - 1
   while (i > 0 && hits[i] * ratio > t) i -= 1
-  const gap = (i + 1 < hits.length ? hits[i + 1] : hits[0] + seconds) - hits[i]
-  const kept = Math.min(0.06, gap / 2)
-  const after = t - hits[i] * ratio
-  if (after < kept) return hits[i] + after
-  return hits[i] + kept + ((after - kept) * (gap - kept)) / (gap * ratio - kept)
+  return {
+    hit: hits[i],
+    gap: (i + 1 < hits.length ? hits[i + 1] : hits[0] + seconds) - hits[i],
+  }
 }
 
-/** Calls `each` for every 2.5 ms of a loop that was cut, from `after` each hit up to the next, with where it came from. */
+/**
+ * Where in a loop what is heard `t` seconds into it once it is cut comes from
+ * where it is spread out evenly. A hit and the 60 ms after it, or half the way to
+ * the next, are as they were; what follows is spread over what is left.
+ */
+function cameFrom(t: number, hits: readonly number[], seconds: number, ratio: number): number {
+  const { hit, gap } = hitBefore(t, hits, seconds, ratio)
+  const kept = Math.min(0.06, gap / 2)
+  const after = t - hit * ratio
+  if (after < kept) return hit + after
+  return hit + kept + ((after - kept) * (gap - kept)) / (gap * ratio - kept)
+}
+
+/**
+ * Where it may come from where it goes on at its own pace. In its last part, 34 ms
+ * and half of what is put in, it goes over to how the file leads up to the next
+ * hit, and from there on is something between the two.
+ */
+function mayBe(t: number, hits: readonly number[], seconds: number, ratio: number): number[] {
+  const { hit, gap } = hitBefore(t, hits, seconds, ratio)
+  const longer = gap * ratio - gap
+  const after = t - hit * ratio
+  const own = Math.min(gap, gap * ratio) - 0.04 - Math.max(0, longer) / 2
+  if (after < own) return [hit + after]
+  return Array.from({ length: 5 }, (_, k) => hit + Math.min(gap - 0.006, after - (k / 4) * longer))
+}
+
+/** Calls `each` for every 2.5 ms of a loop that was cut, from `after` each hit up to the next. */
 function eachRinging(
   hits: readonly number[],
   seconds: number,
   ratio: number,
   after: number,
-  each: (t: number, from: number) => void,
+  each: (t: number) => void,
 ): void {
   hits.forEach((hit, i) => {
     const next = i + 1 < hits.length ? hits[i + 1] : hits[0] + seconds
-    for (let t = hit * ratio + after; t < next * ratio - 0.025; t += 0.0025) {
-      each(t, cameFrom(t, hits, seconds, ratio))
-    }
+    for (let t = hit * ratio + after; t < next * ratio - 0.025; t += 0.0025) each(t)
   })
 }
 
 /** The most the level of what rings on at 180 Hz is off, in dB, two waves at a time. */
 function ringingOff(out: Float32Array, audio: Float32Array, hits: readonly number[]): number {
+  const [seconds, ratio] = [audio.length / RATE, out.length / audio.length]
   let most = 0
-  eachRinging(hits, audio.length / RATE, out.length / audio.length, 0.03, (t, from) => {
-    const was = toDb(powerAt([audio], framesOf(from), 2 / 180))
+  eachRinging(hits, seconds, ratio, 0.03, (t) => {
+    const was = mayBe(t, hits, seconds, ratio).map((at) => {
+      return toDb(powerAt([audio], framesOf(at), 2 / 180))
+    })
     const is = toDb(powerAt([out], framesOf(t), 2 / 180))
-    if (was > -70) most = Math.max(most, Math.abs(is - was))
+    if (Math.max(...was) > -70) most = Math.max(most, is - Math.max(...was), Math.min(...was) - is)
   })
   return most
 }
@@ -710,9 +738,10 @@ describe('a loop with hits, cut at them', () => {
       const [out] = fitLoop([x], RATE, plan('cut', semitones), { seconds: 2 * ratio }, hits)
       expect(out).toHaveLength(framesOf(2 * ratio))
       notes.forEach(({ at, hz }, i) => {
-        // What rings on into it is far softer, so a note begins where it is loud again.
+        // What rings on before it is as loud as it was at that time after its own stroke. In the last
+        // 3 ms it is as soft as it was before this one, so a note begins where it is loud again.
         const near = framesOf(at * ratio)
-        let begins = near - framesOf(0.02)
+        let begins = near - framesOf(0.003)
         while (Math.abs(out[(begins + out.length) % out.length]) < 0.1) begins += 1
         expect(Math.abs(begins - near), `note ${i}`).toBeLessThan(framesOf(0.0015))
         const heard = out.slice(begins, begins + framesOf(0.15))
@@ -754,7 +783,8 @@ describe('a loop with hits, cut at them', () => {
       for (const at of [0, 0.5, 1.5]) lay(x, framesOf(at), knock(at))
       const [out] = fitLoop([x], RATE, plan('cut'), { seconds: 2 * ratio }, [0, 0.5, 1.5])
       expect(out.slice(0, framesOf(0.05))).toEqual(x.slice(0, framesOf(0.05)))
-      expect(out.slice(-framesOf(0.05)).every((value) => value === 0)).toBe(true)
+      // A knock is never quite over: what is left of the one before is less than this by then.
+      expect(out.slice(-framesOf(0.05)).every((value) => Math.abs(value) < 1e-30)).toBe(true)
     },
   )
 
@@ -837,7 +867,8 @@ describe('a loop with hits, cut at them', () => {
       )
     }
     const [out] = fitLoop([x], RATE, plan('cut'), { seconds: 2 * ratio }, hits)
-    eachRinging(hits, 2, ratio, 0.06, (t, from) => {
+    eachRinging(hits, 2, ratio, 0.06, (t) => {
+      const from = cameFrom(t, hits, 2, ratio)
       // The pitch from where the first and the last wave of 40 ms begin.
       const begins: number[] = []
       for (let i = framesOf(t - 0.02); i < framesOf(t + 0.02); i += 1) {
@@ -860,9 +891,12 @@ describe('a loop with hits, cut at them', () => {
     for (const hit of hits.slice(0, -1)) {
       for (let after = 0.006; after < 0.0335; after += 0.0005) {
         const t = hit * 1.25 + after
-        const was = toDb(powerAt([x], framesOf(cameFrom(t, hits, 1, 1.25)), 0.004))
+        const those = mayBe(t, hits, 1, 1.25)
+        const was = those.map((from) => toDb(powerAt([x], framesOf(from), 0.004)))
         const is = toDb(powerAt([out], framesOf(t), 0.004))
-        expect(is - was, `${(after * 1000).toFixed(1)} ms after ${hit}`).toBeLessThan(7)
+        expect(is - Math.max(...was), `${(after * 1000).toFixed(1)} ms after ${hit}`).toBeLessThan(
+          7,
+        )
       }
     }
   })

@@ -5,6 +5,7 @@
 // and there they do for next to none of it.
 
 import { type NoteHeard, type Playing } from '../playing'
+import { median } from './sentences'
 
 /** In a line two notes that are no overtones of each other sound for no more than this share of the time: one runs into the next. */
 const TOGETHER = 0.15
@@ -28,7 +29,7 @@ export function lineOf({
     const inside = line.reduce((sum, other) => sum + sharedBy(one, other), 0)
     if (inside <= INSIDE * (one.endSec - one.atSec)) line.push(one)
   }
-  const middle = line.map(({ note }) => note).sort((a, b) => a - b)[line.length >> 1]
+  const middle = median(line.map(({ note }) => note))
   return line.filter(({ note }) => note > middle - UNDER).sort((a, b) => a.atSec - b.atSec)
 }
 

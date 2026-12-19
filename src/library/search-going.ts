@@ -1,6 +1,6 @@
 // Whether something goes on or is struck once, where that was asked for. A loop is no better for
 // being one where it is of another thing, so this wish counts how much an entry is the thing as
-// well. The other wishes are in ./search-wish.ts.
+// well.
 
 import { type Card, stems } from './search-card'
 import { CALLED_AFTER, NOT_MET, trust, WEIGHT, type Wish } from './search-wish'

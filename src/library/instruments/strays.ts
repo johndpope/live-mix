@@ -10,6 +10,7 @@
 // two octaves under the others, one can be played softly among hard ones, and one
 // can be short.
 
+import { noteFrequency } from '../../dsp/note-frequency'
 import { type Place } from '../hear/places'
 import { median } from './sentences'
 import { type Stroke } from './stroke'
@@ -44,8 +45,6 @@ const [SOFTER_DB, FAR_SOFTER_DB] = [12, 24]
 /** What is over so soon is no note that is held, in seconds until it is 30 dB down. */
 const SOON_SEC = 0.6
 
-const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12)
-
 /** Which partial of a tone a line is. Undefined where it is none. */
 function partialOf(hz: number, tone: number): number | undefined {
   const partial = Math.round(hz / tone)
@@ -61,7 +60,7 @@ export function noiseIn(places: readonly Place[], note: number): Sign | undefine
     let [its, whole] = [0, 0]
     for (const peak of peaks) {
       whole += peak.power
-      if (partialOf(peak.hz, hertz(note)) !== undefined) its += peak.power
+      if (partialOf(peak.hz, noteFrequency(note)) !== undefined) its += peak.power
     }
     all += power
     noise += power * (1 - inPeaks)
@@ -76,7 +75,7 @@ export function isBareIn(places: readonly Place[], note: number): boolean {
   for (const { peaks } of places) {
     const loudest = peaks.reduce((most, { power }) => Math.max(most, power), 0)
     const those = peaks.filter(({ power }) => power > HEARD * loudest)
-    for (const partial of new Set(those.map(({ hz }) => partialOf(hz, hertz(note))))) {
+    for (const partial of new Set(those.map(({ hz }) => partialOf(hz, noteFrequency(note))))) {
       if (partial !== undefined) times.set(partial, (times.get(partial) ?? 0) + 1)
     }
   }

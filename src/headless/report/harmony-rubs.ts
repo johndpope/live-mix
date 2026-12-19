@@ -115,6 +115,10 @@ export function weighed<T extends Fault & Pick<Meeting, 'other'>>(
   return { ...meeting, apart: Math.abs(a - b), under: dbOf(whole / count) - Math.min(a, b) }
 }
 
+/** Whether two notes that lie so many half steps apart within an octave, 0 to 12, are a half step or a major seventh from each other. */
+export const areBeside = (inOctave: number, near: number = NEAR_HALF): boolean =>
+  Math.min(Math.abs(inOctave - 1), Math.abs(inOctave - 11)) <= near
+
 /** What two tones are to each other by their notes alone, or undefined where they go together. */
 function betweenOf(
   one: PlacedTone,
@@ -125,7 +129,7 @@ function betweenOf(
   const isHit = one.isStruck || other.isStruck
   if (isHit && (half > NEXT || isShortDrum(one) || isShortDrum(other))) return undefined
   const near = isDrum(one) || isDrum(other) ? DRUM.half : NEAR_HALF
-  if (Math.min(Math.abs(inOctave - 1), Math.abs(inOctave - 11)) <= near) {
+  if (areBeside(inOctave, near)) {
     return isBetweenKeys(one) || isBetweenKeys(other) ? undefined : { kind: 'clash' }
   }
   const cents = 100 * Math.min(...[0, 5, 7, 12].map((same) => Math.abs(inOctave - same)))
@@ -168,7 +172,8 @@ export function meetingsOf(
   const half = Math.abs(one.note - other.note)
   const least = !isClash ? LONG : half > FAR.half ? Math.max(tense, FAR.beats) : tense
   return stretchesIn(on, (isClash ? 0.5 : 0.25) * beat).flatMap(([from, to, count]) => {
-    // No note is as long as `tense`: that lies between a third of a beat and a half of one.
+    // No note is as long as `TENSE`, which lies between a third of a beat and a half of one.
+    // What only comes back is asked for by seconds, and a note can be as long as those are.
     const beats = least === tense ? count / beat : beatsIn(count, beat, least)
     if (beats < least) return []
     const meeting: Meeting = {

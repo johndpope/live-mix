@@ -4,6 +4,7 @@
 
 import { patchDeviceParams } from '../../core/devices/patch'
 import { type DeviceCategory } from '../../core/devices/registry'
+import { type HandName } from '../music/performing'
 import { BANDS } from '../piece/bands'
 import { type PiecePart } from '../piece/format'
 import { CLIP, MIX_PRESETS_SAID } from '../piece/mix-presets'
@@ -24,6 +25,7 @@ import { mudSaid } from './mud'
 import { barsPlayed, playsIn, strangeNotes, strangeSpots, thirdsIn } from './notes'
 import { offKeyAsHeard } from './off-key-drums'
 import { clock, listedShort, rounded } from './say'
+import { isDrum } from './struck'
 import { type Told } from './told'
 import {
   BALANCE_BANDS,
@@ -166,9 +168,16 @@ export function samenessIn(
   const { places } = timeline
   const times = new Map<string, number>()
   for (const { section } of places) times.set(section.name, (times.get(section.name) ?? 0) + 1)
-  const oneBar = piece.parts.flatMap(({ name, notes, pieces = 0, bars, different }) =>
-    notes + pieces > 0 && different === 1 && bars >= ONE_BAR ? [name] : [],
+  const again = piece.parts.flatMap(({ name, notes, pieces = 0, bars, different }) =>
+    notes + pieces > 0 && different === 1 && bars >= ONE_BAR ? [{ name, bars }] : [],
   )
+  // A figure of the drums that goes round is what a groove is. It is another
+  // thing where nothing at all changes in them from the first bar to the last.
+  const drums = new Set(parts.flatMap((part) => (isDrum({ part }) ? [part.part.name] : [])))
+  const isOneBeat = [...drums].every((drum) =>
+    again.some(({ name, bars }) => name === drum && bars === piece.bars),
+  )
+  const oneBar = again.flatMap(({ name }) => (isOneBeat || !drums.has(name) ? [name] : []))
   return [
     ...[...times].flatMap(([name, count]) =>
       remark(
@@ -347,11 +356,23 @@ function balanceSaid({ balance }: WholeReport, heard: HeardPiece): Found<Remark>
       over.length > 0 ? lopsidedIn(heard, balance) : [],
     ),
     ...remark(
-      clear < DARK,
+      clear < DARK && !isOneKind(heard.rendered.parts),
       'dark',
       `there is little ${whereDark(balance)}${Number.isFinite(clear) ? `, ${rounded(-clear)} dB less than in an even mix` : ''}, so it sounds as if behind a curtain: ${lets} it out`,
     ),
   ]
+}
+
+/** Two pianos are still pianos, and four bowed strings are strings. What these hands play can be a harp and a bass, or an organ and a choir. */
+const OF_ANY_KIND: readonly HandName[] = ['keys', 'plucked']
+
+/** Whether all that plays is of one kind, and no drum. A piano by itself is dark, and is meant to be. */
+function isOneKind(parts: readonly PlayedPart[]): boolean {
+  const kinds = parts.map(({ part: { sound } }) => {
+    if (sound.hand && !OF_ANY_KIND.includes(sound.hand)) return sound.hand
+    return sound.plays.kind === 'instrument' ? sound.plays.patch.instrument.deviceId : sound.id
+  })
+  return new Set(kinds).size === 1 && !parts.some((part) => isDrum({ part }))
 }
 
 /** Where the band that is furthest over an even mix is over it, of all that is heard about as loud as the whole. */

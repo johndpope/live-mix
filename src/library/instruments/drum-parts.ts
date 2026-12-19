@@ -149,6 +149,12 @@ export function partOf(
   }
 }
 
+/** How loud a part begins in each of the bands, and in all of them together, in dB. */
+export const begunAt = ({ begins }: DrumPart): { bands: readonly number[]; all: number } => ({
+  bands: begins.map((_, i) => dbOf(begins, [i, i + 1])),
+  all: dbOf(begins, ALL),
+})
+
 // --- What a drum is known by --------------------------------------------------------------
 
 /** By how much some bands of the beginning of a part are louder than others, in dB. */

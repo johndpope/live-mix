@@ -114,7 +114,9 @@ function readLeader(
       return undefined
     }
     const what = voice === undefined ? quotedName(name) : `${quoted(voice)} in ${quotedName(name)}`
-    reader.wrong(path, `there is no part and no drum ${what}`, nearestNames(name, names, 3, true))
+    const drums = drumsNear(name, voice, parts)
+    const near = drums.length > 0 ? drums : nearestNames(name, names, 3, true)
+    reader.wrong(path, `there is no part and no drum ${what}`, near)
     return undefined
   }
   if (struck.part === own) {
@@ -122,6 +124,18 @@ function readLeader(
     return undefined
   }
   return struck
+}
+
+/** The drums that are the nearest to one that a kit does not have. The kit alone would mean its kick. */
+function drumsNear(
+  name: string,
+  voice: string | undefined,
+  parts: readonly PiecePart[],
+): readonly string[] {
+  const alone = parts.find((part) => part.name === name)
+  const [kit, drum] = (voice === undefined ? splitAt(name, parts) : alone && [alone, voice]) ?? []
+  const names = Object.keys(kit?.sound.drums ?? {})
+  return nearestNames(drum ?? '', names, 3, true).map((each) => `${kit?.name}.${each}`)
 }
 
 const eachOnce = (leaders: readonly Leader[]): Leader[] =>

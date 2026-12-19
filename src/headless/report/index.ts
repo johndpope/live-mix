@@ -25,11 +25,14 @@ import { peaksOver } from './peaks'
 import { pictureOf } from './picture'
 import { problemsOf, soundProblems } from './problems'
 import { remarksOf, soundRemarks } from './remarks'
+import { aroundOf, roomsSaid } from './rooms'
 import { hasRounds } from './rounds'
 import { rounded, roundedOr } from './say'
+import { triedIn } from './smaller-rooms'
 import { toldIn, UNTOLD } from './told'
 import { type PieceReport, type Remark, type Report, REPORT_FORMAT } from './types'
 import { unseenOf } from './unseen'
+import { wetSaid } from './wet'
 import { stretchesOf, wholeOf } from './whole'
 
 export { type Compared, compareReports, type PlayedAnew } from './compare'
@@ -124,6 +127,7 @@ export async function reportEverywhere(
   const whole = wholeOf(measures)
   const piece = pieceOf(heard, await begunInside(heard), leftOf(heard))
   const harmony = isSilent(measures) ? undefined : await (listening ?? listen())
+  const wet = await wetSaid(heard, piece, triedIn(rendered, workers, run))
   const claims = claimsOf(
     measures,
     [...problemsOf(heard), ...(harmony?.problems ?? [])],
@@ -131,6 +135,8 @@ export async function reportEverywhere(
       ? []
       : besideNoise([
           ...atFirstHearing(heard),
+          // A piece that drowns is heard as soon as that, though a long room can be meant.
+          ...wet,
           ...remarksOf(heard, whole, piece, harmony ? toldIn(harmony.told) : UNTOLD),
           ...(harmony?.remarks ?? []),
         ]),
@@ -229,12 +235,19 @@ function pieceOf(
   const { prepared, parts, heldDb, liftLostDb, overLoudness } = rendered
   const [peaks, kicks] = [peaksOver(heard), kicksIn(heard)]
   const outline = outlineOf(prepared.piece, prepared.timeline, parts)
+  const around = aroundOf(heard)
+  /** How loud the rooms are, where they give anything back. */
+  const roomsIn = (from?: number, to?: number): Pick<PieceReport, 'rooms'> => {
+    const rooms = roomsSaid(around, from, to)
+    return rooms ? { rooms } : {}
+  }
   return {
     ...outline,
     limited: rounded(heldDb),
     liftLost: rounded(liftLostDb),
     overLoudness: overLoudness === null ? null : rounded(overLoudness),
     ...left.piece,
+    ...roomsIn(),
     sections: outline.sections.map((section, index) => {
       const { from, to } = places[index]
       const whole = loudnessOf(measures.power, from, to)
@@ -246,6 +259,7 @@ function pieceOf(
       return {
         ...{ ...section, loudness: roundedOr(whole), levels: Object.fromEntries(levels) },
         ...left.sections[index],
+        ...roomsIn(from, to),
       }
     }),
     parts: outline.parts.map((part, index) => ({

@@ -20,6 +20,8 @@ export interface FoundPiece {
   readonly issues: readonly Issue[]
   /** What was asked for, written so that it means the same for good: `harbour-at-six@2` for its title. */
   readonly kept?: string | JsonObject
+  /** Whether it is written in it that it does not go round. One that says nothing of that is not asked. */
+  readonly isToEnd?: boolean
 }
 
 /** Finds the piece that is `asked` for. `title` is what one is called that has no title of its own. */
@@ -31,7 +33,8 @@ export async function pieceOf(
   const finder = soundFinder(host)
   if (typeof asked !== 'string') {
     const { piece, document, issues } = await checkPiece({ title, ...asked }, { finder })
-    return { issues, ...(piece && document && { piece, kept: document }) }
+    const isToEnd = document?.loop === false
+    return { issues, isToEnd, ...(piece && document && { piece, kept: document }) }
   }
   const made = await pieceCalled(asked.trim(), host)
   if ('issue' in made) return { issues: [made.issue] }
@@ -39,7 +42,8 @@ export async function pieceOf(
   if (piece) {
     const said = await versionSaid(asked.trim(), made, host)
     // It is kept as it was mended. What is mended in it now has changed since, such as what an instrument plays.
-    return { piece, issues: [...said, ...issues], kept: versionOf(made, undefined) }
+    const isToEnd = made.document.loop === false
+    return { piece, issues: [...said, ...issues], kept: versionOf(made, undefined), isToEnd }
   }
   const wrong = issues.filter(({ kind }) => kind === 'wrong').map(issueLine)
   return { issues: [wrongly(`${made.name} cannot be made again. ${wrong.join('. ')}`)] }

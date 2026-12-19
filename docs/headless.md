@@ -162,7 +162,8 @@ drums | . | -2
 
 notes heard, in % of the time: C 24, D 34, E 49, F# 20, G 52, A 21, B 32
 
-worth a look (narrow):
+worth a look (wet and narrow):
+- its rooms ring on into the next note: half a second after one they are still 26 dB under what is played by then, and 27.5 dB under leaves it alone. Most of it is "tune" in "hall": {"spaces":{"hall":{"params":{"lowDecay":2.4,"midDecay":1.7}}}} is short enough
 - the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
 
 Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.
@@ -173,9 +174,10 @@ A change to it is sent as {"from": "first-light@1", "change": {…}}.
 The places of files are shortened on this page. All else is as it was printed. `midi` is a
 file with the notes of the piece, for a person to open in the program they write music with.
 
-The third takes up the one remark. It moves two parts aside, and turns one setting
-of the chain by its name: how wide the whole is. A change names only what is
-different:
+The third takes up the first remark. The second is 1.5 dB over its limit, and
+a long room can be meant, so it is left as it is. The change moves two parts aside, and
+turns one setting of the chain by its name: how wide the whole is. A change names only
+what is different:
 
 ```sh
 live-mix make-music from=first-light change='{"parts":{"tune":{"pan":-0.3},"keys":{"pan":0.4}},"mix":{"moves":{"stereo-widener.width":0.56}}}'
@@ -271,15 +273,15 @@ WAV file and the MIDI file it writes hold the same bytes as those of the command
 
 The options of `renderPiece`:
 
-| Option       | Default             | What it does                                                                                                                                                                                                                          |
-| ------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workers`    | `inline`            | Who makes the parts. `inline` is the thread that calls. A `Pool` of `./node` has threads                                                                                                                                              |
-| `held`       | a new `HeldRenders` | What was rendered before and is held for the next piece. Hand the same one to every call, and a change renders only what it changed. `new HeldRenders(bytes)` holds 1 GB unless told otherwise, which is about 45 minutes of one part |
-| `sampleRate` | 48,000              | Of the piece, in Hz                                                                                                                                                                                                                   |
-| `onProgress` | none                | Hears `{ done, parts, of }`: 0 to 1, and how many of the parts are made                                                                                                                                                               |
-| `signal`     | none                | An `AbortSignal` that ends it                                                                                                                                                                                                         |
-| `sliceMs`    | 12                  | How often a thread that renders is given back, in ms. What is worked out of a whole part once it is rendered, and of the whole mix, is not cut up and holds it for longer. 0 renders in one go                                        |
-| `onlySound`  | `false`             | Set for a piece of which nobody asks a report. What its effects over the whole give back is not tried then, which can take longer than those effects do. `reportPiece` raises an error for one made so that has such effects          |
+| Option       | Default             | What it does                                                                                                                                                                                                                                                                                             |
+| ------------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workers`    | `inline`            | Who makes the parts. `inline` is the thread that calls. A `Pool` of `./node` has threads                                                                                                                                                                                                                 |
+| `held`       | a new `HeldRenders` | What was rendered before and is held for the next piece, or for the [next round of a game](./game-audio.md#a-second-round). Hand the same one to every call, and a change renders only what it changed. `new HeldRenders(bytes)` holds 1 GB unless told otherwise, which is about 45 minutes of one part |
+| `sampleRate` | 48,000              | Of the piece, in Hz                                                                                                                                                                                                                                                                                      |
+| `onProgress` | none                | Hears `{ done, parts, of }`: 0 to 1, and how many of the parts are made                                                                                                                                                                                                                                  |
+| `signal`     | none                | An `AbortSignal` that ends it                                                                                                                                                                                                                                                                            |
+| `sliceMs`    | 12                  | How often a thread that renders is given back, in ms. What is worked out of a whole part once it is rendered, and of the whole mix, is not cut up and holds it for longer. 0 renders in one go                                                                                                           |
+| `onlySound`  | `false`             | Set for a piece of which nobody asks a report. What its effects over the whole give back is not tried then, which can take longer than those effects do, and no space is knocked on. `reportPiece` raises an error for one made so that has such effects or sends a part to a space                      |
 
 `new Pool({ threads, idleMs, script })` starts a thread when there is work for
 one, up to one for each core (`threads`), and ends one that had nothing to do for
@@ -519,8 +521,9 @@ gives its folders with no count of what is in them, without `rejected`, which te
 it keeps as turned down, and without `allowed`, which tells what a person said can be
 used and keeps that from going with an instrument that a model turns down.
 `bake_game_audio` writes files, so it needs `games`, of the type `Games`: a folder for
-each game, and what packs sound. Without it that tool answers that nothing is written to
-a disk there. A rehearsal goes without.
+each game, which reads files, writes them and takes them away, and what packs sound.
+Without it that tool answers that nothing is written to a disk there. A rehearsal goes
+without.
 
 ## Three ways in, one list of tools
 
@@ -533,26 +536,26 @@ a disk there. A rehearsal goes without.
 All three run the same tools and answer with the same words. The names have
 underscores in code and over the protocol. In a terminal dashes do as well.
 
-| Tool                  | What it does                                              | What it touches                                                                                                                  |
-| --------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `music_guide`         | Tells how it is done, page by page. The one to begin with | Reads its own pages. Changes nothing                                                                                             |
-| `find_sounds`         | Finds sounds by ordinary words                            | Reads. Changes nothing                                                                                                           |
-| `sound_folders`       | Tells what is in the person's own folders                 | Reads. Changes nothing                                                                                                           |
-| `describe_sounds`     | Tells all that is known of up to six sounds               | Reads. Changes nothing                                                                                                           |
-| `try_sounds`          | Plays up to six sounds through one passage, in one file   | Reads files that the call names. Writes to the output folder                                                                     |
-| `add_sounds`          | Takes a folder of sounds into the library                 | Reads the folder that the call names. Writes the library's own files                                                             |
-| `fetch_sounds`        | Gets a sound or a library from a link                     | Goes to the network. Writes what it fetched under the output folder, and the library's own files                                 |
-| `label_sound`         | Says what a sound is, where the library has it wrong      | Writes the library's own files, and to the records where an instrument is turned down or something is offered again              |
-| `make_instrument`     | Makes an instrument or a kit of recordings                | Reads recordings of the library. Writes files of the library's own                                                               |
-| `make_music`          | Makes a piece                                             | Reads files that the piece names. Writes to the output folder, and to the records which recordings it goes by                    |
-| `make_sound`          | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                                                   |
-| `rehearse_game_audio` | Plays the sound of a game before there is a game          | Reads files that the bank names. Writes to the output folder                                                                     |
-| `bake_game_audio`     | Makes the files that a game ships                         | Reads files that the bank names. Writes to `game_audio` in the output folder, where it brings up to date what it made before     |
-| `measure_audio`       | Measures a sound that is there already                    | Reads a file that the call names. Keeps nothing of it                                                                            |
-| `read_notes`          | Reads the notes of a piece, a sound or a file             | Reads a file that the call names. Writes a MIDI file to the output folder                                                        |
-| `make_profile`        | Measures recordings, for a piece to be read beside        | Reads files that the call names, or that lie in a folder it names. Writes figures of them to the records, and deletes them there |
-| `make_reel`           | Cuts out the seconds that a report is in doubt about      | Reads a file that the call names. Writes to the output folder, and what each place of it is to the records                       |
-| `keep_verdict`        | Keeps what a person said of what they heard               | Writes to the records, and to the library's own files where a sound of it is rejected or offered again                           |
+| Tool                  | What it does                                              | What it touches                                                                                                                                                                                       |
+| --------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `music_guide`         | Tells how it is done, page by page. The one to begin with | Reads its own pages. Changes nothing                                                                                                                                                                  |
+| `find_sounds`         | Finds sounds by ordinary words                            | Reads. Changes nothing                                                                                                                                                                                |
+| `sound_folders`       | Tells what is in the person's own folders                 | Reads. Changes nothing                                                                                                                                                                                |
+| `describe_sounds`     | Tells all that is known of up to six sounds               | Reads. Changes nothing                                                                                                                                                                                |
+| `try_sounds`          | Plays up to six sounds through one passage, in one file   | Reads files that the call names. Writes to the output folder                                                                                                                                          |
+| `add_sounds`          | Takes a folder of sounds into the library                 | Reads the folder that the call names. Writes the library's own files                                                                                                                                  |
+| `fetch_sounds`        | Gets a sound or a library from a link                     | Goes to the network. Writes what it fetched under the output folder, and the library's own files                                                                                                      |
+| `label_sound`         | Says what a sound is, where the library has it wrong      | Writes the library's own files, and to the records where an instrument is turned down or something is offered again                                                                                   |
+| `make_instrument`     | Makes an instrument or a kit of recordings                | Reads recordings of the library. Writes files of the library's own                                                                                                                                    |
+| `make_music`          | Makes a piece                                             | Reads files that the piece names. Writes to the output folder, and to the records which recordings it goes by                                                                                         |
+| `make_sound`          | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                                                                                                                        |
+| `rehearse_game_audio` | Plays the sound of a game before there is a game          | Reads files that the bank names. Writes to the output folder                                                                                                                                          |
+| `bake_game_audio`     | Makes the files that a game ships                         | Reads files that the bank names. Writes to `game_audio` in the output folder, where it brings up to date what it made before. With `tidy` it takes away what it made there and nothing plays any more |
+| `measure_audio`       | Measures a sound that is there already                    | Reads a file that the call names. Keeps nothing of it                                                                                                                                                 |
+| `read_notes`          | Reads the notes of a piece, a sound or a file             | Reads a file that the call names. Writes a MIDI file to the output folder                                                                                                                             |
+| `make_profile`        | Measures recordings, for a piece to be read beside        | Reads files that the call names, or that lie in a folder it names. Writes figures of them to the records, and deletes them there                                                                      |
+| `make_reel`           | Cuts out the seconds that a report is in doubt about      | Reads a file that the call names. Writes to the output folder, and what each place of it is to the records                                                                                            |
+| `keep_verdict`        | Keeps what a person said of what they heard               | Writes to the records, and to the library's own files where a sound of it is rejected or offered again                                                                                                |
 
 A tool says which of these it does in its `reach`: `read`, `write`, `open` (it
 also reads a place on the computer that the call names) or `reach` (it goes to
@@ -792,10 +795,10 @@ The first line tells what is not there of what was asked for: `There is no "harp
 library.`, or `No "piano" in the library is called "felt" or anything like it.` Such a word
 was held against the whole library, also against what a `kind` or a `tempo` leaves out.
 [What each of these sentences means](./sound-library.md#search-in-plain-words) is told with
-the search. Where a field leaves out what was asked for, the answer says how many: `"kind"
-leaves out 4 more that fit.` Of takes that differ only in a number two at most stand among
-the first five where something else fits as well, and the line says how many more there are
-and what brings them: a higher `limit`, or the folder as `in`.
+the search. Where a field leaves out what was asked for, and fewer come than `limit` allows, the
+answer says how many: `"kind" leaves out 4 more that fit.` Of takes that differ only in a number
+two at most stand among the first five where something else fits as well, and the line says how
+many more there are and what brings them: a higher `limit`, or the folder as `in`.
 
 With `kind=loop` come also an ambience, a texture and a noise of four seconds or more, which
 go on without a beat. With a `key`, a single note is told as `goes into any key`, since it
@@ -1079,9 +1082,11 @@ do](./report.md#whether-the-chords-go-round)), `bare` (over such drums [hardly a
 them](./report.md#whether-anybody-joins-them)), `low_note_stops` (the last chord [loses its low
 note](./report.md#whether-the-last-chord-keeps-its-low-note) before the rest of it),
 `limited` (peaks held down by more than 6 dB), `too_peaky` (only beside recordings: its peaks
-are too high to be as dense as they are), `lopsided`, `dark`, `dry` (no room and no delay
-anywhere), `clean` (nothing roughens it or holds it together), `narrow`, `one_loudness`,
-`all_play`, `same_again`, `one_bar`,
+are too high to be as dense as they are), `lopsided`, `dark` (not said of one kind of sound by
+itself, such as a piano alone), `dry` (no room and no delay anywhere), `wet` (its rooms [ring on
+into what comes next](./report.md#whether-the-rooms-ring-on-into-what-comes-next)), `clean`
+(nothing roughens it or holds it together), `narrow`, `one_loudness`,
+`all_play`, `same_again`, `one_bar` (of drums only where nothing changes in any of them),
 `silence_before`, `silence_inside`, `sudden_end` (from 20 to 40 dB under the whole takes it
 less than half a second, as it also does at the end of a fade in a straight line that is
 shorter than five seconds) and `over_full_scale`. Five more are of what is [heard at
@@ -1122,7 +1127,9 @@ Five more codes are [of a rehearsal](./game-audio.md#bake-and-rehearse) alone.
   gives the same samples.
 - **Only what changed.** A stretch of a part is held by what its sound depends
   on. A server, or a program that hands in the same `HeldRenders`, renders the
-  part that was changed and mixes again. A command starts afresh each time.
+  part that was changed and mixes again. The things of a game are held there too, each
+  as a whole ([a second round](./game-audio.md#a-second-round)). A command starts
+  afresh each time.
 - **48,000 Hz and 24 bit**, with dither. From code any rate can be asked for, and
   16, 24 or 32 bit.
 - **-14 LUFS with peaks under -1 dBTP**, unless `mix.loudness` and `mix.peak` ask

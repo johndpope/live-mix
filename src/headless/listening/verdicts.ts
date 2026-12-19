@@ -123,6 +123,8 @@ export interface ReportSaid {
   /** How far the peaks were held down, and how far the highest lay over the loudness before that. */
   readonly limited?: number
   readonly overLoudness?: number | null
+  /** How loud the rooms still were half a second after what was played, beside it. */
+  readonly late?: number
   /** The bands that `lopsided` told of, where it says that. A place of a reel asks about the strongest of `whole` alone. */
   readonly bands?: readonly string[]
   readonly whole: WholeReport
@@ -208,6 +210,7 @@ export function reportSaid(report: Report, liveMix: string | undefined): ReportS
     }),
     ...(piece && { limited: piece.limited }),
     ...(piece?.overLoudness !== undefined && { overLoudness: piece.overLoudness }),
+    ...(piece?.rooms && { late: piece.rooms.late }),
     ...(bands.length > 0 && { bands }),
     whole,
   }

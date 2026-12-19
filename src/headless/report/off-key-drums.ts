@@ -4,6 +4,7 @@
 // notes of a piece do not show that, as a drum has none, so it is said here,
 // once for each part, with what has no note.
 
+import { noteFrequency } from '../../dsp/note-frequency'
 import { inKey, keyName, type MusicKey, pitchName, usesFlats } from '../music'
 import { pingsOf } from '../piece/drums'
 import { type PlayedNote, type PlayedPart } from '../piece/perform'
@@ -109,8 +110,8 @@ export function offKeyAsHeard({ rendered }: HeardPiece): Found<Remark>[] {
   return offKeyDrums(parts, prepared.timeline, (_, { note: { atSec }, outside }) => {
     const powers = seen.look(audio, Math.round((atSec + AFTER_SEC) * audio.sampleRate))
     return outside.some((note) => {
-      const hz = 440 * 2 ** ((note - 69) / 12)
-      return standsOut(powers, (hz * seen.size) / audio.sampleRate) > STANDS_OUT
+      const height = (noteFrequency(note) * seen.size) / audio.sampleRate
+      return standsOut(powers, height) > STANDS_OUT
     })
   })
 }

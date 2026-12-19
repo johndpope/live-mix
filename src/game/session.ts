@@ -66,8 +66,8 @@ export interface Session {
   readonly speech: Speech
   readonly pieces: Pieces
   now(): number
-  /** Goes by what is wished for now. */
-  follow(wish: Exclude<keyof Wishes, 'dials' | 'volumes'>): void
+  /** Goes by what is wished for now, in `over` seconds where that is said. */
+  follow(wish: Exclude<keyof Wishes, 'dials' | 'volumes'>, over?: number): void
   /** A dial was set. Nobody has heard it anywhere else before `begin`, so until then it does not glide. */
   dial(name: string): void
   volume(of: GameBus | 'all'): void
@@ -136,19 +136,22 @@ export function createSession(options: SessionOptions): Session {
   const session: Session = {
     ...{ mixer, cues, speech, pieces },
     now: () => clock.now(),
-    follow(wish) {
+    follow(wish, over) {
       const name = wishes[wish]
       const time = clock.now()
       switch (wish) {
         case 'music':
-          pieces.wish(name)
+          pieces.wish(name, over)
+          // What has a time of its own begins with the call, and not with the next turn.
+          if (over !== undefined) pieces.step(time, dials.read(time))
           return
         case 'ambience':
           ambiences.set(name, time)
-          beds.set(name, time)
+          beds.set(name, time, over)
+          if (over !== undefined) beds.step(time, ambiences.beds(dials.read(time)))
           break
         case 'room':
-          mixer.enter(name, time)
+          mixer.enter(name, time, over)
           break
         default: {
           const unhandled: never = wish
