@@ -112,17 +112,19 @@ describe('a sound of a bank', () => {
       ['Hatch', 'piece'],
       ['Hatch', 'sound'],
       ['Hatch 2', 'sound'],
+      ['Hatch 2 1', 'sound'],
     ] as const) {
       await host.works.keep({ ...workOf(title, 1, kind), document: KNOCK }, [toneOf(0.1, 0.1)])
     }
-    const its = await found(
-      {
-        sounds: { one: { sound: 'Hatch' }, two: { sound: 'Hatch 2' }, name: { sound: 'hatch-2' } },
-      },
-      host,
-    )
+    const meant = {
+      ...{ one: 'Hatch', two: 'Hatch 2', name: 'hatch-2' },
+      // A version is no title, also where one is written like it.
+      version: 'Hatch 2@1',
+    }
+    const sounds = Object.entries(meant).map(([name, sound]) => [name, { sound }])
+    const its = await found({ sounds: Object.fromEntries(sounds) as JsonObject }, host)
     expect(Object.values(its).map(({ kept }) => kept)).toEqual([
-      ...['hatch-2@1', 'hatch-2-2@1', 'hatch-2@1'],
+      ...['hatch-2@1', 'hatch-2-2@1', 'hatch-2@1', 'hatch-2@1'],
     ])
   })
 

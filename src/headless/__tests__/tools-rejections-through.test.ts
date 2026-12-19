@@ -34,7 +34,8 @@ import {
   wrongIn,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { type Filed, filed, type FiledInstrument, hostOf, libraryOf } from './tools-support'
+import { type Filed, filed, type FiledInstrument, hostOf, libraryOf, listed } from './tools-support'
+import { soundOf, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -324,6 +325,26 @@ describe('an instrument that is allowed where some of its recordings are out', (
     )
   })
 
+  it('comes back so beside what they heard, by the name of the part that plays it', async () => {
+    const document = pieceOf({ hit: { sound: id } })
+    const of = await host.works.keep({ ...workOf('Beat', 1), document }, [soundOf(1)])
+    await say(host, { reject: [DRUMS], said: 'boomy' })
+    await say(host, { allow: [KICK.found.id] })
+    expect(await say(host, { of, allow: ['hit'] })).toBe(back)
+  })
+
+  it('is one of two that are meant where a sound that is gone was called so', async () => {
+    const gone = filed('Loose/Old Kit.wav', beep(70))
+    const there = [KICK, SNARE, HAT, OLD]
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [...there, gone] }) })
+    await say(host, { reject: [gone.found.id, DRUMS], said: 'boomy' })
+    await say(host, { allow: [KICK.found.id] })
+    host = { ...host, library: libraryOf({ [SAMPLES]: there }) }
+    expect(await wrongIn(host, { allow: ['Old Kit'] })).toEqual([
+      `"Old Kit" is the name of 2 things that were rejected. Send the one that is meant: ${id} or ${gone.found.id}.`,
+    ])
+  })
+
   it('comes back without one of them that was turned down by itself, and says so', async () => {
     const still = `1 of it is still left out, because it was rejected: ${soundIn(SNARE)} ("dull"). keep_verdict {"allow":["${SNARE.found.id}"]} offers it again.`
     await say(host, { reject: [SNARE.found.id], said: 'dull' })
@@ -345,10 +366,18 @@ describe('an instrument that is allowed where some of its recordings are out', (
     expect(await out()).toEqual([SNARE, HAT])
     expect((await rejectedIn(host)).by({ id })).toBeDefined()
     // Turned down once more it takes that along again, and the other is offered still.
-    const again = await say(host, { reject: [id], said: 'not that kit' })
-    expect(again).toContain(
-      `That leaves out a part of what was allowed: ${mixed} "Mixed Kit". To keep that one: "allow":["${mixed}"] in the same call.`,
+    const no = { reject: [id], said: 'not that kit' }
+    const ofMixed = `That leaves out a part of what was allowed: ${mixed} "Mixed Kit".`
+    expect(await say(host, no)).toContain(
+      `${ofMixed} To keep that one: "allow":["${mixed}"] in the same call.`,
     )
+    const both = [HAT.found.id, mixed]
+    await say(host, { allow: both })
+    expect(await say(host, no)).toContain(
+      `That ends what was allowed of it: ${soundIn(HAT)}. ${ofMixed} To keep those: "allow":${JSON.stringify(both)} in the same call.`,
+    )
+    await say(host, { ...no, allow: both })
+    expect(await out()).toEqual([SNARE])
   })
 
   it('has those that went with a series, unless nothing but a part of it is in that', async () => {
@@ -415,6 +444,15 @@ describe('what comes with the package and has an instrument in it', () => {
     ])
     const change = { layers: { chord: 'off' } }
     expect(await toldOf('level-up', { change })).not.toContain('rejected')
+  })
+
+  it('is not what a folder is that has its name', async () => {
+    const ping = listed('level-up/Ping.wav', { number: 1 })
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [ping] }) })
+    await say(host, { reject: [SAMPLES] })
+    await say(host, { allow: [`${SAMPLES}/level-up`] })
+    const said = await say(host, { reject: ['fm-glass'], whole: 'instrument' })
+    expect(said).not.toContain('what was allowed')
   })
 
   it('is out where nothing else plays in it, and comes back alone', async () => {

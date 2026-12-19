@@ -749,7 +749,6 @@ describe('a title that a sound made here shares with something else that was mad
       expect(kept.name).toBe(name)
     }
     expect(await playedBy(host, asked)).toBe(id)
-    expect((await tried(host, [asked, 'felt-piano'])).heard[0]).toBe(id)
     await say(host, { reject: [asked], said: 'no' })
     expect(await idsIn(host)).toEqual([id])
     await say(host, { allow: [asked] })

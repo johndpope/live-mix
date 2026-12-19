@@ -223,7 +223,7 @@ function asElsewhere(asked: string): (each: FoundThere) => number {
   const letters = plainName(asked.replace(BETWEEN, ' '))
   const { name, version } = readWorkName(asked, 'sound')
   return ({ its }) => {
-    if (its.entry || letters === '') return 0
+    if (its.entry) return 0
     if (its.kind) return namesOf(its).some((each) => plainName(each) === letters) ? 1 : 0
     const here = readWorkName(its.id)
     // A version says itself which one is meant.

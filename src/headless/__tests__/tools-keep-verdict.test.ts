@@ -1642,9 +1642,13 @@ describe('a choice in a trial', () => {
     ['03: too thin', 1, 'too thin'],
     // None is called so.
     ['02', 2, undefined],
+    // It has no seventh.
+    ['07', 4, undefined],
+    // Without a zero it is a number, also where one is called so.
     ['1', 1, undefined],
   ])('is of the sound that has a name of digits like that: %s', async (text, number, words) => {
-    const sounds = ['03', 'Low bells', '01'].map((name, i) => ({ number: i + 1, id: name, name }))
+    const names = ['03', 'Low bells', '01', '07', '1']
+    const sounds = names.map((name, i) => ({ number: i + 1, id: name, name }))
     const document = asDocument({ ...TRIAL, sounds })
     await made(TRIAL.title, report(TRIAL.title, { piece: undefined }), 'trial', document)
     await call({ of: 'trial-of-chords@1', liked: [text] })

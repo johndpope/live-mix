@@ -250,7 +250,7 @@ export async function lifting(
   // The name can be that of something else as well, or a number.
   const { units, others } = await lifted(isShipped ? [] : calledSo(name, rejections, named), works)
   const narrow = onceEach([
-    ...(units.length > 0 ? out : back).map((each) => allowedOf(each, rejected)),
+    ...back.map((each) => allowedOf(each, rejected)),
     ...units.map((unit) => ({ unit, its: ownOf(unit, library) })),
   ]).map((each) => ({ ...each, called: wide }))
   // Answers write a series with its path, and the end of one means what the whole of it does.
