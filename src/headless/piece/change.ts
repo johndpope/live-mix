@@ -19,7 +19,7 @@ import { namesMeant } from './change-names'
 import { settingsUnheard } from './change-unheard'
 import { MIX } from './format'
 import { mixPresetNamed, placeOfChain } from './mix-presets'
-import { OFF, waysIn } from './plays'
+import { areRows, OFF, waysIn } from './plays'
 import { bankSound, saysTwice, STOCK_DEVICES } from './sounds'
 import { writeOut } from './written-out'
 
@@ -232,8 +232,10 @@ export function changePiece(
   issues.push(...chainStays(document, change), ...peakStays(document, change))
   for (const [name, section, changes] of pairs(document, change, 'sections')) {
     for (const [part, was, becomes] of pairs(section, changes, 'play')) {
-      const [way] = waysIn(becomes)
-      if (way === undefined || waysIn(was).includes(way)) continue
+      const [[way], before] = [waysIn(becomes), waysIn(was)]
+      if (way === undefined || before.includes(way)) continue
+      // One that did not say yet what it plays loses nothing to a way that does.
+      if (before.length === 0 && !areRows(was)) continue
       const path = inside(inside(inside(inside('sections', name), 'play'), part), way)
       drop(was, Object.keys(was), path, 'is another way to play')
     }

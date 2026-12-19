@@ -206,6 +206,9 @@ describe('what is written short', () => {
   it('is read for what it is where a recording plays', async () => {
     const cases: [string, JsonValue, JsonObject, JsonObject][] = [
       ['my loop', '0-2 6-8', { velocity: 80 }, { cut: '0-2 6-8', velocity: 80 }],
+      // Places alone are pieces of a loop, and for anything else they are notes.
+      ['my loop', '0 2 6', { velocity: 80 }, { cut: '0 2 6', velocity: 80 }],
+      ['felt-piano', '60 64 67', { velocity: 80 }, { notes: '60 64 67', velocity: 80 }],
       ['my tape', '0s-.5s', { speed: 0.5 }, { cut: '0s-.5s', speed: 0.5 }],
       ['my tape', 'x..x', { step: 0.5 }, { steps: 'x..x', step: 0.5 }],
       ['my tape', 'C4:1 C4:1', { hold: 0.5 }, { notes: 'C4:1 C4:1', hold: 0.5 }],
@@ -218,6 +221,10 @@ describe('what is written short', () => {
       const { piece, issues } = await checkPiece(document, { finder: finderOf(TAPE, LOOP) })
       expect([piece === null, issues.filter(({ kind }) => kind === 'wrong')]).toEqual([false, []])
     }
+  })
+
+  it('is all that is played where a recording is held, whatever stands beside that', () => {
+    expect(after(play, 'hold', { velocity: 80 }).is).toEqual({ hold: true, velocity: 80 })
   })
 
   it('gives way to what is all of such a thing by itself', () => {
@@ -239,6 +246,15 @@ describe('what is written short', () => {
     ] as [readonly string[], JsonValue, JsonObject][]) {
       expect(after(place, value, more)).toEqual({ is: more, said: [] })
     }
+  })
+
+  it('goes with the way it was, where that is rows of steps with nothing around them', () => {
+    expect(after(play, { C4: 'x...', E4: '..x.' }, { notes: 'G4:4' })).toEqual({
+      is: { notes: 'G4:4' },
+      said: [
+        'mended: sections.A.play.tune.notes: is another way to play, so "C4" and "E4" of the one before went',
+      ],
+    })
   })
 
   it('gives way to rows of steps of which one is taken out', () => {
@@ -324,6 +340,9 @@ describe('what a change writes short', () => {
       ['my tape', { cut: '0s-.5s', speed: 0.5 }, '1s-2s', { cut: '1s-2s', speed: 0.5 }],
       ['my tape', { steps: 'x..x', step: 0.5 }, 'x.x.', { steps: 'x.x.', step: 0.5 }],
       ['my tape', { notes: 'C4:1', hold: 0.5 }, 'D4:1', { notes: 'D4:1', hold: 0.5 }],
+      ['felt-piano', { notes: 'C4:4', hold: 0.5 }, '60 64', { notes: '60 64', hold: 0.5 }],
+      // One that did not say yet what it plays.
+      ['felt-piano', { velocity: 80 }, 'D4:1', { notes: 'D4:1', velocity: 80 }],
     ]
     for (const [sound, value, now, is] of cases) {
       const base = having(play, value)
@@ -333,6 +352,15 @@ describe('what a change writes short', () => {
       const { piece, issues } = await checkPiece(document, { finder: finderOf(TAPE, LOOP) })
       expect([piece === null, issues.filter(({ kind }) => kind === 'wrong')]).toEqual([false, []])
     }
+  })
+
+  it('is read by the sound that the same change names', () => {
+    const change = {
+      parts: { tune: { sound: 'my loop' } },
+      sections: { A: { play: { tune: '0 2 6' } } },
+    }
+    const { document } = changePiece(having(play, { notes: 'C4:4', velocity: 80 }), change)
+    expect(at(document, play)).toBe('0 2 6')
   })
 
   it('takes the place of all that stood there where it is all of such a thing by itself', () => {
