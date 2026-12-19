@@ -3,9 +3,10 @@
 // shown can be sent as it stands, and asks about what it is said to.
 
 import { asDocument, type ReelDocument } from '../listening/kept'
-import { BLIND_QUESTION, type Claim, questionOfAll } from '../listening/questions'
+import { BLIND_QUESTION, type Claim, questionOfWhole } from '../listening/questions'
 import { type Answered, type Choice, type LeftOut, meantBy } from '../listening/reel'
 import { listed } from '../names'
+import { type Report } from '../report'
 import { timeOf } from '../report/moments'
 import { listedShort } from '../report/say'
 import { counted, quoted } from '../say'
@@ -15,11 +16,15 @@ import { type KeptWork } from './works'
 
 export const WHOLE = 'Let the person hear the whole of it'
 
-/** Says what a person is asked at each number, and where that goes. `aside` is what else there is to say of it. */
+/**
+ * Says what a person is asked at each number, and where that goes. `report` is that
+ * of what it was cut from, and `aside` what else there is to say of it.
+ */
 export function plainAnswer(
   reel: KeptWork,
   document: ReelDocument,
   choice: Choice,
+  report: Report,
   aside: readonly string[],
 ): ToolAnswer {
   const { left, ofAll } = choice
@@ -39,8 +44,8 @@ export function plainAnswer(
       ...answeredLines(of, choice),
       ...(ofAll.length > 0
         ? [
-            `True of all of it, so asked about at no place: ${listed(codesOf(ofAll))}.${asksOfAll(ofAll).length > 0 ? ` Ask about the whole of ${of} as well:` : ''}`,
-            ...ofAllLines(of, ofAll),
+            `True of all of it, so asked about at no place: ${listed(codesOf(ofAll))}.${asksOfAll(ofAll, report).length > 0 ? ` Ask about the whole of ${of} as well:` : ''}`,
+            ...ofAllLines(of, ofAll, report),
           ]
         : []),
     ].join('\n'),
@@ -163,15 +168,18 @@ function answeredLines(of: string, { denied, heard }: Choice): string[] {
 // --- What is true of all of it ------------------------------------------------------------------------
 
 /** What to ask about all of a sound, each beside its code. */
-const asksOfAll = (ofAll: readonly Claim[]): (readonly [code: string, question: string])[] =>
+const asksOfAll = (
+  ofAll: readonly Claim[],
+  report: Report,
+): (readonly [code: string, question: string])[] =>
   ofAll.flatMap((claim) => {
-    const question = questionOfAll(claim)
+    const question = questionOfWhole(claim, report)
     return question === undefined ? [] : [[claim.code, question] as const]
   })
 
 /** What to ask about all of a sound, a line for each, and where the answers go. */
-function ofAllLines(of: string, ofAll: readonly Claim[]): string[] {
-  const asks = asksOfAll(ofAll)
+function ofAllLines(of: string, ofAll: readonly Claim[], report: Report): string[] {
+  const asks = asksOfAll(ofAll, report)
   const [wrong, fine] = asks.map(([code]) => [code])
   return [
     ...asks.map(([code, question]) => `${code}: ${question}`),
@@ -184,7 +192,7 @@ function ofAllLines(of: string, ofAll: readonly Claim[]): string[] {
 }
 
 /** Why there is no reel where no place is asked about, and what to ask instead where an answer to that is kept. */
-export function nothingToAsk(of: string, choice: Choice, isKept: boolean): string {
+export function nothingToAsk(of: string, choice: Choice, report: Report, isKept: boolean): string {
   const { ofAll, denied, heard } = choice
   const codes = codesOf(ofAll)
   if (codes.length === 0) {
@@ -197,7 +205,7 @@ export function nothingToAsk(of: string, choice: Choice, isKept: boolean): strin
     const whole = heard.length > 0 ? '' : ` ${WHOLE}.`
     return [`${why}${whole}`, ...answeredLines(of, choice)].join('\n')
   }
-  const lines = isKept ? ofAllLines(of, ofAll) : []
+  const lines = isKept ? ofAllLines(of, ofAll, report) : []
   return [
     `No place of ${of} is asked about: ${listed(codes)} ${codes.length === 1 ? 'is' : 'are'} true of all of it. ${WHOLE}${lines.length > 0 ? ', and ask about that:' : '.'}`,
     ...lines,

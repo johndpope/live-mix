@@ -1224,6 +1224,20 @@ has none.
 | `one_loudness`   | Does it stay equally loud to you, from beginning to end?                           |
 | `all_play`       | Do you miss a stretch of it in which something stays out for a while?              |
 
+What the report has no time for is asked about the whole as well, in the words that a
+place would be asked in, without the `here`. So it is of `lopsided` where another band
+stands out beside recordings than beside an even balance: `Does it sound too sharp, or is
+there too much hiss?` names each band that the report tells of. Where a question would
+say how long something lasts, or where it is, the one about the whole does not:
+
+| What is said                      | What is asked about the whole               |
+| --------------------------------- | ------------------------------------------- |
+| `empty_section`, `silence_inside` | Is it silent for too long anywhere in it?   |
+| `silence_before`                  | Is it silent for too long before it begins? |
+| `cut_ending`, `sudden_end`        | Does it stop too suddenly?                  |
+| `same_again`                      | Do you hear the same too often in it?       |
+| `one_bar`                         | Do you miss a change in the hats?           |
+
 ### One place that was spoilt on purpose
 
 Somebody who is asked whether a part is hard to hear listens for that, and may
@@ -2510,6 +2524,8 @@ and 4 more
 What they liked, the newest first:
 - mill@1: "the wheel"
 No answer yet to one_bar in arcade@1 and to all_play in mill@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".
+one_bar: Do you miss a change in the hats?
+all_play: Do you miss a stretch of it in which something stays out for a while?
 ```
 
 One version counts once for each code, however often they speak of it. Four versions of
@@ -2528,7 +2544,8 @@ now, beside the recordings it goes by, and so does a reel of it. So what is name
 for `make_reel` has a place in that reel, or the answer names it among what there was no
 room for. As long as there is anything that they never said a word on, nothing else is
 named. There are eight at most, and fewer where the names are long, and the others are
-counted.
+counted. What no place shows has [the question about the whole](#what-is-asked) behind
+it. Three questions are there at most, and fewer where a page has no room for them.
 
 What nothing looks for is listed as long as they stand by it. How much of that they
 called fine since, in whichever version, is told by its number alone.

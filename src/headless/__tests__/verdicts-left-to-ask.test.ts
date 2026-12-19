@@ -196,26 +196,29 @@ describe('what {} says has no answer yet', () => {
     expect(await openIn(its)).toEqual(isOpen('rain@1'))
   })
 
-  it.each<[string, readonly Remark[], number, RegExp]>([
+  it.each<[string, readonly Remark[], number, RegExp, string]>([
     [
       'of a sound that is over before a reel is cut from it',
       [low('lead', 3)],
       8,
       /^rain@1 is over in 8 s\. Let the person hear the whole of it/,
+      'Do the low notes of the lead sound muddy?',
     ],
     [
       'where it is true of all of it, whatever time the report has for it',
       [{ ...NARROW, at: [inBar(3)] }],
       SECONDS,
       /^No place of rain@1 is asked about: narrow is true of all of it/,
+      'Does all of it sound narrow to you, as if it came from one spot?',
     ],
     [
       'where this report has no time for it, whatever another one has',
       [{ ...low('lead'), at: undefined }],
       SECONDS,
       /^No place of rain@1 is asked about: low_thirds is true of all of it/,
+      'Do the low notes of the lead sound muddy?',
     ],
-  ])('is asked of the whole %s', async (_, says, seconds, asked) => {
+  ])('is asked of the whole %s', async (_, says, seconds, asked, question) => {
     const its = listener()
     await its.makes('Rain', saying('Rain', says, { seconds }), [noiseOf(seconds)])
     // Another piece has it in one place, and they answered that.
@@ -223,7 +226,25 @@ describe('what {} says has no answer yet', () => {
     await its.hears({ of: snow, fine: ['low_thirds', 'muddy_pedal'] })
     await its.hears({ of: 'rain@1', liked: ['the rain'] })
     expect(await openIn(its)).toEqual([`No answer yet to ${says[0].code} in rain@1${WHOLE}`])
+    expect((await its.told({})).at(-1)).toBe(`${says[0].code}: ${question}`)
     expect(await askedOf('rain@1', its)).toEqual([expect.stringMatching(asked)])
+  })
+
+  it('has a question for each part that has it, and for none that they answered', async () => {
+    const its = listener()
+    const even = (who: string): Remark => ({
+      ...{ code: 'one_touch', said: `"${who}" is about as loud all along`, parts: [who] },
+    })
+    const rain = saying('Rain', ['keys', 'lead', 'keys'].map(even))
+    const asks = async (): Promise<string[]> =>
+      (await its.told({})).filter((line) => line.startsWith('one_touch: '))
+    const about = (who: string) =>
+      `one_touch: Do the notes of the ${who} sound too even to you, all about as loud?`
+    await its.hears({ of: await its.makes('Rain', rain), liked: ['the rain'] })
+    expect(await asks()).toEqual(['keys', 'lead'].map(about))
+    await its.hears({ of: 'rain@1', fine: ['one_touch: the keys'] })
+    await its.hears({ of: await its.makes('Rain', rain), liked: ['the rain'] })
+    expect(await asks()).toEqual([about('lead')])
   })
 
   it('is asked of the whole where they answered every place that there is for that code', async () => {

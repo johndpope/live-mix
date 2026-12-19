@@ -13,6 +13,7 @@ import { besideProfile, trackOf } from '../report/profile'
 import { toldBefore } from '../tools/heard'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
+import { type LeftToAsk } from '../tools/left-to-ask'
 import { makeMusic } from '../tools/make-music'
 import { makeSound } from '../tools/make-sound'
 import { measureAudio } from '../tools/measure-audio'
@@ -1146,6 +1147,7 @@ describe('what they liked, as {} tells it', () => {
         // Each of them is named with one of three versions.
         left: codes.map((code, n) => ({
           ...{ code, of: `${String(n % 3).repeat(48)}@13`, isInPlace: n % 2 === 0, count: 10 },
+          questions: [`Do you miss a change in ${`the ${'x'.repeat(24)}, `.repeat(3)}?`],
         })),
         ...{ missed: inTen(codes), unseen: inTen(Object.keys(UNSEEN)) },
         complaints: many({ work: of, words }),
@@ -1270,10 +1272,45 @@ describe('how much they spoke of, as {} tells it', () => {
     ]
     await made('Rain', report('Rain', { remarks }))
     await told({ of: 'rain@1', said: 'nice' })
-    expect((await told({})).slice(-2)).toEqual([
+    expect((await told({})).slice(-3)).toEqual([
       'No answer yet to limited in rain@1: make_reel cuts out the seconds to ask about.',
       'No answer yet to dry in rain@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".',
+      'dry: Does all of it sound dry to you, as if there were no room around it?',
     ])
+  })
+
+  it('says what to ask of the whole for three of those, those in most versions first', () => {
+    const left = [1, 5, 3, 4].map((count) => ({
+      ...{ code: `code_${count}`, of: 'rain@1', isInPlace: false, count },
+      questions: count === 5 ? ['Is it so?', 'Or so?'] : [`Is it ${count}?`],
+    }))
+    const asked = (its: readonly LeftToAsk[]) =>
+      scoreText({ ...tallyOf([]), left: its })
+        .split('\n')
+        .slice(1)
+    expect(asked(left)).toEqual(['code_5: Is it so?', 'code_5: Or so?', 'code_4: Is it 4?'])
+    expect(asked(left.slice(0, 1))).toEqual(['code_1: Is it 1?'])
+    // A code of a later version of live-mix has none.
+    expect(asked(left.slice(0, 1).map((each) => ({ ...each, questions: [] })))).toEqual([])
+  })
+
+  it('has fewer of those questions where a page has no room for them, once it has no more than the newest of what they liked', () => {
+    const liked = [3, 2, 1].map((n) => ({ of: `rain@${n}`, words: `thing ${n}` }))
+    const left = [4, 3, 2].map((count) => ({
+      ...{ code: `code_${count}`, of: 'rain@1', isInPlace: false, count },
+      questions: ['Does all of it sound so to you?'],
+    }))
+    const all = Array.from({ length: 200 }, (_, n) => {
+      const text = scoreText({ ...tallyOf([]), liked, left }, ['x'.repeat(3500 + n * 2)])
+      const [likes, asks] = [/^- rain@/gm, /^code_\d: /gm].map(
+        (its) => text.match(its)?.length ?? 0,
+      )
+      if (asks > 0) expect(text.length).toBeLessThanOrEqual(4000 + '- and 2 more'.length)
+      expect(text).toContain('- rain@3: "thing 3"')
+      return { likes, asks }
+    })
+    expect([...new Set(all.map(({ asks }) => asks))]).toEqual([3, 2, 1, 0])
+    expect(all.find(({ likes }) => likes === 1)?.asks).toBe(3)
   })
 
   it('asks for nothing of a version that was thrown away, and counts what they said of it', async () => {

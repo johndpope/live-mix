@@ -14,7 +14,7 @@ import { isAlike } from '../listening/alike'
 import { type BlindReel, blindReel, type Unspoilt } from '../listening/blind-reel'
 import { type ReelTruth } from '../listening/kept'
 import { besideSounds, excerpt, lineUp } from '../listening/line-up'
-import { type Claim, questionOf, questionOfAll } from '../listening/questions'
+import { type Claim, questionOf, questionOfAll, questionOfWhole } from '../listening/questions'
 import { type Choice, choose, cutOut, momentIn, type Source, type Wanted } from '../listening/reel'
 import { type NoTo } from '../listening/said-no'
 import { readPitch } from '../music'
@@ -216,6 +216,53 @@ describe('a question', () => {
       expect(questionOfAll(claim(code, [], 'keys'))).toBe(question)
     },
   )
+
+  it('about all of a sound is what a place would be asked, with nothing on where that is', () => {
+    const otherwise: Partial<Record<Code, string>> = {
+      empty_section: 'Is it silent for too long anywhere in it?',
+      silence_inside: 'Is it silent for too long anywhere in it?',
+      silence_before: 'Is it silent for too long before it begins?',
+      cut_ending: 'Does it stop too suddenly?',
+      sudden_end: 'Does it stop too suddenly?',
+      same_again: 'Do you hear the same too often in it?',
+      one_bar: 'Do you miss a change in the hats?',
+    }
+    for (const [code, parts, question] of ASKED) {
+      const its = claim(code, [43.2], ...parts) as Claim
+      // Whether it has a time makes no difference.
+      const asked = [its, { ...its, at: undefined }].map((each) => questionOfWhole(each, report))
+      const wanted = otherwise[code] ?? question.replace(' here', '')
+      expect(asked).toEqual([wanted, wanted])
+      expect(wanted).toMatch(/^[A-Z](?:(?! here\b)[^\n_\d]){10,90}\?$/)
+    }
+    // What is true of all of it is asked as it is anyhow.
+    const dry = claim('dry')
+    expect(questionOfWhole(dry, report)).toBe(questionOfAll(dry))
+  })
+
+  it('about the balance of all of a sound is of each band that is told of, beside recordings of theirs', () => {
+    const asked = (
+      balance: readonly number[],
+      ...past: readonly [figure: string, by: number][]
+    ) => {
+      const outside = past.map(([figure, by]) => ({ figure, by }))
+      const profile = { title: 'some', of: 3, balance: [], outside, near: [] }
+      const whole = { ...reportOf().whole, balance }
+      return questionOfWhole(
+        claim('lopsided'),
+        reportOf({ whole, ...(past.length > 0 && { profile }) }),
+      )
+    }
+    const rumbles = [14, 0, 0, 0, 0, 0, 12]
+    expect(asked(rumbles)).toBe('Does it rumble too much, or is there too much hiss?')
+    expect(asked(rumbles, ['bass', 3.4])).toBe('Is there too much bass?')
+    expect(
+      asked(rumbles, ['highs', 3], ['mids', -5], ['air', 3], ['mids', 2], ['loudness', 4]),
+    ).toBe(
+      'Does it sound boxed in, as if through a telephone, or does it sound too sharp, or is there too much hiss?',
+    )
+    expect(asked([])).toBeUndefined()
+  })
 
   it('about all that some parts play names three of them at the most', () => {
     const asked = (...parts: string[]) => questionOfAll(claim('one_touch', [], ...parts))

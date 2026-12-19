@@ -644,6 +644,37 @@ describe('no reel is made', () => {
     ])
   })
 
+  it('of what the report has no time for, and says what to ask about the whole instead', async () => {
+    const lopsided = { code: 'lopsided', said } as const
+    await harbour({ problems: [], remarks: [lopsided, { ...THIRDS, at: undefined }] })
+    const { report } = await kept('harbour-at-six@1')
+    const its = { ...report, whole: { ...report.whole, balance: [0, 0, 0, 0, 0, 9, 8] } }
+    await host.works.keep({ kind: 'piece', title: 'Harbour at six', document, report: its }, [
+      SOUND,
+    ])
+    expect(await refusal({ of: 'harbour-at-six@2' })).toBe(
+      [
+        'No place of harbour-at-six@2 is asked about: lopsided and low_thirds are true of all of it. Let the person hear the whole of it, and ask about that:',
+        'lopsided: Does it sound too sharp, or is there too much hiss?',
+        'low_thirds: Do the low notes of the pad sound muddy?',
+        'A yes to one of those goes to "wrong", and a no to "fine": keep_verdict with {"of":"harbour-at-six@2","wrong":["lopsided"],"fine":["low_thirds"]}.',
+      ].join('\n'),
+    )
+    // So it does beside places that it asks about.
+    await host.works.keep(
+      {
+        ...{ kind: 'piece', title: 'Harbour at six', document },
+        report: { ...its, problems: [HIDDEN] },
+      },
+      [SOUND],
+    )
+    expect(linesOf(await done({ of: 'harbour-at-six@3' })).slice(-4, -1)).toEqual([
+      'True of all of it, so asked about at no place: lopsided and low_thirds. Ask about the whole of harbour-at-six@3 as well:',
+      'lopsided: Does it sound too sharp, or is there too much hiss?',
+      'low_thirds: Do the low notes of the pad sound muddy?',
+    ])
+  })
+
   it('about a code that its report does not have', async () => {
     await harbour({ remarks: [DRY], close: [{ code: 'far_part', said, at: [from(20)] }] })
     expect(await refusal({ of: 'harbour-at-six', only: ['muddy', 'dry', 'clipped'] })).toBe(
