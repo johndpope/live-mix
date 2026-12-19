@@ -18,6 +18,7 @@ import { noSound, type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
 import { namesMeant, withMeant } from './names-meant'
 import { openLeft, type Rejected, rejectedIn } from './rejected'
+import { withoutItsName } from './sound-names'
 import { blindReelIn } from './unmeasured'
 import { type KeptWork, readWorkName, soundMade, type WorkKind, type Works } from './works'
 
@@ -129,7 +130,7 @@ export async function audioNamed(
   host: ToolHost,
   stretch?: Stretch,
 ): Promise<NamedAudio | Nowhere> {
-  const name = asked.trim()
+  const name = await withoutItsName(asked)
   if (isPlace(name)) return ofFile(name, host, stretch)
   const { library, works } = host
   const found = await openLeft(name, host)

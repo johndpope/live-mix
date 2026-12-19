@@ -191,7 +191,9 @@ describe('what is measured', () => {
     const late = libraryOf({ '/music': [filed('Drums/Kick 01.wav', kick)] }, [])
     const refresh = async (): Promise<void> => void (await late.add('/music'))
     host = { ...host, library: { ...late, refresh } }
-    for (const of of [ofKick, 'kick 01', 'Drums/Kick 01.wav']) {
+    // An answer writes its name after its id, with brackets or without.
+    const written = [`${ofKick} ("Kick 01")`, `${ofKick} "Kick 01"`]
+    for (const of of [ofKick, 'kick 01', 'Drums/Kick 01.wav', ...written]) {
       expect(await done({ of })).toMatch(
         new RegExp(`^This is ${ofKick} \\("Kick 01"\\), a sound of the library\\.\n`),
       )

@@ -310,7 +310,10 @@ describe('what is like another', () => {
     expect(byName.own).toHaveLength(3)
     expect(byName.own[0]).toBe('Tom Deep')
     expect(byName.builtIn).toEqual([])
-    expect((await told({ like: madeId(1) }, { library })).own).toEqual(byName.own)
+    // Also as an answer writes both.
+    for (const like of [madeId(1), `${madeId(1)} ("Kick Round")`]) {
+      expect((await told({ like }, { library })).own).toEqual(byName.own)
+    }
     expect((await told({ like: 'Hat Thin' }, { library })).own[0]).toBe('Snare Crisp')
   })
 

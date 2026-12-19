@@ -48,8 +48,8 @@ export interface Meant extends Offered {
   readonly said?: string
 }
 
-/** What a list begins a line with: what something is asked for by, and what it is called in quotes. */
-const LISTED = /^(\S+)\s+"((?:[^"\\]|\\.)*)"$/
+/** What a list begins a line with: what something is asked for by, and what it is called in quotes. In a sentence those stand in brackets. */
+const LISTED = /^(\S+)\s+\(?"((?:[^"\\]|\\.)*)"\)?$/
 
 /** What can be heard comes before what others go through, where both have a name. */
 const HEARD_FIRST: Readonly<Record<CatalogueKind, number>> = { sound: 0, recipe: 1, effect: 2 }

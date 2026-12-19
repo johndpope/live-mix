@@ -623,6 +623,9 @@ describe('the sound that is meant', () => {
     expect(await told('crumb')).toContain(
       `Nearest: ${BREAK} ("Crumb Break 92bpm"), ${KICK} ("Crumb Kick").`,
     )
+    // One of those is taken as it is written there.
+    const { data } = await say({ sound: `${KICK} ("Crumb Kick")`, family: 'tom' })
+    expect(data).toMatchObject({ id: KICK, changed: ['family'] })
     // Four of them go round, and three are told.
     expect((await told('loop')).match(/\blib:/g)).toHaveLength(3)
     expect(await told('Zebra Crossing')).toBe(

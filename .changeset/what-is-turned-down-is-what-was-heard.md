@@ -31,7 +31,8 @@ made stays on offer then with each change to it.
 
 Where a piece and a sound effect that were made here have one title, the title alone is that of the
 sound effect wherever a sound is asked for: in `reject` and `allow`, in a trial, in a part, in a
-layer and in a game.
+layer and in a game. A near name can be sent back as an answer writes it, wherever a sound is named:
+`lib:abcdefghijkl ("Piano")`.
 
 Whoever heard "Foggy pier" speaks of "the foggy one". Where `keep_verdict`, `make_reel`,
 `measure_audio`, `describe_sounds`, `make_music` or `make_sound` finds nothing of that name, the

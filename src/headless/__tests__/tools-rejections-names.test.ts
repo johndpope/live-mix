@@ -1286,6 +1286,38 @@ describe('a name that is like nothing that was rejected', () => {
   })
 })
 
+describe('a name that a refusal tells as near', () => {
+  it('is taken as it is written there, in reject and in allow', async () => {
+    const [piano, gate] = ['Piano F4', 'Low Gate'].map((name, i) => {
+      const file = filed(`Mine/${name}.wav`, beep(60 + i))
+      return { file, called: `${file.found.id} ("${name}")` }
+    })
+    const host = hostOf({ library: libraryOf({ [PACKS]: [piano.file, gate.file] }) })
+    await host.works.keep(workOf('Low gate', 1, 'sound'), [beep(48)])
+    const nearTo = async (said: Said): Promise<readonly string[]> => {
+      const [wrong] = await wrongIn(host, said)
+      return wrong.replace(/^.* Nearest: |\.$/g, '').split(', ')
+    }
+    const near = [
+      ...(await nearTo({ reject: ['Piano F5'] })),
+      ...(await nearTo({ reject: ['Low Gate!'] })),
+    ]
+    // Each kind there is: two of their own, an instrument, what was made here, and a preset.
+    expect(near).toEqual(
+      expect.arrayContaining([piano.called, gate.called, 'felt-piano', 'low-gate@1']),
+    )
+    expect(near.some((each) => each.includes(': '))).toBe(true)
+    for (const each of near) {
+      await say(host, { reject: [each], said: 'no' })
+      const [{ id, preset }] = await keptIn(host)
+      expect([id, `${id}: ${preset}`]).toContain(each.split(' (')[0])
+      expect(await nearTo({ allow: ['Blorptangle'] })).toEqual([each])
+      await say(host, { allow: [each] })
+      expect(await keptIn(host), each).toEqual([])
+    }
+  })
+})
+
 describe('what several are called of which none was rejected', () => {
   const files = [...kicks('Drums', ['1', '2'], 1), ...kicks('Old/Drums', ['1', '3'], 11)]
 

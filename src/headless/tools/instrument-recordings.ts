@@ -18,6 +18,7 @@ import { type Known, nearestLying } from './named-units'
 import { placeNamed } from './packs'
 import { type Rejected } from './rejected'
 import { secondsSaid } from './say-entry'
+import { withoutItsName } from './sound-names'
 import { type ToolRun } from './tool'
 
 /** What a recording is to be in the instrument. */
@@ -100,10 +101,11 @@ const ONE: Readonly<Record<Part, string>> = {
 
 /** The recording of the library that is called so, by its id, its name or where it lies. */
 export async function soundNamed(
-  asked: string,
+  written: string,
   part: Part,
   { host, library, rejected }: Pick<Finding, 'host' | 'library' | 'rejected'>,
 ): Promise<NamedSound> {
+  const asked = await withoutItsName(written)
   const isOut: Known['isOut'] = (its) => rejected.by(its) !== undefined
   const found = await recordingNamed(library, asked, isOut)
   if (found && 'wrong' in found) return found

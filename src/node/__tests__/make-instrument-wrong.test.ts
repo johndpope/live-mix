@@ -119,6 +119,12 @@ describe('a recording', () => {
     expect(await drums({ kick: 'lib:aaaaaaaaaaaa' })).toEqual([
       '- drums.kick: the library has nothing with the id lib:…',
     ])
+    // One of those is taken as it is written there, and only the other is wrong.
+    const { text } = await attic.call({ name: 'new machine', drums: { kick: 'BD 44' } })
+    const [near] = / Nearest: (lib:\S+ \("BD 04"\))/.exec(text)?.slice(1) ?? []
+    expect(await drums({ kick: near, snare: 'lib:aaaaaaaaaaaa' })).toEqual([
+      '- drums.snare: the library has nothing with the id lib:…',
+    ])
   })
 
   it('that does not exist is told with what is written most like it first, by the folder before it', async () => {
