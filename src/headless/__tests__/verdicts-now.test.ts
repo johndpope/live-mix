@@ -607,9 +607,8 @@ describe('one of two complaints on one part under a code that nothing looks for'
   it('can be fine by now in the very message that has the other one in it', async () => {
     const { host, hears, turnedDown, reel } = await saidOfTwo([], [])
     // It need not be the first thing that they said.
-    for (const said of [{ liked: ['the pads'] }, { wrong: [LATE] }]) {
-      await hears({ of: FIRST, ...said })
-    }
+    await hears({ of: FIRST, liked: ['the pads'] })
+    await hears({ of: FIRST, wrong: [LATE] })
     // By a reel of that version it is the same.
     await reel({ ...REEL, of: SECOND })
     for (const of of [SECOND, NAME]) {

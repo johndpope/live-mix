@@ -2522,7 +2522,8 @@ Few people say it in the same words again. "the piano is too loud" takes off
 `loud: the piano is too loud`, whose front is no code of a report, and so does "piano is
 too loud", as long as one complaint alone has these words. An entry in the very words of
 something that they had called wrong is on that alone, whichever version they said it of,
-also where it stands no more.
+also where it stands no more. Behind a code that a report looks for it goes by whom it
+names: `hidden_part: the kick` is the code alone where no part has or had that name.
 Where an entry in `fine` has other words and takes nothing back, the answer does not
 guess. It names what the entry can mean, each with the call that takes it off: what was
 said under the same code, or what has a word in common with it, and where nothing has the
