@@ -13,7 +13,18 @@ import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
 import { memoryRecords } from '../tools/records'
 import { callTool } from '../tools/tool'
-import { beep, instrumentIn, keptIn, say, searched, WHEN } from './rejections-support'
+import {
+  beep,
+  instrumentIn,
+  keptIn,
+  kitWith,
+  pieceOf,
+  say,
+  searched,
+  toldOfPiece,
+  WHEN,
+  wrongIn,
+} from './rejections-support'
 import { type Disk, filed, type Filed, hostOf, kitOf, libraryOf } from './tools-support'
 import { soundOf, workOf } from './works-cases'
 
@@ -291,7 +302,8 @@ describe('the word of a model on what the person asked for out of all that they 
     const { text } = await callTool(labelSound, { sound: its(), rejected: 'muddy' }, host)
     expect(text).toBe(`Nothing was changed. ${STAYS}`)
     // All else that it says of it counts.
-    const both = await label({ sound: its(), rejected: 'muddy', tags: ['warm'] })
+    const both = await label({ sound: its(), rejected: 'muddy', family: 'bell', tags: ['warm'] })
+    expect(both).toContain('- family: bell (before: ')
     expect(both).toContain('- tags: "warm" put on')
     expect(both).not.toContain('muddy')
     expect(both.split('\n')).toContain(STAYS)
@@ -299,7 +311,8 @@ describe('the word of a model on what the person asked for out of all that they 
     expect(await keptIn(host)).toEqual(kept)
     expect(await left()).toEqual(before)
     // What they say themselves is their later word.
-    await label({ sound: its(), rejected: 'muddy', person: true })
+    const theirs = await label({ sound: its(), rejected: 'muddy', person: true })
+    expect(theirs).not.toContain('asked for this one')
     expect(await left()).not.toContain(its())
   })
 
@@ -323,6 +336,72 @@ describe('the word of a model on what the person asked for out of all that they 
     expect(await label({ sound: FIRST, rejected: 'muddy' })).toContain('- rejected: "muddy"')
     const { text } = await callTool(labelSound, { sound: HIGHEST, rejected: 'muddy' }, host)
     expect(text).toContain(STAYS)
+  })
+
+  it('counts where that went with something else since', async () => {
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'too dull', allow: [FIRST] })
+    await say(host, { reject: [keys], said: 'no, none of that one' })
+    expect(await label({ sound: FIRST, rejected: 'muddy' })).toContain('- rejected: "muddy"')
+  })
+})
+
+describe.each(WHO)('what they asked for in an instrument that %s turns down', (_, who, by) => {
+  const { found: kick } = KICK
+  /** What of these is offered. */
+  const left = async (...ids: readonly string[]): Promise<readonly string[]> => {
+    const { own } = await searched(host, { in: PACKS, kind: 'one-shot', limit: 40 })
+    return ids.filter((id) => own.includes(id))
+  }
+  const stays = (id: string, name: string, whole: string): string => {
+    const call = `keep_verdict ${JSON.stringify({ reject: [whole], said: 'cheap' })}`
+    return `What they allowed of it is still offered: ${id} "${name}".${'by' in by ? '' : ` ${call} rejects that too.`}`
+  }
+
+  it('is still offered, and that is said: one that names make', async () => {
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'dull', allow: [FIRST] })
+    const said = await label({ sound: keys, rejected: 'cheap', ...who })
+    expect(said.split('\n')).toContain(stays(FIRST, 'Bright Keys C3', keys))
+    expect(await left(FIRST, HIGHEST)).toEqual([FIRST])
+    expect(await keptIn(host)).toMatchObject([
+      { what: 'folder', except: [{ id: FIRST }] },
+      { what: 'instrument', why: 'cheap', except: [{ id: FIRST }] },
+    ])
+  })
+
+  it('is still offered, and that is said: one with a file of its own', async () => {
+    const kit = kitWith('Kits/Dry Kit.sfz', [KICK, KEYS[0]])
+    library = libraryOf({ [PACKS]: [...folder, kit] })
+    host = hostOf({ library })
+    await say(host, { reject: ['Kicks'], whole: 'folder', said: 'dull', allow: [kick.id] })
+    const { id } = kit.instrument
+    const said = await label({ sound: id, rejected: 'cheap', ...who })
+    expect(said.split('\n')).toContain(stays(kick.id, 'Kick One', id))
+    expect(await left(kick.id, FIRST)).toEqual([kick.id])
+    // It is taken back with all that was kept of it.
+    await label({ sound: id, rejected: null, ...who })
+    expect(await left(kick.id, FIRST)).toEqual([kick.id, FIRST])
+    expect(await keptIn(host)).toMatchObject([{ what: 'folder' }])
+  })
+
+  it('is offered as before once the folder that took it along is, whatever was said meanwhile', async () => {
+    await label({ sound: keys, rejected: 'dull', ...who })
+    await say(host, { allow: [FIRST] })
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'none of it' })
+    expect(await label({ sound: keys, rejected: 'cheap', ...who })).not.toContain('still offered')
+    expect(await left(FIRST)).toEqual([])
+    await say(host, { allow: [`${PACKS}/Bright Keys`] })
+    expect(await left(FIRST, HIGHEST)).toEqual([FIRST])
+  })
+
+  it('goes with it where nothing can be kept beside the library, and that is said', async () => {
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'dull', allow: [FIRST] })
+    const { records = memoryRecords() } = host
+    const why = '"/home/me/.live-mix/rejections" cannot be written: the disk is full.'
+    host = hostOf({ library, records: { ...records, keep: () => Promise.reject(new Error(why)) } })
+    expect((await label({ sound: keys, rejected: 'cheap', ...who })).split('\n')).toContain(
+      `It could not be kept beside the library that they asked for ${FIRST} "Bright Keys C3", so that is left out with it: ${why}`,
+    )
+    expect(await left(FIRST)).toEqual([])
   })
 })
 
@@ -369,6 +448,14 @@ describe('what is no sound of their own and is turned down by a label', () => {
       expect(await refusal({ sound, name: 'Other' })).not.toContain('keep_verdict')
     },
   )
+
+  it('is told of no tool where it was only checked, since nothing turns that down', async () => {
+    await toldOfPiece(host, pieceOf({ keys: 'felt-piano' }))
+    const text = await refusal({ sound: 'one-bar@draft', rejected: 'too muddy', person: true })
+    expect(text).toMatch(/^one-bar@draft is a piece that was made here, /)
+    expect(text).not.toContain('keep_verdict')
+    expect(await wrongIn(host, { reject: ['one-bar@draft'], said: 'too muddy' })).toHaveLength(1)
+  })
 })
 
 // --- Taken back ----------------------------------------------------------------------------------------------

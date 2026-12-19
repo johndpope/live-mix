@@ -195,14 +195,21 @@ export function madeThere(asked: string, { work }: Heard): MadeThere | undefined
   return surest(madeIn(work), ({ name }) => sureOf([name])).at(0)
 }
 
-/** What has a place there and has in its names every word that says something in a text. */
+/**
+ * What has a place there and has in its names every word that says something in a
+ * text. The id of a sound of a library is no name: "2nd" would be near to each
+ * that has a 2 in it.
+ */
 export function nearThere(asked: string, { all }: Heard): readonly HeardThere[] {
   const words = saidIn(asked)
   const hasAll = (names: readonly string[]): boolean => {
     const its = saidIn(names.join(' '))
     return words.length > 0 && words.every((word) => its.includes(word))
   }
-  return all.filter(({ its, at }) => hasAll([at.part ?? '', at.name, ...namesOf(its)]))
+  return all.filter(({ its, at }) => {
+    const names = its.entry ? [its.name] : namesOf(its)
+    return hasAll([at.part ?? '', at.name === its.id ? '' : at.name, ...names])
+  })
 }
 
 /** Those of them that are a kit of the package with a drum of this name. */

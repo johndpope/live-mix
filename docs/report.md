@@ -1863,26 +1863,39 @@ taken, and the answer shows how it is.
 With `of`, a name is looked for first in what they heard: among the sounds of a
 trial, in a piece by the names of its parts and spaces and then among what plays
 there, in a sound effect by its layers and in a game by its places. Of a reel
-that is the piece it was cut from. The name means what was heard, as a number
-does: an instrument with the preset that plays there, and with
-`"whole": "instrument"` all of it. The answer to a part says what it plays:
+that is the piece it was cut from. "the kick" is `kick` there. The name means
+what was heard, as a number does: an instrument with the preset that plays there,
+also inside of a sound effect, and with `"whole": "instrument"` all of it. The
+answer to a part says what it plays:
 `"wide" plays dusk with the preset "Wide pulse" there, and that is not offered again`.
 Where two sounds of a trial have the name, nothing is rejected, and the answer
-has their numbers. What is called so and was not in there is rejected as it is
-without `of`, and the answer says that it is not in there. `allow` reads a name
-in the same way.
+has their numbers. `allow` reads a name in the same way.
+
+What is called so and was not in there is rejected as it is without `of`, and the
+answer says that it is not in there. By the name of what is made right there
+nothing is rejected, since no search offers that: a layer that makes its own
+sound, a group of parts or a section. The answer says where their words go. Where
+nothing is called so at all, it tells the nearest, and what they heard comes
+before all else. Where `of` itself is the name of nothing, it is about that alone.
 
 A name that something made here shares with something of the package means both,
 and with a version, as in `owl@1`, only what was made here. One drum of a kit of
 the package cannot be rejected by itself, and the answer says what can: the kit
 that they heard, where that has such a drum. In a kit of their own a drum is a
-recording, and that goes alone. An answer writes a series with a sign for its
-number, such as `Kick #`, and it is meant by that too, with the path of its
-folder before it or with `whole`. Only a sound that is called just that comes
-first, and a folder that has just that path. Where `whole` can mean nothing of
-one of the names, nothing is rejected, and the answer has the two calls to send
-in place of the one. Nor is anything rejected where a sound that is in `liked`
-would go with it. Then `allow` in the same call keeps that sound.
+recording, and that goes alone. Where they heard kits of both kinds that have such
+a drum, nothing is rejected, and the answer names both. An answer writes a series
+with a sign for its number, such as `Kick #`, and it is meant by that too, with
+the path of its folder before it or with `whole`. Only a sound that is called
+just that comes first, and a folder that has just that path. Where `whole` can
+mean nothing of one of the names, nothing is rejected, and the answer has the two
+calls to send in place of the one. Nor is anything rejected where a sound that is
+in `liked` would go with it. Then `allow` in the same call keeps that sound, also
+by the name that all of it has. This rejects dusk but for the preset that they
+heard:
+
+```json
+{ "of": "night-walk@1", "reject": ["dusk"], "whole": "instrument", "allow": ["dusk"] }
+```
 
 What comes into a rejected folder or series later is rejected too. `allow`
 offers again what it names, and no more. A sound that was rejected with its
@@ -1944,8 +1957,10 @@ and lies elsewhere.
 So is the preset that a rejected sound is made of, since they did not hear that
 by itself. `drum-felt-small-room` is the preset `Felt kit` of `drum-kit` with a
 little room behind it, and no more. The answer to `reject` says that this is
-still offered and what turns it down too. Whoever finds, describes, hears or
-plays the preset later is told what they said of it with those effects:
+still offered and what turns it down too. Where it is an instrument as it comes
+and none of its presets, such as `club-kit`, `"whole": "instrument"` takes it
+along. Whoever finds, describes, hears or plays the preset later is told what they
+said of it with those effects:
 
 ```
 They turned down the same as parts.drums.sound with effects behind it: drum-felt-small-room "Felt kit small room" ("too dull").
@@ -1959,10 +1974,13 @@ preset.
 An instrument of a person's own is left out as well where every recording in it
 is, whatever those went with: another instrument that plays them, a folder, or
 each by itself. The answer counts it by its own name, and `allow` brings it back
-alone. Where only some of its recordings are out it is offered, and a search
-says how many. The same goes for a sound effect of the package that plays an
-instrument: with all of `mallets` out, `ui-cancel` is out as well, since nothing
-else plays in it, and `ui-confirm` is offered and says what it has of that.
+alone. One that `make_instrument` made is offered from then on with each change to
+it, until they turn that down, and what it was made of before is not told as
+rejected again. Where only some of its recordings are out it is offered, and a
+search says how many. The same goes for a sound effect of the package that plays
+an instrument: with all of `mallets` out, `ui-cancel` is out as well, since
+nothing else plays in it, and `ui-confirm` is offered and says what it has of
+that.
 
 What is named by its id or its whole name is played, whatever was said of it: as
 the sound of a part, in a trial, as a layer of a sound effect, as a recording of
@@ -2002,7 +2020,7 @@ folder and of a sound that it was rejected and why, of a folder how many of its
 sounds were, and of a sound which of its takes, its recordings or its presets.
 No search names what went with a folder, a series or an instrument. Asked for one
 folder with `in`, `sound_folders` does, so that one of these can be had back by
-its name:
+its name, also where something of the package has that too:
 
 ```
 Rejected, by name. keep_verdict {"allow":["Piano C2"]} offers one of them alone:
@@ -2051,10 +2069,10 @@ takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that
 `keep_verdict` was told: no word of a model stands over theirs. Where they turn
 down without a word what a model had labelled, the reason of the model does not
-become theirs. Where `label_sound` turns down an instrument of which they had
-allowed something by itself, that is still offered, and the answer says what it
-is. What they allowed by its own name no model turns down: the answer says that
-it stays on offer. The library has the first 200 letters of a long reason, and
+become theirs. What they allowed by its own name no model turns down: the answer
+of `label_sound` says that it stays on offer. Nor does it go with an instrument
+that plays it where `label_sound` turns that down, for them or for a model, and
+the answer names it. The library has the first 200 letters of a long reason, and
 here all of it is kept and told.
 
 Where the library cannot be written to, since a newer live-mix wrote it, what
