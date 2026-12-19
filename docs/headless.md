@@ -512,9 +512,11 @@ where a later live-mix wrote it, `broken` where it was cut off or is no record, 
 where the program may not open it. `where` can be left out. It gives the path of a record by
 its kind and its name. With it an answer knows which record it is that cannot be read, and
 says nothing of one that counts all the same, such as a rejection that the library has too.
-Where other programs keep theirs there too, give it `alone`: it does what it is handed while
-no other program is at the same, so that nothing is lost of a record that is read, changed
-and kept again.
+`list` can be left out as well. It names each record of a kind without a look into it, so
+that `keep_verdict` reads all that was said before once and not twice. Where other programs
+keep theirs there too, give it `alone`: it does what it is handed while no other program is at
+the same, so that nothing is lost of a record that is read, changed and kept again, and what
+comes twice is kept once.
 
 A `library` of your own is of the type `ToolLibrary`. It can do without `roots`, which
 gives its folders with no count of what is in them, without `rejected`, which tells what
