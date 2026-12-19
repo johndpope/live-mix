@@ -128,13 +128,16 @@ describe('the report', () => {
 })
 
 describe('what is kept', () => {
-  /** Every reason why a record cannot be read, which the type holds this to. */
+  /** All that is told of a record that cannot be read, and every reason for it, which the type holds these to. */
+  const TOLD: Readonly<Record<keyof Unread, true>> = { path: true, why: true }
   const REASONS: Readonly<Record<Unread['why'], true>> = { newer: true, broken: true, closed: true }
 
   it('can be kept elsewhere by whoever reads the page: it says what is told of what cannot be read', () => {
-    const told = new Set(codeIn(headlessPage))
-    const names = ['Records', 'Unread', 'path', 'why', ...Object.keys(REASONS)]
-    expect(names.filter((name) => !told.has(name))).toEqual([])
+    // In one paragraph: a page this long can have a word like "path" anywhere.
+    const paragraphs = headlessPage.split('\n\n').map(codeIn)
+    const told = paragraphs.find((codes) => codes.includes('Unread')) ?? []
+    const names = ['Records', 'all', 'where', 'alone', ...Object.keys({ ...TOLD, ...REASONS })]
+    expect(names.filter((name) => !told.includes(name))).toEqual([])
   })
 })
 
