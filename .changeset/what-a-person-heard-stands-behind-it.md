@@ -16,5 +16,5 @@ What no place of a piece shows by itself has a question to ask of the whole. `ma
 `keep_verdict` with nothing sent, name it also where the report has no time for something, as in
 `lopsided: Does it sound too sharp, or is there too much hiss?`
 
-Where nobody has said anything, reports and answers are what they were, and no sample of a piece
-changes.
+Where nobody has said anything, every report is what it was, and so is every answer but for those
+questions of `make_reel`. No sample of a piece changes.
