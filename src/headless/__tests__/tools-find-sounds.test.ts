@@ -512,9 +512,10 @@ describe('what is not there', () => {
     const { text, own } = await told({ text: 'trumpet', from: 'library' })
     expect(own).toEqual([])
     expect(text).toMatch(
-      /^Nothing is really that\.\n\nThe nearest in the library:(\n- lib:.*){3}\n\n/,
+      /^There is no "trumpet" in the library\.\n\nThe nearest in the library:(\n- lib:.*){3}\n\n/,
     )
-    expect(text).toContain('Nothing has to do with "trumpet".')
+    // Said once.
+    expect(text.split('"trumpet"')).toHaveLength(2)
   })
 
   it('is said with what to ask instead, where nothing comes near', async () => {
@@ -544,7 +545,7 @@ describe('what is not there', () => {
     const keys = libraryOf({ [OWN]: [loop('Keys/Night Keys 100bpm Emin loop.wav', 1, 100)] })
     const { text, own } = await told({ text: 'celesta' }, { library: keys })
     expect(own).toEqual(['Night Keys 100bpm Emin loop'])
-    expect(text).toMatch(/^Nothing in the library is called "celesta"\. The nearest in it:\n- lib:/)
+    expect(text).toMatch(/^There is no "celesta" in the library\. The nearest in it:\n- lib:/)
     expect(text).toContain('A part plays one with {"sound":"mallets","preset":"Celesta"}.')
     // Where that is all there is, it is the example.
     const alone = await told({ text: 'celesta', from: 'library' }, { library: keys })

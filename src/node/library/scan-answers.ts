@@ -101,7 +101,6 @@ function finalInstruments(
   waiting: readonly Waiting[],
 ): readonly LibraryInstrument[] {
   const all = library.instruments()
-  if (waiting.length === 0) return all
   const those = (pick: (each: Waiting) => readonly string[]) =>
     new Set(waiting.flatMap((each) => pick(each).map((path) => `${each.folder}\n${path}`)))
   const files = those(({ instruments }) => instruments)
@@ -119,12 +118,14 @@ function finalInstruments(
 }
 
 /** Searches among what will be the same when all that waits has been read. */
-export const searchFinal = (
+export function searchFinal(
   library: SoundLibrary,
   waiting: readonly Waiting[],
   query: SoundQuery,
-): SearchResult =>
-  searchLibrary(
+): SearchResult {
+  // What a search reads of a library once is kept with that, and is read again for another one.
+  if (waiting.length === 0) return searchLibrary(library, query)
+  return searchLibrary(
     {
       sounds: () => library.sounds(),
       instruments: () => finalInstruments(library, waiting),
@@ -132,3 +133,4 @@ export const searchFinal = (
     },
     query,
   )
+}

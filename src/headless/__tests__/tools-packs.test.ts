@@ -133,7 +133,49 @@ describe('what lies in a place', () => {
   })
 })
 
+describe('two named folders of one name', () => {
+  const twice = libraryOf({
+    '/disk/Samples': [listed('Drums/Kick.wav', { number: 1 })],
+    '/home/me/Samples': [listed('Pads/Soft Pad.wav', { number: 2 })],
+    '/home/me/Packs': [listed('Samples/Strings/Cello.wav', { number: 3 })],
+  })
+  const namesBy = async (asked: string): Promise<string[]> => {
+    const place = await placeNamed(twice, asked)
+    if ('near' in place) throw new Error(`there is no ${asked}`)
+    const { hits } = await twice.search({ within: place.within, limit: Infinity })
+    return hits.map(({ entry }) => entry.name).sort()
+  }
+
+  it('are both meant by it, and one of them by its whole path', async () => {
+    expect(await namesBy('Samples')).toEqual(['Kick', 'Soft Pad'])
+    expect(await namesBy('/disk/Samples')).toEqual(['Kick'])
+    expect(await namesBy('/home/me/Samples')).toEqual(['Soft Pad'])
+  })
+
+  it('are both looked through for a folder inside, and so is all else after them', async () => {
+    expect(await namesBy('Samples/Drums')).toEqual(['Kick'])
+    expect(await namesBy('Samples/Pads')).toEqual(['Soft Pad'])
+    expect(await namesBy('Samples/Strings')).toEqual(['Cello'])
+  })
+
+  it('are told apart by a sign where one of them is written as it was asked for', async () => {
+    const keyed = libraryOf({
+      '/a/C': [listed('One.wav', { number: 1 })],
+      '/b/C#': [listed('Two.wav', { number: 2 })],
+    })
+    const [, sharp] = keyed.folders().map(({ id }) => id)
+    expect(await placeNamed(keyed, 'C#')).toEqual({ within: { folder: sharp, path: '' } })
+  })
+})
+
 describe('a folder that is not there', () => {
+  it.each(['...', '/', '~', '#', '!!', '*', './'])(
+    'is what a name of signs alone means: %s',
+    async (asked) => {
+      expect(await placeNamed(library, asked)).toEqual({ near: [] })
+    },
+  )
+
   it('is answered with those that are called much like it', async () => {
     const near = async (asked: string): Promise<readonly string[]> => {
       const found = await placeNamed(library, asked)

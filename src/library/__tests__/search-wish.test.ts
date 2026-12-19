@@ -6,15 +6,10 @@ import { noteName } from '../entry'
 import { type AskedFamily } from '../names'
 import { type Card, cardOf } from '../search-card'
 import { pieceKeyWish, pieceTempoWish } from '../search-piece'
-import {
-  familyWish,
-  goingWish,
-  likeWish,
-  NOT_MET,
-  playedWish,
-  wordWish,
-  worldWish,
-} from '../search-wish'
+import { playedWish } from '../search-played'
+import { likeWish } from '../search-like'
+import { goingWish } from '../search-going'
+import { familyWish, NOT_MET, wordWish, worldWish } from '../search-wish'
 import { type Fact, type LibrarySound, type SoundFamily, type SoundKey } from '../types'
 import { findInstruments, type Making, madeSound } from './made-sounds'
 

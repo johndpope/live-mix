@@ -5,7 +5,8 @@
 
 import { isOfKey } from './name-pieces'
 import { type SoundFamily } from './types'
-import { alikeTo, characterOf, isMatter, meaningOf, singular } from './words'
+import { isWayOfPlaying } from './same-words'
+import { alikeTo, characterOf, isMatter, meaningOf, singular, stem } from './words'
 
 const setOf = (words: string): ReadonlySet<string> => new Set(words.split(' '))
 
@@ -28,6 +29,14 @@ export function asksToGoOn(word: string, before = ''): boolean | undefined {
   const isValue = word === 'note' && NOTE_VALUES.has(before)
   return IS_STRUCK.has(word) && !isValue ? false : undefined
 }
+
+/**
+ * Whether a word says something that a sound can be called by. That it goes on, or that it is a
+ * note, is told by what it is, and a "track" is what a sound is for.
+ */
+export const isLookedFor = (word: string): boolean =>
+  isWayOfPlaying(word) ||
+  (asksToGoOn(word) === undefined && singular(word) !== 'note' && meaningOf(word)?.nothing !== true)
 
 /** Words for whatever of a family goes on, and for nothing more: a bass that does plays a bassline. */
 const WHATEVER_GOES = setOf('bassline groove')
@@ -86,6 +95,12 @@ export const oppositeOf = (word: string): string | undefined => OPPOSITES.get(wo
 export const isMood = (word: string): boolean =>
   characterOf(word).length > 0 || alikeTo(word).length > 0
 
+/** Words that mean what is measured for them and nothing more. What is warm or dusty is not only darker. */
+const PLAIN = new Set(
+  'dark bright short long ringing loud quiet soft fast slow'.split(' ').map(stem),
+)
+export const isPlain = (word: string): boolean => PLAIN.has(stem(word))
+
 /** How an instrument makes its sound, each of which excludes the others. */
 const MADE = setOf('acoustic electric synth')
 
@@ -116,8 +131,16 @@ const STYLES = setOf(
     'classical cinematic industrial minimal downtempo',
 )
 
+/** Whether a word is one for a kind of music: "techno", which is no part of "technology". */
+export const isStyle = (word: string): boolean => STYLES.has(word)
+
 /** Whether a word for a place is that and nothing else. The night is a mood as well, and jungle a kind of music. */
 export const isPlace = (word: string): boolean => !saysWhen(word) && !STYLES.has(word)
+
+/** Words that end as what something does and are the names of things. */
+const NO_DOING = setOf('morning evening lightning ceiling wedding')
+/** Whether a word says what a thing does, and not which: "passing", "barking". A string and a spring do nothing. */
+export const isDoing = (word: string): boolean => /[aeiouy].*ing$/.test(word) && !NO_DOING.has(word)
 
 /** Words for what is heard of a thing. A bass growls as well, and what pops may be a song. */
 const HEARD = setOf(
@@ -136,6 +159,24 @@ export const isHeard = (word: string): boolean => HEARD.has(word)
 export const canBeThing = (word: string): boolean =>
   meaningOf(word) === undefined && !STYLES.has(word) && (!isMood(word) || isMatter(word))
 
+/** Things that a person can go and record, and that songs are called after as often. */
+const OF_THE_WORLD = setOf(
+  'train railway railroad subway metro tram locomotive truck motorcycle motorbike bus tractor ' +
+    'vehicle automobile motor plane airplane aircraft jet helicopter boat ship ferry bicycle bike ' +
+    'elevator escalator clock timer ringtone horse cow kitten puppy bee snow ice leaf leave tree ' +
+    'garden farm zoo road highway motorway sidewalk town downtown kitchen factory airport ' +
+    'supermarket mall shop fountain lightning stair foot feet shoe boot gravel ' +
+    'wolf wolve owl lion tiger bear frog toad cicada crow raven seagull gull pigeon duck goose geese ' +
+    'rooster chicken hen pig sheep goat donkey camel monkey elephant snake whale dolphin eagle hawk ' +
+    'mouse mice rat squirrel mosquito ambulance firetruck taxi lawnmower mower chainsaw hammer ' +
+    'printer fridge refrigerator dishwasher microwave kettle toaster blender vacuum hairdryer ' +
+    'toilet shower bathtub sink faucet sword knife pistol rifle cannon bomb grenade ' +
+    'church school hospital hotel museum volcano earthquake cough sneeze',
+)
+
+/** Whether a word that says nothing of any sound names a thing in the world: a train, and no amber. */
+export const isOfWorld = (word: string): boolean => OF_THE_WORLD.has(singular(word))
+
 /**
  * Whether a word only makes sense in what a sound is called, since it says nothing of any sound:
  * not its key, not how it is or how it goes on. A letter and a number may be anything.
@@ -144,5 +185,6 @@ export const isOfName = (word: string): boolean =>
   /^\D{3,}$/.test(word) &&
   canBeThing(word) &&
   !isOfKey(word) &&
+  !isPlain(word) &&
   asksToGoOn(word) === undefined &&
   oppositeOf(word) === undefined

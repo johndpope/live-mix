@@ -3,7 +3,12 @@
 // a sound that nobody ever told them was left out.
 
 import { type SoundLibrary } from '../../library/library'
-import { type SoundFamily, type SoundPlace } from '../../library/types'
+import {
+  type LibraryInstrument,
+  type LibrarySound,
+  type SoundFamily,
+  type SoundPlace,
+} from '../../library/types'
 import { cleaned } from '../../library/words'
 import { type Unread } from './read-file'
 
@@ -117,33 +122,76 @@ export class Tally {
   }
 }
 
+/** How much there is in a folder. */
+type Counts = Pick<ScanReport, 'sounds' | 'loops' | 'families' | 'instruments' | 'away'>
+
+/** The sounds that lie in one folder: those that are there, by their ids as well, and how many have gone. */
+interface Lying {
+  readonly sounds: LibrarySound[]
+  readonly ids: Set<string>
+  away: number
+}
+
+/** What lies in each folder of a library, and how much that comes to for each that was asked for. */
+interface Counted {
+  readonly instruments: readonly LibraryInstrument[]
+  readonly lying: ReadonlyMap<string, Lying>
+  readonly counts: Map<string, Counts>
+}
+
+/**
+ * What was counted last, by the list of sounds that it was counted in. A library gives the same
+ * list until something changes, and each answer asks how much there is in every folder.
+ */
+const counted = new WeakMap<readonly LibrarySound[], Counted>()
+
+/** Goes through the sounds of a library once, and puts each where it lies. */
+function lyingIn(library: SoundLibrary): ReadonlyMap<string, Lying> {
+  const all = new Map<string, Lying>()
+  for (const sound of library.sounds()) {
+    // A note of an instrument can be a file of its own in another folder, and counts for that one.
+    const places = sound.places.filter(({ stretch }) => !stretch)
+    for (const folder of new Set(places.map((place) => place.folder))) {
+      const its = all.get(folder) ?? { sounds: [], ids: new Set(), away: 0 }
+      all.set(folder, its)
+      const own = places.filter((place) => place.folder === folder)
+      if (own.some(({ away }) => !away)) {
+        its.sounds.push(sound)
+        its.ids.add(sound.id)
+        // What a file held before it was changed is kept as well, and the file is there.
+      } else if (own.some((place) => !library.isChanged(place))) its.away += 1
+    }
+  }
+  return all
+}
+
 /** How much there is in one folder now. */
-export function countsIn(
-  library: SoundLibrary,
-  folder: string,
-): Pick<ScanReport, 'sounds' | 'loops' | 'families' | 'instruments' | 'away'> {
-  // A note of an instrument can be a file of its own in another folder, and counts for that one.
-  const isOwn = (place: SoundPlace) => place.folder === folder && !place.stretch
-  const isHere = (place: SoundPlace) => isOwn(place) && !place.away
-  const all = library.sounds().filter(({ places }) => places.some(isOwn))
-  const sounds = all.filter(({ places }) => places.some(isHere))
-  // What a file held before it was changed is kept as well, and the file is there.
-  const isGone = (place: SoundPlace) => isOwn(place) && !library.isChanged(place)
-  const gone = all.filter(({ places }) => !places.some(isHere) && places.some(isGone))
+export function countsIn(library: SoundLibrary, folder: string): Counts {
+  const [all, instruments] = [library.sounds(), library.instruments()]
+  let known = counted.get(all)
+  if (known?.instruments !== instruments) {
+    known = { instruments, lying: lyingIn(library), counts: new Map() }
+    counted.set(all, known)
+  }
+  const counts = known.counts.get(folder) ?? countOf(folder, known)
+  known.counts.set(folder, counts)
+  return counts
+}
+
+function countOf(folder: string, { instruments, lying }: Counted): Counts {
+  const { sounds = [], ids, away = 0 } = lying.get(folder) ?? {}
+  const isHere = (place: SoundPlace) => place.folder === folder && !place.stretch && !place.away
   const families = new Map<SoundFamily, number>()
   for (const { family } of sounds) {
     families.set(family.value, (families.get(family.value) ?? 0) + 1)
   }
-  const here = new Set(sounds.map(({ id }) => id))
   return {
     sounds: sounds.length,
     loops: sounds.filter(({ loop }) => loop.value).length,
     families: Object.fromEntries([...families].sort(([, a], [, b]) => b - a)),
-    instruments: library
-      .instruments()
-      .filter(({ made, places, zones }) =>
-        made === 'names' ? zones.every(({ sound }) => here.has(sound)) : places.some(isHere),
-      ).length,
-    away: gone.length,
+    instruments: instruments.filter(({ made, places, zones }) =>
+      made === 'names' ? zones.every(({ sound }) => ids?.has(sound)) : places.some(isHere),
+    ).length,
+    away,
   }
 }

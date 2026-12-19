@@ -33,6 +33,13 @@ const WITH_MODE = 0.6
 /** And so sure it is that a root of which no more is known is that of the one of its two keys that was asked for. */
 const EITHER = 0.5
 
+/**
+ * Over this a sound is in the key that was asked for, or has its notes. One that has to be brought
+ * there from two semitones away, or that is only next to it, goes for it and is no other choice
+ * beside one that is.
+ */
+const IN_KEY = 0.75
+
 /** Two tempos this far apart are still near: a loop follows that much without harm. */
 const NEAR_TEMPO = 0.06
 
@@ -114,7 +121,7 @@ function staying({ root, modes, sure }: Keyed, asked: SoundKey): number {
 
 export function keyWish(asked: SoundKey): Wish {
   return {
-    weight: WEIGHT.fit,
+    ...{ weight: WEIGHT.fit, over: IN_KEY },
     grade: (card) => {
       const keyed = keyedIn(card.entry)
       if (!keyed) return NO_KEY_KNOWN
@@ -276,7 +283,7 @@ export function pieceKeyWish(asked: SoundKey, goesOn: boolean): Wish {
     return keyedIn(entry) ?? (entry.note && !entry.loop.value ? null : undefined)
   }
   return {
-    ...{ weight: WEIGHT.fit, of: 'order' },
+    ...{ weight: WEIGHT.fit, of: 'order', over: IN_KEY },
     grade: (card) => {
       const key = keyOf(card)
       const most = goesOn && !card.goes ? SINGLE : 1

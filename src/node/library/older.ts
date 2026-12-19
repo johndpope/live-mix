@@ -5,7 +5,7 @@
 
 import { HEARING_VERSION } from '../../library/hear/index'
 import { type SoundLibrary } from '../../library/library'
-import { type SoundPlace } from '../../library/types'
+import { type LibrarySound, type SoundPlace } from '../../library/types'
 import { type InstrumentFile, isOfOlder } from './store'
 
 /** What the next look through a folder reads again though it has not changed. */
@@ -18,13 +18,36 @@ export interface OlderHearing {
 /** What it costs one thread to hear a file, in seconds, and each second that the file lasts. Measured on files of half a second to 200 s. */
 const [FILE_SEC, EACH_SEC] = [0.03, 0.003]
 
-/** Whether an older version has read any of it at all. That is one look over all sounds, and `olderIn` takes one for each folder. */
-export const isAnyOlder = (
-  library: SoundLibrary,
-  folders: readonly { readonly instrumentFiles: ReadonlyMap<string, InstrumentFile> }[],
-): boolean =>
-  library.sounds().some(({ heard }) => heard.version < HEARING_VERSION) ||
-  folders.some(({ instrumentFiles }) => [...instrumentFiles.values()].some(isOfOlder))
+/** So many files, and how long it takes one thread to hear them, in seconds. */
+interface Cost {
+  readonly files: number
+  readonly seconds: number
+}
+const NOTHING: Cost = { files: 0, seconds: 0 }
+
+/** What an older version has heard, by its folder, for the list of sounds that it was looked for in. That is the same one until something changes. */
+const heardBefore = new WeakMap<readonly LibrarySound[], ReadonlyMap<string, Cost>>()
+
+/** The files of each folder whose sound an older version has heard. */
+function olderSounds(all: readonly LibrarySound[]): ReadonlyMap<string, Cost> {
+  const known = heardBefore.get(all)
+  if (known) return known
+  const found = new Map<string, Cost>()
+  for (const { heard, places } of all) {
+    if (heard.version >= HEARING_VERSION) continue
+    const counts = new Map<string, number>()
+    for (const { folder, stretch, away } of places) {
+      if (!stretch && !away) counts.set(folder, (counts.get(folder) ?? 0) + 1)
+    }
+    for (const [folder, count] of counts) {
+      const { files, seconds } = found.get(folder) ?? NOTHING
+      const more = count * (FILE_SEC + EACH_SEC * heard.seconds)
+      found.set(folder, { files: files + count, seconds: seconds + more })
+    }
+  }
+  heardBefore.set(all, found)
+  return found
+}
 
 /** How much of a folder an older version has read, for as many threads as read it. Undefined where it was this one. */
 export function olderIn(
@@ -34,13 +57,7 @@ export function olderIn(
 ): OlderHearing | undefined {
   const isHere = ({ folder, stretch, away }: SoundPlace): boolean =>
     folder === id && !stretch && !away
-  let [files, seconds] = [0, 0]
-  for (const { heard, places } of library.sounds()) {
-    if (heard.version >= HEARING_VERSION) continue
-    const count = places.filter(isHere).length
-    files += count
-    seconds += count * (FILE_SEC + EACH_SEC * heard.seconds)
-  }
+  let { files, seconds } = olderSounds(library.sounds()).get(id) ?? NOTHING
   for (const { places } of library.instruments()) {
     const its = places.filter((place) => {
       const file = instrumentFiles.get(place.path)
