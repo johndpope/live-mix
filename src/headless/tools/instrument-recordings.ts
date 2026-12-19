@@ -166,7 +166,7 @@ const folderOf = (file: string): string => file.replace(/[\\/][^\\/]*$/, '')
 const asWritten = (library: ToolLibrary, ids: readonly string[]): string[] =>
   ids.flatMap((id) => {
     const entry = library.get(id)
-    return entry ? [`${id} (${quoted(entry.name)})`] : []
+    return entry ? [idAndName({ id, name: entry.name })] : []
   })
 
 // --- One stroke --------------------------------------------------------------------------------

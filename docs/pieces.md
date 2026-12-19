@@ -191,7 +191,8 @@ These hold everywhere:
   `"effects": "tape"`.
 - **The engine's own words**, which are its devices, presets, controls and roles,
   are read whatever their capitals, spaces and signs. The names you give yourself
-  are read as you wrote them, except in `form`, where capitals do not count.
+  are read as you wrote them, except in `form`, where capitals do not count, and in
+  [a change](#changing-a-piece), as is said there.
 - **A name** of a part, a group, a space, a motif or a section holds letters, digits,
   spaces and `- _ . ' & +`. It starts with a letter or a digit, and ends with one of
   them or with `_`, `'` or `+`. Parts, groups and spaces cannot share a name, and none
@@ -1527,19 +1528,22 @@ in the change it becomes the first version of a piece of its own.
   is `like` does, the part rests. All else that only that one says goes on, such as a move, a
   pedal or a tempo, and that is told: write what is meant, for a move one value.
 - **Another `sound`, another `device` or another way to play** drops what belonged to the
-  one before: the `preset` and the `params`, or the fields of the way before. That is told.
+  one before: the `preset`, the `params` and the moves of its controls, in the sections too, or
+  the fields of the way before. That is told.
 - **Another chain on the mix** drops what the one before stood for
-  ([a chain by name](#a-chain-by-name)). Other `effects` on it, or `null` for all of it, drop the
-  moves of what is no longer there, in the sections too. That is told as well.
+  ([a chain by name](#a-chain-by-name)). Other `effects` on the mix, a part, a group or a space, or
+  `null` for all of the mix, drop the moves of what is no longer there, in the sections too. That
+  is told as well.
 - **What [moves over the whole piece](#over-the-whole-piece)** is where its move has it, whatever
   a change sets it to: a knob in the `effects`, one of the `params`, a `pan`. That is told of each
   that the change turns, with what takes the move away. A `level` is heard in any case, since what
   moves it counts from there.
 - **A part that is taken out** has to leave every section as well, as the drums do here.
-- **A name that differs from one that is there** in capitals, spaces, signs or accents alone is
+- **A name that differs from one that is there** in capitals, accents, spaces or hyphens alone is
   that one, and that is told: `Tune` is `tune`. So it is for parts, groups, spaces, motifs and
-  sections, and for the parts and the moves that a section names. Where more than one could be
-  meant, it is taken for none.
+  sections, for the parts and the moves that a section names, and for the sections in the `form`.
+  Where more than one could be meant, it is taken for none. Any other sign tells two apart, so
+  `A'` and `keys+` are new beside `A` and `keys`. So is a section `a` that is `like` `A`.
 - **Any other name is of something new.** Where that lacks what it cannot do without, the
   `sound` of a part, the `device` of a space, the bars of a section or what it is like, it is
   refused with the names that are there, and is not in the draft that is kept.

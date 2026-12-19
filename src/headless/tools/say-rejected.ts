@@ -10,7 +10,7 @@ import { packedPreset } from '../catalogue/packs'
 import { type Issue } from '../issues'
 import { listed } from '../names'
 import { listedShort } from '../report/say'
-import { amount, cutAt, quoted } from '../say'
+import { amount, cutAt, quoted, tailOf } from '../say'
 import { isByName, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { asCalledHere, asHere, digestHere, isOfOne } from './made-here'
@@ -473,7 +473,7 @@ function playedSaid(all: readonly SaidThere[], isPerson: boolean, most?: number)
   return [
     `${no}, and ${played} played all the same:`,
     ...named.map(({ path, called, was }) => `- ${path}: ${called} ${was}`),
-    ...(all.length > named.length ? [`- and ${all.length - named.length} more`] : []),
+    ...tailOf(all.length - named.length),
     `Take ${others}. ${back}`,
   ]
 }
@@ -493,7 +493,7 @@ function insideSaid(
   return [
     'Something that was rejected is in what is played here:',
     ...lines,
-    ...(all.length > PLACES ? [`- and ${all.length - PLACES} more`] : []),
+    ...tailOf(all.length - PLACES),
     left === undefined
       ? `Take another sound in ${all.length === 1 ? 'its' : 'their'} place.`
       : `Take one that is left by its name, such as ${quoted(left)}, or another sound.`,
@@ -697,18 +697,6 @@ function handleSaid(unit: WhatIsOut): string {
 }
 
 /**
- * All that was rejected, for whoever tells all of it. What a model turned down
- * is known to the library alone, and not before that was opened. One that cannot
- * be is in the way of nothing that is kept beside it.
- */
-export async function allRejected(
-  host: Pick<ToolHost, 'records' | 'library'>,
-): Promise<AsRead<readonly KeptRejection[]>> {
-  await host.library?.refresh().catch(() => undefined)
-  return rejectionsRead(host)
-}
-
-/**
  * All that is rejected, the newest first, in a line each: what it is as `allow`
  * takes it, the whole reason, what it was heard in, and what of it is offered
  * all the same. What a model turned down comes after what the person did, and
@@ -718,7 +706,7 @@ export async function rejectedList(
   host: Pick<ToolHost, 'records' | 'library'> & Partial<Pick<ToolHost, 'works'>>,
   read?: AsRead<readonly KeptRejection[]>,
 ): Promise<string[]> {
-  const { its: kept, unread } = read ?? (await allRejected(host))
+  const { its: kept, unread } = read ?? (await rejectionsRead(host))
   const all = kept.map(({ rejection }) => rejection)
   const theirs = all.filter(isTheirs).sort((a, b) => b.when.localeCompare(a.when))
   const others = all.filter((each) => !isTheirs(each))

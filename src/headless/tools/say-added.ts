@@ -6,7 +6,7 @@
 import { listed } from '../names'
 import { listedShort } from '../report/say'
 import { counted } from '../say'
-import { type LibraryFound, type LibraryScan, type ToolLibrary } from './library'
+import { type LibraryFound, type LibraryScan, namedFolders, type ToolLibrary } from './library'
 import { type Rejected } from './rejected'
 import { pathSaid } from './say-folders'
 import { folderMark } from './say-rejected'
@@ -30,7 +30,7 @@ export const WAITS = 'it waits for its turn'
 /** How far it is, as a sentence, and behind it the folder that it waits for. */
 export function farSaid(said: string, library: ToolLibrary): string {
   const first = said.endsWith(WAITS)
-    ? library.folders().find(({ scanning }) => scanning)
+    ? namedFolders(library).find(({ scanning }) => scanning)
     : undefined
   if (first === undefined) return `${said}.`
   // Nobody knows how many are left while its files are looked for.

@@ -15,7 +15,7 @@ import { type Workers } from '../../headless/jobs'
 import { type OwnInstruments } from '../../headless/tools/library'
 import { isId } from '../../library/entry'
 import { type SearchResult, type SoundQuery } from '../../library/search'
-import { type Correction, type LibraryEntry } from '../../library/types'
+import { type Correction, type LibraryEntry, type SoundPlace } from '../../library/types'
 import { cleaned } from '../../library/words'
 import { Pool } from '../pool'
 import { creditOf, readCredits } from './credits'
@@ -114,6 +114,21 @@ class Asked {
 /** What a folder is called. The top of a disk has no name but its path. */
 const nameOf = (path: string): string => basename(path) || path
 
+/** A folder by where it is and how far it was read. It is `there` as it was when it was looked for last. */
+type FolderRoot = Pick<
+  FolderState,
+  'id' | 'path' | 'name' | 'there' | 'lookedMs' | 'scanning' | 'waiting'
+>
+
+function rootOf({ kept, isThere: there, isScanned, waiting }: HeldFolder): FolderRoot {
+  const { id, path, lookedMs } = kept
+  const { done = 0, total = 0 } = waiting ?? {}
+  return {
+    ...{ id, path, name: nameOf(path), there, lookedMs },
+    ...{ scanning: isScanned, waiting: total - done },
+  }
+}
+
 /** A person's sounds on disk. `DiskLibrary.open` gives them. */
 export class DiskLibrary {
   /** The scans that were asked for, in that order. It is the turn of the first. */
@@ -174,9 +189,9 @@ export class DiskLibrary {
 
   /**
    * Takes in what other programs have written since. `search`, `missing` and
-   * `audio` do it by themselves. `folders`, `roots`, `get` and `credit` answer at
-   * once, by what was known the last time: a program that is open for long asks
-   * this first.
+   * `audio` do it by themselves. `folders`, `roots`, `get`, `rejected`, `allowed`
+   * and `credit` answer at once, by what was known the last time: a program that
+   * is open for long asks this first.
    */
   refresh(): Promise<void> {
     return this.open.refresh()
@@ -195,14 +210,13 @@ export class DiskLibrary {
 
   private stateOf(folder: HeldFolder): FolderState {
     const { library } = this.open
-    const { id, path, lookedMs } = folder.kept
+    const { id, path } = folder.kept
     const there = isThere(path)
     folder.mark(library, there)
-    const { done = 0, total = 0 } = folder.waiting ?? {}
     const older = this.olderOf(folder)
     return {
-      ...{ id, path, name: nameOf(path), there, lookedMs },
-      ...{ scanning: folder.isScanned, waiting: total - done },
+      ...rootOf(folder),
+      there,
       ...countsIn(library, id),
       ...(older && { older }),
     }
@@ -227,9 +241,9 @@ export class DiskLibrary {
     return those
   }
 
-  /** The same folders by where they are alone, which takes no look at them or at what is in them. */
-  roots(): readonly Pick<FolderState, 'id' | 'path' | 'name'>[] {
-    return this.open.folders.map(({ kept: { id, path } }) => ({ id, path, name: nameOf(path) }))
+  /** The same folders by where they are and how far they were read, which takes no look at them or at what is in them. */
+  roots(): readonly FolderRoot[] {
+    return this.open.folders.map(rootOf)
   }
 
   /** Takes a folder out with all that is in it alone. Its files stay, and so does what was said of them. */
@@ -282,6 +296,11 @@ export class DiskLibrary {
   /** What can be used, as a person said. */
   allowed(): readonly LibraryEntry[] {
     return this.open.library.allowed()
+  }
+
+  /** The id of the sound at a place, where its file was read and has not changed since. */
+  known(place: SoundPlace): string | undefined {
+    return this.open.library.known(place)
   }
 
   /** Why an entry cannot be played now, in a sentence, with others like it that can. Null when it can. */

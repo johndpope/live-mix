@@ -13,13 +13,15 @@ import {
   type ReelRecord,
   type TrialDocument,
 } from '../listening/kept'
-import { type Label, scoreIn, type Verdict } from '../listening/verdicts'
+import { noesOf, type NoTo, saidToIn } from '../listening/said-no'
+import { type Label, scoreOf, type Verdict, verdictsRead } from '../listening/verdicts'
 import {
   type PartReport,
   type PieceReport,
   type Problem,
   type Remark,
   type Report,
+  type Score,
 } from '../report'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
@@ -28,6 +30,21 @@ import { callTool, type ToolAnswer } from '../tools/tool'
 import { type KeptWork, type WorkKind } from '../tools/works'
 import { hostOf, markedWorks } from './tools-support'
 import { soundOf } from './works-cases'
+
+// --- What is kept ---------------------------------------------------------------------------------
+
+/** All verdicts that a host has, for a test that is not on those which cannot be read. */
+export const verdictsOrNone = async (
+  host: Pick<ToolHost, 'records'>,
+): Promise<readonly Verdict[]> => (await verdictsRead(host)).its
+
+/** How often they heard what the reports here said. */
+export const scoreIn = async (host: Pick<ToolHost, 'records'>): Promise<Score | undefined> =>
+  scoreOf(await verdictsOrNone(host))
+
+/** What they said no to of all that a report says. */
+export const noToIn = (name: string, its: Report, verdicts: readonly Verdict[]): NoTo =>
+  noesOf(saidToIn(name, its, verdicts))
 
 // --- A piece, and what its report says ------------------------------------------------------------
 
@@ -150,6 +167,25 @@ interface Making {
   readonly audio?: readonly PlanarAudio[]
 }
 
+/** How a lesson is taken off, as each line on one ends. */
+const TAKEN_OFF = ' If they say it is fine now: '
+
+/**
+ * The lines on the lessons in what {} tells. An answer without their heading has
+ * to say that what they called wrong is over: one that says neither can be one
+ * that only has other words for them.
+ */
+export function lessonLines(lines: readonly string[]): readonly string[] {
+  const from = lines.findIndex((line) => /^\d+ lessons? from what they said/.test(line))
+  const isOver = lines.some((line) => /no longer call wrong|they called fine since/.test(line))
+  const all = lines.slice(from + 1).filter((line) => line.includes(TAKEN_OFF))
+  const count = from < 0 ? 0 : Number.parseInt(lines[from], 10)
+  if ((from < 0 && !isOver) || all.length !== count) {
+    throw new Error(`The lessons are not told in these words any more:\n${lines.join('\n')}`)
+  }
+  return all
+}
+
 /** What somebody says to the tool, and what comes of it. */
 export function talk(host: ToolHost = hostOf()) {
   let count = 0
@@ -230,12 +266,7 @@ export function studio(host: ToolHost = hostOf({ works: markedWorks() })) {
       return text
     },
     /** The lessons as {} tells them, each up to how it is taken off. */
-    lessons: async (): Promise<string[]> => {
-      const lines = await its.told({})
-      const from = lines.findIndex((line) => /^\d+ lessons? from what they said/.test(line))
-      if (from < 0) return []
-      const all = lines.slice(from + 1).map((line) => line.split(' If they say it is fine now: '))
-      return all.flatMap(([lesson, ...call]) => (call.length > 0 ? [lesson] : []))
-    },
+    lessons: async (): Promise<string[]> =>
+      lessonLines(await its.told({})).map((line) => line.split(TAKEN_OFF)[0]),
   }
 }

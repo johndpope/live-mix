@@ -5,7 +5,6 @@
 // way a verdict keeps it, unless it was made here: that goes by its name. And
 // whoever takes a no back takes it away under every id that it was kept by.
 
-import { type JsonObject } from '../../core/json'
 import { type Correction, type LibraryEntry } from '../../library/types'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
@@ -16,6 +15,7 @@ import {
   eachOnce,
   isMadeHere,
   isSame,
+  keepRejection,
   type KeptRejection,
   keptRejections,
   ofWhat,
@@ -130,8 +130,7 @@ export async function keepLabelled(
     const own = ofWhat({ what: entry.type, id: entry.id })
     if (rejected !== null) {
       const except = eachOnce([...(before.at(-1)?.rejection.except ?? []), ...asked])
-      const record = recordOf(entry, { by, rejected }, except)
-      await records.keep('rejections', own, record as unknown as JsonObject)
+      await keepRejection(records, own, recordOf(entry, { by, rejected }, except))
     }
     const others = before.flatMap(({ name }) => (name === undefined || name === own ? [] : [name]))
     // One that nobody can read is under the name that it has now.

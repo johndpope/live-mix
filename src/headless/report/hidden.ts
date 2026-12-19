@@ -79,6 +79,12 @@ function hiddenSaid(heard: HeardPiece, index: number, hidden: readonly HiddenIn[
     parts: both,
     sections: hidden.map(({ section }) => section.name),
     ...{ measured: rounded(worst.share, 3), wanted: rounded(worst.least, 3) },
+    ...(hidden.length > 1 && {
+      bySection: hidden.map(({ section, share, least }) => ({
+        ...{ section: section.name, measured: rounded(share, 3) },
+        ...(least !== worst.least && { wanted: rounded(least, 3) }),
+      })),
+    }),
     ...uncovering(heard, parts[index], loss?.to, hidden),
   }
 }

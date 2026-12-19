@@ -10,9 +10,11 @@ import {
   type Remark,
   type Report,
 } from '../report'
+import { type GameReport } from '../report/game'
 import { BANDS, bandsTold } from '../report/profile'
 import { quoted } from '../say'
 import { namesIn } from './reading'
+import { notesOf } from './standing'
 import { type Label } from './verdicts'
 
 /** What a report says of the balance of a sound, which is of some bands of it. */
@@ -57,11 +59,25 @@ export function subjectOf(report: Report): Subject {
       ...close.map((its) => problemClaim(its, piece, false)),
       ...remarks.map((its) => remarkClaim(its, report)),
     ],
-    parts: (piece?.parts ?? []).map(({ name }) => name),
+    parts: game
+      ? playedIn(game, [...problems, ...remarks])
+      : (piece?.parts ?? []).map(({ name }) => name),
     sections: [...new Set((piece?.sections ?? []).map(({ name }) => name))],
     ...(game && { isGame: true }),
   }
 }
+
+/** What goes by a name in a game: what its report says something of, and all that can have been asked for. */
+const playedIn = (
+  { sounds, music }: GameReport,
+  says: readonly Pick<Remark, 'parts'>[],
+): readonly string[] => [
+  ...new Set([
+    ...says.flatMap(({ parts = [] }) => parts),
+    ...sounds.map(({ name }) => name),
+    ...music.flatMap(({ to }) => to ?? []),
+  ]),
+]
 
 /** The sections that some times of a claim are in, one for each that is in any. */
 export const sectionsAt = (at: readonly Moment[]): string[] =>
@@ -107,8 +123,7 @@ function problemClaim(
 /** A remark has nobody in a field of its own. Its words begin with their names, or it is of notes that the report lists. */
 function remarkClaim({ code, said, at = [], sections = [] }: Remark, report: Report): Claim {
   const { piece } = report
-  const lists = { wrong_notes: piece?.outside, rubbing_notes: piece?.rubbing }
-  const notes = Object.hasOwn(lists, code) ? lists[code as keyof typeof lists] : undefined
+  const notes = notesOf(code, piece ?? {})
   if (notes) {
     const of = [...new Set(notes.map(({ part }) => part))]
     return { code, of, within: notes.map(({ section }) => section), notes, at, told: true }

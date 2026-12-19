@@ -22,6 +22,7 @@ import { scoreText } from '../tools/say-score'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { type KeptWork } from '../tools/works'
 import { readAssetsFromSource } from './support'
+import { hostOf, markedWorks } from './tools-support'
 import {
   BLIND,
   HARBOUR,
@@ -390,9 +391,10 @@ describe('the last line of a report', () => {
       { seconds: 12, section: 'bridge', bar: 5 },
       { seconds: 52, section: 'chorus', bar: 21 },
     ]
+    const bySection = at.map(({ section }) => ({ section, measured: 0.05 }))
     const its = report(HARBOUR.title, {
       piece: { ...PIECE, bars: 32, sections },
-      problems: [{ ...hidden('bass', 12), at }],
+      problems: [{ ...hidden('bass', 12), at, bySection }],
     })
     await made(HARBOUR.title, its)
     await told({ of: OF, fine: ['hidden_part: the bass in the chorus'] })
@@ -474,9 +476,10 @@ describe('the last line of a report', () => {
     const at = sections
       .slice(0, 3)
       .map(({ name: section, bar, startSec }) => ({ seconds: startSec, section, bar }))
+    const bySection = names.map((section) => ({ section, measured: 0.05 }))
     const its = report(HARBOUR.title, {
       piece: { ...PIECE, bars: 64, sections },
-      problems: [{ ...hidden('bass', 0), sections: names, at }],
+      problems: [{ ...hidden('bass', 0), sections: names, at, bySection }],
     })
     const fine = (name: string) => told({ of: OF, fine: [`hidden_part: the bass in the ${name}`] })
     await made(HARBOUR.title, its)
@@ -569,6 +572,29 @@ describe('the last line of a report', () => {
     expect(await fine()).toBeUndefined()
     await told({ of: two.name, fine: ['narrow'] })
     expect(await fine()).toBe(two.name)
+  })
+
+  it('says of one that had its number that it was thrown away since', async () => {
+    const { made, told, host } = talk(hostOf({ works: markedWorks() }))
+    const its = report(HARBOUR.title, { problems: [hidden('bass', 12)], remarks: [NARROW] })
+    for (const count of [1, 2]) await made(HARBOUR.title, its, { document: { count } })
+    await told({ of: 'harbour-at-six@2', wrong: ['hidden_part'], fine: ['narrow'] })
+    // The same folder, in which another second one was made, and a third.
+    const later = talk({ ...host, works: markedWorks() })
+    const lines = async (of: string): Promise<string> =>
+      (await callTool(measureAudio, { of }, later.host)).text
+    for (const count of [1, 2, 3]) {
+      await later.made(HARBOUR.title, its, { document: { title: HARBOUR.title, is: count } })
+    }
+    const second = await lines('harbour-at-six@2')
+    expect(second).toContain(' (the person heard this in harbour-at-six@2 (thrown away since))')
+    expect(second).toContain(
+      ' (the person said of harbour-at-six@2 (thrown away since) that this is fine)',
+    )
+    // No other one can be taken for the one that they heard.
+    const third = await lines('harbour-at-six@3')
+    expect(third).toContain(' (the person heard this in harbour-at-six@2)')
+    expect(third).toContain(' (the person said of harbour-at-six@2 that this is fine)')
   })
 
   it('is of no other piece that has its title, such as one that was made in another folder', async () => {
@@ -977,16 +1003,16 @@ describe('"of" and nothing else', () => {
       `Nothing was said of ${OF}. Send their words in "said", what was wrong in "wrong" and what they liked in "liked".`,
     ]
     await its.made(HARBOUR.title, HARBOUR)
-    expect(await its.turnedDown({ of: OF })).toEqual(nothing)
+    expect(await its.told({ of: OF })).toEqual(nothing)
     await its.told({ of: OF, said: 'lovely' })
     const later = talk({ ...its.host, works: memoryWorks() })
     await later.made(HARBOUR.title, HARBOUR, { document: { title: 'another one' } })
-    expect(await later.turnedDown({ of: OF })).toEqual(nothing)
+    expect(await later.told({ of: OF })).toEqual(nothing)
     // A reel can have had the name of another one too.
     await its.reel()
     await its.told({ of: NAME, no: [1] })
     await later.reel({ ...REEL, places: REEL.places.slice(0, 2) })
-    expect(await later.turnedDown({ of: NAME })).toEqual([
+    expect(await later.told({ of: NAME })).toEqual([
       `Nothing was said of ${NAME}. Send the numbers of its places in "yes" and "no", those they cannot tell in "unsure", and their words in "said".`,
     ])
   })
@@ -1147,7 +1173,12 @@ describe('what they liked, as {} tells it', () => {
         // Each of them is named with one of three versions.
         left: codes.map((code, n) => ({
           ...{ code, of: `${String(n % 3).repeat(48)}@13`, isInPlace: n % 2 === 0, count: 10 },
-          questions: [`Do you miss a change in ${`the ${'x'.repeat(24)}, `.repeat(3)}?`],
+          questions: [
+            {
+              name: `${code}: ${'x'.repeat(24)} in ${'x'.repeat(24)}`,
+              question: `Do you miss a change in ${`the ${'x'.repeat(24)}, `.repeat(3)}?`,
+            },
+          ],
         })),
         ...{ missed: inTen(codes), unseen: inTen(Object.keys(UNSEEN)) },
         complaints: many({ work: of, words }),
@@ -1274,7 +1305,7 @@ describe('how much they spoke of, as {} tells it', () => {
     await told({ of: 'rain@1', said: 'nice' })
     expect((await told({})).slice(-3)).toEqual([
       'No answer yet to limited in rain@1: make_reel cuts out the seconds to ask about.',
-      'No answer yet to dry in rain@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".',
+      'No answer yet to dry in rain@1, which no place shows by itself. Ask about the whole of it: a yes goes to "wrong" and a no to "fine", by the name in front of the question.',
       'dry: Does all of it sound dry to you, as if there were no room around it?',
     ])
   })
@@ -1282,13 +1313,18 @@ describe('how much they spoke of, as {} tells it', () => {
   it('says what to ask of the whole for three of those, those in most versions first', () => {
     const left = [1, 5, 3, 4].map((count) => ({
       ...{ code: `code_${count}`, of: 'rain@1', isInPlace: false, count },
-      questions: count === 5 ? ['Is it so?', 'Or so?'] : [`Is it ${count}?`],
+      questions:
+        count === 5
+          ? ['pad', 'bass'].map((who) => ({ name: `code_5: ${who}`, question: `Is ${who} so?` }))
+          : [{ name: `code_${count}`, question: `Is it ${count}?` }],
     }))
     const asked = (its: readonly LeftToAsk[]) =>
       scoreText({ ...tallyOf([]), left: its })
         .split('\n')
         .slice(1)
-    expect(asked(left)).toEqual(['code_5: Is it so?', 'code_5: Or so?', 'code_4: Is it 4?'])
+    expect(asked(left)).toEqual([
+      ...['code_5: pad: Is pad so?', 'code_5: bass: Is bass so?', 'code_4: Is it 4?'],
+    ])
     expect(asked(left.slice(0, 1))).toEqual(['code_1: Is it 1?'])
     // A code of a later version of live-mix has none.
     expect(asked(left.slice(0, 1).map((each) => ({ ...each, questions: [] })))).toEqual([])
@@ -1298,7 +1334,7 @@ describe('how much they spoke of, as {} tells it', () => {
     const liked = [3, 2, 1].map((n) => ({ of: `rain@${n}`, words: `thing ${n}` }))
     const left = [4, 3, 2].map((count) => ({
       ...{ code: `code_${count}`, of: 'rain@1', isInPlace: false, count },
-      questions: ['Does all of it sound so to you?'],
+      questions: [{ name: `code_${count}`, question: 'Does all of it sound so to you?' }],
     }))
     const all = Array.from({ length: 200 }, (_, n) => {
       const text = scoreText({ ...tallyOf([]), liked, left }, ['x'.repeat(3500 + n * 2)])

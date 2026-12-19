@@ -6,6 +6,7 @@
 
 import { type Issue, issueLine, type Repeats } from '../issues'
 import { listed } from '../names'
+import { tailOf } from '../say'
 
 /** So many lines there are at most, and so many places are named in one of them. */
 const WRONG = { lines: 24, places: 24 }
@@ -50,10 +51,9 @@ function listOf(issues: readonly Issue[], most: { lines: number; places: number 
     alike.set(said, [...(alike.get(said) ?? []), issue])
   }
   const all = [...alike.values()]
-  const more = all.slice(most.lines).flat().length
   return [
     ...all.slice(0, most.lines).map((its) => `- ${sameSaid(its, most.places)}`),
-    ...(more > 0 ? [`- and ${more} more`] : []),
+    ...tailOf(all.slice(most.lines).flat().length),
   ]
 }
 

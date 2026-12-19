@@ -113,11 +113,11 @@ function spotsIn(
     if (bars.length === 0) return []
     const [mine, its] = [bands, ofBass].map((all) => low(spreadOf(all, bars)))
     const weight = Math.min(mine, its)
-    const over = Math.min(decibels(weight / trace), decibels(mine / its) + IN_THE_WAY)
+    const by = Math.min(decibels(weight / trace), decibels(mine / its) + IN_THE_WAY)
     const [{ startSec }, { endSec }] = [bars[0], bars[bars.length - 1]]
-    return [{ startSec, endSec, place, over, weight }]
+    return [{ startSec, endSec, place, by, weight }]
   })
-  return joined(holding(each, ({ over }) => over))
+  return joined(holding(each, ({ by }) => by))
 }
 
 /** The bars in which a part is heard down there. Where it rests, or only rings out, there is no more of it than a trace. */

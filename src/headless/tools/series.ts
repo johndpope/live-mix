@@ -6,7 +6,7 @@
 
 import { nameOfFile } from '../../library/names'
 import { type LibraryEntry, type SoundPlace } from '../../library/types'
-import { type ToolLibrary } from './library'
+import { entriesIn, type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { liesIn } from './named'
 import { type WhatIsOut } from './rejections'
@@ -24,13 +24,8 @@ export async function filesIn(
   library: ToolLibrary,
   roots: Roots,
 ): Promise<(series: WhatIsOut) => boolean> {
-  // What cannot be opened is said where it is looked through.
-  const hits = await library.search({ type: 'sound', limit: Infinity }).then(
-    (found) => found.hits,
-    () => [],
-  )
   const there = new Set<string>()
-  for (const { entry } of hits) {
+  for (const entry of await entriesIn(library, 'sound')) {
     for (const place of liesIn(entry.places)) {
       there.add(composed(`${folderAt(roots, place)}/${seriesOf(namedAt(entry, place))}`))
     }

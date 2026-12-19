@@ -140,6 +140,7 @@ function onDemand(
     get: (id) => opened?.get(id),
     rejected: () => opened?.rejected() ?? [],
     allowed: () => opened?.allowed() ?? [],
+    known: (place) => opened?.known(place),
     credit: (id) => opened?.credit(id),
     search: async (query) => ((await begun()) ?? new SoundLibrary()).search(query),
     missing: async (id) => (await open()).missing(id),

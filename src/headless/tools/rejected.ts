@@ -13,12 +13,12 @@ import { type Unwanted } from '../catalogue/search'
 import { asItComes } from '../piece/sounds'
 import { insideBank, NOTHING_INSIDE } from './bank-inside'
 import { type ToolHost } from './host'
-import { type ToolLibrary } from './library'
+import { entriesIn, type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { isOfOne, madeFrom, recipeOf, titleIn, versionOf } from './made-here'
 import { asItIsFound } from './moved'
 import { liesIn, placesOf, upFrom } from './named'
-import { type Unread } from './records'
+import { type Records, type Unread } from './records'
 import { allOut } from './rejected-parts'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
 import { folderAt, pathOf, type Roots, rootsOf } from './roots'
@@ -39,6 +39,8 @@ const NOTHING_BESIDE: Beside = { folder: 0, series: 0 }
 export interface PartOut {
   readonly its: Meant
   readonly by: readonly Rejection[]
+  /** The recording that it is a stretch of, where that was rejected. A person knows that one, and not the stretch. */
+  readonly recording?: PartOut
 }
 
 export interface Rejected {
@@ -231,6 +233,13 @@ export const lazily = <T>(make: () => T): (() => T) => {
   return () => (made ??= { its: make() }).its
 }
 
+/** Answers for what these alone would keep out, whoever said it and why: nobody is told a reason of it. */
+export const outByAlone = (units: readonly WhatIsOut[], library?: ToolLibrary): Rejected =>
+  rejectedBy(
+    units.map((unit) => ({ ...unit, why: '', when: '' })),
+    library,
+  )
+
 /** Answers for all that these reject. */
 export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibrary): Rejected {
   const its = countingFrom(rejections)
@@ -369,12 +378,21 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
     return found
   }
   const isAnyWide = rejections.some(({ within }) => within !== undefined)
+  /** The recording of which a place has no more than a stretch. */
+  function cutFrom(place: SoundPlace): LibraryEntry | undefined {
+    if (!place.stretch) return undefined
+    const whole = library?.known?.({ ...place, stretch: undefined })
+    return whole === undefined ? undefined : library?.get(whole)
+  }
   function ofPlace(entry: LibraryEntry, place: SoundPlace): readonly Rejection[] {
-    if (!isAnyWide) return []
     const { type, id, name } = entry
+    const own: Unit = { what: type, id }
+    // To the library a stretch of a recording is a sound of its own. It goes with that all the same.
+    const whole = cutFrom(place)
+    if (!isAnyWide) return whole ? without(ofEntry(whole), own) : []
     const within = pathIn(place)
     const ofSeries = aroundIn(entry, place).series.flatMap(({ ofAll }) => ofAll ?? [])
-    const over = ofFolder(within)
+    const over = whole ? ofEntry(whole) : ofFolder(within)
     // A folder can leave a series in.
     const all = { what: 'series', within, id: '' } as const
     const left: readonly Unit[] =
@@ -384,7 +402,7 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
             ...seriesIn(entry, place).map((series) => ({ ...all, series, files: true as const })),
             { ...all, series: seriesOf(name) },
           ]
-    return without([...ofSeries, ...without(over, ...left)], { what: type, id })
+    return without([...ofSeries, ...without(over, ...left)], own)
   }
 
   // --- What is of the library
@@ -448,9 +466,17 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
   /** What keeps a part of something out of it: nothing that leaves the whole in. */
   const outIn = (thing: Offered | LibraryEntry, { entry, ...its }: Meant): readonly Rejection[] =>
     without(ofIt(entry ?? its), wholeOf(thing))
+  /** The recording that a part of an instrument was cut from, where that was rejected. */
+  function recordingOut(thing: Offered | LibraryEntry, { entry }: Meant): PartOut | undefined {
+    const places = entry ? placesIn(entry) : []
+    return places
+      .flatMap((place) => recordingOf(cutFrom(place)?.id ?? ''))
+      .map((its) => ({ its, by: outIn(thing, its) }))
+      .find(({ by }) => by.length > 0)
+  }
   const partsOut = (thing: Offered | LibraryEntry): readonly PartOut[] =>
     insideOf(thing)
-      .map((its) => ({ its, by: outIn(thing, its) }))
+      .map((its) => ({ its, by: outIn(thing, its), recording: recordingOut(thing, its) }))
       .filter(({ by }) => by.length > 0)
   /** Whether all that plays in it is out there. Most have something that may be offered, and are done with at the first of that. */
   function isAllOut(thing: Offered | LibraryEntry): boolean {
@@ -610,14 +636,8 @@ async function asItIsNow(
   const hasFiles =
     units.some(isOlder) && roots.size > 0 ? await filesIn(library, roots) : () => false
   const isGone = ({ id, plays }: WhatIsOut): boolean => plays !== undefined && !library.get(id)
-  const hits = units.some(isGone)
-    ? // What cannot be opened is said where it is looked through.
-      await library.search({ type: 'instrument', limit: Infinity }).then(
-        (found) => found.hits,
-        () => [],
-      )
-    : []
-  const instruments = hits.flatMap(({ entry }) => (entry.type === 'instrument' ? [entry] : []))
+  const entries = units.some(isGone) ? await entriesIn(library, 'instrument') : []
+  const instruments = entries.flatMap((entry) => (entry.type === 'instrument' ? [entry] : []))
   const renewed = <T extends WhatIsOut>(unit: T): T => ({
     ...unit,
     // The library can know what took its place. One that was taken out and named again it does not.
@@ -669,6 +689,8 @@ export async function keptRejections(
   { records, library }: Pick<ToolHost, 'records' | 'library'>,
   unread?: (its: Unread) => void,
 ): Promise<readonly KeptRejection[]> {
+  // Nothing is known of a library before it is asked. One that cannot be opened is in nobody's way.
+  await library?.refresh().catch(() => undefined)
   const labelled = new Map(labelledIn(library).map((each) => [ofWhat(each), each]))
   const kept = ((await records?.all('rejections', unread)) ?? []).flatMap(({ name, record }) => {
     const rejection = asRejection(record)
@@ -688,6 +710,9 @@ export async function keptRejections(
   for (const { rejection } of known) labelled.delete(ofWhat(rejection))
   return [...known, ...[...labelled.values()].map((rejection) => ({ rejection }))]
 }
+
+export const keepRejection = (records: Records, name: string, its: Rejection): Promise<void> =>
+  records.keep('rejections', name, its as unknown as JsonObject)
 
 /**
  * Those of the rejections which cannot be read that count for nothing here, and
@@ -774,8 +799,9 @@ export function leftOutOf(
   for (const thing of things) {
     const through = rejected.through?.(thing) ?? []
     if (through.length > 0) {
-      // An instrument is none beside a recording that it plays.
-      const isCounted = isEntry(thing) && through.some(({ its }) => ids.has(its.id))
+      // An instrument is none beside a recording that it plays, or that it was cut from.
+      const isCounted =
+        isEntry(thing) && through.some(({ its, recording = { its } }) => ids.has(recording.its.id))
       if (!isCounted) out.set(outThrough(thing, through), [thing])
       continue
     }

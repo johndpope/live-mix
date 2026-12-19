@@ -64,6 +64,13 @@ export interface Moment {
   readonly beat?: number
   /** The parts that are meant there, where it is not all of those that are named. */
   readonly parts?: readonly string[]
+  /**
+   * The notes that are wrong there, `Eb4` and `D4`, where it is single notes that are: the one that has
+   * to give way first. Absent in a report from before this was kept.
+   */
+  readonly notes?: readonly string[]
+  /** The chord that a note by itself is heard over, where one is written. */
+  readonly over?: string
 }
 
 /** Something that is wrong, and what answers it. */
@@ -78,6 +85,16 @@ export interface Problem {
   readonly sections?: readonly string[]
   readonly measured?: number
   readonly wanted?: number
+  /**
+   * What was measured in each of its sections, where `measured` is that of the worst one, counts the
+   * places of all or is over the whole piece. `wanted` is there where it is not the same in that one.
+   * Absent in a report from before this was kept.
+   */
+  readonly bySection?: readonly {
+    readonly section: string
+    readonly measured: number
+    readonly wanted?: number
+  }[]
   /** A change to the piece that answers it, as `changePiece` takes one. */
   readonly try?: JsonObject
   /** What else would, in words. */

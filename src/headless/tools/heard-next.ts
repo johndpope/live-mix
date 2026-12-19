@@ -8,7 +8,7 @@ import { type Report } from '../report'
 import { type SaidBefore } from '../report/score'
 import { saidOfIts, saidOfVersions } from './heard'
 import { type ToolHost } from './host'
-import { nameOfTitle, readWorkName, versionName, type Works } from './works'
+import { nextName } from './works'
 
 /**
  * What they said of all that a `report` holds which can be told by then, as of the
@@ -22,17 +22,10 @@ export async function toldOfNext(
 ): Promise<SaidBefore> {
   const { its: all } = await verdictsRead({ records })
   if (all.length === 0) return {}
-  const name = looked ?? (await nextOf(report.title, works))
+  const name = looked ?? (await nextName({ kind: 'piece', title: report.title }, works))
   // Of what is not there yet nobody knows the kind, so it is told of all that has its name.
   const own = (await saidOfVersions(name, all, works)).filter(
     (its) => spokenOf(its).kind === 'piece',
   )
   return { score: scoreOf(all), ...saidOfIts(name, { report, variations: 1 }, own) }
-}
-
-/** The name that the next piece of a title gets. */
-async function nextOf(title: string, works: Pick<Works, 'newest'>): Promise<string> {
-  const last = await works.newest({ kind: 'piece', title })
-  const { name, version } = readWorkName(last?.name ?? nameOfTitle(title, 'piece'))
-  return versionName(name, typeof version === 'number' ? version + 1 : 1)
 }

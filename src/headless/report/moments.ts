@@ -31,6 +31,9 @@ export interface Spot extends Stretch {
   readonly beat?: number
   /** The parts that are meant there, where it is not all of those that are named. */
   readonly parts?: readonly string[]
+  /** The notes that are wrong there, and the chord that one by itself is heard over. */
+  readonly notes?: readonly string[]
+  readonly over?: string
 }
 
 /** A stretch with the bar it is in, where that is known. */
@@ -209,7 +212,10 @@ const isOnePlace = (one: Moment, other: Moment): boolean =>
  * measured, and of those the ones that lie inside it. Where none does it is
  * the one it begins in.
  */
-function momentOf({ startSec, endSec, beat, parts }: Spot, timeline: Timeline | undefined): Moment {
+function momentOf(
+  { startSec, endSec, beat, parts, notes, over }: Spot,
+  timeline: Timeline | undefined,
+): Moment {
   const inside = [Math.ceil(startSec * 10 - OFF), Math.floor(endSec * 10 + OFF)]
   // Nothing begins where it ends: the last samples of a sound are in the last of its tenths.
   const begins = Math.min(Math.floor(startSec * 10 + OFF), Math.ceil(endSec * 10 - OFF) - 1)
@@ -218,6 +224,8 @@ function momentOf({ startSec, endSec, beat, parts }: Spot, timeline: Timeline | 
     ...{ seconds: rounded(first / 10), lasts: rounded((last - first) / 10) },
     ...(timeline ? barAt(startSec + AFTER_SEC, timeline, beat) : {}),
     ...(parts && { parts }),
+    ...(notes && { notes }),
+    ...(over !== undefined && { over }),
   }
 }
 

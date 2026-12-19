@@ -60,7 +60,6 @@ export type FinderHost = Pick<
 const OWN = 0.7
 /** Under this, what the library has is not even of that kind, and is not told of. */
 const LIKE = 0.4
-/** How well a recipe has to be what they say. */
 /** How many of the nearest are looked at, and told of. */
 const NEAREST = 3
 /** How much of the path of a file says what it is: its name and the folders right over it. */
@@ -88,11 +87,10 @@ export function soundFinder(host: FinderHost, options: FinderOptions = {}): Soun
   let known: Promise<Rejected> | undefined
   return {
     async find(text, part) {
-      // The sounds of a piece are asked for side by side, and looked up in one state of the library.
-      // Where that cannot be opened, all else is found without it, and a search of it says why.
-      known ??= (library?.refresh().catch(() => undefined) ?? Promise.resolve()).then(() =>
-        rejectedIn(host),
-      )
+      // The sounds of a piece are asked for side by side, and looked up in one state of the library,
+      // which is asked what is new in it for what was rejected there. Where it cannot be opened, all
+      // else is found without it, and a search of it says why.
+      known ??= rejectedIn(host)
       const rejected = await known
       const asked = await withoutItsName(text)
       return (

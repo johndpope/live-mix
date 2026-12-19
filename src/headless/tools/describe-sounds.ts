@@ -12,7 +12,7 @@ import { entryOfPreset } from '../catalogue/entries'
 import { packedPreset } from '../catalogue/packs'
 import { editDistance, nearestNames, plainName } from '../names'
 import { mixPresetNamed, placeOfChain } from '../piece/mix-presets'
-import { idAndName, quoted } from '../say'
+import { idAndName, quoted, tailOf } from '../say'
 import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
 import { bankTold } from './describe-bank'
 import { entryTold } from './describe-entry'
@@ -289,7 +289,7 @@ function othersSaid(
         const mark = its && !its.entry?.rejected ? rejectedMark(its, rejected) : ''
         return `- ${mark === '' ? line : `${line.replace(/\.$/, '')}.${mark}`}`
       }),
-      ...(others.length > OTHERS ? [`- and ${others.length - OTHERS} more`] : []),
+      ...tailOf(others.length - OTHERS),
       ...(played ? [`A part that has this name for its "sound" plays ${played.id}.`] : []),
     ].join('\n'),
   ]

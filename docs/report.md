@@ -29,14 +29,18 @@ to a tenth of a second. `bar` is counted from 1 over the whole piece, as the
 table of sections counts, and what is struck on a beat has its `beat` too. A
 sound that is no piece has seconds alone. Where a remark names some parts and not
 all of them are meant at one of its times, that time has those that are, as
-`parts`. A remark has every section that it is heard in as `sections`, and so has
-a problem of a part: also those that none of its times is in. `same_again` has
-none, since it is said of a section, and neither has `loudness_missed`, which is
-said of the whole piece. The words of a report say the worst time of each problem
-that they tell in full, `at 0:20 (bar 11)`, or `worst at` where there are more,
-and no time of a remark. What is wrong with [the notes](#whether-the-notes-go-together)
-names its place and its time in what is said of it, so they are not said again
-after that.
+`parts`. A time at which notes do not go together has those as `notes`, as in
+`["Eb4", "D4"]`, first the one that has to give way, and where that is wrong by
+itself the chord it is heard over as `over`. A remark has every section that it is
+heard in as `sections`, and so has a problem of a part: also those that none of its
+times is in. Where the figure of a problem, `measured`, is that of the worst of
+them, counts the places of all or is over the whole piece, `bySection` has what was
+measured in each. `same_again` has none, since it is said of a section, and neither
+has `loudness_missed`, which is said of the whole piece. The words of a report say
+the worst time of each problem that they tell in full, `at 0:20 (bar 11)`, or
+`worst at` where there are more, and no time of a remark. What is wrong with [the
+notes](#whether-the-notes-go-together) names its place and its time in what is said
+of it, so they are not said again after that.
 
 A time is found by what found the problem, from the figures it had already. In a
 piece that is done bar by bar. Bars that follow on each other are told as one
@@ -1217,9 +1221,14 @@ asked and for nothing else. At a place that is each part that the question names
 that section, wherever the section is played by now. Of `crowded_low_end` it is those
 two parts together, and neither of them beside a third, and so it is of a `clash`. Of a
 wrong or a rubbing note it is that bar of the section alone, and of `lopsided` the one
-band that the question is about. A code in `fine` is a no to all that the report said
-under it then: of every part, in every section and in every band. In another section the
-same thing is asked about once there is nothing else left to ask.
+band that the question is about. Of a `clash`, a `clash_in_part`, an `overtone_clash`, a
+`tone_outside` and of `close_tones` it is the notes that they heard there, in whichever
+bar of that section: other ones are asked about, in the very same bar as well. One that
+is wrong by itself is the same over the same chord, or in the same bar. Where a report
+is from before the notes were kept with their time, it goes by the bar. A code in `fine`
+is a no to all that the report said under it then: of every part, in every section and
+in every band, and of those notes where the report had the time of each. In another
+section the same thing is asked about once there is nothing else left to ask.
 
 Of several words on one place the one on this very version counts, or else the one on
 the version that was made last. Of two on one version it is the later one. So a yes to
@@ -1231,26 +1240,31 @@ to another are two answers, and neither takes the other back.
 It is asked about again where it had only come near to being a problem and is one by
 now, where the same part has another wrong note in the same bar, where a band stands out
 that the report did not name then, and where it is over 3 dB further off by now than it
-was then. A silence that lasts twice as long is that, and so are a section that is
-played twice as often, a part that is twice as far out of tune, and notes that do not go
-together in twice as many places. The 3 dB are a choice that nothing was measured for. A
-report has no figure for how far off `low_thirds`, `drum_off_key`, `muddy_pedal`,
-`close_tones`, `one_bar`, `all_play`, `one_loudness`, `struck_at_once`, `one_touch`,
-`no_figure`, `bare`, `dry`, `clean` and `sudden_end` are, so a no to one of these holds
-however much of it there is by now. Of `ringing_stroke`, `held_noise`, `off_the_beat`,
-`bare_tone` and `low_note_stops` it has one in words alone, and a no to those holds in
-the same way. So does one to `unwritten_notes`, whose figure says which other note
-sounds and not how often.
+was then, in the section that they heard. A silence that lasts twice as long is that,
+and so are a section that is played twice as often, a part that is twice as far out of
+tune, and notes that do not go together in twice as many places: the same ones, where
+the report had the time of each. The 3 dB are a choice that nothing was measured for.
+`crowded_low_end`, `loudness_missed`, `clipped` and `gone_in_mono` have one figure for
+the whole, and are held against that. Where a report is from before it kept what was
+measured in each section, its figure counts for the section of its first time alone, and
+a no in another one is asked for once more. A report has no figure for how far off
+`low_thirds`, `drum_off_key`, `muddy_pedal`, `close_tones`, `one_bar`, `all_play`,
+`one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`, `clean` and
+`sudden_end` are, so a no to one of these holds however much of it there is by now. Of
+`ringing_stroke`, `held_noise`, `off_the_beat`, `bare_tone` and `low_note_stops` it has
+one in words alone, and a no to those holds in the same way. So does one to
+`unwritten_notes`, whose figure says which other note sounds and not how often.
 
 What they said yes to is not asked about again either, for as long as it is there as it
 was: they would say yes once more, and it waits to be mended. That is a place of a reel
-that they answered with yes, and a code in `wrong`, of the part and in the section that
-they named. It is asked about once it is over 3 dB nearer by the same measure, and where
-the report only comes near to it by now. So it is once one of the notes in that bar is
-another one, and once one of the parts that the question named is mended, since that can
-be the one they heard. Of what has no figure no report tells that a change has helped,
-so there the reel is asked for it by its name. A yes in a blind reel was to whatever is
-wrong there, and what the report says there is asked about by its name.
+that they answered with yes, and a code in `wrong`, of the part, in the section and of
+the notes that a no there would be of. It is asked about once it is over 3 dB nearer by
+the same measure, and where the report only comes near to it by now. So it is once one
+of the notes in that bar is another one, and once one of the parts that the question
+named is mended, since that can be the one they heard. Of what has no figure no report
+tells that a change has helped, so there the reel is asked for it by its name. A yes in
+a blind reel was to whatever is wrong there, and what the report says there is asked
+about by its name.
 
 The versions of a piece are those with its title, so for a no "Etude 1" and "Etude 2" are
 two pieces. What they called wrong and what they liked goes along such numbers all the
@@ -1262,7 +1276,9 @@ not numbers.
 A piece in another folder can have the same title, and a no counts for [the one
 that they said it of](#which-one-it-is-of) alone, also once the version that they heard
 was thrown away. Of a sound in several variations a reel is cut from one, and a no at a
-place of it is on that one alone.
+place of it is on that one alone. A file has no versions: what they answered to a reel of
+it counts for the same file, wherever that lies by now, and not for another one in its
+place.
 
 The answer names what it leaves out, with what they said and the version they said it
 of: `Not asked about again, because they said yes to it in harbour-at-six@1: hidden_part
@@ -1328,11 +1344,23 @@ only a report uses. Where something only came near, the answer and the document
 | `wet`                                         | Does one note ring on into the next here, as if the room were too big?                                                                                                                                                              |
 
 What is true of all of a sound, or of all that a part plays, is heard as much in one
-place as in the next. The answer names it, and has a question about the whole. A yes to
-that goes to `wrong` and a no to `fine`, with the name of that sound and not of the file
-that was cut out of it. Where there is nothing else to ask about no file is made, and
-the answer has those questions alone. Of a sound or a file of which no answer is kept it
-has none.
+place as in the next. The answer names it, and has a question about the whole. In front
+of that stands the name that an answer to it goes by: the code, with the part or the
+section behind it where the report says the same of another one.
+
+```
+gone_in_mono: pad: Do you miss the pad when you play it on one speaker?
+gone_in_mono: bass: Do you miss the bass when you play it on one speaker?
+```
+
+A yes goes to `wrong` and a no to `fine`, by that name, with the name of that sound in
+`of` and not of the file that was cut out of it. What no name tells apart is asked about
+in one question. Of a rehearsal a question names the sound, the line or the piece of
+music that it is about, as in `Do you miss "gull" in it?` The calls that are shown for
+what the person says, at a place or of the whole, have none of it in them yet, and one
+that is sent as it stands is refused. Where there is nothing else to ask about no file
+is made, and the answer has those questions alone. Of a sound or a file of which no
+answer is kept it has none.
 
 | What is said     | What is asked about the whole                                                      |
 | ---------------- | ---------------------------------------------------------------------------------- |
@@ -1921,6 +1949,31 @@ names them by their numbers. Nobody plays along with a loop that is played as it
 is. Loops that keep a tempo or a key of their own can have the same others under
 them that do not play the same. Then it is not said that they do.
 
+What was [rejected](#left-out-of-every-search) does not play along either.
+Another one of its kind has the same notes in its place:
+
+<!-- table: in their place -->
+
+| Plays along         | In its place                  |
+| ------------------- | ----------------------------- |
+| `string-bass`       | `fm-bass`                     |
+| `felt-piano`        | `prepared-piano: Plain piano` |
+| `organ`             | `rose-window: Night organ`    |
+| `drum-kit: Brushed` | `club-kit: Warm and soft`     |
+
+The answer names that one, since it can be rejected as well:
+
+```
+The piano is "prepared-piano: Plain piano" here, since "felt-piano" was rejected.
+```
+
+Where both are out nobody plays that part, and the other one goes on alone, as
+loud as it was. Three of those in the second column are 1 to 3 dB softer than the
+first ones, so that they cover no more of what is tried. How much of its loudness
+is left beside them was measured for each of the 42 sounds in the table below. It
+was as much as beside the first ones or more, but for `footstep-gravel`: 58% with
+the other bass, and 59% with the first. Nobody has listened to them.
+
 ### As loud as each other
 
 A louder sound is taken for a better one, so all of a trial are equally loud.
@@ -1977,9 +2030,10 @@ and what was said against it.
 
 The file `trial-of-chords@1.json` beside the sound has what was done and found
 of each too, and when each number begins and ends, in seconds, under `heard` in
-its `document`. The same call again is answered from there, and nothing is
-rendered for it, unless a sound that was made here is
-[another one by now](#where-a-rejection-is-kept) than the one that was heard.
+its `document`, and under `instead` who took the place of one that was rejected.
+The same call again is answered from there, and nothing is rendered for it,
+unless another one plays along by now, or a sound that was made here is
+[another one](#where-a-rejection-is-kept) than the one that was heard.
 
 ### Left out of every search
 
@@ -2153,11 +2207,20 @@ what comes with the package and has an instrument in it. With all of `mallets`
 out, `ui-cancel` is out as well, since nothing else plays in it, and
 `ui-confirm` is offered and says what it has of that, until `allow` names it.
 
+An instrument can be cut out of a longer recording. To the library each stretch
+that it plays is a sound of its own, and these go with the recording, whether
+that was rejected by itself or with its folder, its series or an instrument. An
+answer names the recording then, and not each of them. A stretch that is
+rejected by itself leaves the recording and its other stretches on offer. So
+does an instrument that is rejected: it takes along what it plays, and not all
+of the recording.
+
 What is named by its id or its whole name is played, whatever was said of it: as
 the sound of a part, in a trial, as a layer of a sound effect, as a recording of
 an instrument that is made, in the bank of a game, as the recipe or the version
-that a new one begins from, and as an effect behind any of these. The answer
-says so before all else and each time, with the place where each stands:
+that a new one begins from, as what a reel is cut out of, and as an effect
+behind any of these. The answer says so before all else and each time, with the
+place where each stands:
 
 ```
 They asked never to hear this again, and it is played all the same:
@@ -2209,8 +2272,8 @@ before.
 
 What was made before is not looked into again. A piece that a game takes by its
 name, and a sound effect with a layer that was rejected since, are played with
-no word of that. A change to such a piece or sound effect says it, since all of
-its document is read then.
+no word of that. A change to such a piece or sound effect says it, and so does a
+reel of one, since all of its document is read then.
 
 ### Where a rejection is kept
 
@@ -2268,7 +2331,7 @@ So one of `Kick #` stays out under any other name that it is given, and nothing
 goes with the series for a name that a label gave it. An instrument, and a sound
 that is a stretch of a longer file, have no name of a file and go by what they are
 called. So does all of a series that an earlier live-mix kept, where no file in
-the folder has its name.
+the folder has its name. A stretch goes with the series of its file besides.
 
 What was made here goes by what it was made from, and not by its name alone. Each
 folder numbers for itself what is made in it, and the next sound of a title gets the
@@ -2306,7 +2369,8 @@ one good folder of a rejected pack stays on offer where only that is kept, or it
 the folder around it, and the rest stays out wherever that goes. Whenever a folder is
 named to the library or taken out of it, each rejection is brought up to date with
 where its folder lies then and what is in it. So it is known again after the next
-change as well.
+change as well. Where that cannot be written, the answer says so and why, since what
+was rejected there may be offered again then.
 
 An instrument that was not made here goes by the recordings that it plays, and one
 with a file of its own, such as an `.sfz`, by its name and the kind of that file as
@@ -2405,23 +2469,29 @@ and the answer asks for one for each. Under a code that nothing looks for, such 
 of its own, "the claps come late in the chorus, the bass drags in the verse", it goes
 in an entry of its own. One word behind its section is enough for that: "the claps come
 late in the chorus and the bass in the verse again". Sent as one, either of these is of
-the claps alone: a complaint is on both sections, and `fine` on the first. What is said
-behind both, "the claps in the chorus and the bass in the verse come late", is of each.
-A section that stands alone in front, "the verse and the claps in the chorus", is all of
-that section. "The claps, not the bass" is one for the claps. "The bass in verse 1 and
-2" is one for each of those two. A section that is called "A" or "2" is meant by "A has
-no bass" and by "the bass in 2", and not by "A lot of it" or by "2 dB". A code alone is
+the claps alone, as the answer says: a complaint is on both sections, and `fine` on the
+first. What is said behind both, "the claps in the chorus and the bass in the verse come
+late", is of each. A section that stands alone in front, "the verse and the claps in the
+chorus", is all of that section. "The claps, not the bass" is one for the claps.
+"Everything but the bass" is not on the bass, and in `fine` it takes nothing back. "The
+bass in verse 1 and 2" is one for each of those two. A section that is called "A" or "2"
+is meant by "A has no bass" and by "the bass in 2", and not by "A lot of it" or by "2
+dB". So "the lead 2 dB too low" is of the lead, also where another part is called "lead
+2". Where a part and a section are both called "hook", it is the section behind another
+part and an "in", "the bass in the hook", and the part everywhere else. A code alone is
 one for every part and every section that the report said it of. Where a report says
 that a part is covered `with "flute" along`, it says it of the flute too. A person can
 hear something in the verse and not in the chorus: both are kept, and the report was
 right, since one place is enough. If it spoke of the chorus alone, it missed the verse.
+Of a rehearsal the names are those of the sounds, the lines and the music that it was
+asked for, and any other that its report has: `never_heard: night train`.
 
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others and how loud each of them is. What is said of
 `footstep@1-3` is held against a report on the third, which is measured for that,
 and leaves what was said of the second. `fine` on the third leaves what was said of
-all of them as well. The answer says that this still stands, and that `footstep@1`
-in `of` takes it off them all, for as long as that is there. The answers to a reel
+all of them as well. The answer says that this still stands, with the call that takes
+it off them all, for as long as the sound is there. The answers to a reel
 that was cut from the third are on the third in the same way, and so are the words
 that come with them.
 
@@ -2451,7 +2521,9 @@ counts again.
 Few people say it in the same words again. "the piano is too loud" takes off
 `loud: the piano is too loud`, whose front is no code of a report, and so does "piano is
 too loud", as long as one complaint alone has these words. An entry in the very words of
-something that they had called wrong is on that alone, also where it stands no more.
+something that they had called wrong is on that alone, whichever version they said it of,
+also where it stands no more. Behind a code that a report looks for it goes by whom it
+names: `hidden_part: the kick` is the code alone where no part has or had that name.
 Where an entry in `fine` has other words and takes nothing back, the answer does not
 guess. It names what the entry can mean, each with the call that takes it off: what was
 said under the same code, or what has a word in common with it, and where nothing has the
@@ -2467,8 +2539,8 @@ made later counts, whichever of them was said first. `fine` takes off what was s
 that version and of those before it, and leaves what stands on a later one. So "in the
 first one the bass was fine" is no word on the second, and a yes to an old reel of the
 first brings back nothing that they called fine in the second. The answer says so, with
-the name of the newest version that is here, so that whoever means the piece as a whole
-can send it of that. It does not where the same message speaks of that later one too, or
+the call for the newest version that is here, which goes as well where they mean the
+piece as a whole. It does not where the same message speaks of that later one too, or
 of one made after it, since that tells them apart. Whoever makes the next version is told
 what stands, and with it in which older one they called it fine.
 
@@ -2479,16 +2551,17 @@ is no answer to what the report on that version says of somebody else: a yes to 
 that asked about the bass goes with `hidden_part: bass`, and not with the code alone.
 Where some of their words for it name nobody, as `hidden_part: you can't hear it`, it goes
 with the code alone, as long as that report says it of nobody else. Where they named nobody
-at all, the code alone can be all that takes it off. The call says then whom that report
-says it of: `which is a no to its report on "strings" as well`.
+at all, or somebody who is not in that version, the code alone can be all that takes it
+off. The call says then whom that report says it of: `which is a no to its report on
+"strings" as well`.
 
 Sent of the version that they called wrong, it is an answer to the report on that one,
 and says that they never heard it there. It is kept all the same, since it is their word.
-The answer says then what it turned round, with the call that puts their first word right
-again, and the one for the newest version to be sent after that. A yes to a place is sent
-to that reel again. Where the reel was thrown away, or was a blind one that was told, it
-is a word on the version that it was cut from: `{"of":"tide@1","wrong":["hidden_part:
-bass"]}`.
+The answer says then what it turned round, with a call for each of their first words that
+puts it right again, and the one for the newest version to be sent after that. A yes to a
+place is sent to that reel again. Where the reel was thrown away, or was a blind one that
+was told, it is a word on the version that it was cut from:
+`{"of":"tide@1","wrong":["hidden_part: bass"]}`.
 
 That something is fine in one piece says nothing of another one that they called it
 wrong in. There it stands until they say so of that one: whoever makes it again is told,
@@ -2502,6 +2575,9 @@ What is made `from` an older version begins with all that this one has. So whoev
 that is told what they called wrong in it and in those before it, also where they called
 it fine in a later one, whose name stands beside it: `in tide@2 they called it fine`.
 What they liked in the older one is to be kept there, whatever they said of a later one.
+That goes on for all that is made of it afterwards: a word on a version that [this one is
+not made from](#what-is-told-of-it-afterwards) takes nothing off. What they liked in such
+a version comes behind the rest and says so, since it may have to be brought over.
 
 A number does not always tell which of two was made later. A version that is thrown away
 gives up its number, and the next one gets it. What is there by now was made after that
@@ -2611,9 +2687,11 @@ reel was cut from says so. A new version is heard by nobody yet, whatever was sa
 the one before.
 
 What they said no to is told all the same, and as long as [that no
-holds](#the-seconds-in-doubt) the report says so behind it:
-`(the person said of slow-lamp@7 that this is fine)`. That comes after all else of its
-kind. A problem that is fine by them needs no answer, so no change is told for it.
+holds](#the-seconds-in-doubt) the report says so behind it: `(the person said of
+slow-lamp@7 that this is fine)`. Where the one they heard was thrown away and this one
+has its number by now, the name is `slow-lamp@7 (thrown away since)`. That comes after
+all else of its kind. A problem that is fine by them needs no answer, so no change is
+told for it.
 
 A thing is fine by them where they said no to all that it is of: to each of its times,
 to each section and each part that it names, and to each note and each band. Until then
@@ -2648,7 +2726,9 @@ then what there still is to send. An answer by number has what the place asked a
 when that is in the piece: `Yes at: 1 (low_thirds of "keys" at 0:22, B, bar 7)`. A place
 of a blind reel has what it was, once each of them has an answer. A version that was
 thrown away, or a reel, has what they said of it told by its name as well. Where another
-one has that number by now, it stands below what they said of the one that is here.
+one has that number by now, it stands below what they said of the one that is here. What
+they heard in another folder is told by its name too, below a line that says that it is
+not in this one. Where they said nothing of a name, the answer says so.
 
 With the name of a piece and no version, `{"of":"rainy-window"}`, it tells what they
 said of every version, each time with the one it is of, and what they answered to a
@@ -2659,28 +2739,39 @@ said of rainy-window@8 in a reel, at 0:22 (B, bar 7)`. Of several places in that
 two are named and the others are counted. All of it has some 4,000
 characters. Words longer than 200 are cut there, and what has no room is counted with
 the versions it is of, each of which tells its own whole. That is so with one version
-alone as well, and where every one of them was thrown away. A version of which they said
-nothing yet says so and leads to the same. So do the names of a sound, of a trial and
-of the reels of something. Where they say anything beside such a name it is refused
-as long as it can mean several: it has to be known which one they heard.
+alone as well, and where every one of them was thrown away or is in another folder. A
+version of which they said nothing yet says so and leads to the same. So do the names of
+a sound, of a trial and of the reels of something. Where they say anything beside such a
+name it is refused as long as it can mean several: it has to be known which one they
+heard.
 
 What they called wrong in a version may be mended in one that was made of it and that
 nobody has heard. So each line says how many of those there are, `last said of
 rainy-window@8, 2 renders since`. Not every version is made of the one before it:
 somebody goes back to an older one, or makes two of the same. So what is counted is what
 lies on the way from the version that they spoke of to the one that the next is made
-from, with that one itself. The way goes by what each was changed from, and one that was
-written whole counts as made of the version before it. Where the one that they spoke of
-is not on it, the line has `which this one is not made from` in the place of a number:
-what was changed after that one is not in this one. From a version that was thrown away
-the way goes on by the numbers.
+from, with that one itself. The way goes by what each was changed from, or its draft
+begun from, and one that was written whole counts as made of the version before it. From
+a version that was thrown away the way goes on by the numbers.
+
+Where the one that they spoke of is not on the way, the line has `which this one is not
+made from` in the place of a number: what was changed after that one is not in this one.
+Such a line comes behind all that is on the way. Where they had said the same of a
+version that is on it, this one has it from there, and both are named: `last said of
+rainy-window@9, which this one is not made from, and before that of rainy-window@8, 2
+renders since`. Where the one that they spoke of was thrown away, another one can have
+its number by now and say what it was made from. If that is not the one they heard, the
+line has `(thrown away since)` behind the name as well, and counts nothing. The same
+stands behind a later one that they were silent on, `not said again of rainy-window@9
+(thrown away since)`, and behind any that they liked something in. The very answer that
+gives the number to the next one says so too, whatever that is made from.
 
 A version that is only looked at, by its name in `make_music` with no change or in
 `measure_audio`, has what they called wrong in that piece and stand by told before
-its report, but for what the last line of the report says already. As long as there
-is any of that, a report with nothing else to answer does not end with asking them to
-listen. It ends with `See that what they called wrong before is mended, then ask the
-person to listen.`
+its report, but for what the last line of the report names. What that line only
+counts, as `and 2 more`, is told above it. As long as there is any of that, a report
+with nothing else to answer does not end with asking them to listen. It ends with
+`See that what they called wrong before is mended, then ask the person to listen.`
 
 ### What comes of it
 
@@ -2714,7 +2805,7 @@ and 4 more
 10 lessons with no later word at all.
 What they liked, the newest first:
 - mill@1: "the wheel"
-No answer yet to one_bar in arcade@1 and to all_play in mill@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".
+No answer yet to one_bar in arcade@1 and to all_play in mill@1, which no place shows by itself. Ask about the whole of it: a yes goes to "wrong" and a no to "fine", by the name in front of the question.
 one_bar: Do you miss a change in the hats?
 all_play: Do you miss a stretch of it in which something stays out for a while?
 ```
@@ -2807,16 +2898,21 @@ that place was answered in the same way.
 Two things are remembered of the answers themselves, once every place has one. They were
 asked whether anything sounds wrong there, so a no at a place that the report speaks of
 is one to the thing that the place was cut for, and [no later version asks about
-that](#the-seconds-in-doubt). What else the report says of the same seconds is still
-asked about. A yes there takes such a no back.
+that](#the-seconds-in-doubt). It also [takes back what they had called wrong
+there](#what-takes-a-word-back), as a no in any other reel does, and the answer that
+tells what each place was says so. What else the report says of the same seconds is
+still asked about. A yes there since takes such a no back, and then what they had called
+wrong stands again. What is made `from` a version before that yes goes by the no.
 
 A yes at a place that was not spoilt says that something is wrong there, and nobody asked
 what. So it is no lesson and counts for no code, but whoever makes that piece again is
 told when it was and what the report says there: `In a blind reel of rainy-window@6 they
 heard something wrong at 0:33 (C, bar 10), where the report says muddy_pedal`. That stands
 behind what they called wrong in it in words, two such places at most, for as long as they
-spoke of no later version. Where a reel that is not blind asked about the very same thing
-since, what they said to that takes its place.
+spoke of no later version [on the way](#what-is-told-of-it-afterwards) to the one that the
+next is made from. What they heard in the last one of all is told behind that where it is
+not on the way, and says so. Where a reel that is not blind asked about the very same
+thing since, or they called it fine in words, what they said then takes its place.
 
 Both count only where they said yes to what was spoilt in that same reel. The
 spoilt place is there to show whether an ear hears a fault that nobody names to it, and

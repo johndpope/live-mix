@@ -14,6 +14,7 @@ import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
+import { memoryRecords } from '../tools/records'
 import { callTool } from '../tools/tool'
 import {
   answerOf,
@@ -258,19 +259,27 @@ describe('the list of all that was turned down', () => {
     ])
   })
 
-  it('has it from a library that nobody has opened before', async () => {
+  it('has it from a library that nobody has opened before, whatever is kept beside that', async () => {
     await label({ sound: ONE, rejected: 'it hums' })
-    let isOpen = false
-    const closed: ToolLibrary = {
-      ...library,
-      refresh: () => {
-        isOpen = true
-        return library.refresh()
-      },
-      rejected: () => (isOpen ? (library.rejected?.() ?? []) : []),
+    const closed = (): ToolLibrary => {
+      let isOpen = false
+      return {
+        ...library,
+        refresh: () => {
+          isOpen = true
+          return library.refresh()
+        },
+        rejected: () => (isOpen ? (library.rejected?.() ?? []) : []),
+      }
     }
-    host = hostOf({ library: closed })
-    expect(await all()).toContain(`- "${ONE}" ("Kick One"): "it hums"`)
+    host = hostOf({ library: closed() })
+    const its = `- "${ONE}" ("Kick One"): "it hums"`
+    expect(await all()).toContain(its)
+    const records = { ...memoryRecords(), all: () => Promise.reject(new Error('It is locked.')) }
+    host = hostOf({ library: closed(), records })
+    const text = await all()
+    expect(text).toContain('The rejections that were kept do not count here')
+    expect(text).toContain(its)
   })
 
   it('is told without what only a library knows that cannot be opened', async () => {

@@ -65,9 +65,12 @@ export interface Read<T> {
   /**
    * What is known from before that bears on it, such as what a person said, in
    * lines. It has a place of its own ahead of what was mended, which is a list
-   * that is cut. Absent where the craft knows of nothing.
+   * that is cut. `shown` is what it turns out to be, where that is there already
+   * and nothing is made: then what was said of it is told as of that one. `isMade`
+   * says that it gets a number of its own now. Absent where the craft knows of
+   * nothing.
    */
-  readonly before?: readonly string[]
+  before?(shown?: KeptWork, isMade?: boolean): Promise<readonly string[]>
   /** What tells the recordings in it from any others. Absent where nothing in it could be one. */
   readonly recordings?: readonly string[]
   /** The same of each part or layer that plays any, by its name. Absent where nobody can say which does. */
@@ -140,7 +143,7 @@ interface Start {
   readonly issues: readonly Issue[]
   /** What it is set against. */
   readonly before?: KeptWork
-  /** The name of that, unless it is only the newest of its title. */
+  /** The name of what it is made from. Where that is gone it is set against the newest of its title. */
   readonly against?: string
   /** What "from" names, which can be a draft. */
   readonly base?: Pick<Base, 'name' | 'document'>
@@ -162,7 +165,7 @@ interface Base {
   readonly begins: readonly string[]
   /** What it is, where it is something that was made. */
   readonly work?: KeptWork
-  /** What a change to it is set against, and the name of that, unless it is only the newest of its title. */
+  /** What a change to it is set against, and the name of what that is made from, as in a start. */
   readonly before?: KeptWork
   readonly against?: string
 }
@@ -270,7 +273,9 @@ export async function makeWith<T>(
   const { document: sent } = start
   const read = await craft.read(sent, host, start.against)
   const begins = begunFrom(start.begins, craft.plays(sent))
-  const { document, before: earlier = [] } = read
+  const { document } = read
+  const earlierOf = async (shown?: KeptWork, isMade = false) =>
+    (await read.before?.(shown, isMade)) ?? []
   // What a change could not mean stops it as well, though what is left of it can be made.
   const thing = amiss || stops(start.issues) ? null : read.thing
   const told = onceEach([
@@ -279,7 +284,8 @@ export async function makeWith<T>(
   ])
   const issues = await nearLeft(told, document ? craft.plays(document) : [], host)
   const title = typeof document?.title === 'string' ? document.title : ''
-  const origin = start.before ? { from: start.before.name } : {}
+  // The newest of its title is no more than what it is compared with.
+  const origin = start.against === undefined ? {} : { from: start.against }
   // In whatever order they are met, and each of them once.
   const recordings = read.recordings && [...new Set(read.recordings)].sort()
   const base = start.base && { ...start.base, kind }
@@ -316,6 +322,7 @@ export async function makeWith<T>(
         ]
       : draft && [`It is kept as ${draft.name}, and ${asCall({ from: draft.name })} makes it.`]
     const outline = foretold?.outline ?? craft.outline(thing)
+    const earlier = await earlierOf()
     return checked(outline, issues, { older, anew, anyway, earlier, foretold, next, unkept })
   }
 
@@ -330,6 +337,9 @@ export async function makeWith<T>(
     name: whileMade(nameOfTitle(title, kind), kind),
     content: JSON.stringify(canonicalJson({ document, recordings: recordings ?? null })),
     make: async (making) => {
+      // This is read once the order is there. Until then another call for the same can be
+      // answered, and it would be made twice.
+      const said = await earlierOf(undefined, true)
       const product = await craft.make(thing, document, host, making)
       await making.turn()
       const { audio, report, picture: drawn, midi, took } = product
@@ -340,7 +350,7 @@ export async function makeWith<T>(
         midi,
       )
       await keepBeside(work, beside.name, host)
-      const its = { work, older, issues, said: earlier, plays: read.plays }
+      const its = { work, older, issues, said, plays: read.plays }
       const before = start.before ?? newest
       return { ...its, before, picture: drawn, took, beside, sent, begins }
     },
@@ -349,6 +359,7 @@ export async function makeWith<T>(
   if (isThere && !host.making.hasOrder(order)) {
     const { name: same } = newest
     const said = `It is the same as ${same}, so nothing was made.`
+    const earlier = await earlierOf(newest)
     // It can have been rejected though nothing that was sent has its name.
     const isNamed = begins.some(({ id }) => id === same)
     const led = isNamed ? [] : [{ id: same, name: same, path: whole ? field : 'from' }]
@@ -530,7 +541,9 @@ async function baseOf<T>(
     // One that does not say what it is set against is set against the version before it.
     const before = named ?? (await works.newest({ kind, title }))
     const begins = work ? namesOf(work, origin) : [origin].filter((each) => each !== '')
-    return { name: its, document, issues: [], begins, before, against: named?.name }
+    // What it says that it is made from can be gone since, and it is made from no other one then.
+    const against = named?.name ?? [draft.against, origin].find((each) => each && isOfVersion(each))
+    return { name: its, document, issues: [], begins, before, against }
   }
   if (!('wrong' in found)) {
     const other = 'work' in found ? found.work : found.draft
@@ -557,9 +570,12 @@ async function baseOf<T>(
   )
 }
 
-/** The version that a draft names. A recipe has none, and what was made under its name since is something else. */
+/** Whether a name in a draft is that of a version. A recipe has none, and what was made under its name since is something else. */
+const isOfVersion = (name: string): boolean => readWorkName(name).version !== undefined
+
+/** The version that a draft names, where that is here. */
 async function versionNamed(name: string, works: Works): Promise<KeptWork | undefined> {
-  if (readWorkName(name).version === undefined) return undefined
+  if (!isOfVersion(name)) return undefined
   const found = await works.open(name)
   return 'work' in found ? found.work : undefined
 }

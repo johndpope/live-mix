@@ -19,16 +19,17 @@ import { type Role, roleNamed } from '../piece/roles'
 import { type Moment } from '../report'
 import { inSeries, isAsLate, readWorkName } from '../tools/works'
 import { isOfBand } from './claims'
+import { blindNoes } from './said-no'
 import {
   asOnAll,
-  elsewhereIn,
   type HeardKind,
+  heardOf,
   type HeardVersion,
-  isBehind,
   isMadeAfter,
   isOneVersion,
   knownBy,
   lastOf,
+  type MadeFrom,
   type MadeVersion,
   nameHeard,
   spokenOf,
@@ -97,6 +98,12 @@ export interface Lesson {
   readonly versions: readonly string[]
   /** The same, each with what tells it from another one of its name. */
   readonly heard?: readonly SaidOf[]
+  /**
+   * The versions that they had said it of before, where it stands as well, as they
+   * were made. What is made from one of those and not from the last has it from
+   * there. Only of what stands of one work.
+   */
+  readonly before?: readonly HeardVersion[]
   /** The parts it was said of, by their names there. */
   readonly parts: readonly string[]
   /** Which of all verdicts said it last: the later one has the higher number. */
@@ -106,6 +113,8 @@ export interface Lesson {
    * was last said of. It is silence, and no word that the matter is mended.
    */
   readonly unsaidOf?: string
+  /** What tells that one from another one that has its number by now. Absent where nobody knows. */
+  readonly unsaidDigest?: string
   /**
    * Another version of that work, which they called fine in it: one that was made
    * before the one it was last said of, and that they spoke of since, or one that
@@ -266,14 +275,16 @@ function tellingOf(
 type InTurn = Pick<Telling, 'turn'>
 const byTurn = (one: InTurn, other: InTurn): number => one.turn - other.turn
 
-/** Everything that was said, by the works it is on. */
-function seriesIn(verdicts: readonly Verdict[]): Map<string, Series> {
+/** Everything that was said, by the works it is on. `from` is the version that the next one is made from. */
+function seriesIn(verdicts: readonly Verdict[], from?: MadeFrom): Map<string, Series> {
   const messages = messagesIn(verdicts)
+  const noesIn = blindNoes(verdicts, from)
   const versions = byWork(verdicts)
     .map((turns) => {
       const [{ verdict }] = turns
       const its = { kind: spokenOf(verdict).kind, work: knownBy(verdict) }
-      return { turns, words: wordsIn(turns), its: { ...its, version: versionMade(verdict) } }
+      const words = [...wordsIn(turns), ...noesIn(turns)]
+      return { turns, words, its: { ...its, version: versionMade(verdict) } }
     })
     // What is said of a trial is about sounds to choose between, and what is said of a finished file
     // or of a sound of the library is about something that nobody makes here.
@@ -314,7 +325,7 @@ function isPutRight(word: Telling, all: readonly Telling[]): boolean {
   if (!word.label.heard) return false
   const before = all.filter(({ version, turn }) => version === word.version && turn < word.turn)
   const last = before.filter((its) => its.label.heard && isSaidAgain(its, word)).at(-1)
-  return last !== undefined && !isStill(last, before)
+  return last !== undefined && !isStill(last, before, all)
 }
 
 function seriesOf(turns: readonly Turn[], words: readonly Telling[]): Series {
@@ -374,9 +385,9 @@ const isAfter = (one: Telling, other: Telling): boolean =>
     one.message !== other.message ||
     other.isPutRight === true)
 
-/** The words on what is made from one version of a work: on that one, and on what was made before it. */
-const wordsBehind = (from: MadeVersion, all: readonly Telling[]): Telling[] =>
-  all.filter(({ version }) => isBehind(version, from))
+/** The words on what is made from one version of a work: on that one, and on what that was made from. */
+const wordsBehind = ({ has }: MadeFrom, all: readonly Telling[]): Telling[] =>
+  all.filter((word) => has(heardOf(word)))
 
 /** Whether a word that something is fine is in the very words that it was called wrong in. */
 const isInItsWords = (fine: Telling, wrong: Telling): boolean =>
@@ -400,7 +411,7 @@ const isTakenBackBy = (
 function isGoneIn(all: readonly Telling[], wrong: Telling): boolean {
   const own = all.filter(({ version }) => version === wrong.version)
   const fines = all.filter((its) => !its.label.heard && isAfter(its, wrong))
-  return !isStill(wrong, own) || isTakenBackBy(fines, wrong, all)
+  return !isStill(wrong, own, all) || isTakenBackBy(fines, wrong, all)
 }
 
 // --- What takes back what was said of another work ---------------------------------------------------
@@ -514,6 +525,8 @@ const standingIn = (all: readonly Wrong[]): Telling[] =>
 /** Something they called wrong that no lesson stands on any more, with what they had said it of. */
 export interface TakenBack extends HeardVersion {
   readonly word: Word
+  /** What still stands of the same version: an entry that is on two parts can be fine for one of them. */
+  readonly rest: readonly Word[]
   /** The one work that it stands of all the same, where this is no word on that: by its title, with the kind of it. */
   readonly left?: { readonly work: string; readonly kind: HeardKind }
 }
@@ -543,10 +556,12 @@ function takenByLast(verdicts: readonly Verdict[]): TakenBack[] {
     ({ word }) => word.turn < last && (now.get(thingIn(word)) ?? 0) < (before.get(word.label) ?? 0),
   )
   const ofOne = new Set(taken.flatMap(({ word, isOfOne }) => (isOfOne ? [word] : [])))
+  const standing = standingIn(all)
   return inOrder(taken.map(({ word }) => word)).map((word) => {
-    const { kind, version } = word
+    const { kind, version, variation } = word
     const left = ofOne.has(word) ? { left: { work: version.series, kind } } : {}
-    return { word, ...heardOf(word), ...left }
+    const rest = standing.filter((its) => its.version === version && its.variation === variation)
+    return { word, rest, ...heardOf(word), ...left }
   })
 }
 
@@ -560,11 +575,16 @@ export function takenElsewhere(verdicts: readonly Verdict[]): TakenBack[] {
   return takenByLast(verdicts).filter(({ word }) => own.every(({ turn }) => turn !== word.turn))
 }
 
+/** A word of theirs, and the version that it is on. */
+export interface SaidOn extends HeardVersion {
+  readonly word: Word
+}
+
 /** What they called wrong in all variations of a sound and call fine in one of them. */
 export interface OnAll {
   /** The version that this one is of. */
   readonly of: string
-  readonly words: readonly Word[]
+  readonly words: readonly SaidOn[]
 }
 
 /**
@@ -582,8 +602,8 @@ export function leftOnAll(verdicts: readonly Verdict[]): OnAll {
     .slice(0, -1)
     .filter((each) => knownBy(each) === known)
     .map((each) => (isOnAll(each) ? { ...each, report: undefined } : each))
-  const words = takenByLast([...before, asOnAll(last)]).map(({ word }) => word)
-  return { of: last.work, words: words.filter(({ variation }) => variation === undefined) }
+  const words = takenByLast([...before, asOnAll(last)])
+  return { of: last.work, words: words.filter(({ word }) => word.variation === undefined) }
 }
 
 /** A word of theirs, and the version made after the one in hand that it is on or that speaks against it. */
@@ -643,10 +663,11 @@ export function saidLater(verdicts: readonly Verdict[]): Later {
 /**
  * The same verdicts without what they liked and call wrong by now: in the very
  * same words, of that version of a piece or of one that was made later. The next
- * one is not to keep that. Where it is made from an older version, `from`, what
- * they liked in that is there to be kept, whatever they say of a later one.
+ * one is not to keep that. Where it is made from one version, `from`, what they
+ * liked in that is there to be kept, whatever they say of one that it is not made
+ * from.
  */
-export function stillLiked(verdicts: readonly Verdict[], from?: MadeVersion): readonly Verdict[] {
+export function stillLiked(verdicts: readonly Verdict[], from?: MadeFrom): readonly Verdict[] {
   const gone = new Map<number, string[]>()
   for (const [work, { all }] of seriesIn(verdicts)) {
     const behind = work === from?.series ? wordsBehind(from, all) : []
@@ -759,7 +780,7 @@ const isAgainSince = (later: Telling, told: Telling): boolean =>
  * earlier, and with no word on it. Two works kept in two places can have one name
  * and one number, and then their documents tell them apart.
  */
-function unsaidOf(told: Telling, { all, whole, wrong }: Series): string | undefined {
+function unsaidOf(told: Telling, { all, whole, wrong }: Series): Verdict | undefined {
   const since = wrong.filter(({ word }) => isAgainSince(word, told)).at(-1)
   const { verdict: last, turn } = since?.word ?? told
   const from = inSeries(last.work)
@@ -769,17 +790,7 @@ function unsaidOf(told: Telling, { all, whole, wrong }: Series): string | undefi
     const fines = all.filter(({ label, version }) => !label.heard && isOneVersion(version, its))
     return !isTakenBackBy(fines, told, all)
   }
-  return [...whole].reverse().find(isSilent)?.verdict.work
-}
-
-/** What was heard, and what tells it from another one of its name. */
-function heardOf({ verdict }: Telling): HeardVersion {
-  const { digest } = verdict
-  return {
-    of: nameHeard(verdict),
-    ...(digest !== undefined && { digest }),
-    ...elsewhereIn(verdict),
-  }
+  return [...whole].reverse().find(isSilent)?.verdict
 }
 
 /** Some words on one work, each of them behind those that it counts as later than. */
@@ -889,7 +900,7 @@ function lessonOf(said: readonly Telling[], series: ReadonlyMap<string, Series>)
     ...{ versions: heard.map(({ of }) => of), heard },
     parts: once(told.flatMap(({ part }) => part ?? [])),
     turn: said[said.length - 1].turn,
-    ...(unsaid !== undefined && { unsaidOf: unsaid }),
+    ...(unsaid && { unsaidOf: unsaid.work, unsaidDigest: unsaid.digest }),
     ...(right !== undefined && { fineIn: right }),
   }
 }
@@ -931,8 +942,8 @@ export function lessonsOfOne(verdicts: readonly Verdict[]): Lesson[] {
  * place: a code alone does not say of whom it was. A yes at a place of a reel says
  * again what they had said of no place.
  */
-function isSaidAgain(wrong: Telling, later: Telling): boolean {
-  if (!isLater(later, wrong) || later.matter !== wrong.matter) return false
+function isSaidAgain(wrong: Telling, later: Telling, isIt = isLater): boolean {
+  if (later.matter !== wrong.matter || !isIt(later, wrong)) return false
   if (isUnseen(wrong.label)) return true
   const [where, there] = [sectionOf(wrong), sectionOf(later)]
   const isYes = later.own === undefined
@@ -954,34 +965,96 @@ const thingOf = (word: Telling): string => {
   )
 }
 
-/** What still stands as lessons of their own, the newest first: each thing as they said it last. */
-function eachAsLast(all: readonly Wrong[], series: ReadonlyMap<string, Series>): Lesson[] {
+/**
+ * Which of two words on one matter counts as the later one, among some of a work.
+ * Two by two each of three can be later than the next one, in a ring: a second
+ * version is later than the first of its title, whichever they spoke of last, and
+ * of two titles in a set it is the one they spoke of last. Then none of the three
+ * would be the last. So all that is on one matter is put in one order.
+ */
+function laterIn(all: readonly Telling[]): typeof isLater {
+  const groups = new Map<string, Telling[]>()
+  for (const word of all) {
+    const key = JSON.stringify([word.work, word.matter])
+    groups.set(key, [...(groups.get(key) ?? []), word])
+  }
+  const places = new Map<Telling, number>()
+  for (const its of groups.values()) inMaking(its).forEach((word, n) => places.set(word, n))
+  return (one, other) => (places.get(one) ?? 0) > (places.get(other) ?? 0)
+}
+
+/**
+ * What still stands as lessons of their own, the newest first: each thing as they
+ * said it last, with the versions that they had said it of before. `worse` are
+ * words that they put better in one of these, and that stand all the same.
+ */
+function eachAsLast(
+  all: readonly Wrong[],
+  series: ReadonlyMap<string, Series>,
+  worse: readonly Telling[] = [],
+): Lesson[] {
   const standing = standingIn(all)
+  const isIt = laterIn(standing)
+  const isAgain = (wrong: Telling, later: Telling): boolean =>
+    later.work === wrong.work &&
+    isSaidAgain(wrong, later, isIt) &&
+    thingOf(later) !== thingOf(wrong)
   const said = new Map<string, Telling[]>()
   for (const wrong of standing) {
     const thing = thingOf(wrong)
-    const isAgain = (later: Telling): boolean =>
-      later.work === wrong.work && isSaidAgain(wrong, later) && thingOf(later) !== thing
-    if (!standing.some(isAgain)) said.set(thing, [...(said.get(thing) ?? []), wrong])
+    if (standing.some((later) => isAgain(wrong, later))) continue
+    said.set(thing, [...(said.get(thing) ?? []), wrong])
+  }
+  // What says a thing again can itself have been said before that.
+  const before = (told: readonly Telling[]): HeardVersion[] => {
+    const those = new Set(told)
+    for (const later of those) {
+      for (const each of standing) if (isAgain(each, later)) those.add(each)
+      for (const each of worse) if (isBetter(later, each)) those.add(each)
+    }
+    return inOrder([...those].slice(told.length)).map(heardOf)
   }
   return [...said.values()]
-    .map((told) => lessonOf(told, series))
+    .map((told) => {
+      const its = before(told)
+      return { ...lessonOf(told, series), ...(its.length > 0 && { before: its }) }
+    })
     .sort((one, other) => other.turn - one.turn)
 }
 
 /**
  * What they called wrong in a work, for what is made from one version of it. That
- * begins with all that this one has. So what they said of it and of those before
- * it stands until they take it back of one of these, also where they called it
- * fine in one that was made later.
+ * begins with all that this one has. So what they said of it and of those that it
+ * was made from stands until they take it back of one of these, also where they
+ * called it fine in another one.
  */
-function wrongFrom(from: MadeVersion, { all, wrong }: Pick<Series, 'all' | 'wrong'>): Wrong[] {
+function wrongFrom(from: MadeFrom, { all, wrong }: Pick<Series, 'all' | 'wrong'>): Wrong[] {
   // What they put better of a later one is told as they put it then, for as long as that stands.
   const isTold = ({ word }: Wrong): boolean =>
     wrong.some((its) => !its.isGone && isBetter(its.word, word))
   const there = wrongAmong(wordsBehind(from, all)).filter((its) => !its.isGone && !isTold(its))
   return [...wrong.filter(({ word }) => there.every((its) => its.word !== word)), ...there]
 }
+
+/**
+ * What they called wrong in words that they put better since, and that stands
+ * where they said it so. The better ones are told, which are on another version.
+ */
+const putWorse = (
+  series: ReadonlyMap<string, Series>,
+  standing: readonly Telling[],
+  from?: MadeFrom,
+): Telling[] =>
+  [...series].flatMap(([work, { all }]) => {
+    const those = work === from?.series ? wordsBehind(from, all) : all
+    return those.filter(
+      (word) =>
+        word.label.heard &&
+        standing.some((its) => isBetter(its, word)) &&
+        !standing.includes(word) &&
+        !isGoneIn(those, word),
+    )
+  })
 
 /** What nothing looks for that they called wrong in a work and fine since, in whichever version of it. */
 export interface UnseenFine {
@@ -1014,12 +1087,16 @@ export function unseenFine(verdicts: readonly Verdict[]): UnseenFine {
 export function wrongIn(
   works: ReadonlySet<string>,
   verdicts: readonly Verdict[],
-  from?: MadeVersion,
+  from?: MadeFrom,
 ): Lesson[] {
-  const series = seriesIn(verdicts.filter((verdict) => works.has(knownBy(verdict))))
+  const series = seriesIn(
+    verdicts.filter((verdict) => works.has(knownBy(verdict))),
+    from,
+  )
   const wrong = wrongsIn(series)
   const { all = [] } = (from && series.get(from.series)) ?? {}
-  return eachAsLast(from ? wrongFrom(from, { all, wrong }) : wrong, series)
+  const those = from ? wrongFrom(from, { all, wrong }) : wrong
+  return eachAsLast(those, series, putWorse(series, standingIn(those), from))
 }
 
 /**

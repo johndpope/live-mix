@@ -41,16 +41,25 @@ import { rounded } from '../report/say'
 import { amount, messageOf } from '../say'
 import { soundFinder } from './finder'
 import { saidOfVersions } from './heard'
+import { playedIn } from './heard-there'
 import { type ToolHost } from './host'
 import { type HowFar } from './making'
 import { saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio } from './named-audio'
 import { asTold, besideUnread } from './profiles'
 import { digestOf, recordOf, type Records } from './records'
-import { blindAnswer, type BlindOne, nothingToAsk, plainAnswer, WHOLE } from './reel-said'
+import {
+  blindAnswer,
+  type BlindOne,
+  NOT_SAID_YET,
+  nothingToAsk,
+  plainAnswer,
+  WHOLE,
+} from './reel-said'
+import { playedAnyway } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { fileNamed } from './unmeasured'
-import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionName } from './works'
+import { isAnswered, type KeptWork, MAKERS, nameOfTitle, nextName } from './works'
 
 /** How long one is, in seconds, unless a call says it. */
 const USUAL_SEC = 25
@@ -138,9 +147,18 @@ async function makeOne(
   const own = named.kind && (await host.works.open(id))
   const isMade = own !== undefined && 'work' in own
   const cutFrom = cutFromOf(named, isMade ? own.work : undefined)
+  // What was rejected is told before all else, also where they are sent to hear the whole of it.
+  const anyway = await playedAnyway(
+    [{ id, name: id, path: 'of' }, ...(isMade ? (playedIn(own.work) ?? []) : [])],
+    host,
+  )
+  const told = (answer: ToolAnswer): ToolAnswer =>
+    anyway.length > 0 ? { ...answer, text: [...anyway, '', answer.text].join('\n') } : answer
   if (seconds <= SHORT_SEC) {
-    const send = `, and send what they say to keep_verdict with ${JSON.stringify({ of: id, said: '…' })}`
-    return refused(`${id} is over in ${amount(rounded(seconds))} s. ${WHOLE}${isMade ? send : ''}.`)
+    const send = `, and send what they say to keep_verdict with ${JSON.stringify({ of: id, said: '…', wrong: NOT_SAID_YET })}`
+    return told(
+      refused(`${id} is over in ${amount(rounded(seconds))} s. ${WHOLE}${isMade ? send : ''}.`),
+    )
   }
   run.onProgress(READ, 'measuring')
   const known = await whatIsKnown(named, audio, host, run)
@@ -154,8 +172,10 @@ async function makeOne(
   if (lacks !== undefined) return refused([`The report of ${id} ${lacks}`, ...about].join('\n'))
   run.onProgress(KNOWN, 'cutting')
 
-  const said = await verdictsRead({ records: isMade ? host.records : undefined })
-  const verdicts = await saidOfVersions(id, said.its, host.works)
+  const said = await verdictsRead(host)
+  const verdicts = isMade
+    ? await saidOfVersions(id, said.its, host.works)
+    : saidOfFile(id, cutFrom, said.its)
   const wanted = { ...wish, noTo: saidToIn(id, report, verdicts) }
   const choice = choose(report, { seconds, timeline }, wanted)
   const aside = [
@@ -167,7 +187,7 @@ async function makeOne(
   ]
   if (wish.blind ?? (await isDue(choice, wish, report, host))) {
     const blind = await blindOne(named, audio, wish, { ...known, verdicts, cutFrom }, host, run)
-    if (!('wrong' in blind)) return blindAnswer(blind, wish.blind === true, aside)
+    if (!('wrong' in blind)) return told(blindAnswer(blind, wish.blind === true, aside))
     if (wish.blind) {
       return refused(
         `There is no blind reel of ${id}: ${clauseOf(blind.wrong)}. Send it without "blind".`,
@@ -176,7 +196,8 @@ async function makeOne(
   }
   const { asked: places } = choice
   if (places.length === 0) {
-    return refused([nothingToAsk(id, choice, report, isMade), ...about].join('\n'))
+    const why = nothingToAsk(id, choice, report, isMade)
+    return told(refused([why, ...said.unread, ...about].join('\n')))
   }
   const document: ReelDocument = {
     ...{ title: titleOf(named), of: id, cutFrom },
@@ -189,7 +210,7 @@ async function makeOne(
   const cut = { audio: cutOut(audio, places), document }
   const { reel, lost } = await keptPlain(cut, report, host, run)
   const besides = [...aside, ...overIn(audio, places), ...lost]
-  return plainAnswer(reel, document, choice, report, besides)
+  return told(plainAnswer(reel, document, choice, report, besides))
 }
 
 const secondsOf = ({ channels: [{ length }], sampleRate }: PlanarAudio): number =>
@@ -202,6 +223,20 @@ const cutFromOf = ({ content }: NamedAudio, own: KeptWork | undefined): CutFrom 
   own
     ? { kind: own.kind, digest: digestIn(own) }
     : { kind: 'file', ...(content !== undefined && { digest: content }) }
+
+/**
+ * What they answered to the reels of this very file. It goes by what is in it,
+ * since a file can lie elsewhere by now or be another one in the same place, and
+ * is told of by the name that it has in this call.
+ */
+const saidOfFile = (
+  id: string,
+  { digest }: CutFrom,
+  verdicts: readonly Verdict[],
+): readonly Verdict[] =>
+  verdicts.flatMap((its) =>
+    digest !== undefined && its.digest === digest ? [{ ...its, work: id }] : [],
+  )
 
 /** Why something is so, to be followed by more: what it says of a file can be a sentence of its own. */
 const clauseOf = (why: string): string => why.replace(/\.$/, '')
@@ -472,12 +507,10 @@ async function keptBlind(
   run: Required<ToolRun>,
 ): Promise<KeptWork | Wrong> {
   const { document } = cut
-  const { title } = document
-  const newest = await host.works.newest({ kind: 'reel', title })
-  const { name, version } = newest
-    ? readWorkName(newest.name, 'reel')
-    : { name: nameOfTitle(title, 'reel'), version: 0 }
-  const next = { name: versionName(name, Number(version) + 1), document: asDocument(document) }
+  const next = {
+    name: await nextName({ kind: 'reel', title: document.title }, host.works),
+    document: asDocument(document),
+  }
   try {
     await keepReel(records, next, recordOfReel(next.name, document, hidden))
   } catch (error) {

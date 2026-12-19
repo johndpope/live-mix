@@ -41,7 +41,6 @@ import {
   saidLater,
   type TakenBack,
   takenElsewhere,
-  whomSaid,
   wrongIn,
 } from '../listening/lessons'
 import {
@@ -54,8 +53,9 @@ import {
   openIn,
   reelOf,
 } from '../listening/reel-answers'
-import { type NowFine } from '../listening/say-lesson'
+import { blindNoes } from '../listening/said-no'
 import {
+  elsewhereIn,
   type HeardKind,
   type HeardVersion,
   isBehind,
@@ -90,7 +90,7 @@ import { BESIDE } from '../report/profile'
 import { type ToolHost } from './host'
 import { changeTo } from './make'
 import { type CanMean, canMean, meantBy } from './meant-fine'
-import { nowFine } from './now-fine'
+import { type NowOff, offNow } from './now-fine'
 import { reportOnOne } from './one-variation'
 import { asTold, besideUnread } from './profiles'
 import { type Records } from './records'
@@ -268,7 +268,7 @@ async function asMeant(
   const those = open()
   return labels.flatMap((label) => {
     const isOther = isPlain(label) && !isOnAny(label) && !isAsSaid(label)
-    const words = isOther ? meantBy(label.words, those) : undefined
+    const words = isOther ? meantBy(label.words, those, subject) : undefined
     if (words === undefined) return [label]
     const its = labelsOf({ wrong: [], fine: [words] }, subject, [words])
     return its.wrong.length === 0 ? its.labels : [label]
@@ -285,22 +285,24 @@ interface Back {
   readonly later: (label?: Label) => Later
   /** What was said of all variations of a sound, where they are on one alone and have no say in that either. */
   readonly onAll: (label?: Label) => OnAll
+  /** All words on any version of it, these among them. */
+  readonly ofTitle: readonly Word[]
   /** What still stands of it. What was said of another variation of a sound is none of that. */
   readonly left: readonly Word[]
   /** Whether one of them stands by itself. What another entry says better stands there alone. */
   readonly stands: (label: Label) => boolean
-  /** Whether one of them, that something is fine, takes anything back or would where it is said of more. */
+  /** Whether one of them, that something is fine, takes anything back, or would were it said of more or the first to say so. */
   readonly isOnAny: (label: Label) => boolean
   /** Whether they had called something wrong in the words of one of them, in any version of it, whatever stands of that. */
   readonly isAsSaid: (label: Label) => boolean
   /** What they called wrong before in any version of it and did not take back, the newest first. */
   readonly open: () => readonly Lesson[]
-  /** What of that some of them can be meant for, which take nothing back. */
-  readonly near: (idle: readonly Label[]) => Promise<CanMean>
+  /** What of that some of them can be meant for, which take nothing back. It is of none of those they leave out. */
+  readonly near: (idle: readonly Label[], out: readonly string[]) => Promise<CanMean>
   /** What they turn round of what was said of this very version, where a newer one is here. */
   readonly turned: () => Promise<Turned | undefined>
-  /** The newest version here of what another one is of, or that one itself where there is none. */
-  readonly newest: (of: string) => Promise<string>
+  /** The call that takes some of it off, said of the newest version here of what `of` is one of. */
+  readonly nowOff: (of: string, those: readonly { readonly word: Word }[]) => Promise<NowOff>
 }
 
 async function backOf(
@@ -313,21 +315,30 @@ async function backOf(
   const beside = { ...{ form: 1 as const, of, kind, title, when, turn: 0, said }, ...its }
   const all = await whose([...before, { ...beside, folder: await here.mark() }], here)
   const verdict = all[before.length]
-  const turns = byWork(all).find((each) => each.at(-1)?.verdict === verdict) ?? []
-  const words = wordsIn(turns)
-  const now = words.filter(({ turn }) => turn === before.length)
-  const earlier = words.filter(({ turn }) => turn < before.length)
-  const standing = standingOf(words)
+  const known = knownBy(verdict)
+  const versions = byWork(all).filter(([{ verdict: its }]) => knownBy(its) === known)
+  const turns = versions.find((each) => each.at(-1)?.verdict === verdict) ?? []
+  const ofTitle = versions.flatMap(wordsIn)
+  // The noes of a blind reel are words from the call on that has the last answer to it.
+  const [noes, had] = [all, all.slice(0, -1)].map((said) => blindNoes(said)(turns))
+  const isNew = ({ turn, label }: Word): boolean =>
+    had.every((its) => its.turn !== turn || its.label.number !== label.number)
+  const words = [...wordsIn(turns), ...noes]
+  const now = words.filter(
+    (word) => word.turn === before.length || (noes.includes(word) && isNew(word)),
+  )
+  const earlier = words.filter((word) => !now.includes(word))
+  const standing = standingOf(words, ofTitle)
   const allWith = (label: Label | undefined): readonly Verdict[] =>
     label ? [...all.slice(0, -1), { ...verdict, labels: [label], liked: [] }] : all
   const takenBy = (label?: Label): readonly Word[] =>
-    takenBackBy(label ? now.filter((word) => word.label === label) : now, earlier)
+    takenBackBy(label ? now.filter((word) => word.label === label) : now, earlier, ofTitle)
   const [takenOff, later, onAll] = [
     (label?: Label) => takenElsewhere(allWith(label)),
     (label?: Label) => saidLater(allWith(label)),
     (label?: Label) => leftOnAll(allWith(label)),
   ]
-  const [known, { variation }] = [knownBy(verdict), readWorkName(nameHeard(verdict))]
+  const { variation } = readWorkName(nameHeard(verdict))
   const own = all.filter((its) => knownBy(its) === known)
   const isLater = (other: HeardVersion): boolean =>
     own.some(
@@ -336,6 +347,19 @@ async function backOf(
         its.digest === other.digest &&
         isMadeAfter(versionMade(its), versionMade(verdict)),
     )
+  // What they call fine in one version is off for the piece, and stands for what is made from another
+  // one until they say so of that too. So all counts here that they did not take back of the very
+  // version that they had said it of.
+  const isOnEarlier = (label: Label): boolean => {
+    const there = new Set(
+      byWork(own).flatMap((its) => standingOf(wordsIn(its)).map((word) => word.label)),
+    )
+    const wrong = own.slice(0, -1).map((its) => ({
+      ...{ ...its, liked: [] },
+      labels: its.labels.filter((each) => each.heard && there.has(each)),
+    }))
+    return takenElsewhere([...wrong, { ...verdict, labels: [label], liked: [] }]).length > 0
+  }
   const open = (): readonly Lesson[] => {
     // Of one variation of a sound nothing is open that they said of another one.
     const isOfOther = ({ versions }: Lesson): boolean => {
@@ -354,46 +378,42 @@ async function backOf(
   // What has its name here is another one where they speak of something in another folder.
   const newest = async (of: string): Promise<string> =>
     (what.elsewhere === undefined ? await here.newest(of, what.kind) : undefined) ?? of
+  const nowOff: Back['nowOff'] = async (of, those) => {
+    const heard = { of: await newest(of), ...elsewhereIn(verdict) }
+    const words = those.map(({ word }) => word)
+    return offNow(words, { kind: what.kind, heard, said: ofTitle }, around, here)
+  }
   return {
-    ...{ takenBy, takenElsewhere: takenOff, later, onAll, open },
+    ...{ takenBy, takenElsewhere: takenOff, later, onAll, open, ofTitle },
     isOnAny: (label) =>
       takenBy(label).length + takenOff(label).length > 0 ||
-      later(label).wrong.length + onAll(label).words.length > 0,
+      later(label).wrong.length + onAll(label).words.length > 0 ||
+      isOnEarlier(label),
     isAsSaid: ({ words }) =>
       own.some(({ labels }) =>
         labels.some((its) => its.heard && compared(its.words) === compared(words)),
       ),
-    near: (idle) => canMean(idle, { of: nameHeard(verdict), open: open(), isLater }, around, here),
+    near: (idle, out) =>
+      canMean(idle, { of: nameHeard(verdict), open: open(), isLater, out }, around, here),
     left: standing.filter(
       (word) =>
         word.label.heard && word.turn < before.length && now.some((its) => isOnSame(its, word)),
     ),
     stands: (label) => standing.some((word) => word.label === label),
-    newest,
+    nowOff,
     turned: async () => {
       const of = nameHeard(verdict)
-      const now = await newest(of)
-      if (now === of) return undefined
-      const fines = verdict.labels
-        .filter(({ heard, number }) => !heard && number === undefined)
-        .map((label) => ({ label, words: takenBy(label) }))
-        .filter(({ words }) => words.length > 0)
-      if (fines.length === 0) return undefined
-      const sent = await Promise.all(
-        fines.map(async ({ label, words: those }): Promise<NowFine> => {
-          const { words, code } = label
-          const whom = whomSaid(those.map((its) => ({ ...its, part: partNamed(its), work: known })))
-          const heard = [{ of: now, ...whom }]
-          const its = { kind: what.kind, heard, words, ...(!isUnseen(label) && { code }) }
-          return (await nowFine(its, around, here)) ?? { of: now, fine: words }
-        }),
-      )
-      const words = once(fines.flatMap((its) => its.words))
+      if ((await newest(of)) === of) return undefined
+      const fines = verdict.labels.filter(({ heard, number }) => !heard && number === undefined)
+      const words = once(fines.flatMap(takenBy))
+      if (words.length === 0) return undefined
       return {
         ...{ of, words, first: once(words.map(({ turn }) => all[turn].of)) },
         again: await againIn(words, all, verdict.of, here),
-        now: { of: now, fine: once(sent.map(({ fine }) => fine)) },
-        also: once(sent.flatMap(({ also = [] }) => also)),
+        ...(await nowOff(
+          of,
+          words.map((word) => ({ word })),
+        )),
       }
     },
   }
@@ -455,7 +475,7 @@ async function againIn(
 async function wordLines(
   read: ReadWords,
   labels: readonly Label[],
-  { takenBy, takenElsewhere, later, onAll, left, stands, isOnAny, near, turned, newest }: Back,
+  { takenBy, takenElsewhere, later, onAll, left, stands, isOnAny, near, turned, nowOff }: Back,
   report: ReportCodes,
 ): Promise<string[]> {
   // What takes back something else is told of with that, and what leaves it as it is as well.
@@ -464,11 +484,12 @@ async function wordLines(
   )
   const takes = fine.filter(isOnAny)
   const idle = fine.filter((label) => !takes.includes(label))
-  const canBe = idle.length > 0 ? await near(idle) : undefined
+  const canBe = idle.length > 0 ? await near(idle, read.out) : undefined
   const [round, { wrong }] = [await turned(), later()]
   const last = wrong.at(-1)?.of
   // A word on one variation of a sound takes nothing off of another one.
   const areOfOne = once(wrong.map(({ of }) => readWorkName(of).variation)).length < 2
+  const off = last === undefined ? undefined : await nowOff(areOfOne ? last : wholeOf(last), wrong)
   return [
     ...labelLines(
       labels.filter((label) => (label.heard ? stands(label) : !takes.includes(label))),
@@ -479,8 +500,8 @@ async function wordLines(
     ...takenBackLines(takenBy(), labels, left),
     ...(round ? turnedLines(round) : []),
     ...lessonsOffLines(takenElsewhere()),
-    ...laterLines(later(), report, last && (await newest(areOfOne ? last : wholeOf(last)))),
-    ...onAllLines(onAll(), report, await newest(onAll().of)),
+    ...laterLines(later(), report, off),
+    ...onAllLines(onAll(), report, await nowOff(onAll().of, onAll().words)),
     // What can be meant is told with the call that takes it off, where there is one.
     ...stillLines(
       idle.filter(({ code }) => code !== undefined || !canBe?.calls.length),
@@ -506,6 +527,7 @@ async function ofPiece(heard: Heard, said: Said, around: Around): Promise<Taken>
   const meant = await asMeant(read.labels, subject, backWith)
   const labels = await asFarAsKnown(meant, report && work.unread, backWith)
   const its = { ...own, labels }
+  const back = await backWith(labels)
   const [, what] = MAKERS[work.kind]
   return {
     its,
@@ -517,7 +539,7 @@ async function ofPiece(heard: Heard, said: Said, around: Around): Promise<Taken>
       ...(labels.length === 0 && said.said !== undefined
         ? [unlabelledLine(report ? codesOf(report) : [])]
         : []),
-      ...(await wordLines(read, labels, await backWith(labels), {
+      ...(await wordLines(read, labels, back, {
         ...(report && { codes: codesOf(report) }),
         ...{ on: reportOn(work.report), bands: bandsIn(subject) },
       })),
@@ -531,7 +553,7 @@ async function ofPiece(heard: Heard, said: Said, around: Around): Promise<Taken>
           ]
         : []),
       ...read.wrong,
-      ...saidBothWays(labels, its),
+      ...saidBothWays(labels, its, back.ofTitle),
     ],
   }
 }
@@ -635,6 +657,7 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
     ...{ before, when, here, works, records },
   })
   const { its } = taken
+  const { ofTitle } = await backOf(heard, said, its, around)
   return {
     ...taken,
     cutFrom: {
@@ -644,7 +667,7 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
     wrong: [
       ...wrong,
       ...alone.wrong,
-      ...saidBothWays(reel.blind ? alone.labels : its.labels, its, asked),
+      ...saidBothWays(reel.blind ? alone.labels : its.labels, its, ofTitle, asked),
     ],
   }
 }
@@ -727,11 +750,12 @@ async function ofPlain(
 const unsureIn = (unsure: readonly number[]): Pick<Verdict, 'unsure'> =>
   unsure.length > 0 ? { unsure } : {}
 
-function ofBlind(
+async function ofBlind(
   heard: Heard,
   said: Said,
-  { record, unread, piece, beside, kind, subject, answered, read, before }: OfReel,
-): Pick<Taken, 'its' | 'lines' | 'whenKept'> {
+  { reel: document, record, unread, piece, beside, kind, subject, answered, read, ...on }: OfReel,
+): Promise<Pick<Taken, 'its' | 'lines' | 'whenKept'>> {
+  const { before } = on
   const { name } = heard
   const { claims } = subject
   const { unsure } = said
@@ -742,7 +766,11 @@ function ofBlind(
   const its = {
     ...{ ...beside, ...likingIn(said.liked), blind, ...unsureIn(unsure) },
     ...(reel && {
-      reel: { ...reel, ...(isLate && { isTold: true as const }), ...(kind && { kind }) },
+      reel: {
+        ...{ ...reel, of: document.of },
+        ...(isLate && { isTold: true as const }),
+        ...(kind && { kind }),
+      },
     }),
   }
   /** What words come to once every place has an answer: they are held against the places as well. */
@@ -752,7 +780,11 @@ function ofBlind(
       [...answers.values()].flatMap((answer) => answer ?? []),
       claims,
     )
-  const toldLines = (answers: OnBlindReel['answers'], labels: readonly Label[]): string[] => [
+  const toldLines = (
+    answers: OnBlindReel['answers'],
+    labels: readonly Label[],
+    { takenBy, takenElsewhere, left }: Back,
+  ): string[] => [
     ...(truth
       ? isLate && !hasNumbers(said)
         ? []
@@ -760,6 +792,8 @@ function ofBlind(
       : [unknownPlaces(unread)]),
     ...labelLines(labels, piece && saidIn(piece.report, claims)),
     ...asideLines(labels, piece?.name),
+    ...takenBackLines(takenBy(), labels, left),
+    ...lessonsOffLines(takenElsewhere()),
     ...(piece ? changeLines(labels, piece) : []),
   ]
   // Once it was told, what they say of its places now changes nothing of what counts.
@@ -770,20 +804,25 @@ function ofBlind(
     const labels = read.labels.map(isAside)
     return {
       ...{ its: { ...its, labels }, lines: closedLines({ answers, open }, labels.length > 0) },
-      whenKept: (kept) => {
+      whenKept: async (kept) => {
         const those = blindSoFar(name, truth, kept).earlier
         const [now] = onBlindReels(those).filter((each) => each.open.length === 0)
-        if (!now) return undefined
+        const last = those.at(-1)
+        if (!now || !last) return undefined
         // Where the other call has done this by now it comes to the same.
         const held = new Map(those.map((each) => [each, heldIn(now.answers, each.labels)]))
-        return { held, lines: toldLines(now.answers, [...held.values()].flat()) }
+        const labels = [...held.values()].flat()
+        const sofar = { ...on, before: kept.slice(0, kept.indexOf(last)) }
+        const back = await backOf(heard, said, { ...last, labels }, sofar)
+        return { held, lines: toldLines(now.answers, labels, back) }
       },
     }
   }
   // What they said in words while it was closed is held against the places as well.
   const words = isLate ? [] : earlier.flatMap((each) => each.labels)
   const labels = heldIn(answers, [...words, ...read.labels])
-  return { its: { ...its, labels }, lines: toldLines(answers, labels) }
+  const back = await backOf(heard, said, { ...its, labels }, on)
+  return { its: { ...its, labels }, lines: toldLines(answers, labels, back) }
 }
 
 // --- A trial ---------------------------------------------------------------------------------------

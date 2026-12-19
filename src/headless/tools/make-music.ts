@@ -41,10 +41,12 @@ const PIECES: Craft<Piece> = {
     return {
       ...{ thing: piece, document, recordings: [...plays.values()], plays },
       issues,
-      before:
-        piece && document
-          ? [...(await saidBefore(piece, document, host, from)), ...olderPlayed(piece, host)]
-          : [],
+      before: async (shown, isMade) => {
+        if (!piece || !document) return []
+        const its = { from: shown?.name ?? from, shown, isMade }
+        const said = await saidBefore(piece, document, host, its)
+        return [...said, ...olderPlayed(piece, host)]
+      },
     }
   },
   change: changePiece,

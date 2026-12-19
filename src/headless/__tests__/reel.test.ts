@@ -9,6 +9,7 @@ import { type JsonObject } from '../../core/json'
 import { decodeWav, encodeWav, type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { type Fault, FAULTS } from '../faults'
+import { rest } from '../faults/silences'
 import { issueLine } from '../issues'
 import { isAlike } from '../listening/alike'
 import { type BlindReel, blindReel, type Unspoilt } from '../listening/blind-reel'
@@ -190,7 +191,7 @@ describe('a question', () => {
   })
 
   it.each([
-    ['silent', 'Is there nothing to hear in it, from beginning to end?'],
+    ['silent', 'Do you miss "keys" in it?'],
     ['gone_in_mono', 'Do you miss the keys when you play it on one speaker?'],
     ['struck_at_once', 'Do the chords of the keys sound to you as if a machine strikes them?'],
     ['one_touch', 'Do the notes of the keys sound too even to you, all about as loud?'],
@@ -206,10 +207,10 @@ describe('a question', () => {
     ['one_loudness', 'Does it stay equally loud to you, from beginning to end?'],
     ['all_play', 'Do you miss a stretch of it in which something stays out for a while?'],
     ['missing', 'Do you miss a sound in it that should be there?'],
-    ['never_heard', 'Do you miss a sound in it that should be there?'],
-    ['covered_line', 'Is anything that is said in it hard to understand?'],
+    ['never_heard', 'Do you miss "keys" in it?'],
+    ['covered_line', 'Is "keys" hard to understand in it?'],
     ['held_down', 'Does all else in it duck away for a moment when something loud comes?'],
-    ['cut_music', 'Does the music in it break off before it has come to an end?'],
+    ['cut_music', 'Does the music "keys" break off before it has come to an end?'],
     ['as_made', 'Does anything in it sound otherwise than it was meant to?'],
   ] as const)(
     'about all of a sound of which %s is said agrees with the report as well',
@@ -217,6 +218,14 @@ describe('a question', () => {
       expect(questionOfAll(claim(code, [], 'keys'))).toBe(question)
     },
   )
+
+  it('about something with no sound is of that alone in a game, and of all of it in a piece', () => {
+    const asked = (...of: string[]) => questionOfAll(claim('silent', [], ...of))
+    expect(asked('sounds.door', 'lines.hello')).toBe(
+      'Do you miss "sounds.door" or "lines.hello" in it?',
+    )
+    expect(asked()).toBe('Is there nothing to hear in it, from beginning to end?')
+  })
 
   it('about all of a sound is what a place would be asked, with nothing on where that is', () => {
     const otherwise: Partial<Record<Code, string>> = {
@@ -2072,17 +2081,27 @@ describe('a blind reel', () => {
     expect(await doneFrom(2.2)).toBe(UNSPOILT)
   })
 
+  /** What a silence comes to in the place that it was planted in. */
+  interface Silent {
+    readonly said: string
+    readonly where: string
+    /** When it begins in the piece as it is heard, with all that is silent there anyway. */
+    readonly fromSec: number
+    /** Whether something is heard before it and after it. */
+    readonly isInside: boolean
+  }
+
   /**
    * Spoils a piece by a silence and nothing else, and sees each time that a third
    * of a second is heard in the place before it, and after it as much before the
    * last half second, or that half of the place is silent. Gives what was done.
    */
-  const silentIn = async (its: Unspoilt, draws: readonly number[]): Promise<Set<string>> => {
+  const silentIn = async (its: Unspoilt, draws: readonly number[]): Promise<readonly Silent[]> => {
     for (const fault of FAULTS) {
       if (fault.name !== 'rest') vi.spyOn(fault, 'plant').mockReturnValue(undefined)
     }
     const { audio } = its.rendered
-    const done = new Set<string>()
+    const done: Silent[] = []
     for (const draw of draws) {
       const reel = await blind(its, `silent ${draw}`)
       const cuts = reel.truth.map(stretchOf)
@@ -2104,7 +2123,7 @@ describe('a blind reel', () => {
       expect(to, where).toBeGreaterThan(from)
       const isInside = from >= 3 && isHeard.length - to >= 8
       expect(isInside || to - from >= isHeard.length / 2 - 3, where).toBe(true)
-      done.add(said)
+      done.push({ said, where, fromSec: cuts[at].startSec + from / 10, isInside })
     }
     return done
   }
@@ -2115,7 +2134,7 @@ describe('a blind reel', () => {
     // Of forty draws, those in which a place is kept out for it, and one with half of its place silent.
     const done = await silentIn(its, [8, 9, 12, 22, 24, 38])
     // Of each length there is one that can be told.
-    expect(done.size).toBe(4)
+    expect(new Set(done.map(({ said }) => said)).size).toBe(4)
   })
 
   it('takes a pause of the piece itself for nothing that is heard beside a silence', async () => {
@@ -2124,8 +2143,16 @@ describe('a blind reel', () => {
       bars((bar) => (bar === 4 ? 'r:4' : 'C4:1 C4 C4 C4')),
       { pad: bars((bar) => (bar === 4 ? 'G4:4@1' : 'G4:4')) },
     )
-    // Of forty draws, those in which a silence that runs into the pause is kept out.
-    await silentIn(its, [8, 11, 16, 18, 23, 28])
+    // One beat each time, which is never half of a place. Most places that hold it begin in the
+    // pause, so if that counted as heard, about every other draw would be one of those.
+    const { plant } = rest
+    vi.spyOn(rest, 'plant').mockImplementation((piece, _, pick) => plant(piece, 1, pick))
+    const done = await silentIn(its, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    // As it is heard it begins with the pause, two seconds before that beat.
+    for (const { where, fromSec, isInside } of done) {
+      expect(fromSec, where).toBeCloseTo(6.1, 1)
+      expect(isInside, where).toBe(true)
+    }
   })
 
   it('has its own two places where all is there to hear', async () => {

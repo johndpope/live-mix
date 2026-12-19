@@ -468,8 +468,31 @@ describe('a document with something wrong', () => {
     await done({ tune: RAIN })
     const draft = { title: 'Rain', number: 'four' }
     await host.works.draft({ kind: 'piece', title: 'Rain', document: draft, from: 'hail@3' })
+    // A second slip is one in the same change, and says no less of where that begins.
+    await refusal({ from: 'rain@draft', change: { number: null } })
     expect(await done({ from: 'rain@draft', change: { number: 4 } })).toContain('since rain@1: ')
-    expect(await keptAs('rain@2')).toMatchObject({ from: 'rain@1' })
+    // It has nothing of the newest one, which it is only set against.
+    expect(await keptAs('rain@2')).toMatchObject({ from: 'hail@3' })
+  })
+
+  it('says of itself only what it was begun from, and nothing where it was written whole', async () => {
+    await done({ tune: RAIN })
+    await refusal({ tune: { ...RAIN, number: 'four' } })
+    expect(await done({ from: 'rain@draft', change: { number: 4 } })).toContain('since rain@1: ')
+    expect((await keptAs('rain@2')).from).toBeUndefined()
+    // One that was only set beside another is made from that, also once this is gone.
+    await host.works.draft({
+      ...{ kind: 'piece', title: 'Rain', document: { ...RAIN, number: 'five' }, against: 'hail@3' },
+    })
+    await done({ from: 'rain@draft', change: { number: 5 } })
+    expect(await keptAs('rain@3')).toMatchObject({ from: 'hail@3' })
+    // One that was begun from one variation is made from the version which that is of.
+    await host.works.draft({
+      ...{ kind: 'piece', title: 'Rain', document: { ...RAIN, number: 'six' } },
+      ...{ from: 'hail@3-2', against: 'hail@3' },
+    })
+    await done({ from: 'rain@draft', change: { number: 6 } })
+    expect(await keptAs('rain@4')).toMatchObject({ from: 'hail@3' })
   })
 
   it('is not made where a change to it meant nothing, though what is left of it could be', async () => {
@@ -793,8 +816,11 @@ describe('a craft that has something to start from', () => {
     expect(changed).toMatch(/^light-rain@2 is made\./)
     expect(changed).toContain('since light-rain@1: ')
     expect((await keptAs('light-rain@2')).document).toEqual({ title: 'Light rain', number: 4 })
-    // It is no version of anything that was made.
+    // It is no version of anything that was made, and is none where it was a draft first.
     expect(await keptAs('light-rain@2')).not.toHaveProperty('from')
+    await ask({ from: 'drizzle', change: { number: 5 }, check: true })
+    expect(await ask({ from: 'light-rain@draft' })).toMatch(/^light-rain@3 is made\./)
+    expect(await keptAs('light-rain@3')).not.toHaveProperty('from')
     expect(BANK.drizzle).toEqual({ title: 'Light rain', number: 2 })
   })
 
@@ -1059,6 +1085,28 @@ describe('a making that outlasts the call', () => {
     expect(await done({ tune: { number: 3, title: 'Rain' } })).toContain('is being made')
     open()
     expect(await done({ tune: RAIN })).toMatch(/^rain@1 is made/)
+    expect(made).toEqual([3])
+  })
+
+  it('is made once also where reading what was said before takes longer than that', async () => {
+    host = hostOf(memoryWorks())
+    let isRead = (): void => undefined
+    const reading = new Promise<string[]>((resolve) => {
+      isRead = () => resolve(['They called it dull.'])
+    })
+    const slow: Craft<number> = {
+      ...tunes,
+      read: async (...its) => ({ ...(await tunes.read(...its)), before: () => reading }),
+    }
+    const first = call({ tune: RAIN })
+    await vi.waitFor(() => expect(made).toEqual([3]))
+    const again = makeWith(slow, { tune: RAIN }, host, {})
+    // The second one comes as far as it can by itself.
+    for (let n = 0; n < 50; n += 1) await Promise.resolve()
+    open()
+    expect((await first).text).toMatch(/^rain@1 is made/)
+    isRead()
+    expect((await again).text).toMatch(/^rain@1 is made/)
     expect(made).toEqual([3])
   })
 

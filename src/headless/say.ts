@@ -65,6 +65,12 @@ export function quotedName(name: string): string {
 export const idAndName = ({ id, name }: { readonly id: string; readonly name: string }): string =>
   `${id} (${quoted(name)})`
 
+/** How many more there are than were told, as the last line of a list. `what` is one of them, where that has to be said. */
+export const tailOf = (more: number, what?: string): string[] => {
+  const which = what === undefined ? '' : ` ${what}${more === 1 ? '' : 's'}`
+  return more > 0 ? [`- and ${more} more${which}`] : []
+}
+
 /** A value that stands where another should, as a message names it. */
 export function shown(value: unknown): string {
   if (typeof value === 'string') return quoted(value)

@@ -8,6 +8,7 @@ import {
   type LibraryEntry,
   type LibraryInstrument,
   type SoundFamily,
+  type SoundPlace,
 } from '../../library/types'
 import { type Shelf } from '../piece'
 
@@ -49,8 +50,8 @@ export interface LibraryFolder extends LibraryCounts {
   readonly older?: { readonly files: number; readonly seconds: number }
 }
 
-/** A folder that was named, by where it is alone. */
-export type LibraryRoot = Pick<LibraryFolder, 'id' | 'path' | 'name'>
+/** A folder that was named, by where it is and how far it was read alone. It is `there` as it was when it was looked for last. */
+export type LibraryRoot = Omit<LibraryFolder, keyof LibraryCounts | 'older'>
 
 /** What looking through a folder came to. */
 export interface LibraryFound extends LibraryCounts {
@@ -82,16 +83,16 @@ export interface LibraryFound extends LibraryCounts {
 export interface ToolLibrary extends Shelf {
   /**
    * Takes in what other programs have written since. `folders`, `roots`, `get`,
-   * `rejected` and `credit` answer by what was known the last time, so a call
-   * asks this first.
+   * `rejected`, `allowed` and `credit` answer by what was known the last time,
+   * so a call asks this first.
    */
   refresh(): Promise<void>
   /** The folders that were named, in that order. */
   folders(): readonly LibraryFolder[]
   /**
    * The same folders with no word of what is in them. That takes a look at every
-   * sound there is, and most calls only want to know where one lies. Absent
-   * where the other takes no time.
+   * sound there is, and most calls only want to know where one lies, or whether
+   * one is being read. Absent where the other takes no time.
    */
   roots?(): readonly LibraryRoot[]
   /**
@@ -113,6 +114,12 @@ export interface ToolLibrary extends Shelf {
    * No model turns that down with what plays it. Absent for one that does not tell.
    */
   allowed?(): readonly LibraryEntry[]
+  /**
+   * The id of the sound at a place, where its file was read and has not changed
+   * since. By that a stretch of a recording is known to be of it. Absent for one
+   * that does not tell, and then a stretch goes by itself alone.
+   */
+  known?(place: SoundPlace): string | undefined
   /** Says what an entry is, from then on and wherever its file goes. Answers with it as it is now. */
   correct(id: string, correction: Correction): Promise<LibraryEntry | undefined>
   /** Names a folder and reads what is in it. One that is named already is looked through again. */
@@ -128,6 +135,19 @@ export interface ToolLibrary extends Shelf {
   /** The instruments that are made here. A library that keeps none has no such thing. */
   readonly instruments?: OwnInstruments
 }
+
+/**
+ * All that a library has, or all of one kind. One that cannot be opened is in the
+ * way of nothing: that is said where something is looked for in it.
+ */
+export const entriesIn = (
+  library: ToolLibrary,
+  type?: LibraryEntry['type'],
+): Promise<readonly LibraryEntry[]> =>
+  library.search({ ...(type && { type }), limit: Infinity }).then(
+    ({ hits }) => hits.map(({ entry }) => entry),
+    () => [],
+  )
 
 /** A version of an instrument that was made here, or why nothing of it can be played. */
 export type OwnVersion = {

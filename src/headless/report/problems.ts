@@ -160,6 +160,7 @@ function softParts(heard: HeardPiece, unheard: ReadonlySet<string>): Wrong[] {
             ...{ code: 'silent_part', parts },
             said: `${named} is not heard: it lies ${under < MEASURED_UNDER ? '' : 'more than '}${Math.round(under)} dB under the whole`,
             ...{ measured: rounded(-under), wanted: -NOT_HEARD },
+            ...downInEach(heard, atWork, underAt, NOT_HEARD),
             ...heardAgain(heard, rows, bars, taken),
           },
           where: softer(NOT_HEARD),
@@ -197,12 +198,35 @@ function softParts(heard: HeardPiece, unheard: ReadonlySet<string>): Wrong[] {
           ...{ code: 'far_part', parts },
           said: `${named} is far away most of the time: ${by} ${Math.round(db)} dB from it over the whole piece`,
           ...{ measured: rounded(-db), wanted: -FAR },
+          ...downInEach(heard, atWork, rows.takenIn, FAR),
           ...nearer(heard, rows),
         },
         where: far(FAR),
       },
     ]
   })
+}
+
+/**
+ * How far down a part is in each section with a bar in which it is further down than a `limit`, by
+ * the worst of the places of that section. Over the whole piece it is another figure than in any.
+ */
+function downInEach(
+  { places }: HeardPiece,
+  bars: readonly HeardBar[],
+  downIn: PartRows['takenIn'],
+  limit: number,
+): Pick<Problem, 'bySection'> {
+  const those = holding(bars, ({ from, to }) => downIn(from, to) - limit)
+  const names = [...new Set(those.map(({ place }) => place.section.name))]
+  if (names.length === 0) return {}
+  return {
+    bySection: names.map((section) => {
+      const its = places.filter(({ place }) => place.section.name === section)
+      const down = Math.max(...its.map(({ from, to }) => downIn(from, to)))
+      return { section, measured: rounded(-Math.min(MEASURED_UNDER, down)) }
+    }),
+  }
 }
 
 /**

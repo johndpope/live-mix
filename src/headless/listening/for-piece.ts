@@ -10,7 +10,9 @@ import { inSeries, isAsLate, type ListedWork, readWorkName } from '../tools/work
 import { type ReelTruth } from './kept'
 import { knownIn, type Lesson, stillLiked } from './lessons'
 import { isSpoiltHeard, settledReels } from './reel-answers'
+import { blindWordsIn } from './said-no'
 import {
+  GONE,
   type HeardVersion,
   knownBy,
   lastOf,
@@ -19,8 +21,17 @@ import {
   spokenOf,
   versionMade,
 } from './spoken-of'
-import { compared } from './standing'
-import { byWork, type Label, type Liked, likedIn, type Verdict } from './verdicts'
+import { compared, isStill, once } from './standing'
+import {
+  byWork,
+  type Label,
+  type Liked,
+  likedIn,
+  type Turn,
+  type Verdict,
+  wordsIn,
+} from './verdicts'
+import { type SinceHeard } from './way'
 
 /** The piece in hand, as far as it matters to what was said before. */
 export interface InHand {
@@ -142,17 +153,28 @@ function onceEach(all: readonly Liked[]): Liked[] {
   })
 }
 
+/** Something they liked, with what is said behind the version where that is gone or this one is not made from it. */
+export interface LikedBefore extends Liked {
+  readonly aside?: string
+}
+
 /**
  * What they liked that bears on a piece: of that very piece and of those of its
  * title in other folders the newest first, and of others the nearest. Of a sound,
- * only where it was heard as a part the piece has.
+ * only where it was heard as a part the piece has. What they liked in a version
+ * that this one is made from is there to be kept, and stands before what is in
+ * none of these.
  */
-export function likedFor(verdicts: readonly Verdict[], inHand: InHand): Bearing<Liked> {
+export function likedFor(
+  verdicts: readonly Verdict[],
+  inHand: InHand,
+  since: SinceHeard,
+): Bearing<LikedBefore> {
   const kinds = kindsOf(inHand.roles)
   const likeness = likenessIn(inHand)
   // What they chose in a trial is for pieces. What they said of a sound that was made is of that alone,
   // and what they liked in a blind reel can be what was spoilt there on purpose.
-  const all = stillLiked(verdicts, inHand.from).filter(
+  const all = stillLiked(verdicts, since.from).filter(
     (its) => !its.blind && ['piece', 'trial'].includes(spokenOf(its).kind),
   )
   const isOwn = (its: Verdict): boolean => inHand.own.has(knownBy(its))
@@ -170,7 +192,12 @@ export function likedFor(verdicts: readonly Verdict[], inHand: InHand): Bearing<
     for (const { words = '' } of its) said.add(compared(words))
     return its
   }
-  const [own, elsewhere] = [from(isOwn), from(isThere)]
+  const asideOf = ({ work: of, digest }: Verdict): string => since.aside({ of, digest })
+  // What this one is made from comes first, also where that is gone.
+  const own = once(['', GONE, ...all.filter(isOwn).map(asideOf)]).flatMap((aside) =>
+    from((its) => isOwn(its) && asideOf(its) === aside).map((its) => ({ ...its, aside })),
+  )
+  const elsewhere = from(isThere)
   const others = likedIn(all.filter((its) => !isOwn(its) && !isThere(its)))
     .filter((its) => bears(its) && !isSaid(its))
     .map((its) => ({ its, far: isFar(its), alike: isAlike(its) }))
@@ -183,26 +210,50 @@ export interface HeardBlind extends HeardVersion {
   readonly truth: ReelTruth
 }
 
+/** Of all verdicts those on the piece in hand itself, in whichever version, and on the reels of it. */
+export const saidOfOwn = (verdicts: readonly Verdict[], { own }: InHand): readonly Verdict[] =>
+  verdicts.filter((its) => spokenOf(its).kind === 'piece' && own.has(knownBy(its)))
+
 /**
  * Where they heard something wrong in blind reels of the piece in hand that was
- * not spoilt on purpose, the newest first. Nobody asked them what it is, so it is
- * no lesson. It is of the last version they spoke of alone: what they say of a
- * later one says how the piece is by now. A yes counts of an ear that heard what
- * was spoilt, and where they were asked about the same place since it is what
- * they said then that counts.
+ * not spoilt on purpose. Nobody asked them what it is, so it is no lesson. It is
+ * of the last version they spoke of alone: what they say of a later one says how
+ * the piece is by now. That is no word on a version that has nothing of the later
+ * one. So of what this one is made from the last that they spoke of counts by
+ * itself, and stands first.
  */
-export function heardBlind(verdicts: readonly Verdict[], { own }: InHand): HeardBlind[] {
-  const versions = byWork(
-    verdicts.filter((its) => spokenOf(its).kind === 'piece' && own.has(knownBy(its))),
-  ).map((turns) => {
+export function heardBlind(
+  verdicts: readonly Verdict[],
+  inHand: InHand,
+  since: SinceHeard,
+): HeardBlind[] {
+  const versions = byWork(saidOfOwn(verdicts, inHand)).map((turns) => {
     const [{ verdict }] = turns
-    return { turns, turn: turns[turns.length - 1].turn, version: versionMade(verdict) }
+    const { work: of, digest } = verdict
+    const isOnWay = since.of({ of, digest }) !== undefined
+    const { turn } = turns[turns.length - 1]
+    return { turns, turn, version: versionMade(verdict), isOnWay }
   })
-  const { turns = [] } = lastOf(versions) ?? {}
+  const those = [lastOf(versions.filter(({ isOnWay }) => isOnWay)), lastOf(versions)]
+  return once(those).flatMap((its) => (its ? blindIn(its.turns) : []))
+}
+
+/**
+ * The same of all that they said of one version, the newest first. A yes counts of
+ * an ear that heard what was spoilt, and where they were asked about the same place
+ * since, or called fine what the report says there, it is what they said then that counts.
+ */
+function blindIn(turns: readonly Turn[]): HeardBlind[] {
+  const verdicts = turns.map(({ verdict }) => verdict)
+  const words = wordsIn(turns)
+  const fine = blindWordsIn(verdicts)(turns)
+    .filter(({ word }) => !isStill(word, words))
+    .map(({ answer }) => answer)
   const counted = new Set(
-    settledReels(turns.map(({ verdict }) => verdict))
+    settledReels(verdicts)
       .filter(isSpoiltHeard)
-      .flat(),
+      .flat()
+      .filter((answer) => !fine.includes(answer)),
   )
   const placeOf = ({ code, at }: Pick<Label, 'code' | 'at'>): string =>
     JSON.stringify([code, at?.seconds])

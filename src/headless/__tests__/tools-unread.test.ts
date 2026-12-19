@@ -34,7 +34,7 @@ import { trySounds } from '../tools/try-sounds'
 import { unreadSaid } from '../tools/unread'
 import { answerOf, DISK, pieceOf } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { hostOf, libraryOf } from './tools-support'
+import { hostOf, libraryOf, markedWorks } from './tools-support'
 import { HARBOUR, NAME, talk, TRUTH } from './verdicts-support'
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
@@ -575,6 +575,25 @@ describe('make_reel, where some of what is kept cannot be read', () => {
     }
   })
 
+  it('says so as well where there is no place to ask about', async () => {
+    const [free, own] = [await hostWithHarbour(), await hostWithHarbour()]
+    await answerOf(keepVerdict, { of: 'harbour-at-six@1', fine: ['one_bar'] }, own)
+    const line = await lose(own, 'verdicts')
+    const [told, asked] = await Promise.all(
+      [own, free].map((host) =>
+        callTool(makeReel, { of: 'harbour-at-six@1', only: ['narrow'] }, host),
+      ),
+    )
+    expect(asked.text).toMatch(/^No place of .*: narrow is true of all of it\./)
+    expect(told.text).toBe(`${asked.text}\n${line}`)
+  })
+
+  it('says before all else that nobody knows what they turned down', async () => {
+    const [free, own] = [await hostWithHarbour(), await hostWithHarbour()]
+    const line = await lose(own, 'rejections', true)
+    expect(await reelOf(own)).toBe(`${line}\n\n${await reelOf(free)}`)
+  })
+
   it.each(LOST_BESIDE)(
     'asks by a report beside an even mix, and says so: $what cannot be read',
     async ({ lose }) => {
@@ -694,6 +713,23 @@ describe('keep_verdict, where some of what is kept cannot be read', () => {
     const all = (await say({ of: 'harbour-at-six@1' })).split('\n')
     const line = await lose(host, 'verdicts')
     expect((await say({ of: 'harbour-at-six@1' })).split('\n')).toEqual([line, all.at(-1)])
+    // Of what nothing is known it says no more than that, and what the name leads to.
+    const nowhere = await callTool(keepVerdict, { of: 'rain@1' }, host)
+    expect(nowhere.text).toBe(`${line}\nThere is nothing named "rain@1". Nearest: harbour-at-six.`)
+  })
+
+  it('says so as well of what they heard in another folder, and has no more room with that', async () => {
+    for (let n = 1; n <= 120; n += 1) await say({ of: 'harbour-at-six@1', said: `take ${n}` })
+    const line = await lose(host, 'verdicts', false, ({ said }) => said === 'take 1')
+    const there = { ...host, works: markedWorks('another-folder') }
+    const told = async (of: string): Promise<string[]> =>
+      (await answerOf(keepVerdict, { of }, there)).split('\n')
+    const one = await told('harbour-at-six@1')
+    expect(one.slice(0, 2)).toEqual([line, 'harbour-at-six@1 is not in this folder.'])
+    const all = await told('harbour-at-six')
+    expect(all.slice(0, 2)).toEqual([line, 'No version of harbour-at-six is in this folder.'])
+    expect(all.join('\n').length).toBeLessThan(4200)
+    expect(one.length).toBeGreaterThan(all.length)
   })
 
   it('keeps what they say now, and says that what they said before does not count', async () => {

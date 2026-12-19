@@ -8,8 +8,8 @@ import { cutAt } from '../say'
 export const rounded = (value: number, decimals = 1): number => Number(value.toFixed(decimals)) + 0
 
 /** The same for a figure that may be missing. */
-export const roundedOr = (value: number | null, decimals = 1): number | null =>
-  value === null || !Number.isFinite(value) ? null : rounded(value, decimals)
+export const roundedOr = (value: number | null): number | null =>
+  value === null || !Number.isFinite(value) ? null : rounded(value)
 
 /** A part that lies further under the whole than this is not heard, in LU. */
 export const NOT_HEARD = 35

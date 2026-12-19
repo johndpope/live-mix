@@ -23,7 +23,10 @@ import {
   alongSaid,
   type FitTo,
   inPlainWords,
+  type Instead,
   isFitted,
+  type IsOut,
+  type Passage,
   passageFor,
   type Range,
 } from '../listening/passages'
@@ -212,17 +215,18 @@ const mendedSaid = (name: string, issues: readonly Issue[]): string[] => [
   ),
 ]
 
-/** The passage of a sound as a piece that can be rendered. */
+/** The passage of a sound as a piece that can be rendered. Nothing that was rejected plays along with it. */
 async function passageOf(
   its: Named,
   as: Role,
   fit: FitTo,
-  host: ToolHost,
+  { host, rejected }: Pick<Looking, 'host' | 'rejected'>,
   run: ToolRun,
-): Promise<ReadPassage | Wrong> {
+): Promise<(ReadPassage & Pick<Passage, 'instead'>) | Wrong> {
   const { sound, preset } = its
   const [range, beatsPerBar] = await Promise.all([rangeOf(its, host, run), barOf(its, host)])
-  const passage = passageFor({ sound, preset, range, beatsPerBar }, as, fit)
+  const isOut: IsOut = (it) => rejected.by({ kind: 'sound', ...it }) !== undefined
+  const passage = passageFor({ sound, preset, range, beatsPerBar }, as, fit, isOut)
   if ('wrong' in passage) return passage
   const finder = { find: () => Promise.resolve({ sound }) }
   const { piece, document, issues } = await checkPiece(passage.document, { finder })
@@ -230,7 +234,8 @@ async function passageOf(
     const wrong = issues.filter(({ kind }) => kind === 'wrong').map(issueLine)
     return { wrong: `No part of a piece can play ${quoted(its.asked)}: ${wrong.join('. ')}` }
   }
-  return { piece, document, said: [...passage.said, ...mendedSaid(sound.name, issues)] }
+  const said = [...passage.said, ...mendedSaid(sound.name, issues)]
+  return { piece, document, said, instead: passage.instead }
 }
 
 const notMade = (wrong: readonly string[]): ToolAnswer =>
@@ -309,7 +314,7 @@ function nextSaid({ work: { name }, trial: { sounds } }: Kept, isAlone: boolean)
   const nobody = 'Nobody has listened to this: what is said here was measured.'
   const others = isAlone ? '' : ', say who else is heard'
   return sounds.length === 1
-    ? `${nobody} Give the person the file${others}${isAlone ? '' : ','} and ask what they think of it. Their words go to keep_verdict, with "1" in "liked", or in "reject" where they never want to hear it again: ${call({ liked: ['1'] })}.`
+    ? `${nobody} Give the person the file${others}${isAlone ? '' : ','} and ask what they think of it. Their words go to keep_verdict, with "1" in "liked", or in "reject" where they never want to hear it again: ${call({ liked: ['…'] })}.`
     : `${nobody} Give the person the file with the names by their numbers${others}, and ask which they like and which they never want to hear again. Their words go to keep_verdict, with the numbers: ${call({ liked: ['…'], reject: ['…'] })}.`
 }
 
@@ -402,7 +407,9 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
       }
     : {}
   const passages =
-    as === undefined ? [] : await Promise.all(all.map((its) => passageOf(its, as, fit, host, run)))
+    as === undefined
+      ? []
+      : await Promise.all(all.map((its) => passageOf(its, as, fit, looking, run)))
   const wrong = new Set([
     ...found.filter(isWrong).map((its) => its.wrong),
     ...once.wrong,
@@ -414,8 +421,10 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
   const given = asked.title?.trim() ?? ''
   const title = given === '' ? titleOf(as) : given
   const digests = await Promise.all(all.map(({ sound }) => digestHere(sound.id, works)))
+  const instead = right.reduce<Instead>((all, each) => ({ ...all, ...each.instead }), {})
   const trial: TrialDocument = {
     ...{ title, as, ...fit },
+    ...(Object.keys(instead).length > 0 && { instead }),
     sounds: all.map(({ sound: { id, name }, preset, content }, index) => {
       const digest = digests[index]
       return withItsPreset({
@@ -450,7 +459,10 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
   const played = trial.sounds.map((sound) => ({ ...sound, path: `number ${sound.number}` }))
   return answered(outcome.made, asked, once, {
     anyway: await playedAnyway(played, host),
-    along: alongSaid(right.map(({ piece }) => piece)),
+    along: alongSaid(
+      right.map(({ piece }) => piece),
+      instead,
+    ),
   })
 }
 

@@ -851,6 +851,8 @@ describe('with 50,000 sounds', () => {
     expect(known).toHaveLength(50_000)
     const got = timed('get', () => files.filter((file) => library.get(file.id)?.id === file.id))
     expect(got).toHaveLength(50_000)
+    // For the name of what is in no library nothing is worked out.
+    expect(timed('get none', () => library.get('felt-piano'))).toBeUndefined()
     timed('instruments', () => library.instruments())
     const first = timed('first search', () => library.search({ text: 'dusty snare' }))
     expect(first.hits.every(({ entry }) => entry.family.value === 'snare')).toBe(true)
@@ -874,6 +876,7 @@ describe('with 50,000 sounds', () => {
     )
     // Several times what it takes on a busy machine: this fails for a walk over all in each step.
     expect(took.put + took.known + took.get).toBeLessThan(15_000)
+    expect(took['get none']).toBeLessThanOrEqual(took.instruments / 10)
     expect(took['next search']).toBeLessThan(3_000)
     expect(took['correct and search']).toBeLessThan(3_000)
   }, 60_000)

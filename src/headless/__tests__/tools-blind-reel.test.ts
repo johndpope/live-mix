@@ -33,7 +33,7 @@ const BLIND = 'reel-of-in-doubt@2'
 const fileOf = (name: string): string => `/out/reel-of-in-doubt/${name}.wav`
 /** A file of somebody's own, which has the title of such a reel for its name and no version of it. */
 const OWN = '/home/me/reel-of-in-doubt.wav'
-const SAID = `${BLIND} is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once every place of it has an answer.`
+const SAID = `${BLIND} is a blind reel, and is not measured: what is wrong in it is for the person to find. Once every place of it has an answer, keep_verdict {"of":"${BLIND}"} tells what each was.`
 
 let host: ToolHost
 beforeEach(async () => {

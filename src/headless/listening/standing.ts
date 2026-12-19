@@ -5,7 +5,7 @@
 
 import { plainName } from '../names'
 import { type Moment, type NoteReport, UNSEEN } from '../report'
-import { BANDS, strongestIn } from '../report/profile'
+import { strongestIn } from '../report/profile'
 import { quoted } from '../say'
 import { behindCode } from './reading'
 import { type Label, type ReportSaid } from './verdicts'
@@ -51,15 +51,18 @@ function areOnePlace(a: Moment, b: Moment): boolean {
 /** Each of them once, in the order in which they first come. */
 export const once = <T>(all: Iterable<T>): T[] => [...new Set(all)]
 
+/** Where a report lists what is said of one note after the other, each of which is heard in its own bar alone. */
+const NOTES_OF = { wrong_notes: 'outside', rubbing_notes: 'rubbing' } as const
+
+/** Whether a remark by this code is of notes that the report lists. */
+export const isOfNotes = (code: string): code is keyof typeof NOTES_OF =>
+  Object.hasOwn(NOTES_OF, code)
+
 /** The notes that a remark by this code is of, in a report or in a copy of one. */
 export const notesOf = (
   code: string,
-  {
-    outside,
-    rubbing,
-  }: { readonly outside?: readonly NoteReport[]; readonly rubbing?: readonly NoteReport[] },
-): readonly NoteReport[] | undefined =>
-  code === 'wrong_notes' ? outside : code === 'rubbing_notes' ? rubbing : undefined
+  its: { readonly outside?: readonly NoteReport[]; readonly rubbing?: readonly NoteReport[] },
+): readonly NoteReport[] | undefined => (isOfNotes(code) ? its[NOTES_OF[code]] : undefined)
 
 /** The bands that a word on the balance is of where it names none. A place of a reel asks about the strongest alone. */
 function bandsOf(
@@ -67,7 +70,7 @@ function bandsOf(
   { bands = [], whole }: NonNullable<Word['report']>,
 ): readonly string[] {
   if (code !== 'lopsided') return []
-  const strongest = BANDS[strongestIn(whole?.balance ?? [])]
+  const strongest = strongestIn(whole?.balance ?? [])
   return at ? bands.filter((band) => band === strongest) : bands
 }
 
@@ -251,16 +254,19 @@ function onThoseNamed<W extends Word>(
  * Whether some words take back that something was heard. They do with the very
  * same words, and with the same code where they are on every place that it is
  * on. A code alone is on all that was said under it before. `all` are the words
- * there are: of what nothing looks for, one that has its own words said again is
- * meant alone.
+ * there are, and `said` those on every version of the title: of what nothing looks
+ * for, one that has its own words said again is meant alone, whichever version it
+ * is of. What was said after that takes no part in it.
  */
 export function isTakenBack<W extends Word>(
   word: W,
   later: readonly W[],
   all: readonly W[] = [],
   isAfter: IsAfter<W> = isSaidAfter,
+  said: readonly W[] = all,
 ): boolean {
   const { label } = word
+  const { about, section } = label
   const those = later.filter((its) => isOnSame(its, word))
   if (those.some((its) => areItsWords(its, word))) return true
   if (label.code === undefined) {
@@ -274,18 +280,35 @@ export function isTakenBack<W extends Word>(
           those.filter((each) => isAfter(each, its)),
           all,
           isAfter,
+          said,
         ),
     )
   }
-  const same = those.filter((its) => its.label.code === label.code && !isOnOther(its, word))
+  // Whoever is not there any more is read as nobody. In the very words of a complaint it is on whom that
+  // was of all the same, and on nobody else.
+  const isOfGone = (its: W): boolean => {
+    if (its.label.about !== undefined || !its.behind || its.letters === word.letters) return false
+    const theirs = said.filter(
+      (other) =>
+        other.label.heard &&
+        other.label.about !== undefined &&
+        other.letters === its.letters &&
+        !isAfter(other, its),
+    )
+    return theirs.length > 0 && !theirs.some((other) => isOn(other, { about, section }))
+  }
+  const same = those.filter(
+    (its) => its.label.code === label.code && !isOnOther(its, word) && !isOfGone(its),
+  )
   // In one breath with what they do hear, a code alone is on what the report says and on nothing else.
   const isAll = same.some((its) => its.behind === '' && (label.told || its.turn !== word.turn))
   if (isUnseen(label)) {
-    const { about, section } = label
     return (
       isAll ||
       same.some((its) => {
-        const isOfOthers = all.some((other) => other.label.heard && areAlike(its, other))
+        const isOfOthers = said.some(
+          (other) => other.label.heard && !isAfter(other, its) && areAlike(its, other),
+        )
         if (isOfOthers) return false
         return its.label.about === undefined ? its.behind === '' : isOn(its, { about, section })
       })
@@ -307,9 +330,16 @@ export function isTakenBack<W extends Word>(
 const after = (word: Word, words: readonly Word[]): Word[] =>
   words.filter(({ label, turn }) => !label.heard && turn > word.turn)
 
-/** Whether a word still stands: it says that something is fine, or none of the later ones takes it back. */
-export const isStill = (word: Word, words: readonly Word[]): boolean =>
-  !word.label.heard || !isTakenBack(word, after(word, words), words)
+/**
+ * Whether a word still stands among those on one version: it says that something is
+ * fine, or none of the later ones takes it back. `said` are the words on every
+ * version of the title.
+ */
+export const isStill = (
+  word: Word,
+  words: readonly Word[],
+  said: readonly Word[] = words,
+): boolean => !word.label.heard || !isTakenBack(word, after(word, words), words, isSaidAfter, said)
 
 /** Whether one says the other better: with a code in front, or with words behind the same one. */
 export const isBetter = (one: Word, other: Word): boolean =>
@@ -345,14 +375,20 @@ export function inFull(words: readonly Word[]): Word[] {
   })
 }
 
-/** The words that still stand: those that nobody took back later, and that nobody put better. */
-export const standingOf = <W extends Word>(words: readonly W[]): W[] =>
-  words.filter((word) => isStill(word, words) && !isPutBetter(word, words))
+/** The words that still stand: those that nobody took back later, and that nobody put better. `said` as above. */
+export const standingOf = <W extends Word>(
+  words: readonly W[],
+  said: readonly Word[] = words,
+): W[] => words.filter((word) => isStill(word, words, said) && !isPutBetter(word, words))
 
-/** Of what stood before, all that some words take back. */
-export function takenBackBy(words: readonly Word[], before: readonly Word[]): Word[] {
+/** Of what stood before, all that some words take back. `said` as above. */
+export function takenBackBy(
+  words: readonly Word[],
+  before: readonly Word[],
+  said: readonly Word[] = [...before, ...words],
+): Word[] {
   const all = [...before, ...words]
-  return standingOf(before).filter(
-    (word) => word.label.heard && isTakenBack(word, after(word, all), all),
+  return standingOf(before, said).filter(
+    (word) => word.label.heard && isTakenBack(word, after(word, all), all, isSaidAfter, said),
   )
 }

@@ -34,6 +34,7 @@ import {
   type HeardKind,
   type HeardVersion,
   kindSaid,
+  knownBy,
   nameHeard,
   type SpokenOf,
   spokenOf,
@@ -295,8 +296,8 @@ const isListOfTexts = (list: unknown): boolean =>
 const areNumbers = (list: unknown): boolean =>
   Array.isArray(list) && list.every((each) => typeof each === 'number')
 
-const isTimed = ({ seconds, parts }: JsonObject): boolean =>
-  typeof seconds === 'number' && isListOfTexts(parts)
+const isTimed = ({ seconds, parts, notes, over }: JsonObject): boolean =>
+  typeof seconds === 'number' && [parts, notes].every(isListOfTexts) && areTexts(over)
 
 const isLabel = ({ words, heard, told, code, about, section, number, at }: JsonObject): boolean =>
   typeof words === 'string' &&
@@ -316,11 +317,12 @@ const isAnswer = ({ number, heard, truth }: JsonObject): boolean =>
       isListOfTexts(truth.saidThere)))
 
 /** Whether something is what a report says, with whom it is of and when that is. */
-const isSaid = ({ code, said, parts, sections, at }: JsonObject): boolean =>
+const isSaid = ({ code, said, parts, sections, at, bySection }: JsonObject): boolean =>
   typeof code === 'string' &&
   typeof said === 'string' &&
   [parts, sections].every(isListOfTexts) &&
-  canBeListOf(at, isTimed)
+  canBeListOf(at, isTimed) &&
+  canBeListOf(bySection, ({ section }) => typeof section === 'string')
 
 const isNote = ({ part, section }: JsonObject): boolean =>
   typeof part === 'string' && typeof section === 'string'
@@ -461,6 +463,13 @@ export function byWork(verdicts: readonly Verdict[]): Turn[][] {
 const placeIn = ({ of, reel }: Pick<Verdict, 'of' | 'reel'>, number: number): string =>
   JSON.stringify([of, reel?.digest, number])
 
+/** What the words of a verdict were said beside. Of a sound they can have heard one variation alone. */
+export function besideIn({ verdict, turn }: Turn): Pick<Word, 'turn' | 'variation' | 'report'> {
+  const { work, report } = verdict
+  const heard = nameHeard(verdict)
+  return { turn, report, ...(heard !== work && { variation: heard }) }
+}
+
 /** The words on one work that count, each in full and with what it was said beside. */
 export function wordsIn(turns: readonly Turn[]): Word[] {
   // Of a place of a reel they can say later on that they cannot tell.
@@ -472,9 +481,8 @@ export function wordsIn(turns: readonly Turn[]): Word[] {
     ),
   )
   const words = turns.flatMap(({ verdict, turn }): Word[] => {
-    const { work, labels, report, blind, liked = [] } = verdict
-    const heard = nameHeard(verdict)
-    const beside = { turn, report, ...(heard !== work && { variation: heard }) }
+    const { labels, blind, liked = [] } = verdict
+    const beside = besideIn({ verdict, turn })
     const counts = ({ aside, number = 0 }: Label): boolean =>
       !aside && (unsure.get(placeIn(verdict, number)) ?? turn) <= turn
     return [
@@ -502,9 +510,16 @@ interface Counted {
   readonly unseen: readonly Word[]
 }
 
-/** Undefined for one that was heard in a blind reel alone: an answer there is a word on an ear. */
-function countedIn(all: readonly Turn[]): Counted | undefined {
-  const words = wordsIn(all)
+/**
+ * What the words on one version come to, which are among those on every version of
+ * its title. Undefined for one that was heard in a blind reel alone: an answer there
+ * is a word on an ear.
+ */
+function countedIn(
+  all: readonly Turn[],
+  words: readonly Word[],
+  ofTitle: readonly Word[],
+): Counted | undefined {
   const turns = all.filter(
     ({ verdict, turn }) => !verdict.blind || words.some((word) => word.turn === turn),
   )
@@ -517,7 +532,7 @@ function countedIn(all: readonly Turn[]): Counted | undefined {
       ]),
     ),
   )
-  const left = standingOf(words)
+  const left = standingOf(words, ofTitle)
   for (const { label } of left) {
     const { code, heard } = label
     // One part that is hidden is enough for the report to have been right.
@@ -647,7 +662,13 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
   const chosen = trials.filter(
     (turns) => turns.flatMap(({ verdict }) => verdict.chosen?.sounds ?? []).length > 0,
   )
-  const versions = all.flatMap((turns) => (isTrial(turns) ? [] : (countedIn(turns) ?? [])))
+  const works = all
+    .filter((turns) => !isTrial(turns))
+    .map((turns) => ({ turns, words: wordsIn(turns), title: knownBy(turns[0].verdict) }))
+  const versions = works.flatMap(({ turns, words, title }) => {
+    const ofTitle = works.flatMap((its) => (its.title === title ? its.words : []))
+    return countedIn(turns, words, ofTitle) ?? []
+  })
 
   const codes = new Map<string, { heard: number; not: number; open: number }>()
   for (const [code, heard] of versions.flatMap(({ told }) => [...told])) {
@@ -702,16 +723,7 @@ export const verdictsRead = ({
     () => [],
   )
 
-/** The same for whoever tells nobody of them. */
-export const verdictsOrNone = async (
-  host: Pick<ToolHost, 'records'>,
-): Promise<readonly Verdict[]> => (await verdictsRead(host)).its
-
 /** How often the one who listens heard what the reports here said. Undefined where nobody answered yet. */
-export const scoreIn = async (host: Pick<ToolHost, 'records'>): Promise<Score | undefined> =>
-  scoreOf(await verdictsOrNone(host))
-
-/** The same of verdicts that were read. */
 export function scoreOf(verdicts: readonly Verdict[]): Score | undefined {
   if (verdicts.length === 0) return undefined
   const { codes } = tallyOf(verdicts)

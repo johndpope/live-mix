@@ -10,7 +10,7 @@ import { type Answers, REMARKS } from '../report'
 import { BESIDE } from '../report/profile'
 import { listedShort } from '../report/say'
 import { isSeldom } from '../report/score'
-import { counted, quoted, quotedUpTo } from '../say'
+import { counted, quoted, quotedUpTo, tailOf } from '../say'
 import { type LeftToAsk } from './left-to-ask'
 
 /** How long all of it can be, in characters: about a page. What they liked has the room that the rest leaves of it. */
@@ -33,7 +33,7 @@ const LONGEST_ASKED = 200
 
 /** What is said while there is nothing to count. */
 const NOTHING_YET =
-  'Nothing was answered yet. Let the person hear something that was made, and keep what they say of it: {"of":"harbour-at-six@2","said":"nice, but the claps come late","wrong":["timing: late claps"]}. make_reel cuts out the seconds to ask about.'
+  'Nothing was answered yet. Let the person hear something that was made, and keep what they say of it: {"of":"…","said":"…","wrong":["…"]}. make_reel cuts out the seconds to ask about.'
 
 const most = <Its>(all: Iterable<Its>, count: (its: Its) => number): Its[] =>
   [...all].sort((a, b) => count(b) - count(a))
@@ -161,14 +161,13 @@ function complaintLines({ complaints, fineSince = 0 }: Score): string[] {
   const lineOf = (its: Complaint) => `- ${its.work}${whereItIs(its)}: ${quoted(its.words)}`
   const all = [...new Map(complaints.map((its) => [lineOf(its), its]))]
   const told = all.slice(0, MOST_COMPLAINTS)
-  const more = all.length - told.length
   const there = told.some(([, { isElsewhere }]) => isElsewhere)
     ? ' One in another folder is taken off there.'
     : ''
   return [
     'What nothing looks for, in their words, the newest first:',
     ...told.map(([line]) => line),
-    ...(more > 0 ? [`- and ${more} more`] : []),
+    ...tailOf(all.length - told.length),
     ...(fineSince > 0 ? [`${counted(fineSince, 'other')} they called fine since.`] : []),
     `One is taken off by its very words in "fine", with the newest version of that title in "of". The name in front of it in "of" alone tells them whole. One with no version here stays.${there}`,
   ]
@@ -202,19 +201,17 @@ function likedLines(liked: readonly Liked[], room: number): string[] {
   const each = linesOn(liked)
   const all = ['What they liked, the newest first:', ...each.slice(0, MOST_LIKED)]
   const lines = all.filter((_, n) => n <= LEAST_LIKED || lengthOf(all.slice(0, n + 1)) <= room)
-  const more = each.length + 1 - lines.length
-  return [...lines, ...(more > 0 ? [`- and ${more} more`] : [])]
+  return [...lines, ...tailOf(each.length + 1 - lines.length)]
 }
 
 /** What they did not like in trials. All of it is offered still, so it is none of what they turned down. */
 function dislikedLines(disliked: readonly Liked[]): string[] {
   if (disliked.length === 0) return []
   const each = linesOn(disliked)
-  const more = each.length - MOST_DISLIKED
   return [
     'What they did not like in trials, the newest first:',
     ...each.slice(0, MOST_DISLIKED),
-    ...(more > 0 ? [`- and ${more} more`] : []),
+    ...tailOf(each.length - MOST_DISLIKED),
   ]
 }
 
@@ -262,17 +259,17 @@ function openLines(score: Score): string[] {
       : []),
     ...(ofAll.length > 0
       ? [
-          `No answer yet to ${inNewest(ofAll)}, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".`,
+          `No answer yet to ${inNewest(ofAll)}, which no place shows by itself. Ask about the whole of it: a yes goes to "wrong" and a no to "fine", by the name in front of the question.`,
         ]
       : []),
   ]
 }
 
-/** What to ask of the whole piece, each behind its code as `make_reel` has it, as far as there is room for so many characters. */
+/** What to ask about the whole of it, each behind its name as `make_reel` has it, as far as there is room for so many characters. */
 function questionLines(score: Score, room: number): readonly string[] {
   const [, ofAll] = openIn(score)
   return inMostVersions(ofAll)
-    .flatMap(({ code, questions = [] }) => questions.map((each) => `${code}: ${each}`))
+    .flatMap(({ questions = [] }) => questions.map(({ name, question }) => `${name}: ${question}`))
     .slice(0, MOST_ASKED)
     .filter((_, n, all) => lengthOf(all.slice(0, n + 1)) <= room)
 }

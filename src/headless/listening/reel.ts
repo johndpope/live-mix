@@ -245,7 +245,7 @@ export const isWanted =
     timesOf(claim).some(isWantedAt(claim, only))
 
 /** All that a report says, and what came near to that. */
-const claimsIn = ({ problems, remarks, close = [] }: Report): readonly Claim[] => [
+export const claimsIn = ({ problems, remarks, close = [] }: Report): readonly Claim[] => [
   ...problems,
   ...remarks,
   ...close,
