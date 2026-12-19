@@ -21,7 +21,7 @@ import { type Writing } from './likeness'
 import { type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace } from './named'
 import { digestOfDocument } from './records'
-import { type KeptWork, readWorkName } from './works'
+import { type KeptWork, readWorkName, soundMade } from './works'
 
 /** What tells a sound from all others. An entry of the catalogue has it as it stands. */
 export interface Offered {
@@ -107,8 +107,8 @@ export async function soundCalled(
 ): Promise<Meant | Nowhere | undefined> {
   const [named] = bankNamed(name)
   if (named?.kind === 'sound') return named
-  const made = await works.open(name)
-  if ('work' in made && made.work.kind === 'sound') return ofWork(made.work, name)
+  const made = await soundMade(name, works)
+  if (made) return ofWork(made, name)
   // A sound effect that is asked for by its id comes before what a person has under that name.
   const isEffect = named?.kind === 'recipe' && named.id === name
   const own = library && !isEffect ? await entryNamed(library, name, isOut, writings) : undefined

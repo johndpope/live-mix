@@ -58,7 +58,7 @@ import {
   soundOf,
   withoutItsName,
 } from './sound-names'
-import { isAnswered, type KeptWork, MAKERS, readWorkName, type Works } from './works'
+import { isAnswered, type KeptWork, MAKERS, readWorkName, soundMade, type Works } from './works'
 
 /** A sound that is meant, and what a rejection of it alone is of. */
 export interface Thing {
@@ -423,8 +423,8 @@ async function alsoCalled(
   { works }: ToolHost,
 ): Promise<readonly Meant[]> {
   if (kind === undefined) return bankNamed(name).slice(0, 1)
-  const made = await works.open(name)
-  return 'work' in made && made.work.kind === 'sound' ? [ofWork(made.work, name)] : []
+  const made = await soundMade(name, works)
+  return made ? [ofWork(made, name)] : []
 }
 
 /** The kit that is written before one of its drums: as it comes, with a preset, by that alone, or with effects behind it. */

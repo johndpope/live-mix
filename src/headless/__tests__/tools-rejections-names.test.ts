@@ -659,6 +659,55 @@ describe('a name without a version that something made here shares with the pack
   })
 })
 
+describe('a title that a sound made here shares with something else that was made', () => {
+  /** What is made, one after another. A title that something else has already gets a number for its name. */
+  const MADE = [
+    ['Foggy pier', 'piece', 'foggy-pier@1'],
+    ['Foggy pier', 'sound', 'foggy-pier-2@1'],
+    ['Hatch', 'piece', 'hatch@1'],
+    ['Hatch', 'sound', 'hatch-2@1'],
+    ['Hatch 2', 'sound', 'hatch-2-2@1'],
+    ['Hatch', 'sound', 'hatch-2@2'],
+  ] as const
+
+  it.each([
+    ['Foggy pier', 'foggy-pier-2@1'],
+    ['foggy-pier', 'foggy-pier-2@1'],
+    ['foggy-pier-2', 'foggy-pier-2@1'],
+    ['Hatch', 'hatch-2@2'],
+    ['Hatch 2', 'hatch-2-2@1'],
+    // This is written as a name, and is that of one of them.
+    ['hatch-2', 'hatch-2@2'],
+    ['hatch-2-2', 'hatch-2-2@1'],
+    // No title is just this, and it is read as a name.
+    ['Foggy pier 2', 'foggy-pier-2@1'],
+    // A version is of the one that has it in its name.
+    ['hatch-2@1', 'hatch-2@1'],
+    ['Hatch 2@1', 'hatch-2@1'],
+  ])('is that of the sound, the newest: %s', async (asked, id) => {
+    const host = hostOf()
+    for (const [number, [title, kind, name]] of MADE.entries()) {
+      const kept = await host.works.keep(workOf(title, number, kind), [beep(48 + number)])
+      expect(kept.name).toBe(name)
+    }
+    expect(await playedBy(host, asked)).toBe(id)
+    expect((await tried(host, [asked, 'felt-piano'])).heard[0]).toBe(id)
+    await say(host, { reject: [asked], said: 'no' })
+    expect(await idsIn(host)).toEqual([id])
+    await say(host, { allow: [asked] })
+    expect(await idsIn(host)).toEqual([])
+  })
+
+  it('is of what comes with the package as well', async () => {
+    const host = hostOf()
+    for (const kind of ['piece', 'sound'] as const) {
+      await host.works.keep(workOf('Felt piano', 1, kind), [beep(60)])
+    }
+    await say(host, { reject: ['Felt piano'], said: 'no' })
+    expect(await idsIn(host)).toEqual(['felt-piano', 'felt-piano-2@1'])
+  })
+})
+
 // --- A folder ----------------------------------------------------------------------------------------------
 
 describe('the path of a folder', () => {

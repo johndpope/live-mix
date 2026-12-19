@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { hostOf } from '../../headless/__tests__/tools-support'
+import { soundOf, workOf } from '../../headless/__tests__/works-cases'
 import { addSounds } from '../../headless/tools/add-sounds'
 import { makeInstrument } from '../../headless/tools/make-instrument'
 import { callTool } from '../../headless/tools/tool'
@@ -380,6 +381,13 @@ describe('a call', () => {
     ])
     expect(await wrong({ name: 'Felt Piano', of: 'low e' })).toEqual([
       '- name: "Felt Piano" is a sound that comes with Live Mix, and a piece that says it plays that. Another name is free, such as "my Felt Piano"',
+    ])
+    // A piece has this name here, and the sound is called so all the same.
+    for (const kind of ['piece', 'sound'] as const) {
+      await attic.host.works.keep(workOf('Old gate', 1, kind), [soundOf(1)])
+    }
+    expect(await wrong({ name: 'old gate', of: 'low e' })).toEqual([
+      '- name: "old gate" is a sound that was made here, and a piece that says it plays that. Another name is free, such as "my old gate"',
     ])
     // A file is called by so many signs, and two that are alike in all of these would be one.
     const long = 'a kit out of everything that was ever recorded in the attics'

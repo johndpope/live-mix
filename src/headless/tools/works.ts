@@ -208,6 +208,27 @@ export function readWorkName(text: string, kind: WorkKind = 'piece'): WorkName {
   }
 }
 
+/**
+ * The sound that a text names among what was made here. A name without a version
+ * is that of the newest sound of this title, also where a piece had it first and
+ * the sound has a number after its name. What is written as a name is before
+ * that of whatever has it here: `gate-2` can be the second thing called "Gate",
+ * where another sound is called "Gate 2".
+ */
+export async function soundMade(
+  asked: string,
+  works: Pick<Works, 'open' | 'newest'>,
+): Promise<KeptWork | undefined> {
+  const { name, version } = readWorkName(asked, 'sound')
+  const byName = async (): Promise<KeptWork | undefined> => {
+    const found = await works.open(asked)
+    return 'work' in found && found.work.kind === 'sound' ? found.work : undefined
+  }
+  if (version !== undefined) return byName()
+  const byTitle = (): Promise<KeptWork | undefined> => works.newest({ kind: 'sound', title: asked })
+  return asked.trim() === name ? ((await byName()) ?? byTitle()) : ((await byTitle()) ?? byName())
+}
+
 /** Which one of a series a work is, for whoever numbers versions in the titles. */
 export interface InSeries {
   /** What every one of them is called: `slow-tide` for `slow-tide-3`. */

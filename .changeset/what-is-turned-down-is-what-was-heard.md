@@ -29,6 +29,10 @@ What a person asked for by its name, out of all that they had turned down, stays
 model says against it or against an instrument that plays it. An instrument that `make_instrument`
 made stays on offer then with each change to it.
 
+Where a piece and a sound effect that were made here have one title, the title alone is that of the
+sound effect wherever a sound is asked for: in `reject` and `allow`, in a trial, in a part, in a
+layer and in a game.
+
 Whoever heard "Foggy pier" speaks of "the foggy one". Where `keep_verdict`, `make_reel`,
 `measure_audio`, `describe_sounds`, `make_music` or `make_sound` finds nothing of that name, the
 answer names what was made here with a word of it in its title, and `find_sounds` says it of a piece

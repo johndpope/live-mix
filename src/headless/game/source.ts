@@ -19,7 +19,7 @@ import { readSound, type Ready, variationsOf } from '../tools/make-sound'
 import { isFileName, isPlace } from '../tools/named'
 import { audioNamed } from '../tools/named-audio'
 import { whyUnmeasured } from '../tools/unmeasured'
-import { type KeptWork, readWorkName } from '../tools/works'
+import { type KeptWork, readWorkName, soundMade } from '../tools/works'
 import { fromElsewhere, GAME_RATE, type UsedSound } from './thing'
 import { versionOf, versionSaid } from './versions'
 
@@ -83,7 +83,8 @@ export async function sourceOf(
     }
   }
   const name = asked.trim()
-  const made = isPlace(name) ? undefined : await soundCalled(name, host)
+  // A piece can be called after a sound that is in it, and is not meant then.
+  const made = isPlace(name) ? undefined : await soundMade(name, host.works)
   if (made) return ofWork(made, name, host)
   const starting = isPlace(name) ? undefined : recipeNamed(name)
   if (!starting) return ofRecording(name, host)
@@ -105,15 +106,6 @@ function withFound(asked: JsonObject, read: JsonObject | null): JsonObject {
     return [name, isNamed ? { ...layer, sound: its.sound } : layer]
   })
   return { ...asked, layers: Object.fromEntries(layers) as JsonObject }
-}
-
-/** The sound that was made under a name. A piece can be called after a sound that is in it, and is not meant then. */
-async function soundCalled(name: string, { works }: ToolHost): Promise<KeptWork | undefined> {
-  const found = await works.open(name)
-  if ('work' in found && found.work.kind === 'sound') return found.work
-  return readWorkName(name).version === undefined
-    ? works.newest({ kind: 'sound', title: name })
-    : undefined
 }
 
 async function ofWork(work: KeptWork, asked: string, host: ToolHost): Promise<FoundSource> {

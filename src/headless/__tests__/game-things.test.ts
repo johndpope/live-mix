@@ -106,6 +106,26 @@ describe('a sound of a bank', () => {
     expect(await soundsOf(its['sounds.second'])).toEqual([await rendered(KNOCK, 1)])
   })
 
+  it('is the newest that was made under a title, and by a name the one that has it here', async () => {
+    const host = hostOf()
+    for (const [title, kind] of [
+      ['Hatch', 'piece'],
+      ['Hatch', 'sound'],
+      ['Hatch 2', 'sound'],
+    ] as const) {
+      await host.works.keep({ ...workOf(title, 1, kind), document: KNOCK }, [toneOf(0.1, 0.1)])
+    }
+    const its = await found(
+      {
+        sounds: { one: { sound: 'Hatch' }, two: { sound: 'Hatch 2' }, name: { sound: 'hatch-2' } },
+      },
+      host,
+    )
+    expect(Object.values(its).map(({ kept }) => kept)).toEqual([
+      ...['hatch-2@1', 'hatch-2-2@1', 'hatch-2@1'],
+    ])
+  })
+
   it('is a recording as it is, at the rate of a game and never over -1 dBTP', async () => {
     const own = filed('doors/Old door.wav', toneOf(0.5, 0.1, 44_100))
     const library = { ...libraryOf({ '/mine': [own] }), credit: () => 'Doors by Ada, CC BY' }
