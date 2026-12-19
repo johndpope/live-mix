@@ -269,6 +269,18 @@ describe('an instrument that was allowed, where what it is made of stays out', (
     expect(await changed(-4, 'dusty machine')).toContain(`- drums.kick: lib:… "BD 04" ${out}`)
   })
 
+  it('is turned down by no model, whichever version that names', async () => {
+    await say(attic.host, { ...OUT, allow: ['attic machine', 'CH 1'] })
+    await changed(-4)
+    const label = async (sound: string): Promise<string> =>
+      (await callTool(labelSound, { sound, rejected: 'thin' }, attic.host)).text
+    for (const sound of ['attic machine', 'attic machine@1']) {
+      expect(await label(sound)).toContain('asked for this one, so it stays on offer.')
+    }
+    // Another one goes without its recordings, so nothing of it is left to be told of.
+    expect(await label('hat box')).not.toContain('still offered')
+  })
+
   it('is out again once they turn it down, with each change to it', async () => {
     await say(attic.host, { ...OUT, allow: ['attic machine'] })
     await changed(-4)

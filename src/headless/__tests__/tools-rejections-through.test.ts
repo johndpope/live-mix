@@ -43,10 +43,10 @@ const SAMPLES = '/home/me/Samples'
 const [KICK, SNARE, HAT, CLAP, TOM] = ['Kick', 'Snare', 'Hat', 'Clap', 'Tom'].map((name, index) =>
   filed(`Drums/${name} One.wav`, beep(36 + 5 * index)),
 )
-/** One that they turn down, one of nothing but its recordings, and one that has others as well. */
+/** One that they turn down, one of nothing but its recordings, and one that has others as well, and one of those on two keys. */
 const OLD = kitWith('Kits/Old Kit.sfz', [KICK, SNARE, HAT])
 const BELLS = kitWith('Kits/Shed Bells.sfz', [KICK, SNARE])
-const MIXED = kitWith('Kits/Mixed Kit.sfz', [KICK, CLAP, TOM])
+const MIXED = kitWith('Kits/Mixed Kit.sfz', [KICK, CLAP, TOM, TOM])
 /** The same as the second, made here. */
 const MADE = kitWith('own/tape drums@1.sfz', [KICK, SNARE])
 const OWN = {

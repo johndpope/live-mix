@@ -11,7 +11,17 @@ import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { thingOf } from './named-units'
 import { inTurn } from './records'
-import { isSame, type KeptRejection, keptRejections, ofWhat, rejectedBy } from './rejected'
+import {
+  allowedAs,
+  eachOnce,
+  isMadeHere,
+  isSame,
+  type KeptRejection,
+  keptRejections,
+  ofWhat,
+  playedBy,
+  rejectedBy,
+} from './rejected'
 import { leftIn } from './rejected-parts'
 import { type Rejection, type WhatIsOut } from './rejections'
 
@@ -48,14 +58,30 @@ export async function withKeptNo(
   return (await library.correct(entry.id, { by, rejected: why })) ?? entry
 }
 
-/** Whether an entry is offered since the person asked for it by itself, out of something that was turned down. */
-export async function isAskedFor({ type, id }: LibraryEntry, host: ToolHost): Promise<boolean> {
-  const all = (await keptRejections(host)).map(({ rejection }) => rejection)
-  const rejected = rejectedBy(all, host.library)
-  return all.some((each) => leftIn(each, rejected).some((unit) => isSame(unit, { what: type, id })))
+/** What of an entry is offered since the person asked for it by itself, out of something that was turned down. */
+export interface AskedFor {
+  /** Whether that is the entry. */
+  readonly isIt: boolean
+  /** The recordings that go with it where it is turned down. */
+  readonly parts: readonly WhatIsOut[]
 }
 
-/** The record of a no to an instrument that names make. What of it was allowed before is offered still. */
+export const NOTHING_ASKED: AskedFor = { isIt: false, parts: [] }
+
+export async function askedFor(entry: LibraryEntry, host: ToolHost): Promise<AskedFor> {
+  const { library } = host
+  const all = (await keptRejections(host)).map(({ rejection }) => rejection)
+  const rejected = rejectedBy(all, library)
+  const asked = eachOnce(all.flatMap((each) => leftIn(each, rejected)))
+  const its = allowedAs({ what: entry.type, id: entry.id }, library)
+  const plays = entry.type === 'instrument' && !isMadeHere(entry) ? playedBy(entry) : []
+  return {
+    isIt: asked.some((unit) => isSame(allowedAs(unit, library), its)),
+    parts: asked.filter(({ what, id }) => what === 'sound' && plays.includes(id)),
+  }
+}
+
+/** The record of a no to an instrument. What of it was allowed before is offered still. */
 function recordOf(
   entry: LibraryEntry,
   { rejected: why = '', by }: Correction,
@@ -71,23 +97,24 @@ function recordOf(
 
 /**
  * Keeps what a label says against an entry beside the library as well, where
- * the id does not hold it, and takes away what it takes back. It rejects where
- * that cannot be done. The label itself is written by then. It gives what of it
- * was allowed by itself before, which is offered still where it is turned down.
+ * the library cannot hold it: its id is not the same for ever, or the person
+ * asked for some of what goes with it. And it takes away what the label takes
+ * back. It rejects where that cannot be done. The label itself is written by then.
  */
 export async function keepLabelled(
   entry: LibraryEntry,
   { by, rejected }: SaidOfUse,
+  asked: readonly WhatIsOut[],
   host: ToolHost,
-): Promise<readonly WhatIsOut[]> {
+): Promise<void> {
   const { records, library } = host
   const isByNames = entry.type === 'instrument' && entry.made === 'names'
-  if (!records || (rejected !== null && !isByNames)) return []
-  return await inTurn(records, async () => {
+  if (!records || (rejected !== null && !isByNames && asked.length === 0)) return
+  await inTurn(records, async () => {
     const before = await keptAgainst(entry, host)
     const own = ofWhat({ what: entry.type, id: entry.id })
-    const { except = [] } = before.at(-1)?.rejection ?? {}
     if (rejected !== null) {
+      const except = eachOnce([...(before.at(-1)?.rejection.except ?? []), ...asked])
       const record = recordOf(entry, { by, rejected }, except)
       await records.keep('rejections', own, record as unknown as JsonObject)
     }
@@ -99,6 +126,5 @@ export async function keepLabelled(
     for (const { was } of before) {
       if (was !== undefined) await library?.correct(was, { by, rejected: null })
     }
-    return except
   })
 }
