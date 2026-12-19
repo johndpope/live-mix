@@ -57,6 +57,8 @@ interface Reading {
   hasEnded: boolean
   /** What it came to, where it ended well. */
   found?: LibraryFound
+  /** What there is to say then of what was rejected in a folder. */
+  unkept?: readonly string[]
   /** Whether a call has taken the folder out of the library meanwhile. */
   isTakenOut: boolean
 }
@@ -121,7 +123,7 @@ async function added(
   const hasToWait = isBusy(library, host)
   // One that ended unheard is as old as it is, and a person can have put more into the folder since. So it is looked
   // through once more. Where that has to wait for another one, what is known by now is told at once.
-  if (before?.found && hasToWait) return done(before.found, host, true)
+  if (before?.found && hasToWait) return done(before.found, before, host, true)
   const reading: Reading = isGoing
     ? before
     : { name: nameOf(folder), folder, isBegun: false, hasEnded: false, isTakenOut: false }
@@ -130,7 +132,7 @@ async function added(
   const make = async ({ signal, onProgress }: Required<ToolRun>): Promise<LibraryFound> => {
     onProgress(0, hasToWait ? WAITS : 'its files are looked for')
     try {
-      const found = await namingFolder(host, () =>
+      const { found, unkept } = await namingFolder(host, () =>
         library.add(folder, {
           signal,
           onProgress(scan) {
@@ -140,6 +142,7 @@ async function added(
           },
         }),
       )
+      reading.unkept = unkept
       reading.found = before?.found ? together(before.found, found) : found
       return reading.found
     } finally {
@@ -151,7 +154,7 @@ async function added(
     const outcome = await making.order({ name: reading.name, content: '', make }, run)
     if ('howFar' in outcome) return notYet(folder, reading, outcome.howFar, library)
     letGo(reading, host)
-    return done(outcome.made, host)
+    return done(outcome.made, reading, host)
   } catch (error) {
     if (run.signal?.aborted) throw error
     letGo(reading, host)
@@ -164,7 +167,12 @@ async function added(
 }
 
 /** What a folder came to, now or while nobody waited for it, and what there is to do with it. */
-function done(found: LibraryFound, host: ToolHost, isFromBefore = false): ToolAnswer {
+function done(
+  found: LibraryFound,
+  { unkept = [] }: Reading,
+  host: ToolHost,
+  isFromBefore = false,
+): ToolAnswer {
   const next = hasSounds(found)
     ? [nextSaid(found.folder)]
     : [
@@ -180,6 +188,7 @@ function done(found: LibraryFound, host: ToolHost, isFromBefore = false): ToolAn
           ]
         : []),
       'The folder was only read. Nothing in it was written, moved or copied.',
+      ...unkept,
       ...next,
     ].join('\n'),
     data: { ...found } as unknown as JsonObject,
@@ -257,8 +266,9 @@ async function takenOut(folder: string, library: ToolLibrary, host: ToolHost): P
   }
   const stopped = isGoing ? ['Its reading was stopped, and add_sounds goes on with it.'] : []
   const pathsNow = (): string[] => namedFolders(library).map((each) => each.path)
+  let unkept: readonly string[] = []
   try {
-    await takingFolderOut(host, () => library.forget(path))
+    unkept = await takingFolderOut(host, () => library.forget(path))
   } catch (error) {
     const isThere = pathsNow().includes(path)
     // One whose files were not all found yet never was in the library, and now it does not get there.
@@ -282,6 +292,7 @@ async function takenOut(folder: string, library: ToolLibrary, host: ToolHost): P
       left.length === 0
         ? 'No folder is left in the library.'
         : `Still in the library: ${listed(left.map(pathSaid))}.`,
+      ...unkept,
     ].join(' '),
     data: { forgotten, left },
   }

@@ -15,13 +15,12 @@ import {
   type FetchedSounds,
   type FetchOrder,
   type FetchSounds,
-  type LibraryFound,
   namedFolders,
   type ToolLibrary,
 } from './library'
 import { type HowFar, type Making } from './making'
 import { rejectedIn } from './rejected'
-import { namingFolder } from './rejections-follow'
+import { type NamedFolder, namingFolder } from './rejections-follow'
 import { farSaid, foundSaid, hasSounds, howFar, nextSaid, passedSaid, WAITS } from './say-added'
 import { entryLine } from './say-entry'
 import { pathSaid } from './say-folders'
@@ -111,9 +110,7 @@ function hiding({
 // --- Fetching and reading ------------------------------------------------------------------------
 
 /** What came, and what the library found in it, or why it did not take it. */
-type Brought = { readonly got: FetchedSounds } & (
-  { readonly found: LibraryFound } | { readonly why: string }
-)
+type Brought = { readonly got: FetchedSounds } & (NamedFolder | { readonly why: string })
 
 async function bring(
   order: FetchOrder,
@@ -128,7 +125,7 @@ async function bring(
   })
   onProgress(COME, `all of it has come, and ${WAITS}`)
   try {
-    const found = await namingFolder(host, () =>
+    const named = await namingFolder(host, () =>
       library.add(got.folder, {
         signal,
         onProgress(scan) {
@@ -137,7 +134,7 @@ async function bring(
         },
       }),
     )
-    return { got, found }
+    return { got, ...named }
   } catch (error) {
     // It is on the disk all the same, and whoever fetched it again would have it twice.
     return { got, why: messageOf(error) }
@@ -217,8 +214,8 @@ const broughtSaid = async (
   const { got } = brought
   if ('why' in brought) return notTaken(got, brought.why)
   return got.file === undefined
-    ? wholeSaid(order, got, brought.found, hidden)
-    : oneSaid({ ...got, file: got.file }, brought.found, into)
+    ? wholeSaid(order, got, brought, hidden)
+    : oneSaid({ ...got, file: got.file }, brought, into)
 }
 
 const creditSaid = (credit: string | undefined): string[] =>
@@ -235,7 +232,7 @@ const creditSaid = (credit: string | undefined): string[] =>
  */
 async function oneSaid(
   { folder, file, bytes }: FetchedSounds & { readonly file: string },
-  found: LibraryFound,
+  { found, unkept }: NamedFolder,
   { library, host }: Into,
 ): Promise<ToolAnswer> {
   const entry = await entryAt(library, found.folder, file.slice(folder.length + 1))
@@ -244,6 +241,7 @@ async function oneSaid(
       [
         `It was fetched and lies at ${pathSaid(file)}, but the library passed it over, so it cannot be played.`,
         ...passedSaid(found),
+        ...unkept,
       ].join('\n'),
     )
   }
@@ -260,6 +258,8 @@ async function oneSaid(
     // As the library keeps it: that is what a report repeats.
     ...creditSaid(library.credit(id)),
     `A part of a piece plays it with ${JSON.stringify({ sound: id })}. describe_sounds has all that is known of it, and label_sound puts right what is wrong of that.`,
+    // What cannot be read is told once.
+    ...(rejected.unread.length > 0 ? [] : unkept),
   ].join('\n')
   return {
     text: [...rejected.unread, text].join('\n\n'),
@@ -288,7 +288,7 @@ async function entryAt(
 function wholeSaid(
   { credit }: FetchOrder,
   { bytes, left }: FetchedSounds,
-  found: LibraryFound,
+  { found, unkept }: NamedFolder,
   hidden: (said: string) => string | undefined,
 ): ToolAnswer {
   const told = left.slice(0, LEFT).flatMap((each) => hidden(each) ?? [])
@@ -305,6 +305,7 @@ function wholeSaid(
           ]),
       `The archive was ${sizeSaid(bytes)}, and what was in it stays on this computer.`,
       ...creditSaid(credit),
+      ...unkept,
       ...(hasSounds(found) ? [nextSaid(found.folder)] : []),
     ].join('\n'),
     data: { ...found, bytes } as unknown as JsonObject,

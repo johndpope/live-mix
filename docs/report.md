@@ -2205,7 +2205,8 @@ one good folder of a rejected pack stays on offer where only that is kept, or it
 the folder around it, and the rest stays out wherever that goes. Whenever a folder is
 named to the library or taken out of it, each rejection is brought up to date with
 where its folder lies then and what is in it. So it is known again after the next
-change as well.
+change as well. Where that cannot be written, the answer says so and why, since what
+was rejected there may be offered again then.
 
 An instrument that was not made here goes by the recordings that it plays, and one
 with a file of its own, such as an `.sfz`, by its name and the kind of that file as

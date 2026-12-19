@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { type JsonObject } from '../../core/json'
 import { answerOf, type Said, say, searched } from '../../headless/__tests__/rejections-support'
 import { readAssetsFromSource } from '../../headless/__tests__/support'
 import { hostOf } from '../../headless/__tests__/tools-support'
@@ -64,24 +65,27 @@ const claps = (from: number, to: number): readonly string[] => numbered('Clap', 
 /**
  * Does what a person does: `add` names a folder to the library, `fetch` has a
  * link bring one there, and `out` takes one out of it. `read` names it in a
- * program that writes nothing anew of what was rejected.
+ * program that writes nothing anew of what was rejected. It gives what the tool
+ * answers, where there is one for it.
  */
-async function does(step: string): Promise<void> {
+async function does(step: string): Promise<string> {
   const [, what, from, to = ''] = /^(\w+) (.+?)(?: to (.+))?$/.exec(step) ?? []
   const [at, then] = [from, to].map((path) => join(base, path))
-  if (what === 'add') await answerOf(addSounds, { folder: at }, host)
-  else if (what === 'read') await library.add(at)
-  else if (what === 'fetch') {
+  if (what === 'add') return answerOf(addSounds, { folder: at }, host)
+  if (what === 'out') return answerOf(addSounds, { folder: at, forget: true }, host)
+  if (what === 'fetch') {
     const order = { link: 'https://files.example/pack.zip', name: 'Pack', library: true }
     const brought = { folder: at, bytes: 2 ** 20, left: [] }
     const bringing: ToolHost = { ...host, fetchSounds: () => Promise.resolve(brought) }
-    await answerOf(fetchSounds, order, bringing)
-  } else if (what === 'out') await answerOf(addSounds, { folder: at, forget: true }, host)
+    return answerOf(fetchSounds, order, bringing)
+  }
+  if (what === 'read') await library.add(at)
   else if (what === 'delete') await rm(at)
   else {
     await mkdir(dirname(then), { recursive: true })
     await rename(at, then)
   }
+  return ''
 }
 
 /** Which of the thuds that are on the disk are offered, by the names of their files. */
@@ -410,27 +414,99 @@ describe('a folder that a person rejected', () => {
     expect(keep).toHaveBeenCalledOnce()
   })
 
-  it.each<readonly [how: string, not: Partial<Records>]>([
-    ['be read', { all: () => Promise.reject(new Error('it cannot be opened')) }],
-    ['be written', { keep: () => Promise.reject(new Error('the disk is full')) }],
-  ])('keeps no folder from being named or taken out where it cannot %s', async (_, not) => {
-    const records = memoryRecords()
-    const whole = { ...host, records }
-    const broken = { ...host, records: { ...records, ...not } }
-    host = whole
-    await put(DRUMS)
-    await does('add Drums')
-    await say(host, { reject: [join(base, 'Drums/Old')], whole: 'folder', said: 'too soft' })
-    host = broken
-    for (const step of moved('Drums', 'Kit')) await does(step)
-    expect(library.folders().map(({ path }) => path)).toEqual([join(base, 'Kit')])
-    // It is known again all the same, by what was kept of it.
-    host = whole
-    expect(await offered()).toEqual(thuds(4, 6))
-    host = broken
-    await does('out Kit')
-    expect(library.folders()).toEqual([])
-  })
+  /** What is told where it is not kept by where it lies now, up to what there is to do. */
+  const UNKEPT =
+    'What was turned down in a folder could not be kept with the place it has now, so it may come up again: '
+
+  it.each<readonly [how: string, why: string, not: Partial<Records>]>([
+    [
+      ...(['be read', 'it cannot be opened'] as const),
+      { all: () => Promise.reject(new Error('it cannot be opened')) },
+    ],
+    [
+      ...(['be written', 'the disk is full'] as const),
+      { keep: () => Promise.reject(new Error('the disk is full')) },
+    ],
+  ])(
+    'keeps no folder from being named or taken out where it cannot %s, which is told',
+    async (_, why, not) => {
+      const records = memoryRecords()
+      const whole = { ...host, records }
+      const broken = { ...host, records: { ...records, ...not } }
+      host = whole
+      await put(DRUMS)
+      await does('add Drums')
+      await say(host, { reject: [join(base, 'Drums/Old')], whole: 'folder', said: 'too soft' })
+      host = broken
+      await does('move Drums to Kit')
+      const again = `add_sounds with ${JSON.stringify({ folder: join(base, 'Kit') })} keeps it.`
+      expect(await does('add Kit')).toContain(`\n${UNKEPT}${why}. Once that is mended, ${again}\n`)
+      expect(library.folders().map(({ path }) => path)).toEqual([join(base, 'Kit')])
+      // It is known again all the same, by what was kept of it.
+      host = whole
+      expect(await offered()).toEqual(thuds(4, 6))
+      host = broken
+      // Nobody can take it out a second time.
+      expect(await does('out Kit')).toMatch(new RegExp(` ${UNKEPT}${why}\\.$`))
+      expect(library.folders()).toEqual([])
+    },
+  )
+
+  // What is not kept is lost with the next change, or with the same folder named once more, unless that knows where all
+  // of them lay before the first time.
+  it.each<Omit<Row, 'whole' | 'at'>>([
+    {
+      what: 'lies in one that is named in the place of the first, and that is moved then',
+      ...{ files: MUSIC, first: ['add Music'], reject: 'Music/Keys/Old' },
+      then: ['out Music', 'FAILS add Music/Keys', 'move Music to Sounds', 'add Sounds/Keys'],
+      left: ['Thud 3'],
+    },
+    {
+      what: 'lies in one that a link brings after the first was taken out, and that is moved then',
+      ...{ files: MUSIC, first: ['add Music'], reject: 'Music/Keys/Old' },
+      then: ['out Music', 'FAILS fetch Music/Keys', ...anew('Music/Keys', 'Music/Organ')],
+      left: ['Thud 3'],
+    },
+    {
+      what: 'is moved out of one that was named as well, which is not looked through before',
+      ...{ files: MUSIC, first: ['add Music', 'add Music/Keys'], reject: 'Music/Keys/Old' },
+      then: ['move Music/Keys to Organ', 'FAILS add Organ', 'add Music'],
+      left: thuds(3, 4),
+    },
+    {
+      what: 'is moved after the first was taken out, and one in that is named in its place then',
+      ...{ files: MUSIC, first: ['add Music'], reject: 'Music/Keys/Old' },
+      then: [
+        'out Music',
+        'move Music to Sounds',
+        'FAILS add Sounds',
+        'out Sounds',
+        'add Sounds/Keys',
+      ],
+      left: ['Thud 3'],
+    },
+  ])(
+    'is kept by the call that is told where it could not be written: $what',
+    async ({ files, first, reject, then, left }) => {
+      const records = memoryRecords()
+      host = { ...host, records }
+      await put(files)
+      for (const step of first) await does(step)
+      await say(host, { reject: [join(base, reject)], whole: 'folder', said: 'too soft' })
+      for (const step of then) {
+        const [, isBroken, its] = /^(FAILS )?(.*)$/.exec(step) ?? []
+        if (isBroken) vi.spyOn(records, 'keep').mockRejectedValueOnce(new Error('the disk is full'))
+        const text = await does(its)
+        const [, call] =
+          /the disk is full\. Once .*? add_sounds with (\{.*?\}) keeps it/.exec(text) ?? []
+        expect(call !== undefined).toBe(isBroken !== undefined)
+        if (call === undefined) continue
+        const again = await answerOf(addSounds, JSON.parse(call) as JsonObject, host)
+        expect(again).not.toContain('could not be kept')
+      }
+      expect(await offered()).toEqual(left)
+    },
+  )
 
   it('is another one once it gets another place in the one that was named', async () => {
     await put(DRUMS)

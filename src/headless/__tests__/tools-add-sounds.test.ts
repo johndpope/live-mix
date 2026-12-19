@@ -10,6 +10,7 @@ import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { type LibraryFound, type LibraryScan, type ToolLibrary } from '../tools/library'
 import { Making } from '../tools/making'
+import { memoryRecords, type Records } from '../tools/records'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { type Disk, type Filed, hostOf, kitOf, libraryOf, listed } from './tools-support'
 
@@ -469,6 +470,38 @@ describe('a folder that takes longer to read than a call waits', () => {
     await settled()
     readings[2].end({ read: 1, known: 7 })
     expect(await textOf(next)).toContain('1 file is new, and was read now.')
+  })
+
+  it('has a rejection that could not be kept anew told by whichever call hears what came of it', async () => {
+    const { host: its, readings } = slowHost()
+    const kept = memoryRecords()
+    let isBroken = true
+    const all: Records['all'] = (...asked) =>
+      isBroken ? Promise.reject(new Error('it cannot be opened')) : kept.all(...asked)
+    const host = { ...its, records: { ...kept, all } }
+    const told =
+      'could not be kept with the place it has now, so it may come up again: it cannot be'
+    // One that waits for the same reading.
+    await waited(call({ folder: PACK }, host))
+    const next = call({ folder: PACK }, host)
+    await settled()
+    readings[0].end()
+    expect(await textOf(next)).toContain(told)
+    // One that comes once it is over, while another folder is read.
+    await waited(call({ folder: PACK }, host))
+    readings[1].end()
+    await waited(call({ folder: OTHER }, host))
+    expect(await textOf(waited(call({ folder: PACK }, host)))).toContain(told)
+    readings[2].end()
+    // One that looks through it once more, and by then it can be kept.
+    await waited(call({ folder: PACK }, host))
+    readings[3].end()
+    await settled()
+    isBroken = false
+    const last = call({ folder: PACK }, host)
+    await settled()
+    readings[4].end()
+    expect(await textOf(last)).not.toContain(told)
   })
 
   it('is read anew when it broke off while nobody waited', async () => {

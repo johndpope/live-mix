@@ -169,6 +169,20 @@ describe('a sound that was fetched', () => {
     )
   })
 
+  it('is told with what was rejected in a folder and could not be kept as that lies now', async () => {
+    const mix = [listed('Fetched sounds/Torn Snare.wav', { number: 2 })]
+    const records = memoryRecords()
+    const library = libraryOf({ ...DISK, '/home/me/Live Mix': mix }, ['/home/me/Live Mix'])
+    const host = bringing(rain(), { library, records })
+    await say(host, { reject: [SOUNDS], whole: 'folder', said: 'all of it hisses' })
+    // Now that folder is named by itself.
+    vi.spyOn(records, 'keep').mockRejectedValueOnce(new Error('the disk is full.'))
+    const why = 'so it may come up again: the disk is full. Once that is mended, '
+    const its = JSON.stringify({ folder: SOUNDS })
+    expect(await textOf(call(ONE, host))).toContain(`${why}add_sounds with ${its} keeps it.`)
+    expect(await textOf(call(ONE, host))).not.toContain('could not be kept')
+  })
+
   it('that the library passed over is told with its place and the reason', async () => {
     const passed = [
       {
