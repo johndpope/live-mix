@@ -984,7 +984,8 @@ together, since each counts for itself which word came after which. A folder is 
 the first record in it on. Several programs can keep something there at once. While one of
 them keeps what was said, or changes a profile or a rejection, it holds the file
 `records.lock` beside these folders, and the others wait. One that was ended meanwhile
-keeps nobody waiting.
+keeps nobody waiting for longer than a minute. Computers that share a home need clocks that
+agree to within a minute, or one can take what another still holds for left.
 
 A record that cannot be read does not count, and nothing stops for it. A piece is made, a
 sound is found and a report is told all the same. The answer says in one line how much of

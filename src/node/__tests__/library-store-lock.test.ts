@@ -305,6 +305,59 @@ describe('a lock', () => {
   })
 })
 
+describe('a lock that is dated by a clock which is ahead of the one here', () => {
+  const THERE = { pid: process.pid, host: `not ${hostname()}` }
+
+  /** Looks at it so many seconds after the last time, by both clocks of this computer. */
+  const lookAfter = (seconds: number): Promise<Lock | Holder> => {
+    vi.advanceTimersByTime(seconds * 1000)
+    return take()
+  }
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] })
+    await left(THERE, -60)
+    expect(await take()).toMatchObject(THERE)
+  })
+
+  it('is taken over once it was looked at for a minute and nobody touched it', async () => {
+    expect(await lookAfter(59)).toMatchObject(THERE)
+    expect(await lookAfter(2)).toBeInstanceOf(Lock)
+  })
+
+  it('is somebody else’s for as long as it is touched', async () => {
+    for (let count = 1; count <= 4; count += 1) {
+      vi.advanceTimersByTime(40_000)
+      await left(THERE, -60)
+      expect(await take(), `touched ${count} times`).toMatchObject(THERE)
+    }
+    expect(await lookAfter(59)).toMatchObject(THERE)
+    expect(await lookAfter(2)).toBeInstanceOf(Lock)
+  })
+
+  it('is another one where it has the time of the one before and somebody else holds it', async () => {
+    const { mtime } = await stat(path)
+    vi.advanceTimersByTime(40_000)
+    await left({ ...THERE, pid: 1 })
+    await utimes(path, mtime, mtime)
+    expect(await take()).toMatchObject({ pid: 1 })
+    expect(await lookAfter(40)).toMatchObject({ pid: 1 })
+    expect(await lookAfter(21)).toBeInstanceOf(Lock)
+  })
+
+  it('is had by whoever waits for it, who goes on from what others saw before', async () => {
+    vi.advanceTimersByTime(40_000)
+    const waiting = Lock.wait(path)
+    const asked = meanwhile.asked
+    await until(() => expect(meanwhile.asked).toBeGreaterThan(asked + 6))
+    expect(await readFile(path, 'utf8')).toContain(THERE.host)
+    vi.advanceTimersByTime(21_000)
+    const lock = await waiting
+    taken.push(lock)
+    expect(await lock.isHeld()).toBe(true)
+  })
+})
+
 describe('waiting for a lock', () => {
   it('has it once it is let go', async () => {
     const order: string[] = []
