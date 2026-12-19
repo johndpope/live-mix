@@ -872,6 +872,12 @@ describe('what the person heard before', () => {
         { of: OF, at: { seconds: NaN, section: 'bridge' } },
       ]),
     ).toBe(`${heard} ${OF}, here at 1:23 (bar 33) and in bridge)`)
+    // What is wrong with an end is at the end, and not where that section or the bar of it begins.
+    const end: Moment = { seconds: 97.2, lasts: 4, section: 'bridge', bar: 39 }
+    const sudden: Remark = { code: 'sudden_end', said: 'it is over at once', at: [end] }
+    expect(lineOf([{ of: OF, at: end }], [], sudden)).toBe(
+      `- it is over at once (the person heard this in ${OF}, here at 1:41)`,
+    )
     // A band is told of alone.
     const lopsided: Remark = { code: 'lopsided', said: 'it is loud down there', at }
     const [yes, fineBands] = [
