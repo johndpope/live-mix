@@ -125,7 +125,7 @@ const WITH_IT = 12
 const LAST_SEC = 0.5
 /** For so long it has to be heard before that, in seconds. */
 const HEARD_SEC = 1 / 3
-/** And in so much of the place, where it is done to all that a part plays. */
+/** And in so much of the place, where it is done to all that a part plays. A silence at an end of it takes so much of what is heard there. */
 const HEARD_THROUGH = 1 / 2
 /** So many seconds after a stroke it counts as heard there: a drum that plays all through a place sounds in a third of it. */
 const STROKE_SEC = 1
@@ -331,10 +331,13 @@ async function spoil(
         parts.length > 1 && isSpoilt.size > 0 && withIt < strengthIn(heard, cut) * under(WITH_IT)
       )
     }
-    /** In which tenths of a second of a place next to nothing is left of what is heard there. */
+    /** Of each tenth of a second of a place in which the piece is heard, whether next to nothing is left of that. */
     const goneIn = (cut: Stretch): boolean[] => {
       const [from, to] = tenthsOf(butItsLast(cut))
-      return Array.from(apart.subarray(from, to), (its, n) => its > heard[from + n] / 2)
+      const audible = strengthIn(heard, cut) * under(UNHEARD)
+      return Array.from(heard.subarray(from, to), (was, n) => ({ was, its: apart[from + n] }))
+        .filter(({ was }) => was >= audible)
+        .map(({ was, its }) => its > was / 2)
     }
     const moved = movedIn(piece.rendered, rendered)
     // While it is held a note sounds as it did. That it came late is heard where it begins, beside one that did not.
@@ -395,7 +398,8 @@ function isHeardFor(tenths: readonly boolean[], { of }: Fault): boolean {
 /**
  * Whether it is told from the silence around a place that all of it is gone for a
  * while. At an end of the place that would pass for one that begins late or is
- * over early, so something is heard before it and after it, or half of it is gone.
+ * over early, so something is heard before it and after it, or half of what is
+ * heard there is gone. Where the piece pauses by itself nothing is heard.
  */
 function isToldApart(gone: readonly boolean[]): boolean {
   const before = gone.indexOf(true)

@@ -26,7 +26,8 @@ the same each time.`
 What is spoilt on purpose in a blind reel is heard there for longer. A part that is turned up or
 down, that comes late or that is a second bass plays through half of the place at the least, and
 nothing comes in at the end of it alone. A silence has something before it and after it there, or
-takes half of the place, since it would pass for a place that begins late. No pad, drone, texture,
-effect or voice comes late there any more, since those swell or have no beat to be late on.
+takes half of what is heard in the place, since it would pass for one that begins late. No pad,
+drone, texture, effect or voice comes late there any more, since those swell or have no beat to be
+late on.
 
 No sample of a piece changes, and reports that were kept before are read as they are.

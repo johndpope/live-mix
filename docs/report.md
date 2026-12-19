@@ -529,10 +529,10 @@ and so is one in a folder of the library.
   a `rest` are over sooner, and are heard for a third of a second at the least. Around
   each place it is silent, so a `rest` at an end of one would pass for a place that
   begins late or is over early: something is heard for as long before it and after it,
-  or half of the place is silent. What comes in the last half second of a place counts
-  for none of them. It counts as heard in a tenth of a second where it lies no more than
-  the same 25 dB under what is heard just then, and under what is heard in all of the
-  place.
+  or half of what is heard there is gone. A pause that the piece has there by itself
+  counts for neither. What comes in the last half second of a place counts for none of
+  them. It counts as heard in a tenth of a second where it lies no more than the same
+  25 dB under what is heard just then, and under what is heard in all of the place.
 - **What it does not ask about.** `same_again`, `one_bar`, `sudden_end` and
   `cut_ending`. That a piece ends there, or what it has played by then, is heard in a
   few seconds only by somebody who is told to compare it. A file that is not blind asks
@@ -583,7 +583,9 @@ longer ones 72 can be planted that are heard in a place. Without the limit 36 dr
 would have given a place with the silence at one of its ends and less than half of it
 silent, and with it none does. Seven of the 72 have no other place, so another fault is
 tried there. Twenty more blind files were worked out of each of these pieces and of one
-that takes no silence, and each had its spoilt place.
+that takes no silence, and each had its spoilt place. None of these pieces pauses by itself
+in such a place. In four short ones that do, a silence that runs into a pause at an end of
+the place would have been taken in 7 of 158 files, and it is in none.
 
 Not known is whether three to five seconds are enough to judge a place by, whether
 the ticks are counted without trouble, whether a question means to a person what

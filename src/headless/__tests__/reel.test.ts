@@ -1966,16 +1966,19 @@ describe('a blind reel', () => {
     expect(await doneFrom(2.2)).toBe(UNSPOILT)
   })
 
-  it('is silent for a while only where that is told from a place that begins late or is over early', async () => {
+  /**
+   * Spoils a piece by a silence and nothing else, and sees each time that a third
+   * of a second is heard in the place before it, and after it as much before the
+   * last half second, or that half of the place is silent. Gives what was done.
+   */
+  const silentIn = async (its: Unspoilt, draws: readonly number[]): Promise<Set<string>> => {
     for (const fault of FAULTS) {
       if (fault.name !== 'rest') vi.spyOn(fault, 'plant').mockReturnValue(undefined)
     }
-    // Sixteen seconds that never stop by themselves.
-    const its = await withBell(bars(() => 'C4 C4 C4 C4'))
     const { audio } = its.rendered
-    const lasts = new Set<string>()
-    for (let n = 1; n <= 16; n += 1) {
-      const reel = await blind(its, `silent ${n}`)
+    const done = new Set<string>()
+    for (const draw of draws) {
+      const reel = await blind(its, `silent ${draw}`)
       const cuts = reel.truth.map(stretchOf)
       const { places } = lineUp(
         cuts.map(({ startSec, endSec }) => excerpt(audio, startSec, endSec)),
@@ -1987,19 +1990,36 @@ describe('a blind reel', () => {
       const isHeard = Array.from({ length: Math.floor((10 * place.length) / rate) }, (_, tenth) =>
         place
           .subarray((tenth * rate) / 10, ((tenth + 1) * rate) / 10)
-          .some((x) => Math.abs(x) > 1e-3),
+          .some((x) => Math.abs(x) > 0.01),
       )
       const [from, to] = [isHeard.indexOf(false), isHeard.lastIndexOf(false) + 1]
       const { said = '' } = reel.truth[at]
-      const where = `${said}, from ${from} to ${to} of ${isHeard.length} tenths of a second`
+      const where = `${draw}: ${said}, from ${from} to ${to} of ${isHeard.length} tenths of a second`
       expect(to, where).toBeGreaterThan(from)
-      // A third of a second is heard before it, and after it as much before the last half second.
       const isInside = from >= 3 && isHeard.length - to >= 8
       expect(isInside || to - from >= isHeard.length / 2 - 3, where).toBe(true)
-      lasts.add(said)
+      done.add(said)
     }
+    return done
+  }
+
+  it('is silent for a while only where that is told from a place that begins late or is over early', async () => {
+    // Sixteen seconds that never stop by themselves.
+    const its = await withBell(bars(() => 'C4 C4 C4 C4'))
+    // Of forty draws, those in which a place is kept out for it, and one with half of its place silent.
+    const done = await silentIn(its, [8, 9, 12, 22, 24, 38])
     // Of each length there is one that can be told.
-    expect(lasts.size).toBe(4)
+    expect(done.size).toBe(4)
+  })
+
+  it('takes a pause of the piece itself for nothing that is heard beside a silence', async () => {
+    // Next to nothing plays in the fourth bar, and the silence that is planted begins with the fifth.
+    const its = await withBell(
+      bars((bar) => (bar === 4 ? 'r:4' : 'C4:1 C4 C4 C4')),
+      { pad: bars((bar) => (bar === 4 ? 'G4:4@1' : 'G4:4')) },
+    )
+    // Of forty draws, those in which a silence that runs into the pause is kept out.
+    await silentIn(its, [8, 11, 16, 18, 23, 28])
   })
 
   it('has its own two places where all is there to hear', async () => {
