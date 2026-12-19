@@ -176,10 +176,9 @@ export async function lifting(
   const isOwns = isOwn || !(isPath(name) || isFew(name))
   const alike =
     library && isOwns && !isHeard ? (await entriesNamed(library, name, JUST_SO)).filter(isOut) : []
-  const isTold = ({ its }: Thing): boolean => alike.some(({ id }) => id === its.id)
   const out = [
     ...alike.map((entry) => thingOf({ id: entry.id, name: entry.name, entry })),
-    ...named.filter((each) => rejected.by(each.its.entry ?? each.its) && !isTold(each)),
+    ...named.filter(({ its }) => rejected.by(its.entry ?? its)),
   ]
 
   // Whatever tells of a rejection says how it is lifted, and that is taken as it stands. Only what

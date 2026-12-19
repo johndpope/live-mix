@@ -161,6 +161,11 @@ describe('a name beside a trial', () => {
     // One that has only some of them says nothing, and a number of the trial goes by itself.
     expect(await saidOf('open brass')).not.toContain('trial-of-keys@1')
     expect(await saidOf('4 and')).toContain('Each number of the trial goes by itself')
+    // The letters and numbers of an id are nobody's words for a sound.
+    const asked = STEP.replace('lib:', '')
+    expect(await saidOf(asked)).not.toContain('trial-of-keys@1')
+    of = await made('Night walk', pieceOf({ keys: { sound: STEP } }))
+    expect(await saidOf(asked)).not.toContain('night-walk@1')
     expect(await keptIn(host)).toEqual([])
   })
 
@@ -223,6 +228,18 @@ describe('a name beside a trial', () => {
       { what: 'instrument', id: 'dusk', except: [{ what: 'preset', preset: 'Wide pulse' }] },
     ])
   })
+
+  it.each(['Pad', 'Wide one'])(
+    'is none of what they like where it is that of several: %s',
+    async (name) => {
+      of = trialOf([
+        ['dusk', name, 'Wide pulse'],
+        ['horns', name, 'Open fifths pad'],
+      ])
+      await say(host, { of, liked: [name], reject: ['1'], whole: 'instrument', said: 'no' })
+      expect(await out()).toEqual([['dusk', TRIAL]])
+    },
+  )
 
   it('keeps what they heard of it where the same call rejects all that has the name', async () => {
     const said = { of, liked: ['dusk'], reject: ['dusk'], whole: 'instrument' as const }
@@ -357,6 +374,15 @@ describe('a name beside a piece', () => {
     // With nothing said of a folder it is the part.
     await say(host, { of, reject: ['Kicks'], said: 'no' })
     expect(await out()).toEqual([[CRASH, of.name]])
+  })
+
+  it.each([
+    ['Kicks', 'folder', 'all that lies in it'],
+    ['Kick #', 'series', 'all of it'],
+  ])('is told to be that of more, whatever in there is like it: %s', async (asked, whole, all) => {
+    expect(await wrongIn(host, { of, reject: [asked], said: 'no' })).toEqual([
+      `"${asked}" is the name of no sound, and that of a ${whole}: "whole":"${whole}" rejects ${all}.`,
+    ])
   })
 
   it.each<readonly [liked: string, reject: string, whole: 'folder' | 'instrument', left: object]>([
@@ -697,6 +723,11 @@ describe('a name that is that of no sound in what they heard', () => {
     expect(await saidOf(of, 'coin')).toBe(madeIn('coin', 'till@1', all))
     expect(await saidOf(of, 'the coin', 'folder')).toBe(madeIn('coin', 'till@1', all))
     expect(await saidOf(of, 'choir', 'instrument')).toBe(madeIn('choir', 'till@1', all))
+    // Whatever folder is called much like it.
+    const walk = await made('Walk', { layers: { step: { kind: 'struck' } } }, 'sound')
+    expect(await saidOf(walk, 'step', 'folder')).toBe(
+      madeIn('step', 'walk@1', ', or reject all of it: "walk@1"'),
+    )
     await say(host, { of, reject: ['pad'], said })
     expect(await out()).toEqual([['choir: Humming', 'till@1']])
   })
@@ -718,7 +749,9 @@ describe('a name that is that of no sound in what they heard', () => {
   })
 
   it('is that of a place in a game, and of what is made in one', async () => {
-    const calm = pieceOf({ hum: { sound: 'dusk', group: 'bells' } }, { groups: { bells: {} } })
+    const sections = { chorus: { bars: 1, play: { hum: 'C4:2 E4:2' } } }
+    const parts = { hum: { sound: 'dusk', group: 'bells' } }
+    const calm = pieceOf(parts, { groups: { bells: {} }, sections })
     const bank = {
       title: 'Arcade',
       sounds: { coin: { sound: TILL }, sparkle: { sound: { from: 'coin', layers: {} } } },
@@ -728,7 +761,7 @@ describe('a name that is that of no sound in what they heard', () => {
       lines: { thunder: { file: 'thunder.wav' } },
     }
     const of = await made('Arcade', { title: 'Arcade', bank, script: [] }, 'rehearsal')
-    for (const asked of ['coin', 'sparkle', 'rain', 'surf', 'choir', 'thunder']) {
+    for (const asked of ['coin', 'sparkle', 'rain', 'surf', 'choir', 'thunder', 'chorus']) {
       expect(await saidOf(of, asked)).toBe(madeIn(asked, 'arcade@1'))
     }
     const plays = (its: string): string => `, or reject what plays in it: ${its}`
@@ -775,6 +808,15 @@ describe('a name of what plays inside of a sound that they heard', () => {
       await say(host, { of, allow: ['mallets'] })
       expect(await out()).toEqual([])
     }
+  })
+
+  it('means a sound that plays in there before what that goes through', async () => {
+    const effects = [{ device: 'hall-reverb', preset: 'Hall' }]
+    const layers = { ring: { ...RING, sound: 'felt-piano', preset: 'Hall' } }
+    await made('Bell', { layers, effects }, 'sound')
+    const of = await made('Night walk', pieceOf({ ding: 'bell@1' }))
+    await say(host, { of, reject: ['Hall'], said: 'no' })
+    expect(await out()).toEqual([['felt-piano: Hall', of.name]])
   })
 
   it('comes after all that has the name there, and is told where it is that of several', async () => {

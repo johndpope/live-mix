@@ -971,8 +971,8 @@ A name that something made here shares with something of the package means both,
 and with a version, as in `owl@1`, only what was made here. One drum of a kit of
 the package cannot be rejected by itself, and the answer says what can: the kit
 that they heard, where that has such a drum. In a kit of their own a drum is a
-recording, and that goes alone. Where both kinds of kit play it in what they
-heard, nothing is rejected, and the answer names both. An answer writes a series
+recording, and that goes alone. Where they heard kits of both kinds that have such
+a drum, nothing is rejected, and the answer names both. An answer writes a series
 with a sign for its number, such as `Kick #`, and it is meant by that too, with
 the path of its folder before it or with `whole`. Only a sound that is called
 just that comes first, and a folder that has just that path. Where `whole` can

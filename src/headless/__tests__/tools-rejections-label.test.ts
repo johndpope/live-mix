@@ -311,7 +311,8 @@ describe('the word of a model on what the person asked for out of all that they 
     expect(await keptIn(host)).toEqual(kept)
     expect(await left()).toEqual(before)
     // What they say themselves is their later word.
-    await label({ sound: its(), rejected: 'muddy', person: true })
+    const theirs = await label({ sound: its(), rejected: 'muddy', person: true })
+    expect(theirs).not.toContain('asked for this one')
     expect(await left()).not.toContain(its())
   })
 
@@ -380,6 +381,16 @@ describe.each(WHO)('what they asked for in an instrument that %s turns down', (_
     await label({ sound: id, rejected: null, ...who })
     expect(await left(kick.id, FIRST)).toEqual([kick.id, FIRST])
     expect(await keptIn(host)).toMatchObject([{ what: 'folder' }])
+  })
+
+  it('is offered as before once the folder that took it along is, whatever was said meanwhile', async () => {
+    await label({ sound: keys, rejected: 'dull', ...who })
+    await say(host, { allow: [FIRST] })
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'none of it' })
+    expect(await label({ sound: keys, rejected: 'cheap', ...who })).not.toContain('still offered')
+    expect(await left(FIRST)).toEqual([])
+    await say(host, { allow: [`${PACKS}/Bright Keys`] })
+    expect(await left(FIRST, HIGHEST)).toEqual([FIRST])
   })
 
   it('goes with it where nothing can be kept beside the library, and that is said', async () => {
