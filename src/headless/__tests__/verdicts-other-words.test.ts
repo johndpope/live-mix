@@ -250,6 +250,25 @@ describe('the words of one complaint', () => {
     expect(await open(host)).toEqual(['the hum is creepy'])
   })
 
+  it('are left as they are where something else was called wrong in the very same ones, also once that stands no more', async () => {
+    const { host, hears } = await harbour()
+    const plain = 'the piano is too loud'
+    await hears({ of: of(1), wrong: [plain] })
+    await hears({ of: of(2), wrong: [PIANO] })
+    // It was fine there. What the answer sends for "it is gone by now" is on their first word, and on no other.
+    await hears({ of: of(1), fine: [plain] })
+    const [now, first] = [
+      { of: of(3), fine: ['The piano is too loud.'] },
+      { of: of(1), wrong: [plain] },
+    ]
+    expect((await hears(now)).at(-1)).toBe(
+      `If this is what they mean, send it: ${JSON.stringify({ of: of(3), fine: [PIANO] })}.`,
+    )
+    expect(await open(host)).toEqual([PIANO])
+    await hears(first)
+    expect(await open(host)).toEqual([PIANO])
+  })
+
   it('are kept as they were said, also of a version before the one that they leave as it is', async () => {
     const { hears, told } = await harbour()
     await hears({ of: of(2), wrong: ['it drags'] })

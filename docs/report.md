@@ -2265,11 +2265,13 @@ counts again.
 
 Few people say it in the same words again. "the piano is too loud" takes off
 `loud: the piano is too loud`, whose front is no code of a report, and so does "piano is
-too loud", as long as one complaint alone has these words. Where an entry in `fine` has
-other words and takes nothing back, the answer does not guess. It names what the entry
-can mean, each with the call that takes it off: what was said under the same code, or
-what has a word in common with it, and where nothing has the newest that stand. Three
-are named and the others are counted. Whoever heard the person sends the one they mean.
+too loud", as long as one complaint alone has these words. An entry in the very words of
+something that they had called wrong is on that alone, also where it stands no more.
+Where an entry in `fine` has other words and takes nothing back, the answer does not
+guess. It names what the entry can mean, each with the call that takes it off: what was
+said under the same code, or what has a word in common with it, and where nothing has the
+newest that stand. Three are named and the others are counted. Whoever heard the person
+sends the one they mean.
 What was last said of a version made later than the one they speak of is named apart,
 since the call for that is a word on the piece as a whole.
 

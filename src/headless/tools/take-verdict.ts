@@ -62,6 +62,7 @@ import {
   versionMade,
 } from '../listening/spoken-of'
 import {
+  compared,
   isOnSame,
   once,
   partNamed,
@@ -250,7 +251,7 @@ async function asFarAsKnown(
 /**
  * The same with a complaint itself in the place of an entry of "fine" that has its
  * words and no others, but for what stands in front of them there. By itself such
- * an entry is about nothing.
+ * an entry is about nothing, unless they had said something in the very same ones.
  */
 async function asMeant(
   labels: readonly Label[],
@@ -259,10 +260,11 @@ async function asMeant(
 ): Promise<readonly Label[]> {
   const isPlain = ({ heard, code }: Label): boolean => !heard && code === undefined
   if (!labels.some(isPlain)) return labels
-  const { isOnAny, open } = await backWith(labels)
+  const { isOnAny, isAsSaid, open } = await backWith(labels)
   const those = open()
   return labels.flatMap((label) => {
-    const words = isPlain(label) && !isOnAny(label) ? meantBy(label.words, those) : undefined
+    const isOther = isPlain(label) && !isOnAny(label) && !isAsSaid(label)
+    const words = isOther ? meantBy(label.words, those) : undefined
     if (words === undefined) return [label]
     const its = labelsOf({ wrong: [], fine: [words] }, subject, [words])
     return its.wrong.length === 0 ? its.labels : [label]
@@ -285,6 +287,8 @@ interface Back {
   readonly stands: (label: Label) => boolean
   /** Whether one of them, that something is fine, takes anything back or would where it is said of more. */
   readonly isOnAny: (label: Label) => boolean
+  /** Whether they had called something wrong in the words of one of them, in any version of it, whatever stands of that. */
+  readonly isAsSaid: (label: Label) => boolean
   /** What they called wrong before in any version of it and did not take back, the newest first. */
   readonly open: () => readonly Lesson[]
   /** What of that some of them can be meant for, which take nothing back. */
@@ -347,6 +351,10 @@ async function backOf(
     isOnAny: (label) =>
       takenBy(label).length + takenOff(label).length > 0 ||
       later(label).wrong.length + onAll(label).words.length > 0,
+    isAsSaid: ({ words }) =>
+      own.some(({ labels }) =>
+        labels.some((its) => its.heard && compared(its.words) === compared(words)),
+      ),
     near: (idle) => canMean(idle, { of: nameHeard(verdict), open: open(), isLater }, around, here),
     left: standing.filter(
       (word) =>
