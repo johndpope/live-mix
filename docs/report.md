@@ -2078,6 +2078,11 @@ ten things in each. Every answer that has a report in it does that once. What th
 said no to is then looked for in all that was said of that one piece, which took
 about as long again where all thousand were on one version of it.
 
+What `keep_verdict` tells without a name took longer, since it holds each code that has
+no answer yet against all that they said of that piece. Over 1,200 verdicts on 600
+versions of 120 pieces that was 0.3 seconds of one core from memory and 0.5 to 0.9 from
+a disk, where the first answer came after 1.8 seconds and the next ones after about one.
+
 ## What is different since the version before
 
 Where a piece is made anew, a line that begins with `since` says what is
