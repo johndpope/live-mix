@@ -11,8 +11,8 @@ import { keepVerdict } from '../tools/keep-verdict'
 import { callTool } from '../tools/tool'
 import { inSeries, readWorkName } from '../tools/works'
 import { asideOf, lessonKey, lessonsIn, randomTalk, rightIn } from './talks-support'
-import { markedWorks } from './tools-support'
-import { HARBOUR, NAME, report, studio } from './verdicts-support'
+import { hostOf, markedWorks } from './tools-support'
+import { HARBOUR, NAME, REEL, report, studio } from './verdicts-support'
 import { soundOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 120_000 })
@@ -268,6 +268,32 @@ describe('a word that something is fine in an older version', () => {
     )
   })
 
+  it('sends a code that stood alone as it was, with all that they said beside it', async () => {
+    const { hears, labels } = await harbour()
+    // Behind that code these words would be two more codes, and be turned down.
+    const said = 'the claps drag, it is dark and it is dry'
+    const first = { of: FIRST, wrong: ['timing'], said }
+    await hears(first)
+    const kept = await labels()
+    expect(await hears({ of: FIRST, fine: ['timing'] })).toContain(
+      turned(`called "timing: ${said}" wrong in ${FIRST}`, 'timing', first),
+    )
+    await hears(first)
+    expect(await labels()).toEqual(kept)
+  })
+
+  it('names no version here for a reel of another piece of that title', async () => {
+    // Nothing tells this folder from any other. In one that has a mark the piece was thrown away here.
+    const { host, hears, reel, made } = studio(hostOf())
+    for (let version = 1; version < 4; version += 1) await made(HARBOUR.title, HARBOUR)
+    await reel({ ...REEL, cutFrom: { kind: 'piece', digest: 'aaaabbbbcccc' } })
+    await hears({ of: NAME, wrong: ['it drags'] })
+    const lines = await hears({ of: NAME, fine: ['it drags'] })
+    expect(lines).toContain('That takes back what they said before: "it drags".')
+    expect(lines.join()).not.toContain(LAST)
+    expect(await linesIn(host)).toEqual([])
+  })
+
   it('names each call that they said some of it in, and speaks of several as several', async () => {
     const { hears, reel } = await harbour()
     await reel()
@@ -368,6 +394,20 @@ describe('what nothing looks for, as {} tells it', () => {
     expect((await complaints(host))[0]).toBe('- harbour-at-six@2: "it drags"')
     await hears({ of: 'harbour-at-six@2', fine: ['it drags', 'the claps are late'] })
     expect(await complaints(host)).toEqual([])
+  })
+
+  it('counts among those neither what a report looks for nor what they called wrong once more', async () => {
+    const { host, hears, made } = studio()
+    for (let version = 1; version < 4; version += 1) await made(HARBOUR.title, HARBOUR)
+    const fine = ['it drags', 'hidden_part: bass']
+    await hears({ of: 'harbour-at-six@1', wrong: [...fine, 'late claps'] })
+    await hears({ of: 'harbour-at-six@2', fine })
+    await hears({ of: 'harbour-at-six@3', wrong: ['it drags'] })
+    expect(await complaints(host)).toEqual([
+      '- harbour-at-six@3: "it drags"',
+      '- harbour-at-six@1: "late claps"',
+      HOW,
+    ])
   })
 
   it('goes in any talk as it says there, with its very words of the newest version', async () => {

@@ -1743,6 +1743,14 @@ describe('a choice in a trial', () => {
     ])
   })
 
+  it('is offered with a but only where it is known which sound they mean', async () => {
+    await trial()
+    const both = { liked: ['dyad: okay', '4: okay'], wrong: ['Dyad: harsh', '4: too dark'] }
+    expect((await wrong({ of: 'trial-of-chords@1', ...both })).at(-1)).toMatch(
+      / behind the number: "liked":\["4: okay, but too dark"\]\.$/,
+    )
+  })
+
   it('has no codes to answer, since each sound is heard for itself', async () => {
     await trial()
     expect(await wrong({ of: 'trial-of-chords@1', liked: ['2'], fine: ['dry'] })).toEqual([

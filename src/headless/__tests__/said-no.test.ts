@@ -1644,6 +1644,20 @@ describe('what they said yes to', () => {
     ])
   })
 
+  it('is held against what the report said of that very place, where one part had more of the same', async () => {
+    const outside = (measured: number, bar: number): Problem => ({
+      ...{ code: 'tone_outside', said: `"pad" leaves the key in ${measured} places` },
+      ...{ parts: ['pad'], measured, wanted: 0, at: [inBar(bar)] },
+    })
+    const pads = (measured: number): Report =>
+      said({ problems: [outside(measured, 3), outside(2, 27)] })
+    const { hears, heard } = person()
+    await hears(pads(8), { yes: [1] })
+    expect(await heard(pads(5))).toEqual(['yes@1', 'ask'])
+    // Less than half of it is left there, which is still more than there was at the other place.
+    expect(await heard(pads(3))).toEqual(['ask', 'ask'])
+  })
+
   it('in one variation is on none of the others', async () => {
     const { hears, heard } = person()
     const its = said({ remarks: [thirds([inBar(3)])] })

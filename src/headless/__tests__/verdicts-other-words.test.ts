@@ -218,6 +218,15 @@ describe('the words of one complaint', () => {
     expect(await open(host)).toEqual(['the hum is creepy'])
   })
 
+  it('are kept as they were said, also of a version before the one that they leave as it is', async () => {
+    const { hears, told } = await harbour()
+    await hears({ of: of(2), wrong: ['it drags'] })
+    for (const version of [1, 2, 3]) {
+      await hears({ of: of(version), fine: ['It drags!'] })
+      expect((await told({ of: of(version) }))[1]).toMatch(/: Fine: "It drags!"\.$/)
+    }
+  })
+
   it('take off none where they are those of two', async () => {
     const { host, hears } = await harbour()
     await hears({ of: of(2), wrong: ['bass: too soft', 'kick: too soft', 'the hum is creepy'] })

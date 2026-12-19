@@ -19,6 +19,7 @@ import { saidOfVersions } from '../tools/heard'
 import { makeReel } from '../tools/make-reel'
 import { keepBeside, profileRecord } from '../tools/profiles'
 import { callTool } from '../tools/tool'
+import { nameOfTitle } from '../tools/works'
 import { drawsOf, saidIn } from './talks-support'
 import { NARROW, part, PIECE, report, studio } from './verdicts-support'
 
@@ -101,19 +102,33 @@ function listener() {
     ...its,
     makes: async (title: string, says: Report, audio = [SOUND]): Promise<string> =>
       (await its.made(title, says, { audio, ...(!says.piece && { kind: 'sound' }) })).name,
+    /** Makes a blind reel of the first version of a piece, each place of which is one of these. */
+    makesBlind: async (title: string, truth: readonly Omit<ReelTruth, 'number'>[]) => {
+      const of = `${nameOfTitle(title, 'piece')}@1`
+      const { name } = await its.blindReel(
+        {
+          ...{ name: `reel-of-${of}`, of, blind: true, when: '2026-12-14T17:00:00.000Z' },
+          truth: truth.map((each, n) => ({ number: n + 1, ...each })),
+        },
+        {
+          ...{ title: `Reel of ${title}`, of, blind: true },
+          places: truth.map((_, n) => ({ number: n + 1, question: BLIND_QUESTION })),
+        },
+      )
+      return name
+    },
   }
+}
+
+const CLEAN: Omit<ReelTruth, 'number'> = { what: 'clean', at: inBar(3) }
+const SPOILT: Omit<ReelTruth, 'number'> = {
+  ...{ what: 'spoilt', at: inBar(14), said: '"lead" is turned down 12 dB' },
+  ...{ fault: 'turned_down', strength: 12, unit: 'dB' },
 }
 
 describe('what {} says has no answer yet', () => {
   it('is what a reel asks about, once they answered a blind one as well', async () => {
-    const truth: readonly Omit<ReelTruth, 'number'>[] = [
-      { what: 'clean', at: inBar(3) },
-      { what: 'found', at: inBar(10), code: PEDAL.code, said: PEDAL.said },
-      {
-        ...{ what: 'spoilt', at: inBar(14), said: '"lead" is turned down 12 dB' },
-        ...{ fault: 'turned_down', strength: 12, unit: 'dB' },
-      },
-    ]
+    const found = { what: 'found', at: inBar(10), code: PEDAL.code, said: PEDAL.said } as const
     const talks: readonly (readonly [answers: JsonObject, open: string[], asked: RegExp])[] = [
       [
         { no: [1, 2], yes: [3] },
@@ -130,18 +145,9 @@ describe('what {} says has no answer yet', () => {
     for (const [answers, open, asked] of talks) {
       const its = listener()
       const of = await its.makes('Rainy window', saying('Rainy window', [PEDAL]))
-      const { name } = await its.blindReel(
-        {
-          ...{ name: `reel-of-${of}`, of, blind: true, when: '2026-12-14T17:00:00.000Z' },
-          truth: truth.map((each, n) => ({ number: n + 1, ...each })),
-        },
-        {
-          ...{ title: 'Reel of Rainy window', of, blind: true },
-          places: truth.map((_, n) => ({ number: n + 1, question: BLIND_QUESTION })),
-        },
-      )
+      const blind = await its.makesBlind('Rainy window', [CLEAN, found, SPOILT])
       await its.hears({ of, liked: ['the rain'] })
-      await its.hears({ of: name, ...answers })
+      await its.hears({ of: blind, ...answers })
       expect(await openIn(its)).toEqual(open)
       expect(await askedOf(of, its)).toEqual([expect.stringMatching(asked)])
     }
@@ -179,6 +185,17 @@ describe('what {} says has no answer yet', () => {
     ])
   })
 
+  it('names of two pieces the one they spoke of last, also where that was an answer to a blind reel', async () => {
+    const its = listener()
+    for (const title of ['Rain', 'Snow']) {
+      await its.hears({ of: await its.makes(title, saying(title, [DRY])), liked: ['it'] })
+    }
+    const isOpen = (of: string): string[] => [`No answer yet to dry (2 versions) in ${of}${WHOLE}`]
+    expect(await openIn(its)).toEqual(isOpen('snow@1'))
+    await its.hears({ of: await its.makesBlind('Rain', [CLEAN, SPOILT]), no: [1], yes: [2] })
+    expect(await openIn(its)).toEqual(isOpen('rain@1'))
+  })
+
   it.each<[string, readonly Remark[], number, RegExp]>([
     [
       'of a sound that is over before a reel is cut from it',
@@ -207,6 +224,20 @@ describe('what {} says has no answer yet', () => {
     await its.hears({ of: 'rain@1', liked: ['the rain'] })
     expect(await openIn(its)).toEqual([`No answer yet to ${says[0].code} in rain@1${WHOLE}`])
     expect(await askedOf('rain@1', its)).toEqual([expect.stringMatching(asked)])
+  })
+
+  it('is asked of the whole where they answered every place that there is for that code', async () => {
+    const its = listener()
+    const lead = low('lead', 5)
+    await its.makes('Rain', saying('Rain', [lead]))
+    await its.hears({ of: 'rain@1', fine: ['low_thirds'] })
+    // By now the keys have them as well, and the report has no time for those.
+    await its.makes('Rain', saying('Rain', [lead, { ...low('keys'), at: undefined }]))
+    await its.hears({ of: 'rain@2', liked: ['the rain'] })
+    expect(await openIn(its)).toEqual([`No answer yet to low_thirds in rain@2${WHOLE}`])
+    expect(await askedOf('rain@2', its)).toEqual([
+      expect.stringMatching(/^No place of rain@2 is asked about: low_thirds is true of all of it/),
+    ])
   })
 
   it('names the variation of a sound that they heard and have no answer to', async () => {

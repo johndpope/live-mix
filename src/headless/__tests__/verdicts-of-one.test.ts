@@ -114,6 +114,14 @@ describe('a word that something is fine in one piece', () => {
     )
   })
 
+  it('names the version that was made last, whichever of them they spoke of last', async () => {
+    const { hears } = await pieces()
+    for (const of of ['rainy-window@2', RAIN]) await hears({ of, wrong: ['it drags'] })
+    expect((await hears({ of: SONG, fine: ['it drags'] })).at(-1)).toBe(
+      stands('"it drags"', 'rainy-window', 'rainy-window@2'),
+    )
+  })
+
   it('begins no lesson for others with what is left of the one, and a new word on a third does', async () => {
     const { host, hears, before } = await pieces()
     await hears({ of: RAIN, wrong: ['it drags'] })

@@ -63,8 +63,8 @@ const saidOf = ({ words, code = '' }: Lesson, letters = MOST_LETTERS): string =>
   words === undefined ? code : quotedUpTo(words, letters)
 
 /** The first of some things, and how many others there are. */
-const firstOf = (all: readonly string[], most: number, count = all.length): string =>
-  listed([...all.slice(0, most), ...(count > most ? [`${count - most} more`] : [])])
+const firstOf = (all: readonly string[], most: number): string =>
+  listed([...all.slice(0, most), ...(all.length > most ? [`${all.length - most} more`] : [])])
 
 /** In what they said it last, where it is told by its code: that alone does not say it, nor where it was. */
 function lastIn({ isAsked, lately, places = [] }: Lesson, letters = MOST_LETTERS): string {
@@ -236,7 +236,7 @@ function settledLine({ stopped, settled = [] }: Standing): string {
   const all = `${counted(stopped, 'matter')} they spoke of again and no longer call wrong`
   return settled.length === 0
     ? `${all}.`
-    : `${all}: ${firstOf(settled.map(settledSaid), MOST_SETTLED, stopped)}.`
+    : `${all}: ${firstOf(settled.map(settledSaid), MOST_SETTLED)}.`
 }
 
 /** The lines on how the lessons stand, for what `keep_verdict` answers to a call of nothing. */
