@@ -311,6 +311,21 @@ describe('what they took back of a version that the next one is not made from', 
     for (const version of [3, 5]) expect(await from(version)).toEqual([])
     expect(await from(1)).toEqual([`${LATE}${fineIn(3)}`])
   })
+
+  it('is taken off by a word on that one, which is not told that it answers nothing', async () => {
+    for (const [wrong, list, fine] of [
+      [CLAPS, 'fine', CLAPS],
+      ['hidden_part: bass', 'fine', 'hidden_part'],
+      ['the ending', 'liked', 'the ending'],
+    ]) {
+      const { nextFrom, hears, answer } = await versionsFrom([0, 1, 1])
+      await hears({ of: at(1), wrong: [wrong] })
+      await hears({ of: at(2), [list]: [wrong] })
+      expect((await nextFrom(at(3))).own).toHaveLength(1)
+      expect(await answer(keepVerdict, { of: at(3), fine: [fine] })).toEqual([`Kept for ${at(3)}.`])
+      expect((await nextFrom(at(3))).own).toEqual([])
+    }
+  })
 })
 
 describe('what they said of a title in a set, for what is made from one of its versions', () => {
@@ -388,6 +403,8 @@ describe('what they heard in a blind reel of a version', () => {
     await blindReel({ ...TRUTH, name })
     await hears({ of: name, yes: [2, 3], no: [1] })
     expect((await nextFrom(at(1))).own).toEqual([place(1), place(2, `, ${APART},`)])
+    // What is made from the later one has that as the last of all, and once.
+    expect((await nextFrom(at(2))).own).toEqual([place(2)])
   })
 })
 
@@ -436,6 +453,11 @@ describe('what they liked in a version', () => {
     // Said of both in the same words it is told of the one that this is made from.
     await its.hears({ of: at(2), liked: ['the bass'] })
     expect(await likedFrom(its, at(1))).toEqual([bass, `- ${at(2)}, ${APART}: "the new ending"`])
+    // It stands behind that also where it was the first thing that they said.
+    const other = await versionsFrom([0, 1, 1])
+    await other.hears({ of: at(2), liked: ['the new ending'] })
+    await other.hears({ of: at(1), liked: ['the bass'] })
+    expect(await likedFrom(other, at(1))).toEqual([bass, `- ${at(2)}, ${APART}: "the new ending"`])
   })
 
   it('is to be kept in what is made from it, whatever they call wrong in one that this has nothing of', async () => {
