@@ -77,14 +77,7 @@ describe('the call that is offered for what they say is fine now', () => {
         const { series } = inSeries(newest ?? '')
         const isThat = (work: string): boolean =>
           work === series || work.includes(JSON.stringify(series))
-        // Words behind the code that name nobody are told by themselves from then on.
-        const left = (await lessonsIn(aside)).filter(
-          ({ words = '', code, parts, ...its }) =>
-            its.matter !== lesson.matter ||
-            parts.length > 0 ||
-            lesson.parts.length === 0 ||
-            words === code,
-        )
+        const left = await lessonsIn(aside)
         const labels = (await saidIn(aside)).at(-1)?.labels ?? []
         const came = {
           ...{ talk, line, failed, of: readWorkName(`${call.of as string}`) },
@@ -231,6 +224,30 @@ describe('the call that is offered for what they say is fine now', () => {
     await hears({ of: 'harbour-at-six@4', wrong: ['hidden_part: the pluck'] })
     await hears({ of: 'harbour-at-six@4', fine: [BASS] })
     expect((await linesIn(host)).join()).toContain('"hidden_part: the pluck" of harbour-at-six')
+  })
+
+  it('is the code alone where some of their words for it name nobody, as long as that answers no report on anybody else', async () => {
+    const { host, hears, made } = await harbour(1)
+    const words = "hidden_part: you can't hear it"
+    await hears({ of: FIRST, wrong: [BASS] })
+    await made(HARBOUR.title, saying())
+    await hears({ of: 'harbour-at-six@2', wrong: [words] })
+    const lineOf = (last: string, its: string): string =>
+      `hidden_part of bass, said of 2 versions, last ${last}as "${words}". ${its}`
+    const [all] = await linesIn(host)
+    expect(all).toBe(lineOf('', call('harbour-at-six@2', 'hidden_part')))
+    const aside = await asideOf(host)
+    await callTool(keepVerdict, offeredIn(all) ?? {}, aside)
+    expect(await linesIn(aside)).toEqual([])
+    // Else it is of the bass alone, and what is left is told by itself from then on.
+    await made(HARBOUR.title, saying(hidden('strings', 30)))
+    const [some] = await linesIn(host)
+    expect(some).toBe(lineOf('of harbour-at-six@2 ', call('harbour-at-six@3', BASS)))
+    await hears(offeredIn(some) ?? {})
+    const [left, ...more] = await linesIn(host)
+    expect(left).toContain(`"${words}" of harbour-at-six, said once of harbour-at-six@2`)
+    expect(left).toContain(call('harbour-at-six@3', "you can't hear it"))
+    expect(more).toEqual([])
   })
 
   it('says whom else it answers where they named nobody', async () => {

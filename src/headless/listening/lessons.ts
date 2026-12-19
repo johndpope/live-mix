@@ -119,6 +119,8 @@ export interface Lesson {
 export interface SaidOf extends HeardVersion {
   /** The parts that it was said of in all versions of that work, or else the sections. Absent where it was of more than those. */
   readonly whom?: readonly string[]
+  /** Some of it is in words of their own that name none of those parts, so a word on these leaves that standing. */
+  readonly hasMore?: true
 }
 
 /** What the works that a lesson was said of are known by. */
@@ -776,14 +778,16 @@ function inOrder(told: readonly Telling[]): Telling[] {
 function versionsIn(told: readonly Telling[]): SaidOf[] {
   const whomOf = new Map(
     once(told.map(({ work }) => work)).map((work) => {
-      const { parts, sections } = whomIn(told.filter((its) => its.work === work))
-      return [work, parts ?? sections] as const
+      const those = told.filter((its) => its.work === work)
+      const { parts, sections } = whomIn(those)
+      const whom = parts ?? sections
+      const hasMore = parts && those.some(({ part, behind }) => part === undefined && behind)
+      return [work, { ...(whom && { whom }), ...(hasMore && { hasMore: true as const }) }] as const
     }),
   )
   const all = new Map<string, SaidOf>()
   for (const each of told) {
-    const whom = whomOf.get(each.work)
-    const its = { ...heardOf(each), ...(whom && { whom }) }
+    const its = { ...heardOf(each), ...whomOf.get(each.work) }
     const name = JSON.stringify([each.work, its.of])
     all.delete(name)
     all.set(name, its)

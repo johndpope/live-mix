@@ -32,24 +32,30 @@ export interface CalledWrong {
  * what it was said of is here. Of two titles it is of the one they spoke of last.
  * It takes nothing else off, and is no answer to what a report says of somebody
  * else. Where only the code alone is left to say, it names whom that is on as well.
+ * That is on all they said under it, so it comes first where some of their words
+ * name nobody and it is on nobody else.
  */
 export async function nowFine(
   { kind = 'piece', heard, code = '', words = code }: CalledWrong,
   host: Pick<ToolHost, 'works' | 'records'>,
   here: Here,
 ): Promise<NowFine | undefined> {
-  for (const { of, whom = [] } of heard.filter(({ isElsewhere }) => !isElsewhere).reverse()) {
+  const own = heard.filter(({ isElsewhere }) => !isElsewhere).reverse()
+  for (const { of, whom = [], hasMore } of own) {
     // What was said of several is taken off of none of them alone.
     const newest = await here.newest(heard.length > 1 ? wholeOf(of) : of, kind)
     if (newest === undefined) continue
     const read = await readerOf(newest, host)
-    for (const fine of waysOf(words, code, whom)) {
+    const ways = waysOf(words, code, whom).flatMap((fine): NowFine[] => {
       const labels = read(fine)
-      if (labels === undefined) continue
+      if (labels === undefined) return []
       const others = once(labels.flatMap(({ told, about }) => (told && about ? [about] : [])))
       const also = others.filter((name) => !whom.includes(name))
-      return { of: newest, fine, ...(also.length > 0 && { also }) }
-    }
+      return [{ of: newest, fine, ...(also.length > 0 && { also }) }]
+    })
+    const all = hasMore && words === code ? ways.find((its) => its.fine === code) : undefined
+    const now = all && !all.also ? all : ways[0]
+    if (now) return now
   }
   return undefined
 }

@@ -2290,8 +2290,10 @@ offered for it has the newest version in `of`, and of `Slow tide` and `Slow tide
 newest of the one that was kept last. It takes off that one complaint and no other, and
 is no answer to what the report on that version says of somebody else: a yes to a place
 that asked about the bass goes with `hidden_part: bass`, and not with the code alone.
-Where they named nobody, the code alone can be all that takes it off. The call says then
-whom that report says it of: `which is a no to its report on "strings" as well`.
+Where some of their words for it name nobody, as `hidden_part: you can't hear it`, it goes
+with the code alone, as long as that report says it of nobody else. Where they named nobody
+at all, the code alone can be all that takes it off. The call says then whom that report
+says it of: `which is a no to its report on "strings" as well`.
 
 Sent of the version that they called wrong, it is an answer to the report on that one,
 and says that they never heard it there. It is kept all the same, since it is their word.
