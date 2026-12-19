@@ -14,6 +14,7 @@ import {
   partOf,
   worthOf,
 } from './drum-parts'
+import { type Beat, surelySnare } from './sure-snare'
 
 /** A drum that is struck by itself: from right before that until it is over, in hundredths of a second, as a call has them. */
 export interface FoundDrum {
@@ -88,19 +89,30 @@ export const hasNotes = ({ kind, sure }: Pick<Playing, 'kind' | 'sure'>): boolea
  * Of each drum the best stroke that is that drum by itself, asked of what is cut
  * out there and not of what the stroke is told as. A drum that has none is left
  * out, and so is every stroke while a note sounds or in which something else
- * begins. No stroke is two of them.
+ * begins. No stroke is two of them. In a loop, which has a `beat`, the snare has
+ * to be surely one by the rest of it as well.
  */
-export function drumsAlone(playing: Playing, sound: OneSound): readonly FoundDrum[] {
+export function drumsAlone(playing: Playing, sound: OneSound, beat?: Beat): readonly FoundDrum[] {
   const notes = hasNotes(playing) ? [...playing.notes, ...playing.chords] : []
-  let left = playing.strokes
-    .filter(({ atSec, endSec }) => !notes.some((its) => its.atSec < endSec && its.endSec > atSec))
-    .map((stroke) => ({ ...stroke, part: partOf(sound, stroke) }))
+  const isBare = ({ atSec, endSec }: StrokeHeard): boolean =>
+    !notes.some((its) => its.atSec < endSec && its.endSec > atSec)
+  const struck = (beat ? playing.strokes : playing.strokes.filter(isBare)).map((stroke) => ({
+    ...stroke,
+    part: partOf(sound, stroke),
+  }))
+  const isSnare = beat && surelySnare(struck, sound.mix.length / sound.sampleRate, beat)
+  let left = struck.filter(isBare)
   const kit: FoundDrum[] = []
   for (const drum of KIT_DRUMS) {
     const best = left
       .map((stroke) => ({ stroke, worth: worthOf(drum, stroke.part) }))
       .sort((a, b) => b.worth - a.worth)
-      .find(({ stroke }) => isDrum(drum, stroke.part) && isByItself(sound, stroke))?.stroke
+      .find(
+        ({ stroke }) =>
+          isDrum(drum, stroke.part) &&
+          (drum !== 'snare' || !isSnare || isSnare(stroke)) &&
+          isByItself(sound, stroke),
+      )?.stroke
     if (best === undefined) continue
     left = left.filter((stroke) => stroke !== best)
     kit.push({

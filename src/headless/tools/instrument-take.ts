@@ -18,7 +18,7 @@ import { type FieldReader } from '../fields'
 import { quoted, shown } from '../say'
 import { type ToolHost } from './host'
 import { besideSaid, noisesSaid, noneSaid } from './instrument-none'
-import { type Finding, soundNamed } from './instrument-recordings'
+import { type Finding, isLoopOrBeat, soundNamed } from './instrument-recordings'
 import { type ToolLibrary } from './library'
 import { type ToolRun } from './tool'
 
@@ -90,7 +90,8 @@ export async function strokesTaken(
   const goesOn = !dieAway(sound.heard, audio) && endingOf(name, [one], () => even).goesOn
   const heardAs = goesOn ? even : sound
   const { isStruck } = endingOf(name, [one], () => heardAs)
-  const job = { audio, heard: sound.heard, ending: { isStruck, isHeld: goesOn } }
+  const beat = isLoopOrBeat(sound) ? { tempo: sound.tempo?.value } : undefined
+  const job = { audio, heard: sound.heard, ending: { isStruck, isHeld: goesOn }, beat }
   const found = await workers.run('strokes', job, { signal })
   const none = noneSaid({ asked, name, sound }, found)
   if (none !== undefined) {

@@ -901,14 +901,20 @@ it is heard.
 A recording that has several notes at once is refused, and told as that before anything else. So is
 a drum loop, with the drums that are heard in it, with what the library has it for, and with the
 call that makes a kit of those that are struck by themselves. Each stroke is asked by itself what it
-is once it is cut out, whatever it is told as beside the others. A drum that no stroke surely is by
-itself is left out of the kit, as a tom always is, and the answer says which. A hand drum or a stick
-on the rim can still be taken for a snare, so listen to a kit before you use it. Where none of them
-is struck by itself, the answer says that no kit comes of it. What is called a bass or a guitar is
-taken for one, though a thumb on its strings can be told as a kick. So is a bass that plays alone,
-whatever it is called, where it has two notes or more and they begin on their pitch and stay there.
-One whose notes last 0.2 s can still be taken for drums. Where no stroke is heard the sound is even
-from its start to its end, or silent.
+is once it is cut out, whatever it is told as beside the others. A clap, a wood block or a hand drum
+can have the figures of a snare by itself. So the snare of a loop has to be one of its loudest
+strokes, and something that sounds like it has to come again half a bar further on, or a bar or
+more. A loop whose snare is struck only once gives a kit with none. That is not asked where somebody
+strikes the drums of a set one by one to have each by itself: each once, each a few times in a row,
+or all of them and then all of them again in the same order. A drum that no stroke surely is by
+itself is left out of the kit, as a tom always is, and the answer says which. A clap, a hand drum, a
+tom or a stick on the rim that is as loud as the snare would be and comes again can still be taken
+for one, so listen to a kit before you use it. Where none of them is struck by itself, the answer
+says that no kit comes of it. What is called a bass or a guitar is taken for one, though a thumb on
+its strings can be told as a kick. So is a bass that plays alone, whatever it is called, where it
+has two notes or more and they begin on their pitch and stay there. One whose notes last 0.2 s can
+still be taken for drums. Where no stroke is heard the sound is even from its start to its end, or
+silent.
 
 #### Notes that are held
 

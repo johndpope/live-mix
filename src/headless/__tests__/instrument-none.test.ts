@@ -71,7 +71,7 @@ describe('a loop of drums', () => {
 
   it('is told as that, by what is heard in it and what the library has for it, with a kit of it', () => {
     expect(noneSaid(asked(CALLED, A_BEAT), its)).toBe(
-      `"Attic Beat 92bpm" is a drum loop, and "of" makes an instrument of notes. Hats, kicks and snares are heard in it, and the library has it as a beat at 92 beats a minute by its name. A kit of what seems to be struck by itself in it, where a hand drum or a stick on the rim can be taken for a snare, is ${kit('Attic Beat 92bpm')}`,
+      `"Attic Beat 92bpm" is a drum loop, and "of" makes an instrument of notes. Hats, kicks and snares are heard in it, and the library has it as a beat at 92 beats a minute by its name. A kit of what seems to be struck by itself in it, where a clap, a hand drum or a stick on the rim can be taken for a snare, is ${kit('Attic Beat 92bpm')}`,
     )
   })
 
@@ -83,7 +83,7 @@ describe('a loop of drums', () => {
 
   it('is told as that by its sound alone, where its name says nothing', () => {
     expect(noneSaid(asked(UNCALLED, A_BEAT), its)).toBe(
-      `"third take" is a drum loop, and "of" makes an instrument of notes. Hats, kicks and snares are heard in it, and the library has it as a beat by its sound. A kit of what seems to be struck by itself in it, where a hand drum or a stick on the rim can be taken for a snare, is ${kit('third take')}`,
+      `"third take" is a drum loop, and "of" makes an instrument of notes. Hats, kicks and snares are heard in it, and the library has it as a beat by its sound. A kit of what seems to be struck by itself in it, where a clap, a hand drum or a stick on the rim can be taken for a snare, is ${kit('third take')}`,
     )
   })
 
@@ -256,7 +256,7 @@ describe('drums over notes', () => {
 
   it('are told as what they are, with a kit of those that are struck by themselves', () => {
     expect(noneSaid(asked(UNCALLED), { ...song, drums: [KICK, SNARE, HAT] })).toBe(
-      'drums and notes sound at once in "third take": hats, kicks and snares are heard over its notes. A recording of single notes, each with some time to ring, gives an instrument. A kit of what seems to be struck by itself in it, where a hand drum or a stick on the rim can be taken for a snare, is {"name":"attic","drums":{"kick":{"sound":"third take","from":1.28,"to":1.6},"snare":{"sound":"third take","from":2.1,"to":2.4},"hat":{"sound":"third take","from":0.32,"to":0.41}}}',
+      'drums and notes sound at once in "third take": hats, kicks and snares are heard over its notes. A recording of single notes, each with some time to ring, gives an instrument. A kit of what seems to be struck by itself in it, where a clap, a hand drum or a stick on the rim can be taken for a snare, is {"name":"attic","drums":{"kick":{"sound":"third take","from":1.28,"to":1.6},"snare":{"sound":"third take","from":2.1,"to":2.4},"hat":{"sound":"third take","from":0.32,"to":0.41}}}',
     )
     expect(noneSaid(asked(UNCALLED), { ...song, drums: [HAT] })).toMatch(
       / A kit of what seems to be struck by itself in it has no kick and no snare, since none could be told surely \(one that you know of goes in with its "from" and "to"\): \{"name":"attic","drums":\{"hat":\{"sound":"third take","from":0.32,"to":0.41\}\}\}$/,

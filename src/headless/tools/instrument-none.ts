@@ -15,7 +15,7 @@ import { type FoundStrokes } from '../../library/instruments/strokes'
 import { type LibrarySound, SOUND_FAMILIES } from '../../library/types'
 import { quoted } from '../say'
 import { SOURCES } from './describe-entry'
-import { isCalledLoop } from './instrument-recordings'
+import { isCalledLoop, isLoopOrBeat } from './instrument-recordings'
 
 /** A recording as a call has it, and what the instrument is to be called. */
 export interface AskedRecording {
@@ -37,7 +37,7 @@ const MAIN_DRUMS = ['kick', 'snare', 'hat', 'tom'] as const
 /** The drums that are in a loop nearly always where they are told in it. A hat that is told can be a ride or the ring of another drum. */
 const TOLD_RIGHT: ReadonlySet<string> = new Set(['kick', 'snare'])
 /** What has a skin and a rattle as a snare has cannot be told from one surely, so it is said with a kit that has one. */
-const TAKEN_FOR_SNARE = 'where a hand drum or a stick on the rim can be taken for a snare'
+const TAKEN_FOR_SNARE = 'where a clap, a hand drum or a stick on the rim can be taken for a snare'
 /** Several notes at once are told as that where this share of the strokes has them, or where nothing else is kept and they are as sure as this. */
 const [SHARE, SEVERAL] = [0.5, 0.4]
 
@@ -87,7 +87,7 @@ const hasDrums = (struck: readonly DrumCount[]): boolean =>
 /** What a recording of drums can be: a kit of those that are struck by themselves in it. */
 function drumsSaid(its: AskedRecording, found: FoundStrokes): string {
   const { asked, sound } = its
-  const isLoop = sound.loop.value || sound.family.value === 'beat'
+  const isLoop = isLoopOrBeat(sound)
   const whose = quoted(sound.name)
   const is = `${whose} ${isLoop ? 'is a drum loop' : 'plays drums'}, and "of" makes an instrument of notes.`
   const said = isLoop ? `${is} ${knownOf(found, sound)}` : is
