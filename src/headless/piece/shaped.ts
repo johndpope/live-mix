@@ -24,12 +24,16 @@ export interface Over {
   readonly beatsPerBar: number
   /** The fastest the beat goes in it, in beats per minute. */
   readonly tempo: number
+  /** Whether it goes at that tempo from start to end. */
+  readonly isSteady: boolean
 }
 
 /** A control of a device, and where it stands with nothing that moves it. */
 export interface Control {
   readonly spec: ParamSpec
   readonly stands: number
+  /** Set where what it comes to last is what it has from the start on, so that no move of it changes it on a beat. */
+  readonly isSetOnce?: boolean
 }
 
 /** Values as they are written, and the curve from each to the next where that has none of its own. */
@@ -72,6 +76,18 @@ export function readShaped(
   const { beatsPerBar } = context.over
   const ours = inOurWords(move, path, { beatsPerBar, isEven }, reader)
   if (!ours) return undefined
+  const { name, choices } = context.control?.spec ?? {}
+  // From one name to the next there is a list that waits or goes, and nothing bent and no wave.
+  const { values, curve: by = 'steps' } = ours.fields
+  const isList = values !== undefined && (by === 'steps' || by === 'straight')
+  if (choices && !isList) {
+    const each = choices.slice(0, 2).map((choice, index) => [index * beatsPerBar, choice])
+    reader.wrong(
+      path,
+      `${name} is a choice between ${listed(choices)}, and nothing lies between them to go through. Each stands until the beat of the next with ${written({ values: each, curve: 'steps' })}`,
+    )
+    return undefined
+  }
   const found = new FieldReader()
   const reading: Reading = { ...ours, ...context, path, found }
   found.only(ours.rest, path, MOVE_FIELDS)

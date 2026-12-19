@@ -244,3 +244,21 @@ export class FieldReader {
 function range({ least, most }: NumberRule): string {
   return `from ${amount(least)} to ${amount(most)}`
 }
+
+/** Up to here a share over 1 was meant as a little more than all there is. */
+const A_LITTLE_OVER = 2
+
+/**
+ * What a share over 1 was meant as, and how that is told. One like 40 is in
+ * percent. Nobody writes so little as 1.2 in percent: whoever asks for that
+ * wants more than there is, and gets all of it.
+ */
+export function shareOver(asked: number): { readonly share: number; readonly said: string } {
+  const [written, percent] = [amount(asked), asked / 100]
+  if (Math.abs(asked) > A_LITTLE_OVER) {
+    return { share: percent, said: `${written} was read as ${written} percent` }
+  }
+  const share = Math.sign(asked)
+  const said = `${written} was brought to ${share}, and ${written} percent is written ${amount(percent)}`
+  return { share, said }
+}

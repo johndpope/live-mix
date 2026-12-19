@@ -95,7 +95,7 @@ A man tries running shoes on the belt in the shop. Its seam knocks once a round.
 
 ## The machine and the players
 
-The machine is exact, its strokes alike, beside one loop of a real hand. **Bass and keys are players and no part of it**: under each return they do something new. Single notes get no time of their own from `performing`: `"feel": { "late": 8 }` lays this bass 8 ms behind the kick. A kick or a bass goes on under four fifths of the piece, in one tempo and meter, or nobody knows what a free phrase is late against.
+The machine is exact, beside a loop of a real hand. **Bass and keys are players and no part of it**: under each return they do something new. For people who dance they go round: [grooves](../../make-music/references/grooves.md). Single notes get no time of their own from `performing`: `"feel": { "late": 8 }` lays this bass 8 ms behind the kick. A kick or a bass goes on under four fifths of the piece, in one tempo and meter, or nobody knows what a free phrase is late against.
 
 What goes tells as much as what comes. How much softer the `walk` gets, on speakers and on a phone:
 
@@ -112,7 +112,7 @@ A control moves because something happens, and ten are plenty. Four ways nearer,
 - **far away**, `belt.level` from -14, `room.level` from 8, a high-pass from 250 Hz: 9 and 6
 - **a small speaker**, a high-pass at 600 Hz, a low-pass at 2500, then all at once: 4 and 1
 
-The belt took the first. Take another, or none.
+Take one or none.
 
 **A glitch** has a reason too: he trips, the power fails. Where it stands and how it is made: [variation](../../make-music/references/variation.md). A stutter on a bow is cut where the tune moves: on a held note nothing changes.
 

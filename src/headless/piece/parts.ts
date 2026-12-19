@@ -5,10 +5,11 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PatchDevice } from '../../core/devices/patch'
 import { hasPreset } from '../../core/devices/presets'
 import { type KnownDevices, namedPreset, readControls } from '../devices'
-import { FieldReader, type Fields, inside } from '../fields'
+import { FieldReader, type Fields, inside, shareOver } from '../fields'
 import { type HandName, type Performing, readPerforming } from '../music/performing'
 import { nearestNames } from '../names'
 import { amount, quoted, shown } from '../say'
+import { meansTight } from './cut-ways'
 import { drumCalled, drumNamed } from './drums'
 import { readEffects } from './effects'
 import { type Duck, type Leader, type PartFeel, type PartSound, type PiecePart } from './format'
@@ -103,7 +104,7 @@ async function readPart(
     fields,
     path,
     [...FIELDS, ...rangeWords(fields)],
-    (field) => meansMoves(field, 'level') ?? meansPedal(field, 'part'),
+    (field) => meansMoves(field, 'level') ?? meansPedal(field, 'part') ?? meansTight(field),
   )
   const range = readRange(fields, path, reader)
   const group = readGroup(fields.group, inside(path, 'group'), groups, reader)
@@ -259,11 +260,9 @@ function withSettings(
 
 function readPan(value: unknown, path: string, reader: FieldReader): number | undefined {
   if (typeof value === 'number' && Math.abs(value) > 1 && Math.abs(value) <= 100) {
-    reader.mended(
-      path,
-      `a pan goes from -1 to 1: ${amount(value)} was read as ${amount(value)} percent`,
-    )
-    return value / 100
+    const { share, said } = shareOver(value)
+    reader.mended(path, `a pan goes from -1 to 1: ${said}`)
+    return share
   }
   return reader.number(value, path, {
     what: 'a place from left to right',
@@ -438,7 +437,7 @@ export function readFeel(
 ): PartFeel {
   const map = reader.map(value, path, 'how it is played')
   if (!map) return base
-  reader.only(map, path, Object.keys(USUAL_FEEL))
+  reader.only(map, path, Object.keys(USUAL_FEEL), meansTight)
   const read = (
     field: 'loose' | 'touch' | 'shape' | 'late' | 'roll',
     what: string,

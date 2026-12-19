@@ -208,11 +208,23 @@ export const TONE_CLAIMS = {
   close_tones: [
     {
       ...piece(
-        inC(TWO, { lead: 'C5:3 r:5', under: 'B4:8' }, { chords: 'Cmaj7 | Cmaj7' }),
+        inC(
+          { ...TWO, lead: { sound: 'sung', role: 'pad', level: 7 } },
+          { lead: 'C5:3 r:5', under: 'B4:8' },
+          { chords: 'Cmaj7 | Cmaj7' },
+        ),
         plays({ lead: 'C5:2 r:6' }),
       ),
       when: 'a half step that the chord has for three beats, and not for two',
       said: /^close tones that are likely meant: C5 of "lead" beside B4 of "under", a half step apart, as the chord has both/,
+    },
+    {
+      ...piece(
+        inC(TWO, { lead: 'C5:1 r:7', under: 'B4:8' }, { chords: 'Cmaj7 | Cmaj7' }),
+        plays({ lead: 'C5:.5 r:7.5' }),
+      ),
+      when: 'one beside a note that the tune holds for a beat, and not for half a one',
+      said: /^"under" holds B4 a half step under the C5 of "lead", for 1 beat in A, bar 1, beat 1 \(0:00\)\. .* write A4 for B4 there, the sixth of the chord in the place of its seventh/,
     },
   ],
   'piece.twelve': [

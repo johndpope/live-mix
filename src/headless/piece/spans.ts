@@ -64,6 +64,10 @@ export function holdsSpan(text: string, isLoop = false): boolean {
   return SECONDS.test(text) || (isLoop && wordsOf(text).some((word) => !REST.test(word)))
 }
 
+/** Whether a text has places in seconds. */
+export const saysSeconds = (text: unknown): boolean =>
+  typeof text === 'string' && SECONDS.test(text)
+
 /** Whether it is the text of one piece, and nothing beside it. */
 export const isOnePiece = (text: unknown): text is string =>
   typeof text === 'string' && ALONE.test(text)
@@ -149,7 +153,10 @@ export function spanWords(cutting: Cutting): {
     if (to === from) return { wrong: `${quoted(word)} has no length: it ends where it begins` }
     const wrong = loop ? undefined : outside(word, span)
     if (wrong !== undefined) return { wrong }
-    if (loop && said.length === 0 && Math.max(span.from, span.to ?? 0) > beats + NEAR) {
+    // One that is as long as the loop is all of it, from wherever it begins.
+    const isWhole = span.from < beats && Math.abs((span.to ?? 0) - span.from - beats) < NEAR
+    const isPast = Math.max(span.from, span.to ?? 0) > beats + NEAR && !isWhole
+    if (loop && said.length === 0 && isPast) {
       said.push(
         `${quoted(word)} goes past the end of ${name}, which holds ${amount(beats)} beats, and goes round there`,
       )
@@ -166,9 +173,11 @@ export function spanWords(cutting: Cutting): {
       ...{ thing: 'piece', one, row: `${one} ${next}`, bars: `${one} | ${next}`, read },
       together: `pieces one after the other are written without any, as in ${one} ${next}, and those that sound together are rows of their own in a list, as in ["${one}", "${next}"]`,
       longer: `a piece that goes on is written as one, as in ${both}`,
-      takes: loop
-        ? 'a piece takes the beats it holds, 4 for 0-4, unless a length stands after it, as in 0-4:2'
-        : 'a piece takes the whole beats it lasts for, unless a length stands after it, as in 1.5s-4s:4',
+      takes: `${
+        loop
+          ? 'a piece takes the beats it holds, 4 for 0-4, unless a length stands after it, as in 0-4:2'
+          : 'a piece takes the whole beats it lasts for, unless a length stands after it, as in 1.5s-4s:4'
+      }. With no bar lines they follow each other as they are`,
     },
     spans,
     said,

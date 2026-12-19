@@ -784,11 +784,11 @@ rest.
 
 ### `describe_sounds`
 
-| Input of `describe_sounds` | What it is                                                                                                                                                                 |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sounds`                   | Needed. A list of one to six, each by its id or its name. A preset stands after its device: `tape: Hot glue`. In a terminal one name is a list as well: `sounds='["owl"]'` |
-| `tempo`                    | Of the piece they are for, 20 to 300. It tells how a loop comes to it                                                                                                      |
-| `key`                      | Of the piece they are for                                                                                                                                                  |
+| Input of `describe_sounds` | What it is                                                                                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sounds`                   | Needed. A list of one to six, each by its id or its name. A preset stands after its device: `tape: Hot glue`. In a terminal one name can stand by itself: `live-mix describe-sounds owl` |
+| `tempo`                    | Of the piece they are for, 20 to 300. It tells how a loop comes to it                                                                                                                    |
+| `key`                      | Of the piece they are for                                                                                                                                                                |
 
 Of an instrument or an effect it tells every control with its range, where it stands
 unless it is set and what it does, and every preset. Where the keys of an instrument are not
@@ -968,7 +968,10 @@ folder should be. Not tried: other systems.
 
 A picture shows, from the top, the sections with their bars, the notes of every
 part (darker is harder), with a grey line under them where its pedal is down, the
-wave and the spectrum over time.
+wave and the spectrum over time. A kit has a row for each of its drums, and a cut
+recording one for each of its pieces. Where there is no room for so many, those played
+most have a name, and every other one has a thin row under them, with how many those
+are: `12 more`.
 
 ## The report
 
@@ -1052,7 +1055,8 @@ less than half a second, as it also does at the end of a fade in a straight line
 shorter than five seconds) and `over_full_scale`. Five more are of what is [heard at
 once](./report.md#what-is-heard-at-once): `ringing_stroke` (a tick at one pitch),
 `held_noise` (rain or a hiss that never stops), `off_the_beat` (a take that stumbles over
-the beat of a drum), `hollow` (between the strokes of a groove [the middle falls
+the beat of a drum, or [two parts](./report.md#two-parts-that-do-not-come-together) that do
+not come together), `hollow` (between the strokes of a groove [the middle falls
 away](./report.md#how-much-is-left-between-the-strokes)) and `bare_tone` (a tune from C5 up
 [with next to no overtones](./report.md#whether-a-tune-has-overtones)). A report that has no
 problem and one of these, `no_figure` or `bare` says so in its first line, and asks for an

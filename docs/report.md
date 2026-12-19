@@ -51,7 +51,7 @@ where the file does, and one that begins after that is left out.
 | `silent_part`                             | The bars in which the part plays and is not heard. Worst where it is made strongest    |
 | `hidden_part`                             | The bars in which too little of the part is left beside the rest                       |
 | `far_part`                                | The bars in which its moves, or stepping back for another part, take too much of it    |
-| `crowded_low_end`                         | The bars in which both parts are strong down there                                     |
+| `crowded_low_end`                         | The bars in which both are strong down there, or the beat on which the two are uneven  |
 | `empty_section`                           | The longest silence of the section, each time it is played                             |
 | `loudness_missed`, `limited`, `too_peaky` | The peaks that are held down hard, each on its beat                                    |
 | `clipped`, `over_full_scale`              | The tenth of a second in which it is flat, or goes over full scale                     |
@@ -86,7 +86,7 @@ true of all of a piece, so they have no time. `struck_at_once`, `one_touch`,
 and also where that is so for two bars in a row that last two seconds together.
 So a part behind a filter that opens slowly is told of for the bars in which the
 filter is closed, and one whose level swells, or was put down for some bars, for
-the bars in which it is lost. Two things are passed over:
+the bars in which it is lost. Three things are passed over:
 
 - **A part that comes in or dies away.** Its level goes one way over 15 dB or more,
   and at the highest level of that way it would be heard. What it jumps is no part
@@ -97,6 +97,10 @@ the bars in which it is lost. Two things are passed over:
   to come in, or is gone. A deep and slow wave on a level counts as coming in and
   dying away too: from about 12 dB on, where one round of it takes four bars.
 - **A part that was taken out.** Its level lies 60 dB under its highest.
+- **A part that is there for others to step back for.** It is named in a
+  [`duck`](./pieces.md#duck), and its `level` with that of its group is -30 dB or less.
+  `silent_part` is not said of it either. It strikes one sound, or drums that are each named
+  there: a whole kit and a bass have more to play than that, and are told of.
 
 Parts that play the same thing together, note for note or in octaves, are one voice to an
 ear, as a flute is with the violins. What is left is asked of all of them at once, and they
@@ -189,6 +193,15 @@ loudness. `whole.momentary` is over 400 ms, which is what a meter calls momentar
 sound that is shorter has none. Of a game there are its three loudest moments with who made
 them in `game.loudest`, and in `game.rounds` how long a round of each bed and of each held
 sound lasts and when the first one began ([more of both](./game-audio.md#bake-and-rehearse)).
+
+A kick and a bass stand in `close` as `crowded_low_end` too, where a beat that they strike
+together is more than 4 dB stronger under 112 Hz in one bar than in another with the same
+notes. That is measured in the first tenth of a second of the stroke, and the line says what
+can hold it still. Bars with other notes or strengths are not held against each other, nor are
+those in which a move stands elsewhere, in which the piece comes in or goes out, or in which a
+third part is strong down there. For six seconds after a setting of names was switched, as
+where a record was stopped, a bar is held only against one that comes as long after such a
+switch. A part that is performed is passed over.
 
 A report that was kept before there were times has neither `at` nor `close`, and
 is read as it always was.
@@ -720,6 +733,12 @@ chord that is written, or heard, has both of them, and none where one of the two
 
 The plainest of these are told in one remark, `close_tones`, with their reason, so that
 a person can be asked about them.
+
+A note that another part holds a half step under or over one that the tune holds, for a beat
+or more, has a line of its own under that name, also where the chord has both. The tune is a
+part whose role is `lead` or `voice`. The line says what to write: the nearest note that rubs
+with nothing there, which in place of a major seventh is the sixth where the key has it, or
+the same note an octave lower.
 
 A voice goes by half steps where three of its notes follow each other so in one direction,
 or four where the chord is written. It stays on each of them for a little over four beats at
@@ -2643,7 +2662,7 @@ text says it in a few words of its own:
 
 | Code             | In the text                                 | What was not looked at                                                                                                                                                                                                     |
 | ---------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `timing`         | its timing                                  | Whether what is struck comes in time, but for a recording that plays beside a drum ([below](#a-take-that-strays-from-the-beat))                                                                                            |
+| `timing`         | its timing                                  | Whether what is struck comes in time, but for a recording that plays beside a drum or beside another part ([below](#a-take-that-strays-from-the-beat))                                                                     |
 | `one_speaker`    | its sound in mono                           | What is left of it where both sides come out of one speaker, but for the notes of its parts                                                                                                                                |
 | `rooms`          | how the rooms of its recordings go together | Whether the rooms its recordings were made in go with each other and with the rest                                                                                                                                         |
 | `hit_pitch`      | the tuning of its drums and hits            | Whether its drums and its hits are in tune with the rest, but for two cases                                                                                                                                                |
@@ -2832,11 +2851,12 @@ round, and [a groove that nobody joins](#whether-anybody-joins-them). Five are f
 the sound. Two of these have a part of their own, [the hole between the strokes of a
 groove](#how-much-is-left-between-the-strokes) and [a tune that is nearly a plain
 sine](#whether-a-tune-has-overtones). The rest of this part is about the other three: a short
-tone that ticks, a noise that never stops, and a take that stumbles over the beat. Each of the
-seven is said once, however often it happens, and before all other remarks. What is in the
-sound is looked for in what each part plays by itself and never guessed from the mix. Only
-the hole is one of the whole mix. The remark names the part, and says what to do in words that
-can be copied into the document:
+tone that ticks, a noise that never stops, and a take that stumbles over the beat or over
+another part. Each of the seven is said once, however often it happens, and before all other
+remarks. Only `off_the_beat` is said once of each kind that it knows. What is in the sound is
+looked for in what each part plays by itself and never guessed from the mix. Only the hole is
+one of the whole mix. The remark names the part, and says what to do in words that can be
+copied into the document:
 
 ```
 "drums" strikes one short tone of 8500 Hz 16 times, up to 4.1 dB over the whole mix around it, which is heard as a tick: {"device":"parametric-eq","params":{"band4Freq":8500,"band4Gain":-10,"band4Q":8}} at the end of its "effects" takes it out
@@ -2922,10 +2942,13 @@ What only looks like it is let be:
 A part that is meant to stray gets `"loose": 0.5` or more in its `feel`, and is then let
 be too.
 
-A `"cut"` from each stroke to the next brings a take in time, and the remark shows one
-such piece. `describe_sounds` lists the hits of a loop on its beats, 48 of them at the
-most, so that the rest can be written like it. `"late"` in the `feel` of a part moves
-all of it, and helps none of this.
+A cut with `"tight": 1` brings a take in time, since it lays each of its strokes on the
+beat ([a cut](./pieces.md#a-cut)). The remark says it as it is written for that take:
+`{"cut": "0-8", "tight": 1}` in place of `"hold"`. A take that keeps no beat of its own
+cannot be laid like that. It is cut from each stroke to the next, and the remark shows one
+such piece where there is one that leaves no hole. `describe_sounds` lists the hits of a
+loop on its beats, 48 of them at the most, so that the rest can be written like it. `"late"`
+in the `feel` of a part moves all of it, and helps none of this.
 
 A take that goes further and further from the beat has another tempo than it is taken
 for. It is followed however far it goes, on triplets as on sixteenths, and the remark
@@ -2934,13 +2957,32 @@ that goes no more than 40 ms from its start to its end. A loop is taken to be in
 where its recording begins, and a recording with no beats of its own where it is cut in.
 Such a take needs fewer cuts. Each piece lasts from one beat to four bars, as long as it
 stays within 35 ms of the beat, and the next one begins on the beat again. The remark
-shows the first two. Another tempo on the label of a loop changes nothing, since a loop
-is laid by its whole length.
+shows the first two. Where they would leave a hole of 10 ms or more, as they do in a take
+that is faster, it names `"tight": 1` in place of them. Another tempo on the label of a loop
+changes nothing, since a loop is laid by its whole length.
 
 `describe_sounds` says the same of a recording before a piece is made of it, when it is
 given a `tempo` ([the library](./sound-library.md#what-is-worked-out-about-a-sound)). It
 knows how far each hit is from the beat and not how loud it is, so there an echo counts
 as a hit.
+
+### Two parts that do not come together
+
+`off_the_beat` is said of two parts as well, where each may be in time by itself and is not
+beside the other. One of the two is a recording, since what is written is as it was meant.
+
+- **Triplets over eighths or sixteenths.** A recording goes in triplets while another part
+  goes in eighths or in sixteenths, each with eight strokes off the beat or more, and both
+  with two of them or more in each of two bars. The remark names the `swing` that lays what is
+  written on the triplets, or asks for two loops that go alike.
+- **The same beat apart.** A recording of drums strikes 20 to 45 ms before or behind another
+  part of the drums, six times or more, and mostly as far to within 6 ms. The remark says how
+  far, on which beats, and which `cut` or which `late` brings the two together. Where it is
+  off on some of its beats and in time on others, that is `"tight": 1`. Two parts that a
+  `late` of their own sets apart are let be.
+- **A take beside no drum.** Where no drum keeps the beat, a take comes more than 22 ms before
+  or behind the part that strikes most often, on the whole of eight strokes or more that
+  both have. A `late`, or a cut that begins so much further in, brings it there.
 
 ### Pieces that begin inside a phrase
 
@@ -2998,8 +3040,8 @@ is a first guess and not a finding.
 
 What is known to be missed, or said for nothing:
 
-- A take that is late as a whole is let be. So is one with fewer than a tenth of its
-  strokes out of time, however far they are, such as one in each bar of sixteenths.
+- A take that is late as a whole beside a drum is let be. So is one with fewer than a tenth
+  of its strokes out of time, however far they are, such as one in each bar of sixteenths.
 - Where whole bars of a take are late by 60 ms or more, their strokes can lie nearer to
   other places of the beat. The take is then thought to play those, and is let be.
 - A take that strays and has fewer than twelve different strokes, as a loop of a bar or
@@ -3048,23 +3090,23 @@ that is new it is no miss, but whoever reads it is not told what is wrong.
 
 <!-- survey:start -->
 
-Of 1165 faults that were planted the report missed 622, which is 53 in 100.
+Of 1165 faults that were planted the report missed 609, which is 52 in 100.
 
 | What the report says of a fault                                  | Faults | Missed |
 | ---------------------------------------------------------------- | -----: | -----: |
 | What it is                                                       |    432 |      0 |
-| Something else that is new                                       |    111 |      0 |
+| Something else that is new                                       |    124 |      0 |
 | Nothing new, and it said the same of the piece without the fault |     38 |     38 |
-| Nothing new                                                      |    508 |    508 |
+| Nothing new                                                      |    495 |    495 |
 | No code looks for it                                             |     76 |     76 |
-| All                                                              |   1165 |    622 |
+| All                                                              |   1165 |    609 |
 
 At how many of the places where it was planted the report says what the fault is, at each strength. `turned_down`, `turned_up`, `silenced`, `emptied`, `tilt` are planted at each place that they fit: each part, each section or each band. The others are planted once in a piece: at its first place in the first piece, at its second in the second and so on, or at the next one that they fit. Another part, note, chord or moment of a piece may be told of from another strength on.
 
 | Fault              | What is done                                                              | Looked for by                                           | Weakest      | Second       | Third        | Strongest    |     Missed |
 | ------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------- | ------------ | ------------ | ------------ | ------------ | ---------: |
-| `turned_down`      | a part turned down (dB)                                                   | `hidden_part`, `silent_part`                            | 6: 2 of 40   | 12: 8 of 40  | 18: 16 of 40 | 24: 24 of 40 |  93 of 160 |
-| `turned_up`        | a part turned up over the others (dB)                                     | `hidden_part`, `crowded_low_end`                        | 3: 0 of 40   | 6: 1 of 40   | 9: 3 of 40   | 12: 6 of 39  | 116 of 159 |
+| `turned_down`      | a part turned down (dB)                                                   | `hidden_part`, `silent_part`                            | 6: 2 of 40   | 12: 8 of 40  | 18: 16 of 40 | 24: 24 of 40 |  89 of 160 |
+| `turned_up`        | a part turned up over the others (dB)                                     | `hidden_part`, `crowded_low_end`                        | 3: 0 of 40   | 6: 1 of 40   | 9: 3 of 40   | 12: 6 of 39  | 107 of 159 |
 | `wrong_note`       | a written note a half step off its chord and its key (beats)              | `clash`, `clash_in_part`, `tone_outside`, `wrong_notes` | 0.25: 9 of 9 | 0.5: 9 of 9  | 1: 8 of 9    | 2: 9 of 9    |    1 of 36 |
 | `second_bass`      | a second part that plays as low as the bass (dB beside the bass)          | `crowded_low_end`                                       | -12: 0 of 9  | -6: 3 of 9   | 0: 9 of 9    | 6: 9 of 9    |    9 of 36 |
 | `late`             | a part that comes late (ms)                                               | nothing                                                 | 15: 0 of 9   | 30: 0 of 9   | 45: 0 of 9   | 60: 0 of 9   |   36 of 36 |
@@ -3122,8 +3164,8 @@ Each fault in each piece, from its weakest strength to its strongest. Where each
 
 | Fault              | harbour             | glasshouse          | station                  | waltz               | bedroom                  | arcade                   | alone | chapel              | four                     | loop                |
 | ------------------ | ------------------- | ------------------- | ------------------------ | ------------------- | ------------------------ | ------------------------ | ----- | ------------------- | ------------------------ | ------------------- |
-| `turned_down`      | ooox ...x .... ...x | .... .... ..xx .xxx | oooo .... .xxx ..xx xxxx | ..xx .xxx .xxx .... | ..ox .... oooo .... ...x | .oxx .xxx ...x xxxx ..xx | ----  | ..oo .xxx .... ..oo | ..xx .... ...x .... .... | .... ...x ..xx ..xx |
-| `turned_up`        | ..oo .... .... .ooo | .... .... ..oo .ooo | oooo ..xx .xxx ..xx .... | ...o .... ...x .ooo | ...o ..oo .... ...o .... | ...o ..o. ...x .... ..oo | ----  | ...x .... ...o .... | .... ...o ...o .... .... | ..oo .... ..oo ...- |
+| `turned_down`      | ooox ...x .... ...x | .... .... ..xx .xxx | oooo .... .xxx ..xx xxxx | ooxx .xxx .xxx .... | ..ox .... oooo o... ...x | ooxx .xxx ...x xxxx ..xx | ----  | ..oo .xxx .... ..oo | ..xx .... ...x .... .... | .... ...x ..xx ..xx |
+| `turned_up`        | ..oo .... .... .ooo | .... .... ..oo .ooo | oooo ..xx .xxx ..xx .... | ...o .... ooox .ooo | oooo ..oo .... ...o .... | ...o oooo ...x .... ..oo | ----  | ...x .... ...o .... | .... ...o ...o .... .... | ..oo .... ..oo ...- |
 | `wrong_note`       | xxxx                | xxxx                | xxxx                     | xxxx                | xx.x                     | xxxx                     | xxxx  | xxxx                | ----                     | xxxx                |
 | `second_bass`      | .xxx                | ooxx                | oxxx                     | oxxx                | ..xx                     | ..xx                     | ----  | ..xx                | ..xx                     | ooxx                |
 | `late`             | ....                | ....                | ....                     | ....                | ....                     | ....                     | ----  | ....                | ....                     | ....                |
@@ -3151,6 +3193,7 @@ What is new where the report says something else. One fault can bring more than 
 | ----------------- | -----: |
 | `sudden_end`      |     25 |
 | `dark`            |     23 |
+| `close_tones`     |     18 |
 | `clash`           |     17 |
 | `narrow`          |     15 |
 | `lopsided`        |     11 |
@@ -3158,7 +3201,6 @@ What is new where the report says something else. One fault can bring more than 
 | `limited`         |      7 |
 | `hidden_part`     |      3 |
 | `bare`            |      3 |
-| `close_tones`     |      3 |
 | `rubbing_notes`   |      2 |
 | `struck_at_once`  |      2 |
 | `loudness_missed` |      2 |
@@ -3176,10 +3218,11 @@ them than what is kept.
 
 ### What it does not see
 
-- **When something plays.** Nothing looks for a part that comes late as a whole,
-  or for a moment in which everything is silent. `off_the_beat` is said of a
-  recording that comes now early and now late, and `silence_inside` of a sound,
-  never of a piece.
+- **When something plays.** Beside a drum that keeps the beat nothing looks for a
+  take that comes late as a whole, and nothing ever looks for a moment in which
+  everything is silent. `off_the_beat` is said of a recording that comes now early
+  and now late and of [two parts](#two-parts-that-do-not-come-together) that strike
+  one beat apart, and `silence_inside` of a sound, never of a piece.
 - **Where a part lies among the others.** The report asks whether a part can be
   heard, and not whether it is as loud as it should be. One that nothing covers
   can be turned down until it lies 35 dB under the whole before it is spoken of.
@@ -3232,6 +3275,10 @@ them than what is kept.
   behind an effect over the whole was 0.3 dB off on average, and 2.1 dB at the
   most. With each of the five [ready chains](pieces.md#a-chain-by-name) on each
   of the ten pieces with nothing wrong the report found no problem.
+- **What an effect over the whole takes away of a wrong note.** A clash is looked
+  for in each part by itself, before the effects of its group and of the whole mix.
+  A half step at 540 Hz that an equaliser over the whole takes down by 18 dB is
+  told of in the same words as without it.
 - **What an effect over the whole makes of a sound that is no noise.** A tone that
   is held can come out of a reverb 3 dB louder or softer than a noise does. What
   an effect brings to another pitch is told of where it was, and behind one that

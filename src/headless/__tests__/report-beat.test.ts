@@ -297,6 +297,8 @@ const LATER = Array.from({ length: 32 }, (_, n) => 30 + 4 * n)
 const LONG = Array.from({ length: 64 }, (_, n) => 30 + 2 * n)
 /** As far before the beat, but for the first of them: before that there is no recording. */
 const SOONER = LATER.map((ms, n) => (n === 0 ? 0 : -ms))
+/** From 25 ms before the beat to 99 behind it, and it begins with its first stroke. */
+const SETTING_OFF = LATER.map((ms, n) => (n === 0 ? 0 : ms - 55))
 /** From nothing to more than a sixteenth ahead: the last of them come nearer to the ones before their own. */
 const FASTER = ASTRAY.map((ms, n) => n * -12 + ms / 20)
 /** Six bars of them. Every two begin a stroke later in the row, so that none lies just four seconds behind another. */
@@ -356,6 +358,7 @@ const reporter = new Reporter(
   ...[played('slightly', SLIGHTLY), played('trembling', TREMBLING)],
   ...[played('later', LATER, { seconds: 8 }), played('sooner', SOONER, { seconds: 8 })],
   ...[played('strolling', SLOWER, { isLoop: false })],
+  played('setting off', SETTING_OFF, { seconds: 8 }),
   // By its middle it has fallen back by more than half a sixteenth.
   played(
     'roaming',
@@ -368,7 +371,11 @@ const reporter = new Reporter(
   ...[played('swelling', ASTRAY, { rise: 0.15 }), played('mild', MILD), played('early', EARLY)],
   played('between', BETWEEN),
   played('touched', BETWEEN, { loud: (n) => (n % 2 ? 0.2 : 1) }),
-  ...[played('double', DOUBLE), played('last', LAST), played('bed', ASTRAY, { isBed: true })],
+  ...[
+    played('free double', DOUBLE, { isLoop: false }),
+    played('free last', LAST, { isLoop: false }),
+  ],
+  played('bed', ASTRAY, { isBed: true }),
   // Its first four strokes are fourteen decibels louder than all that come after them.
   played('fading', SIX_BARS, { seconds: 12, loud: (n) => (n < 4 ? 1 : 0.2) }),
   recording(
@@ -433,46 +440,51 @@ describe('a take that strays from the beat', () => {
     expect((await reporter.of(made.document)).report).toEqual(made.report)
   })
 
-  it('does so no more once it is cut from stroke to stroke, as it says', async () => {
+  it('does so no more once each stroke is laid on the beat, as it says', async () => {
     const made = await reporter.of(over('astray'))
-    const [, piece] =
-      /: "cut" it from each stroke to the next and give each piece the beats it should last, as "([^"]+)" does for one that is far off, or play a take that was played to a beat$/.exec(
-        beatIn(made)?.said ?? '',
-      ) ?? []
-    expect(FROM_STROKE_TO_STROKE).toContain(piece)
-    const mended = await reporter.changed(made.document, {
-      sections: { A: { play: { take: { cut: FROM_STROKE_TO_STROKE.join(' ') } } } },
-    })
-    expect(beatIn(mended)).toBeUndefined()
+    expect(beatIn(made)?.said).toMatch(
+      /: \{"cut": "0-8", "tight": 1\} in place of "hold" lays each of its strokes on the beat, or play a take that was played to a beat$/,
+    )
+    // By hand it comes to the same.
+    const takes: JsonObject[] = [{ cut: '0-8', tight: 1 }, { cut: FROM_STROKE_TO_STROKE.join(' ') }]
+    for (const take of takes) {
+      const mended = await reporter.changed(made.document, { sections: { A: { play: { take } } } })
+      expect(beatIn(mended)).toBeUndefined()
+    }
   })
 
   it('is told of a take that is cut, and of one with no beat of its own, by their own measures', async () => {
     // Its second bar twice and then the first: it is the take that strays, wherever it is cut.
     const cut = beatIn(await reporter.of(over('astray', { cut: '4-8 4-8 0-4 4-8' })))
-    expect(cut?.said).toMatch(/ with 80 ms .* and 16 of 32 .* as "5\.08-5\.58:0\.5" does /)
+    expect(cut?.said).toMatch(
+      / with 80 ms .* and 16 of 32 .*: "tight": 1 beside its "cut" lays each of its strokes on the beat, /,
+    )
+    // One that keeps no beat is cut by hand, with a piece that is as long as its place.
+    const free = beatIn(await reporter.of(over('free', { cut: '0s-4s 0s-4s' })))
+    expect(free?.said).toMatch(
+      / with 80 ms .* and 16 of 32 .*: "cut" it from each stroke to the next and give each piece the beats it should last, as "0\.46s-0\.71s:0\.5" does for one that is far off, or play a take that was played to a beat$/,
+    )
     // The piece that is shown goes from a stroke to the next one of the recording, and not to that of another cut.
-    const beats = '0-1 3-4 6-7 1-2 4-5 7-8 2-3 5-6'
-    const mixed = beatIn(await reporter.of(over('astray', { cut: `${beats} ${beats}` })))
-    expect(mixed?.said).toMatch(/ as "(2\.08-2\.5|5\.08-5\.58):0\.5" does /)
-    // Nor is it one that lasts nothing, from one side of a beat to the other.
-    const double = beatIn(await reporter.of(over('double')))
-    expect(double?.said).toMatch(/ as "1\.08-2:1" does /)
-    // Or one that goes back from the last stroke of a loop to its first.
-    const last = beatIn(await reporter.of(over('last')))
-    expect(last?.said).toMatch(/ as "1\.42-2\.08:0\.5" does /)
+    const parts = '0s-.5s 1.5s-2s 3s-3.5s .5s-1s 2s-2.5s 3.5s-4s 1s-1.5s 2.5s-3s'
+    const mixed = beatIn(await reporter.of(over('free', { cut: `${parts} ${parts}` })))
+    expect(mixed?.said).toMatch(/ as "2\.54s-2\.79s:0\.5" does /)
+    // Nor is it one that lasts nothing, from one side of a beat to the other: here all others leave a hole.
+    const double = beatIn(await reporter.of(over('free double', { cut: '0s-4s 0s-4s' })))
+    expect(double?.said).toMatch(/ give each piece the beats it should last, or play /)
+    // Or one that goes back from the last stroke of a recording to its first.
+    const last = beatIn(await reporter.of(over('free last', { cut: '0s-4s 0s-4s' })))
+    expect(last?.said).toMatch(/ as "0\.71s-1\.04s:0\.5" does /)
     // Ten milliseconds behind a stroke it begins with that one, and thirty behind another it is over.
     const near = '0.02-7.06 r:0.96'
     const close = beatIn(await reporter.of(over('astray', { cut: `${near} ${near}` })))
     expect(close?.said).toMatch(/ and \d+ of 28 more /)
-    const free = beatIn(await reporter.of(over('free', { cut: '0s-4s 0s-4s' })))
-    expect(free?.said).toMatch(/ with 80 ms .* and 16 of 32 .* as "0\.29s-0\.46s:0\.5" does /)
   })
 
   it('is told of the one that strays furthest first', async () => {
     const said = beatIn(await reporter.of(together({ mild: 'mild', wild: 'astray' })))
     expect(said?.parts).toEqual(['wild', 'mild'])
     expect(said?.said).toMatch(
-      /^"wild" and "mild" stray from the beat that "kick" keeps, with 80 and 60 ms between their early strokes and their late ones and 16 of 32 and 16 of 32 more than 20 ms off: "cut" them from each stroke to the next and give each piece the beats it should last, as "[^"]+" does for one in "wild" that is far off, or play takes that were played to a beat$/,
+      /^"wild" and "mild" stray from the beat that "kick" keeps, with 80 and 60 ms between their early strokes and their late ones and 16 of 32 and 16 of 32 more than 20 ms off: a cut with "tight": 1, as \{"cut": "0-8", "tight": 1\} in place of "hold" for "wild", lays each of their strokes on the beat, or play takes that were played to a beat$/,
     )
   })
 
@@ -493,7 +505,7 @@ describe('a take that strays from the beat', () => {
   })
 
   it.each([
-    ['its start on, where nothing is before it', over('sooner'), '0-3.88:4 3.88-7.81:4'],
+    ['its start on, where nothing is before it', over('setting off'), '0-4.02:4 4.02-8.08:4'],
     [
       'where one with no beats comes in, in the middle of a bar',
       over('strolling', { cut: 'r:2 0s-4s 0s-3s' }),
@@ -540,7 +552,7 @@ describe('a take that strays from the beat', () => {
   it('drifts as well when it goes past half a sixteenth, and is cut as long as it was played', async () => {
     const said = beatIn(await reporter.of(over('faster')))
     expect(said?.said).toMatch(
-      /^"take" drifts from the beat that "kick" keeps, from \d ms (before|behind) it at its start to 1[78]\d ms before it at its end, so it is (4\.[6-9]|5|5\.0)% faster than it is taken for: "cut" it anew every beat, beginning with "0-0\.94:1 0\.94-1\.9:1", /,
+      /^"take" drifts from the beat that "kick" keeps, from \d ms (before|behind) it at its start to 1[78]\d ms before it at its end, so it is (4\.[6-9]|5|5\.0)% faster than it is taken for: \{"cut": "0-8", "tight": 1\} in place of "hold" lays each of its strokes on the beat, /,
     )
     // It is furthest off at its end.
     expect(said?.at?.map(({ bar, beat }) => [bar, beat])).toEqual([
@@ -548,6 +560,18 @@ describe('a take that strays from the beat', () => {
       [4, 4.5],
       [1, 4.5],
     ])
+  })
+
+  it('is laid on the beat stroke by stroke where long pieces would leave a hole', async () => {
+    // Each piece of one that is faster is over before its place is.
+    for (const take of ['faster', 'sooner']) {
+      const document = over(take)
+      const its = { cut: take === 'faster' ? '0-8' : '0-16', tight: 1 }
+      const said = await saidOf(document)
+      expect(said).toContain(`{"cut": "${its.cut}", "tight": 1} in place of "hold" lays each of `)
+      // The places it goes past are counted by the beat it keeps, and not by the nearest.
+      expect(await saidOf(over(take, its))).toBeUndefined()
+    }
   })
 
   it('is told of a soft passage by what is played around it, and of a piece that goes round by one round', async () => {

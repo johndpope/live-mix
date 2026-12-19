@@ -97,6 +97,25 @@ describe('a move with a shape', () => {
     expect(await moved('keys.level', { values: -6 })).toEqual({ values: [-6] })
   })
 
+  it('is told once where it holds more values than there can be, and where it holds none', async () => {
+    const values = Array.from({ length: 78 }, (_, n) => -n / 8)
+    const beats = values.map((value, n) => [n / 10, value])
+    const many = 'holds 78 values, and 64 is the most there can be'
+    for (const [move, at] of [
+      [values, ''],
+      [beats, ''],
+      [{ values, curve: 'ease' }, '.values'],
+      [{ from: values, to: -6, every: 1 }, '.from'],
+    ] as const) {
+      const said = await told(moving('keys.level', move))
+      expect(said).toEqual([`wrong: ${AT}.keys.level${at}: ${many}`])
+    }
+    expect(await told(whole('level', values))).toEqual([`wrong: parts.keys.moves.level: ${many}`])
+    expect(await told(moving('keys.level', []))).toEqual([
+      `wrong: ${AT}.keys.level: is a list of 0, where a value is meant or a list of them`,
+    ])
+  })
+
   it('is told where its curve bends nothing', async () => {
     expect(await told(moving('keys.level', { values: -6, curve: 'ease' }))).toEqual([
       `mended: ${AT}.keys.level.curve: there is one value, and no way from it to another that could bend`,
@@ -649,21 +668,34 @@ describe('more LFOs than a piece can have', () => {
 
 describe('a control that is a choice', () => {
   const choice =
-    'Wave is a choice between Saw, Square, Saw + square, Moving pulse and Saw + moving pulse, and nothing lies between them to go through'
+    'Wave is a choice between Saw, Square, Saw + square, Moving pulse and Saw + moving pulse, and nothing lies between them to go through. ' +
+    'Each stands until the beat of the next with {"values": [[0, "Saw"], [4, "Square"]], "curve": "steps"}'
 
-  it('takes no curve, no LFO and no way over the whole piece', async () => {
-    expect(await told(moving('keys.wave', { values: [0, 4], curve: 'steps' }))).toEqual([
-      `wrong: ${AT}.keys.wave: ${choice}`,
-    ])
-    expect(await told(moving('keys.wave', { lfo: 'square', every: 1, from: 0, to: 4 }))).toEqual([
-      `wrong: ${AT}.keys.wave: ${choice}`,
-    ])
-    expect(await told(whole('wave', [0, 4]))).toEqual([`wrong: parts.keys.moves.wave: ${choice}`])
+  it('takes no curve but steps, and no LFO', async () => {
+    const refused: JsonValue[] = [
+      { values: ['Saw', 'Square'], curve: 'ease' },
+      { 0: 'Saw', 4: 'Square' },
+      { lfo: 'square', every: 1, from: 0, to: 4 },
+    ]
+    for (const move of refused) {
+      expect(await told(moving('keys.wave', move))).toEqual([`wrong: ${AT}.keys.wave: ${choice}`])
+      expect(await told(whole('wave', move))).toEqual([`wrong: parts.keys.moves.wave: ${choice}`])
+    }
+    // What the message says to write, and the same in the word of another program.
+    for (const curve of ['steps', 'hold']) {
+      const values = [
+        [0, 'Saw'],
+        [4, 'Square'],
+      ]
+      const read = await moved('keys.wave', { values, curve })
+      expect(read).toEqual({ values: [0, 1], beats: [0, 4], curves: ['steps', 'steps'] })
+    }
   })
 
-  it('is read in a list of a section as it always was', async () => {
-    expect(await told(moving('keys.wave', ['Saw', 'Square']))).toEqual([])
-    expect(await moved('keys.wave', ['Saw', 'Square'])).toEqual({ values: [0, 1] })
+  it('is read in a list as it always was, with "values" before it or not', async () => {
+    const list = ['Saw', 'Square']
+    expect(await moved('keys.wave', list)).toEqual({ values: [0, 1] })
+    expect(await moved('keys.wave', { values: list })).toEqual({ values: [0, 1] })
   })
 })
 
@@ -672,6 +704,19 @@ describe('a send', () => {
     const instead = 'a send does not move. The level of its space does, as'
     expect(await told(moving('keys.send.hall', [-40, -6]))).toEqual([
       `wrong: ${AT}.keys.send.hall: ${instead} "hall.level" in a section or as "level" in the moves of hall`,
+    ])
+    // The name of the space alone is one too, where nothing of the part has that name.
+    expect(await told(moving('keys.hall', [-40, -6]))).toEqual([
+      `wrong: ${AT}.keys.hall: ${instead} "hall.level" in a section or as "level" in the moves of hall`,
+    ])
+    expect(await told(whole('Hall', [-40, -6]))).toEqual([
+      `wrong: parts.keys.moves.Hall: ${instead} "hall.level" in a section or as "level" in the moves of hall`,
+    ])
+    // A group sends nothing anywhere, so its name says nothing of a send.
+    expect(await told(moving('band.hall', [-40, -6]))).toEqual([
+      expect.stringMatching(
+        /^wrong: sections\.A\.moves\.band\.hall: band has nothing that moves called "hall"\. /,
+      ),
     ])
     // Where no space is named, none is made up.
     expect(await told(whole('send', [-40, -6]))).toEqual([

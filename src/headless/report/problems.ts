@@ -21,10 +21,12 @@ import {
   meanOf,
 } from './heard'
 import { hiddenParts } from './hidden'
+import { unevenLows } from './low-beats'
 import { crowdedLowEnd } from './low-end'
 import { type Rows } from './masking'
 import { isSilence, isSilent, type SoundMeasures } from './measure'
 import { endAt, holding, joined, type Spot, tenthFrom, type Wrong } from './moments'
+import { onlyLeads } from './only-leads'
 import { leftOf, type PartRows } from './rows'
 import { isHeard, NOT_HEARD, rounded, roundedOr } from './say'
 import { type Problem } from './types'
@@ -52,14 +54,16 @@ const HARDLY_DIED_AWAY = 33
 /** What is wrong with a piece, the worst first, and what came near to it. */
 export function problemsOf(heard: HeardPiece): Wrong[] {
   if (isSilent(heard.measures)) return [silent]
-  const soft = softParts(heard)
+  const unheard = onlyLeads(heard.rendered.prepared)
+  const soft = softParts(heard, unheard)
   const wrong = soft.filter(({ near }) => !near)
-  const told = new Set(wrong.flatMap(({ its: { parts } }) => parts ?? []))
+  const told = new Set([...unheard, ...wrong.flatMap(({ its: { parts } }) => parts ?? [])])
   return [
     ...soft.filter(({ its }) => its.code === 'silent_part'),
     ...hiddenParts(heard, told),
     ...soft.filter(({ its }) => its.code === 'far_part'),
     ...crowdedLowEnd(heard),
+    ...unevenLows(heard),
     ...emptySections(heard),
     ...missedLoudness(heard),
   ]
@@ -114,11 +118,13 @@ const silent: Wrong = {
 
 // --- Parts that are too soft --------------------------------------------------------
 
-function softParts(heard: HeardPiece): Wrong[] {
+/** Those parts, but for the ones that nobody is meant to hear. */
+function softParts(heard: HeardPiece, unheard: ReadonlySet<string>): Wrong[] {
   const { document, masking, rendered, measures } = heard
   const whole = roundedOr(measures.whole.integratedLufs)
   return masking.parts.flatMap((rows): Wrong[] => {
     const { part } = rows.part
+    if (unheard.has(part.name)) return []
     const parts = [part.name]
     const named = quoted(part.name)
     const atWork = barsAtWork(heard, rows)

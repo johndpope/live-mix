@@ -7,6 +7,7 @@
 import { listed } from '../names'
 import { amount, counted, quoted, shown } from '../say'
 import { barsOf, filled, Findings, MOST_NOTES, NEAR } from './bars'
+import { writtenOut } from './step-groups'
 import { type BarShape, type Reading, type StepHit, VELOCITY } from './types'
 
 /** A hit of a rhythm that something else is played to. */
@@ -22,6 +23,8 @@ const SIGNS: Readonly<Record<string, number>> = {
   ...{ '1': VELOCITY.plain, '0': 0 },
 }
 const SAID = 'x for a hit, X for an accent, o for a soft one and . or - for a rest'
+/** The signs with which other texts say that something comes again. */
+const AGAIN = /[[\]{}*^×2-9]/
 
 /** The steps most patterns are written in, in beats: thirds and sixths are those of triplets. */
 const USUAL = [1, 1 / 2, 1 / 3, 1 / 4, 1 / 6, 1 / 8]
@@ -91,7 +94,7 @@ function checkSigns(
       : Math.floor(signs.indexOf(others[0]) / perBar)
   const what = listed(others.slice(0, 5).map((sign) => JSON.stringify(sign)))
   found.wrong(
-    `${named(name)} has ${what}, and a row is written with ${SAID}`,
+    `${named(name)} has ${what}, and a row is written with ${SAID}${others.some((sign) => AGAIN.test(sign)) ? '. Steps that come again are a group, as in (x...)*4' : ''}`,
     Number.isFinite(at) ? at + 1 : undefined,
   )
 }
@@ -161,11 +164,13 @@ function readRows(
   const grid = { shape, perBar, found }
   const digits: string[] = []
   const read: Row[] = []
-  for (const [name, signs] of rows) {
-    if (typeof signs !== 'string') {
-      found.wrong(`${named(name)} is ${shown(signs)}, where a row should be, as in "x..x..x."`)
+  for (const [name, row] of rows) {
+    if (typeof row !== 'string') {
+      found.wrong(`${named(name)} is ${shown(row)}, where a row should be, as in "x..x..x."`)
       continue
     }
+    const signs = writtenOut(row, (why, bar) => found.wrong(`${named(name)} ${why}`, bar))
+    if (signs === undefined) continue
     const bars = barsOf(signs).map((bar) => [...bar.replace(/\s+/g, '')])
     if (bars.length === 1 && bars[0].length === 0) {
       found.mended(`${named(name)} has no steps, so it is silent`)

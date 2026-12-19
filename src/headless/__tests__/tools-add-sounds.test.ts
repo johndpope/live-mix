@@ -286,6 +286,22 @@ describe('a folder that cannot be added', () => {
     )
   })
 
+  it('is no link, and the one that was sent is not said again whole', async () => {
+    const library = libraryOf(DISK)
+    const add = vi.spyOn(library, 'add')
+    for (const start of ['https', 's3']) {
+      const folder = ` ${start}://files.example/pack.zip?signature=b71d04`
+      for (const forget of [undefined, true]) {
+        expect(
+          await textOf(call({ folder, ...(forget && { forget }) }, hostOf({ library })), true),
+        ).toBe(
+          `"${start}://files.example/pack.zip?..." is a link, and a folder is on this computer. fetch_sounds gets what a link leads to, and adds that.`,
+        )
+      }
+    }
+    expect(add).not.toHaveBeenCalled()
+  })
+
   it('is told to be in the library all the same where it was there before', async () => {
     const said = 'There is no folder there. Look at whether the disk it is on is connected.'
     const host = refusing(said, unplugged(libraryOf(DISK)))

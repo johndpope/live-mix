@@ -68,19 +68,25 @@ The four are not mixed. An object, a file or `-` holds all the arguments, and on
 options can stand beside it. Where it is a piece, a sound recipe or a bank by itself, that is
 read as the `piece`, the `sound` or the `bank` of the call, and the answer says so.
 
+Where a tool asks for one text, or for a list of texts, that can stand in front by itself, as
+what the tool is asked about: `live-mix measure-audio kick.wav`, `live-mix music-guide movement`,
+`live-mix describe-sounds owl`. Others can follow it by their names:
+`live-mix measure-audio kick.wav to=4`. A name that ends in `.json`, and a file that begins as
+JSON does, are read as the arguments all the same.
+
 With `name=value` the tool says what a value is read as:
 
 - A text stays as it is. Between quotes it can have spaces: `text="soft kick"`.
 - A number, `true` and `false` are read where the tool takes one.
 - An object or a list is JSON, or the path of a file with nothing but that in it:
-  `change=shorter.json`, where the file has `{"seconds":1.5}`. A list of one is a list
-  as well: `sounds='["owl"]'`.
+  `change=shorter.json`, where the file has `{"seconds":1.5}`. One word is a list of one:
+  `sounds=owl`. Several are written as a list: `sounds='["owl","kick"]'`.
 - A name alone is `true`: `live-mix make-sound from=owl change='{"seconds":3}' check`.
-- `null` can only be sent inside JSON, since by itself it would be a text of four
-  letters. `live-mix label-sound '{"sound":"Closed hat","rejected":null,"person":true}'`
-  says for you that a sound called "Closed hat" can be used again after it was turned
-  down. It has to be a sound of [your own library](./sound-library.md), and a new library
-  has none.
+- `null` is null: `live-mix label-sound "Closed hat" rejected=null person` says for you
+  that a sound called "Closed hat" can be used again after it was turned down. It has to be
+  a sound of [your own library](./sound-library.md), and a new library has none.
+
+In a message a link ends at its question mark: what follows is often what opens it.
 
 A path starts from the folder you are in, and `~` is your home folder.
 

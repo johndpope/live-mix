@@ -11,13 +11,13 @@ Ask of each eight bars:
 - **Who answers**, in the hole of the figure?
 - **Who goes on for four bars or more**, while the others go round?
 
-With two or fewer it is bare, unless one holds and the other moves: `"check": true` counts that and says `bare`. The first three are in within half a minute.
+With two or fewer it is bare, unless one holds and the other moves: `"check": true` counts that and says `bare`. Who holds comes with the bass, the next two within half a minute.
 
-That counts notes. The report measures the hole `between the strokes of the chords`, in dB: `one 35, two 40`. Filled as below it is 7 and 7. From 10 on, for sixteen bars in four-four, `bare` or `hollow` says where it lies and what fills it: who has to come up and to which `level`, or a left hand that holds the two lowest notes of each chord to the next stroke, 4 dB under the chords, with a `duck` under the kick.
+The check counts notes. The report measures the hole `between the strokes of the chords`, in dB: `one 28, two 31`. Filled as below it is 10 and 8. From 10 on, for 16 bars, `bare` or `hollow` says where it lies and what fills it. Where the drums differ from bar to bar nothing is told: look yourself.
 
 ## Four who fill
 
-Bare: a figure in the keys ([grooves](grooves.md)), its bass and three drums.
+Bare: a figure in the keys ([grooves](grooves.md)), three drums, and a bass that holds its notes and leads with the last, so that 60 to 130 Hz stands over every band above.
 
 ```json piece
 {
@@ -53,7 +53,7 @@ Bare: a figure in the keys ([grooves](grooves.md)), its bass and three drums.
           "hold": 0.4,
           "velocity": 0.6
         },
-        "bass": "C2:.75@110 r:2 C2:.25@84 r G1@76 r:.5 | Eb2:1@110 r Eb2:.5@84 r:.25 Bb1@76 r:1 | F1:.75@110 r:2 F1:.25@84 r C2@76 r:.5 | Ab1:1@110 r Ab1:.5@84 r:.25 Eb2@76 r:1"
+        "bass": "C2:2.5@110 r:.25 C2:.25@84 r Bb1:.75@76 | Eb2:2@110 r:.25 Eb2:.5@84 r:.25 G1:1@76 | F1:2.5@110 r:.25 F1:.25@84 r G1:.75@76 | Ab1:2@110 r:.25 Ab1:.5@84 r:.25 G1:1@76"
       }
     },
     "two": { "like": "one" },
@@ -75,14 +75,7 @@ Filled:
 ```json change
 {
   "parts": {
-    "bed": {
-      "sound": "choir",
-      "preset": "Humming",
-      "effects": [{ "device": "filter", "params": { "type": "Low pass", "frequency": 600 } }],
-      "duck": { "by": "keys", "down": 8, "back": 1 },
-      "send": { "room": -14 },
-      "level": 2
-    },
+    "left": { "sound": "organ", "role": "chords", "duck": "drums.kick", "level": -1 },
     "hands": { "sound": "club-kit", "pan": -0.5, "send": { "room": -14 }, "level": -11 },
     "pluck": {
       "sound": "guitar",
@@ -103,8 +96,8 @@ Filled:
   "sections": {
     "one": {
       "play": {
-        "bed": { "follow": "chords", "range": "G3-Eb4", "voices": 2, "velocity": 0.6 },
-        "pluck": "r:4 | r:2.5 D4:.5@74 r:.25 Bb3:.5@60 r:.25 | r:4 | r:2.5 Eb4:.5@74 r:.25 C4:.5@60 r:.25 | r:16"
+        "left": { "follow": "chords", "range": "Eb3-C4", "voices": 2 },
+        "pluck": "r:4 | r:2.5 D4:.5@74 r:.25 Bb3:.5@60 r:.25 | r:4 | r:2.5 Eb4:.5@74 r:.25 C4:.5@60 r:.25"
       }
     },
     "two": {
@@ -113,32 +106,36 @@ Filled:
         "line": "r:16 G5:6@70 F5:2@62 Eb5:6@72 C5:2@58"
       }
     },
-    "end": { "play": { "pluck": "off" } }
+    "end": { "play": { "pluck": "off" }, "moves": { "left.release": 2 } }
   }
 }
 ```
 
-- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 to 6 dB under the keys in the report's last table.
-- **A shaker moves**, left, in three strengths: 10 dB under.
-- **A plucked string answers**, right, twice in eight bars, at the same place: 13 dB under.
-- **Flutes go on**, in a line that falls over the other four bars: 12 dB under.
+- **A left hand holds**, here an organ, two low tones of each chord to the next one, 4 dB under the keys in the report's last table, and steps back under the kick. From 130 to 260 Hz no sixteenth is now 10 dB under the loudest: before it 10 of 32 were.
+- **A shaker moves**, left, in three strengths: 8 dB under.
+- **A plucked string answers**, right, in the longest hole of the figure and in every round of it: 10 dB under.
+- **Flutes go on**, in a line that falls over the other four bars: 9 dB under.
+
+Who they are is a choice: take others.
 
 ## They make room
 
-The figure stays in front. Filled for the first time, two grooves lost theirs: most strokes rose 3 dB or less out of what lay before them, not 4 to 18.
+The figure stays in front. With the left hand 7 dB louder its strokes rose by 2 to 7 dB over 800 Hz, not by 4 to 12. So:
 
-To see it, measure a copy with two `filter`s on the `mix`, each `"type": "Band pass", "frequency": 1300, "q": 2`: the tenth of a second before a stroke and the one from it on. Here they lie 9 to 17 dB apart, in the bare one 11 to 38. So:
-
-- **What is held is dark**, or has a dip of 4 dB around 1300 Hz. Over an organ in the hum's place the strokes rose by 2 to 11.
-- **It bows to the hand** that plays the figure, not to the kick alone: `duck` by the keys, or by `["keys", "drums.kick"]`, 8 dB with a `back` of half the hole, here a beat. The line: 5 dB, 2 beats.
+- **What is held is dark**, or has a dip of 4 dB around 1300 Hz.
+- **What lies in the octave of the figure bows to it**, as the line does: `duck` by the keys, or by `["keys", "drums.kick"]`, 5 to 8 dB with a `back` of a beat or two.
 - **The sixteenth before a stroke is empty**, in the shaker and in hand drums. Over 800 Hz a shaker on every sixteenth took up to 9 dB.
-- **One voice in a hole**, and one over C5. Tune, answer, echo and long line all like that octave, and two grooves had a crowd there and nobody in the one below. Here the answer lies below. Over the line the strokes rise by 2 to 10: four bars are enough.
-- **Short tails.** A bright room on the clap lay over two strokes of the figure, until its `send` went down by 9 dB.
+- **One voice in a hole**, and one over C5. Tune, answer, echo and long line all like that octave: here the answer lies below. A tone held there is alone in every rest of the tune: it rests too, or lies 12 dB under.
 
-No kick is left out for them: the bass moves.
+## Over them the tune
+
+- **One voice, one sound** to the end: others join or answer. Its octave lies 6 to 10 dB under the note and its twelfth 10 to 16, as in `close-alto-reed`, `ember` or the "Trombone" of `horns`. In "Flugel breath" the octave of A4 is 3 under: a second voice.
+- **A hand plays it**, over a machine too: `performing` on this part, and `late-vibrato` with `wait` 250 and `grow` 400. After half a second a held note sways by 25 cents, as it comes by 8 and at one level.
+- **Its long note** begins in a gap of the figure. Struck with the chords it is only their top.
+- **It rests** for eight bars after 16 at most, no longer, the break counted, and another answers in every second one. While it plays, half a bar in four is the figure's own.
 
 ## Not all at once
 
-Each eight bars one of them comes or goes. Where a tune or an answer goes, somebody else has its hole from the same bar on, or it stands open. All four together are for one place late in the piece, 8 or 16 bars. The break keeps the figure, who holds and a low note. At the end they leave one by one, within four bars.
+Every eight bars one of them comes or goes ([arranging](arranging.md)). All four together are for one place late in the piece. In the break the figure, who holds and a low note stay, so that 90 to 250 Hz loses only 2 dB.
 
-Recordings of the person go first: strings and horns that hold, a flute, a loop of a shaker or congas at the tempo ([recordings](recordings.md)). See that a held one is in tune ([lining-up](lining-up.md)).
+Recordings of the person go first ([recordings](recordings.md)), those that hold in tune ([lining-up](lining-up.md)).

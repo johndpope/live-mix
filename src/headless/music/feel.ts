@@ -19,6 +19,8 @@ export interface Feel {
 
 /** The softest a note is played: 1 of 127. */
 const SOFTEST = 1 / 127
+/** The swing of notes that do not swing. */
+const STRAIGHT = 0.5
 
 /**
  * A time as a whole number to key a draw by, the same for one time whatever
@@ -27,7 +29,8 @@ const SOFTEST = 1 / 127
 export const momentOf = (beat: number): number => Math.round(beat * 40_320)
 
 /** Where a time of straight notes comes when they swing: each half of a pair is stretched or pressed evenly. */
-function swung(beat: number, swing: number, grid: number): number {
+export function swung(beat: number, swing: number, grid: number): number {
+  if (swing === STRAIGHT) return beat
   const pair = 2 * grid
   const start = Math.floor(beat / pair) * pair
   const inside = beat - start
@@ -35,6 +38,17 @@ function swung(beat: number, swing: number, grid: number): number {
   const first = pair * Math.min(0.95, Math.max(0.05, swing))
   if (inside < grid) return start + (inside / grid) * first
   return start + first + ((inside - grid) / grid) * (pair - first)
+}
+
+/** The time of straight notes that comes to this one when they swing. */
+export function unswung(beat: number, swing: number, grid: number): number {
+  if (swing === STRAIGHT) return beat
+  const pair = 2 * grid
+  const start = Math.floor(beat / pair) * pair
+  const inside = beat - start
+  const first = swung(grid, swing, grid)
+  if (inside < first) return start + (inside / first) * grid
+  return start + grid + ((inside - first) / (pair - first)) * grid
 }
 
 /**
@@ -46,7 +60,7 @@ function swung(beat: number, swing: number, grid: number): number {
  */
 export function applyFeel<T extends { beat: number; beats: number; velocity: number }>(
   notes: readonly T[],
-  { swing = 0.5, grid = 0.5, shift = 0, loud = 0 }: Feel,
+  { swing = STRAIGHT, grid = 0.5, shift = 0, loud = 0 }: Feel,
   seed: number,
   place: readonly (string | number)[],
   key: (note: T) => string | number,
@@ -56,9 +70,9 @@ export function applyFeel<T extends { beat: number; beats: number; velocity: num
     seededUnit(seed, ...place, ...parts, 'a') - seededUnit(seed, ...place, ...parts, 'b')
   return notes.map((note) => {
     const moment = momentOf(note.beat)
-    const straight = swing === 0.5
-    const beat = straight ? note.beat : swung(note.beat, swing, grid)
-    const beats = straight ? note.beats : swung(note.beat + note.beats, swing, grid) - beat
+    const beat = swung(note.beat, swing, grid)
+    const beats =
+      swing === STRAIGHT ? note.beats : swung(note.beat + note.beats, swing, grid) - beat
     const velocity = note.velocity + (loud > 0 ? loud * stray('loud', moment, key(note)) : 0)
     return {
       ...note,

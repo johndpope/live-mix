@@ -22,7 +22,7 @@ import { rounded } from './say'
 import { type Problem } from './types'
 
 /** The low end ends here, in Hz. */
-const LOW_END = 112
+export const LOW_END = 112
 const LOW_BANDS = BAND_EDGES.indexOf(LOW_END)
 /** A part is in the way of the bass from this far under it down there, in dB, when it is more than a trace of the whole. */
 const IN_THE_WAY = 3
@@ -41,12 +41,10 @@ type Spread = readonly number[]
 export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
   const {
     masking: { parts },
-    places,
     bars,
     looks,
-    measures,
   } = heard
-  const trace = low(spreadOf(measures.bands, places), BANDS) * 10 ** (-A_TRACE / 10)
+  const trace = traceIn(heard)
   const all = parts.map(withAll)
   return all.filter(holdsTheLowEnd).flatMap((bass) =>
     all.flatMap((rows): Wrong[] => {
@@ -95,6 +93,10 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
   )
 }
 
+/** With no more power than this down there a sound is a trace of the whole. */
+export const traceIn = ({ measures, places }: HeardPiece): number =>
+  low(spreadOf(measures.bands, places), BANDS) * 10 ** (-A_TRACE / 10)
+
 /**
  * Where a part is in the way of the bass, of the bars in which both are heard:
  * worst where the weaker of the two is strong.
@@ -125,7 +127,7 @@ function heardLow({ bands }: PartRows, bars: readonly HeardBar[], trace: number)
 }
 
 /** Whether a part carries the low end of a piece. Without one, whatever plays lowest is its bass. */
-const holdsTheLowEnd = ({ part }: PartRows): boolean =>
+export const holdsTheLowEnd = ({ part }: PartRows): boolean =>
   part.part.role === 'bass' || part.part.role === 'drone'
 
 /** Whether a part may be strong down there. */
@@ -135,13 +137,13 @@ const isLow = (rows: PartRows): boolean =>
 /** A part with all that comes back of it in its bands: what an effect over the whole gives back later is in the way too. */
 const withAll = (rows: PartRows): PartRows => ({ ...rows, bands: rows.inAll ?? rows.bands })
 
-const decibels = (power: number): number => dbOf(Math.sqrt(power))
+export const decibels = (power: number): number => dbOf(Math.sqrt(power))
 
-const low = (spread: Spread, count = LOW_BANDS): number =>
+export const low = (spread: Spread, count = LOW_BANDS): number =>
   spread.slice(0, count).reduce((sum, power) => sum + power, 0)
 
 /** How a part, or the whole, is spread from low to high over some places. */
-function spreadOf(bands: Float32Array, places: readonly Rows[]): Spread {
+export function spreadOf(bands: Float32Array, places: readonly Rows[]): Spread {
   const spread = Array.from({ length: BANDS }, () => 0)
   let rows = 0
   for (const { from, to } of places) {

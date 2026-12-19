@@ -33,9 +33,11 @@ Where a lesson and a `taste.md` beside their music say different things, follow 
 
 ## From their words to a change
 
+First `{"from": "rain@9", "check": true}` reads the version they heard anew, by what the program knows today.
+
 - **The same part again, after a mend**: the idea is wrong, not the detail. Hear the piece without it, and write another.
 - **Like a machine**: a hand and its strengths ([performing](performing.md)), a foot ([pedal](pedal.md)), or a recording in place of notes.
-- **Boring**: the story ([composing](composing.md)), what opens and what stops ([movement](movement.md)), then the last column of the parts ([checking](checking.md)).
+- **Boring**: the story ([composing](composing.md)), what opens and what stops ([movement](movement.md)), in a groove what comes when ([arranging](arranging.md)), then the last column of the parts ([checking](checking.md)).
 - **Heard that already**: what is new in each hearing ([variation](variation.md)).
 - **It sits apart, is sharp, is late**: stroke by stroke ([glue](glue.md)).
 - **Fake**: the sound that has the tune, key by key ([notation](notation.md)). **Too clean**: dirt on the drums, and no rain or crackle. **Noisy**: what lies under everything ([mixing](mixing.md)).

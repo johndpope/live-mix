@@ -70,12 +70,15 @@ export function beatSaid(timeline: Timeline, beat: number): string {
   return `${place.section.name}, bar ${at.bar - place.bar + 1}, beat ${rounded(at.beat, 2)}`
 }
 
-/** A place with the time a player shows on its beat: `A, bar 3, beat 1 (0:12)`. */
-export function placeSaid(scene: Scene, frame: number): string {
-  const beat = beatOf(scene, frame)
-  const sec = Math.floor(scene.timeline.secondsAt(beat) + 1e-6)
-  return `${beatSaid(scene.timeline, beat)} (${clock(sec)})`
+/** A beat with the time a player shows on it: `A, bar 3, beat 1 (0:12)`. */
+export function beatTimed(timeline: Timeline, beat: number): string {
+  const sec = Math.floor(timeline.secondsAt(beat) + 1e-6)
+  return `${beatSaid(timeline, beat)} (${clock(sec)})`
 }
+
+/** The same for a place where something is heard. */
+export const placeSaid = (scene: Scene, frame: number): string =>
+  beatTimed(scene.timeline, beatOf(scene, frame))
 
 /** `for 2 beats`. */
 export const lastsSaid = (beats: number): string =>

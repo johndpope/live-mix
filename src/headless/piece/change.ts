@@ -15,6 +15,7 @@ import { type Issue } from '../issues'
 import { listed } from '../names'
 import { shown } from '../say'
 import { chainStays, mixGivesWay, peakStays } from './change-mix'
+import { madeAWord } from './change-part'
 import { MIX } from './format'
 import { mixPresetNamed, placeOfChain } from './mix-presets'
 import { OFF, waysIn } from './plays'
@@ -155,6 +156,7 @@ export function changePiece(
       drop(was, itsOwn(names, was[names]), path, `has another ${names} now`)
     }
   }
+  issues.push(...madeAWord(document, change, itsOwn))
   for (const { from, keys, path, why } of mixGivesWay(document, change)) {
     drop(from, keys, path, why)
   }

@@ -150,4 +150,4 @@ Somebody runs for the last bus, and it waits:
 - The held note is the fifth of F# minor, then alone, then the third of A major. On major chords the tune comes back, softly, and somebody else has it.
 - The chords have one habit in each scene: in `run` on 1 and on the half after 2, in `home` a beat behind the bass. Only the bar that leads on has two of them, on 1 and on 3.
 - `performing` stands on the four that hands play, and not on the kit. It lets the last note of a phrase go early, a bow by up to 0.7 s: `"length": 0` holds it.
-- The last chord is struck, and rings until it is gone.
+- The last chord is struck, and rings until it is gone. `low_note_stops` says where its low note is let go before the rest.

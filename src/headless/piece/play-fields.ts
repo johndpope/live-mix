@@ -5,7 +5,7 @@ import { type FieldReader, type Fields, inside } from '../fields'
 import { type BarShape, type MusicKey, type Phrase, type TimedChord } from '../music'
 import { MOST_NOTES, NEAR } from '../music/bars'
 import { amount, counted, quoted } from '../say'
-import { type PartSound } from './format'
+import { type PartFeel, type PartSound } from './format'
 
 /** The most places of a motif that are written out where it is told how it comes again. */
 const MOST_PLACES = 8
@@ -13,6 +13,8 @@ const MOST_PLACES = 8
 /** What a play is read against. */
 export interface PlayContext {
   readonly sound: PartSound
+  /** How its part swings: straight where nothing is said. */
+  readonly feel?: Pick<PartFeel, 'swing' | 'grid'>
   readonly shape: BarShape
   readonly tempo: readonly [from: number, to: number]
   readonly key?: MusicKey

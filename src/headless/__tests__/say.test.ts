@@ -70,6 +70,40 @@ describe('a text that is cut', () => {
   })
 })
 
+describe('a link in a message', () => {
+  it('ends behind its question mark: what follows can open what the link leads to', () => {
+    expect(quoted('https://files.example/a.wav?signature=b71d04')).toBe(
+      '"https://files.example/a.wav?..."',
+    )
+    expect(quoted('of HTTP://files.example/?b71d04 and more')).toBe(
+      '"of HTTP://files.example/?... and more"',
+    )
+  })
+
+  it('has nothing in it that opens what it leads to, wherever in it that stands', () => {
+    for (const [link, said] of [
+      ['https://me:b71d04@files.example/a.wav', 'https://...@files.example/a.wav'],
+      ['https://files.example/a.wav#key=b71d04', 'https://files.example/a.wav#...'],
+      ['https://me@files.example/a.wav?b71d04#x', 'https://...@files.example/a.wav?...'],
+      ['http://files.example?key=b71d04', 'http://files.example?...'],
+      ['ftp://me:b71d04@files.example/a.wav', 'ftp://...@files.example/a.wav'],
+      ['s3://sounds/a.wav?signature=b71d04', 's3://sounds/a.wav?...'],
+    ]) {
+      expect(quoted(link)).toBe(`"${said}"`)
+    }
+    // An @ behind the name of the computer is one of the path.
+    expect(quoted('https://files.example/@me/a.wav')).toBe('"https://files.example/@me/a.wav"')
+  })
+
+  it('is whole where nothing follows, and so is a text with no link in it', () => {
+    for (const text of ['https://files.example/a.wav', 'http://files.example/a?', 'who?what=1']) {
+      expect(quoted(text)).toBe(`"${text}"`)
+    }
+    // A file on this computer can be called so.
+    expect(quoted('file:///srv/who?.wav')).toBe('"file:///srv/who?.wav"')
+  })
+})
+
 describe('what a person said, with so much room', () => {
   it('ends behind a whole word, also where the room ends right behind one', () => {
     expect(quotedUpTo('one two three', 9)).toBe('"one two..."')
