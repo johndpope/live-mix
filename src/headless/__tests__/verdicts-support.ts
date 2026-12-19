@@ -144,6 +144,8 @@ export const inShort = (all: readonly Label[]): string[] =>
 interface Making {
   readonly kind?: WorkKind
   readonly document?: JsonObject
+  /** The version that it was changed from. */
+  readonly from?: string
   /** Its variations. */
   readonly audio?: readonly PlanarAudio[]
 }
@@ -165,9 +167,10 @@ export function talk(host: ToolHost = hostOf()) {
     {
       kind = 'piece',
       document = { title, count: (count += 1) },
+      from,
       audio = [soundOf(0)],
     }: Making = {},
-  ): Promise<KeptWork> => host.works.keep({ kind, title, document, report: its }, audio)
+  ): Promise<KeptWork> => host.works.keep({ kind, title, document, report: its, from }, audio)
 
   /** Keeps what is made to be answered. */
   const asked = (its: ReelDocument | TrialDocument, kind: WorkKind): Promise<KeptWork> =>

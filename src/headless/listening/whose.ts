@@ -42,6 +42,11 @@ export interface Here {
    */
   readonly digests: (versions: Iterable<string>) => Promise<ReadonlyMap<string, string>>
   /**
+   * What a version says that it was changed from, which is nothing where it was
+   * written whole. Undefined for one that is not here, or that cannot be read.
+   */
+  readonly changedFrom: (version: string) => Promise<Pick<KeptWork, 'from'> | undefined>
+  /**
    * The newest version here of the title that something of this kind has, by the
    * name to speak of it by. Of one variation of a sound it is the same one of that
    * version, where that has it. Undefined where nothing of the title is here.
@@ -60,13 +65,16 @@ export function hereIn(works: Pick<Works, 'all' | 'open' | 'mark'>): Here {
   let mark: Promise<string | undefined> | undefined
   let made: Promise<readonly ListedWork[] | undefined> | undefined
   const known = new Map<string, string>()
+  const origins = new Map<string, Pick<KeptWork, 'from'>>()
   const asked = new Set<string>()
   const listed = () => (made ??= works.all().catch(() => undefined))
   const open = async (version: string): Promise<void> => {
     const found = await works.open(version).catch(() => undefined)
-    if (found && 'work' in found) known.set(version, heardAs(found.work))
+    if (!found || !('work' in found)) return
+    known.set(version, heardAs(found.work))
+    origins.set(version, { from: found.work.from })
   }
-  return {
+  const here: Here = {
     mark: () => (mark ??= Promise.resolve(works.mark?.()).catch(() => undefined)),
     made: listed,
     digests: async (versions) => {
@@ -80,6 +88,10 @@ export function hereIn(works: Pick<Works, 'all' | 'open' | 'mark'>): Here {
       }
       return known
     },
+    changedFrom: async (version) => {
+      await here.digests([version])
+      return origins.get(version)
+    },
     newest: async (of, kind = 'piece') => {
       const { name, variation } = readWorkName(of)
       const its = (await listed())?.find((each) => each.name === name && each.kind === kind)
@@ -92,6 +104,7 @@ export function hereIn(works: Pick<Works, 'all' | 'open' | 'mark'>): Here {
       return found && 'work' in found ? one : whole
     },
   }
+  return here
 }
 
 /** What lies in a folder of what was heard, and which one of its name that is, where anybody knows it. A file is in none of ours, and the reel that was cut from it is. */

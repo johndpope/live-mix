@@ -17,6 +17,6 @@ A matter marked `not said again of` a later version is one they were silent on w
 
 One that another version has right by their word says so, `in back-porch@1 they called it fine`: see what that one did there.
 
-One with `renders since` is on a version that newer ones were made after here, which nobody may have heard. They may not have it any more: look at what is different there before you change anything for it.
+One with `2 renders since` is on a version that this one comes from, and two were made on the way since, which nobody may have heard. They may not have it any more: look at what is different there before you change anything for it. One with `which this one is not made from` is on a version that is not on that way. This one may never have had it, and what was changed for it later is not in this one.
 
 Nothing here measures what has no figure beside it, such as a sound they did not believe. It is theirs to say and yours to act on. Only their own word takes any of it off, in `fine`. Never send that for them: you are not the person who heard the piece.

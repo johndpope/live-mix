@@ -2443,6 +2443,17 @@ nothing yet says so and leads to the same. So do the names of a sound, of a tria
 of the reels of something. Where they say anything beside such a name it is refused
 as long as it can mean several: it has to be known which one they heard.
 
+What they called wrong in a version may be mended in one that was made of it and that
+nobody has heard. So each line says how many of those there are, `last said of
+rainy-window@8, 2 renders since`. Not every version is made of the one before it:
+somebody goes back to an older one, or makes two of the same. So what is counted is what
+lies on the way from the version that they spoke of to the one that the next is made
+from, with that one itself. The way goes by what each was changed from, and one that was
+written whole counts as made of the version before it. Where the one that they spoke of
+is not on it, the line has `which this one is not made from` in the place of a number:
+what was changed after that one is not in this one. From a version that was thrown away
+the way goes on by the numbers.
+
 A version that is only looked at, by its name in `make_music` with no change or in
 `measure_audio`, has what they called wrong in that piece and stand by told before
 its report, but for what the last line of the report says already. As long as there
