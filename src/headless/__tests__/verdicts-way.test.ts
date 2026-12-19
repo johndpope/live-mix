@@ -91,8 +91,8 @@ describe('the renders since they said something of a version', () => {
     ])
     // Another one was made from the twelfth as well, and what is in that is not in this one.
     expect((await nextFrom(at(12))).own).toEqual([
-      `${SOFT}, ${APART}`,
       `${BORING}${SILENT}, 1 render since`,
+      `${SOFT}, ${APART}`,
     ])
   })
 
@@ -102,8 +102,8 @@ describe('the renders since they said something of a version', () => {
     await hears({ of: at(2), wrong: ['the kick is soft'] })
     const said = 'of harbour-at-six, last said of harbour-at-six'
     expect((await nextFrom(at(4))).own).toEqual([
-      `- "the kick is soft" ${said}@2, ${APART}`,
       `- "the bass is boring" ${said}@1, not said again of harbour-at-six@2, 2 renders since`,
+      `- "the kick is soft" ${said}@2, ${APART}`,
     ])
   })
 
@@ -327,6 +327,25 @@ describe('what they heard in a blind reel of a version', () => {
   })
 })
 
+describe('what they called wrong in more versions than there is room for', () => {
+  const NAMES = ['bass', 'kick', 'choir', 'piano', 'snare', 'flute', 'harp', 'organ']
+  const things = NAMES.map((name) => `the ${name} is odd`)
+  const DULL = 'it is dull'
+
+  it('is told first of what the next one is made from', async () => {
+    const { nextFrom, hears } = await versionsFrom([0, 1])
+    await hears({ of: at(1), wrong: [DULL, 'the end is silly'] })
+    await hears({ of: at(2), wrong: [...things, DULL] })
+    const own = (await nextFrom(at(1))).own.map((line) => line.replace(/ of .*, last said/, ''))
+    expect(own).toEqual([
+      `- "${DULL}" of ${at(2)}, ${APART}, and before that of ${at(1)}`,
+      `- "the end is silly" of ${at(1)}, not said again of ${at(2)}`,
+      ...things.slice(0, 6).map((words) => `- "${words}" of ${at(2)}, ${APART}`),
+      '- and 2 more',
+    ])
+  })
+})
+
 describe('what they liked in a version', () => {
   /** What whoever makes the next one from a version is told of that. */
   const likedFrom = async (
@@ -498,8 +517,8 @@ describe('the way to a version', () => {
     await hears({ of: at(1), wrong: [DULL] })
     await hears({ of: at(2), wrong: [LATE] })
     const own = (since = ''): string[] => [
-      `- "${LATE}" of harbour-at-six, last said of ${at(2)}, ${APART}`,
       `${LINE(at(1))}, not said again of ${at(2)}${since}`,
+      `- "${LATE}" of harbour-at-six, last said of ${at(2)}, ${APART}`,
     ]
     expect((await nextFrom(at(1))).own).toEqual(own())
     gone.add(at(1))

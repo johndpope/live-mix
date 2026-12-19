@@ -49,23 +49,30 @@ export interface StillWrong {
   readonly blind: readonly HeardBlind[]
 }
 
-/** The same in lines, with how many renders there were since. None where nothing stands. */
+/**
+ * The same in lines, with how many renders there were since. None where nothing
+ * stands. There is not always room for all of it, so what this one is made from
+ * comes first.
+ */
 export function stillWrongLines({ lessons, blind }: StillWrong, since: SinceHeard): string[] {
+  const isOnWay = (its: HeardVersion): boolean => since.of(its) !== undefined
+  const isOfThis = (lesson: Lesson): boolean =>
+    [...(lesson.before ?? []), ...heardIn(lesson).slice(-1)].some(isOnWay)
   /** A line on what was last said of a version, or else of one before that which this one is made from, with what was made since. */
   const lineOf = (
     last: HeardVersion,
     line: (beside: NotFrom) => string,
     before: readonly HeardVersion[] = [],
   ): string => {
-    const isOnWay = (its: HeardVersion): boolean => since.of(its) !== undefined
     const its = isOnWay(last) ? last : [...before].reverse().find(isOnWay)
     const count = (its && since.of(its)) ?? 0
     const said = line(its === last ? {} : { aside: since.aside(last), before: its?.of })
     return `${said}${count > 0 ? `, ${counted(count, 'render')} since` : ''}`
   }
+  const inOrder = [...lessons.filter(isOfThis), ...lessons.filter((each) => !isOfThis(each))]
   return under('What they called wrong in this piece before:', [
     ...listedUp(
-      lessons.map((lesson) =>
+      inOrder.map((lesson) =>
         lineOf(
           heardIn(lesson).at(-1) ?? { of: '' },
           (beside) => makerLine(lesson, LETTERS, beside),
