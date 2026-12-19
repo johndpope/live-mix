@@ -98,11 +98,15 @@ export interface WordsOptions extends SaidBefore, HeardOf {
   readonly cutFrom?: Report
 }
 
-/** A report as text. Where they heard each of many things at some of its times, it says as much of that as there is room for. */
+/**
+ * A report as text. Where they heard each of many things at some of its times, it says as much of
+ * that as there is room for. One that is too long without the places as well has every one.
+ */
 export function reportText(report: Report, options: WordsOptions = {}): string {
   const text = roomiest(report, options)
   if (text.length < LONGEST) return text
-  return roomiest(report, { ...options, isWithoutPlaces: true })
+  const without = roomiest(report, { ...options, isWithoutPlaces: true })
+  return without.length < LONGEST ? without : text
 }
 
 /** The same with as much of the recordings that it is read beside as there is room for. */

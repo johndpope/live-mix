@@ -140,6 +140,12 @@ describe('a report as text', () => {
     expect(ofFine).toMatch(/ that this is fine, here at 0:43 and 2:03\)$/)
     expect(some.match(new RegExp(`${heard}, and some of it is fine\\)$`, 'gm'))).toHaveLength(4)
     expect(some.length).toBeLessThan(3800)
+    // With so much else in it that it is too long without the places as well, it has every one.
+    const changes = NAMES.map((name) => `"${name}" -2.0 dB against the rest`)
+    const long = { ...made, since: { ...since, changes } }
+    const all = reportText(timed, { ...long, saidYes, saidNo: saidThere })
+    const places = `${heard}, here at 1:23 \\(bar 40\\), and said of harbour-at-six@12 that it is fine, here at 0:43 \\(bar 40\\) and 2:03 \\(bar 40\\)\\)$`
+    expect(all.match(new RegExp(places, 'gm'))).toHaveLength(6)
   })
 
   it('begins with what was found, and with the change that answers it', () => {

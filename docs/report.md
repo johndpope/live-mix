@@ -2714,9 +2714,10 @@ remark that they heard comes before the others, however seldom they hear what is
 that code. The first line names it ahead of what is [heard at once](#what-is-heard-at-once),
 and the last one asks for an answer to it, whether that was meant or not. Problems keep their
 order. What is told by its name alone has one version behind it and no place. So has all that
-they heard in a report that would pass 3,800 characters with every place in it, where `and
-some of it is fine` stands for the noes. What is only fine at some of its times has those
-there without their bars.
+they heard in a report that would pass 3,800 characters with every place in it and stays
+under that without them. There `and some of it is fine` stands for the noes, and what is only
+fine at some of its times has those without their bars. A report that is longer than that
+without the places as well has every one.
 
 A piece that is only checked is told the same of what its notes show by then, as the
 version that is made of it will be, and so is whoever waits while it is made. The report on
