@@ -246,19 +246,20 @@ describe('an answer to a reel of one variation of a sound', () => {
     const its = studio()
     await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
     await its.hears({ of: 'door@1', wrong: ['cut_ending', 'it rattles'] })
-    const stands = (what: string, it: string, of: string): string =>
-      `What they called wrong in every variation still stands: ${what}. If they mean all of them by now, send ${it} in "fine" with "of": "${of}" as well.`
+    const stands = (what: string, of: string, ...fine: readonly string[]): string =>
+      `What they called wrong in every variation still stands: ${what}. If they mean all of them by now, send this as well: ${JSON.stringify({ of, fine })}.`
     // Another variation has an end of its own, so no second of it is one of the first.
     const one = await reelOf(its, 'door@1-2', 'cut_ending')
     const first = await its.hears({ of: one, no: [1] })
-    expect(first).toContain(stands('cut_ending', 'it', 'door@1'))
+    expect(first).toContain(stands('cut_ending', 'door@1', 'cut_ending'))
     await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
     const other = await reelOf(its, 'door@2-1', 'cut_ending')
     const next = await its.hears({ of: other, no: [1], fine: ['it rattles'] })
-    expect(next).toContain(stands('cut_ending and "it rattles"', 'them', 'door@2'))
+    const both = ['cut_ending', 'it rattles']
+    expect(next).toContain(stands('cut_ending and "it rattles"', 'door@2', ...both))
     expect(next.join('\n')).not.toContain('answers nothing')
     expect(await its.lessons()).toHaveLength(2)
-    await its.hears({ of: 'door@2', fine: ['cut_ending', 'it rattles'] })
+    await its.hears({ of: 'door@2', fine: both })
     expect(await its.lessons()).toEqual([])
   })
 
@@ -432,6 +433,13 @@ describe('words on the balance that name a band', () => {
       expect(text).not.toContain(IS_MIDS)
       expect(await score()).toEqual({ lopsided: { heard: 1, not: 0 } })
     }
+  })
+
+  it('is in a place that is called like a band, where another band is said to be in it', async () => {
+    const piece = { ...PIECE, sections: [{ ...PIECE.sections[0], name: 'air' }] }
+    const { told } = await begin({ ...MIDS, piece })
+    const text = await told({ of: OF, wrong: ['lopsided: too much of the mids in the air'] })
+    expect(text[1]).toBe('The report was right about lopsided of "mids" in "air".')
   })
 
   it('is no answer to what the report says of another one', async () => {

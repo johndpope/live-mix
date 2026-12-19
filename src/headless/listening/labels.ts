@@ -14,11 +14,14 @@ import { meantOf, type Subject } from './claims'
 import {
   apartIn,
   eachIn,
+  entryIn,
   isNames,
+  isPlaceOf,
   type Item,
   itemsIn,
   leavesOut,
   namesOf,
+  outOf,
   placesOf,
   rowsIn,
   splitAt,
@@ -112,6 +115,8 @@ export interface ReadWords {
   readonly more: readonly string[]
   /** The texts that begin with the name of a part or a section that is also a code. */
   readonly named: readonly string[]
+  /** Those whom an entry of "fine" leaves out: the bass, in "all fine but the bass". */
+  readonly out: readonly string[]
 }
 
 /** What one text comes to. */
@@ -153,6 +158,7 @@ export function labelsOf(
     wrong: [...numbers, ...read.flatMap(({ wrong: its = [] }) => its)],
     more: those(({ saysMore }) => saysMore),
     named: those(({ isNamed }) => isNamed),
+    out: fine.flatMap((text) => outOf(entryIn(text, subject.sections, subject.parts)).flat()),
   }
 }
 
@@ -177,6 +183,18 @@ function withBands(text: string, subject: Subject): HeldAgainst {
         ...{ parts: [...parts.filter((name) => !isBand(name)), ...BANDS], isOnBands: true },
       }
     : subject
+}
+
+/**
+ * The same without the parts that a section shares its name with, where that is the
+ * place of another part in a text: the hook, in "the bass in the hook".
+ */
+function withPlaces(text: string, subject: HeldAgainst): HeldAgainst {
+  const { parts, sections } = subject
+  const items = itemsIn(text, sections, parts)
+  const isPlace = (name: string): boolean =>
+    sections.some((its) => plainName(its) === plainName(name)) && isPlaceOf(items, name, parts)
+  return { ...subject, parts: parts.filter((name) => !isPlace(name)) }
 }
 
 /**
@@ -212,7 +230,7 @@ function readOne(
   }: { readonly heard: boolean; readonly said?: string; readonly isKept?: boolean },
   its: Subject,
 ): ReadText {
-  const subject = withBands(text, its)
+  const subject = withPlaces(text, withBands(text, its))
   const { claims, parts, sections, isGame = false, isOnBands = false } = subject
   // Of anything but a game those that are of one alone are words like any other: "missing: the second verse".
   const known = CODES.filter((code) => isGame || canSay('piece', code))
@@ -232,7 +250,7 @@ function readOne(
   }
   const { code, written, behind, isAlone } = found
   // "As well" is no more than "too".
-  const named = itemsIn(behind.replace(/(?<!\bnot\s+)\bas\s+well\b/gi, 'too'), sections, parts)
+  const named = entryIn(behind.replace(/(?<!\bnot\s+)\bas\s+well\b/gi, 'too'), sections, parts)
   const items = isOnBands ? ofBands(named, subject) : named
   // With an underscore in it, it can be nothing but the code, whatever is called so.
   const canBeName = isAlone && items.length > 0 && !written.includes('_')
@@ -258,7 +276,15 @@ function readOne(
     const each = eachPlaced(items, subject, heard).flatMap((its) =>
       unseenLabels(label, its, subject),
     )
-    return { labels: eachOnce(each) }
+    // Whoever is left out of a "fine" is not fine, so it is of nobody rather than of that one too.
+    const out = heard ? [] : outOf(items, true)
+    const sure = eachOnce(each).filter((its) => !out.some((names) => isIn(its, names, subject)))
+    const labels = sure.length > 0 ? sure : [label]
+    // It is of those who are named first, so what a later part says of somebody else gets lost.
+    const [, ...far] = apartIn(items, sectionIn(subject))
+    const [later] = sorted(far.flatMap(rowsIn).flat(), subject)
+    const saysMore = !isKept && later.some((name) => labels.every(({ about }) => about !== name))
+    return { labels, saysMore }
   }
   return codeLabels({ words: text, code, heard, told: false }, items, subject, list)
 }
@@ -349,6 +375,22 @@ const labelOn = (
   ...(section !== undefined && { section }),
   ...{ heard, told },
 })
+
+/**
+ * Whether those who are named together are in a label as well: the bass is in one
+ * that is of nobody, and the verse in one that is of the claps. The bass in the verse
+ * is in neither of these: the claps, and the chorus.
+ */
+const isIn = (
+  { about, section }: Pick<Label, 'about' | 'section'>,
+  names: readonly string[],
+  subject: Subject,
+): boolean => {
+  const own = [about === section ? undefined : about, section]
+  return sorted(names, subject).every(
+    (all, n) => all.length === 0 || all.includes(own[n] ?? all[0]),
+  )
+}
 
 /** The labels of one entry, without those that are there twice. */
 const eachOnce = (labels: readonly Label[]): Label[] => [
@@ -512,6 +554,19 @@ function codeLabels(
       ],
     }
   }
+  // Whoever is left out of a "fine" is not fine, and the code would be on that one too.
+  const out = (label.heard ? [] : outOf(items, true)).filter((names) =>
+    eachOf(parts, sections).some((its) =>
+      isIn(labelOn(label, its.part, its.section), names, subject),
+    ),
+  )
+  if (out.length > 0) {
+    return {
+      wrong: [
+        `${code} in ${list} would take in ${listed([...new Set(out.flat())].map(quoted))}, of which it says the contrary. Send an entry for each part or section that is fine, by its name.`,
+      ],
+    }
+  }
   if (names.length === 0 && of.length > 0 && items.length > 0) {
     const [does, more] = items.some(({ name }) => name !== undefined)
       ? ['does not say whether that is meant', ` ${ELSE}`]
@@ -528,14 +583,18 @@ function codeLabels(
 
 /**
  * What is said to be there and not to be there in one breath, as sentences.
- * `asks` is what the places of a reel ask, each of which is answered by itself.
+ * `said` is what they said before of every version of that title: what is fine in
+ * the very words of a complaint among those is on that one, and beside another one
+ * both are so. `asks` is what the places of a reel ask, each of which is answered by
+ * itself.
  */
 export function saidBothWays(
   labels: readonly Label[],
   { report }: Pick<Word, 'report'>,
+  said: readonly Word[],
   asks: readonly { readonly code?: string }[] = [],
 ): string[] {
-  const words = labels.map((label) => wordOf(label, { turn: 0, report }))
+  const words = labels.map((label) => wordOf(label, { turn: Infinity, report }))
   const [heard, not] = [true, false].map((is) => words.filter(({ label }) => label.heard === is))
   const isPlace = ({ label: { number } }: Word): boolean => number !== undefined
   // Where the report is gone, nobody knows which place words on somebody are on. While one of those
@@ -553,6 +612,9 @@ export function saidBothWays(
       isTakenBack(
         word,
         not.filter((its) => !areApart(word, its)),
+        [],
+        undefined,
+        said,
       ),
     )
     .map(({ label }) =>

@@ -314,7 +314,7 @@ function isPutRight(word: Telling, all: readonly Telling[]): boolean {
   if (!word.label.heard) return false
   const before = all.filter(({ version, turn }) => version === word.version && turn < word.turn)
   const last = before.filter((its) => its.label.heard && isSaidAgain(its, word)).at(-1)
-  return last !== undefined && !isStill(last, before)
+  return last !== undefined && !isStill(last, before, all)
 }
 
 function seriesOf(turns: readonly Turn[], words: readonly Telling[]): Series {
@@ -400,7 +400,7 @@ const isTakenBackBy = (
 function isGoneIn(all: readonly Telling[], wrong: Telling): boolean {
   const own = all.filter(({ version }) => version === wrong.version)
   const fines = all.filter((its) => !its.label.heard && isAfter(its, wrong))
-  return !isStill(wrong, own) || isTakenBackBy(fines, wrong, all)
+  return !isStill(wrong, own, all) || isTakenBackBy(fines, wrong, all)
 }
 
 // --- What takes back what was said of another work ---------------------------------------------------
@@ -514,6 +514,8 @@ const standingIn = (all: readonly Wrong[]): Telling[] =>
 /** Something they called wrong that no lesson stands on any more, with what they had said it of. */
 export interface TakenBack extends HeardVersion {
   readonly word: Word
+  /** What still stands of the same version: an entry that is on two parts can be fine for one of them. */
+  readonly rest: readonly Word[]
   /** The one work that it stands of all the same, where this is no word on that: by its title, with the kind of it. */
   readonly left?: { readonly work: string; readonly kind: HeardKind }
 }
@@ -543,10 +545,12 @@ function takenByLast(verdicts: readonly Verdict[]): TakenBack[] {
     ({ word }) => word.turn < last && (now.get(thingIn(word)) ?? 0) < (before.get(word.label) ?? 0),
   )
   const ofOne = new Set(taken.flatMap(({ word, isOfOne }) => (isOfOne ? [word] : [])))
+  const standing = standingIn(all)
   return inOrder(taken.map(({ word }) => word)).map((word) => {
-    const { kind, version } = word
+    const { kind, version, variation } = word
     const left = ofOne.has(word) ? { left: { work: version.series, kind } } : {}
-    return { word, ...heardOf(word), ...left }
+    const rest = standing.filter((its) => its.version === version && its.variation === variation)
+    return { word, rest, ...heardOf(word), ...left }
   })
 }
 
@@ -560,11 +564,16 @@ export function takenElsewhere(verdicts: readonly Verdict[]): TakenBack[] {
   return takenByLast(verdicts).filter(({ word }) => own.every(({ turn }) => turn !== word.turn))
 }
 
+/** A word of theirs, and the version that it is on. */
+export interface SaidOn extends HeardVersion {
+  readonly word: Word
+}
+
 /** What they called wrong in all variations of a sound and call fine in one of them. */
 export interface OnAll {
   /** The version that this one is of. */
   readonly of: string
-  readonly words: readonly Word[]
+  readonly words: readonly SaidOn[]
 }
 
 /**
@@ -582,8 +591,8 @@ export function leftOnAll(verdicts: readonly Verdict[]): OnAll {
     .slice(0, -1)
     .filter((each) => knownBy(each) === known)
     .map((each) => (isOnAll(each) ? { ...each, report: undefined } : each))
-  const words = takenByLast([...before, asOnAll(last)]).map(({ word }) => word)
-  return { of: last.work, words: words.filter(({ variation }) => variation === undefined) }
+  const words = takenByLast([...before, asOnAll(last)])
+  return { of: last.work, words: words.filter(({ word }) => word.variation === undefined) }
 }
 
 /** A word of theirs, and the version made after the one in hand that it is on or that speaks against it. */

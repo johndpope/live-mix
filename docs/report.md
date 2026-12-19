@@ -2455,12 +2455,16 @@ and the answer asks for one for each. Under a code that nothing looks for, such 
 of its own, "the claps come late in the chorus, the bass drags in the verse", it goes
 in an entry of its own. One word behind its section is enough for that: "the claps come
 late in the chorus and the bass in the verse again". Sent as one, either of these is of
-the claps alone: a complaint is on both sections, and `fine` on the first. What is said
-behind both, "the claps in the chorus and the bass in the verse come late", is of each.
-A section that stands alone in front, "the verse and the claps in the chorus", is all of
-that section. "The claps, not the bass" is one for the claps. "The bass in verse 1 and
-2" is one for each of those two. A section that is called "A" or "2" is meant by "A has
-no bass" and by "the bass in 2", and not by "A lot of it" or by "2 dB". A code alone is
+the claps alone, as the answer says: a complaint is on both sections, and `fine` on the
+first. What is said behind both, "the claps in the chorus and the bass in the verse come
+late", is of each. A section that stands alone in front, "the verse and the claps in the
+chorus", is all of that section. "The claps, not the bass" is one for the claps.
+"Everything but the bass" is not on the bass, and in `fine` it takes nothing back. "The
+bass in verse 1 and 2" is one for each of those two. A section that is called "A" or "2"
+is meant by "A has no bass" and by "the bass in 2", and not by "A lot of it" or by "2
+dB". So "the lead 2 dB too low" is of the lead, also where another part is called "lead
+2". Where a part and a section are both called "hook", it is the section behind another
+part and an "in", "the bass in the hook", and the part everywhere else. A code alone is
 one for every part and every section that the report said it of. Where a report says
 that a part is covered `with "flute" along`, it says it of the flute too. A person can
 hear something in the verse and not in the chorus: both are kept, and the report was
@@ -2472,8 +2476,8 @@ A sound can have several variations, and its report is on the first, with what
 is wrong with the others and how loud each of them is. What is said of
 `footstep@1-3` is held against a report on the third, which is measured for that,
 and leaves what was said of the second. `fine` on the third leaves what was said of
-all of them as well. The answer says that this still stands, and that `footstep@1`
-in `of` takes it off them all, for as long as that is there. The answers to a reel
+all of them as well. The answer says that this still stands, with the call that takes
+it off them all, for as long as the sound is there. The answers to a reel
 that was cut from the third are on the third in the same way, and so are the words
 that come with them.
 
@@ -2503,7 +2507,8 @@ counts again.
 Few people say it in the same words again. "the piano is too loud" takes off
 `loud: the piano is too loud`, whose front is no code of a report, and so does "piano is
 too loud", as long as one complaint alone has these words. An entry in the very words of
-something that they had called wrong is on that alone, also where it stands no more.
+something that they had called wrong is on that alone, whichever version they said it of,
+also where it stands no more.
 Where an entry in `fine` has other words and takes nothing back, the answer does not
 guess. It names what the entry can mean, each with the call that takes it off: what was
 said under the same code, or what has a word in common with it, and where nothing has the
@@ -2519,8 +2524,8 @@ made later counts, whichever of them was said first. `fine` takes off what was s
 that version and of those before it, and leaves what stands on a later one. So "in the
 first one the bass was fine" is no word on the second, and a yes to an old reel of the
 first brings back nothing that they called fine in the second. The answer says so, with
-the name of the newest version that is here, so that whoever means the piece as a whole
-can send it of that. It does not where the same message speaks of that later one too, or
+the call for the newest version that is here, which goes as well where they mean the
+piece as a whole. It does not where the same message speaks of that later one too, or
 of one made after it, since that tells them apart. Whoever makes the next version is told
 what stands, and with it in which older one they called it fine.
 
@@ -2531,16 +2536,17 @@ is no answer to what the report on that version says of somebody else: a yes to 
 that asked about the bass goes with `hidden_part: bass`, and not with the code alone.
 Where some of their words for it name nobody, as `hidden_part: you can't hear it`, it goes
 with the code alone, as long as that report says it of nobody else. Where they named nobody
-at all, the code alone can be all that takes it off. The call says then whom that report
-says it of: `which is a no to its report on "strings" as well`.
+at all, or somebody who is not in that version, the code alone can be all that takes it
+off. The call says then whom that report says it of: `which is a no to its report on
+"strings" as well`.
 
 Sent of the version that they called wrong, it is an answer to the report on that one,
 and says that they never heard it there. It is kept all the same, since it is their word.
-The answer says then what it turned round, with the call that puts their first word right
-again, and the one for the newest version to be sent after that. A yes to a place is sent
-to that reel again. Where the reel was thrown away, or was a blind one that was told, it
-is a word on the version that it was cut from: `{"of":"tide@1","wrong":["hidden_part:
-bass"]}`.
+The answer says then what it turned round, with a call for each of their first words that
+puts it right again, and the one for the newest version to be sent after that. A yes to a
+place is sent to that reel again. Where the reel was thrown away, or was a blind one that
+was told, it is a word on the version that it was cut from:
+`{"of":"tide@1","wrong":["hidden_part: bass"]}`.
 
 That something is fine in one piece says nothing of another one that they called it
 wrong in. There it stands until they say so of that one: whoever makes it again is told,

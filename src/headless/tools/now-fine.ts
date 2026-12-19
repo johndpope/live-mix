@@ -4,12 +4,13 @@
 // the report on that, and turn their yes round.
 
 import { labelsOf, subjectOf } from '../listening/labels'
-import { type SaidOf } from '../listening/lessons'
-import { behindCode } from '../listening/reading'
+import { type SaidOf, whomSaid } from '../listening/lessons'
+import { behindCode, isNames, itemsIn } from '../listening/reading'
 import { type NowFine } from '../listening/say-lesson'
 import { type HeardKind } from '../listening/spoken-of'
-import { compared, once } from '../listening/standing'
-import { type Label } from '../listening/verdicts'
+import { compared, once, partNamed, type Word } from '../listening/standing'
+import { together } from '../listening/together'
+import { isUnseen, type Label } from '../listening/verdicts'
 import { type Here } from '../listening/whose'
 import { listed } from '../names'
 import { type ToolHost } from './host'
@@ -25,6 +26,8 @@ export interface CalledWrong {
   readonly code?: string
   /** Their words for it, with that code in front of them. */
   readonly words?: string
+  /** Whom those have to name there. Without it they are the very words that it was called wrong in, which are on it whoever they name. */
+  readonly by?: readonly string[]
 }
 
 /**
@@ -36,7 +39,7 @@ export interface CalledWrong {
  * name nobody and it is on nobody else.
  */
 export async function nowFine(
-  { kind = 'piece', heard, code = '', words = code }: CalledWrong,
+  { kind = 'piece', heard, code = '', words = code, by: named = [] }: CalledWrong,
   host: Pick<ToolHost, 'works' | 'records'>,
   here: Here,
 ): Promise<NowFine | undefined> {
@@ -46,9 +49,13 @@ export async function nowFine(
     const newest = await here.newest(heard.length > 1 ? wholeOf(of) : of, kind)
     if (newest === undefined) continue
     const read = await readerOf(newest, host)
-    const ways = waysOf(words, code, whom).flatMap((fine): NowFine[] => {
+    const ways = waysOf(words, code, whom).flatMap((way): NowFine[] => {
+      const { fine, by = fine === code ? [] : named } = way
       const labels = read(fine)
       if (labels === undefined) return []
+      // Whoever is not in it any more is read as nobody, and of them it would stay.
+      const there = labels.flatMap(({ about, section }) => [about, section])
+      if (!by.every((name) => there.includes(name))) return []
       const others = once(labels.flatMap(({ told, about }) => (told && about ? [about] : [])))
       const also = others.filter((name) => !whom.includes(name))
       return [{ of: newest, fine, ...(also.length > 0 && { also }) }]
@@ -60,20 +67,81 @@ export async function nowFine(
   return undefined
 }
 
+/** The call that takes several things off. */
+export interface NowOff {
+  readonly now: { readonly of: string; readonly fine: readonly string[] }
+  /** Of whom else the report on that version says it. */
+  readonly also: readonly string[]
+}
+
 /**
- * The ways to say in "fine" that something is so, the one that is on it alone
- * first: their words, or its code with whom it is of where they said no more. A yes
- * to a reel has none of theirs. A report that says the code of somebody else turns
- * down words that name nobody it speaks of. Without the code in front it does not,
- * but a name by itself does not say what was wrong with it.
+ * That call, for some words that they called something wrong in, said of the version
+ * `heard`. `said` is all that they said of any version of its title. Each goes in its
+ * very words, which take off that one alone. Those of an entry on two parts, of which
+ * one is not among them, would take off both, and a yes to a reel has none: so these
+ * go by their code and whom they are of.
  */
-function waysOf(words: string, code: string, whom: readonly string[]): string[] {
-  if (code === '') return [words]
+export async function offNow(
+  words: readonly Word[],
+  { kind, heard, said }: { kind: HeardKind; heard: SaidOf; said: readonly Word[] },
+  host: Pick<ToolHost, 'works' | 'records'>,
+  here: Here,
+): Promise<NowOff> {
+  const off = new Set(words.map(({ label }) => label))
+  const isWhole = ({ label, letters }: Word): boolean => {
+    const turn = said.find((its) => its.label === label)?.turn
+    const rest = said.filter((its) => its.turn === turn && its.letters === letters)
+    return label.number === undefined && rest.every((its) => off.has(its.label))
+  }
+  const each = words.map((word) => ({
+    ...{ ...word, part: partNamed(word), work: heard.of },
+    way: isWhole(word) ? { fine: word.label.words } : byName(word),
+  }))
+  const sent = await Promise.all(
+    together(each, ({ way }) => [JSON.stringify([compared(way.fine), way.by])]).map((same) => {
+      const [{ label, way }] = same
+      const its = { kind, heard: [{ ...heard, ...whomSaid(same) }], words: way.fine, by: way.by }
+      return nowFine({ ...its, ...(!isUnseen(label) && { code: label.code }) }, host, here)
+    }),
+  )
+  const all = sent.flatMap((now) => now ?? [])
+  return {
+    now: { of: heard.of, fine: once(all.map(({ fine }) => fine)) },
+    also: once(all.flatMap(({ also = [] }) => also)),
+  }
+}
+
+/** A way to say in "fine" that something is so. */
+interface Way {
+  readonly fine: string
+  /** The names that it is made of, where it is none of their own words. */
+  readonly by?: readonly string[]
+}
+
+/** One of their words by its code, with whom it is of. Of nobody it is that alone. */
+function byName(word: Word): Way {
+  const { code = '', section } = word.label
+  const by = [partNamed(word), section].filter((name) => name !== undefined)
+  return { fine: by.length > 0 ? `${code}: ${by.join(' in ')}` : code, by }
+}
+
+/**
+ * The ways to say it, the one that is on it alone first: their words, or its code
+ * with whom it is of where they said no more. A yes to a reel has none of theirs. A
+ * report that says the code of somebody else turns down words that name nobody it
+ * speaks of. Without the code in front it does not, but names by themselves do not
+ * say what was wrong with them.
+ */
+function waysOf(words: string, code: string, whom: readonly string[]): Way[] {
+  if (code === '') return [{ fine: words }]
   const behind = behindCode(words, code)
-  if (behind === '') return [...(whom.length > 0 ? [`${code}: ${listed(whom)}`] : []), words]
+  if (behind === '') {
+    const named = whom.length > 0 ? [{ fine: `${code}: ${listed(whom)}`, by: whom }] : []
+    return [...named, { fine: words }]
+  }
   const plain = words.slice(words.indexOf(':') + 1).trim()
-  const isMore = compared(plain) === behind && !whom.map(compared).includes(behind)
-  return [words, ...(isMore ? [plain] : []), code]
+  const isMore = compared(plain) === behind && !isNames(itemsIn(plain, whom))
+  return [words, ...(isMore ? [plain] : []), code].map((fine) => ({ fine }))
 }
 
 /** How an entry of "fine" is read beside a version. Undefined for one that is turned down. */
