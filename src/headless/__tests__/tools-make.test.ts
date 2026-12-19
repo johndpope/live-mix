@@ -748,6 +748,20 @@ describe('what goes on from an older version than the newest of its title', () =
     expect(made).toEqual([3, 4, 5, 6, 7, 8])
   })
 
+  it('says nothing of it where that comes to the newest once a name in it is mended', async () => {
+    const mending: Craft<number> = {
+      ...tunes,
+      read: (sent, ...its) =>
+        tunes.read({ ...sent, ...(sent.about === 'skie' && { about: 'sky' }) }, ...its),
+    }
+    const change = { from: 'rain@1', change: { about: 'skie' } }
+    beginsOlder((await makeWith(mending, change, host, {})).text, [1, 3], 'rain@4 is made.')
+    for (const check of [true, false]) {
+      const { text } = await makeWith(mending, { ...change, check }, host, {})
+      expect(text).toMatch(check ? /^Nothing is wrong with it/ : /^It is the same as rain@4/)
+    }
+  })
+
   it('says it of one that is still to the letter what comes with the package', async () => {
     // It goes by the name of that as well, which is of no version.
     const comesAs = ({ number }: JsonObject) => (number === 3 ? 'drizzle' : undefined)
