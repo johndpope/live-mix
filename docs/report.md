@@ -2297,10 +2297,11 @@ says it of: `which is a no to its report on "strings" as well`.
 
 Sent of the version that they called wrong, it is an answer to the report on that one,
 and says that they never heard it there. It is kept all the same, since it is their word.
-The answer says then what it turned round, with the call for the newest version and the
-one that puts their first word right again. A yes to a place is sent to that reel again.
-Where the reel was thrown away, or was a blind one that was told, it is a word on the
-version that it was cut from: `{"of":"tide@1","wrong":["hidden_part: bass"]}`.
+The answer says then what it turned round, with the call that puts their first word right
+again, and the one for the newest version to be sent after that. A yes to a place is sent
+to that reel again. Where the reel was thrown away, or was a blind one that was told, it
+is a word on the version that it was cut from: `{"of":"tide@1","wrong":["hidden_part:
+bass"]}`.
 
 That something is fine in one piece says nothing of another one that they called it
 wrong in. There it stands until they say so of that one: whoever makes it again is told,

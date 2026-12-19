@@ -405,7 +405,7 @@ describe('a word that something is fine in an older version', () => {
     first: JsonObject,
     where = first.of === FIRST ? 'there' : `in ${FIRST}`,
   ): string =>
-    `They had ${how}, and by this they did not hear it ${where}. If they mean that it is gone by now, send ${JSON.stringify({ of: LAST, fine: [fine] })}, and ${JSON.stringify(first)} to put their first word right again.`
+    `They had ${how}, and by this they did not hear it ${where}. If they mean that it is gone by now, send ${JSON.stringify(first)} to put their first word right again, and then ${JSON.stringify({ of: LAST, fine: [fine] })}.`
 
   async function harbour(versions = 3, host?: ToolHost) {
     const its = studio(host)
@@ -429,7 +429,7 @@ describe('a word that something is fine in an older version', () => {
     expect(await labels()).toEqual(['-hidden_part bass told'])
     expect(await rightIn(host)).toBe(right - 1)
     // Sent as it says, the lesson is off and the report was right about the first one.
-    for (const said of [{ of: LAST, fine: [BASS] }, first]) await hears(said)
+    for (const said of [first, { of: LAST, fine: [BASS] }]) await hears(said)
     expect(await rightIn(host)).toBe(right)
     expect(await linesIn(host)).toEqual([])
   })
@@ -472,6 +472,28 @@ describe('a word that something is fine in an older version', () => {
     expect(await labels()).toEqual(kept)
   })
 
+  it('sends their first word before the one on the newest, since of titles that differ by a number the last word counts', async () => {
+    const { host, hears, made } = studio()
+    for (const title of ['Slow tide', 'Slow tide 3']) await made(title, HARBOUR)
+    await hears({ of: 'slow-tide@1', wrong: [BASS] })
+    const right = await rightIn(host)
+    vi.setSystemTime(Date.now() + DAY)
+    const [line = ''] = (await hears({ of: 'slow-tide@1', fine: [BASS] })).slice(-1)
+    const calls = [...line.matchAll(/\{"of".*?\]\}/g)].map(
+      ([call]) => JSON.parse(call) as JsonObject,
+    )
+    expect(calls).toEqual([
+      { of: 'slow-tide@1', wrong: [BASS] },
+      { of: 'slow-tide-3@1', fine: [BASS] },
+    ])
+    for (const said of calls) {
+      vi.setSystemTime(Date.now() + DAY)
+      await hears(said)
+    }
+    expect(await rightIn(host)).toBe(right)
+    expect(await linesIn(host)).toEqual([])
+  })
+
   it('says it of the newest one in words that its report does not turn down', async () => {
     const { host, made, hears } = studio()
     await made('Rain')
@@ -481,9 +503,9 @@ describe('a word that something is fine in an older version', () => {
     // That report has the code of the strings, and knows of no pluck.
     const now = { of: 'rain@2', fine: ['the pluck'] }
     expect((await hears({ of: 'rain@1', fine: first.wrong })).at(-1)).toContain(
-      ` send ${JSON.stringify(now)}, and ${JSON.stringify(first)} to put`,
+      ` send ${JSON.stringify(first)} to put their first word right again, and then ${JSON.stringify(now)}.`,
     )
-    for (const said of [now, first]) await hears(said)
+    for (const said of [first, now]) await hears(said)
     expect(await linesIn(host)).toEqual([])
   })
 
@@ -510,7 +532,7 @@ describe('a word that something is fine in an older version', () => {
       { of: FIRST, wrong: ['hidden_part: strings'] },
     ].map((each) => JSON.stringify(each))
     expect(lines).toContain(
-      `They had called hidden_part of "bass" (place 1) and hidden_part of "strings" wrong in ${NAME} and ${FIRST}, and by this they did not hear them in ${FIRST}. If they mean that they are gone by now, send {"of":"${LAST}","fine":["hidden_part: bass and strings"]}, and ${calls.join(' and ')} to put their first words right again.`,
+      `They had called hidden_part of "bass" (place 1) and hidden_part of "strings" wrong in ${NAME} and ${FIRST}, and by this they did not hear them in ${FIRST}. If they mean that they are gone by now, send ${calls.join(' and ')} to put their first words right again, and then {"of":"${LAST}","fine":["hidden_part: bass and strings"]}.`,
     )
   })
 
@@ -526,7 +548,7 @@ describe('a word that something is fine in an older version', () => {
       { of: FIRST, wrong: [BASS, 'narrow'] },
     ].map((each) => JSON.stringify(each))
     expect(lines.at(-1)).toContain(` wrong in ${NAME} and ${FIRST}, and by this they did`)
-    expect(lines.at(-1)).toContain(`, and ${calls.join(' and ')} to put their first words right`)
+    expect(lines.at(-1)).toContain(` send ${calls.join(' and ')} to put their first words right`)
   })
 
   it('sends a yes again as a word on that version once the reel was thrown away, whatever has its name since', async () => {
@@ -545,7 +567,7 @@ describe('a word that something is fine in an older version', () => {
     expect(await rightIn(host)).toBe(right + 1)
     await later.reel({ ...REEL, places: REEL.places.slice(1) })
     expect((await later.hears({ of: FIRST, fine: [BASS, 'it drags'] })).at(-1)).toContain(
-      `, and ${JSON.stringify({ of: FIRST, wrong: [BASS, 'it drags'] })} to put their first words right`,
+      ` send ${JSON.stringify({ of: FIRST, wrong: [BASS, 'it drags'] })} to put their first words right`,
     )
   })
 
@@ -562,7 +584,7 @@ describe('a word that something is fine in an older version', () => {
     const cutFrom = { kind: 'piece', digest: digestIn(found.work) } as const
     await later.reel({ ...REEL, cutFrom, places: REEL.places.slice(0, 2) })
     expect((await later.hears({ of: NAME, fine: ['hidden_part'] })).at(-1)).toContain(
-      `, and ${JSON.stringify({ of: NAME, wrong: [BASS] })} to put their first word right`,
+      ` send ${JSON.stringify({ of: NAME, wrong: [BASS] })} to put their first word right`,
     )
   })
 

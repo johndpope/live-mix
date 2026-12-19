@@ -275,7 +275,8 @@ export interface Turned {
 /**
  * That a word on an older version is one on what they heard there, and turns
  * round what they had said of that. It is kept: it is theirs. But "it is fine
- * now" is a word on the newest one.
+ * now" is a word on the newest one. That comes last: of two titles that differ by
+ * a number nobody knows which was made later, and what is said later counts.
  */
 export function turnedLines({ of, words, first, again, now }: Turned): string[] {
   const what = once(words.map(wordSaid))
@@ -287,7 +288,7 @@ export function turnedLines({ of, words, first, again, now }: Turned): string[] 
   const there = first.every((its) => its === of) ? 'there' : `in ${of}`
   const calls = again.slice(0, MOST_WORDS).map((its) => JSON.stringify(its))
   return [
-    `They had ${had}, and by this they did not hear ${it} ${there}. If they mean that ${it === 'it' ? it : 'they'} ${is} gone by now, send ${JSON.stringify(now)}, and ${listed(calls)} to put their first ${word} right again.`,
+    `They had ${had}, and by this they did not hear ${it} ${there}. If they mean that ${it === 'it' ? it : 'they'} ${is} gone by now, send ${listed(calls)} to put their first ${word} right again, and then ${JSON.stringify(now)}.`,
   ]
 }
 
