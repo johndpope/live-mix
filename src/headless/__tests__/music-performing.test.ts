@@ -306,6 +306,23 @@ describe('what a document says of performing', () => {
     expect(half?.spread).toBe(1)
   })
 
+  it('says whether one player plays it, where somebody does, and nothing of it else', () => {
+    expect(read({ hand: 'strings', solo: true })).toMatchObject({ hand: 'strings', solo: true })
+    expect(read({ solo: false })?.solo).toBe(false)
+    // What a piece says of its parts holds for one that says nothing of it.
+    const all = read({ solo: true })
+    expect(read({ hand: 'strings' }, all)?.solo).toBe(true)
+    expect(read({ solo: false }, all)?.solo).toBe(false)
+    for (const value of ['strings', { hand: 'strings' }]) {
+      expect(read(value)).not.toHaveProperty('solo')
+    }
+    const reader = new FieldReader()
+    readPerforming({ solo: 'cello' }, 'performing', reader)
+    expect(reader.issues.map(issueLine)).toEqual([
+      'performing.solo: is "cello", where true or false is meant',
+    ])
+  })
+
   it('is nothing where it is left out, which is the piece as it is written', () => {
     expect(read(undefined)).toBeUndefined()
   })

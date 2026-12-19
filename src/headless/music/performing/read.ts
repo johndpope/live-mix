@@ -25,7 +25,7 @@ const SHARES = [
   'depth',
 ] as const
 
-const FIELDS = ['hand', ...SHARES]
+const FIELDS = ['hand', 'solo', ...SHARES]
 
 /** What each share is called in a sentence to whoever wrote it. */
 const WHAT: Readonly<Record<(typeof SHARES)[number], string>> = {
@@ -46,7 +46,7 @@ const UNDER: Partial<Record<(typeof SHARES)[number], string>> = {
 }
 
 /**
- * `"piano"`, or `{hand, amount, lead, spread, voice, bend, close, length,
+ * `"piano"`, or `{hand, solo, amount, lead, spread, voice, bend, close, length,
  * contour, depth}`, each as `base` has it where it is left out. `false` is no hand
  * at all: the notes are then played as the feel of their part has it.
  */
@@ -68,6 +68,7 @@ export function readPerforming(
   reader.only(map, path, FIELDS)
   const named = reader.word(map.hand, inside(path, 'hand'), 'a hand that plays it', HANDS)
   const hand = named ?? base?.hand
+  const solo = reader.flag(map.solo, inside(path, 'solo')) ?? base?.solo
   const from = base ?? FULLY
   const read = (share: (typeof SHARES)[number]): number =>
     reader.number(map[share], inside(path, share), {
@@ -75,6 +76,7 @@ export function readPerforming(
     }) ?? from[share]
   return {
     ...(hand === undefined ? {} : { hand }),
+    ...(solo === undefined ? {} : { solo }),
     ...{ amount: read('amount'), lead: read('lead'), spread: read('spread') },
     ...{ voice: read('voice'), bend: read('bend'), close: read('close') },
     ...{ length: read('length'), contour: read('contour'), depth: read('depth') },

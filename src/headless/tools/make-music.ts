@@ -5,6 +5,7 @@
 import { idOfText } from '../../library/entry'
 import { listed } from '../names'
 import { changePiece, checkPiece, MIX_PRESETS_SAID, type Piece, renderPiece } from '../piece'
+import { hasOneVoice } from '../piece/one-voice'
 import { outlinePiece, outlineText, reportPiece } from '../report'
 import { beforeLines, harmonyBefore, worstBefore } from '../report/harmony-before'
 import { outlineWithPlaces, unmeasured } from '../report/outline'
@@ -94,14 +95,17 @@ const PIECES: Craft<Piece> = {
  * What tells the recordings of a part from any others: their samples, and what
  * they are taken for. A loop is fitted by its tempo, its beats and its key, and
  * the person can put those right. The file of a kit says which of its drums end
- * others, and can come to say it later. What it is called is no part of it.
+ * others, and can come to say it later. What it is called is no part of it, but for
+ * whether one player plays it: where one does, no two of its notes sound together.
  */
-function knownBy({ role, sound }: Piece['parts'][number]): string[] {
-  const { content, drums, stops, plays } = sound
+function knownBy(part: Piece['parts'][number]): string[] {
+  const { content, drums, stops, plays } = part.sound
   if (content === undefined) return []
   const how = plays.kind === 'instrument' ? { ...plays, patch: plays.patch.instrument } : plays
   const ends = stops && [...stops].map(([note, { by, ...its }]) => [note, [...by], its])
-  return [`${content} ${idOfText(JSON.stringify({ role, drums, ends, how }))}`]
+  // Said only where it is so: any other part is known by what it was known by before.
+  const oneVoice = hasOneVoice({ part }) || undefined
+  return [`${content} ${idOfText(JSON.stringify({ role: part.role, drums, ends, how, oneVoice }))}`]
 }
 
 /**

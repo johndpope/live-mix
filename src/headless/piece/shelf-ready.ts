@@ -44,6 +44,8 @@ const HEARD_AFTER = 0.19
 const LEAST_FULL = 0.075
 /** Where a note plays several recordings, it is heard once those that speak have this share of the power of all. */
 const HEARD_BY = 0.25
+/** What comes up evenly from nothing is at its full level so many times as long after it is heard as it took to be heard. */
+const EVENLY = 1.9
 /** One that comes in faster than this, in seconds, by what its own file says, comes in as its recordings let it. */
 const SLOW = 0.05
 
@@ -129,6 +131,14 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
             })
           }
         : undefined,
+    climbs(notes, touch) {
+      const { struck, slurs, given, faster, asked } = begunFor(notes, touch, this.patch)
+      const handed = handedTo({ struck, slurs }, given, faster, asked === undefined)
+      // One that is begun where its recording is under way is there at once, and is no turn of a take.
+      const those = given.filter((_, i) => !handed[i].slurred)
+      const climbs = climbsOf(struck, those, faster, heardIn).values()
+      return handed.map(({ slurred }) => (slurred ? 0 : (climbs.next().value ?? 0)))
+    },
     ready(notes, touch) {
       const { instrument: own } = this.patch
       const { release = 0 } = own.params ?? {}
@@ -247,6 +257,31 @@ function secondsOf(
     })
     const over = each.filter((seconds) => seconds !== undefined)
     return over.length < each.length || over.length === 0 ? undefined : Math.max(...over)
+  })
+}
+
+/**
+ * How long each note takes from where it is heard until it is at its full level, by the first of its
+ * recordings that is. Many a recording swells for seconds after it is there: one that was heard soon
+ * after it began does not come up slowly, however late it is at its loudest.
+ */
+function climbsOf(
+  zones: readonly PlayedZone[],
+  notes: readonly StruckNote[],
+  faster: number,
+  heardIn: HeardIn,
+): number[] {
+  const resolved = resolvedZones(zones)
+  return picksOf(resolved, notes).map(({ played }, i) => {
+    const each = played.map((one) => {
+      const zone = zones[resolved.indexOf(one)]
+      const { beginSec = 0, speaksSec = 0, attackSec = 0 } = heardIn(zone.sound) ?? {}
+      // A zone has the climb of the slowest take of its keys, so that all are struck alike. This is its own.
+      const own = Math.min(zone.climbSec, beginSec + attackSec - speaksSec)
+      const climb = Math.max(0, Math.min(own, EVENLY * (speaksSec - beginSec)))
+      return climb / (speedOf(zone, notes[i].note) * faster)
+    })
+    return each.length > 0 ? Math.min(...each) : 0
   })
 }
 

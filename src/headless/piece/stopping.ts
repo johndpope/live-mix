@@ -144,8 +144,18 @@ function letGoBy<N extends PlayedNote | HeldNote>(
   return { ...note, fadeSec: fadeSec * 2 ** Math.floor(Math.log2(hasSec / fadeSec)) }
 }
 
+/** Whether a piece moves how long a part takes to let a note go. */
+export const movesRelease = (name: string, courses: readonly Course[]): boolean =>
+  courses.some(
+    ({ target }) =>
+      target.kind === 'control' &&
+      target.of === name &&
+      target.device === 0 &&
+      target.control === 'release',
+  )
+
 /** How long a part takes to let a note go at each second, where that is 60 dB down. */
-function releaseIn(
+export function releaseIn(
   { name, sound: { plays } }: PiecePart,
   courses: readonly Course[],
   { loop, seconds }: Timeline,

@@ -17,10 +17,14 @@ import {
 } from './format'
 import { wholeWaves } from './join'
 import { between, type Course } from './lanes'
+import { type End, lettingGo, withBeside } from './letting-go'
+import { hasOneVoice } from './one-voice'
+import { controlsOf } from './pedal'
 import { type PlayedPart, semitonesFor } from './perform'
 import { powerOf } from './range'
 import { type RecordedHold, type Recordings } from './recordings'
 import { AFTER_RELEASE } from './shelf-zones'
+import { movesRelease } from './stopping'
 import { type Hand, type JobNote, type StretchJob } from './stretch-job'
 import { isPiece, type Sounding, type Stretch, stretchesOf, TAIL_SEC } from './stretches'
 import { type FittedLoop, planLoop } from './takes'
@@ -43,14 +47,12 @@ export interface Work extends Asked {
 
 /** Two times this near each other are the same one, so that a stretch that is moved is still itself. */
 const SAME_SEC = 1e-6
-/** A control is set anew within this long. */
-const SETS_SEC = 0.006
 /** A note that is let go is read on for so many times its release where a move makes that longer: the time it takes itself, and what the sampler reads after that. */
 const RELEASED = 1 + AFTER_RELEASE
 
 /** The work of one part. `lapSec` is how long a piece that loops is. */
 export function workOf(
-  { part, notes, held, swell = [] }: PlayedPart,
+  { part, notes, held, pedal, swell = [] }: PlayedPart,
   courses: readonly Course[],
   { sampleRate, seed, lapSec }: { sampleRate: number; seed: number; lapSec?: number },
 ): Work[] {
@@ -72,10 +74,10 @@ export function workOf(
   const tickSec = tickFor([undefined, ...behind], moving)
 
   const { release: usual = 0 } = ofSound?.instrument.params ?? {}
-  const isSaid = moving.some(
-    ({ target }) =>
-      target.kind === 'control' && target.device === 0 && target.control === 'release',
-  )
+  const isSaid = movesRelease(part.name, moving)
+  /** One voice has one instrument for all of its notes, which is told how long each of them takes to go. */
+  const isTimed = plays.kind === 'instrument' && !isSaid && hasOneVoice({ part, pedal })
+  const { release: rings = usual } = isTimed ? controlsOf(plays) : {}
 
   const own = plays.kind === 'instrument' ? plays.zones?.bind(plays) : undefined
   /** Louder goes with harder by this power, where that is asked. What plays recordings as they are does as it is told. */
@@ -92,42 +94,61 @@ export function workOf(
 
   const goesRound = lap !== undefined
 
-  return stretchesOf({ part, notes, held }, sampleRate, lap).map((written): Work => {
+  return stretchesOf({ part, notes, held }, sampleRate, lap).map((asWritten): Work => {
+    const written = isTimed ? withBeside(asWritten, rings, sampleRate) : asWritten
     const ready =
       plays.kind === 'instrument' ? plays.ready?.(writtenIn(written, sampleRate), touch) : undefined
     const stretch = ready
       ? handedOver(written, ready.handed, sampleRate, goesRound)
       : withRoom(written, part.sound, sampleRate, goesRound)
     const { at, frames, before = 0, ring } = stretch
-    const sounds =
-      isTold && !ready
-        ? stretch.sounds.map((each) => ({ ...each, gain: each.gain ** touch }))
-        : stretch.sounds
+    const slurs = ready?.slurs
+    const sounds = stretch.sounds.map(({ fadeSec, gain, ...each }): Sounding => ({
+      ...{ ...each, gain: isTold && !ready ? gain ** touch : gain },
+      // What another note goes on from is gone as that has it, which is in the moves.
+      fadeSec: slurs && each.goesOn ? undefined : fadeSec,
+    }))
     const played = (those: readonly Sounding[]): JobNote[] =>
       those.map((each) => noteOf(each, frames / sampleRate, patch))
-    const slurs = ready?.slurs
     // An instrument that cannot go on from one note to the next strikes them all.
     const isStruck = ({ slurred }: Sounding): boolean => !slurs || !slurred
     const reads = ready?.zones ?? own
     const settings = isTold && !ready ? { velocity: 1 } : undefined
-    // What goes sooner than the rest once it ends, and what goes later, has a hand of its own each.
-    const fades = new Set(sounds.flatMap(({ fadeSec }) => fadeSec ?? []))
-    const ways: Way[] = [
-      {
-        notes: played(sounds.filter((each) => isStruck(each) && each.fadeSec === undefined)),
-        ...{ reads, settings },
-      },
-      {
-        notes: played(sounds.filter((each) => !isStruck(each))),
-        reads: slurs?.zones,
-        settings: slurs?.settings,
-      },
-      ...[...fades].map((release) => ({
-        notes: played(sounds.filter(({ fadeSec }) => fadeSec === release)),
-        ...{ reads, settings: { ...settings, release } },
-      })),
+    const goesOver = slurs && !isSaid && slurs.release < usual ? slurs.release : undefined
+    const goes = lettingGo(
+      sounds.flatMap(({ at, frames, goesOn, beside, fadeSec = rings }): End[] => {
+        const sec = (at + frames) / sampleRate
+        if (goesOn && goesOver) return [{ sec, release: goesOver, forSec: goesOver / 2 }]
+        return isTimed && !beside ? [{ sec, release: fadeSec, forSec: fadeSec }] : []
+      }),
+      rings,
+    )
+    const setTo = ({ beside, goesOn, fadeSec }: Sounding): number | undefined => {
+      if (!isTimed) return fadeSec
+      // What another note goes on from is gone as that has it, whatever it is held beside.
+      return beside && !(goesOn && goesOver) ? rings : undefined
+    }
+    // What goes sooner than the rest once it ends, and what goes later, has hands of its own.
+    const fades = new Set(sounds.flatMap((each) => setTo(each) ?? []))
+    const ways = [undefined, ...fades]
+      .flatMap((release): Way[] => {
+        const its = sounds.filter((each) => setTo(each) === release)
+        const set = release === undefined ? undefined : { release }
+        return [
+          {
+            notes: played(its.filter(isStruck)),
+            reads,
+            settings: set ? { ...settings, ...set } : settings,
+          },
+          {
+            notes: played(its.filter((each) => !isStruck(each))),
+            reads: slurs?.zones,
+            settings: set ? { ...slurs?.settings, ...set } : slurs?.settings,
+          },
+        ]
+      })
       // Of none of its recordings an instrument cannot be made.
-    ].filter(({ notes }) => notes.length > 0)
+      .filter(({ notes }) => notes.length > 0)
     const begins = ring ? -ring.before : at - before
     const ends = ring ? frames + ring.after : at + frames + TAIL_SEC * sampleRate
     const job: StretchJob = {
@@ -143,8 +164,8 @@ export function workOf(
           moveOf(course, between(course, begins / sampleRate, ends / sampleRate, lapSec)),
         ),
         // Unless the piece itself says how long its notes ring on.
-        ...(slurs && !isSaid && slurs.release < usual
-          ? goingOver(sounds, slurs.release, usual, sampleRate)
+        ...(goesOver || goes.length > 0
+          ? [{ device: 'instrument', param: 'release', points: goes.map(settled) } as const]
           : []),
       ],
       hands: ofSound && ways.map(({ notes, settings }): Hand => ({ notes, settings })),
@@ -278,30 +299,6 @@ function withRoom(
     ...{ at: at - room, frames: frames + room },
     sounds: sounds.map((each) => ({ ...each, at: each.at + room })),
   }
-}
-
-/**
- * How long an instrument rings on while some of its notes go over into others:
- * what they leave is gone sooner than what is let go at the end of a bow.
- */
-function goingOver(
-  sounds: readonly Sounding[],
-  release: number,
-  usual: number,
-  sampleRate: number,
-): PatchMove[] {
-  const left = sounds.filter(({ goesOn }) => goesOn)
-  const ends = left.map(({ at, frames }) => (at + frames) / sampleRate).sort((a, b) => a - b)
-  const points: PatchMove['points'][number][] = []
-  for (const sec of ends) {
-    const last = points.at(-1)
-    // Where the next goes over before this one has, it stays as it is.
-    if (last && last.timeSec >= sec - SETS_SEC) points.length -= 2
-    else points.push({ timeSec: sec - SETS_SEC, value: usual }, { timeSec: sec, value: release })
-    points.push({ timeSec: sec + release / 2, value: release })
-    points.push({ timeSec: sec + release / 2 + SETS_SEC, value: usual })
-  }
-  return [{ device: 'instrument', param: 'release', points: points.map(settled) }]
 }
 
 /** What an instrument plays set in one way, and what reads its recordings for that. */

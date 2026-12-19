@@ -16,6 +16,7 @@ import {
   type PlayedPart,
 } from '../piece/perform'
 import { loopIn, type Piece, type PiecePart, type Section } from '../piece/format'
+import { oneAtATime } from '../piece/one-voice'
 import { SHORTEST_SEC } from '../piece/slurs'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { stopped } from '../piece/stopping'
@@ -106,8 +107,11 @@ export async function planMusic(
   const courses = coursesOf(piece, timeline, STOCK_DEVICES)
   const struck = await performs(piece, timeline)
   const footed = footedRound(struck, timeline, piece).map((each) => otherwise(each, seconds))
-  // Music goes round in a game also where its piece ends: a drum of its last bar is ended by one of its first.
-  const played = piece.loop ? footed : stopped(footed, piece, timeline, seconds)
+  // Music goes round in a game also where its piece ends: a drum of its last bar is ended by one of its first,
+  // and what has one voice goes from its last note over to its first.
+  const played = piece.loop
+    ? footed
+    : oneAtATime(stopped(footed, piece, timeline, seconds), piece, timeline, seconds)
   const split = played.map((each) => ({ part: each.part, ...splitUp(each, timeline, seconds) }))
   const phrases = places.map((place, index): PlannedPhrase => {
     const lasts = place.endSec - place.startSec

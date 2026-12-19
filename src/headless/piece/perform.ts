@@ -11,6 +11,7 @@ import { dynamicsOf, JUMP_SEC, valueAt } from './lanes'
 import { cutsOf, type PlayedCut } from './play-cut'
 import { type FootPoint } from './foot'
 import { powerOf } from './range'
+import { oneAtATime } from './one-voice'
 import { pedalled } from './ringing'
 import { onEachBeat, SHORTEST_SEC, slurred, slursOf } from './slurs'
 import { stopped } from './stopping'
@@ -55,7 +56,11 @@ export interface PlayedNote {
   readonly carried?: boolean
   /** How long it sounds, where a pedal has it ring on after it is let go. */
   readonly ringsSec?: number
-  /** How long it takes to go once it ends, for a drum that others stop: no longer than those leave it. */
+  /**
+   * How long it takes to go once it ends, in seconds, where that is not as long as its
+   * instrument takes: for a drum that others stop, and for a note that the next one of its
+   * voice takes over from.
+   */
   readonly fadeSec?: number
   /** It is no note but a piece of a recording, as it was recorded there. */
   readonly cut?: PlayedCut
@@ -102,14 +107,12 @@ export interface PlayedPart {
 }
 
 /** What each part plays from the start of the piece to its end. */
-export const perform = (piece: Piece, timeline: Timeline): PlayedPart[] =>
-  stopped(
-    beforePedals(piece, timeline).map((played) =>
-      pedalled(played, timeline, piece.seed, (note) => lengthOf(played.part.sound, note)),
-    ),
-    piece,
-    timeline,
+export function perform(piece: Piece, timeline: Timeline): PlayedPart[] {
+  const footed = beforePedals(piece, timeline).map((played) =>
+    pedalled(played, timeline, piece.seed, (note) => lengthOf(played.part.sound, note)),
   )
+  return oneAtATime(stopped(footed, piece, timeline), piece, timeline)
+}
 
 /** The same before a foot does anything: every note ends with its key. */
 function beforePedals(piece: Piece, timeline: Timeline): PlayedPart[] {

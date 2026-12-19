@@ -11,7 +11,7 @@ export const SHORTEST_SEC = 0.001
 /** How long a bow or a breath lasts, in seconds. After that the next note on a beat is a new one. */
 const LASTS = 6
 /** A note that is held for more than this many times its own place goes on under what comes after it, and is not tied to it. */
-const UNDER = 1.5
+export const UNDER = 1.5
 const NEAR = 1e-6
 
 /**
@@ -56,7 +56,7 @@ export function slursOf(
 }
 
 /** The notes of each bow: those of a line, and of one after another where each begins when the one before has ended. */
-function bowsOf(lines: readonly (readonly BeatNote[])[]): BeatNote[][] {
+export function bowsOf(lines: readonly (readonly BeatNote[])[]): BeatNote[][] {
   const beginOf = (line: readonly BeatNote[]): number =>
     line.reduce((first, { beat }) => Math.min(first, beat), Infinity)
   const bows: BeatNote[][] = []

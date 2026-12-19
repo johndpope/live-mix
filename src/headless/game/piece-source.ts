@@ -4,6 +4,7 @@
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type Issue, issueLine } from '../issues'
 import { checkPiece, type Piece } from '../piece'
+import { hasOneVoice } from '../piece/one-voice'
 import { soundFinder } from '../tools/finder'
 import { type ToolHost } from '../tools/host'
 import { noSound } from '../tools/memory-works'
@@ -66,9 +67,13 @@ async function pieceCalled(
   return { issue: wrongly(`${found.work.name} is ${what}, and a piece of music is meant here`) }
 }
 
-/** All that decides how a piece sounds. */
-export const contentOf = (piece: Piece): JsonValue =>
-  JSON.parse(inText({ ...piece, title: undefined })) as JsonValue
+/** All that decides how a piece sounds, with the parts that one player performs, where there are any. */
+export function contentOf(piece: Piece): JsonValue {
+  const alone = piece.parts.flatMap((part) => (hasOneVoice({ part }) ? [part.name] : []))
+  return JSON.parse(
+    inText({ ...piece, title: undefined, ...(alone.length > 0 && { alone }) }),
+  ) as JsonValue
+}
 
 /** The recordings from elsewhere that its parts play. */
 export const usedIn = ({ parts }: Piece): readonly UsedSound[] =>

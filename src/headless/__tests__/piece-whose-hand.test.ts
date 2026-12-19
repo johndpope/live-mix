@@ -16,7 +16,12 @@ import { INSTRUMENT_ROLES } from '../piece/roles'
 import { type Shelf, shelfSound } from '../piece/shelf'
 import { bankFinder } from '../piece/sounds'
 import { playerOf } from '../piece/strikes'
-import { handOfInstrument, handOfRecording, PLAYED_BY } from '../piece/whose-hand'
+import {
+  handOfInstrument,
+  handOfRecording,
+  PLAYED_BY,
+  playersOfRecording,
+} from '../piece/whose-hand'
 import { ENDED, HATS, kitOf } from './kit-support'
 import { finderOf } from './piece-support'
 
@@ -209,5 +214,46 @@ describe('whose hand plays a recording', () => {
       )
     expect(await hands('percussion')).toEqual({ piano: 'piano', other: 'drums' })
     expect(await hands('lead')).toEqual({ piano: 'piano', other: 'keys' })
+  })
+})
+
+describe('how many play in a recording', () => {
+  const by = (name: string, tags: string[] = [], family: SoundFamily = 'strings') =>
+    playersOfRecording({ name, tags, family: { value: family, from: 'sound', sure: 0.8 } })
+
+  it('is one where its name or its tags say so', () => {
+    expect(by('Solo cello')).toBe('one')
+    expect(by('Viola', ['bowed', 'solo'])).toBe('one')
+    expect(by('Oboe, soloist', [], 'winds')).toBe('one')
+    expect(by('VLN_solo_vib')).toBe('one')
+  })
+
+  it('is many where they do, and in a choir always', () => {
+    expect(by('Cello section')).toBe('many')
+    expect(by('Violas', ['ens'])).toBe('many')
+    expect(by('Clarinets a3', ['ensemble'], 'winds')).toBe('many')
+    expect(by('String quartet')).toBe('many')
+    expect(by('Horns, long', [], 'winds')).toBe('many')
+    expect(by('Woodwinds, short', [], 'winds')).toBe('many')
+    expect(by('Orchestra', [], 'winds')).toBe('many')
+    expect(by('Aah', [], 'choir')).toBe('many')
+  })
+
+  it('is not known where they say neither or both', () => {
+    expect(by('Cello')).toBeUndefined()
+    expect(by('Strings', ['bowed', 'warm'])).toBeUndefined()
+    expect(by('Solo section')).toBeUndefined()
+    // A folder of flutes has a flute in it, and one of an orchestra has too.
+    expect(by('Flute 1', ['flutes'], 'winds')).toBeUndefined()
+    expect(by('Flute 1', ['orchestra', 'woodwinds'], 'winds')).toBeUndefined()
+    // A word is no other word that begins or ends like it.
+    expect(by('Intersection, long')).toBeUndefined()
+    expect(by('Densely bowed')).toBeUndefined()
+  })
+
+  it('goes with the sound into the part that plays it', async () => {
+    expect((await onAShelf('Solo cello C3.wav')).players).toBe('one')
+    expect((await onAShelf('Cello ensemble C3.wav')).players).toBe('many')
+    expect((await onAShelf('Cello C3.wav')).players).toBeUndefined()
   })
 })

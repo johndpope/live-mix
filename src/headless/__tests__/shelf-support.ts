@@ -142,14 +142,18 @@ export function readyFor(
 
 // --- What a part makes of it --------------------------------------------------------
 
+/** Notes as a text, or with more said of them. */
+export type Play = string | (JsonObject & { readonly notes: string })
+
 /** A piece of one part that plays this to the letter, 120 beats a minute. */
-export async function partOf(sound: PartSound, play: string, over: JsonObject = {}) {
+export async function partOf(sound: PartSound, play: Play, over: JsonObject = {}) {
   const { part = {}, moves = {}, ...whole } = over
+  const bars = (typeof play === 'string' ? play : play.notes).split('|').length
   const { piece, issues } = await checkPiece(
     {
       ...{ title: 'A test', tempo: 120, ...whole },
       parts: { it: { sound: sound.id, feel: STRICT, ...(part as JsonObject) } },
-      sections: { A: { bars: play.split('|').length, play: { it: play }, moves } },
+      sections: { A: { bars, play: { it: play }, moves } },
     },
     { finder: { find: () => Promise.resolve({ sound }) } },
   )
@@ -186,7 +190,7 @@ export async function soundingOf(
   return { notes, jobs: made.map(({ asked }) => asked), left }
 }
 
-export async function played(sound: PartSound, play: string, over?: JsonObject): Promise<Played> {
+export async function played(sound: PartSound, play: Play, over?: JsonObject): Promise<Played> {
   const { parts, lap } = await partOf(sound, play, over)
   const [{ played: part, work }] = parts
   return soundingOf({ notes: part.notes, work }, lap)

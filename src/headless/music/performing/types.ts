@@ -26,6 +26,11 @@ export interface Performing {
    * that hand does.
    */
   readonly hand?: HandName
+  /**
+   * Whether one player plays it, with one voice, where a document says so. Left out,
+   * a recording is told by what it is called.
+   */
+  readonly solo?: boolean
   /** How much of all of it at once: each share below is multiplied by this. */
   readonly amount: number
   /** How far the note that carries the line lies ahead of what is struck with it. */

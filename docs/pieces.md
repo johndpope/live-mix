@@ -489,6 +489,16 @@ sound says it is:
   even for everybody. With the role `drone`, `effect` or `texture` a kit and
   such a part keep none.
 
+A wind, a singer and a lone string player sound one note at a time, also where what
+plays them is a recording: a note ends where the next one takes over from it, and only
+what is written together, or held under the notes that follow, is heard together. How
+long each takes to go then is told by what comes next, unless the piece says it with a
+`release` in the part's `params` or in `moves`. Strings are taken for one player where
+the name or the tags of the recording say `solo`, or where the part does:
+`"performing": { "hand": "strings", "solo": true }`. With `"solo": false` there are
+several, and their notes go over into each other
+([one voice](./performing.md#one-voice-pieceone-voicets)).
+
 A part can name another hand (`"strings"`, `"winds"`, `"guitar"`, `"plucked"`,
 `"keys"`, `"piano"`, `"drums"`), ask for a share of each thing, or say `false`
 and be left to its [feel](#feel). For one that plays like a machine, set
