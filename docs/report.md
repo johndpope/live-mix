@@ -1246,8 +1246,8 @@ A yes goes to `wrong` and a no to `fine`, by that name, with the name of that so
 in one question. Of a rehearsal a question names the sound, the line or the piece of
 music that it is about, as in `Do you miss "gull" in it?` The calls that are shown for
 what the person says, at a place or of the whole, have none of it in them yet, and one
-that is sent as it stands is turned down. Where there is nothing else to ask about no
-file is made, and the answer has those questions alone. Of a sound or a file of which no
+that is sent as it stands is refused. Where there is nothing else to ask about no file
+is made, and the answer has those questions alone. Of a sound or a file of which no
 answer is kept it has none.
 
 | What is said     | What is asked about the whole                                                      |

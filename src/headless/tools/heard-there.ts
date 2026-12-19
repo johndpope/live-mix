@@ -327,7 +327,7 @@ export async function isThere(
 
 /** Who played along in a trial: they heard that as well, though it has no number. */
 function alongIn(work: KeptWork): readonly Meant[] {
-  const trial = work.kind === 'trial' ? readTrial(work) : undefined
+  const trial = readTrial(work)
   const along = trial ? alongWith(trial.as, trial.instead) : []
   return along.map(({ sound: id, preset }) => ({ kind: 'sound', id, name: id, preset }))
 }
