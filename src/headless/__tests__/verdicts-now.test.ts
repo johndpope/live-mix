@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { heardIn, knownIn, type Lesson } from '../listening/lessons'
 import { digestIn } from '../listening/verdicts'
+import { listed } from '../names'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { callTool } from '../tools/tool'
@@ -658,6 +659,20 @@ describe('a word that something is fine in an older version', () => {
     expect((await hears({ of: FIRST, fine: ['timing', 'material'] })).at(-1)).toContain(
       ` send ${JSON.stringify(first)} and ${JSON.stringify(other)} to put their first words right`,
     )
+  })
+
+  it('sends each of their first words, however many one entry turns round', async () => {
+    const { host, hears } = await harbour()
+    const all = ['drags', 'rushes', 'stumbles', 'limps', 'slurs'].map((how) => ({
+      ...{ of: FIRST, wrong: ['timing'], said: `It ${how}.` },
+    }))
+    for (const first of all) await hears(first)
+    const before = await linesIn(host)
+    expect(before).toHaveLength(all.length)
+    const [line = ''] = (await hears({ of: FIRST, fine: ['timing'] })).slice(-1)
+    expect(line).toContain(` send ${listed(all.map((first) => JSON.stringify(first)))} to put`)
+    for (const first of all) await hears(first)
+    expect(await linesIn(host)).toEqual(before)
   })
 
   it('sends their first word before the one on the newest, since of titles that differ by a number the last word counts', async () => {

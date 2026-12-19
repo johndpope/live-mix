@@ -297,7 +297,8 @@ export function turnedLines({ of, words, first, again, now, also }: Turned): str
     ? `said yes to ${named} in ${where}`
     : `called ${named} wrong in ${where}`
   const there = first.every((its) => its === of) ? 'there' : `in ${of}`
-  const calls = again.slice(0, MOST_WORDS).map((its) => JSON.stringify(its))
+  // All of them, however many: one that is not told of gets lost.
+  const calls = again.map((its) => JSON.stringify(its))
   return [
     `They had ${had}, and by this they did not hear ${it} ${there}. If they mean that ${it === 'it' ? it : 'they'} ${is} gone by now, send ${listed(calls)} to put their first ${word} right again, and then ${JSON.stringify(now)}${alsoSaid({ also })}.`,
   ]
