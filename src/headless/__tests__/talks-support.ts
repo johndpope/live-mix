@@ -1,6 +1,7 @@
 // Talks that nobody held, for what has to be so in every one of them: two pieces
 // and a sound that are made again and again, each version with a report of its
-// own, and what somebody says of them on one day after the other. All of it is
+// own, and what somebody says of them on one day after the other. The parts and
+// the sections of a piece come and go from one version to the next. All of it is
 // drawn from the number of the talk, so one that a test fails on comes back by
 // that number.
 
@@ -13,7 +14,7 @@ import { hereIn, whose } from '../listening/whose'
 import { type Problem, type Remark, type Report } from '../report'
 import { type ToolHost } from '../tools/host'
 import { memoryRecords } from '../tools/records'
-import { hidden, NARROW, report, studio } from './verdicts-support'
+import { hidden, NARROW, PIECE, report, studio } from './verdicts-support'
 import { soundOf } from './works-cases'
 
 /** What is drawn for one talk: the same, one thing after the other, each time it is held. */
@@ -64,7 +65,11 @@ const OF_SOUND = [
 export const OF_FEW = [
   ...['timing: the claps are late', 'timing: the claps rush in the bridge', 'timing: the claps'],
   ...['timing: the bridge drags', 'hidden_part: bass', 'hidden_part: bass and strings'],
+  ...['hidden_part: the claps', 'narrow: the bridge', 'narrow: the verse'],
 ]
+
+/** The sections that a version of a piece can have. */
+const SECTIONS = [['bridge'], ['verse', 'bridge'], ['verse']]
 
 /** Whether a report counts it among what has to be changed. */
 const isProblem = (its: Problem | Remark): its is Problem => 'how' in its
@@ -75,6 +80,21 @@ const reportWith = (title: string, says: readonly (Problem | Remark)[]): Report 
     remarks: says.filter((its): its is Remark => !isProblem(its)),
     ...(title === SOUND && { piece: undefined }),
   })
+
+/** The same of a piece with no more than these parts and sections, and nothing said of whoever is not in it. */
+function withThose(its: Report, parts: readonly string[], sections: readonly string[]): Report {
+  const isIn = ({ parts: of = [] }: Problem): boolean => of.every((name) => parts.includes(name))
+  const problems = its.problems.filter(isIn).map((problem) => ({
+    ...problem,
+    at: problem.at.map((place) => ({ ...place, section: sections[0] })),
+  }))
+  const piece = {
+    ...PIECE,
+    parts: PIECE.parts.filter(({ name }) => parts.includes(name)),
+    sections: sections.map((name) => ({ ...PIECE.sections[0], name, parts })),
+  }
+  return { ...its, problems, piece }
+}
 
 /** A talk of so many messages as it was held, and the one who goes on with it. */
 export async function randomTalk(
@@ -88,7 +108,9 @@ export async function randomTalk(
   const { isSo, oneOf, someOf } = drawsOf(talk)
   const made: { readonly name: string; readonly title: string; readonly says: Report }[] = []
   const make = async (title: string): Promise<void> => {
-    const says = reportWith(title, someOf(title === SOUND ? SAYS_OF_SOUND : SAYS_OF_PIECE, 0.6))
+    const all = reportWith(title, someOf(title === SOUND ? SAYS_OF_SOUND : SAYS_OF_PIECE, 0.6))
+    const parts = someOf(PIECE.parts, 0.85).map(({ name }) => name)
+    const says = title === SOUND ? all : withThose(all, parts, oneOf(SECTIONS))
     const { name } = await its.made(title, says, {
       ...(title === SOUND && { kind: 'sound', audio: [soundOf(0), soundOf(1), soundOf(2)] }),
     })

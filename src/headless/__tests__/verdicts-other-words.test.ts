@@ -359,6 +359,13 @@ describe('what can be meant, in any talk', () => {
   /** One of them with what it was last said of: what they said of a sound as a whole is not off with one variation of it. */
   const said = (lesson: Lesson): string => `${entryOf(lesson)} of ${lesson.versions.at(-1)}`
 
+  /** The same without the code in front of it. */
+  const behindOf = (lesson: Lesson): string | undefined => entryOf(lesson).split(': ').at(-1)
+
+  /** The number of the version that one was last said of. */
+  const versionOf = ({ versions }: Lesson): number =>
+    readWorkName(versions.at(-1) ?? '').version ?? 0
+
   /** Whether a word on one is on the other as well: the same with a code in front, or under one code and of nobody else. */
   function goWith({ words = '', code, parts }: Lesson, that: Lesson): boolean {
     const letters = [words, that.words ?? ''].map((its) => compared(its.split(': ').at(-1) ?? ''))
@@ -369,7 +376,7 @@ describe('what can be meant, in any talk', () => {
 
   it('goes with the call for it as that stands there, and with nothing before that', async () => {
     let sent = 0
-    for (let talk = 1; talk <= 60; talk += 1) {
+    for (let talk = 1; talk <= 90; talk += 1) {
       const { host } = await randomTalk(talk)
       const { oneOf } = drawsOf(talk + 1000)
       const all = await host.works.all()
@@ -389,17 +396,24 @@ describe('what can be meant, in any talk', () => {
       const [, later = ''] = idle.text.split('What they called wrong in ')
       expect({ ...idle, isAny: calls.length > 0 }).toMatchObject({ isAny: before.length > 0 })
       for (const call of calls) {
-        const that = before.find((lesson) => JSON.stringify(call.fine) === `["${entryOf(lesson)}"]`)
+        // One call can be for what they said of two versions, and then the later one counts.
+        const isFor = (is: (lesson: Lesson) => string | undefined): Lesson[] =>
+          before
+            .filter((lesson) => JSON.stringify(call.fine) === JSON.stringify([is(lesson)]))
+            .sort((one, other) => versionOf(other) - versionOf(one))
+        const [named, alone] = [[entryOf, behindOf].flatMap(isFor), isFor(({ code }) => code)]
+        const [that] = [...named, ...alone]
         const came = await send(call, idle.aside)
         expect(came).toMatchObject({ failed: undefined })
         if (!that) throw new Error(`Nothing stands that ${JSON.stringify(call)} is on, in ${talk}.`)
-        const [of = 0, now = 0] = [that.versions.at(-1) ?? '', heard].map(
-          (its) => readWorkName(its).version,
-        )
         const isApart = later.includes(JSON.stringify(call))
-        expect({ ...idle, call, isApart }).toMatchObject({ isApart: of > now })
+        const { version = 0 } = readWorkName(heard)
+        expect({ ...idle, call, isApart }).toMatchObject({ isApart: versionOf(that) > version })
         expect({ ...came, isOff: !came.left.includes(said(that)) }).toMatchObject({ isOff: true })
-        const others = before.filter((lesson) => !goWith(lesson, that)).map(said)
+        // The code alone is on all that was said under it.
+        const isOnBoth = (lesson: Lesson): boolean =>
+          named.length > 0 ? goWith(lesson, that) : alone.includes(lesson)
+        const others = before.filter((lesson) => !isOnBoth(lesson)).map(said)
         expect(came.left).toEqual(expect.arrayContaining(others))
         sent += 1
       }

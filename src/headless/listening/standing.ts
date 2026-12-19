@@ -263,6 +263,7 @@ export function isTakenBack<W extends Word>(
   said: readonly W[] = all,
 ): boolean {
   const { label } = word
+  const { about, section } = label
   const those = later.filter((its) => isOnSame(its, word))
   if (those.some((its) => areItsWords(its, word))) return true
   if (label.code === undefined) {
@@ -280,11 +281,25 @@ export function isTakenBack<W extends Word>(
         ),
     )
   }
-  const same = those.filter((its) => its.label.code === label.code && !isOnOther(its, word))
+  // Whoever is not there any more is read as nobody. In the very words of a complaint it is on whom that
+  // was of all the same, and on nobody else.
+  const isOfGone = (its: W): boolean => {
+    if (its.label.about !== undefined || !its.behind || its.letters === word.letters) return false
+    const theirs = said.filter(
+      (other) =>
+        other.label.heard &&
+        other.label.about !== undefined &&
+        other.letters === its.letters &&
+        !isAfter(other, its),
+    )
+    return theirs.length > 0 && !theirs.some((other) => isOn(other, { about, section }))
+  }
+  const same = those.filter(
+    (its) => its.label.code === label.code && !isOnOther(its, word) && !isOfGone(its),
+  )
   // In one breath with what they do hear, a code alone is on what the report says and on nothing else.
   const isAll = same.some((its) => its.behind === '' && (label.told || its.turn !== word.turn))
   if (isUnseen(label)) {
-    const { about, section } = label
     return (
       isAll ||
       same.some((its) => {
