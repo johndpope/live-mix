@@ -11,6 +11,7 @@ import { keepVerdict } from '../tools/keep-verdict'
 import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
 import { memoryRecords } from '../tools/records'
+import { rejectedIn } from '../tools/rejected'
 import { rejectedList } from '../tools/say-rejected'
 import { soundFoldersTool } from '../tools/sound-folders'
 import { callTool } from '../tools/tool'
@@ -600,12 +601,38 @@ describe('a list of folders', () => {
     expect((await keptIn(host))[0].except).toHaveLength(names.length)
   })
 
+  it('has the call by the id of one whose name is that of another that is out as well', async () => {
+    const all = [
+      ...kicks('Kicks', ['1', '2'], 1),
+      ...kicks('Others', ['1'], 11),
+      // The first of these two is written just as the id of a sound of the package.
+      ...['owl', 'zebra'].map((name, at) => listed(`Animals/${name}.wav`, { number: 21 + at })),
+    ]
+    host = hostOf({ library: libraryOf({ [SAMPLES]: all }) })
+    await say(host, { reject: ['owl'], said: 'no hoots' })
+    for (const folder of ['Kicks', 'Others', 'Animals']) {
+      await say(host, { reject: [folder], whole: 'folder', said: 'cheap' })
+    }
+    for (const [folder, id, name] of [
+      ['Kicks', madeId(1), 'Kick 1'],
+      ['Animals', madeId(21), 'owl'],
+    ]) {
+      expect(outIn(await folders({ in: folder })).named?.[0]).toBe(oneBack(id))
+      expect(await say(host, { allow: [id] })).toBe(
+        `${id} "${name}" is offered again. The rest of the folder "${folder}" stays out (1 sound).`,
+      )
+    }
+    // By now that is the name of one alone, and nothing was taken back of the one of the package.
+    expect(outIn(await folders({ in: 'Others' })).named?.[0]).toBe(oneBack('Kick 1'))
+    expect((await rejectedIn(host)).by({ id: 'owl' })?.why).toBe('no hoots')
+  })
+
   it('has no call by a number that a sound in a trial can have, which goes by its id', async () => {
     const few = ['1', '2'].map((name, index) => listed(`Few/${name}.wav`, { number: 1 + index }))
     host = hostOf({ library: libraryOf({ [SAMPLES]: few }) })
     await say(host, { reject: ['Few'], whole: 'folder', said: 'cheap' })
     const [heading] = outIn(await folders({ in: 'Few' })).named ?? []
-    expect(heading).toBe('Rejected, by name:')
+    expect(heading).toBe(oneBack(madeId(1)))
     const [wrong] = await wrongIn(host, { allow: ['1'] })
     expect(wrong).toMatch(/^"1" is a number, and without "of" nobody knows of which trial\./)
     const [id] = /lib:\w+/.exec(wrong) ?? []

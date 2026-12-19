@@ -49,6 +49,8 @@ export interface Allowed {
   readonly its?: Meant
   /** What has the same name and is wider: the folder that is called as an instrument in it is. */
   readonly called?: readonly Rejection[]
+  /** What of a library has the same name and is out as well: a file can be called as the id of what comes with the package. */
+  readonly alike?: readonly Thing[]
 }
 
 /** What is called so and nothing keeps out, so that nothing is taken back. */
@@ -174,12 +176,10 @@ export async function lifting(
   // Of two sounds with one name the one that was rejected is meant, also where the other comes with
   // the package, or where the name is a number that no trial has. What they heard is known.
   const isOwns = isOwn || !(isPath(name) || isFew(name))
-  const alike =
+  const inLibrary =
     library && isOwns && !isHeard ? (await entriesNamed(library, name, JUST_SO)).filter(isOut) : []
-  const out = [
-    ...alike.map((entry) => thingOf({ id: entry.id, name: entry.name, entry })),
-    ...named.filter(({ its }) => rejected.by(its.entry ?? its)),
-  ]
+  const alike = inLibrary.map((entry) => thingOf({ id: entry.id, name: entry.name, entry }))
+  const out = [...alike, ...named.filter(({ its }) => rejected.by(its.entry ?? its))]
 
   // Whatever tells of a rejection says how it is lifted, and that is taken as it stands. Only what
   // a part is called there says before it what is meant.
@@ -200,7 +200,7 @@ export async function lifting(
     // An instrument is allowed with what it plays now, as it is by its name.
     const its = units.map((unit) => {
       const now = named.find(({ alone }) => isSame(unit, alone))
-      return { unit: now?.alone ?? unit, its: now?.its }
+      return { unit: now?.alone ?? unit, its: now?.its, alike }
     })
     const allowed = [...its, ...also.map((each) => allowedOf(each, rejected))]
     return allowed.length > 0 ? { allowed } : { offered: named.map(asOffered), others }

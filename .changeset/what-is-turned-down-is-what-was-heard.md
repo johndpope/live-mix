@@ -20,12 +20,13 @@ made of is still offered, and whoever finds, describes, tries or plays it is tol
 effects behind it was turned down.
 
 `sound_folders` names what was turned down in the folder that it is asked for, so that one of these
-can be had back by its name, and `describe_sounds` says from which note to which the recordings of
-an instrument go. `add_sounds` and `label_sound` answer with the call of `keep_verdict` where a
-folder in the library, or a sound that comes with the package, is never to be heard again. A second
-no says what it takes the place of. What a person asked for by its name, out of all that they had
-turned down, stays on offer whatever a model says against it or against an instrument that plays it.
-An instrument that `make_instrument` made stays on offer then with each change to it.
+can be had back by its name, and the call that it gives for one brings back that one alone.
+`describe_sounds` says from which note to which the recordings of an instrument go. `add_sounds` and
+`label_sound` answer with the call of `keep_verdict` where a folder in the library, or a sound that
+comes with the package, is never to be heard again. A second no says what it takes the place of.
+What a person asked for by its name, out of all that they had turned down, stays on offer whatever a
+model says against it or against an instrument that plays it. An instrument that `make_instrument`
+made stays on offer then with each change to it.
 
 Whoever heard "Foggy pier" speaks of "the foggy one". Where `keep_verdict`, `make_reel`,
 `measure_audio`, `describe_sounds`, `make_music` or `make_sound` finds nothing of that name, the

@@ -255,13 +255,17 @@ export interface Again extends Allowed {
 }
 
 /** What is offered again, and what stays out of all that goes with it. */
-export function allowedSaid({ unit, wasOut, over, called = [] }: Again, outcome: Outcome): string {
+export function allowedSaid(
+  { unit, wasOut, over, called = [], alike = [] }: Again,
+  outcome: Outcome,
+): string {
   const said = unit.within === undefined ? unitSaid(unit) : asStart(wholePath(unit))
   // What is wider and has the same name goes by its path.
   const whole = over.filter((each) => called.some((other) => isSame(each, other)))
   // A recording that an instrument plays is a part of it, and nothing that it is the rest of.
   const isPart = ({ what }: Rejection): boolean => unit.what === 'instrument' && what === 'sound'
   const wider = over.filter((each) => !isPart(each))
+  const others = alike.filter(({ its }) => its.entry && outcome.rejected.by(its.entry))
   return [
     `${said} is ${wasOut ? 'offered again' : 'still offered'}.`,
     ...wider.map((each) => {
@@ -270,6 +274,11 @@ export function allowedSaid({ unit, wasOut, over, called = [] }: Again, outcome:
     }),
     ...(whole.length === 0 ? [] : [`${liftCall(whole)} offers all of it again.`]),
     ...stillSaid(unit, outcome, over.filter(isPart)),
+    ...(others.length === 0
+      ? []
+      : [
+          `What else is called so stays out, and goes by its id: ${inARow(others.map(({ alone }) => alone))}.`,
+        ]),
   ].join(' ')
 }
 

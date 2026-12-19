@@ -249,6 +249,24 @@ describe('what was rejected by itself and with something wider', () => {
     expect(await offered(its)).toEqual([madeId(1)])
   })
 
+  it('is told to stay out where its name is the id of what comes back of the package', async () => {
+    const own = [1, 2].map((number) => listed(`${number}/owl.wav`, { number }))
+    const its = hostOf({ library: libraryOf({ [SAMPLES]: own }) })
+    const both: Said = { reject: ['owl', SAMPLES] }
+    await say(its, both)
+    const [first, second] = [1, 2].map(madeId)
+    expect(await say(its, { allow: ['owl'] })).toBe(
+      `owl is offered again. What else is called so stays out, and goes by its id: ${first} "owl" and ${second} "owl".`,
+    )
+    // What the same call brings back does not.
+    await say(its, both)
+    const [said] = (await say(its, { allow: ['owl', first] })).split('\n')
+    expect(said).toBe(
+      `owl is offered again. What else is called so stays out, and goes by its id: ${second} "owl".`,
+    )
+    expect(await offered(its)).toEqual([first])
+  })
+
   it('comes back by a name that its folder has too, and how all of that does is told', async () => {
     await say(host, { of, reject: ['3'], said: 'sounds like a toy' })
     await say(host, REJECTED)

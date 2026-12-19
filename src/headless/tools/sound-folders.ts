@@ -13,9 +13,9 @@ import { type Lying, packsIn } from './folder-tree'
 import { type ToolHost } from './host'
 import { type LibraryFolder, namedFolders, type ToolLibrary } from './library'
 import { type Within } from './named'
-import { isFew } from './named-units'
 import { lyingIn, type LyingIn, noPlace, placeNamed } from './packs'
 import { type LeftOut, leftOutOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
+import { readRejections } from './rejections'
 import { pathOf } from './roots'
 import { entryLine } from './say-entry'
 import {
@@ -227,16 +227,28 @@ function hasSaid(
 }
 
 /**
+ * What `allow` brings one of these back by, and nothing else: its name, and its
+ * id where that is no name to it, or that of more that is out. Another folder
+ * can have one of that name, and so can what comes with the package.
+ */
+async function alone({ id, name }: LibraryEntry, host: ToolHost): Promise<string> {
+  const read = await readRejections({ allow: [name], when: '' }, host)
+  const again = 'wrong' in read ? [] : (read.again ?? [])
+  return again.length === 1 && again[0].id === id ? name : id
+}
+
+/**
  * What was left out of a place, by the names that it is allowed again by. No
  * search tells them, and whoever wants one of these back asks for the place.
  * Nothing where all of them are named already.
  */
-function outNamed(
+async function outNamed(
   entries: readonly LibraryEntry[],
   out: LeftOut,
   rejected: Rejected,
   room: number,
-): string[] {
+  host: ToolHost,
+): Promise<string[]> {
   if (namesEach(entries, out)) return []
   const { loops, beds, hits } = groupsOf(soundsOf(entries))
   const sounds = [...loops, ...beds, ...hits]
@@ -245,17 +257,16 @@ function outNamed(
     .map(({ name }) => name)
     .sort(inOrder)
   // What a model turned down is taken back in another way, which is told before this. What is
-  // offered from another folder is not offered from this one for its name. And one that is called
-  // by a number of a trial goes by its id.
-  const theirs = new Set(
+  // offered from another folder is not offered from this one for its name.
+  const theirs = new Map(
     entries
-      .filter((entry) => rejected.all(entry).some(isTheirs) && !isFew(entry.name))
-      .map(({ name }) => name),
+      .filter((entry) => rejected.all(entry).some(isTheirs))
+      .map((entry) => [entry.name, entry] as const),
   )
-  const one = [...sounds.flatMap(([, names]) => names), ...instruments].find((name) =>
-    theirs.has(name),
+  const [one] = [...sounds.flatMap(([, names]) => names), ...instruments].flatMap(
+    (name) => theirs.get(name) ?? [],
   )
-  const back = one === undefined ? ':' : `. ${allowCall([one])} offers one of them alone:`
+  const back = one ? `. ${allowCall([await alone(one, host)])} offers one of them alone:` : ':'
   let said: string[] = []
   for (const most of NAMES) {
     said = headed(`Rejected, by name${back}`, [
@@ -275,8 +286,9 @@ async function onePlace(
   library: ToolLibrary,
   within: Within,
   asked: string,
-  rejected: Rejected,
+  host: ToolHost,
 ): Promise<ToolAnswer> {
+  const rejected = await rejectedIn(host)
   const lying = await lyingIn(library, within)
   const entries = entriesOf(lying)
   const folder = library.folders().find(({ id }) => id === within.folder)
@@ -316,7 +328,13 @@ async function onePlace(
       [heading, ...state].join(' '),
       ...(left.length === 0 ? [] : [told]),
       ...leftOutSaid(out),
-      ...outNamed(others, out, rejected, Math.max(LETTERS_OUT, LETTERS - told.length)),
+      ...(await outNamed(
+        others,
+        out,
+        rejected,
+        Math.max(LETTERS_OUT, LETTERS - told.length),
+        host,
+      )),
       ...left.slice(0, 1).map(usage),
     ].join('\n\n'),
     data: dataOf(entries, places),
@@ -341,7 +359,7 @@ async function soundFolders({ in: asked }: Asked, host: ToolHost): Promise<ToolA
   if (namedFolders(library).length === 0) return { text: noFolders(host), data: { folders: [] } }
   if (asked === undefined || asked.trim() === '') return overview(library, host)
   const place = await placeNamed(library, asked)
-  if ('within' in place) return onePlace(library, place.within, asked, await rejectedIn(host))
+  if ('within' in place) return onePlace(library, place.within, asked, host)
   return refused(noPlace(asked, place.near))
 }
 

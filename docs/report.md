@@ -1913,10 +1913,12 @@ a call that does not allow it: the folder once more, one over it, or an
 instrument that plays the sound. The answer says then what that ends and what to
 send to keep it, and no answer goes on telling it as offered. The answer to
 `allow` says what is offered again, and what still keeps some of it out where
-more than one rejection is of it. Where a name in `allow` is that of nothing
-that was rejected, it tells the nearest that are, and those too that went with a
-folder, a series or an instrument. `keep_verdict` with nothing in it
-[lists all that was rejected](#what-comes-of-it).
+more than one rejection is of it. A file can be called just as the id of what
+comes with the package, such as `owl`. By that name the one of the package comes
+back, and the answer gives the ids of those in the library that stay out. Where a
+name in `allow` is that of nothing that was rejected, it tells the nearest that
+are, and those too that went with a folder, a series or an instrument.
+`keep_verdict` with nothing in it [lists all that was rejected](#what-comes-of-it).
 
 What they said against a sound in a trial, with its number in `wrong`, is no
 rejection and is not lifted with one. Where it stands, the answer to `allow` says
@@ -2021,7 +2023,8 @@ folder and of a sound that it was rejected and why, of a folder how many of its
 sounds were, and of a sound which of its takes, its recordings or its presets.
 No search names what went with a folder, a series or an instrument. Asked for one
 folder with `in`, `sound_folders` does, so that one of these can be had back by
-its name, also where something of the package has that too:
+its name, also where something of the package has that too. The call that it gives
+has the id of one whose name is that of another that is out as well:
 
 ```
 Rejected, by name. keep_verdict {"allow":["Piano C2"]} offers one of them alone:
