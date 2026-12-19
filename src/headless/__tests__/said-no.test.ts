@@ -63,6 +63,10 @@ const hidden = (at: readonly Moment[], more: Partial<Problem> = {}): Problem => 
   ...{ code: 'hidden_part', said: '"pad" is covered', parts: ['pad', 'bass'], at },
   ...{ measured: 0.05, wanted: 0.08, ...more },
 })
+const crowded = (other: string): Problem => {
+  const said = `"pad" is as strong as "${other}" under 112 Hz`
+  return hidden([inBar(3)], { code: 'crowded_low_end', said, parts: ['pad', other] })
+}
 const thirds = (at: readonly Moment[], who = 'lead'): Remark => ({
   ...{ code: 'low_thirds', said: `"${who}" plays thirds or less under B flat 2 in 2 bars` },
   ...{ parts: [who], at },
@@ -1608,11 +1612,8 @@ describe('what they said yes to', () => {
     ],
     [
       'two that are in the way of each other',
-      ...(['bass', 'lead'].map((other) => {
-        const parts = ['pad', other]
-        const said = `"pad" is as strong as "${other}" under 112 Hz`
-        return { problems: [{ ...hidden([inBar(3)]), code: 'crowded_low_end', said, parts }] }
-      }) as [Partial<Report>, Partial<Report>]),
+      { problems: [crowded('bass')] },
+      { problems: [crowded('lead')] },
       'crowded_low_end: the pad',
     ],
   ])(
