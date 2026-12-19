@@ -104,10 +104,15 @@ function playedAs(
   return way === OFF ? undefined : { [way]: way === 'hold' ? true : one }
 }
 
-/** Whether a change says what is played by itself: in one of the ways, or in rows of steps with nothing around them. */
-const saysWhat = (more: JsonObject): boolean =>
-  waysIn(more).length > 0 ||
-  areRows(Object.fromEntries(Object.entries(more).filter(([, row]) => row !== null)))
+/**
+ * Whether a change says what is played by itself: in one of the ways, or in
+ * rows of steps with nothing around them. A rhythm is a text of steps as well,
+ * and no drum: it is the one field beside a way that holds such a text.
+ */
+const saysWhat = (more: JsonObject): boolean => {
+  const rows = Object.entries(more).filter(([name, row]) => row !== null && name !== 'rhythm')
+  return waysIn(more).length > 0 || areRows(Object.fromEntries(rows))
+}
 
 const played: WriteOut = (value, more, within) => {
   if (isMap(value)) {

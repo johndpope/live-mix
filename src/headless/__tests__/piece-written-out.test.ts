@@ -244,6 +244,26 @@ describe('what is written short', () => {
     }
   })
 
+  it('has a rhythm for how the chords are followed, which is no row of a kit', async () => {
+    const more = { rhythm: 'x..x..x.' }
+    const hits = [0, 0.75, 1.5, 2, 2.75, 3.5].map((beat) => ({ beat }))
+    for (const follow of ['chords', 'strum', 'arp']) {
+      const base = having(play, follow)
+      const { document, issues } = changePiece(base, {
+        sections: { A: { play: { tune: more } } },
+      })
+      expect([at(document, play), issues]).toEqual([{ follow, ...more }, []])
+      const lines = (await checkPiece(document)).piece?.form[0].lines.get('tune')
+      expect(lines).toMatchObject([{ kind: 'follow', options: { rhythm: hits } }])
+    }
+    expect(after(play, ['chords', 'C2:4'], more).said).toEqual([
+      expect.stringContaining('and "rhythm" says of none of them which'),
+    ])
+    // Beside a row it is as good as one, and is told by the kit that has none.
+    const rows = { ...more, C4: 'x...' }
+    expect(after(play, 'chords', rows)).toEqual({ is: rows, said: [] })
+  })
+
   it('is all that is played where a recording is held, whatever stands beside that', () => {
     expect(after(play, 'hold', { velocity: 80 }).is).toEqual({ hold: true, velocity: 80 })
   })
