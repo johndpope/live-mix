@@ -87,11 +87,10 @@ export function soundFinder(host: FinderHost, options: FinderOptions = {}): Soun
   let known: Promise<Rejected> | undefined
   return {
     async find(text, part) {
-      // The sounds of a piece are asked for side by side, and looked up in one state of the library.
-      // Where that cannot be opened, all else is found without it, and a search of it says why.
-      known ??= (library?.refresh().catch(() => undefined) ?? Promise.resolve()).then(() =>
-        rejectedIn(host),
-      )
+      // The sounds of a piece are asked for side by side, and looked up in one state of the library,
+      // which is asked what is new in it for what was rejected there. Where it cannot be opened, all
+      // else is found without it, and a search of it says why.
+      known ??= rejectedIn(host)
       const rejected = await known
       const asked = await withoutItsName(text)
       return (

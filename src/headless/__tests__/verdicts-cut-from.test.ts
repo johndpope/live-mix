@@ -165,9 +165,13 @@ describe('a reel that says what it was cut from', () => {
     ] as const) {
       const its = studio({ ...first.host, works })
       await its.reel({ ...REEL, cutFrom: await cutFrom(its, 1 + before.length) })
-      const { failed, text } = await its.call({ of: NAME })
-      const nothing = before.length > 0 ? [`Nothing was said of ${NAME} yet.`] : []
-      expect(failed ? [] : text.split('\n')).toEqual([...nothing, ...before])
+      const [nothing, ...others] = await its.told({ of: NAME })
+      expect(nothing).toMatch(
+        before.length > 0
+          ? /^Nothing was said of reel-of-harbour-at-six@1 yet\.$/
+          : /^Nothing was said of reel-of-harbour-at-six@1\. Send the numbers of its places in "yes"/,
+      )
+      expect(others).toEqual(before)
       await its.hears({ of: NAME, no: [1], said: 'still there' })
       expect(await its.told({ of: NAME })).toEqual([
         `What they said of ${NAME} so far, the newest first:`,

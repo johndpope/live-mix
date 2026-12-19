@@ -1378,7 +1378,7 @@ describe('a blind reel', () => {
     expect(failed, text).toBe(true)
     expect(data).toBeUndefined()
     expect(text).toBe(
-      'reel-of-in-doubt@4 is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once every place of it has an answer.',
+      'reel-of-in-doubt@4 is a blind reel, and is not measured: what is wrong in it is for the person to find. Once every place of it has an answer, keep_verdict {"of":"reel-of-in-doubt@4"} tells what each was.',
     )
     // A plain one is, and so is any other file.
     for (const of of ['reel-of-in-doubt@1', '/out/reel-of-in-doubt@1.wav', '/out/other.wav']) {

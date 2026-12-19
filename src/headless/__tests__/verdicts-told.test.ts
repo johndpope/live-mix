@@ -977,16 +977,16 @@ describe('"of" and nothing else', () => {
       `Nothing was said of ${OF}. Send their words in "said", what was wrong in "wrong" and what they liked in "liked".`,
     ]
     await its.made(HARBOUR.title, HARBOUR)
-    expect(await its.turnedDown({ of: OF })).toEqual(nothing)
+    expect(await its.told({ of: OF })).toEqual(nothing)
     await its.told({ of: OF, said: 'lovely' })
     const later = talk({ ...its.host, works: memoryWorks() })
     await later.made(HARBOUR.title, HARBOUR, { document: { title: 'another one' } })
-    expect(await later.turnedDown({ of: OF })).toEqual(nothing)
+    expect(await later.told({ of: OF })).toEqual(nothing)
     // A reel can have had the name of another one too.
     await its.reel()
     await its.told({ of: NAME, no: [1] })
     await later.reel({ ...REEL, places: REEL.places.slice(0, 2) })
-    expect(await later.turnedDown({ of: NAME })).toEqual([
+    expect(await later.told({ of: NAME })).toEqual([
       `Nothing was said of ${NAME}. Send the numbers of its places in "yes" and "no", those they cannot tell in "unsure", and their words in "said".`,
     ])
   })

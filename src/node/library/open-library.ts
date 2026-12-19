@@ -57,9 +57,14 @@ export class HeldFolder {
     return this.scan ? this.scan.left : this.rest
   }
 
+  /** Whether it was there when it was looked for last. */
+  get isThere(): boolean {
+    return this.last === null
+  }
+
   /** Whether it is there and has been looked through to its end, so that it is known what is in it. */
   get isKnown(): boolean {
-    return this.last === null && this.kept.lookedMs !== null
+    return this.isThere && this.kept.lookedMs !== null
   }
 
   /** A scan begins, for which the folder has to be there. Until it ends, what is in it is for the scan to say. */
@@ -76,7 +81,7 @@ export class HeldFolder {
 
   /** Marks what lies in it when the folder has gone, or is back. */
   mark(library: SoundLibrary, there: boolean): void {
-    if (this.isScanned || there === (this.last === null)) return
+    if (this.isScanned || there === this.isThere) return
     const { id } = this.kept
     if (this.last) library.looked(id, this.last.keys())
     this.last = there ? null : filesOf(library.index(), id)

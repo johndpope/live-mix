@@ -9,7 +9,7 @@ import { type KeptWork, readWorkName } from './works'
 /** Why something that was made here is not measured. Undefined for all that is. */
 export const whyUnmeasured = (made: KeptWork | undefined): string | undefined =>
   made && readReel(made)?.blind
-    ? `${made.name} is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once every place of it has an answer.`
+    ? `${made.name} is a blind reel, and is not measured: what is wrong in it is for the person to find. Once every place of it has an answer, keep_verdict ${JSON.stringify({ of: made.name })} tells what each was.`
     : undefined
 
 /** The name that a file has without its ending. Undefined for what is no such file. */

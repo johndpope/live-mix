@@ -43,13 +43,15 @@ import {
 import { type JsonObject } from '../../core/json'
 import { encodeWav, type PlanarAudio } from '../../core/render/encode'
 import { readAsset, setAssetReader } from '../../dsp/assets'
-import { answerOf, say, searched } from '../../headless/__tests__/rejections-support'
+import { answerOf, say, searched, trialOf } from '../../headless/__tests__/rejections-support'
 import { findSoundsTool } from '../../headless/tools/find-sounds'
 import { soundFinder } from '../../headless/tools/finder'
+import { keepVerdict } from '../../headless/tools/keep-verdict'
 import { labelSound } from '../../headless/tools/label-sound'
 import { makeMusic } from '../../headless/tools/make-music'
+import { makeSound } from '../../headless/tools/make-sound'
 import { type Order } from '../../headless/tools/making'
-import { callTool, type ToolAnswer } from '../../headless/tools/tool'
+import { callTool, type HeadlessTool, type ToolAnswer } from '../../headless/tools/tool'
 import { flacFile } from '../../library/__tests__/fixtures/flac-writer'
 import { harmonics, hertz, tone } from '../../library/__tests__/fixtures/made-audio'
 import { type LibraryIndex, soundId } from '../../library/entry'
@@ -357,6 +359,35 @@ describe('the library', () => {
     expect(await offered(await hostIn())).toEqual([])
     await say(one, { allow: [ID] })
     expect(await offered(await hostIn())).toEqual(['Cut', 'Quellbrunn'])
+  })
+
+  it('has what was turned down known to a program that has just started, whatever is asked first', async () => {
+    await put('sounds/Quellbrunn.wav')
+    const one = await hostIn()
+    await one.library.add(join(base, 'sounds'))
+    await one.works.keep(trialOf([[ID, 'Quellbrunn']]), [NOTE])
+    /** What a program answers that was asked nothing before. */
+    const first = async (tool: HeadlessTool, args: JsonObject): Promise<string> =>
+      answerOf(tool, args, await hostIn())
+    const parts = { keys: { sound: 'felt-piano', role: 'chords' } }
+    const sections = { A: { bars: 1, play: { keys: 'C4:4' } } }
+    const piece = { title: 'One', tempo: 120, parts, sections, form: 'A' }
+    const sound = { title: 'Drip', layers: { it: { kind: 'recorded', sound: ID } } }
+    const liked = () => first(keepVerdict, { of: 'trial-of-keys@1', liked: ['1'] })
+    const played = () => first(makeMusic, { piece, check: true })
+    const layered = () => first(makeSound, { sound, check: true })
+
+    const plays = `A part plays it with {"sound":"${ID}"}.`
+    const before = '- "Quellbrunn", as chords, in trial-of-keys@1'
+    expect(await liked()).toContain(plays)
+    expect(await played()).toContain(before)
+    expect(await layered()).not.toContain('was rejected')
+    await one.library.correct(ID, { by: 'person', rejected: 'it hums' })
+    const said = await liked()
+    expect(said).toContain('It was rejected ("it hums"), and is still left out.')
+    expect(said).not.toContain(plays)
+    expect(await played()).not.toContain(before)
+    expect(await layered()).toContain(`${ID} "Quellbrunn" was rejected ("it hums")`)
   })
 
   it('tells what is not to be used, and what a person said can be', async () => {

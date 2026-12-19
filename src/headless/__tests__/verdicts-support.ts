@@ -167,6 +167,25 @@ interface Making {
   readonly audio?: readonly PlanarAudio[]
 }
 
+/** How a lesson is taken off, as each line on one ends. */
+const TAKEN_OFF = ' If they say it is fine now: '
+
+/**
+ * The lines on the lessons in what {} tells. An answer without their heading has
+ * to say that what they called wrong is over: one that says neither can be one
+ * that only has other words for them.
+ */
+export function lessonLines(lines: readonly string[]): readonly string[] {
+  const from = lines.findIndex((line) => /^\d+ lessons? from what they said/.test(line))
+  const isOver = lines.some((line) => /no longer call wrong|they called fine since/.test(line))
+  const all = lines.slice(from + 1).filter((line) => line.includes(TAKEN_OFF))
+  const count = from < 0 ? 0 : Number.parseInt(lines[from], 10)
+  if ((from < 0 && !isOver) || all.length !== count) {
+    throw new Error(`The lessons are not told in these words any more:\n${lines.join('\n')}`)
+  }
+  return all
+}
+
 /** What somebody says to the tool, and what comes of it. */
 export function talk(host: ToolHost = hostOf()) {
   let count = 0
@@ -247,12 +266,7 @@ export function studio(host: ToolHost = hostOf({ works: markedWorks() })) {
       return text
     },
     /** The lessons as {} tells them, each up to how it is taken off. */
-    lessons: async (): Promise<string[]> => {
-      const lines = await its.told({})
-      const from = lines.findIndex((line) => /^\d+ lessons? from what they said/.test(line))
-      if (from < 0) return []
-      const all = lines.slice(from + 1).map((line) => line.split(' If they say it is fine now: '))
-      return all.flatMap(([lesson, ...call]) => (call.length > 0 ? [lesson] : []))
-    },
+    lessons: async (): Promise<string[]> =>
+      lessonLines(await its.told({})).map((line) => line.split(TAKEN_OFF)[0]),
   }
 }

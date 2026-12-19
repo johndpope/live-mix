@@ -353,12 +353,15 @@ describe('what is held under others on an instrument that joins what is held to 
   const endsUnder = (
     under: readonly StruckAt[],
     over: Parameters<typeof performed>[1] = {},
-  ): number[] =>
-    performed([...under, ...TUNE], { joins: true, ...over })
+  ): number[] => {
+    const ends = performed([...under, ...TUNE], { joins: true, ...over })
       .slice(0, under.length)
       .map(endOf)
+    expect(ends).toHaveLength(under.length)
+    return ends
+  }
   const areJustBefore = (sec: number) => (ends: readonly number[]) =>
-    ends.every((end) => end < sec && end > sec - 0.002)
+    ends.length > 0 && ends.every((end) => end < sec && end > sec - 0.002)
 
   it('is let go just before what is struck where it is written to end', () => {
     const chord = [48, 52, 55].map((pitch) => late(0, pitch, 2))

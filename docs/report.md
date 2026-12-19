@@ -2355,7 +2355,8 @@ one good folder of a rejected pack stays on offer where only that is kept, or it
 the folder around it, and the rest stays out wherever that goes. Whenever a folder is
 named to the library or taken out of it, each rejection is brought up to date with
 where its folder lies then and what is in it. So it is known again after the next
-change as well.
+change as well. Where that cannot be written, the answer says so and why, since what
+was rejected there may be offered again then.
 
 An instrument that was not made here goes by the recordings that it plays, and one
 with a file of its own, such as an `.sfz`, by its name and the kind of that file as
@@ -2699,7 +2700,9 @@ then what there still is to send. An answer by number has what the place asked a
 when that is in the piece: `Yes at: 1 (low_thirds of "keys" at 0:22, B, bar 7)`. A place
 of a blind reel has what it was, once each of them has an answer. A version that was
 thrown away, or a reel, has what they said of it told by its name as well. Where another
-one has that number by now, it stands below what they said of the one that is here.
+one has that number by now, it stands below what they said of the one that is here. What
+they heard in another folder is told by its name too, below a line that says that it is
+not in this one. Where they said nothing of a name, the answer says so.
 
 With the name of a piece and no version, `{"of":"rainy-window"}`, it tells what they
 said of every version, each time with the one it is of, and what they answered to a
@@ -2710,10 +2713,11 @@ said of rainy-window@8 in a reel, at 0:22 (B, bar 7)`. Of several places in that
 two are named and the others are counted. All of it has some 4,000
 characters. Words longer than 200 are cut there, and what has no room is counted with
 the versions it is of, each of which tells its own whole. That is so with one version
-alone as well, and where every one of them was thrown away. A version of which they said
-nothing yet says so and leads to the same. So do the names of a sound, of a trial and
-of the reels of something. Where they say anything beside such a name it is refused
-as long as it can mean several: it has to be known which one they heard.
+alone as well, and where every one of them was thrown away or is in another folder. A
+version of which they said nothing yet says so and leads to the same. So do the names of
+a sound, of a trial and of the reels of something. Where they say anything beside such a
+name it is refused as long as it can mean several: it has to be known which one they
+heard.
 
 What they called wrong in a version may be mended in one that was made of it and that
 nobody has heard. So each line says how many of those there are, `last said of

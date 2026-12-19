@@ -697,18 +697,6 @@ function handleSaid(unit: WhatIsOut): string {
 }
 
 /**
- * All that was rejected, for whoever tells all of it. What a model turned down
- * is known to the library alone, and not before that was opened. One that cannot
- * be is in the way of nothing that is kept beside it.
- */
-export async function allRejected(
-  host: Pick<ToolHost, 'records' | 'library'>,
-): Promise<AsRead<readonly KeptRejection[]>> {
-  await host.library?.refresh().catch(() => undefined)
-  return rejectionsRead(host)
-}
-
-/**
  * All that is rejected, the newest first, in a line each: what it is as `allow`
  * takes it, the whole reason, what it was heard in, and what of it is offered
  * all the same. What a model turned down comes after what the person did, and
@@ -718,7 +706,7 @@ export async function rejectedList(
   host: Pick<ToolHost, 'records' | 'library'> & Partial<Pick<ToolHost, 'works'>>,
   read?: AsRead<readonly KeptRejection[]>,
 ): Promise<string[]> {
-  const { its: kept, unread } = read ?? (await allRejected(host))
+  const { its: kept, unread } = read ?? (await rejectionsRead(host))
   const all = kept.map(({ rejection }) => rejection)
   const theirs = all.filter(isTheirs).sort((a, b) => b.when.localeCompare(a.when))
   const others = all.filter((each) => !isTheirs(each))

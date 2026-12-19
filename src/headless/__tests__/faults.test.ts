@@ -163,7 +163,7 @@ describe('every fault', () => {
       '$name moves nothing but the part that it is done to, unless it moves a bar',
       async (fault) => {
         const [, , strength, strongest] = fault.strengths
-        let bars = 0
+        let [bars, held] = [0, 0]
         for (const { document: written, report } of made.values()) {
           // A hand changes no note, so the report on what is written says as much of it.
           const document = { ...written, performing: true }
@@ -177,6 +177,7 @@ describe('every fault', () => {
               bars += 1
               continue
             }
+            held += 1
             const still = [...before.notes.keys()].filter((note) => after.notes.has(note))
             expect(still.length, planted.said).toBeGreaterThan(0.9 * before.notes.size)
             const [, done] = /"([^"]+)"/.exec(planted.said) ?? []
@@ -186,6 +187,8 @@ describe('every fault', () => {
           }
         }
         expect(bars > 0).toBe(fault.name === 'wrong_note')
+        // One that fits no piece that is played, or moves a bar in each, would show nothing here.
+        expect(held).toBeGreaterThan(0)
       },
     )
   })

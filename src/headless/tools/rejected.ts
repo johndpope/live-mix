@@ -689,6 +689,8 @@ export async function keptRejections(
   { records, library }: Pick<ToolHost, 'records' | 'library'>,
   unread?: (its: Unread) => void,
 ): Promise<readonly KeptRejection[]> {
+  // Nothing is known of a library before it is asked. One that cannot be opened is in nobody's way.
+  await library?.refresh().catch(() => undefined)
   const labelled = new Map(labelledIn(library).map((each) => [ofWhat(each), each]))
   const kept = ((await records?.all('rejections', unread)) ?? []).flatMap(({ name, record }) => {
     const rejection = asRejection(record)

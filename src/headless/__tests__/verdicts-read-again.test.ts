@@ -82,6 +82,18 @@ describe('a blind reel that was told what its places were', () => {
     expect(settled).toEqual(expect.arrayContaining(after(again).slice(1, 5)))
   })
 
+  it('tells it by the call that whoever would measure it is told, and nothing before that', async () => {
+    const { host, hears, told } = await evening()
+    const { text } = await callTool(measureAudio, { of: NAME }, host)
+    const [, sent = '{}'] = /keep_verdict (\{.*\}) tells what each was\.$/.exec(text) ?? []
+    const asks = JSON.parse(sent) as JsonObject
+    expect((await told(asks)).join()).toMatch(
+      /^Nothing was said of reel-of-harbour-at-six@1\. Send /,
+    )
+    await hears({ of: NAME, yes: [2, 3], no: [1] })
+    expect(await told(asks)).toContain(`${CLEAN} They said no.`)
+  })
+
   it('tells it with the answers that count, whatever they say of its places since', async () => {
     const { hears, told } = await evening()
     await hears({ of: NAME, yes: [1], no: [2, 3] })
@@ -135,9 +147,14 @@ describe('what they heard in a blind reel where nothing was spoilt', () => {
 
   /** The lines under what they called wrong in this very piece, as whoever makes it again is told them. */
   const own = async ({ before }: Awaited<ReturnType<typeof evening>>): Promise<string[]> => {
-    const lines = (await before(HARBOUR.title)).split('\n')
+    const text = await before(HARBOUR.title)
+    const lines = text.split('\n')
     const from = lines.indexOf(OWN) + 1
-    if (from === 0) return []
+    if (from === 0) {
+      // Nor is it told in other words, or under another heading.
+      expect(text).not.toMatch(/called wrong|something wrong|blind reel/)
+      return []
+    }
     const all = lines.slice(from)
     return all.slice(
       0,
@@ -159,8 +176,9 @@ describe('what they heard in a blind reel where nothing was spoilt', () => {
     expect(await its.before('Rain')).not.toContain('blind reel')
     // It is no lesson, and says nothing of how often the reports are right.
     expect(await its.score()).toEqual(score)
-    expect(await its.lessons()).toEqual([])
-    expect((await its.told({})).join()).not.toMatch(/lesson|hidden_part/)
+    expect(await its.told({})).toEqual([
+      'In blind reels they said yes to what was spoilt 1 time in 1, to what the report speaks of 1 time in 1 and to what was clean 1 time in 1.',
+    ])
   })
 
   it('stands behind their own words, which are told as before', async () => {
@@ -459,6 +477,7 @@ describe('what they answered at a place of a reel', () => {
 const HARBOURS = 'harbour-at-six'
 const SO_FAR = `What they said of ${HARBOURS} so far, the newest first:`
 const ALONE = 'One version in "of" tells all they said of that one, with nothing cut short.'
+const UNSAID = `Nothing was said of "${HARBOURS}". "${HARBOURS}" has several versions: harbour-at-six@2 and ${OF}. Say which one they heard.`
 
 /** Harbour at six in some versions, of each of which something can be said. */
 async function versions(count: number) {
@@ -534,13 +553,11 @@ describe('the name of a piece with nothing else', () => {
     }
   })
 
-  it('is refused as before as long as nothing was said of any of them', async () => {
-    const { made, turnedDown } = await versions(2)
-    expect(await turnedDown({ of: HARBOURS })).toEqual([
-      `"${HARBOURS}" has several versions: harbour-at-six@2 and ${OF}. Say which one they heard.`,
-    ])
+  it('is told that nothing was said, with what it leads to, as long as nothing was of any of them', async () => {
+    const { made, told } = await versions(2)
+    expect(await told({ of: HARBOURS })).toEqual([UNSAID])
     await made('Rain')
-    expect((await turnedDown({ of: 'rain' }))[0]).toMatch(/^Nothing was said of rain@1\. Send /)
+    expect((await told({ of: 'rain' }))[0]).toMatch(/^Nothing was said of rain@1\. Send /)
   })
 
   it('cuts long words, counts what has no room, and says how all of it is told', async () => {
@@ -634,7 +651,7 @@ describe('the name of a piece with nothing else', () => {
     const other = studio({ ...first.host, works: markedWorks('another-folder') })
     await other.made(HARBOUR.title, HARBOUR, { document: { title: HARBOUR.title, is: 'other' } })
     await other.made(HARBOUR.title, HARBOUR, { document: { title: HARBOUR.title, is: 'later' } })
-    expect((await other.turnedDown({ of: HARBOURS }))[0]).toContain('has several versions')
+    expect(await other.told({ of: HARBOURS })).toEqual([UNSAID])
   })
 
   it('leads to what they said of one version also where that is not here any more', async () => {
@@ -656,10 +673,19 @@ describe('the name of a piece with nothing else', () => {
     // Nothing can be kept of it, and what nothing was said of is not there.
     const missing = `"${HARBOURS}" has no version 2. It has version 1. Nearest: ${OF}.`
     expect(await its.turnedDown({ of: later, said: 'And now?' })).toEqual([missing])
-    expect((await its.turnedDown({ of: 'harbour-at-six@3' }))[0]).toContain('has no version 3')
-    // Nor is one that they heard in another folder.
+    expect((await its.call({ of: 'harbour-at-six@3' })).text).toBe(
+      `Nothing was said of "harbour-at-six@3". "${HARBOURS}" has no version 3. It has version 1. Nearest: ${OF}.`,
+    )
+    // In another folder it is told as well, and nobody says there that it was thrown away.
     const other = studio({ ...first.host, works: markedWorks('another-folder') })
-    expect((await other.turnedDown({ of: later }))[0]).toContain('There is nothing named')
+    const since = ' (thrown away since)'
+    expect(await other.told({ of: later })).toEqual([
+      `${later} is not in this folder.`,
+      ...all.map((line) => line.replaceAll(since, '')),
+    ])
+    expect(await other.turnedDown({ of: later, said: 'And now?' })).toEqual([
+      `There is nothing named "${later}": nothing has been made yet.`,
+    ])
   })
 
   it('tells all of that whole, however much it is', async () => {
@@ -700,7 +726,9 @@ describe('the name of a piece with nothing else', () => {
     const missing = /^There is nothing named/
     expect((await its.turnedDown({ of: HARBOURS, said: 'And now?' }))[0]).toMatch(missing)
     for (const of of ['harbour-at-six-2', 'Rain', 'harbour']) {
-      expect((await its.turnedDown({ of }))[0]).toMatch(missing)
+      expect((await its.call({ of })).text).toBe(
+        `Nothing was said of "${of}". There is nothing named "${of}": nothing has been made yet.`,
+      )
     }
     // A later one of the same title under another name changes nothing in that.
     await its.made('Harbour at six 3', HARBOUR)
@@ -849,15 +877,15 @@ describe('the name of what is no piece with nothing else', () => {
 })
 
 it('says of a file and of a sound of the library that a reel of it goes by its own name', async () => {
-  const { hears, told, turnedDown, reel } = studio()
+  const { call, hears, told, reel } = studio()
   const digest = 'lib:aaaabbbbcccc'
   for (const of of ['/home/ada/Their song.wav', digest]) {
     const { name } = await reel({ ...REEL, title: 'A reel', of, cutFrom: { kind: 'file', digest } })
     await hears({ of: name, no: [1] })
     // It can lie there as it did, so nobody says that it is gone.
-    expect(await turnedDown({ of })).toEqual([
-      expect.stringMatching(/^"of" is something that was made here, by its name/),
-    ])
+    const { text, failed } = await call({ of })
+    expect(failed).toBe(true)
+    expect(text).toMatch(/^"of" is something that was made here, by its name/)
     expect((await told({ of: name }))[0]).toBe(
       `What they said of ${name} so far, the newest first:`,
     )

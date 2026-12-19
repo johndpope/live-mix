@@ -50,8 +50,8 @@ export interface LibraryFolder extends LibraryCounts {
   readonly older?: { readonly files: number; readonly seconds: number }
 }
 
-/** A folder that was named, by where it is alone. */
-export type LibraryRoot = Pick<LibraryFolder, 'id' | 'path' | 'name'>
+/** A folder that was named, by where it is and how far it was read alone. It is `there` as it was when it was looked for last. */
+export type LibraryRoot = Omit<LibraryFolder, keyof LibraryCounts | 'older'>
 
 /** What looking through a folder came to. */
 export interface LibraryFound extends LibraryCounts {
@@ -91,8 +91,8 @@ export interface ToolLibrary extends Shelf {
   folders(): readonly LibraryFolder[]
   /**
    * The same folders with no word of what is in them. That takes a look at every
-   * sound there is, and most calls only want to know where one lies. Absent
-   * where the other takes no time.
+   * sound there is, and most calls only want to know where one lies, or whether
+   * one is being read. Absent where the other takes no time.
    */
   roots?(): readonly LibraryRoot[]
   /**
