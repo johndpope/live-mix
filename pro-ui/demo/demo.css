@@ -1,0 +1,34 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; -webkit-text-size-adjust: none; text-size-adjust: none; }
+body { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; font: var(--pro-text-size)/var(--pro-leading) var(--pro-font); overflow: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+main { min-height: 0; min-width: 0; overflow: hidden; display: grid; } main[hidden] { display: none; }
+.side { background: var(--pro-panel); } .narrow { display: none; }
+.pad { display: grid; gap: var(--pro-space); padding: var(--pro-space); }
+.below, .racks { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; min-width: 0; } .below > * { min-width: 0; } pro-tabs > section { height: 100%; }
+pro-box[data-id=title] { background: #17201d; }
+.stack { display: flex; flex-direction: column; min-height: 0; height: 100%; } .grow { flex: 1; min-height: 0; }
+#foot { background: var(--pro-panel); border-top: 1px solid var(--pro-edge); min-width: 0; }
+
+/* Sound */
+.racks { background: var(--pro-ground); } #app-chain { min-height: 0; } #app-mixer { height: 100%; }
+
+/* Ambient */
+.info { flex: none; border-top: 1px solid var(--pro-edge); } .info p { margin: 0; color: var(--pro-muted); }
+.second pro-slider { width: calc(var(--pro-text-size) * 14); } .second pro-field { width: calc(var(--pro-text-size) * 10); } .depth { color: var(--pro-muted); font-weight: 400; }
+#app-key { width: calc(var(--pro-text-size) * 13); } #app-room-mixer { height: 100%; } .keys { padding: var(--pro-space); }
+/* Under a finger the bars are taller, and the lanes as high as with a mouse: so all five are seen over the mixer, each still 44 points or more. */
+@media (pointer: coarse) { #app-room { --pro-lane: calc(48px * var(--pro-scale)); } }
+
+/* Every control */
+.sheet { overflow: auto; overscroll-behavior: contain; padding: 16px; outline: none; } .sheet, .sheet .picture-parts { display: grid; align-content: start; align-items: start; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); } .sheet > .picture-parts { grid-column: 1 / -1; }
+.sheet figure { margin: 0; min-width: 0; padding: 12px; background: var(--pro-panel); border: 1px solid var(--pro-line); border-radius: var(--pro-radius); scroll-margin: 16px; } .sheet figure.wide { grid-column: 1 / -1; } .sheet figure[data-here] { border-color: var(--pro-edge); }
+.sheet figcaption { margin-bottom: 12px; font: var(--pro-label-size)/var(--pro-leading) var(--pro-mono); color: var(--pro-muted); } .sheet .line { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; } .sheet .meters { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+
+/* An iPad held upright: the panels come over the work when they are asked for. */
+@media (max-width: 899px) { .narrow { display: inline-flex; } .wide:not(figure) { display: none; } }
+/* An iPhone: one column, and only what a thumb needs. Two fingers do the rest. */
+@media (max-width: 599px) {
+  #foot, #scheme, #scale, #find, .info { display: none; } #stage { --pro-stage-space: 12px; } #time { --pro-lane-head: 88px; } .sheet { padding: 8px; gap: 8px; } .sheet .meters { column-gap: 12px; }
+}
+/* An iPhone on its side: the height is what is short. */
+@media (max-height: 480px) { #foot, .info { display: none; } #stage { --pro-stage-space: 8px; } }

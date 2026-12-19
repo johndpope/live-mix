@@ -1,0 +1,3 @@
+# Built by `node script/bring-pro-ui.mjs`, which copies what the app loads to app/frontend/pro/dist.
+/dist
+/tmp

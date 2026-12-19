@@ -1,0 +1,28 @@
+// What the rest stands in, and what tells.
+import { page } from '../page.js';
+import { awake } from '../core/element.js';
+import { keepOver } from '../core/over.js';
+import { tips } from '../elements/tips.js';
+export { ProPanel, ProRow, ProPages } from '../elements/frame.js';
+export { ProDrawer } from '../elements/drawer.js';
+export { ProSplit } from '../elements/split.js';
+export { ProTabs } from '../elements/tabs.js';
+export { ProList } from '../elements/list.js';
+export { ProLine, ProListHead } from '../elements/line.js';
+export { ProProgress, ProJobs } from '../elements/progress.js';
+export { ProMeter } from '../elements/meter.js';
+export { ProPalette } from '../elements/palette.js';
+export { ProBar } from '../elements/bar.js';
+export { ProTrail } from '../elements/trail.js';
+export { ProDialog, ProPopover, ProAsk } from '../elements/dialog.js';
+export { ProState, ProBadge, ProKeycap, ProEmpty, ProValue } from '../elements/state.js';
+export { ProNotice, ProToasts } from '../elements/toasts.js';
+export { ProInfo, ProHints, about } from '../elements/info.js';
+export { ProHelp } from '../elements/help.js';
+export { ProUndo, ProHistory } from '../elements/past.js';
+export { ProKeysSheet } from '../elements/keysheet.js';
+export { ProLog, ProEntry } from '../elements/talk.js';
+export { ProDrop, ProFile } from '../elements/files.js';
+export { keepOver, tips };
+awake();
+if (page) tips();

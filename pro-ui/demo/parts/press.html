@@ -1,0 +1,220 @@
+<figure><figcaption>pro-button</figcaption>
+  <div style="display:grid;gap:12px">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <pro-button kind="first" icon="upload">Export</pro-button>
+      <pro-button icon="cut" keys="s">Split</pro-button>
+      <pro-button kind="quiet">Rename</pro-button>
+      <pro-button kind="danger" icon="trash" confirm="Delete the take?">Delete the take</pro-button>
+      <pro-button disabled why="Choose a clip first" icon="crop">Crop</pro-button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <pro-button toggle on icon="magnet">Snap</pro-button>
+      <pro-button toggle on tone="mute" label="Mute the voice">M</pro-button>
+      <pro-button toggle tone="solo" label="Solo the voice">S</pro-button>
+      <pro-button toggle tone="record" icon="mic" icon-on="record" label-on="Recording" note="last take, 02:14">Record</pro-button>
+      <pro-button toggle tone="automation" icon="automate" on>Read</pro-button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <pro-button id="press-bounce" icon="download">Bounce</pro-button>
+      <pro-button id="press-copy" icon="copy">Copy the link</pro-button>
+      <pro-button id="press-cue" icon="play">Play at the bar</pro-button>
+      <pro-button failed="The drive is full" icon="cloud">Send</pro-button>
+      <pro-button count="3" icon="comment" label="Notes"></pro-button>
+      <pro-button dot icon="settings" label="Settings"></pro-button>
+      <pro-button level="0.6" icon="mic" label="Voice">Voice</pro-button>
+      <pro-button more icon="pen" label="Pen"></pro-button>
+      <pro-button size="small" icon="plus">Add</pro-button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <pro-group id="press-channels" joined label="Heard now, and pressed to mute"><pro-button toggle look="lamp" tone="mute" label="Voice">1</pro-button><pro-button toggle look="lamp" tone="mute" label="Guest">2</pro-button><pro-button toggle look="lamp" tone="mute" label="Music" on>3</pro-button><pro-button toggle look="lamp" tone="mute" label="Room">4</pro-button></pro-group>
+      <pro-button toggle on>Low cut</pro-button>
+      <pro-button toggle kept>De-esser</pro-button>
+      <pro-button struck icon="grid">Grid 1/16</pro-button>
+      <pro-button dots="#e0a050 #5aa0dc #d06050 #7fd0bd" icon="right">Chain</pro-button>
+      <pro-button icon="trash" confirm="Delete the marker?" confirm-for="touch">Delete the marker</pro-button>
+    </div>
+  </div>
+</figure>
+<figure><figcaption>pro-group</figcaption>
+  <div style="display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center">
+    <pro-group joined one needs-one label="Tool">
+      <pro-button toggle value="move" on icon="pointer" label="Move" keys="v"></pro-button>
+      <pro-button toggle value="cut" icon="razor" label="Razor" keys="c"></pro-button>
+      <pro-button toggle value="pan" icon="hand" label="Move the view" keys="h"></pro-button>
+      <pro-button toggle value="zoom" icon="zoom-in" label="Zoom" keys="z"></pro-button>
+    </pro-group>
+    <pro-group joined label="Export">
+      <pro-button icon="upload">Export</pro-button>
+      <pro-menu label="More ways to export"><pro-button slot="open" icon="down" label="More ways to export"></pro-button><pro-item icon="sound">Only the sound</pro-item><pro-item icon="picture">This frame</pro-item><pro-item icon="transcript">The transcript</pro-item></pro-menu>
+    </pro-group>
+    <pro-group label="Size" show-label><pro-button icon="minus" label="Smaller"></pro-button><pro-button icon="plus" label="Larger"></pro-button></pro-group>
+    <pro-group scrolls list one needs-one label="Mood" style="flex:1 1 100%;min-width:0;max-width:420px"><pro-chip toggle on value="all">All of them</pro-chip><pro-chip toggle value="calm">Calm</pro-chip><pro-chip toggle value="bright">Bright</pro-chip><pro-chip toggle value="slow">Slow and wide</pro-chip><pro-chip toggle value="tense">Tense</pro-chip><pro-chip toggle value="night">Late at night</pro-chip><pro-chip toggle value="play">Playful</pro-chip><pro-chip toggle value="end">For an ending</pro-chip></pro-group>
+  </div>
+</figure>
+<figure><figcaption>pro-switch</figcaption>
+  <div style="display:grid;gap:4px;max-width:360px">
+    <pro-switch label="Mirror" on></pro-switch>
+    <pro-switch label="Ducking" on state="automated"></pro-switch>
+    <pro-switch id="press-clean" label="Denoise" controlled></pro-switch>
+    <pro-switch label="Clock" failed="No clock is coming in"></pro-switch>
+    <pro-switch label="Grid" words="Triplet,Straight"></pro-switch>
+    <pro-switch label="Delay" look="lamp" on></pro-switch>
+    <pro-switch label="Blur" disabled why="Only for a camera"></pro-switch>
+  </div>
+</figure>
+<figure><figcaption>pro-segment</figcaption>
+  <div style="display:grid;gap:8px;max-width:360px">
+    <pro-segment label="Fit" value="fill"><option value="fit">Fit</option><option value="fill">Fill</option><option value="stretch">Stretch</option></pro-segment>
+    <pro-segment label="Wave" value="sine"><option value="sine" data-icon="sine">Sine</option><option value="triangle" data-icon="triangle">Triangle</option><option value="saw" data-icon="saw">Saw</option><option value="square" data-icon="square">Square</option></pro-segment>
+    <pro-segment label="Camera" value="close" live-value="wide"><option value="wide">Wide</option><option value="close">Close</option><option value="desk" disabled data-why="The camera is unplugged">Desk</option></pro-segment>
+    <pro-segment label="Snap to" many value="beat,marker"><option value="beat">Beat</option><option value="clip">Clip</option><option value="marker">Marker</option></pro-segment>
+    <pro-segment label="Length" tall value="16"><option value="8" data-note="8 bars">Half</option><option value="16" data-note="16 bars">Normal</option><option value="32" data-note="32 bars">Double</option></pro-segment>
+    <pro-segment id="press-tool" label="Tool" lends value="move"><option value="move" data-icon="pointer" data-keys="1">Move</option><option value="cut" data-icon="razor" data-keys="2">Razor</option><option value="hand" data-icon="hand" data-keys="3">Hand</option></pro-segment>
+    <pro-segment label="Take" value="b"><option value="a">Interview kitchen, camera close 01</option><option value="b">Interview kitchen, camera close 02</option></pro-segment>
+  </div>
+</figure>
+<figure><figcaption>pro-select</figcaption>
+  <div style="display:grid;gap:8px;max-width:360px">
+    <pro-select label="Preset" value="close" steps show-count changed>
+      <optgroup label="Voice"><option value="even" data-note="Podcast">Vocal, even</option><option value="close" data-note="Interview">Vocal, close</option><option value="whisper" data-note="Story">Whisper</option></optgroup>
+      <optgroup label="Bus"><option value="glue" data-detail="Slow, with a soft knee">Glue</option><option value="tape" disabled data-why="Needs the Tape module">Tape</option></optgroup>
+    </pro-select>
+    <pro-select label="Input" value="mic"><option value="mic" data-icon="mic">Desk microphone</option><option value="line" data-icon="music">Line 1 and 2</option><option value="none" data-icon="mute">Nothing</option></pro-select>
+    <pro-select label="Lane" value="b"><option value="a" data-color="#2f6f78">Voice</option><option value="b" data-color="#7a6430">Music</option><option value="c" data-color="#6b4a7a">Titles</option></pro-select>
+    <pro-select id="press-own" label="Look" value="mine"><optgroup label="Yours"><option value="mine" data-removable>Late sun</option><option value="old" data-removable data-tools='[{"value":"rename","icon":"pen","label":"Rename"}]'>Old tape</option></optgroup><optgroup label="Made for you"><option value="warm">Warm</option><option value="cold">Cold</option></optgroup></pro-select>
+    <pro-select label="File" value="b"><option value="a">Interview kitchen, camera close 01.mov</option><option value="b">Interview kitchen, camera close 02.mov</option></pro-select>
+    <pro-select label="Rate" mixed value="24"><option value="24">24 fps</option><option value="25">25 fps</option></pro-select>
+  </div>
+</figure>
+<figure><figcaption>pro-menu, pro-item</figcaption>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+    <pro-menu label="Clip"><pro-button slot="open" icon="more">Clip</pro-button>
+      <pro-item icon="cut" keys="s">Split at the playhead</pro-item>
+      <pro-item icon="duplicate" keys="mod+d">Duplicate</pro-item>
+      <pro-item icon="folder">Move to<pro-item>Titles</pro-item><pro-item state="full">Camera</pro-item><hr><pro-item icon="plus">A new lane</pro-item></pro-item>
+      <hr>
+      <pro-item type="check" on stays>Linked to its sound</pro-item>
+      <pro-item type="check" stays>Muted</pro-item>
+      <hr>
+      <pro-group label="Speed"><pro-item type="radio">Half</pro-item><pro-item type="radio" on>Normal</pro-item><pro-item type="radio">Double</pro-item></pro-group>
+      <hr>
+      <pro-item disabled why="Another edit uses it">Replace the file</pro-item>
+      <pro-item danger icon="trash" keys="backspace" confirm="Delete the clip?">Delete</pro-item>
+    </pro-menu>
+    <pro-button id="press-speed-of" icon="wait">Speed</pro-button>
+    <pro-menu label="Text size"><pro-button slot="open" more>Text size</pro-button><pro-item type="radio" keys="1">Small</pro-item><pro-item type="radio" keys="2">Normal</pro-item><pro-item type="radio" keys="3" on>Large</pro-item></pro-menu>
+    <span id="press-said" role="status" style="color:var(--pro-muted)">Nothing picked yet</span>
+  </div>
+</figure>
+<figure><figcaption>pro-tap</figcaption>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><pro-tap value="118" keys="t"></pro-tap><pro-tap value="96" disabled why="The tempo follows the clock"></pro-tap></div>
+</figure>
+<figure><figcaption>pro-jog</figcaption>
+  <div style="display:grid;gap:8px;max-width:360px">
+    <pro-jog id="press-jog" label="Shuttle"></pro-jog>
+    <pro-jog label="Nudge" look="wheel"></pro-jog>
+    <span id="press-speed" style="color:var(--pro-muted);font-variant-numeric:tabular-nums">Still</span>
+  </div>
+</figure>
+<figure><figcaption>pro-text</figcaption>
+  <div style="display:grid;gap:8px;max-width:420px">
+    <pro-text label="Title" value="How we cut a show in an afternoon"></pro-text>
+    <pro-text id="press-name" label="Name" value="Take 4" placeholder="Untitled" needed></pro-text>
+    <pro-text label="Post" lines="2" max="120" value="We cut the whole show in one afternoon. Here is what went wrong, and what we kept."></pro-text>
+    <pro-text label="Link" readonly copy value="https://example.com/w/8fk2"></pro-text>
+    <pro-text label="Key" secret value="not-a-real-key"></pro-text>
+    <pro-text label="Licence" disabled why="Only the owner changes this" value="All rights reserved"></pro-text>
+    <pro-text id="press-ask" bare label="Ask for a change" placeholder="Ask for a change. @ names a clip, / a command" lines="1" enter="send" signs="@ /"></pro-text>
+  </div>
+</figure>
+<figure><figcaption>pro-search</figcaption>
+  <div style="display:grid;gap:8px;max-width:360px">
+    <pro-search for="press-effects" keys="mod+shift+f" placeholder="Find an effect"></pro-search>
+    <pro-list id="press-effects" label="Effects" value="comp"><pro-line value="comp" icon="sound">Compressor</pro-line><pro-line value="cut" icon="filter">Low cut</pro-line><pro-line value="hall" icon="wait">Reverb, hall</pro-line><pro-line value="tape" icon="wait">Tape delay</pro-line></pro-list>
+  </div>
+</figure>
+<figure><figcaption>pro-check</figcaption>
+  <div style="display:grid;gap:4px;max-width:420px">
+    <pro-check on>Leave out the pauses</pro-check>
+    <pro-check note="About two minutes for this take">Clean the sound first</pro-check>
+    <pro-check mixed>All the clips on this lane</pro-check>
+    <pro-check three mixed note="Ticked, left out, or left as each clip has it">Captions, for the four chosen clips</pro-check>
+    <pro-check id="press-wide" on note="02:14">The wide camera</pro-check>
+    <pro-check disabled why="The project is locked">Replace the old export</pro-check>
+  </div>
+</figure>
+<figure><figcaption>pro-options, pro-option</figcaption>
+  <pro-options label="Where it is made" value="here" style="max-width:420px">
+    <pro-option value="here" icon="computer" note="Slower, and nothing leaves this machine.">On this computer</pro-option>
+    <pro-option value="cloud" icon="cloud" note="Quicker. The recording is sent, and removed after a day.">In the cloud</pro-option>
+    <pro-option value="team" icon="people" disabled why="Needs a team">With the team</pro-option>
+  </pro-options>
+</figure>
+<figure><figcaption>pro-chip</figcaption>
+  <div style="display:grid;gap:12px;max-width:480px">
+    <pro-group wrap label="Filters"><pro-chip toggle on count="12">Used</pro-chip><pro-chip toggle count="3" icon="unlink">Missing</pro-chip><pro-chip toggle star>Starred</pro-chip><pro-chip toggle icon="camera">Camera</pro-chip></pro-group>
+    <pro-group wrap label="With and without"><pro-chip three on>Voice</pro-chip><pro-chip three>Drums</pro-chip><pro-chip three mixed>Bass</pro-chip><pro-chip three mixed icon="drone">Drone</pro-chip></pro-group>
+    <pro-group wrap label="Kinds of sound"><pro-chip toggle icon="texture">Texture</pro-chip><pro-chip toggle icon="pad">Pad</pro-chip><pro-chip toggle icon="drone">Drone</pro-chip><pro-chip toggle icon="one-shot">One-shot</pro-chip><pro-chip toggle icon="melodic">Melodic</pro-chip><pro-chip toggle icon="beat">Beat</pro-chip></pro-group>
+    <pro-group id="press-guests" wrap label="Guests"><pro-chip person removable>Anna</pro-chip><pro-chip person removable>Bo de Wit</pro-chip><pro-chip color="#e0a050" removable>Ochre</pro-chip></pro-group>
+    <pro-group id="press-ideas" wrap label="Ideas"><pro-chip proposed icon="cut">Cut the pause at 04:12</pro-chip><pro-chip proposed>Bring the voice up</pro-chip><pro-chip state="working">Reading the script</pro-chip></pro-group>
+    <p style="margin:0">Take the pause out of <pro-chip inline icon="camera">Camera take 2</pro-chip> and ask <pro-chip inline person>Anna</pro-chip> to look at it.</p>
+  </div>
+</figure>
+<figure><figcaption>pro-tiles, pro-tile</figcaption>
+  <pro-tiles id="press-looks" label="Looks" value="warm" size="88" stars show-size></pro-tiles>
+  <pro-tiles id="press-row" label="In a row" value="night" size="88" view="row" style="margin-top:16px"></pro-tiles>
+</figure>
+<figure><figcaption>pro-tiles, with headings</figcaption>
+  <pro-tiles id="press-people" label="Who is here" value="mia" size="120"></pro-tiles>
+  <pro-tiles id="press-media" label="Media" size="104" many style="margin-top:12px"></pro-tiles>
+</figure>
+<figure><figcaption>pro-swatch</figcaption>
+  <pro-group id="press-ink" one needs-one label="Ink"><pro-swatch value="#e63946" label="Red" on></pro-swatch><pro-swatch value="#e9d8a6" label="Sand"></pro-swatch><pro-swatch value="#5aa0dc" label="Sky"></pro-swatch><pro-swatch value="#101820" label="Ink"></pro-swatch><pro-swatch value="#ffffff66" label="Glass"></pro-swatch></pro-group>
+</figure>
+<figure><figcaption>pro-colour</figcaption>
+  <div style="display:grid;gap:8px;max-width:360px">
+    <pro-colour label="Accent" value="#7fd0bd" alpha kept names="Red:#e63946,Ink:#101820,Sand:#e9d8a6,Sky:#5aa0dc"></pro-colour>
+    <pro-colour label="Words" value="#8a9a92" against="#ffffff"></pro-colour>
+    <pro-colour label="Lane" palette none value="3"></pro-colour>
+    <pro-colour label="Title" value="#e9eeeb" inherited="From the style"></pro-colour>
+    <pro-colour label="Shadow" value="#33505e" default="#101820" keyframe="here" keyframe-ends="first"></pro-colour>
+  </div>
+</figure>
+<figure><figcaption>pro-picker</figcaption>
+  <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+    <pro-picker id="press-presets" label="Preset" value="p4" verb="Load" stars listens drag="preset"><pro-button slot="open" icon="folder">Glass keys</pro-button><pro-group slot="filters" wrap label="Kinds"><pro-chip toggle small>Bass</pro-chip><pro-chip toggle small>Keys</pro-chip><pro-chip toggle small>Pad</pro-chip></pro-group></pro-picker>
+    <pro-picker id="press-actions" label="Actions" inline placeholder="What do you want to do?" verb="Do" style="flex:1 1 280px;max-width:420px;height:320px;border:1px solid var(--pro-line);background:var(--pro-panel)"></pro-picker>
+    <pro-picker id="press-sounds" label="Sound" inline wide value="s1" verb="Load" style="flex:1 1 100%;max-width:640px;height:calc(320 * var(--pro-u));border:1px solid var(--pro-line);background:var(--pro-panel)"><div slot="detail" style="display:grid;gap:8px"><b id="press-lit"></b><span id="press-about" style="color:var(--pro-muted)"></span><div style="display:flex;gap:4px"><pro-button icon="play">Listen</pro-button><pro-button toggle icon="star" label="Star"></pro-button></div></div></pro-picker>
+  </div>
+</figure>
+<figure><figcaption>pro-field, pro-knob</figcaption>
+  <div style="display:grid;gap:8px;max-width:360px">
+    <pro-field label="Opacity" min="0" max="100" value="80" default="100" unit="%" keyframe="here" keyframe-ends="first" keyframe-clear></pro-field>
+    <pro-field label="Tempo" min="20" max="300" value="118" unit="BPM"></pro-field>
+    <pro-field label="Level" leaves min="-60" max="6" value="-6" unit="dB"></pro-field>
+    <pro-field label="Fade" leaves own min="0" max="4" step="0.1" value="1.2" unit="s"></pro-field>
+    <div style="display:flex;gap:8px"><pro-knob label="Saturation" value="30"></pro-knob><pro-knob label="Pre-delay time" value="24"></pro-knob><pro-knob label="Mix" value="60"></pro-knob></div>
+  </div>
+</figure>
+<figure><figcaption>pro-meter</figcaption>
+  <div class="meters">
+    <pro-meter id="press-peaks" label="Main" level="-9" rms="-18.2" right="-10" right-rms="-19" true-peak="-0.8" marks="0 -6 -12 -24 -40" readout></pro-meter>
+    <pro-meter label="Loudness" unit="LUFS" loudness="-14.8" integrated="-14.2" true-peak="-1.2" marks="0 -10 -20 -30"></pro-meter>
+    <pro-meter label="Main, in colours of its own" level="-6" rms="-16" true-peak="-3" style="--pro-average:#8fb3c9;--pro-true-peak:#c9a6ff"></pro-meter>
+    <div style="display:grid;gap:8px;flex:1 1 120px;max-width:220px"><pro-meter id="press-load" flat unit="%" level="42" label="Processor"></pro-meter><pro-button id="press-fault" size="small">Let it break up</pro-button></div>
+  </div>
+</figure>
+<figure><figcaption>pro-mixer, low</figcaption>
+  <pro-mixer label="Mixer" style="height:calc(250 * var(--pro-u))">
+    <pro-strip label="Voice" number="1" color="1" value="-3"><pro-chain slot="inserts"><pro-device kind="Low cut" accent="#5aa0dc"></pro-device><pro-device kind="Compressor" accent="#e0a050"></pro-device><pro-device kind="De-esser" accent="#d06050"></pro-device></pro-chain></pro-strip>
+    <pro-strip label="Music" number="2" color="3" value="-12"><pro-chain slot="inserts"><pro-device kind="Ducking" accent="#c9a6ff"></pro-device></pro-chain></pro-strip>
+    <pro-strip label="Room" number="3" color="6" value="-20"><pro-chain slot="inserts"><pro-device kind="Reverb"></pro-device></pro-chain></pro-strip>
+  </pro-mixer>
+</figure>
+<figure><figcaption>Dense, in other colours</figcaption>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+    <div data-pro-dense style="display:grid;gap:var(--pro-space);padding:var(--pro-space);border:1px solid var(--pro-line)"><div style="display:flex"><pro-knob label="Cutoff" value="40"></pro-knob><pro-knob label="Drive" value="20"></pro-knob><pro-knob label="Env" value="70"></pro-knob><pro-knob label="Mix" value="55"></pro-knob></div><pro-group joined one label="Filter"><pro-button toggle on>LP</pro-button><pro-button toggle>BP</pro-button><pro-button toggle>HP</pro-button></pro-group></div>
+    <div data-pro-scheme="own" style="--pro-ground:#1a1626;--pro-text:#efeaff;--pro-accent:#ffb454;display:grid;gap:8px;padding:12px"><span class="pro-label">Length</span><span class="pro-time">00:42:10</span><span class="pro-number">−14.2 LUFS</span><pro-group joined one label="View"><pro-button toggle on>Cut</pro-button><pro-button toggle>Mix</pro-button></pro-group></div>
+    <div data-pro-scheme="own-light" style="--pro-ground:#efe6d6;--pro-text:#2a2014;--pro-accent:#8a3b12;display:grid;gap:8px;padding:12px;max-width:220px"><span class="pro-read">We cut the whole show in one afternoon.</span><pro-slider label="Speed" bare value="40"></pro-slider><pro-button kind="first">Keep it</pro-button></div>
+  </div>
+</figure>

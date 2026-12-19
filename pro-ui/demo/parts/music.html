@@ -1,0 +1,84 @@
+<figure class="wide"><figcaption>pro-keyboard</figcaption>
+  <pro-keyboard id="keys" label="Piano, zones" low="36" high="84" typing></pro-keyboard>
+</figure>
+<figure><figcaption>pro-keyboard, a scale</figcaption>
+  <pro-keyboard label="Scale" low="57" high="76" scale="minor" root="9" pick chosen="57 60 64" suggested="67" small></pro-keyboard>
+</figure>
+
+<figure><figcaption>pro-launch</figcaption>
+  <pro-launch id="launch" label="Session" columns="4" editing show-stops adds>
+    <pro-pad-button slot="column" label="Drums"></pro-pad-button><pro-pad-button slot="column" label="Bass"></pro-pad-button><pro-pad-button slot="column" label="Rhodes"></pro-pad-button><pro-pad-button slot="column" label="Field"></pro-pad-button>
+    <pro-pad-button slot="row" label="Dawn"></pro-pad-button><pro-pad-button slot="row" label="First light"></pro-pad-button><pro-pad-button slot="row" label="Rain"></pro-pad-button>
+    <pro-pad-button value="d1" label="Brushes" color="1" state="playing"></pro-pad-button><pro-pad-button value="b1" label="Low A" color="2" state="playing"></pro-pad-button><pro-pad-button value="r1" label="Slow chords" color="3"></pro-pad-button><pro-pad-button value="f1" label="Harbour" color="4" state="playing"></pro-pad-button>
+    <pro-pad-button value="d2" label="Full kit" color="1" state="waiting"></pro-pad-button><pro-pad-button value="b2" label="Walking" color="2"></pro-pad-button><pro-pad-button value="r2" label="Answer" color="3"></pro-pad-button>
+  </pro-launch>
+</figure>
+<figure><figcaption>pro-launch, dealt pads</figcaption>
+  <pro-launch id="hand" label="Hand" columns="4" keeps drag="loop">
+    <pro-pad-button value="0" color="3" label="Low piano" dots="3 5:hollow" state="playing" state-label="In" kept></pro-pad-button><pro-pad-button value="1" color="4" label="Harbour at five" dots="4 6 1:faint" state="playing" state-label="Low"></pro-pad-button><pro-pad-button value="2" color="1" label="Brushes" dots="1" state-label="Out"></pro-pad-button><pro-pad-button value="3" color="2" label="Bowed glass" dots="2:hollow" state-label="Out"></pro-pad-button>
+  </pro-launch>
+  <pro-button id="deal" style="margin-top:8px">Deal</pro-button>
+</figure>
+<figure><figcaption>pro-pad-button</figcaption>
+  <div class="line"><pro-pad-button label="Kick" note="C1" color="1" mode="trigger"></pro-pad-button><pro-pad-button label="Snare" note="D1" color="6" mode="trigger"></pro-pad-button><pro-pad-button label="Freeze" note="hold" color="2" mode="gate"></pro-pad-button><pro-pad-button label="Vinyl" color="3" disabled why="The file is missing"></pro-pad-button></div>
+</figure>
+
+<figure class="wide"><figcaption>pro-cells, steps</figcaption>
+  <pro-cells id="steps" label="Beat, 92 bpm" names="Kick,Snare,Closed hat,Open hat,Low conga" show-velocity values="0:0:.9 0:6:.6 0:8:.85 0:14:.4 1:4:1 1:12:1 1:15:.3 2:2:.6 2:4:.4 2:6:.6 2:10:.6 2:12:.4 2:14:.6 3:7:.5 4:3:.7 4:9:.5"></pro-cells>
+</figure>
+<figure class="wide"><figcaption>pro-cells, notes, with pro-note</figcaption>
+  <pro-cells id="roll" mode="notes" label="Rhodes, A minor" length="16" low="45" high="81" scale="minor" root="9" show-velocity><pro-keyboard slot="keys" down small label="Rhodes keys"></pro-keyboard>
+    <pro-note start="0" length="3" pitch="57" velocity=".7"></pro-note><pro-note start="0" length="3" pitch="64" velocity=".55"></pro-note><pro-note start="1" length="2" pitch="72" velocity=".9"></pro-note><pro-note start="4" length="3" pitch="53" velocity=".7"></pro-note><pro-note start="4" length="3" pitch="60" velocity=".55"></pro-note><pro-note start="5.5" length="1.5" pitch="69" velocity=".8"></pro-note><pro-note start="8" length="3.5" pitch="55" velocity=".7"></pro-note><pro-note start="8" length="3.5" pitch="62" velocity=".5"></pro-note><pro-note start="9" length="1" pitch="71" velocity=".85"></pro-note><pro-note start="10" length="1.5" pitch="67" velocity=".4"></pro-note><pro-note start="12" length="4" pitch="52" velocity=".7"></pro-note><pro-note start="12" length="4" pitch="64" velocity=".95"></pro-note>
+  </pro-cells>
+</figure>
+
+<figure class="wide"><figcaption>pro-chain, pro-device</figcaption>
+  <pro-chain id="chain" label="Rhodes" moves>
+    <pro-device value="tape" kind="Tape" look="upright" ground="#5b3a2e" accent="#e8b04a"><pro-knob name="drive" label="Drive" value="24" unit="%" default="20"></pro-knob><pro-knob name="wow" label="Wow" value="12" unit="%" default="10"></pro-knob><pro-knob name="age" label="Age" value="40" unit="%" default="30"></pro-knob></pro-device>
+    <pro-device id="filter" value="filter" kind="Low-pass" look="flat" style="width:calc(260 * var(--pro-u))"><pro-display id="shape" slot="display" label="Filter" height="80" x="[name=cutoff]" y="[name=peak]" handle></pro-display><pro-knob name="cutoff" label="Cutoff" min="20" max="20000" taper="log" unit="Hz" value="1800" default="20000"></pro-knob><pro-knob name="peak" label="Peak" min="0" max="24" step="0.1" unit="dB" value="6" default="0"></pro-knob><pro-knob name="mix" label="Mix" value="100" unit="%" default="100"></pro-knob></pro-device>
+    <pro-device value="echo" kind="Echo" label="Slap" look="dense" style="width:220px"><pro-slider name="time" label="Time" value="320" min="1" max="2000" unit="ms" taper="log"></pro-slider><pro-slider name="again" label="Feedback" value="35" unit="%"></pro-slider><pro-slider name="echo" label="Mix" value="22" unit="%"></pro-slider></pro-device>
+    <pro-device value="room" kind="Room" look="upright" on="false"><pro-knob name="size" label="Size" value="55" unit="%"></pro-knob><pro-knob name="decay" label="Decay" value="2.4" min="0.1" max="20" step="0.1" taper="log" unit="s"></pro-knob><pro-knob name="wet" label="Mix" value="18" unit="%"></pro-knob></pro-device>
+    <pro-device value="old" kind="Spectral blur" look="upright" missing="Not on this computer"></pro-device>
+  </pro-chain>
+</figure>
+
+<figure class="wide"><figcaption>pro-mixer, pro-strip</figcaption>
+  <pro-mixer id="mixer" style="height:520px">
+    <pro-strip id="drums" label="Drums" number="1" icon="sound" color="1" value="-3.5" group="Rhythm"><pro-chain slot="inserts" down><pro-device value="eq" kind="EQ" summary="4 bands"></pro-device><pro-device value="comp" kind="Compressor" summary="−18 dB"></pro-device></pro-chain><pro-slider slot="sends" label="Room" value="12" unit="%"></pro-slider></pro-strip>
+    <pro-strip id="bass" label="Bass" number="2" icon="sound" color="2" value="-6" group="Rhythm"><pro-chain slot="inserts" down><pro-device value="sat" kind="Tape"></pro-device></pro-chain><pro-slider slot="sends" label="Room" value="0" unit="%"></pro-slider></pro-strip>
+    <pro-strip id="rhodes" label="Rhodes" number="3" icon="keys" color="3" value="-8.2" pan="-20" selected><pro-chain slot="inserts" down><pro-device value="eq" kind="EQ"></pro-device><pro-device value="echo" kind="Echo"></pro-device></pro-chain><pro-slider slot="sends" label="Room" value="35" unit="%"></pro-slider></pro-strip>
+    <pro-strip id="harbour" label="Harbour at 5 am, wide" number="4" icon="mic" color="4" value="-14" pan="30" armed><pro-slider slot="sends" label="Room" value="20" unit="%"></pro-slider></pro-strip>
+    <pro-strip id="room" label="Room" kind="return" icon="sound" color="6" value="-10" solo-safe></pro-strip>
+    <pro-strip id="master" label="Master" kind="master" icon="sound" value="0"></pro-strip>
+  </pro-mixer>
+</figure>
+
+<figure><figcaption>pro-lfo</figcaption>
+  <div class="line"><pro-lfo id="slow" label="Drift" rate="0.12" depth="60" runs></pro-lfo><pro-lfo label="Pulse" shape="triangle" sync="1/8T" tempo="92" depth="40" runs></pro-lfo></div>
+</figure>
+<figure><figcaption>pro-mod</figcaption>
+  <div class="line" id="ties"><pro-mod id="drift" value="drift" label="Drift" within="#ties"></pro-mod><pro-mod value="env" label="Envelope" color="5" within="#ties"></pro-mod><pro-knob name="tone" label="Tone" value="45" unit="%"></pro-knob><pro-knob name="air" label="Air" value="30" unit="%"></pro-knob><pro-slider name="blend" label="Blend" value="50" unit="%"></pro-slider></div>
+</figure>
+<figure class="wide"><figcaption>pro-map</figcaption>
+  <div class="line" id="mapped"><pro-button id="learn" toggle>MIDI map</pro-button><pro-knob name="cutoff" label="Cutoff" min="20" max="20000" taper="log" unit="Hz" value="1200"></pro-knob><pro-knob name="space" label="Space" value="35" unit="%"></pro-knob><pro-slider name="density" label="Density" value="60" unit="%"></pro-slider><pro-button name="freeze">Freeze</pro-button></div>
+  <pro-map id="map" for="#mapped" list></pro-map>
+</figure>
+
+<figure><figcaption>pro-eq, pro-band</figcaption>
+  <pro-eq id="eq" label="EQ" fields><pro-band type="low-cut" freq="38" q="0.71"></pro-band><pro-band type="low-shelf" freq="140" gain="2.5"></pro-band><pro-band type="bell" freq="420" gain="-4" q="1.4" selected></pro-band><pro-band type="bell" freq="2600" gain="3" q="0.9"></pro-band><pro-band type="high-shelf" freq="9000" gain="-2"></pro-band></pro-eq>
+</figure>
+<figure><figcaption>pro-dynamics</figcaption>
+  <pro-dynamics id="comp" label="Compressor" threshold="-22" ratio="3" knee="8" makeup="4" show-history></pro-dynamics>
+</figure>
+<figure><figcaption>pro-envelope</figcaption>
+  <pro-envelope label="Loudness" attack="0.04" decay="0.6" sustain="0.55" release="2.2" curve fields></pro-envelope>
+</figure>
+<figure><figcaption>pro-bars</figcaption>
+  <pro-bars id="bars" label="Chance" values="1 .4 .7 .2 .9 .35 .6 .15 1 .5 .8 .3 .7 .45 .9 .1"></pro-bars>
+</figure>
+<figure><figcaption>pro-display</figcaption>
+  <pro-display id="cloud" label="Grains" height="96" live caption="Grains, 24 a second"></pro-display>
+</figure>
+<figure><figcaption>pro-trace</figcaption>
+  <pro-trace id="loud" label="Loudness" seconds="8" min="-60" max="0" unit="dB" lines="-14:threshold"></pro-trace>
+</figure>
