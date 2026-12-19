@@ -14,6 +14,7 @@ import { keepVerdict } from '../tools/keep-verdict'
 import { callTool } from '../tools/tool'
 import { readWorkName } from '../tools/works'
 import { asideOf, drawsOf, randomTalk, saidIn } from './talks-support'
+import { markedWorks } from './tools-support'
 import { HARBOUR, NAME, report, studio } from './verdicts-support'
 import { soundOf } from './works-cases'
 
@@ -151,6 +152,19 @@ describe('something that they call fine in other words than they called it wrong
       `If this is what they mean, send it: ${whole}. keep_verdict {"of":"harbour-at-six"} tells the 2 others that stand.`,
     ])
     expect(await open(host)).toHaveLength(3)
+  })
+
+  it('says that of none that was thrown away, since nobody knows what was made before it', async () => {
+    const first = await harbour(2)
+    await first.hears({ of: of(2), wrong: ['the bass drags'] })
+    const { made, hears } = studio({ ...first.host, works: markedWorks() })
+    for (const is of ['new', 'newer']) await made(HARBOUR.title, HARBOUR, { document: { is } })
+    // Of the one that has its number by now that is known.
+    await hears({ of: of(2), liked: ['the lead'] })
+    const call = { of: of(2), fine: ['the bass drags'] }
+    expect((await hears({ of: of(1), fine: ['the bass'] })).slice(2)).toEqual([
+      `If this is what they mean, send it: ${JSON.stringify(call)}.`,
+    ])
   })
 
   it('is told as ever where nothing of that piece stands', async () => {

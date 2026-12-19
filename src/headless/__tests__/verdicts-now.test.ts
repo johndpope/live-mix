@@ -483,6 +483,12 @@ describe('a word that something is fine in an older version', () => {
     )
     await hears(first)
     expect(await labels()).toEqual(kept)
+    // What they said another time has a call of its own, or their words would stand behind both codes.
+    const other = { of: FIRST, wrong: ['material'], said: 'it crackles' }
+    await hears(other)
+    expect((await hears({ of: FIRST, fine: ['timing', 'material'] })).at(-1)).toContain(
+      ` send ${JSON.stringify(first)} and ${JSON.stringify(other)} to put their first words right`,
+    )
   })
 
   it('sends their first word before the one on the newest, since of titles that differ by a number the last word counts', async () => {
@@ -643,6 +649,15 @@ describe('a word that something is fine in an older version', () => {
     expect(await rightIn(host)).toBe(right - 1)
     await hears(again)
     expect(await rightIn(host)).toBe(right)
+    // So is one from before it was kept which reel that was.
+    const known = (await saidIn(host)).find(({ blind }) => blind)
+    const old = JSON.stringify({ ...known, reel: undefined })
+    const later = await harbour()
+    await later.blindReel()
+    await later.host.records?.keep('verdicts', 'old', JSON.parse(old) as JsonObject)
+    expect((await later.hears({ of: FIRST, fine: [strings] })).at(-1)).toContain(
+      ` send ${JSON.stringify(again)} to put their first word right`,
+    )
   })
 
   it('says nothing of it where that is the newest one, or it turns nothing round', async () => {

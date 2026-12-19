@@ -662,6 +662,15 @@ describe('the name of a piece with nothing else', () => {
     expect((await other.turnedDown({ of: later }))[0]).toContain('There is nothing named')
   })
 
+  it('tells all of that whole, however much it is', async () => {
+    const first = await versions(1)
+    const words = [1, 2, 3].map((n) => `${n} ${'and on it goes '.repeat(120).trim()}`)
+    for (const said of words) await first.hears({ of: OF, said })
+    const its = studio({ ...first.host, works: markedWorks() })
+    const [, ...lines] = await its.told({ of: OF })
+    expect(lines).toEqual(words.map((said, n) => `- 2026-12-1${5 + n}: "${said}"`).reverse())
+  })
+
   it('tells the same once all versions of it were thrown away', async () => {
     const first = await versions(2)
     await first.hears({ of: OF, said: 'Late.', wrong: ['the claps are late'] })
@@ -700,6 +709,16 @@ describe('the name of a piece with nothing else', () => {
     expect(await its.told({ of: HARBOURS })).toEqual(
       lines(', 1 render since', `${SILENT} ${LOOK} ${ONLY}`),
     )
+    // What they called fine in any of them stands no more.
+    await first.hears({ of: 'harbour-at-six@2', fine: ['the claps are late'] })
+    const now = await its.told({ of: HARBOURS })
+    expect(now.slice(0, now.indexOf(SO_FAR))).toEqual([
+      ...[
+        OWN,
+        `- "the lead is dull" of ${HARBOURS}, last said of harbour-at-six@2, 1 render since`,
+      ],
+      `${LOOK} ${ONLY}`,
+    ])
   })
 
   it('tells what they said of the one here and of the one that had its number before', async () => {

@@ -131,6 +131,16 @@ describe('what is said of one lesson', () => {
     )
   })
 
+  it('says what it was last said of where the call is of another version, also of another title', () => {
+    const heard = [{ of: 'low-tide@1' }, { of: 'harbour@2' }]
+    const of = { heard, versions: heard.map((its) => its.of), works: ['low-tide', 'harbour'] }
+    const line = (now: string): string =>
+      lessonLine(lesson({ ...of, standing: 1, times: 2 }), () => true, { of: now, fine: SHORT })
+    for (const now of ['harbour@3', 'low-tide@1'])
+      expect(line(now)).toContain('said of 2 pieces, last of harbour@2. If they say it is fine now')
+    expect(line('harbour@2')).toContain('said of 2 pieces. If they say it is fine now')
+  })
+
   it('names the newest version that is still here in the call that takes it off', () => {
     const versions = ['harbour@1', 'low-tide@3', 'low-tide@4']
     const call = (isHere?: (version: string) => boolean): string =>

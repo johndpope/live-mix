@@ -7,7 +7,7 @@ import { listed } from '../names'
 import { placeAt } from '../report/moments'
 import { listedShort } from '../report/say'
 import { counted, quoted, quotedUpTo } from '../say'
-import { inSeries, readWorkName, versionName } from '../tools/works'
+import { readWorkName, versionName } from '../tools/works'
 import { heardIn, type Lesson, type LessonCounts, type Scope } from './lessons'
 import { type HeardKind, whereItIs } from './spoken-of'
 import { type IsHere } from './whose'
@@ -168,20 +168,19 @@ function offWith(lesson: Lesson, isHere: IsHere, now?: NowFine): string {
 }
 
 /**
- * What a lesson was last said of, where the call that takes it off is of a newer
- * version of that very title: with one of the same version it is in the call.
+ * What a lesson was last said of, where the call that takes it off is of another
+ * version: with one of the same version it is in the call.
  */
-function olderThan(now: NowFine | undefined, lesson: Lesson): string {
+function lastOf(now: NowFine | undefined, lesson: Lesson): string {
   const last = heardIn(lesson).at(-1)
   if (!now || !last || last.isElsewhere) return ''
-  const isOfThat = inSeries(last.of).series === inSeries(now.of).series
-  return isOfThat && wholeOf(last.of) !== wholeOf(now.of) ? ` of ${last.of}` : ''
+  return wholeOf(last.of) === wholeOf(now.of) ? '' : ` of ${last.of}`
 }
 
 /** One lesson, as a person is told it who asks how their lessons stand. */
 export function lessonLine(lesson: Lesson, isHere: IsHere = allAreHere, now?: NowFine): string {
   const often = oftenSaid(lesson) ?? oftenInOne(lesson)
-  const last = `${olderThan(now, lesson)}${lastIn(lesson)}`
+  const last = `${lastOf(now, lesson)}${lastIn(lesson)}`
   const said = `${often}${last === '' || lesson.times < 2 ? last : `, last${last}`}`
   return `${saidOf(lesson)}${placed(lesson)}, ${said}${unsaid(lesson)}. ${offWith(lesson, isHere, now)}`
 }
