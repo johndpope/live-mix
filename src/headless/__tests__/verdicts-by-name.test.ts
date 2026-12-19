@@ -570,7 +570,7 @@ describe('an answer by the name of a question, whatever else the report says', (
       let count = 0
       for (let asks = await next(); asks.length > 0; asks = await next()) {
         expect((count += 1)).toBeLessThan(40)
-        const [of] = [`rain@${count + 1}`]
+        const of = `rain@${count + 1}`
         const { stands, wanted } = await answering(its, draws, [of, says], asks)
         expect(stands, `talk ${number}`).toEqual(wanted)
       }
