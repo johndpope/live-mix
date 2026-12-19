@@ -60,7 +60,10 @@ export interface SaidBefore {
    * is asked about one of them alone.
    */
   readonly fineBands?: readonly FineBand[]
-  /** Whether a text has no room for the places of what they heard, and names one version of each. */
+  /**
+   * Whether a text has no room for the places of what they heard, and names one version of
+   * each. What is only fine by them in places has the times of those then, and no bars.
+   */
   readonly isWithoutPlaces?: boolean
 }
 
@@ -100,22 +103,35 @@ export const isFine = (its: Problem | Remark, { saidNo }: SaidBefore): boolean =
 const fineIn = (of: string, where = ''): string =>
   ` (the person said of ${of} that this is fine${where})`
 
+/** What is behind "fine" where it is not all of it. */
+const fineAt = (where: string): string => (where.startsWith('here') ? `, ${where}` : ` ${where}`)
+
 /** What they said of each version by itself. */
 const byVersion = (all: readonly SaidOf[]): readonly (readonly [string, readonly SaidOf[]])[] =>
   [...new Set(all.map(({ of }) => of))].map(
     (version) => [version, all.filter(({ of }) => of === version)] as const,
   )
 
-/** Where that is: in which bands, at which times, and in which sections that have none. Nothing for all of it. */
-function whereSaid(code: (Problem | Remark)['code'], all: readonly SaidOf[]): string {
+/**
+ * Where that is: in which bands, at which times, and in which sections that have none. Nothing
+ * for all of it. A time is that of the piece in hand and not of the version they spoke of, in
+ * which the same can have come elsewhere, so it says "here".
+ */
+function whereSaid(
+  code: (Problem | Remark)['code'],
+  all: readonly SaidOf[],
+  { isWithoutPlaces = false }: SaidBefore,
+): string {
   const bands = [...new Set(all.map(({ band }) => band))]
   const where = bands.map((band) => {
     const places = all.flatMap((each) => (each.band === band && each.at ? [each.at] : []))
     const timed = places.filter(({ seconds }) => !Number.isNaN(seconds))
-    const times = timed.map((at) => timeOf(code, at))
+    const times = timed
+      .map((at) => timeOf(code, at))
+      .map((time) => (isWithoutPlaces ? time.replace(/ \(bar .*\)$/, '') : time))
     const sections = places.flatMap((at) => (timed.includes(at) ? [] : (at.section ?? [])))
     const there = [
-      ...(times.length === 0 ? [] : [`at ${listed(times)}`]),
+      ...(times.length === 0 ? [] : [`here at ${listed(times)}`]),
       ...(sections.length === 0 ? [] : [`in ${listed(sections)}`]),
     ]
     return [
@@ -158,11 +174,11 @@ export function saidWhen(its: Problem | Remark, before: SaidBefore): string {
     return heardSaid([`in ${yeses[0].of}`, ...(noes.length > 0 ? ['some of it is fine'] : [])])
   }
   const told = (all: readonly SaidOf[]) =>
-    byVersion(all).map(([of, those]) => ({ of, where: whereSaid(its.code, those) }))
+    byVersion(all).map(([of, those]) => ({ of, where: whereSaid(its.code, those, before) }))
   const [heard, fine] = [told(yeses), told(noes)]
-  if (heard.length === 0) return fine.map(({ of, where }) => fineIn(of, ` ${where}`)).join('')
+  if (heard.length === 0) return fine.map(({ of, where }) => fineIn(of, fineAt(where))).join('')
   return heardSaid([
     ...heard.map(({ of, where }) => `in ${of}${where === '' ? '' : `, ${where}`}`),
-    ...fine.map(({ of, where }) => `said of ${of} that it is fine ${where}`),
+    ...fine.map(({ of, where }) => `said of ${of} that it is fine${fineAt(where)}`),
   ])
 }

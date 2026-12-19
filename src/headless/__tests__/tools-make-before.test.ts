@@ -199,7 +199,7 @@ describe('what the person said before of what a piece has in it', () => {
     const heard = `(the person heard this in ${OF})`
     const both = [
       `1. clash: "keys" ... ${heard}`,
-      `- "keys" plays ... (the person heard this in ${OF}, at 0:02 (bar 3), and said of ${OF} that it is fine at 0:00 (bar 1))`,
+      `- "keys" plays ... (the person heard this in ${OF}, here at 0:02 (bar 3), and said of ${OF} that it is fine, here at 0:00 (bar 1))`,
       `- 3 notes ... (the person said of ${OF} that this is fine)`,
     ]
     const checked = await call({ ...change, check: true })
@@ -249,7 +249,7 @@ describe('what the person said before of what a piece has in it', () => {
     await tell({ of: OF, fine: all.slice(1).map((name) => `low_thirds: in the ${name}`) })
     const check = { from: OF, change: SOFTER, check: true }
     expect(saidIn(await call(check))).toEqual([
-      `- "keys" plays ... (the person said of ${OF} that this is fine at 0:02 (bar 3), 0:01 (bar 2) and 0:03 (bar 4))`,
+      `- "keys" plays ... (the person said of ${OF} that this is fine, here at 0:02 (bar 3), 0:01 (bar 2) and 0:03 (bar 4))`,
     ])
     await tell({ of: OF, fine: ['low_thirds: in the verse'] })
     expect(saidIn(await call(check))).toEqual([

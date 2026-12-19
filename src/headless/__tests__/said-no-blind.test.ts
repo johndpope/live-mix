@@ -315,7 +315,7 @@ describe('a yes in a blind reel since', () => {
     expect(aboveIn(lines)).toEqual([
       expect.stringMatching(/^- In a blind reel of harbour-at-six@1 .* at 0:10 \(A, bar 6\), /),
     ])
-    expect(wrongIn(lines)[0]).toMatch(/ this is fine at 0:02 \(bar 2\)\)$/)
+    expect(wrongIn(lines)[0]).toMatch(/ this is fine, here at 0:02 \(bar 2\)\)$/)
   })
 
   it.each(['Slow tide', 'Harbour at six 2'])('does not where it is on %s', async (title) => {
@@ -365,7 +365,7 @@ describe('a yes in a blind reel since', () => {
     expect(aboveIn(lines)).toHaveLength(stands ? 1 : 0)
     // Of the voice in A the report says that it is fine where nothing stands of it above, and only there.
     const voice = wrongIn(lines).find((line) => line.includes('"voice"'))
-    expect(/ this is fine(?: at 0:02 \(bar 2\))?\)$/.test(voice ?? '')).toBe(!stands)
+    expect(/ this is fine(?:, here at 0:02 \(bar 2\))?\)$/.test(voice ?? '')).toBe(!stands)
   })
 })
 

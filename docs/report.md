@@ -2695,26 +2695,28 @@ told for it.
 
 A thing is fine by them where they said no to all that it is of: to each of its times,
 to each section and each part that it names, and to each note and each band. Until then
-the report says of which of these they did, `that this is fine at 0:43 (bar 17)` or
-`that this is fine in sub`, and the thing keeps its place and what to do about it. A
-report keeps three times of a thing and no two in one bar, and no reel asks about more.
-So what is heard in four sections stays open in one of them until its code comes in
-`fine`, and so does a second wrong note in one bar where another part plays it, or
-`one_bar` where a part comes in after its three times. `loudness_missed` is of the whole
-piece and names no section, so there a no to each of its times is enough.
+the report says of which of these they did, `that this is fine, here at 0:43 (bar 17)` or
+`that this is fine in sub`, and the thing keeps its place and what to do about it. The
+time behind `here` is that of the piece in hand: in the version they spoke of the same can
+have come at another. A report keeps three times of a thing and no two in one bar, and no
+reel asks about more. So what is heard in four sections stays open in one of them until its
+code comes in `fine`, and so does a second wrong note in one bar where another part plays
+it, or `one_bar` where a part comes in after its three times. `loudness_missed` is of the
+whole piece and names no section, so there a no to each of its times is enough.
 
 What they heard is told first, as long as [their yes holds](#the-seconds-in-doubt). The
-report says behind it where they heard it, `(the person heard this in slow-lamp@7, at 0:27
-(bar 9))`, and names no place where they called all of it wrong. That is a yes to a place
-of a reel that is not blind, or a word in `wrong` that begins with its code. A yes to one
-place and a no to another stand there together: `(the person heard this in slow-lamp@7, at
-0:27 (bar 9), and said of slow-lamp@10 that it is fine at 0:13 (bar 5))`. A remark that they
-heard comes before the others, however seldom they hear what is said by that code. The
-first line names it ahead of what is [heard at once](#what-is-heard-at-once), and the last
-one asks for an answer to it, whether that was meant or not. Problems keep their order.
-What is told by its name alone has one version behind it and no place. So has all that they
-heard in a report that would pass 3,800 characters with every place in it, where `and some of
-it is fine` stands for the noes.
+report says behind it where they heard it, `(the person heard this in slow-lamp@7, here at
+0:27 (bar 9))`, and names no place where they called all of it wrong. That is a yes to a
+place of a reel that is not blind, or a word in `wrong` that begins with its code. A yes to
+one place and a no to another stand there together: `(the person heard this in slow-lamp@7,
+here at 0:27 (bar 9), and said of slow-lamp@10 that it is fine, here at 0:13 (bar 5))`. A
+remark that they heard comes before the others, however seldom they hear what is said by
+that code. The first line names it ahead of what is [heard at once](#what-is-heard-at-once),
+and the last one asks for an answer to it, whether that was meant or not. Problems keep their
+order. What is told by its name alone has one version behind it and no place. So has all that
+they heard in a report that would pass 3,800 characters with every place in it, where `and
+some of it is fine` stands for the noes. What is only fine at some of its times has those
+there without their bars.
 
 A piece that is only checked is told the same of what its notes show by then, as the
 version that is made of it will be, and so is whoever waits while it is made. The report on

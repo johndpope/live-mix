@@ -299,7 +299,25 @@ describe('what a model is told of the next version', () => {
     expect(await asks(now)).toEqual([])
     await next(now)
     expect(wrongIn(await shown())).toEqual([
-      '1. hidden_part: hidden_part in B: 0.06 where 0.07 is wanted, at 0:18 (bar 10) (the person heard this in harbour-at-six@1, at 0:18 (bar 10))',
+      '1. hidden_part: hidden_part in B: 0.06 where 0.07 is wanted, at 0:18 (bar 10) (the person heard this in harbour-at-six@1, here at 0:18 (bar 10))',
+    ])
+  })
+
+  it('has the time that it is heard at by now, and above it stands when they heard it then', async () => {
+    const { hears, next, shown } = listener()
+    await hears(of({ B: near }), { yes: [1] })
+    const [A, B] = SECTIONS
+    const form = [
+      ...[A, { ...A, bar: 9, startSec: 16, endSec: 32 }],
+      { ...B, bar: 17, startSec: 32, endSec: 48 },
+    ]
+    await next(says({ problems: [wrongAt('hidden_part', [inBar(18)])] }, form))
+    const lines = await shown()
+    expect(lines).toContain(
+      '- hidden_part of voice, last said of harbour-at-six@1 in a reel, at 0:18 (B, bar 10), 1 render since',
+    )
+    expect(wrongIn(lines)).toEqual([
+      '1. hidden_part: as it was measured, at 0:34 (bar 18) (the person heard this in harbour-at-six@1, here at 0:34 (bar 18))',
     ])
   })
 })
