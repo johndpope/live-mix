@@ -31,6 +31,7 @@ import {
   SHORT_SEC,
 } from '../listening/reel'
 import { saidToIn } from '../listening/said-no'
+import { asOnAll } from '../listening/spoken-of'
 import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
 import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
@@ -235,7 +236,7 @@ const saidOfFile = (
   verdicts: readonly Verdict[],
 ): readonly Verdict[] =>
   verdicts.flatMap((its) =>
-    digest !== undefined && its.digest === digest ? [{ ...its, work: id }] : [],
+    digest !== undefined && its.digest === digest ? [asOnAll({ ...its, work: id })] : [],
   )
 
 /** Why something is so, to be followed by more: what it says of a file can be a sentence of its own. */
