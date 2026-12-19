@@ -34,8 +34,9 @@ export class ProTabs extends ProElement {
     .tab[aria-disabled=true] { color: var(--pro-off); } .tab.over { background: var(--pro-raised); } .tab.moves { opacity: .45; } .count { font-size: var(--pro-hint-size); font-weight: 400; color: var(--pro-muted); } .dot { width: 6u; height: 6u; border-radius: 50%; background: var(--pro-accent); } .level { width: 3u; height: 14u; border-radius: 2u; background: var(--pro-sunken); box-shadow: inset 0 0 0 1px var(--pro-line); overflow: hidden; } .level i { display: block; height: 100%; background: var(--pro-good); transform-origin: bottom; }
     .x { display: grid; place-items: center; width: 20u; height: 20u; margin-right: -6u; border-radius: var(--pro-radius); visibility: hidden; color: var(--pro-muted); position: relative; } .x::after { content: ""; position: absolute; inset: -12u -4u -12u -6u; } .x .icon { width: 12u; height: 12u; } .tab[aria-selected=true] .x, .tab:focus-visible .x { visibility: visible; } @hover { .tab:hover .x { visibility: visible; } .x:hover { background: var(--pro-raised); color: var(--pro-text); } } .x:active { ${down} } @media (pointer: coarse) { .x { visibility: visible; } }
     .all.only .w { display: none; } ::slotted([slot^=icon-]) { flex: none; width: var(--pro-icon); height: var(--pro-icon); pointer-events: none; }
-    /* Only the chosen one has its words. How near all of them stand is from 0 to 1, and as far apart as elsewhere at 1. */
-    .one .bar { --far: var(--near, 1); gap: calc(2u * var(--far)); padding: 0 calc(2u + 2u * var(--far)); } .one .tab { justify-content: center; min-width: var(--pro-grip); gap: calc(2u + 4u * var(--far)); padding: 0 calc(2u + 8u * var(--far)); } .one .w { display: block; text-overflow: ellipsis; } .one .w::after { content: none; } .one .drawn:not([aria-selected=true]) .w { display: none; }
+    /* Only the chosen one has its words, which stand clear of its drawing at any width. How near all of them stand is from 0 to 1, and as far apart as elsewhere at 1. */
+    .one .bar { --far: var(--near, 1); gap: calc(2u * var(--far)); padding: 0 calc(2u + 2u * var(--far)); } .one .tab { justify-content: center; min-width: var(--pro-grip); gap: calc(2u + 4u * var(--far)); padding: 0 calc(2u + 8u * var(--far)); } .one:not(.only) .tab[aria-selected=true] { gap: calc(4u + 2u * var(--far)); } .one .w { display: block; text-overflow: ellipsis; } .one .w::after { content: none; } .one .drawn:not([aria-selected=true]) .w { display: none; }
+    .face { position: absolute; visibility: hidden; font-style: normal; font-weight: 600; }
     .to { position: absolute; top: 4u; bottom: 4u; width: 2px; margin-left: -1px; background: var(--pro-accent); pointer-events: none; }
     .go, .add { flex: none; display: grid; place-items: center; width: var(--pro-row); height: var(--pro-row); border-radius: var(--pro-radius); color: var(--pro-muted); } @hover { :is(.go, .add):hover { color: var(--pro-text); background: var(--pro-raised); } } .go:disabled { color: var(--pro-off); background: none; } .end { margin-left: auto; display: flex; align-items: center; gap: 2u; padding: 0 4u; flex: none; }
     .tab.cut { opacity: 0; } .bar.scrolls .tab { transition: opacity var(--pro-quick); }
@@ -47,7 +48,7 @@ export class ProTabs extends ProElement {
   get values() { return this.pages.map((p) => p.getAttribute('tab')); }
   get handled() { return this.values; }
   build() {
-    this.shadowRoot.innerHTML = `<div class="all"><div class="top"><div class="bar" role="tablist"></div><button class="add" aria-label="Add" hidden>${icon('plus')}</button><div class="to" hidden></div><div class="end"><slot name="end"></slot></div></div><div class="in"><slot></slot></div></div>`;
+    this.shadowRoot.innerHTML = `<div class="all"><div class="top"><div class="bar" role="tablist"></div><button class="add" aria-label="Add" hidden>${icon('plus')}</button><div class="to" hidden></div><div class="end"><slot name="end"></slot></div><i class="face" aria-hidden="true">m</i></div><div class="in"><slot></slot></div></div>`;
     // A press that may become a drag is held by the bar, so what lies under it is asked for.
     const bar = this.bar = this.$('.bar'), under = (e) => (e.target === bar ? this.shadowRoot.elementFromPoint(e.clientX, e.clientY) : e.target), of = (e) => under(e)?.closest('.tab');
     this.tabs = new Map(); bar.addEventListener('slotchange', () => this.touch());
@@ -57,7 +58,10 @@ export class ProTabs extends ProElement {
     bar.addEventListener('keydown', (e) => this.key(e));
     this.$('.add').addEventListener('click', () => this.emit('add'));
     this.ends = sideways(bar, () => [...this.tabs.values()], () => { const all = [...this.tabs.values()], some = all.some((b) => this.whole(b)); for (const b of all) b.classList.toggle('cut', some && !this.whole(b)); });
-    new ResizeObserver(() => this.fit()).observe(this.$('.top'));
+    // What may stand at the end takes no room while nothing does.
+    const end = this.$('[name=end]'), ends = () => { end.parentElement.hidden = !end.assignedElements().length; }; end.addEventListener('slotchange', ends); ends();
+    // Room is made anew in another face too, whose letters are as wide as that of one that is not seen.
+    const sizes = new ResizeObserver(() => this.fit()); sizes.observe(this.$('.top')); sizes.observe(this.$('.face'));
     this.$('slot:not([name])').addEventListener('slotchange', () => this.touch());
     new MutationObserver((l) => { if (l.some((m) => m.target.parentElement === this && m.attributeName !== 'hidden')) this.touch(); }).observe(this, { attributes: true, subtree: true, attributeFilter: ['tab', 'data-label', 'data-icon', 'data-count', 'data-dot', 'data-level', 'data-state', 'data-busy', 'data-why', 'data-closes', 'data-rename', 'disabled'] });
     this.marks = new MutationObserver((l) => { if (l.some((m) => their(m.attributeName))) this.touch(); });

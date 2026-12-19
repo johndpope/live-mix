@@ -62,7 +62,7 @@ export class ProButton extends ProElement {
     .only { padding: 0; width: var(--pro-row); } .drawn { width: 100%; } .drawn .a { display: grid; place-items: center; line-height: 0; } ::slotted([slot=icon]) { flex: none; display: block; } .drawn ::slotted(svg) { display: block; } ::slotted(svg:not([width])) { width: var(--pro-icon); height: var(--pro-icon); }
     /* A drawing that the page wrote among the words, by itself or with them in a box: on one line with them, as an icon of ours is. */
     .among .a { display: flex; align-items: center; justify-content: safe center; gap: var(--pro-gap); } .among .s { display: none; } .among ::slotted(:is(${DRAWN})) { flex: none; } .among ::slotted(:is(${SIGN})) { display: block; } .boxed ::slotted(:not(${DRAWN}, [slot])) { display: inline-flex; align-items: center; gap: var(--pro-gap); } .among :is(.i:not([hidden]), .has:not([hidden]) + .i) + .w .a { justify-content: start; }
-    @hover { button:hover { --e: var(--pro-text); } .quiet:hover { background: ${QUIET_OVER}; --e: transparent; } .quiet:where(:not(.only)):hover { --e: ${inBar('text')}; } .first:hover { box-shadow: 0 0 0 1px var(--pro-text); } }
+    @hover { button:hover { --e: var(--pro-text); } .quiet:hover { background: ${QUIET_OVER}; --e: transparent; } .quiet:where(:not(.only)):hover { --e: ${inBar('text')}; } .first:not([aria-disabled=true]):hover { box-shadow: 0 0 0 1px var(--pro-text); } }
     .quiet { background: none; --e: transparent; } .quiet:where(:not(.only)) { background: ${inBar('raised')}; --e: ${inBar('edge')}; }
     button:active, [aria-expanded=true] { background: var(--pro-sunken); } .quiet:active { background: ${pressed()}; } .quiet:where(:not(.only)):active { background: ${inBar('sunken', pressed())}; } [aria-expanded=true]:not(.quiet) { --e: var(--pro-text); } .quiet[aria-expanded=true]:not(.on) { background: ${QUIET_OVER}; } .quiet:where(:not(.only, .on))[aria-expanded=true] { --e: ${inBar('text')}; }
     .first { --fill: var(--pro-accent); height: var(--pro-first); padding: 0 16u; font-size: calc(var(--pro-text-size) + 1px); font-weight: 600; background: ${JOINT}, var(--fill); color: var(--pro-on-accent); --e: transparent; } .first.only { width: var(--pro-first); padding: 0; }
@@ -732,7 +732,8 @@ function level(menu, host) {
   let lit = null, child = null, soon = 0, grace = 0, under = null, last = null, left = null;
   const mine = (e) => e.composedPath().find((n) => n.classList?.contains('float')) === f.el;
   const itemOf = (e) => e.composedPath().find((n) => n.localName === 'pro-item' && n.assignedSlot) ?? null;
-  const more = () => { cut.hidden = list.scrollTop + list.clientHeight >= list.scrollHeight - 1; };
+  // The padding under the last line is nothing to scroll to.
+  const more = () => { cut.hidden = list.scrollTop + list.clientHeight >= list.scrollHeight - parseFloat(getComputedStyle(list).paddingBottom) - 1; };
   const light = (el) => {
     clearTimeout(soon); clearTimeout(grace); grace = 0;
     if (child && child.host !== el) child.f.close('outside');
