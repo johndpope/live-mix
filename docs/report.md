@@ -3539,6 +3539,9 @@ well, with the sounds of the package and with sounds that the tests make.
 - Others than those who wrote them used each of these parts by this page and by
   what the tools answer, and changed them one line at a time to see whether a
   test notices. What they found is mended, or stands on this page as a limit.
+- Seven agents that had seen neither the code nor this page used these parts
+  together, each with the tools alone and for a listener who was made up. What
+  they ran into is mended, or stands on this page as a limit as well.
 
 Nobody has listened to a reel, and one person to one trial. The questions of a
 reel, how long a place of it is, how strong a planted fault has to be to be
