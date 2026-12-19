@@ -1417,6 +1417,21 @@ describe('a blind reel', () => {
   })
 })
 
+describe('a blind reel of something that they turned down', () => {
+  it('says so before all else, and nothing of a place', async () => {
+    await inDoubt()
+    await says({ reject: ['felt-piano'], said: 'no piano' })
+    const { text } = await done(BLIND)
+    expect(text.split('\n').slice(0, 5)).toEqual([
+      'They asked never to hear this again, and it is played all the same:',
+      '- parts.lead.sound: felt-piano was rejected ("no piano")',
+      expect.stringMatching(/^Take another in its place\. /),
+      '',
+      expect.stringMatching(/^reel-of-in-doubt@1 is made: .* in 5 places\./),
+    ])
+  })
+})
+
 describe('whether a reel is a blind one', () => {
   /** Makes records of reels, each a minute after the one before, by names that say nothing of that. */
   const made = async (...blind: readonly boolean[]): Promise<void> => {

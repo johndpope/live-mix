@@ -588,6 +588,12 @@ describe('make_reel, where some of what is kept cannot be read', () => {
     expect(told.text).toBe(`${asked.text}\n${line}`)
   })
 
+  it('says before all else that nobody knows what they turned down', async () => {
+    const [free, own] = [await hostWithHarbour(), await hostWithHarbour()]
+    const line = await lose(own, 'rejections', true)
+    expect(await reelOf(own)).toBe(`${line}\n\n${await reelOf(free)}`)
+  })
+
   it.each(LOST_BESIDE)(
     'asks by a report beside an even mix, and says so: $what cannot be read',
     async ({ lose }) => {

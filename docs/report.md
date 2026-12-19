@@ -2072,8 +2072,9 @@ out, `ui-cancel` is out as well, since nothing else plays in it, and
 What is named by its id or its whole name is played, whatever was said of it: as
 the sound of a part, in a trial, as a layer of a sound effect, as a recording of
 an instrument that is made, in the bank of a game, as the recipe or the version
-that a new one begins from, and as an effect behind any of these. The answer
-says so before all else and each time, with the place where each stands:
+that a new one begins from, as what a reel is cut out of, and as an effect
+behind any of these. The answer says so before all else and each time, with the
+place where each stands:
 
 ```
 They asked never to hear this again, and it is played all the same:
@@ -2122,8 +2123,8 @@ before.
 
 What was made before is not looked into again. A piece that a game takes by its
 name, and a sound effect with a layer that was rejected since, are played with
-no word of that. A change to such a piece or sound effect says it, since all of
-its document is read then.
+no word of that. A change to such a piece or sound effect says it, and so does a
+reel of one, since all of its document is read then.
 
 ### Where a rejection is kept
 

@@ -42,6 +42,7 @@ import { rounded } from '../report/say'
 import { amount, messageOf } from '../say'
 import { soundFinder } from './finder'
 import { saidOfVersions } from './heard'
+import { playedIn } from './heard-there'
 import { type ToolHost } from './host'
 import { type HowFar } from './making'
 import { saidWhole } from './memory-works'
@@ -56,6 +57,7 @@ import {
   plainAnswer,
   WHOLE,
 } from './reel-said'
+import { playedAnyway } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { fileNamed } from './unmeasured'
 import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionName } from './works'
@@ -146,9 +148,18 @@ async function makeOne(
   const own = named.kind && (await host.works.open(id))
   const isMade = own !== undefined && 'work' in own
   const cutFrom = cutFromOf(named, isMade ? own.work : undefined)
+  // What they turned down is told before all else, and they are sent to hear the whole of it as well.
+  const anyway = await playedAnyway(
+    [{ id, name: id, path: 'of' }, ...(isMade ? (playedIn(own.work) ?? []) : [])],
+    host,
+  )
+  const told = (answer: ToolAnswer): ToolAnswer =>
+    anyway.length > 0 ? { ...answer, text: [...anyway, '', answer.text].join('\n') } : answer
   if (seconds <= SHORT_SEC) {
     const send = `, and send what they say to keep_verdict with ${JSON.stringify({ of: id, said: '…', wrong: NOT_SAID_YET })}`
-    return refused(`${id} is over in ${amount(rounded(seconds))} s. ${WHOLE}${isMade ? send : ''}.`)
+    return told(
+      refused(`${id} is over in ${amount(rounded(seconds))} s. ${WHOLE}${isMade ? send : ''}.`),
+    )
   }
   run.onProgress(READ, 'measuring')
   const known = await whatIsKnown(named, audio, host, run)
@@ -177,7 +188,7 @@ async function makeOne(
   ]
   if (wish.blind ?? (await isDue(choice, wish, report, host))) {
     const blind = await blindOne(named, audio, wish, { ...known, verdicts, cutFrom }, host, run)
-    if (!('wrong' in blind)) return blindAnswer(blind, wish.blind === true, aside)
+    if (!('wrong' in blind)) return told(blindAnswer(blind, wish.blind === true, aside))
     if (wish.blind) {
       return refused(
         `There is no blind reel of ${id}: ${clauseOf(blind.wrong)}. Send it without "blind".`,
@@ -186,7 +197,8 @@ async function makeOne(
   }
   const { asked: places } = choice
   if (places.length === 0) {
-    return refused([nothingToAsk(id, choice, report, isMade), ...said.unread, ...about].join('\n'))
+    const why = nothingToAsk(id, choice, report, isMade)
+    return told(refused([why, ...said.unread, ...about].join('\n')))
   }
   const document: ReelDocument = {
     ...{ title: titleOf(named), of: id, cutFrom },
@@ -199,7 +211,7 @@ async function makeOne(
   const cut = { audio: cutOut(audio, places), document }
   const { reel, lost } = await keptPlain(cut, report, host, run)
   const besides = [...aside, ...overIn(audio, places), ...lost]
-  return plainAnswer(reel, document, choice, report, besides)
+  return told(plainAnswer(reel, document, choice, report, besides))
 }
 
 const secondsOf = ({ channels: [{ length }], sampleRate }: PlanarAudio): number =>

@@ -6,11 +6,14 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
+import { noise } from '../../library/__tests__/fixtures/made-audio'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { makeMusic } from '../tools/make-music'
+import { makeReel } from '../tools/make-reel'
 import { makeSound } from '../tools/make-sound'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool, type HeadlessTool } from '../tools/tool'
@@ -305,6 +308,65 @@ describe('a trial', () => {
   })
 })
 
+// --- A reel --------------------------------------------------------------------------------------------------
+
+describe('a reel', () => {
+  const RATE = 24_000
+  /** Fourteen seconds that are the same all along, and silent for five of them where there is to be something to ask. */
+  const rainOf = (isBroken: boolean): PlanarAudio => {
+    const channel = noise(14, 0.1, 1, RATE)
+    if (isBroken) channel.fill(0, 5 * RATE, 10 * RATE)
+    return { channels: [channel], sampleRate: RATE }
+  }
+  const BROKEN = filed('Rain/Broken rain.wav', rainOf(true))
+  const EVEN = filed('Rain/Even rain.wav', rainOf(false))
+  const reelOf = async (of: string): Promise<string> =>
+    (await callTool(makeReel, { of, blind: false }, host)).text
+
+  beforeEach(() => {
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [BROKEN, EVEN, KICK] }) })
+  })
+
+  it.each<readonly [how: string, its: typeof KICK, called: string, then: RegExp]>([
+    ['is made', BROKEN, 'Broken rain', /^reel-of-broken-rain@\d is made: /],
+    ['asks nothing, and sends them to hear all of it', EVEN, 'Even rain', /Let the person hear/],
+    ['is none, of what is over soon', KICK, 'Kick One', / is over in .*Let the person hear/],
+  ])('is told of what it is cut out of before all else, where it %s', async (...each) => {
+    const [, { found }, called, then] = each
+    const { id } = found
+    const before = await reelOf(id)
+    expect(before.split('\n')[0]).toMatch(then)
+    expect(toldIn(before)).toBe('nothing')
+    await say(host, { reject: [id], said: 'horrible' })
+    const after = await reelOf(id)
+    const [heading, line, next, gap, first] = after.split('\n')
+    expect([heading, line, next, gap]).toEqual([
+      ...[ONE, `- of: ${id} "${called}" was rejected ("horrible")`, insteadOfOne(id)],
+      '',
+    ])
+    expect(first).toMatch(then)
+  })
+
+  it('is told of what plays in something that was made here, as whoever makes that is', async () => {
+    await answerOf(makeMusic, { piece: pieceOf({ low: 'sub-bass', keys: 'felt-piano' }) }, host)
+    await answerOf(makeSound, { sound: { title: 'Gate', from: 'door-close' } }, host)
+    expect(toldIn(await reelOf('one-bar@1'))).toBe('nothing')
+    await say(host, { reject: ['felt-piano', KICK.found.id], said: 'no more' })
+    expect(toldIn(await reelOf('one-bar@1')).split('\n')).toEqual([
+      ONE,
+      '- parts.keys.sound: felt-piano was rejected ("no more")',
+      insteadOfOne('felt-piano'),
+    ])
+    expect(toldIn(await reelOf('gate@1'))).toBe('nothing')
+    await say(host, { reject: ['gate@1'], said: 'no more' })
+    expect(toldIn(await reelOf('gate@1')).split('\n')).toEqual([
+      ONE,
+      '- of: gate@1 was rejected ("no more")',
+      insteadOfOne('gate@1'),
+    ])
+  })
+})
+
 describe('a preset that an instrument has not', () => {
   it('is near to those that were not rejected', async () => {
     const near = async (): Promise<string> =>
@@ -336,6 +398,7 @@ describe('a name with a letter wrong', () => {
     'made anew': (name) => [makeSound, { from: name }],
     'begun from': (name) => [makeSound, { sound: { title: 'Night', from: name } }],
     measured: (name) => [measureAudio, { of: name }],
+    'cut into a reel': (name) => [makeReel, { of: name }],
     tried: (name) => [trySounds, { sounds: [name] }],
     'played in a piece': (name) => playing({ sound: name }),
   } satisfies Record<string, (name: string) => Call>
@@ -366,6 +429,9 @@ describe('a name with a letter wrong', () => {
     ['lattch', 'measured', 'latch', 'latch@1'],
     ['latch@7', 'measured', 'latch@1', 'latch@1'],
     ['kick onee', 'measured', `${KICK.found.id} ("Kick One")`, KICK.found.id],
+    ['lattch', 'cut into a reel', 'latch', 'latch@1'],
+    ['latch@7', 'cut into a reel', 'latch@1', 'latch@1'],
+    ['kick onee', 'cut into a reel', `${KICK.found.id} ("Kick One")`, KICK.found.id],
     ['latch@7', 'tried', 'latch@1', 'latch@1'],
     ['latch@7', 'played in a piece', 'latch@1', 'latch@1'],
   ])('is near to nothing that was rejected: %s, where it is %s', async (asked, how, near, no) => {

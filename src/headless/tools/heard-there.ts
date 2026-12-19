@@ -60,7 +60,7 @@ async function madeFor(work: KeptWork, works: Works): Promise<KeptWork | undefin
 }
 
 /** What plays in something, by where it stands. Undefined where that cannot be read off it any more. */
-function playedIn(work: KeptWork): readonly PlayedAt[] | undefined {
+export function playedIn(work: KeptWork): readonly PlayedAt[] | undefined {
   const { kind, document } = work
   switch (kind) {
     case 'trial':
