@@ -258,6 +258,29 @@ describe('a foot on the pedal', () => {
   })
 })
 
+describe('a note that is held for less than the time it is given', () => {
+  /** Each lasts for a half of the way to the next, which is so many seconds. */
+  const halves = (apart: number, over: Parameters<typeof performed>[1] = {}): number[] => {
+    const line = [0, 1, 2, 3].map((n) =>
+      note(n * apart, 60 + n, apart / 2, { beats: apart, held: apart / 2 }),
+    )
+    return performed(line, { beats: [4, 4], ...over }).map(({ durSec }) => durSec / (apart / 2))
+  }
+
+  it('is let go as any other before a rest, however soon the next one is struck', () => {
+    for (const apart of [1, 0.2, 0.1, 0.02]) {
+      expectNear(halves(apart), [0.82, 0.82, 0.82, 0.82])
+      expectNear(halves(apart, { joins: true }), [0.82, 0.82, 0.82, 0.82])
+    }
+  })
+
+  it('is let go so too where another is struck just as it ends', () => {
+    const under = note(0, 48, 1, { beats: 2, held: 1 })
+    const [first] = performed([under, note(1, 72), note(2, 74)], { role: 'bass', beats: [4, 4] })
+    expect(first.durSec).toBeCloseTo(0.82, 6)
+  })
+})
+
 describe('a line on an instrument that joins what is held to the next note', () => {
   const joining = (notes: readonly StruckAt[], over: Parameters<typeof performed>[1] = {}) =>
     performed(notes, { joins: true, ...over })
