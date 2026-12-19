@@ -46,6 +46,7 @@ import {
   HARBOUR,
   hidden,
   inShort,
+  lessonLines,
   NAME,
   NARROW,
   part,
@@ -2105,16 +2106,11 @@ describe('the score', () => {
   })
 
   /** The lessons as they are told, each with the call that stands in it. */
-  const lessons = async (): Promise<{ readonly line: string; readonly sent?: JsonObject }[]> => {
-    const lines = (await told({})).split('\n')
-    const from = lines.findIndex((line) => line.endsWith('from what they said and stand by:'))
-    return from < 0
-      ? []
-      : lines.slice(from + 1, from + 1 + Number.parseInt(lines[from], 10)).map((line) => {
-          const [, sent] = /keep_verdict (\{.*\})\.$/.exec(line) ?? []
-          return { line, ...(sent !== undefined && { sent: JSON.parse(sent) as JsonObject }) }
-        })
-  }
+  const lessons = async (): Promise<{ readonly line: string; readonly sent?: JsonObject }[]> =>
+    lessonLines((await told({})).split('\n')).map((line) => {
+      const [, sent] = /keep_verdict (\{.*\})\.$/.exec(line) ?? []
+      return { line, ...(sent !== undefined && { sent: JSON.parse(sent) as JsonObject }) }
+    })
 
   it('has in each lesson the call that takes it off, and takes off no other one', async () => {
     await harbour()
@@ -2200,7 +2196,11 @@ describe('the score', () => {
     const { text } = await call({ of: name, fine: ['hidden_part', long] })
     expect(text).toContain('By that they are no lessons for other pieces any more')
     expect(text).toContain('Of harbour-at-six they stand')
-    expect(await lessons()).toEqual([])
+    // What nothing looks for is still told there, and nothing of how it goes.
+    const named = (await told({})).split('\n').filter((line) => line.includes('harbour-at-six'))
+    expect(named).toEqual([
+      expect.stringMatching(/^- harbour-at-six@1 in another folder: "the end is odd [^"]*"$/),
+    ])
     vi.advanceTimersByTime(60_000)
     host = itsOwn
     await call({ of: 'harbour-at-six@1', wrong: wrongs })

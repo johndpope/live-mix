@@ -147,9 +147,14 @@ describe('what they heard in a blind reel where nothing was spoilt', () => {
 
   /** The lines under what they called wrong in this very piece, as whoever makes it again is told them. */
   const own = async ({ before }: Awaited<ReturnType<typeof evening>>): Promise<string[]> => {
-    const lines = (await before(HARBOUR.title)).split('\n')
+    const text = await before(HARBOUR.title)
+    const lines = text.split('\n')
     const from = lines.indexOf(OWN) + 1
-    if (from === 0) return []
+    if (from === 0) {
+      // Nor is it told in other words, or under another heading.
+      expect(text).not.toMatch(/called wrong|something wrong|blind reel/)
+      return []
+    }
     const all = lines.slice(from)
     return all.slice(
       0,
@@ -171,8 +176,9 @@ describe('what they heard in a blind reel where nothing was spoilt', () => {
     expect(await its.before('Rain')).not.toContain('blind reel')
     // It is no lesson, and says nothing of how often the reports are right.
     expect(await its.score()).toEqual(score)
-    expect(await its.lessons()).toEqual([])
-    expect((await its.told({})).join()).not.toMatch(/lesson|hidden_part/)
+    expect(await its.told({})).toEqual([
+      'In blind reels they said yes to what was spoilt 1 time in 1, to what the report speaks of 1 time in 1 and to what was clean 1 time in 1.',
+    ])
   })
 
   it('stands behind their own words, which are told as before', async () => {
