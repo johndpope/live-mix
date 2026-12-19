@@ -36,7 +36,7 @@ import {
   takenBy,
 } from './own-named'
 import { type PlayedAt } from './played'
-import { type Rejected, rejectedIn } from './rejected'
+import { playedBy, type Rejected, rejectedIn } from './rejected'
 import { noFolders } from './say-folders'
 import { instrumentLines, sizeSaid, staySaid } from './say-instrument'
 import { madeAnyway } from './say-rejected'
@@ -363,10 +363,15 @@ function recordingsIn(
   })
 }
 
+/** What an instrument plays that is offered in it: all of that, where they allowed it by its name. */
+function allowedIn({ entry }: OwnNamed, rejected: Rejected): readonly string[] {
+  const out = rejected.partsOut(entry).map(({ its }) => its.id)
+  return playedBy(entry).filter((id) => !out.includes(id))
+}
+
 /** What is said before all else of one that is made of what was turned down, or of one that was. */
 function anywayLines(
-  instrument: OwnInstrument,
-  base: OwnNamed | undefined,
+  { instrument, name, base }: { readonly instrument: OwnInstrument } & Pick<Work, 'name' | 'base'>,
   { library, rejected }: Place,
 ): string[] {
   // One that is out with what it plays is told of by that.
@@ -374,7 +379,11 @@ function anywayLines(
   const from = isOut
     ? [{ id: base.entry.id, name: base.name, entry: base.entry, path: 'from' }]
     : []
-  const lines = madeAnyway([...from, ...recordingsIn(instrument, library)], rejected)
+  // A change to one is that one still, and only what is new in it can be news to them.
+  const isChange = base !== undefined && comparedName(base.name) === comparedName(name)
+  const known = isChange ? allowedIn(base, rejected) : []
+  const its = recordingsIn(instrument, library).filter(({ id }) => !known.includes(id))
+  const lines = madeAnyway([...from, ...its], rejected)
   return lines.length === 0 ? [] : [...lines, '']
 }
 
@@ -385,7 +394,7 @@ async function answered(
   const { host, library, own } = place
   const { name: asked, base, issues, changed, instrument, kept } = made
   const { works } = host
-  const anyway = anywayLines(instrument, base, place)
+  const anyway = anywayLines(made, place)
   const size = sizeSaid(instrument)
   const different = changed.length === 0 ? [] : [`changed: ${changed.join(', ')}`]
   if (!kept) {
@@ -456,7 +465,7 @@ async function told(place: Place, base: OwnNamed): Promise<ToolAnswer> {
   const { name, called, entry, instrument } = base
   const lines = await ownTold(library, own, base, { works, isLeft: leftBy(rejected) })
   return {
-    text: [...anywayLines(instrument, base, place), lines.join('\n- ')].join('\n'),
+    text: [...anywayLines({ instrument, name, base }, place), lines.join('\n- ')].join('\n'),
     data: {
       ...{ name, version: called, id: entry.id, file: fileOf(library, own, entry) },
       ...countsOf(instrument),

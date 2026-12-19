@@ -5,6 +5,7 @@
 
 import { isJsonObject, type JsonObject, type JsonValue } from '../../core/json'
 import { isId } from '../../library/entry'
+import { comparedName } from '../../library/instruments/own-file'
 import { reasonKept } from '../../library/library'
 import { type LibraryEntry, type LibraryInstrument, type SoundPlace } from '../../library/types'
 import { type CatalogueEntry } from '../catalogue'
@@ -93,6 +94,11 @@ export function ofWhat({ what, id, digest, within, preset, series }: Unit): stri
 
 /** Whether two are of the same thing. */
 export const isSame = (a: Unit, b: Unit): boolean => ofWhat(a) === ofWhat(b)
+
+/** Each thing once, as it was named last. */
+export const eachOnce = (units: readonly WhatIsOut[]): readonly WhatIsOut[] => [
+  ...new Map(units.map((unit) => [ofWhat(unit), unit])).values(),
+]
 
 /** What it is called, without what it was made from. */
 const nameOf = (unit: Unit): string =>
@@ -190,6 +196,16 @@ export const playedBy = ({ zones }: LibraryInstrument): readonly string[] => [
 export const isMadeHere = (entry: LibraryEntry): boolean =>
   entry.type === 'instrument' && entry.own !== undefined
 
+/**
+ * What something is allowed by. Each change to an instrument that was made here
+ * is an entry of its own, and was allowed with it: all of them go by its name.
+ */
+export function allowedAs(unit: Unit, library: ToolLibrary | undefined): Unit {
+  const made = unit.what === 'instrument' ? library?.instruments?.byId(unit.id) : undefined
+  // No id has that sign in it.
+  return made ? { ...unit, id: `${comparedName(made.name)}@` } : unit
+}
+
 /** One rejection of something in a folder of a library. */
 interface InFolder {
   /** The series of that, by each name that it has there. */
@@ -218,7 +234,7 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
   const exceptions = new Map(
     rejections.flatMap((each) => {
       const units = (each.except ?? []).flatMap((unit): readonly Unit[] => [
-        unit,
+        allowedAs(unit, library),
         ...(unit.what === 'instrument' && isOfLibrary(unit)
           ? recordingsOf(unit).map((id) => ({ what: 'sound' as const, id }))
           : []),
@@ -227,15 +243,14 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
     }),
   )
   /** Those of some rejections that do not leave this in. */
-  const without = (found: readonly Rejection[], ...units: readonly Unit[]): readonly Rejection[] =>
-    exceptions.size === 0
-      ? found
-      : found.filter((each) => {
-          const left = exceptions.get(each)
-          return (
-            !left || !units.some((unit) => left(unit).some(({ files }) => files === unit.files))
-          )
-        })
+  function without(found: readonly Rejection[], ...units: readonly Unit[]): readonly Rejection[] {
+    if (exceptions.size === 0 || found.length === 0) return found
+    const asked = units.map((unit) => allowedAs(unit, library))
+    return found.filter((each) => {
+      const left = exceptions.get(each)
+      return !left || !asked.some((unit) => left(unit).some(({ files }) => files === unit.files))
+    })
+  }
 
   // --- What comes with the package
 
@@ -592,16 +607,26 @@ async function asItIsNow(
       ...(isOlder(unit) && hasFiles(its) && { files: true }),
     }
   }
+  /** One that was made here, by its newest version. What a person changed in its file has left no more than its name. */
+  function newest(unit: WhatIsOut): WhatIsOut {
+    const own = library?.instruments
+    if (!own || unit.what !== 'instrument' || !isOfLibrary(unit)) return unit
+    const isLost = unit.plays === undefined && !library.get(unit.id)
+    const { name } = own.byId(unit.id) ?? (isLost ? unit : {})
+    const its = name === undefined ? undefined : own.named(name)
+    return its && 'entry' in its ? { ...unit, id: its.entry.id } : unit
+  }
   return Promise.all(
     kept.map(async (each) => {
       const within = await movedTo(each, library, roots)
-      const except = (each.except ?? []).map(async (unit) =>
+      const except = (each.except ?? []).map(async (unit) => {
         // What was allowed in a folder goes where that goes, also with nothing left in it.
-        renewed(unit, unit.within === each.within ? within : await movedTo(unit, library, roots)),
-      )
+        const there = unit.within === each.within ? within : await movedTo(unit, library, roots)
+        return newest(renewed(unit, there))
+      })
       return {
         ...renewed(each, within),
-        ...(each.except && { except: await Promise.all(except) }),
+        ...(each.except && { except: eachOnce(await Promise.all(except)) }),
       }
     }),
   )

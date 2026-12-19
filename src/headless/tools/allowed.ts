@@ -30,9 +30,9 @@ import {
 import {
   byAll,
   countsFor,
+  eachOnce,
   isOfLibrary,
   isSame,
-  ofWhat,
   type Rejected,
   rejectedBy,
   type Unit,
@@ -314,8 +314,7 @@ function closed(rejection: Rejection, isRejected: (unit: Unit) => boolean): Reje
 function leaving(rejection: Rejection, units: readonly WhatIsOut[]): Rejection {
   if (units.length === 0) return rejection
   // One thing can be allowed by two of its names.
-  const all = [...(rejection.except ?? []), ...units]
-  return { ...rejection, except: [...new Map(all.map((unit) => [ofWhat(unit), unit])).values()] }
+  return { ...rejection, except: eachOnce([...(rejection.except ?? []), ...units]) }
 }
 
 /** What turned down all that plays in something, where nothing else keeps that out. */

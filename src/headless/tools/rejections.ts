@@ -25,6 +25,7 @@ import {
 import { inTurn, type Records, type Unread } from './records'
 import {
   countsFor,
+  eachOnce,
   isOfLibrary,
   isOneRecipe,
   isSame,
@@ -325,9 +326,10 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
 
   // What was allowed by itself, of whatever that is, and was offered until now, by what it goes with.
   const allowedBefore = before.flatMap((each) => leftIn(each, was)).filter((unit) => !isFresh(unit))
-  const ended = [...new Map(allowedBefore.map((unit) => [ofWhat(unit), unit])).values()].map(
-    (unit) => ({ unit, by: keptOutAgain(unit, outcome.rejected).find(isFresh) }),
-  )
+  const ended = eachOnce(allowedBefore).map((unit) => ({
+    unit,
+    by: keptOutAgain(unit, outcome.rejected).find(isFresh),
+  }))
   const endedBy = (rejection: Rejection): readonly WhatIsOut[] =>
     ended.flatMap(({ unit, by }) => (by === rejection ? [unit] : []))
   const wasOfAny = (rejection: Rejection): boolean =>
