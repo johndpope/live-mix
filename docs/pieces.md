@@ -1452,6 +1452,10 @@ in the change it becomes the first version of a piece of its own.
 - **Another chain on the mix** drops what the one before stood for
   ([a chain by name](#a-chain-by-name)). Other `effects` on it, or `null` for all of it, drop the
   moves of what is no longer there, in the sections too. That is told as well.
+- **What [moves over the whole piece](#over-the-whole-piece)** is where its move has it, whatever
+  a change sets it to: a knob in the `effects`, one of the `params`, a `pan`. That is told of each
+  that the change turns, with what takes the move away. A `level` is heard in any case, since what
+  moves it counts from there.
 - **A part that is taken out** has to leave every section as well, as the drums do here.
 - **A name that differs from one that is there** in capitals, spaces, signs or accents alone is
   that one, and that is told: `Tune` is `tune`. So it is for parts, groups, spaces, motifs and

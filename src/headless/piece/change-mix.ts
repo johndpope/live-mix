@@ -38,7 +38,7 @@ export const mapIn = (map: JsonObject, key: string): JsonObject => {
 }
 
 /** Whether a change says itself what becomes of this place, or of all that it stands in. */
-function says(change: JsonObject, [key, ...rest]: readonly string[]): boolean {
+export function says(change: JsonObject, [key, ...rest]: readonly string[]): boolean {
   if (!Object.hasOwn(change, key)) return false
   const value = change[key]
   return rest.length === 0 || !isMap(value) || says(value, rest)

@@ -17,6 +17,7 @@ import { shown } from '../say'
 import { chainStays, mixGivesWay, peakStays } from './change-mix'
 import { namesMeant } from './change-names'
 import { alikeWritten } from './change-short'
+import { settingsUnheard } from './change-unheard'
 import { MIX } from './format'
 import { mixPresetNamed, placeOfChain } from './mix-presets'
 import { OFF, waysIn } from './plays'
@@ -200,6 +201,7 @@ export function changePiece(
     const path = inside(inside(inside('sections', name), 'play'), part)
     issues.push({ kind: 'mended', path, message: `null was read as "${OFF}"` })
   }
+  issues.push(...settingsUnheard(base, change, changed))
   return {
     document: rests.reduce<JsonObject>(
       (all, [name, part]) =>

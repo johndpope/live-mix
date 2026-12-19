@@ -257,7 +257,7 @@ function withSettings(
 
 // --- Where it goes ------------------------------------------------------------------
 
-function readPan(value: unknown, path: string, reader: FieldReader): number | undefined {
+export function readPan(value: unknown, path: string, reader: FieldReader): number | undefined {
   if (typeof value === 'number' && Math.abs(value) > 1 && Math.abs(value) <= 100) {
     reader.mended(
       path,
