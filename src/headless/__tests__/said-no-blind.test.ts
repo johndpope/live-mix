@@ -193,7 +193,7 @@ describe('a no in a blind reel that counts', () => {
       ['footstep@2-1', 'footstep@2-2'].map(
         (of) => saidToIn(of, CLIPPED, verdicts)(torn, torn.at?.[0])?.of,
       ),
-    ).toEqual(['footstep@1', undefined])
+    ).toEqual(['footstep@1-1', undefined])
     for (const of of ['footstep@1', 'footstep@1-2']) {
       expect(await left(of)).toEqual(['1 lesson from what they said and stand by:'])
     }
