@@ -661,6 +661,14 @@ describe('a later word that something is fine', () => {
       again({ ...its, words: `${its.words} in the bridge`, section: 'bridge' }),
     )
     expect(left(was, ...both, is)).toEqual([['study 1@2']])
+    // Fine in the very words that they had for the fourth it was none of theirs on the first, which stood then.
+    const [pad, drags] = ['the pad', 'the pad drags'].map((words) =>
+      wrong(`timing: ${words}`, 'pad', 'timing'),
+    )
+    const [padIsFine, dragsNot] = [pad, drags].map((its) => ({ ...its, heard: false }))
+    const once = [again(pad), fourth(padIsFine)].map((its) => ({ ...its, ...message }))
+    expect(left(again(pad), again(dragsNot), ...once)).toEqual([])
+    expect(left(again(pad), fourth(drags), again(dragsNot), ...once)).toEqual([['study 1@2']])
     // Nor does it make a complaint of what they like there again.
     const likes = { ...again(there('pad')), labels: [], liked: ['the pad'] }
     const inOne = [likes, fourth(wrong('the pad'))].map((its) => ({ ...its, ...message }))

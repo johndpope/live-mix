@@ -416,6 +416,30 @@ describe('the call that is offered for what they say is fine now', () => {
     expect(await linesIn(host)).toEqual([])
   })
 
+  it('takes off what they said of that one again in a version that has nobody of that name, and no more', async () => {
+    const { host, hears, made, told } = await harbour(1)
+    await hears({ of: FIRST, wrong: [BASS, STRINGS] })
+    await made(HARBOUR.title, { ...saying(), piece: NO_BASS })
+    await hears({ of: 'harbour-at-six@2', wrong: [BASS] })
+    expect(await hears({ of: 'harbour-at-six@2', fine: [BASS] })).toContain(
+      'That takes back what they said before: hidden_part.',
+    )
+    expect((await lessonsIn(host)).map(({ words }) => words)).toEqual([STRINGS])
+    expect((await told({})).join(' ')).not.toContain('They heard what the report did not say')
+  })
+
+  it('stays off once somebody has that name again', async () => {
+    const { host, hears, made } = await harbour(1)
+    await hears({ of: FIRST, wrong: [STRINGS] })
+    await made(HARBOUR.title, { ...saying(), piece: NO_BASS })
+    // Nobody was called wrong in these words, so they say no more than their code does.
+    await hears({ of: 'harbour-at-six@2', fine: ['hidden_part: the bass'] })
+    expect(await linesIn(host)).toEqual([])
+    await made(HARBOUR.title, HARBOUR)
+    await hears({ of: 'harbour-at-six@3', wrong: ['hidden_part: the bass'] })
+    expect((await lessonsIn(host)).map(({ words }) => words)).toEqual(['hidden_part: the bass'])
+  })
+
   it('goes on to the title that was made last where two differ by a number', async () => {
     const { host, hears, made, told } = studio()
     const remarks = [{ code: 'dry', said: 'nothing in it stands in a room' }] as const
@@ -557,8 +581,20 @@ describe('one of two complaints on one part under a code that nothing looks for'
     }
   })
 
+  it('is told of as what is still there, once the other one is off', async () => {
+    const { hears } = await saidOfTwo([LATE], [RUSH])
+    await hears({ of: SECOND, fine: [LATE] })
+    expect((await hears({ of: SECOND, fine: ['timing: the bass'] })).at(-1)).toBe(
+      `Under what nothing looks for there is still "${RUSH}". The very words of one in "fine" take it off.`,
+    )
+  })
+
   it('can be fine by now in the very message that has the other one in it', async () => {
-    const { host, hears, turnedDown, reel } = await saidOfTwo([LATE], [])
+    const { host, hears, turnedDown, reel } = await saidOfTwo([], [])
+    // It need not be the first thing that they said.
+    for (const said of [{ liked: ['the pads'] }, { wrong: [LATE] }]) {
+      await hears({ of: FIRST, ...said })
+    }
     // By a reel of that version it is the same.
     await reel({ ...REEL, of: SECOND })
     for (const of of [SECOND, NAME]) {
@@ -1019,7 +1055,7 @@ describe('what they called wrong in a later version than the one they call fine'
     const audio = [soundOf(0), soundOf(1)]
     for (const problems of [
       [],
-      [{ code: 'cut_ending', said: 'it ends while it sounds', how: 'x' }],
+      [{ code: 'cut_ending', said: 'it ends while it sounds', how: 'x' } as const],
     ]) {
       await its.made('Steps', report('Steps', { piece: undefined, problems }), {
         ...{ kind: 'sound', audio },
