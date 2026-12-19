@@ -73,6 +73,8 @@ export interface WhatIsOut {
   readonly holds?: readonly string[]
   /** The preset, for one of an instrument: its name, or its id where it has one. Absent for an instrument as it comes that is none of its presets. */
   readonly preset?: string
+  /** What one with an id of its own is without its effects: another preset of the instrument. The packs are not opened to find that out again. */
+  readonly dry?: string
   /** The name without its numbers, for a series. */
   readonly series?: string
   /** Whether that is the name of its files. A series that was kept before goes by what its sounds are called, where no file in the folder has its name. */

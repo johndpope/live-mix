@@ -294,12 +294,15 @@ const unitOf = (entry: LibraryEntry): WhatIsOut => ({
   name: entry.name,
 })
 
-function aloneOf({ id, kind, preset, instrument, digest, name, entry }: Meant): WhatIsOut {
+function aloneOf({ id, kind, preset, instrument, plays, digest, name, entry }: Meant): WhatIsOut {
   if (entry) return unitOf(entry)
   if (kind !== 'sound' && kind !== 'effect') {
     return { what: 'sound', id, ...(digest !== undefined && { digest }), name }
   }
-  if (instrument !== undefined) return { what: 'preset', id: instrument, preset: id, name }
+  if (instrument !== undefined) {
+    const dry = plays?.preset
+    return { what: 'preset', id: instrument, preset: id, ...(dry !== undefined && { dry }), name }
+  }
   return {
     ...(preset === undefined ? { what: 'instrument' } : { what: 'preset', preset }),
     id,

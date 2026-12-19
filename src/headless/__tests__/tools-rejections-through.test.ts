@@ -373,6 +373,12 @@ describe('what comes with the package and has an instrument in it', () => {
     expect((await builtIn('cancel')).text).toContain(
       'ui-cancel "Cancel" with all that it plays ("thin") and ("dull")',
     )
+    // A list of all of its kind has it once: with what was left out of that.
+    const { text } = await searched(host, { kind: 'recipe' })
+    expect(text.match(/\bui-\w+/g)).toContain('ui-confirm')
+    expect(text.match(/.*\bui-cancel\b.*/g)).toEqual([
+      expect.stringMatching(/^1 was left out, because it was rejected: ui-cancel "Cancel" /),
+    ])
   })
 
   it('is told of a second instrument that a preset has', async () => {

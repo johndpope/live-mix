@@ -24,8 +24,9 @@ Whatever is played all the same is told. The answer of `bake_game_audio` says it
 `rehearse_game_audio` does, `fetch_sounds` says it of a sound that goes into a rejected folder, and a
 piece, a game and a trial say it of one that plays a take or a recording that was rejected, with what
 is left. `describe_sounds` tells which those are. The list of what comes with the package has an
-instrument also where one of its presets was rejected. The path of a sound beside `"whole": "folder"`
-means the folder that it lies in, and no other one that is only written like it.
+instrument also where one of its presets was rejected, and no sound effect of which all that plays
+was. The path of a sound beside `"whole": "folder"` means the folder that it lies in, and no other
+one that is only written like it.
 
 Two programs that keep a rejection or a profile at the same moment take turns, so nothing is lost
 of either. A search of a library with many folders no longer counts what is in each of them. What

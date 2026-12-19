@@ -147,10 +147,10 @@ const isKind = (what: unknown): what is RejectedUnit =>
 /** Whether a record still says what it is of. One that was changed by hand, or is of a later version, may not. */
 function saysWhat(record: JsonValue): boolean {
   if (!isJsonObject(record)) return false
-  const { what, digest = '', preset = '', plays = [], holds = [] } = record
+  const { what, digest = '', preset = '', dry = '', plays = [], holds = [] } = record
   return (
     isKind(what) &&
-    [digest, preset].every((text) => typeof text === 'string') &&
+    [digest, preset, dry].every((text) => typeof text === 'string') &&
     ['id', 'name', ...NEEDS[what]].every((field) => typeof record[field] === 'string') &&
     [plays, holds].every(Array.isArray)
   )
