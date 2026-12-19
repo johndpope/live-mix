@@ -230,7 +230,7 @@ export function compareReports(
         )
       : {
           said: [
-            ...((both && anew?.said) ?? []),
+            ...(anew?.said ?? []),
             ...(before.game && after.game ? gamesApart(before.game, after.game) : []),
           ],
           rest: fields,
