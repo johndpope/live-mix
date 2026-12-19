@@ -599,13 +599,17 @@ describe('a folder', () => {
     for (const name of [...files, 'deep/three.wav', 'Letters/one.txt', '.git/four.wav']) {
       await put(`Evening takes/${name}`, 'Not a sound, whatever its name says.')
     }
-    const { openFolder } = await hostIn()
+    const { openFolder, wholePlace } = await hostIn()
     const places = [
       'Evening takes',
       './Evening takes/',
       '~/Evening takes',
       join(base, 'Evening takes'),
     ]
+    // However its place is written, it is known for the same.
+    expect(places.map((place) => wholePlace(place))).toEqual(
+      places.map(() => join(base, 'Evening takes')),
+    )
     for (const place of places) {
       expect(await openFolder(place), place).toEqual({
         sounds: ['One.FLAC', 'packed.mp3', 'two.wav'],

@@ -52,7 +52,7 @@ const NAMES_ROOM = 3000
 const SHORTEST = 0.4
 /** With fewer recordings than this, more of them are asked for. */
 const FEW = 3
-/** How many of the folders that were left out, and of the figures of one that is unlike the others, are named. */
+/** How many of the figures in which one is unlike the others are named. */
 const NAMED = 3
 /** How much of the way it is when the recordings are found. */
 const FOUND = 0.1
@@ -210,15 +210,21 @@ interface Recordings {
   readonly leftOut: readonly string[]
 }
 
+/** Something that a call names, with what lies in it where it is a folder. */
+interface Found {
+  readonly place: string
+  readonly inIt?: InFolder
+}
+
 /** What a call names, each folder as the sound files that lie in it, or why that is not to be had. */
 async function outOfFolders(
   of: readonly string[],
-  { openFolder }: ToolHost,
+  host: ToolHost,
 ): Promise<Recordings | { readonly wrong: string }> {
   const found = await Promise.all(
-    of.map(async (each) => {
+    of.map(async (each): Promise<Found> => {
       const place = each.trim()
-      return { place, inIt: isPlace(place) ? await openFolder?.(place) : undefined }
+      return { place, inIt: isPlace(place) ? await host.openFolder?.(place) : undefined }
     }),
   )
   const folders = found.flatMap(({ place, inIt }) =>
@@ -231,14 +237,8 @@ async function outOfFolders(
   const all = found.flatMap(({ place, inIt }, n) =>
     inIt ? inIt.sounds.map((name) => placeIn(place, name)) : [of[n]],
   )
-  if (all.length <= MOST) {
-    const isNamed = (folder: string): boolean =>
-      found.some(({ place }) => `${place}/`.startsWith(`${folder}/`))
-    const leftOut = found.flatMap(({ place, inIt }) =>
-      leftOutOf(place, inIt?.folders.filter((name) => !isNamed(placeIn(place, name))) ?? []),
-    )
-    return { of: all, isInFolder: true, leftOut }
-  }
+  if (all.length <= MOST)
+    return { of: all, isInFolder: true, leftOut: await leftOutOf(found, host) }
   const room = NAMES_ROOM / folders.length
   const lines = folders.map(
     ({ name, sounds }) =>
@@ -248,19 +248,50 @@ async function outOfFolders(
   return { wrong: [wrong, ...lines].join('\n') }
 }
 
-/** The place of something that lies in a folder. */
-const placeIn = (folder: string, name: string): string => `${folder.replace(/[\\/]+$/, '')}/${name}`
+/** The place of a folder without what it ends with. */
+const bare = (folder: string): string => folder.replace(/[\\/]+$/, '')
 
-/** What is said of the folders in one of which nothing is taken but the sound files beside them. */
-function leftOutOf(place: string, folders: readonly string[]): readonly string[] {
-  if (folders.length === 0) return []
-  const names = listedShort(
-    folders.map((name) => JSON.stringify(name)),
-    NAMED,
+/** The place of something that lies in a folder. */
+const placeIn = (folder: string, name: string): string => `${bare(folder)}/${name}`
+
+/**
+ * What is said of the folders in those that a call names, of which nothing is
+ * taken but what it names besides. One that it names itself, or all that lies
+ * in it, was not left out.
+ */
+async function leftOutOf(
+  found: readonly Found[],
+  { openFolder, wholePlace = bare }: ToolHost,
+): Promise<readonly string[]> {
+  // The name of something that was made here is no place, and lies in no folder.
+  const named = found.flatMap(({ place }) => (isPlace(place) ? [wholePlace(place)] : []))
+  /** Whether something in a folder is named. */
+  const hasNamed = (folder: string): boolean =>
+    named.some((each) => each.startsWith(folder) && /[\\/]/.test(each[folder.length]))
+  const isNamed = async (place: string): Promise<boolean> => {
+    const whole = wholePlace(place)
+    if (named.includes(whole)) return true
+    const inIt = hasNamed(whole) ? await openFolder?.(place) : undefined
+    const names = inIt ? [...inIt.sounds, ...inIt.folders] : []
+    const each = await Promise.all(names.map((name) => isNamed(placeIn(place, name))))
+    return names.length > 0 && each.every(Boolean)
+  }
+  const left = await Promise.all(
+    found.map(async ({ place, inIt }) => {
+      const each = (inIt?.folders ?? []).map(async (name) =>
+        (await isNamed(placeIn(place, name))) ? [] : [name],
+      )
+      return { place, names: (await Promise.all(each)).flat() }
+    }),
   )
-  const [its, were, them] =
-    folders.length === 1 ? ['The folder', 'was', 'it'] : ['The folders', 'were', 'them']
-  return [`${its} ${names} in ${JSON.stringify(place)} ${were} left out: name ${them} as well`]
+  const those = left.filter(({ names }) => names.length > 0)
+  return those.map(({ place, names }) => {
+    const [its, were, them] =
+      names.length === 1 ? ['The folder', 'was', 'it'] : ['The folders', 'were', 'them']
+    const isPart = names.some((name) => hasNamed(wholePlace(placeIn(place, name))))
+    const but = isPart ? `, but for what was named of ${them}` : ''
+    return `${its} ${namesSaid(names, NAMES_ROOM / those.length)} in ${JSON.stringify(place)} ${were} left out${but}: name ${them} as well`
+  })
 }
 
 /** What is said of a folder that has no sound file, with the folders in it that may have some. How many have none is told, and not what they are called. */

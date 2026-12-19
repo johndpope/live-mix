@@ -117,6 +117,17 @@ const rowOf = ({ loudness, peak, range, width, balance, seconds }: WholeReport):
   overLoudness: Number(((peak ?? NaN) - (loudness ?? NaN)).toFixed(1)),
 })
 
+/** Keeps a piece that was made here as harbour-at-six@1, and tells what its report has of the whole of it. */
+async function keepPiece(): Promise<WholeReport> {
+  const { report, ...work } = workOf('Harbour at six')
+  const its = {
+    ...{ ...report.whole, loudness: -14, range: 6, width: -9, peak: -1 },
+    balance: [1, 2, 3, 4, 5, 6, 7],
+  }
+  await host.works.keep({ ...work, report: { ...report, whole: its } }, [played(5)])
+  return its
+}
+
 // --- What it is learned from -------------------------------------------------------------------
 
 it('names in its description each figure that it keeps of a recording', async () => {
@@ -174,11 +185,8 @@ describe('a profile', () => {
 
   it('takes a sound of the library as well, and what was made here by the report it has', async () => {
     const library = libraryOf({ '/music': [filed('Loops/Rain.wav', played(4))] })
-    const { report, ...work } = workOf('Harbour at six')
-    const whole = { ...report.whole, loudness: -14, range: 6, width: -9, peak: -1 }
-    const its = { ...whole, balance: [1, 2, 3, 4, 5, 6, 7] }
     host = { ...host, library }
-    await host.works.keep({ ...work, report: { ...report, whole: its } }, [played(5)])
+    const its = await keepPiece()
     const text = await done({ name: NAME, of: ['rain', 'Harbour at six'] })
     expect(text).toMatch(/\n- lib:\w+ \("Rain"\)\n- harbour-at-six@1 \("Harbour at six"\)\n/)
     expect(jobs).toEqual(['measure'])
@@ -665,16 +673,18 @@ describe('a folder', () => {
     expect(await tracksOf(NAME)).toHaveLength(2)
   })
 
-  it('says which folders in it were left out, two or three by their names, unless they are named too', async () => {
+  /** What a call for these says of the folders that it left out. */
+  const leftOut = async (...of: readonly string[]): Promise<readonly string[]> => {
+    await call({ name: NAME, forget: true })
+    return (await done({ name: NAME, of: [...of] }))
+      .split('\n')
+      .filter((line) => line.includes('left out'))
+  }
+
+  it('says which folders in it were left out, by their names, unless they are named too', async () => {
     const [a, old, c] = [`${EVENING}/a.wav`, `${EVENING}/Old/b.wav`, `${LATER}/c.wav`]
     const files = { [a]: FILES[SNOW], [old]: FILES[THAW], [c]: FILES[ICE] }
     host = { ...host, ...withFiles({ ...FILES, ...files }) }
-    const leftOut = async (...of: readonly string[]): Promise<readonly string[]> => {
-      await call({ name: NAME, forget: true })
-      return (await done({ name: NAME, of: [...of] }))
-        .split('\n')
-        .filter((line) => line.includes('left out'))
-    }
     const said = (folders: string, place = EVENING): string =>
       `The folders ${folders} in "${place}" were left out: name them as well, with "add".`
     withFolders({
@@ -685,7 +695,7 @@ describe('a folder', () => {
     })
     expect(await leftOut(EVENING)).toEqual([said('"Early", "Late" and "Old"')])
     expect(await leftOut(LATER, `${EVENING}/`)).toEqual([
-      said('"A", "B", "C" and 3 more', LATER),
+      said('"A", "B", "C", "D", "E" and "\\"F\\""', LATER),
       said('"Early" and "Old"', `${EVENING}/`),
     ])
     // One of which something is named besides was not left out.
@@ -697,6 +707,76 @@ describe('a folder', () => {
     // Nothing is left out of what is taken out.
     await done({ name: NAME, add: true, of: [EVENING, ICE] })
     expect(await done({ name: NAME, forget: true, of: [EVENING] })).not.toContain('left out')
+  })
+
+  it('names as many of those that were left out as there is room for, and counts the rest', async () => {
+    const files = { [`${EVENING}/a.wav`]: FILES[SNOW], [`${LATER}/c.wav`]: FILES[ICE] }
+    host = { ...host, ...withFiles({ ...FILES, ...files }) }
+    const many = Array.from({ length: 300 }, (_, n) => `Evening ${n + 100}`)
+    withFolders({ [EVENING]: [['a.wav'], many], [LATER]: [['c.wav'], many] })
+    const [one, ...none] = await leftOut(EVENING)
+    expect([none, one.length < 3200, one.length > 2900]).toEqual([[], true, true])
+    const told = one.match(/"Evening \d+"/g) ?? []
+    expect(told[0]).toBe('"Evening 100"')
+    expect(one).toContain(` and ${300 - told.length} more in "${EVENING}" were left out: `)
+    // Two of them share the room.
+    const both = await leftOut(EVENING, LATER)
+    expect(both).toHaveLength(2)
+    expect(both.join('').length).toBeLessThan(3400)
+  })
+
+  it('says it of one of which only some is named, and of one whose name is the beginning of another', async () => {
+    const lie = ['a', 'Old/b', 'Old/c', 'Old 2/d', 'Old 2/Deep/e'].map(
+      (name) => `${EVENING}/${name}.wav`,
+    )
+    const files = Object.fromEntries(
+      lie.map((place, n) => [place, [FILES[SNOW], FILES[THAW], FILES[ICE]][n % 3]]),
+    )
+    host = { ...host, ...withFiles({ ...FILES, ...files }) }
+    withFolders({
+      [EVENING]: [['a.wav'], ['Old', 'Old 2']],
+      [`${EVENING}/Old`]: [['b.wav', 'c.wav'], []],
+      [`${EVENING}/Old 2`]: [['d.wav'], ['Deep']],
+      [`${EVENING}/Old 2/Deep`]: [['e.wav'], []],
+    })
+    const [, b, c, d, e] = lie
+    const but = (name: string): string =>
+      `The folder "${name}" in "${EVENING}" was left out, but for what was named of it: name it as well, with "add".`
+    const whole = (name: string, place = EVENING): string =>
+      `The folder "${name}" in "${place}" was left out: name it as well, with "add".`
+    expect(await leftOut(EVENING, `${EVENING}/Old 2`)).toEqual([
+      whole('Old'),
+      whole('Deep', `${EVENING}/Old 2`),
+    ])
+    expect(await leftOut(EVENING, b, d, e)).toEqual([but('Old')])
+    expect(await leftOut(EVENING, b, c, d)).toEqual([but('Old 2')])
+    expect(await leftOut(EVENING, b, c, d, `${EVENING}/Old 2/Deep`)).toEqual([])
+    expect(await leftOut(EVENING, b)).toEqual([
+      `The folders "Old" and "Old 2" in "${EVENING}" were left out, but for what was named of them: name them as well, with "add".`,
+    ])
+  })
+
+  it('knows one that is named for the same, in whatever way its place is written', async () => {
+    const whole = (place: string): string => place.replace(/^~/, '/home/me').replace(/\/$/, '')
+    const [a, b] = [`${EVENING}/a.wav`, `${whole(EVENING)}/Old/b.wav`]
+    host = { ...host, ...withFiles({ ...FILES, [a]: FILES[SNOW], [b]: FILES[THAW] }) }
+    withFolders({
+      [EVENING]: [['a.wav'], ['Old']],
+      [`${EVENING}/Old`]: [['b.wav'], []],
+      [`${whole(EVENING)}/Old/`]: [['b.wav'], []],
+    })
+    // It was started in that folder, in which what was made here does not lie for all that.
+    const from = `${whole(EVENING)}/Old`
+    host = {
+      ...host,
+      wholePlace: (place) => (/^[~/]/.test(place) ? whole(place) : `${from}/${place}`),
+    }
+    expect(await leftOut(EVENING, `${from}/`)).toEqual([])
+    expect(await leftOut(EVENING, b)).toEqual([])
+    await keepPiece()
+    expect(await leftOut(EVENING, 'harbour-at-six@1')).toEqual([
+      `The folder "Old" in "${EVENING}" was left out: name it as well, with "add".`,
+    ])
   })
 
   it('that holds more than one call takes is told with what lies in it, and nothing is measured', async () => {

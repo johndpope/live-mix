@@ -81,6 +81,7 @@ export function nodeHost(options: NodeHostOptions): Promise<NodeHost> {
     ...{ workers, works, making, library, openFile, hearFile },
     ...{ held: new HeldRenders(), liveMix: version, records: diskRecords(home) },
     openFolder: (place) => insideOf(wholeFrom(cwd, place)),
+    wholePlace: (place) => wholeFrom(cwd, place),
     knownFolders: () => knownFolders().filter(({ there }) => there),
     fetchSounds: fetchingInto(works.folder, { ffmpeg, workers }, signal),
     games: gamesIn(works.folder, ffmpeg),
