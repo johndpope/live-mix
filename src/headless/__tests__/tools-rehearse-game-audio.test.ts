@@ -141,7 +141,11 @@ describe('a rehearsal', () => {
     expect(same).not.toContain('It is not set beside')
     expect((await kept('harbour@3')).document).toMatchObject({ seconds: 4, stretch })
     const whole = await said({ from: 'harbour@2', stretch: [0] })
-    expect(firstLine(whole)).toBe('harbour@4 is made.')
+    // The softer knock of the third is not in it.
+    expect(whole.split('\n').slice(0, 2)).toEqual([
+      'This starts from version 2. The newest is version 3, and what was changed there is not in this one.',
+      'harbour@4 is made.',
+    ])
     expect(whole).toContain(beside('harbour@2', 'the seconds 0.35 to 0.9'))
     expect((await kept('harbour@4')).document).toEqual((await kept('harbour@1')).document)
   })

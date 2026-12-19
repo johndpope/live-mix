@@ -590,6 +590,13 @@ Once something that was made is called as a recipe is, `from` means what was mad
 is one to `owl@1`. A whole new document begins with the recipe all the same:
 `sound='{"from":"owl"}'`.
 
+A change can be to an older version. Then nothing is in it that was changed since, and the
+answer begins with that, in a check as when it is made: `This starts from version 1. The
+newest is version 3, and what was changed there is not in this one.` So it does where a
+draft is gone on with that was begun from an older one, and in `rehearse_game_audio`. A
+whole new document is only set against the version in `from`, and nothing of the kind is
+said of it.
+
 A document with mistakes is not made. All of them are told at once, and it is
 kept as a draft, so that the next call sends only what puts it right:
 
