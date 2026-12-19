@@ -9,7 +9,7 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { refusedKeys } from '../change'
 import { issueLine, type Issue, stops } from '../issues'
 import { compareReports, type Report, reportText } from '../report'
-import { counted, quoted } from '../say'
+import { counted, messageOf, quoted } from '../say'
 import { changeNotMade, hasOtherDraft, keepAsDraft } from './drafts'
 import { toldBefore } from './heard'
 import { type ToolHost } from './host'
@@ -306,6 +306,7 @@ export async function makeWith<T>(
     make: async (making) => {
       const product = await craft.make(thing, document, host, making)
       making.signal.throwIfAborted()
+      making.onWriting()
       const { audio, report, picture: drawn, midi } = product
       const work = await host.works.keep(
         { ...{ kind, title, document, report }, ...origin, liveMix, recordings },
@@ -878,10 +879,11 @@ async function stopped(
       text: `${made.work.name} is made already, so there is nothing to stop. ${asCall({ from: name })} answers with its report.`,
     }
   }
-  const kept = making.keptOf(its)
+  const [kept, failed] = [making.keptOf(its), making.failedAs(its)]
   if (!making.stop(its)) return refused(`Nothing is being made under the name ${name}.`)
   const left = kept === undefined ? '' : `, and ${kept} is there to go on from`
+  const how = failed ? `had failed already: ${messageOf(failed.why)}\n` : 'was ended. '
   return {
-    text: `The making of ${name} was ended. What was made of it before is as it was${left}.`,
+    text: `The making of ${name} ${how}What was made of it before is as it was${left}.`,
   }
 }

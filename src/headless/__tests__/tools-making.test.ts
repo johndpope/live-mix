@@ -3,8 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { type HowFar, Making, type Order } from '../tools/making'
-import { type ToolRun } from '../tools/tool'
+import { type HowFar, type MakeRun, Making, type Order } from '../tools/making'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -16,7 +15,7 @@ afterEach(() => {
 /** A making that ends when the test says so. */
 class Work implements Order<string> {
   readonly content: string
-  readonly begun: Required<ToolRun>[] = []
+  readonly begun: MakeRun[] = []
   finish: (made: string) => void = () => undefined
   fail: (error: Error) => void = () => undefined
 
@@ -27,7 +26,7 @@ class Work implements Order<string> {
     this.content = content
   }
 
-  readonly make = (run: Required<ToolRun>): Promise<string> => {
+  readonly make = (run: MakeRun): Promise<string> => {
     this.begun.push(run)
     return new Promise((resolve, reject) => {
       this.finish = resolve
@@ -237,6 +236,23 @@ describe('what is made under a name and nobody has had yet', () => {
   })
 })
 
+describe('what was ordered and has been made, but for writing it down', () => {
+  it('is waited for by its name, and is not made yet', async () => {
+    const making = new Making(0)
+    const rain = new Work('rain')
+    const first = making.order(rain)
+    await settled()
+    await first
+    rain.begun[0].onWriting()
+    const made = making.madeAs('rain')
+    expect(making.isMade(rain)).toBe(false)
+    expect(making.failedAs('rain')).toBeUndefined()
+    rain.finish('rain')
+    expect(await made).toBe('rain')
+    expect(making.isMade(rain)).toBe(true)
+  })
+})
+
 describe('the end of all making', () => {
   it('is the end of what a call waits for and of what goes on, and nothing is begun after it', async () => {
     const making = new Making(10)
@@ -278,6 +294,41 @@ describe('what goes wrong', () => {
     await settled()
     await expect(making.join('rain')).rejects.toThrow('the disk is full')
     expect(await making.join('rain')).toBeUndefined()
+  })
+
+  it('is known by the name until somebody has heard it, where nothing is still being made', async () => {
+    const making = new Making(1000)
+    const [one, two] = [new Work('rain', 'three'), new Work('rain', 'four')]
+    const calls = [making.order(one), making.order(two)]
+    await vi.advanceTimersByTimeAsync(1000)
+    await Promise.all(calls)
+    two.fail(new Error('the disk is full'))
+    await settled()
+    expect(making.failedAs('snow')).toBeUndefined()
+    expect(making.failedAs('rain')).toBeUndefined()
+    one.finish('three')
+    await settled()
+    // The one that was begun last failed, and the one before it is there after that.
+    expect(await making.madeAs('rain')).toBeUndefined()
+    expect(making.failedAs('rain')).toEqual({ why: new Error('the disk is full') })
+    await expect(making.join('rain')).rejects.toThrow('the disk is full')
+    expect(making.failedAs('rain')).toBeUndefined()
+    expect(await making.madeAs('rain')).toBe('three')
+  })
+
+  it('leaves what was begun after it there under the name', async () => {
+    const making = new Making(1000)
+    const [one, two] = [new Work('rain', 'three'), new Work('rain', 'four')]
+    const calls = [making.order(one), making.order(two)]
+    await vi.advanceTimersByTimeAsync(1000)
+    await Promise.all(calls)
+    one.fail(new Error('the disk is full'))
+    two.finish('four')
+    await settled()
+    expect(await making.madeAs('rain')).toBe('four')
+    expect(making.failedAs('rain')).toBeUndefined()
+    await making.join('rain')
+    await expect(making.join('rain')).rejects.toThrow('the disk is full')
   })
 
   it('at once is heard as any other is', async () => {

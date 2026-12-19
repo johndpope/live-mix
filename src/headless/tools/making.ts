@@ -26,6 +26,12 @@ export interface Unmade {
 /** What a call for a work is answered with: the work, or how far it is once the wait is over. */
 export type Outcome<T> = { readonly made: T } | Unmade
 
+/** What a work is run with. */
+export interface MakeRun extends Required<ToolRun> {
+  /** To be called once all of it is made and is only being written down: nothing stops it from there on. */
+  readonly onWriting: () => void
+}
+
 /** Something to be made. */
 export interface Order<T> {
   /** The name a later call can ask for it by: `harbour-at-six`. */
@@ -34,7 +40,7 @@ export interface Order<T> {
   readonly content: string
   /** What it is made from is kept under this name, where it is. */
   readonly kept?: string
-  readonly make: (run: Required<ToolRun>) => Promise<T>
+  readonly make: (run: MakeRun) => Promise<T>
 }
 
 interface Running {
@@ -47,6 +53,10 @@ interface Running {
   howFar: HowFar
   /** What was ordered is there. It is held until a call has had it. */
   isMade: boolean
+  /** Why it failed, where it did. That is held until a call has heard it. */
+  failed?: { readonly why: unknown }
+  /** Nothing is made for it any more: it is there, or failed, or is being written down. */
+  isOver: boolean
   /** A call was told that it goes on, so it is not ended when nobody waits for it. */
   goesOn: boolean
   waiting: number
@@ -105,15 +115,17 @@ export class Making {
   }
 
   /**
-   * What was last begun under a name, where all that was begun under it is made
-   * and nobody has had this yet. It is held all the same. Undefined where there
-   * is something to wait for still, and where there is nothing.
+   * What was last begun under a name, where nothing is still being made under it
+   * and nobody has had this yet. It is held all the same. What is being written
+   * down is waited for. Undefined where it failed, and where there is nothing.
    */
   async madeAs<T>(name: string): Promise<T | undefined> {
-    const all = this.running.filter((work) => work.name === name)
-    return all.every(({ isMade }) => isMade)
-      ? ((await all.at(-1)?.result) as T | undefined)
-      : undefined
+    return (await this.lastOver(name)?.result.catch(() => undefined)) as T | undefined
+  }
+
+  /** The same where that failed: why it did. */
+  failedAs(name: string): Running['failed'] {
+    return this.lastOver(name)?.failed
   }
 
   /** Ends all that is being made under a name. Answers whether there was something. */
@@ -133,6 +145,11 @@ export class Making {
     return this.running.filter((work) => work.name === name).pop()
   }
 
+  private lastOver(name: string): Running | undefined {
+    const isGoing = this.running.some((work) => work.name === name && !work.isOver)
+    return isGoing ? undefined : this.lastOf(name)
+  }
+
   private sameAs({ name, content }: Pick<Order<unknown>, 'name' | 'content'>): Running | undefined {
     return this.running.find((work) => work.name === name && work.content === content)
   }
@@ -147,16 +164,24 @@ export class Making {
     }
     // What was sent is kept by the call that orders this, before it does.
     const onKept = (): void => undefined
+    const onWriting = (): void => {
+      work.isOver = true
+    }
     const work: Running = {
-      ...{ name, content, kept, ending, listeners, isMade: false, goesOn: false, waiting: 0 },
-      howFar: { done: 0, said: 'just begun' },
+      ...{ name, content, kept, ending, listeners, goesOn: false, waiting: 0 },
+      ...{ isMade: false, isOver: false, howFar: { done: 0, said: 'just begun' } },
       // It can tell how far it is at once, and fail at once, so it begins when this is there to hear it.
-      result: Promise.resolve().then(() => make({ signal: ending.signal, onProgress, onKept })),
+      result: Promise.resolve().then(() =>
+        make({ signal: ending.signal, onProgress, onKept, onWriting }),
+      ),
     }
     work.result.then(
-      () => (work.isMade = true),
+      () => (work.isMade = work.isOver = true),
       // Whoever waits hears that it failed. Where nobody does, the next one who asks hears it.
-      () => undefined,
+      (why: unknown) => {
+        work.failed = { why }
+        work.isOver = true
+      },
     )
     this.running = [...this.running, work]
     return work

@@ -42,4 +42,7 @@ late on.
 Beside recordings a piece that has to stay as loud is no longer told in the line `lift` to ask for
 a lower `mix.loudness`.
 
+A `stop` that comes once the making or the bake has failed says so, with the reason. One that comes
+while a version is being written waits for that, and answers that it is made.
+
 No sample of a piece changes, and reports that were kept before are read as they are.
