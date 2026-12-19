@@ -432,7 +432,9 @@ async function findSounds(
   } else if (own && made.length + told.bank.length > 0) {
     said.push(`Nothing${own.out.size > 0 ? ' else' : ''} in the library is that.`)
   }
-  if (made.length > 0) said.push(headed('Made here before:', await listedLines(told.made, host)))
+  if (made.length > 0) {
+    said.push(headed('Made here before:', await listedLines(told.made, host, rejected)))
+  }
   if (told.bank.length > 0) {
     said.push(headed('What comes with Live Mix:', await shippedLines(told.bank)))
   }

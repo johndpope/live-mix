@@ -14,7 +14,9 @@ turned it down, and a long reason is kept and told whole. What a model says agai
 is not kept where the person has said that it can be used, and takes along no recording that they
 said so of and no other instrument that plays the same. What was made here goes by what it was made
 from and not by its name alone: the `door@1` of another folder is still offered, and so is the next
-one that gets that name, while the same recipe stays out under whatever number it is made again. A
+one that gets that name, while the same recipe stays out under whatever number it is made again. It
+is offered for as long as one of its takes is left, also where they allowed no other, and a search
+says how many were turned down. No name with a letter wrong leads to one that has none left. A
 number in a trial means the very sound that was heard, and a trial of a sound that is another one
 by now is made anew. Whatever takes a no back takes back all that was kept of it.
 

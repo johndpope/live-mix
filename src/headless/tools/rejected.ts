@@ -19,6 +19,7 @@ import { isOfOne, madeFrom, recipeOf, titleIn, versionOf } from './made-here'
 import { asItIsFound } from './moved'
 import { liesIn, placesOf, upFrom } from './named'
 import { type Unread } from './records'
+import { allOut } from './rejected-parts'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
 import { folderAt, pathOf, type Roots, rootsOf } from './roots'
 import { filesIn, namedAt, seriesOf } from './series'
@@ -61,8 +62,8 @@ export interface Rejected {
   inFolder(path: string): readonly Rejection[]
   /** Whether one of this title was rejected, or left in, by what it was made from. Of no other that has to be known. */
   isByDigest(its: Offered): boolean
-  /** Whether one of the takes of this version can have been rejected by itself. */
-  hasTakeOut(version: string): boolean
+  /** Whether one of the takes of this version can have been rejected, or left in, by itself. A take has none. */
+  hasTakeOut(id: string): boolean
   /** An entry that may be offered, with only those of its places that were not rejected. */
   left(entry: LibraryEntry): LibraryEntry
   beside(entry: LibraryEntry): Beside
@@ -283,15 +284,14 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
 
   // --- What was made here
 
+  const named = rejections.flatMap((each): readonly Unit[] => [each, ...(each.except ?? [])])
   /** The titles of which something says what a version was made from. */
   const byDigest = new Set(
-    rejections
-      .flatMap((each): readonly Unit[] => [each, ...(each.except ?? [])])
-      .flatMap(({ id, digest }) => (digest === undefined ? [] : [titleIn(id)])),
+    named.flatMap(({ id, digest }) => (digest === undefined ? [] : [titleIn(id)])),
   )
-  /** Of what a take was rejected by itself: the titles, and the versions where nobody knows what those were made from. */
+  /** Of what a take was rejected or left in by itself: the titles, and the versions where nobody knows what those were made from. */
   const inTakes = new Set(
-    rejections.flatMap(({ what, id, digest }) => {
+    named.flatMap(({ what, id, digest }) => {
       const version = what === 'sound' ? versionOf(id) : undefined
       return version === undefined ? [] : [digest === undefined ? version : titleIn(id)]
     }),
@@ -484,7 +484,8 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
     },
     inFolder: ofFolder,
     isByDigest: ({ id }) => byDigest.has(titleIn(id)),
-    hasTakeOut: (version) => inTakes.has(version) || inTakes.has(titleIn(version)),
+    hasTakeOut: (id) =>
+      versionOf(id) === undefined && (inTakes.has(id) || inTakes.has(titleIn(id))),
     left(entry) {
       if (!isAnyWide) return entry
       const places = library ? placesOf(library, entry) : entry.places
@@ -537,13 +538,15 @@ export async function namesLeft(
   rejected: Rejected,
 ): Promise<readonly string[]> {
   if (!rejected.isAny) return names
-  const found = await Promise.all(names.map((name) => works.open(name)))
-  return names.filter((name, index) => {
-    const its = found[index]
-    const near =
-      'work' in its ? madeFrom({ id: its.work.name }, its.work.document, rejected) : { id: name }
-    return rejected.by(near) === undefined
-  })
+  const out = await Promise.all(
+    names.map(async (name) => {
+      const its = await works.open(name)
+      const near =
+        'work' in its ? madeFrom({ id: its.work.name }, its.work.document, rejected) : { id: name }
+      return (await allOut(near, rejected, works)).length > 0
+    }),
+  )
+  return names.filter((_, index) => !out[index])
 }
 
 // --- What is kept ----------------------------------------------------------------------------------

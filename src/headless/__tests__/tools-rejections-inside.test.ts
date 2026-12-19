@@ -8,11 +8,22 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { bakeGameAudio } from '../tools/bake-game-audio'
 import { describeSoundsTool } from '../tools/describe-sounds'
+import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { labelSound } from '../tools/label-sound'
 import { makeSound } from '../tools/make-sound'
+import { callTool } from '../tools/tool'
 import { heldGames, UNPACKED } from './game-support'
-import { answerOf, beep, kitWith, pieceOf, say, toldOfPiece, tried } from './rejections-support'
+import {
+  answerOf,
+  beep,
+  kitWith,
+  pieceOf,
+  type Said,
+  say,
+  toldOfPiece,
+  tried,
+} from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { filed, hostOf, libraryOf } from './tools-support'
 import { upTo, workOf } from './works-cases'
@@ -162,6 +173,49 @@ describe('one of the takes of a sound that was made here', () => {
       return opened.length
     }
     expect(await plays('door@1')).toBeGreaterThan(await plays('gate@1'))
+  })
+})
+
+describe('a sound of which one take is left', () => {
+  const found = (asked: JsonObject): Promise<string> => answerOf(findSoundsTool, asked, host)
+  /** What is told of a name that nothing has. */
+  const nearTo = async (name: string): Promise<string> =>
+    (await callTool(describeSoundsTool, { sounds: [name] }, host)).text
+
+  it.each<readonly [how: string, said: Said]>([
+    ['it was rejected but for that', { reject: ['door@1'], allow: ['door@1-2'] }],
+    ['each of the others was rejected', { reject: ['door@1-1', 'door@1-3'] }],
+  ])('is offered where %s, and is told of so', async (_, said) => {
+    await made('Door', 3)
+    await say(host, { ...said, said: 'too harsh' })
+    for (const asked of [{ from: 'made' }, { text: 'door' }]) {
+      const text = await found(asked)
+      expect(text).toMatch(/^- door@1 "Door": a sound .*, 2 of its 3 takes were rejected$/m)
+      expect(text).not.toContain('left out')
+    }
+    expect(await nearTo('door@2')).toContain('Nearest: door@1.')
+    const [, line, next] = await inPiece('door@1')
+    expect(line).toMatch(
+      /: door@1-1 .*"too harsh"\) and door@1-3 .*"too harsh"\); door@1-2 is left$/,
+    )
+    expect(next).toBe('Take one that is left by its name, such as "door@1-2", or another sound.')
+    expect(await inPiece('door@1-2')).toEqual([])
+
+    // With that one rejected as well nothing of it is left.
+    await say(host, { reject: ['door@1-2'], said: 'this too' })
+    expect(await found({ from: 'made' })).toContain(
+      '1 was left out, because it was rejected: door@1',
+    )
+    expect(await nearTo('door@2')).not.toContain('Nearest')
+  })
+
+  it('has one take of several told in the list, behind its versions', async () => {
+    await made('Door', 1)
+    await made('Door', 4, 2)
+    await say(host, { reject: ['door@2-3'], said: 'that one squeaks' })
+    expect(await found({ from: 'made' })).toMatch(
+      /^- door@2 "Door": .*, the newest of versions 1 and 2, 1 of its 4 takes was rejected$/m,
+    )
   })
 })
 

@@ -271,13 +271,16 @@ const howSaid = (
     ? throughSaid(through)
     : `${withSaid(rejection, its, asked)} ${whySaid(rejection)}`
 
-/** What there is to say of something where it was rejected. Nothing of all else. */
-export const saidOfRejected = async (
+/** What there is to say of something where it was rejected, and nothing of it is left. Nothing of all else. */
+export async function saidOfRejected(
   asked: Played,
   rejected: Rejected,
   host: Pick<ToolHost, 'works' | 'library' | 'hearFile'>,
-): Promise<SaidRejected | undefined> =>
-  saidOf(await asHere(await soundOf(asked, host), rejected, host.works), asked, rejected)
+): Promise<SaidRejected | undefined> {
+  const its = await asHere(await soundOf(asked, host), rejected, host.works)
+  const { left = [] } = await partsOut(its, rejected, host.works)
+  return left.length > 0 ? undefined : saidOf(its, asked, rejected)
+}
 
 function saidOf(its: Meant, asked: Played, rejected: Rejected): SaidRejected | undefined {
   const thing = its.entry ?? its
@@ -373,9 +376,12 @@ export async function playedAnyway(
       // What something only begins from is changed. What is left of that is told of where it plays.
       const isPlayed = each.takes !== 0
       if (!isPlayed && rejected.anywhere(its.entry ?? its).length === 0) return NOT_TOLD
-      const said = saidOf(its, each, rejected) ?? (await saidOfAsked(each, rejected))
-      if (said) return { ...NOT_TOLD, anyway: [{ ...said, path: each.path }] }
       const parts = await partsOut(its, rejected, host.works, each.takes)
+      // What was rejected but for one of its takes is told by those of them that are played.
+      const isLeft = parts.left !== undefined && parts.left.length > 0
+      const own = isLeft ? undefined : saidOf(its, each, rejected)
+      const said = own ?? (await saidOfAsked(each, rejected))
+      if (said) return { ...NOT_TOLD, anyway: [{ ...said, path: each.path }] }
       const made = await madeOfIt(its, rejected)
       const behind = made ? [{ ...made, path: each.path }] : []
       return { anyway: [], inside: [{ ...each, ...parts }], behind }

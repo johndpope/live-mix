@@ -1947,8 +1947,8 @@ where the sound of the library that is called just that was rejected. Of several
 sounds that have the name that is sent, one that was not rejected is played, and
 that is the one that `reject` means by it. Where nothing else is near, nothing
 is made, and the answer says what was passed over. Where a name has a letter
-wrong, no sound and no effect that was rejected is told as near to it, but by
-`keep_verdict` itself.
+wrong, no sound and no effect that was rejected, at once or take by take, is told
+as near to it, but by `keep_verdict` itself.
 
 What only lies beside something that was rejected, in its folder, in its series
 or among the presets of its instrument, is still offered, after what is as good
@@ -1977,10 +1977,12 @@ each by itself. The answer counts it by its own name, and `allow` brings it back
 alone. One that `make_instrument` made is offered from then on with each change to
 it, until they turn that down, and what it was made of before is not told as
 rejected again. Where only some of its recordings are out it is offered, and a
-search says how many. The same goes for a sound effect of the package that plays
-an instrument: with all of `mallets` out, `ui-cancel` is out as well, since
-nothing else plays in it, and `ui-confirm` is offered and says what it has of
-that.
+search says how many. So is a sound that was made here for as long as one of its
+takes is left, whether each of the others was rejected or all of it but for that
+one, and its line in a search ends with `2 of its 3 takes were rejected`. The same
+goes for a sound effect of the package that plays an instrument: with all of
+`mallets` out, `ui-cancel` is out as well, since nothing else plays in it, and
+`ui-confirm` is offered and says what it has of that.
 
 What is named by its id or its whole name is played, whatever was said of it: as
 the sound of a part, in a trial, as a layer of a sound effect, as a recording of
@@ -1996,7 +1998,7 @@ Take another in its place. Only if they say that it may come back does keep_verd
 
 Of what a model turned down it says that the person did not.
 
-A sound that nobody turned down can have something in it that they did: one of
+A sound that is offered can have something in it that they turned down: one of
 several takes of what was made here, a recording that an instrument of their own
 plays, or an instrument that plays in a sound effect of the package or beside
 the one of a preset. It is played in its turn, and told of after all that was
