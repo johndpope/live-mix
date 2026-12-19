@@ -16,6 +16,7 @@ import {
 } from '../listening/lessons'
 import { unheldIn } from '../listening/reel-answers'
 import { type HowOff, lessonStanding, MOST_SAID } from '../listening/say-lesson'
+import { isElsewhere, spokenOf } from '../listening/spoken-of'
 import {
   digestIn,
   keptVerdicts,
@@ -27,7 +28,7 @@ import {
   writeVerdict,
 } from '../listening/verdicts'
 import { areHere, type Here, hereIn, type IsHere, whose } from '../listening/whose'
-import { listed } from '../names'
+import { listed, nearestNames } from '../names'
 import { listedShort } from '../report/say'
 import { quoted } from '../say'
 import {
@@ -139,7 +140,8 @@ async function heardAs(of: string, works: Works): Promise<Named | string> {
   if ('wrong' in found) {
     if (isPlace(asked) || isFileName(asked) || isId(asked)) return NOT_MADE
     // What they turned down is told of as well: they heard it, and can have more to say of it.
-    return saidWhole(await withMeant(asked, found, works))
+    const near = found.near.filter((name) => canBeMeant(asked, name))
+    return saidWhole(await withMeant(asked, { ...found, near }, works))
   }
   const { work } = found
   const { version, variation } = readWorkName(asked, work.kind)
@@ -152,6 +154,16 @@ async function heardAs(of: string, works: Works): Promise<Named | string> {
     ? { work, name: `${work.name}-${variation}`, variation, isOnly: false }
     : { work, name: work.name, isOnly: false }
 }
+
+/** What the name of a reel or a trial begins with. That of anything else does not say what it is. */
+const answeredAs = (name: string): string | undefined => /^(?:reel|trial)-of-/.exec(name)?.[0]
+
+/**
+ * Whether one name can be meant by another one. Where none is spelled like it
+ * the nearest are any that there are, and nobody means a trial by a piece.
+ */
+const canBeMeant = (asked: string, name: string): boolean =>
+  answeredAs(asked) === answeredAs(name) || nearestNames(asked, [name]).length > 0
 
 /** What was made under a title, the newest of each kind. Where two kinds have it, one has a number behind it in its name. */
 const madeAs = async (title: string, works: Works): Promise<KeptWork[]> =>
@@ -291,11 +303,42 @@ async function readGone(of: string, its: AllSaid, here: Here): Promise<readonly 
   if (readWorkName(of).version !== undefined) {
     const gone = saidOfGone(of, before)
     const lines = goneLines(of, gone, await workHere(gone, here))
-    return lines.length > 0 ? [...unread, ...lines] : []
+    return lines.length > 0 ? [...unread, ...lines] : readElsewhere(of, its)
   }
   const works = goneOfTitle(of, before)
   const said = saidOfTitle(works, before)
-  return works.length > 0 ? readTitle({ works, isTitle: true, said, unsaid: [] }, its, here) : []
+  return works.length > 0
+    ? readTitle({ works, isTitle: true, said, unsaid: [] }, its, here)
+    : readElsewhere(of, its)
+}
+
+/** The same of what they heard in another folder, by the name that it has there. */
+function readElsewhere(of: string, { before, unread }: AllSaid): readonly string[] {
+  const there = before
+    .filter(isElsewhere)
+    .map((its): Verdict => ({ ...its, on: { kind: spokenOf(its).kind } }))
+  if (readWorkName(of).version !== undefined) {
+    const lines = soFarOfAll(of, saidOfGone(of, there), () => true, { unsaid: [] })
+    return lines.length > 0 ? [...unread, `${of} is not in this folder.`, ...lines] : []
+  }
+  const works = goneOfTitle(of, there)
+  if (works.length === 0) return []
+  const [{ name }] = works
+  // A draft of that title can be here.
+  const above = [...unread, `No version of ${name} is in this folder.`]
+  const said = saidOfTitle(works, there)
+  return [...above, ...soFarOfAll(name, said, () => true, { before: above, unsaid: [] })]
+}
+
+/** What is told where they said nothing of it, as far as that can be read: what to send, or why nothing can be kept of it. */
+function unspoken(of: string, found: Named | string, unread: readonly string[]): ToolAnswer {
+  const told = (name: string, more: string): string =>
+    (unread.length > 0 ? [...unread, more] : [`Nothing was said of ${name}. ${more}`]).join('\n')
+  // They can have answered a reel that was cut from a file, which this does not look up.
+  if (found === NOT_MADE) return refused(found)
+  if (typeof found === 'string') return refused(told(quoted(of), found))
+  const { name, work, several } = found
+  return { text: several === undefined ? told(name, toSend(work)) : told(quoted(of), several) }
 }
 
 // --- What is lacking ------------------------------------------------------------------------------
@@ -352,7 +395,7 @@ async function keep(
       typeof found === 'string'
         ? await readGone(of, { kept, before, unread }, here)
         : await readAgain(found, { kept, before, unread }, records, here)
-    if (told.length > 0) return { text: told.join('\n') }
+    return told.length > 0 ? { text: told.join('\n') } : unspoken(of, found, unread)
   }
   // Why nothing can be kept of what the name leads to.
   const lost = typeof found === 'string' ? found : found?.several

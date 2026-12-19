@@ -1936,17 +1936,61 @@ describe('a call', () => {
     for (const said of all) {
       expect(await wrong(said)).toEqual([needs])
     }
+    // With "whole" it is no question any more.
+    expect(await wrong({ of: 'harbour-at-six@1', whole: 'folder' })).toEqual([
+      expect.stringMatching(/^Nothing was said of harbour-at-six@1\. Send /),
+      '"whole" says how much goes with what is in "reject", and that is empty.',
+    ])
+  })
+
+  it('with a name alone is a question, and is told that nothing was said of that', async () => {
+    await harbour()
     await reel()
     await trial()
-    expect(await wrong({ of: 'harbour-at-six@1' })).toEqual([
-      'Nothing was said of harbour-at-six@1. Send their words in "said", what was wrong in "wrong" and what they liked in "liked".',
+    const all = {
+      'harbour-at-six@1':
+        'Send their words in "said", what was wrong in "wrong" and what they liked in "liked".',
+      [NAME]:
+        'Send the numbers of its places in "yes" and "no", those they cannot tell in "unsure", and their words in "said".',
+      'trial-of-chords@1':
+        'Send what they liked by its number in "liked", what they did not in "wrong", and their words in "said".',
+    }
+    for (const [of, send] of Object.entries(all)) {
+      expect(await told({ of })).toBe(`Nothing was said of ${of}. ${send}`)
+    }
+    await harbour()
+    expect(await told({ of: 'Harbour at six' })).toBe(
+      'Nothing was said of "Harbour at six". "harbour-at-six" has several versions: harbour-at-six@2 and harbour-at-six@1. Say which one they heard.',
+    )
+  })
+
+  it('with a name alone that leads nowhere is told so, and no trial is offered for a piece', async () => {
+    const asked = async (of: string): Promise<string> => {
+      const { text, failed } = await call({ of })
+      expect(failed).toBe(true)
+      return text
+    }
+    const nothing = (of: string, near = ''): string =>
+      `Nothing was said of "${of}". There is nothing named "${of}".${near}`
+    await trial()
+    for (const of of ['harbour-at-six@1', 'Harbour at six', NAME]) {
+      expect(await asked(of)).toBe(nothing(of))
+    }
+    // Nor where something is said of it.
+    expect(await wrong({ of: 'harbour-at-six@1', said: 'nice' })).toEqual([
+      'There is nothing named "harbour-at-six@1".',
     ])
-    expect(await wrong({ of: NAME })).toEqual([
-      `Nothing was said of ${NAME}. Send the numbers of its places in "yes" and "no", those they cannot tell in "unsure", and their words in "said".`,
-    ])
-    expect(await wrong({ of: 'trial-of-chords@1' })).toEqual([
-      'Nothing was said of trial-of-chords@1. Send what they liked by its number in "liked", what they did not in "wrong", and their words in "said".',
-    ])
+    // What is only written otherwise is the trial, and one piece can be meant by another one.
+    expect(await asked('trail-of-chords@1')).toBe(
+      nothing('trail-of-chords@1', ' Nearest: trial-of-chords.'),
+    )
+    await harbour()
+    expect(await asked('rain@1')).toBe(nothing('rain@1', ' Nearest: harbour-at-six.'))
+    expect(await asked('reel-of-rain')).toBe(nothing('reel-of-rain'))
+    await host.works.draft({ kind: 'piece', title: 'Rain', document: {} })
+    expect(await asked('Rain')).toBe(
+      'Nothing was said of "Rain". rain@draft is a draft, which nobody has heard. Make it, and keep what they say of the version it becomes.',
+    )
   })
 
   it('has no more in it than what is in its lists and its words', async () => {

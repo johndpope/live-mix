@@ -285,6 +285,44 @@ describe('what is asked of them, and how a word is taken back', () => {
     )
   })
 
+  it('is told by its name also of a piece that is in another folder, with that it is not here', async () => {
+    const [a, b] = [at('a'), at('b')]
+    for (const number of [1, 2]) await a.make(number)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG] })
+    await a.hears({ of: 'main-theme@2', said: 'better' })
+    const [first, second] = [`- 2026-12-15: Wrong: "${LONG}".`, '- 2026-12-16: "better"']
+    const told = (lacks: string, name: string, ...lines: readonly string[]): string =>
+      [lacks, `What they said of ${name} so far, the newest first:`, ...lines].join('\n')
+    const isTold = async (): Promise<void> => {
+      expect(await b.hears({ of: 'main-theme@1' })).toBe(
+        told('main-theme@1 is not in this folder.', 'main-theme@1', first),
+      )
+      for (const of of [TITLE, 'main-theme']) {
+        expect(await b.hears({ of })).toBe(
+          told(
+            ...(['No version of main-theme is in this folder.', 'main-theme'] as const),
+            second.replace(':', ', of main-theme@2:'),
+            first.replace(':', ', of main-theme@1:'),
+          ),
+        )
+      }
+    }
+    // In a folder with nothing in it, then beside something else, and then where it is written again and not made yet.
+    await isTold()
+    await b.make(3, 'Night ferry')
+    await isTold()
+    await b.host.works.draft({ kind: 'piece', title: TITLE, document: {} })
+    await isTold()
+    // Of another piece of that name which is here they said nothing, and its second version is the other one still.
+    await b.make(4)
+    expect(await b.hears({ of: 'main-theme@1' })).toMatch(
+      /^Nothing was said of main-theme@1\. Send /,
+    )
+    expect(await b.hears({ of: 'main-theme@2' })).toBe(
+      told('main-theme@2 is not in this folder.', 'main-theme@2', second),
+    )
+  })
+
   it('is not on what has the number of a version by now that was thrown away', async () => {
     const a = at('a')
     await a.make(1)
