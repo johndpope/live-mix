@@ -119,11 +119,18 @@ export async function readSound(document: JsonObject, host: FinderHost): Promise
   if (value === null || stops(played.issues)) return { thing: null, document: recipe, issues: told }
   const whole = { ...recipe, layers: played.layers }
   const { recordings } = played
+  const plays = new Map(
+    Object.entries(played.layers).flatMap(([name, layer]) => {
+      const id = isMap(layer) && typeof layer.sound === 'string' ? layer.sound : ''
+      const content = recordings.get(id)?.content
+      return content === undefined ? [] : [[name, content] as const]
+    }),
+  )
   return {
     thing: { recipe: whole as unknown as SoundRecipe, recordings },
     document: whole,
     issues: told,
-    recordings: [...recordings.values()].flatMap(({ content }) => content ?? []),
+    ...{ recordings: [...plays.values()], plays },
   }
 }
 

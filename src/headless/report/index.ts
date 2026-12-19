@@ -32,7 +32,7 @@ import { type PieceReport, type Remark, type Report, REPORT_FORMAT } from './typ
 import { unseenOf } from './unseen'
 import { stretchesOf, wholeOf } from './whole'
 
-export { type Compared, compareReports } from './compare'
+export { type Compared, compareReports, type PlayedAnew } from './compare'
 export {
   type CueReport,
   type GameReport,

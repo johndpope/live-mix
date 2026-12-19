@@ -1040,18 +1040,73 @@ describe('a making that outlasts the call', () => {
     expect(versions).toEqual([1])
   })
 
-  it('tells the next call why it failed, and is begun anew after that', async () => {
-    const failing: Craft<number> = {
-      ...tunes,
-      make: async () => {
-        await gate
-        throw new Error('the disk is full')
+  /** The version is written for as long as the test says, from the call of this on. */
+  function slowlyWritten(): {
+    readonly begun: () => boolean
+    readonly end: (error?: Error) => void
+  } {
+    const { keep } = host.works
+    let hasBegun = false
+    let end = (_?: Error): void => undefined
+    const written = new Promise<void>((resolve, reject) => {
+      end = (error) => (error ? reject(error) : resolve())
+    })
+    const works: ToolHost['works'] = {
+      ...host.works,
+      keep: async (...its) => {
+        hasBegun = true
+        await written
+        return keep(...its)
       },
     }
+    host = { ...host, works }
+    return { begun: () => hasBegun, end: (error) => end(error) }
+  }
+
+  it('is not ended by "stop" either while its version is written, which waits for that', async () => {
+    const { begun, end } = slowlyWritten()
+    await call({ tune: RAIN })
+    open()
+    await vi.waitFor(() => expect(begun()).toBe(true))
+    const stop = done({ from: 'rain', stop: true })
+    end()
+    expect(await stop).toMatch(/^rain@1 is made already, so there is nothing to stop\./)
+    expect(await done({ from: 'rain' })).toMatch(/^rain@1 is made/)
+  })
+
+  const failing: Craft<number> = {
+    ...tunes,
+    make: async () => {
+      await gate
+      throw new Error('the disk is full')
+    },
+  }
+
+  it('tells the next call why it failed, and is begun anew after that', async () => {
     await makeWith(failing, { tune: RAIN }, host, {})
     open()
     await expect(makeWith(failing, { from: 'rain' }, host, {})).rejects.toThrow('the disk is full')
     expect(await done({ tune: RAIN })).toMatch(/^rain@1 is made/)
+  })
+
+  it('tells "stop" that it had failed, and why, where nobody has heard of that', async () => {
+    const said =
+      'The making of rain had failed already: the disk is full\nWhat was made of it before is as it was, and rain@draft is there to go on from.'
+    await makeWith(failing, { tune: RAIN }, host, {})
+    open()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(await done({ from: 'rain', stop: true })).toBe(said)
+    // It is heard by that.
+    expect(await refusal({ from: 'rain', stop: true })).toBe(
+      'Nothing is being made under the name rain.',
+    )
+    // So it is where all was made and could not be written.
+    const { begun, end } = slowlyWritten()
+    await call({ tune: RAIN })
+    await vi.waitFor(() => expect(begun()).toBe(true))
+    const stop = done({ from: 'rain', stop: true })
+    end(new Error('the disk is full'))
+    expect(await stop).toBe(said)
   })
 })
 

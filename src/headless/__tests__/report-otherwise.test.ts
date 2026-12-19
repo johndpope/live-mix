@@ -11,7 +11,13 @@ import { issueLine } from '../issues'
 import { changePiece } from '../piece/change'
 import { type CheckedPiece, checkPiece } from '../piece/check'
 import { type Piece } from '../piece/format'
-import { type Compared, compareReports, outlinePiece, type Report } from '../report'
+import {
+  type Compared,
+  compareReports,
+  outlinePiece,
+  type PlayedAnew,
+  type Report,
+} from '../report'
 import { REPORT_FORMAT } from '../report/types'
 import { readRecipe } from '../sound'
 import { STRICT } from './piece-support'
@@ -71,10 +77,11 @@ async function apart(
   [was, is]: readonly [JsonObject, JsonObject],
   how: Compared = 'since',
   louder: Readonly<Record<string, number>> = {},
+  anew?: PlayedAnew,
 ): Promise<string[]> {
   const [before, after] = await Promise.all([made(was), made(is)])
   const reports = [reportOf(before.piece), reportOf(after.piece, louder)] as const
-  return compareReports(...reports, how, [before.document, after.document])
+  return compareReports(...reports, how, [before.document, after.document], anew)
 }
 
 /** The piece above with a change put into it. */
@@ -268,9 +275,52 @@ describe('what is told of two versions', () => {
     }
     expect(await since(flute)).toEqual(['"flute" new'])
     expect(await apart([withIn(flute), PIECE])).toEqual(['"flute" gone'])
-    expect(await since({ form: 'A', sections: { B: { chords: 'G7' } } })).toEqual([
+    const { A, B } = PIECE.sections as Record<string, JsonObject>
+    expect(await apart([PIECE, { ...PIECE, sections: { A }, form: 'A' }])).toEqual([
       'its form A, before A and B',
     ])
+    expect(await apart([{ ...PIECE, sections: { A }, form: 'A' }, PIECE])).toEqual([
+      'its form A and B, before A',
+    ])
+    expect(await since({ sections: { C: B }, form: 'A B C' })).toEqual([
+      'its form A, B and C, before A and B',
+    ])
+  })
+
+  it('names what is another in a section that only one of the two forms plays', async () => {
+    const [before, after] = [PIECE, withIn({ form: 'A' })]
+    const its = { play: { keys: 'E4:2' }, chords: 'G7', pedal: { keys: 'bars' }, bars: 3 }
+    for (const [field, value] of Object.entries(its)) {
+      const { document } = changePiece(after, { sections: { B: { [field]: value } } })
+      expect(await apart([before, document]), field).toEqual([
+        ...['its form A, before A and B', `also changed: section B (${field})`],
+      ])
+      expect(await apart([document, before]), field).toEqual([
+        ...['its form A and B, before A', `also changed: section B (${field})`],
+      ])
+    }
+    expect(await apart([before, after])).toEqual(['its form A, before A and B'])
+  })
+
+  it('counts the front that two long forms share, and names what comes after it', async () => {
+    const said = (was: string, is: string, how?: Compared) => {
+      const [before, after] = [was, is].map((form) => ({ ...PIECE, form: [...form].join(' ') }))
+      return apart([before, after], how)
+    }
+    const front = 'ABABABABABAB'
+    const from = 'its form after the first 12 sections'
+    expect(await said(`${front}AB`, `${front}BA`)).toEqual([`${from} B and A, before A and B`])
+    expect(await said(front, `${front}B`, 'beside')).toEqual([`${from} B, there none`])
+    expect(await said(`${front}AAAAAAAA`, front)).toEqual([
+      `${from} none, before A, A, A, A, A, A and 2 more`,
+    ])
+    expect(await said(`${front}ABA`, `${front}ABB`)).toEqual([
+      'its form after the first 14 sections B, before A',
+    ])
+    // Where the twelfth is another one both are told from the first on.
+    const [same] = await said(`${front}AB`, `${front.slice(0, -1)}AAB`)
+    const start = 'A, B, A, B, A, B, A, B, A, B, A'
+    expect(same).toBe(`its form ${start}, A and 2 more, before ${start}, B and 2 more`)
   })
 
   it('names six of them, and counts the rest', async () => {
@@ -316,6 +366,22 @@ describe('what is told of two versions', () => {
       'the rest +3.0 dB against the whole',
     ])
   })
+
+  it('tells of another recording under the same name, which no document does', async () => {
+    const its = 'another recording for "bass"'
+    const since = (change: JsonObject, louder = {}, said = [its]): Promise<string[]> =>
+      apart([PIECE, withIn(change)], 'since', louder, { said, parts: ['bass'] })
+    expect(await since({})).toEqual([its])
+    expect(await since({ parts: { keys: { sound: 'felt-piano', pan: 0.2 } } })).toEqual([
+      ...['another sound for "keys"', its, 'also changed: "keys" (pan)'],
+    ])
+    // That part is not one that nobody touched.
+    expect(await since({}, { keys: -3 })).toEqual([
+      ...[its, '"bass" +3.0 dB against the rest', 'the rest -3.0 dB against the whole'],
+    ])
+    // What nobody can put into words is still no reason to say that nothing is different.
+    expect(await since({}, {}, [])).toEqual([])
+  })
 })
 
 describe('what is told of two versions of a sound', () => {
@@ -339,6 +405,14 @@ describe('what is told of two versions of a sound', () => {
     expect(since({ layers: { body: { ...body, decay: 0.4 }, hum: air } })).toEqual([
       'changed: "body" (decay), "hum" (new) and "air" (gone)',
     ])
+  })
+
+  it('tells of another recording that a layer of it plays', () => {
+    const anew = { said: ['another recording for "body"'], parts: ['body'] }
+    const of = (is: JsonObject): string[] =>
+      compareReports(HEARD, HEARD, 'since', [kept(SOUND), kept({ ...SOUND, ...is })], anew)
+    expect(of({})).toEqual(anew.said)
+    expect(of({ level: -20 })).toEqual([...anew.said, 'also changed: the sound (level)'])
   })
 
   it('goes by what was measured where one of the two is a piece', async () => {

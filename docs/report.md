@@ -1438,12 +1438,14 @@ on that one alone: `lopsided (the person said of slow-lamp@7 that this is fine i
 The others keep what there is to do about them, without what would take one that is
 fine by them much further out.
 
-Some other advice would lead away from the recordings, so it is changed or left
-out. A piece that has to stay as loud is not told to come down because its peaks
-are held hard, but what leaves its last limiter less to do. One that did not
-come to the loudness it was asked for, and would be louder or denser than they
-are with it, is told to ask for what it came to, and not to soften what strikes.
-One that is wider than all of them is not told that nothing stands in a room.
+Some other advice would lead away from the recordings, so it is changed or left out. A
+piece that has to stay as loud is not told to come down because its peaks are held
+hard, or for [what that took from a big
+section](#what-being-loud-takes-from-a-big-section), but what leaves its last limiter
+less to do. One that did not come to the loudness it was asked for, and would be
+louder or denser than they are with it, is told to ask for what it came to, and not to
+soften what strikes. One that is wider than all of them is not told that nothing
+stands in a room.
 
 Nothing is rendered or measured again for this, so what was made last week can
 be read beside recordings that are named today. One of the recordings itself is
@@ -1483,6 +1485,15 @@ enough there. `presence` alone took them outside in eight of those, and with wha
 says they and the upper mids were near enough in all ten. In ten more they lay outside.
 `presence` alone took them 0.9 to 2.7 dB further out. With what the line says they came
 nearer in all ten and near enough in eight, and so did the upper mids in eight.
+
+Highs that lie inside have some way to go before they lie outside on the far side, and
+the line counts that. Where half of what `presence` has to do leads past the last of the
+recordings by more than the room, it tells the `parametric-eq` too: by twice what is over
+the room, or by all that is past that recording where this is less. That was tried 27
+times, on ten of the sixty pieces beside three, five and eight others. `presence` alone
+took the highs outside in 13 of these, and with what the line says that was so in none.
+The upper mids came nearer in all 27. Both were near enough in 11 then, and in 7 with
+`presence` alone.
 
 More than 10 dB of sub is too much for `low`: of 24 pieces that lay further out one came
 near enough with it at its end. For a piece that is further over, the line says that
@@ -2785,9 +2796,15 @@ whole piece can make one of them louder than another.
 
 Of a piece these are named as well:
 
-- another tempo, another key and another form,
+- another tempo, another key and another form. Where both forms begin with the same
+  twelve sections or more, those are counted and what comes after them is named, as in
+  `its form after the first 12 sections B and C, before C and B`,
 - a part that came or went,
 - one that has another sound or another preset,
+- one that plays another recording under the same name, as in
+  `another recording for "take"`, where another file lies at the place by now. Where
+  [what a sound of the library is](./sound-library.md#putting-it-right) was put right
+  since, it reads `the sound of "bells" is taken for something else`,
 - one that plays something else, as in `"piano" plays something else (in Landing)`,
   or the same notes harder or softer. What it plays is read from both documents: on
   which beat each note is struck, how long it lasts, which one it is and how hard it
@@ -2824,16 +2841,22 @@ since first-light@2: "keys" and "bass" (in B) play something else; also changed:
 ```
 
 What it was and what it is now is not told, since that stands in the documents. A
-group, a space or a section that only one of the two has is `new` or `gone`. Six are
-named and the others are counted. Of a sound its layers are named in this way, and
-`the sound` where a field says something of all of it. Of two pieces with different
-titles that differ in more than six, `beside` has no list, and says that `much else is
-different`.
+group, a space or a section that only one of the two has is `new` or `gone`, unless
+the form tells of that section. What is another in a section that both have is told
+also where only one of them plays it. Six are named and the others are counted. Of a
+sound its layers are named in this way, and `the sound` where a field says something
+of all of it. Of two pieces with different titles that differ in more than six,
+`beside` has no list, and says that `much else is different`.
 
 Of two that say the same in every field the line says `nothing in it is different`.
 Another title is told only there, as in `nothing in it is different but its title`.
-A file, one variation of a sound and a stretch of something longer have no document
-here, so of those only the figures are told.
+Neither is said of two that play something else under the same names. Two that
+`measure_audio` sets side by side, and two versions of a rehearsal, are not told by the
+part: `a sound in it is another one under the same name, or is taken for something else`.
+Where another live-mix made one of the two, nothing is said of that, since it can hear the
+same file otherwise. A file, one variation of a sound and a stretch of something longer
+have no document here, and those of two kinds, such as a sound and a trial, have nothing
+in common: of all these only the figures are told.
 
 Each problem and each remark that came or went is named by its code and the part
 it is of, so of two parts with wrong notes the one that was mended is told. Where the
@@ -2844,6 +2867,10 @@ heard is not compared in them. What was worth a look in the notes of a part and 
 problem of the same part now is told as new, and not as gone besides. How loud each
 part is behind the effects of the `mix` was once read off the finished file. Beside such
 a version the line says so, and not which parts are louder or softer.
+
+A piece beside a file, a rehearsal or a stretch is not told to have alone what no report
+on the other can say. `dry`, `limited` and `struck_at_once` are looked for in a piece and
+in nothing else. How the two end is not compared where one of them stops short of its end.
 
 [Beside recordings](#beside-recordings) both are read beside the same ones, and
 the line names each figure that lies outside of those in one of the two alone, as

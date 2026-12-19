@@ -17,7 +17,7 @@ import { whenSaid } from './moments'
 import { throughSaid } from './on-mix'
 import { type Outline } from './outline'
 import { pedalSaid } from './pedals'
-import { besideEvenMix, otherRemarks } from './profile'
+import { besideEvenMix, canComeDown, otherRemarks } from './profile'
 import { type BesideThem, besideWhat, leftBeside, profileTold } from './profile-words'
 import { clock, isHeard, listedShort, short, signed } from './say'
 import { fineSaid, fineWhen, inTurn, isFine, type SaidBefore, seldomSaid } from './score'
@@ -271,7 +271,7 @@ function wholeLines(report: Report, besideThem: string | undefined): string[] {
   ]
   return [
     ...(figures.length > 0 ? [`whole: ${figures.join(', ')}`] : []),
-    ...liftLine(piece?.liftLost),
+    ...liftLine(report),
     ...(piece?.through ? [`mix: ${throughSaid(piece.through)}`] : []),
     ...(besideThem === undefined ? [] : [besideThem]),
     ...(known.length > 1
@@ -285,12 +285,14 @@ const heldDownSaid = (limited: number): string =>
   limited > 0 ? `peaks held down ${limited.toFixed(1)} dB` : 'peaks held down: none'
 
 /** What the last step took from its big sections, where that is much, and what gives it back. */
-const liftLine = (lost = 0): string[] =>
-  lost < LIFT_LOST
-    ? []
-    : [
-        `lift: holding its peaks down took ${lost.toFixed(1)} dB from how far its loudest two seconds stand over the rest: ask for a lower "mix.loudness", or hold them down in the parts they come from`,
-      ]
+function liftLine(report: Report): string[] {
+  const { liftLost: lost = 0 } = report.piece ?? {}
+  if (lost < LIFT_LOST) return []
+  const less = canComeDown(report) ? 'ask for a lower "mix.loudness", or ' : ''
+  return [
+    `lift: holding its peaks down took ${lost.toFixed(1)} dB from how far its loudest two seconds stand over the rest: ${less}hold them down in the parts they come from`,
+  ]
+}
 
 /** How loud it is as it goes on, by its own seconds, or by those of the script that it is a stretch of. */
 const overTime = ({ stretches = [], game }: Report): string[] => {

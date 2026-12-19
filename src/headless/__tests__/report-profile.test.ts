@@ -449,6 +449,26 @@ describe('advice that would lead a piece away from recordings', () => {
     expect(first.at).toEqual([{ seconds: 3, bar: 2 }])
   })
 
+  it('is not to turn it down for the lift that it lost either', () => {
+    const lift = (its: Report, ...tracks: readonly ProfileTrack[]): string | undefined =>
+      line(besideProfile(its, profile(...tracks)), 'lift: ')
+    const [less, inParts] = ['ask for a lower "mix.loudness", or ', ''].map(
+      (lower) =>
+        `lift: holding its peaks down took 2.4 dB from how far its loudest two seconds stand over the rest: ${lower}hold them down in the parts they come from`,
+    )
+    const its = (over = 18): Report => piece({ overLoudness: over, limited: 8, liftLost: 2.4 })
+    for (const near of [at(-6), at(-14), at(-12, 17)]) expect(lift(its(), near)).toBe(inParts)
+    expect(lift(its(), at(-16), at(-13))).toBe(inParts)
+    // One that is louder than all of them can come down, unless it is as dense by that alone.
+    expect(lift(its(), at(-20, 17))).toBe(less)
+    expect(lift(its(21), at(-16))).toBe(inParts)
+    // One that missed what it asked is told to ask for less where it would be louder than they are.
+    const lost = { ...its(26), problems: [missed] }
+    expect(lift(lost, at(-20), at(-17))).toBe(less)
+    expect(lift(lost, at(-13))).toBe(inParts)
+    expect(line(its(), 'lift: ')).toBe(less)
+  })
+
   const missed: Problem = {
     ...{ code: 'loudness_missed', said: 'it came to -17.6 LUFS where -14 was asked' },
     ...{ measured: -17.6, wanted: -14, try: { mix: { loudness: -18 } } },
@@ -1219,6 +1239,44 @@ describe('the text of a report beside recordings', () => {
     expect(next(its, like, like)).toBe(
       `${PRESENCE('lowers')}; ${BELL} lifts 6500 Hz by 5 dB keeps its highs`,
     )
+  })
+
+  it('keeps highs that lie between theirs, where "presence" takes them out on the far side', () => {
+    /** Beside some whose highs lie from those of an even mix up to so many dB over them. */
+    const beside = (
+      upperMids: number,
+      highs: number,
+      spread: number,
+      recordings = 3,
+    ): string | undefined =>
+      next(
+        piece({}, -14, { balance: [0, 0, 0, 0, upperMids, highs, 0] }),
+        ...Array.from({ length: recordings }, (_, n) =>
+          dense(13, [0, 0, 0, 0, 0, (n * spread) / (recordings - 1), 0]),
+        ),
+      )
+    const kept = (db: number): string =>
+      `${PRESENCE('lowers')}; ${BELL} lifts 6500 Hz by ${db} dB keeps its highs`
+    // They would come to lie 4.5 dB under the lowest, where 3 are near enough. The bell gives back half of its dB.
+    expect(beside(9, 0, 4)).toBe(kept(3))
+    expect(beside(-9, 4, 4)).toBe(
+      `${PRESENCE('lifts')}; ${BELL} lowers 6500 Hz by 3 dB keeps its highs`,
+    )
+    expect(beside(9, 1.4, 4)).toBe(kept(1))
+    expect(beside(9, 1.5, 4)).toBe(PRESENCE('lowers'))
+    // "presence" goes no further than 12 dB.
+    expect(beside(20, 0, 4)).toBe(kept(6))
+    // Beside more of them less is near enough, and all that they lack is 4.5 dB still.
+    expect(beside(9, 2, 7, 8)).toBe(kept(2))
+    expect(beside(9, 0, 7, 8)).toBe(kept(5))
+    // A little over the highest of some that lie close together they are as near to the lowest.
+    expect(beside(12, 2, 0.5)).toBe(kept(2))
+    // A piece can have as little of them as it likes where one of the recordings has none.
+    const none = dense(13, [0, 0, 0, 0, 0, null, 0])
+    const its = piece({}, -14, { balance: [0, 0, 0, 0, 9, 0, 0] })
+    const three = [dense(13, EVEN), dense(13, EVEN), none]
+    expect(next(its, ...three)).toBe(PRESENCE('lowers'))
+    expect(besideProfile(its, profile(...three)).profile).not.toHaveProperty('highsInside')
   })
 
   it('has its bass play lower where it has one, and else asks for one more part', () => {
@@ -2172,6 +2230,17 @@ describe('pieces that were made', () => {
     )
     const eq = { device: 'ambient-eq', params: { presence: -8 } }
     const bell = { device: 'parametric-eq', params: { band3Freq: 6500, band3Gain: 7 } }
+    expect((await outsideWith(theirs, { effects: [eq] })).outside).toEqual(['highs'])
+    expect((await outsideWith(theirs, { effects: [eq, bell] })).outside).toEqual([])
+  })
+
+  it('keep highs that lie level with those of the recordings by what the text says as well', async () => {
+    const theirs = { 'upper mids': -10.5 }
+    expect((await outsideWith(theirs)).line).toMatch(
+      /; an EQ that lowers "presence" brings it nearer; a "parametric-eq" on the mix that lifts 6500 Hz by 5 dB keeps its highs$/,
+    )
+    const eq = { device: 'ambient-eq', params: { presence: -10.5 } }
+    const bell = { device: 'parametric-eq', params: { band3Freq: 6500, band3Gain: 5 } }
     expect((await outsideWith(theirs, { effects: [eq] })).outside).toEqual(['highs'])
     expect((await outsideWith(theirs, { effects: [eq, bell] })).outside).toEqual([])
   })

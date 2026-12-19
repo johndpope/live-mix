@@ -584,7 +584,9 @@ describe('a layer that plays a recording', () => {
     expect(await done(playing(door))).toMatch(/^boom@1 is made\./)
     expect(await done(playing(door))).toMatch(/^It is the same as boom@1, so nothing was made\./)
     files[door] = since
-    expect(await done(playing(door))).toMatch(/^boom@2 is made\./)
+    const replaced = await done(playing(door))
+    expect(replaced).toMatch(/^boom@2 is made\./)
+    expect(replaced).toContain('\nsince boom@1: another recording for "hit"; ')
     for (const [name, sound] of [
       ['boom@1', before],
       ['boom@2', since],

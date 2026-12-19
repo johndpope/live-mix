@@ -559,6 +559,27 @@ describe('a bank by its name', () => {
     expect((await call({ from: 'harbour' })).text).toContain('harbour is baked')
   })
 
+  it('is told to have failed, and why, where nobody had heard of that before it was to be ended', async () => {
+    let fail = (_: Error): void => undefined
+    const lost = new Promise<never>((_, reject) => {
+      fail = reject
+    })
+    const workers: ToolHost['workers'] = {
+      width: 1,
+      run: <Name extends keyof Jobs>() => lost as ReturnType<Jobs[Name]>,
+    }
+    const making = new Making(0)
+    const { call } = baking({ workers, making })
+    const { text } = await call({ bank: { ...bank, title: 'Harbour' } })
+    expect(text).toContain('harbour is being baked')
+    fail(new Error('a worker ran out of memory'))
+    await vi.waitFor(() => expect(making.failedAs('game harbour')).toBeDefined())
+    expect((await call({ from: 'harbour', stop: true })).text).toBe(
+      'The baking of harbour had failed already: sounds.knock could not be made: a worker ran out of memory\nThe next one goes on from there.',
+    )
+    expect((await call({ from: 'harbour', stop: true })).failed).toBe(true)
+  })
+
   it('is not taken for what is being baked where more was sent than its name', async () => {
     const never: ToolHost['workers'] = {
       width: 1,

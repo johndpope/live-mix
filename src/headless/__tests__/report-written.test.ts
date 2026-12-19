@@ -588,8 +588,9 @@ describe('two versions that are not of the same parts and sections', () => {
     const inC = section('C', { moves: { 'pad.level': [-12, 0] }, pedal: { keys: 'bars' } })
     const documents = await versions(inC, {})
     const both = ['keys', 'pad', 'flute']
+    // Of one that only one of the two plays its fields are named, and not what they do.
     expect(compareReports(only(both, ['A', 'B']), only(both), 'since', documents)).toEqual([
-      'its form A, B and C, before A and B',
+      ...['its form A, B and C, before A and B', 'also changed: section C (moves, pedal)'],
     ])
   })
 })
