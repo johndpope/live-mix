@@ -1075,6 +1075,28 @@ describe('a making that outlasts the call', () => {
     expect(made).toEqual([3])
   })
 
+  it('is made once also where reading what was said before takes longer than that', async () => {
+    host = hostOf(memoryWorks())
+    let isRead = (): void => undefined
+    const reading = new Promise<string[]>((resolve) => {
+      isRead = () => resolve(['They called it dull.'])
+    })
+    const slow: Craft<number> = {
+      ...tunes,
+      read: async (...its) => ({ ...(await tunes.read(...its)), before: () => reading }),
+    }
+    const first = call({ tune: RAIN })
+    await vi.waitFor(() => expect(made).toEqual([3]))
+    const again = makeWith(slow, { tune: RAIN }, host, {})
+    // The second one comes as far as it can by itself.
+    for (let n = 0; n < 50; n += 1) await Promise.resolve()
+    open()
+    expect((await first).text).toMatch(/^rain@1 is made/)
+    isRead()
+    expect((await again).text).toMatch(/^rain@1 is made/)
+    expect(made).toEqual([3])
+  })
+
   it('is not joined by the same document with another recording in it', async () => {
     const playing = (recording: string): Craft<number> => ({
       ...tunes,

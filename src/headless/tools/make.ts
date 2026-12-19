@@ -324,16 +324,13 @@ export async function makeWith<T>(
     [isThere ? newest : undefined, base, start.before ?? newest],
     host,
   )
-  const what: Pick<Order<Made>, 'name' | 'content'> = {
+  const order: Order<Made> = {
     name: whileMade(nameOfTitle(title, kind), kind),
     content: JSON.stringify(canonicalJson({ document, recordings: recordings ?? null })),
-  }
-  // What was made since the last call waited for it is answered as made, and not as there already.
-  const isAgain = isThere && !host.making.hasOrder(what)
-  const earlier = await earlierOf(isAgain ? newest : undefined, !isAgain)
-  const order: Order<Made> = {
-    ...what,
     make: async (making) => {
+      // This is read once the order is there. Until then another call for the same can be
+      // answered, and it would be made twice.
+      const said = await earlierOf(undefined, true)
       const product = await craft.make(thing, document, host, making)
       making.signal.throwIfAborted()
       making.onWriting()
@@ -345,14 +342,16 @@ export async function makeWith<T>(
         midi,
       )
       await keepBeside(work, beside.name, host)
-      const its = { work, older, issues, said: earlier, plays: read.plays }
+      const its = { work, older, issues, said, plays: read.plays }
       const before = start.before ?? newest
       return { ...its, before, picture: drawn, beside, sent, begins }
     },
   }
-  if (isAgain) {
+  // What was made since the last call waited for it is answered as made, and not as there already.
+  if (isThere && !host.making.hasOrder(order)) {
     const { name: same } = newest
     const said = `It is the same as ${same}, so nothing was made.`
+    const earlier = await earlierOf(newest)
     // It can have been rejected though nothing that was sent has its name.
     const isNamed = begins.some(({ id }) => id === same)
     const led = isNamed ? [] : [{ id: same, name: same, path: whole ? field : 'from' }]
