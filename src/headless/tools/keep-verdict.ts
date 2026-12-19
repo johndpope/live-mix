@@ -16,7 +16,7 @@ import {
 } from '../listening/lessons'
 import { unheldIn } from '../listening/reel-answers'
 import { type HowOff, lessonStanding, MOST_SAID } from '../listening/say-lesson'
-import { isElsewhere, spokenOf } from '../listening/spoken-of'
+import { isElsewhere } from '../listening/spoken-of'
 import {
   digestIn,
   keptVerdicts,
@@ -314,9 +314,7 @@ async function readGone(of: string, its: AllSaid, here: Here): Promise<readonly 
 
 /** The same of what they heard in another folder, by the name that it has there. */
 function readElsewhere(of: string, { before, unread }: AllSaid): readonly string[] {
-  const there = before
-    .filter(isElsewhere)
-    .map((its): Verdict => ({ ...its, on: { kind: spokenOf(its).kind } }))
+  const there = before.filter(isElsewhere).map((its): Verdict => ({ ...its, on: undefined }))
   if (readWorkName(of).version !== undefined) {
     const lines = soFarOfAll(of, saidOfGone(of, there), () => true, { unsaid: [] })
     return lines.length > 0 ? [...unread, `${of} is not in this folder.`, ...lines] : []

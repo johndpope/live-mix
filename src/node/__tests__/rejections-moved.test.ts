@@ -474,6 +474,12 @@ describe('a folder that a person rejected', () => {
       left: thuds(3, 4),
     },
     {
+      what: 'is moved out of one that was named as well, and cannot be written the second time either',
+      ...{ files: MUSIC, first: ['add Music', 'add Music/Keys'], reject: 'Music/Keys/Old' },
+      then: ['move Music/Keys to Organ', 'FAILS FAILS add Organ', 'add Music'],
+      left: thuds(3, 4),
+    },
+    {
       what: 'is moved after the first was taken out, and one in that is named in its place then',
       ...{ files: MUSIC, first: ['add Music'], reject: 'Music/Keys/Old' },
       then: [
@@ -493,20 +499,47 @@ describe('a folder that a person rejected', () => {
       await put(files)
       for (const step of first) await does(step)
       await say(host, { reject: [join(base, reject)], whole: 'folder', said: 'too soft' })
+      const keep = vi.spyOn(records, 'keep')
       for (const step of then) {
-        const [, isBroken, its] = /^(FAILS )?(.*)$/.exec(step) ?? []
-        if (isBroken) vi.spyOn(records, 'keep').mockRejectedValueOnce(new Error('the disk is full'))
-        const text = await does(its)
-        const [, call] =
-          /the disk is full\. Once .*? add_sounds with (\{.*?\}) keeps it/.exec(text) ?? []
-        expect(call !== undefined).toBe(isBroken !== undefined)
-        if (call === undefined) continue
-        const again = await answerOf(addSounds, JSON.parse(call) as JsonObject, host)
-        expect(again).not.toContain('could not be kept')
+        const [its = '', ...fails] = step.split('FAILS ').reverse()
+        fails.forEach(() => keep.mockRejectedValueOnce(new Error('the disk is full')))
+        let text = await does(its)
+        for (let left = fails.length; left > 0; left -= 1) {
+          const [, call = ''] =
+            /the disk is full\. Once .*? add_sounds with (\{.*?\}) keeps it/.exec(text) ?? []
+          text = await answerOf(addSounds, JSON.parse(call) as JsonObject, host)
+        }
+        expect(text).not.toContain('could not be kept')
       }
       expect(await offered()).toEqual(left)
     },
   )
+
+  it('goes by where the folders lie now again once it could be kept', async () => {
+    const records = memoryRecords()
+    host = { ...host, records }
+    await put({ ...DRUMS, Kit: thuds(7, 8) })
+    await does('add Drums')
+    await say(host, { reject: [join(base, 'Drums/Old')], whole: 'folder', said: 'too soft' })
+    vi.spyOn(records, 'all').mockRejectedValueOnce(new Error('it cannot be opened'))
+    expect(await does('add Kit')).toContain('could not be kept')
+    expect(await does('add Kit')).not.toContain('could not be kept')
+    // What comes into a folder that was there all the time is only like it.
+    await does('out Drums')
+    await put({ 'Kit/Old': thuds(1, 3) })
+    for (const step of ['add Kit', 'add Drums']) await does(step)
+    expect((await rejectedList(host)).join()).toContain(`"${join(base, 'Drums/Old')}"`)
+  })
+
+  it('is no reason to say so where nothing was rejected in one, whatever cannot be done', async () => {
+    const alone = (): Promise<never> => Promise.reject(new Error('it is locked'))
+    host = { ...host, records: { ...memoryRecords(), alone } }
+    await put(DRUMS)
+    for (const step of ['add Drums', 'out Drums']) {
+      expect(await does(step)).not.toContain('could not be kept')
+    }
+    expect(library.folders()).toEqual([])
+  })
 
   it('is another one once it gets another place in the one that was named', async () => {
     await put(DRUMS)

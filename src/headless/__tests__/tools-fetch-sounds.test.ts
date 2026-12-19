@@ -175,11 +175,14 @@ describe('a sound that was fetched', () => {
     const library = libraryOf({ ...DISK, '/home/me/Live Mix': mix }, ['/home/me/Live Mix'])
     const host = bringing(rain(), { library, records })
     await say(host, { reject: [SOUNDS], whole: 'folder', said: 'all of it hisses' })
-    // Now that folder is named by itself.
-    vi.spyOn(records, 'keep').mockRejectedValueOnce(new Error('the disk is full.'))
-    const why = 'so it may come up again: the disk is full. Once that is mended, '
+    // Now that folder is named by itself, for one that the library passes over and for one that it takes.
+    const isFull = new Error('the disk is full.')
+    vi.spyOn(records, 'keep').mockRejectedValueOnce(isFull).mockRejectedValueOnce(isFull)
     const its = JSON.stringify({ folder: SOUNDS })
-    expect(await textOf(call(ONE, host))).toContain(`${why}add_sounds with ${its} keeps it.`)
+    const told = `so it may come up again: the disk is full. Once that is mended, add_sounds with ${its} keeps it.`
+    const passedOver = bringing(rain({ file: `${SOUNDS}/Silence.wav` }), { library, records })
+    expect(await textOf(call(ONE, passedOver), true)).toContain(told)
+    expect(await textOf(call(ONE, host))).toContain(told)
     expect(await textOf(call(ONE, host))).not.toContain('could not be kept')
   })
 
