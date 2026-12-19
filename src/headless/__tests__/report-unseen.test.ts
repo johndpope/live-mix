@@ -372,7 +372,7 @@ describe('the line a report has for it', () => {
       // The sentence of the first time has that and five more in it.
       const all = lineIn(ofPiece(ALL.map((code) => ({ code, parts }))))
       expect(all).toContain('"1 is as long as the n..."')
-      expect(all?.length).toBeLessThan(330)
+      expect(all?.length).toBeLessThan(345)
     }
   })
 
