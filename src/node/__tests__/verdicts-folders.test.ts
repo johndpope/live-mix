@@ -375,7 +375,8 @@ describe('a piece that stays the one they heard', () => {
     await a.throwAway(2)
     const again = await a.make(3)
     expect(again.name).toBe('main-theme@2')
-    expect(await fine(again)).toBe('main-theme@2')
+    // By its number alone it would be read as the one that the report is on.
+    expect(await fine(again)).toBe('main-theme@2 (thrown away since)')
     expect(await fine(await a.make(4))).toBe('main-theme@2')
     expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 2 renders since`] })
     // Another folder comes to that number by itself, with a piece that they never heard.
