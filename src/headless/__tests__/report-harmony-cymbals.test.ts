@@ -69,6 +69,27 @@ describe.each(BOTH)('a cymbal %s', (_, told) => {
     expect(inShort(await told(inEbMinor('Take 14'), unnamed))).toEqual([])
   })
 
+  it('is no reason to be silent about a tune that is only called one', async () => {
+    const tune = [57, 60, 64, 60, 57, 60, 64, 59]
+    const loop = take(4, (sec) => {
+      const since = sec % 0.5
+      const hz = 440 * 2 ** ((tune[Math.floor(sec / 0.5)] - 69) / 12)
+      const wave = [1, 2, 3, 4].reduce(
+        (sum, n) => sum + Math.sin(2 * Math.PI * n * hz * sec) / n,
+        0,
+      )
+      return 0.2 * wave * Math.min(1, since / 0.005, (0.5 - since) / 0.02) * Math.exp(-2 * since)
+    })
+    const over = {
+      ...{ key: 'A minor', tempo: 120, loop: false, feel: { loose: 0, touch: 0, shape: 0 } },
+      parts: { loop: { sound: 'Joy Ride' }, voice: { sound: 'flute' } },
+      sections: { A: { bars: 2, play: { loop: { hold: true }, voice: 'C#5:4 | Bb4:4' } } },
+    }
+    const facts = { seconds: 4, tempo: 120, beats: 8, key: null, hits: true }
+    const its = struck('Joy Ride', loop, { role: 'lead' }, { loop: facts })
+    expect(inShort(await told(over, its))).toContain('clash')
+  })
+
   it('is no reason to be silent about a bar that rings beside the key', async () => {
     const its = inShort(await told(inEbMinor('Take 15'), struck('Take 15', bar)))
     expect(its).toContain('clash')

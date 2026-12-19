@@ -90,8 +90,12 @@ export interface ToolLibrary extends Shelf {
    * where the other takes no time.
    */
   roots?(): readonly LibraryRoot[]
-  /** Those of them that an older version has read, each only once: whoever asks again is told of none. */
-  newlyOlder?(): Promise<readonly LibraryFolder[]>
+  /**
+   * Those of them that an older version has read, each only once for as long as
+   * the program runs: whoever asks again is told of none. `among` has the ids of
+   * those that are asked for, where that is not all of them.
+   */
+  newlyOlder?(among?: ReadonlySet<string>): readonly LibraryFolder[]
   /** The entries that come nearest to what is asked for, the best first, and how far it is with what was not read yet. */
   search(query: SoundQuery): Promise<SearchResult & { readonly scan?: LibraryScan }>
   /**

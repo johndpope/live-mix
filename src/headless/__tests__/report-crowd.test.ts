@@ -134,6 +134,45 @@ describe('a part goes along with another', () => {
     expect(found.of('toms')).toEqual(['toms'])
   })
 
+  it('and not because both are recordings that nobody knows a note of', async () => {
+    const hit = (id: string, role: Role, note: number | null = null): PartSound =>
+      recording(id, { seconds: 1, note }, { role })
+    const sounds = [
+      hit('my-kick', 'kick'),
+      hit('my-clap', 'snare'),
+      hit('my-hat', 'hats'),
+      hit('open-hat', 'hats'),
+      hit('my-shaker', 'percussion'),
+      hit('my-door', 'effect'),
+    ]
+    const beat = { steps: 'x...x...' }
+    const play = Object.fromEntries(sounds.map(({ id }) => [id, beat]))
+    const parts = Object.fromEntries(sounds.map(({ id }) => [id, id]))
+    const found = await voices({ ...play, 'my-shaker': { steps: 'xxxxxxxx' } }, parts, ...sounds)
+    expect(found.count).toBe(sounds.length)
+    for (const { id } of sounds) expect(found.of(id)).toEqual([id])
+    // One of which it is known is struck as it is all the same: an octave between two drums says nothing.
+    const known = [hit('low-kick', 'kick', 36), hit('tight-snare', 'snare', 60)]
+    const both = { 'low-kick': 'low-kick', 'tight-snare': 'tight-snare' }
+    const two = await voices({ 'low-kick': beat, 'tight-snare': beat }, both, ...known)
+    expect(two.count).toBe(2)
+  })
+
+  it('when it is a layer of the same kick or snare, or the same recording once more', async () => {
+    const hit = (id: string, role: Role): PartSound =>
+      recording(id, { seconds: 1, note: null }, { role })
+    const sounds = [hit('deep', 'kick'), hit('click', 'kick'), hit('rain', 'texture')]
+    const beat = { steps: 'x...x...' }
+    const found = await voices(
+      { deep: beat, click: beat, rain: beat, again: beat, kit: { steps: { kick: 'x...x...' } } },
+      { deep: 'deep', click: 'click', rain: 'rain', again: 'rain', kit: 'club-kit' },
+      ...sounds,
+    )
+    expect(found.of('deep')).toEqual(['deep', 'click', 'kit'])
+    expect(found.of('rain')).toEqual(['rain', 'again'])
+    expect(found.count).toBe(2)
+  })
+
   it('never when it only holds a note, and is a voice of its own all the same', async () => {
     const found = await voices({ tune: TUNE, low: { hold: 'E2' } }, { low: 'drone' })
     expect(found.of('low')).toEqual(['low'])

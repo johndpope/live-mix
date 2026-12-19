@@ -291,7 +291,7 @@ A drum has no notes in a piece, and most of them ring at none that could be name
 of `club-kit` and of its presets does: at D7, A7, E8 and G8 in every key, moved by the `tune`
 of the kit and by nothing else. `drum_off_key` says so once for each part that strikes it
 where one of the three strongest, A7, E8 and D7, lies outside the key of the section. It
-names those notes, and a ride that has none, `ride-cymbal`.
+names each of the four that does, and a ride that has no note, `ride-cymbal`.
 
 - Before a piece is made, with `"check": true`, it goes by how loud such a stroke is written:
   no more than 14 dB under the depth of the role, with the `level` and with how hard it is.
@@ -711,7 +711,8 @@ however often it comes. It is told by its worst place, and the report has the ot
 What a room gives back is in none of the parts, so it is looked for in the finished mix, and
 only of the parts that can ring on there. Those are the parts that are sent to a space, and
 those whose group, or the whole mix, goes through an effect that holds a sound on, such as a
-room or an echo.
+room or an echo. A part that would ring on as well without that is told by itself, since less
+of a room takes nothing of it away.
 
 ### What has a reason
 
@@ -787,7 +788,9 @@ A cymbal has no note, so nothing of it is held against anything, however strong 
 it is: what is called one and nothing else, by itself or in a kit, what was
 [made as one](./sound-recipes.md#cymbal), and a recording with any other name that rings as one
 does. Such a recording has at least 16 lines over 1,480 Hz beside most of the notes that are
-heard in it, with a third of the power, and a fifth of all its lines belong to no note.
+heard in it, with a third of the power, and a fifth of all its lines belong to no note. A
+recording that is only called a cymbal has its notes where chords, or three notes or more,
+are read in it with 85 percent or more: `Joy Ride` can be the name of a tune.
 
 Where a chord is only read, two notes of the scale may rub for 0.65 seconds, because nobody
 can say there what they are on the way to. In the lows they may do so where all that sounds
@@ -825,7 +828,7 @@ that is told in words: `Write D4 or F4 for Eb4 in A, bar 2, beat 1`.
 | A part that is a half step beside the key          | All of its notes in that section a half step up or down                                                   |
 | A part that follows the chords                     | A note less in each chord, or another range: the smallest such change after which no two of its notes rub |
 | A drum that rings on a note                        | Another note for all of its strokes, another tuning of its kit, or another sound                          |
-| A recording                                        | The height at which all of it fits, or the piece of it to leave out                                       |
+| A recording                                        | The height at which most of it fits, or the piece of it to leave out                                      |
 | A note that only its pedal holds                   | A pedal that comes up with the harmony, or the beat on which to let it up                                 |
 | A chord that rings on                              | Notes that end sooner, or less of the room that gives it back                                             |
 | An overtone                                        | A narrow cut at that overtone, or a shorter note over it                                                  |
@@ -994,7 +997,8 @@ What is known to be missed:
   the render or after it. A gong is no cymbal by its name, and is held to what it rings on. One
   that is struck hard can ring as a cymbal does, and is then heard as one.
 - A recorded chord of a pad whose lows are cut away can ring on as many lines as a cymbal
-  does, and is then taken for one. Of six chords of one such pad no note was read.
+  does. In a finished piece it is taken for one, and `unseen` names its part. Before a render
+  its notes count where they are surely read, as those of six chords of one such pad are.
 - In a recording a note an octave or a twelfth over a louder one is taken for its overtone.
 - An instrument that sounds another note than the key it is given is found out where that
   note is less than an octave away and lies within 30 cents of a key. One that sounds an
@@ -2978,11 +2982,12 @@ the sound. Two of these have a part of their own, [the hole between the strokes 
 groove](#how-much-is-left-between-the-strokes) and [a tune that is nearly a plain
 sine](#whether-a-tune-has-overtones). The rest of this part is about the other three: a short
 tone that ticks, a noise that never stops, and a take that stumbles over the beat or over
-another part. Each of the seven is said once, however often it happens, and before all other
-remarks. Only `off_the_beat` is said once of each kind that it knows. What is in the sound is
-looked for in what each part plays by itself and never guessed from the mix. Only the hole is
-one of the whole mix. The remark names the part, and says what to do in words that can be
-copied into the document:
+another part. Each of the seven is said once, however often it happens, and in a report before
+all other remarks. In a check, which knows only the two of the notes, wrong notes and a drum
+outside the key come before them. Only `off_the_beat` is said once of each kind that it knows.
+What is in the sound is looked for in what each part plays by itself and never guessed from the
+mix. Only the hole is one of the whole mix. The remark names the part, and says what to do in
+words that can be copied into the document:
 
 ```
 "drums" strikes one short tone of 8500 Hz 16 times, up to 4.1 dB over the whole mix around it, which is heard as a tick: {"device":"parametric-eq","params":{"band4Freq":8500,"band4Gain":-10,"band4Q":8}} at the end of its "effects" takes it out
@@ -3379,7 +3384,9 @@ them than what is kept.
   than these ten.
 - **How much there is of a room.** `dry` and `clean` read what the sounds go
   through, and not how much of it is heard. A room that is turned down 24 dB is
-  still a room.
+  still a room. The one that the felt piano has of its own counts where more of
+  it is mixed in than the piano comes with, and so does the drive that some
+  instruments have of their own.
 - **Just what a room or an effect makes of one part.** How much a room gives
   back of a part, and when, is read off the two by themselves, and taken to be
   so for low and high tones alike. In a room that swallows the highs that is not

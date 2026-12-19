@@ -6,14 +6,14 @@
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { refusedKeys } from '../change'
 import { type KnownDevices } from '../devices'
-import { FieldReader, type Fields, inside } from '../fields'
+import { DEEPEST, FieldReader, inside, tooDeepAt, unreadIn } from '../fields'
 import { type Issue } from '../issues'
 import { type Phrase, readPhrase } from '../music'
 import { readPerforming } from '../music/performing'
 import { listed } from '../names'
 import { amount, quoted, shown } from '../say'
 import { BY_NAME } from './change'
-import { allWet, readEffectOrChain, readEffects } from './effects'
+import { readEffects } from './effects'
 import {
   type Leader,
   LONGEST_PIECE,
@@ -36,6 +36,7 @@ import { perform, type PlayedPart } from './perform'
 import { OFF } from './plays'
 import { tooManyPoints } from './points'
 import { readMix } from './read-mix'
+import { readSpaces, spacesInFull } from './read-spaces'
 import { readKeyAt, readMeter, readSections, readTempo } from './sections'
 import { bankFinder, type SoundFinder, STOCK_DEVICES } from './sounds'
 import { stretchesOf, TAIL_SEC } from './stretches'
@@ -67,7 +68,6 @@ const FIELDS = [
   ...['parts', 'groups', 'spaces', 'motifs', 'sections', 'form', 'loop', 'mix'],
 ]
 const MOST_GROUPS = 16
-const MOST_SPACES = 8
 const MOST_MOTIFS = 64
 /** How long the parts of a piece can sound, the time of each added up, in seconds: two gigabytes of it. */
 const MOST_SOUNDING = 90 * 60
@@ -78,6 +78,11 @@ export async function checkPiece(
   { finder = bankFinder, devices = STOCK_DEVICES }: CheckOptions = {},
 ): Promise<CheckedPiece> {
   const reader = new FieldReader()
+  const deep = tooDeepAt(written)
+  if (deep !== undefined) {
+    reader.wrong(deep, `holds more than ${DEEPEST} lists and objects in one another: no piece does`)
+    return { piece: null, document: null, issues: reader.issues }
+  }
   const given = reader.map(written, '', 'a piece')
   const refused = refusedKeys(written)
   for (const path of refused) reader.wrong(path, 'is a key no document can use')
@@ -99,8 +104,12 @@ export async function checkPiece(
   if (Number(format) !== PIECE_FORMAT) {
     reader.wrong('format', `is ${shown(format)}, and pieces are written in format ${PIECE_FORMAT}`)
   }
-  const title = reader.text(document.title, 'title', 'a title', 120)?.trim() ?? ''
-  if (title === '') reader.mended('title', 'is missing, so the piece is called "Untitled"')
+  const called = reader.text(document.title, 'title', 'a title', 120)
+  const title = called?.trim() ?? ''
+  // One that is no title, or too long for one, has been told of and is not missing.
+  if (title === '' && (called !== undefined || document.title === undefined)) {
+    reader.mended('title', 'is missing, so the piece is called "Untitled"')
+  }
   reader.text(document.about, 'about', 'what it is about', 4000)
   const tempo = readTempo(document.tempo, 'tempo', reader) ?? USUAL.tempo
   if (document.tempo === undefined) {
@@ -121,10 +130,14 @@ export async function checkPiece(
 
   const groups = readGroups(document.groups, devices, reader)
   const spaces = readSpaces(document.spaces, devices, reader)
+  const [groupNames, spaceNames] = [groups, spaces].map((all) => all.map(({ name }) => name))
+  const unreadPlaces = new Set([
+    ...unreadIn(document.groups, groupNames),
+    ...unreadIn(document.spaces, spaceNames),
+  ])
   const parts = await readParts(document.parts, {
     ...{ finder, devices, feel, performing, reader },
-    groups: groups.map(({ name }) => name),
-    spaces: spaces.map(({ name }) => name),
+    ...{ groups: groupNames, spaces: spaceNames, unread: unreadPlaces },
   })
   const { mix, document: keptMix } = readMix(document.mix, devices, reader)
   const loop = reader.flag(document.loop, 'loop') ?? false
@@ -139,14 +152,14 @@ export async function checkPiece(
     {
       sounds: new Map(parts.read.map((part) => [part.name, part.sound])),
       feels: new Map(parts.read.map((part) => [part.name, part.feel])),
-      ...{ unread, movables },
-      ...{ motifs, playedMotifs },
+      ...{ unread, unreadPlaces, movables },
+      ...{ motifs, unreadMotifs: unreadIn(document.motifs, motifs.keys()), playedMotifs },
       known: devices,
       ...{ tempo, meter, key },
     },
     reader,
   )
-  const form = formOf(document.form, sections, reader)
+  const form = formOf(document, sections, reader)
   const over = { movables, unread, known: devices, form, beatsPerBar }
   const moves = readLongMoves(document, over, reader)
   const piece: Piece = {
@@ -169,7 +182,7 @@ export async function checkPiece(
       ...without(document, ['format', 'title']),
       seed,
       ...(isMap(document.parts) ? { parts: parts.document } : {}),
-      ...(isMap(document.spaces) ? { spaces: spelledOut(document.spaces) } : {}),
+      ...(isMap(document.spaces) ? { spaces: spacesInFull(document.spaces) } : {}),
       ...(keptMix === undefined ? {} : { mix: keptMix }),
     },
     issues: reader.issues,
@@ -212,16 +225,9 @@ function without(document: JsonObject, keys: readonly string[]): JsonObject {
   return Object.fromEntries(Object.entries(document).filter(([key]) => !keys.includes(key)))
 }
 
-/** Spaces that are written as a name alone, as maps: a change can only add to a map. */
-const spelledOut = (spaces: JsonObject): JsonObject =>
-  Object.fromEntries(
-    Object.entries(spaces).map(([name, space]) => [
-      name,
-      typeof space === 'string' ? { device: space } : space,
-    ]),
-  )
-
 // --- Groups, spaces, motifs and the mix ----------------------------------------------
+
+const LEVEL = { what: 'a level in dB', least: -40, most: 12, bring: true } as const
 
 function readGroups(
   value: JsonValue | undefined,
@@ -246,46 +252,10 @@ function readGroups(
     return {
       name,
       effects: readEffects(fields.effects, inside(path, 'effects'), devices, reader),
-      level: reader.number(fields.level, inside(path, 'level'), { ...LEVEL, least: -40 }) ?? 0,
+      level: reader.number(fields.level, inside(path, 'level'), LEVEL) ?? 0,
     }
   })
 }
-
-function readSpaces(
-  value: JsonValue | undefined,
-  devices: KnownDevices,
-  reader: FieldReader,
-): PieceSpace[] {
-  const map = reader.map(value, 'spaces', 'spaces by their names') ?? {}
-  return reader.named(map, 'spaces', 'a space', MOST_SPACES).flatMap(([name, written]) => {
-    const path = inside('spaces', name)
-    const short = typeof written === 'string'
-    const fields: Fields | undefined = short
-      ? { device: written }
-      : reader.map(written, path, 'a space')
-    if (!fields) return []
-    reader.only(fields, path, [...OF_A_DEVICE, 'effects', 'level', 'moves'], (field) =>
-      meansMoves(field, 'level'),
-    )
-    const { level, effects } = fields
-    const own = Object.entries(fields).filter(([field]) => OF_A_DEVICE.includes(field))
-    const device = Object.fromEntries(own)
-    const held = [
-      ...readEffectOrChain(short ? written : device, path, devices, reader),
-      ...readEffects(effects, inside(path, 'effects'), devices, reader),
-    ]
-    const asked = isMap(fields.params as JsonValue) && 'mix' in (fields.params as JsonObject)
-    return {
-      name,
-      devices: allWet(held, asked, devices),
-      level: reader.number(level, inside(path, 'level'), LEVEL) ?? 0,
-    }
-  })
-}
-
-/** What a space says of its device. The rest is its own. */
-const OF_A_DEVICE = ['device', 'preset', 'params']
-const LEVEL = { what: 'a level in dB', least: -60, most: 12, bring: true } as const
 
 function readMotifs(
   value: JsonValue | undefined,
@@ -352,12 +322,13 @@ function movablesOf(
   ]
 }
 
+/** The sections in the order they are played. Of one that could not be read nothing more is said. */
 function formOf(
-  value: JsonValue | undefined,
+  { form: value, sections: written }: JsonObject,
   sections: ReadonlyMap<string, Section>,
   reader: FieldReader,
 ): Section[] {
-  const names = [...sections.keys()]
+  const names = isMap(written) ? Object.keys(written) : []
   if (value === undefined) {
     if (names.length > 1) {
       reader.mended('form', `is missing, so each section is played once: ${names.join(', ')}`)
@@ -399,10 +370,13 @@ function checkWhole(
     return
   }
   const timeline = new Timeline(form, piece.loop)
-  if (timeline.seconds > LONGEST_PIECE) {
+  const { seconds } = timeline
+  if (seconds > LONGEST_PIECE) {
+    // One that is over by less than a second is not said to be just as long as it can be.
+    const long = Math.round(seconds) > LONGEST_PIECE ? Math.round(seconds) : seconds
     reader.wrong(
       'form',
-      `comes to ${amount(Math.round(timeline.seconds))} seconds, and ${LONGEST_PIECE} is the longest a piece can be`,
+      `comes to ${amount(long)} seconds, and ${LONGEST_PIECE} is the longest a piece can be`,
     )
   }
   const many = tooManyPoints(piece, timeline)
@@ -422,8 +396,10 @@ function checkWhole(
   }
   const asked = partsIn(form)
   const written = partsIn([...sections.values()])
-  if (asked.size === 0) reader.wrong('sections', 'have nothing to play in any of them')
-  else {
+  if (asked.size === 0) {
+    const them = written.size === 0 ? 'of them' : 'that the form names'
+    reader.wrong('sections', `have nothing to play in any ${them}`)
+  } else {
     const played = perform(piece, timeline)
     checkPlayed(piece, played, { asked, written }, timeline, reader)
     tellUnmeant(piece, timeline, played, reader)

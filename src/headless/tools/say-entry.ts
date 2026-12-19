@@ -57,20 +57,28 @@ export const DRUMS_NAMED = 6
 const SAME = 0.005
 
 /** What a search says of a sound that its line does not say already. */
-const WORTH_SAYING = /^tagged |: .* than most of its kind$|^a recording of |^away:/
+const WORTH_SAYING = /^tagged | than most of its kind$|^a recording of |^away:/
 
-/** An entry in one line. `why` is what a search found it by. */
+/** An entry in one line. `why` is what a search found it by, and `folder` where it lies, for whoever tells of many. */
 export function entryLine(
   library: ToolLibrary,
   entry: LibraryEntry,
-  { piece, why = [] }: { readonly piece?: ForPiece; readonly why?: readonly string[] } = {},
+  {
+    piece,
+    why = [],
+    folder = folderOf(library, entry),
+  }: {
+    readonly piece?: ForPiece
+    readonly why?: readonly string[]
+    readonly folder?: string
+  } = {},
 ): string {
   const what = [
     ...turnedDownSaid(entry),
     ...(entry.type === 'sound' ? soundSaid(entry) : instrumentSaid(library, entry)),
   ]
   const fit = piece && entry.type === 'sound' ? fitSaid(entry, piece) : undefined
-  const place = placeSaid(library, entry)
+  const place = placeSaid(folder)
   const said = [entry.name, ...what, place].join(' ').toLowerCase()
   const more = why.filter(
     (each) => WORTH_SAYING.test(each) && !said.includes(each.replace(/^tagged /, '').toLowerCase()),
@@ -219,10 +227,18 @@ function instrumentSaid(library: ToolLibrary, instrument: LibraryInstrument): st
 
 // --- What a piece has to do to it ---------------------------------------------------------
 
-/** How a loop comes to the tempo and the key of a piece. Undefined for what goes into any. */
+/**
+ * Whether a sound has a note and the key of a piece says nothing of it: one note can be played
+ * as any other. What a drum or a noise is at is no note of a piece.
+ */
+const isForAnyKey = ({ family, note, key }: LibrarySound): boolean =>
+  Boolean(note) && !key && !['drums', 'effects'].includes(SOUND_FAMILIES[family.value])
+
+/** How a sound comes to the tempo and the key of a piece. Undefined where there is nothing to say of that. */
 export function fitSaid(sound: LibrarySound, { bpm, key }: ForPiece): string | undefined {
   const loop = loopOf(sound)
-  if (loop === undefined || loop === 'bed') return undefined
+  if (loop === 'bed') return undefined
+  if (loop === undefined) return key && isForAnyKey(sound) ? 'goes into any key' : undefined
   if (bpm === undefined) return key && keyFit(loop, key)
   const plan = planFit(loop, { bpm, key })
   if ('refused' in plan) return `does not go round at ${amount(bpm)} BPM`
@@ -268,9 +284,12 @@ function keyFit(loop: LoopFacts, wanted: SoundKey): string | undefined {
 
 // --- Where it lies ---------------------------------------------------------------------------
 
-/** The folders right over it. A search takes them as they are said here, so it is only cut off at an end. */
-function placeSaid(library: ToolLibrary, entry: LibraryEntry): string {
-  const folders = folderOf(library, entry).split('/').slice(-FOLDERS)
+/**
+ * The folders right over an entry, out of all that it lies in. A search takes them as they are
+ * said here, so they are only cut off at an end.
+ */
+export function placeSaid(folder: string): string {
+  const folders = folder.split('/').slice(-FOLDERS)
   while (folders.length > 1 && folders.join('/').length > PLACE_LETTERS) folders.shift()
   return cutAt(folders.join('/'), PLACE_LETTERS)
 }

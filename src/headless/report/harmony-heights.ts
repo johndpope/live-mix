@@ -4,7 +4,7 @@
 // other, for each of those. So only what is wrong there is moved.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
-import { areMud } from '../music/rubs'
+import { areMud, NEAR_HALF } from '../music/rubs'
 import { listed } from '../names'
 import { MOST_MOVED } from '../piece/cut-plan'
 import { type PiecePart } from '../piece/format'
@@ -22,8 +22,9 @@ import {
   type Said,
   saidOf,
 } from './harmony-recut'
+import { LASTS } from './harmony-outside'
 import { TENSE } from './harmony-rubs'
-import { type PlacedTone } from './harmony-scene'
+import { beatsIn, type PlacedTone } from './harmony-scene'
 import { homeOf, offFrom } from './harmony-tuning'
 import { listedShort, rounded } from './say'
 import { TONE_FRAME } from './tones'
@@ -166,7 +167,7 @@ function movingIn({ scene }: Mending, { part, note, from, to, loudest }: PlacedT
     return [{ other, both, chord: scene.chordAt(Math.trunc((since + until) / 2)) }]
   })
   const chord = scene.chordAt(Math.trunc((from + to) / 2))
-  return { note, beats: (to - from) / beat, chord, near }
+  return { note, beats: beatsIn(to - from, beat, LASTS), chord, near }
 }
 
 /** How bad some tones of a part would be so many half steps higher, beside all that the others play. */
@@ -175,10 +176,11 @@ function badAt(tones: readonly Moving[], by: number): number {
   for (const { note, beats, chord, near } of tones) {
     const at = note + by
     const pitchClass = around(Math.round(at))
-    if (beats >= 1 && !chord.has.has(pitchClass) && !chord.scale.has(pitchClass)) bad += beats / 2
+    const isOutside = !chord.has.has(pitchClass) && !chord.scale.has(pitchClass)
+    if (beats >= LASTS && isOutside) bad += beats / 2
     for (const { other, both, chord: beside } of near) {
       const half = Math.abs(at - other.note)
-      if (Math.min(Math.abs((half % 12) - 1), Math.abs((half % 12) - 11)) > TENSE) continue
+      if (Math.min(Math.abs((half % 12) - 1), Math.abs((half % 12) - 11)) > NEAR_HALF) continue
       const goesWith = (one: number, two: number): boolean =>
         beside.has.has(one) && (beside.has.has(two) || beside.colours.has(two))
       const isMeant =

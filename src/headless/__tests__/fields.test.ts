@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { FieldReader, inside } from '../fields'
+import { DEEPEST, FieldReader, inside, tooDeepAt, unreadIn } from '../fields'
 import { NAME_RULE } from '../names'
 
 /** Reads with a reader of its own, and gives what was read with what was said. */
@@ -17,6 +17,24 @@ describe('a document read field by field', () => {
     expect(inside('', 'parts')).toBe('parts')
     expect(inside('parts', 'bass')).toBe('parts.bass')
     expect(inside('form', 2)).toBe('form[2]')
+  })
+
+  it('knows which names of a map were not read', () => {
+    const written = { hall: 'hall-reverb', 'a/b': 'plate-reverb', plate: 5 }
+    expect([...unreadIn(written, ['hall'])]).toEqual(['a/b', 'plate'])
+    expect([...unreadIn(written, ['hall', 'plate', 'a/b', 'more'])]).toEqual([])
+    for (const none of [undefined, null, 5, 'hall', ['hall']]) {
+      expect(unreadIn(none, []).size, String(none)).toBe(0)
+    }
+  })
+
+  it('knows where more lies in one another than any document holds, however much that is', () => {
+    const lists = (many: number): unknown => JSON.parse('['.repeat(many) + ']'.repeat(many))
+    // The document itself is one of them.
+    expect(tooDeepAt({ title: 'Tide', form: lists(DEEPEST - 1) })).toBeUndefined()
+    expect(tooDeepAt({ title: 'Tide', form: lists(DEEPEST) })).toBe('form[0][0][0][0]')
+    expect(tooDeepAt(lists(50_000))).toBe('[0][0][0][0][0]')
+    for (const none of [undefined, null, 5, 'text', [], {}]) expect(tooDeepAt(none)).toBeUndefined()
   })
 
   it('leaves out what is left out, with nothing to say', () => {

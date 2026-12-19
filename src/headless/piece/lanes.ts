@@ -173,7 +173,8 @@ export function rounds(
   if (lapSec === undefined) return [...points]
   const all: Breakpoint[] = []
   for (let lap = Math.floor(fromSec / lapSec); lap * lapSec <= toSec; lap += 1) {
-    all.push(...points.map((each) => ({ ...each, timeSec: each.timeSec + lap * lapSec })))
+    // One by one: a fast LFO has more of them than can be handed over at once.
+    for (const each of points) all.push({ ...each, timeSec: each.timeSec + lap * lapSec })
   }
   return all
 }

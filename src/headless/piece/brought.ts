@@ -59,15 +59,27 @@ const TOGETHER_SEC = 0.005
 const SOFTER_SEC = 0.02
 const LOUDER_SEC = 0.005
 
+/** What plays the notes that are to be brought to a range. */
+export interface Playing {
+  readonly deviceId: string
+  readonly sampleRate: number
+  /**
+   * What tells it, as it is set, from all that plays otherwise. What its keys do
+   * of themselves is kept by that for its other stretches. Left out, it is not.
+   */
+  readonly known?: string
+}
+
 /** The notes of an instrument with the gains that bring it to its range. */
 export async function broughtTo(
   { db, asOne }: AskedOf,
   notes: readonly JobNote[],
-  { deviceId, sampleRate }: { readonly deviceId: string; readonly sampleRate: number },
+  { deviceId, ...its }: Playing,
   play: Play,
 ): Promise<Turned[]> {
+  const { sampleRate } = its
   const settings = BY_ITSELF[deviceId]
-  const own = await triedOn(notes, sampleRate, (those, frames) => play(those, frames, { settings }))
+  const own = await triedOn(notes, its, (those, frames) => play(those, frames, { settings }))
   const wanted = ({ note, gain }: JobNote): number =>
     ((db - (own.get(keyOf(note))?.goesDb ?? db)) * Math.log(gain / FF)) / Math.log(FF / PP)
   const turnOf = asOne ? wanted : alike(notes, wanted)
@@ -132,13 +144,17 @@ interface Tried {
   readonly ringsSec: number
 }
 
+/** What was tried last, by what plays, its rate and the key, and how many of those are kept. */
+const KEPT = new Map<string, Tried>()
+const MOST_KEPT = 1000
+
 /**
  * What each key of these notes does of itself. Each is tried alone, so that it
  * is the same for every stretch of a part.
  */
 async function triedOn(
   notes: readonly JobNote[],
-  sampleRate: number,
+  { sampleRate, known }: Omit<Playing, 'deviceId'>,
   play: Play,
 ): Promise<Map<number, Tried>> {
   const held = Math.round(HELD_SEC * sampleRate)
@@ -146,18 +162,32 @@ async function triedOn(
     hear(await play([{ note, gain, at: 0, frames: held }], held + moreSec * sampleRate)).power
   const strengthOf = (power: Float32Array): number =>
     power.subarray(0, Math.round(HELD_SEC / HOP_SEC)).reduce((sum, each) => sum + each, NOTHING)
-  const tried = new Map<number, Tried>()
-  for (const key of new Set(notes.map(({ note }) => keyOf(note)))) {
+  const struck = async (key: number): Promise<Tried> => {
     const soft = await strike(key, PP, 0)
     const hard = await strike(key, FF, RINGS_SEC)
     const loudest = hard.reduce((most, each) => Math.max(most, each), 0)
     const last = hard.reduce((last, each, i) => (each > OVER * loudest ? i : last), -1)
-    tried.set(key, {
+    return {
       goesDb: 10 * Math.log10(strengthOf(hard) / strengthOf(soft)),
       ringsSec: last < hard.length - 1 ? Math.max(0, (last + 1) * HOP_SEC - HELD_SEC) : Infinity,
-    })
+    }
+  }
+  const tried = new Map<number, Tried>()
+  for (const key of new Set(notes.map(({ note }) => keyOf(note)))) {
+    const name = `${known} ${sampleRate} ${key}`
+    const its = KEPT.get(name) ?? (await struck(key))
+    tried.set(key, its)
+    if (known !== undefined) keep(name, its)
   }
   return tried
+}
+
+/** Keeps what was tried, and lets go of what was used longest ago where that is too much. */
+function keep(name: string, its: Tried): void {
+  KEPT.delete(name)
+  KEPT.set(name, its)
+  const [oldest] = KEPT.keys()
+  if (KEPT.size > MOST_KEPT) KEPT.delete(oldest)
 }
 
 /** The gains of one voice, which stay as they are from one stroke up to the next. */

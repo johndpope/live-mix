@@ -1,6 +1,7 @@
 // How long the notes last of an instrument that was made here, key by key: which
 // of them go round in their recordings, and after how many seconds each of the
-// others is over, the shortest first. What makes for longer ones is said with it.
+// others is over, the shortest first. The recordings of one key can be over sooner
+// and later than each other. What makes for longer ones is said with it.
 
 import { noteName } from '../../library/entry'
 import { type OwnInstrument } from '../../library/instruments/own'
@@ -32,10 +33,11 @@ export interface Lasting {
   readonly isAskedFor?: boolean
 }
 
-/** A key with the seconds after which its shortest recording is over. */
+/** A key with the seconds after which its shortest recording is over, and its longest. */
 interface Ending {
   readonly name: string
   readonly sec: number
+  readonly most: number
   /** Whether it is to end there, as somebody said. */
   readonly isAsked: boolean
 }
@@ -85,15 +87,18 @@ function keysOf(
     })
     const takes = keys.filter((own) => own.key === key).flatMap((own) => own.takes)
     const isAsked = loop === false || takes.every((take) => take.loop === false)
-    if (seconds.length > 0) ending.push({ name: noteName(key), sec: Math.min(...seconds), isAsked })
-    else if (those.length > 0) round.push(noteName(key))
+    if (seconds.length > 0) {
+      const [sec, most] = [Math.min(...seconds), Math.max(...seconds)]
+      ending.push({ name: noteName(key), sec, most, isAsked })
+    }
+    if (seconds.length === 0 && those.length > 0) round.push(noteName(key))
   }
   return { round, ending: ending.sort((a, b) => a.sec - b.sec) }
 }
 
 /** After how many seconds some keys are over: `E5 is over after 1.3 s and A4 after 3.4 s`. */
 function overSaid(those: readonly Ending[]): string {
-  const [first, ...others] = those.map(({ name, sec }) => [name, `after ${secondsSaid(sec)}`])
+  const [first, ...others] = those.map((one) => [one.name, `after ${longSaid(one)}`])
   return inARow(
     [[first[0], 'is over', first[1]].join(' '), ...others.map((words) => words.join(' '))],
     `after ${mostOf(those)}`,
@@ -105,16 +110,22 @@ const inARow = (words: readonly string[], ofOthers: string): string =>
   words.length > NAMED ? `${inWords(words, NAMED)} ${ofOthers}` : inWords(words)
 
 const mostOf = (those: readonly Ending[]): string =>
-  `up to ${secondsSaid(those[those.length - 1].sec)}`
+  `up to ${secondsSaid(Math.max(...those.map(({ most }) => most)))}`
+
+/** After how many seconds a key is over: `2 s`, or `0.8 s to 2 s` where its recordings are not as long as each other. */
+function longSaid({ sec, most }: Ending): string {
+  const [least, longest] = [sec, most].map(secondsSaid)
+  return least === longest ? least : `${least} to ${longest}`
+}
 
 /** How long the notes last where none of them goes round, and what each is over by. */
 function endingSaid(those: readonly Ending[], its: Lasting, heardIn: HeardIn): string {
-  const seconds = [...new Set(those.map(({ sec }) => secondsSaid(sec)))]
+  const seconds = [...new Set(those.map(longSaid))]
   const long =
     seconds.length === 1
       ? seconds[0]
       : inARow(
-          those.map(({ name, sec }) => `${name} ${secondsSaid(sec)}`),
+          those.map((one) => `${one.name} ${longSaid(one)}`),
           mostOf(those),
         )
   const { ends, dies } = playable(its.entry, heardIn)

@@ -244,6 +244,30 @@ describe('one folder', () => {
     expect(data).toMatchObject({ sounds: 16 })
   })
 
+  it('that was named twice under one name is told together with the other', async () => {
+    const twice = libraryOf({
+      '/disk/Samples': [hit('Drums/Kick.wav', 1)],
+      '/home/me/Samples': [hit('Pads/Pad.wav', 2)],
+      '/other/Samples': [],
+    })
+    const text = await textOf({ in: 'Samples' }, { library: twice })
+    expect(text).toContain(
+      '2 folders are called "Samples": "/disk/Samples" and "/home/me/Samples". Together they have 2 sounds',
+    )
+    for (const name of ['Kick', 'Pad']) expect(text).toContain(`"${name}"`)
+    const waiting = inState({ waiting: 3 }, twice)
+    expect(
+      (await textOf({ in: 'Samples' }, { library: waiting })).match(/3 files in it/g),
+    ).toHaveLength(3)
+  })
+
+  it('that was named twice and has nothing is told by both of its paths', async () => {
+    const twice = libraryOf({ '/disk/Samples': [], '/home/me/Samples': [] })
+    expect(await textOf({ in: 'Samples' }, { library: twice })).toBe(
+      '"/disk/Samples" and "/home/me/Samples" have no sounds.',
+    )
+  })
+
   it('has its loops by their tempo, the slowest first, however many there are at each', async () => {
     const at = (bpm: number, count: number, from: number): Filed[] =>
       many(count, from, (i) => loop(`Set/Cello ${i} ${bpm}bpm Emin.wav`, i, bpm))
@@ -350,12 +374,12 @@ describe('one folder', () => {
 
   it('is told in a moment where it has 30,000 of one kind, by the numbers in their names', async () => {
     const library = libraryOf({ '/a': [hit('Big/Kick.wav', 1)] })
-    const { hits, unused } = await library.search({ within: { path: 'Big' } })
+    const { hits, ...others } = await library.search({ within: { path: 'Big' } })
     const numbered = Array.from({ length: 30_000 }, (_, i) => ({
       ...hits[0],
       entry: { ...hits[0].entry, name: `Kick ${(i * 7919) % 30_000}` },
     }))
-    const search = () => Promise.resolve({ hits: numbered, unused })
+    const search = () => Promise.resolve({ ...others, hits: numbered })
     const spent = async (work: () => unknown): Promise<number> => {
       const began = process.cpuUsage()
       await work()

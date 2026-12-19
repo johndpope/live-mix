@@ -81,7 +81,7 @@ function leastOf(role: Role, voices: number): number {
 
 /**
  * How clear a part is over the whole piece: how often it has what it has to
- * have at least. 1 is as little as is heard, and from about 4 on it is clear.
+ * have at least. 1 is as little as is heard, and from 3.5 on it is clear.
  */
 export function clearnessOf(crowds: readonly Crowd[], index: number): number {
   let clear = 0

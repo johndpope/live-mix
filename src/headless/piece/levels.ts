@@ -17,6 +17,7 @@ import {
   type Heard,
   HOP_SEC,
   loudnessOf,
+  ownLoudness,
   pannedPeak,
   pannedPower,
 } from './series'
@@ -86,17 +87,6 @@ export function peakOver(
     0,
     ...[...sounds].flatMap((audio) => [...ends].map((pan) => pannedPeak(audio, pan))),
   )
-}
-
-/**
- * How loud a part is by itself. One that was recorded so softly that loudness
- * counts all of it as silence is heard turned up. -Infinity where nothing is in it.
- */
-function ownLoudness(power: Float64Array): number {
-  const loudness = loudnessOf(power)
-  const most = power.reduce((most, each) => Math.max(most, each), 0)
-  if (Number.isFinite(loudness) || most === 0) return loudness
-  return loudnessOf(power.map((each) => each / most)) + 10 * Math.log10(most)
 }
 
 /** The gain that puts each part where it belongs, before its `level`. One that is never heard has 1. */

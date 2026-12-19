@@ -3,12 +3,12 @@
 import { type ChordHeard } from './harmony-chords'
 import { creeps, isBent, leadsOn, mayRing, passesOutside, walks } from './harmony-reasons'
 import { type Fault, isDrumOnKey } from './harmony-rubs'
-import { type PlacedTone, type Scene, stretchesIn } from './harmony-scene'
+import { beatsIn, type PlacedTone, type Scene, stretchesIn } from './harmony-scene'
 import { isInHand } from './harmony-sevenths'
 import { around, middle } from './tones-figures'
 
 /** A tone is outside for so many beats, no softer than this under its loudest and under the whole, in dB. */
-const LASTS = 1
+export const LASTS = 1
 const HEARD = 20
 /** A look sees a tone so many frames before it is struck, and where a chord comes with it that is the one it stands in. */
 const EARLY = 4
@@ -43,7 +43,8 @@ export function outsideOf(scene: Scene): Fault[] {
     withoutRinging(scene, one, isOutside)
     const beat = scene.beatFrom(from)
     return stretchesIn(isOutside, 0.25 * beat).flatMap(([x, y, count]): Fault[] => {
-      if (count / beat < LASTS) return []
+      const beats = beatsIn(count, beat, LASTS)
+      if (beats < LASTS) return []
       if (isInLine && isBlueOver(scene.chordAt(from + Math.trunc((x + y) / 2)), note)) return []
       const under = middle(
         Array.from(
@@ -51,7 +52,7 @@ export function outsideOf(scene: Scene): Fault[] {
           (_, i) => scene.whole[from + x + i] - one.levelAt(from + x + i),
         ),
       )
-      const place = { from: from + x, to: from + y, beats: count / beat }
+      const place = { from: from + x, to: from + y, beats }
       return [{ kind: 'outside', one, ...place, under }]
     })
   })

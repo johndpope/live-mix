@@ -7,6 +7,7 @@
 import { type Figure } from '../../library/words'
 import { nearestNames } from '../names'
 import { type Listing, listingOf, type Measured, placeOf } from './listing'
+import { namedOutright } from './outright'
 import { readRequest, type Request, type Wish } from './request'
 import { isChangingFamily, isPlayedFamily, type Way } from './sentence'
 import { namesMeant } from './spelling'
@@ -429,11 +430,29 @@ export function searchCatalogue(
   const askedMet = met.filter((_, n) => asked.includes(wishes[n]))
   const isAsked = conditionOf(query)
   const holds = (entry: CatalogueEntry): boolean => isAsked(entry) && !unwanted.isOut(entry)
-  const ranked = entries
-    .flatMap((entry, index) =>
+  const inOrder = (all: readonly Ranked[]): Ranked[] =>
+    [...all].sort((a, b) => b.score - a.score || a.index - b.index)
+  const graded = inOrder(
+    entries.flatMap((entry, index) =>
       holds(entry) ? { index, score: scoreOf(index, entry, request, met) } : [],
-    )
-    .sort((a, b) => b.score - a.score || a.index - b.index)
+    ),
+  )
+  const isCalled = met.map(
+    ({ by }) =>
+      (index: number) =>
+        by[index]?.called !== undefined,
+  )
+  const words = wishes.flatMap((wish, n) => {
+    if (wish.against) return []
+    // The choir that a bell is heard in is not what is asked for.
+    const isAside = wish.of === 'thing' && !asked.includes(wish)
+    const said = isAside ? [] : wish.ways.map(({ said, meant = said }) => meant)
+    return { said, isCalled: isCalled[n] }
+  })
+  const outright = namedOutright(words, graded, listing, entries)
+  const ranked = inOrder(
+    graded.map((rank) => ({ ...rank, score: outright.get(rank.index)?.score ?? rank.score })),
+  )
   const isMet = ({ grades }: Meeting) => ranked.some(({ index }) => grades[index] > NOT_MET)
   const unmet = wishes.flatMap(({ ways, against }, n) =>
     against || isMet(met[n]) ? [] : ways.map(({ said }) => said),
@@ -460,6 +479,12 @@ export function searchCatalogue(
     return { entry, score: worth, meets: worth, why: [whyOf(entry)] }
   })
   const isOpen = wishes.every(({ against }) => against)
+  /** How well an entry is what is asked for. What a word names outright is so as what it stands before. */
+  const meetsOf = (index: number, score: number): number => {
+    const { index: beside = index } = outright.get(index) ?? {}
+    const its = askedMet.map(({ grades }) => Math.max(grades[index], grades[beside]))
+    return its.length === 0 ? score : Math.max(...its)
+  }
   const chosen = mixed(others, entries, limit - first.length, isOpen, unwanted)
   const further = chosen.map(({ index, ...rank }) => {
     const entry = entries[index]
@@ -474,8 +499,7 @@ export function searchCatalogue(
       })
       .sort((a, b) => b.worth - a.worth)
       .map(({ said }) => said)
-    const meets =
-      askedMet.length === 0 ? score : Math.max(...askedMet.map(({ grades }) => grades[index]))
+    const meets = meetsOf(index, score)
     return { entry, score: rounded(score), meets: rounded(meets), why: [...new Set(why)] }
   })
   return { hits: [...first, ...further], unused: [...new Set(unused)] }

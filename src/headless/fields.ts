@@ -40,6 +40,24 @@ export function inside(path: string, key: string | number): string {
   return path === '' ? key : `${path}.${key}`
 }
 
+/** How many maps and lists may lie in one another. The deepest that a document has are a dozen. */
+export const DEEPEST = 100
+
+/**
+ * Where more of them do, as far as five steps lead there. What reads a document goes into each of
+ * them by itself, and with thousands in one another it would run out of room.
+ */
+export function tooDeepAt(value: unknown, path = '', depth = 0): string | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  if (depth === DEEPEST) return path
+  for (const [key, held] of Object.entries(value)) {
+    const place = depth < 5 ? inside(path, Array.isArray(value) ? Number(key) : key) : path
+    const found = tooDeepAt(held, place, depth + 1)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
 /** The most that one document is told of what is wrong in it, of what was mended, and of what is as usual. */
 export const MOST_ISSUES = 60
 
@@ -243,6 +261,18 @@ export class FieldReader {
 
 function range({ least, most }: NumberRule): string {
   return `from ${amount(least)} to ${amount(most)}`
+}
+
+/**
+ * The names in a map of a document that are none of those that were `read`.
+ * What stands there and could not be read has been told of. That it is not
+ * there would be told of it as well, wherever its name is used.
+ */
+export function unreadIn(written: unknown, read: Iterable<string>): ReadonlySet<string> {
+  const isMap = typeof written === 'object' && written !== null && !Array.isArray(written)
+  const names = new Set(isMap ? Object.keys(written) : [])
+  for (const name of read) names.delete(name)
+  return names
 }
 
 /** Up to here a share over 1 was meant as a little more than all there is. */

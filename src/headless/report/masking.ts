@@ -22,7 +22,7 @@ export interface Rows {
   readonly to: number
 }
 
-/** How much louder a part would be in a tenth of a second than it is, as a factor. */
+/** How much louder a part would be in a tenth of a second than it is, as a factor: the same one each time it is asked for that. */
 export type GainAt = (row: number) => number
 
 /** What is heard of a part. */
@@ -50,6 +50,8 @@ export class Masking {
   private readonly own: readonly Float32Array[]
   /** All that sounds. */
   private readonly all: Float32Array
+  /** What parts would be at other levels, by what turns them: one change is asked for bar by bar. */
+  private readonly others = new WeakMap<GainAt, Map<number, Float32Array>>()
 
   /** `file` is the finished piece in rows of `BANDS`, as its parts are. */
   constructor(
@@ -97,11 +99,20 @@ export class Masking {
     return { share: alone > 0 ? heard / alone : 0, alone }
   }
 
+  /** A part as it would be with a gain, which is worked out once. */
+  private turned(part: number, gain: GainAt): Float32Array {
+    const byPart = this.others.get(gain) ?? new Map<number, Float32Array>()
+    this.others.set(gain, byPart)
+    const own = byPart.get(part) ?? this.turn(part, gain)
+    byPart.set(part, own)
+    return own
+  }
+
   /**
    * A part with what is given back of it later, louder or softer than it is.
    * What its spaces still hold from before that is as it was sent.
    */
-  private turned(part: number, gain: GainAt): Float32Array {
+  private turn(part: number, gain: GainAt): Float32Array {
     const { bands, inAll = bands } = this.parts[part]
     const own = new Float32Array(bands.length)
     /** What the spaces were sent of it, and what they would be. */

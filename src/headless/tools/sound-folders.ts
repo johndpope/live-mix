@@ -5,6 +5,7 @@
 
 import { type JsonObject } from '../../core/json'
 import { loopOf } from '../../library/loop'
+import { isAmong } from '../../library/search-within'
 import { type LibraryEntry, type LibrarySound } from '../../library/types'
 import { listed } from '../names'
 import { listedShort } from '../report/say'
@@ -291,16 +292,23 @@ async function onePlace(
   const rejected = await rejectedIn(host)
   const lying = await lyingIn(library, within)
   const entries = entriesOf(lying)
-  const folder = library.folders().find(({ id }) => id === within.folder)
-  const state = folder ? stateSaid(folder) : []
+  // Two that were named can be called the same, and then it is said of which each thing is so.
+  const named =
+    within.folder === undefined ? [] : library.folders().filter(({ id }) => isAmong(within, id))
+  const state = named.flatMap((folder) =>
+    stateSaid(folder).map((said) =>
+      named.length === 1 ? said : `Of ${pathSaid(folder.path)}: ${said}`,
+    ),
+  )
   if (entries.length === 0) {
-    const empty = `${pathSaid(folder?.path ?? asked)} has no sounds.`
+    const paths = named.length === 0 ? [asked] : named.map(({ path }) => path)
+    const empty = `${listed(paths.map(pathSaid))} ${paths.length === 1 ? 'has' : 'have'} no sounds.`
     return { text: [empty, ...state].join(' '), data: dataOf([], []) }
   }
 
   const places = tallied(lying, ({ at }) => at).map(([at]) => at)
   const has = contentsSaid(entries)
-  const called = within.whole ? 'are called' : 'have names with'
+  const called = within.whole || within.path === '' ? 'are called' : 'have names with'
   const heading =
     places.length === 1
       ? `${pathSaid(places[0])} has ${has}.`

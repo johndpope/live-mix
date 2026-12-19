@@ -702,11 +702,13 @@ describe('what cannot be true', () => {
     expect(doubts).toHaveLength(1)
     expect(doubts[0]).toMatch(/92 BPM/)
     expect(doubts[0]).toMatch(/11\.4 beats/)
-    // Not where half or double of it fits, which is kept beside it, nor what a person said.
+    // Not where half or double of it fits, which is kept beside it.
     expect(madeSound('Hat Loop 70bpm.wav', { seconds: secondsOf(3, 140) }).doubts).toEqual([])
+    // What a person said is believed, and doubted as well.
     const corrections: Correction[] = [{ by: 'person', tempo: 92 }]
     const said = madeSound('Loop.wav', { seconds: secondsOf(11.4, 92), corrections })
-    expect(said.doubts).toEqual([])
+    expect(said.tempo).toMatchObject({ value: 92, from: 'person' })
+    expect(said.doubts).toEqual([expect.stringMatching(/^A person says 92 BPM.*11\.4 beats/)])
   })
 
   it('says so when there is nothing to hear', () => {

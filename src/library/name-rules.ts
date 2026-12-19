@@ -198,6 +198,22 @@ const isSung: Rule = (one, reading) => {
   return isWord && own.some((other) => isVoice(other) && isMaker(other))
 }
 
+/** What plays by itself and is no part that anything can play: an instrument, and a synth that is called one. */
+const isInstrument = (word: Said): boolean =>
+  groupOf(word) === 'tuned' &&
+  (!isOf(ROLES, word) || (word.family === 'synth' && word.weight >= 0.6))
+
+/**
+ * A word for a voice says what an instrument sounds like, where the name has a word for that
+ * too and lies in a folder of what plays notes: the vox of `Synth Loops/Vox Synth`. A choir is
+ * one wherever it lies.
+ */
+const isLikeVoice: Rule = (one, reading) => {
+  if (one.part > 0 || one.family !== 'voice' || !reading.own.some(isInstrument)) return false
+  const best = sortedAs(reading)
+  return best !== undefined && groupOf(best) === 'tuned'
+}
+
 /**
  * A break, a fill or a groove is of the synth or the whoosh that is named with it, where
  * neither it nor its folder says that it is of drums. Those of an 808 can be of the machine.
@@ -301,7 +317,7 @@ const RULES: readonly Rule[] = [
   (one, { said }) => isLikeness(one, said),
   ...[isBesides, isCreature, isTitle, isOfAnother, isSung, isBreakOfOther, isOfPlace, isRole],
   ...[isOfFolderOfLoops, isOnDrum, isStruck, isHandDrum, isLikeBoth, isPartOfSong],
-  isFirstName,
+  ...[isFirstName, isLikeVoice],
 ]
 
 /** Whether a piece of a name can go on with a title: no figure, and not how long or how dark a sound is, nor that it is an effect. */

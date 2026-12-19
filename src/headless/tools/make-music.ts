@@ -13,9 +13,11 @@ import { quoted } from '../say'
 import { midiOf, sheetOf } from '../sheet'
 import { soundFinder } from './finder'
 import { toldOfNext } from './heard-next'
+import { type ToolHost } from './host'
 import { type Craft, makeWith } from './make'
 import { playedInPiece } from './played'
 import { saidBefore } from './said-before'
+import { olderSaid } from './say-folders'
 import { unevenIn } from './say-uneven'
 import { type HeadlessTool } from './tool'
 
@@ -38,7 +40,10 @@ const PIECES: Craft<Piece> = {
     return {
       ...{ thing: piece, document, recordings: [...plays.values()], plays },
       issues,
-      before: piece && document ? await saidBefore(piece, document, host, from) : [],
+      before:
+        piece && document
+          ? [...(await saidBefore(piece, document, host, from)), ...olderPlayed(piece, host)]
+          : [],
     }
   },
   change: changePiece,
@@ -97,6 +102,16 @@ function knownBy({ role, sound }: Piece['parts'][number]): string[] {
   const how = plays.kind === 'instrument' ? { ...plays, patch: plays.patch.instrument } : plays
   const ends = stops && [...stops].map(([note, { by, ...its }]) => [note, [...by], its])
   return [`${content} ${idOfText(JSON.stringify({ role, drums, ends, how }))}`]
+}
+
+/**
+ * That an older version has read a folder that a piece plays a sound of, once. The
+ * tempo, the beats and the key that a recording is fitted by are as that one heard them.
+ */
+function olderPlayed({ parts }: Piece, { library }: Pick<ToolHost, 'library'>): string[] {
+  const places = parts.flatMap(({ sound }) => library?.get(sound.id)?.places ?? [])
+  const folders = new Set(places.map(({ folder }) => folder))
+  return olderSaid(library?.newlyOlder?.(folders) ?? [])
 }
 
 export const makeMusic: HeadlessTool = {

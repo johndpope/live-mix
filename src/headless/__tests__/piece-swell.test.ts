@@ -6,7 +6,7 @@ import { ParamLane } from '../../core/automation/ParamLane'
 import { type JsonObject } from '../../core/json'
 import { type PlayedPart } from '../piece/perform'
 import { dbOf, gainOf } from '../piece/series'
-import { type Stroke, swell, swellOf } from '../piece/swell'
+import { secondsIn, type Stroke, swell, swellOf } from '../piece/swell'
 import { anyPiece, bowed, played, STRICT, take, tone } from './piece-support'
 
 const even = (): number => 1
@@ -15,6 +15,10 @@ const tenth = (db: number): number => Math.round(10 * db) / 10 + 0
 const stroke = (atSec: number, endSec: number, more: Partial<Stroke> = {}): Stroke => ({
   ...{ atSec, endSec, fullAt: even },
   ...more,
+})
+/** It takes a turn at each of these seconds. */
+const turning = (...all: readonly number[]): Pick<Stroke, 'turnsIn'> => ({
+  turnsIn: (from, to) => secondsIn(all, from, to),
 })
 /** How many dB it is up at each of these seconds. */
 const upAt = (points: ReturnType<typeof swellOf>, ...seconds: readonly number[]): number[] => {
@@ -83,16 +87,15 @@ describe('how a part grows and falls', () => {
 
   it('changes at once where it is told to, and not before', () => {
     const loud = (sec: number): number => (sec < 1 ? 0.5 : 1)
-    const held = stroke(0, 2, { fullAt: loud, turns: [0.995, 1], still: true })
+    const held = stroke(0, 2, { fullAt: loud, ...turning(0.995, 1), still: true })
     expect(upAt(swellOf([held], { depth: 1 }), 0, 0.99, 1)).toEqual([-9, -9, 0])
   })
 
   it('goes evenly in dB from turn to turn, however long one note is', () => {
     // Up to four times as hard from the 100th second to the 110th, in a note of ten minutes.
     const fullAt = (sec: number): number => 4 ** Math.min(1, Math.max(0, (sec - 100) / 10))
-    const points = swellOf([stroke(0, 600, { fullAt, turns: [100, 110], still: true })], {
-      depth: 1,
-    })
+    const long = stroke(0, 600, { fullAt, ...turning(100, 110), still: true })
+    const points = swellOf([long], { depth: 1 })
     expect(upAt(points, 100, 102.5, 105, 107.5, 110)).toEqual([0, 4.5, 9, 13.5, 18.1])
     expect(points.length).toBeLessThan(100)
   })
@@ -137,7 +140,7 @@ describe('how a part grows and falls', () => {
 
   it('goes over the end of a piece that loops into its start, and is told of one round', () => {
     const fullAt = (sec: number): number => 1 + (sec % 10) / 10
-    const held = stroke(8, 12, { fullAt, turns: [9.995, 10], still: true })
+    const held = stroke(8, 12, { fullAt, ...turning(9.995, 10), still: true })
     const points = swellOf([stroke(4, 5), held], { depth: 0, lapSec: 10 })
     const seconds = points.map(({ timeSec }) => timeSec)
     expect(seconds).toEqual([...new Set(seconds)].sort((a, b) => a - b))
@@ -148,6 +151,30 @@ describe('how a part grows and falls', () => {
       ...[0, full(1.1), full(1.2), full(1.2)],
       ...[0, 0, 0, 0, full(1.8), full(1.9)],
     ])
+  })
+})
+
+describe('the turns among many that a stroke is asked for', () => {
+  it('are those that it is under way at, once it has turned to its note', () => {
+    const asked: (readonly [from: number, to: number])[] = []
+    const turnsIn: Stroke['turnsIn'] = (from, to) => {
+      asked.push([from, to])
+      return []
+    }
+    swellOf([stroke(0, 1, { turnsIn }), stroke(4, 6, { turnsIn })], { depth: 1 })
+    expect(asked).toEqual([
+      [0, 1],
+      [4, 6],
+    ])
+  })
+
+  it('are found from the first of them on that is not before a second, and up to another', () => {
+    const all = [1, 2, 2, 3, 5]
+    expect(secondsIn(all, 2, 5)).toEqual([2, 2, 3])
+    expect(secondsIn(all, 1.5, 9)).toEqual([2, 2, 3, 5])
+    expect(secondsIn(all, 0, 1)).toEqual([])
+    expect(secondsIn(all, 6, 9)).toEqual([])
+    expect(secondsIn([], 0, 9)).toEqual([])
   })
 })
 

@@ -168,8 +168,28 @@ export function codedNoteAt(
   return midi > 127 ? null : { pitchClass: midi % 12, midi }
 }
 
-/** The note or the key that begins at a piece, or null. */
-export function letterAt(all: readonly Piece[], at: number): Letter | null {
+/** Words for a chord. Beside one the 7 of "C7" is what the chord is called, and no octave far up. */
+const CHORDS = new Set(['chord', 'chords', 'chrd', 'chrds'])
+const SEVENTHS = new Set(['7', '9'])
+
+/** Whether some pieces of a name say that it is of a chord. */
+export const sayChord = (all: readonly Piece[]): boolean => all.some(({ low }) => CHORDS.has(low))
+
+/** Whether the number behind a letter is that of a chord, as in "Chord C7" and in "E7#9". */
+function isOfChord(all: readonly Piece[], at: number, isAmongChords: boolean): boolean {
+  const number = all[at + 1]
+  if (number?.gap !== '' || !SEVENTHS.has(number.text)) return false
+  const after = all[at + 2]
+  const isSigned = after?.number != null && after.gap.endsWith('#')
+  const isFlat = after?.low === 'b' && all[at + 3]?.number != null && all[at + 3].gap === ''
+  return isAmongChords || isSigned || isFlat || sayChord(all)
+}
+
+/**
+ * The note or the key that begins at a piece, or null. `isAmongChords` is whether a folder says
+ * that chords lie there.
+ */
+export function letterAt(all: readonly Piece[], at: number, isAmongChords = false): Letter | null {
   const piece = all[at]
   const match = LETTER.exec(piece.low)
   if (!match) return null
@@ -234,6 +254,7 @@ export function letterAt(all: readonly Piece[], at: number): Letter | null {
   // Joined to a number before it, or to a long one, a letter is part of a code: 3D, 7f3a9c4, B12.
   if (piece.gap === '' && all[at - 1]?.number != null) return null
   const octave = octaveAt(all, at)
+  if (octave !== null && isOfChord(all, at, isAmongChords)) return null
   if (octave !== null) {
     // B#3 is C4 and Cb4 is B3: the sign goes over the edge of the octave.
     const midi = (octave + 1) * 12 + PITCH_CLASS[name] + SHIFT[sign]

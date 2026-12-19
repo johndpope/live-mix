@@ -135,7 +135,7 @@ function onDemand(
     refresh: async () => (await begun())?.refresh(),
     folders: () => opened?.folders() ?? [],
     roots: () => opened?.roots() ?? [],
-    newlyOlder: async () => (await begun())?.newlyOlder() ?? [],
+    newlyOlder: (among) => opened?.newlyOlder(among) ?? [],
     get: (id) => opened?.get(id),
     rejected: () => opened?.rejected() ?? [],
     allowed: () => opened?.allowed() ?? [],

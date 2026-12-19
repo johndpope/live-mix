@@ -302,41 +302,57 @@ describe('what is heard in the parts of a piece', () => {
     expect(asked).toBe(3)
   })
 
-  it('is held for some ten pieces, and longest where it was asked for last', async () => {
-    const rendered = await made({
-      parts: { hit: 'knock' },
-      sections: { A: { bars: 1, play: { hit: { steps: 'x...............' } } } },
-    })
-    let asked = 0
-    const run = (() => {
-      asked += 1
-      return Promise.resolve({
-        tones: [],
-        adds: [],
-        lean: 0,
-        added: [],
-        power: new Float32Array(1),
+  describe('is held', () => {
+    /** How often workers are asked for some parts, each with a sound of its own, where what they answer takes so many bytes a part. */
+    type Asking = (from: number, count: number, bytes: number) => Promise<number>
+
+    const asking = async (): Promise<Asking> => {
+      const rendered = await made({
+        parts: { hit: 'knock' },
+        sections: { A: { bars: 1, play: { hit: { steps: 'x...............' } } } },
       })
-    }) as unknown as Workers['run']
-    const workers: Workers = { width: 1, run }
-    /** How often workers are asked for some parts, each with a sound of its own. */
-    const askedFor = async (from: number, count: number): Promise<number> => {
       const [part] = rendered.parts
-      const before = asked
-      const parts = Array.from({ length: count }, (_, i) => {
-        const audio = { channels: [Float32Array.of(1 + from + i)], sampleRate: 48_000 }
-        const [sound] = part.sounds
-        return { ...part, sounds: [{ ...sound, at: 0, made: { ...sound.made, audio } }] }
-      })
-      await partsHeard({ ...rendered, parts }, workers, {})
-      return asked - before
+      let [asked, power] = [0, new Float32Array(1)]
+      const run = (() => {
+        asked += 1
+        return Promise.resolve({ tones: [], adds: [], lean: 0, added: [], power })
+      }) as unknown as Workers['run']
+      const workers: Workers = { width: 1, run }
+      return async (from, count, bytes) => {
+        const before = asked
+        power = new Float32Array(bytes / 4)
+        const parts = Array.from({ length: count }, (_, i) => {
+          const audio = { channels: [Float32Array.of(1 + from + i)], sampleRate: 48_000 }
+          const [sound] = part.sounds
+          return { ...part, sounds: [{ ...sound, at: 0, made: { ...sound.made, audio } }] }
+        })
+        await partsHeard({ ...rendered, parts }, workers, {})
+        return asked - before
+      }
     }
-    expect(await askedFor(0, 300)).toBe(300)
-    expect(await askedFor(0, 1)).toBe(0)
-    // One more, and the second of them has to go.
-    expect(await askedFor(300, 1)).toBe(1)
-    expect(await askedFor(0, 1)).toBe(0)
-    expect(await askedFor(1, 1)).toBe(1)
+
+    it('until all of it takes 100 MB, and longest where it was asked for last', async () => {
+      const askedFor = await asking()
+      expect(await askedFor(0, 100, 1e6)).toBe(100)
+      expect(await askedFor(0, 1, 1e6)).toBe(0)
+      // One more, and the second of them has to go.
+      expect(await askedFor(100, 1, 1e6)).toBe(1)
+      expect(await askedFor(0, 1, 1e6)).toBe(0)
+      expect(await askedFor(1, 1, 1e6)).toBe(1)
+      // Of short ones there are many more.
+      expect(await askedFor(200, 900, 1e5)).toBe(900)
+      expect(await askedFor(200, 900, 1e5)).toBe(0)
+    })
+
+    it('of every part of the piece at hand, however much that is', async () => {
+      const askedFor = await asking()
+      expect(await askedFor(0, 3, 4e7)).toBe(3)
+      expect(await askedFor(0, 3, 4e7)).toBe(0)
+      // Another piece takes the place of the first two.
+      expect(await askedFor(3, 1, 4e7)).toBe(1)
+      expect(await askedFor(2, 1, 4e7)).toBe(0)
+      expect(await askedFor(0, 2, 4e7)).toBe(2)
+    })
   })
 
   it('is heard of fewer parts at once where they are long, for what each second of them takes', async () => {

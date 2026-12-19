@@ -267,7 +267,7 @@ export function soundingFor(
   const softer = loudAt
     ? loudAt(key, gain) - loudAt(like.key, STRUCK)
     : touch * 20 * Math.log10(gain / STRUCK)
-  const up = key - like.key + besideKey(key, like, struck)
+  const up = key - like.key + besideKey(key, like.key, struck)
   const tones = like.tones.flatMap((tone): HeardTone[] => {
     const held = heldFor(tone.level, like.power.length - tone.from, frames - tone.from)
     const level = held.slice(Math.max(0, over - tone.from))
@@ -295,16 +295,15 @@ export function soundingFor(
 const nearestTo = <T extends { readonly key: number }>(key: number, all: readonly T[]): T =>
   all.reduce((best, one) => (Math.abs(one.key - key) < Math.abs(best.key - key) ? one : best))
 
-/** How much further from its key a note lies than the key that was heard does, by what the sheet found for the two. */
-function besideKey(
-  key: number,
-  { key: heard, tones }: KeyHeard,
-  struck: readonly KeyStruck[],
-): number {
-  const own = tones.find(({ isAdded }) => !isAdded)
-  const [first] = heardAs(nearestTo(key, struck).tones)
-  if (!own || !first || first.sure < TUNED) return 0
-  const by = first.semitones - (own.note - heard)
+/**
+ * How much further from its key a note lies than the key that was heard does.
+ * The sheet has a height for both, and only two of one measure can be held
+ * against each other: it looks at the start of a note, and this ear at all of it.
+ */
+function besideKey(key: number, heard: number, struck: readonly KeyStruck[]): number {
+  const [one, like] = [key, heard].map((each) => heardAs(nearestTo(each, struck).tones).at(0))
+  if (!one || !like || Math.min(one.sure, like.sure) < TUNED) return 0
+  const by = one.semitones - like.semitones
   return Math.abs(by) < SAME ? by : 0
 }
 

@@ -497,17 +497,29 @@ describe('an instrument that there is no loop of', () => {
 })
 
 describe('what is only measured', () => {
-  it('comes after what is called so, though that is less sure to be the thing', () => {
+  /** One that is called by a word, a darker one that is not, and others that are brighter than both. */
+  const padsOf = (word: string) => {
     const bright = (brightnessHz: number) => ({ brightnessHz })
-    const library = libraryOf(
-      once('Pads/Dark Alder', bright(900)),
+    return libraryOf(
+      once(`Pads/${word} Alder`, bright(900)),
       once('Pads/Pad Birch', bright(200)),
       ...[1, 2, 3, 4, 5, 6].map((n) => once(`Pads/Pad Cedar ${n}`, bright(1000 + 100 * n))),
     )
-    const [first, second] = found(library, { text: 'dark pad' })
-    expect(first.entry.name).toBe('Dark Alder')
+  }
+
+  it('comes after what is called so, though that is less sure to be the thing', () => {
+    const [first, second] = found(padsOf('Warm'), { text: 'warm pad' })
+    expect(first.entry.name).toBe('Warm Alder')
     expect(second.entry.name).toBe('Pad Birch')
-    expect(second.why).toContain('dark: darker than most of its kind')
+    expect(second.why).toContain('darker than most of its kind')
+  })
+
+  it('comes before it where the word means what was measured and nothing more', () => {
+    const [first, second, third] = found(padsOf('Dark'), { text: 'dark pad' })
+    expect(first.entry.name).toBe('Pad Birch')
+    expect(first.why).toContain('dark: darker than most of its kind')
+    expect(second.entry.name).toBe('Dark Alder')
+    expect(third.entry.name).toBe('Pad Cedar 1')
   })
 })
 

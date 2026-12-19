@@ -54,6 +54,8 @@ export interface HeardTone {
   /** How loud its first eight partials are, NaN where one is not there, and in what share of its time each is its own. */
   readonly partials: Float32Array
   readonly share: Float32Array
+  /** How loud each of those is beside all of the tone for as long as it is there, in dB. One may be gone long before the tone is. */
+  readonly partialsBeside: Float32Array
   /** The frame from which on something sounded at its pitch. */
   readonly born: number
   /** Its part is a bell or a bar of metal, whose pitch is known only where its notes agree. */
@@ -249,11 +251,12 @@ function pitchesOf(all: readonly Believed[]): Believed[] {
 function toneOf({ tone, ...believed }: Believed, sides: readonly Float32Array[]): HeardTone {
   const { from, to, note, wide, borneOut, isSure, born, key, since, down = to } = tone
   const { damped = down } = tone
-  const [level, partials, share] = [tone.level, tone.partials, tone.share].map((row) =>
-    Float32Array.from(row),
-  )
+  const partials = Float32Array.from(tone.partials)
   return {
-    ...{ from, to, note, level, wide, borneOut, isSure, partials, share, born, ...believed },
+    ...{ from, to, note, wide, borneOut, isSure, partials, born, ...believed },
+    level: Float32Array.from(tone.level),
+    share: Float32Array.from(tone.share),
+    partialsBeside: Float32Array.from(tone.partialsBeside),
     roams: quantile(tone.pitch, 90) - quantile(tone.pitch, 10),
     lost: lostOf(sides, { from, to, note, partials }),
     ...(key !== undefined && { key, down, ...(damped > down && { damped }) }),

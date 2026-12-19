@@ -23,6 +23,11 @@ export interface Measured {
   readonly moved?: boolean
   /** It was in the instrument before, for other strokes: only its level is another now. */
   readonly wasIn?: boolean
+  /** Of a stroke that somebody played among others, how loud all else in it is beside its note, in dB, and how many cents it begins over that, where this can be told. */
+  readonly restDb?: number
+  readonly startsOff?: number
+  /** And whether its note is struck again and again in it. */
+  readonly isRolled?: boolean
 }
 
 export interface MeasuredKey extends Pick<OwnKey, 'key' | 'drum'> {
@@ -49,8 +54,9 @@ const TOUCH_DB = 30
 const STEEPEST = 0.25
 const TELLING = 5
 const TELLING_KEYS = 6
-/** The most that a recording is turned up, in dB. */
+/** The most that a recording is turned up, in dB, and how far under the others all else in it stays by that. */
 const MOST_GAIN = 24
+const UNDER_DB = 20
 /** What is less than this nobody hears, in cents and in dB, and it is left as it is. */
 const [LEAST_CENTS, LEAST_DB] = [1, 0.3]
 
@@ -251,6 +257,15 @@ function lineOver(keys: readonly MeasuredKey[]): ((key: number) => number) | und
 }
 
 /**
+ * How far up the takes of a key can be moved together, in dB, before what else
+ * sounds in one of them is as loud beside the other keys as a note of its own.
+ */
+function borneBy(takes: readonly Measured[], asked: number): number {
+  const most = takes.map(({ restDb = -Infinity }) => asked - Math.max(0, restDb + UNDER_DB))
+  return Math.max(0, Math.min(...most))
+}
+
+/**
  * The takes of a key with those that come in turn at one level, and all of them
  * moved together to where the key is to be.
  */
@@ -259,7 +274,8 @@ function levelled(
   lineAt: ((key: number) => number) | undefined,
 ): readonly Measured[] {
   const loud = levelsOf(hardest(takes))
-  const moved = lineAt && loud.length > 0 ? lineAt(key) - mean(loud) : 0
+  const asked = lineAt && loud.length > 0 ? lineAt(key) - mean(loud) : 0
+  const moved = Math.min(asked, borneBy(takes, asked))
   return takes.map((one) => {
     const level = levelOf(one)
     if (level === undefined || one.stays) return one

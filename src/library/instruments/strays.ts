@@ -87,9 +87,14 @@ export function isBareIn(places: readonly Place[], note: number): boolean {
 /**
  * Those of some strokes that lie far under the others and are far softer, each
  * with how far. Several noises can lie there, and then none of them speaks for
- * another: only where all that lies so low is a noise it is taken for one.
+ * another: only where all that lies so low is a noise it is taken for one. What
+ * a bow or a breath keeps going is never one bare tone so far down, so among
+ * notes that are held one of those need not be over soon.
  */
-export function farUnder<T extends Played>(strokes: readonly T[]): ReadonlyMap<T, Sign> {
+export function farUnder<T extends Played>(
+  strokes: readonly T[],
+  isHeld = false,
+): ReadonlyMap<T, Sign> {
   const all = [...strokes].sort((a, b) => a.key - b.key)
   for (let from = all.length - OTHERS; from > 0; from -= 1) {
     const [low, others] = [all.slice(0, from), all.slice(from)]
@@ -98,7 +103,7 @@ export function farUnder<T extends Played>(strokes: readonly T[]): ReadonlyMap<T
     const signs = low.map((one) => {
       const { stroke, key, isSure, isBare } = one
       const softer = loud - stroke.loudestDb
-      const isOver = stroke.ringsSec < SOON_SEC || softer >= FAR_SOFTER_DB
+      const isOver = isHeld || stroke.ringsSec < SOON_SEC || softer >= FAR_SOFTER_DB
       const isNoise = softer >= SOFTER_DB && (!isSure || (isBare && isOver))
       return { one, isNoise, sign: { under: others[0].key - key, softer } }
     })

@@ -197,8 +197,10 @@ async function playing(
         )
       }
       const { deviceId } = instrument
+      // All that `play` goes by but for the notes. An instrument that has a range plays no recordings.
+      const known = zones ? undefined : JSON.stringify([instrument, patch.maker, settings])
       const turned: Turned[] = range
-        ? await broughtTo(range, all, { deviceId, sampleRate }, play)
+        ? await broughtTo(range, all, { deviceId, sampleRate, known }, play)
         : [{ notes: all, gains: [] }]
       for (const { notes, gains, settings } of turned) {
         // What is set for these notes stays as it is, whatever moves it.

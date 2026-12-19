@@ -345,8 +345,8 @@ export interface PartReport extends PartOutline {
   readonly loudness: number | null
   /**
    * How clear it is beside everything else, together with the parts that go
-   * along with it: 1 is as little as is heard among so many, and from about
-   * 4 on it is clear.
+   * along with it: 1 is as little as is heard among so many, and from 3.5 on
+   * it is clear.
    */
   readonly heard: number
   /**

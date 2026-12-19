@@ -232,6 +232,21 @@ function saidIn(move: Fields): Said[] {
 const isWord = (value: unknown, word: string): boolean =>
   typeof value === 'string' && plainName(value) === word
 
+const isShapeOfLfo = ({ means, value }: Said): boolean =>
+  means === 'shape' && (waveNamed(value) !== undefined || isWord(value, 'lfo'))
+const isOfLfo = (each: Said): boolean => OF_LFO.includes(each.means) || isShapeOfLfo(each)
+
+/**
+ * Whether a move says by itself where it goes: through its values, or to and
+ * fro. With a curve alone it says how, and goes nowhere.
+ */
+export const isWholeMove = (move: Fields): boolean =>
+  saidIn(move).some(
+    (each) =>
+      each.value !== null &&
+      (isOfLfo(each) || ['values', 'from', 'to', 'ends'].includes(each.means ?? '')),
+  )
+
 /**
  * A move with a shape in the words it has here. `isEven` is whether what it
  * moves is heard in octaves or in dB. Nothing where it says something that
@@ -244,9 +259,6 @@ export function inOurWords(
   reader: FieldReader,
 ): InOurWords | undefined {
   const all = saidIn(move)
-  const isShapeOfLfo = ({ means, value }: Said): boolean =>
-    means === 'shape' && (waveNamed(value) !== undefined || isWord(value, 'lfo'))
-  const isOfLfo = (each: Said): boolean => OF_LFO.includes(each.means) || isShapeOfLfo(each)
   const isLfo =
     isMap(move.lfo) ||
     all.some(isOfLfo) ||

@@ -98,10 +98,24 @@ describe('a change put into a piece', () => {
     expect(left('felt-piano')).toEqual([{ sound }, said('"preset" and "params"')])
   })
 
-  it('keeps them when the sound is named again', () => {
-    const { document, said } = changed({ parts: { keys: { sound: 'felt-piano', level: 0 } } })
-    expect(document).toMatchObject({ parts: { keys: { preset: 'Close and creaky', level: 0 } } })
+  it('keeps them when the sound is named again, however it is spelled', () => {
+    for (const sound of ['felt-piano', 'Felt Piano', 'felt piano']) {
+      const { document, said } = changed({ parts: { keys: { sound, level: 0 } } })
+      const params = { tone: 0.3 }
+      expect(document).toMatchObject({
+        parts: { keys: { sound, preset: 'Close and creaky', params, level: 0 } },
+      })
+      expect(said).toEqual([])
+    }
+    const { document, said } = changed({ spaces: { hall: { device: 'Hall Reverb' } } })
+    expect(document).toMatchObject({ spaces: { hall: { preset: 'Dark hall', level: -3 } } })
     expect(said).toEqual([])
+    const pad = { sound: 'warm-chorus-pad', params: { cutoff: 900 } }
+    const again = changePiece({ parts: { pad } }, { parts: { pad: { sound: 'Warm chorus pad' } } })
+    expect(again).toEqual({
+      document: { parts: { pad: { ...pad, sound: 'Warm chorus pad' } } },
+      issues: [],
+    })
   })
 
   it('reads a text in the place of a part or a space as its sound or its device, and lets the rest stay', () => {
@@ -247,10 +261,15 @@ describe('a change put into a piece', () => {
         'parts.keys.duck.by: makes room for another part now, so "voice" of the one before went',
       ])
     }
-    // The part that is there already is no other one.
-    for (const duck of ['drums', { by: 'drums' }]) {
-      const { document, issues } = changePiece(base, { parts: { keys: { duck } } })
-      expect({ document, issues }).toEqual({ document: base, issues: [] })
+    // The part that is there already is no other one, also where it stands in a list.
+    const inList = applyChange(base, { parts: { keys: { duck: { by: ['drums'] } } } }) as JsonObject
+    for (const [was, duck] of [
+      [base, 'drums'],
+      [base, { by: 'drums' }],
+      [inList, ['drums']],
+    ] as [JsonObject, JsonValue][]) {
+      const { document, issues } = changePiece(was, { parts: { keys: { duck } } })
+      expect({ document, issues }).toEqual({ document: was, issues: [] })
     }
   })
 
@@ -276,6 +295,24 @@ describe('a change put into a piece', () => {
     const { play } = (document.sections as Record<string, { play: JsonObject }>).A
     expect(play.bass).toEqual({ follow: 'bass', line: 'walk', hold: 0.5 })
     expect(said).toEqual([])
+  })
+
+  it('takes a note that is held for another way to play, also where notes said how long they last', () => {
+    const before = (bass: JsonObject): JsonObject => ({
+      ...BASE,
+      sections: { A: { bars: 4, play: { bass } } },
+    })
+    const held = { sections: { A: { play: { bass: { hold: 'C3' } } } } }
+    for (const [way, more] of [
+      ['notes', { notes: 'D2:4', hold: 0.5 }],
+      ['follow', { follow: 'bass', hold: 0.8 }],
+    ] as const) {
+      const { document, issues } = changePiece(before(more), held)
+      expect(document.sections).toEqual({ A: { bars: 4, play: { bass: { hold: 'C3' } } } })
+      expect(issues.map(issueLine)).toEqual([
+        `sections.A.play.bass.hold: is another way to play, so "${way}" and "hold" of the one before went`,
+      ])
+    }
   })
 
   it('lets a part rest that it takes from a section with nothing of that part to take', () => {
@@ -304,6 +341,28 @@ describe('a change put into a piece', () => {
     expect(said).toEqual([])
   })
 
+  it('says where a part plays again whose rest is taken back', () => {
+    const rests = (play: JsonObject): JsonObject => ({
+      ...BASE,
+      sections: { ...(BASE.sections as JsonObject), B: { like: 'A', play } },
+    })
+    const change = { sections: { B: { play: { bass: null } } } }
+    // The same change sent once more: the part rested after the first.
+    const once = changePiece(rests({}), change)
+    expect(once.document).toMatchObject({ sections: { B: { play: { bass: 'off' } } } })
+    const twice = changePiece(once.document, change)
+    expect((twice.document.sections as Record<string, JsonObject>).B).toEqual({
+      ...{ like: 'A', play: {} },
+    })
+    expect(twice.issues.map(issueLine)).toEqual([
+      'sections.B.play.bass: null took "off" away here, so it plays what it does in A again. "off" has it rest',
+    ])
+    // What is taken back and was no rest is what null is for, and so is a rest that nothing stands behind.
+    expect(changePiece(rests({ bass: 'D2:4' }), change).issues).toEqual([])
+    const drums = { sections: { B: { play: { drums: null } } } }
+    expect(changePiece(rests({ drums: 'off' }), drums).issues).toEqual([])
+  })
+
   it('says that it cannot take from a section what moves in the one it is like', () => {
     const A = { bars: 4, moves: { 'keys.level': [-12, 0] } }
     const C = { like: 'B', moves: { 'keys.level': 3 } }
@@ -319,6 +378,30 @@ describe('a change put into a piece', () => {
     }
     // What a section says itself it takes, and nothing is said of what is nowhere.
     expect([said('A'), said('C'), said('B', 'keys.pan')]).toEqual([[], [], []])
+  })
+
+  it('says so of a pedal as well, and of all else that a section has from the one it is like', () => {
+    const A = { chords: 'C | F', tempo: 90, pedal: { keys: 'bars' }, moves: { 'keys.pan': 0.5 } }
+    const base = { ...BASE, sections: { A, B: { like: 'A', key: 'F major' }, C: { like: 'B' } } }
+    const said = (section: string, change: JsonObject): string[] => {
+      const { document, issues } = changePiece(base, { sections: { [section]: change } })
+      expect(Object.keys((document.sections as JsonObject)[section] as JsonObject)[0]).toBe('like')
+      return issues.map(issueLine)
+    }
+    const since = (what: string, like: string): string =>
+      `null was left out, since this${what} stands in A, which ${like} is like, and goes on here: `
+    for (const like of ['B', 'C']) {
+      expect(said(like, { pedal: { keys: null } })).toEqual([
+        `sections.${like}.pedal.keys: ${since(' pedal', like)}write "off" where it is to be up`,
+      ])
+      expect(said(like, { tempo: null, chords: null, moves: null })).toEqual(
+        ['tempo', 'chords', 'moves'].map(
+          (field) => `sections.${like}.${field}: ${since('', like)}write what is meant instead`,
+        ),
+      )
+    }
+    // What it says itself is taken, and what stands nowhere is as it is usual.
+    expect(said('B', { key: null, pickup: null, pedal: { bass: null } })).toEqual([])
   })
 
   it('takes no list for the parts, and leaves those that are there', () => {

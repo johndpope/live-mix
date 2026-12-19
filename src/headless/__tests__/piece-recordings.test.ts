@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { seededRandom } from '../../core/clips/chance'
 import { type PlanarAudio } from '../../core/render/encode'
 import { type FitPlan } from '../../library/fit'
+import { resample } from '../../separation/resample'
 import { layRecordings, type Recordings } from '../piece/recordings'
+
+// It does what it does, and how much it is asked for is kept.
+vi.mock('../../separation/resample', { spy: true })
 
 const RATE = 48000
 
@@ -111,6 +115,28 @@ describe('recordings that are struck', () => {
     // Evenly, and not all at the end.
     expect(peak(left, 0.522, 0.54)).toBeLessThan(0.2)
     expect(peak(left, 0.54)).toBe(0)
+  })
+
+  it('are read as far as the longest of their hits is heard, and sound as if all of them were read', () => {
+    const takes = [noise(3)]
+    const hits = [0.2, 0.5, 0.1].map((sec, n) => ({
+      ...{ ...hit, turn: 0, semitones: 3 },
+      ...{ at: n * RATE, frames: sec * RATE },
+    }))
+    const once = { ...held, semitones: -3, at: 2 * RATE, frames: 0.4 * RATE }
+    const readBy = (recordings: Partial<Recordings>) => {
+      vi.mocked(resample).mockClear()
+      const sound = laid({ takes, ...recordings }, 3)
+      return { sound, frames: vi.mocked(resample).mock.calls.map(([, , , frames]) => frames) }
+    }
+    const short = readBy({ hits, held: [once] })
+    const letGo = 0.03 * RATE
+    expect(short.frames).toEqual([0.5 * RATE + letGo, 0.4 * RATE + letGo])
+    // One that nobody hears, and that is held to its end, has the whole of it read.
+    const silent = { gain: 0, frames: 9 * RATE }
+    const whole = readBy({ hits: [...hits, { ...hits[0], ...silent }], held: [once] })
+    expect(whole.frames[0]).toBeGreaterThan(2 * RATE)
+    expect(short.sound).toEqual(whole.sound)
   })
 })
 

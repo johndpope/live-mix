@@ -119,7 +119,7 @@ describe('no instrument', () => {
   it('comes of a loop of drums whose kick rings on as a note does, and the call that it is told makes a kit', async () => {
     const said = await whyNot('low machine', 'Low Beat 80')
     expect(said).toMatch(
-      /- of: "Low Beat 80" is a drum loop, and "of" makes an instrument of notes\. (?:\d+ [a-z ]+(?:, | and )?)+ are heard in it, and the library has it as a beat at 80 beats a minute by its name\. A kit of what is struck by itself in it is \{.*\}$/,
+      /- of: "Low Beat 80" is a drum loop, and "of" makes an instrument of notes\. [A-Z][a-z ]+s(?:(?:, | and )[a-z ]+s)* are heard in it, and the library has it as a beat at 80 beats a minute by its name\. A kit of what seems to be struck by itself in it .*\{.*\}$/,
     )
     const [kit] = /\{.*\}$/.exec(said) ?? []
     const sent = JSON.parse(kit ?? '') as JsonObject
@@ -127,13 +127,13 @@ describe('no instrument', () => {
     const answer = await attic.call({ ...sent, check: true })
     expect(answer.failed, answer.text).toBeUndefined()
     expect(answer.text).toMatch(
-      /^"low machine" would be a kit of \d drums? out of one recording\. /,
+      /^"low machine" would be a kit of \d drums? out of (?:\d strokes of )?one recording/,
     )
   })
 
   it('comes of drums over a bass, which is told as both', async () => {
     expect(await whyNot('bass', 'rehearsal')).toMatch(
-      /- of: drums and notes sound at once in "rehearsal": .*\d+ kicks.* are heard over its notes\. A recording of single notes, each with some time to ring, gives an instrument\. /,
+      /- of: drums and notes sound at once in "rehearsal": [a-z, ]*kicks[a-z, ]* are heard over its notes\. A recording of single notes, each with some time to ring, gives an instrument\. /,
     )
   })
 })

@@ -49,13 +49,22 @@ describe('a drum that rings at notes of its own', () => {
   it('is moved with the tuning of its kit, and named as the key writes its notes', async () => {
     const [remark] = await saidOf(drumsIn('D major', { params: { tune: 1 } }))
     expect(remark.said).toMatch(
-      /rings at D#7, A#7, F8 and G#8 in every key, and D#7, A#7 and F8 lie/,
+      /rings at D#7, A#7, F8 and G#8 in every key, and D#7, A#7, F8 and G#8 lie/,
     )
     expect(await saidOf(drumsIn('Eb major', { params: { tune: 1 } }))).toEqual([])
     // A preset that is tuned has them where that puts them: a fourth down here.
     const low = await saidOf(drumsIn('A minor', { sound: 'club-low-tuned' }))
     expect(low).toEqual([])
     expect(await saidOf(drumsIn('Ab major', { sound: 'club-low-tuned' }))).toHaveLength(1)
+  })
+
+  it.each([
+    ['Eb minor', 'D7, A7, E8 and G8 lie'],
+    ['E major', 'D7 and G8 lie'],
+    ['Bb major', 'E8 lies'],
+  ])('is told with each of its notes that lies outside %s', async (key, outside) => {
+    const [remark] = await saidOf(drumsIn(key))
+    expect(remark.said).toContain(`in every key, and ${outside} outside ${key}: `)
   })
 
   it('is nothing to tell of where they fit, or where only the weakest of them does not', async () => {

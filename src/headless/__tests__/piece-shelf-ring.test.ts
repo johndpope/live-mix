@@ -9,15 +9,18 @@ import { setAssetReader } from '../../dsp/assets'
 import { ZONE_SAMPLER_DESCRIPTOR } from '../../dsp/devices/zone-sampler.gen'
 import { noteFrequency } from '../../dsp/note-frequency'
 import { type RingJob } from '../../library/ringing/ring'
+import { soundId } from '../../library/entry'
 import { cut, parted, type Strike, struck, together } from '../../library/ringing/__tests__/strings'
-import { type InstrumentZone, type SoundFamily } from '../../library/types'
+import { type InstrumentZone, type LibraryInstrument, type SoundFamily } from '../../library/types'
 import { inline, type Workers } from '../jobs'
 import { type PartSound, type StruckNote } from '../piece/format'
+import { HeldRenders } from '../piece/held'
+import { renderPiece } from '../piece/render'
 import { type Shelf, shelfSound } from '../piece/shelf'
 import { type MendedInstrument, mendingOf } from '../piece/shelf-ring'
 import { loadZones } from '../piece/shelf-zones'
 import { RATE } from './context-support'
-import { inLibrary, levelAt, played, readyFor, type Recorded } from './shelf-support'
+import { inLibrary, levelAt, partOf, played, readyFor, type Recorded } from './shelf-support'
 import { readAssetsFromSource } from './support'
 
 // Strings of many seconds are made and heard here.
@@ -170,6 +173,68 @@ describe('a piano whose loud notes were cut short', () => {
     ])
     expect(one.jobs).toHaveLength(1)
     expect(one.reads).toHaveLength(before)
+  })
+})
+
+describe('an instrument of which somebody says what it is', () => {
+  type Family = LibraryInstrument['family']
+  const by = (from: Family['from'], value: SoundFamily): Family => ({ value, from, sure: 1 })
+
+  /** A synth of recordings that were cut short, of which can be said that it is something else. */
+  function labelled(recordings: readonly Recorded[]) {
+    const { shelf, instrument } = inLibrary(recordings, 'synth')
+    let family = by('name', 'synth')
+    const told: Shelf = {
+      ...shelf,
+      get: (id) => (id === instrument.id ? { ...instrument, family } : shelf.get(id)),
+    }
+    const held = new HeldRenders()
+    const making = async (as: Family) => {
+      family = as
+      const found = await shelfSound(told, instrument.id)
+      if (!found || 'wrong' in found) throw new Error('there is no such instrument')
+      const { sound } = found
+      const prepared = await partOf(sound, 'C3:4 | r:4', { tempo: 40 })
+      const [{ made }] = (await renderPiece(prepared.piece, { held, sliceMs: 0 })).parts[0].sounds
+      const { channels, sampleRate } = made.audio
+      const { key } = prepared.parts[0].work[0]
+      return { content: sound.content, key, sound: soundId(channels, sampleRate) }
+    }
+    return { id: instrument.id, making }
+  }
+  const cutShort = (...strikes: readonly Partial<Strike>[]): Recorded[] =>
+    KEYS.flatMap((note) =>
+      strikes.map((strike) => ({
+        ...{ note, audio: audioOf(cut(string(note, strike), 3, RATE)) },
+        zone: { lowNote: note - 3, highNote: note + 3 },
+      })),
+    )
+
+  it('is played as that from then on, though the same was made of it before', async () => {
+    const one = cutShort(LOUD)
+    // Two on each key sound together, and are as long as they are whatever they are taken for.
+    const both = cutShort(LOUD, { ...LOUD, level: 0.3, duller: 1.6 })
+    for (const [recordings, ...others] of [
+      [one, 'keys'],
+      [both, 'mallet', 'organ', 'piano'],
+    ] as const) {
+      const { id, making } = labelled(recordings)
+      const first = await making(by('name', 'synth'))
+      // What nobody said is known by its recordings, as it is in every piece that was made.
+      expect(first.content).toBe(id)
+      let before = first
+      for (const other of others) {
+        const now = await making(by('person', other))
+        const alone = await labelled(recordings).making(by('person', other))
+        expect(now, other).toEqual(alone)
+        const isSame = (what: 'content' | 'key' | 'sound') => now[what] === before[what]
+        expect([other, isSame('sound'), isSame('key'), isSame('content')]).toEqual([
+          ...[other, false, false, false],
+        ])
+        before = now
+      }
+      expect(await making(by('name', 'synth'))).toEqual(first)
+    }
   })
 })
 

@@ -5,7 +5,7 @@
 // version of its own: a piece that was made with the one before stays as it is.
 
 import { canonicalJson, type JsonObject, type JsonValue } from '../../core/json'
-import { type Beside, type PlacedKey } from '../../library/instruments/assembled'
+import { type PlacedKey } from '../../library/instruments/assembled'
 import { type Measured } from '../../library/instruments/even'
 import { keysHeard, saidOf } from '../../library/instruments/heard-keys'
 import { isKit, type OwnInstrument } from '../../library/instruments/own'
@@ -22,10 +22,10 @@ import { type ChangedPlan, changePlanned } from './instrument-change'
 import { NO_ROUND } from './instrument-fields'
 import { kitPlanned, notesPlanned, type Plan, type PlannedTake } from './instrument-plan'
 import { type Finding, measured } from './instrument-recordings'
-import { assembledInRounds, halvesOf } from './instrument-round'
+import { assembledInRounds, halvesOf, type Said } from './instrument-round'
 import { strokesTaken, takeNamed, takeWord } from './instrument-take'
 import { mendedLines, wrongLines } from './issue-lines'
-import { type KeptVersion, type OwnInstruments, type ToolLibrary } from './library'
+import { type KeptVersion, namedFolders, type OwnInstruments, type ToolLibrary } from './library'
 import { type HowFar } from './making'
 import {
   changeOf,
@@ -116,7 +116,7 @@ async function make(sent: Asked, host: ToolHost, run: ToolRun): Promise<ToolAnsw
   const asked = oneWay(sent, reader)
   if (typeof asked === 'string') return refused(asked)
   await library.refresh()
-  if (library.folders().length === 0) return refused(noFolders(host))
+  if (namedFolders(library).length === 0) return refused(noFolders(host))
 
   const place = { host, library, own, rejected: await rejectedIn(host) }
   const base =
@@ -299,7 +299,7 @@ async function instrumentOf(
   const isDrums = 'plan' in source && 'keys' in source.plan && isKit(source.plan)
   // What was measured of notes may be looked at once more.
   const [run, after] = isDrums || loop === false ? [whole, whole] : halvesOf(whole)
-  const inRounds = (keys: readonly PlacedKey[], said: Beside): Promise<OwnInstrument> =>
+  const inRounds = (keys: readonly PlacedKey[], said: Said): Promise<OwnInstrument> =>
     assembledInRounds(keys, said, loop, { library, workers: host.workers }, after)
   const soundOf = (id: string): LibrarySound | undefined => {
     const entry = library.get(id)

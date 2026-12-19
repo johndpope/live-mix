@@ -3,7 +3,7 @@
 // again in its new place, since it may have other chords or more bars there.
 
 import { type KnownDevices } from '../devices'
-import { FieldReader, type Fields, type Finding, inside, MOST_ISSUES } from '../fields'
+import { FieldReader, type Fields, type Finding, inside, MOST_ISSUES, unreadIn } from '../fields'
 import { at } from '../issues'
 import {
   barsOfChords,
@@ -15,7 +15,7 @@ import {
   SCALES,
   type TimedChord,
 } from '../music'
-import { listed, nearestNames } from '../names'
+import { listed, MAX_NAME, nearestNames } from '../names'
 import { amount, quoted, quotedName, shown } from '../say'
 import { drumNamed } from './drums'
 import { type Line, type Move, type PartFeel, type PartSound, type Section } from './format'
@@ -46,8 +46,11 @@ export interface SectionContext {
   readonly feels: ReadonlyMap<string, PartFeel>
   /** The parts that were written but could not be read: what plays them has been told enough. */
   readonly unread: ReadonlySet<string>
+  /** The same of the groups and the spaces, whose controls a section can move. */
+  readonly unreadPlaces: ReadonlySet<string>
   readonly movables: readonly Movable[]
   readonly motifs: ReadonlyMap<string, Phrase>
+  readonly unreadMotifs: ReadonlySet<string>
   /** The names of those that are played in a section, which are added as they are read. */
   readonly playedMotifs: Set<string>
   readonly known: KnownDevices
@@ -105,10 +108,16 @@ interface Whole {
   readonly before: ReadonlyMap<string, Written>
   readonly moves: ReadonlyMap<string, Written>
   readonly pedal: ReadonlyMap<string, Written>
+  /** Whether it is like one that could not be read, so that nobody knows what it lacks. */
+  readonly isOpen: boolean
 }
 
-/** The sections written out, each after the one it is like. */
-function wholes(sections: ReadonlyMap<string, Fields>, reader: FieldReader): Map<string, Whole> {
+/** The sections written out, each after the one it is like. `unread` are those that are no sections. */
+function wholes(
+  sections: ReadonlyMap<string, Fields>,
+  unread: ReadonlySet<string>,
+  reader: FieldReader,
+): Map<string, Whole> {
   const done = new Map<string, Whole>()
   const within = (name: string, trail: readonly string[]): Whole => {
     const before = done.get(name)
@@ -124,13 +133,13 @@ function wholes(sections: ReadonlyMap<string, Fields>, reader: FieldReader): Map
           path,
           `${[...trail, name, like].join(' is like ')}, which goes round in a ring`,
         )
-      } else if (!sections.has(like)) {
+      } else if (!sections.has(like) && !unread.has(like)) {
         reader.wrong(
           path,
           `there is no section ${quotedName(like)}`,
           nearestNames(like, others, 3, true),
         )
-      } else from = within(like, [...trail, name])
+      } else if (sections.has(like)) from = within(like, [...trail, name])
     }
     const taken = (field: keyof typeof MAPS): Map<string, Written> => {
       const at = inside(inside('sections', name), field)
@@ -148,6 +157,7 @@ function wholes(sections: ReadonlyMap<string, Fields>, reader: FieldReader): Map
       before: from?.play ?? new Map<string, Written>(),
       moves: taken('moves'),
       pedal: taken('pedal'),
+      isOpen: from?.isOpen ?? (like !== undefined && unread.has(like)),
     }
     done.set(name, whole)
     return whole
@@ -169,9 +179,18 @@ const asFields = (value: unknown): Fields =>
 /** A row in which something strikes. */
 const STRIKES = /[xXo1]/
 
+/** Whether what moves is of one of these. A name can hold dots itself, and is no longer than names can be. */
+function isOfOne(names: ReadonlySet<string>, target: string): boolean {
+  for (let dot = target.indexOf('.'); dot >= 0 && dot <= MAX_NAME;) {
+    if (names.has(target.slice(0, dot))) return true
+    dot = target.indexOf('.', dot + 1)
+  }
+  return false
+}
+
 // --- Reading -----------------------------------------------------------------------
 
-/** Every section by its name, in the order they are written. */
+/** Every section by its name, in the order they are written. Names that are whole numbers come first, as in any object. */
 export function readSections(
   value: unknown,
   context: SectionContext,
@@ -196,7 +215,8 @@ export function readSections(
   /** What was said of each section, so that one like it does not say it again. */
   const said = new Map<string, ReadonlySet<string>>()
   let wrong = 0
-  for (const [name, whole] of wholes(sections, reader)) {
+  const unread = unreadIn(map, sections.keys())
+  for (const [name, whole] of wholes(sections, unread, reader)) {
     const own = new SectionReader(name, whole, context, said, wrong > MOST_ISSUES)
     const section = own.read()
     wrong += own.told.filter(({ kind }) => kind === 'wrong').length
@@ -204,7 +224,7 @@ export function readSections(
     said.set(name, new Set(own.told.map((each) => saidOf(name, each))))
     if (section) read.set(name, section)
   }
-  // Each was read after the one it is like, and is told of in the order they are written.
+  // Each was read after the one it is like, and is told of in the order of their names again.
   for (const name of sections.keys()) for (const each of told.get(name) ?? []) reader.add(each)
   return new Map(
     [...sections.keys()].flatMap((name) => {
@@ -271,10 +291,10 @@ class SectionReader {
       const line = this.at(inside('play', part), written, (value, path, found) => {
         const sound = context.sounds.get(part)
         if (sound) {
-          const { motifs, playedMotifs } = context
+          const { motifs, unreadMotifs, playedMotifs } = context
           const feel = context.feels.get(part)
           const its = { sound, feel, shape, tempo: ends, key, chords: chords ?? [] }
-          return readPlay(value, path, { ...its, motifs, playedMotifs }, found)
+          return readPlay(value, path, { ...its, motifs, unreadMotifs, playedMotifs }, found)
         }
         if (!context.unread.has(part)) {
           const near = () => nearestNames(part, context.sounds.keys(), 3, true)
@@ -284,7 +304,7 @@ class SectionReader {
       })
       if (line.length > 0) lines.set(part, line)
     }
-    const { movables, known, unread } = context
+    const { movables, known, unread, unreadPlaces } = context
     const over = {
       ...{ what: 'the section', beats: bars * beatsPerBar, beatsPerBar },
       tempo: Math.max(...ends),
@@ -294,7 +314,7 @@ class SectionReader {
     const moved = new Map<string, { readonly name: string; readonly of: string }>()
     const moving = [...moves].flatMap(([target, written]): Move[] => {
       if (!isRead(written)) return []
-      if ([...unread].some((part) => target.startsWith(`${part}.`))) return []
+      if (isOfOne(unread, target) || isOfOne(unreadPlaces, target)) return []
       const move = this.at(inside('moves', target), written, (value, path, found) => {
         const read = readMove(target, value, path, movables, known, over, found)
         if (!read) return undefined
@@ -370,6 +390,7 @@ class SectionReader {
     }
     const chords = this.field('chords', (value) => barsOfChords(value) || undefined)
     const path = inside(inside('sections', this.name), 'bars')
+    if (chords === undefined && this.whole.isOpen) return undefined
     if (chords === undefined) {
       this.told.push(
         ...at(path, [

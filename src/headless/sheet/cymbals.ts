@@ -6,6 +6,7 @@
 
 import { type AskedFamily, readWords } from '../../library/names'
 import { type DrumHeard, type Playing, type StrokeHeard } from '../../library/playing'
+import { strokesSure } from '../../library/playing/sure'
 import { type PartSound, type PiecePart } from '../piece'
 import { generalKey, isStruckIn } from './drum-map'
 import { type SheetPart, type SheetReading } from './types'
@@ -20,17 +21,33 @@ const HOW: readonly string[] = ['hit', 'swell', 'wash']
  * Whether a part is known to strike a cymbal: a sound that was made as one, or
  * a recording that is called one and nothing beside it. A loop of a kick and a
  * hat has the note of its kick. The role alone does not say so, since any
- * recording can stand in for a hat.
+ * recording can stand in for a hat. Nor does the name of what was computed: a
+ * small splash is one of water.
  */
 export function playsCymbal({ role, sound }: Pick<PiecePart, 'role' | 'sound'>): boolean {
-  const { plays, name } = sound
+  const { plays, name, made } = sound
   if (plays.kind !== 'recording') return false
   if (plays.isCymbal) return true
+  if (made && !made.ofRecordings) return false
   const { families } = readWords(name)
   const isOne = ({ family }: AskedFamily): boolean => family === 'cymbal' || family === 'hat'
   const isHow = ({ family, kind = family }: AskedFamily): boolean => HOW.includes(kind)
   const isCalled = families.some(isOne) && families.every((its) => isOne(its) || isHow(its))
   return isCalled && isStruckIn({ role, plays })
+}
+
+/** Chords, or a line of so many different notes, that are read as surely as this are played. A cymbal rings on the same lines each time it is struck. */
+const PLAYED = { sure: 0.85, notes: 3 } as const
+
+/**
+ * Whether the notes that were read in a recording are surely there, whatever it
+ * is called and whatever rings over them. A loop can be called a joy ride, and
+ * a chord of a pad with no lows rings on as many high lines as a cymbal.
+ */
+export function surelyPlays({ kind, sure, notes }: Playing): boolean {
+  if (sure < PLAYED.sure) return false
+  const different = new Set(notes.map(({ note }) => Math.round(note)))
+  return kind === 'chords' || (kind === 'line' && different.size >= PLAYED.notes)
 }
 
 /** The notes of a kit that strike a cymbal of it. */
@@ -47,7 +64,8 @@ const HATS: readonly DrumHeard[] = ['hat', 'open hat']
 /**
  * What was read in a recording that is known to be of a cymbal, with each of
  * its strokes one of that. A crash is as full as a snare is, so it is taken for
- * one by whoever knows no more of it than how it sounds.
+ * one by whoever knows no more of it than how it sounds. That it has no notes is
+ * known as well, so it is as sure as its strokes are.
  */
 export function strokesOfCymbal<P extends Playing>(playing: P, name: string): P {
   const isHat = readWords(name).families.some(({ family }) => family === 'hat')
@@ -56,7 +74,7 @@ export function strokesOfCymbal<P extends Playing>(playing: P, name: string): P 
     if (isHat && drums.every((drum) => HATS.includes(drum))) return stroke
     return { ...stroke, drums: [isHat ? 'hat' : 'cymbal'], drumsDb: [levelDb] }
   })
-  return { ...playing, strokes }
+  return { ...playing, strokes, ...(strokes.length > 0 && { sure: strokesSure(strokes) }) }
 }
 
 /** What a recording plays, without the notes that were read in it, or with no more than some of them. Its strokes are left. */

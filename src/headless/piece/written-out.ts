@@ -1,0 +1,196 @@
+// What is written as a word, a number or a list, written out as the map it is
+// short for. A change goes into a map by its names, and puts all else in the
+// place of what was there. A send that is a name alone, a hand that is a word
+// or a tune that is a text would be gone as soon as a change adds something to
+// it, and nobody would be told. So would the level and the sends of a part that
+// a change writes by its sound alone.
+
+import { type JsonObject, type JsonValue } from '../../core/json'
+import { FieldReader, inside } from '../fields'
+import { type Issue } from '../issues'
+import { listed } from '../names'
+import { quotedName } from '../say'
+import { isMap } from './change-mix'
+import { MIX } from './format'
+import { isWholeMove } from './moving-words'
+import { USUAL_SEND } from './parts'
+import { pedalInFull, readPedal } from './pedal'
+import { areRows, OFF, waysIn, wayOfText } from './plays'
+import { bankSound } from './sounds'
+import { holdsSpan } from './spans'
+
+const ownOf = (map: JsonValue | undefined, key: string): JsonValue | undefined =>
+  isMap(map) && Object.hasOwn(map, key) ? map[key] : undefined
+
+/** What a change is put into, all of it, and which of its names led to one thing in it. */
+interface Within {
+  readonly document: JsonObject
+  readonly change: JsonObject
+  readonly trail: readonly string[]
+}
+
+/**
+ * The map that `value` is short for, with the map that the other side has
+ * there. A text says why the change cannot go into it. Nothing where the change
+ * takes its place, since it is all of such a thing by itself.
+ */
+type WriteOut = (
+  value: JsonValue,
+  other: JsonObject,
+  within: Within,
+) => JsonObject | string | undefined
+
+const asField =
+  (field: string): WriteOut =>
+  (value) =>
+    typeof value === 'string' ? { [field]: value } : undefined
+
+/** Each space that is named, with what goes to it where nothing is said of that. */
+const sends: WriteOut = (value) =>
+  Object.assign(
+    {},
+    ...(Array.isArray(value) ? value : [value]).map((space) =>
+      typeof space === 'string' ? { [space]: USUAL_SEND } : isMap(space) ? space : {},
+    ),
+  ) as JsonObject
+
+const leaders: WriteOut = (by) => (typeof by === 'string' || Array.isArray(by) ? { by } : undefined)
+
+/** One that is off has nothing that could stay. */
+const pedal: WriteOut = (change) => {
+  if (readPedal(change, '', undefined, new FieldReader())?.change === 'off') return undefined
+  return typeof change === 'string' ? { ...pedalInFull(change) } : { change }
+}
+
+const values: WriteOut = (value, more) => (isWholeMove(more) ? undefined : { values: value })
+
+/** Which of several is meant nobody can tell, and all of them would go. */
+const amongSeveral = (many: readonly JsonValue[], what: string, more: JsonObject): string =>
+  `is a list of ${many.length} ${what}, and ${listed(Object.keys(more).map(quotedName))} says of none of them which: a list is written whole, with each of them in it`
+
+const effects: WriteOut = (value, more) => {
+  if (more.device !== undefined) return undefined
+  const list = Array.isArray(value) ? value : [value]
+  if (list.length > 1) return amongSeveral(list, 'effects', more)
+  const [one] = list
+  return typeof one === 'string' ? { device: one } : isMap(one) ? one : undefined
+}
+
+const isOfNotes = (value: JsonValue): value is JsonValue[] =>
+  Array.isArray(value) && value.length > 0 && value.every(Array.isArray)
+
+/** A text or a list of notes, with the way to play that it is read as. Nothing for a rest, and for several things that sound together. */
+function playedAs(
+  value: JsonValue,
+  other: JsonObject,
+  { document, change, trail }: Within,
+): JsonObject | undefined {
+  if (isOfNotes(value)) return { notes: value }
+  const list = Array.isArray(value) ? value : [value]
+  const [one] = list
+  if (list.length > 1 || typeof one !== 'string') return undefined
+  const part = trail[trail.length - 1]
+  const isIn = (all: JsonObject) => (name: string) => ownOf(all.motifs, name) !== undefined
+  const has = (name: string): boolean => isIn(document)(name) || isIn(change)(name)
+  const soundOf = (all: JsonObject): JsonValue | undefined => {
+    const its = ownOf(all.parts, part)
+    return isMap(its) ? ownOf(its, 'sound') : its
+  }
+  const sound = soundOf(change) ?? soundOf(document)
+  // What is none of the bank's is a recording, or as good as one: no text of notes is read as a cut.
+  const isOwn = typeof sound !== 'string' || bankSound(sound) === undefined
+  const isCut = isOwn || waysIn(other).includes('cut')
+  const way = wayOfText(one, { has }, (text) => holdsSpan(text, isCut))
+  return way === OFF ? undefined : { [way]: way === 'hold' ? true : one }
+}
+
+/** Whether a change says what is played by itself: in one of the ways, or in rows of steps with nothing around them. */
+const saysWhat = (more: JsonObject): boolean =>
+  waysIn(more).length > 0 ||
+  areRows(Object.fromEntries(Object.entries(more).filter(([, row]) => row !== null)))
+
+const played: WriteOut = (value, more, within) => {
+  if (isMap(value)) {
+    const isOfSteps = ['steps', 'step', 'hold'].some((field) => (more[field] ?? null) !== null)
+    return isOfSteps && areRows(value) ? { steps: value } : undefined
+  }
+  if (Array.isArray(value) && value.length === 1 && isMap(value[0])) return value[0]
+  if (saysWhat(more)) return undefined
+  return Array.isArray(value) && value.length > 1 && !isOfNotes(value)
+    ? amongSeveral(value, 'things that sound together', more)
+    : playedAs(value, more, within)
+}
+
+/** What a part is to play in the way it does already. Another way takes the place of all that was said of it, and beside a note that is held nothing stands. */
+const playedNow: WriteOut = (value, was, within) => {
+  const written = playedAs(value, was, within)
+  const [way] = Object.keys(written ?? {})
+  const [before = way] = waysIn(was)
+  return way === before && way !== 'hold' && !areRows(was) ? written : undefined
+}
+
+/** One that a change writes short is the same as one that stands so in the document. */
+const both = (place: string, full: WriteOut) => [place, full, full] as const
+
+/**
+ * Every place where something can be written short, with `*` for a name that
+ * the writer chose: how it is written out where it stands in the document, and
+ * how where a change writes it so. Where the second is left out, what a change
+ * writes there is all of it: every space that a part is sent to, each effect
+ * of a list and each value of a move.
+ */
+const PLACES: readonly (readonly [place: string, stands: WriteOut, becomes?: WriteOut])[] = [
+  both('performing', asField('hand')),
+  both('parts.*', asField('sound')),
+  both('parts.*.performing', asField('hand')),
+  ['parts.*.send', sends],
+  both('parts.*.duck', leaders),
+  both('parts.*.pedal', pedal),
+  both('spaces.*', asField('device')),
+  ...['parts.*', 'groups.*', 'spaces.*', MIX].map((of) => [`${of}.effects`, effects] as const),
+  ...['parts.*', 'groups.*', 'spaces.*', MIX].map((of) => [`${of}.moves.*`, values] as const),
+  ['sections.*.play.*', played, playedNow],
+  ['sections.*.moves.*', values],
+  both('sections.*.pedal.*', pedal),
+]
+
+/**
+ * Writes out what is short on one side where the other has a map. Both are
+ * changed in place: what cannot be gone into goes out of the change and is
+ * told, and stays in the document as it was.
+ */
+export function writeOut(document: JsonObject, change: JsonObject): Issue[] {
+  const issues: Issue[] = []
+  const go = (
+    [was, more]: readonly [JsonObject, JsonObject],
+    [key, ...rest]: readonly string[],
+    [stands, becomes]: readonly [WriteOut, WriteOut?],
+    [path, trail]: readonly [string, readonly string[]],
+  ): void => {
+    for (const name of key === '*' ? Object.keys(more) : [key]) {
+      const [value, says] = [ownOf(was, name), ownOf(more, name) ?? null]
+      if (value === undefined || says === null) continue
+      const at = inside(path, name)
+      const here = [...trail, name]
+      if (rest.length > 0) {
+        if (isMap(value) && isMap(says)) go([value, says], rest, [stands, becomes], [at, here])
+        continue
+      }
+      const within = { document, change, trail: here }
+      if (!isMap(says)) {
+        const written = isMap(value) ? becomes?.(says, value, within) : undefined
+        if (isMap(written)) more[name] = written
+        continue
+      }
+      // What a part plays can be short and a map: rows of steps with nothing around them.
+      if (isMap(value) && stands !== played) continue
+      const written = stands(value, says, within)
+      if (typeof written === 'string') {
+        delete more[name]
+        issues.push({ kind: 'wrong', path: at, message: written })
+      } else if (written) was[name] = written
+    }
+  }
+  for (const [place, ...full] of PLACES) go([document, change], place.split('.'), full, ['', []])
+  return issues
+}

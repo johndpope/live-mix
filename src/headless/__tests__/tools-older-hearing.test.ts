@@ -1,15 +1,25 @@
 // What a person hears of an update: the version before has read their folders,
 // and nothing is read again by itself. Whoever looks at the folders sees which
-// they are, and whoever searches is told once.
+// they are, and whoever searches them or plays a sound of theirs is told once.
 
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
+import { setAssetReader } from '../../dsp/assets'
+import { harmonics, hertz, RATE, tone } from '../../library/__tests__/fixtures/made-audio'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type LibraryFolder, type ToolLibrary } from '../tools/library'
+import { makeMusic } from '../tools/make-music'
 import { soundFoldersTool } from '../tools/sound-folders'
 import { callTool, type HeadlessTool } from '../tools/tool'
-import { type Disk, hostOf, libraryOf, listed } from './tools-support'
+import { readAssetsFromSource } from './support'
+import { type Disk, filed, hostOf, libraryOf, listed } from './tools-support'
+
+// A piece that is checked has its keys struck and heard, which a computer that is busy takes its time for.
+vi.setConfig({ testTimeout: 30_000 })
+
+beforeAll(() => readAssetsFromSource())
+afterAll(() => setAssetReader(undefined))
 
 const PACK = '/home/me/Sunday Pack'
 const OTHER = '/home/me/Umbrella Rain'
@@ -18,18 +28,23 @@ const DISK: Disk = {
   [OTHER]: [listed('Umbrella Rain.wav', { number: 9, seconds: 40 })],
 }
 
-/** The library with so much of its folders read by an older version, which it tells a search of once. */
-function readByOlder(older: Readonly<Record<string, LibraryFolder['older']>>): ToolLibrary {
-  const library = libraryOf(DISK)
+/** The library with so much of its folders read by an older version, which it tells of once. */
+function readByOlder(
+  older: Readonly<Record<string, LibraryFolder['older']>>,
+  disk = DISK,
+): ToolLibrary {
+  const library = libraryOf(disk)
   const folders = () =>
     library.folders().map((folder) => ({ ...folder, older: older[folder.path] }))
-  let isTold = false
+  const told = new Set<string>()
   return {
     ...{ ...library, folders },
-    newlyOlder: () => {
-      const newly = isTold ? [] : folders().filter((folder) => folder.older)
-      isTold = true
-      return Promise.resolve(newly)
+    newlyOlder(among) {
+      const newly = folders().filter(
+        ({ id, older }) => older && !told.has(id) && (among?.has(id) ?? true),
+      )
+      for (const { id } of newly) told.add(id)
+      return newly
     },
   }
 }
@@ -85,5 +100,26 @@ describe('the folders that an older version has read', () => {
     expect(await textOf(findSoundsTool, { text: 'kick' }, library)).toContain(
       `An older live-mix has read "${PACK}", so what is said of its sounds can be another thing today. add_sounds with it hears them again, in less than a minute.`,
     )
+  })
+
+  it('are told by a piece that plays a sound of theirs, and once by it and a search together', async () => {
+    const note = (name: string, key: number) =>
+      filed(`${name}.wav`, { channels: [tone(0.4, hertz(key), harmonics(1, 3))], sampleRate: RATE })
+    const own = { [PACK]: [note('Crumb Pipe', 60)], [OTHER]: [note('Umbrella Bell', 72)] }
+    const older = { files: 1, seconds: 1 }
+    const library = readByOlder({ [PACK]: older, [OTHER]: older }, own)
+    const checked = (sound: string) => {
+      const sections = { A: { bars: 1, play: { one: 'C5:4' } } }
+      const piece = { title: 'One', tempo: 120, parts: { one: { sound } }, sections, form: 'A' }
+      return textOf(makeMusic, { piece, check: true }, library)
+    }
+    const saidOf = (path: string) =>
+      `An older live-mix has read "${path}", so what is said of its sounds can be another thing today. add_sounds with it hears them again, in less than a minute.`
+    expect(await checked('felt-piano')).not.toContain('older')
+    expect((await checked('Umbrella Bell')).split('\n')).toContain(saidOf(OTHER))
+    expect(await checked('Umbrella Bell')).not.toContain('older')
+    const found = await textOf(findSoundsTool, { text: 'pipe' }, library)
+    expect(found.split('\n')).toContain(saidOf(PACK))
+    expect(await checked('Crumb Pipe')).not.toContain('older')
   })
 })

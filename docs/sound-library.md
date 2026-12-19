@@ -127,9 +127,12 @@ commands beside it. The paths are shortened, and `…` stands for lines that are
   next time, and every `credit.txt` with them. That takes as long as at first, and the answer
   says how many files it was. What was said of a sound stays. `sound_folders` says how many
   files of a folder an older version has read, and about how long it takes to read them again.
-  `find_sounds` says it once, in one line. Nothing is read again before you name the folder.
+  `find_sounds` says it in one line, and so does `make_music` where a part plays a sound of such
+  a folder, each folder once for as long as the program runs. Nothing is read again before you
+  name the folder.
 - **A disk that is not connected takes nothing with it.** Its sounds stay in the
-  library and are played again once it is back.
+  library and are played again once it is back. Until then they come last in an answer,
+  and so does an instrument that has one of its recordings there.
 - **A folder that was moved** is recognized when it is named at its new place, where 90
   percent of its files are the same and its old place is gone. A copy is another folder.
 - **`forget` keeps what was said.** Names, corrections and rejections stand again when
@@ -163,6 +166,11 @@ Single sounds:
 - hat (1): "Closed hat"
 …
 ```
+
+A folder is found by its name whatever its capitals, its accents and its signs are. Where
+several are called so, in one folder that was added or in two of them, all of those are looked
+through, and `sound_folders` says which they are. A sign can be all that tells two folders apart,
+as the sharp of a `C#` beside a `C`. Then the one is meant that is written as it was asked for.
 
 ### Folders that are looked for by themselves
 
@@ -365,6 +373,14 @@ say, since a loop is as long as whole bars:
 - **A long recording** is no loop by its length alone, and nor is one note that dies away. One of
   more than 64 seconds goes round only where its name or its file says so. So does one of more than
   ten that dies away, unless it was cut to 4, 8, 16 or 32 bars of a tempo that was heard surely.
+- **A single stroke** is over within ten seconds. What is called a kick, a snare, a clap, a hat or a
+  stab, lasts longer and does not go round is what the other words of its path say. Where those say
+  no more than that it is of drums, it is `beat` from four strokes on and `impact` below that. It
+  carries a doubt, and what it was called is told beside it.
+- **Single sounds in a row** can have the length of whole bars. Four or more, evenly laid and a
+  second and a half apart or farther, that go round by their length alone carry a doubt that says
+  what to do: `say that it is no loop where each of them is to be played by itself`. So does a loop
+  that at the tempo a person gave holds 21 beats: `say how many beats it holds`.
 - **What is only heard** takes nothing away from what is read. A mix of all that plays is heard as a
   `beat`, and so is a hook. Where it has a tone and is in a key, by its file, its folder or the ear,
   its family is `unknown` instead, and it keeps that key.
@@ -382,6 +398,18 @@ of claps is no conga. The title of a pack that has folders of its own does not c
   `riser`. In a folder of effects `rise`, `fall` or `sweep` is enough for that. Elsewhere the sound
   has to last a bar as well, which is two seconds where its name has no tempo. Where its folder names
   what plays it, it is that, unless it is called a rise and is heard to rise.
+- **A voice and an instrument** in one name are the instrument in a folder of what plays notes:
+  `Synth loops/Vox synth` is `synth`, and in a folder of voices it is `voice`. A choir is one
+  wherever it lies.
+- **The number of a drum machine** alone is the bass that it plays: `808 long C` is `bass`. With the
+  letters of the machine before it, or in a folder of its kit or of its one-shots, it is drums, and
+  short names there are read as its drums: `CL` is its claves.
+- **A word for a kind of file** is no style: beside `WAV`, `REX` or `AIFF` in the name of a folder,
+  "acid" says how the loops were cut.
+- **A 7 or a 9** behind a letter is a chord and no octave where the name or a folder speaks of
+  chords, or where a sign follows as in `E7#9`. It is the note all the same where that is heard.
+- **Loops of chords** in a pack of house or techno are tagged `stab`, so that "stabs" finds them.
+  They stay `synth` where nobody says what plays them.
 - **What it is like** is not what it is: `Synth robot` is `synth`. A `triangle` is a wave in a
   folder of synths, or where it has a note such as `C3` and no drums are named beside it.
   `Organ creek` in a folder of field recordings is `ambience`, unless a tone is heard in it or its
@@ -569,15 +597,36 @@ piece that a sound is for. What it reads in `text`:
 - **What it is**: a family or a word for one (kick, choir, rain), and any word of its
   name, its folders or its tags.
 - **How it sounds**: warm, dark, bright, deep, dusty, punchy, dry, soft and gritty are
-  measured against others of its kind. "Slow" is what takes long to begin.
+  measured against others of its kind. "Slow" is what takes long to begin, and of a loop one at a
+  low tempo, as "fast" is one at a high tempo. What was only measured is told as what was measured,
+  as in `darker than most of its kind`.
+- **How long, how loud, how bright and how fast** it is: for `long`, `short`, `ringing`, `loud`,
+  `quiet`, `bright`, `dark`, `soft`, `fast` and `slow` what was measured counts first. A hat that is
+  called long and is over in a quarter of a second comes after one that rings for a second. The name
+  counts where nothing was measured, or where there are fewer than four of a kind to hold it against.
+- **How it is played, or in what room**: `plucked`, `muted`, `staccato`, `brushed`, `with a room`.
+  That counts for more than a mood does.
+- **In other words**: `plucked violin` finds one that is called `pizz`, `violin` a fiddle, and
+  `street` what is called `traffic`. What has the word itself comes first, then what says the same,
+  and then what is only near to it or measures so. A word that is written as one with another, or
+  with a common slip, is found as well. A word for all of a kind finds each of it, as `drum machine`
+  finds an `808`. But a `samba` is no salsa, and the one is only near to the other.
+- **A style and a way of playing** that are asked for in words count for more than what only measures
+  as a mood does: for a `dusty house clap` one of a house pack comes before the dustiest of all.
 - **A mood** is found only where somebody wrote it, or another word for it, into a name or a
   tag: `sad` brings `Melancholy keys` as well.
-- **What is not to be in it**: `drum loop, no kick` or `without vocals`. What says that it has it
-  is left out, and what says that it has none comes first.
-- **Its own name**: three words of it or more bring that very sound first. A name that has every
-  word that was asked for comes before what is only more surely of that kind.
+- **What is not to be in it**: `drum loop, no kick`, `without vocals`, `apart from strings` or
+  `noise-free`. What says that it has it is left out, and what says that it has none comes first.
+- **Its own name**: its whole name, or three words of it or more, bring that very sound first. A
+  name that has every word that was asked for comes before what is only more surely of that kind.
+- **The thing first**: what stands before `with`, `for`, `of` or `like` is what is asked for. A
+  `snare with a short room` is a snare, and no short one.
 - **A single stroke**: a kick, a snare, an 808 or a sub is meant to be struck once, and a loop of
   one comes after that, unless `loop`, `roll`, `build`, `fill` or a tempo is said.
+- **A whole loop** comes before its parts, such as its top, its fill or its hats alone, unless one
+  of those is asked for.
+- **What goes on** without a beat is found with `kind=loop` too: an ambience, a texture or a noise
+  of four seconds or more.
 - **Of two words for a kind** the one that fewer are called by tells more, unless it is for what any
   of that kind can do. Any voice can sing or be chopped up, so for `female vocal chop` the voice of a
   woman comes first. A folder says it nearly as well as a name.
@@ -599,28 +648,72 @@ comes first of two that are alike.
 Without `text` it is a list: what a person has of a `kind` or in a folder, or what ships of
 that kind where they have none. The answer says which.
 
-A search says when it has nothing:
+**Of takes** that differ only in a number, a letter or a key at the end of their name, two at most
+stand among the first five where something else fits as well. Nothing takes the place of a third that
+fits less: no loop where one stroke was asked for, nothing in another key, and nothing short where
+something long was. The line says how many more there are and what brings them, as in `3 more takes
+with a higher "limit"`, or `6 more takes with a higher "limit", and 21 with this folder as "in" too`
+where not all come with the highest. Where a `kind`, a `tempo` or another field leaves out what is
+asked for, the answer says that too: `"kind" leaves out 4 more that fit.` So many more come when
+the same is asked without that field.
+
+**The first line says what is not there.** It names a word only where nothing in the library is
+called by it, nor by another that says the same, whatever a field of the call leaves out:
+
+- `There is no "harp" in the library. The nearest in it:` Nothing is one, or is called one.
+- `No "piano" in the library is called "felt" or anything like it. The nearest in it:` There are
+  pianos. What comes first can measure so, which its line says.
+- `No "shaker" in the library is a loop. The nearest in it:` There are single ones.
+- `None of these is called "picking" or anything like it. In the library:` Another is, which comes
+  later or was left out.
+- `Nothing has to do with "swing". In the library:` No sound of any kind is called so.
+- `Nothing in the library is called "french horn", and what is called "horn" does not tell which one it is.`
+  The nearest are told after it, and one of those may be it.
+- `There is no "door" in the library. Nothing in the library comes near to it.` No nearest are told.
+  Where something else is only called so, as a song is after a train, it stands under a line of its
+  own, `Only called so in the library:`.
+
+Each word stands there as it was typed. Where neither a name nor what was heard tells the kind of
+one sound in ten or more, the line says that too: `There is no "piano" in the library as far as is
+known: nothing tells what 44 of its 79 sounds are.` While a folder is still being read, it speaks of
+`what was read of the library so far`, since what is missing may come yet. And a word is not called missing where its letters stand in a longer one
+that the program does not know: a folder called "aldergrandpiano" may well hold a grand.
+
+Where the first line says nothing of that kind, each word of the request is met by something that is
+told of. Of what nothing is really that, only the nearest are told:
 
 ```sh
 live-mix find-sounds text="church organ" from=library
 ```
 
 ```text
-Nothing is really that.
+There is no "organ" in the library.
 
 The nearest in the library:
 - lib:frhzxzkxszvk "Upright by the window": piano, an instrument of 8 recordings, C2 to G5, in "Dusty Room/Upright"
 - lib:5zvuemg43n66 "Soft keys 92 bpm Am": keys, loop of 16 beats at 92 BPM in A minor, 10.4 s, in "Dusty Room/Loops"
 - lib:tytojabmjgre "Upright C3 f": bass, one-shot at C3, 3.6 s, plays C1 to C5, a recording of the instrument Upright by the window, in "Dusty Room/Upright"
 
-Nothing has to do with "organ" and "church".
+Nothing has to do with "church".
 …
 ```
 
 How well words find something was counted over what ships with the package. For 81 requests that
 nobody had tuned it for, something of the kind that was meant came first in 79 percent and stood
-among the first three in 93. A test keeps it among the first eight in 90 percent of them. How well
-they find a person's own sounds hangs on how those are named, and was not counted in this way.
+among the first three in 93. A test keeps it among the first eight in 90 percent of them.
+
+How well they find a person's own sounds hangs on how those are named. It was counted for sixty
+requests, such as "snare with a short room" or "solo flute", with five answers to each. For every
+request it is written down which sounds are what was asked for, which are only near to it and which
+are neither, by their names, their folders and what was heard in them. Nobody listened to them:
+
+| Library                         | What was asked for | Near | Neither | First is it | Among five |
+| ------------------------------- | ------------------ | ---- | ------- | ----------- | ---------- |
+| 672 entries, made up for a test | 240                | 53   | 4       | 58 of 60    | 58 of 60   |
+| 1,674 entries of a person       | 152                | 123  | 8       | 38 of 60    | 45 of 60   |
+
+For the other places there was no answer. In the library of that person 15 of the sixty have nothing
+that is it among five. A test keeps the first row.
 
 ## Instruments out of recordings
 
@@ -724,12 +817,17 @@ difference. With `"stops": {"closed hat": ["open hat", "crash"]}` the kit above 
 `crash 0.5 dB (-1.5 dB where it is ended after 0.15 s)`.
 
 What only another recording mends is told as `weak`: one recording for all the strokes of a
-drum, a note that cannot be told, one that rings far shorter than those beside it, keys that lie
-more than nine half steps apart, and a recording that was turned up so far that its noise comes
-up with it. So is a note that stops dead. A piano, a guitar, a bell and whatever else is struck or
-plucked rings on from where its recording was cut, if the name of the instrument says that it is
-one, or the names of its recordings do. Where none of them does, it rings on only if it is 6 dB
-softer by then than at its loudest. If it is not, a note that is held for longer ends there at once.
+drum, a note that cannot be told, one that rings far shorter than those beside it, one that stops
+dead, keys that lie more than nine half steps apart, and a recording that was turned up so far that
+its noise comes up with it. Of keys that lie so far apart it says which notes are played five half
+steps or more away from the nearest recording, and on which key one more recording helps the most. Of
+keys out of one recording it says which ones another note still sounds in and how far under them, and
+which ones slide into their note and from how many cents away.
+
+A piano, a guitar, a bell and whatever else is struck or plucked rings on from where its recording
+was cut, if the name of the instrument says that it is one, or the names of its recordings do. Where
+none of them does, it rings on only if it is 6 dB softer by then than at its loudest. If it is not, a
+note that is held for longer ends there at once.
 
 A finger that comes off a key or a string ends a note as well: it rang, and is 18 dB softer or more
 within a quarter of a second. That is told with the change that mends it, such as
@@ -756,24 +854,54 @@ live-mix make-instrument name="evening piano" of="Evening take"
 …
 ```
 
-It takes the strokes that stand alone, last 0.22 s or longer and have a note that can be told,
-up to four for each key. One that is cut before it is 6 dB softer has to last 0.4 s, and is left
-out where the same key has one that rings on. One that was let go while it rang is played up to
-there, and rings on. One that a bow or a breath kept going goes round in its steady part, and where
-it does not it is over where nothing but the room is left of it. However deep its vibrato is, it is
-one stroke for as long as it is held.
+It takes strokes that last 0.22 s or longer and have a note that can be told, up to four for each
+key. One that is cut before it is 6 dB softer has to last 0.4 s.
 
-What it leaves out it tells, with the times and the reason. What lies far under all the notes and is
-far softer, as a step or a hand after the last one is, is taken for a noise, and so is what has next
-to nothing of a note in it. It is told with its second and with the call that takes it in all the
-same. Where what lies so low has a note of its own and rings on, it is kept: a low string that is
-played softly.
+- **Which ones.** What lies 15 dB or more under a stroke in its first half second is the room that
+  it was played in, and such a stroke is as good as alone. Of those the longest are taken. One that
+  slides into its note gives way to one that does not, and one with more of the room in it to one
+  with less, as long as that lasts nearly as long. Where no stroke of a key is alone, the one with
+  the least beside its note is taken, and no other.
+- **Where it begins and ends.** A note that is plucked begins with its own pluck, also where a finger
+  makes it sound up to 0.2 s before that. Where the same note is struck again it ends, and the next
+  stroke begins. One that comes back more than 6 dB softer, or while the first is still as loud, can
+  stay in it, and the answer does not tell you. Where each stroke of a key is struck again, as in a
+  roll, the longest is taken as a whole, and the answer names the key.
+- **When a key goes.** A key that was played is left to another one only where that serves it
+  better: up to four half steps away where what rang before is no more than 8 dB under the note in
+  each of its strokes, up to three where each of them slides into its note, and up to two where each
+  of them is over at once. The other key has to be alone, to last nearly as long and to be no more
+  than 10 dB softer. Else the key stays, and the answer names it with what is wrong with it.
+- **A note that was stopped while it rang,** by a hand or by the next note, is played up to there,
+  and rings on.
+- **A note that a bow, a breath or a voice kept going** begins where its tones come up. Where it
+  slides, it begins where it has come to its pitch, if that takes no longer than a tenth of a second.
+  It goes round in its steady part. Where it does not, it is over where nothing but the room is left
+  of it, or where it turns over into its octave. However deep its vibrato is, it is one stroke. Where
+  a bow turns in it another one begins, and where it is struck again and again each of them is one.
+  The longest are taken. Where some of a key go round, those that end are left out, and where some
+  begin with their note, those that begin in the middle of it.
+
+What it leaves out it tells, with the times and the reason. A note that was struck there more than
+once, and that lies five half steps or more away from every key, is named: that one is missing. What
+is as loud before the first note, as the rumble of a room is, is none. What lies far under all the
+notes and is far softer, as a step or a hand after the last one is, is taken for a noise, and so is
+what has next to nothing of a note in it. It is told with its second and with the call that takes it
+in all the same. Where what lies so low has a note of its own and rings on, it is kept: a low string
+that is played softly. Among notes that are held, one bare tone so far down is a noise however long
+it is heard.
 
 A recording that has several notes at once is refused, and told as that before anything else. So is
 a drum loop, with the drums that are heard in it, with what the library has it for, and with the
-call that makes a kit of those that are struck by themselves. Where none of them is, the answer says
-that no kit comes of it. Where no stroke is heard the sound is even from its start to its end, or
-silent.
+call that makes a kit of those that are struck by themselves. Each stroke is asked by itself what it
+is once it is cut out, whatever it is told as beside the others. A drum that no stroke surely is by
+itself is left out of the kit, as a tom always is, and the answer says which. A hand drum or a stick
+on the rim can still be taken for a snare, so listen to a kit before you use it. Where none of them
+is struck by itself, the answer says that no kit comes of it. What is called a bass or a guitar is
+taken for one, though a thumb on its strings can be told as a kick. So is a bass that plays alone,
+whatever it is called, where it has two notes or more and they begin on their pitch and stay there.
+One whose notes last 0.2 s can still be taken for drums. Where no stroke is heard the sound is even
+from its start to its end, or silent.
 
 #### Notes that are held
 
@@ -820,6 +948,9 @@ the same wave.
 - A key that is let go goes on round while it fades, as any other does.
 - A piece whose note is held for longer than its recording lasts is told so, with the note, its
   second and how much of it is missing.
+- A long note of what is bowed, blown or sung grows to its middle and falls again by itself, whatever
+  its recording does. A steady tone that was held for twelve seconds rose by 7 dB and fell by 9 at the
+  usual [`shape`](./pieces.md#feel) of 0.5. With `"feel": {"shape": 0}` on its part it stayed level.
 
 #### Versions
 
@@ -1152,7 +1283,7 @@ try {
 | `roots()`                              | The same folders by their `id`, `path` and `name` alone. It looks at nothing on the disk, and counts nothing                                                                                                                                                                  |
 | `forget(folder)`                       | Takes one out                                                                                                                                                                                                                                                                 |
 | `refresh()`                            | Takes in what another program wrote meanwhile                                                                                                                                                                                                                                 |
-| `search(query)`                        | `{ hits, unused, scan }`. `scan` is there while something is still to be read                                                                                                                                                                                                 |
+| `search(query)`                        | `{ hits, unused, asked, lacks, scan }`. `scan` is there while something is still to be read                                                                                                                                                                                   |
 | `get(id)`                              | A sound or an instrument, or `undefined`                                                                                                                                                                                                                                      |
 | `missing(id)`                          | Why it cannot be played now, in a sentence, with others like it. `null` when it can                                                                                                                                                                                           |
 | `audio(id)`                            | The samples of a sound, as they were recorded                                                                                                                                                                                                                                 |
@@ -1168,7 +1299,7 @@ and was not believed. A `tempo` can stand on a sound whose `loop` is `false`, so
 where you want a loop. Where the root of a key is known and its mode is not, `key` is `null` and
 `keyRoot` has the root, 0 for C.
 
-A `query` has any of these. The first two are wished for, the last two say how to look, and all the
+A `query` has any of these. The first two are wished for, the last three say how to look, and all the
 others have to hold:
 
 | Field                    | What it is                                                                                                                                                     |
@@ -1184,11 +1315,27 @@ others have to hold:
 | `within`                 | `{ folder, path, whole }`: a folder that was added, by its id, and words in the path. With `whole: true` they are whole names of folders, and not parts of one |
 | `anyNote`                | `true` where it is played at any note, as in a part of a piece. A key or a note in the words then only says which of two that are alike comes first            |
 | `limit`                  | 10 unless given                                                                                                                                                |
+| `least`                  | How much a hit has to be the thing, as `meets` below has it. Where none is, all that has to do with it are hits, and where none has, the few that come first   |
 
 Since the words are only wished for, a hit can have little to do with them. Its `meets`
 says how much, from 0 to 1, and from 0.5 on the tools say that it is what was asked for.
-`score` is the share of all that was wished for, `why` says what of it was met, and
-`unused` in the result has the words that nothing meets.
+`told` is the same by what is said of it, and less where it only does not say that it is another, as
+a voice of which nobody says that it is spoken. `score` is the share of all that was wished for, and
+`why` says what of it was met. `isNamed` is `true` where the words are its whole name.
+
+What a sound is called is told apart from what was measured of it. `asked` in the result has
+the words of the request that a sound can be called by: `thing` for what is asked for, and
+`words` for what is said of that. `called` of a hit has those of them that it is called by, or
+by others like them, and `says` those that it is called by, or by others that say the same.
+`isOfFamily` is `true` where it is of the family that was asked for. `met` has one bit for each
+thing that was wished for and that it meets, and `goes` those of them that no word names: its tempo,
+its key, and that it is a loop or is struck once. Two hits can be held against each other by them.
+
+`lacks` has what nothing in the library is or is called, whatever a field leaves out: `thing` where
+there is none at all, `which` in its place where something is called by the last word of its name
+alone, as a horn is for a french horn, `words` with `of`, which is what they are said of, and
+`going`, which is `'loop'` or `'one-shot'` where none of them is that. `unused` has the words that
+nothing meets, by a name or by a measure.
 
 From code a person's sounds reach a piece through the tool `make_music`
 ([the tools as functions](./headless.md#the-tools-as-functions)). `checkPiece` alone knows
@@ -1236,13 +1383,23 @@ that somebody dropped on it:
   14 computed, 147 of 149 keys were there and none was too many. One was missing that was slid on to
   from another, and one of an organ, of which no note was sure.
 
+  These counts are of an earlier state of what reads a take. The state that is here was measured on
+  74 other takes with 841 different notes in them. They were put together out of single notes of
+  free recordings and of computed strings: pianos, guitars, a harp, basses, flutes, reeds, bows and
+  voices. 24 of them lie in a room that leaves what was before about 8 to 20 dB under the next note.
+  Of the 652 keys that came 494 have nothing wrong with them: they are in tune within 15 cents,
+  nothing else is within 15 dB of the note in its first half second, and they are whole and long
+  enough. Of the other 158 the answer names all but 48 with what is wrong. With the version before
+  this one it was 423 of 665, and 138 were not named. In one take there is one key fewer with
+  nothing wrong than there was before.
+
   Counted with the version before, and not again: all 838 recordings with a note in their name, out
   of 18 folders, came to that key, in 15 of them to the one an octave over the name, for the names
   there count octaves another way. Of 69 notes of a piano whose names did not say it, 52 were placed,
   all of them right. An octave struck at once was kept as one note in 44 of 96 tries.
 
-  A take of ten minutes took 37 s of processor time on a Linux container that had much else to do, and
-  1.02 GB of memory. It was not tried on a Mac.
+  A take of ten minutes took 55 s of processor time on a Linux container that had much else to do, and
+  1.2 GB of memory. The version before took 47 s for the same one. It was not tried on a Mac.
 
 - **A real library.** 20,863 sounds were read on an Apple M4 with 32 GB, in about five minutes
   with three threads at low priority and 2,685 MB of memory at most. 129 instruments were made

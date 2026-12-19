@@ -9,6 +9,7 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { applyChange } from '../change'
 import { inline, type Workers } from '../jobs'
+import { finish } from '../piece/finish'
 import { HeldRenders } from '../piece/held'
 import { mixOf } from '../piece/mix'
 import { USUAL_MIX } from '../piece/read-mix'
@@ -19,6 +20,9 @@ import { readAssetsFromSource } from './support'
 
 // Whole pieces take their time on a machine that has more to do.
 vi.setConfig({ testTimeout: 30_000 })
+
+// It does what it does, and when it is over can be asked.
+vi.mock('../piece/finish', { spy: true })
 
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
@@ -208,6 +212,20 @@ describe('what is said of a render on the way', () => {
     expect(done.at(-1)).toBeCloseTo(1, 6)
     expect(told.map(({ parts }) => parts).slice(0, 4)).toEqual([1, 2, 3, 3])
     expect(told.every(({ of }) => of === 3)).toBe(true)
+  })
+
+  it('is all of it once the whole is brought to its loudness, and not before', async () => {
+    vi.mocked(finish).mockClear()
+    const told: (readonly [isAll: boolean, isFinished: boolean])[] = []
+    await renderPiece(await pieceOf(SONG), {
+      sliceMs: 1,
+      onProgress: ({ done }) => {
+        const [finished] = vi.mocked(finish).mock.settledResults
+        told.push([done > 1 - 1e-6, finished?.type === 'fulfilled'])
+      },
+    })
+    expect(told.pop()).toEqual([true, true])
+    expect(told.every(([isAll, isFinished]) => !isAll && !isFinished)).toBe(true)
   })
 
   it('comes to all of it as well where parts are tried in their spaces', async () => {

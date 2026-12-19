@@ -10,7 +10,14 @@
 // The number of an octave is read with C4 as middle C. Some makers count from
 // C3, and no name says which, so the pitch heard settles it (./judge.ts).
 
-import { familiesAsked, familiesIn, kindOf, type NamedKind } from './name-family'
+import {
+  areStabs,
+  familiesAsked,
+  familiesIn,
+  kindOf,
+  lastingOf,
+  type NamedKind,
+} from './name-family'
 import {
   BESIDE,
   looseNumbers,
@@ -26,6 +33,7 @@ import {
   UNITS,
   WRITTEN,
 } from './name-parts'
+import { asMachine, withoutFormat } from './name-folders'
 import { phraseOf } from './name-phrases'
 import { groupIn, isOf, MOVES, PLACE_SURE, PLACE_WEIGHT, type Said } from './name-said'
 import { asksToGoOn, isThingOf, isWhateverGoes } from './search-words'
@@ -44,6 +52,8 @@ export interface NamedFacts extends NamedKind {
   readonly once: NamedKind
   /** What it is when it goes round: a kick and a snare in one name are a beat then. */
   readonly round: NamedKind
+  /** What else it is by its path where that calls it one stroke and it lasts longer than any does, or null. */
+  readonly lasting: NamedKind | null
   /** True for a loop, false for a one-shot. */
   readonly loop: Named<boolean> | null
   readonly note: Named<NamedNote> | null
@@ -67,6 +77,8 @@ export interface NamedFacts extends NamedKind {
   readonly take: Named<number> | null
   /** The words left over, the file's own before its folders'. */
   readonly tags: readonly string[]
+  /** What it is found by as well where it goes round and is a synth: chords in a pack of house are stabs. */
+  readonly goingTags: readonly string[]
   /** The file's name with its note, its velocity and its take out: what the files of one instrument share. */
   readonly base: string
   /** The same without a number that may count the files, or be the note again. */
@@ -202,7 +214,9 @@ export function readName(path: string): NamedFacts {
   const texts = path.split('/').filter((text) => text.trim() !== '')
   const own = withNoEnding(texts.pop() ?? '')
   const near = texts.slice(1 - PLACE_WEIGHT.length).reverse()
-  const folders = near.map((text) => readPart(cleaned(text, LONGEST_PART)))
+  const folders = near.map((text) =>
+    asMachine(readPart(cleaned(withoutFormat(text), LONGEST_PART))),
+  )
   const file = readPart(own, folders)
   const parts = [file, ...folders]
 
@@ -266,6 +280,7 @@ export function readName(path: string): NamedFacts {
     ...kind,
     once,
     round: going,
+    lasting: lastingOf(families, once),
     loop: loop && guessed ? { ...loop, sure: rounded(loop.sure / 2) } : loop,
     note: nearest([file], (part) => part.note),
     letters: file.note ? [] : file.loose.map(({ pitchClass, midi }) => ({ pitchClass, midi })),
@@ -276,6 +291,7 @@ export function readName(path: string): NamedFacts {
     velocity: file.velocity,
     take: file.take,
     tags: tagsOf(parts, families.said, believed, kind.family?.value).slice(0, MOST_TAGS),
+    goingTags: areStabs(going, parts) ? ['stab'] : [],
     base: sharedOf(file, false),
     bare: sharedOf(file, true),
   }
@@ -341,6 +357,8 @@ export function mergeNames(all: readonly [NamedFacts, ...NamedFacts[]]): NamedFa
     ...mergeKinds(merged, next),
     once: mergeKinds(merged.once, next.once),
     round: mergeKinds(merged.round, next.round),
+    lasting: merged.lasting ?? next.lasting,
+    goingTags: [...new Set([...merged.goingTags, ...next.goingTags])],
     loop: surer(next.loop, merged.loop),
     note: surer(next.note, merged.note),
     letters: [...merged.letters, ...next.letters],

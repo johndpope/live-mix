@@ -429,7 +429,7 @@ describe('the key of a line', () => {
     expect(key).toEqual({ root: 9, mode: 'minor' })
   })
 
-  it('is the one that was heard of it where it has two notes, and none where none was', () => {
+  it('is the one that was heard of it where it has two notes that lie in it, and none else', () => {
     const made = inTurn([58, 65, 58, 65], 0.4, { partials: STRING })
     const sound = [tones(1.6, made)]
     const heard = hearSound(sound, SAMPLE_RATE)
@@ -438,5 +438,8 @@ describe('the key of a line', () => {
     expect(playingText(playingOf(sound, SAMPLE_RATE, inKey))).toContain('Bb3 F4 Bb3 F4')
     const without = playingOf(sound, SAMPLE_RATE, { ...heard, key: null })
     expect(without.key).toBeNull()
+    // E minor has neither of the two, so what was heard of the whole is not their key.
+    const other = { value: { root: 4, mode: 'minor' }, sure: 0.9 } as const
+    expect(playingOf(sound, SAMPLE_RATE, { ...heard, key: other }).key).toBeNull()
   })
 })

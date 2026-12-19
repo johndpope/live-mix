@@ -392,6 +392,8 @@ describe('what an instrument sounds for its keys', () => {
         [63.2, 0, 5, { gain: 0.06, partials: 1 }],
       ],
     ],
+    // Its start lies 30 cents under the key, and all that is held of it on the key.
+    ['a note that it slides into', [[59.7, 0, 5, { slides: [60, 1] }]]],
   ] as const)('is nothing where it is %s', async (_, tones) => {
     const { problems } = await beforeOf(tune('right'), struckOf('right', tones))
     expect(problems).toEqual([])

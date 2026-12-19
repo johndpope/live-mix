@@ -15,6 +15,8 @@ export interface Pluck {
   readonly rings?: number
   /** How many cents higher it is right after it is struck: a string that is struck hard is drawn tight. */
   readonly glide?: number
+  /** How many cents higher it is at any second of it: a finger can push the string. */
+  readonly pushed?: (sec: number) => number
   readonly seed?: number
 }
 
@@ -27,7 +29,7 @@ const PLUCKED_AT = 0.21
 
 /** A plucked string: partials that die away the sooner the higher they are, after the noise of the finger. */
 export function pluck(
-  { key, cents = 0, db = 0, rings = 5, glide = 0, seed = key }: Pluck,
+  { key, cents = 0, db = 0, rings = 5, glide = 0, pushed = () => 0, seed = key }: Pluck,
   seconds: number,
 ): Float32Array {
   const out = new Float32Array(Math.round(seconds * RATE))
@@ -42,7 +44,8 @@ export function pluck(
     for (let i = 0; i < out.length; i += 1) {
       const at = i / RATE
       out[i] += loud * Math.exp(-falls * at) * Math.sin(phase)
-      phase += (2 * Math.PI * hz * 2 ** ((glide * Math.exp(-at / GLIDE_SEC)) / 1200)) / RATE
+      const higher = glide * Math.exp(-at / GLIDE_SEC) + pushed(at)
+      phase += (2 * Math.PI * hz * 2 ** (higher / 1200)) / RATE
     }
   }
   const finger = Math.round(0.006 * RATE)

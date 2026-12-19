@@ -10,7 +10,6 @@ import { inside } from '../fields'
 import { type Issue } from '../issues'
 import { listed, nearestNames, plainName } from '../names'
 import { isMap, mapIn } from './change-mix'
-import { patternOf } from './change-short'
 import { MIX } from './format'
 import { roleByName } from './parts'
 import { type Role, roleNamed } from './roles'
@@ -31,6 +30,10 @@ const NAMED_AT: Readonly<Record<string, string>> = {
   'sections.*.play.*': 'motifs',
   'sections.*.play.*.motif': 'motifs',
 }
+
+/** A place in a piece whatever the names on the way are: `parts.*.duck`. Every second key is a name, as in `sections.A.play.keys`. */
+const patternOf = (keys: readonly string[]): string =>
+  keys.map((key, depth) => (depth % 2 === 1 ? '*' : key)).join('.')
 
 /** A name, and what it is the name of. */
 interface Named {

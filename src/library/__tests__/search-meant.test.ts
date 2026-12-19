@@ -3,9 +3,10 @@
 // at twice the tempo.
 
 import { describe, expect, it } from 'vitest'
+import { SoundLibrary } from '../library'
 import { searchLibrary, type SearchHit, type SoundQuery } from '../search'
-import { type LibrarySound } from '../types'
-import { findInstruments, type Making, madeSound } from './made-sounds'
+import { type LibraryInstrument, type LibrarySound } from '../types'
+import { findInstruments, type Making, madeFile, madePlace, madeSound } from './made-sounds'
 
 type Made = readonly [path: string, making?: Making]
 
@@ -20,7 +21,7 @@ function libraryWith(sounds: readonly LibrarySound[]) {
   return { sounds: () => sounds, instruments: () => instruments, get: (id: string) => all.get(id) }
 }
 
-type Library = ReturnType<typeof libraryOf>
+type Library = Parameters<typeof searchLibrary>[0]
 
 const found = (library: Library, query: SoundQuery): readonly SearchHit[] =>
   searchLibrary(library, { limit: 100, ...query }).hits
@@ -471,6 +472,43 @@ describe('what the library has no more of', () => {
     expect(found(alone, { text: 'cello' })).toMatchObject([
       { away: false, why: ['strings', 'named cello'] },
     ])
+  })
+
+  it('makes an instrument away that has a file, where one of its recordings is', () => {
+    const [cello] = library.instruments()
+    const own = { ...cello, places: [{ ...library.sounds()[0].places[0], path: 'Cello.sfz' }] }
+    const gone = library
+      .sounds()
+      .map((sound, i) =>
+        i === 2
+          ? { ...sound, places: sound.places.map((each) => ({ ...each, away: true })) }
+          : sound,
+      )
+    const awayWith = (sounds: readonly LibrarySound[]): boolean => {
+      const all = new Map([...sounds, own].map((one) => [one.id, one]))
+      const its = {
+        ...{ sounds: () => sounds, instruments: () => [{ ...own }] },
+        get: (id: string) => all.get(id),
+      }
+      return hit(its, { text: 'cello', type: 'instrument' }, cello.name).away
+    }
+    expect(awayWith(library.sounds())).toBe(false)
+    expect(awayWith(gone)).toBe(true)
+  })
+
+  it('makes it away only for as long as the disk with its recordings is gone', () => {
+    const own = new SoundLibrary()
+    const paths = library.sounds().map(({ places: [{ path }] }) => path)
+    paths.forEach((path, number) => own.put(madeFile(path, { number })))
+    // It lies in another folder than they do, and stays the same while those go.
+    const cello: LibraryInstrument = { ...library.instruments()[0], made: 'sfz' }
+    own.putInstrument(cello, madePlace('Kept/Cello.sfz', { folder: 'here' }))
+    const isAway = (): boolean => hit(own, { text: 'cello', type: 'instrument' }, cello.name).away
+    expect(isAway()).toBe(false)
+    own.gone('packs')
+    expect(isAway()).toBe(true)
+    own.looked('packs', paths)
+    expect(isAway()).toBe(false)
   })
 
   it('makes a sound with no place not away', () => {

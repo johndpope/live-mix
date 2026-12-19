@@ -4,6 +4,7 @@
 // part is heard is asked of all of them together.
 
 import { type PlayedPart } from '../piece/perform'
+import { groupOf, type Role } from '../piece/roles'
 import { type PlacedSection } from '../piece/timeline'
 import { isPiece } from './notes'
 
@@ -13,6 +14,9 @@ const TOGETHER = 0.1
 const MOSTLY = 0.8
 /** Pitches further apart than this do not melt into each other, in half steps. */
 const NEAR = 24
+
+/** Of these two every recording is a layer of one drum. Hats, and what is struck beside the beat, are of many kinds. */
+const LAYERED: ReadonlySet<Role> = new Set(['kick', 'snare'])
 
 /** What a part strikes at one moment: drums by their names, or the pitch on top, which is what is followed. */
 interface Stroke {
@@ -54,21 +58,35 @@ export function voicesIn(parts: readonly PlayedPart[], place: PlacedSection): Vo
 const isIn = (atSec: number, durSec: number, { startSec, endSec }: PlacedSection): boolean =>
   atSec < endSec && atSec + durSec > startSec
 
-function strokesIn({ part: { sound }, notes }: PlayedPart, place: PlacedSection): Stroke[] {
+/**
+ * What a recording is that is struck and played at no pitch: a drum, or a sound
+ * of which nobody knows a note. The note that it is started by says nothing.
+ */
+function struckAs({ role, sound: { id, plays } }: PlayedPart['part']): string | undefined {
+  if (plays.kind !== 'recording') return undefined
+  if (plays.note !== null && groupOf(role) !== 'drums') return undefined
+  return LAYERED.has(role) ? role : id
+}
+
+function strokesIn({ part, notes }: PlayedPart, place: PlacedSection): Stroke[] {
+  const { sound } = part
   const at = new Map<number, number[]>()
   for (const each of notes) {
     const { beat, note } = each
     if (isPiece(each) || beat < place.beat || beat >= place.beat + place.beats) continue
     at.set(beat, [...(at.get(beat) ?? []), note])
   }
+  const own = struckAs(part)
   const named = new Map(Object.entries(sound.drums ?? {}).map(([name, note]) => [note, name]))
   return [...at]
     .sort(([one], [other]) => one - other)
     .map(([beat, struck]) => ({
       beat,
-      what: sound.drums
-        ? struck.map((note) => kindOf(named.get(note) ?? String(note)))
-        : Math.max(...struck),
+      what: own
+        ? [own]
+        : sound.drums
+          ? struck.map((note) => kindOf(named.get(note) ?? String(note)))
+          : Math.max(...struck),
     }))
 }
 

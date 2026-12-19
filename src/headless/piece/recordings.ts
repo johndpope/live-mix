@@ -60,21 +60,31 @@ export function layRecordings(
   const channels = [new Float32Array(total), new Float32Array(total)]
   const frames = (seconds: number): number => Math.round(seconds * sampleRate)
 
+  /** How many frames of a take are heard that is let go after so many, where it has as many. */
+  const readFor = (until: number): number => until + frames(LET_GO_SEC)
   /** What is played once from `at`, until it is let go or has come to its end. */
   const once = (sound: Channels, at: number, until: number, gain: number): void => {
     const length = sound[0].length
     const cut = until < length
-    const heard = cut ? Math.min(length, until + frames(LET_GO_SEC)) : length
+    const heard = cut ? Math.min(length, readFor(until)) : length
     const voice = sound.map((channel) => channel.slice(0, heard))
     fade(voice, 0, cut ? heard - until : frames(ENDS_SEC))
     add(channels, voice, at, gain)
   }
 
+  const takeOf = ({ turn }: RecordedHit): number => turn % takes.length
+  const nameOf = (hit: RecordedHit): string => `${takeOf(hit)} ${hit.semitones}`
+  /** How much is heard of each take at each pitch, by the longest of its hits: no more of it is read. */
+  const longest = new Map<string, number>()
+  for (const hit of hits) {
+    longest.set(nameOf(hit), Math.max(longest.get(nameOf(hit)) ?? 0, readFor(hit.frames)))
+  }
   const pitched = new Map<string, Channels>()
-  for (const { at, frames: until, turn, semitones, gain } of hits) {
-    const take = turn % takes.length
-    const name = `${take} ${semitones}`
-    const sound = pitched.get(name) ?? read(takes[take], semitones, sampleRate)
+  for (const hit of hits) {
+    const { at, frames: until, semitones, gain } = hit
+    const name = nameOf(hit)
+    const how = { most: longest.get(name) }
+    const sound = pitched.get(name) ?? read(takes[takeOf(hit)], semitones, sampleRate, how)
     pitched.set(name, sound)
     once(sound, at, until, gain)
   }
@@ -82,7 +92,7 @@ export function layRecordings(
   const pieces = [...cuts]
   for (const { at, frames: until, semitones, gain, loop, round } of held) {
     if (loop === undefined) {
-      once(read(takes[0], semitones, sampleRate), at, until, gain)
+      once(read(takes[0], semitones, sampleRate, { most: readFor(until) }), at, until, gain)
       continue
     }
     const going = round ? lap : undefined

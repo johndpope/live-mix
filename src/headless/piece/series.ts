@@ -121,6 +121,19 @@ export function loudnessOf(power: ArrayLike<number>, from = 0, to = power.length
 }
 
 /**
+ * The same of what is heard by itself, turned up. What was recorded so softly
+ * that loudness counts all of it as silence has one too. -Infinity where nothing
+ * is in it.
+ */
+export function ownLoudness(power: Float32Array | Float64Array): number {
+  const loudness = loudnessOf(power)
+  let most = 0
+  for (const each of power) most = Math.max(most, each)
+  if (Number.isFinite(loudness) || most === 0) return loudness
+  return loudnessOf(Float64Array.from(power, (each) => each / most)) + 10 * Math.log10(most)
+}
+
+/**
  * How far the loudest two seconds of such a row stand over the softer half of
  * what is heard in it, in dB: what a big section lifts by. 0 when nothing is
  * heard, and in a row that is not longer than that.
