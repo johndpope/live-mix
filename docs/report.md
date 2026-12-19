@@ -2401,6 +2401,9 @@ What is made `from` an older version begins with all that this one has. So whoev
 that is told what they called wrong in it and in those before it, also where they called
 it fine in a later one, whose name stands beside it: `in tide@2 they called it fine`.
 What they liked in the older one is to be kept there, whatever they said of a later one.
+What they liked in a version that [this one is not made
+from](#what-is-told-of-it-afterwards) comes behind that and says so, since it may have to
+be brought over.
 
 A number does not always tell which of two was made later. A version that is thrown away
 gives up its number, and the next one gets it. What is there by now was made after that
@@ -2510,9 +2513,11 @@ reel was cut from says so. A new version is heard by nobody yet, whatever was sa
 the one before.
 
 What they said no to is told all the same, and as long as [that no
-holds](#the-seconds-in-doubt) the report says so behind it:
-`(the person said of slow-lamp@7 that this is fine)`. That comes after all else of its
-kind. A problem that is fine by them needs no answer, so no change is told for it.
+holds](#the-seconds-in-doubt) the report says so behind it: `(the person said of
+slow-lamp@7 that this is fine)`. Where the one they heard was thrown away and this one
+has its number by now, the name is `slow-lamp@7 (thrown away since)`. That comes after
+all else of its kind. A problem that is fine by them needs no answer, so no change is
+told for it.
 
 A thing is fine by them where they said no to all that it is of: to each of its times,
 to each section and each part that it names, and to each note and each band. Until then
@@ -2568,18 +2573,25 @@ nobody has heard. So each line says how many of those there are, `last said of
 rainy-window@8, 2 renders since`. Not every version is made of the one before it:
 somebody goes back to an older one, or makes two of the same. So what is counted is what
 lies on the way from the version that they spoke of to the one that the next is made
-from, with that one itself. The way goes by what each was changed from, and one that was
-written whole counts as made of the version before it. Where the one that they spoke of
-is not on it, the line has `which this one is not made from` in the place of a number:
-what was changed after that one is not in this one. From a version that was thrown away
-the way goes on by the numbers.
+from, with that one itself. The way goes by what each was changed from, or its draft
+begun from, and one that was written whole counts as made of the version before it. From
+a version that was thrown away the way goes on by the numbers.
+
+Where the one that they spoke of is not on the way, the line has `which this one is not
+made from` in the place of a number: what was changed after that one is not in this one.
+Such a line comes behind all that is on the way. Where they had said the same of a
+version that is on it, this one has it from there, and both are named: `last said of
+rainy-window@9, which this one is not made from, and before that of rainy-window@8, 2
+renders since`. Where the one that they spoke of was thrown away, another one can have
+its number by now and say what it was made from. If that is not the one they heard, the
+line has `(thrown away since)` behind the name as well, and counts nothing.
 
 A version that is only looked at, by its name in `make_music` with no change or in
 `measure_audio`, has what they called wrong in that piece and stand by told before
-its report, but for what the last line of the report says already. As long as there
-is any of that, a report with nothing else to answer does not end with asking them to
-listen. It ends with `See that what they called wrong before is mended, then ask the
-person to listen.`
+its report, but for what the last line of the report names. What that line only
+counts, as `and 2 more`, is told above it. As long as there is any of that, a report
+with nothing else to answer does not end with asking them to listen. It ends with
+`See that what they called wrong before is mended, then ask the person to listen.`
 
 ### What comes of it
 
@@ -2714,8 +2726,10 @@ what. So it is no lesson and counts for no code, but whoever makes that piece ag
 told when it was and what the report says there: `In a blind reel of rainy-window@6 they
 heard something wrong at 0:33 (C, bar 10), where the report says muddy_pedal`. That stands
 behind what they called wrong in it in words, two such places at most, for as long as they
-spoke of no later version. Where a reel that is not blind asked about the very same thing
-since, what they said to that takes its place.
+spoke of no later version [on the way](#what-is-told-of-it-afterwards) to the one that the
+next is made from. What they heard in the last one of all is told behind that where it is
+not on the way, and says so. Where a reel that is not blind asked about the very same
+thing since, what they said to that takes its place.
 
 Both count only where they said yes to what was spoilt in that same reel. The
 spoilt place is there to show whether an ear hears a fault that nobody names to it, and
