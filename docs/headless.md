@@ -982,8 +982,9 @@ Each record is a JSON file of its own, which can be read, carried to another com
 deleted. What was said is carried to a home that has none of it yet: two homes are not put
 together, since each counts for itself which word came after which. A folder is there from
 the first record in it on. Several programs can keep something there at once. While one of
-them changes a profile or a rejection it holds the file `records.lock` beside these
-folders, and the others wait. One that was ended meanwhile keeps nobody waiting.
+them keeps what was said, or changes a profile or a rejection, it holds the file
+`records.lock` beside these folders, and the others wait. One that was ended meanwhile
+keeps nobody waiting.
 
 A record that cannot be read does not count, and nothing stops for it. A piece is made, a
 sound is found and a report is told all the same. The answer says in one line how much of

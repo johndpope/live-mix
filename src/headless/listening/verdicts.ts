@@ -220,17 +220,16 @@ export async function writeVerdict(
 }
 
 /**
- * All verdicts there are by the names they are kept under, in the order in which
- * they were said. Each has a higher number than the last one, and a clock can be set
- * back between two of them. `unread` is told of each that cannot be read, or be
- * counted.
+ * All verdicts there are, in the order in which they were said. Each has a higher
+ * number than the last one, and a clock can be set back between two of them.
+ * `unread` is told of each that cannot be read, or be counted.
  */
-export async function keptVerdicts(
+export async function verdictsIn(
   records: Records,
   unread?: (its: Unread) => void,
-): Promise<ReadonlyMap<string, Verdict>> {
+): Promise<Verdict[]> {
   const kept = (await records.all('verdicts', unread)).flatMap(({ name, record }) => {
-    if (isVerdict(record)) return [[name, asKept(record as unknown as Verdict)] as const]
+    if (isVerdict(record)) return [asKept(record as unknown as Verdict)]
     const isNewer = typeof record.form === 'number' && record.form > FORM
     unread?.({
       path: records.where?.('verdicts', name) ?? name,
@@ -238,15 +237,8 @@ export async function keptVerdicts(
     })
     return []
   })
-  const order = ([, a]: (typeof kept)[number], [, b]: (typeof kept)[number]): number =>
-    a.turn - b.turn || (a.when < b.when ? -1 : a.when > b.when ? 1 : 0)
-  return new Map(kept.sort(order))
+  return kept.sort((a, b) => a.turn - b.turn || (a.when < b.when ? -1 : a.when > b.when ? 1 : 0))
 }
-
-export const verdictsIn = async (
-  records: Records,
-  unread?: (its: Unread) => void,
-): Promise<Verdict[]> => [...(await keptVerdicts(records, unread)).values()]
 
 /**
  * A verdict as it would be kept now. An answer to a reel of one variation of a

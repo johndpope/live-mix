@@ -7,13 +7,7 @@ import { isId } from '../../library/entry'
 import { readTrial } from '../listening/kept'
 import { isElsewhere } from '../listening/spoken-of'
 import { notLikedIn } from '../listening/tally'
-import {
-  digestIn,
-  keptVerdicts,
-  type Verdict,
-  verdictsIn,
-  writeVerdict,
-} from '../listening/verdicts'
+import { digestIn, type Verdict, verdictsIn } from '../listening/verdicts'
 import { areHere, type Here, hereIn, type IsHere, whose } from '../listening/whose'
 import { listed, nearestNames } from '../names'
 import { listedShort } from '../report/say'
@@ -33,17 +27,17 @@ import { type ToolHost } from './host'
 import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { withMeant } from './names-meant'
-import { type Records, type Unread } from './records'
+import { type Records } from './records'
 import { outByAlone } from './rejected'
 import { type Unit, type WhatIsOut } from './rejection'
 import { readRejections, type SaidOfSounds } from './rejections'
 import { anewLine } from './say-reel-verdict'
 import { stillAgainstLines } from './say-verdict'
 import { score } from './score'
-import { sentOnce } from './sent-twice'
+import { keepOnce, saidBefore, sentOnce } from './sent-twice'
 import { soundOf } from './sound-names'
 import { stillWrongBefore } from './still-wrong'
-import { type Heard, isOfSounds, type Said, type Taken } from './take-verdict'
+import { type Heard, isOfSounds, type Said } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { fileNamed } from './unmeasured'
 import { unreadSaid } from './unread'
@@ -362,11 +356,10 @@ async function keep(
 ): Promise<ToolAnswer> {
   const { of, said, reject, whole, allow, isAlone } = asked
   const when = new Date().toISOString()
-  const missed: Unread[] = []
-  const kept = await verdictsIn(records, (each) => missed.push(each))
-  const unread = unreadSaid('verdicts', missed)
   const here = hereIn(host.works)
-  const before = await whose(kept, here)
+  const all = await saidBefore(records, here)
+  const { kept, before } = all
+  const unread = unreadSaid('verdicts', all.missed)
   const found = of === undefined ? undefined : await heardAs(of, host.works)
   const isAsking = !isOfWork(asked) && !isOfSounds(asked) && whole === undefined
   if (of !== undefined && found !== undefined && isAsking) {
@@ -382,10 +375,7 @@ async function keep(
   const lost = typeof found === 'string' ? found : found?.several
   const heard = typeof found === 'string' || lost !== undefined ? undefined : found
   const { works, workers, library, hearFile } = host
-  const around = {
-    ...{ works, workers, library, hearFile, signal, records },
-    ...{ here, before, missed: missed.length, when },
-  }
+  const around = { works, workers, library, hearFile, signal, records, here, when, ...all }
   const sent = heard && isOfWork(asked) ? await sentOnce(heard, asked, around) : undefined
   // A number and a name are first of what they heard, and mean nothing where that was not found.
   const [never, again] = lost === undefined ? [reject, allow] : [[], []]
@@ -427,11 +417,10 @@ async function keep(
     const lines = [...saidOfSounds, ...unknown, ...still, ...(isLost ? [NOT_KEPT] : [])]
     return { text: lines.join('\n') }
   }
-  const { work, name, isOnly } = heard
-  const { verdict, taken, isAgain } = sent
-  if (!isAgain) await writeVerdict(records, work, verdict)
-  const lines = await linesOf(taken, records)
+  const { name, isOnly } = heard
+  const { taken } = await keepOnce(heard, asked, sent, around)
   const { cutFrom } = taken
+  const lines = (await taken.whenKept?.()) ?? taken.lines
   const what = [
     `Kept for ${name}`,
     ...(isOnly ? ['the only version there is'] : []),
@@ -442,8 +431,8 @@ async function keep(
   const anew = cutFrom?.isAnew ? [anewLine(cutFrom.name)] : []
   // What was said just now counts as well: they can like it in the same breath.
   const still = await stillAgainst(sounds.again, host, records)
-  const all = [`${what}.${gone}`, ...anew, ...unread, ...lines, ...saidOfSounds, ...still]
-  return { text: all.join('\n') }
+  const told = [`${what}.${gone}`, ...anew, ...unread, ...lines, ...saidOfSounds, ...still]
+  return { text: told.join('\n') }
 }
 
 /**
@@ -482,20 +471,6 @@ async function stillAgainst(
     }),
   )
   return stillAgainstLines(trials.filter(({ numbers }) => numbers.length > 0))
-}
-
-/** What there is to say of what was kept. Where that is known only now, what the words come to by it is kept as well. */
-async function linesOf({ lines, whenKept }: Taken, records: Records): Promise<readonly string[]> {
-  if (!whenKept) return lines
-  const all = await keptVerdicts(records)
-  const told = await whenKept([...all.values()])
-  for (const [name, verdict] of all) {
-    const labels = told?.held?.get(verdict)
-    if (labels) {
-      await records.keep('verdicts', name, { ...verdict, labels } as unknown as JsonObject)
-    }
-  }
-  return told?.lines ?? lines
 }
 
 // --- The tool --------------------------------------------------------------------------------------

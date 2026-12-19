@@ -1,6 +1,7 @@
 // What a person said, at a computer: that it lies beside the library's index
 // and not beside what was made, that it says which live-mix made the report it
-// is of, and that the next program counts it, whatever became of the work.
+// is of, and that the next program counts it, whatever became of the work. And
+// what comes of two calls in one moment, to one program or to two.
 
 import { copyFile, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -144,5 +145,41 @@ describe('what a person said', () => {
     await writeFile(join(home, 'verdicts', first), text.slice(0, 40))
     await writeFile(join(home, 'verdicts', `Copy of ${second}`), text)
     expect(await told({})).toContain('- narrow: heard 2 times')
+  })
+})
+
+describe('two calls of one moment', () => {
+  /** Whom the two go to. Two programs know nothing of each other but what lies in their home. */
+  const WHERE: readonly [string, () => readonly [ToolHost, ToolHost]][] = [
+    [
+      'to one program',
+      () => {
+        const its = program()
+        return [its, its]
+      },
+    ],
+    ['to two programs with one home', () => [program(), program()]],
+  ]
+
+  it.each(WHERE)('that say the same are kept once and answered alike, %s', async (_, hosts) => {
+    await make('Rain')
+    const said = { of: 'rain@1', said: 'it is not wide', wrong: ['narrow', 'late'] }
+    for (let round = 1; round <= 20; round += 1) {
+      const [first, second] = await Promise.all(hosts().map((host) => told(said, host)))
+      expect(second, `in round ${round}`).toBe(first)
+      expect(await files(), `in round ${round}`).toHaveLength(1)
+      await rm(join(home, 'verdicts'), { recursive: true })
+    }
+  })
+
+  it.each(WHERE)('that say two things are kept one after the other, %s', async (_, hosts) => {
+    await make('Rain')
+    const [one, other] = hosts()
+    await Promise.all([
+      told({ of: 'rain@1', wrong: ['late'] }, one),
+      told({ of: 'rain@1', liked: ['the keys'] }, other),
+    ])
+    const kept = await Promise.all((await files()).map(read))
+    expect(kept.map(({ record }) => (record as JsonObject).turn).sort()).toEqual([1, 2])
   })
 })
