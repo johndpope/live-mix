@@ -99,7 +99,7 @@ function aboutSaid(seconds: number): string {
     : `about ${Math.round(minutes / 60)} hours`
 }
 
-/** What a search says once of the folders that an older version has read, in one line. */
+/** What a search or a piece says once of the folders that an older version has read, in one line. */
 export function olderSaid(folders: readonly LibraryFolder[]): string[] {
   const older = folders.flatMap(({ path, older }) => (older ? [{ path, ...older }] : []))
   if (older.length === 0) return []

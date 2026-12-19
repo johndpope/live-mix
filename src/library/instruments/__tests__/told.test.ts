@@ -287,6 +287,19 @@ describe('what is weak', () => {
     ])
   })
 
+  it('is told once where it was stopped while it rang, whatever is cut after that', () => {
+    const stopped = heard('45', {
+      ...{ ringsSec: 0.6, to: 0.6 * RATE, ringsOn: false },
+      ...{
+        letGo: { at: 0.35 * RATE, goneAt: 0.5 * RATE, ringsOn: true },
+        note: { value: 45, sure: 1 },
+      },
+    })
+    expect(saidOf(keysOf([40, note(40)], [45, stopped, cut(45, 0.3)])).weak).toEqual([
+      'On A2 (0.35 s) the note was stopped while it rang, and a longer one is over there. Write it short, or hold it longer in another recording.',
+    ])
+  })
+
   it('is a note that rings far shorter than those beside it', () => {
     const weakOf = (...rings: readonly number[]) => {
       const takes = rings.map((ringsSec, i) =>
@@ -395,7 +408,18 @@ describe('what is weak', () => {
     )
     expect(weak).toEqual([
       'A2 was struck 9 dB softer than the others, so its noise comes up by as much.',
-      'There is no recording between D3 and E4, so notes far from both are less like it.',
+      'There is no recording between D3 and E4, so the notes from G3 to B3 are played 5 half steps or more away from the nearest one, and are less like it. One more recording helps the most at A3.',
+    ])
+    const far = saidOf(
+      keysOf(...[40, 50, 60, 61, 84].map((key) => [key, note(key), note(key)] as const)),
+    )
+    expect(far.weak).toEqual([
+      'There is no recording between E2 and D3, and between D3 and C4, and between C#4 and C6, so A2, G3 and the notes from F#4 to G5 are played 5 half steps or more away from the nearest one, and are less like it. One more recording helps the most at C#5.',
+    ])
+    expect(
+      saidOf(keysOf(...[45, 55].map((key) => [key, note(key), note(key)] as const))).weak,
+    ).toEqual([
+      'There is no recording between A2 and G3, so D3 is played 5 half steps or more away from the nearest one, and is less like it. One more recording helps the most at D3.',
     ])
   })
 
@@ -434,6 +458,38 @@ describe('what is weak', () => {
     ])
     expect(weakOf([40, over(40)], [45, over(45), over(45)])).toEqual([
       'On E2 and A2 the notes before still sound, softer: they were never struck alone.',
+    ])
+    // While an instrument is made it is known how loud they are, and the loudest one of a key counts.
+    const by = (key: number, restDb: number) => ({ ...over(key), restDb })
+    expect(weakOf([40, note(40)], [45, by(45, -12.4)])).toEqual([
+      'On A2 (12 dB under it) another note still sounds: it was never struck alone, so what is played on it has notes in it that nobody wrote. Struck by itself in another recording, it would be clean.',
+    ])
+    expect(weakOf([40, by(40, -4)], [45, by(45, -18), by(45, -15)], [50, note(50)])).toEqual([
+      'On E2 (4 dB under it) and A2 (15 dB) another note still sounds: they were never struck alone, so what is played on them has notes in it that nobody wrote. Struck by itself in another recording, each would be clean.',
+    ])
+  })
+
+  it('is a key that slides into its note, and none that is on it as soon as the others', () => {
+    const from = (key: number, ...offs: readonly number[]) =>
+      [key, ...offs.map((startsOff) => ({ ...note(key), startsOff }))] as const
+    expect(saidOf(keysOf(from(40, 3, -25), from(45, 24.6))).weak).toEqual([])
+    expect(saidOf(keysOf(from(40, 3), from(45, -48.7, 2))).weak).toEqual([
+      'A2 (49 cents low) slides into its note, each time that it is played.',
+    ])
+    expect(saidOf(keysOf(from(40, 31), from(45, -48.7))).weak).toEqual([
+      'E2 (31 cents high) and A2 (49 cents low) slide into their notes, each time that they are played.',
+    ])
+  })
+
+  it('is a key whose note is struck again and again in each of its strokes', () => {
+    const rolls = (key: number, ...those: readonly boolean[]) =>
+      [key, ...those.map((isRolled) => ({ ...note(key), isRolled }))] as const
+    expect(saidOf(keysOf(rolls(40, false), rolls(45, true, false))).weak).toEqual([])
+    expect(saidOf(keysOf(rolls(40, false), rolls(45, true))).weak).toEqual([
+      'On A2 the note is struck again and again, so one note that is played on it is a roll. Struck once and left to ring in another recording, it would be a single note.',
+    ])
+    expect(saidOf(keysOf(rolls(40, true), rolls(45, true, true))).weak).toEqual([
+      'On E2 and A2 the note is struck again and again, so one note that is played there is a roll. Struck once and left to ring in another recording, each would be a single note.',
     ])
   })
 })

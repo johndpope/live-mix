@@ -48,10 +48,11 @@ import { soundFinder } from '../../headless/tools/finder'
 import { labelSound } from '../../headless/tools/label-sound'
 import { makeMusic } from '../../headless/tools/make-music'
 import { type Order } from '../../headless/tools/making'
-import { callTool } from '../../headless/tools/tool'
+import { callTool, type ToolAnswer } from '../../headless/tools/tool'
 import { flacFile } from '../../library/__tests__/fixtures/flac-writer'
 import { harmonics, hertz, tone } from '../../library/__tests__/fixtures/made-audio'
 import { type LibraryIndex, soundId } from '../../library/entry'
+import { HEARING_VERSION } from '../../library/hear/index'
 import { version } from '../../../package.json'
 import { readFromDisk } from '../files'
 import { type NodeHost, nodeHost, type NodeHostOptions } from '../host'
@@ -193,6 +194,13 @@ const saidBy = (failing: Promise<unknown>): Promise<string> =>
 
 const threadsOf = ({ workers }: NodeHost): number => (workers as Pool).size
 
+/** What is said of a piece of one note that is only checked. */
+function checked(sound: string, host: NodeHost): Promise<ToolAnswer> {
+  const sections = { A: { bars: 1, play: { one: 'C4:4' } } }
+  const piece = { title: 'One', tempo: 120, parts: { one: { sound } }, sections, form: 'A' }
+  return callTool(makeMusic, { piece, check: true }, host)
+}
+
 /** Something that is done on the disk, whatever it takes. */
 type Step = (...paths: unknown[]) => Promise<unknown>
 
@@ -218,6 +226,8 @@ it('starts no thread, makes no folder and opens nothing for a call that only loo
   expect(await library.search({ text: 'a warm kick' })).toEqual({
     hits: [],
     unused: expect.arrayContaining(['kick']),
+    asked: { thing: 'kick', words: ['warm'] },
+    lacks: { thing: 'kick', words: [] },
   })
   expect(await host.works.open('harbour')).toHaveProperty('wrong')
   await saidBy(host.openFile('nowhere.wav'))
@@ -376,18 +386,42 @@ describe('the library', () => {
     const why = `The library keeps its files in "${join(base, 'home/library')}", and that cannot be made`
     expect(await saidBy(host.library.refresh())).toContain(why)
     expect(await saidBy(host.library.search({ text: 'kick' }))).toContain(why)
-    const checked = (sound: string) => {
-      const sections = { A: { bars: 1, play: { one: 'C4:4' } } }
-      const piece = { title: 'One', tempo: 120, parts: { one: { sound } }, sections, form: 'A' }
-      return callTool(makeMusic, { piece, check: true }, host)
-    }
     for (const sound of ['felt-piano', './Quellbrunn.wav']) {
-      expect((await checked(sound)).text).toContain('Nothing is wrong with it')
+      expect((await checked(sound, host)).text).toContain('Nothing is wrong with it')
     }
-    expect((await checked('Quellbrunn')).text).toContain(why)
+    expect((await checked('Quellbrunn', host)).text).toContain(why)
     await rm(join(base, 'home/library'))
     await host.library.add((await put('sounds/Quellbrunn.wav')).replace(/\/[^/]+$/, ''))
-    expect((await checked('Quellbrunn')).text).toContain('Nothing is wrong with it')
+    expect((await checked('Quellbrunn', host)).text).toContain('Nothing is wrong with it')
+  })
+
+  it('has it told once each time the program is started that an older version has read a folder', async () => {
+    const [folder, second] = [join(base, 'sounds'), join(base, 'more')]
+    await put('sounds/Quellbrunn.wav')
+    await put('more/Steinklang.wav', OTHER_FILE)
+    const { library } = await hostIn()
+    for (const each of [folder, second]) await library.add(each)
+    // They are as the version before this one has left them.
+    const kept = join(base, 'home/library/index.json')
+    const index = JSON.parse(await readFile(kept, 'utf8')) as LibraryIndex
+    const sounds = index.sounds.map(({ heard, ...sound }) => {
+      return { ...sound, heard: { ...heard, version: HEARING_VERSION - 1 } }
+    })
+    await writeFile(kept, JSON.stringify({ ...index, sounds }))
+    const read = (paths: string) => `An older live-mix has read ${paths}, so what is said of`
+    const found = async (host: NodeHost) =>
+      (await callTool(findSoundsTool, { text: 'Quellbrunn' }, host)).text
+    const played = async (host: NodeHost) => (await checked('Quellbrunn', host)).text
+    const searching = await hostIn()
+    expect(await found(searching)).toContain(read(`"${folder}" and "${second}"`))
+    expect(await found(searching)).not.toContain('older')
+    expect(await played(searching)).not.toContain('older')
+    // A piece tells of a folder that it plays a sound out of, and of no other.
+    const playing = await hostIn()
+    expect(await played(playing)).toContain(read(`"${folder}"`))
+    expect(await played(playing)).not.toContain('older')
+    expect(await found(playing)).toContain(read(`"${second}"`))
+    expect(await found(playing)).not.toContain('older')
   })
 
   it.each([

@@ -204,6 +204,32 @@ describe('the levels of notes', () => {
   })
 })
 
+describe('how far up a key is brought', () => {
+  it('is no further than leaves what else sounds in it far under the others', () => {
+    // It is 12 dB softer than they are, and so is what sounds beside its note, by as much more as is said.
+    const gainOf = (restDb: number | undefined, db = -32): number | undefined => {
+      const others = [40, 45, 50].map((key) => ({ key, takes: [note(key)] }))
+      const one = { ...note(55, db), ...(restDb !== undefined && { restDb }) }
+      return takesOf(evened([...others, { key: 55, takes: [one] }]))[3].gainDb
+    }
+    expect([undefined, -40, -20].map((rest) => gainOf(rest))).toEqual([12, 12, 12])
+    expect([-15, -10, -5].map((rest) => gainOf(rest))).toEqual([7, 2, undefined])
+    // One that is louder than they are is turned down by all of it.
+    expect(gainOf(-5, -14)).toBe(-6)
+  })
+
+  it('is one and the same for those that come in turn', () => {
+    const others = [40, 45, 50].map((key) => ({ key, takes: [note(key)] }))
+    const takes = [
+      { ...note(55, -31), restDb: -12 },
+      { ...note(55, -29), restDb: -40 },
+    ]
+    const made = evened([...others, { key: 55, takes }])
+    expect(levels(made)[3]).toBeCloseTo(levels(made)[4], 1)
+    expect(levels(made)[3]).toBeCloseTo(-28, 1)
+  })
+})
+
 describe('the levels of drums', () => {
   it('stay as they were recorded beside each other', () => {
     const kit = [

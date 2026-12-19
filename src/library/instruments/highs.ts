@@ -8,6 +8,10 @@ export const AROUND_SEC = 0.06
 const STEEP = 0.5
 /** And it is louder by as much over this many of those steps after it than before, each a thousandth of a second. */
 const WAVES = 20
+/** Of two rises no further apart than so many of those steps the steeper one counts. */
+const NEAR = 30
+/** So much is there of how a wave of 40 Hz bends that is as loud as a file can hold, as a power. */
+const DEEP = 1e-9
 /**
  * A clock ticks into a note, or a nail: the highs come up and are as they were
  * after so many of those steps, and all of it is no louder for it than this, as
@@ -19,6 +23,10 @@ const TICK = { over: 45, count: 40, highs: 0.15, louder: 1.12 } as const
 export interface Highs {
   /** Where they come up the steepest near a place, in seconds. Undefined where they do not come up at once. */
   readonly riseNear: (fromSec: number, atSec: number) => number | undefined
+  /** All the places where they come up so steeply between two seconds, each the steepest one near it. */
+  readonly risesIn: (fromSec: number, toSec: number) => readonly number[]
+  /** How loud they are right after a place, as a logarithm. */
+  readonly loudAt: (atSec: number) => number
   /** Whether they come up near it at all, as they do less steeply under a soft stroke, and are not over at once. */
   readonly comeUpNear: (fromSec: number, atSec: number) => boolean
   /** Whether they are over at once where they come up, and nothing else is louder for it. */
@@ -47,6 +55,18 @@ export function highsOf(
       for (let i = from; i < to; i += 1) sum += (channel[i] - channel[i - 1]) ** 2
     }
     return 0.5 * Math.log(sum / (count * size) + 1e-12)
+  }
+  /** The same of how they bend, in which the waves of a deep tone are hardly there. They are as steep as a soft stroke. */
+  const sharpOver = (first: number, count: number): number => {
+    let sum = 0
+    const from = Math.max(2, first * size)
+    const to = Math.min(channels[0].length, (first + count) * size)
+    for (const channel of channels) {
+      for (let i = from; i < to; i += 1) {
+        sum += (channel[i] - 2 * channel[i - 1] + channel[i - 2]) ** 2
+      }
+    }
+    return 0.5 * Math.log(sum / (count * size) + DEEP)
   }
   /** How loud all of it is over a few steps, as a power. */
   const loudOver = (first: number, count: number): number =>
@@ -81,6 +101,21 @@ export function highsOf(
       }
       return where !== undefined && isLouderFrom(where) ? where * stepSec : undefined
     },
+    risesIn: (fromSec, toSec) => {
+      const found: number[] = []
+      let [steepest, where] = [STEEP, -1]
+      const last = Math.min(steps - whole - 1, Math.floor(toSec / stepSec) - half)
+      for (let step = firstOf(fromSec); step <= last + NEAR; step += 1) {
+        const rise = step > last ? 0 : highs(step + whole) - highs(step)
+        if (rise > steepest) [steepest, where] = [rise, step + half]
+        if (where < 0 || step - where < NEAR) continue
+        const isSharper = sharpOver(where, WAVES) - sharpOver(where - WAVES, WAVES) > STEEP
+        if (isSharper && isLouderFrom(where)) found.push(where * stepSec)
+        ;[steepest, where] = [STEEP, -1]
+      }
+      return found
+    },
+    loudAt: (atSec) => highsOver(Math.round(atSec / stepSec), WAVES),
     isTickAt: (atSec) => isTick(Math.round(atSec / stepSec)),
     comeUpNear: (fromSec, atSec) => {
       for (let step = firstOf(fromSec); step <= lastOf(atSec); step += 1) {

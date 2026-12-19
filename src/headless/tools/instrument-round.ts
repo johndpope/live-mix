@@ -6,10 +6,13 @@
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { noteFrequency } from '../../dsp/note-frequency'
+import { noteName } from '../../library/entry'
 import { assembled, type Beside, type PlacedKey } from '../../library/instruments/assembled'
+import { EVEN } from '../../library/instruments/chosen'
 import { type Measured, noteIn } from '../../library/instruments/even'
 import { type Loop, type OwnInstrument, type Take } from '../../library/instruments/own'
 import { type HeldPart } from '../../library/instruments/round'
+import { inWords } from '../../library/instruments/sentences'
 import { treated } from '../../library/instruments/treated'
 import { counted } from '../say'
 import { type ToolHost } from './host'
@@ -30,6 +33,11 @@ interface Finding extends Pick<ToolHost, 'workers'> {
   readonly library: Pick<ToolLibrary, 'audio'>
 }
 
+/** What there is to say beside the keys, and whether their takes were chosen here out of all that somebody plays. */
+export interface Said extends Beside {
+  readonly isChosen?: boolean
+}
+
 /** The part of a recording that is looked at, in its frames. */
 interface Held extends Pick<Take, 'turned'> {
   readonly from: number
@@ -41,11 +49,12 @@ interface Held extends Pick<Take, 'turned'> {
  * The instrument that some keys make once each of its held notes has the stretch
  * that it goes round in. `loop` is what a call or its file says for all of them:
  * true looks at each that has none, and with false none of them goes round. A
- * key that says it for itself is heard first.
+ * key that says it for itself is heard first. Of takes that were chosen here,
+ * those are left out that stop before others of their key do.
  */
 export async function assembledInRounds(
   keys: readonly PlacedKey[],
-  { goesOn = false, ...said }: Beside,
+  { goesOn = false, isChosen = false, ...said }: Said,
   loop: boolean | undefined,
   { library, workers }: Finding,
   { signal, onProgress }: Required<ToolRun>,
@@ -89,8 +98,84 @@ export async function assembledInRounds(
   }))
   // Where one goes round, all of them are let go when their key is.
   const goes = round.some(({ takes }) => takes.some(({ take }) => typeof take.loop === 'object'))
-  const instrument = assembled(round, { ...said, isHeld: goes || said.isHeld })
+  const { keys: even, weak } = isChosen ? goingAlike(round, goesOn) : { keys: round, weak: [] }
+  const instrument = assembled(even, {
+    ...said,
+    ...(weak.length > 0 && { weak: [...(said.weak ?? []), ...weak] }),
+    isHeld: goes || said.isHeld,
+  })
   return { ...instrument, ...(loop === false && { loop }) }
+}
+
+const goesRound = ({ take }: Measured): boolean => typeof take.loop === 'object'
+
+/** For how many frames a take lasts. */
+function lastsIn(one: Measured): number {
+  const { from, to } = heldIn(one)
+  return to - from
+}
+
+/** Which takes of a key stay where others of it are otherwise, and what is said of those others. */
+const STAYS = [
+  {
+    stays: goesRound,
+    one: 'it ends by itself',
+    several: 'they end by themselves',
+    rest: 'goes round for as long as somebody holds it',
+  },
+  {
+    // One that goes round from there lacks its beginning all the same.
+    stays: (one: Measured): boolean => one.stroke?.fromMiddle !== true,
+    one: 'it begins in the middle of its note',
+    several: 'they begin in the middle of their notes',
+    rest: 'begins where its note does',
+  },
+  {
+    // One that goes round needs no end.
+    stays: (one: Measured): boolean =>
+      goesRound(one) || one.stroke?.ringsOn !== false || one.stroke.letGo !== undefined,
+    one: 'it is cut while it sounds',
+    several: 'they are cut while they sound',
+    rest: 'is over by itself',
+  },
+  {
+    // One that goes round lasts for as long as it is held.
+    stays: (one: Measured, its: readonly Measured[]): boolean =>
+      goesRound(one) || lastsIn(one) >= EVEN * Math.max(...its.map(lastsIn)),
+    one: 'it is over far sooner',
+    several: 'they are over far sooner',
+    rest: 'lasts for longer',
+  },
+] as const
+
+/**
+ * The keys with those takes left out that are otherwise than the others of their
+ * key: those that end where others go round, and of notes that are held those that
+ * begin in the middle of one, those that are cut where others end, and those that
+ * are over far sooner. In turn with them every other long note would come up late
+ * or stop short.
+ */
+function goingAlike(
+  keys: readonly PlacedKey[],
+  goesOn: boolean,
+): { readonly keys: readonly PlacedKey[]; readonly weak: readonly string[] } {
+  const weak: string[] = []
+  let left = keys
+  for (const { stays, one, several, rest } of goesOn ? STAYS : STAYS.slice(0, 1)) {
+    const stayIn = ({ takes }: PlacedKey) => takes.filter((take) => stays(take, takes))
+    const uneven = left.filter((own) => {
+      const { length } = stayIn(own)
+      return length > 0 && length < own.takes.length
+    })
+    if (uneven.length === 0) continue
+    const count = uneven.reduce((sum, own) => sum + own.takes.length - stayIn(own).length, 0)
+    const why =
+      count === 1 ? `1 more is left out: ${one}` : `${count} more are left out: ${several}`
+    const names = inWords(uneven.map(({ key }) => noteName(key)))
+    weak.push(`${why}, and what else there is of ${names} ${rest}.`)
+    left = left.map((own) => (uneven.includes(own) ? { ...own, takes: stayIn(own) } : own))
+  }
+  return { keys: left, weak }
 }
 
 /** A take that goes round there and nowhere else. One that ends says nothing of it. */

@@ -131,10 +131,10 @@ const linesOf = (name: string, begin: string): readonly string[] =>
 describe('the notes of a take that were let go while they rang', () => {
   it('are played up to there, which is told, and so is one that was let go too soon for that', () => {
     expect(linesOf('taken guitar', '- put right: On')).toEqual([
-      '- put right: On E2, A2 and D3 a note was let go while it rang, so it is played up to there and rings on from there.',
+      '- put right: On E2, A2 and D3 a note was stopped while it rang, so it is played up to there and rings on from there.',
     ])
     expect(linesOf('taken guitar', '- weak: On')).toEqual([
-      '- weak: On G3 (0.3 s) the note was let go while it rang, and a longer one is over there. Write it short, or hold it longer in another recording.',
+      '- weak: On G3 (0.3 s) the note was stopped while it rang, and a longer one is over there. Write it short, or hold it longer in another recording.',
     ])
   })
 
@@ -163,7 +163,7 @@ describe('recordings of one note each that were let go while they rang', () => {
     expect(levelOf('single', 1) - levelOf('single', 2.8)).toBeGreaterThan(40)
     expect(linesOf('single guitar', '- weak: On')).toEqual([
       expect.stringMatching(
-        /^- weak: On E2 \(1\.\d+ s\) and D3 \(1\.\d+ s\) the note was let go while it rang, and a longer one is over there\. Each rings on from an end right before that: \{"E2":\{"to":1\.[23]\d*\}\} in a change\.$/,
+        /^- weak: On E2 \(1\.\d+ s\) and D3 \(1\.\d+ s\) the note was stopped while it rang, and a longer one is over there\. Each rings on from an end right before that: \{"E2":\{"to":1\.[23]\d*\}\} in a change\.$/,
       ),
     ])
   })

@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { dying, laid, noise, RATE, shaped, thump, tone } from '../../__tests__/fixtures/made-audio'
-import { strokeIn } from '../stroke'
+import { letGoAfter, strokeIn } from '../stroke'
 import { centsHeard, pluck, type Pluck } from './made-plucks'
 
 // Much else can be going on at the machine.
@@ -221,6 +221,33 @@ describe('how loud a stroke is', () => {
   it('counts the same for one that rings on and one that is damped after its first half second', () => {
     const [long, short] = [2, 0.5].map((sec) => measured(pluck({ key: 52, rings: 8 }, sec)).db)
     expect(Math.abs(long - short)).toBeLessThan(0.2)
+  })
+})
+
+describe('a stroke that was let go at a second that somebody else found', () => {
+  const steady = tone(1, 440, [[1, 0.3]])
+  const goneAfter = (seconds: number) => {
+    const audio = shaped(steady, (at) => (at < seconds ? 1 : 0))
+    const stroke = measured(audio)
+    return { stroke, its: letGoAfter(stroke, [audio], RATE, seconds) }
+  }
+
+  it('is as loud as what sounds of it, and not as it is with the silence after that', () => {
+    const { db } = measured(steady)
+    for (const seconds of [0.1, 0.2]) {
+      const { stroke, its } = goneAfter(seconds)
+      // Loudness is that of 0.4 seconds: a quarter of it sounds, or a half.
+      expect(stroke.db - db).toBeCloseTo(10 * Math.log10(seconds / 0.4), 0)
+      expect(Math.abs(its.db - db)).toBeLessThan(0.3)
+    }
+    const { stroke, its } = goneAfter(0.6)
+    expect(its.db).toBeCloseTo(stroke.db, 6)
+  })
+
+  it('is at its level up to there, and gone soon after', () => {
+    const { letGo } = goneAfter(0.2).its
+    expect(letGo?.at).toBe(Math.round(0.2 * RATE))
+    expect(inMs((letGo?.goneAt ?? 0) - (letGo?.at ?? 0))).toBeLessThan(60)
   })
 })
 

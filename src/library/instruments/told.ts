@@ -1,7 +1,8 @@
 // What there is to say of an instrument that was put together: what was put
 // right in its recordings, and what is weak in it still, with what would mend it
 // where something does. Its file has these sentences, so whoever asks for it
-// later is told the same. What is said of a kit alone is in ./told-kit.ts.
+// later is told the same. What is said of a kit alone is in ./told-kit.ts, and of
+// keys that others sound in, or that lie far apart, in ./told-keys.ts.
 
 import { noteName } from '../entry'
 import {
@@ -30,6 +31,7 @@ import {
 } from './sentences'
 import { HARDEST, SOFTEST } from './strengths'
 import { type Ending } from './struck'
+import { farApart, neverAlone, rolled, slideIn } from './told-keys'
 import { alone, broughtTogether, isOne, levelsSaid, noteSaid } from './told-kit'
 
 /** So many places are told, or keys with one and the same fault. */
@@ -43,8 +45,6 @@ const SHORT_BY_SEC = 0.5
 const LAST_SEC = 0.05
 /** From here on a recording that is turned up brings its noise up with it, in dB. */
 const SOFT_DB = 6
-/** Keys that lie further apart than this have notes between them that are far from both, in half steps. */
-const APART = 9
 
 /** What is said of an instrument. */
 export type Told = Pick<OwnInstrument, 'right' | 'weak' | 'levels' | 'note'>
@@ -83,11 +83,13 @@ export function told(
         ? alone(keys)
         : [
             ...stopDead(keys, ending),
-            ...letGo(keys, ending),
+            ...stopped(keys, ending),
             ...octavesAway(keys),
             ...ofAnotherNote(keys),
             ...ofNoNote(keys),
             ...neverAlone(keys),
+            ...slideIn(keys),
+            ...rolled(keys),
             ...struckSoftly(keys),
             ...ringShort(keys),
             ...ringUnevenly(keys),
@@ -319,8 +321,11 @@ const ends = ({ take }: Measured): boolean => typeof take.loop !== 'object'
  * string ring on where it was cut, but not what can have been held. A bow that
  * came off its string ended the note itself, and only the room is cut after it.
  */
-function stopDead(keys: readonly MeasuredKey[], { isStruck = false, isHeld }: Ending): string[] {
+function stopDead(keys: readonly MeasuredKey[], ending: Ending): string[] {
+  const { isStruck = false, isHeld } = ending
   const those = keys.flatMap((own) => {
+    // What was stopped is told as that, with where it rings on from.
+    if (own.takes.some((one) => stoppedAt(one, ending) !== undefined)) return []
     const seconds = own.takes
       .filter(ends)
       .flatMap(({ stroke }) =>
@@ -343,34 +348,33 @@ function stopDead(keys: readonly MeasuredKey[], { isStruck = false, isHeld }: En
   ]
 }
 
-/** Keys with a recording that was let go while it rang. What a bow or a breath keeps going is let go in the end, and is to be over there. */
-function letGo(keys: readonly MeasuredKey[], { isStruck = false, isHeld }: Ending): string[] {
-  if (isHeld) return []
+/** The frame at which a recording was stopped while it rang. What a bow or a breath keeps going is let go in the end, and is to be over there. */
+const stoppedAt = (
+  { stroke }: Measured,
+  { isStruck = false, isHeld }: Ending,
+): number | undefined =>
+  !isHeld && stroke?.letGo && (isStruck || stroke.letGo.ringsOn) ? stroke.letGo.at : undefined
+
+/** Keys with a recording that a hand stopped while it rang, or the note after it. */
+function stopped(keys: readonly MeasuredKey[], ending: Ending): string[] {
   const those = keys.flatMap((own) => {
-    const its = own.takes.flatMap(({ stroke, sampleRate = 48_000 }) =>
-      stroke?.letGo && (isStruck || stroke.letGo.ringsOn)
-        ? [{ to: stroke.letGo.at / sampleRate, sec: (stroke.letGo.at - stroke.from) / sampleRate }]
-        : [],
-    )
+    const its = own.takes.flatMap((one) => {
+      const { stroke, sampleRate = 48_000 } = one
+      const at = stoppedAt(one, ending)
+      if (!stroke || at === undefined) return []
+      return [{ to: at / sampleRate, sec: (at - stroke.from) / sampleRate }]
+    })
     const [first] = its.sort((a, b) => a.sec - b.sec)
     return first ? [{ ...first, name: nameOf(own) }] : []
   })
   if (those.length === 0) return []
   const [it, there] = those.length === 1 ? ['it', 'It'] : ['them', 'Each']
-  const said = `On ${inWords(those.map(({ name, sec }) => `${name} (${hundredth(sec)} s)`))} the note was let go while it rang, and a longer one is over there.`
+  const said = `On ${inWords(those.map(({ name, sec }) => `${name} (${hundredth(sec)} s)`))} the note was stopped while it rang, and a longer one is over there.`
   const long = those.find(({ sec }) => sec >= LEAST_HELD_SEC)
   if (!long) return [`${said} Write ${it} short, or hold ${it} longer in another recording.`]
   const { name, to } = long
   const change = JSON.stringify({ [name]: { to: Math.floor(100 * to) / 100 } })
   return [`${said} ${there} rings on from an end right before that: ${change} in a change.`]
-}
-
-/** Keys that have only strokes in which others still sound. */
-function neverAlone(keys: readonly MeasuredKey[]): string[] {
-  const those = keys.filter(({ takes }) => takes.every(({ take }) => take.rung)).map(nameOf)
-  if (those.length === 0) return []
-  const were = those.length === 1 ? 'it was' : 'they were'
-  return [`On ${inWords(those)} the notes before still sound, softer: ${were} never struck alone.`]
 }
 
 /** How long a recording rings, in seconds. Of one that was cut while it rings nobody can tell: it rings on from there. */
@@ -433,17 +437,4 @@ function ringUnevenly(keys: readonly MeasuredKey[]): string[] {
         `${more} more ${more === 1 ? 'recording rings' : 'recordings ring'} as much shorter than what comes in turn with ${more === 1 ? 'it' : 'them'}.`,
       ]
     : those
-}
-
-function farApart(keys: readonly MeasuredKey[]): string[] {
-  const those = keys.flatMap((own, i) => {
-    const next = keys.at(i + 1)
-    return next && next.key - own.key > APART ? [`${nameOf(own)} and ${nameOf(next)}`] : []
-  })
-  if (those.length === 0) return []
-  const between =
-    those.length > 1 ? `, between ${those.slice(1, PLACES).join(', and between ')}` : ''
-  return [
-    `There is no recording between ${those[0]}${between}, so notes far from both are less like it.`,
-  ]
 }
