@@ -34,6 +34,7 @@ import {
   type HeardKind,
   type HeardVersion,
   kindSaid,
+  knownBy,
   nameHeard,
   type SpokenOf,
   spokenOf,
@@ -499,9 +500,16 @@ interface Counted {
   readonly unseen: readonly Word[]
 }
 
-/** Undefined for one that was heard in a blind reel alone: an answer there is a word on an ear. */
-function countedIn(all: readonly Turn[]): Counted | undefined {
-  const words = wordsIn(all)
+/**
+ * What the words on one version come to, which are among those on every version of
+ * its title. Undefined for one that was heard in a blind reel alone: an answer there
+ * is a word on an ear.
+ */
+function countedIn(
+  all: readonly Turn[],
+  words: readonly Word[],
+  ofTitle: readonly Word[],
+): Counted | undefined {
   const turns = all.filter(
     ({ verdict, turn }) => !verdict.blind || words.some((word) => word.turn === turn),
   )
@@ -514,7 +522,7 @@ function countedIn(all: readonly Turn[]): Counted | undefined {
       ]),
     ),
   )
-  const left = standingOf(words)
+  const left = standingOf(words, ofTitle)
   for (const { label } of left) {
     const { code, heard } = label
     // One part that is hidden is enough for the report to have been right.
@@ -644,7 +652,13 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
   const chosen = trials.filter(
     (turns) => turns.flatMap(({ verdict }) => verdict.chosen?.sounds ?? []).length > 0,
   )
-  const versions = all.flatMap((turns) => (isTrial(turns) ? [] : (countedIn(turns) ?? [])))
+  const works = all
+    .filter((turns) => !isTrial(turns))
+    .map((turns) => ({ turns, words: wordsIn(turns), title: knownBy(turns[0].verdict) }))
+  const versions = works.flatMap(({ turns, words, title }) => {
+    const ofTitle = works.flatMap((its) => (its.title === title ? its.words : []))
+    return countedIn(turns, words, ofTitle) ?? []
+  })
 
   const codes = new Map<string, { heard: number; not: number; open: number }>()
   for (const [code, heard] of versions.flatMap(({ told }) => [...told])) {

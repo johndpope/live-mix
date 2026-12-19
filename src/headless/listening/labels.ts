@@ -528,14 +528,18 @@ function codeLabels(
 
 /**
  * What is said to be there and not to be there in one breath, as sentences.
- * `asks` is what the places of a reel ask, each of which is answered by itself.
+ * `said` is what they said before of every version of that title: what is fine in
+ * the very words of a complaint among those is on that one, and beside another one
+ * both are so. `asks` is what the places of a reel ask, each of which is answered by
+ * itself.
  */
 export function saidBothWays(
   labels: readonly Label[],
   { report }: Pick<Word, 'report'>,
+  said: readonly Word[],
   asks: readonly { readonly code?: string }[] = [],
 ): string[] {
-  const words = labels.map((label) => wordOf(label, { turn: 0, report }))
+  const words = labels.map((label) => wordOf(label, { turn: Infinity, report }))
   const [heard, not] = [true, false].map((is) => words.filter(({ label }) => label.heard === is))
   const isPlace = ({ label: { number } }: Word): boolean => number !== undefined
   // Where the report is gone, nobody knows which place words on somebody are on. While one of those
@@ -553,6 +557,9 @@ export function saidBothWays(
       isTakenBack(
         word,
         not.filter((its) => !areApart(word, its)),
+        [],
+        undefined,
+        said,
       ),
     )
     .map(({ label }) =>

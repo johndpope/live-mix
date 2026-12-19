@@ -314,7 +314,7 @@ function isPutRight(word: Telling, all: readonly Telling[]): boolean {
   if (!word.label.heard) return false
   const before = all.filter(({ version, turn }) => version === word.version && turn < word.turn)
   const last = before.filter((its) => its.label.heard && isSaidAgain(its, word)).at(-1)
-  return last !== undefined && !isStill(last, before)
+  return last !== undefined && !isStill(last, before, all)
 }
 
 function seriesOf(turns: readonly Turn[], words: readonly Telling[]): Series {
@@ -400,7 +400,7 @@ const isTakenBackBy = (
 function isGoneIn(all: readonly Telling[], wrong: Telling): boolean {
   const own = all.filter(({ version }) => version === wrong.version)
   const fines = all.filter((its) => !its.label.heard && isAfter(its, wrong))
-  return !isStill(wrong, own) || isTakenBackBy(fines, wrong, all)
+  return !isStill(wrong, own, all) || isTakenBackBy(fines, wrong, all)
 }
 
 // --- What takes back what was said of another work ---------------------------------------------------

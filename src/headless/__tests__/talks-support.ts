@@ -60,6 +60,12 @@ const OF_SOUND = [
   'too harsh',
 ]
 
+/** What they say of the pieces where it is of few parts again and again, and several things of one under one code. */
+export const OF_FEW = [
+  ...['timing: the claps are late', 'timing: the claps rush in the bridge', 'timing: the claps'],
+  ...['timing: the bridge drags', 'hidden_part: bass', 'hidden_part: bass and strings'],
+]
+
 /** Whether a report counts it among what has to be changed. */
 const isProblem = (its: Problem | Remark): its is Problem => 'how' in its
 
@@ -75,6 +81,7 @@ export async function randomTalk(
   talk: number,
   messages = 9,
   pieces: readonly string[] = PIECES,
+  ofPiece: readonly string[] = OF_PIECE,
 ): Promise<ReturnType<typeof studio>> {
   const its = studio()
   const titles = [...pieces, SOUND]
@@ -104,7 +111,7 @@ export async function randomTalk(
     const { name, title, says } = heard
     if (title !== SOUND && says.problems.length > 0 && isSo(0.3)) return answer(heard)
     const of = title === SOUND && isSo(0.5) ? `${name}-${oneOf([1, 2, 3])}` : name
-    const words = title === SOUND ? OF_SOUND : OF_PIECE
+    const words = title === SOUND ? OF_SOUND : ofPiece
     const list = oneOf(['wrong', 'wrong', 'wrong', 'fine', 'fine', 'liked'])
     return { of, [list]: [...new Set([oneOf(words), ...(isSo(0.3) ? [oneOf(words)] : [])])] }
   }
