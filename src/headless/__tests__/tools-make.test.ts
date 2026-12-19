@@ -464,8 +464,24 @@ describe('a document with something wrong', () => {
     await done({ tune: RAIN })
     const draft = { title: 'Rain', number: 'four' }
     await host.works.draft({ kind: 'piece', title: 'Rain', document: draft, from: 'hail@3' })
+    // A second slip is one in the same change, and says no less of where that begins.
+    await refusal({ from: 'rain@draft', change: { number: null } })
     expect(await done({ from: 'rain@draft', change: { number: 4 } })).toContain('since rain@1: ')
-    expect(await keptAs('rain@2')).toMatchObject({ from: 'rain@1' })
+    // It has nothing of the newest one, which it is only set against.
+    expect(await keptAs('rain@2')).toMatchObject({ from: 'hail@3' })
+  })
+
+  it('says of itself only what it was begun from, and nothing where it was written whole', async () => {
+    await done({ tune: RAIN })
+    await refusal({ tune: { ...RAIN, number: 'four' } })
+    expect(await done({ from: 'rain@draft', change: { number: 4 } })).toContain('since rain@1: ')
+    expect((await keptAs('rain@2')).from).toBeUndefined()
+    // One that was only set beside another is made from that, also once this is gone.
+    await host.works.draft({
+      ...{ kind: 'piece', title: 'Rain', document: { ...RAIN, number: 'five' }, against: 'hail@3' },
+    })
+    await done({ from: 'rain@draft', change: { number: 5 } })
+    expect(await keptAs('rain@3')).toMatchObject({ from: 'hail@3' })
   })
 
   it('is not made where a change to it meant nothing, though what is left of it could be', async () => {

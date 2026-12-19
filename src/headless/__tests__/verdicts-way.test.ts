@@ -447,6 +447,29 @@ describe('the way to a version', () => {
     expect(await lineOf(6)).toEqual([`${LINE(at(6))}, ${APART}`])
   })
 
+  it('begins for a draft at what that was begun from, also where this is not here any more', async () => {
+    const { its, gone } = withGone()
+    const { nextFrom, hears, answer, host } = await versionsFrom([0, 1], its)
+    const LATE = 'the claps are late'
+    await hears({ of: at(1), wrong: [DULL] })
+    await hears({ of: at(2), wrong: [LATE] })
+    const own = (since = ''): string[] => [
+      `- "${LATE}" of harbour-at-six, last said of ${at(2)}, ${APART}`,
+      `${LINE(at(1))}, not said again of ${at(2)}${since}`,
+    ]
+    expect((await nextFrom(at(1))).own).toEqual(own())
+    gone.add(at(1))
+    // A change to the draft is a draft of the same.
+    for (const tempo of [91, 92]) {
+      expect((await nextFrom('harbour-at-six@draft', { tempo })).own).toEqual(own())
+    }
+    const made = await answer(makeMusic, { from: 'harbour-at-six@draft' })
+    expect(made).toEqual(expect.arrayContaining(own()))
+    const found = await host.works.open(at(3))
+    expect('work' in found && found.work.from).toBe(at(1))
+    expect((await nextFrom(at(3))).own).toEqual(own(', 1 render since'))
+  })
+
   it('leads through pieces of other titles, and by the numbers in the titles of a set', async () => {
     const { made, hears, answer } = await versionsFrom([0, 1])
     const make = (title: string, from?: string) =>

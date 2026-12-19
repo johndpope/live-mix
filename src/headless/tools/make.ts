@@ -138,7 +138,7 @@ interface Start {
   readonly issues: readonly Issue[]
   /** What it is set against. */
   readonly before?: KeptWork
-  /** The name of that, unless it is only the newest of its title. */
+  /** The name of what it is made from. Where that is gone it is set against the newest of its title. */
   readonly against?: string
   /** What "from" names, which can be a draft. */
   readonly base?: Pick<Base, 'name' | 'document'>
@@ -160,7 +160,7 @@ interface Base {
   readonly begins: readonly string[]
   /** What it is, where it is something that was made. */
   readonly work?: KeptWork
-  /** What a change to it is set against, and the name of that, unless it is only the newest of its title. */
+  /** What a change to it is set against, and the name of what that is made from, as in a start. */
   readonly before?: KeptWork
   readonly against?: string
 }
@@ -273,7 +273,8 @@ export async function makeWith<T>(
   ])
   const issues = await nearLeft(told, document ? craft.plays(document) : [], host)
   const title = typeof document?.title === 'string' ? document.title : ''
-  const origin = start.before ? { from: start.before.name } : {}
+  // The newest of its title is no more than what it is compared with.
+  const origin = start.against === undefined ? {} : { from: start.against }
   // In whatever order they are met, and each of them once.
   const recordings = read.recordings && [...new Set(read.recordings)].sort()
   const base = start.base && { ...start.base, kind }
@@ -525,7 +526,9 @@ async function baseOf<T>(
     // One that does not say what it is set against is set against the version before it.
     const before = named ?? (await works.newest({ kind, title }))
     const begins = work ? namesOf(work, origin) : [origin].filter((each) => each !== '')
-    return { name: its, document, issues: [], begins, before, against: named?.name }
+    // What it says that it is made from can be gone since, and it is made from no other one then.
+    const against = named?.name ?? [draft.against, origin].find((each) => each && isOfVersion(each))
+    return { name: its, document, issues: [], begins, before, against }
   }
   if (!('wrong' in found)) {
     const other = 'work' in found ? found.work : found.draft
@@ -552,9 +555,12 @@ async function baseOf<T>(
   )
 }
 
-/** The version that a draft names. A recipe has none, and what was made under its name since is something else. */
+/** Whether a name in a draft is that of a version. A recipe has none, and what was made under its name since is something else. */
+const isOfVersion = (name: string): boolean => readWorkName(name).version !== undefined
+
+/** The version that a draft names, where that is here. */
 async function versionNamed(name: string, works: Works): Promise<KeptWork | undefined> {
-  if (readWorkName(name).version === undefined) return undefined
+  if (!isOfVersion(name)) return undefined
   const found = await works.open(name)
   return 'work' in found ? found.work : undefined
 }
