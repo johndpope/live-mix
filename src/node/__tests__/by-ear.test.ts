@@ -309,7 +309,6 @@ it('a reel is answered on what it asks, also where the recordings behind that we
   await call('make_profile', { name, forget: true })
   // Nothing says that of the piece any more.
   expect((await answer('make_reel', { of: 'late-light', only })).text).toContain('has no too_peaky')
-  expect(await call('keep_verdict', given(reel, 'keep_verdict'))).toContain(
-    '\nThe report was right about too_peaky',
-  )
+  const said = { ...given(reel, 'keep_verdict'), yes: [1] }
+  expect(await call('keep_verdict', said)).toContain('\nThe report was right about too_peaky')
 })
