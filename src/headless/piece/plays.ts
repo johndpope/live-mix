@@ -100,6 +100,23 @@ function styleNamed(word: string): FollowOptions['style'] | undefined {
   )
 }
 
+/**
+ * The way to play that a text alone is short for, where `isCut` says that the
+ * part plays pieces of a recording. Nothing for a rest and for what is held,
+ * beside which nothing can stand.
+ */
+export function wayOf(
+  text: string,
+  motifs: { has(name: string): boolean },
+  isCut: boolean,
+): (typeof WAYS)[number] | undefined {
+  if ([OFF, 'hold'].includes(plainName(text))) return undefined
+  if (motifs.has(text)) return 'motif'
+  if (styleNamed(text)) return 'follow'
+  if (isSteps(text)) return 'steps'
+  return holdsSpan(text, isCut) ? 'cut' : 'notes'
+}
+
 /** Everything one part does in a section. Nothing for a part that rests. */
 export function readPlay(
   value: unknown,

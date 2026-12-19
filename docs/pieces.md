@@ -1372,9 +1372,14 @@ It becomes `kettle-on-the-stove@2`, and the first stays as it was. With another 
 in the change it becomes the first version of a piece of its own.
 
 - **An object is gone into** by its names, and what the change does not name stays.
-- **A text, a number and a list are replaced whole.** So `"tune": "flute"` for a part
-  drops its level, its sends and its effects, and nothing says so. Write
-  `"tune": {"sound": "flute"}`.
+- **A text, a number and a list are replaced whole:** a title, a level, the effects.
+- **A text where an object can stand is one field of it,** and what else was said there
+  stays. `"tune": "flute"` is `"tune": {"sound": "flute"}`, and the part keeps its level,
+  its sends and its effects. A space by its name alone is its `device`, and the same holds
+  for the `by` of a `duck`, the `change` of a `pedal` and the `hand` of `performing`. What a
+  part plays is read so too, as long as it plays in the same way as before: `"D4:1 F4:3"` is
+  `{"notes": "D4:1 F4:3"}`. The spaces in a `send` that is a text or a list are all that the
+  part is sent to.
 - **`null` takes away** what is under that name. For a part in a section it takes back
   what the section said of it. Where the section said nothing itself, and only the one it
   is `like` does, the part rests. A move that only that one has goes on, and that is told:

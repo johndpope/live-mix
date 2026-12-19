@@ -25,7 +25,7 @@ const FIELDS = [
 ]
 const LEVEL = { what: 'a level in dB', least: -40, most: 12, bring: true } as const
 /** How much goes to a space that is named with nothing said about it, in dB. */
-const USUAL_SEND = -12
+export const USUAL_SEND = -12
 /** How many others a part makes room for at most. */
 const MOST_LEADERS = 8
 /** Enough of a hand that nothing sounds typed in, and too little to be heard as loose. */

@@ -54,6 +54,10 @@ const ALSO: Readonly<Record<Way, readonly string[]>> = {
   beats: ['beat', 'quarters', 'everybeat'],
 }
 const HALF = ['half', 'halfpedal']
+const HALF_WAY = { change: 'chords', depth: 0.5 } as const
+/** The object that a text alone is short for: when it is changed, and how far down it goes where the word says that. */
+export const pedalInFull = (text: string): { readonly change: string; readonly depth?: number } =>
+  HALF.includes(plainName(text)) ? HALF_WAY : { change: text }
 /** What follows from a word that was read as one of ours, where it may not have been meant. */
 const THAT_IS: Readonly<Partial<Record<Way, string>>> = {
   chords: ', so it is changed where the harmony changes. "down" is never up',
@@ -122,7 +126,7 @@ function readChange(
     return { change: WAYS[meant], depth: depth ?? 1 }
   }
   if (HALF.includes(word)) {
-    const read: Pedalling = { change: 'chords', depth: depth ?? 0.5 }
+    const read: Pedalling = { ...HALF_WAY, ...(depth !== undefined && { depth }) }
     reader.mended(path, `${shown(value)} was read as {"change": "chords", "depth": ${read.depth}}`)
     return read
   }

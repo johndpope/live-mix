@@ -15,6 +15,7 @@ import { type Issue } from '../issues'
 import { listed } from '../names'
 import { shown } from '../say'
 import { chainStays, mixGivesWay, peakStays } from './change-mix'
+import { alikeWritten } from './change-short'
 import { MIX } from './format'
 import { mixPresetNamed, placeOfChain } from './mix-presets'
 import { OFF, waysIn } from './plays'
@@ -61,6 +62,16 @@ function itsOwn(names: string, name: JsonValue | undefined): readonly string[] {
   }
   const isPacked = FACTORY_PACKS.some((pack) => name.startsWith(`${pack.id}-`))
   return isPacked || isId(name) ? ['params'] : []
+}
+
+/** Whether two names are of one sound or of one device, which has an id and is printed with a name. */
+function isSame(names: string, name: JsonValue, other: JsonValue | undefined): boolean {
+  const idOf = (each: JsonValue | undefined): typeof each => {
+    if (typeof each !== 'string') return each
+    const its = names === 'device' ? deviceNamed(each, STOCK_DEVICES) : bankSound(each)
+    return its?.id ?? each
+  }
+  return idOf(name) === idOf(other)
 }
 
 /** What a change is told that has something else in the place of a map, which would take all of it away. */
@@ -130,15 +141,17 @@ export function changePiece(
 ): { document: JsonObject; issues: readonly Issue[] } {
   // Changed in place from here on, which leaves what was handed in as it was.
   const document = applyChange({}, base) as JsonObject
-  const change = { ...asked }
+  const given = { ...asked }
   const issues: Issue[] = []
   // A list of parts is a slip, and would take the place of all the parts there are. So is a mix of one word.
   for (const field of [...BY_NAME, MIX]) {
-    const value = change[field] ?? null
+    const value = given[field] ?? null
     if (value === null || isMap(value) || !isMap(document[field])) continue
-    delete change[field]
+    delete given[field]
     issues.push({ kind: 'wrong', path: field, message: slipSaid(field, value) })
   }
+  const motifs = [document, given].flatMap((each) => Object.keys(ownMap(each, 'motifs')))
+  const change = alikeWritten(document, given, new Set(motifs))
   const drop = (from: JsonObject, keys: readonly string[], path: string, why: string): void => {
     const gone = keys.filter((key) => Object.hasOwn(from, key))
     for (const key of gone) delete from[key]
@@ -150,10 +163,16 @@ export function changePiece(
 
   for (const [field, names] of Object.entries({ parts: 'sound', spaces: 'device' })) {
     for (const [name, was, becomes] of pairs(document, change, field)) {
-      if (becomes[names] === undefined || becomes[names] === was[names]) continue
+      if (becomes[names] === undefined || isSame(names, becomes[names], was[names])) continue
       const path = inside(inside(field, name), names)
       drop(was, itsOwn(names, was[names]), path, `has another ${names} now`)
     }
+  }
+  for (const [name, was, becomes] of pairs(document, change, 'parts')) {
+    const [before, now] = [was, becomes].map((part) => ownMap(part, 'duck'))
+    if (now.by === undefined || now.by === before.by) continue
+    const path = inside(inside(inside('parts', name), 'duck'), 'by')
+    drop(before, ['voice'], path, 'makes room for another part now')
   }
   for (const { from, keys, path, why } of mixGivesWay(document, change)) {
     drop(from, keys, path, why)
