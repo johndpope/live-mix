@@ -275,9 +275,31 @@ describe('what is told of two versions', () => {
     }
     expect(await since(flute)).toEqual(['"flute" new'])
     expect(await apart([withIn(flute), PIECE])).toEqual(['"flute" gone'])
-    expect(await since({ form: 'A', sections: { B: { chords: 'G7' } } })).toEqual([
+    const { A, B } = PIECE.sections as Record<string, JsonObject>
+    expect(await apart([PIECE, { ...PIECE, sections: { A }, form: 'A' }])).toEqual([
       'its form A, before A and B',
     ])
+    expect(await apart([{ ...PIECE, sections: { A }, form: 'A' }, PIECE])).toEqual([
+      'its form A and B, before A',
+    ])
+    expect(await since({ sections: { C: B }, form: 'A B C' })).toEqual([
+      'its form A, B and C, before A and B',
+    ])
+  })
+
+  it('names what is another in a section that only one of the two forms plays', async () => {
+    const [before, after] = [PIECE, withIn({ form: 'A' })]
+    const its = { play: { keys: 'E4:2' }, chords: 'G7', pedal: { keys: 'bars' }, bars: 3 }
+    for (const [field, value] of Object.entries(its)) {
+      const { document } = changePiece(after, { sections: { B: { [field]: value } } })
+      expect(await apart([before, document]), field).toEqual([
+        ...['its form A, before A and B', `also changed: section B (${field})`],
+      ])
+      expect(await apart([document, before]), field).toEqual([
+        ...['its form A and B, before A', `also changed: section B (${field})`],
+      ])
+    }
+    expect(await apart([before, after])).toEqual(['its form A, before A and B'])
   })
 
   it('names six of them, and counts the rest', async () => {

@@ -384,9 +384,11 @@ function piecesApart(
   }
 }
 
-/** Whether a field is told by the tempo, the key and the form, or by a section that only one of the two plays. */
+/** Whether a field is told by the tempo, the key and the form, which also tells of a section that only one of the two has. */
 function isOfForm(was: PieceReport, is: PieceReport, { kind, of, field }: OtherField): boolean {
-  if (kind === 'sections') return formOf(was).includes(of) !== formOf(is).includes(of)
+  if (kind === 'sections' && field === undefined) {
+    return formOf(was).includes(of) !== formOf(is).includes(of)
+  }
   if (kind !== 'whole') return false
   return field === 'form' || field === 'key' || (field === 'tempo' && tempoOf(was) !== tempoOf(is))
 }

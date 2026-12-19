@@ -2786,11 +2786,12 @@ since first-light@2: "keys" and "bass" (in B) play something else; also changed:
 ```
 
 What it was and what it is now is not told, since that stands in the documents. A
-group, a space or a section that only one of the two has is `new` or `gone`. Six are
-named and the others are counted. Of a sound its layers are named in this way, and
-`the sound` where a field says something of all of it. Of two pieces with different
-titles that differ in more than six, `beside` has no list, and says that `much else is
-different`.
+group, a space or a section that only one of the two has is `new` or `gone`, unless
+the form tells of that section. What is another in a section that both have is told
+also where only one of them plays it. Six are named and the others are counted. Of a
+sound its layers are named in this way, and `the sound` where a field says something
+of all of it. Of two pieces with different titles that differ in more than six,
+`beside` has no list, and says that `much else is different`.
 
 Of two that say the same in every field the line says `nothing in it is different`.
 Another title is told only there, as in `nothing in it is different but its title`.

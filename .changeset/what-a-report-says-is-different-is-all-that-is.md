@@ -9,10 +9,13 @@ softer, and in which sections. Every other field that is another is named by who
 key, as in `also changed: "keys" (params, effects), section B (chords) and the mix (fadeIn)`, and
 more than six are counted. Where the two say the same it reads `nothing in it is different`. The
 line `beside` of `measure_audio` does so of any two that were made here, and `compareReports` where
-it is given the `documents`. A file that was replaced under its name is told as `another recording
-for "take"`, or as a sound that is another one where nobody knows which part plays it, and
-`compareReports` takes that after the documents. A piece beside a file, a rehearsal or a stretch is
-not said to have alone what no report on such a one can say, as `dry` and `limited` are.
+it is given the `documents`.
+
+A file that was replaced under its name is told as `another recording for "take"`, or as a sound
+that is another one where nobody knows which part plays it. `compareReports` takes that after the
+documents. A section that comes into the form or goes out of it is told with what was changed in
+it, as in `also changed: section C (play)`. A piece beside a file, a rehearsal or a stretch is not
+said to have alone what no report on such a one can say, as `dry` and `limited` are.
 
 What is worth a look is no longer said to be by taste. One remark of each code is told before a
 second one of any, and where more are only named the text says that they stand whole in the `.json`
