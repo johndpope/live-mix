@@ -472,9 +472,11 @@ describe('a change put into a piece', () => {
       { change: 'bars', depth: 0.5 },
     ])
 
-    // Half says how far down it goes as well as when it is changed.
+    // Half says how far down it goes as well as when it is changed, however it is spelled.
     const half = { change: 'chords', depth: 0.5 }
-    expect(becomes('part', 'pedal', { change: 'bars', depth: 1 }, 'half')).toEqual([half])
+    for (const text of ['half', 'Half', 'half-pedal']) {
+      expect(becomes('part', 'pedal', { change: 'bars', depth: 0.8 }, text), text).toEqual([half])
+    }
     expect(becomes('part', 'pedal', 'half', { change: 'bars' })).toEqual([
       { ...half, change: 'bars' },
     ])
