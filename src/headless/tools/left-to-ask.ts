@@ -2,7 +2,7 @@
 // it goes to make_reel with it, so it goes by the same as that does: by what is said
 // of a version now, and by what they said of it in every other version.
 
-import { questionOfWhole } from '../listening/questions'
+import { type NamedQuestion, questionsOfWhole } from '../listening/named-questions'
 import { asksOf, SHORT_SEC } from '../listening/reel'
 import { answeredIn, saidToIn } from '../listening/said-no'
 import { knownBy, lastOf, type MadeVersion, nameHeard, versionMade } from '../listening/spoken-of'
@@ -23,7 +23,7 @@ interface Left {
   /** Whether make_reel has seconds to cut out for it. */
   readonly isInPlace: boolean
   /** What to ask about the whole of that, where it has none. */
-  readonly questions?: readonly string[]
+  readonly questions?: readonly NamedQuestion[]
 }
 
 /** The same with what says which of several versions is the newest. */
@@ -110,8 +110,8 @@ const leftOf = (
       const open = claims.filter((claim) => answeredIn(claim, saidTo) === undefined)
       const asks = asksOf(open, report, { noTo: saidTo })
       const isInPlace = asks.length > 0 && report.whole.seconds > SHORT_SEC
-      const questions = [...new Set(open.flatMap((claim) => questionOfWhole(claim, report) ?? []))]
-      return open.length > 0 ? [{ code, of, isInPlace, ...(!isInPlace && { questions }) }] : []
+      const questions = isInPlace ? undefined : questionsOfWhole(open, report)
+      return open.length > 0 ? [{ code, of, isInPlace, ...(questions && { questions }) }] : []
     })
     return left.slice(0, 1)
   })

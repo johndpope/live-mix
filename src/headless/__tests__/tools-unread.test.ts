@@ -575,6 +575,25 @@ describe('make_reel, where some of what is kept cannot be read', () => {
     }
   })
 
+  it('says so as well where there is no place to ask about', async () => {
+    const [free, own] = [await hostWithHarbour(), await hostWithHarbour()]
+    await answerOf(keepVerdict, { of: 'harbour-at-six@1', fine: ['one_bar'] }, own)
+    const line = await lose(own, 'verdicts')
+    const [told, asked] = await Promise.all(
+      [own, free].map((host) =>
+        callTool(makeReel, { of: 'harbour-at-six@1', only: ['narrow'] }, host),
+      ),
+    )
+    expect(asked.text).toMatch(/^No place of .*: narrow is true of all of it\./)
+    expect(told.text).toBe(`${asked.text}\n${line}`)
+  })
+
+  it('says before all else that nobody knows what they turned down', async () => {
+    const [free, own] = [await hostWithHarbour(), await hostWithHarbour()]
+    const line = await lose(own, 'rejections', true)
+    expect(await reelOf(own)).toBe(`${line}\n\n${await reelOf(free)}`)
+  })
+
   it.each(LOST_BESIDE)(
     'asks by a report beside an even mix, and says so: $what cannot be read',
     async ({ lose }) => {

@@ -1262,7 +1262,9 @@ not numbers.
 A piece in another folder can have the same title, and a no counts for [the one
 that they said it of](#which-one-it-is-of) alone, also once the version that they heard
 was thrown away. Of a sound in several variations a reel is cut from one, and a no at a
-place of it is on that one alone.
+place of it is on that one alone. A file has no versions: what they answered to a reel of
+it counts for the same file, wherever that lies by now, and not for another one in its
+place.
 
 The answer names what it leaves out, with what they said and the version they said it
 of: `Not asked about again, because they said yes to it in harbour-at-six@1: hidden_part
@@ -1328,11 +1330,23 @@ only a report uses. Where something only came near, the answer and the document
 | `wet`                                         | Does one note ring on into the next here, as if the room were too big?                                                                                                                                                              |
 
 What is true of all of a sound, or of all that a part plays, is heard as much in one
-place as in the next. The answer names it, and has a question about the whole. A yes to
-that goes to `wrong` and a no to `fine`, with the name of that sound and not of the file
-that was cut out of it. Where there is nothing else to ask about no file is made, and
-the answer has those questions alone. Of a sound or a file of which no answer is kept it
-has none.
+place as in the next. The answer names it, and has a question about the whole. In front
+of that stands the name that an answer to it goes by: the code, with the part or the
+section behind it where the report says the same of another one.
+
+```
+gone_in_mono: pad: Do you miss the pad when you play it on one speaker?
+gone_in_mono: bass: Do you miss the bass when you play it on one speaker?
+```
+
+A yes goes to `wrong` and a no to `fine`, by that name, with the name of that sound in
+`of` and not of the file that was cut out of it. What no name tells apart is asked about
+in one question. Of a rehearsal a question names the sound, the line or the piece of
+music that it is about, as in `Do you miss "gull" in it?` The calls that are shown for
+what the person says, at a place or of the whole, have none of it in them yet, and one
+that is sent as it stands is refused. Where there is nothing else to ask about no file
+is made, and the answer has those questions alone. Of a sound or a file of which no
+answer is kept it has none.
 
 | What is said     | What is asked about the whole                                                      |
 | ---------------- | ---------------------------------------------------------------------------------- |
@@ -1921,6 +1935,31 @@ names them by their numbers. Nobody plays along with a loop that is played as it
 is. Loops that keep a tempo or a key of their own can have the same others under
 them that do not play the same. Then it is not said that they do.
 
+What was [rejected](#left-out-of-every-search) does not play along either.
+Another one of its kind has the same notes in its place:
+
+<!-- table: in their place -->
+
+| Plays along         | In its place                  |
+| ------------------- | ----------------------------- |
+| `string-bass`       | `fm-bass`                     |
+| `felt-piano`        | `prepared-piano: Plain piano` |
+| `organ`             | `rose-window: Night organ`    |
+| `drum-kit: Brushed` | `club-kit: Warm and soft`     |
+
+The answer names that one, since it can be rejected as well:
+
+```
+The piano is "prepared-piano: Plain piano" here, since "felt-piano" was rejected.
+```
+
+Where both are out nobody plays that part, and the other one goes on alone, as
+loud as it was. Three of those in the second column are 1 to 3 dB softer than the
+first ones, so that they cover no more of what is tried. How much of its loudness
+is left beside them was measured for each of the 42 sounds in the table below. It
+was as much as beside the first ones or more, but for `footstep-gravel`: 58% with
+the other bass, and 59% with the first. Nobody has listened to them.
+
 ### As loud as each other
 
 A louder sound is taken for a better one, so all of a trial are equally loud.
@@ -1977,9 +2016,10 @@ and what was said against it.
 
 The file `trial-of-chords@1.json` beside the sound has what was done and found
 of each too, and when each number begins and ends, in seconds, under `heard` in
-its `document`. The same call again is answered from there, and nothing is
-rendered for it, unless a sound that was made here is
-[another one by now](#where-a-rejection-is-kept) than the one that was heard.
+its `document`, and under `instead` who took the place of one that was rejected.
+The same call again is answered from there, and nothing is rendered for it,
+unless another one plays along by now, or a sound that was made here is
+[another one](#where-a-rejection-is-kept) than the one that was heard.
 
 ### Left out of every search
 
@@ -2164,8 +2204,9 @@ of the recording.
 What is named by its id or its whole name is played, whatever was said of it: as
 the sound of a part, in a trial, as a layer of a sound effect, as a recording of
 an instrument that is made, in the bank of a game, as the recipe or the version
-that a new one begins from, and as an effect behind any of these. The answer
-says so before all else and each time, with the place where each stands:
+that a new one begins from, as what a reel is cut out of, and as an effect
+behind any of these. The answer says so before all else and each time, with the
+place where each stands:
 
 ```
 They asked never to hear this again, and it is played all the same:
@@ -2217,8 +2258,8 @@ before.
 
 What was made before is not looked into again. A piece that a game takes by its
 name, and a sound effect with a layer that was rejected since, are played with
-no word of that. A change to such a piece or sound effect says it, since all of
-its document is read then.
+no word of that. A change to such a piece or sound effect says it, and so does a
+reel of one, since all of its document is read then.
 
 ### Where a rejection is kept
 
@@ -2423,6 +2464,8 @@ one for every part and every section that the report said it of. Where a report 
 that a part is covered `with "flute" along`, it says it of the flute too. A person can
 hear something in the verse and not in the chorus: both are kept, and the report was
 right, since one place is enough. If it spoke of the chorus alone, it missed the verse.
+Of a rehearsal the names are those of the sounds, the lines and the music that it was
+asked for, and any other that its report has: `never_heard: night train`.
 
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others and how loud each of them is. What is said of
@@ -2722,7 +2765,7 @@ and 4 more
 10 lessons with no later word at all.
 What they liked, the newest first:
 - mill@1: "the wheel"
-No answer yet to one_bar in arcade@1 and to all_play in mill@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".
+No answer yet to one_bar in arcade@1 and to all_play in mill@1, which no place shows by itself. Ask about the whole of it: a yes goes to "wrong" and a no to "fine", by the name in front of the question.
 one_bar: Do you miss a change in the hats?
 all_play: Do you miss a stretch of it in which something stays out for a while?
 ```

@@ -1147,7 +1147,12 @@ describe('what they liked, as {} tells it', () => {
         // Each of them is named with one of three versions.
         left: codes.map((code, n) => ({
           ...{ code, of: `${String(n % 3).repeat(48)}@13`, isInPlace: n % 2 === 0, count: 10 },
-          questions: [`Do you miss a change in ${`the ${'x'.repeat(24)}, `.repeat(3)}?`],
+          questions: [
+            {
+              name: `${code}: ${'x'.repeat(24)} in ${'x'.repeat(24)}`,
+              question: `Do you miss a change in ${`the ${'x'.repeat(24)}, `.repeat(3)}?`,
+            },
+          ],
         })),
         ...{ missed: inTen(codes), unseen: inTen(Object.keys(UNSEEN)) },
         complaints: many({ work: of, words }),
@@ -1274,7 +1279,7 @@ describe('how much they spoke of, as {} tells it', () => {
     await told({ of: 'rain@1', said: 'nice' })
     expect((await told({})).slice(-3)).toEqual([
       'No answer yet to limited in rain@1: make_reel cuts out the seconds to ask about.',
-      'No answer yet to dry in rain@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".',
+      'No answer yet to dry in rain@1, which no place shows by itself. Ask about the whole of it: a yes goes to "wrong" and a no to "fine", by the name in front of the question.',
       'dry: Does all of it sound dry to you, as if there were no room around it?',
     ])
   })
@@ -1282,13 +1287,18 @@ describe('how much they spoke of, as {} tells it', () => {
   it('says what to ask of the whole for three of those, those in most versions first', () => {
     const left = [1, 5, 3, 4].map((count) => ({
       ...{ code: `code_${count}`, of: 'rain@1', isInPlace: false, count },
-      questions: count === 5 ? ['Is it so?', 'Or so?'] : [`Is it ${count}?`],
+      questions:
+        count === 5
+          ? ['pad', 'bass'].map((who) => ({ name: `code_5: ${who}`, question: `Is ${who} so?` }))
+          : [{ name: `code_${count}`, question: `Is it ${count}?` }],
     }))
     const asked = (its: readonly LeftToAsk[]) =>
       scoreText({ ...tallyOf([]), left: its })
         .split('\n')
         .slice(1)
-    expect(asked(left)).toEqual(['code_5: Is it so?', 'code_5: Or so?', 'code_4: Is it 4?'])
+    expect(asked(left)).toEqual([
+      ...['code_5: pad: Is pad so?', 'code_5: bass: Is bass so?', 'code_4: Is it 4?'],
+    ])
     expect(asked(left.slice(0, 1))).toEqual(['code_1: Is it 1?'])
     // A code of a later version of live-mix has none.
     expect(asked(left.slice(0, 1).map((each) => ({ ...each, questions: [] })))).toEqual([])
@@ -1298,7 +1308,7 @@ describe('how much they spoke of, as {} tells it', () => {
     const liked = [3, 2, 1].map((n) => ({ of: `rain@${n}`, words: `thing ${n}` }))
     const left = [4, 3, 2].map((count) => ({
       ...{ code: `code_${count}`, of: 'rain@1', isInPlace: false, count },
-      questions: ['Does all of it sound so to you?'],
+      questions: [{ name: `code_${count}`, question: 'Does all of it sound so to you?' }],
     }))
     const all = Array.from({ length: 200 }, (_, n) => {
       const text = scoreText({ ...tallyOf([]), liked, left }, ['x'.repeat(3500 + n * 2)])

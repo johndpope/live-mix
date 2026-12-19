@@ -54,7 +54,18 @@ export interface Passage {
   readonly document: JsonObject
   /** What was done so that this sound can play it, a sentence each. */
   readonly said: readonly string[]
+  readonly instead: Instead
 }
+
+/**
+ * What plays along in place of what was rejected, by what it plays, each by
+ * the name that `try_sounds` takes: `{ chords: 'prepared-piano: Plain piano' }`.
+ * Nobody plays what has null here.
+ */
+export type Instead = Readonly<Partial<Record<Under, string | null>>>
+
+/** Whether a sound that comes with the package was rejected. */
+export type IsOut = (its: { readonly id: string; readonly preset?: string }) => boolean
 
 /** Why a sound cannot be heard in a passage, and what to do instead. */
 interface Wrong {
@@ -64,16 +75,19 @@ interface Wrong {
 /** Whether a tempo and a key that are given change the passage of a sound. */
 export const isFitted = (sound: PartSound): boolean => loopIn(sound) !== undefined
 
-/** The passage that a sound is heard through as something. */
+/** The passage that a sound is heard through as something. What `isOut` says of a sound keeps that from playing along. */
 export function passageFor(
   candidate: Candidate,
   as: Role,
   fit: FitTo = {},
+  isOut: IsOut = () => false,
 ): Passage | { readonly wrong: string } {
   const loop = loopIn(candidate.sound)
-  if (loop) return ofLoop(candidate, loop, as, fit)
+  if (loop) return ofLoop(candidate, loop, as, fit, isOut)
   const heard = heardAs(candidate, as)
-  return 'wrong' in heard ? heard : { document: songOf(candidate, as, heard), said: heard.said }
+  if ('wrong' in heard) return heard
+  const document = songOf(candidate, as, heard, isOut)
+  return { document, said: heard.said, instead: insteadIn(UNDER_ROLE[as], isOut) }
 }
 
 // --- The tune -----------------------------------------------------------------------------------
@@ -237,9 +251,19 @@ const STRUCK_AT: Readonly<Record<Drum, number>> = { kick: 36, snare: 60, hats: 6
 
 type Under = 'bass' | 'chords' | 'pad' | 'drums'
 
+/** A sound that comes with the package, as a part of a piece names it. */
+interface Played {
+  readonly sound: string
+  readonly preset?: string
+  /** How much softer it is than the first, in dB, where it would cover more of what is tried than that does. */
+  readonly softer?: number
+}
+
 /** A part that can be under the sound that is tried. */
 interface Other {
-  readonly sound: JsonObject
+  readonly sound: Played
+  /** What plays the same where that was rejected: another of its kind, so that the passage stays what it is. */
+  readonly instead: Played
   /** What it is called where a person is told of it. */
   readonly called: string
   /** What it plays. The bass and the drums come in a beat before the bar. */
@@ -249,23 +273,27 @@ interface Other {
 const UNDER: Readonly<Record<Under, Other>> = {
   bass: {
     sound: { sound: 'string-bass' },
+    instead: { sound: 'fm-bass', softer: 2 },
     called: 'the bass',
     play: 'Bb2:0.5 A2:0.5 | G2:1.5 D2:0.5 C2:1.5 E2:0.5 | F2:4',
   },
   chords: {
     sound: { sound: 'felt-piano' },
+    instead: { sound: 'prepared-piano', preset: 'Plain piano', softer: 1 },
     called: 'the piano',
     // It goes down with the tune, which would sink into it otherwise.
     play: '[Bb3 D4 F4]:2@70 [Bb3 D4 E4]:2@65 | [A3 C4 E4]:4@55',
   },
   pad: {
     sound: { sound: 'organ' },
+    instead: { sound: 'rose-window', preset: 'Night organ' },
     called: 'the organ',
     // Notes that what is struck over it seldom has: those would only be heard for as long as they begin.
     play: '[G3 D4]:4 | [A3 E4]:4',
   },
   drums: {
     sound: { sound: 'drum-kit', preset: 'Brushed' },
+    instead: { sound: 'club-kit', preset: 'Warm and soft', softer: 3 },
     called: 'the drums',
     play: {
       steps: {
@@ -307,6 +335,39 @@ const UNDER_ROLE: Readonly<Record<Role, readonly Under[]>> = {
   texture: ['chords', 'bass'],
 }
 
+/** Each of these with what plays it. One is not there where both of those that can were rejected. */
+const playedIn = (under: readonly Under[], isOut: IsOut): (readonly [name: Under, its: Played])[] =>
+  under.flatMap((name) => {
+    const { sound, instead } = UNDER[name]
+    const its = [sound, instead].find(({ sound: id, preset }) => !isOut({ id, preset }))
+    return its ? [[name, its] as const] : []
+  })
+
+/** Who can have played along with something that was heard as this. With a loop it is some of them, or nobody. */
+export const alongWith = (
+  as: Role,
+  instead?: Instead,
+): readonly Pick<Played, 'sound' | 'preset'>[] =>
+  // A trial that was kept can have been heard as something that is not known here.
+  (Object.hasOwn(UNDER_ROLE, as) ? UNDER_ROLE[as] : []).flatMap((name) => {
+    const { sound, instead: other } = UNDER[name]
+    const its = instead?.[name]
+    return its === null ? [] : [its === undefined ? sound : other]
+  })
+
+const calledIn = ({ sound, preset }: Played): string =>
+  preset === undefined ? sound : `${sound}: ${preset}`
+
+function insteadIn(under: readonly Under[], isOut: IsOut): Instead {
+  const there = new Map(playedIn(under, isOut))
+  return Object.fromEntries(
+    under.flatMap((name) => {
+      const its = there.get(name)
+      return its === UNDER[name].sound ? [] : [[name, its ? calledIn(its) : null]]
+    }),
+  )
+}
+
 /** What the others play under a role, each in one line that ends with the passage. */
 const playsUnder = (as: Role): (readonly [name: Under, play: JsonValue])[] =>
   UNDER_ROLE[as].map((name) => {
@@ -322,12 +383,21 @@ const SPACES = { room: { device: 'fdn-reverb', preset: 'Room' } }
 const SEND = { room: -14 }
 
 /** The parts of a passage: the sound that is tried in the place of its role, and the others under it. */
-function partsOf({ sound, preset }: Candidate, as: Role, under: readonly Under[]): JsonObject {
+function partsOf(
+  { sound, preset }: Candidate,
+  as: Role,
+  under: readonly Under[],
+  isOut: IsOut,
+): JsonObject {
+  // One that is left alone under it is no louder for that.
   const level = placeOf(as) - ROOM_FOR_IT - Math.max(...under.map(placeOf))
   return {
     [TRIED]: { sound: sound.id, ...(preset !== undefined && { preset }), role: as, send: SEND },
     ...Object.fromEntries(
-      under.map((name) => [name, { ...UNDER[name].sound, role: name, level, send: SEND }]),
+      playedIn(under, isOut).map(([name, { softer = 0, ...its }]) => [
+        name,
+        { ...its, role: name, level: level - softer, send: SEND },
+      ]),
     ),
   }
 }
@@ -376,11 +446,12 @@ function alongIn({ parts, form: [alone, together] }: Piece): Along | undefined {
  * Who plays along with the sounds that are tried, for whoever hears them: what
  * they say of a bass can be of that one, and is then no word on the sound. It is
  * said once of all that have the same ones, and of a loop that is heard as it is
- * nothing is said.
+ * nothing is said. Who plays in place of one that was rejected is named after
+ * that, since they can reject that one as well.
  */
-export function alongSaid(passages: readonly Piece[]): string[] {
+export function alongSaid(passages: readonly Piece[], instead: Instead = {}): string[] {
   const all = passages.map(alongIn)
-  return [...new Set(all.flatMap((its) => its?.who ?? []))].map((who) => {
+  const there = [...new Set(all.flatMap((its) => its?.who ?? []))].map((who) => {
     const those = all.flatMap((its) => (its?.who === who ? its : []))
     const numbers = all.flatMap((its, index) => (its?.who === who ? `${index + 1}` : []))
     const places =
@@ -391,7 +462,18 @@ export function alongSaid(passages: readonly Piece[]): string[] {
     const isSame = those.length > 1 && those.every(({ playing }) => playing === those[0].playing)
     return `${from} ${places} ${who}${isSame ? ', the same each time' : ''}.`
   })
+  return [...there, ...insteadSaid(instead)]
 }
+
+/** `The piano is "prepared-piano: Plain piano" here, since "felt-piano" was rejected.` */
+const insteadSaid = (instead: Instead): string[] =>
+  Object.entries(UNDER).flatMap(([name, { called, sound }]) => {
+    const its = instead[name as Under]
+    if (typeof its !== 'string') return []
+    const is = called === UNDER.drums.called ? 'are' : 'is'
+    const who = `${called[0].toUpperCase()}${called.slice(1)}`
+    return [`${who} ${is} ${quoted(its)} here, since ${quoted(calledIn(sound))} was rejected.`]
+  })
 
 /** What the sound that is tried plays. */
 interface Heard {
@@ -403,10 +485,16 @@ interface Heard {
   readonly said: readonly string[]
 }
 
-function songOf(candidate: Candidate, as: Role, { alone, bars, together }: Heard): JsonObject {
+function songOf(
+  candidate: Candidate,
+  as: Role,
+  { alone, bars, together }: Heard,
+  isOut: IsOut,
+): JsonObject {
+  const there = new Map(playedIn(UNDER_ROLE[as], isOut))
   return {
     ...{ title: titleOf(as), tempo: TEMPO, key: KEY, performing: PERFORMING },
-    parts: partsOf(candidate, as, UNDER_ROLE[as]),
+    parts: partsOf(candidate, as, UNDER_ROLE[as], isOut),
     spaces: SPACES,
     sections: {
       alone: { bars, play: { [TRIED]: alone } },
@@ -414,7 +502,7 @@ function songOf(candidate: Candidate, as: Role, { alone, bars, together }: Heard
         ...{ bars: TOGETHER, pickup: UPBEAT },
         play: {
           ...(together !== undefined && { [TRIED]: together }),
-          ...Object.fromEntries(playsUnder(as)),
+          ...Object.fromEntries(playsUnder(as).filter(([name]) => there.has(name))),
         },
       },
     },
@@ -828,7 +916,13 @@ function barOf(beats: number, said = 0): number {
 /** Whether a piece can have bars of so many beats: whole sixteenths, and none that is very short or long. */
 const isBar = (beats: number): boolean => beats >= 0.5 && beats <= 16 && Number.isInteger(4 * beats)
 
-function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Passage | Wrong {
+function ofLoop(
+  candidate: Candidate,
+  loop: LoopFacts,
+  as: Role,
+  fit: FitTo,
+  isOut: IsOut,
+): Passage | Wrong {
   const { name } = candidate.sound
   const isAsked = fit.tempo !== undefined || fit.key !== undefined
   const key = fit.key === undefined ? undefined : readKey(fit.key)
@@ -870,6 +964,7 @@ function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Pa
         form: 'alone',
       },
       said: said(bars),
+      instead: {},
     }
   }
   const bars = barsIn(LOOP_SEC / 2, barSec)
@@ -878,19 +973,25 @@ function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Pa
     document: {
       ...top,
       ...(under.key && { key: under.key }),
-      parts: partsOf(candidate, as, under.names),
+      parts: partsOf(candidate, as, under.names, isOut),
       spaces: SPACES,
       sections: {
         alone: { bars, play: { [TRIED]: run(0, bars) } },
         together: {
           ...{ bars, ...(under.chords && { chords: under.chords }) },
-          play: { [TRIED]: run(bars, bars), ...under.play },
+          play: {
+            [TRIED]: run(bars, bars),
+            ...Object.fromEntries(
+              playedIn(under.names, isOut).map(([name]) => [name, under.play[name]]),
+            ),
+          },
         },
       },
       form: 'alone together',
       mix: { fadeOut: 2 },
     },
     said: said(2 * bars),
+    instead: insteadIn(under.names, isOut),
   }
 }
 

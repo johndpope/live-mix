@@ -1,9 +1,12 @@
 // What is answered about a reel: where it is, what to ask the person at each
 // number, how what they say is sent on, and what was left out. A call that is
-// shown can be sent as it stands, and asks about what it is said to.
+// shown for another reel can be sent as it stands, and asks about what it is said
+// to. One that keeps what they say has none of that in it yet, and keeps nothing
+// as it stands.
 
 import { asDocument, type ReelDocument } from '../listening/kept'
-import { BLIND_QUESTION, type Claim, questionOfWhole } from '../listening/questions'
+import { questionsOfWhole } from '../listening/named-questions'
+import { BLIND_QUESTION, type Claim } from '../listening/questions'
 import { type Answered, type Choice, type LeftOut, meantBy } from '../listening/reel'
 import { listed } from '../names'
 import { type Report } from '../report'
@@ -32,6 +35,7 @@ export function plainAnswer(
   const isOne = places.length === 1
   const said = places.filter(({ near }) => !near).map(({ number }) => String(number))
   const agrees = said.length === places.length ? ' A yes agrees with the report.' : agreesAt(said)
+  const asks = ofAllLines(of, ofAll, report)
   return {
     text: [
       ...madeLines(reel, document, aside),
@@ -39,13 +43,13 @@ export function plainAnswer(
         ({ number, question, at, code, near }) =>
           `${number}.${at && code ? ` at ${timeOf(code, at)}` : ''}: ${question}${near ? NEAR : ''}`,
       ),
-      `Give the person the file with the ${isOne ? 'question' : 'questions'}, and ask for ${ANSWERS}${isOne ? '' : ', by number'}.${agrees} ${answersTo(reel, document)}`,
+      `Give the person the file with the ${isOne ? 'question' : 'questions'}, and ask for ${ANSWERS}${isOne ? '' : ', by number'}.${agrees} ${answersTo(reel)}`,
       ...leftLines(of, left),
       ...answeredLines(of, choice),
       ...(ofAll.length > 0
         ? [
-            `True of all of it, so asked about at no place: ${listed(codesOf(ofAll))}.${asksOfAll(ofAll, report).length > 0 ? ` Ask about the whole of ${of} as well:` : ''}`,
-            ...ofAllLines(of, ofAll, report),
+            `True of all of it, so asked about at no place: ${listed(codesOf(ofAll))}.${asks.length > 0 ? ` Ask about the whole of ${of} as well:` : ''}`,
+            ...asks,
           ]
         : []),
     ].join('\n'),
@@ -69,23 +73,12 @@ const madeLines = (
   ...aside,
 ]
 
-/** How the answers to a reel are sent on: a yes, a no and one they cannot tell in turn, for an example. */
-function answersTo({ name }: KeptWork, { places }: ReelDocument): string {
-  const numbers = places.map(({ number }) => number)
-  const [unsure, yes, no] = [0, 1, 2].map((rest) => numbers.filter((n) => n % 3 === rest))
-  const answers = {
-    ...{ of: name, yes },
-    ...(no.length > 0 && { no }),
-    ...(unsure.length > 0 && { unsure }),
-  }
-  const others =
-    no.length === 0
-      ? ', or with "no" or "unsure" in place of "yes"'
-      : unsure.length === 0
-        ? ', and one they cannot tell in "unsure"'
-        : ''
-  return `Then keep what they say: keep_verdict with ${JSON.stringify(answers)}${others}.`
-}
+/** Stands where what a person says goes. No call that has it is taken. */
+export const NOT_SAID_YET = ['…']
+
+/** How the answers to a reel are sent on. */
+const answersTo = ({ name }: KeptWork): string =>
+  `Then keep what they say, each number in one of these lists: keep_verdict with ${JSON.stringify({ of: name, yes: [], no: [], unsure: [] })}.`
 
 const codesOf = (claims: readonly Claim[]): string[] => [...new Set(claims.map(({ code }) => code))]
 
@@ -167,27 +160,13 @@ function answeredLines(of: string, { denied, heard }: Choice): string[] {
 
 // --- What is true of all of it ------------------------------------------------------------------------
 
-/** What to ask about all of a sound, each beside its code. */
-const asksOfAll = (
-  ofAll: readonly Claim[],
-  report: Report,
-): (readonly [code: string, question: string])[] =>
-  ofAll.flatMap((claim) => {
-    const question = questionOfWhole(claim, report)
-    return question === undefined ? [] : [[claim.code, question] as const]
-  })
-
 /** What to ask about all of a sound, a line for each, and where the answers go. */
 function ofAllLines(of: string, ofAll: readonly Claim[], report: Report): string[] {
-  const asks = asksOfAll(ofAll, report)
-  const [wrong, fine] = asks.map(([code]) => [code])
+  const asks = questionsOfWhole(ofAll, report)
+  if (asks.length === 0) return []
   return [
-    ...asks.map(([code, question]) => `${code}: ${question}`),
-    ...(asks.length > 0
-      ? [
-          `A yes to ${fine ? 'one of those' : 'that'} goes to "wrong", and a no to "fine": keep_verdict with ${JSON.stringify({ of, wrong, fine })}.`,
-        ]
-      : []),
+    ...asks.map(({ name, question }) => `${name}: ${question}`),
+    `A yes goes to "wrong" and a no to "fine", by the name in front of the question: keep_verdict with ${JSON.stringify({ of, wrong: NOT_SAID_YET, fine: NOT_SAID_YET })}.`,
   ]
 }
 
@@ -248,7 +227,7 @@ export function blindAnswer(
         'Tell the person that before they listen.',
       ].join(' '),
       `Ask them the same of each, 1 to ${document.places.length}: ${BLIND_QUESTION}`,
-      `They can answer with ${ANSWERS}, and one place at a time. ${answersTo(reel, document)} It tells what each place was, and when it is in the piece, once all of them have an answer.`,
+      `They can answer with ${ANSWERS}, and one place at a time. ${answersTo(reel)} It tells what each place was, and when it is in the piece, once all of them have an answer.`,
     ].join('\n'),
     data: { ...dataOf(reel), ...asDocument(document) },
   }

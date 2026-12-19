@@ -1986,7 +1986,7 @@ describe('a call', () => {
 describe('the score', () => {
   it('says that nothing was answered yet, and how to begin', async () => {
     expect(await told({})).toBe(
-      'Nothing was answered yet. Let the person hear something that was made, and keep what they say of it: {"of":"harbour-at-six@2","said":"nice, but the claps come late","wrong":["timing: late claps"]}. make_reel cuts out the seconds to ask about.',
+      'Nothing was answered yet. Let the person hear something that was made, and keep what they say of it: {"of":"…","said":"…","wrong":["…"]}. make_reel cuts out the seconds to ask about.',
     )
   })
 
@@ -2038,7 +2038,7 @@ describe('the score', () => {
       '5 lessons with no later word at all.',
       'What they liked, the newest first:',
       '- "Slow glass", as chords, in trial-of-chords@1',
-      'No answer yet to one_bar (3 versions) in f@1 and to dry (3) in e@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".',
+      'No answer yet to one_bar (3 versions) in f@1 and to dry (3) in e@1, which no place shows by itself. Ask about the whole of it: a yes goes to "wrong" and a no to "fine", by the name in front of the question.',
       'one_bar: Do you miss a change in a part?',
       'dry: Does all of it sound dry to you, as if there were no room around it?',
     ])
@@ -2236,7 +2236,7 @@ describe('the score', () => {
       const asked = (await told({})).split('\n').filter((line) => line.startsWith('No answer yet'))
       expect(asked).toEqual([
         'No answer yet to low_thirds in snow@1: make_reel cuts out the seconds to ask about.',
-        'No answer yet to dry in snow@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".',
+        'No answer yet to dry in snow@1, which no place shows by itself. Ask about the whole of it: a yes goes to "wrong" and a no to "fine", by the name in front of the question.',
       ])
     },
   )

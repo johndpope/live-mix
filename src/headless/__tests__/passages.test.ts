@@ -12,6 +12,8 @@ import {
   type Candidate,
   type FitTo,
   inPlainWords,
+  type Instead,
+  type IsOut,
   passageFor,
 } from '../listening/passages'
 import { pitchName } from '../music'
@@ -22,6 +24,8 @@ import { renderPiece } from '../piece/render'
 import { groupOf, placeOf } from '../piece/roles'
 import { timelineOf } from '../piece/clock'
 import { bankSound } from '../piece/sounds'
+import { heardPiece } from '../report/heard'
+import { measureSound } from '../report/measure'
 import { codeIn, fileText, tablesOn } from './docs-pages'
 import { click, finderOf, hiss, recording, take, tone } from './piece-support'
 import { readAssetsFromSource } from './support'
@@ -101,6 +105,7 @@ function loopOf(bpm: number, beats: number, more: { key?: null; tail?: number } 
 interface Read {
   readonly document: JsonObject
   readonly said: readonly string[]
+  readonly instead: Instead
   readonly piece: Piece
   /** What a piece has to say of it. */
   readonly issues: readonly string[]
@@ -108,14 +113,14 @@ interface Read {
 }
 
 /** The passage of a sound as a piece reads it. */
-async function read(candidate: Candidate, as: Role, fit?: FitTo): Promise<Read> {
-  const passage = passageFor(candidate, as, fit)
+async function read(candidate: Candidate, as: Role, fit?: FitTo, isOut?: IsOut): Promise<Read> {
+  const passage = passageFor(candidate, as, fit, isOut)
   if ('wrong' in passage) throw new Error(passage.wrong)
-  const { document, said } = passage
+  const { document, said, instead } = passage
   const { piece, issues } = await checkPiece(document, { finder: finderOf(candidate.sound) })
   if (!piece) throw new Error(issues.map(issueLine).join('\n'))
   const { seconds } = timelineOf(piece)
-  return { document, said, piece, issues: issues.map(issueLine), seconds }
+  return { document, said, instead, piece, issues: issues.map(issueLine), seconds }
 }
 
 const wrongOf = (candidate: Candidate, as: Role, fit?: FitTo): string => {
@@ -1583,6 +1588,175 @@ describe('who plays along with the sounds that are tried', () => {
       [inA, inD, slow].map((its) => pieceOf(its, 'pad', { tempo: 110, key: 'B minor' })),
     )
     expect(alongSaid(toBoth)).toEqual([`${said}, the same each time.`])
+  })
+})
+
+describe('who plays along where some of them were rejected', () => {
+  const rows = tablesOn(fileText('docs/report.md')).get('table: in their place')?.rows ?? []
+  /** Who plays along, each with the one that takes its place, as the page has them. */
+  const FOUR = rows.map(([usual, other]) => [codeIn(usual)[0], codeIn(other)[0]] as const)
+  const [USUAL, OTHERS] = [0, 1].map((which) => FOUR.map((its) => its[which]))
+
+  /** What answers for these: an instrument with all of its presets, or one of those alone. */
+  const without =
+    (...names: readonly string[]): IsOut =>
+    ({ id, preset }) =>
+      names.includes(id) || names.includes(`${id}: ${preset}`)
+  const instrumentOf = (name: string): string => name.split(': ')[0]
+
+  interface Under {
+    readonly sound: string
+    readonly preset?: string
+    readonly level: number
+  }
+  const calledIn = ({ sound, preset }: Under): string =>
+    preset === undefined ? sound : `${sound}: ${preset}`
+  /** What each of the others is, by the part that it plays. */
+  const underOf = ({ document }: Read): Map<string, Under> =>
+    new Map(
+      Object.entries(partsOf(document)).flatMap(([name, part]) =>
+        name === IT ? [] : [[name, part as unknown as Under] as const],
+      ),
+    )
+  /** A passage in which another plays the part of this name, at this level, or nobody does. */
+  function played(
+    { document }: Read,
+    name: string,
+    by?: { readonly name: string; readonly level: number },
+  ): JsonObject {
+    const { [name]: part, ...parts } = partsOf(document)
+    const [sound, preset] = by?.name.split(': ') ?? []
+    const { together, ...sections } = document.sections as Record<string, JsonObject>
+    const { [name]: line, ...play } = together.play as JsonObject
+    const its = { ...(part as JsonObject), sound, ...(preset && { preset }) }
+    return {
+      ...document,
+      parts: { ...parts, ...(by && { [name]: { ...its, level: by.level } }) },
+      sections: {
+        ...sections,
+        together: { ...together, play: { ...play, ...(by && { [name]: line }) } },
+      },
+    }
+  }
+
+  const LONG: Candidate = { sound: recording('lib:long', { seconds: 9 }) }
+  const beat = loopOf(120, 8, { key: null })
+  const loop = { seconds: 4, tempo: 120, beats: 8, hits: false }
+  const notes: Candidate = { sound: recording('lib:notes', { seconds: 4, loop }) }
+  const HEARD: readonly [what: string, candidate: Candidate, as: Role, fit?: FitTo][] = [
+    ...ROLES.map((role): [string, Candidate, Role] => [
+      `something heard as ${role}`,
+      TYPICAL[role],
+      role,
+    ]),
+    ['a recording that goes on under the others', LONG, 'effect'],
+    ['a beat that is fitted', beat, 'texture', { tempo: 120 }],
+    ['a loop of notes that is fitted', notes, 'chords', { tempo: 110, key: 'A minor' }],
+  ]
+
+  it('has another for each of the four that do', () => {
+    expect(FOUR).toHaveLength(4)
+    expect(new Set([...USUAL, ...OTHERS].map(instrumentOf)).size).toBe(8)
+  })
+
+  it.each(HEARD)(
+    'is another in the same place, with the same notes, under %s',
+    async (_, candidate, as, fit) => {
+      const usual = await read(candidate, as, fit)
+      expect(usual.instead).toEqual({})
+      expect(underOf(usual).size).toBeGreaterThan(0)
+      for (const [name, part] of underOf(usual)) {
+        const called = calledIn(part)
+        const by = OTHERS[USUAL.indexOf(called)]
+        // The instrument with all of its presets, and the one preset of it that is heard.
+        for (const out of [called, instrumentOf(called)]) {
+          const other = await read(candidate, as, fit, without(out))
+          const level = underOf(other).get(name)?.level ?? NaN
+          expect(level).toBeLessThanOrEqual(part.level)
+          expect(other.document).toEqual(played(usual, name, { name: by, level }))
+          expect(other.instead).toEqual({ [name]: by })
+          expect(other.issues).toEqual(usual.issues)
+        }
+      }
+    },
+  )
+
+  it.each(HEARD)(
+    'is nobody in that place where that one is out too, under %s',
+    async (_, candidate, as, fit) => {
+      const usual = await read(candidate, as, fit)
+      for (const [name, part] of underOf(usual)) {
+        const called = calledIn(part)
+        const isOut = without(called, OTHERS[USUAL.indexOf(called)])
+        const other = await read(candidate, as, fit, isOut)
+        // The other one goes on as it was, and is no louder for that.
+        expect(other.document).toEqual(played(usual, name))
+        expect(other.instead).toEqual({ [name]: null })
+        expect(other.issues).toEqual(usual.issues)
+        expect(other.seconds).toBe(usual.seconds)
+      }
+    },
+  )
+
+  it.each(HEARD)(
+    'is nobody at all where all of them are out, under %s',
+    async (_, candidate, as, fit) => {
+      const usual = await read(candidate, as, fit)
+      const other = await read(candidate, as, fit, () => true)
+      expect([...underOf(other).keys()]).toEqual([])
+      expect(other.issues).toEqual(usual.issues)
+      expect(other.seconds).toBe(usual.seconds)
+      expect(alongSaid([other.piece], other.instead)).toEqual([])
+    },
+  )
+
+  /** How much of the loudness of the one that is tried is left beside the others, as a report measures it. */
+  async function leftOf(passage: Read): Promise<number> {
+    const its = await rendered(passage)
+    const { places, masking } = heardPiece(its, passage.document, measureSound(its))
+    const [{ from, to }] = places.slice(-1)
+    return masking.heard([its.parts.findIndex(({ part }) => part.name === IT)], [{ from, to }])
+      .share
+  }
+
+  // Of all that was tried with each of the four, what it covers most beside the first one.
+  it.each<[name: string, tried: string, as: Role]>([
+    ['bass', 'drum-kit', 'kick'],
+    ['chords', 'string-bass', 'bass'],
+    ['pad', 'harp', 'pluck'],
+    ['drums', 'string-bass', 'bass'],
+  ])('is another %s that covers no more of what is tried: %s as %s', async (name, tried, as) => {
+    const usual = await read(ofBank(tried), as)
+    const part = underOf(usual).get(name)
+    if (!part) throw new Error(`no ${name} is under ${as}`)
+    const other = await read(ofBank(tried), as, undefined, without(calledIn(part)))
+    expect(Object.keys(other.instead)).toEqual([name])
+    // To half a hundredth of its loudness.
+    expect(await leftOf(other)).toBeGreaterThan((await leftOf(usual)) - 0.005)
+  })
+
+  it('is told of them once, with whom they stand in for', async () => {
+    const out = without(...USUAL)
+    const [low, lead] = [
+      await read(TYPICAL.bass, 'bass', undefined, out),
+      await read(TYPICAL.lead, 'lead', undefined, out),
+    ]
+    const [bass, piano, , drums] = FOUR
+    expect(alongSaid([low.piece, low.piece], low.instead)).toEqual([
+      'From the middle of each place the piano and the drums play along, the same each time.',
+      `The piano is "${piano[1]}" here, since "${piano[0]}" was rejected.`,
+      `The drums are "${drums[1]}" here, since "${drums[0]}" was rejected.`,
+    ])
+    expect(alongSaid([lead.piece], lead.instead)).toEqual([
+      'From the middle of its place the bass and the piano play along.',
+      `The bass is "${bass[1]}" here, since "${bass[0]}" was rejected.`,
+      `The piano is "${piano[1]}" here, since "${piano[0]}" was rejected.`,
+    ])
+    // Nobody stands in for the piano here, and nobody has to be told of it.
+    const alone = await read(TYPICAL.lead, 'lead', undefined, without(...piano))
+    expect(alongSaid([alone.piece], alone.instead)).toEqual([
+      'From the middle of its place the bass plays along.',
+    ])
   })
 })
 

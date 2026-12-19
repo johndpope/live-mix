@@ -33,7 +33,7 @@ const LONGEST_ASKED = 200
 
 /** What is said while there is nothing to count. */
 const NOTHING_YET =
-  'Nothing was answered yet. Let the person hear something that was made, and keep what they say of it: {"of":"harbour-at-six@2","said":"nice, but the claps come late","wrong":["timing: late claps"]}. make_reel cuts out the seconds to ask about.'
+  'Nothing was answered yet. Let the person hear something that was made, and keep what they say of it: {"of":"…","said":"…","wrong":["…"]}. make_reel cuts out the seconds to ask about.'
 
 const most = <Its>(all: Iterable<Its>, count: (its: Its) => number): Its[] =>
   [...all].sort((a, b) => count(b) - count(a))
@@ -259,17 +259,17 @@ function openLines(score: Score): string[] {
       : []),
     ...(ofAll.length > 0
       ? [
-          `No answer yet to ${inNewest(ofAll)}, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".`,
+          `No answer yet to ${inNewest(ofAll)}, which no place shows by itself. Ask about the whole of it: a yes goes to "wrong" and a no to "fine", by the name in front of the question.`,
         ]
       : []),
   ]
 }
 
-/** What to ask of the whole piece, each behind its code as `make_reel` has it, as far as there is room for so many characters. */
+/** What to ask about the whole of it, each behind its name as `make_reel` has it, as far as there is room for so many characters. */
 function questionLines(score: Score, room: number): readonly string[] {
   const [, ofAll] = openIn(score)
   return inMostVersions(ofAll)
-    .flatMap(({ code, questions = [] }) => questions.map((each) => `${code}: ${each}`))
+    .flatMap(({ questions = [] }) => questions.map(({ name, question }) => `${name}: ${question}`))
     .slice(0, MOST_ASKED)
     .filter((_, n, all) => lengthOf(all.slice(0, n + 1)) <= room)
 }

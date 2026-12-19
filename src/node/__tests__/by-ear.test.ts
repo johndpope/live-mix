@@ -130,6 +130,14 @@ function given(text: string, tool: string): JsonObject {
   throw new Error(`no call of ${tool} is given: ${text}`)
 }
 
+/** The call that a reel gives for what they say, with a yes, a no and one they cannot tell in turn. */
+function answered(reel: string) {
+  const [, last = reel.match(/^\d\. at /gm)?.length] = /, 1 to (\d): /.exec(reel) ?? []
+  const numbers = Array.from({ length: Number(last) }, (_, index) => index + 1)
+  const [unsure, yes, no] = [0, 1, 2].map((rest) => numbers.filter((nth) => nth % 3 === rest))
+  return { ...given(reel, 'keep_verdict'), yes, no, unsure }
+}
+
 /** Writes a sound into a folder, and gives its place. */
 async function recorded(folder: string, name: string, samples: Float32Array): Promise<string> {
   const place = join(base, folder, `${name}.wav`)
@@ -146,7 +154,7 @@ it('what is said of a piece is asked about where it is heard, and one place is s
     const reel = await call('make_reel', nth === 1 ? { of: 'late-light' } : again)
     expect(reel).toContain(`reel-of-late-light@${nth} is made`)
     expect(reel).toMatch(/\n1\. at \d:\d\d \(bar \d\): Do(es)? .*\?\n/)
-    const kept = await call('keep_verdict', given(reel, 'keep_verdict'))
+    const kept = await call('keep_verdict', answered(reel))
     expect(kept).toContain(`Kept for reel-of-late-light@${nth}, which was cut from late-light@1.`)
     expect(kept).toContain('\nThe report was right about ')
   }
@@ -163,8 +171,8 @@ it('what is said of a piece is asked about where it is heard, and one place is s
   expect(texts).toHaveLength(1)
   expect(await readFile(join(beside, texts[0]), 'utf8')).not.toMatch(/spoil|truth|clean|"at"/)
   // Any place can be the one, and what they cannot tell of it is not counted.
-  const { no = [], unsure = [], ...rest } = given(blind, 'keep_verdict')
-  const said = { ...rest, no: [...(no as number[]), ...(unsure as number[])] }
+  const { no, unsure, ...rest } = answered(blind)
+  const said = { ...rest, no: [...no, ...unsure] }
   const told = await call('keep_verdict', said)
   const spoilt = /\n- (\d), at \d:\d\d in [AB], bar \d: it was spoilt on purpose/.exec(told)
   expect(spoilt, told).not.toBeNull()
@@ -281,7 +289,7 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   const only = ['too_peaky']
   const reel = await call('make_reel', { of: 'late-light', only })
   expect(reel).toContain('Do the hits sound pressed flat here?')
-  const kept = await call('keep_verdict', given(reel, 'keep_verdict'))
+  const kept = await call('keep_verdict', answered(reel))
   expect(kept).toContain('\nThe report was right about too_peaky')
 
   // Measured beside an even mix it goes by them all the same, until it is told to go by none.
