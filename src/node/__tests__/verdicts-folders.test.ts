@@ -259,7 +259,7 @@ describe('what is asked of them, and how a word is taken back', () => {
   /** What there still is to be answered, and how what they said goes. */
   const asked = 'No answer yet to narrow in main-theme@1'
   const off = `If they say it is fine now: keep_verdict {"of":"main-theme@1","fine":["${LONG}"]}`
-  const thrownAway = 'the same words in "fine" of another piece take it off.'
+  const others = 'The same in "fine" of another piece can end it for all but this one.'
 
   it('is on what is here alone, and on nothing that only has its name', async () => {
     const [a, b] = [at('a'), at('b')]
@@ -272,13 +272,13 @@ describe('what is asked of them, and how a word is taken back', () => {
     const before = await b.hears({})
     expect(before).not.toContain('No answer yet')
     expect(before).toContain(
-      `said once. main-theme@1 is not in this folder. ${off} in the folder it is in. If it was thrown away, ${thrownAway}`,
+      `said once. main-theme@1 is not in this folder. ${off} in the folder it is in. ${others}`,
     )
     await b.make(2)
     const beside = await b.hears({})
     expect(beside).not.toContain('No answer yet')
     expect(beside).toContain(
-      `said once. What is called main-theme@1 here is not the one they heard. ${off} in the folder of that one. If it was thrown away, ${thrownAway}`,
+      `said once. What is called main-theme@1 here is not the one they heard. ${off} in the folder of that one. ${others}`,
     )
   })
 

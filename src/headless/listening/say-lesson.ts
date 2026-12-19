@@ -155,15 +155,11 @@ function offWith(lesson: Lesson, isHere: IsHere, now?: NowFine): string {
   }
   const call = `If they say it is fine now: keep_verdict {"of":${JSON.stringify(of)},"fine":[${JSON.stringify(what)}]}`
   if (now === undefined && newest === undefined) {
-    // Beside a report that says it, a word that it is fine is on that report.
-    const other =
-      code === undefined
-        ? `the same words in "fine" of another ${kind} take it off`
-        : `${code} in "fine" of another ${kind} whose report does not say it takes it off`
-    const gone = `If it was thrown away, ${other}.`
+    // Of a piece whose report says it, a word that it is fine is on that report alone.
+    const others = `The same in "fine" of another ${kind} can end it for all but this one.`
     return isHere(of)
-      ? `What is called ${of} here is not the one they heard. ${call} in the folder of that one. ${gone}`
-      : `${of} is not in this folder. ${call} in the folder it is in. ${gone}`
+      ? `What is called ${of} here is not the one they heard. ${call} in the folder of that one. ${others}`
+      : `${of} is not in this folder. ${call} in the folder it is in. ${others}`
   }
   if (what.length <= MOST_LETTERS) return `${call}${now ? alsoSaid(now) : ''}.`
   const whole = of === named ? '' : ` ${named} in "of" and nothing else tells them whole.`

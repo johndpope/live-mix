@@ -2110,7 +2110,7 @@ describe('the score', () => {
     expect(await forAll()).toEqual([])
   })
 
-  it('says how one goes that is not in this folder: in its own, or where it was thrown away', async () => {
+  it('says how one goes that is not in this folder: in its own, and for others by a word on another', async () => {
     await harbour()
     const long = `the end is odd ${'and odd '.repeat(9)}still`
     const wrongs = ['hidden_part: bass', long]
@@ -2120,19 +2120,21 @@ describe('the score', () => {
     host = another
     const lines = (await lessons()).map(({ line }) => line)
     const inIts = (fine: string): string =>
-      `said once. harbour-at-six@1 is not in this folder. If they say it is fine now: keep_verdict {"of":"harbour-at-six@1","fine":["${fine}"]} in the folder it is in. If it was thrown away,`
+      `said once. harbour-at-six@1 is not in this folder. If they say it is fine now: keep_verdict {"of":"harbour-at-six@1","fine":["${fine}"]} in the folder it is in. The same in "fine" of another piece can end it for all but this one.`
     expect(lines).toEqual([
-      `"hidden_part: bass" of bass, ${inIts('hidden_part: bass')} hidden_part in "fine" of another piece whose report does not say it takes it off.`,
-      `${quotedUpTo(long, 72)} of harbour-at-six, ${inIts(long)} the same words in "fine" of another piece take it off.`,
+      `"hidden_part: bass" of bass, ${inIts('hidden_part: bass')}`,
+      `${quotedUpTo(long, 72)} of harbour-at-six, ${inIts(long)}`,
     ])
     const calls = lines.map(
       (line) => JSON.parse(/keep_verdict (\{.*\})/.exec(line)?.[1] ?? '{}') as JsonObject,
     )
-    // It is turned down in this one, and what they say of a piece that is here does the same.
+    // It is turned down in this one. What they say of a piece that is here ends it for all but its own.
     expect(await wrong(calls[1])).toHaveLength(1)
     const { name } = await made('Low tide')
     vi.advanceTimersByTime(60_000)
-    await call({ of: name, fine: ['hidden_part', long] })
+    const { text } = await call({ of: name, fine: ['hidden_part', long] })
+    expect(text).toContain('By that they are no lessons for other pieces any more')
+    expect(text).toContain('Of harbour-at-six they stand')
     expect(await lessons()).toEqual([])
     vi.advanceTimersByTime(60_000)
     host = itsOwn
