@@ -14,7 +14,7 @@ import {
   type ReelTruth,
   type TrialSound,
 } from '../listening/kept'
-import { type Label, scoreIn, type Verdict } from '../listening/verdicts'
+import { type Label, type Verdict } from '../listening/verdicts'
 import { listed } from '../names'
 import {
   canSay,
@@ -52,6 +52,7 @@ import {
   PIECE,
   REEL,
   report,
+  scoreIn,
   TRIAL,
   TRUTH,
 } from './verdicts-support'

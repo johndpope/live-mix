@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { asDocument, type ReelDocument, type TrialDocument } from '../listening/kept'
-import { digestIn, notLikedIn, verdictsOrNone } from '../listening/verdicts'
+import { digestIn, notLikedIn } from '../listening/verdicts'
 import { saidOfVersions } from '../tools/heard'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool } from '../tools/tool'
@@ -22,6 +22,7 @@ import {
   report,
   studio,
   TRUTH,
+  verdictsOrNone,
 } from './verdicts-support'
 import { soundOf } from './works-cases'
 

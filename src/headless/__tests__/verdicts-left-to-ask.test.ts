@@ -12,7 +12,7 @@ import { type ReelPlace, type ReelTruth } from '../listening/kept'
 import { BLIND_QUESTION } from '../listening/questions'
 import { choose } from '../listening/reel'
 import { saidToIn } from '../listening/said-no'
-import { tallyOf, verdictsOrNone } from '../listening/verdicts'
+import { tallyOf } from '../listening/verdicts'
 import { type Moment, type Problem, type Remark, type Report, reportSound } from '../report'
 import { trackOf } from '../report/profile'
 import { saidOfVersions } from '../tools/heard'
@@ -21,7 +21,7 @@ import { keepBeside, profileRecord } from '../tools/profiles'
 import { callTool } from '../tools/tool'
 import { nameOfTitle } from '../tools/works'
 import { drawsOf, saidIn } from './talks-support'
-import { NARROW, part, PIECE, report, studio } from './verdicts-support'
+import { NARROW, part, PIECE, report, studio, verdictsOrNone } from './verdicts-support'
 
 vi.setConfig({ testTimeout: 60_000 })
 beforeEach(() => {

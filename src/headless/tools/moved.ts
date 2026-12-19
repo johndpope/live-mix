@@ -5,7 +5,7 @@
 // So some of what lies in it is kept as well, and it is known again by that.
 
 import { type LibraryEntry, type SoundPlace } from '../../library/types'
-import { type ToolLibrary } from './library'
+import { entriesIn, type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { liesIn, upFrom } from './named'
 import { type Rejection, type WhatIsOut } from './rejections'
@@ -22,13 +22,6 @@ const idsOf = (entries: readonly LibraryEntry[]): readonly string[] => entries.m
 /** The way from a folder to one that lies in it. */
 const wayFrom = (over: string, path: string): string =>
   path.split('/').slice(over.split('/').length).join('/')
-
-/** All that a library has. What cannot be opened is said where it is looked through. */
-export const entriesIn = (library: ToolLibrary): Promise<readonly LibraryEntry[]> =>
-  library.search({ limit: Infinity }).then(
-    ({ hits }) => hits.map(({ entry }) => entry),
-    () => [],
-  )
 
 /** What lies in a folder now, or is of a series in it. What is away counts where nothing else is left of it. */
 function lyingIn(

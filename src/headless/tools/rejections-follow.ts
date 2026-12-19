@@ -5,12 +5,11 @@
 // folder to the library or takes one out does it in here, and what was rejected
 // is kept anew by where it lies after that.
 
-import { type JsonObject } from '../../core/json'
 import { type ToolHost } from './host'
-import { type ToolLibrary } from './library'
-import { asItLies, entriesIn } from './moved'
+import { entriesIn, type ToolLibrary } from './library'
+import { asItLies } from './moved'
 import { inTurn, type Records } from './records'
-import { keptRejections, ofWhat } from './rejected'
+import { keepRejection, keptRejections, ofWhat } from './rejected'
 import { type Rejection } from './rejections'
 import { type Roots, rootsOf } from './roots'
 
@@ -41,12 +40,12 @@ async function keepAnew(
     const its = asItLies(rejection, entries, roots, before)
     const now = ofWhat(its)
     if (now === name) {
-      if (its !== rejection) await records.keep('rejections', name, its as unknown as JsonObject)
+      if (its !== rejection) await keepRejection(records, name, its)
       continue
     }
     // What is said of that path already stays as it was said.
     if (kept.has(now) || !hasGone(rejection, its, roots)) continue
-    await records.keep('rejections', now, its as unknown as JsonObject)
+    await keepRejection(records, now, its)
     await records.drop('rejections', name)
   }
 }

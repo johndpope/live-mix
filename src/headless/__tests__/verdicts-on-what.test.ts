@@ -9,13 +9,23 @@ import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { noise } from '../../library/__tests__/fixtures/made-audio'
 import { readReel, type ReelDocument, type ReelTruth } from '../listening/kept'
-import { type Verdict, verdictsOrNone } from '../listening/verdicts'
+import { type Verdict } from '../listening/verdicts'
 import { type Report, reportSound } from '../report'
 import { makeReel } from '../tools/make-reel'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool } from '../tools/tool'
 import { markedWorks } from './tools-support'
-import { BLIND, HARBOUR, NAME, part, PIECE, studio, talk, TRUTH } from './verdicts-support'
+import {
+  BLIND,
+  HARBOUR,
+  NAME,
+  part,
+  PIECE,
+  studio,
+  talk,
+  TRUTH,
+  verdictsOrNone,
+} from './verdicts-support'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:00:00Z') })

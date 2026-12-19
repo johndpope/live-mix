@@ -60,7 +60,6 @@ export type FinderHost = Pick<
 const OWN = 0.7
 /** Under this, what the library has is not even of that kind, and is not told of. */
 const LIKE = 0.4
-/** How well a recipe has to be what they say. */
 /** How many of the nearest are looked at, and told of. */
 const NEAREST = 3
 /** How much of the path of a file says what it is: its name and the folders right over it. */

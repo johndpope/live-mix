@@ -17,7 +17,7 @@ import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
 import { sinceOnWay, wayTo } from '../listening/way'
 import { areHere, type Here, hereIn, whose } from '../listening/whose'
 import { placeAt } from '../report/moments'
-import { counted } from '../say'
+import { counted, tailOf } from '../say'
 import { type OfTitle } from './heard'
 import { type ToolHost } from './host'
 import { inSeries, type KeptWork, nameOfTitle, readWorkName } from './works'
@@ -30,12 +30,6 @@ const MOST_BLIND = 2
 export const LETTERS = 160
 
 // --- Lists -----------------------------------------------------------------------------------------
-
-/** How many more there are than were told. `what` is one of them, where that has to be said. */
-export const tailOf = (more: number, what?: string): string[] => {
-  const which = what === undefined ? '' : ` ${what}${more === 1 ? '' : 's'}`
-  return more > 0 ? [`- and ${more} more${which}`] : []
-}
 
 /** Each line is told once: of two pieces in two other folders nothing in it says which of them it is of. */
 export const listedUp = (lines: readonly string[], most: number, what?: string): string[] => {

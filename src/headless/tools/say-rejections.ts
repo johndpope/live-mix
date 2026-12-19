@@ -27,9 +27,9 @@ import {
   type LeftOut,
   leftOutOf,
   ofWhat,
+  outByAlone,
   playedBy,
   type Rejected,
-  rejectedBy,
 } from './rejected'
 import { type Rejecting } from './rejecting'
 import { type Rejection, type SaidOfSounds, type WhatIsOut } from './rejections'
@@ -344,7 +344,7 @@ function stillOut(unit: WhatIsOut, { all, rejected, library, entries }: Outcome)
     const parts = all.filter((each) => isPartOf(each, unit))
     return new Map(parts.map((each) => [asCalledHere(each, unit), 1]))
   }
-  const alone = rejectedBy([{ ...unit, why: '', when: '' }], library)
+  const alone = outByAlone([unit], library)
   const its = entries.filter((entry) => rejected.by(entry) && alone.anywhere(entry).length > 0)
   return leftOutOf(its, rejected)
 }

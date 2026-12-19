@@ -40,7 +40,7 @@ import {
 } from './questions'
 import { countedReels } from './reel-answers'
 import { isOneVersion, lastOf, type MadeVersion, versionMade } from './spoken-of'
-import { isBare, notesOf, standingOf, type Word, wordOf } from './standing'
+import { isBare, isOfNotes, notesOf, standingOf, type Word, wordOf } from './standing'
 import {
   type BlindAnswer,
   byWork,
@@ -98,23 +98,12 @@ interface Last {
 
 /** How much further off a thing is, in dB, when it is not what they heard any more. A choice: with less, a no would be gone after most changes. */
 const FURTHER_DB = 3
-/** What is said of one note after the other, each of which is heard in its own bar alone. */
-const OF_NOTES: readonly Claim['code'][] = ['wrong_notes', 'rubbing_notes']
 /** What is said of a section, and named by its times alone. */
 const OF_SECTION: Claim['code'] = 'same_again'
 /** What is said of some bands of a sound, and asked about at each of its times for one of them alone. */
 const OF_BANDS: Claim['code'] = 'lopsided'
 
 const isProblem = ({ code }: Claim): boolean => Object.hasOwn(PROBLEMS, code)
-
-/**
- * What they said no to of all that the report on this says, in any version of
- * it. Of several words on a place the one on this very version counts, or else
- * the one on the version that was made last. Where there is none on that place it
- * goes so by those on another one.
- */
-export const noToIn = (name: string, report: Report, verdicts: readonly Verdict[]): NoTo =>
-  noesOf(saidToIn(name, report, verdicts))
 
 /** What they said no to, of all that they said. */
 export const noesOf =
@@ -124,7 +113,13 @@ export const noesOf =
     return said?.isYes ? undefined : said
   }
 
-/** The same with what they said yes to, or called wrong by its code, and that is there as it was. No reel asks about any of it. */
+/**
+ * What they said, in any version of it, to all that the report on this says: no,
+ * or else yes, or called wrong by its code, and that is there as it was. No reel
+ * asks about any of it. Of several words on a place the one on this very version
+ * counts, or else the one on the version that was made last. Where there is none
+ * on that place it goes so by those on another one.
+ */
 export function saidToIn(name: string, report: Report, verdicts: readonly Verdict[]): SaidTo {
   const its = readWorkName(name)
   const own = verdicts.filter(
@@ -367,7 +362,7 @@ function unmeantIn({ at = [], parts = [] }: Claim): readonly Moment[] {
  */
 function untimedOf(claim: Claim, report: Report): readonly (readonly Moment[])[] {
   const laid: Laid = report.piece ?? {}
-  if (OF_NOTES.includes(claim.code)) {
+  if (isOfNotes(claim.code)) {
     return notesIn(claim, undefined, laid).map(({ part, section, bar }) =>
       (laid.sections ?? []).flatMap((its) =>
         its.name === section
@@ -409,8 +404,10 @@ function whomOf(
 }
 
 /** The one band that a question at a time of a report is about. None where nobody knows its balance any more. */
-const bandAsked = (its: ReportSaid | undefined): readonly string[] =>
-  BANDS.filter((_, band) => band === strongestIn(its?.whole?.balance ?? []))
+const bandAsked = (its: ReportSaid | undefined): readonly string[] => {
+  const band = strongestIn(its?.whole?.balance ?? [])
+  return band === undefined ? [] : [band]
+}
 
 /** Everybody that a report said something of by this code. */
 const whomSaid = (
@@ -550,7 +547,7 @@ function whomAsked(
   }
   const its = then?.remarks.find((each) => each.code === code)
   // Who has a note in a bar of the piece is known where it is known which bar of its section that is.
-  if (!its || !at || (OF_NOTES.includes(its.code) && !then?.sections)) return undefined
+  if (!its || !at || (isOfNotes(its.code) && !then?.sections)) return undefined
   return playing(its, at, then)
 }
 
@@ -584,7 +581,7 @@ function isOnePlace({ code }: Claim, then: Placed, now: Placed): boolean {
   if (was.section === undefined && is.section === undefined) {
     return was.seconds === is.seconds || (was.seconds < endOf(is) && is.seconds < endOf(was))
   }
-  return was.section === is.section && (!OF_NOTES.includes(code) || isOneBar(then, now))
+  return was.section === is.section && (!isOfNotes(code) || isOneBar(then, now))
 }
 
 /** Whether two places of one section are in the same bar of it. Where nobody knows any more where that began, it goes by the bar of the piece. */

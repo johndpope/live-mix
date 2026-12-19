@@ -13,6 +13,7 @@ import {
 import { BANDS, bandsTold } from '../report/profile'
 import { quoted } from '../say'
 import { namesIn } from './reading'
+import { notesOf } from './standing'
 import { type Label } from './verdicts'
 
 /** What a report says of the balance of a sound, which is of some bands of it. */
@@ -107,8 +108,7 @@ function problemClaim(
 /** A remark has nobody in a field of its own. Its words begin with their names, or it is of notes that the report lists. */
 function remarkClaim({ code, said, at = [], sections = [] }: Remark, report: Report): Claim {
   const { piece } = report
-  const lists = { wrong_notes: piece?.outside, rubbing_notes: piece?.rubbing }
-  const notes = Object.hasOwn(lists, code) ? lists[code as keyof typeof lists] : undefined
+  const notes = notesOf(code, piece ?? {})
   if (notes) {
     const of = [...new Set(notes.map(({ part }) => part))]
     return { code, of, within: notes.map(({ section }) => section), notes, at, told: true }

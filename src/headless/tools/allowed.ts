@@ -34,6 +34,7 @@ import {
   eachOnce,
   isOfLibrary,
   isSame,
+  outByAlone,
   playedBy,
   type Rejected,
   rejectedBy,
@@ -315,7 +316,7 @@ function isOfPart(
   { library, entries }: Shelf,
 ): boolean {
   if (rejection.what !== 'series') return rejection.what === 'sound'
-  const alone = rejectedBy([{ ...unitOf(rejection), why: '', when: '' }], library)
+  const alone = outByAlone([unitOf(rejection)], library)
   const played = playedBy(instrument)
   return (
     alone.through(instrument).length === 0 &&

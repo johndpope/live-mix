@@ -19,7 +19,7 @@ import { saidIn, saysDrums, wordsIn } from './names-meant'
 import { type MadeThere, madeInBank, madeInPiece, madeInSound, type PlayedAt } from './played'
 import { heardInBank, heardInPiece, heardInSound, nowOf, playedInside } from './played-inside'
 import { digestOfDocument } from './records'
-import { isPartOf, lazily, rejectedBy } from './rejected'
+import { isPartOf, lazily, outByAlone } from './rejected'
 import { type WhatIsOut } from './rejections'
 import { bankNamed, type Meant, ofWork, soundOf } from './sound-names'
 import { type KeptWork, nameOfTitle, readWorkName, type Works } from './works'
@@ -313,10 +313,7 @@ export async function isThere(
   host: ToolHost,
 ): Promise<boolean> {
   if (units.some(({ what, id }) => what === 'sound' && id === work.name)) return true
-  const out = rejectedBy(
-    units.map((unit) => ({ ...unit, why: '', when: '' })),
-    host.library,
-  )
+  const out = outByAlone(units, host.library)
   const isIt = (its: Meant): boolean =>
     out.anywhere(its.entry ?? its).length > 0 ||
     // One of the sounds that something is was heard with all of it.

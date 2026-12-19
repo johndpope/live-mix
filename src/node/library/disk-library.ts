@@ -174,9 +174,9 @@ export class DiskLibrary {
 
   /**
    * Takes in what other programs have written since. `search`, `missing` and
-   * `audio` do it by themselves. `folders`, `roots`, `get` and `credit` answer at
-   * once, by what was known the last time: a program that is open for long asks
-   * this first.
+   * `audio` do it by themselves. `folders`, `roots`, `get`, `rejected`, `allowed`
+   * and `credit` answer at once, by what was known the last time: a program that
+   * is open for long asks this first.
    */
   refresh(): Promise<void> {
     return this.open.refresh()

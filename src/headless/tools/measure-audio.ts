@@ -7,7 +7,7 @@
 import { eased } from '../listening/line-up'
 import { compareReports, type Report, reportSound, reportText, withoutItsEnd } from '../report'
 import { rounded } from '../report/say'
-import { amount, quoted } from '../say'
+import { amount, idAndName } from '../say'
 import { toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { asCall, dataOf, fileLines, olderReport, variationLines } from './make'
@@ -220,12 +220,10 @@ const folderSaid = (place: string): string =>
     'add_sounds is for sounds to play, which finished records are not.',
   ].join(' ')
 
-const called = (id: string, title: string): string => `${id} (${quoted(title)})`
-
 /** Something that was made, with the report and the picture it has since then. */
 function kept(work: KeptWork, { title, what }: NamedAudio, { works, liveMix }: ToolHost): Side {
   const { name: id, files, report, kind } = work
-  const name = called(id, title)
+  const name = idAndName({ id, name: title })
   return {
     ...{ id, files, work, name, about: `${name}, ${what}` },
     // What a person is to answer is cut or played by other tools, and no change makes it anew.
@@ -266,7 +264,7 @@ async function cutOut(
   const length = isCutOut ? Math.round(wholeSeconds * sampleRate) : channels[0].length
   const first = Math.round(from * sampleRate)
   const end = to === undefined ? length : Math.min(length, Math.round(to * sampleRate))
-  const name = called(id, title)
+  const name = idAndName({ id, name: title })
   const seconds = (frames: number): string => `${amount(frames / sampleRate)} s`
   const stretch = work?.report.game?.stretch
   if (end <= first) {

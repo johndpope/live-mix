@@ -13,12 +13,12 @@ import { type Unwanted } from '../catalogue/search'
 import { asItComes } from '../piece/sounds'
 import { insideBank, NOTHING_INSIDE } from './bank-inside'
 import { type ToolHost } from './host'
-import { type ToolLibrary } from './library'
+import { entriesIn, type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { isOfOne, madeFrom, recipeOf, titleIn, versionOf } from './made-here'
 import { asItIsFound } from './moved'
 import { liesIn, placesOf, upFrom } from './named'
-import { type Unread } from './records'
+import { type Records, type Unread } from './records'
 import { allOut } from './rejected-parts'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
 import { folderAt, pathOf, type Roots, rootsOf } from './roots'
@@ -232,6 +232,13 @@ export const lazily = <T>(make: () => T): (() => T) => {
   let made: { readonly its: T } | undefined
   return () => (made ??= { its: make() }).its
 }
+
+/** Answers for what these alone would keep out, whoever said it and why: nobody is told a reason of it. */
+export const outByAlone = (units: readonly WhatIsOut[], library?: ToolLibrary): Rejected =>
+  rejectedBy(
+    units.map((unit) => ({ ...unit, why: '', when: '' })),
+    library,
+  )
 
 /** Answers for all that these reject. */
 export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibrary): Rejected {
@@ -629,14 +636,8 @@ async function asItIsNow(
   const hasFiles =
     units.some(isOlder) && roots.size > 0 ? await filesIn(library, roots) : () => false
   const isGone = ({ id, plays }: WhatIsOut): boolean => plays !== undefined && !library.get(id)
-  const hits = units.some(isGone)
-    ? // What cannot be opened is said where it is looked through.
-      await library.search({ type: 'instrument', limit: Infinity }).then(
-        (found) => found.hits,
-        () => [],
-      )
-    : []
-  const instruments = hits.flatMap(({ entry }) => (entry.type === 'instrument' ? [entry] : []))
+  const entries = units.some(isGone) ? await entriesIn(library, 'instrument') : []
+  const instruments = entries.flatMap((entry) => (entry.type === 'instrument' ? [entry] : []))
   const renewed = <T extends WhatIsOut>(unit: T): T => ({
     ...unit,
     // The library can know what took its place. One that was taken out and named again it does not.
@@ -707,6 +708,9 @@ export async function keptRejections(
   for (const { rejection } of known) labelled.delete(ofWhat(rejection))
   return [...known, ...[...labelled.values()].map((rejection) => ({ rejection }))]
 }
+
+export const keepRejection = (records: Records, name: string, its: Rejection): Promise<void> =>
+  records.keep('rejections', name, its as unknown as JsonObject)
 
 /**
  * Those of the rejections which cannot be read that count for nothing here, and

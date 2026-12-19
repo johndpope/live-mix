@@ -9,7 +9,7 @@ import { quoted } from '../say'
 import { type Allowed, allowing, isLeftOut, type Lifting, lifting, tookPartOf } from './allowed'
 import { heardIn } from './heard-there'
 import { type ToolHost } from './host'
-import { type ToolLibrary } from './library'
+import { entriesIn, type ToolLibrary } from './library'
 import { digestHere } from './made-here'
 import { asItLies } from './moved'
 import {
@@ -30,6 +30,7 @@ import {
   isOfLibrary,
   isOneRecipe,
   isSame,
+  keepRejection,
   keptRejections,
   labelledIn,
   lazily,
@@ -140,15 +141,15 @@ const nothingToKeep = (): Promise<readonly string[]> => Promise.resolve([])
 
 // --- What a call comes to -----------------------------------------------------------------------------
 
-/** All that a library has. One that cannot be opened is in the way of nothing that is not looked for there. */
+/** All that a library has by now. */
 async function allOf(library: ToolLibrary | undefined): Promise<readonly LibraryEntry[]> {
+  if (!library) return []
   try {
-    await library?.refresh()
-    const found = await library?.search({ limit: Infinity })
-    return found?.hits.map(({ entry }) => entry) ?? []
+    await library.refresh()
   } catch {
     return []
   }
+  return entriesIn(library)
 }
 
 /** What was said of something that was rejected, and nothing of what it is. */
@@ -420,7 +421,7 @@ async function keepRejections(
   for (const each of all.filter((rejection) => !before.includes(rejection))) {
     names.add(ofWhat(each))
     const its = each.within === undefined ? each : asItLies(each, entries, roots())
-    await records.keep('rejections', ofWhat(each), its as unknown as JsonObject)
+    await keepRejection(records, ofWhat(each), its)
   }
   for (const { name, rejection } of kept) {
     if (name === undefined || all.includes(rejection) || names.has(name)) continue

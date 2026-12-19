@@ -13,13 +13,15 @@ import {
   type ReelRecord,
   type TrialDocument,
 } from '../listening/kept'
-import { type Label, scoreIn, type Verdict } from '../listening/verdicts'
+import { noesOf, type NoTo, saidToIn } from '../listening/said-no'
+import { type Label, scoreOf, type Verdict, verdictsRead } from '../listening/verdicts'
 import {
   type PartReport,
   type PieceReport,
   type Problem,
   type Remark,
   type Report,
+  type Score,
 } from '../report'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
@@ -28,6 +30,21 @@ import { callTool, type ToolAnswer } from '../tools/tool'
 import { type KeptWork, type WorkKind } from '../tools/works'
 import { hostOf, markedWorks } from './tools-support'
 import { soundOf } from './works-cases'
+
+// --- What is kept ---------------------------------------------------------------------------------
+
+/** All verdicts that a host has, for a test that is not on those which cannot be read. */
+export const verdictsOrNone = async (
+  host: Pick<ToolHost, 'records'>,
+): Promise<readonly Verdict[]> => (await verdictsRead(host)).its
+
+/** How often they heard what the reports here said. */
+export const scoreIn = async (host: Pick<ToolHost, 'records'>): Promise<Score | undefined> =>
+  scoreOf(await verdictsOrNone(host))
+
+/** What they said no to of all that a report says. */
+export const noToIn = (name: string, its: Report, verdicts: readonly Verdict[]): NoTo =>
+  noesOf(saidToIn(name, its, verdicts))
 
 // --- A piece, and what its report says ------------------------------------------------------------
 

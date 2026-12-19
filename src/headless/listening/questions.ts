@@ -122,7 +122,7 @@ const QUESTIONS = {
     report.profile?.outside.some(({ figure, by }) => figure === OVER_LOUDNESS && Number(by) > 0)
       ? 'Do the hits stick out from the rest here?'
       : pressedFlat(claim, at, report),
-  lopsided: (_, __, { whole: { balance } }) => TOO_MUCH[BALANCE_BANDS[strongestIn(balance)][0]],
+  lopsided: (_, __, { whole: { balance } }) => TOO_MUCH[strongestIn(balance) ?? 'sub'],
   dark: { ofAll: () => 'Does all of it sound dark to you, as if from behind a curtain?' },
   dry: { ofAll: () => 'Does all of it sound dry to you, as if there were no room around it?' },
   wet: () => 'Does one note ring on into the next here, as if the room were too big?',

@@ -29,8 +29,6 @@ const MOST_WORDS = 3
 
 const asSaid = (words: readonly string[]): string => listedShort(words.map(quoted), MOST_WORDS)
 
-/** Each once, in the order in which they come. */
-
 // --- Words on a piece -----------------------------------------------------------------------------
 
 /** What is known of the report on something. */
