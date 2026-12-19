@@ -3190,10 +3190,10 @@ sine](#whether-a-tune-has-overtones). The rest of this part is about the other t
 tone that ticks, a noise that never stops, and a take that stumbles over the beat or over
 another part. Each of the seven is said once, however often it happens, and in a report before
 all other remarks. In a check, which knows only the two of the notes, wrong notes and a drum
-outside the key come before them. Only `off_the_beat` is said once of each kind that it knows.
-What is in the sound is looked for in what each part plays by itself and never guessed from the
-mix. Only the hole is one of the whole mix. The remark names the part, and says what to do in
-words that can be copied into the document:
+outside the key come before them. Only `off_the_beat` is said once of each kind that it knows,
+and `bare_tone` once of each tune. What is in the sound is looked for in what each part plays by
+itself and never guessed from the mix. Only the hole is one of the whole mix. The remark names
+the part, and says what to do in words that can be copied into the document:
 
 ```
 "drums" strikes one short tone of 8500 Hz 16 times, up to 4.1 dB over the whole mix around it, which is heard as a tick: {"device":"parametric-eq","params":{"band4Freq":8500,"band4Gain":-10,"band4Q":8}} at the end of its "effects" takes it out
