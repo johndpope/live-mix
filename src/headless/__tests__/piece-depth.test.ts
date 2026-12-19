@@ -466,6 +466,17 @@ describe('how hard a note is struck by a hand that goes deep', () => {
     expect(Math.max(...alone)).toBeCloseTo(127 * 0.72, 4)
   })
 
+  it('is the same whether a hand lets go of each note for the next or holds it on over that', async () => {
+    const by = (length: number): Promise<number[]> => {
+      // Bows hold a note on for 70 ms where their hand does as much of that as it does by itself.
+      const performing = { ...DEEP, hand: 'strings', length }
+      const falls = 'C5:1@60 B4:1@75 A4:1@90 G4:1@105'
+      return struckOn((strike) => 0.2 * strike, piece(falls, { performing }))
+    }
+    const [letGo, heldOn] = [await by(0), await by(1)]
+    expect(heldOn).toEqual(letGo.map((strike) => expect.closeTo(strike, 6) as number))
+  })
+
   it('is no harder than it is meant for a note that is meant softer than anybody strikes', async () => {
     const law: Law = (strike) => 40 * Math.log10(strike / 127)
     const line = 'C4:1@70 E4:1@30 D4:1@6 C4:1@3'

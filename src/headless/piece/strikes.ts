@@ -131,9 +131,9 @@ export function writtenBy({ seed }: Piece, part: PiecePart, timeline: Timeline):
 /** What a part strikes, with what its document says of each note beside what the feel of the part makes of it. */
 export const asWritten = (all: readonly StruckIn[]): (PlayedNote & StruckAt)[] =>
   all.flatMap(({ strikes }) =>
-    strikes.map(({ note, of }) => ({
-      ...note,
-      ...{ said: of.velocity, beats: endOf(of) - of.beat, held: of.beats, pickup: of.beat < 0 },
+    strikes.map(({ note, of, writtenSec }) => ({
+      ...{ ...note, writtenSec, said: of.velocity, pickup: of.beat < 0 },
+      ...{ beats: endOf(of) - of.beat, held: of.beats },
     })),
   )
 

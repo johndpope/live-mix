@@ -314,6 +314,25 @@ describe('a sting', () => {
     expect(same).toEqual([true, true])
   })
 
+  it.each<[string, JsonObject, number]>([
+    ['with what leads to its first bar', { pickup: 1 }, 4.5],
+    ['with the time a hand takes for its end', { performing: true }, 4.25],
+  ])(
+    'is said to last for as long as it is played, %s',
+    async (_, { pickup = 0, ...how }, least) => {
+      const piece: JsonObject = {
+        ...{ feel: STRICT, tempo: 120, parts: { bell: 'fm-glass' }, form: 'a', ...how },
+        sections: { a: { bars: 2, pickup, play: { bell: 'C5:1 E5 G5 E5 | F5 D5 C5:2' } } },
+        // It fades out with its last bar, so nothing of it rings on after that.
+        mix: { fadeOut: 1 },
+      }
+      const { 'stings.won': won } = await found({ stings: { won: { piece } } })
+      const [sound] = await soundsOf(won)
+      expect(secondsOf(sound)).toBeGreaterThanOrEqual(least)
+      expect(won.lasts).toBeCloseTo(secondsOf(sound), 3)
+    },
+  )
+
   it('asks for nothing that only a report would', async () => {
     const { workers, jobs } = watched()
     const held = new HeldRenders()

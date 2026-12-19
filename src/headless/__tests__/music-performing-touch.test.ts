@@ -118,6 +118,23 @@ describe('the note of a stroke that carries the line', () => {
     expect(lineOf(strayed)).toEqual([72, 67])
   })
 
+  it('is one under a note that is held on over it for longer than that is written', () => {
+    const [over, then] = [note(0, 72, { beats: 1.5 }), note(1, 67)]
+    expect(lineOf([over, then])).toEqual([72, undefined])
+    expect(lineOf([{ ...over, writtenSec: BEAT_SEC }, then])).toEqual([72, 67])
+    const [low, higher] = [note(0, 36, { beats: 1.5 }), note(1, 38)]
+    expect(lineOf([low, higher], 'bottom')).toEqual([36, undefined])
+    expect(lineOf([{ ...low, writtenSec: BEAT_SEC }, higher], 'bottom')).toEqual([36, 38])
+    // One that is written to be held through both of them is the line of both.
+    const kept = note(0, 72, { beats: 2.5 })
+    expect(lineOf([{ ...kept, writtenSec: 2 * BEAT_SEC }, then, note(2, 65)])).toEqual([
+      ...[72, undefined, 65],
+    ])
+    // And what is let go sooner than it is written is held no longer than that.
+    const early = { ...note(0, 72, { beats: 0.9 }), writtenSec: 2 * BEAT_SEC }
+    expect(lineOf([early, then])).toEqual([72, 67])
+  })
+
   it('is a higher one while the one before it is held, and the same key struck again', () => {
     const held = { beats: 4 }
     expect(lineOf([note(0, 72, held), note(1, 72, held), note(2, 74, held)])).toEqual([72, 72, 74])

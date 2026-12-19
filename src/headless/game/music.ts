@@ -11,7 +11,7 @@ import { truePeakOf } from '../piece/finish'
 import { type MoveTarget, type Piece } from '../piece/format'
 import { HeldRenders } from '../piece/held'
 import { makeAll, type MakingWith, madeOf, missingOf, prepareToPlay, struckOn } from '../piece/make'
-import { type Maker, renderPiece, type RenderedPiece, soundingParts } from '../piece/render'
+import { type Maker, renderEndless, type RenderedPiece, soundingParts } from '../piece/render'
 import { dbOf, gainOf, hear, loudnessOf } from '../piece/series'
 import { partsBeside, type PlayedSound } from './at-rest'
 import { isAlike, jumpsOf, type Play } from './goes-on'
@@ -83,7 +83,7 @@ export async function renderMusic(
   }: RenderMusicOptions = {},
 ): Promise<MusicSound> {
   const inLayer = (part: string): string => layerOf(layers, part)
-  const written = await renderPiece(piece, { workers, held, sampleRate, onlySound: true, ...run })
+  const written = await renderEndless(piece, { workers, held, sampleRate, onlySound: true, ...run })
   const { piece: bare, ...shared } = await withoutShared(piece, inLayer, { sampleRate, ...run })
   const open = held.open()
   try {
@@ -93,7 +93,11 @@ export async function renderMusic(
     const set =
       shared.leftOut.length === 0
         ? written.parts
-        : await soundingParts(await prepareToPlay(bare, sampleRate, how), maker, run)
+        : await soundingParts(
+            await prepareToPlay(bare, sampleRate, how, written.prepared.timeline),
+            maker,
+            run,
+          )
     const mixed = phraseMixer(plan, set, { ...maker, sampleRate, run, up: written.up })
     const made = new Map<string, (MixedPhrase & { readonly play: Play })[]>()
     const silence = silent(SILENCE_SEC, sampleRate)

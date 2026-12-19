@@ -707,7 +707,9 @@ music steps back under it and goes on where it would have been.
 
 It begins 0.05 s after the next turn of the engine, which comes ten times a second.
 It does not wait for a beat of the music, so a sting that has a pulse of its own
-does not sit on it. A short one with no pulse is safest.
+does not sit on it. A short one with no pulse is safest. As a sting a piece is played
+once, so a hand that [performs](./performing.md) it slows down for its end. In the music
+it does not.
 
 The music comes back with a time constant of 0.6 s. Of two stings at once both are
 heard, and the music stays back for the longer one. It does so for all of a sting,
@@ -1192,7 +1194,8 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   long, were 6.1 MB decoded with `"chords"`. With `"down"` each rang on for 13.7 s, and
   they were 15.8 MB. A piece without `"loop"` goes round in a game too. Its pedal comes
   up where the next round begins, so its last notes do not lie over the first, and a
-  hand that [performs](./performing.md) it does not slow down at its end.
+  hand that [performs](./performing.md) it does not slow down at its end. How loud the
+  phrases are is measured beside the piece without that slowing too.
 - **ffmpeg** writes Opus in WebM and MP3. Without it all is WAV, which is about nine
   times as much for what would have been packed.
 - **What is worth a look** is named: a held sound or a bed that does not go round,

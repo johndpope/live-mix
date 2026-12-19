@@ -110,3 +110,63 @@ describe('a part that a hand performs', () => {
     expect(grown(keys)).toEqual(grown(written))
   })
 })
+
+describe('the line of chords that go over into each other', () => {
+  /**
+   * What is struck of four chords, a bar each: the notes of each from the lowest to
+   * the highest, with how far the hardest of them stands over all the others, and
+   * which one of them is struck first.
+   */
+  async function chordsOf(
+    chords: string,
+    part: JsonObject,
+  ): Promise<{ notes: number[]; hardest: number; over: number; first: number }[]> {
+    const { a } = await played({
+      ...{ feel: STRICT, performing: true, key: 'C major', parts: { a: part } },
+      sections: { A: { bars: 4, chords, play: { a: { follow: 'chords', voices: 4 } } } },
+    })
+    return [0, 4, 8, 12].map((bar) => {
+      const its = a.notes.filter(({ beat }) => beat === bar)
+      const [hardest, next] = [...its].sort((one, other) => other.gain - one.gain)
+      const [first] = [...its].sort((one, other) => one.atSec - other.atSec)
+      return {
+        notes: its.map(({ note }) => note).sort((one, other) => one - other),
+        ...{ hardest: hardest.note, over: 127 * (hardest.gain - next.gain), first: first.note },
+      }
+    })
+  }
+
+  it.each(['chamber-strings', 'choir', 'felt-piano'])(
+    'is the highest note of each, also where that falls, on %s',
+    async (sound) => {
+      const chords = await chordsOf('C | F | G | C', { sound })
+      expect(chords.map(({ hardest }) => hardest)).toEqual([72, 69, 67, 72])
+      expect(chords.map(({ first }) => first)).toEqual([72, 69, 67, 72])
+      for (const { over } of chords) expect(over).toBeGreaterThan(10)
+    },
+  )
+
+  it.each(['chamber-strings', 'choir'])(
+    'goes on in a voice that keeps its note through the next one, on %s',
+    async (sound) => {
+      const [first, second, ...others] = await chordsOf('Cmaj7 | G/B | Am | G', { sound })
+      // The B of the first is in the second as well, and what is struck there lies under it.
+      expect(second.notes).toEqual([62, 67])
+      expect(second.over).toBeLessThan(2)
+      for (const [n, line] of [71, 72, 71].entries()) {
+        const chord = [first, ...others][n]
+        expect(chord).toMatchObject({ hardest: line, first: line })
+        expect(chord.over).toBeGreaterThan(9)
+      }
+    },
+  )
+
+  it('is the lowest note of each in a bass, also where that rises', async () => {
+    const chords = await chordsOf('C | D | E | F', { sound: 'chamber-strings', role: 'bass' })
+    const lowest = chords.map(({ notes: [note] }) => note)
+    expect(lowest).toEqual([55, 57, 52, 53])
+    expect(chords.map(({ hardest }) => hardest)).toEqual(lowest)
+    expect(chords.map(({ first }) => first)).toEqual(lowest)
+    for (const { over } of chords) expect(over).toBeGreaterThan(10)
+  })
+})
