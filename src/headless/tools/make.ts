@@ -18,6 +18,7 @@ import { type Order, type Outcome, type Unmade } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
 import { namesMeant, withMeant } from './names-meant'
 import { begunFrom, type PlayedAt, playedAsSent } from './played'
+import { playedAnew } from './played-anew'
 import { besideFor, type GoesBy, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
 import { namesLeft, openLeft, rejectedIn } from './rejected'
 import { nearLeft, playedAnyway } from './say-rejected'
@@ -65,6 +66,8 @@ export interface Read<T> {
   readonly before?: readonly string[]
   /** What tells the recordings in it from any others. Absent where nothing in it could be one. */
   readonly recordings?: readonly string[]
+  /** The same of each part or layer that plays any, by its name. Absent where nobody can say which does. */
+  readonly plays?: ReadonlyMap<string, string>
 }
 
 /** What can be told of a thing before it is made. */
@@ -159,6 +162,8 @@ interface Made {
   readonly said?: readonly string[]
   /** What it is set against. */
   readonly before?: KeptWork
+  /** What tells the recordings of each of its parts from any others. */
+  readonly plays?: ReadonlyMap<string, string>
   readonly picture?: Uint8Array
   /** What it was made to be read beside, for where that could not be kept with it. */
   readonly beside?: GoesBy
@@ -309,7 +314,7 @@ export async function makeWith<T>(
         midi,
       )
       await keepBeside(work, beside.name, host)
-      const its = { work, issues, said: earlier, before: start.before ?? newest }
+      const its = { work, issues, said: earlier, before: start.before ?? newest, plays: read.plays }
       return { ...its, picture: drawn, beside, sent, begins }
     },
   }
@@ -689,7 +694,7 @@ export const olderReport = (
 
 async function madeAnswer<T>(
   craft: Craft<T>,
-  { work, issues, said = [], before, picture, beside, sent, begins }: Made,
+  { work, issues, said = [], before, plays, picture, beside, sent, begins }: Made,
   host: ToolHost,
   asked: Pick<Asked, 'picture' | 'profile'>,
 ): Promise<ToolAnswer> {
@@ -706,6 +711,7 @@ async function madeAnswer<T>(
             report,
             'since',
             [before.document, work.document],
+            playedAnew(before, work, plays),
           ),
         }
       : undefined

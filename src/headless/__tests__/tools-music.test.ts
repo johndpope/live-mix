@@ -219,7 +219,10 @@ describe('make_music', () => {
     expect(await ask()).toMatch(/^door@1 is made\./)
     expect(await ask()).toMatch(/^It is the same as door@1, so nothing was made\./)
     door = hit(3)
-    expect(await ask()).toMatch(/^door@2 is made\./)
+    const replaced = await ask()
+    expect(replaced).toMatch(/^door@2 is made\./)
+    // The document names the same file, and says nothing of it.
+    expect(replaced).toContain('\nsince door@1: another recording for "door"; ')
     for (const [name, number] of [
       ['door@1', 2],
       ['door@2', 3],
@@ -249,6 +252,7 @@ describe('make_music', () => {
     const moved = await ask()
     expect(moved).toMatch(/^bells@2 is made\./)
     expect(moved).toContain('moved down 2 semitones, from B minor to A minor')
+    expect(moved).toContain('\nsince bells@1: the sound of "bells" is taken for something else; ')
     // What it is called changes nothing of what is heard.
     await library.correct(id, { by: 'person', name: 'Little bells', tag: ['glass'] })
     expect(await ask()).toMatch(/^It is the same as bells@2, so nothing was made\./)
@@ -281,11 +285,15 @@ describe('make_music', () => {
     // The snare of the kit is the other one of the two now.
     await library.correct(snare, { by: 'person', family: 'clap' })
     await library.correct(clap, { by: 'person', family: 'snare' })
-    expect(await kit()).toMatch(/^kit@2 is made\./)
+    const other = await kit()
+    expect(other).toMatch(/^kit@2 is made\./)
+    expect(other).toContain('\nsince kit@1: the sound of "it" is taken for something else')
     expect(await kit()).toMatch(/^It is the same as kit@2, so nothing was made\./)
     // A part goes into the mix as what its sound is.
     await library.correct(snare, { by: 'person', family: 'bass' })
-    expect(await alone()).toMatch(/^alone@2 is made\./)
+    const low = await alone()
+    expect(low).toMatch(/^alone@2 is made\./)
+    expect(low).toContain('\nsince alone@1: the sound of "it" is taken for something else')
   })
 
   it('makes it again where the file of a kit says now that one of its drums ends another', async () => {
@@ -309,7 +317,9 @@ describe('make_music', () => {
     expect(await ask()).toMatch(/^hats@1 is made\./)
     expect(await ask()).toMatch(/^It is the same as hats@1, so nothing was made\./)
     // It keeps its name for that.
-    expect(await ask({ group: 1 }, { by: [1] })).toMatch(/^hats@2 is made\./)
+    const stopped = await ask({ group: 1 }, { by: [1] })
+    expect(stopped).toMatch(/^hats@2 is made\./)
+    expect(stopped).toContain('\nsince hats@1: the sound of "it" is taken for something else')
     expect(await ask({ group: 1 }, { by: [1] })).toMatch(/^It is the same as hats@2/)
     expect(await ask({ group: 1 }, { by: [1], fadeSec: 0.2 })).toMatch(/^hats@3 is made\./)
   })

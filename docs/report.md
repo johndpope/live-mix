@@ -2746,6 +2746,10 @@ Of a piece these are named as well:
 - another tempo, another key and another form,
 - a part that came or went,
 - one that has another sound or another preset,
+- one that plays another recording under the same name, as in
+  `another recording for "take"`, where another file lies at the place by now. Where
+  [what a sound of the library is](./sound-library.md#putting-it-right) was put right
+  since, it reads `the sound of "bells" is taken for something else`,
 - one that plays something else, as in `"piano" plays something else (in Landing)`,
   or the same notes harder or softer. What it plays is read from both documents: on
   which beat each note is struck, how long it lasts, which one it is and how hard it
@@ -2790,8 +2794,12 @@ different`.
 
 Of two that say the same in every field the line says `nothing in it is different`.
 Another title is told only there, as in `nothing in it is different but its title`.
-A file, one variation of a sound and a stretch of something longer have no document
-here, so of those only the figures are told.
+Neither is said of two that play something else under the same names. Two that
+`measure_audio` sets side by side, and two versions of a rehearsal, are not told by the
+part: `a sound in it is another one under the same name, or is taken for something else`.
+Where another live-mix made one of the two, nothing is said of that, since it can hear the
+same file otherwise. A file, one variation of a sound and a stretch of something longer
+have no document here, so of those only the figures are told.
 
 Each problem and each remark that came or went is named by its code and the part
 it is of, so of two parts with wrong notes the one that was mended is told. Where the
@@ -2802,6 +2810,10 @@ heard is not compared in them. What was worth a look in the notes of a part and 
 problem of the same part now is told as new, and not as gone besides. How loud each
 part is behind the effects of the `mix` was once read off the finished file. Beside such
 a version the line says so, and not which parts are louder or softer.
+
+A piece beside a file, a rehearsal or a stretch is not told to have alone what no report
+on the other can say. `dry`, `limited` and `struck_at_once` are looked for in a piece and
+in nothing else. How the two end is not compared where one of them stops short of its end.
 
 [Beside recordings](#beside-recordings) both are read beside the same ones, and
 the line names each figure that lies outside of those in one of the two alone, as

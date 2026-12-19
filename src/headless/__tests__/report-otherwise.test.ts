@@ -11,7 +11,13 @@ import { issueLine } from '../issues'
 import { changePiece } from '../piece/change'
 import { type CheckedPiece, checkPiece } from '../piece/check'
 import { type Piece } from '../piece/format'
-import { type Compared, compareReports, outlinePiece, type Report } from '../report'
+import {
+  type Compared,
+  compareReports,
+  outlinePiece,
+  type PlayedAnew,
+  type Report,
+} from '../report'
 import { REPORT_FORMAT } from '../report/types'
 import { readRecipe } from '../sound'
 import { STRICT } from './piece-support'
@@ -71,10 +77,11 @@ async function apart(
   [was, is]: readonly [JsonObject, JsonObject],
   how: Compared = 'since',
   louder: Readonly<Record<string, number>> = {},
+  anew?: PlayedAnew,
 ): Promise<string[]> {
   const [before, after] = await Promise.all([made(was), made(is)])
   const reports = [reportOf(before.piece), reportOf(after.piece, louder)] as const
-  return compareReports(...reports, how, [before.document, after.document])
+  return compareReports(...reports, how, [before.document, after.document], anew)
 }
 
 /** The piece above with a change put into it. */
@@ -316,6 +323,22 @@ describe('what is told of two versions', () => {
       'the rest +3.0 dB against the whole',
     ])
   })
+
+  it('tells of another recording under the same name, which no document does', async () => {
+    const its = 'another recording for "bass"'
+    const since = (change: JsonObject, louder = {}, said = [its]): Promise<string[]> =>
+      apart([PIECE, withIn(change)], 'since', louder, { said, parts: ['bass'] })
+    expect(await since({})).toEqual([its])
+    expect(await since({ parts: { keys: { sound: 'felt-piano', pan: 0.2 } } })).toEqual([
+      ...['another sound for "keys"', its, 'also changed: "keys" (pan)'],
+    ])
+    // That part is not one that nobody touched.
+    expect(await since({}, { keys: -3 })).toEqual([
+      ...[its, '"bass" +3.0 dB against the rest', 'the rest -3.0 dB against the whole'],
+    ])
+    // What nobody can put into words is still no reason to say that nothing is different.
+    expect(await since({}, {}, [])).toEqual([])
+  })
 })
 
 describe('what is told of two versions of a sound', () => {
@@ -339,6 +362,14 @@ describe('what is told of two versions of a sound', () => {
     expect(since({ layers: { body: { ...body, decay: 0.4 }, hum: air } })).toEqual([
       'changed: "body" (decay), "hum" (new) and "air" (gone)',
     ])
+  })
+
+  it('tells of another recording that a layer of it plays', () => {
+    const anew = { said: ['another recording for "body"'], parts: ['body'] }
+    const of = (is: JsonObject): string[] =>
+      compareReports(HEARD, HEARD, 'since', [kept(SOUND), kept({ ...SOUND, ...is })], anew)
+    expect(of({})).toEqual(anew.said)
+    expect(of({ level: -20 })).toEqual([...anew.said, 'also changed: the sound (level)'])
   })
 
   it('goes by what was measured where one of the two is a piece', async () => {

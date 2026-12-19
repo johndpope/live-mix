@@ -4,7 +4,6 @@
 // since then, which knows more of it than its samples do, so that is told again
 // and not measured.
 
-import { type JsonObject } from '../../core/json'
 import { eased } from '../listening/line-up'
 import { compareReports, type Report, reportSound, reportText, withoutItsEnd } from '../report'
 import { rounded } from '../report/say'
@@ -17,6 +16,7 @@ import { type Nowhere, saidWhole } from './memory-works'
 import { isPlace } from './named'
 import { audioNamed, channelsSaid, type NamedAudio, type Stretch } from './named-audio'
 import { notBeside, profileInstead, toldBeside, toldOnce } from './profiles'
+import { playedAnew } from './played-anew'
 import { endedAfter, stillWrongAbove } from './still-wrong'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { whyUnmeasured } from './unmeasured'
@@ -46,8 +46,8 @@ interface Asked extends Stretch {
 interface Side {
   readonly id: string
   readonly files?: WorkFiles
-  /** What it was made from, where it was made here and all of it is measured. */
-  readonly document?: JsonObject
+  /** What it is, where it was made here and all of it is measured. */
+  readonly work?: KeptWork
   /** Its id, with what it is called. */
   readonly name: string
   /** The same with what it is, and which stretch of it. */
@@ -121,6 +121,8 @@ async function measureNamed(
   const setBeside = set && (await toldBeside(set.report, report.profile?.title, host, isCut)).report
   // How one of them ends is no word on the other where that stops short.
   const ended = side.stopsShort || beside?.stopsShort ? withoutItsEnd : (its: Report) => its
+  // What each was made from tells what no figure does.
+  const works = beside?.work && side.work && ([beside.work, side.work] as const)
   const { unread = [], ...told } = await toldBefore(
     side.id,
     host,
@@ -157,7 +159,8 @@ async function measureNamed(
               ended(setBeside),
               ended(report),
               'beside',
-              beside.document && side.document && [beside.document, side.document],
+              works && [works[0].document, works[1].document],
+              works && playedAnew(...works),
             ),
           },
           ...told,
@@ -218,10 +221,10 @@ const called = (id: string, title: string): string => `${id} (${quoted(title)})`
 
 /** Something that was made, with the report and the picture it has since then. */
 function kept(work: KeptWork, { title, what }: NamedAudio, { works, liveMix }: ToolHost): Side {
-  const { name: id, files, document, report, kind } = work
+  const { name: id, files, report, kind } = work
   const name = called(id, title)
   return {
-    ...{ id, files, document, name, about: `${name}, ${what}` },
+    ...{ id, files, work, name, about: `${name}, ${what}` },
     // What a person is to answer is cut or played by other tools, and no change makes it anew.
     lines: [...variationLines(work), ...(isAnswered(kind) ? [] : olderReport(work, liveMix))],
     ...{ found: false, isCut: false, stopsShort: isStopped(kind) },

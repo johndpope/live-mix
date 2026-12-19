@@ -29,8 +29,11 @@ const PIECES: Craft<Piece> = {
   field: 'piece',
   async read(written, host, from) {
     const { piece, document, issues } = await checkPiece(written, { finder: soundFinder(host) })
+    const plays = new Map(
+      piece?.parts.flatMap((part) => knownBy(part).map((its) => [part.name, its] as const)),
+    )
     return {
-      ...{ thing: piece, document, recordings: piece?.parts.flatMap(knownBy) },
+      ...{ thing: piece, document, recordings: [...plays.values()], plays },
       issues,
       before: piece && document ? await saidBefore(piece, document, host, from) : [],
     }

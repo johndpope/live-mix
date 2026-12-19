@@ -861,6 +861,22 @@ describe('a sound beside another', () => {
     )
     expect(jobs).toEqual(['measure'])
   })
+
+  it('is told that it plays something else where both name the same file', async () => {
+    const parts = { take: { sound: './take.wav' } }
+    const { document, ...open } = pieceOf('Night')
+    for (const recordings of [['a 1'], ['b 1'], undefined]) {
+      const work = { ...open, document: { ...document, parts }, recordings }
+      await host.works.keep(work, [steady(1)])
+    }
+    expect(await done({ of: 'night@2', against: 'night@1' })).toContain(
+      '\nbeside night@1 ("Night"): a sound in it is another one under the same name, or is taken for something else; no other figure is much different\n',
+    )
+    // Of a version from before that was kept nobody knows.
+    expect(await done({ of: 'night@3', against: 'night@1' })).toContain(
+      '\nbeside night@1 ("Night"): nothing in it is different\n',
+    )
+  })
 })
 
 // --- Beside recordings that were kept as numbers --------------------------------------------------

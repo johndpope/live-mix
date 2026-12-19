@@ -181,6 +181,14 @@ export const NOTHING = 'nothing in it is different'
 /** The documents of two of one kind, the one before first. */
 type Documents = readonly [before: JsonObject, after: JsonObject]
 
+/** What the second of two plays otherwise though both documents name the same. */
+export interface PlayedAnew {
+  /** What there is to say of it: `another recording for "take"`. Empty where nobody can tell what it comes to. */
+  readonly said: readonly string[]
+  /** The parts that it is said of. */
+  readonly parts: readonly string[]
+}
+
 /**
  * What is different in `after`, in words, what matters most first. `how` is
  * 'since' where it was made from `before`, and 'beside' where that is another
@@ -188,13 +196,16 @@ type Documents = readonly [before: JsonObject, after: JsonObject]
  * empty where they measure the same. With them it also tells what the parts of
  * two pieces play otherwise, of their pedals, their ranges and what moves, and
  * names every other field in which the documents differ. Of two in which none
- * does, it says that nothing is different.
+ * does, it says that nothing is different. A document names what it plays, and
+ * another recording can lie under that name by then: whoever knows of it hands
+ * that on as `anew`.
  */
 export function compareReports(
   before: Report,
   after: Report,
   how: Compared = 'since',
   documents?: Documents,
+  anew?: PlayedAnew,
 ): string[] {
   const words = WORDS[how]
   const louder = change(loudnessIn(before), loudnessIn(after)) ?? 0
@@ -215,10 +226,13 @@ export function compareReports(
           louder,
           areAlike,
           words,
-          both && { documents: both, fields },
+          both && { documents: both, fields, anew },
         )
       : {
-          said: before.game && after.game ? gamesApart(before.game, after.game) : [],
+          said: [
+            ...((both && anew?.said) ?? []),
+            ...(before.game && after.game ? gamesApart(before.game, after.game) : []),
+          ],
           rest: fields,
         }
   const said = [
@@ -230,7 +244,7 @@ export function compareReports(
     ...tonesApart(before, after, words.there),
     ...remarksApart(before, after, words),
   ]
-  if (said.length > 0 || !both) return said
+  if (said.length > 0 || !both || anew) return said
   return [areRenamed ? `${NOTHING} but its title` : NOTHING]
 }
 
@@ -345,6 +359,7 @@ const heldApart = (
 interface Written {
   readonly documents: Documents
   readonly fields: readonly OtherField[]
+  readonly anew?: PlayedAnew
 }
 
 /** What is said of what two have in them, and the fields of their documents that this does not tell. */
@@ -409,7 +424,7 @@ function partsApart(
   is: PieceReport,
   louder: number | null,
   words: Words,
-  { documents, fields = [] }: Partial<Written> = {},
+  { documents, fields = [], anew }: Partial<Written> = {},
 ): { readonly said: readonly string[]; readonly isTold: (its: OtherField) => boolean } {
   const [first, second] = words.parts
   const before = new Map(was.parts.map((part) => [part.name, part]))
@@ -439,6 +454,7 @@ function partsApart(
     )
   const others = new Set<JsonValue | undefined>([
     ...(written?.of ?? []),
+    ...(anew?.parts ?? []),
     ...fields.flatMap(({ kind, of }) => (kind === 'parts' || kind === 'groups' ? [of] : [])),
   ])
   const isOther = (part: string): boolean =>
@@ -467,6 +483,7 @@ function partsApart(
     ...told(gone.length > 0, `${named(gone)} ${first}`),
     ...told(resounded.length > 0, `another sound for ${namesOf(resounded)}`),
     ...told(reset.length > 0, `another preset for ${namesOf(reset)}`),
+    ...(anew?.said ?? []),
     ...told(
       rewritten.length > 0,
       `${namesOf(rewritten)} ${rewritten.length === 1 ? 'plays' : 'play'} something else`,
