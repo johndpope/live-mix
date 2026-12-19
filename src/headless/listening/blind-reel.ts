@@ -40,7 +40,7 @@ import {
   heardFrom,
   isWanted,
   momentIn,
-  noToThat,
+  saidToThat,
   ofAllIn,
   overlaps,
   placesFor,
@@ -146,7 +146,7 @@ const SAME_BEAT = 1e-3
  */
 export async function blindReel(
   piece: Unspoilt,
-  { draw, before, seconds, only, noTo, finder, ...making }: BlindOptions,
+  { draw, before, seconds, only, saidTo, finder, ...making }: BlindOptions,
 ): Promise<BlindReel | { readonly wrong: string }> {
   const random = seededRandom(1, 'a blind reel', draw)
   const { report, rendered } = piece
@@ -157,7 +157,7 @@ export async function blindReel(
     timeline: prepared.timeline,
   }
   const said = [...report.problems, ...report.remarks].filter(isWanted(only)).filter(isHeardUntold)
-  const asks = asksOf(said, report, { only, noTo: noToThat(report, { only, noTo }) })
+  const asks = asksOf(said, report, { only, saidTo: saidToThat(report, { only, saidTo }) })
   const heard = hear(audio).power
   const sized = placesOf(piece, source, asks, sizesFor(asks, source, seconds, OWN), heard)
   const room = roomIn(sized, source, asks)

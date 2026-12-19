@@ -176,7 +176,7 @@ async function makeOne(
   const verdicts = isMade
     ? await saidOfVersions(id, said.its, host.works)
     : saidOfFile(id, cutFrom, said.its)
-  const wanted = { ...wish, noTo: saidToIn(id, report, verdicts) }
+  const wanted = { ...wish, saidTo: saidToIn(id, report, verdicts) }
   const choice = choose(report, { seconds, timeline }, wanted)
   const aside = [
     ...said.unread,
@@ -421,7 +421,7 @@ async function blindOne(
   const draw = String(Math.random())
   const reel = await blindReel(piece, {
     ...{ draw, before: before?.truth?.find(({ what }) => what === 'spoilt') },
-    ...{ seconds, only, noTo: saidToIn(id, piece.report, verdicts) },
+    ...{ seconds, only, saidTo: saidToIn(id, piece.report, verdicts) },
     ...{ finder: soundFinder(host), workers, held, signal },
   })
   if ('wrong' in reel) return reel

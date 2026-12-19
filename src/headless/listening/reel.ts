@@ -79,11 +79,11 @@ export interface Wanted {
    * was. That is not asked about, and another place like one that they said no to
    * comes once there is nothing else left to ask.
    */
-  readonly noTo?: SaidTo
+  readonly saidTo?: SaidTo
 }
 
 /** Which of the times of what a report says are asked about. */
-type Asking = Pick<Wanted, 'only' | 'noTo'>
+type Asking = Pick<Wanted, 'only' | 'saidTo'>
 
 /** How many places there are at the most and how long each is, in seconds. */
 export interface Size {
@@ -169,16 +169,16 @@ export function sizesFor(
 export function asksOf(
   claims: readonly Claim[],
   report: Report,
-  { only, noTo }: Asking = {},
+  { only, saidTo }: Asking = {},
 ): Ask[] {
   const most = Math.max(0, ...claims.map(({ at = [] }) => at.length))
   return claims.flatMap((claim) =>
     (claim.at ?? []).filter(isWantedAt(claim, only)).flatMap((at, time) => {
       const question = questionOf(claim, at, report)
-      const no = noTo?.(claim, at)
-      return question === undefined || no?.isHere
+      const said = saidTo?.(claim, at)
+      return question === undefined || said?.isHere
         ? []
-        : [{ claim, at, turn: no ? most + time : time, question }]
+        : [{ claim, at, turn: said ? most + time : time, question }]
     }),
   )
 }
@@ -255,16 +255,16 @@ export const claimsIn = ({ problems, remarks, close = [] }: Report): readonly Cl
  * What they answered before, as far as it counts. Where a call names something and
  * they answered each time that has the name, it is asked about all the same.
  */
-export function noToThat(report: Report, { only, noTo }: Asking): SaidTo | undefined {
-  if (!only || !noTo) return noTo
+export function saidToThat(report: Report, { only, saidTo }: Asking): SaidTo | undefined {
+  if (!only || !saidTo) return saidTo
   const left = claimsIn(report).flatMap((claim) =>
     timesOf(claim)
-      .filter((at) => !noTo(claim, at)?.isHere)
+      .filter((at) => !saidTo(claim, at)?.isHere)
       .flatMap((at) => namesAt(claim, at)),
   )
   const again = only.filter((name) => !left.includes(name))
   return (claim, at) =>
-    namesAt(claim, at).some((name) => again.includes(name)) ? undefined : noTo(claim, at)
+    namesAt(claim, at).some((name) => again.includes(name)) ? undefined : saidTo(claim, at)
 }
 
 /**
@@ -275,12 +275,12 @@ export function noToThat(report: Report, { only, noTo }: Asking): SaidTo | undef
  */
 export function choose(report: Report, source: Source, wanted: Wanted): Choice {
   const { seconds, only } = wanted
-  const noTo = noToThat(report, wanted)
+  const saidTo = saidToThat(report, wanted)
   const all = claimsIn(report)
-  const open = all.filter((claim) => !noTo || answeredIn(claim, noTo) === undefined)
+  const open = all.filter((claim) => !saidTo || answeredIn(claim, saidTo) === undefined)
   const said = all.filter(isWanted(only))
   const closed = said.filter((claim) => !open.includes(claim))
-  const asks = asksOf(said, report, { only, noTo })
+  const asks = asksOf(said, report, { only, saidTo })
   const [size] = sizesFor(asks, source, seconds)
   const asked = placesFor(asks, source, size)
   const cutsOf = cutsIn(source, size)
@@ -302,7 +302,9 @@ export function choose(report: Report, source: Source, wanted: Wanted): Choice {
   })
   const answered = (isYes: boolean): readonly Answered[] =>
     said.flatMap((claim) => {
-      const all = noTo ? saidAt(claim, noTo).filter(({ at }) => isWantedAt(claim, only)(at)) : []
+      const all = saidTo
+        ? saidAt(claim, saidTo).filter(({ at }) => isWantedAt(claim, only)(at))
+        : []
       const its = all.filter((each) => Boolean(each.isYes) === isYes)
       if (open.includes(claim)) return its.map(({ at, of }) => ({ claim, at, of }))
       const times = its.map(({ at }) => at)

@@ -428,8 +428,8 @@ async function talkOn(talk: number) {
   const choiceOf = async ({ name, says }: (typeof made)[number]) => {
     const { records, works } = its.host
     const verdicts = await saidOfVersions(name, await verdictsOrNone({ records }), works)
-    const noTo = saidToIn(name, says, verdicts)
-    return choose(says, { seconds: SECONDS }, { seconds: 25, noTo })
+    const saidTo = saidToIn(name, says, verdicts)
+    return choose(says, { seconds: SECONDS }, { seconds: 25, saidTo })
   }
   /** Those of some places that they say yes to, and no, and those where they cannot tell. */
   const answersTo = (numbers: readonly number[]) => {

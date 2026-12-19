@@ -116,8 +116,8 @@ export function listener(host: ToolHost = hostOf(), title = TITLE) {
     },
     /** The bars that a reel of the next version asks about, in the order in which it does. */
     asks: async (its: Report, seconds = 30): Promise<(number | undefined)[]> => {
-      const noTo = saidToIn(nameOf(version + 1), its, await verdictsOrNone(host))
-      return choose(its, { seconds: 32 }, { seconds, noTo }).asked.map(({ at }) => at.bar)
+      const saidTo = saidToIn(nameOf(version + 1), its, await verdictsOrNone(host))
+      return choose(its, { seconds: 32 }, { seconds, saidTo }).asked.map(({ at }) => at.bar)
     },
     /** What a model is told of the last version, or of one before, line by line: what stands of it, and what its report says. */
     shown: async (of = version): Promise<string[]> => {

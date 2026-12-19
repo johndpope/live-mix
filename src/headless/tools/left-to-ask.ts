@@ -110,7 +110,7 @@ const leftOf = (
     const left = all.flatMap(({ of, report, saidTo }) => {
       const claims = [...report.problems, ...report.remarks].filter((claim) => claim.code === code)
       const open = claims.filter((claim) => answeredIn(claim, saidTo) === undefined)
-      const asks = asksOf(open, report, { noTo: saidTo })
+      const asks = asksOf(open, report, { saidTo })
       const isInPlace = asks.length > 0 && report.whole.seconds > SHORT_SEC
       const questions = isInPlace ? undefined : questionsOfWhole(open, report)
       return open.length > 0 ? [{ code, of, isInPlace, ...(questions && { questions }) }] : []
