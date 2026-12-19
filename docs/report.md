@@ -2688,10 +2688,10 @@ the one before.
 
 What they said no to is told all the same, and as long as [that no
 holds](#the-seconds-in-doubt) the report says so behind it: `(the person said of
-slow-lamp@7 that this is fine)`. Where the one they heard was thrown away and this one
-has its number by now, the name is `slow-lamp@7 (thrown away since)`. That comes after
-all else of its kind. A problem that is fine by them needs no answer, so no change is
-told for it.
+slow-lamp@7 that this is fine)`. Of one variation of a sound that has the name of that one,
+`ember@2-3`. Where the one they heard was thrown away and this one has its number by now, the
+name is `slow-lamp@7 (thrown away since)`. That comes after all else of its kind. A problem
+that is fine by them needs no answer, so no change is told for it.
 
 A thing is fine by them where they said no to all that it is of: to each of its times,
 to each section and each part that it names, and to each note and each band. Until then

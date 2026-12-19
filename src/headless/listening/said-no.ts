@@ -49,6 +49,7 @@ import {
   lastOf,
   type MadeFrom,
   type MadeVersion,
+  nameHeard,
   spokenOf,
   versionMade,
 } from './spoken-of'
@@ -67,7 +68,7 @@ import {
 
 /** A no to something that a report says. */
 export interface SaidNo {
-  /** The version they said it of. */
+  /** The version they said it of, or the one variation of it that they spoke of. */
   readonly of: string
   /** Whether it is of that very place. Else it is of another one in the piece. */
   readonly isHere: boolean
@@ -170,11 +171,11 @@ export function saidToIn(name: string, report: Report, verdicts: readonly Verdic
   })
   const now = reportSaid(report, undefined)
   const { close = [] } = now
-  /** The version that they said something of, by its name. One that was thrown away can have had the name of this one. */
+  /** The version or the variation that they said something of, by its name. One that was thrown away can have had the name of this one. */
   const nameOf = (turn: number): string => {
-    const { work } = own[turn]
-    const isOther = spokenOf(own[turn]).isThrownAway && readWorkName(work).version === its.version
-    return `${work}${isOther ? GONE : ''}`
+    const of = nameHeard(own[turn])
+    const isOther = spokenOf(own[turn]).isThrownAway && readWorkName(of).version === its.version
+    return `${of}${isOther ? GONE : ''}`
   }
 
   /** Whether a no is one to what is there now, of this one alone: another part can have a note there that it had not. */

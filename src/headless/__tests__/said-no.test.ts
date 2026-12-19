@@ -2135,12 +2135,15 @@ describe('several of them', () => {
     }
     const none = undefined
     await call({ of: 'steps@1-3', fine: ['cut_ending'] })
-    expect(await all()).toEqual(['steps@1', 'steps@1', none, none, none])
+    expect(await all()).toEqual(['steps@1-3', 'steps@1-3', none, none, none])
     // The first of them is the one that a sound with no other goes on from.
     await call({ of: 'steps@1-1', fine: ['cut_ending'] })
-    expect(await all()).toEqual(['steps@1', 'steps@1', none, 'steps@1', 'steps@1'])
+    expect(await all()).toEqual(['steps@1-3', 'steps@1-3', none, 'steps@1-1', 'steps@1-1'])
     await call({ of: 'steps@1-3', wrong: ['cut_ending'] })
-    expect(await all()).toEqual([none, none, none, 'steps@1', 'steps@1'])
+    expect(await all()).toEqual([none, none, none, 'steps@1-1', 'steps@1-1'])
+    // What they heard in it is told of that one as well.
+    const heard = saidToIn('steps@2-3', its, await verdictsOrNone(host))(its.problems[0])
+    expect(heard).toMatchObject({ isYes: true, of: 'steps@1-3' })
   })
 
   it('of one of its variations take the place of what they had said of all of them, and of no other one', async () => {
@@ -2160,7 +2163,7 @@ describe('several of them', () => {
     await call({ of: 'steps@1', wrong: ['cut_ending'] })
     expect(await all()).toEqual([none, none, none])
     await call({ of: 'steps@1-2', fine: ['cut_ending'] })
-    expect(await all()).toEqual([none, 'steps@1', 'steps@1'])
+    expect(await all()).toEqual([none, 'steps@1-2', 'steps@1-2'])
     // What they say of all of them later is of that one as well.
     await call({ of: 'steps@1', wrong: ['cut_ending'] })
     expect(await all()).toEqual([none, none, none])
@@ -2184,11 +2187,11 @@ describe('several of them', () => {
     const no = async (name: string): Promise<string | undefined> =>
       deniedIn(its.remarks[0], noToIn(name, its, await verdictsOrNone(host)), its)
     await saysNoTo('steps@1-2')
-    expect([await no('steps@2-1'), await no('steps@2-2')]).toEqual([undefined, 'steps@1'])
+    expect([await no('steps@2-1'), await no('steps@2-2')]).toEqual([undefined, 'steps@1-2'])
     expect(await no('steps@2')).toBeUndefined()
     // The first of them is the one that a sound with no other goes on from.
     await saysNoTo('steps@1-1')
-    expect([await no('steps@2-1'), await no('steps@2')]).toEqual(['steps@1', 'steps@1'])
+    expect([await no('steps@2-1'), await no('steps@2')]).toEqual(['steps@1-1', 'steps@1-1'])
   })
 
   it('of one of its variations are those to the band that a reel of that one asked about', async () => {
@@ -2212,7 +2215,7 @@ describe('several of them', () => {
     await call({ of: name, no: [1] })
     const no = async (now: Report): Promise<string> =>
       inShort(noToIn('steps@2-3', now, await verdictsOrNone(host))(now.remarks[0], at))
-    expect([await no(its(0, 9)), await no(its(9, 0))]).toEqual(['no@1', 'ask'])
+    expect([await no(its(0, 9)), await no(its(9, 0))]).toEqual(['no@1-3', 'ask'])
   })
 })
 
