@@ -416,7 +416,7 @@ describe('a folder that is gone', () => {
 })
 
 describe('the folders', () => {
-  it('are told of by where they are alone as well, with no look at them', async () => {
+  it('are told of by where they are and how far they were read alone as well, with no look at them', async () => {
     await put('Kick.wav', wav(KICK))
     const others = join(base, 'Others')
     await put('Snare.wav', wav(SNARE), others)
@@ -424,7 +424,9 @@ describe('the folders', () => {
     expect(library.roots()).toEqual([])
     await library.add(samples)
     await library.add(others)
-    const asked = library.folders().map(({ id, path, name }) => ({ id, path, name }))
+    const asked = library.folders().map(({ id, path, name, lookedMs, scanning, waiting }) => ({
+      ...{ id, path, name, lookedMs, scanning, waiting },
+    }))
     expect(asked.map(({ name }) => name)).toEqual(['Samples', 'Others'])
     await rename(samples, join(base, 'Unplugged'))
     expect(library.roots()).toEqual(asked)
@@ -725,7 +727,9 @@ describe('the folders', () => {
     const last = library.add(others)
     // This one does, though there is nobody between them now. It has had time enough to begin.
     for (let i = 0; i < 50; i += 1) await stat(base)
-    expect(library.folders()).toMatchObject([{ path: samples, scanning: true, waiting: 1 }])
+    const goesOn = [{ path: samples, scanning: true, waiting: 1 }]
+    expect(library.folders()).toMatchObject(goesOn)
+    expect(library.roots()).toMatchObject(goesOn)
 
     await jobs.let(wav(KICK))
     expect(await scan).toMatchObject({ sounds: 1 })

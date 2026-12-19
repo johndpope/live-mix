@@ -90,7 +90,7 @@ const isGoingOn = ({ name, hasEnded }: Reading, { making }: ToolHost): boolean =
 
 /** Whether the library is at something. It reads one folder after the other. */
 const isBusy = (library: ToolLibrary, host: ToolHost): boolean =>
-  library.folders().some(({ scanning }) => scanning) ||
+  namedFolders(library).some(({ scanning }) => scanning) ||
   [...readingsOf(host).values()].some((reading) => isGoingOn(reading, host))
 
 /** What two looks through one folder came to, for whoever has heard of neither. */
@@ -192,9 +192,9 @@ function notYet(
   { done, said }: HowFar,
   library: ToolLibrary,
 ): ToolAnswer {
-  const isKnown = library
-    .folders()
-    .some(({ path, lookedMs }) => lookedMs !== null && isAt(path, folder))
+  const isKnown = namedFolders(library).some(
+    ({ path, lookedMs }) => lookedMs !== null && isAt(path, folder),
+  )
   const [state, what] = reading.isBegun
     ? ['is not read to its end yet', 'was read already']
     : isKnown
@@ -246,7 +246,7 @@ const ledFrom = (folder: string): string[] =>
 // --- Taking it out -------------------------------------------------------------------------------------
 
 async function takenOut(folder: string, library: ToolLibrary, host: ToolHost): Promise<ToolAnswer> {
-  const before = library.folders()
+  const before = namedFolders(library)
   const reading = readingOf(folder, host)
   const { folder: path = folder } = reading ?? {}
   const isGoing = reading !== undefined && isGoingOn(reading, host)

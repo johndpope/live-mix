@@ -7,14 +7,22 @@ import { describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { tone } from '../../library/__tests__/fixtures/made-audio'
+import { addSounds } from '../tools/add-sounds'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { fetchSounds } from '../tools/fetch-sounds'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { labelSound } from '../tools/label-sound'
-import { type ToolLibrary } from '../tools/library'
+import {
+  type LibraryFolder,
+  type LibraryRoot,
+  type OwnInstruments,
+  type ToolLibrary,
+} from '../tools/library'
+import { makeInstrument } from '../tools/make-instrument'
 import { makeMusic } from '../tools/make-music'
+import { Making } from '../tools/making'
 import { memoryRecords } from '../tools/records'
 import { callTool, type HeadlessTool } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
@@ -31,10 +39,24 @@ const FILES: Disk = {
   ],
 }
 
+/** A folder with no word of what is in it. */
+const rootOf = ({ id, path, name, lookedMs, scanning, waiting }: LibraryFolder): LibraryRoot => ({
+  ...{ id, path, name, lookedMs, scanning, waiting },
+})
+
+const NONE_MADE: OwnInstruments = {
+  folder: '/home/me/instruments',
+  named: () => undefined,
+  byId: () => undefined,
+  text: () => Promise.reject(new Error('none was made')),
+  keep: () => Promise.reject(new Error('none is made here')),
+}
+
 /** One who turned down a folder, a series and a sound, with a library that is changed so. */
 async function hostWith(changed: (plain: ToolLibrary) => ToolLibrary): Promise<ToolHost> {
+  const library = { ...libraryOf(FILES), instruments: NONE_MADE }
   const host: ToolHost = {
-    ...hostOf({ library: changed(libraryOf(FILES)), records: memoryRecords() }),
+    ...hostOf({ library: changed(library), records: memoryRecords() }),
     fetchSounds: () =>
       Promise.resolve({ folder: MORE, file: `${MORE}/Fetched/Rain.wav`, bytes: 900, left: [] }),
   }
@@ -56,6 +78,9 @@ const CALLS: readonly (readonly [what: string, tool: HeadlessTool, args: JsonObj
   ['what was turned down', keepVerdict, {}],
   ['a label', labelSound, { sound: LONE, family: 'snare' }],
   ['what was fetched', fetchSounds, { link: 'https://sounds.example/rain.wav', name: 'Rain' }],
+  ['an instrument', makeInstrument, { name: 'lone', drums: { kick: LONE }, check: true }],
+  ['a folder that is looked through again', addSounds, { folder: PACKS }],
+  ['a folder that is taken out', addSounds, { folder: MORE, forget: true }],
 ]
 
 describe('a library of a program itself', () => {
@@ -67,12 +92,35 @@ describe('a library of a program itself', () => {
         counted += 1
         return plain.folders()
       },
-      roots: () => plain.folders().map(({ id, path, name }) => ({ id, path, name })),
+      roots: () => plain.folders().map(rootOf),
     }))
     counted = 0
     const answer = await callTool(tool, args, host)
     expect(answer).toEqual(await callTool(tool, args, await hostWith((plain) => plain)))
     expect(counted).toBe(0)
+  })
+
+  it('is not asked how much is in a folder for how far it is with one', async () => {
+    const plain = libraryOf(FILES)
+    const library: ToolLibrary = {
+      ...plain,
+      add: () => new Promise(() => undefined),
+      folders: () => {
+        throw new Error('nobody has to count')
+      },
+      roots: () =>
+        plain.folders().map((folder) => ({
+          ...rootOf(folder),
+          ...(folder.path === MORE && { scanning: true, waiting: 12 }),
+        })),
+    }
+    const { text } = await callTool(
+      addSounds,
+      { folder: PACKS },
+      hostOf({ library, making: new Making(1) }),
+    )
+    expect(text).toContain(`"${PACKS}" is in the library, and is not looked through again yet:`)
+    expect(text).toContain(`"${MORE}" is read before it, with 12 files left.`)
   })
 
   it.each(CALLS)('need not say what was rejected in it for %s', async (_, tool, args) => {
