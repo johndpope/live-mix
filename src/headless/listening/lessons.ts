@@ -69,6 +69,8 @@ export interface Lesson {
   readonly words?: string
   /** Their newest words, where they put it in several, one after another, and those say more than the code. */
   readonly lately?: string
+  /** It was said last with the answers to a reel, and not of that version by its own name. */
+  readonly isInReel?: true
   /** It was said last as a yes to a place of a reel, whose words are the question and not theirs. */
   readonly isAsked?: true
   /** All places of the version it was last said of at which they said yes to it like that, as they come in it. */
@@ -849,6 +851,7 @@ function lessonOf(said: readonly Telling[], series: ReadonlyMap<string, Series>)
     ...(!isUnseen(label) && { code: label.code }),
     ...(isInOne && { words: label.words }),
     ...(isOwn && !isInOne && isLast && !isBare(label) && { lately: label.words }),
+    ...(newest.verdict.kind === 'reel' && { isInReel: true as const }),
     ...(!isOwn && { isAsked: true as const }),
     ...(places.length > 0 && { places }),
     ...{ scope: scopeOf(told, standing), standing, times },

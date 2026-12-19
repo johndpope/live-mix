@@ -180,10 +180,10 @@ async function stillWrongOf(
   const verdicts = await whose(all, here, work.name)
   const inHand = await inHandOf(work, here, asked)
   const own = wrongIn(inHand.own, verdicts, inHand.from)
-  // What they answered to a reel of it is not in the last line of its report.
+  // What came with the answers to a reel of it is not in the last line of its report.
   const isInReport = (lesson: Lesson): boolean => {
     const { of, digest = digestIn(work) } = heardIn(lesson).at(-1) ?? { of: '' }
-    return !lesson.isAsked && of === work.name && digest === digestIn(work)
+    return !lesson.isInReel && of === work.name && digest === digestIn(work)
   }
   const lessons = lessonsFor({ own, elsewhere: [], others: [] }, inHand).own.filter(
     (lesson) => !isReported || !isInReport(lesson),

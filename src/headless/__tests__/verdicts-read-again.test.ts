@@ -768,6 +768,24 @@ describe('a version of a piece that is only looked at', () => {
     )
   })
 
+  it('is told their words that came with the answers to a reel of it, which its last line does not say either', async () => {
+    const remarks = [{ ...NARROW, at: [{ seconds: 3 }] }]
+    const { hears, look, measured, reel } = await played(1, report(HARBOUR.title, { remarks }))
+    await reel({ ...REEL, places: [REEL.places[1]] })
+    await hears({ of: NAME, no: [2], wrong: ['the claps are late'] })
+    const last = `last said of ${OF}`
+    for (const lines of [await look(), await measured()]) {
+      expect(above(lines)[1]).toBe(`- "the claps are late" of harbour-at-six, ${last}`)
+      expect(lines.at(-1)).toContain('said nothing of harbour-at-six@1 itself yet')
+    }
+    // Said again of the version by its own name it is in that line, and is told once.
+    await hears({ of: OF, wrong: ['the claps are late'] })
+    for (const lines of [await look(), await measured()]) {
+      expect(above(lines)).toEqual([])
+      expect(lines.at(-1)).toContain('Wrong: "the claps are late".')
+    }
+  })
+
   it('names the piece as what to ask for where they said it of several versions', async () => {
     const { hears, look } = await played(3)
     await hears({ of: OF, wrong: ['the claps are late'] })
