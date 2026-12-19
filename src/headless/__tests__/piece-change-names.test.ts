@@ -262,8 +262,19 @@ describe('a name in a change that is written a little otherwise', () => {
         ['Verse 1x2-Verse 2', 'OUT'],
         [one, other],
       ])
-      // What cannot be read is refused by its own name alone.
+      // A form is read whatever its capitals are, and what cannot be read is refused by its own name alone.
+      expect(formed(two, 'out Verse-1')).toEqual(['out Verse 1', [one]])
       expect(formed(two, ['Verse-1 Bridge', 7])).toEqual([['Verse 1 Bridge', 7], [one]])
+      expect(formed('Café, Verse 1', 'Café Crème Verse-1')).toEqual(['Café Crème Verse 1', [one]])
+      expect(formed('Café, Cancion', 'Cafe x2 - Canción')).toEqual([
+        'Café x2 - Cancion',
+        [said('Cafe', 'Café'), said('Canción', 'Cancion')],
+      ])
+      expect(formed('Olé, Ole 2', 'ole-2 Ole | Olé')).toEqual([
+        'Ole 2 Olé | Olé',
+        [said('ole-2', 'Ole 2'), said('Ole', 'Olé')],
+      ])
+      expect(formed('Ole, Out', ['Olé', 'Out'])).toEqual([['Ole', 'Out'], [said('Olé', 'Ole')]])
     })
 
     it('is that of a section as they are once the change is made', () => {
@@ -287,8 +298,12 @@ describe('a name in a change that is written a little otherwise', () => {
         [two, 'verse 2 OUT x2'],
         ['Verse, A, Verse A', 'Verse-A Bridge'],
         ['Verse 1, A, Verse 1 A', 'Verse-1 A'],
+        ['Verse, Verse break, Break out', 'Verse-break out'],
         ['A, B, a-ba', 'ABA'],
         ['pad 1, Pad-1', 'pad1'],
+        // A name within another word is none.
+        [two, 'Reverse-2'],
+        [two, 'Verse-2b'],
         ['Out', 'Coda'],
       ]
       for (const [names, form] of cases) expect(formed(names, form), form).toEqual([form, []])

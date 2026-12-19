@@ -134,7 +134,9 @@ function textAsCalled(text: string, sections: readonly Named[], read: Map<string
     .map((letters) =>
       letters.map((one) => `\\u{${one.codePointAt(0)?.toString(16)}}`).join(`${LEFT_OUT.source}*`),
     )
-  const any = new RegExp(`${NAME_BEGINS}(?:${spelled.join('|')})${NAME_ENDS}`, 'giu')
+  // The last letter can have an accent too.
+  const name = `(?:${spelled.join('|')})${LEFT_OUT.source}*?`
+  const any = new RegExp(`${NAME_BEGINS}${name}${NAME_ENDS}`, 'giu')
   const written = text.normalize('NFD').replace(any, (stretch) => {
     const asked = stretch.normalize()
     const its = meantBy(asked, sections)
