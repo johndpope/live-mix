@@ -1877,12 +1877,13 @@ answer to a part says what it plays:
 Where two sounds of a trial have the name, nothing is rejected, and the answer
 has their numbers. `allow` reads a name in the same way.
 
-What is called so and was not in there is rejected as it is without `of`, and the
-answer says that it is not in there. By the name of what is made right there
+What is called so and was not in there is rejected as it is without `of`, and
+the answer says that it is not in there. By the name of what is made right there
 nothing is rejected, since no search offers that: a layer that makes its own
-sound, a group of parts or a section. The answer says where their words go. Where
-nothing is called so at all, it tells the nearest, and what they heard comes
-before all else. Where `of` itself is the name of nothing, it is about that alone.
+sound, a group of parts or a section. The answer says where their words go.
+Where nothing is called so at all, it tells the nearest, and what they heard
+comes before all else: "the kit" and "the drums" are answered with the kit that
+plays there. Where `of` itself is the name of nothing, it is about that alone.
 
 A name that something made here shares with something of the package means both,
 and with a version, as in `owl@1`, only what was made here. One drum of a kit of

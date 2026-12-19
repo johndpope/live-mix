@@ -279,15 +279,16 @@ function madeSaid(name: string, { work }: Heard, { holds }: MadeThere): Wrong {
 const KEEP_WORDS = 'Keep their words with what they heard, in "wrong"'
 
 /** What they heard that has all the words of a name, where that is nobody's. What only others have is not told: they did not hear it. */
-function nearSaid(name: string, heard: Heard, known: Known): Wrong | undefined {
-  const { of } = known
+async function nearSaid(name: string, heard: Heard, known: Known): Promise<Wrong | undefined> {
+  const { of, host } = known
   const isAnothers =
     isPath(name) ||
     isFileName(name) ||
     isId(name) ||
     otherwiseNumbered(name, of) !== undefined ||
     seriesCalled(name, known).length + foldersCalled(name, known).length > 0
-  const near = isAnothers ? [] : onceEach(nearThere(name, heard).map(asHeard)).slice(0, NEAREST)
+  const all = isAnothers ? [] : await nearThere(name, heard, host.library)
+  const near = onceEach(all.map(asHeard)).slice(0, NEAREST)
   if (!of || near.length === 0) return undefined
   const none = {
     wrong: `${quoted(name)} is the name of nothing in ${of.name}.`,
@@ -364,7 +365,7 @@ export async function meantBy(
   if (heard) return heard
   const none = found && 'wrong' in found ? found : undefined
   return (
-    (around && nearSaid(name, around, known)) ??
+    (around && (await nearSaid(name, around, known))) ??
     (await drumOf(name, known, none)) ?? { wrong: saidWhole(none ?? (await nowhere(name, known))) }
   )
 }

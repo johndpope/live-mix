@@ -6,7 +6,7 @@
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { asDocument, type ReelDocument } from '../listening/kept'
 import { type ToolHost } from '../tools/host'
@@ -623,6 +623,60 @@ describe('a name that has other signs than what is called so in what they heard'
     const said = await say(host, { of: piece, reject: ['Felt Piano!'], said: 'no' })
     expect(await out()).toEqual([[madeId(50), undefined]])
     expect(said).toContain('It is not in night-walk@1.')
+  })
+})
+
+// --- Words that are no name -------------------------------------------------------------------------
+
+describe("words for something that they heard, which are nobody's name", () => {
+  // Its name has no word for drums.
+  const SHED = kitOf('Drums/Shed.sfz', [
+    [36, 40],
+    [49, 41],
+  ])
+  let of: readonly KeptWork[]
+  /** Keeps a piece with this for its drums, and a game that has the piece. */
+  const heardWith = async (beat: JsonValue): Promise<void> => {
+    const drums = ['Kick', 'Crash'].map((name, index) =>
+      listed(`Drums/${name} Dark.wav`, { number: 40 + index, seconds: 0.3 }),
+    )
+    // They have another kit, which they did not hear.
+    const other = kitOf('Drums/Found Kit.sfz', [[36, 40]])
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [...drums, other, SHED] }) })
+    const effects = [{ device: 'stereo-widener', preset: 'Normal' }]
+    const keys = { sound: 'felt-piano', preset: 'Bare', effects }
+    const piece = await made('Beat', pieceOf({ beat, keys }))
+    const music = { walk: { piece: piece.name } }
+    of = [piece, await made('Farm', { bank: { music } }, 'rehearsal')]
+  }
+  const areNear = async (asked: string, its: string): Promise<void> => {
+    for (const each of of) {
+      expect(await wrongIn(host, { of: each, reject: [asked], said: 'no' })).toEqual([
+        `"${asked}" is the name of nothing in ${each.name}. Nearest: ${its}.`,
+      ])
+    }
+    expect(await keptIn(host)).toEqual([])
+  }
+
+  it.each<readonly [beat: JsonValue, its: string]>([
+    ['club-kit', 'club-kit'],
+    [{ sound: 'drum-kit', preset: 'Felt kit' }, 'drum-kit: Felt kit'],
+    ['drum-felt-small-room', 'drum-felt-small-room'],
+    [SHED.instrument.id, `${SHED.instrument.id} ("Shed")`],
+  ])('are answered with the kit where they speak of drums: %j', async (beat, its) => {
+    await heardWith(beat)
+    for (const asked of ['the kit', 'that kit', 'the drums', 'the drum set', 'the drum machine']) {
+      await areNear(asked, its)
+    }
+  })
+
+  it.each([
+    ['the bare one', 'felt-piano: Bare'],
+    // No word of it says anything of a sound by itself.
+    ['the stereo one', 'stereo-widener: Normal'],
+  ])('are answered with what has them, however deep that plays: %s', async (asked, its) => {
+    await heardWith('club-kit')
+    await areNear(asked, its)
   })
 })
 

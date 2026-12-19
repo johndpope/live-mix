@@ -15,7 +15,7 @@ import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { JUST_SO, likenessTo, stepsIn, surest } from './likeness'
 import { isFileName, liesIn, withNoEnding } from './named'
-import { saidIn } from './names-meant'
+import { saidIn, saysDrums, wordsIn } from './names-meant'
 import { type MadeThere, madeInBank, madeInPiece, madeInSound, type PlayedAt } from './played'
 import { heardInBank, heardInPiece, heardInSound, nowOf, playedInside } from './played-inside'
 import { digestOfDocument } from './records'
@@ -247,20 +247,38 @@ export function madeThere(asked: string, { work }: Heard): MadeThere | undefined
 }
 
 /**
- * What has a place there and has in its names every word that says something in a
- * text. The id of a sound of a library is no name: "2nd" would be near to each
- * that has a 2 in it.
+ * What can be meant there by a text that is nobody's name, what has a place there
+ * first. It has every word of the text that says something, or one of the others
+ * where none does: "the stereo one". Where drums are spoken of, it is also the
+ * kit that plays them, whatever that is called.
  */
-export function nearThere(asked: string, { all }: Heard): readonly HeardThere[] {
-  const words = saidIn(asked)
-  const hasAll = (names: readonly string[]): boolean => {
-    const its = saidIn(names.join(' '))
-    return words.length > 0 && words.every((word) => its.includes(word))
-  }
-  return all.filter(({ its, at }) => {
+export async function nearThere(
+  asked: string,
+  heard: Heard,
+  library: ToolLibrary | undefined,
+): Promise<readonly FoundThere[]> {
+  const said = saidIn(asked)
+  const words = said.length > 0 ? said : wordsIn(asked)
+  const least = Math.max(1, said.length)
+  const isOfDrums = saysDrums(asked)
+  const isNear = ({ its, at }: FoundThere): boolean => {
+    // The id of a sound of a library is no name: "2nd" would be near to each that has a 2 in it.
     const names = its.entry ? [its.name] : namesOf(its)
-    return hasAll([at.part ?? '', at.name === its.id ? '' : at.name, ...names])
-  })
+    const place = [at?.part, at?.name === its.id ? undefined : at?.name]
+    const has = wordsIn([...place, ...names].join(' '))
+    return (
+      (isOfDrums && isKit(its, library)) ||
+      words.filter((word) => has.includes(word)).length >= least
+    )
+  }
+  const placed = heard.all.filter(isNear)
+  return placed.length > 0 ? placed : (await insideIt(heard)).filter(isNear)
+}
+
+/** Whether something is a kit: one of the package, or one of a person's own. */
+function isKit({ id, instrument = id, entry }: Meant, library: ToolLibrary | undefined): boolean {
+  if (!entry) return kitDrums(instrument) !== undefined
+  return library !== undefined && entry.type === 'instrument' && !!drumsOf(library, entry)
 }
 
 /** Those of them that are a kit of the package with a drum of this name. */
