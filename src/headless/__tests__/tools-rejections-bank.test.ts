@@ -80,6 +80,18 @@ describe('a patch that plays a preset with nothing of it changed', () => {
     await say(host, { allow: [preset], reject: [patch] })
     expect(await isOffered()).toEqual([true, false])
   })
+
+  it('is not said to go with it where it was allowed in the same call', async () => {
+    const said = { reject: ['flute: Canyon flute'], said: 'too airy' }
+    const goes = (patches: string): string =>
+      `What is the same with effects behind it goes too: ${patches}. `
+    const [first, second] = ['canyon-flute', 'mirror-on-d-flute-over-choir']
+    const one = await say(host, { ...said, allow: [first] })
+    expect(one).toContain(`("too airy"), but for ${first}. ${goes(second)}`)
+    const both = await say(host, { ...said, allow: [first, second] })
+    expect(both).toContain(`("too airy"), but for ${first} and ${second} "`)
+    expect(both).not.toContain('goes too')
+  })
 })
 
 describe('a patch that sets something of the preset that it begins from', () => {
@@ -153,6 +165,21 @@ describe('the preset that a patch is made of, once that patch was rejected', () 
     expect(later).not.toContain('hey turned down')
     await say(host, { allow: [id, handle] })
     expect((await tried(host, [handle], as)).text).not.toContain('hey turned down')
+  })
+
+  it('is told where that is an instrument as it comes, which is none of its presets', async () => {
+    const [patch, kit] = ['club-small-room "Small room club kit"', 'club-kit']
+    const said = await say(host, { reject: ['club-small-room'], said: NO })
+    expect(said).toBe(
+      `${no(patch)} It is nearly ${kit} as it comes and effects behind it. ${kit} is still offered with its presets: "whole":"instrument" rejects those too.`,
+    )
+    expect((await searched(host, { text: kit, limit: 3 })).text).toContain(
+      `They turned down nearly the same with effects behind it: ${patch} ("${NO}")`,
+    )
+    // What it says to add takes along the kit as it comes.
+    await say(host, { reject: ['club-small-room'], whole: 'instrument', said: NO })
+    expect(await told(kit)).toMatch('was rejected')
+    expect(await say(host, { reject: ['club-small-room'] })).not.toContain('as it comes')
   })
 
   it.each([

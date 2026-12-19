@@ -166,22 +166,29 @@ async function withItSaid({ what, id }: Rejection, { library }: Outcome): Promis
 async function presetSaid(rejection: Rejection, { rejected }: Outcome): Promise<string[]> {
   const { id, preset } = rejection
   const made = await madeOfRejected(rejection)
-  if (made?.preset !== undefined && !rejected.by({ id, preset: made.preset, kind: 'sound' })) {
-    const its = { id, preset: made.preset }
+  const its = { id, preset: made?.preset }
+  const isLeft = made !== undefined && !rejected.by({ ...its, kind: 'sound' })
+  const start = `It is ${made?.isSame ? '' : 'nearly '}`
+  if (isLeft && its.preset !== undefined) {
     return [
-      `It is ${made.isSame ? '' : 'nearly '}${bankName(its)} and effects behind it, and that is still offered: "reject":${JSON.stringify([writtenOf(its)])} turns it down too.`,
+      `${start}${bankName(its)} and effects behind it, and that is still offered: "reject":${JSON.stringify([writtenOf(its)])} turns it down too.`,
     ]
   }
   const bank = catalogueEntries()
-  const same = bank.flatMap(({ id: its, instrument, plays }) =>
-    instrument === id && plays && (plays.preset ?? asItComes(id)) === preset ? [its] : [],
-  )
+  // What was allowed of it by itself does not go.
+  const same = bank.flatMap((entry) => {
+    const { id: patch, instrument, plays } = entry
+    const isIt = instrument === id && plays && (plays.preset ?? asItComes(id)) === preset
+    return isIt && rejected.by(entry) ? [patch] : []
+  })
   const isOther = bank.some(
     (entry) =>
       entry.kind !== 'recipe' && (entry.instrument ?? entry.id) === id && !rejected.by(entry),
   )
-  const others = preset === undefined ? 'its presets' : 'its other presets'
+  const others = preset === undefined || isLeft ? 'its presets' : 'its other presets'
   return [
+    // As it comes it is none of its presets, and has no name that turns down that alone.
+    ...(isLeft ? [`${start}${id} as it comes and effects behind it.`] : []),
     ...(same.length > 0
       ? [`What is the same with effects behind it goes too: ${listed(same)}.`]
       : []),
