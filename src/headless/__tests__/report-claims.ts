@@ -63,7 +63,8 @@ type GivenOfProblem = 'code' | 'said' | 'parts' | 'sections' | 'wanted' | 'try' 
 /** What has no row here: when a thing is heard, what came near a problem, and what a report is read beside. */
 type HasNoRow = 'at' | 'close' | 'profile' | 'unseen' | 'game'
 /** What is only said of the rehearsal of a game, which has its rows in `game-rehearse.test.ts`. */
-export type OfAGame = 'missing' | 'never_heard' | 'covered_line' | 'cut_music' | 'as_made'
+export type OfAGame =
+  'missing' | 'never_heard' | 'covered_line' | 'held_down' | 'cut_music' | 'as_made'
 
 /** The fields of something but for some of them, all of which it has. */
 type FieldsBut<Of, Some extends keyof Of> = Exclude<keyof Of, Some>
@@ -238,9 +239,19 @@ const IN_C = { key: 'C major' }
 
 const ON_EACH_BEAT = { steps: 'x...x...x...x...' }
 
-/** A tone with a clack on each beat, so far from where its role has it, brought to a loudness. */
+/**
+ * A clack is hardly more than a peak, and what is struck on the beat is brought no further up
+ * than to 16 dB over the mix by its peaks. By its loudness it would come so much further, in dB.
+ */
+const HELD_BACK = 7.2
+/** A clack that is so far from where its loudness alone would put it. */
+const clackAt = (level: number): JsonObject => ({
+  ...{ sound: 'clack', role: 'snare', level: level + HELD_BACK },
+})
+
+/** A tone with a clack on each beat, so far from where its loudness puts it, brought to a loudness. */
 const clacks = (level: number, loudness: number, more: JsonObject = {}): JsonObject => {
-  const parts = { ...LEAD, clacks: { sound: 'clack', level }, ...more }
+  const parts = { ...LEAD, clacks: clackAt(level), ...more }
   const play = { ...allPlay(parts, 'C4:8'), clacks: ON_EACH_BEAT }
   return tones(parts, asked(loudness), { play })
 }
@@ -248,7 +259,7 @@ const clacks = (level: number, loudness: number, more: JsonObject = {}): JsonObj
 /** Four soft seconds of a tone, and four loud ones that have a clack on each beat as well. */
 const arrival = (loudness: number): JsonObject =>
   tones(
-    { ...LEAD, clacks: { sound: 'clack', level: 0 } },
+    { ...LEAD, clacks: clackAt(0) },
     {
       ...asked(loudness),
       sections: {
@@ -924,9 +935,9 @@ export const CLAIMS = {
   ],
   hollow: [
     {
-      ...piece(changePiece(HOLLOW, { parts: { pad: { sound: 'mid' } } }).document, level('pad', 3)),
-      when: 'a groove with a tone at 1000 Hz held as loud as a pad is, and not 3 dB louder',
-      said: /^between the strokes of "lead" what lies from 250 to 2500 Hz falls by 1\d dB for two sixteenths or longer, .*, turn up "pad", which holds there and is too soft, to a "level" of 3$/,
+      ...piece(changePiece(HOLLOW, { parts: { pad: { sound: 'mid' } } }).document, level('pad', 4)),
+      when: 'a groove with a tone at 1000 Hz held as loud as a pad is, and not 4 dB louder',
+      said: /^between the strokes of "lead" what lies from 250 to 2500 Hz falls by 1\d dB for two sixteenths or longer, .*, turn up "pad", which holds there and is too soft, to a "level" of 4$/,
     },
     {
       ...piece(HOLLOW, { form: 'A' }),
@@ -961,9 +972,9 @@ export const CLAIMS = {
   ],
   too_peaky: [
     {
-      ...besideDense(15, piece(clacks(-8.6, -16), level('clacks', -9.2))),
-      when: 'peaks that are held down by 7 dB to be as dense as a recording, and not by 6.4',
-      said: /^at -16 LUFS its last limiter holds 7(\.\d)? dB and makes it 5\.\d dB denser, nearly as dense as that of "some": leave 5(\.\d)? dB of that to the limiter, and 0\.[5-9] dB to drive /,
+      ...besideDense(15, piece(clacks(-9, -16), { parts: { clacks: clackAt(-11) } })),
+      when: 'peaks that are held down by 6.7 dB to be as dense as a recording, and not by 4.7',
+      said: /^at -16 LUFS its last limiter holds 6\.\d dB and makes it 5\.\d dB denser, nearly as dense as that of "some": leave [45](\.\d)? dB of that to the limiter, and 0\.\d dB to drive /,
     },
   ],
   lopsided: [
@@ -1270,6 +1281,18 @@ export const CLAIMS = {
       // Half of its height is 6 dB. A knock that is higher than either keeps the peak where it is,
       // and adds less than an eighth to the power of the moment it is in: half a decibel.
       moves: -5.5,
+    },
+  ],
+  'whole.momentary': [
+    {
+      ...sound(
+        () => take(3, together(HALF_AS_HIGH, between(1, 1.5, HALF_AS_HIGH), knock(0.5, 0.25))),
+        () => take(3, together(HALF_AS_HIGH, knock(0.5, 0.25))),
+      ),
+      when: 'half a second loses half its height',
+      read: ({ whole }) => whole.momentary,
+      // Half of its height is 6 dB. The knock is over in some milliseconds, which is next to nothing beside 400.
+      moves: -5.8,
     },
   ],
   'whole.peak': [
@@ -1689,7 +1712,7 @@ export const CLAIMS = {
   'part.peaks': [
     {
       // Far under where anything holds a peak down.
-      ...piece(clacks(9, -24), level('clacks', 6)),
+      ...piece(clacks(4, -30), { parts: { clacks: clackAt(1) } }),
       when: 'its strokes are turned down 3 dB',
       read: (report) => partOf(report, 'clacks')?.peaks?.over,
       moves: -2.9,
@@ -1712,7 +1735,7 @@ export const SIX_AT_ONCE: {
 } = {
   of: tones(
     {
-      ...{ ...LEAD, clacks: { sound: 'clack', level: 3 } },
+      ...{ ...LEAD, clacks: clackAt(3) },
       ...{
         faint: { sound: 'high', role: 'bell', level: -40 },
         far: { sound: 'higher', role: 'pluck' },
@@ -1741,7 +1764,7 @@ export const SIX_AT_ONCE: {
     { found: 'far_part far', change: moves('A', { 'far.level': null }) },
     { found: 'crowded_low_end too low', change: level('too low', 0) },
     { found: 'empty_section B', change: { form: 'A A' } },
-    { found: 'loudness_missed', change: level('clacks', -14) },
+    { found: 'loudness_missed', change: { parts: { clacks: clackAt(-14) } } },
   ],
 }
 

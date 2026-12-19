@@ -37,6 +37,8 @@ const MOST_TURNS = 32
 
 /** The longest a phrase can be and the latest a note in it can stand, in seconds. */
 const LONGEST = 3600
+/** The longest a layer can take to come in, in seconds. */
+const LONGEST_SWELL = 10
 
 /** The names the parts of one piece of music can call each other by. */
 interface Names {
@@ -95,7 +97,7 @@ function readLayer(
     )
     return undefined
   }
-  const map = reader.open(value, path, 'a layer', ['parts', 'when', 'chance'])
+  const map = reader.open(value, path, 'a layer', ['parts', 'when', 'chance', 'swell'])
   if (!map) return undefined
   const when = reader.when(map.when, inside(path, 'when'))
   const layer: BankLayer = {
@@ -112,6 +114,12 @@ function readLayer(
       what: 'how likely it is to come in',
       least: 0,
       most: 1,
+    }),
+    swell: reader.number(map.swell, inside(path, 'swell'), {
+      what: 'how many seconds it takes to come in',
+      least: 0,
+      most: LONGEST_SWELL,
+      bring: true,
     }),
   }
   // Without its dials it would always be in. It is left out instead.

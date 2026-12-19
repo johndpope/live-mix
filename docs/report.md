@@ -178,6 +178,14 @@ tenth of its limit. The words of a report have nothing of it. Of the 494 bars in
 which a part sounds in the ten pieces with nothing wrong, none lies under the limit
 of `hidden_part` at the -14 LUFS they come out at. At -16 LUFS one does.
 
+How loud its loudest moment is, a report says of a sound, a take and a game over two
+lengths of time. `whole.loudest` is over 50 ms, since a tick lasts no longer, and by that
+the layers of a [sound recipe](./sound-recipes.md#how-a-sound-is-made) are brought to one
+loudness. `whole.momentary` is over 400 ms, which is what a meter calls momentary, and a
+sound that is shorter has none. Of a game there are its three loudest moments with who made
+them in `game.loudest`, and in `game.rounds` how long a round of each bed and of each held
+sound lasts and when the first one began ([more of both](./game-audio.md#bake-and-rehearse)).
+
 A report that was kept before there were times has neither `at` nor `close`, and
 is read as it always was.
 
@@ -662,7 +670,9 @@ from when to when, how loud, and how far each of them lies from its key. What is
 and what was read of a recording, helps to find them, but what counts is what sounds. So
 a note counts for as long as it rings, under a pedal as well, a part that has faded away
 is in nobody's way, and an instrument that sounds another note than the one it is given is
-found out. Eight things are told as problems:
+found out. Where the chords of a part go over into each other
+([which do](./pieces.md#following-the-chords)), what is held on under the next chord is none of
+its notes. Eight things are told as problems:
 
 | What is said      | What is wrong                                                                                                                                                                            |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1770,18 +1780,18 @@ peak at -1 dB. One trial for each passage came out at:
 
 | Heard as     | The sounds                                                              | How loud   | How long | Work   |
 | ------------ | ----------------------------------------------------------------------- | ---------- | -------- | ------ |
-| `chords`     | `felt-piano`, `tine-piano`, `organ`, `choir`, `harp`, `chamber-strings` | -18.1 LUFS | 74 s     | 11.4 s |
+| `chords`     | `felt-piano`, `tine-piano`, `organ`, `choir`, `harp`, `chamber-strings` | -18.8 LUFS | 74 s     | 11.4 s |
 | `pad`        | `choir`, `chamber-strings`, `aurora`, `organ`                           | -15.6 LUFS | 48.6 s   | 7.3 s  |
-| `drone`      | `tanpura`, `organ`, `sub-bass`                                          | -15.2 LUFS | 36.1 s   | 5.7 s  |
+| `drone`      | `tanpura`, `organ`, `sub-bass`                                          | -15.3 LUFS | 36.1 s   | 5.7 s  |
 | `lead`       | `flute`, `string-machine: Muted violins`, `shellac-trumpet`             | -13.7 LUFS | 36.1 s   | 7.2 s  |
 | `voice`      | `choir`, `flute`                                                        | -13.7 LUFS | 23.9 s   | 5.3 s  |
-| `pluck`      | `harp`, `acoustic-guitar: Nylon dusk`, `felt-piano`                     | -16.9 LUFS | 36.1 s   | 8.0 s  |
-| `bell`       | `modal-bells`, `mallets: Celesta`, `fm-glass`                           | -14.5 LUFS | 36.1 s   | 6.8 s  |
-| `bass`       | `string-bass`, `sub-bass`, `acid-bass`                                  | -17.1 LUFS | 36.1 s   | 6.7 s  |
-| `drums`      | `drum-kit`, `club-kit`                                                  | -23.7 LUFS | 23.9 s   | 4.9 s  |
+| `pluck`      | `harp`, `acoustic-guitar: Nylon dusk`, `felt-piano`                     | -17.4 LUFS | 36.1 s   | 8.0 s  |
+| `bell`       | `modal-bells`, `mallets: Celesta`, `fm-glass`                           | -14.1 LUFS | 36.1 s   | 6.8 s  |
+| `bass`       | `string-bass`, `sub-bass`, `acid-bass`                                  | -17.9 LUFS | 36.1 s   | 6.7 s  |
+| `drums`      | `drum-kit`, `club-kit`                                                  | -23.6 LUFS | 23.9 s   | 4.9 s  |
 | `kick`       | `drum-kit`, `club-kit`                                                  | -20.9 LUFS | 23.9 s   | 4.9 s  |
 | `snare`      | `drum-kit`, `club-kit`                                                  | -22.9 LUFS | 23.9 s   | 5.0 s  |
-| `hats`       | `drum-kit`, `club-kit`                                                  | -27.4 LUFS | 23.9 s   | 5.0 s  |
+| `hats`       | `drum-kit`, `club-kit`                                                  | -23.9 LUFS | 23.9 s   | 5.0 s  |
 | `percussion` | `drum-kit`, `yarn-marimba`                                              | -17 LUFS   | 23.9 s   | 5.2 s  |
 | `effect`     | `door-close`, `whale-song`, `footstep-gravel`                           | -23 LUFS   | 30.6 s   | 11.7 s |
 | `texture`    | `rain-light`, `radio-static`                                            | -20.2 LUFS | 23.9 s   | 7.3 s  |
@@ -1794,8 +1804,8 @@ that computer took between 7 and 17 seconds for each.
 
 Under -24 LUFS, ten less than a piece comes out at that names no loudness, the
 answer says that it is soft, and which number is the reason, so that the person
-turns it up. The two hats of the table are: the peaks of the first stand 26.3 dB
-over its loudness.
+turns it up. None in the table is. A trial of `club-wide-tops` alone as `hats` is,
+at -24.4 LUFS: its peaks stand 23.4 dB over its loudness.
 
 ### What is said of each
 
@@ -1853,26 +1863,39 @@ taken, and the answer shows how it is.
 With `of`, a name is looked for first in what they heard: among the sounds of a
 trial, in a piece by the names of its parts and spaces and then among what plays
 there, in a sound effect by its layers and in a game by its places. Of a reel
-that is the piece it was cut from. The name means what was heard, as a number
-does: an instrument with the preset that plays there, and with
-`"whole": "instrument"` all of it. The answer to a part says what it plays:
+that is the piece it was cut from. "the kick" is `kick` there. The name means
+what was heard, as a number does: an instrument with the preset that plays there,
+also inside of a sound effect, and with `"whole": "instrument"` all of it. The
+answer to a part says what it plays:
 `"wide" plays dusk with the preset "Wide pulse" there, and that is not offered again`.
 Where two sounds of a trial have the name, nothing is rejected, and the answer
-has their numbers. What is called so and was not in there is rejected as it is
-without `of`, and the answer says that it is not in there. `allow` reads a name
-in the same way.
+has their numbers. `allow` reads a name in the same way.
+
+What is called so and was not in there is rejected as it is without `of`, and the
+answer says that it is not in there. By the name of what is made right there
+nothing is rejected, since no search offers that: a layer that makes its own
+sound, a group of parts or a section. The answer says where their words go. Where
+nothing is called so at all, it tells the nearest, and what they heard comes
+before all else. Where `of` itself is the name of nothing, it is about that alone.
 
 A name that something made here shares with something of the package means both,
 and with a version, as in `owl@1`, only what was made here. One drum of a kit of
 the package cannot be rejected by itself, and the answer says what can: the kit
 that they heard, where that has such a drum. In a kit of their own a drum is a
-recording, and that goes alone. An answer writes a series with a sign for its
-number, such as `Kick #`, and it is meant by that too, with the path of its
-folder before it or with `whole`. Only a sound that is called just that comes
-first, and a folder that has just that path. Where `whole` can mean nothing of
-one of the names, nothing is rejected, and the answer has the two calls to send
-in place of the one. Nor is anything rejected where a sound that is in `liked`
-would go with it. Then `allow` in the same call keeps that sound.
+recording, and that goes alone. Where they heard kits of both kinds that have such
+a drum, nothing is rejected, and the answer names both. An answer writes a series
+with a sign for its number, such as `Kick #`, and it is meant by that too, with
+the path of its folder before it or with `whole`. Only a sound that is called
+just that comes first, and a folder that has just that path. Where `whole` can
+mean nothing of one of the names, nothing is rejected, and the answer has the two
+calls to send in place of the one. Nor is anything rejected where a sound that is
+in `liked` would go with it. Then `allow` in the same call keeps that sound, also
+by the name that all of it has. This rejects dusk but for the preset that they
+heard:
+
+```json
+{ "of": "night-walk@1", "reject": ["dusk"], "whole": "instrument", "allow": ["dusk"] }
+```
 
 What comes into a rejected folder or series later is rejected too. `allow`
 offers again what it names, and no more. A sound that was rejected with its
@@ -1934,8 +1957,10 @@ and lies elsewhere.
 So is the preset that a rejected sound is made of, since they did not hear that
 by itself. `drum-felt-small-room` is the preset `Felt kit` of `drum-kit` with a
 little room behind it, and no more. The answer to `reject` says that this is
-still offered and what turns it down too. Whoever finds, describes, hears or
-plays the preset later is told what they said of it with those effects:
+still offered and what turns it down too. Where it is an instrument as it comes
+and none of its presets, such as `club-kit`, `"whole": "instrument"` takes it
+along. Whoever finds, describes, hears or plays the preset later is told what they
+said of it with those effects:
 
 ```
 They turned down the same as parts.drums.sound with effects behind it: drum-felt-small-room "Felt kit small room" ("too dull").
@@ -1949,10 +1974,13 @@ preset.
 An instrument of a person's own is left out as well where every recording in it
 is, whatever those went with: another instrument that plays them, a folder, or
 each by itself. The answer counts it by its own name, and `allow` brings it back
-alone. Where only some of its recordings are out it is offered, and a search
-says how many. The same goes for a sound effect of the package that plays an
-instrument: with all of `mallets` out, `ui-cancel` is out as well, since nothing
-else plays in it, and `ui-confirm` is offered and says what it has of that.
+alone. One that `make_instrument` made is offered from then on with each change to
+it, until they turn that down, and what it was made of before is not told as
+rejected again. Where only some of its recordings are out it is offered, and a
+search says how many. The same goes for a sound effect of the package that plays
+an instrument: with all of `mallets` out, `ui-cancel` is out as well, since
+nothing else plays in it, and `ui-confirm` is offered and says what it has of
+that.
 
 What is named by its id or its whole name is played, whatever was said of it: as
 the sound of a part, in a trial, as a layer of a sound effect, as a recording of
@@ -1992,7 +2020,7 @@ folder and of a sound that it was rejected and why, of a folder how many of its
 sounds were, and of a sound which of its takes, its recordings or its presets.
 No search names what went with a folder, a series or an instrument. Asked for one
 folder with `in`, `sound_folders` does, so that one of these can be had back by
-its name:
+its name, also where something of the package has that too:
 
 ```
 Rejected, by name. keep_verdict {"allow":["Piano C2"]} offers one of them alone:
@@ -2041,10 +2069,10 @@ takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that
 `keep_verdict` was told: no word of a model stands over theirs. Where they turn
 down without a word what a model had labelled, the reason of the model does not
-become theirs. Where `label_sound` turns down an instrument of which they had
-allowed something by itself, that is still offered, and the answer says what it
-is. What they allowed by its own name no model turns down: the answer says that
-it stays on offer. The library has the first 200 letters of a long reason, and
+become theirs. What they allowed by its own name no model turns down: the answer
+of `label_sound` says that it stays on offer. Nor does it go with an instrument
+that plays it where `label_sound` turns that down, for them or for a model, and
+the answer names it. The library has the first 200 letters of a long reason, and
 here all of it is kept and told.
 
 Where the library cannot be written to, since a newer live-mix wrote it, what
@@ -2204,13 +2232,13 @@ hear something in the verse and not in the chorus: both are kept, and the report
 right, since one place is enough. If it spoke of the chorus alone, it missed the verse.
 
 A sound can have several variations, and its report is on the first, with what
-is wrong with the others. What is said of `footstep@1-3` is held against a
-report on the third, which is measured for that, and leaves what was said of the
-second. `fine` on the third leaves what was said of all of them as well. The
-answer says that this still stands, and that `footstep@1` in `of` takes it off
-them all, for as long as that is there. The answers to a reel that was cut from
-the third are on the third in the same way, and so are the words that come with
-them.
+is wrong with the others and how loud each of them is. What is said of
+`footstep@1-3` is held against a report on the third, which is measured for that,
+and leaves what was said of the second. `fine` on the third leaves what was said of
+all of them as well. The answer says that this still stands, and that `footstep@1`
+in `of` takes it off them all, for as long as that is there. The answers to a reel
+that was cut from the third are on the third in the same way, and so are the words
+that come with them.
 
 What a report says of the balance is said of bands, and an entry can name one:
 `lopsided: too much bass`. Where the report tells of other bands it did not say
@@ -3011,22 +3039,22 @@ that is new it is no miss, but whoever reads it is not told what is wrong.
 
 <!-- survey:start -->
 
-Of 1165 faults that were planted the report missed 621, which is 53 in 100.
+Of 1165 faults that were planted the report missed 622, which is 53 in 100.
 
 | What the report says of a fault                                  | Faults | Missed |
 | ---------------------------------------------------------------- | -----: | -----: |
 | What it is                                                       |    432 |      0 |
-| Something else that is new                                       |    112 |      0 |
+| Something else that is new                                       |    111 |      0 |
 | Nothing new, and it said the same of the piece without the fault |     38 |     38 |
-| Nothing new                                                      |    507 |    507 |
+| Nothing new                                                      |    508 |    508 |
 | No code looks for it                                             |     76 |     76 |
-| All                                                              |   1165 |    621 |
+| All                                                              |   1165 |    622 |
 
 At how many of the places where it was planted the report says what the fault is, at each strength. `turned_down`, `turned_up`, `silenced`, `emptied`, `tilt` are planted at each place that they fit: each part, each section or each band. The others are planted once in a piece: at its first place in the first piece, at its second in the second and so on, or at the next one that they fit. Another part, note, chord or moment of a piece may be told of from another strength on.
 
 | Fault              | What is done                                                              | Looked for by                                           | Weakest      | Second       | Third        | Strongest    |     Missed |
 | ------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------- | ------------ | ------------ | ------------ | ------------ | ---------: |
-| `turned_down`      | a part turned down (dB)                                                   | `hidden_part`, `silent_part`                            | 6: 2 of 40   | 12: 8 of 40  | 18: 16 of 40 | 24: 24 of 40 |  92 of 160 |
+| `turned_down`      | a part turned down (dB)                                                   | `hidden_part`, `silent_part`                            | 6: 2 of 40   | 12: 8 of 40  | 18: 16 of 40 | 24: 24 of 40 |  93 of 160 |
 | `turned_up`        | a part turned up over the others (dB)                                     | `hidden_part`, `crowded_low_end`                        | 3: 0 of 40   | 6: 1 of 40   | 9: 3 of 40   | 12: 6 of 39  | 116 of 159 |
 | `wrong_note`       | a written note a half step off its chord and its key (beats)              | `clash`, `clash_in_part`, `tone_outside`, `wrong_notes` | 0.25: 9 of 9 | 0.5: 9 of 9  | 1: 8 of 9    | 2: 9 of 9    |    1 of 36 |
 | `second_bass`      | a second part that plays as low as the bass (dB beside the bass)          | `crowded_low_end`                                       | -12: 0 of 9  | -6: 3 of 9   | 0: 9 of 9    | 6: 9 of 9    |    9 of 36 |
@@ -3085,7 +3113,7 @@ Each fault in each piece, from its weakest strength to its strongest. Where each
 
 | Fault              | harbour             | glasshouse          | station                  | waltz               | bedroom                  | arcade                   | alone | chapel              | four                     | loop                |
 | ------------------ | ------------------- | ------------------- | ------------------------ | ------------------- | ------------------------ | ------------------------ | ----- | ------------------- | ------------------------ | ------------------- |
-| `turned_down`      | ooox ...x .... ...x | .... .... ..xx .xxx | oooo .... .xxx ..xx xxxx | ..xx .xxx .xxx .... | ..ox .... oooo .... ...x | .oxx .xxx ...x xxxx ..xx | ----  | ..oo .xxx .... .ooo | ..xx .... ...x .... .... | .... ...x ..xx ..xx |
+| `turned_down`      | ooox ...x .... ...x | .... .... ..xx .xxx | oooo .... .xxx ..xx xxxx | ..xx .xxx .xxx .... | ..ox .... oooo .... ...x | .oxx .xxx ...x xxxx ..xx | ----  | ..oo .xxx .... ..oo | ..xx .... ...x .... .... | .... ...x ..xx ..xx |
 | `turned_up`        | ..oo .... .... .ooo | .... .... ..oo .ooo | oooo ..xx .xxx ..xx .... | ...o .... ...x .ooo | ...o ..oo .... ...o .... | ...o ..o. ...x .... ..oo | ----  | ...x .... ...o .... | .... ...o ...o .... .... | ..oo .... ..oo ...- |
 | `wrong_note`       | xxxx                | xxxx                | xxxx                     | xxxx                | xx.x                     | xxxx                     | xxxx  | xxxx                | ----                     | xxxx                |
 | `second_bass`      | .xxx                | ooxx                | oxxx                     | oxxx                | ..xx                     | ..xx                     | ----  | ..xx                | ..xx                     | ooxx                |
@@ -3116,7 +3144,7 @@ What is new where the report says something else. One fault can bring more than 
 | `dark`            |     23 |
 | `clash`           |     17 |
 | `narrow`          |     15 |
-| `lopsided`        |     12 |
+| `lopsided`        |     11 |
 | `one_touch`       |      7 |
 | `limited`         |      7 |
 | `hidden_part`     |      3 |
@@ -3262,8 +3290,8 @@ whole, of a section, a part, a stretch, a note or a problem,
 `src/headless/__tests__/report-claims.ts` has a piece or a sound in which it
 holds, and a change that takes away what it measures. A test then requires that
 the claim is gone, or that the figure has moved as far as it has to. `missing`,
-`never_heard`, `covered_line`, `cut_music` and `as_made` are only said of the
-rehearsal of a game. Each of them has a bank and a script in
+`never_heard`, `covered_line`, `held_down`, `cut_music` and `as_made` are only said
+of the rehearsal of a game. Each of them has a bank and a script in
 `game-rehearse.test.ts`, as they are and once more with that put right. A code or
 a figure without such a row does not compile. What is only given back, such as a
 name, a tempo or the level of a part, is measured of nothing and has no row.

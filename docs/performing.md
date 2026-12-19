@@ -363,6 +363,8 @@ hand, and so does the half second. A bow, at 1.4, keeps three quarters of what i
 written, and of a chord of sixteen seconds all but 0.7. `"length": 0` holds the
 note to its end, and every other one as long as it is written. A quarter of it is
 left however much is asked for, which is **chosen** too, so that a note stays one.
+No share goes under 0, so notes that are to be shorter than they are written take a `hold`
+under 1 where they are played, as in `{"notes": "C4 E4", "hold": 0.5}`.
 
 A few instruments make something else of their keys than one strike for each.
 `src/headless/piece/voices.ts` says which. On three of them a key that comes too

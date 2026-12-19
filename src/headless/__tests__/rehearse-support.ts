@@ -10,6 +10,7 @@ import { tone } from '../../game/__tests__/support'
 import { readBank } from '../../game/bank'
 import { type Rehearsal, rehearse } from '../game/rehearse'
 import { readScript } from '../game/script'
+import { readStretch } from '../game/stretch'
 import { GAME_RATE } from '../game/thing'
 import { thingsOf } from '../game/things'
 import { issueLine, stops } from '../issues'
@@ -45,25 +46,40 @@ export const FILES = withFiles({
 export interface Cues {
   readonly script: readonly JsonObject[]
   readonly seconds: number
+  /** Which of its seconds are heard, where not all of them are. */
+  readonly stretch?: readonly number[]
 }
+
+/** What came of it, and which things of the bank were made for that, by their places in it. */
+export type Rehearsed = Rehearsal & { readonly game: GameReport; readonly made: readonly string[] }
 
 /** Rehearses a bank that has nothing wrong in it. */
 export async function rehearsed(
   bank: JsonObject,
   cues: Cues,
   over: Partial<ToolHost> = {},
-): Promise<Rehearsal & { readonly game: GameReport }> {
+): Promise<Rehearsed> {
   const host = hostOf(over)
   const { value, issues } = readBank({ title: 'Harbour', ...bank })
   if (!value) throw new Error(issues.map(issueLine).join('\n'))
   const found = await thingsOf(value, host)
   const read = readScript(cues, value)
-  const all = [...found.issues, ...read.issues]
+  const { value: stretch, issues: ofIt } = readStretch(cues.stretch, cues.seconds)
+  const all = [...found.issues, ...read.issues, ...ofIt]
   if (stops(all) || !read.value) throw new Error(all.map(issueLine).join('\n'))
-  const its = await rehearse({ bank: value, ...found, script: read.value }, host)
+  const made: string[] = []
+  const things = found.things.map((thing) => ({
+    ...thing,
+    make(...run: Parameters<typeof thing.make>) {
+      made.push(thing.path)
+      return thing.make(...run)
+    },
+  }))
+  const order = { bank: value, ...found, things, script: read.value, stretch }
+  const its = await rehearse(order, host)
   const { game, problems, remarks } = its.report
   if (!game) throw new Error('the report has nothing of the game')
   // Whoever spoke of a rehearsal is told what a report on one can say, and that is by these codes.
   for (const { code } of [...problems, ...remarks]) expect(canSay('game', code), code).toBe(true)
-  return { ...its, game }
+  return { ...its, game, made: made.sort() }
 }

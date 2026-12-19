@@ -248,6 +248,14 @@ export abstract class HeadlessNode extends EventTarget {
   /** Works out the block at the context's frame, from `inputs` (mixed by now) into `outputs`. */
   abstract process(): void
 
+  /**
+   * Goes on by a block that nobody hears. What makes sound by itself has to, to be in its place
+   * once it is heard. What only takes in what others make has nothing to do.
+   */
+  pass(): void {
+    if (this.inputs.length === 0) this.process()
+  }
+
   connect(destination: HeadlessNode, output?: number, input?: number): HeadlessNode
   connect(destination: HeadlessParam, output?: number): void
   connect(

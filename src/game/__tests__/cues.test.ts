@@ -133,6 +133,22 @@ describe('a cue', () => {
     expect(levels[2] - levels[0]).toBeCloseTo(20 * Math.log10(0.25), 1)
   })
 
+  it('is as many dB softer or louder as the game says beside it', async () => {
+    const click = tone(500, 0.2, 0.1)
+    const { at, render } = await gameOf(
+      3,
+      { sounds: { click: { level: -6, files: [fileOf('click.wav', click)] } } },
+      { files: { 'click.wav': click } },
+    )
+    at(0.5, (game) => game.play('click'))
+    at(1.5, (game) => game.play('click', { level: -24 }))
+    at(2.5, (game) => game.play('click', { level: 6, strength: 0.5 }))
+    const [heard] = await render()
+    const levels = [0.5, 1.5, 2.5].map((time) => toneDb(heard, 500, time + 0.03, time + 0.17))
+    expect(levels[1] - levels[0]).toBeCloseTo(-24, 1)
+    expect(levels[2] - levels[0]).toBeCloseTo(6 + 20 * Math.log10(0.65), 1)
+  })
+
   it('that could not be made takes no place from those that come after it', async () => {
     const click = tone(500, 0.2, 0.2)
     const context = contextOf(RATE, { decode })
@@ -378,6 +394,26 @@ describe('a held sound', () => {
     expect(peakDb(heard, 3.35, 5)).toBeLessThan(-90)
     const once = ['played', 'held', 'let go']
     expect(events.map(({ what }) => what)).toEqual([...once, ...once])
+  })
+
+  it('goes as far down as its level is said, where the least strength is still heard', async () => {
+    const hum = tone(440, 0.3, 0.2)
+    const { at, render, events } = await gameOf(
+      14,
+      { sounds: { hum: { held: true, files: [fileOf('hum.wav', hum)] } } },
+      { files: { 'hum.wav': hum } },
+    )
+    const word = (time: number) =>
+      time < 4 ? {} : time < 9 ? { strength: 0.01 } : { strength: 1, level: -40 }
+    for (let time = 0; time < 14; time += 0.5) {
+      at(time, (game) => game.hold('hum', 'fire', word(time)))
+    }
+    const [heard] = await render()
+    const [full, weak, low] = [3, 8, 13].map((time) => rmsDb(heard, time, time + 1))
+    expect(weak - full).toBeCloseTo(-10.2, 0)
+    expect(low - full).toBeCloseTo(-40, 0)
+    // It was one voice all the way.
+    expect(events.map(({ what }) => what)).toEqual(['played', 'held'])
   })
 
   it('does not go round in step with another of its name', async () => {

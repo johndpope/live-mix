@@ -8,6 +8,7 @@ import {
   gameProblems,
   type GameReport,
   type LineReport,
+  type Problem,
   type Report,
   reportText,
 } from '../report'
@@ -24,7 +25,7 @@ const GOOD: GameReport = {
     { askedSec: 25, to: 'chase', endedSec: 27.4, beganSec: 28.6, why: 'phrase' },
     { askedSec: 36, to: null, endedSec: 38.6, beganSec: null, why: 'phrase' },
   ],
-  layers: [{ music: 'village', layer: 'drums', fromSec: 13.8, toSec: 27.4 }],
+  layers: [{ music: 'village', layer: 'drums', fromSec: 13.8, toSec: 27.4, swellSec: 1.5 }],
   neverIn: ['music.village.layers.pads'],
   passages: [
     { music: 'village', layers: [], sectionSec: [3.4, 6.8], seconds: 13.6, loudness: -23.42 },
@@ -45,11 +46,26 @@ const GOOD: GameReport = {
 
 const game = (more: Partial<GameReport>): GameReport => ({ ...GOOD, ...more })
 
+/** What the end held down of a game that comes near to its ceiling now and then. */
+const HELD: NonNullable<GameReport['heldDown']> = {
+  ...{ ceiling: -1, seconds: 0.6 },
+  moments: [
+    {
+      ...{ sec: 12.3, db: 6 },
+      loud: [
+        { group: 'effects', names: ['slam', 'step'] },
+        { group: 'rooms', names: [] },
+      ],
+    },
+    { sec: 4, db: 2, loud: [{ group: 'music', names: ['chase'] }] },
+  ],
+}
+
 const reportOf = (its: GameReport, more: Partial<Report> = {}): Report => ({
   ...{ format: 1, title: 'Harbour', problems: gameProblems(its, undefined), remarks: [] },
   whole: {
     ...{ seconds: 40, sampleRate: 48_000, channels: 2, loudness: -19.2, loudest: -12.6 },
-    ...{ peak: -3.1, range: 6.2, width: -14.6, silence: [0.1, 0] },
+    ...{ momentary: -15.3, peak: -3.1, range: 6.2, width: -14.6, silence: [0.1, 0] },
     balance: [null, null, null, null, null, null, null],
   },
   game: its,
@@ -120,6 +136,46 @@ describe('what is wrong with a rehearsal', () => {
     expect(problems[1].how).toContain('"urgent": true')
   })
 
+  it('is an end that holds the peaks so far down that all else is heard to go with them', () => {
+    const [worst] = HELD.moments
+    const [problem, ...others] = gameProblems(
+      game({ heldDown: { ...HELD, moments: [{ ...worst, db: 7.4 }, ...HELD.moments.slice(1)] } }),
+      undefined,
+    )
+    expect(others).toEqual([])
+    expect(problem).toMatchObject({ code: 'held_down', measured: 7.4, wanted: 6 })
+    expect(problem.said).toBe(
+      'the end holds peaks down by up to 7.4 dB, so that none comes out over -1 dBTP, and all that sounds beside them goes down as far for a moment: 7.4 dB at 12.3 s (effects: slam and step; rooms), 2.0 dB at 4 s (music: chase). In all there were such peaks for 0.6 s',
+    )
+    expect(problem.how).toContain('lower "level"')
+    // Up to 6 dB of it is told among the figures, and is none.
+    expect(codes({ heldDown: HELD })).toEqual([])
+    expect(codes({ heldDown: { ...HELD, moments: [] } })).toEqual([])
+  })
+
+  it('is told by the seconds of the script where only a stretch of that is heard', () => {
+    const [first, second, third] = GOOD.music
+    const [worst, ...others] = HELD.moments
+    const its = game({
+      music: [first, { ...second, why: 'cut' }, third],
+      lines: [line('welcome', { underDb: 4.5 })],
+      heldDown: { ...HELD, moments: [{ ...worst, db: 7.4 }, ...others] },
+    })
+    const said = [
+      ['is spoken at 20.1 s', ' the rest is only 4.5 dB under it'],
+      ['7.4 dB at 12.3 s', ' (effects: slam and step; rooms), 2.0 dB at 4 s (music: chase)'],
+      ['in the middle of a phrase at 27.4 s', ': no phrase of it ended'],
+    ]
+    for (const [stretch, clock] of [
+      [[12, 30], ' of the script'],
+      [undefined, ''],
+    ] as const) {
+      const problems = gameProblems({ ...its, ...(stretch && { stretch }) }, undefined)
+      expect(problems).toHaveLength(said.length)
+      problems.forEach((each, index) => expect(each.said).toContain(said[index].join(clock)))
+    }
+  })
+
   it('is music that was left in the middle of a phrase', () => {
     const [first, second, third] = GOOD.music
     const music = [first, { ...second, why: 'cut' } as const, third]
@@ -127,6 +183,36 @@ describe('what is wrong with a rehearsal', () => {
     expect(others).toEqual([])
     expect(problem).toMatchObject({ code: 'cut_music', parts: ['village'] })
     expect(problem.said).toContain('"village" was left in the middle of a phrase at 27.4 s')
+  })
+})
+
+describe('a stretch of a script', () => {
+  const clipped: Problem = {
+    code: 'clipped',
+    said: 'it is clipped',
+    at: [{ seconds: 2.4, lasts: 0.1 }],
+  }
+  const stretches = [
+    { startSec: 0, endSec: 1, loudness: -31.2 },
+    { startSec: 6, endSec: 7, loudness: null },
+  ]
+  const told = (its: GameReport): string[] =>
+    reportText(reportOf(its, { problems: [clipped], stretches })).split('\n')
+
+  it('is told by one clock from its first problem on, which is not that of its file', () => {
+    const lines = told(game({ stretch: [57, 64] }))
+    expect(lines[1]).toBe('1. clipped: it is clipped, at 59.4 s of the script')
+    // It is said before the first line that goes by it, and once.
+    const [on] = lines.filter((each) => each.startsWith('heard is the script from 57 to 64 s'))
+    expect(lines[lines.indexOf(on) + 1]).toBe('over time, in LUFS: 0:57 -31.2, 1:03 silent')
+    expect(lines.filter((each) => each.includes('the file begins at'))).toEqual([on])
+  })
+
+  it('that is all of it goes by its own seconds, which are the same', () => {
+    const lines = told(GOOD)
+    expect(lines[1]).toBe('1. clipped: it is clipped, at 2.4 s')
+    expect(lines).toContain('over time, in LUFS: 0:00 -31.2, 0:06 silent')
+    expect(lines.join()).not.toContain('of the script')
   })
 })
 
@@ -253,14 +339,14 @@ describe('a rehearsal in words', () => {
       [
         'Harbour: no problem found. 40.0 s, 2 channels, 48 kHz',
         '',
-        'whole: -19.2 LUFS, loudest moment -12.6 LUFS, peak -3.1 dBTP, range 6.2 LU, sides 14.6 dB under the middle',
+        'whole: -19.2 LUFS, loudest moment -12.6 LUFS over 50 ms, -15.3 over 400 ms, peak -3.1 dBTP, range 6.2 LU, sides 14.6 dB under the middle',
         'each group while it is heard, in LUFS: music -22.1, ambience -31.0, effects -27.4, voice -19.0, rooms silent',
         '',
         'music | asked at | the one before ended | began | why then',
         'village | 0 | - | 0.1 | nothing else played',
         'chase | 25 | 27.4 | 28.6 | what played went on to the end of its phrase',
         'none | 36 | 38.6 | - | what played went on to the end of its phrase',
-        'layers: drums of village from 13.8 to 27.4',
+        'layers: drums of village from 13.8 to 27.4 (swells in over 1.5 s)',
         'never came in: music.village.layers.pads. Who comes in is settled shortly before a phrase begins, by where the dials have got to by then: a dial takes some seconds to glide to where it is turned. No more than 2 come in at one phrase, and one with a "chance" only now and then.',
         '',
         'music | a section lasts, in s | layers that were in | for, in s | how loud with no line or sting over it, in LUFS',
@@ -283,12 +369,31 @@ describe('a rehearsal in words', () => {
     )
   })
 
+  it('says how long a layer swelled in, and nothing of that where it was there at once', () => {
+    const its = { music: 'village', fromSec: 0.1, toSec: 9 }
+    const layers = [
+      { ...its, layer: 'low' },
+      { ...its, layer: 'high', swellSec: 0.25 },
+    ]
+    expect(reportText(reportOf(game({ layers })))).toContain(
+      '\nlayers: low of village from 0.1 to 9 and high of village from 0.1 to 9 (swells in over 0.25 s)\n',
+    )
+  })
+
   it('tells what was said when its sounds were made, of more of them than of what is worth a look in a piece', () => {
     const remarks = Array.from({ length: 10 }, (_, n) => ({
       ...{ code: 'as_made' as const, said: `sounds.s${n}: It is silent.` },
     }))
     const text = reportText(reportOf(GOOD, { remarks }))
     expect(text).toContain('- sounds.s7: It is silent.\n- and 2 more in the report: as_made')
+  })
+
+  it('says when a sound was heard that an ambience called by itself', () => {
+    const [step, ...others] = GOOD.sounds
+    const owl = { ...step, name: 'owl', played: 3, dropped: {}, atSec: [12.34, 31, 52.4] }
+    const text = reportText(reportOf(game({ sounds: [step, owl, ...others] })))
+    expect(text).toContain('\nowl | 3, at 12.3, 31 and 52.4 | -\n')
+    expect(text).toContain('\nstep | 5 | 4: ')
   })
 
   it('names the sounds that an ambience had and did not call, which nobody has heard', () => {
@@ -319,6 +424,99 @@ describe('a rehearsal in words', () => {
     expect(text).toContain(`${head}\nsound 0 | 1 | -\nsound 1 | 1 | -`)
     expect(text).toContain('sound 22 | 1 | -\nand 36 more in the report')
     expect(text).not.toContain('sound 23')
+  })
+})
+
+describe('what goes round in a game', () => {
+  const rounds: GameReport['rounds'] = [
+    { name: 'sea', ambience: 'quay', fromSec: 0.1, toSec: 40, roundSec: 26, startSec: 0.1 },
+    { name: 'mill', fromSec: 12.02, toSec: 31, roundSec: 3.625, startSec: 13.3 },
+    { name: 'mill', fromSec: 14, toSec: 40, roundSec: 3.625, startSec: 16.5 },
+    { name: 'saw', variation: 1, fromSec: 32, toSec: 40, roundSec: 2, startSec: 33 },
+    { name: 'saw', variation: 3, fromSec: 33, toSec: 40, roundSec: 1.5, startSec: 34 },
+  ]
+
+  it('has a table that says when a round of each begins', () => {
+    const text = reportText(reportOf(game({ rounds })))
+    expect(text).toContain(
+      [
+        '',
+        'goes round | from | to | a round lasts, in s | the first whole one begins at',
+        'sea of quay | 0.1 | 40 | 26 | 0.1',
+        'mill | 12 | 31 | 3.625 | 13.3',
+        'mill | 14 | 40 | 3.625 | 16.5',
+        'saw (variation 1) | 32 | 40 | 2 | 33',
+        'saw (variation 3) | 33 | 40 | 1.5 | 34',
+        '',
+      ].join('\n'),
+    )
+    for (const its of [GOOD, game({ rounds: [] })]) {
+      expect(reportText(reportOf(its))).not.toContain('goes round')
+    }
+  })
+
+  it('is told with where in its file it was wherever it is said to be loud', () => {
+    const loudest: GameReport['loudest'] = [
+      { sec: 31.5, lufs: -12.42, loud: [{ group: 'ambience', names: ['gull', 'sea of quay'] }] },
+      {
+        ...{ sec: 12.1, lufs: -15 },
+        loud: [
+          { group: 'effects', names: ['step', 'mill'] },
+          { group: 'rooms', names: [] },
+        ],
+      },
+      { sec: 20.8, lufs: -16.1, loud: [{ group: 'effects', names: ['mill'] }] },
+    ]
+    const text = reportText(reportOf(game({ loudest, rounds })))
+    expect(text).toContain(
+      '\nloudest, each time over 400 ms: -12.4 LUFS at 31.5 s (ambience: gull and sea of quay at 5.4 of its 26 s), -15.0 LUFS at 12.1 s (effects: step and mill at 2.4 of its 3.6 s; rooms), -16.1 LUFS at 20.8 s (effects: mill at 0.3 and 0.7 of its 3.6 s)\n',
+    )
+    const sawn = [{ sec: 35.7, lufs: -18, loud: [{ group: 'effects', names: ['saw'] } as const] }]
+    expect(reportText(reportOf(game({ loudest: sawn, rounds })))).toContain(
+      '(effects: saw (variation 1) at 0.7 of its 2 s and saw (variation 3) at 0.2 of its 1.5 s)',
+    )
+    expect(reportText(reportOf(GOOD))).not.toContain('loudest, each time')
+    const [worst] = HELD.moments
+    const heldDown = {
+      ...HELD,
+      moments: [{ ...worst, loud: [{ group: 'effects', names: ['mill'] } as const] }],
+    }
+    expect(reportText(reportOf(game({ heldDown, rounds })))).toContain(
+      '6.0 dB at 12.3 s (effects: mill at 2.6 of its 3.6 s)',
+    )
+  })
+})
+
+describe('what the end of a game held down', () => {
+  it('is told with when that was and what was loud then, once and no more', () => {
+    const said = 'dB at 12.3 s (effects: slam and step; rooms), 2.0 dB at 4 s (music: chase)'
+    const text = (its: GameReport) => reportText(reportOf(its))
+    expect(text(game({ heldDown: HELD }))).toContain(
+      `\nheld down at the end, since no peak comes out over -1 dBTP: 6.0 ${said}. In all there were such peaks for 0.6 s\n`,
+    )
+    const [worst, ...others] = HELD.moments
+    const hard = text(game({ heldDown: { ...HELD, moments: [{ ...worst, db: 9 }, ...others] } }))
+    expect(hard.split(`9.0 ${said}`)).toHaveLength(2)
+    for (const its of [GOOD, game({ heldDown: { ...HELD, moments: [], seconds: 0 } })]) {
+      expect(text(its)).not.toMatch(/held down|holds/)
+    }
+  })
+
+  it('is told apart from another version that held more of it, or less', () => {
+    const most = (db: number) =>
+      reportOf(
+        game({ heldDown: { ...HELD, moments: db === 0 ? [] : [{ ...HELD.moments[0], db }] } }),
+        { format: 3, close: [] },
+      )
+    expect(compareReports(most(5.5), most(2))).toEqual([
+      'its peaks are held down 3.5 dB less far at the end',
+    ])
+    expect(compareReports(most(0), most(2.4))).toEqual([
+      'its peaks are held down 2.4 dB further at the end',
+    ])
+    expect(compareReports(most(2), most(2.9))).toEqual([])
+    // Nobody measured it in a report from before.
+    expect(compareReports(reportOf(GOOD), most(5))).toEqual([])
   })
 })
 

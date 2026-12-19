@@ -9,6 +9,7 @@
 import { type PlanarAudio } from '../core/render/encode'
 import { issueLine } from '../headless/issues'
 import { readBank } from './bank'
+import { type HeldSpot } from './held'
 import { createLife, type Running } from './life'
 import { BUDGET, createLoader } from './loader'
 import { createLost } from './lost'
@@ -90,9 +91,9 @@ export interface GameAudio {
    */
   wake(): void
   /** Plays a sound once, if it may. One that comes while nothing is heard is dropped, and not played later. */
-  play(name: string, where?: Spot & { id?: string; strength?: number }): void
+  play(name: string, where?: HeldSpot & { id?: string }): void
   /** Keeps a held sound going for one thing, and says where it is now. Say it again at least every second. */
-  hold(name: string, id: string, where?: Spot & { strength?: number }): void
+  hold(name: string, id: string, where?: HeldSpot): void
   letGo(name: string, id: string): void
   /** The music wished for, or null for none. */
   music(name: string | null): void

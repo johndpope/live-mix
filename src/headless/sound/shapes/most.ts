@@ -13,3 +13,10 @@ export function mostOf(over: Over): number {
   for (let i = 0; i <= PLACES; i += 1) most = Math.max(most, over(i / PLACES))
   return most
 }
+
+/** What it comes to on average. */
+export function meanOf(over: Over): number {
+  let sum = 0
+  for (let i = 0; i < PLACES; i += 1) sum += over((i + 0.5) / PLACES)
+  return sum / PLACES
+}

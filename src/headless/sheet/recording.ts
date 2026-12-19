@@ -9,7 +9,7 @@ import { inline } from '../jobs'
 import { type Section } from '../piece/format'
 import { planLoop } from '../piece/takes'
 import { Timeline } from '../piece/timeline'
-import { asCymbal, withoutNotes } from './cymbals'
+import { asCymbal, strokesOfCymbal, withoutNotes } from './cymbals'
 import { type SheetOptions } from './piece'
 import { gridOf } from './readings'
 import { wholeTake } from './recorded'
@@ -51,7 +51,8 @@ export async function sheetOfRecording(
   const grid = round && gridOf(round, USUAL)
   const until = round && Math.round(round.seconds * sampleRate)
   const its = { channels: channels.map((channel) => channel.subarray(0, until)), sampleRate }
-  const take = await workers.run('read', { audio: its, grid, note }, { signal })
+  const heard = await workers.run('read', { audio: its, grid, note }, { signal })
+  const take = isCymbal ? { ...heard, playing: strokesOfCymbal(heard.playing, title) } : heard
 
   const { bpm = BY_SECONDS, beats = take.seconds, beatsPerBar = USUAL } = grid ?? {}
   const section: Section = {

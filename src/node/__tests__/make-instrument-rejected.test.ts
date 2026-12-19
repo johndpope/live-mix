@@ -244,21 +244,35 @@ describe('an instrument that was allowed, where what it is made of stays out', (
     expect(await offered('hat box')).not.toContain('hat box')
   })
 
-  it('stays on offer where a person changes its file', async () => {
+  it('stays on offer where a person changes its file, or saves another one after it', async () => {
     await say(attic.host, { ...OUT, allow: ['attic machine'] })
     const { id } = version('attic machine')
-    const path = join(attic.library.instruments.folder, 'attic machine@2.sfz')
-    await writeFile(path, (await readFile(path, 'utf8')).replace('volume=-2', 'volume=-5'))
+    const pathOf = (called: string) => join(attic.library.instruments.folder, `${called}.sfz`)
+    const path = pathOf('attic machine@2')
+    const text = await readFile(path, 'utf8')
+    await writeFile(path, text.replace('volume=-2', 'volume=-5'))
     await attic.library.refresh()
     expect(version('attic machine').id).not.toBe(id)
     expect(await offered('attic machine')).toContain('attic machine')
     expect(await leftIn()).toBe(newest())
+    // It is the same name to whatever reads it, and what was made before plays one of them still.
+    await writeFile(pathOf('Attic Machine@3'), text.replace('volume=-2', 'volume=-7'))
+    await attic.library.refresh()
+    expect(await offered('attic machine')).toContain('Attic Machine')
+    const told = await toldOfPiece(attic.host, pieceOf({ drums: 'attic machine@1' }))
+    expect(told).not.toContain('never to hear')
   })
 
   it('is told to be made of nothing that they turned down but for what is new in it', async () => {
     await say(attic.host, { ...OUT, allow: ['attic machine'] })
     expect((await firstOf({ from: 'attic machine' }))[0]).toMatch(/^"attic machine" is a kit /)
-    expect((await changed(-4)).split('\n')[0]).toMatch(/^"attic machine" is changed: /)
+    for (const [level, name] of [
+      [-4, 'attic machine'],
+      [-6, 'Attic Machine'],
+    ] as const) {
+      const [first] = (await changed(level, name)).split('\n')
+      expect(first).toMatch(/^"attic machine" is changed: /)
+    }
     const out = 'was rejected with the folder "Machine" ("no more of that machine")'
     const change = { drums: { clap: 'CP' } }
     expect((await firstOf({ from: 'attic machine', change })).slice(0, 2)).toEqual([
@@ -267,6 +281,18 @@ describe('an instrument that was allowed, where what it is made of stays out', (
     ])
     // Under a name of its own it is none that they allowed.
     expect(await changed(-4, 'dusty machine')).toContain(`- drums.kick: lib:… "BD 04" ${out}`)
+  })
+
+  it('is turned down by no model, whichever version that names', async () => {
+    await say(attic.host, { ...OUT, allow: ['attic machine', 'CH 1'] })
+    await changed(-4)
+    const label = async (sound: string): Promise<string> =>
+      (await callTool(labelSound, { sound, rejected: 'thin' }, attic.host)).text
+    for (const sound of ['attic machine', 'attic machine@1']) {
+      expect(await label(sound)).toContain('asked for this one, so it stays on offer.')
+    }
+    // Another one goes without its recordings, so nothing of it is left to be told of.
+    expect(await label('hat box')).not.toContain('still offered')
   })
 
   it('is out again once they turn it down, with each change to it', async () => {

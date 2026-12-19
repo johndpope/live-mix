@@ -165,6 +165,7 @@ export {
 } from './tools/records'
 export {
   callTool,
+  type CallRun,
   type HeadlessTool,
   type ToolAnswer,
   type ToolReach,

@@ -8,6 +8,7 @@
 // nothing here draws from anywhere else.
 
 export {
+  along,
   curve,
   type CurveOptions,
   type Moving,
@@ -19,7 +20,7 @@ export {
 } from './shapes/curves'
 export { lay, moments, seldomLarge } from './shapes/events'
 export { bandPass, dull, highPass, lowPass, thin } from './shapes/filters'
-export { dying, edges, foldRound, goneAt, leveled, soften, widened } from './shapes/levels'
+export { dying, edges, faded, foldRound, goneAt, leveled, soften, widened } from './shapes/levels'
 export { type Channels, gains, type Mode, ping, ringing, type Sides, touch } from './shapes/modes'
 export {
   around,

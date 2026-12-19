@@ -269,6 +269,20 @@ describe('what is kept of a recipe', () => {
     expect(kept(written)).toEqual(written)
   })
 
+  it('is what was written where a list in it is too long, so that one can be put right', () => {
+    const points = Array.from({ length: 70 }, (_, n) => n / 70)
+    const layers = { a: { kind: 'tone', brightness: points } }
+    const read = readRecipe({ title: 'x', layers })
+    expect(read.issues).toEqual([
+      {
+        ...{ kind: 'wrong', path: 'layers.a.brightness' },
+        message: 'holds 70 points, and 64 is the most there can be',
+      },
+    ])
+    expect(read.value).toBeNull()
+    expect(read.document).toEqual({ title: 'x', layers })
+  })
+
   it('is nothing where it is no recipe, or holds what no document can', () => {
     const never = JSON.parse(
       '{"title":"x","layers":{"a":{"kind":"tone","__proto__":1}}}',

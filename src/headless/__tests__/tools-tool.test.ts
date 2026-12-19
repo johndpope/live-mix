@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { type JsonSchema } from '../../agent/jsonSchema'
 import { type JsonObject } from '../../core/json'
+import { issueLine } from '../issues'
 import { inline } from '../jobs'
 import { HeldRenders } from '../piece'
 import { type ToolHost } from '../tools/host'
@@ -101,6 +102,25 @@ describe('what is sent to a tool', () => {
     }
   })
 
+  it('with one name it does not know, and without the one it needs, is told of that one', async () => {
+    const said = async (sent: JsonObject) => (await call(sent)).text.split('\n').slice(1)
+    for (const [sent, meant] of [
+      ['sound', 'from'],
+      // "count" is a part of it, as "file" is one of "profile".
+      ['accounts', 'from'],
+      // One slip of the hand is no other name.
+      ['chnage', 'change'],
+    ]) {
+      expect(await said({ [sent]: 'rain' })).toEqual([
+        '- "from" is required',
+        `- "${sent}" is not a known property. Was "${meant}" meant?`,
+      ])
+    }
+    expect(await said({ accounts: 'rain', from: 'rain' })).toEqual([
+      '- "accounts" is not a known property. Was "count" meant?',
+    ])
+  })
+
   it('is read where a client sent JSON as a text, all of it or one argument', async () => {
     const args = { piece: { tempo: 84 }, from: 'rain' }
     expect(await call(JSON.stringify(args))).toEqual(ran(args))
@@ -147,6 +167,70 @@ describe('what is sent to a tool', () => {
     expect(await callTool(labels, { tempo: 'null', note: 'null' }, HOST)).toEqual(
       ran({ tempo: null, note: 'null' }),
     )
+  })
+
+  it('is put in its place where a piece, a recipe or a bank was sent by itself, which is told', async () => {
+    const bakes: HeadlessTool = {
+      ...echo((args, _, { mended = [] }) =>
+        Promise.resolve({ text: mended.map(issueLine).join('\n'), data: args }),
+      ),
+      input: {
+        type: 'object',
+        properties: {
+          bank: { type: 'object' },
+          from: { type: 'string' },
+          // A bank has a field of this name as well, and there it is a number.
+          format: { type: 'string', enum: ['opus', 'wav'] },
+          check: { type: 'boolean' },
+        },
+        additionalProperties: false,
+      },
+    }
+    const bank = { title: 'Harbour', sounds: { knock: { sound: 'knock' } } }
+    const said = 'bank: was sent by itself, and was read as {"bank": {…}}'
+    for (const [sent, data] of [
+      [bank, { bank }],
+      [JSON.stringify(bank), { bank }],
+      [
+        { ...bank, format: 1, check: true },
+        { check: true, bank: { ...bank, format: 1 } },
+      ],
+      [
+        { sounds: bank.sounds, format: 'wav' },
+        { format: 'wav', bank: { sounds: bank.sounds } },
+      ],
+    ] as const) {
+      expect(await callTool(bakes, sent, HOST)).toEqual({ text: said, data })
+    }
+
+    // What is sent beside one, or beside the name of one that was made, is no whole one.
+    for (const beside of [{ bank }, { from: 'harbour@2' }]) {
+      const { text } = await callTool(bakes, { ...beside, title: 'Harbour' }, HOST)
+      expect(text).toContain(
+        '- "title" is not a known property. It takes bank, from, format, check',
+      )
+    }
+    // Nor is what has none of its fields, and a tool that makes nothing takes no whole one.
+    expect((await callTool(bakes, { tempo: 90 }, HOST)).text).toContain('"tempo" is not a known')
+    expect(await callTool(bakes, { bank }, HOST)).toEqual({ text: '', data: { bank } })
+  })
+
+  it('is no whole recipe to a tool that takes a sound by its name', async () => {
+    const labels: HeadlessTool = {
+      ...echo(),
+      input: {
+        type: 'object',
+        properties: { sound: { type: 'string' }, name: { type: 'string' } },
+        required: ['sound'],
+        additionalProperties: false,
+      },
+    }
+    const { text } = await callTool(labels, { title: 'Rain', layers: {} }, HOST)
+    expect(text.split('\n').slice(1)).toEqual([
+      '- "sound" is required',
+      '- "title" is not a known property. It takes sound, name',
+      '- "layers" is not a known property. It takes sound, name',
+    ])
   })
 
   it('has the numbers in a list of texts read as the texts they stand for, and no others', async () => {

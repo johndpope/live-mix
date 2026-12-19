@@ -14,11 +14,13 @@ import {
   joins,
   layered,
   loudest,
+  octaves,
   over,
   part,
   RATE,
   rendered,
   spectrum,
+  strongest,
   turnsOf,
 } from './sound-support'
 
@@ -141,6 +143,28 @@ describe('air that moves', () => {
     const wind = { kind: 'blown', speed: 0.6, pitch: 900, gust: 0, rush: 0, seconds: 4 }
     const once = await layered({ ...wind, whistle })
     expect(sings(part(once, 0.3, 0.7))).toBeGreaterThan(sings(part(once, 2, 2.4)) + 3)
+  })
+
+  it('whistles at its pitch however hard it blows, and whatever the seed', async () => {
+    for (const speed of [0.2, 0.55, 1]) {
+      for (const seed of [1, 2, 3, 4]) {
+        const hole = { kind: 'blown', whistle: 1, pitch: 1000, speed, seconds: 2.5 }
+        const sound = await rendered({ seed, layers: { hole } })
+        const off = octaves(strongest(sound, 200, 6000) / 1000)
+        expect(Math.abs(off), `seed ${seed} at ${speed}`).toBeLessThan(0.35)
+      }
+    }
+    // A gust is above the pitch and a lull under it.
+    const rises = await layered({
+      kind: 'blown',
+      whistle: 1,
+      pitch: 1000,
+      speed: [0.3, 0.3, 0.9, 0.9],
+      gust: 0,
+      seconds: 4,
+    })
+    const [lull, blow] = [0.2, 3].map((at) => strongest(part(rises, at, at + 0.8), 200, 6000))
+    expect(octaves(blow / lull)).toBeGreaterThan(0.5)
   })
 
   it('sings with no hiss of its own', async () => {

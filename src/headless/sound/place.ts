@@ -9,6 +9,7 @@ import { Fft } from '../../core/devices/native/cleanup/fft'
 import { type SpaceOptions, spaceImpulseChannel } from '../../core/tracks/space'
 import { type SpaceName, SPACES } from '../../game/spaces'
 import { type Sides } from './shape'
+import { type SoundSpace } from './types'
 
 /**
  * How much of a sound is the place when only its name is given. Chosen so that
@@ -40,6 +41,20 @@ export const USUAL_WET: Readonly<Record<SpaceName, number>> = {
 }
 
 /**
+ * The room of a space and how much of a sound it is. One without a name is a
+ * room that rings for so long, as a game makes one of the same measure.
+ */
+export function roomOf(space: SpaceName | SoundSpace): {
+  readonly room: SpaceOptions
+  readonly wet: number
+} {
+  const its: SoundSpace = typeof space === 'string' ? { name: space } : space
+  const { name, decaySec, wet = USUAL_WET[name ?? 'hall'] } = its
+  const place: SpaceOptions = name === undefined ? {} : SPACES[name]
+  return { room: decaySec === undefined ? place : { ...place, decaySec }, wet }
+}
+
+/**
  * The few metres around a thing that is recorded: a floor, a wall, a table.
  * Nobody hears it as a room, and everybody hears when it is missing.
  */
@@ -62,22 +77,22 @@ export interface HeardOptions {
   readonly breathe: () => Promise<void>
 }
 
-/** A sound with `wet` of it being the place, 0 to 1. One that ends is as much longer as the place rings. */
+/** A sound in its place. One that ends is as much longer as the place rings. */
 export async function inPlace(
   sound: Sides,
-  name: SpaceName,
-  wet: number,
+  space: SpaceName | SoundSpace,
   options: HeardOptions,
 ): Promise<Sides> {
+  const { room, wet } = roomOf(space)
   if (wet <= 0) return sound
-  const room = await rung(sound, SPACES[name], options)
+  const ring = await rung(sound, room, options)
   const [dry, far] = [Math.cos((wet * Math.PI) / 2), Math.sin((wet * Math.PI) / 2)]
-  room.forEach((x, side) => {
+  ring.forEach((x, side) => {
     const close = sound[side]
     for (let i = 0; i < x.length; i += 1)
       x[i] = far * x[i] + (i < close.length ? dry * close[i] : 0)
   })
-  return room
+  return ring
 }
 
 /** What the few metres around a thing give back of it, and nothing of the thing itself. */
@@ -107,7 +122,10 @@ async function impulseOf(
   room: SpaceOptions,
   { rate, breathe }: HeardOptions,
 ): Promise<Readonly<Sides>> {
-  const isIt = (one: Room): boolean => one.room === room && one.rate === rate
+  // One with a length of its own is put together anew for each variation.
+  const measures = JSON.stringify(room)
+  const isIt = (one: Room): boolean =>
+    one.rate === rate && (one.room === room || JSON.stringify(one.room) === measures)
   let sides = rooms.find(isIt)?.sides
   if (!sides) {
     const left = spaceImpulseChannel(rate, room, 0)

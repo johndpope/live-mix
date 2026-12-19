@@ -1,6 +1,9 @@
 // How many notes each instrument of the engine's can sound at once. One more
 // takes the place of another, which is cut off for it within a few
-// milliseconds. Whoever has notes ring on past their keys has to know it.
+// milliseconds. Whoever has notes ring on past their keys has to know it. Beside
+// that, what an instrument does with keys that are held together.
+
+import { type HandName } from '../music/performing'
 
 /** Most instruments have as many as this. */
 const USUAL = 12
@@ -70,3 +73,33 @@ const JOINS_WHERE = new Map<string, (controls: Controls) => boolean>([
  */
 export const joinsHeld = (deviceId: string, controls: Controls): boolean =>
   voicesOf(deviceId) === 1 || (JOINS_WHERE.get(deviceId)?.(controls) ?? false)
+
+/** Those that are sung. They have keys, and what comes out of them has a breath. */
+const SUNG: readonly string[] = ['choir']
+
+/** Those that are plucked, whatever they are else, where a control of theirs is set for it. */
+const PLUCKED_WHERE = new Map<string, (controls: Controls) => boolean>([
+  // Plucked, the first of its three ways to play.
+  ['bowed-string', ({ mode }) => mode === 0],
+])
+
+/** How much of its attack a note has behind it when it is about half as loud as it will be: bows begin slowly. */
+const HALF_UP = 3 / 4
+
+/**
+ * For how many seconds an instrument that is bowed, blown or sung holds a note on
+ * under what takes its place in the next chord, so that nothing falls away
+ * between the two. Nothing for one that is struck or plucked anew, and for one
+ * that slides between keys that are held.
+ */
+export function carriesOver(
+  deviceId: string,
+  controls: Controls,
+  hand?: HandName,
+): number | undefined {
+  const isCarried = hand === 'strings' || hand === 'winds' || SUNG.includes(deviceId)
+  if (!isCarried || joinsHeld(deviceId, controls) || PLUCKED_WHERE.get(deviceId)?.(controls)) {
+    return undefined
+  }
+  return HALF_UP * (controls.attack ?? 0)
+}

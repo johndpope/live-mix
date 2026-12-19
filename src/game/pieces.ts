@@ -108,7 +108,7 @@ function filesIn(name: string, phrase: BankPhrase | undefined): Wanted[] {
 const wantedOf = (name: string, file: BankFile): Wanted => fileOf(`the music "${name}"`, file)
 
 /** Whether a piece is played from files. One that has notes as well is played from those if it says so. */
-function isBaked({ phrases = [], parts, live, player }: BankMusic): boolean {
+export function isBaked({ phrases = [], parts, live, player }: BankMusic): boolean {
   if (player !== undefined || (live && parts)) return false
   return phrases.some(({ files = {} }) => Object.keys(files).length > 0)
 }

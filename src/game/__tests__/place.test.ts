@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { placeOf, strengthDb } from '../place'
+import { levelDb, placeOf, strengthDb } from '../place'
 import { type Spot } from '../types'
 
 const at = (distance: number, more: object = {}) => placeOf({ distance, ...more }, { placed: true })
@@ -136,6 +136,7 @@ describe('what a game works out wrongly', () => {
     const wrong = { x: 'left', distance: null } as unknown as Spot
     expect(placeOf(wrong, { placed: true })).toEqual(placeOf({}, { placed: true }))
     expect(strengthDb('much' as unknown as number)).toBe(0)
+    expect([NaN, null, '-6 dB'].map((level) => levelDb(level as number))).toEqual([0, 0, 0])
   })
 })
 
@@ -148,5 +149,12 @@ describe('how strong something is', () => {
     expect(strengthDb(-3)).toBe(strengthDb(0))
     expect(strengthDb(7)).toBe(0)
     expect(strengthDb(undefined)).toBe(0)
+  })
+})
+
+describe('how loud a game says that something is', () => {
+  it('is in dB over what the sound has, and no more or less than a bank can give it', () => {
+    expect([undefined, -30, 6].map(levelDb)).toEqual([0, -30, 6])
+    expect([-Infinity, -200, 90].map(levelDb)).toEqual([-60, -60, 24])
   })
 })

@@ -68,6 +68,22 @@ describe('a part that is written', () => {
     expect(new Set(notes.map(({ note }) => note % 12))).toEqual(new Set([4, 7, 11]))
   })
 
+  test('ends each chord where the next begins, though a bow holds it on under that', async () => {
+    const play = { a: { follow: 'chords', voices: 3, range: ['C4', 'C5'] } }
+    const part = await written({
+      parts: { a: { sound: 'bowed-string' } },
+      sections: { A: { bars: 2, chords: 'C | F', play } },
+    })
+    // The C is in both of them, and goes on.
+    expect(told(part).sort(([a, , low], [b, , high]) => a - b || low - high)).toEqual([
+      [0, 4, 64],
+      [0, 4, 67],
+      [0, 8, 72],
+      [4, 4, 65],
+      [4, 4, 69],
+    ])
+  })
+
   test('has what it holds', async () => {
     const part = await written(song({ hold: 'E3' }))
     expect(told(part)).toEqual([[0, 4, 52]])

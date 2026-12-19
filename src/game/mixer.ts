@@ -55,7 +55,7 @@ const STEADY_KEY = 0.1
  * The ceilings, each a true peak in dB, and how fast they let go. The voice has a
  * lower one of its own: a shout turns itself down before it turns down the mix.
  */
-const CEILINGS = {
+export const CEILINGS = {
   mix: { ceilingDb: -1, releaseMs: 200 },
   voice: { ceilingDb: -4, releaseMs: 120 },
 } as const
@@ -211,7 +211,7 @@ export function createMixer(
     if (disposed) return
     if (!said) {
       say(
-        `The mix does without audio worklets: ${why}. Plainer nodes turn the music down under a voice and hold the loud moments, less exactly.`,
+        `The mix does without audio worklets: ${why}. Plainer nodes turn the music down under a voice and hold the loud moments, less exactly, and no change to the bank brings them back.`,
       )
     }
     said = true
@@ -239,6 +239,8 @@ export function createMixer(
   let isWhole = false
   const whole = Promise.allSettled(joining).then(() => {
     isWhole = true
+    // What comes to the ceiling can be heard once the ceiling is there: where it goes in, all else is let go.
+    if (meters.mix && !disposed) master.output.connect(meters.mix)
   })
 
   return {

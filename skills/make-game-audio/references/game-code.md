@@ -27,7 +27,8 @@ audio.dial('late', 0.7)
 await audio.prepare()
 
 // What goes on. Say it with every picture: 1.6 seconds after the last word of it, it ends.
-audio.hold('train', 'last train', { x: 0.9, distance: 40, strength: 0.8 })
+// A `level` is in dB over what the bank has, and from -40 on it comes up out of nothing.
+audio.hold('train', 'last train', { x: 0.9, distance: 40, level: -12 })
 audio.letGo('train', 'last train')
 // What happens once.
 audio.play('step', { id: 'player', x: -0.4, distance: 2, strength: 0.7 })

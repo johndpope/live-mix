@@ -15,7 +15,7 @@ import { type Unseen } from './unseen'
  * What form a report is in. It goes up by one when a report can say something that
  * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
  */
-export const REPORT_FORMAT = 7
+export const REPORT_FORMAT = 8
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -45,6 +45,8 @@ export const PROBLEMS = {
   never_heard:
     'Something that a game asks for was dropped every time, since too much else was heard or it had waited too long.',
   covered_line: 'What plays under a spoken line is too near to it.',
+  held_down:
+    'What a game plays at once is so loud that its end holds the peaks far down, and all else with them.',
   cut_music: 'Music was left in the middle of a phrase, since none of its phrases ended in time.',
 } as const
 
@@ -145,6 +147,8 @@ export interface WholeReport {
   readonly loudness: number | null
   /** How loud its loudest 50 ms are, which a short sound has too. */
   readonly loudest: number | null
+  /** How loud its loudest 400 ms are: a meter calls that momentary. Null under 400 ms, absent in a report from before this was kept. */
+  readonly momentary?: number | null
   /** The highest peak between the samples, in dBTP. */
   readonly peak: number | null
   /** How far the soft stretches lie under the loud ones, in LU. */

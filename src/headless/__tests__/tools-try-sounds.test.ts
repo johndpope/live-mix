@@ -441,7 +441,7 @@ describe('sounds that are very unlike', () => {
   it('are soft from ten under what a piece is finished at', async () => {
     const said = async (sound: string, as: Role): Promise<string> =>
       (await trialOf({ sounds: [sound], as })).text
-    const hats = await said('club-long-kick', 'hats')
+    const hats = await said('club-wide-tops', 'hats')
     expect(hats).toMatch(/ at -24\.\d LUFS, .*\. That is soft, so ask the person /)
     const snare = await said('club-short-dry', 'snare')
     expect(snare).toMatch(/ at -23\.\d LUFS, /)

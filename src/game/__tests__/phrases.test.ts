@@ -5,7 +5,7 @@ import { asAudioContext, type HeadlessContext } from '../../headless/context'
 import { contextOf, RATE, rendered } from '../../headless/__tests__/context-support'
 import { MUSIC } from '../director'
 import { createPhrasePlayer, type FileHad } from '../phrases'
-import { type BankFile, type BankPhrase } from '../types'
+import { type BankFile, type BankMusic, type BankPhrase } from '../types'
 import { at, peakDb, rmsDb, tone } from './support'
 
 /** A phrase's length, in frames: 0.75 s. */
@@ -26,11 +26,12 @@ interface Playing {
   asked: [string, 'now' | 'ahead'][]
 }
 
-/** The player of a piece whose files hold `sounds`. */
+/** The player of a piece whose files hold `sounds`, with what its bank says of its `layers`. */
 function playerOf(
   seconds: number,
   phrases: BankPhrase[],
   sounds: Record<string, Float32Array>,
+  layers?: BankMusic['layers'],
 ): Playing {
   const context = contextOf(Math.round(seconds * RATE))
   const engine = createEngine({ context: asAudioContext(context) })
@@ -46,7 +47,7 @@ function playerOf(
     return files.get(url)
   }
   const out = context.destination as never
-  const stage = { engine, out, room: out, name: 'piece', music: { phrases }, seed: 1 }
+  const stage = { engine, out, room: out, name: 'piece', music: { phrases, layers }, seed: 1 }
   return { context, files, asked, player: createPhrasePlayer(stage, had) }
 }
 
@@ -257,6 +258,26 @@ describe('a layer', () => {
     expect(rmsDb(left, 4.6, 4.7)).toBeCloseTo(-9 + 20 * Math.log10(1 - 0.65 / 1.5), 0)
     expect(rmsDb(left, 5.3, 5.5)).toBeLessThan(-20)
     expect(peakDb(left, 5.6, 8)).toBeLessThan(-100)
+  })
+
+  it('comes in as fast as its bank says, and goes out as any other', async () => {
+    const levelsAt = async (swell: number): Promise<number[]> => {
+      const { context, player } = playerOf(6, phrases, sounds, { bells: { swell } })
+      player.begin(0)
+      player.schedule(2, layers())
+      player.schedule(4, layers('bells'))
+      player.schedule(6, layers())
+      const [left] = await rendered(context)
+      return [2, 3.45, 4.7].map((from) => rmsDb(left, from, from + 0.1))
+    }
+    const [first, later, going] = await levelsAt(0)
+    // The very first note of it is as loud as it was made.
+    expect(first).toBeCloseTo(-9, 1)
+    expect(later).toBeCloseTo(-9, 1)
+    expect(going).toBeCloseTo(-9 - 6, 0)
+    const [slow, half] = await levelsAt(3)
+    expect(slow).toBeLessThan(-30)
+    expect(half).toBeCloseTo(-9 - 6, 0)
   })
 
   it('that is in from the first phrase on is there at once', async () => {

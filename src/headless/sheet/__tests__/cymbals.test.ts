@@ -1,13 +1,15 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 
+import { seededRandom } from '../../../core/clips/chance'
 import { type JsonObject } from '../../../core/json'
 import { setAssetReader } from '../../../dsp/assets'
+import { type DrumHeard, type Playing } from '../../../library/playing'
 import { cymbalOf } from '../../__tests__/cymbal-support'
 import { pieceOf, recording, STRICT, take } from '../../__tests__/piece-support'
 import { readAssetsFromSource } from '../../__tests__/support'
 import { type PartSound, type PiecePart } from '../../piece'
 import { kitDrums } from '../../piece/drums'
-import { cymbalsIn, playsCymbal } from '../cymbals'
+import { cymbalsIn, playsCymbal, strokesOfCymbal } from '../cymbals'
 import { sheetOf } from '../piece'
 import { readTake } from '../readings'
 import { sheetOfRecording } from '../recording'
@@ -192,6 +194,56 @@ describe('the sheet of a cymbal', () => {
     expect(known.sheet.parts[0]).toMatchObject({ cymbal: 'known', notes: [], chords: [] })
     expect(known.sheet.parts[0]).not.toHaveProperty('struck')
     expect(known.playing).toMatchObject({ notes: [], chords: [] })
+  })
+})
+
+describe('a stroke of a cymbal', () => {
+  /** A noise with a body that dies away, struck twice: as full as a crash is, and a snare. */
+  const random = seededRandom(5, 'a crash')
+  let body = 0
+  const full = take(3, (sec) => {
+    const since = sec % 1.5
+    body += 0.15 * (2 * random() - 1 - body)
+    return 1.5 * body * Math.min(1, since / 0.002) * Math.exp(-6 * since)
+  })
+  const strokesOf = async (title: string, isCymbal?: boolean) => {
+    const { sheet, playing } = await sheetOfRecording({ id: 'one', title, audio: full, isCymbal })
+    return {
+      heard: playing.strokes.map(({ drums, drumsDb }) => [drums, drumsDb.length]),
+      told: sheet.parts[0].strokes.map(({ drum, key }) => [drum, key]),
+    }
+  }
+
+  test('is one of that and no snare where it is known to be of one', async () => {
+    const snare = [['snare'], 1]
+    expect(await strokesOf('Take 20')).toEqual({
+      ...{ heard: [snare, snare] },
+      told: [
+        ['snare', 38],
+        ['snare', 38],
+      ],
+    })
+    const cymbal = [['cymbal'], 1]
+    expect(await strokesOf('Crash 2', true)).toEqual({
+      ...{ heard: [cymbal, cymbal] },
+      told: [
+        ['cymbal', 49],
+        ['cymbal', 49],
+      ],
+    })
+  })
+
+  test('of a hat is open or closed, as it is heard', async () => {
+    const { playing } = await sheetOfRecording({ id: 'one', title: 'One', audio: full })
+    const [stroke] = playing.strokes
+    const heard = (...drums: DrumHeard[]): Playing => ({
+      ...playing,
+      strokes: [{ ...stroke, drums, drumsDb: drums.map(() => -3), levelDb: -2 }],
+    })
+    const those = (its: Playing) => its.strokes.map(({ drums, drumsDb }) => [drums, drumsDb])
+    expect(those(strokesOfCymbal(heard('open hat'), 'Hat 3'))).toEqual([[['open hat'], [-3]]])
+    expect(those(strokesOfCymbal(heard('snare', 'hat'), 'Hat 3'))).toEqual([[['hat'], [-2]]])
+    expect(those(strokesOfCymbal(heard('hat'), 'Ride 3'))).toEqual([[['cymbal'], [-2]]])
   })
 })
 

@@ -12,6 +12,7 @@ import { type ToolHost } from '../tools/host'
 import { sideBySide } from '../tools/make-sound'
 import { lineThing } from './line'
 import { musicThing, within } from './music-thing'
+import { phraseLengths } from './phrases'
 import { contentOf, pieceOf, usedIn } from './piece-source'
 import { type Ending, sourceOf } from './source'
 import { type FoundThing, type MadeThing, type Thing, type ThingKind } from './thing'
@@ -101,7 +102,7 @@ async function soundThing(
   const { source, kept } = found
   if (!source || stops(issues)) return { issues }
 
-  const { variations, uses } = source
+  const { variations, uses, lasts } = source
   if (wanted !== undefined && wanted > 1 && (kind === 'bed' || variations === undefined)) {
     const why =
       kind === 'bed' ? 'a game plays one of a bed and no other' : 'it is always the same sound'
@@ -114,7 +115,7 @@ async function soundThing(
   return {
     issues,
     thing: {
-      ...{ ...about, uses, kept, content: { sound: source.content, count, goesOn } },
+      ...{ ...about, uses, kept, lasts, content: { sound: source.content, count, goesOn } },
       foretold: source.end ? endSaid(source.end) : [],
       make: async ({ signal = new AbortController().signal, ...run } = {}) => {
         const { variation, ...end } = await source.open()
@@ -186,6 +187,7 @@ async function stingThing(name: string, sting: BankSting, host: ToolHost): Promi
   const thing: Thing = {
     ...{ path, kind: 'sting', names: [name], goesOn: false, uses: usedIn(piece), make },
     ...{ kept, content: { piece: contentOf(piece) } },
+    lasts: phraseLengths(piece).reduce((sum, { seconds }) => sum + seconds, 0),
   }
   return { issues, thing }
 }

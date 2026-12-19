@@ -150,6 +150,9 @@ const QUESTIONS = {
   missing: { ofAll: () => 'Do you miss a sound in it that should be there?' },
   never_heard: { ofAll: () => 'Do you miss a sound in it that should be there?' },
   covered_line: { ofAll: () => 'Is anything that is said in it hard to understand?' },
+  held_down: {
+    ofAll: () => 'Does all else in it duck away for a moment when something loud comes?',
+  },
   cut_music: { ofAll: () => 'Does the music in it break off before it has come to an end?' },
   as_made: { ofAll: () => 'Does anything in it sound otherwise than it was meant to?' },
 } satisfies Record<ProblemCode | RemarkCode, Asks | AsksOfAll>

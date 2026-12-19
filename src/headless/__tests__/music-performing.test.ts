@@ -13,6 +13,7 @@ import {
 } from '../music/performing'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { FieldReader } from '../fields'
+import { issueLine } from '../issues'
 import { bankFinder, checkPiece } from '../piece'
 import { perform } from '../piece/perform'
 import { strikesOf } from '../piece/strikes'
@@ -313,6 +314,22 @@ describe('what a document says of performing', () => {
     const reader = new FieldReader()
     readPerforming({ hand: 'piano', bend: 9 }, 'performing', reader)
     expect(reader.issues.length).toBeGreaterThan(0)
+  })
+})
+
+describe('a share under none', () => {
+  const said = (share: string): string => {
+    const reader = new FieldReader()
+    readPerforming({ [share]: -0.6 }, 'performing', reader)
+    return reader.issues.map(issueLine).join('\n')
+  }
+
+  it('is told how shorter notes are written, where it was to make them shorter', () => {
+    expect(said('length')).toBe(
+      'performing.length: how far a note is held over the next or let go before it goes from 0 to 2: ' +
+        '-0.6 was brought to 0. Notes are made shorter where they are played: {"notes": "C4 E4", "hold": 0.5}',
+    )
+    expect(said('bend')).toMatch(/-0\.6 was brought to 0$/)
   })
 })
 

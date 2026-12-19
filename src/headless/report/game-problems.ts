@@ -10,7 +10,8 @@ import { type GameBank } from '../../game/types'
 import { listed } from '../names'
 import { amount, counted, quoted } from '../say'
 import { type CueReport, type GameReport, type LineReport, type Under } from './game'
-import { droppedSaid, howOften, inSeconds } from './game-words'
+import { clockOf, droppedSaid, heldSaid, howOften, inSeconds, isHeldHard } from './game-words'
+import { HELD_HARD } from './heard'
 import { listedShort } from './say'
 import { type Problem } from './types'
 
@@ -34,7 +35,8 @@ export function gameProblems(game: GameReport, mix: GameBank['mix']): Problem[] 
     ...missingProblem(game),
     ...silentProblem(game),
     ...neverHeard(game.sounds),
-    ...coveredLines(game.lines, mix),
+    ...coveredLines(game, mix),
+    ...heldHard(game),
     ...cutMusic(game),
   ]
 }
@@ -97,8 +99,8 @@ const levelsOf = ({ under }: LineReport): Level[] => Object.entries(under) as Le
 const together = (levels: readonly Level[]): number =>
   -10 * Math.log10(levels.reduce((sum, [, db]) => sum + 10 ** (-db / 10), 0))
 
-function coveredLines(lines: readonly LineReport[], mix: GameBank['mix']): Problem[] {
-  const covered = lines
+function coveredLines(game: GameReport, mix: GameBank['mix']): Problem[] {
+  const covered = game.lines
     .flatMap((line) => (line.underDb === null ? [] : [{ ...line, underDb: line.underDb }]))
     .filter(({ underDb }) => underDb < CLEAR)
     .sort((a, b) => a.underDb - b.underDb)
@@ -122,7 +124,7 @@ function coveredLines(lines: readonly LineReport[], mix: GameBank['mix']): Probl
         names.length === 1
           ? `while ${quoted(name)} is spoken`
           : `${counted(names.length, 'line')} can hardly be understood, the worst of them ${quoted(name)}: while it is spoken`
-      } at ${inSeconds(fromSec)} s the rest is ${
+      } at ${inSeconds(fromSec)} s${clockOf(game)} the rest is ${
         underDb < 0 ? `${amount(-underDb)} dB over it` : `only ${amount(underDb)} dB under it`
       }, and from ${CLEAR} dB on a voice is clear. What is nearest is ${listed(nearest(levelsOf(worst)))}`,
       ...(change && { try: change }),
@@ -181,17 +183,31 @@ function turnedDown(lines: readonly LineReport[], mix: GameBank['mix'] = {}): Js
   }
 }
 
+/** Peaks that the end holds so far down that whatever else sounds goes down with them. */
+function heldHard(game: GameReport): Problem[] {
+  const { heldDown } = game
+  const [worst] = heldDown?.moments ?? []
+  if (!heldDown || !worst || !isHeldHard(worst)) return []
+  return [
+    {
+      ...{ code: 'held_down', measured: worst.db, wanted: HELD_HARD },
+      said: `the end holds peaks down by up to ${amount(worst.db)} dB, so that none comes out over ${heldDown.ceiling} dBTP, and all that sounds beside them goes down as far for a moment: ${heldSaid(heldDown, game, clockOf(game))}`,
+      how: 'Give what is loud there a lower "level" in the bank, or turn all four groups down alike in "mix"',
+    },
+  ]
+}
+
 /** Music that was left in the middle of a phrase. */
-function cutMusic({ music }: GameReport): Problem[] {
+function cutMusic(game: GameReport): Problem[] {
   let plays: string | null = null
   const cut = new Map<string, number>()
-  for (const { to, endedSec, beganSec, why } of music) {
+  for (const { to, endedSec, beganSec, why } of game.music) {
     if (why === 'cut' && plays !== null && endedSec !== null) cut.set(plays, endedSec)
     if (beganSec !== null) plays = to
   }
   return [...cut].map(([name, sec]) => ({
     ...{ code: 'cut_music', parts: [name] },
-    said: `the music ${quoted(name)} was left in the middle of a phrase at ${inSeconds(sec)} s: no phrase of it ended in the ${MUSIC.wait} s that a change waits`,
+    said: `the music ${quoted(name)} was left in the middle of a phrase at ${inSeconds(sec)} s${clockOf(game)}: no phrase of it ended in the ${MUSIC.wait} s that a change waits`,
     how: 'Make its sections shorter, of 2 to 8 bars. Where one of them ends the music can change',
   }))
 }

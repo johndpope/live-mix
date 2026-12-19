@@ -135,14 +135,16 @@ function turned(was: JsonObject, layer: JsonObject, path: string, reader: FieldR
 
 /**
  * What can be said of a change whose recipe was not found. What leans on that
- * recipe is left out: one slip in a name is one mistake.
+ * recipe is left out: one slip in a name is one mistake. What the change takes
+ * away with null is one of those, and no mistake of its own.
  */
 function alone(change: JsonObject): JsonObject {
-  const layers = isMap(change.layers) ? Object.entries(change.layers) : []
+  const its = applyChange({}, change) as JsonObject
+  const layers = isMap(its.layers) ? Object.entries(its.layers) : []
   const whole = layers.filter(([, layer]) => isMap(layer) && layer.kind !== undefined)
   return {
     title: 'Not found',
-    ...change,
+    ...its,
     layers: whole.length > 0 ? Object.fromEntries(whole) : { any: { kind: 'tone' } },
   }
 }

@@ -4,17 +4,17 @@
 
 import { type PatchDevice, patchDeviceParams } from '../../core/devices/patch'
 import { valueAt, valueOver } from '../piece/lanes'
-import { balance, levelInGroup } from '../piece/levels'
+import { balance, drumsOf, levelInGroup } from '../piece/levels'
 import { type PreparedPiece } from '../piece/prepare'
 import { dbOf, HOP_SEC } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { type Sheet, type SheetPart } from '../sheet'
-import { goingRound, isStruck, levelOver } from './harmony-parts'
+import { goesOver, goingRound, isStruck, levelOver } from './harmony-parts'
 import { type PartHeard } from './harmony-scene'
 import { type InstrumentHeard, type KeyGiven, keysOf, soundingFor } from './harmony-struck'
 import { type AddedNote, type AddedTone, type HeardTone, TONE_FRAME } from './tones'
 import { JUDGED } from './tones-course'
-import { hzOf, mean, powerOf, toEven } from './tones-figures'
+import { hzOf, maxOf, mean, powerOf, toEven } from './tones-figures'
 import { dampedAt } from './tones-given'
 
 /** A tone of which nothing is known but where it lies and how loud it is. */
@@ -92,11 +92,14 @@ export function partsKnown(
     const keys = keysOf(played, timeline).flatMap((key) => goingRound(key, end))
     const swell = { base: 1, points: played.swell ?? [] }
     const sounding = playedBy(part, heard.get(its.name), keys)
-    return [{ played, part: turnedUp(sounding, (sec) => valueAt(swell, sec)) }]
+    const swelled = turnedUp(sounding, (sec) => valueAt(swell, sec))
+    return [{ played, part: { ...swelled, ...(goesOver(played) && { goesOver: true }) } }]
   })
   const gains = balance(
-    known.map(({ played: { part }, part: { power } }) => ({
-      ...{ role: part.role, level: levelInGroup(part, groups) },
+    known.map(({ played, part: { power } }) => ({
+      ...{ role: played.part.role, level: levelInGroup(played.part, groups) },
+      // No sample of it is known yet. It is at least as high as a sine of the power it has at its loudest.
+      ...{ peak: Math.sqrt(2 * maxOf(power)), drums: drumsOf(played) },
       power: Float64Array.from({ length: Math.ceil(frames / FRAMES_IN_HOP) }, (_, hop) =>
         mean(power, hop * FRAMES_IN_HOP, Math.min(frames, (hop + 1) * FRAMES_IN_HOP)),
       ),

@@ -63,8 +63,10 @@ const takesOf = ({ takes, struck }: RecordedSound): Recording['takes'] =>
  * newest, or the sound that has the same title, unless something else that
  * sounds is called so.
  */
-export async function madeCalled(asked: string, host: ToolHost): Promise<KeptWork | undefined> {
-  const { works, library } = host
+export async function madeCalled(
+  asked: string,
+  { works, library }: Pick<ToolHost, 'works' | 'library'>,
+): Promise<KeptWork | undefined> {
   const found = await works.open(asked)
   const isNewest = readWorkName(asked).version === undefined
   if (!isNewest || !('work' in found)) return undefined

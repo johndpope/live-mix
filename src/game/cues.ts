@@ -6,14 +6,13 @@
 // A cue that cannot be played now is not played later. A door that falls shut
 // two seconds after it did is worse than one nobody hears.
 
-import { seededUnit } from '../core/clips/chance'
 import { type Happening } from './ambience'
 import { createGates, type Gates } from './gates'
-import { createHeld, type Held, HELD, type HeldSpot, type HeldStep, keyOf } from './held'
+import { beginsAt, createHeld, type Held, HELD, type HeldSpot, type HeldStep, keyOf } from './held'
 import { soundsOf, type Wanted } from './loader'
 import { type Entry } from './mixer'
 import { createPicker } from './pick'
-import { placeOf, strengthDb } from './place'
+import { levelDb, placeOf, strengthDb } from './place'
 import { type BankSound, type Dropped } from './types'
 import { playVoice, type Stage, type Voice } from './voices'
 
@@ -73,7 +72,7 @@ export function createCues(bank: Readonly<Record<string, BankSound>>, stage: Sta
   }
 
   const gainOf = (sound: BankSound, { spot, level = 0 }: Asked): number =>
-    (sound.level ?? 0) + strengthDb(spot.strength) + level
+    (sound.level ?? 0) + strengthDb(spot.strength) + levelDb(spot.level) + level
 
   const placed = (sound: BankSound, { spot, id }: Asked) =>
     sound.placed ? placeOf(spot, { id, placed: true }) : null
@@ -101,7 +100,7 @@ export function createCues(bank: Readonly<Record<string, BankSound>>, stage: Sta
     const wanted = there[picker.next(name, there.length)]
     const buffer = loader.get(wanted)
     if (!buffer) return 'missing'
-    const from = goesRound ? seededUnit(seed, 'held', name, id ?? '') * buffer.duration : 0
+    const from = goesRound ? beginsAt(seed, name, id) * buffer.duration : 0
     try {
       const voice = playVoice(context, {
         ...{ buffer, to, at, from },

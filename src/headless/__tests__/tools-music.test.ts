@@ -126,6 +126,32 @@ describe('make_music', () => {
     expect(jobs).not.toContain('measure')
   })
 
+  it.each([
+    ['with no hand', {}, true],
+    ['with a range and no hand', { range: 24 }, true],
+    ['with a range, by which its hand goes', { range: 24, performing: true }, true],
+    ['with a hand that hears its instrument', { performing: true }, false],
+    ['beside what leads', { role: 'chords' }, false],
+    ['on an instrument whose keys lie nearer', { sound: 'tine-piano' }, false],
+  ])('says that the keys it leads on are not equally loud: %s', async (_, how, isSaid) => {
+    const parts = { tune: { sound: 'felt-piano', ...how } }
+    const sections = { A: { bars: 1, play: { tune: 'D4:1 E4:1 F4:1 A4:1' } } }
+    const piece = { title: 'A tune', tempo: 240, parts, sections }
+    const { text } = await call({ piece, check: true })
+    const line =
+      'tune leads on felt-piano, whose keys are not equally loud: struck alike and with nothing set ' +
+      'of it, D4 is 13 dB softer than E4 and C6 is 24 dB softer than A#3. With "performing": true ' +
+      'and no "range" a hand strikes each for how loud it is meant to be.'
+    expect(text.split('\n').includes(line)).toBe(isSaid)
+    expect(text).toContain('It was only checked, and nothing was made.')
+  })
+
+  it('takes a piece that was sent by itself, and says that it did', async () => {
+    const { text } = await call({ ...SHORT, check: true })
+    expect(text).toContain('- piece: was sent by itself, and was read as {"piece": {…}}')
+    expect(text).toContain('Short: 1.0 s, 1 bar, 240 BPM')
+  })
+
   it('says what no figure does of the version before: a pedal, a range and what moves', async () => {
     await call({ piece: SHORT })
     const wave = { lfo: 'sine', every: 1, from: -6, to: 0 }

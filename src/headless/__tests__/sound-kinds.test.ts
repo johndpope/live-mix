@@ -327,6 +327,27 @@ describe('a tone', () => {
     expect(await spread(1)).toBeLessThan(40)
   })
 
+  it('wavers a little and never evenly where a few voices are high, and does not tremble', async () => {
+    for (const [pitch, voices] of [
+      [600, 0.35],
+      [900, 0.2],
+      [900, 0.5],
+      [1866, 0.35],
+      [3500, 0.4],
+    ]) {
+      const held = { kind: 'tone', pitch, voices, seconds: 4 }
+      const all = levels(part(await layered(held), 0.1, 3.9))
+      const middle = all.reduce((sum, y) => sum + y, 0) / all.length
+      const inOrder = [...all].sort((a, b) => a - b)
+      const [low, high] = [0.05, 0.95].map((share) => inOrder[Math.floor(share * all.length)])
+      expect(high - low, `${voices} at ${pitch}`).toBeGreaterThan(0.8)
+      expect(high - low, `${voices} at ${pitch}`).toBeLessThan(4)
+      // How often it comes up through its middle, in a second.
+      const ups = all.filter((y, n) => n > 0 && y >= middle && all[n - 1] < middle)
+      expect(ups.length / 3.8, `${voices} at ${pitch}`).toBeLessThan(6)
+    }
+  })
+
   it('rings as a bell though it does so for only a moment of a long move', async () => {
     const metal = Array.from({ length: 33 }, (_, n) => (n === 1 ? 1 : 0))
     const sound = await layered({ kind: 'tone', pitch: 400, metal, seconds: 3.2 })
@@ -341,6 +362,16 @@ describe('a tone', () => {
       for (const voices of [0.15, 0.3, 0.5, 0.7, 0.85, 1]) {
         const { left, right } = await layered({ ...held, wave: 'saw', voices, metal })
         expect(Math.abs(decibels(left) - decibels(right))).toBeLessThan(1)
+      }
+    }
+  })
+
+  it('leans to no side where a few of its voices are high, or climb', async () => {
+    for (const pitch of [1866, [300, 2400]]) {
+      for (const voices of [0.1, 0.3, 0.45]) {
+        const { left, right } = await layered({ kind: 'tone', pitch, voices, seconds: 2 })
+        const leans = Math.abs(decibels(left) - decibels(right))
+        expect(leans, `${voices} at ${String(pitch)}`).toBeLessThan(1)
       }
     }
   })

@@ -13,6 +13,8 @@ export interface PartHeard extends PartTones {
   readonly name: string
   /** It is a drum, or another thing that is struck and has no keys. */
   readonly struck: boolean
+  /** Its chords go over into each other: what they sound for once their keys are let go is meant. */
+  readonly goesOver?: boolean
 }
 
 /** This far under its own loudest a tone is not heard any more, in dB: until it is damped, and after that. */
@@ -68,9 +70,11 @@ export class PlacedTone {
   /** The frame its key is let go in, and the one in which it is damped: the same but where a pedal is down. */
   readonly letGo: number
   readonly damped: number
+  /** It goes over into the next chord of its part: from where its key is let go it is held on under that. */
+  readonly isCarried: boolean
   /** The frame in which its part goes on to its next tone. */
   goesOn = Infinity
-  /** Whether it is heard in each of its frames. */
+  /** Whether it is heard in each of its frames, as one of its own chord. */
   readonly there: Uint8Array
   /** Its part plays one tone at a time, and is a bass. */
   isAlone = false
@@ -95,7 +99,7 @@ export class PlacedTone {
   readonly isStray: boolean
 
   constructor(
-    { name, struck, tones, adds, isFree = false }: PartHeard,
+    { name, struck, goesOver, tones, adds, isFree = false }: PartHeard,
     /** What was heard of it. */
     readonly heard: HeardTone,
     frames: number,
@@ -120,6 +124,7 @@ export class PlacedTone {
     this.to = Math.min(heard.to, frames)
     this.letGo = Math.min(this.to, heard.down ?? this.to)
     this.damped = Math.min(this.to, heard.damped ?? this.letGo)
+    this.isCarried = goesOver === true && this.damped > this.letGo
     const long = this.to - this.from
     this.loudest = maxOf(heard.level, 0, long)
     this.there = new Uint8Array(long)
@@ -129,7 +134,9 @@ export class PlacedTone {
       const isFalling = this.from + i >= 2 && this.levelAt(this.from + i - 2) - level > EDGE
       const isDamped = this.from + i >= this.damped
       const isLoud = level > this.loudest - (isDamped ? FALLS.after : FALLS.before)
-      this.there[i] = !isRising && !isFalling && isLoud ? 1 : 0
+      // It is held on there so that nothing falls away between two chords, and is no note of the next one.
+      const isUnder = this.isCarried && this.from + i >= this.letGo && !isDamped
+      this.there[i] = !isRising && !isFalling && isLoud && !isUnder ? 1 : 0
     }
   }
 

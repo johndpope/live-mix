@@ -269,6 +269,21 @@ describe('a name that is much like that of something made here', () => {
   })
 })
 
+describe('a name in a layer of a sound that is no name of anything', () => {
+  it('is told as that, and not as a rejected sound that its words lie near', async () => {
+    const door = filed('Doors/Hall Door.wav', hit(1))
+    const library = libraryOf({ '/home/me/Doors': [door] })
+    const host = await after([reject([door.found.id])], { library })
+    const layer = await soundFinder(host, { namesAreNames: true }).find('old-hall-door')
+    const none = expect.stringMatching(/^there is no sound "old-hall-door" here\./) as string
+    expect(layer).toMatchObject({ wrong: none })
+    // As words it would have been that one.
+    const { said } = await taken(host, 'old hall door')
+    expect(said).toContain('"old hall door" would be ')
+    expect(said).toContain('"Hall Door", which was rejected')
+  })
+})
+
 describe('a sound that is not where it was', () => {
   it('is told what is near to it without what was rejected, in a piece and where all is told of it', async () => {
     const gone = listed('Dry/Snare Dry 01.wav', { number: 1 })

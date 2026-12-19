@@ -23,7 +23,8 @@ import { namesLeft, openLeft, rejectedIn } from './rejected'
 import { nearLeft, playedAnyway } from './say-rejected'
 import { nameAsked } from './sound-names'
 import { endedAfter, stillWrongAbove } from './still-wrong'
-import { refused, type ToolAnswer, type ToolRun } from './tool'
+import { type CallRun, refused, type ToolAnswer, type ToolRun } from './tool'
+import { levelsSaid } from './variations-report'
 import {
   type Draft,
   isAnswered,
@@ -92,6 +93,8 @@ export interface Craft<T> {
   change(base: JsonObject, change: JsonObject): { document: JsonObject; issues: readonly Issue[] }
   /** Whether a document has what a whole one cannot do without, or else what it lacks, in words. */
   lacks(document: JsonObject): string | undefined
+  /** What the version was that it is a change to, where nothing that is louder in one of them says anything of the other. */
+  unlike?(before: JsonObject, now: JsonObject): string | undefined
   /** What a change to a document can name in it, in a line. Absent where the report tells that. */
   holds?(document: JsonObject): string
   /** What stands beside what a change reaches, and is sent anew where it is wrong: each as it is written in a call. */
@@ -188,7 +191,7 @@ export async function makeWith<T>(
   craft: Craft<T>,
   args: JsonObject,
   host: ToolHost,
-  run: ToolRun,
+  run: CallRun,
 ): Promise<ToolAnswer> {
   const { check = false, picture = false, stop = false } = args as Asked
   const { field, kind } = craft
@@ -241,7 +244,10 @@ export async function makeWith<T>(
   const { document, before: earlier = [] } = read
   // What a change could not mean stops it as well, though what is left of it can be made.
   const thing = amiss || stops(start.issues) ? null : read.thing
-  const told = onceEach([...(amiss ? [amiss] : []), ...start.issues, ...read.issues])
+  const told = onceEach([
+    ...[...(amiss ? [amiss] : []), ...(run.mended ?? [])],
+    ...[...start.issues, ...read.issues],
+  ])
   const issues = await nearLeft(told, document ? craft.plays(document) : [], host)
   const title = typeof document?.title === 'string' ? document.title : ''
   const origin = start.before ? { from: start.before.name } : {}
@@ -689,16 +695,20 @@ async function madeAnswer<T>(
 ): Promise<ToolAnswer> {
   const { report, lines } = await toldNow(work, host, asked.profile, beside)
   const { unread, ...told } = await toldBefore(work.name, host, { ...work, report })
-  const since = before && {
-    name: before.name,
-    // What is worth a look in both can be compared only where they are read beside the same.
-    changes: compareReports(
-      (await toldBeside(before.report, report.profile?.title, host)).report,
-      report,
-      'since',
-      [before.document, work.document],
-    ),
-  }
+  const other = before && craft.unlike?.(before.document, work.document)
+  const since =
+    before && other === undefined
+      ? {
+          name: before.name,
+          // What is worth a look in both can be compared only where they are read beside the same.
+          changes: compareReports(
+            (await toldBeside(before.report, report.profile?.title, host)).report,
+            report,
+            'since',
+            [before.document, work.document],
+          ),
+        }
+      : undefined
   return {
     text: [
       `${work.name} is made.`,
@@ -709,6 +719,9 @@ async function madeAnswer<T>(
       ...earlierLines(said, unread),
       ...mendedLines(issues),
       reportText(report, { since, kept: work.files !== undefined, ...told }),
+      ...(before && other !== undefined
+        ? [`It is not set beside ${before.name}, which ${other}.`]
+        : []),
       `A change to it is sent as ${changeTo(work.name)}.`,
     ].join('\n'),
     data: dataOf({ ...work, report }),
@@ -786,10 +799,11 @@ const heldLines = <T>(craft: Craft<T>, { document }: Pick<Draft, 'document'>): s
   craft.holds ? [craft.holds(document)] : []
 
 /** What each of its sounds is called, where there are several, and which of them its report is on. */
-export const variationLines = ({ name, variations }: KeptWork): string[] =>
+export const variationLines = ({ name, variations, report }: KeptWork): string[] =>
   variations > 1
     ? [
         `It has ${variations} variations, ${name}-1 to ${name}-${variations}. The figures here are of the first, and measure_audio measures another by its name.`,
+        ...levelsSaid(report),
       ]
     : []
 

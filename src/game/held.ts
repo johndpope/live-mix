@@ -4,6 +4,7 @@
 // or no word of it comes for a while: a thing that left the game with nobody
 // saying so must not be heard for ever.
 
+import { seededUnit } from '../core/clips/chance'
 import { HAIR } from './phrase-clock'
 import { type Spot } from './types'
 
@@ -31,8 +32,16 @@ export const HELD = {
  */
 export const keyOf = (name: string, id: string): string => `${name}\n${id}`
 
-/** Where a held thing is, and how strong it is from 0 to 1 (default 1). At `HELD.none` it stops. */
-export type HeldSpot = Spot & { strength?: number }
+/** Where in its sound a held thing begins, as a share of it. No two of them go round as one. */
+export const beginsAt = (seed: number, name: string, id = ''): number =>
+  seededUnit(seed, 'held', name, id)
+
+/**
+ * Where a held thing is, how strong it is from 0 to 1 (default 1), and how loud
+ * in dB beside what its sound has (default 0). At a strength of `HELD.none` it
+ * stops, and at no level.
+ */
+export type HeldSpot = Spot & { strength?: number; level?: number }
 
 /** What to do with the voice of a held thing. */
 export interface HeldStep {

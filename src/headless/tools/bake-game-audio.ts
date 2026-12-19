@@ -22,7 +22,7 @@ import { nameInTurn, saidWhole } from './memory-works'
 import { playedInBank } from './played'
 import { bakeData, bakeText, type Found } from './say-bake'
 import { playedAnyway } from './say-rejected'
-import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { type CallRun, type HeadlessTool, refused, type ToolAnswer } from './tool'
 import { type Draft, type KeptWork, MAKERS, readWorkName } from './works'
 
 /** What a game and its rehearsals are kept as. */
@@ -46,7 +46,7 @@ type Baked = Found & {
 async function bakeNamed(
   { bank, from, format, folder: lines, stop = false }: Asked,
   host: ToolHost,
-  run: ToolRun,
+  run: CallRun,
 ): Promise<ToolAnswer> {
   const { games, making } = host
   if (!games) {
@@ -85,6 +85,7 @@ async function bakeNamed(
     message: 'is missing, and the folder of the game is called by it, such as "Harbour town"',
   }
   const all = onceEach([
+    ...(run.mended ?? []),
     ...(value && title === '' ? [untitled] : []),
     ...withFolderSaid(issues),
     ...(found?.issues ?? []),

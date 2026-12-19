@@ -31,7 +31,7 @@ import {
   sourceOf,
   wordsOf,
 } from './label-fields'
-import { isAskedFor, keepLabelled, type SaidOfUse, withKeptNo } from './labelled'
+import { askedFor, keepLabelled, NOTHING_ASKED, type SaidOfUse, withKeptNo } from './labelled'
 import { namedFolders, type ToolLibrary } from './library'
 import { WELL } from './look'
 import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
@@ -377,7 +377,9 @@ async function label(
   }
   if (Object.keys(said).length === 0) return refused(nothingSaid(before, library))
 
-  const isWanted = !person && typeof said.rejected === 'string' && (await isAskedFor(before, host))
+  const isNo = typeof said.rejected === 'string'
+  const { isIt, parts } = isNo ? await askedFor(before, host) : NOTHING_ASKED
+  const isWanted = !person && isIt
   const counts = person ? said : withoutTheirs(said, before, isWanted)
   const isKept = Object.keys(counts).length > 0
   // Nothing but its note says where it belongs among others.
@@ -389,10 +391,8 @@ async function label(
   // What is kept of it elsewhere is kept, or taken back, with it. A no of a model stands nowhere
   // where the person has said of it that it can be used, or has said the same no.
   const isOver = rejected !== null && !person && after?.rejected?.from !== 'model'
-  const { left, inTheWay } =
-    rejected === undefined || isOver
-      ? { left: [], inTheWay: [] }
-      : await besideIt(before, { by, rejected }, host)
+  const isBeside = rejected !== undefined && !isOver
+  const inTheWay = isBeside ? await besideIt(before, { by, rejected }, parts, host) : []
   if (!after) {
     return refused(
       [
@@ -405,7 +405,9 @@ async function label(
   const still =
     rejected === null
       ? await stillSaid(after, inTheWay, host, person)
-      : [...inTheWay.map(notBesideSaid), ...leftInSaid(after, left, person)]
+      : isBeside
+        ? leftInSaid(after, parts, inTheWay, person)
+        : []
   return outcomeSaid({ asked, said, notes, before, after, whole, still, isWanted }, library, {
     isKept,
     whose: person ? 'the word of the person' : 'your word',
@@ -414,27 +416,31 @@ async function label(
 
 /**
  * Has what is kept beside the library say the same as the label does, and
- * answers with what of it stays allowed, and with what is in the way of that. The
- * label is changed by then, so it is only told.
+ * answers with what is in the way of that. The label is changed by then, so it
+ * is only told.
  */
 async function besideIt(
   entry: LibraryEntry,
   said: SaidOfUse,
+  asked: readonly WhatIsOut[],
   host: ToolHost,
-): Promise<{ readonly left: readonly WhatIsOut[]; readonly inTheWay: readonly string[] }> {
+): Promise<readonly string[]> {
   try {
-    return { left: await keepLabelled(entry, said, host), inTheWay: [] }
+    await keepLabelled(entry, said, asked, host)
+    return []
   } catch (error) {
-    return { left: [], inTheWay: [messageOf(error)] }
+    return [messageOf(error)]
   }
 }
 
-/** What of something that is turned down was allowed before by itself, and how the person takes that back too. */
+/** What they asked for by itself of something that is turned down, and how the person takes that back too. */
 function leftInSaid(
   { id, rejected }: LibraryEntry,
   left: readonly WhatIsOut[],
+  inTheWay: readonly string[],
   isPerson: boolean,
 ): readonly string[] {
+  if (inTheWay.length > 0) return inTheWay.map((why) => notBesideSaid(why, left))
   if (left.length === 0) return []
   const call = JSON.stringify({ reject: [id], said: rejected?.value })
   return [
@@ -442,9 +448,11 @@ function leftInSaid(
   ]
 }
 
-/** That a no to an instrument is known by its id alone, which changes with what lies in its folder. */
-const notBesideSaid = (why: string): string =>
-  `It could not be kept beside the library, so once the instrument has another recording it is offered again: ${why}`
+/** That a no to an instrument is known by its id alone, which changes with what lies in its folder. And that it takes all of it. */
+const notBesideSaid = (why: string, asked: readonly WhatIsOut[]): string =>
+  asked.length > 0
+    ? `It could not be kept beside the library that they asked for ${inARow(asked)}, so that is left out with it: ${why}`
+    : `It could not be kept beside the library, so once the instrument has another recording it is offered again: ${why}`
 
 /** Why it can be left out all the same. What could not be taken away counts still, or does again once somebody can read it. */
 async function stillSaid(
