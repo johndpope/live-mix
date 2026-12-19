@@ -227,8 +227,28 @@ describe('what a rejected folder is known again by', () => {
       listed(found.place.path.replace('Good/', ''), { number: index + 1, seconds: 0.4 }),
     )
     expect(await offered(hostWith({ '/home/me/Good': moved }, host), 'kick')).toHaveLength(3)
-    const later = hostWith({ '/home/me/Sounds': [...good, ...rest] }, host)
-    expect([...(await offered(later, 'kick'))].sort()).toEqual([1, 2, 3].map(madeId))
+    const later: readonly Disk[] = [
+      { '/home/me/Sounds': [...good, ...rest] },
+      { '/home/me/Mine': moved, '/home/me/Other': rest },
+    ]
+    for (const disk of later) {
+      const left = await offered(hostWith(disk, host), 'kick')
+      expect([...left].sort()).toEqual([1, 2, 3].map(madeId))
+    }
+  })
+
+  it('is read without what an instrument plays that they allowed, where that was not kept with it', async () => {
+    const [good, rest] = [kicks('Good', ['1', '2'], 1), kicks('Rest', ['4', '5'], 4)]
+    const host = hostWith({ [SAMPLES]: [...good, ...rest, kit] })
+    await say(host, { ...all, allow: [kit.instrument.id] })
+    const [{ name, record }] = (await host.records?.all('rejections')) ?? []
+    const holds = [...good, ...rest].map(({ found }) => found.id)
+    const except = [{ what: 'instrument', id: kit.instrument.id, name: 'Soft' }]
+    await host.records?.keep('rejections', name, { ...record, holds, except })
+
+    // Another one that comes into the new folder of these was never rejected.
+    const moved = hostWith({ '/home/me/Good': [...good, ...kicks('Good', ['7'], 7), kit] }, host)
+    expect([...(await offered(moved, 'kick'))].sort()).toEqual([1, 2, 7].map(madeId))
   })
 })
 

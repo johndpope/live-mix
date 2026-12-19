@@ -504,6 +504,15 @@ describe('a folder that they turned down but for something in it', () => {
       ...{ left: thuds(1, 6), at: 'Music', but: 'Samples/Music' },
     },
     {
+      what: 'the same, where the good folder is known by none of the rest that is in it',
+      files: { 'Music/Drums': thuds(1, 8), 'Music/Keys': thuds(90, 92) },
+      then: [
+        ...['out Music', 'move Music/Keys to Music/Drums/Keys', 'add Music/Drums'],
+        ...moved('Music/Drums', 'Samples/Music'),
+      ],
+      ...{ left: [...thuds(1, 8), ...thuds(90, 92)], at: 'Music', but: 'Samples/Music' },
+    },
+    {
       what: 'the good folder gets the place of the first',
       files: PACK,
       then: [
@@ -562,6 +571,69 @@ describe('a folder that they turned down but for something in it', () => {
       allow: 'Music/Drums/Thud #',
       then: ['out Music', ...moved('Music/Drums', 'Samples/Beats')],
       ...{ left: thuds(1, 2), at: 'Samples/Beats', but: 'Samples/Beats/Thud #' },
+    },
+    {
+      what: 'the good folder has another name in it, so that it is another one, and all of it is moved',
+      files: PACK,
+      then: ['out Music', 'move Music/Drums to Music/Beats', ...moved('Music', 'All/Music')],
+      ...{ left: [], at: 'All/Music', but: 'All/Music/Drums' },
+    },
+    {
+      what: 'the good folder is named elsewhere, and the rest is moved as well',
+      files: PACK,
+      then: [
+        ...['out Music', 'move Music/Drums to Good/Old/Kit/Drums', 'add Good'],
+        ...moved('Music', 'All/Music'),
+      ],
+      ...{ left: thuds(1, 3), at: 'All/Music', but: 'All/Music/Drums' },
+    },
+    {
+      what: 'the good folder is named in its place and moved, and the rest is moved after that',
+      files: PACK,
+      then: [
+        ...['out Music', 'add Music/Drums', ...anew('Music/Drums', 'Samples/Drums')],
+        ...moved('Music', 'All/Music'),
+      ],
+      ...{ left: thuds(1, 3), at: 'All/Music', but: 'Samples/Drums' },
+    },
+    {
+      what: 'the good folder has another name by itself, the rest is moved, and both are found at once',
+      files: PACK,
+      then: [
+        ...['out Music', 'add Music/Drums', 'move Music/Drums to Music/Beats', 'read Music/Beats'],
+        ...['move Music/Keys to Sounds/Keys', 'read Sounds'],
+      ],
+      ...{ left: thuds(1, 3), at: 'Sounds', but: 'Music/Beats' },
+    },
+    {
+      what: 'the good folder comes to where the rest lay for a while before',
+      files: PACK,
+      then: [
+        ...['out Music', 'add Music/Drums', 'move Music/Keys to Beats/Keys', 'read Beats'],
+        ...['move Beats/Keys to Bin', 'move Music/Drums to Beats/Toms', 'read Beats'],
+      ],
+      ...{ left: thuds(1, 3), at: 'Music', but: 'Beats' },
+    },
+    {
+      what: 'some of the good sounds lie in another folder of that name, and all of it is moved',
+      files: PACK,
+      then: [
+        ...['out Music', 'move Music/Drums/Thud 2.wav to Music/Old/Drums/Thud 2.wav'],
+        'move Music/Drums/Thud 3.wav to Music/Old/Drums/Thud 3.wav',
+        ...moved('Music', 'All/Music'),
+      ],
+      ...{ left: ['Thud 1'], at: 'All/Music', but: 'All/Music/Drums' },
+    },
+    {
+      what: 'all of it comes into a folder where the good one lay for a while before',
+      files: PACK,
+      then: [
+        ...['move Music/Drums to Sounds/Drums', 'add Sounds'],
+        ...['move Sounds/Drums to Music/Drums', 'add Sounds', 'add Music', 'out Music'],
+        ...['move Music/Drums to Sounds/Old/Drums', 'move Music/Keys to Sounds/Keys'],
+        'add Sounds',
+      ],
+      ...{ left: thuds(1, 3), at: 'Sounds', but: 'Sounds/Old/Drums' },
     },
     {
       what: 'the good folder gets the rest in it, and is moved and named alone',
