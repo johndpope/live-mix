@@ -520,6 +520,22 @@ describe('the name of a piece with nothing else', () => {
     expect(all.slice(-2)).toEqual([`- and 1 more, of ${OF}`, ALONE])
   })
 
+  it('names every version that has no room, and the title once for those that follow one another', async () => {
+    const { hears, told, made } = await versions(8)
+    await made(`${HARBOUR.title} 2`)
+    for (let n = 1; n <= 7; n += 1) {
+      await hears({ of: `harbour-at-six@${n}`, said: `This is ${n}.` })
+      if (n === 2) await hears({ of: 'harbour-at-six-2@1', said: 'The second.' })
+    }
+    const wrong = Array.from({ length: 24 }, (_, n) => `bar ${n} ${'drags on '.repeat(30)}`.trim())
+    await hears({ of: 'harbour-at-six@8', wrong })
+    const left = '- and 8 more, of harbour-at-six@7, @6, @5, @4, @3, harbour-at-six-2@1, '
+    expect((await told({ of: HARBOURS })).slice(-2)).toEqual([
+      `${left}harbour-at-six@2 and @1`,
+      ALONE,
+    ])
+  })
+
   it('tells what they said of a version that was thrown away, and of no other piece', async () => {
     const works = markedWorks()
     const first = studio(hostOf({ works }))

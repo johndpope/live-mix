@@ -321,6 +321,15 @@ const orGone = (name: string, isThere: boolean): string =>
   `${name}${isThere ? '' : ' (thrown away since)'}`
 
 /**
+ * Several versions by their names, with none of them only counted: what has no room
+ * is told by its own name alone. Behind one of the same title the number is enough.
+ */
+function eachListed(names: readonly string[]): string {
+  const [titles, numbers] = [0, 1].map((n) => names.map((name) => name.split('@')[n]))
+  return listed(names.map((name, n) => (titles[n] === titles[n - 1] ? `@${numbers[n]}` : name)))
+}
+
+/**
  * The same of something in all its versions, each time with the one it is of, as
  * far as there is room behind what is told `before` it. Words that are long are cut
  * there, and what has no room is counted, with the versions that tell it. `unsaid`
@@ -356,7 +365,7 @@ export function soFarOfAll(
   return [
     ...[head, ...told.map(({ line }) => line)],
     ...(left.length > 0
-      ? [`- and ${left.length} more, of ${listedShort(once(left.map(({ of }) => of)))}`]
+      ? [`- and ${left.length} more, of ${eachListed(once(left.map(({ of }) => of)))}`]
       : []),
     ...(left.length > 0 || told.some(({ isCut }) => isCut)
       ? ['One version in "of" tells all they said of that one, with nothing cut short.']
