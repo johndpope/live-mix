@@ -176,6 +176,52 @@ describe('a folder of the library that lies elsewhere now', () => {
   })
 })
 
+describe('what a rejected folder is known again by', () => {
+  const kit = kitOf('Kits/Soft.sfz', [
+    [36, 1],
+    [38, 2],
+  ])
+  const all: Said = { reject: [SAMPLES], whole: 'folder', said: 'too soft' }
+
+  it.each<readonly [what: string, allow: string, holds: readonly string[]]>([
+    ['of a folder', `${SAMPLES}/Dry`, [...[1, 2, 3].map(madeId), kit.instrument.id]],
+    ['of a series', `${SAMPLES}/Kicks/Kick #`, [...[3, 4].map(madeId), kit.instrument.id]],
+    ['of a sound', madeId(4), [...[1, 2, 3].map(madeId), kit.instrument.id]],
+    ['of an instrument with all that it plays', kit.instrument.id, [3, 4].map(madeId)],
+  ])('is nothing %s that they allowed in it', async (_, allow, holds) => {
+    const files = [...kicks('Kicks', ['1', '2', 'Round'], 1), ...kicks('Dry', ['4'], 4), kit]
+    const host = hostWith({ [SAMPLES]: files })
+    await say(host, { ...all, allow: [allow] })
+    const [kept] = await keptIn(host)
+    expect([...(kept.holds ?? [])].sort()).toEqual([...holds].sort())
+  })
+
+  it('stays what it was once all that is left in it was allowed', async () => {
+    const host = hostWith({
+      [SAMPLES]: [...kicks('Old', ['1', '2'], 1), ...kicks('New', ['3'], 3)],
+    })
+    await say(host, { ...all, allow: [`${SAMPLES}/Old`] })
+    await say(host, { allow: [`${SAMPLES}/New`] })
+    expect(await keptIn(host)).toMatchObject([{ holds: [madeId(3)] }])
+  })
+
+  it('is read without what they allowed, where an earlier version kept that among the rest', async () => {
+    const [good, rest] = [kicks('Good', ['1', '2', '3'], 1), kicks('Rest', ['4', '5', '6'], 4)]
+    const host = hostWith({ [SAMPLES]: [...good, ...rest] })
+    await say(host, { ...all, allow: [`${SAMPLES}/Good`] })
+    const [{ name, record }] = (await host.records?.all('rejections')) ?? []
+    const holds = [...good, ...rest].map(({ found }) => found.id)
+    await host.records?.keep('rejections', name, { ...record, holds })
+
+    const moved = good.map(({ found }, index) =>
+      listed(found.place.path.replace('Good/', ''), { number: index + 1, seconds: 0.4 }),
+    )
+    expect(await offered(hostWith({ '/home/me/Good': moved }, host), 'kick')).toHaveLength(3)
+    const later = hostWith({ '/home/me/Sounds': [...good, ...rest] }, host)
+    expect([...(await offered(later, 'kick'))].sort()).toEqual([1, 2, 3].map(madeId))
+  })
+})
+
 describe('a folder that was taken out of the library', () => {
   const [ONE, TWO, THREE] = ['One', 'Two', 'Three'].map((name) => `/home/me/${name}`)
   const disk: Disk = {

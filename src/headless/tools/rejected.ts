@@ -16,11 +16,11 @@ import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { isOfOne, madeFrom, recipeOf, titleIn, versionOf } from './made-here'
-import { movedTo } from './moved'
+import { asItIsFound } from './moved'
 import { liesIn, placesOf, upFrom } from './named'
 import { type Unread } from './records'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
-import { folderAt, nameOfFolder, pathOf, type Roots, rootsOf } from './roots'
+import { folderAt, pathOf, type Roots, rootsOf } from './roots'
 import { filesIn, namedAt, seriesOf } from './series'
 import { type Meant, type Offered } from './sound-names'
 import { type AsRead, asRead } from './unread'
@@ -359,7 +359,8 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
     if (before) return before
     const over = upFrom(path)
     const own: Unit = { what: 'folder', within: path, id: '' }
-    const found = [...its(own), ...(over === '' ? [] : without(ofFolder(over), own))]
+    // What was allowed in a folder can have come to the very place of that.
+    const found = without([...its(own), ...(over === '' ? [] : ofFolder(over))], own)
     known.set(path, found)
     return found
   }
@@ -596,17 +597,11 @@ async function asItIsNow(
   const instruments = hits.flatMap(({ entry }) =>
     entry.type === 'instrument' && entry.made === 'names' ? [entry] : [],
   )
-  function renewed<T extends WhatIsOut>(unit: T, within: string | undefined): T {
-    const { what, id, plays = [] } = unit
-    const its = { ...unit, ...(within !== undefined && { within }) }
-    return {
-      ...its,
-      // The folder that was named goes by the end of its own path.
-      ...(within !== undefined && what === 'folder' && { name: nameOfFolder(pathOf(within, id)) }),
-      ...(isGone(unit) && { id: playing(plays, instruments)?.id ?? id }),
-      ...(isOlder(unit) && hasFiles(its) && { files: true }),
-    }
-  }
+  const renewed = <T extends WhatIsOut>(unit: T): T => ({
+    ...unit,
+    ...(isGone(unit) && { id: playing(unit.plays ?? [], instruments)?.id ?? unit.id }),
+    ...(isOlder(unit) && hasFiles(unit) && { files: true }),
+  })
   /** One that was made here, by its newest version. What a person changed in its file has left no more than its name. */
   function newest(unit: WhatIsOut): WhatIsOut {
     const own = library?.instruments
@@ -618,16 +613,9 @@ async function asItIsNow(
   }
   return Promise.all(
     kept.map(async (each) => {
-      const within = await movedTo(each, library, roots)
-      const except = (each.except ?? []).map(async (unit) => {
-        // What was allowed in a folder goes where that goes, also with nothing left in it.
-        const there = unit.within === each.within ? within : await movedTo(unit, library, roots)
-        return newest(renewed(unit, there))
-      })
-      return {
-        ...renewed(each, within),
-        ...(each.except && { except: eachOnce(await Promise.all(except)) }),
-      }
+      const found = await asItIsFound(each, library, roots)
+      const except = found.except?.map((unit) => newest(renewed(unit)))
+      return { ...renewed(found), ...(except && { except: eachOnce(except) }) }
     }),
   )
 }

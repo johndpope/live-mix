@@ -2120,10 +2120,14 @@ It is known again by what lay in it. Up to eight of those sounds are kept with t
 rejection, and more than half of them have to lie at the same way in the folder that
 was named. Under its old name that is enough. Under another name, or with fewer of
 them left, most of what is there now has to be of them too. So a larger folder of
-another name that has copies of all of them, such as a whole pack in the place of a few
-of its sounds, is another one and is offered. Whenever a folder is named to the library
-or taken out of it, each rejection is brought up to date with where its folder lies then
-and what is in it. So it is known again after the next change as well.
+another name that has copies of all of them, such as a whole pack in the place of a
+few of its sounds, is another one and is offered. What they allowed in it is known
+again by its own sounds, and counts for nothing where the rest is looked for. So the
+one good folder of a rejected pack stays on offer where only that is kept, or it and
+the folder around it, and the rest stays out wherever that goes. Whenever a folder is
+named to the library or taken out of it, each rejection is brought up to date with
+where its folder lies then and what is in it. So it is known again after the next
+change as well.
 
 An instrument that the names of recordings make goes by those recordings. It
 stays rejected when one more comes into its folder, for as long as one
