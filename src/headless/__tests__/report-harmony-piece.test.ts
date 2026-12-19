@@ -177,4 +177,30 @@ describe('a low note that a hall gives back over the next chord', () => {
     expect(6 - parts.pad.send.hall).toBeCloseTo(over + 3, 0)
     expect(await answered(made)).toEqual([])
   })
+
+  it('is told as the part itself where that holds it as long, and is gone with a shorter release', async () => {
+    const ofChoir = async (choir: JsonObject): Promise<Report> => {
+      const { report } = await reporter.of({
+        ...{ tempo: 96, key: 'C minor', spaces: { room: 'plate-reverb' } },
+        parts: { line: { sound: 'choir', send: { room: -10 }, ...choir } },
+        sections: {
+          A: {
+            bars: 4,
+            chords: 'Fm | C | Fm | C',
+            play: { line: 'Ab3:3.5 .:0.5 | G3:3.5 .:0.5 | Ab3:3.5 .:0.5 | G3:3.5 .:0.5' },
+          },
+        },
+        form: 'A A',
+      })
+      return report
+    }
+    const [problem] = ofTones(await ofChoir({}))
+    expect(problem.said).toMatch(
+      /^"line" rings on over the change to C in A, bar \d, beat 1 \(0:\d\d\): its Ab3 stands \d\.\d dB over the G3 of "line" 0\.2 s after it/,
+    )
+    // Less of it in the room would take nothing away.
+    expect(problem.try).toBeUndefined()
+    expect(problem.how).toBe('End its notes before the chord changes, or give it a shorter release')
+    expect(ofTones(await ofChoir({ params: { release: 0.3 } }))).toEqual([])
+  })
 })

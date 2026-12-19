@@ -291,6 +291,55 @@ describe('the drums of a part', () => {
     ])
   })
 
+  test('have a step that sixteenths and thirds both stand on where a drum has some of each', () => {
+    const shape = { beatsPerBar: 4, bars: 1 }
+    for (const [beats, step, row] of [
+      [
+        [0, 0.25, 0.5, 0.75, 1, 4 / 3, 5 / 3, 3],
+        12,
+        'x..x..x..x.. x...x...x... ............ x...........',
+      ],
+      [
+        [0, 0.125, 1 / 3, 2],
+        24,
+        'x..x....x............... ........................ x....................... ........................',
+      ],
+    ] as const) {
+      const strokes = beat('closed hat', ...beats)
+      expect(rows({ strokes }, { bars: 1, beats: 4 })).toEqual([
+        `closed hat, step 1/${step}: ${row}`,
+      ])
+      const { value, issues } = readSteps({ hat: row }, shape, { step: 1 / step })
+      expect(issues).toEqual([])
+      value.forEach((hit, i) => expect(hit.beat).toBeCloseTo(beats[i], 6))
+      expect(value).toHaveLength(beats.length)
+    }
+  })
+
+  test('that lead into the first bar stand before it, and are in no bar that comes again', () => {
+    const where = section()
+    const shape = { beatsPerBar: 4, bars: 2, pickup: 1.5 }
+    const own = (strokes: readonly SheetStroke[]) => rowsOf(part({ strokes }), where, 1.5)
+    const fill = [-1, -0.75, -0.5, -0.25, 0, 1, 2, 3, 4, 5, 6, 7]
+    expect(own(beat('snare', ...fill))).toEqual([
+      { what: 'snare', row: '.. xxxx | x... x... x... x...', comesAgain: true },
+    ])
+    expect(readSteps({ snare: own(beat('snare', ...fill))[0].row }, shape).value).toMatchObject(
+      fill.map((at) => ({ beat: at })),
+    )
+    expect(own([...beat('crash', -1.5), ...beat('kick', 0, 4)])).toEqual([
+      { what: 'crash', row: 'x. .... | .... .... .... ....', comesAgain: true },
+      { what: 'kick', row: 'x... .... .... ....', comesAgain: true },
+    ])
+    expect(own(beat('tom', -1 / 3, 0))).toEqual([
+      {
+        what: 'tom, step 1/3',
+        row: '. ..x | x.. ... ... ... | ... ... ... ...',
+        comesAgain: false,
+      },
+    ])
+  })
+
   test('that were read are as loud beside each other as they were heard', () => {
     // 12 dB under the others are half of their strength.
     const strokes = [0, 1, 2, 3].map((at) =>

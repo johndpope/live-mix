@@ -54,14 +54,14 @@ const OFF_CENTS = 30
 /** Between these a stroke is a plain one: halfway to what an accent and a soft one are written as. */
 const HARD = (VELOCITY.accent + VELOCITY.plain) / 2
 const SOFT = (VELOCITY.plain + VELOCITY.soft) / 2
-/** How a sign of a drum counts, in steps: sixteenths before thirds and before finer ones. */
-const SIGNS = [6, 8, 3, 4]
+/** How a sign of a drum counts, in steps: sixteenths before thirds and before finer ones, and last what those have in common. */
+const SIGNS = [6, 8, 3, 4, 2, 1]
 
 /** What a part sounds in a section. The first section of a piece can have a pickup of so many beats before it. */
 export const rowsOf = (part: SheetPart, section: SheetSection, pickup = 0): SheetRow[] => [
   ...chordRows(part, section),
   ...noteRows(part, section, pickup),
-  ...drumRows(part, section),
+  ...drumRows(part, section, pickup),
 ]
 
 /** The chords that are written for a section, as a row. Undefined where there are none. */
@@ -347,30 +347,39 @@ export function namesOf(
 
 // --- Drums ------------------------------------------------------------------------
 
-function drumRows({ strokes }: SheetPart, section: SheetSection): SheetRow[] {
+function drumRows({ strokes }: SheetPart, section: SheetSection, pickup: number): SheetRow[] {
   const { bars, beatsPerBar } = section
   const drums = new Map<string, { its: SheetStroke; from: number }[]>()
-  for (const one of stepsOf(strokes, section, 0)) {
+  for (const one of stepsOf(strokes, section, pickup)) {
     drums.set(one.its.drum, [...(drums.get(one.its.drum) ?? []), one])
   }
   return [...drums].map(([drum, all]) => {
-    const each = SIGNS.find((step) => all.every(({ from }) => from % step === 0)) ?? SIGNS[0]
+    const each = SIGNS.find((step) => all.every(({ from }) => from % step === 0)) ?? 1
     const signs = signsOf(all.map(({ its }) => its))
     const placed = all.map(({ from }, i) => {
       const at = Math.round(from / each)
       return { from: at, to: at + 1, name: signs[i] }
     })
     const perBar = Math.round((beatsPerBar * BEAT) / each)
-    const some = barsBefore(placed, bars, perBar)
+    const inside = placed.filter(({ from }) => from >= 0)
+    const some = barsBefore(inside, bars, perBar)
     const at = new Map(placed.map(({ from, name }) => [from, name]))
     const perBeat = BEAT / each
+    /** So many signs from a step on, in groups that begin on the beats beside a bar line. */
+    const signed = (line: number, from: number, to: number): string =>
+      Array.from({ length: to - from }, (_, i) => {
+        const sign = at.get(line + from + i) ?? '.'
+        return i > 0 && (from + i) % perBeat === 0 ? ` ${sign}` : sign
+      }).join('')
     const inBars = Array.from({ length: some }, (_, bar) => {
-      const its = Array.from({ length: perBar }, (_step, i) => at.get(bar * perBar + i) ?? '.')
+      const row = signed(bar * perBar, 0, perBar)
       // Where none is struck there is nothing between two lines. The first bar and the last have one line, and would be none.
-      if (bar > 0 && bar < some - 1 && its.every((sign) => sign === '.')) return ''
-      return its.map((sign, i) => (i > 0 && i % perBeat === 0 ? ` ${sign}` : sign)).join('')
+      return bar > 0 && bar < some - 1 && /^[. ]*$/.test(row) ? '' : row
     })
-    const row = inBars.join(' | ').replace(/ {2,}/g, ' ')
+    const first = Math.min(...placed.map(({ from }) => from))
+    const early = Math.max(-first, Math.floor((pickup * BEAT) / each + HAIR))
+    const lead = first < 0 ? [signed(0, -early, 0)] : []
+    const row = [...lead, ...inBars].join(' | ').replace(/ {2,}/g, ' ')
     const what = each === SIGNS[0] ? drum : `${drum}, step 1/${perBeat}`
     return { what, row, comesAgain: some < bars }
   })

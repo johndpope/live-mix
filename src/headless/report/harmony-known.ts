@@ -39,7 +39,8 @@ export function toneOf({ atSec, durSec, note, level, isKnown = true }: KnownNote
   const to = Math.max(from + 1, toEven((atSec + durSec) / TONE_FRAME))
   return {
     ...{ from, to, note, born: from, level: new Float32Array(to - from).fill(level) },
-    ...{ wide: 0, roams: 0, borneOut: JUDGED, partials: PARTIALS, share: SHARE },
+    ...{ wide: 0, roams: 0, borneOut: JUDGED, share: SHARE },
+    ...{ partials: PARTIALS, partialsBeside: PARTIALS },
     ...{ isSure: true, isBell: false, isKnown, echo: 0, lost: 0 },
   }
 }
@@ -163,12 +164,12 @@ function cutOff(tone: HeardTone, left: Left | undefined): HeardTone {
   const lostAt = (sec: number): number =>
     dbOf(Math.sqrt(some.reduce((total, { power, hz }) => total + power * left(hz, sec), 0) / sum))
   const begins = tone.from * TONE_FRAME
+  const lostOf = tone.partials.map((_, i) => dbOf(Math.sqrt(left((i + 1) * first, begins))))
   return {
     ...tone,
     level: tone.level.map((level, n) => level + lostAt(begins + n * TONE_FRAME)),
-    partials: tone.partials.map(
-      (level, i) => level + dbOf(Math.sqrt(left((i + 1) * first, begins))),
-    ),
+    partials: tone.partials.map((level, i) => level + lostOf[i]),
+    partialsBeside: tone.partialsBeside.map((level, i) => level + lostOf[i] - lostAt(begins)),
   }
 }
 

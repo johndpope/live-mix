@@ -83,6 +83,13 @@ const four = (more: JsonObject = {}): JsonObject => ({
   form: 'A B A',
 })
 
+/** Three bars with one tone that is over before the next, and another bar among them. */
+const whistled = (other: JsonObject): JsonObject => ({
+  parts: { one: 'whistle' },
+  sections: { A: { bars: 1, play: { one: 'C4:3 r:1' } }, B: other },
+  form: 'A A B A',
+})
+
 /** A chord in each bar, twelve times over or with another one in the middle. */
 const bars = (middle: string): string =>
   [...Array<string>(6).fill('[C4 E4]:4'), middle, ...Array<string>(5).fill('[C4 E4]:4')].join(' | ')
@@ -220,6 +227,22 @@ const REMARKED: readonly Remarked[] = [
   },
   {
     code: 'dry',
+    when: 'its piano has no more of the room of its own than it comes with',
+    of: piano('C4:4 | E4:4', { parts: { keys: { sound: 'felt-piano', preset: 'Felt' } } }),
+    said: /^nothing in it stands in a room/,
+    not: piano('C4:4 | E4:4', { parts: { keys: { sound: 'felt-piano', preset: 'Hall' } } }),
+  },
+  {
+    code: 'dry',
+    when: 'that room is turned down, and not where a sound comes with it',
+    of: piano('C4:4 | E4:4', {
+      parts: { keys: { sound: 'felt-piano', preset: 'Hall', params: { reverbMix: 0.1 } } },
+    }),
+    said: /^nothing in it stands in a room/,
+    not: piano('C4:4 | E4:4', { parts: { keys: 'piano-and-its-room' } }),
+  },
+  {
+    code: 'dry',
     when: 'a space of it is no room',
     of: piano('C4:4 | E4:4', { parts: SENT, spaces: { space: 'saturator' } }),
     said: /^nothing in it stands in a room/,
@@ -245,6 +268,13 @@ const REMARKED: readonly Remarked[] = [
     of: piano('C4:4 | E4:4', { mix: { effects: ['ambient-eq'] } }),
     said: /^it is as clean as it was made/,
     not: piano('C4:4 | E4:4', { parts: { keys: 'slowed-tape-piano' } }),
+  },
+  {
+    code: 'clean',
+    when: 'its instrument has no more of the drive of its own than it comes with',
+    of: piano('C4:4 | E4:4', { parts: { keys: 'tine-piano' } }),
+    said: /^it is as clean as it was made/,
+    not: piano('C4:4 | E4:4', { parts: { keys: { sound: 'tine-piano', params: { drive: 0.6 } } } }),
   },
   {
     code: 'clean',
@@ -279,6 +309,13 @@ const REMARKED: readonly Remarked[] = [
     of: four(),
     said: /^every section is as loud as the others, within 0(\.\d)? LU/,
     not: four({ play: { bass: 'off', tines: 'off', flute: 'off' } }),
+  },
+  {
+    code: 'one_loudness',
+    when: 'each of its sections is heard, and not where one of them is silent',
+    of: whistled({ like: 'A' }),
+    said: /^every section is as loud as the others, within 0(\.\d)? LU/,
+    not: whistled({ bars: 1, play: { one: 'r:4' } }),
   },
   {
     code: 'all_play',

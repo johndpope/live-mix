@@ -121,6 +121,8 @@ export function mayRing(scene: Scene, tone: PlacedTone): (frame: number) => bool
 const FADES = 3
 /** One of the chord after comes no more beats before that than this: a whole one, and what a hand adds. Beside a tone as deep as itself it has less time. */
 const EARLY = { any: 1.05, deep: 0.75 } as const
+/** What begins just so many beats before a change, or after it, can be heard a look sooner or later beside that. */
+const SPARE = 1
 
 /**
  * The frames of a meeting in which a tone of it only rings on, after its key
@@ -149,7 +151,7 @@ function ringingIn(scene: Scene, meeting: Meeting): Uint8Array {
       const first = tone.levelAt(Math.max(change, tone.from))
       const isGoing = damped < next || tone.levelAt(next) < first - FADES
       if (was && !is && isGoing && begins < change - 0.2 * beat) fill(change, next)
-      if (is && !was && begins >= change - early * beat && begins < change) {
+      if (is && !was && begins + SPARE >= change - early * beat && begins < change) {
         fill(tone.from, change + 1)
       }
     }
@@ -437,7 +439,7 @@ export function walks(scene: Scene, tone: PlacedTone): boolean {
   if (!isAlone || !isBass || !before || !after) return false
   const beat = scene.beatFrom(from)
   const { from: change, to: next } = scene.chordAt(Math.trunc(from + length / 2))
-  if (length > WALKS.beats * beat || from < change + WALKS.after * beat) return false
+  if (length > WALKS.beats * beat || from + SPARE < change + WALKS.after * beat) return false
   const [comes, goes] = [isStep(tone, before), isStep(tone, after)]
   if (leadsOn(scene, tone) || (fits(scene, tone) && (comes || goes))) return true
   return tone.heard.key !== undefined && goes && (comes || after.from >= next - TOGETHER)

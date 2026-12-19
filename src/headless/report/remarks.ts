@@ -2,8 +2,10 @@
 // chord can be meant to grind, and a piece can be meant to stand still. It
 // is what someone would ask about who listens for the first time.
 
+import { patchDeviceParams } from '../../core/devices/patch'
 import { type DeviceCategory } from '../../core/devices/registry'
 import { BANDS } from '../piece/bands'
+import { type PiecePart } from '../piece/format'
 import { CLIP, MIX_PRESETS_SAID } from '../piece/mix-presets'
 import { type PlayedPart } from '../piece/perform'
 import { type PreparedPiece } from '../piece/prepare'
@@ -85,6 +87,8 @@ export function remarksOf(
 ): Found<Remark>[] {
   const { prepared, heldDb, parts } = heard.rendered
   const loudness = piece.sections.flatMap((each) => each.loudness ?? [])
+  // A section that is silent has none, and is not as loud as the others.
+  const isAllHeard = loudness.length === piece.sections.length
   const several = new Set(piece.sections.map(({ name }) => name)).size > 1 && loudness.length > 2
   return [
     ...slipsIn(parts, prepared.timeline, told),
@@ -110,7 +114,7 @@ export function remarksOf(
       `${whole.width === null ? 'left and right are the same' : `the sides lie ${rounded(-whole.width)} dB under the middle, where they are hardly heard`}: "pan" moves parts aside, and a space opens it`,
     ),
     ...remark(
-      several && spread(loudness) < ONE_LOUDNESS,
+      isAllHeard && several && spread(loudness) < ONE_LOUDNESS,
       'one_loudness',
       `every section is as loud as the others, within ${rounded(spread(loudness))} LU: a part left out of one lets the next one lift`,
     ),
@@ -125,7 +129,6 @@ export function slipsIn(
   timeline: Timeline,
   told: Told,
 ): Found<Remark>[] {
-  const { isTold } = told
   const { outside, rubbing } = strangeNotes(parts, timeline, told)
   return [
     ...notesSaid(
@@ -141,7 +144,7 @@ export function slipsIn(
       strangeSpots(parts, timeline, 'rubbing', told),
     ),
     ...parts.flatMap((part) => {
-      const bars = thirdsIn(part, timeline, isTold)
+      const bars = thirdsIn(part, timeline, told)
       return remark(
         bars.size > 0,
         'low_thirds',
@@ -393,18 +396,29 @@ function treatmentSaid({ piece: { mix }, parts, groups, spaces }: PreparedPiece)
   ]
   const used = new Set(devices.map(({ deviceId }) => STOCK_DEVICES.describe(deviceId)?.category))
   const lacks = (kinds: readonly DeviceCategory[]): boolean => !kinds.some((kind) => used.has(kind))
+  const hasOwn = (control: string): boolean =>
+    parts.some(({ played: { part } }) => hasMoreOf(control, part))
   return [
     ...remark(
-      lacks(ROOMS),
+      lacks(ROOMS) && !hasOwn('reverbMix'),
       'dry',
       'nothing in it stands in a room: a short one that all parts send to puts them in one place, and a long one gives some of them depth',
     ),
     ...remark(
-      lacks(GRIT),
+      lacks(GRIT) && !hasOwn('drive'),
       'clean',
       `it is as clean as it was made: some drive or tape on a part gives that part character, and a ready chain holds the whole together, as the "preset" of the mix: ${MIX_PRESETS_SAID}. A tape hisses on after the last note unless its "hiss" is 0`,
     ),
   ]
+}
+
+/** Whether the instrument of a part has more of a control than it comes with: of a room of its own, or of a drive. */
+function hasMoreOf(control: string, { sound: { plays } }: PiecePart): boolean {
+  if (plays.kind !== 'instrument') return false
+  const { instrument } = plays.patch
+  const descriptor = STOCK_DEVICES.describe(instrument.deviceId)
+  const own = descriptor?.params[control]
+  return !!own && patchDeviceParams(descriptor, instrument)[control] > own.default
 }
 
 /**

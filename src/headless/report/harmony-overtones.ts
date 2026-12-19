@@ -7,8 +7,8 @@
 
 import { mayRing, walks } from './harmony-reasons'
 import { type Fault } from './harmony-rubs'
-import { type PlacedTone, type Scene, stretchesIn } from './harmony-scene'
-import { around, middle, PARTIAL } from './tones-figures'
+import { beatsIn, type PlacedTone, type Scene, stretchesIn } from './harmony-scene'
+import { around, PARTIAL } from './tones-figures'
 
 /** The tones that are looked at lie under this note, and these are their partials that are no octaves. */
 const LOW = 50
@@ -29,20 +29,24 @@ export interface OvertoneRub extends Fault {
 
 export function overtoneRubs(scene: Scene): OvertoneRub[] {
   const lows = scene.tones.filter((tone) => tone.note < LOW && !tone.isStruck)
-  return lows.flatMap((one) =>
-    PARTIALS.flatMap((partial) => {
-      const level = one.heard.partials[partial - 1]
-      if (Number.isNaN(level)) return []
+  const places = new Map(scene.tones.map((tone, i) => [tone, i]))
+  const placeOf = (tone: PlacedTone): number => places.get(tone) ?? 0
+  return lows.flatMap((one) => {
+    const others = scene
+      .during(one.from, one.to)
+      .filter(({ part, note }) => part !== one.part && note >= one.note + APART.over)
+      .sort((a, b) => placeOf(a) - placeOf(b))
+    return PARTIALS.flatMap((partial) => {
+      const beside = one.heard.partialsBeside[partial - 1]
+      if (Number.isNaN(beside)) return []
       const note = one.note + PARTIAL[partial - 1]
-      const beside = level - middle(one.heard.level)
-      return scene.tones.flatMap((other) => {
+      return others.flatMap((other) => {
         const half = Math.abs(other.note - note)
-        if (other.part === one.part || half < APART.from || half > APART.to) return []
-        if (other.note < one.note + APART.over) return []
+        if (half < APART.from || half > APART.to) return []
         return rubsOf(scene, { one, other, partial, note, half }, beside)
       })
-    }),
-  )
+    })
+  })
 }
 
 /** The places where the overtone, `beside` the level of its tone, is as loud as the other tone and both are heard. */
@@ -69,7 +73,8 @@ function rubsOf(
   })
   const beat = scene.beatFrom(since)
   return stretchesIn(on, 0.25 * beat).flatMap(([x, y, count]): OvertoneRub[] => {
-    if (count / beat < BEATS) return []
+    const beats = beatsIn(count, beat, BEATS)
+    if (beats < BEATS) return []
     let over = 0
     let inChord = 0
     for (let i = x; i < y; i += 1) {
@@ -78,7 +83,7 @@ function rubsOf(
       const { has } = scene.chordAt(since + i)
       if (has.has(one.pitchClass) && has.has(other.pitchClass)) inChord += 1
     }
-    const place = { from: since + x, to: since + y, beats: count / beat }
+    const place = { from: since + x, to: since + y, beats }
     const told = { ...rub, ...place, kind: 'clash', over } as const
     if (inChord > 0.5 * count || walks(scene, one)) return [{ ...told, meant: 'overtone' }]
     return [{ ...told, because: 'overtone of a low tone' }]

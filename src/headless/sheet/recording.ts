@@ -9,7 +9,7 @@ import { inline } from '../jobs'
 import { type Section } from '../piece/format'
 import { planLoop } from '../piece/takes'
 import { Timeline } from '../piece/timeline'
-import { asCymbal, strokesOfCymbal, withoutNotes } from './cymbals'
+import { asCymbal, strokesOfCymbal, surelyPlays, withoutNotes } from './cymbals'
 import { type SheetOptions } from './piece'
 import { gridOf } from './readings'
 import { wholeTake } from './recorded'
@@ -24,7 +24,7 @@ export interface RecordingAsked {
   readonly loop?: LoopFacts | 'bed'
   /** The key it lies on, for one that is played by keys. */
   readonly note?: number
-  /** It is known to be a cymbal, which has no note. */
+  /** It is known to be a cymbal, which has no note: by how it was made, or by its name where nothing else is surely read in it. */
   readonly isCymbal?: boolean
 }
 
@@ -43,7 +43,7 @@ const BY_SECONDS = 60
 
 /** Everything that one recording plays, from its start to its end. */
 export async function sheetOfRecording(
-  { id, title, audio, loop, note, isCymbal = false }: RecordingAsked,
+  { id, title, audio, loop, note, isCymbal: isCalled = false }: RecordingAsked,
   { workers = inline, signal }: Pick<SheetOptions, 'workers' | 'signal'> = {},
 ): Promise<RecordingRead> {
   const { channels, sampleRate } = audio
@@ -52,6 +52,7 @@ export async function sheetOfRecording(
   const until = round && Math.round(round.seconds * sampleRate)
   const its = { channels: channels.map((channel) => channel.subarray(0, until)), sampleRate }
   const heard = await workers.run('read', { audio: its, grid, note }, { signal })
+  const isCymbal = isCalled && !surelyPlays(heard.playing)
   const take = isCymbal ? { ...heard, playing: strokesOfCymbal(heard.playing, title) } : heard
 
   const { bpm = BY_SECONDS, beats = take.seconds, beatsPerBar = USUAL } = grid ?? {}

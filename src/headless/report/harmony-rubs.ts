@@ -2,7 +2,7 @@
 // tone and out of tune.
 
 import { NEAR_HALF } from '../music/rubs'
-import { type PlacedTone, type Scene, stretchesIn } from './harmony-scene'
+import { beatsIn, type PlacedTone, type Scene, stretchesIn } from './harmony-scene'
 import { TONE_FRAME } from './tones'
 import { dbOf, middle, powerOf } from './tones-figures'
 
@@ -168,7 +168,8 @@ export function meetingsOf(
   const half = Math.abs(one.note - other.note)
   const least = !isClash ? LONG : half > FAR.half ? Math.max(tense, FAR.beats) : tense
   return stretchesIn(on, (isClash ? 0.5 : 0.25) * beat).flatMap(([from, to, count]) => {
-    const beats = count / beat
+    // No note is as long as `tense`: that lies between a third of a beat and a half of one.
+    const beats = least === tense ? count / beat : beatsIn(count, beat, least)
     if (beats < least) return []
     const meeting: Meeting = {
       ...{ ...between, one, other, from: since + from, to: since + to },

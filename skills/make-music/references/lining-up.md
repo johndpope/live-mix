@@ -81,7 +81,7 @@ A pad or a chord that you write yourself never holds the note a half step beside
 - A rub that lay just under what the check tells of. Make the piece and read its report, even after `Nothing is wrong with it.`
 - What rings over a change of the chord once its key is up, and what the room gives back: `chord_rings_on`. End those notes sooner, or send less to the room.
 - The overtones of a recorded bass, and what a drive adds to them: C#2 rings a G#3 along, which rubs with a held G3 (`overtone_clash`).
-- What a drum rings on, in a kit or by itself. `read_notes` says `It rings on G2` of a hit, a knock or a chair: strike it at another note, move it with `semitones`, or keep its first 150 ms: `{"cut": "0s-0.15s", "at": [2, 6]}`.
+- What a drum rings on, in a kit or alone. Of a hit, knock or chair in a piece `read_notes` says `It rings on G2`: strike it at another note, move it with `semitones`, or keep its first 150 ms: `{"cut": "0s-0.15s", "at": [2, 6]}`.
 - **A hand drum is a voice.** Write it a line in tones of the chords: a recorded stroke takes notes. In `club-kit` the congas ring on G3 and D4, the kick on G1, in the kit "Deep" on F1. A move of its `kit` or `tune`, a tenth of a beat before the stroke, takes them elsewhere: `kick rings on` says where by section.
 
 ## What stays

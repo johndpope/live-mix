@@ -718,10 +718,10 @@ drums closed hat: ..x. ..x. ..x. ..x.
 drums brush: .... x... .... x...
 ```
 
-Of a piece it tells what each part sounds: what is written, what a part makes of the
-chords it follows, and what was read in a recording, cut, stretched and moved as the
-piece has it. Bars that are like others are named and not told again. The names of notes
-and beats are what it gives, and not how strong each is. A piece has to be made before it
+Of a piece it tells what each part sounds: what is written, what a part makes of the chords
+it follows, and what was read in a recording, cut, stretched and moved as the piece has it.
+Bars that are like others are named and not told again. The names of notes and beats are
+what it gives, and, but for drums, not how strong each is. A piece has to be made before it
 can be read: a draft is refused. So is a
 [blind reel](./report.md#one-place-that-was-spoilt-on-purpose), whose notes would say what
 is wrong in it.
@@ -735,19 +735,21 @@ chords it finds the lowest note (84 of 84) and seldom the highest (14 of 91). In
 with a singer, with several instruments or with noise more of it is wrong, and nobody has
 counted how much.
 
-A recording that is known to be of a cymbal, by how it was made or by what it is called, has no
-notes, and each of its strokes is told as `cymbal`. Those of a hat are told as `hat` or
-`open hat`. By their sound alone the strokes of `crash-cymbal`, `splash-cymbal` and `ride-bell`
-are taken for those of a snare.
+A recording that is known to be of a cymbal, by how it was made or by what it is called, has
+no notes, and each of its strokes is told as `cymbal`. One that is only called so has them
+where chords, or three different notes or more, are surely read in it. Those of a hat are
+told as `hat` or `open hat`. By their sound alone the strokes of `crash-cymbal`,
+`splash-cymbal` and `ride-bell` are taken for those of a snare.
 
-The MIDI file has a track for each part, and one with the tempo, the meter, the key and
-the sections. It begins where the sound begins, so the two lie one under the other where
-both are put at the same place. A note lasts for as long as its key is down, and a pedal
-lies beside the notes as controller 64, with how far down it is. Where a hand plays the
-piece the tempo of the file gives and takes as that does, and the notes come a little
-before or after the beat, as they are heard. Drums are on the channel for drums. Notes lie
-on whole keys, however a part is tuned. What an instrument is, and how a part is mixed, is
-not in it.
+The MIDI file has a track for each part, and one with the tempo, the meter, the key and the
+sections. It begins where the sound begins, so the two lie one under the other where both
+are put at the same place. Where more than fifteen parts have notes, some of them share a
+channel, and one with a pedal keeps a channel of its own. A note lasts for as long as its
+key is down, and a pedal lies beside the notes as controller 64, with how far down it is.
+Where a hand plays the piece the tempo of the file gives and takes as that does, and the
+notes come a little before or after the beat, as they are heard. Drums are on the channel
+for drums. Notes lie on whole keys, however a part is tuned. What an instrument is, and how
+a part is mixed, is not in it.
 
 ### `find_sounds`
 
@@ -772,6 +774,19 @@ is refused. How a search reads words is on
 A search lists the sounds that were made here before, and no piece: that is nothing for
 another one to play. Where a call has words alone, and what was made here that is no
 sound has all of them in its title, one line names it and says that `from=made` finds it.
+
+The first line tells what is not there of what was asked for: `There is no "harp" in the
+library.`, or `No "piano" in the library is called "felt" or anything like it.` Such a word
+was held against the whole library, also against what a `kind` or a `tempo` leaves out.
+[What each of these sentences means](./sound-library.md#search-in-plain-words) is told with
+the search. Where a field leaves out what was asked for, the answer says how many: `"kind"
+leaves out 4 more that fit.` Of takes that differ only in a number two at most stand among
+the first five where something else fits as well, and the line says how many more there are
+and what brings them: a higher `limit`, or the folder as `in`.
+
+With `kind=loop` come also an ambience, a texture and a noise of four seconds or more, which
+go on without a beat. With a `key`, a single note is told as `goes into any key`, since it
+can be played as any other.
 
 With a `tempo` a loop that goes in only when it is counted at half or at double comes
 behind those whose tempo changes by up to 15 percent, and before those that need more.

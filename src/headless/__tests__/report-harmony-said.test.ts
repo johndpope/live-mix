@@ -400,7 +400,7 @@ describe('a strong overtone of a low part', () => {
     tones: part.tones.map((tone) => ({
       ...tone,
       ...(tone.note === 37 && {
-        partials: tone.partials.map((_, i) => (i === 2 ? -18 : NaN)),
+        partialsBeside: tone.partialsBeside.map((_, i) => (i === 2 ? 2 : NaN)),
       }),
     })),
   })
@@ -687,17 +687,21 @@ describe('an instrument that does not sound its keys', () => {
 })
 
 describe('a part that is gone on one speaker', () => {
-  it('is told with how much softer it is there', async () => {
+  it.each([
+    [19.6, '20 dB softer where left and right come out of one speaker: on one it is gone'],
+    // A part that is turned down by so much is still heard beside the others.
+    [10, '10 dB softer where left and right come out of one speaker'],
+  ])('is told with how much softer it is there: %s dB', async (lost, softer) => {
     const line = partKnown('voice', [[69, 0, 8]], timeOf('Dm | Dm'))
     const { problems } = await toldOf(
       section('Dm | Dm', { voice: 'A4:8', keys: '[D4 F4 A4]:8' }, { key: 'D minor' }),
-      { voice: { ...line, tones: line.tones.map((tone) => ({ ...tone, lost: 19.6 })) } },
+      { voice: { ...line, tones: line.tones.map((tone) => ({ ...tone, lost })) } },
     )
     expect(problems).toMatchObject([
       {
         code: 'gone_in_mono',
-        said: '"voice" is 20 dB softer where left and right come out of one speaker: on one it is gone',
-        ...{ parts: ['voice'], measured: 19.6, wanted: 6 },
+        said: `"voice" is ${softer}`,
+        ...{ parts: ['voice'], measured: lost, wanted: 6 },
         how: 'Give it another sound, or take out of its effects what widens it',
       },
     ])

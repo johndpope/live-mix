@@ -29,6 +29,22 @@ export function tuningOf(notes: readonly Weighed[]): number {
   return Math.atan2(across, along) / (2 * Math.PI)
 }
 
+/**
+ * The key that was heard in the whole of a sound, where every note that was read
+ * lies in its scale. Fewer than three notes say no key of their own, and one that
+ * lies outside of the key that was heard says that this is not theirs.
+ */
+export function keyHeardIn(
+  notes: readonly Weighed[],
+  heard: SoundKey | undefined,
+): SoundKey | null {
+  if (!heard) return null
+  const tuning = tuningOf(notes)
+  const scale = SCALES[heard.mode]
+  const isIn = ({ note }: Weighed): boolean => scale.includes(classOf(note - tuning - heard.root))
+  return notes.every(isIn) ? heard : null
+}
+
 /** What the likeness to what listeners said counts for, beside the share of the notes that are in the scale. */
 const LIKENESS = 0.1
 

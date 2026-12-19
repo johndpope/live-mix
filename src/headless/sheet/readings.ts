@@ -12,7 +12,7 @@ import { type PlayedPart, semitonesFor } from '../piece/perform'
 import { type Timeline } from '../piece/timeline'
 import { readInCrowd, thinnedTo, TONE_FRAME } from '../report/tones'
 import { classesIn, withTones } from './chord-tones'
-import { withoutNotes } from './cymbals'
+import { surelyPlays, withoutNotes } from './cymbals'
 import { type Ask, type ListenOptions } from './listen'
 import { sectionAt } from './place'
 import { roundIn, type TakeRead } from './recorded'
@@ -49,7 +49,7 @@ export function readTake(job: ReadJob): TakeRead {
   const heard = hearSound(channels, sampleRate)
   const read = readIn(job, heard)
   const { notes } = read.playing
-  if (notes.length === 0) return read
+  if (notes.length === 0 || surelyPlays(read.playing)) return read
   const its = notes.map(({ atSec, endSec, note }) => {
     const strokes = heard.onsetsSec.filter((sec) => sec <= atSec + TONE_FRAME)
     const sinceSec = strokes.at(-1) ?? heard.beginSec ?? atSec

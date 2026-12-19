@@ -3,6 +3,7 @@
 // height or the pieces to leave out, of an instrument its tuning. What can be
 // written as a change to the document is written as one.
 
+import { type PatchDevice } from '../../core/devices/patch'
 import { type JsonObject } from '../../core/json'
 import { applyChange } from '../change'
 import { type PiecePart } from '../piece/format'
@@ -309,15 +310,21 @@ function thinner({ document, scene }: Mending, { part, places }: Trouble): Mend 
 /** The instruments that can be tuned as a whole, in half steps and in cents. */
 const TUNED: readonly string[] = ['sampler', 'zone-sampler']
 
+/** The instrument of a part, where it is one of them. */
+export function tunableIn({ sound: { plays } }: PiecePart): PatchDevice | undefined {
+  const instrument = plays.kind === 'instrument' ? plays.patch.instrument : undefined
+  return instrument && TUNED.includes(instrument.deviceId) ? instrument : undefined
+}
+
 /** An instrument that plays recordings, so many half steps higher. */
-function tuned({ name, sound: { plays } }: PiecePart, by: number): JsonObject | undefined {
-  if (plays.kind !== 'instrument' || !TUNED.includes(plays.patch.instrument.deviceId)) {
-    return undefined
-  }
-  const { tune = 0, fine = 0 } = plays.patch.instrument.params ?? {}
+function tuned(part: PiecePart, by: number): JsonObject | undefined {
+  const instrument = tunableIn(part)
+  if (!instrument) return undefined
+  const { tune = 0, fine = 0 } = instrument.params ?? {}
   const all = Number(tune) + Number(fine) / 100 + by
   const whole = Math.round(all)
-  return { parts: { [name]: { params: { tune: whole, fine: Math.round(100 * (all - whole)) } } } }
+  const params = { tune: whole, fine: Math.round(100 * (all - whole)) }
+  return { parts: { [part.name]: { params } } }
 }
 
 /** The keys of a part that are out of tune, each with how far it has to be moved. */

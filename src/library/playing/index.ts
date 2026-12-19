@@ -27,7 +27,7 @@ import { notesOf } from './line'
 import { phrasesOf } from './phrases'
 import { pitchMapOf } from './pitches'
 import { type Several, severalOf, whereNotes } from './several'
-import { keyOfNotes } from './spelling'
+import { keyHeardIn, keyOfNotes } from './spelling'
 import { type Looks, looksOf, type Strike, strikesOf } from './strikes'
 import { strokesOf, type ToldBy } from './strokes'
 import { meanSure, oddsSure, strokesSure } from './sure'
@@ -39,7 +39,7 @@ export { playingText } from './text'
 export type { ChordHeard, DrumHeard, NoteHeard, Playing, PlayingGrid, StrokeHeard } from './types'
 
 /** Raised when the same sound is read into something else than before. */
-export const PLAYING_VERSION = 2
+export const PLAYING_VERSION = 3
 
 /** A rest this long or longer ends a phrase. Between two drums it may be longer. */
 const REST_SEC = 0.35
@@ -135,14 +135,14 @@ export function playingOf(
     const long = notes.map(({ note, atSec, endSec }) => ({ note, seconds: endSec - atSec }))
     // That another key was heard is no doubt of the line: of 19 that were told as one without a
     // doubt, and whose notes are in another key than the one that was heard, 15 are one.
-    const key = keyOfNotes(long) ?? heard.key?.value ?? null
+    const key = keyOfNotes(long) ?? keyHeardIn(long, heard.key?.value)
     return answer({ kind: 'line', sure, key, notes, strokes, phrases })
   }
   const spelled = (its: readonly ChordFound[]): Pick<Playing, 'key' | 'chords'> => {
     const tones = its.flatMap(({ from, to, root, tones }) =>
       tones.map((tone) => ({ note: root + tone, seconds: edges[to] - edges[from] })),
     )
-    const key = keyOfNotes(tones) ?? heard.key?.value ?? null
+    const key = keyOfNotes(tones) ?? keyHeardIn(tones, heard.key?.value)
     const flats = key !== null && usesFlats(key)
     return { key, chords: sureAs(chordsOf(its, edges, flats)) }
   }

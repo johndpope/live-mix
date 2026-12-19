@@ -17,9 +17,9 @@ import {
   troublesIn,
   worstFirst,
 } from './harmony-groups'
-import { mendOf } from './harmony-mends'
+import { mendOf, tunableIn } from './harmony-mends'
 import { passesOutside } from './harmony-reasons'
-import { type Mending, playerOf, type Telling } from './harmony-recut'
+import { type Mending, partOf, playerOf, type Telling } from './harmony-recut'
 import { type Fault, type Meant, OVER } from './harmony-rubs'
 import {
   apartSaid,
@@ -32,7 +32,7 @@ import {
   type Stretch,
   toneSaid,
 } from './harmony-said'
-import { type PlacedTone, type Scene } from './harmony-scene'
+import { type PartHeard, type PlacedTone, type Scene } from './harmony-scene'
 import { mapIn } from './heard'
 import { type Found, type Spot } from './moments'
 import { listedShort, rounded } from './say'
@@ -80,11 +80,10 @@ export function harmonyTold(telling: Telling): HarmonyTold {
     },
   }
   const tuned = new Map(
-    parts.flatMap(({ name, adds }) =>
-      adds
-        .filter(({ what, by }) => what === 'moved' && Math.abs(by - wrong.tunes(name)) < 0.5)
-        .map(({ by }) => [name, by] as const),
-    ),
+    parts.flatMap((part) => {
+      const by = tunedBy(wrong, part)
+      return by === undefined ? [] : [[part.name, by] as const]
+    }),
   )
   const troubles = troublesIn(wrong)
   const withReason = closeIn(scene, faults)
@@ -120,6 +119,18 @@ export function harmonyTold(telling: Telling): HarmonyTold {
       tuned,
     },
   }
+}
+
+/** From so many half steps on an ear hears nothing in the place of a key: an octave of it is all partials of that key. */
+const FAR = 11.5
+
+/** How many half steps over its keys a part is heard where its piece tunes it: as much as the ear says too, or as the piece says where no ear can. */
+function tunedBy(mending: Mending, { name, adds }: PartHeard): number | undefined {
+  const by = mending.tunes(name)
+  const moved = adds.filter(({ what }) => what === 'moved')
+  if (moved.length > 0) return moved.find((each) => Math.abs(each.by - by) < 0.5)?.by
+  const part = partOf(mending, name)?.part
+  return part && tunableIn(part) && Math.abs(by) >= FAR ? by : undefined
 }
 
 /** The pedals that a change has come up with the harmony. */
@@ -242,10 +253,15 @@ function saidOf(scene: Scene, trouble: Trouble): string {
     }
     case 'unwritten_notes':
       return unwrittenSaid(scene, trouble)
-    case 'gone_in_mono':
-      return `${named} is ${Math.round(trouble.lost ?? 0)} dB softer where left and right come out of one speaker: on one it is gone`
+    case 'gone_in_mono': {
+      const lost = Math.round(trouble.lost ?? 0)
+      return `${named} is ${lost} dB softer where left and right come out of one speaker${lost < GONE_FROM ? '' : ': on one it is gone'}`
+    }
   }
 }
+
+/** A part that is so many dB softer than it was meant to be is lost among the others. One that is 10 dB softer is still heard. */
+const GONE_FROM = 15
 
 /** `, and in 3 more places`, where the first of them was told. */
 const inMore = (count: number): string =>
