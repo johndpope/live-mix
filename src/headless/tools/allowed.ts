@@ -146,10 +146,13 @@ function instrumentsOf(
   heard: readonly Thing[],
   rejected: Rejected,
 ): readonly Rejection[] {
-  const isCalled = likenessTo([name], JUST_SO)
+  const sureOf = likenessTo([name], JUST_SO)
   return heard
     .flatMap(({ its }) => rejected.all(its.entry ?? its))
-    .filter(({ what, name: called }) => what === 'instrument' && isCalled([called]) > 0)
+    .filter(
+      ({ what, id, name: called }) =>
+        what === 'instrument' && [id, called].some((each) => sureOf([each]) > 0),
+    )
 }
 
 /** What a name brings back, where that is one thing. */
@@ -190,17 +193,17 @@ export async function lifting(
   const isPartly = ({ its }: Thing): boolean => tookAlong(its, rejected, shelf).length > 0
   const back = out.length > 0 ? out : named.filter(isPartly)
 
-  // Whatever tells of a rejection says how it is lifted, and that is taken as it stands. Only what
-  // a part is called there says before it what is meant.
+  // Whatever tells of a rejection says how it is lifted, and that is taken as it stands. What a part
+  // is called there says before it what is meant, which can be the name of what it plays as well.
   const isPart = out.some((each) => each.there?.part !== undefined)
   const instruments = there.length > 0 ? instrumentsOf(name, out, rejected) : []
   const isExact = (each: Rejection): boolean =>
-    composed(handleOf(each)) === composed(name) || instruments.includes(each)
+    instruments.includes(each) || (!isPart && composed(handleOf(each)) === composed(name))
   // The very one that they heard is known as well, also where another one has its name by now.
   // And whoever rejects all of an instrument in the same call keeps what they heard of it so.
   const isHeardOne = (each: Rejection): boolean =>
     there.length > 0 && (isFresh(each) || out.some(({ alone }) => isSame(each, alone)))
-  const exact = isPart ? [] : rejections.filter((each) => isExact(each) && !isHeardOne(each))
+  const exact = rejections.filter((each) => isExact(each) && !isHeardOne(each))
   if (exact.some((each) => !isWide(each))) {
     const { units, others } = await lifted(exact, works)
     const also = (there.length > 0 ? [] : out).filter(

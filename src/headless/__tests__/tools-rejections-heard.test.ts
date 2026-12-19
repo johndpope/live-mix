@@ -489,6 +489,26 @@ describe('a name beside a piece', () => {
     expect(await out()).toEqual([['dusk', PIECE]])
   })
 
+  it.each([
+    ['horns', 'horns', 'Trombone'],
+    // An id and a name are both what it is called.
+    ['Fm glass', 'fm-glass', 'Glass bell'],
+    ['glass', 'fm-glass', 'Glass bell'],
+  ])(
+    'gives it back also where the part that plays it is called so: %s',
+    async (part, id, preset) => {
+      of = await made('Night walk', pieceOf({ [part]: { sound: id, preset } }))
+      await say(host, { of, reject: [part], whole: 'instrument', said: 'no' })
+      expect(await out()).toEqual([[id, of.name]])
+      expect(await say(host, { of, allow: [part] })).toMatch(/ is offered again\.$/)
+      expect(await out()).toEqual([])
+      // What they heard stays in where the same call rejects the rest of it.
+      const sent = { of, reject: [part], whole: 'instrument', allow: [part], said: 'no' } as const
+      expect(await say(host, sent)).toContain(`${id} with the preset "${preset}" is still offered.`)
+      expect(await keptIn(host)).toMatchObject([{ id, except: [{ id, preset }] }])
+    },
+  )
+
   it('says that what is called so there was not rejected', async () => {
     await say(host, { reject: ['horns: Trombone'], said: 'no' })
     expect(await say(host, { of, allow: ['brass'] })).toBe(

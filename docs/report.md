@@ -1898,6 +1898,9 @@ heard:
 { "of": "night-walk@1", "reject": ["dusk"], "whole": "instrument", "allow": ["dusk"] }
 ```
 
+Sent by itself later, `"allow": ["dusk"]` brings back all of dusk, also where the
+part that they heard has that name.
+
 What comes into a rejected folder or series later is rejected too. `allow`
 offers again what it names, and no more. A sound that was rejected with its
 folder comes back alone, and the rest of the folder stays out until the folder
