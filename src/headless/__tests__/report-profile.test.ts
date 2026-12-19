@@ -449,6 +449,26 @@ describe('advice that would lead a piece away from recordings', () => {
     expect(first.at).toEqual([{ seconds: 3, bar: 2 }])
   })
 
+  it('is not to turn it down for the lift that it lost either', () => {
+    const lift = (its: Report, ...tracks: readonly ProfileTrack[]): string | undefined =>
+      line(besideProfile(its, profile(...tracks)), 'lift: ')
+    const [less, inParts] = ['ask for a lower "mix.loudness", or ', ''].map(
+      (lower) =>
+        `lift: holding its peaks down took 2.4 dB from how far its loudest two seconds stand over the rest: ${lower}hold them down in the parts they come from`,
+    )
+    const its = (over = 18): Report => piece({ overLoudness: over, limited: 8, liftLost: 2.4 })
+    for (const near of [at(-6), at(-14), at(-12, 17)]) expect(lift(its(), near)).toBe(inParts)
+    expect(lift(its(), at(-16), at(-13))).toBe(inParts)
+    // One that is louder than all of them can come down, unless it is as dense by that alone.
+    expect(lift(its(), at(-20, 17))).toBe(less)
+    expect(lift(its(21), at(-16))).toBe(inParts)
+    // One that missed what it asked is told to ask for less where it would be louder than they are.
+    const lost = { ...its(26), problems: [missed] }
+    expect(lift(lost, at(-20), at(-17))).toBe(less)
+    expect(lift(lost, at(-13))).toBe(inParts)
+    expect(line(its(), 'lift: ')).toBe(less)
+  })
+
   const missed: Problem = {
     ...{ code: 'loudness_missed', said: 'it came to -17.6 LUFS where -14 was asked' },
     ...{ measured: -17.6, wanted: -14, try: { mix: { loudness: -18 } } },

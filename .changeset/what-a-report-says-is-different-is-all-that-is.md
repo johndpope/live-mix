@@ -39,4 +39,7 @@ takes half of what is heard in the place, since it would pass for one that begin
 drone, texture, effect or voice comes late there any more, since those swell or have no beat to be
 late on.
 
+Beside recordings a piece that has to stay as loud is no longer told in the line `lift` to ask for
+a lower `mix.loudness`.
+
 No sample of a piece changes, and reports that were kept before are read as they are.

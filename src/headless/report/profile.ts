@@ -422,6 +422,17 @@ function problemsBeside(
 }
 
 /**
+ * Whether a piece can ask for less loudness to get back what its last limiter
+ * took, where its problems are told beside the recordings already. That is no way
+ * for one that has to stay as loud or as dense. With room for more, one that is to
+ * ask for less would come nearer to what it asked.
+ */
+export const canComeDown = ({ problems, profile }: Pick<Report, 'problems' | 'profile'>): boolean =>
+  !profile ||
+  problems.some(({ how }) => how === ASK_FOR_LESS) ||
+  (isLouder(profile) && !profile.tooHigh)
+
+/**
  * What else is worth a look in a report whose problems are told beside the
  * recordings already, with no advice that leads away from these.
  */
@@ -432,11 +443,7 @@ const othersBeside = (
   others(remarks).flatMap((remark) => {
     const [figure = '', way] = LEADS[remark.code] ?? []
     if (wayOf(profile, figure) === way) return []
-    // Less loudness gives back what strikes, which is no way for one that has to stay as loud or as
-    // dense. With room for more, one that is to ask for less would come nearer to what it asked.
-    const isToAskForLess = problems.some(({ how }) => how === ASK_FOR_LESS)
-    const isToComeDown = isToAskForLess || (isLouder(profile) && !profile.tooHigh)
-    if (remark.code !== 'limited' || !piece || isToComeDown) return [remark]
+    if (remark.code !== 'limited' || !piece || canComeDown({ problems, profile })) return [remark]
     const how = lessToHold(profile, 'leave less to hold down', 'leaves less to hold down')
     return [{ ...remark, said: heldSaid(piece.limited, how) }]
   })

@@ -1415,12 +1415,14 @@ on that one alone: `lopsided (the person said of slow-lamp@7 that this is fine i
 The others keep what there is to do about them, without what would take one that is
 fine by them much further out.
 
-Some other advice would lead away from the recordings, so it is changed or left
-out. A piece that has to stay as loud is not told to come down because its peaks
-are held hard, but what leaves its last limiter less to do. One that did not
-come to the loudness it was asked for, and would be louder or denser than they
-are with it, is told to ask for what it came to, and not to soften what strikes.
-One that is wider than all of them is not told that nothing stands in a room.
+Some other advice would lead away from the recordings, so it is changed or left out. A
+piece that has to stay as loud is not told to come down because its peaks are held
+hard, or for [what that took from a big
+section](#what-being-loud-takes-from-a-big-section), but what leaves its last limiter
+less to do. One that did not come to the loudness it was asked for, and would be
+louder or denser than they are with it, is told to ask for what it came to, and not to
+soften what strikes. One that is wider than all of them is not told that nothing
+stands in a room.
 
 Nothing is rendered or measured again for this, so what was made last week can
 be read beside recordings that are named today. One of the recordings itself is
