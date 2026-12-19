@@ -8,7 +8,6 @@ import { canonicalJson, type JsonObject, sameJson } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { refusedKeys } from '../change'
 import { issueLine, type Issue, stops } from '../issues'
-import { nearestNames } from '../names'
 import { compareReports, type Report, reportText } from '../report'
 import { counted, quoted } from '../say'
 import { changeNotMade, hasOtherDraft, keepAsDraft } from './drafts'
@@ -17,11 +16,13 @@ import { type ToolHost } from './host'
 import { mendedLines, onceEach, wrongLines } from './issue-lines'
 import { type Order, type Outcome, type Unmade } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
+import { namesMeant, withMeant } from './names-meant'
 import { begunFrom, type PlayedAt, playedAsSent } from './played'
 import { besideFor, type GoesBy, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
 import { namesLeft, openLeft, rejectedIn } from './rejected'
 import { nearLeft, playedAnyway } from './say-rejected'
 import { nameAsked } from './sound-names'
+import { endedAfter, stillWrongAbove } from './still-wrong'
 import { type CallRun, refused, type ToolAnswer, type ToolRun } from './tool'
 import { levelsSaid } from './variations-report'
 import {
@@ -177,7 +178,7 @@ interface Again {
   readonly issues?: readonly Issue[]
   /** What led to it, by each name under which that can have been rejected. */
   readonly begins?: readonly PlayedAt[]
-  /** What was said before that bears on what was sent. */
+  /** What was said before that bears on what was sent. What stands of it, where nothing was. */
   readonly earlier?: readonly string[]
   /** What it is to be read beside. What it was last read beside, unless given. */
   readonly profile?: string
@@ -502,13 +503,14 @@ async function baseOf<T>(
         : `${other.name} is ${what}. A change to it goes to ${tool}.`,
     )
   }
-  if (!starting) return refused(saidWhole(found))
+  const rejected = await rejectedIn(host)
+  if (!starting) return refused(saidWhole(await withMeant(from, found, works, rejected)))
   if ('wrong' in starting) {
     // A version that is asked for is one of something that was made.
     if (version !== undefined) return refused(saidWhole(found))
     // What was made is told of in any case, where nothing is like the name.
-    const recipes = await namesLeft(starting.near, works, await rejectedIn(host))
-    const near = [...nearestNames(name, found.near), ...recipes]
+    const recipes = await namesLeft(starting.near, works, rejected)
+    const near = [...(await namesMeant(from, found.near, works, rejected)), ...recipes]
     const wrong = `${found.wrong} ${starting.wrong}`
     return refused(saidWhole({ wrong, near: near.length > 0 ? near : found.near }))
   }
@@ -716,7 +718,7 @@ async function madeAnswer<T>(
       ...(await anywayLines(craft, work.document, { issues, sent, begins }, host)),
       ...earlierLines(said, unread),
       ...mendedLines(issues),
-      reportText(report, { since, ...told }),
+      reportText(report, { since, kept: work.files !== undefined, ...told }),
       ...(before && other !== undefined
         ? [`It is not set beside ${before.name}, which ${other}.`]
         : []),
@@ -735,7 +737,7 @@ async function toldAgain<T>(
     picture: shown = false,
     said = `This is ${work.name}.`,
     issues = [],
-    earlier = [],
+    earlier,
     profile,
     beside,
     sent,
@@ -745,17 +747,21 @@ async function toldAgain<T>(
   const picture = shown ? await host.works.picture(work.name) : undefined
   const { report, lines: about } = await toldNow(work, host, profile, beside)
   const { unread, ...before } = await toldBefore(work.name, host, { ...work, report })
+  const above = await stillWrongAbove(work, host)
   const lines = [
     ...workLines(craft, work),
     ...olderReport(work, host.liveMix),
     ...about,
     '',
     ...(await anywayLines(craft, work.document, { issues, sent, begins }, host)),
-    ...earlierLines(earlier, unread),
+    ...earlierLines(earlier ?? above, unread),
     ...mendedLines(issues),
   ]
   return {
-    text: [said, ...lines, reportText(report, before)].join('\n'),
+    text: [
+      ...[said, ...lines],
+      endedAfter(above, reportText(report, { kept: work.files !== undefined, ...before })),
+    ].join('\n'),
     data: dataOf({ ...work, report }),
     ...(picture ? { pictures: [picture] } : {}),
   }

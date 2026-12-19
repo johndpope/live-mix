@@ -6,8 +6,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FACTORY_PRESETS, loadFactoryPacks } from '../../dsp/factory'
 import { catalogueEntries } from '../catalogue'
+import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
-import { pieceOf, say, searched, toldOfPiece } from './rejections-support'
+import { answerOf, pieceOf, say, searched, toldOfPiece, tried } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { hostOf } from './tools-support'
 
@@ -79,6 +80,18 @@ describe('a patch that plays a preset with nothing of it changed', () => {
     await say(host, { allow: [preset], reject: [patch] })
     expect(await isOffered()).toEqual([true, false])
   })
+
+  it('is not said to go with it where it was allowed in the same call', async () => {
+    const said = { reject: ['flute: Canyon flute'], said: 'too airy' }
+    const goes = (patches: string): string =>
+      `What is the same with effects behind it goes too: ${patches}. `
+    const [first, second] = ['canyon-flute', 'mirror-on-d-flute-over-choir']
+    const one = await say(host, { ...said, allow: [first] })
+    expect(one).toContain(`("too airy"), but for ${first}. ${goes(second)}`)
+    const both = await say(host, { ...said, allow: [first, second] })
+    expect(both).toContain(`("too airy"), but for ${first} and ${second} "`)
+    expect(both).not.toContain('goes too')
+  })
 })
 
 describe('a patch that sets something of the preset that it begins from', () => {
@@ -93,6 +106,114 @@ describe('a patch that sets something of the preset that it begins from', () => 
     expect(await told(patch)).toBeUndefined()
   })
 })
+
+describe('the preset that a patch is made of, once that patch was rejected', () => {
+  const NO = 'never that one again'
+  /** What is said of the patch itself, by what it is called. */
+  const no = (patch: string): string => `${patch} is not offered again ("${NO}").`
+  const others = (device: string): string =>
+    `${device} is still offered with its other presets: "whole":"instrument" rejects those too.`
+
+  it.each([
+    ['drum-felt-small-room', 'Felt kit small room', 'drum-kit', 'Felt kit', '', 'drums'],
+    // It has another level and another width.
+    ['crystal-pad-drift', 'Crystal pad', 'fm-glass', 'Crystal pad', 'nearly ', 'pad'],
+    // It names no preset, and the kit comes with this one.
+    [
+      'glitch-clicks-small-room',
+      'Clean clicks small room',
+      'glitch-kit',
+      'Clean clicks',
+      '',
+      'drums',
+    ],
+    // It is in a pack.
+    [
+      'oxide-brushed-chord-worn',
+      'Brushed chord, worn',
+      'chord-harp',
+      'Brushed chord',
+      '',
+      'chords',
+    ],
+  ])('is named with what turns it down too: %s', async (id, name, device, preset, nearly, as) => {
+    const [handle, called] = [`${device}: ${preset}`, `${device} with the preset "${preset}"`]
+    expect(await say(host, { reject: [id], said: NO })).toBe(
+      `${no(`${id} "${name}"`)} It is ${nearly}${called} and effects behind it, and that is still offered: "reject":["${handle}"] turns it down too.`,
+    )
+    expect(await told(handle)).toBeUndefined()
+
+    const behind = (where = ''): string =>
+      `hey turned down ${nearly}the same${where} with effects behind it: ${id} "${name}" ("${NO}")`
+    const { text, builtIn } = await searched(host, { text: handle, limit: 5 })
+    expect(builtIn).toContain(handle)
+    const line = text.split('\n').find((each) => each.startsWith(`- ${called}: `))
+    expect(line).toMatch(new RegExp(`[^.]\\. T${escaped(behind())}\\.$`))
+    expect(await answerOf(describeSoundsTool, { sounds: [handle] }, host)).toContain(
+      `\n- t${behind()}\n`,
+    )
+    const { text: trial } = await tried(host, [handle], as)
+    expect(trial).toContain(`\nT${behind(' as number 1')}.\n`)
+    const parts = { a: { sound: device, preset }, b: { sound: device, preset } }
+    expect(await toldOfPiece(host, pieceOf(parts))).toContain(
+      `\nT${behind(' as parts.a.sound and parts.b.sound')}.\n`,
+    )
+
+    await say(host, { reject: [handle], said: 'nor this' })
+    const { text: later } = await tried(host, [handle], as)
+    expect(later).toContain('was rejected ("nor this")')
+    expect(later).not.toContain('hey turned down')
+    await say(host, { allow: [id, handle] })
+    expect((await tried(host, [handle], as)).text).not.toContain('hey turned down')
+  })
+
+  it('is told where that is an instrument as it comes, which is none of its presets', async () => {
+    const [patch, kit] = ['club-small-room "Small room club kit"', 'club-kit']
+    const said = await say(host, { reject: ['club-small-room'], said: NO })
+    expect(said).toBe(
+      `${no(patch)} It is nearly ${kit} as it comes and effects behind it. ${kit} is still offered with its presets: "whole":"instrument" rejects those too.`,
+    )
+    expect((await searched(host, { text: kit, limit: 3 })).text).toContain(
+      `They turned down nearly the same with effects behind it: ${patch} ("${NO}")`,
+    )
+    // What it says to add takes along the kit as it comes.
+    await say(host, { reject: ['club-small-room'], whole: 'instrument', said: NO })
+    expect(await told(kit)).toMatch('was rejected')
+    expect(await say(host, { reject: ['club-small-room'] })).not.toContain('as it comes')
+  })
+
+  it.each([
+    ['has settings of its own', 'panning-tine-keys', 'fm-glass'],
+    ['has three of them', 'warm-chorus-pad', 'ember'],
+    ['plays a second instrument', 'companion-voice-flute-bell', 'flute'],
+  ])('is none where the patch %s', async (_, id, device) => {
+    const said = await say(host, { reject: [id], said: NO })
+    expect(said).toMatch(new RegExp(`^${id}( "[^"]+")? is not offered again \\("${NO}"\\)\\. `))
+    expect(said.endsWith(others(device))).toBe(true)
+  })
+
+  it('is not named where it was turned down before, or goes in the same call', async () => {
+    const [patch, handle] = ['drum-felt-small-room', 'drum-kit: Felt kit']
+    expect(await say(host, { reject: [patch, handle], said: NO })).not.toContain('It is drum-kit')
+    const said = await say(host, { reject: [patch], said: NO })
+    const again = 'That was said already, and stays.'
+    expect(said).toBe(`${no(`${patch} "Felt kit small room"`)} ${again} ${others('drum-kit')}`)
+  })
+
+  it('is told with each that was turned down', async () => {
+    await say(host, { reject: ['murmur-turning'], said: 'eerie' })
+    await say(host, { reject: ['voices-far-off'], said: NO })
+    // The second of them has another level.
+    expect((await tried(host, ['shortwave: Far voices'], 'pad')).text).toMatch(
+      new RegExp(
+        `^They turned down nearly the same as number 1 with effects behind it: murmur-turning \\("eerie"\\) and voices-far-off \\("${NO}"\\)\\.$`,
+        'm',
+      ),
+    )
+  })
+})
+
+const escaped = (text: string): string => text.replace(/[()".]/g, '\\$&')
 
 describe('the list of all of a kind', () => {
   /** What is named in it, and what is said to be left out of it. */
@@ -129,7 +250,7 @@ describe('an instrument that is rejected whole', () => {
     const all = [...FACTORY_PRESETS, ...(await loadFactoryPacks())]
     const sounds = all.filter(({ instrument }) => instrument.deviceId === id).length
     const [preset] = catalogueEntries().filter((each) => each.id === id && each.preset)
-    const plays = sounds === 0 ? '' : `, nor the ${sounds} sounds that it plays`
+    const plays = sounds === 0 ? '' : `, nor the ${sounds} sounds that play it`
     expect(
       await say(host, { reject: [`${id}: ${preset.preset}`], whole: 'instrument', said: 'no' }),
     ).toBe(`${id} is not offered again, nor any of its ${presets} presets${plays} ("no").`)

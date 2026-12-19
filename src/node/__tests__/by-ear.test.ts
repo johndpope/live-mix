@@ -140,8 +140,10 @@ async function recorded(folder: string, name: string, samples: Float32Array): Pr
 
 it('what is said of a piece is asked about where it is heard, and one place is spoilt every fourth time', async () => {
   expect(await call('make_music', { piece: PIECE })).toContain('late-light@1 is made.')
+  // Once they have answered it, it is asked about again where a call names it.
+  const again = { of: 'late-light', only: ['clash', 'low_thirds'] }
   for (const nth of [1, 2, 3]) {
-    const reel = await call('make_reel', { of: 'late-light' })
+    const reel = await call('make_reel', nth === 1 ? { of: 'late-light' } : again)
     expect(reel).toContain(`reel-of-late-light@${nth} is made`)
     expect(reel).toMatch(/\n1\. at \d:\d\d \(bar \d\): Do(es)? .*\?\n/)
     const kept = await call('keep_verdict', given(reel, 'keep_verdict'))
@@ -149,7 +151,7 @@ it('what is said of a piece is asked about where it is heard, and one place is s
     expect(kept).toContain('\nThe report was right about ')
   }
 
-  const blind = await call('make_reel', { of: 'late-light' })
+  const blind = await call('make_reel', again)
   expect(blind).toContain('It is a blind one, as every fourth is.')
   // Whoever sends the answers cannot tell which place it is, nor find out.
   expect(blind).not.toMatch(TIME)
@@ -251,7 +253,10 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   const takes = await Promise.all(
     [1, 2, 3].map((nth) => {
       const low = tone(3, 80 + 20 * nth, [[1, 0.2]])
-      const all = noise(3, 0.3, nth).map((value, i) => value + low[i])
+      // Each is driven harder than the one before it into the same end, so it is denser.
+      const all = noise(3, 0.3 * nth, nth).map(
+        (value, i) => Math.max(Math.min(value, 0.3), -0.3) + low[i],
+      )
       return recorded('Takes', `Take ${nth}`, all)
     }),
   )
@@ -261,15 +266,15 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   expect(profile).toBe('evening takes')
 
   // Only a last limiter that holds it hard makes a piece as dense as recordings of noise.
-  const beside = '\nbeside those 3 recordings (too_peaky'
-  const first = await call('make_music', { piece: { ...PIECE, mix: { loudness: -9 } }, profile })
+  const beside = /\ntoo_peaky\b.* beside those 3 recordings: /
+  const first = await call('make_music', { piece: { ...PIECE, mix: { loudness: -8 } }, profile })
   expect(first).toMatch(/ outside "evening takes" in /)
-  expect(first).toContain(beside)
+  expect(first).toMatch(beside)
   expect(first).toMatch(
-    /; (?:at -9 LUFS )?its last limiter [^;]*makes it [\d.]+ dB denser[^;]*: leave /,
+    /; (?:at -8 LUFS )?its last limiter [^;]*makes it [\d.]+ dB denser[^;]*: leave /,
   )
-  const next = await call('make_music', { from: 'late-light', ...louder(-8.5) })
-  expect(next).toContain(beside)
+  const next = await call('make_music', { from: 'late-light', ...louder(-7.5) })
+  expect(next).toMatch(beside)
   expect(next).toContain('\nsince late-light@1: ')
 
   // It is asked about where the peaks are held down, which as loud as that is done hard.
@@ -282,11 +287,12 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   // Measured beside an even mix it goes by them all the same, until it is told to go by none.
   const even = '\nbalance, in dB beside an even mix that is as loud: '
   expect(await call('measure_audio', { of: 'late-light', profile: 'none' })).toContain(even)
-  expect(await call('measure_audio', { of: 'late-light' })).toContain(beside)
+  expect(await call('measure_audio', { of: 'late-light' })).toMatch(beside)
   expect(await call('make_music', { from: 'late-light', profile: 'none' })).toContain(even)
   // An even mix knows nothing of high peaks, and neither does what is made after that.
   expect((await answer('make_reel', { of: 'late-light', only })).text).toContain('has no too_peaky')
   const after = await call('make_music', { from: 'late-light', ...louder(-14) })
+  expect(after).toContain(even)
   expect(after).not.toContain('evening takes')
-  expect(after).not.toContain('\nbeside ')
+  expect(after).not.toContain('beside those')
 })

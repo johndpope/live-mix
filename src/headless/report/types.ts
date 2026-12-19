@@ -84,7 +84,7 @@ export interface Problem {
   readonly how?: string
 }
 
-/** Something that may be meant. It is worth a look, by taste, and nothing is wrong when it stays. */
+/** Something that may be meant. It is worth a look, and nothing is wrong where it was. */
 export interface Remark {
   readonly code: RemarkCode
   readonly said: string

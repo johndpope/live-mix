@@ -63,7 +63,7 @@ Online players bring all to about -14. What that costs, the answer has as "peaks
 
 ## Three takes
 
-1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music may have up to 11 dB less sub and 6 more mids, as five pieces did, and quiet music up to 7 less highs and air. One piano alone keeps its own balance. With a `profile`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids and highs, which have no knob. Of the rest first turn what is furthest off: 2 dB of `low` give 1.2 of sub, of `body` 1 of low mids, of `presence` 1.6 of upper mids, and of `air` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets `presence` 0. Then measure the biggest section alone (`measure_audio`, `from`, `to`): it may lack low mids.
+1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music may have up to 11 dB less sub and 6 more mids, and quiet music up to 7 less highs and air. One piano alone keeps its own balance. With a `profile`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids. Of the rest first turn what is furthest off: 2 dB of `low` give 1.2 of sub, of `body` 1 of low mids, of `presence` 1.6 of upper mids, of a `parametric-eq` at 6500 Hz 1.4 of highs, and of `air` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets `presence` 0. Then measure the biggest section alone (`measure_audio`, `from`, `to`): it may lack low mids.
 2. **Clip.** Where too much is held down, turn `saturator.driveDb` up by 1. If the peak lies over 1 dB under `peak`, turn it back by that. A `peak` 1 dB lower asks for 1 more.
 3. **Density.** If the loudest section lies more than 4 dB over the whole, its `moves` get `"mix.level": -1`, or -2.
 
@@ -82,4 +82,4 @@ One or two bands are often left: stop.
 
 - **One channel.** A copy whose `effects` are those of the chain, as the answer printed them, and `{"device": "utility", "preset": "Mono"}` behind them: over 500 Hz no band falls by more than 2 dB. If one does, `stereo-widener.width` 0.38.
 - **Packed** as an mp3 of 128 kbit the peaks rose by up to 2 dB, once to 1 over 0. Hand over the WAV, or lower the `peak` by 1 (second take).
-- **Beside a mix that they love**: `measure_audio` with your piece as `of` and its file as `against` names each band that is off. Beside three or more: [by-ear](by-ear.md).
+- **Beside a mix that they love**: `measure_audio` with your piece as `of` and its file as `against` names each band that is off. Beside three or more: [beside](beside.md).

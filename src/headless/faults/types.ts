@@ -26,15 +26,16 @@ export interface Fault {
   /** What it is, with nothing of how strong: `a part turned down`. */
   readonly said: string
   /**
-   * What it is done to: to a part or a bar, so that it is heard in the bars
-   * where that plays and all others are as they were, or to the piece as a
-   * whole. One that is done to a place moves no bar, but for a wrong note in a
-   * piece that somebody plays: a hand gives and takes time by what it plays,
-   * so another note there can move all that comes after it. One that no single
-   * place gives away is of the whole too: a part that is gone, or a bar that
-   * is heard for the fourth time, is missed only by whoever knows the rest.
+   * What it is done to: to all that a part plays, to one place in it, so that
+   * it is over sooner, or to the piece as a whole. The first two are heard in
+   * the bars where that plays, and all others are as they were. They move no
+   * bar, but for a wrong note in a piece that somebody plays: a hand gives and
+   * takes time by what it plays, so another note there can move all that comes
+   * after it. One that no single place gives away is of the whole too: a part
+   * that is gone, or a bar that is heard for the fourth time, is missed only by
+   * whoever knows the rest.
    */
-  readonly of: 'place' | 'whole'
+  readonly of: 'part' | 'place' | 'whole'
   /** What its strength counts: `dB`. */
   readonly unit: string
   /** The weakest first. */

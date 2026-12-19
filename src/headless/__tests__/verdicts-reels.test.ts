@@ -508,8 +508,11 @@ describe('a blind reel', () => {
     expect(some.slice(0, 3).map((line) => /They .*$/.exec(line)?.[0])).toEqual([
       ...[undefined, 'They said yes.', undefined],
     ])
-    expect(await told({ of: NAME })).toContain(
-      `What each of its places was has been told, so no answer to them counts any more. What they say of the piece itself goes with "of": "${OF}".`,
+    expect(await told({ of: NAME })).toEqual(
+      expect.arrayContaining([
+        'What each of its places was has been told, so no answer to them counts any more:',
+        `What they say of the piece itself goes with "of": "${OF}".`,
+      ]),
     )
   })
 
@@ -737,6 +740,19 @@ describe('a reel whose piece was thrown away', () => {
     expect(isOther).toMatch(/^What is called harbour-at-six@1 now is another piece: /)
     expect(more).toEqual([])
     expect(await told({})).toContain(`- ${OF}: "late claps"`)
+  })
+
+  it('keeps such words as they were said, and not as a complaint that has a "the" more', async () => {
+    const first = talk()
+    await first.made(HARBOUR.title, HARBOUR)
+    await first.told({ of: OF, wrong: ['the claps are late'] })
+    const { made, reel, told, kept } = later(first)
+    await made(HARBOUR.title, report(HARBOUR.title, { remarks: [NARROW] }))
+    await reel({ ...REEL, places: REEL.places.slice(0, 1) })
+    await told({ of: NAME, fine: ['claps are late'] })
+    expect((await kept()).at(-1)?.labels).toEqual([
+      expect.objectContaining({ words: 'claps are late', heard: false, aside: true }),
+    ])
   })
 
   it('has nothing to say there of what still stands of the piece that it was cut from', async () => {

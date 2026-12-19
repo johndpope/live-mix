@@ -64,6 +64,8 @@ export interface ToolHost {
   readonly hearFile?: (place: string, run?: Pick<FileRun, 'signal'>) => Promise<HeardFile>
   /** Tells what lies in a folder that a call names by its place. Undefined where that is no folder. Absent where there are no files. */
   readonly openFolder?: (place: string) => Promise<InFolder | undefined>
+  /** The whole of a place as a call writes it, by which two ways to write one are known for the same. Nothing is opened for that. Absent where a place is written in one way alone. */
+  readonly wholePlace?: (place: string) => string
   /** A person's own sounds. Absent where none are kept. */
   readonly library?: ToolLibrary
   /** The folders on this computer that other programs are known to keep sounds in. Only those that are there. */

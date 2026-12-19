@@ -7,7 +7,7 @@
 import { type JsonObject } from '../../core/json'
 import { inside } from '../fields'
 import { issueLine } from '../issues'
-import { type InHand, lessonsFor, likedFor, madeSince } from '../listening/for-piece'
+import { heardBlind, type InHand, lessonsFor, likedFor } from '../listening/for-piece'
 import {
   heardIn,
   knownIn,
@@ -19,28 +19,36 @@ import {
 import { makerLine } from '../listening/say-lesson'
 import { isElsewhere, knownBy, spokenOf, whereItIs } from '../listening/spoken-of'
 import { dislikedIn, type Liked, type Verdict, verdictsRead } from '../listening/verdicts'
-import { areHere, hereIn, whose } from '../listening/whose'
+import { hereIn, whose } from '../listening/whose'
 import { type Piece } from '../piece'
 import { holdsBroken, isHeld } from '../piece/holds'
-import { counted, quoted, quotedUpTo } from '../say'
+import { quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { digestHere, isOfOne } from './made-here'
 import { playedInPiece } from './played'
 import { rejectedIn } from './rejected'
 import { stillOffered } from './say-rejected'
 import { soundOf } from './sound-names'
+import {
+  howToTake,
+  LETTERS,
+  listedUp,
+  nameOfAll,
+  stillWrongLines,
+  tailOf,
+  under,
+} from './still-wrong'
 import { inSeries, nameOfTitle } from './works'
 
-/** How many are told of what they said of this very piece, or of one of its title elsewhere, and how many of what they said of others. */
-const MOST_OWN = 8
+/** How many are told of what they said of a piece of this title elsewhere, and how many of what they said of others. */
+const MOST_THERE = 8
 const MOST_OTHERS = 5
 /** How many are told of what they liked, in this piece and in others. */
 const MOST_LIKED_OWN = 6
 const MOST_LIKED = 3
 /** How many are told of what they did not like in trials and is played here. */
 const MOST_DISLIKED = 3
-/** How much of their words on this very piece a line holds, in characters. Those on others are cut shorter. */
-const LETTERS = 160
+/** How much of what they liked a line holds, in characters. */
 const LETTERS_LIKED = 100
 
 /** Where a document says what a part of this name plays. */
@@ -49,18 +57,8 @@ const soundAt = (name: string): string => inside(inside('parts', name), 'sound')
 /** It can be the same piece, begun again in another place, and it can be another. */
 const OF_ITS_TITLE = 'a piece of this title that was made in another folder'
 
-/** How many more there are than were told. */
-const tailOf = (more: number): string[] => (more > 0 ? [`- and ${more} more`] : [])
-
-/** Each line is told once: of two pieces in two other folders nothing in it says which of them it is of. */
-const toldUnder = (head: string, lines: readonly string[], most: number): string[] => {
-  const all = [...new Set(lines)]
-  return [
-    ...(all.length > 0 ? [head] : []),
-    ...all.slice(0, most).map((line) => `- ${line}`),
-    ...tailOf(all.length - most),
-  ]
-}
+const toldUnder = (head: string, lines: readonly string[], most: number): string[] =>
+  under(head, listedUp(lines, most))
 
 const likedLine = (its: Liked): string => {
   const { sound, as, words } = its
@@ -190,18 +188,7 @@ export async function saidBefore(
     { own: left(own), elsewhere: left(elsewhere), others: left(lessons) },
     inHand,
   )
-  // A number is given again once its version was thrown away. What has it by now was made since.
-  const isHere = await areHere(
-    said.own.flatMap((lesson) => heardIn(lesson).slice(-1)),
-    here,
-  )
-  const ownLine = (lesson: Lesson): string => {
-    const last = heardIn(lesson).at(-1) ?? { of: '' }
-    const isGiven = isHere(last.of) && !isHere(last.of, last)
-    const since = madeSince(last.of, inHand) + (isGiven ? 1 : 0)
-    const made = since > 0 ? `, ${counted(since, 'render')} since` : ''
-    return `${makerLine(lesson, LETTERS)}${made}`
-  }
+  const still = { lessons: said.own, blind: heardBlind(verdicts, inHand) }
   const liked = likedFor(verdicts, inHand)
   const [likedOthers, disliked] = await offeredStill(
     [liked.others, await dislikedOf(piece, document, verdicts, host)],
@@ -209,11 +196,11 @@ export async function saidBefore(
   )
   const wrong = [
     ...toldUnder('This piece does again what they called wrong:', broken, broken.length),
-    ...toldUnder('What they called wrong in this piece before:', said.own.map(ownLine), MOST_OWN),
+    ...(await stillWrongLines(still, inHand, here)),
     ...toldUnder(
       `What they called wrong in ${OF_ITS_TITLE}:`,
       said.elsewhere.map((lesson) => makerLine(lesson, LETTERS)),
-      MOST_OWN,
+      MOST_THERE,
     ),
     ...toldUnder(
       'What they called wrong in others, the nearest to this one first:',
@@ -237,27 +224,10 @@ export async function saidBefore(
     ...disliked.slice(0, MOST_DISLIKED).map((its) => `They did not like ${likedLine(its)}`),
     ...tailOf(disliked.length - MOST_DISLIKED),
     ...toldUnder('What they liked in others:', likedOthers.map(likedLine), MOST_LIKED),
-    ...howToTake(wrong),
+    ...howToTake(wrong, {
+      isInWords: [broken, said.own, said.elsewhere, said.others].some(({ length }) => length > 0),
+      isBlind: still.blind.length > 0,
+      name: nameOfAll(still, kept?.name),
+    }),
   ]
-}
-
-/** How what they called wrong is to be taken, with what a mark on a line means only where one has it. */
-function howToTake(wrong: readonly string[]): string[] {
-  if (wrong.length === 0) return []
-  const has = (mark: string): boolean => wrong.some((line) => line.includes(mark))
-  const said = [
-    'Nothing here measures what has no figure beside it, so act on their words.',
-    ...(has(', not said again of ')
-      ? ['Not said again means they were silent on it, and not that it is mended.']
-      : []),
-    ...(wrong.some((line) => /, \d+ renders? since$/.test(line))
-      ? [
-          'A render since may not have it any more: look at what is different there before you change anything for it.',
-        ]
-      : []),
-    `Only their own word takes one off. keep_verdict with a name in "of" tells all they said of it${
-      has(' in another folder') ? ', where that is in this folder' : ''
-    }.`,
-  ]
-  return [said.join(' ')]
 }

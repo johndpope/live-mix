@@ -50,6 +50,9 @@ const KITS: Readonly<Record<string, readonly string[]>> = {
   ],
 }
 
+/** Every drum that a stock kit has. */
+export const STOCK_DRUMS: readonly string[] = [...new Set(Object.values(KITS).flat())]
+
 /**
  * The drums of a stock kit that ring at notes of their own, whatever is played
  * beside them, each with those notes, the strongest first: A7, E8, D7 and G8.

@@ -426,6 +426,52 @@ describe('a piece that is read beside recordings', () => {
     expect(await beside({ from: 'short@3', piece: { ...SHORT, tempo: 220 } })).toBe(GUITARS)
   })
 
+  describe('with an even mix asked for in their place', () => {
+    /** The line that says so. */
+    const evened = (text: string): string | undefined =>
+      text.split('\n').find((line) => line.startsWith('From now on '))
+    const said = (name: string): string =>
+      `From now on ${name} and each version made from it is read beside an even mix. {"from":"${name}","profile":"late pianos"} brings the recordings back.`
+
+    it('says that this stays, and brings them back by the call it tells', async () => {
+      await done({ piece: SHORT, profile: PIANOS })
+      const text = await done({ from: 'short', profile: 'none' })
+      expect(evened(text)).toBe(said('short@1'))
+      expect(besideIn(text)).toBe(EVEN)
+      const back = JSON.parse(/\{.*\}/.exec(evened(text) ?? '')?.[0] ?? '') as JsonObject
+      expect(besideIn(await done(back))).toBe(PIANOS)
+    })
+
+    it('says it of a new version by its own name, and what it was made from goes by them as before', async () => {
+      await done({ piece: SHORT, profile: PIANOS })
+      const text = await done({ from: 'short', ...softer(1), profile: 'None' })
+      expect(evened(text)).toBe(said('short@2'))
+      expect(besideIn(await done({ from: 'short@1' }))).toBe(PIANOS)
+      expect(besideIn(await done({ from: 'short@2', ...softer(2) }))).toBe(EVEN)
+    })
+
+    it('says nothing where that is as it was, where they were forgotten and where it cannot be kept', async () => {
+      const calls: readonly JsonObject[] = [
+        { piece: SHORT, profile: 'none' },
+        { from: 'short', profile: 'none' },
+        { from: 'short', ...softer(1), profile: 'none' },
+      ]
+      for (const args of calls) {
+        expect(evened(await done(args)), JSON.stringify(args)).toBeUndefined()
+      }
+      await done({ from: 'short', profile: PIANOS })
+      const kept = host
+      const isFull = (): Promise<never> => Promise.reject(new Error('The disk is full.'))
+      host = { ...host, records: { ...records, keep: isFull } }
+      const unkept = await done({ from: 'short', profile: 'none' })
+      expect(evened(unkept)).toBeUndefined()
+      expect(unkept).toContain('could not be kept, so the next version has to name it again.')
+      host = kept
+      await records.drop('profiles', PIANOS)
+      expect(evened(await done({ from: 'short', profile: 'none' }))).toBeUndefined()
+    })
+  })
+
   it('is read beside none where the version that it is changed from was not, though a newer one was', async () => {
     await done({ piece: SHORT })
     await done({ from: 'short', ...softer(1), profile: PIANOS })

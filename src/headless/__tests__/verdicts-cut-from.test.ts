@@ -63,6 +63,7 @@ describe('a reel that says what it was cut from', () => {
   }
 
   const NOT_HERE = `Kept for ${NAME}, which was cut from ${OF}. No report of that is here, so none is kept beside it.`
+  const TOLD = 'What each of its places was has been told, so no answer to them counts any more:'
   const ANEW = `What is called ${OF} here was made since, and is not what they heard. So this counts for the one that they did.`
 
   it('is answered for that one where another one has its name now', async () => {
@@ -115,9 +116,9 @@ describe('a reel that says what it was cut from', () => {
     const last = (await its.kept()).at(-1)
     expect(last).toMatchObject({ work: OF, digest, reel: { kind: 'piece' } })
     expect(last).not.toHaveProperty('report')
-    expect((await its.told({ of: NAME })).at(-1)).toBe(
-      'What each of its places was has been told, so no answer to them counts any more.',
-    )
+    const again = await its.told({ of: NAME })
+    expect(again).toContain(TOLD)
+    expect(again.join()).not.toContain('goes with "of"')
   })
 
   it('leads to the piece itself where that is here', async () => {
@@ -126,9 +127,9 @@ describe('a reel that says what it was cut from', () => {
     const digest = digestIn({ name: OF, document })
     await its.blindReel(TRUTH, { ...BLIND, cutFrom: { kind: 'piece', digest } })
     await its.told({ of: NAME, yes: [1, 3], no: [2] })
-    expect((await its.told({ of: NAME })).at(-1)).toBe(
-      `What each of its places was has been told, so no answer to them counts any more. What they say of the piece itself goes with "of": "${OF}".`,
-    )
+    const again = await its.told({ of: NAME })
+    expect(again).toContain(TOLD)
+    expect(again.at(-1)).toBe(`What they say of the piece itself goes with "of": "${OF}".`)
   })
 
   it('is of the piece that is here where that says nothing any more of what it asks about', async () => {
@@ -151,15 +152,26 @@ describe('a reel that says what it was cut from', () => {
     }
     await first.reel({ ...REEL, cutFrom: await cutFrom(first, 0) })
     await first.hears({ of: NAME, yes: [1, 3], no: [2, 4], said: 'gone there' })
-    // One in another folder, and one in this folder once the first was thrown away.
+    // One in another folder, and one in this folder once the first was thrown away, of which it
+    // is still told what they said.
+    const gone = [
+      `Nothing was said of ${NAME} yet.`,
+      'What they said of reel-of-harbour-at-six so far, the newest first:',
+      expect.stringContaining(
+        `, of ${NAME} (thrown away since), cut from ${OF} (thrown away since): "gone there" Yes at: 1`,
+      ),
+    ]
     for (const [n, works] of [markedWorks('another-folder'), markedWorks()].entries()) {
       const its = studio({ ...first.host, works })
       await its.reel({ ...REEL, cutFrom: await cutFrom(its, n + 1) })
-      expect((await its.call({ of: NAME })).failed).toBe(true)
+      const { failed, text } = await its.call({ of: NAME })
+      expect(failed ? [] : text.split('\n')).toEqual([[], gone][n])
       await its.hears({ of: NAME, no: [1], said: 'still there' })
       expect(await its.told({ of: NAME })).toEqual([
         `What they said of ${NAME} so far, the newest first:`,
-        expect.stringMatching(/^- \S+: "still there" No at: 1 \(hidden_part of "bass"\)\.$/),
+        expect.stringMatching(
+          /^- \S+: "still there" No at: 1 \(hidden_part of "bass" at 0:12, bridge, bar 5\)\.$/,
+        ),
         'Open are 2, 3 and 4: a yes goes to "yes", a no to "no", and one they cannot tell to "unsure".',
       ])
     }
@@ -198,9 +210,9 @@ describe('a reel that says what it was cut from', () => {
       const its = studio()
       await its.blindReel(TRUTH, { ...BLIND, ...more })
       await its.told({ of: NAME, yes: [1, 3], no: [2] })
-      expect((await its.told({ of: NAME })).at(-1)).toBe(
-        'What each of its places was has been told, so no answer to them counts any more.',
-      )
+      const again = await its.told({ of: NAME })
+      expect(again).toContain(TOLD)
+      expect(again.join()).not.toContain('goes with "of"')
     },
   )
 

@@ -35,7 +35,7 @@ const FAR = STRAYS / 2
 /** A piece of a take that drifts goes no further from the beat than this before the next one begins on it, in ms. With less than `STRAYS` nothing is told. */
 const GOES = 35
 /** What nobody plays in time to: a voice begins before its vowel, and the others swell or have no beat. */
-const FREE: readonly Role[] = ['voice', 'pad', 'drone', 'effect', 'texture']
+export const UNTIMED: readonly Role[] = ['voice', 'pad', 'drone', 'effect', 'texture']
 /** A part whose own "loose" is this high is meant to stray. */
 const MEANT = 0.5
 /** What lies this far under the whole is not noticed, as a share of its power. */
@@ -160,7 +160,7 @@ function isTake(rows: PartRows, { measures }: HeardPiece): boolean {
   const { role, sound, feel } = rows.part.part
   const { plays } = sound
   if (plays.kind !== 'recording' || (plays.onsetsSec ?? []).length < 2) return false
-  if (isDrum(rows) || FREE.includes(role) || feel.loose >= MEANT) return false
+  if (isDrum(rows) || UNTIMED.includes(role) || feel.loose >= MEANT) return false
   const [its, all] = [rows.power, measures.power].map((row) => meanOf(row, 0, row.length))
   return its > FAR_UNDER * all
 }

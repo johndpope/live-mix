@@ -17,7 +17,7 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { beatsTake, type LoopFacts } from '../../library/fit'
 import { keyName, type MusicKey, pitchName, readKey, readPitch, usesFlats } from '../music'
 import { listed } from '../names'
-import { type PartSound, type Role } from '../piece'
+import { type PartSound, type Piece, type Role } from '../piece'
 import { planCut } from '../piece/cut-plan'
 import { drumNamed } from '../piece/drums'
 import { loopIn } from '../piece/format'
@@ -349,6 +349,48 @@ const PLAIN: readonly (readonly [name: RegExp, plain: string])[] = [
 export function inPlainWords(said: string): string {
   const plain = PLAIN.reduce((text, [name, word]) => text.replace(name, word), said)
   return `${plain[0].toUpperCase()}${plain.slice(1)}${plain.endsWith('.') ? '' : '.'}`
+}
+
+/** Who comes in under a sound that is tried, and what they play there. */
+interface Along {
+  readonly who: string
+  readonly playing: string
+  /** Whether it is with them for as long as it was alone. */
+  readonly isHalf: boolean
+}
+
+function alongIn({ parts, form: [alone, together] }: Piece): Along | undefined {
+  const others = Object.entries(UNDER).filter(([name]) => parts.some((its) => its.name === name))
+  if (others.length === 0) return undefined
+  const who = listed(others.map(([, { called }]) => called))
+  const lines = others.map(([name]) => together.lines.get(name))
+  return {
+    who: `${who} ${others.length > 1 || who === UNDER.drums.called ? 'play' : 'plays'} along`,
+    // A line can follow the chords, and is then another one with other chords.
+    playing: JSON.stringify([together.tempo, together.chords, lines]),
+    isHalf: alone.bars === together.bars,
+  }
+}
+
+/**
+ * Who plays along with the sounds that are tried, for whoever hears them: what
+ * they say of a bass can be of that one, and is then no word on the sound. It is
+ * said once of all that have the same ones, and of a loop that is heard as it is
+ * nothing is said.
+ */
+export function alongSaid(passages: readonly Piece[]): string[] {
+  const all = passages.map(alongIn)
+  return [...new Set(all.flatMap((its) => its?.who ?? []))].map((who) => {
+    const those = all.flatMap((its) => (its?.who === who ? its : []))
+    const numbers = all.flatMap((its, index) => (its?.who === who ? `${index + 1}` : []))
+    const places =
+      numbers.length < all.length
+        ? `number${numbers.length === 1 ? '' : 's'} ${listed(numbers)}`
+        : `${all.length === 1 ? 'its' : 'each'} place`
+    const from = those.every(({ isHalf }) => isHalf) ? 'From the middle of' : 'Later in'
+    const isSame = those.length > 1 && those.every(({ playing }) => playing === those[0].playing)
+    return `${from} ${places} ${who}${isSame ? ', the same each time' : ''}.`
+  })
 }
 
 /** What the sound that is tried plays. */

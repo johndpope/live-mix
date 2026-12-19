@@ -13,8 +13,9 @@ import { type Lying, packsIn } from './folder-tree'
 import { type ToolHost } from './host'
 import { type LibraryFolder, namedFolders, type ToolLibrary } from './library'
 import { type Within } from './named'
+import { isFew } from './named-units'
 import { lyingIn, type LyingIn, noPlace, placeNamed } from './packs'
-import { leftOutOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
+import { type LeftOut, leftOutOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
 import { pathOf } from './roots'
 import { entryLine } from './say-entry'
 import {
@@ -28,7 +29,8 @@ import {
   stateSaid,
   tallied,
 } from './say-folders'
-import { folderMark, leftOutSaid } from './say-rejected'
+import { recordingsMark } from './say-inside'
+import { allowCall, folderMark, isTheirs, leftOutSaid, namesEach } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
 
 interface Asked {
@@ -45,6 +47,8 @@ const INSTRUMENTS = 12
 /** A longer answer than this names fewer of each group. */
 const LETTERS = 6000
 const NAMES = [12, 6, 3, 1, 0]
+/** What is named of what was left out has so much at the least, however much is told before it. */
+const LETTERS_OUT = 1500
 
 /** Lines under a heading, or nothing where there are none. */
 const headed = (heading: string, lines: readonly string[]): string[] =>
@@ -193,12 +197,12 @@ function insideSaid(lying: readonly Lying[]): string[] {
 
 /** What a place has for a piece, with as many names of each group as there is room for. */
 function hasSaid(
-  library: ToolLibrary,
+  lineOf: (entry: LibraryEntry) => string,
   { loops, beds, hits }: Groups,
   instruments: readonly LibraryEntry[],
   lying: readonly Lying[],
 ): string {
-  const told = instruments.slice(0, INSTRUMENTS).map((entry) => entryLine(library, entry))
+  const told = instruments.slice(0, INSTRUMENTS).map(lineOf)
   const others = instruments.length - told.length
   const instrumentLines = [...told, ...(others > 0 ? [`${others} more`] : [])]
   const inside = insideSaid(lying)
@@ -218,6 +222,47 @@ function hasSaid(
       ...inside,
     ].join('\n\n')
     if (said.length <= LETTERS) break
+  }
+  return said
+}
+
+/**
+ * What was left out of a place, by the names that it is allowed again by. No
+ * search tells them, and whoever wants one of these back asks for the place.
+ * Nothing where all of them are named already.
+ */
+function outNamed(
+  entries: readonly LibraryEntry[],
+  out: LeftOut,
+  rejected: Rejected,
+  room: number,
+): string[] {
+  if (namesEach(entries, out)) return []
+  const { loops, beds, hits } = groupsOf(soundsOf(entries))
+  const sounds = [...loops, ...beds, ...hits]
+  const instruments = entries
+    .filter(isInstrument)
+    .map(({ name }) => name)
+    .sort(inOrder)
+  // What a model turned down is taken back in another way, which is told before this. What is
+  // offered from another folder is not offered from this one for its name. And one that is called
+  // by a number of a trial goes by its id.
+  const theirs = new Set(
+    entries
+      .filter((entry) => rejected.all(entry).some(isTheirs) && !isFew(entry.name))
+      .map(({ name }) => name),
+  )
+  const one = [...sounds.flatMap(([, names]) => names), ...instruments].find((name) =>
+    theirs.has(name),
+  )
+  const back = one === undefined ? ':' : `. ${allowCall([one])} offers one of them alone:`
+  let said: string[] = []
+  for (const most of NAMES) {
+    said = headed(`Rejected, by name${back}`, [
+      ...groupLines(sounds, most, 'of other kinds'),
+      ...(instruments.length > 0 ? [groupLine(['instrument', instruments], most)] : []),
+    ])
+    if (said.join('').length <= room) break
   }
   return said
 }
@@ -253,15 +298,15 @@ async function onePlace(
   const left = entriesOf(leftLying)
   // A folder can have tens of thousands: each of them looked for in the whole list takes seconds.
   const isTold = new Set(left)
-  const out = leftOutOf(
-    entries.filter((entry) => !isTold.has(entry)),
-    { all: (its) => rejected.anywhere(its) },
-  )
+  const others = entries.filter((entry) => !isTold.has(entry))
+  const out = leftOutOf(others, { ...rejected, all: (its) => rejected.anywhere(its) })
   const isFew = left.length <= FEW
   const groups = groupsOf(soundsOf(left))
+  const lineOf = (entry: LibraryEntry): string =>
+    `${entryLine(library, entry)}${recordingsMark(entry, rejected)}`
   const told = isFew
-    ? left.map((entry) => `- ${entryLine(library, entry)}`).join('\n')
-    : hasSaid(library, groups, left.filter(isInstrument), leftLying)
+    ? left.map((entry) => `- ${lineOf(entry)}`).join('\n')
+    : hasSaid(lineOf, groups, left.filter(isInstrument), leftLying)
   const [first] = isFew ? [] : [...groups.loops, ...groups.beds, ...groups.hits]
   const usage = (one: LibraryEntry): string =>
     `A part plays one with ${JSON.stringify({ sound: first ? first[1][0] : one.id })}. find_sounds with ${JSON.stringify({ in: asked })} looks for a sound among these, and says what has to be changed of a loop for a piece. describe_sounds has all that is known of any.`
@@ -271,6 +316,7 @@ async function onePlace(
       [heading, ...state].join(' '),
       ...(left.length === 0 ? [] : [told]),
       ...leftOutSaid(out),
+      ...outNamed(others, out, rejected, Math.max(LETTERS_OUT, LETTERS - told.length)),
       ...left.slice(0, 1).map(usage),
     ].join('\n\n'),
     data: dataOf(entries, places),

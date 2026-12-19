@@ -89,6 +89,15 @@ describe('the last line of a report', () => {
     )
   })
 
+  it('names a sound that they liked in a trial, with their words behind it', async () => {
+    const { trial, told, host } = talk()
+    const { name } = await trial()
+    await told({ of: name, liked: ['2: okay, but too bright', '4', 'the tempo'] })
+    expect(await measured(name, host)).toContain(
+      ' They liked "Upright soft", "Slow glass" ("okay, but too bright") and "the tempo". ',
+    )
+  })
+
   it('has their last words, and of the rest what still stands', async () => {
     const { made, told, host } = talk()
     await made(HARBOUR.title, HARBOUR)
@@ -124,45 +133,59 @@ describe('the last line of a report', () => {
   })
 
   it.each([
-    ['nothing of them', { said: 'lovely' }, '"lead" and "strings", which are recordings.'],
+    ['nothing of them', { said: 'lovely' }, 'whether the notes in "lead" and "strings" fit'],
     [
       'something else of one of them',
       { wrong: ['hidden_part: strings'] },
-      '"lead" and "strings", which are recordings.',
+      'whether the notes in "lead" and "strings" fit',
     ],
     ['that they fit', { fine: ['recorded_notes'] }, undefined],
     ['that they do not', { wrong: ['recorded_notes'] }, undefined],
     [
       'of one part that they do',
       { fine: ['recorded_notes: strings'] },
-      '"lead", which is a recording.',
+      'whether the notes in "lead" fit',
     ],
     // Said of all of them, and then of whom it was: the other one's are as unknown as before.
     [
       'whose do not',
       { wrong: ['recorded_notes', 'recorded_notes: strings'] },
-      '"lead", which is a recording.',
+      'whether the notes in "lead" fit',
     ],
     // Those of the bass are written, so what they mean is all that is a recording.
     ['whom they clash with', { wrong: ['recorded_notes: clash with the bass'] }, undefined],
   ])(
-    'asks for the notes in its recordings no more where they heard it and said %s',
+    'tells no more of the notes in its recordings where they heard it and said %s',
     async (_, said, left) => {
       const { made, told, host } = talk()
       const parts = ['lead', 'strings']
       const its = report(HARBOUR.title, { unseen: [{ code: 'recorded_notes', parts }] })
       const lineOf = async (of: string): Promise<string | undefined> =>
-        /^not made out: the notes in (.+)$/m.exec(
-          (await callTool(measureAudio, { of }, host)).text,
-        )?.[1]
-      const ASKED = '"lead" and "strings", which are recordings. Ask the person whether they fit.'
+        /^Nobody looked at (.+)\.$/m.exec((await callTool(measureAudio, { of }, host)).text)?.[1]
+      const BOTH = 'whether the notes in "lead" and "strings" fit'
       await made(HARBOUR.title, its)
-      expect(await lineOf(OF)).toBe(ASKED)
+      expect(await lineOf(OF)).toBe(BOTH)
       await told({ of: OF, ...said })
       expect(await lineOf(OF)).toBe(left)
       // It is an answer on that version, and the next one can have others.
       await made(HARBOUR.title, its)
-      expect(await lineOf('harbour-at-six@2')).toBe(ASKED)
+      expect(await lineOf('harbour-at-six@2')).toBe(BOTH)
+    },
+  )
+
+  it.each(['wrong', 'fine'])(
+    'tells no more of what else nobody looked at where they heard it and said it is %s',
+    async (how) => {
+      const { made, told, host } = talk()
+      const unseen = [{ code: 'timing' }, { code: 'one_speaker' }, { code: 'hit_pitch' }] as const
+      await made(HARBOUR.title, report(HARBOUR.title, { unseen }))
+      const lineOf = async (): Promise<string | undefined> =>
+        /^Nobody looked at .+$/m.exec((await callTool(measureAudio, { of: OF }, host)).text)?.[0]
+      expect(await lineOf()).toBe(
+        'Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.',
+      )
+      await told({ of: OF, [how]: ['timing', 'hit_pitch: the snare'] })
+      expect(await lineOf()).toBe('Nobody looked at its sound in mono.')
     },
   )
 
@@ -737,7 +760,7 @@ describe('"of" and nothing else', () => {
     nextDay()
     await told({ of: NAME, yes: [1], no: [2], unsure: [3] })
     const onReel =
-      'Yes at: 1 (hidden_part of "bass"). No at: 2 (narrow). They could not tell at: 3.'
+      'Yes at: 1 (hidden_part of "bass" at 0:12, bridge, bar 5). No at: 2 (narrow at 3.0 s). They could not tell at: 3.'
     expect(await told({ of: OF })).toEqual([
       `What they said of ${OF} so far, the newest first:`,
       `- 2026-12-15, of ${NAME}: ${onReel}`,
@@ -791,7 +814,8 @@ describe('"of" and nothing else', () => {
     await told({ of: NAME, yes: [2], wrong: ['hidden_part'] })
     await told({ of: NAME, yes: [3], no: [1], wrong: ['too loud'] })
     await told({ of: NAME, said: 'I say it again.', wrong: ['hidden_part'] })
-    expect((await told({ of: NAME })).slice(1, -1)).toEqual([
+    // What each of its places was comes behind that.
+    expect((await told({ of: NAME })).slice(1, 4)).toEqual([
       '- 2026-12-14: "I say it again." Wrong: "hidden_part".',
       '- 2026-12-14: Wrong: "too loud". Yes at: 3. No at: 1.',
       '- 2026-12-14: Wrong: "hidden_part". Yes at: 2.',
@@ -836,7 +860,7 @@ describe('"of" and nothing else', () => {
     await told({ of: NAME, no: [2], wrong: ['too loud'] })
     expect((await told({ of: NAME })).slice(1, -1)).toEqual([
       ...[
-        '- 2026-12-14: Wrong: "too loud". No at: 2 (narrow).',
+        '- 2026-12-14: Wrong: "too loud". No at: 2 (narrow at 3.0 s).',
         '- 2026-12-14: Wrong: "too loud".',
       ],
     ])
@@ -871,7 +895,7 @@ describe('"of" and nothing else', () => {
     await later.made(title, changed, { kind: 'reel', document: { title, of: OF } })
     expect(await later.told({ of: NAME })).toEqual([
       `What they said of ${NAME} so far, the newest first:`,
-      '- 2026-12-14: Yes at: 1 (hidden_part of "bass").',
+      '- 2026-12-14: Yes at: 1 (hidden_part of "bass" at 0:12, bridge, bar 5).',
     ])
   })
 
@@ -1025,8 +1049,9 @@ describe('what they liked, as {} tells it', () => {
     }
     const liked = likedIn(await told({}))
     // The lessons they left are told before this, and take the room first: what
-    // they still call wrong is what the next piece is held to.
-    expect([liked.length, liked.at(-1)]).toEqual([3, '- and 22 more'])
+    // they still call wrong is what the next piece is held to. What is left to ask
+    // has its room as well, with the names of the versions to ask it of.
+    expect([liked.length, liked.at(-1)]).toEqual([2, '- and 23 more'])
     // Of their words each has a line's worth, up to the end of a word.
     expect(liked[0]).toBe(
       '- a-piece-with-quite-a-long-name-12@1: "32 and then it goes on for a while and then it goes on for a while and..."',
@@ -1062,8 +1087,11 @@ describe('what they liked, as {} tells it', () => {
             return [code, { heard: seldom ? 10 : 0, not: seldom ? 90 : 0, open: 10 }]
           }),
         ),
-        open: codes.flatMap((code) => many({ work: of, code }).slice(0, 10)),
-        timed: new Set(codes.filter((_, n) => n % 2 === 0)),
+        open: [],
+        // Each of them is named with one of three versions.
+        left: codes.map((code, n) => ({
+          ...{ code, of: `${String(n % 3).repeat(48)}@13`, isInPlace: n % 2 === 0, count: 10 },
+        })),
         ...{ missed: inTen(codes), unseen: inTen(Object.keys(UNSEEN)) },
         complaints: many({ work: of, words }),
         ...{ liked: many(choice(0)), disliked: many(0).map((_, n) => choice(n)) },
@@ -1160,27 +1188,47 @@ describe('how much they spoke of, as {} tells it', () => {
     )
   })
 
+  it('names eight of what has no answer yet, or as many as have room, those in most versions first', () => {
+    const codes = [...Object.keys(REMARKS), ...Object.keys(PROBLEMS)].slice(0, 10)
+    const asksIn = (of: string): string =>
+      scoreText({
+        ...tallyOf([]),
+        left: codes.map((code, n) => ({ code, of, isInPlace: true, count: n + 1 })),
+      })
+    const named = [...codes].reverse().map((code, n) => `${code} (${10 - n})`)
+    const [first, ...others] = [`${codes[9]} (10 versions)`, ...named.slice(1)]
+    const ending = ': make_reel cuts out the seconds to ask about.'
+    expect(asksIn('rain@1')).toBe(
+      `No answer yet to ${[first, ...others.slice(0, 6)].join(', ')} and ${others[6]} in rain@1 and to 2 more${ending}`,
+    )
+    const longest = `${'x'.repeat(48)}@13`
+    expect(asksIn(longest)).toBe(
+      `No answer yet to ${[first, ...others.slice(0, 5)].join(', ')} and ${others[5]} in ${longest} and to 3 more${ending}`,
+    )
+  })
+
   it('asks for what is heard in one place with a reel, and for the rest of all of the piece', async () => {
     const { made, told } = talk()
     const remarks: Remark[] = [
-      { ...NARROW, at: [{ seconds: 3 }] },
+      { code: 'limited', said: 'its peaks are held down', at: [{ seconds: 3 }] },
       { code: 'dry', said: 'nothing in it stands in a room' },
     ]
     await made('Rain', report('Rain', { remarks }))
     await told({ of: 'rain@1', said: 'nice' })
     expect((await told({})).slice(-2)).toEqual([
-      'No answer yet to narrow in 1 version: make_reel cuts out the seconds to ask about.',
-      'No answer yet to dry in 1 version, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".',
+      'No answer yet to limited in rain@1: make_reel cuts out the seconds to ask about.',
+      'No answer yet to dry in rain@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".',
     ])
   })
 
   it('asks for nothing of a version that was thrown away, and counts what they said of it', async () => {
-    const rain = report('Rain', { remarks: [{ ...NARROW, at: [{ seconds: 3 }] }] })
+    const rain = report('Rain', { remarks: [NARROW] })
+    const hail = { ...rain, title: 'Hail' }
     const snow = report('Snow', { problems: [hidden('bass', 12)] })
     const { made, told, host } = talk()
-    for (const its of [rain, rain, snow, snow]) await made(its.title, its)
+    for (const its of [rain, hail, snow, snow]) await made(its.title, its)
     await told({ of: 'rain@1', wrong: ['narrow'] })
-    for (const of of ['rain@2', 'snow@1', 'snow@2']) await told({ of, said: 'nice' })
+    for (const of of ['hail@1', 'snow@1', 'snow@2']) await told({ of, said: 'nice' })
     /** The first three lines, the last ones that ask for something, and what a program is told. */
     const heardFrom = async ({ call }: ReturnType<typeof talk>) => {
       const { text, data } = await call({})
@@ -1188,15 +1236,15 @@ describe('how much they spoke of, as {} tells it', () => {
       const asks = lines.filter((line) => line.startsWith('No answer yet'))
       return { counts: lines.slice(0, 3), data, asks }
     }
-    const asksFor = (what: string): string =>
-      `No answer yet to ${what}: make_reel cuts out the seconds to ask about.`
+    const asksFor = (what: string, how = ': make_reel cuts out the seconds to ask about.') =>
+      expect.stringContaining(`No answer yet to ${what}${how}`) as string
     const all = await heardFrom(talk(host))
-    expect(all.asks).toEqual([asksFor('hidden_part in 2 versions')])
+    expect(all.asks).toEqual([asksFor('hidden_part (2 versions) in snow@2')])
     expect(all.counts[2]).toBe('- narrow: heard 1 time, no answer 1 time')
     const cases: readonly (readonly [there: readonly Report[], asks: readonly string[]])[] = [
-      [[rain, rain, snow], [asksFor('hidden_part in 1 version')]],
+      [[rain, hail, snow], [asksFor('hidden_part in snow@1')]],
       // What was never answered at all is of nothing that is left.
-      [[rain, rain], [asksFor('narrow in 1 version')]],
+      [[rain, hail], [asksFor('narrow in hail@1', ', which no place shows by itself.')]],
       [[rain], []],
       [[], []],
     ]

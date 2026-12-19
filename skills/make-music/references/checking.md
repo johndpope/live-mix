@@ -80,7 +80,7 @@ Now it is 6 dB. `on a small speaker` names a section or a bass that a phone lose
 }
 ```
 
-`since second-bridge@1` tells what moved. What moved unmeant is the next round.
+`since second-bridge@1` names all that changed. What did so unmeant is next.
 
 ## Before the last render
 

@@ -284,6 +284,30 @@ describe('a whole document', () => {
     )
   })
 
+  it('says where the rest of its report is, which is beside its file where it has one', async () => {
+    const codes = ['dry', 'clean', 'narrow', 'dark'] as const
+    const looked: Craft<number> = {
+      ...tunes,
+      make: async (...its) => {
+        const { report, ...made } = await tunes.make(...its)
+        const remarks = codes.map((code) => ({ code, said: `it is ${code}` }))
+        return { ...made, report: { ...report, remarks } }
+      },
+    }
+    const said = async (args: JsonObject): Promise<string | undefined> =>
+      /^- and 1 more.*/m.exec((await makeWith(looked, args, host, {})).text)?.[0]
+    const [first, again] = [{ tune: RAIN }, { from: 'rain' }]
+    for (const args of [first, again]) {
+      expect(await said(args)).toBe('- and 1 more in the report: dark')
+    }
+    host = hostOf(withFiles({ audio: ['/rain/1.wav'], document: '/rain/1.json' }))
+    for (const args of [first, again]) {
+      expect(await said(args)).toBe(
+        '- and 1 more, whole under "report" in the .json beside its file: dark',
+      )
+    }
+  })
+
   it('is told of by its files, as many as a person can use', async () => {
     const audio = [1, 2, 3].map((number) => `/rain/1-${number}.wav`)
     const files = { audio, picture: '/rain/1.png', document: '/rain/1.json' }

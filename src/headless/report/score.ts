@@ -52,11 +52,19 @@ export interface SaidBefore {
   readonly fineBands?: readonly FineBand[]
 }
 
-/** Remarks in the order in which they are told: those that are mostly not heard come after the others. A problem keeps its place. */
-export const inTurn = (remarks: readonly Remark[], score: Score = {}): readonly Remark[] => [
-  ...remarks.filter(({ code }) => !isSeldom(score[code])),
-  ...remarks.filter(({ code }) => isSeldom(score[code])),
-]
+/**
+ * Remarks in the order in which they are told: those that are mostly not heard
+ * come after the others, and before a second one of a kind the first of each. A
+ * problem keeps its place.
+ */
+export const inTurn = (remarks: readonly Remark[], score: Score = {}): readonly Remark[] =>
+  [
+    remarks.filter(({ code }) => !isSeldom(score[code])),
+    remarks.filter(({ code }) => isSeldom(score[code])),
+  ].flatMap((some) => {
+    const firsts = new Set(new Map([...some].reverse().map((its) => [its.code, its])).values())
+    return [...some.filter((its) => firsts.has(its)), ...some.filter((its) => !firsts.has(its))]
+  })
 
 /** What is said after such a remark: ` (heard 1 time in 5)`. Nothing after any other. */
 export function seldomSaid(code: RemarkCode, score: Score = {}): string {

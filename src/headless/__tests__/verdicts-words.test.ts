@@ -1018,7 +1018,9 @@ describe('an entry that names several', () => {
       'That takes back what they said before: timing of "claps" in "verse". The rest of that still stands: timing of "bass" in "chorus".',
     )
     await told({ of: OF, fine: ['timing: the bass is fine in the chorus'] })
-    expect((await told({})).join()).not.toContain('timing')
+    expect((await told({})).filter((line) => line.includes('timing'))).toEqual([
+      '1 matter they spoke of again and no longer call wrong: "timing: the claps come late in the verse, the..." (song@1).',
+    ])
   })
 
   it.each<[string, readonly string[], string?]>([

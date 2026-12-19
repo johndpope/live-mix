@@ -143,7 +143,7 @@ const REMARKED: readonly Remarked[] = [
     code: 'struck_at_once',
     when: 'the notes of its chords begin in one instant, and no hand plays them',
     of: piano(CHORDS),
-    said: /^the notes of each chord of "keys" \(8\) begin in one instant, as no hand strikes them: "performing": true has a hand play it, and "roll" in the "feel" of a part spreads its chords over so many milliseconds$/,
+    said: /^the notes of each chord of "keys" \(8\) begin in one instant, as no hand strikes them: "performing": true has a hand play it, and "roll" in its "feel" spreads them over so many milliseconds$/,
     not: piano(CHORDS, { performing: true }),
   },
   {
@@ -157,7 +157,7 @@ const REMARKED: readonly Remarked[] = [
     code: 'one_touch',
     when: 'nobody says how hard a part strikes its notes, and not where a move lets them grow',
     of: piano(EIGHTHS),
-    said: /^"keys" \(\d\d to 1\d\d of 127\) strikes all of its notes about as hard: "performing": true has a hand play it, "@" behind a note, or X, x and o in a "rhythm", say how hard it is struck, and a move of "keys\.dynamics" lets a stretch grow or fall$/,
+    said: /^"keys" \(\d\d to 1\d\d of 127\) strikes all of its notes about as hard: "performing": true has a hand play it, "@" behind a note, or X, x and o in a "rhythm", say how hard, and a move of "keys\.dynamics" lets it grow or fall$/,
     not: piano('', {
       sections: {
         A: { bars: 4, play: { keys: EIGHTHS }, moves: { 'keys.dynamics': ['p', 'ff'] } },
@@ -568,7 +568,7 @@ describe('what shows that no hand plays it', () => {
     const saids = HANDS.map((code) => report.remarks.find((each) => each.code === code)?.said)
     expect(saids).toEqual([
       expect.stringMatching(
-        /^the notes of each chord of "keys" \(16\) and "tines" \(16\) begin in/,
+        /^the notes of each chord of "keys" \(16\) and "tines" \(16\) begin in .* "roll" in their "feel" spreads them over/,
       ),
       expect.stringMatching(
         /^"keys" \(70 to 75 of 127\) and "tines" \(90 to 100 of 127\) each strike all of their notes about as hard: .* a move of "keys\.dynamics" lets/,

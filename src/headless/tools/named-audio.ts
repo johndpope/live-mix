@@ -5,7 +5,7 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId, noteName } from '../../library/entry'
 import { readName } from '../../library/names'
-import { listed, nearestNamed, nearestNames } from '../names'
+import { listed, nearestNamed } from '../names'
 import { type PartSound, shelfSound } from '../piece'
 import { type RecordedSound } from '../piece/format'
 import { bankSound } from '../piece/sounds'
@@ -16,9 +16,10 @@ import { type FileAudio, type FileRun, type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { noSound, type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
+import { namesMeant, withMeant } from './names-meant'
 import { openLeft, type Rejected, rejectedIn } from './rejected'
 import { blindReelIn } from './unmeasured'
-import { type KeptWork, readWorkName, type WorkKind } from './works'
+import { type KeptWork, readWorkName, type WorkKind, type Works } from './works'
 
 // --- A recording -----------------------------------------------------------------------------
 
@@ -150,7 +151,10 @@ export async function audioNamed(
   }
   const instrument = bankSound(name)
   if (instrument) return unplayed(quoted(name), instrument, library)
-  return library ? nowhere(name, found, library, await rejectedIn(host)) : found
+  const rejected = await rejectedIn(host)
+  return library
+    ? nowhere(name, found, library, works, rejected)
+    : withMeant(name, found, works, rejected)
 }
 
 /** One that was made. Of several variations it is the first, where nothing says which. */
@@ -282,12 +286,13 @@ async function nowhere(
   asked: string,
   found: Nowhere,
   library: ToolLibrary,
+  works: Works,
   rejected: Rejected,
 ): Promise<Nowhere> {
   const { hits } = await library.search({ type: 'sound', limit: Infinity })
   const there = hits.flatMap(({ entry, away }) => (away || rejected.by(entry) ? [] : [entry]))
   const own = nearestNamed(asked, there).slice(0, 3)
-  const near = [...nearestNames(asked, found.near), ...own.map(idAndName)]
+  const near = [...(await namesMeant(asked, found.near, works, rejected)), ...own.map(idAndName)]
   return {
     wrong: `${found.wrong} No sound of the library is called so either, and find_sounds finds one by words.`,
     // What was made is told of in any case, where nothing is like it.

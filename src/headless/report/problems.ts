@@ -583,7 +583,8 @@ function missedLoudness(heard: HeardPiece): Wrong[] {
     const said = `${came}, and more than ${NEAR} LU from it is a miss`
     return [{ its: { code: 'loudness_missed', said }, where, near: true }]
   }
-  const reached = Math.floor(rendered.loudness)
+  // Not a tenth of a dB over that, which it would miss again, nor a whole one under it, which it can have.
+  const reached = Math.floor(rendered.loudness * 10) / 10
   return [
     {
       its: {

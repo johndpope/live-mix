@@ -3,6 +3,8 @@
 
 import { listed } from '../names'
 import { quoted } from '../say'
+import { isThere } from './heard-there'
+import { JUST_SO, likenessTo } from './likeness'
 import { saidWhole } from './memory-works'
 import {
   foldersCalled,
@@ -21,17 +23,14 @@ import {
 } from './named-units'
 import { type SaidOfSounds, type WhatIsOut } from './rejections'
 import { handleOf } from './say-rejected'
-import { type Meant } from './sound-names'
 
-/** What a name in `reject` comes to. */
-export interface Rejecting {
+/** What a name in `reject` comes to, with the sound that was named. There is none where that was a folder. */
+export interface Rejecting extends Partial<Thing> {
   /** The name, as it was sent. */
   readonly asked: string
   readonly units: readonly WhatIsOut[]
-  /** The sound that was named. Absent where that was a folder. */
-  readonly its?: Meant
-  /** What was said of it alone. */
-  readonly why?: string
+  /** The name of what they heard, where nothing of this was in it. */
+  readonly notIn?: string
 }
 
 /** Reads a name in `reject`. One that two things have is of both. */
@@ -40,7 +39,23 @@ export async function rejecting(
   whole: SaidOfSounds['whole'],
   known: Known,
 ): Promise<readonly Rejecting[] | Wrong> {
-  const things = await meantBy(asked, known)
+  const { host, of } = known
+  const all = await rejectedAs(asked, whole, known)
+  const heard = await known.heard?.()
+  if (isWrong(all) || !of || !heard) return all
+  return Promise.all(
+    all.map(async (each) =>
+      each.there || (await isThere(each.units, heard, host)) ? each : { ...each, notIn: of.name },
+    ),
+  )
+}
+
+async function rejectedAs(
+  asked: string,
+  whole: SaidOfSounds['whole'],
+  known: Known,
+): Promise<readonly Rejecting[] | Wrong> {
+  const things = await meantBy(asked, known, whole)
   const lying = isPath(asked) ? lyingCalled(asked, known, things) : []
   const folders = lying.filter(({ what }) => what === 'folder')
   const its = isWrong(things) ? things : withAll(asked, things, whole, known)
@@ -56,7 +71,10 @@ export async function rejecting(
       : undefined) ??
     // The path of a folder means that, where nothing that is called so has what "whole" says.
     (isWrong(its) ? theOne(asked, folders) : undefined) ??
-    (isWrong(things) && whole === 'folder' ? noFolder(asked, known) : undefined) ??
+    // What they heard says why it has the name, whatever folder is called much like it.
+    (isWrong(things) && !things.isThere && whole === 'folder'
+      ? noFolder(asked, known)
+      : undefined) ??
     its
   )
 }
@@ -86,16 +104,24 @@ function withAll(
     thing,
     units: whole === undefined ? [thing.alone] : wholeOf(thing, whole, known),
   }))
-  const right = all.flatMap(({ thing: { its, why }, units }) =>
-    isRight(units) ? [{ asked, units, its, why }] : [],
+  const right = all.flatMap(({ thing, units }) =>
+    isRight(units) ? [{ ...thing, asked, units }] : [],
   )
   const [wrong] = all.map(({ units }) => units).filter(isWrong)
   return right.length > 0 ? right : wrong
 }
 
-/** Whether a name is that of a sound first. A folder can have the name of what lies in no folder. */
-const isSound = (asked: string, things: readonly Thing[] | Wrong): boolean =>
-  isRight(things) && (isNumber(asked) || things.some(({ its }) => its.entry))
+/**
+ * Whether a name is that of a sound first. A folder can have the name of what
+ * lies in no folder, and that of the part that plays a sound out of another one.
+ */
+function isSound(asked: string, things: readonly Thing[] | Wrong): boolean {
+  if (isWrong(things)) return false
+  const sureOf = likenessTo([asked], JUST_SO)
+  const isItsOwn = ({ its, there }: Thing): boolean =>
+    there === undefined || [its.name, there.name].some((name) => sureOf([name]) > 0)
+  return isNumber(asked) || things.some((thing) => thing.its.entry && isItsOwn(thing))
+}
 
 /** What there is to say of a name that no folder has, where one is called much like it. */
 function noFolder(asked: string, known: Known): Wrong | undefined {

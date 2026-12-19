@@ -48,8 +48,9 @@ const under = (text: string, head: string): string[] => {
 describe('what they say of a version once they spoke of one that was made later', () => {
   const [FIRST, SECOND, THIRD] = [1, 2, 3].map((version) => `harbour-at-six@${version}`)
   const BASS = 'hidden_part: bass'
-  const stands = (of: string, what: string, sent = of): string =>
-    `What they called wrong in ${of}, which ${of === sent ? 'was' : 'were'} made later, still stands: ${what}. If they mean the piece as a whole, send it in "fine" with "of": "${sent}" as well.`
+  /** All of them are made before anybody hears one, so the last of them is the newest. */
+  const stands = (of: string, what: string): string =>
+    `What they called wrong in ${of}, which ${of.includes(' and ') ? 'were' : 'was'} made later, still stands: ${what}. If they mean the piece as a whole, send it in "fine" with "of": "${THIRD}" as well.`
   const right = (of: string, what: string): string =>
     `They called ${what} fine in ${of}, which was made later. So the next version is held to it only where it is made from an older one.`
 
@@ -85,9 +86,10 @@ describe('what they say of a version once they spoke of one that was made later'
     ])
     expect(before).toEqual((await own()).map((line) => line.replace(/, in \S+ they.* fine/, '')))
     // Sent with that name it is off, and nothing is left to be told of the first one.
-    expect(await hears({ of: SECOND, fine: [BASS] })).toEqual([
-      `Kept for ${SECOND}.`,
+    expect(await hears({ of: THIRD, fine: [BASS] })).toEqual([
+      `Kept for ${THIRD}.`,
       'They did not hear hidden_part of "bass", which the report said.',
+      `That takes off the lesson from what they said of ${SECOND}: hidden_part of "bass".`,
     ])
     expect(await own()).toHaveLength(1)
   })
@@ -98,7 +100,7 @@ describe('what they say of a version once they spoke of one that was made later'
     // They go by the order in which they were made, and not by that in which they were heard.
     for (const of of [THIRD, SECOND]) await hears({ of, wrong: [LATE] })
     const [, ...lines] = await hears({ of: FIRST, fine: [LATE], liked: ['the slow start'] })
-    expect(lines).toEqual([stands(`${SECOND} and ${THIRD}`, `"${LATE}"`, THIRD)])
+    expect(lines).toEqual([stands(`${SECOND} and ${THIRD}`, `"${LATE}"`)])
     expect(await own()).toEqual([
       `- "${LATE}" of harbour-at-six, last said of ${THIRD}, in ${FIRST} they called it fine`,
     ])
@@ -437,7 +439,11 @@ describe('a sound that they liked in a trial, and never want to hear again', () 
   }
 
   it.each<readonly [string, readonly JsonObject[], readonly number[]]>([
-    ['an instrument with all of its presets', [{ reject: ['felt-piano'] }], [3, 4, 5, 6]],
+    [
+      'an instrument with all of its presets',
+      [{ reject: ['felt-piano'], whole: 'instrument' }],
+      [3, 4, 5, 6],
+    ],
     ['an instrument as it comes, which is one of them', [{ reject: ['1'] }], [2, 3, 4, 5, 6]],
     ['its series', [{ of: OF, reject: ['3'], whole: 'series' }], [1, 2, 5, 6]],
     ['its folder', [{ of: OF, reject: ['3'], whole: 'folder' }], [1, 2, 6]],

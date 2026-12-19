@@ -1,0 +1,208 @@
+// What a person called wrong in one piece and stands by, in lines. Whoever makes
+// the next version of it is told that, whoever looks at one that is there, and
+// whoever asks what they said of it: on another day each of these can be another
+// one than was told it before.
+
+import {
+  type HeardBlind,
+  heardBlind,
+  type InHand,
+  lessonsFor,
+  madeSince,
+} from '../listening/for-piece'
+import { heardIn, type Lesson, wrongIn } from '../listening/lessons'
+import { makerLine } from '../listening/say-lesson'
+import { type HeardVersion } from '../listening/spoken-of'
+import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
+import { areHere, type Here, hereIn, whose } from '../listening/whose'
+import { placeAt } from '../report/moments'
+import { counted } from '../say'
+import { type ToolHost } from './host'
+import { inSeries, type KeptWork, nameOfTitle, readWorkName } from './works'
+
+/** How many are told of what they said of this very piece. */
+const MOST = 8
+/** How many places are told of at which they heard something wrong in blind reels of it. */
+const MOST_BLIND = 2
+/** How much of their words on this very piece a line holds, in characters. */
+export const LETTERS = 160
+
+// --- Lists -----------------------------------------------------------------------------------------
+
+/** How many more there are than were told. */
+export const tailOf = (more: number, what = ''): string[] =>
+  more > 0 ? [`- and ${more} more${what}`] : []
+
+/** Each line is told once: of two pieces in two other folders nothing in it says which of them it is of. */
+export const listedUp = (lines: readonly string[], most: number, what?: string): string[] => {
+  const all = [...new Set(lines)]
+  return [...all.slice(0, most).map((line) => `- ${line}`), ...tailOf(all.length - most, what)]
+}
+
+export const under = (head: string, lines: readonly string[]): string[] =>
+  lines.length > 0 ? [head, ...lines] : []
+
+// --- What stands of one piece ---------------------------------------------------------------------
+
+/** What stands of all that they said of the piece in hand. */
+export interface StillWrong {
+  readonly lessons: readonly Lesson[]
+  readonly blind: readonly HeardBlind[]
+}
+
+/** The same in lines, with how many renders there were since. None where nothing stands. */
+export async function stillWrongLines(
+  { lessons, blind }: StillWrong,
+  inHand: InHand,
+  here: Here,
+): Promise<string[]> {
+  // A number is given again once its version was thrown away. What has it by now was made since.
+  const isHere = await areHere(
+    [...lessons.flatMap((lesson) => heardIn(lesson).slice(-1)), ...blind],
+    here,
+  )
+  const madeAfter = (last: HeardVersion): string => {
+    const isGiven = isHere(last.of) && !isHere(last.of, last)
+    const since = madeSince(last.of, inHand) + (isGiven ? 1 : 0)
+    return since > 0 ? `, ${counted(since, 'render')} since` : ''
+  }
+  return under('What they called wrong in this piece before:', [
+    ...listedUp(
+      lessons.map(
+        (lesson) =>
+          `${makerLine(lesson, LETTERS)}${madeAfter(heardIn(lesson).at(-1) ?? { of: '' })}`,
+      ),
+      MOST,
+    ),
+    ...listedUp(
+      blind.map((its) => `${blindLine(its)}${madeAfter(its)}`),
+      MOST_BLIND,
+      ' such place',
+    ),
+  ])
+}
+
+/** Where they heard something wrong in a blind reel, and what the report says there. */
+const blindLine = ({ of, truth: { at, code, what } }: HeardBlind): string =>
+  `In a blind reel of ${of} they heard something wrong at ${placeAt(at)}, where the report says ${what === 'clean' ? 'nothing' : (code ?? 'something')}`
+
+/**
+ * The name of the piece, where what stands was said of more than one version of
+ * it: by itself that leads to all of them. `version` is one that is here.
+ */
+export function nameOfAll({ lessons, blind }: StillWrong, version?: string): string | undefined {
+  const heard = [...lessons.flatMap(heardIn), ...blind].map(({ of }) => of)
+  return new Set(heard).size > 1 ? readWorkName(version ?? heard[0]).name : undefined
+}
+
+/** What is told beside what they called wrong, and what that is. */
+interface Beside {
+  /** Whether any of it is in their words, where what was measured stands beside it. */
+  readonly isInWords?: boolean
+  /** Whether any of it is their yes to a blind reel, which has no words. */
+  readonly isBlind: boolean
+  /** The name of the piece, where this was said of several of its versions. */
+  readonly name?: string
+  /** Whether all that they said follows, so that nobody has to ask for it. */
+  readonly isAllTold?: boolean
+}
+
+/**
+ * How what they called wrong is to be taken, with what a mark on a line means only
+ * where one has it.
+ */
+export function howToTake(
+  wrong: readonly string[],
+  { isInWords, isBlind, name, isAllTold }: Beside,
+): string[] {
+  if (wrong.length === 0) return []
+  const has = (mark: string): boolean => wrong.some((line) => line.includes(mark))
+  const said = [
+    ...(isInWords
+      ? ['Nothing here measures what has no figure beside it, so act on their words.']
+      : []),
+    ...(isBlind ? ['In a blind reel nobody asks what it is that they hear: ask them.'] : []),
+    ...(has(', not said again of ')
+      ? ['Not said again means they were silent on it, and not that it is mended.']
+      : []),
+    ...(wrong.some((line) => /, \d+ renders? since$/.test(line))
+      ? [
+          'A render since may not have it any more: look at what is different there before you change anything for it.',
+        ]
+      : []),
+    'Only their own word takes one off.',
+    ...(isAllTold
+      ? []
+      : [
+          `keep_verdict with a name in "of"${name === undefined ? '' : `, such as "${name}",`} tells all they said of it${
+            has(' in another folder') ? ', where that is in this folder' : ''
+          }.`,
+        ]),
+  ]
+  return [said.join(' ')]
+}
+
+// --- Of a version that is there -------------------------------------------------------------------
+
+/** The piece that a version is of, as whoever makes the next one from that has it in hand. */
+const inHandOf = async ({ name, title }: KeptWork, here: Here): Promise<InHand> => ({
+  own: new Set([name, nameOfTitle(title, 'piece')].map((each) => inSeries(each).series)),
+  ...{ from: inSeries(name), elsewhere: new Set(), roles: [] },
+  made: (await here.made()) ?? [],
+})
+
+/**
+ * What stands of the piece that a version is of, as whoever makes the next one
+ * from that is told it. `all` is all that they ever said, and a version whose
+ * report is told below does not have what stands there told twice. Nothing of what
+ * is no piece.
+ */
+async function stillWrongOf(
+  work: KeptWork,
+  all: readonly Verdict[],
+  here: Here,
+  isReported: boolean,
+): Promise<string[]> {
+  if (work.kind !== 'piece' || all.length === 0) return []
+  const verdicts = await whose(all, here, work.name)
+  const inHand = await inHandOf(work, here)
+  const own = wrongIn(inHand.own, verdicts, inHand.from)
+  // What they answered to a reel of it is not in the last line of its report.
+  const isInReport = (lesson: Lesson): boolean => {
+    const { of, digest = digestIn(work) } = heardIn(lesson).at(-1) ?? { of: '' }
+    return !lesson.isAsked && of === work.name && digest === digestIn(work)
+  }
+  const lessons = lessonsFor({ own, elsewhere: [], others: [] }, inHand).own.filter(
+    (lesson) => !isReported || !isInReport(lesson),
+  )
+  const its: StillWrong = { lessons, blind: heardBlind(verdicts, inHand) }
+  const lines = await stillWrongLines(its, inHand, here)
+  const isBlind = its.blind.length > 0
+  const beside: Beside = isReported
+    ? { isInWords: lessons.length > 0, isBlind, name: nameOfAll(its, work.name) }
+    : { isBlind, isAllTold: true }
+  return [...lines, ...howToTake(lines, beside)]
+}
+
+/** The same for whoever asks for all that they said of it, which is told behind that. */
+export const stillWrongBefore = (
+  work: KeptWork,
+  all: readonly Verdict[],
+  here: Here,
+): Promise<string[]> => stillWrongOf(work, all, here, false)
+
+/** The same for whoever looks at that version, above its report. */
+export const stillWrongAbove = async (
+  work: KeptWork,
+  { records, works }: Pick<ToolHost, 'records' | 'works'>,
+): Promise<string[]> =>
+  stillWrongOf(work, (await verdictsRead({ records })).its, hereIn(works), true)
+
+/** How the report on a version ends that nobody has heard yet and in which it finds nothing to put right. */
+const ASKS = 'Ask the person to listen before you change more.'
+
+/** The report on a version that was only looked at. Nobody is sent to listen again to what they called wrong before. */
+export const endedAfter = (above: readonly string[], report: string): string =>
+  above.length > 0 && report.endsWith(ASKS)
+    ? `${report.slice(0, -ASKS.length)}See that what they called wrong before is mended, then ask the person to listen.`
+    : report

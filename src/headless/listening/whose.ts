@@ -41,6 +41,12 @@ export interface Here {
    * their names. One that is not here, or that cannot be read, is not among them.
    */
   readonly digests: (versions: Iterable<string>) => Promise<ReadonlyMap<string, string>>
+  /**
+   * The newest version here of the title that something of this kind has, by the
+   * name to speak of it by. Of one variation of a sound it is the same one of that
+   * version, where that has it. Undefined where nothing of the title is here.
+   */
+  readonly newest: (of: string, kind?: HeardKind) => Promise<string | undefined>
 }
 
 /** What tells a version from any other one, as it is kept with what they said of it. An answer to a reel says which reel it was. */
@@ -73,6 +79,17 @@ export function hereIn(works: Pick<Works, 'all' | 'open' | 'mark'>): Here {
         await Promise.all(left.slice(from, from + AT_ONCE).map(open))
       }
       return known
+    },
+    newest: async (of, kind = 'piece') => {
+      const { name, variation } = readWorkName(of)
+      const its = (await listed())?.find((each) => each.name === name && each.kind === kind)
+      const last = its?.versions.at(-1)
+      if (last === undefined) return undefined
+      const whole = versionName(name, last)
+      if (variation === undefined) return whole
+      const one = `${whole}-${variation}`
+      const found = await works.open(one).catch(() => undefined)
+      return found && 'work' in found ? one : whole
     },
   }
 }

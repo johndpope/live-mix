@@ -11,7 +11,7 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 
 ## How to work
 
-1. **Ask** what it is for, how long, how it should feel and where their sounds are. See what \`make_profile\` with \`{}\` lists: the recordings they gave before. If some are of the kind they want, send their name as \`profile\` with the piece. If none are, ask for three or more of that kind (topic "by-ear"). What they said of earlier pieces \`keep_verdict\` with \`{}\` tells (topic "learned", topic "said-before"), and a \`taste.md\` beside their music, which no tool finds. If it should tell a story or go somewhere, follow the steps of topic "make-music-from-a-story" in place of these: it names those here that it needs. Other kinds: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
+1. **Ask** what it is for, how long, how it should feel and where their sounds are. See what \`make_profile\` with \`{}\` lists: the recordings they gave before. If some are of the kind they want, send their name as \`profile\` with the piece. If none are, ask for three or more of that kind (topic "beside"). What they said of earlier pieces \`keep_verdict\` with \`{}\` tells (topic "learned", topic "said-before"), and a \`taste.md\` beside their music, which no tool finds. If it should tell a story or go somewhere, follow the steps of topic "make-music-from-a-story" in place of these: it names those here that it needs. Other kinds: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
 2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: topic "composing". If a recording is to have the tune, do step 3 first, and the film comes out of what it plays. The tune comes back, told differently each time: topic "variation", which has the glitches too. Where a drum machine goes round, chords and bass stay one figure each to the end, without the \`performing\` of step 5: topic "grooves". What fills that is in topic "layers". Where a chord is held or a synth plays, each scene says what opens and what stops: topic "movement".
 3. **Find what leads**: a recording in which somebody plays, first of all one that they made themselves, or one instrument of theirs, whichever is more alive. How to ask for their folders and search them: topic "use-sound-libraries". Then others from beside it: topic "recordings". Single notes they recorded become an instrument: topic "make-instruments-from-samples". What comes with Live Mix is computed: it is for a deep bass or a pad behind them. In music for synths the one with the tune leads. With no recordings, or none in which somebody plays, say so and begin, with an instrument that was recorded key by key if they have one. If a computed one must have the tune: over C5 \`tine-piano\` has hardly an overtone, and whistles (topic "notation").
 4. **Know what each of them plays** before two sound together. \`read_notes\` says it of a recording: topic "lining-up". Of an instrument you learn it key by key: topic "notation". Whether a take fits a machine or a loop, and how it is laid on the beat: topic "glue".
@@ -49,14 +49,10 @@ Each topic named above is a page, and so are these. \`music_guide\` answers with
 - sounds-from-splice: How to find a sound on Splice, and get it once the person says yes.`,
   },
   {
-    topic: 'by-ear',
-    text: `# By ear
+    topic: 'beside',
+    text: `# Beside what they like
 
-How the person judges what you cannot hear: music that they like, sounds side by side, and the seconds in doubt.
-
-The report measures, and a person hears. Where the two do not agree, the person is right. So ask for little at a time, and send what they say to \`keep_verdict\` at once, word for word. It is kept beside what the report said of that very version, so that it comes out how often the report was right.
-
-## Music that they like
+How a piece is read beside music that the person likes, and what brings it nearer to that.
 
 What they gave for an earlier piece is kept, and \`make_profile\` with \`{}\` lists it by name. If one is of the kind of music that they want, send that name as \`profile\`, as below, and ask for nothing. Otherwise ask for three to ten recordings of that kind. \`make_profile\` keeps twelve numbers of each, and nothing of its sound:
 
@@ -71,104 +67,36 @@ What they gave for an earlier piece is kept, and \`make_profile\` with \`{}\` li
 }
 \`\`\`
 
-- Send \`"profile": "quiet records"\` with a piece once. It and every version of it are then read beside those recordings, and no longer beside an even mix.
-- The line that begins with "beside" tells how far the piece lies from the nearest of them, in what, and what brings it nearer. What it neither names nor counts needs nothing.
-- It knows nothing of whether a piece is good. What the person likes stays, also where it lies outside.
+If its answer says that one lies outside the others, ask whether it belongs to them.
 
-## Which sound it is to be
-
-Do not describe sounds to them, let them hear them. Take two to six that would do. An instrument and a single sound play one and the same passage, as a hand plays it and from soft to full. A loop plays itself, fitted to \`tempo\` and \`key\`. They come one after another in one file, all equally loud, each after as many ticks as its number:
-
-\`\`\`json try_sounds
-{
-  "sounds": ["Felt chords 84bpm Dm", "felt-piano", "tine-piano: Soft suitcase"],
-  "as": "chords",
-  "tempo": 84,
-  "key": "D minor"
-}
-\`\`\`
-
-Give them the file and the names by number. Ask which they like, and which they never want to hear again:
-
-\`\`\`json keep_verdict
-{
-  "of": "trial-of-chords@1",
-  "said": "the first one is alive, the last one is a toy",
-  "liked": ["1"],
-  "reject": ["3"]
-}
-\`\`\`
-
-- \`as\` says what they are heard as. Without it that is what the first one is.
-- What is rejected is offered by no search again. A piece that names it still plays it, and its answer says so.
-- "Not this one" rejects nothing: it goes to \`wrong\`, as \`"2: a funeral"\`, and a piece that plays it as the same is told so. Only "never again" rejects, and \`whole\` only where they said it of the whole folder, series or instrument. \`allow\` takes it back.
-
-## The seconds in doubt
-
-Two notes that rub are a problem: you mend them, and ask nobody (topic "checking"). This tune has an F# over D minor that rubs with nothing. No number knows whether that is a mistake or the best note of all:
+Send that name with a piece once. It and every version of it are then read beside those and not beside an even mix:
 
 \`\`\`json make_music
 {
   "profile": "quiet records",
   "piece": {
-    "title": "Back porch",
+    "title": "Porch light",
     "tempo": 84,
     "key": "D minor",
     "parts": {
-      "keys": { "sound": "Felt chords 84bpm Dm", "pan": -0.4, "send": "room" },
-      "tune": { "sound": "felt-piano", "role": "lead", "pan": 0.3, "send": "room" },
-      "bow": { "sound": "Porch cello 84bpm Dm", "send": "room" }
+      "keys": { "sound": "Felt chords 84bpm Dm", "pan": -0.3, "send": "room" },
+      "bow": { "sound": "Porch cello 84bpm Dm", "pan": 0.2, "send": "room" }
     },
     "spaces": {
       "room": { "device": "expanse", "params": { "size": 0.15, "decay": 0.8, "lowCut": 280 } }
     },
     "sections": {
-      "A": {
-        "bars": 4,
-        "chords": "Dm7 | Bbmaj7 | F6 | C",
-        "play": {
-          "keys": { "hold": true },
-          "tune": "A4:1 D4:1 F#4:.5 D4:1.5 | F4:1 E4:1 D4:2 | C5:2 A4:2 | G4:4"
-        }
-      },
-      "B": { "like": "A", "play": { "bow": { "hold": true } } }
+      "A": { "bars": 4, "play": { "keys": { "hold": true }, "bow": { "hold": true } } }
     },
-    "form": "A B",
+    "form": "A",
     "mix": { "preset": "Quiet acoustic" }
   }
 }
 \`\`\`
 
-Before you mend what may be meant, have those seconds cut out:
-
-\`\`\`json make_reel
-{ "of": "back-porch@1" }
-\`\`\`
-
-It has a question for each place. Give the person the file with the questions, and ask for yes, no or cannot tell by number:
-
-\`\`\`json keep_verdict
-{ "of": "reel-of-back-porch@1", "yes": [2], "no": [1], "unsure": [3] }
-\`\`\`
-
-- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, or in which band, and no reel of a later version asks about that, unless it got worse by over 3 dB. A no is on what the question named and on nothing else: the same thing in another section is asked about in its turn.
-- \`only\` asks about one thing: \`"only": ["hidden_part"]\`. With a section it asks in there alone, and again where they said no to it there: \`"only": ["low_thirds A"]\`. Use that where a change of yours made more of what has no figure in dB, such as \`low_thirds\` or \`one_bar\`: the report still calls that fine.
-- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was. A no at a place that the report speaks of counts only where they heard the spoilt one. Where they did not, or can have meant something else there, the report goes on asking for a change, and the next reel asks about it by its name.
-
-## What they say of a piece
-
-All that they say of it goes there too. \`wrong\` takes a code of the report or a few words:
-
-\`\`\`json keep_verdict
-{
-  "of": "back-porch@1",
-  "said": "lovely, but the end comes out of nowhere",
-  "liked": ["the cello"],
-  "wrong": ["sudden_end"]
-}
-\`\`\`
-
-Before the next piece, \`keep_verdict\` with \`{}\` tells what came of all they said: how often each code was right, what they heard that no report said, what they liked, and what they never want to hear again. A code that was wrong more often than right is no reason to change anything. It also says how what they said stands as lessons, which the next piece is held to: topic "learned".`,
+- A line of the report tells how far the piece lies from the nearest, in what, and what brings it nearer. What it only counts, \`measure_audio\` names. What it neither names nor counts needs nothing.
+- "In three rounds at most" is three in all, from the first report that says it.
+- It knows nothing of whether a piece is good. What the person likes stays, also where it lies outside.`,
   },
   {
     topic: 'learned',
@@ -183,7 +111,8 @@ A lesson is their own complaint, read again as something a piece can be held to.
 - It begins at the part they said it of, or at each where they named several. A pad that is cut too short in one piece is no word on the bass.
 - It widens as other material bears it out: said of another piece, it holds of every part of that role; said of a third, it holds anywhere in a piece. Two verdicts of one piece are one telling, not two, and so is one message about seven pieces. One message is known by their words in \`said\`: the same ones within eight hours. Of two calls less than 20 seconds apart, one of which has none of them, both are taken for one message.
 - What a report looks for is one matter, in whatever words they put it. What nothing looks for, such as the timing, is as many matters as they said different things of it.
-- Their word that it is fine takes it off that version of the piece and those before it. Of two versions what they said of the one made later counts, whichever they spoke of first: that the bass was fine in the first is no word on the second. What they said of other pieces goes with it only where the word is plainly meant of those as well: it is in the very same words, is the code alone, or is the code of what a report looks for with a part of the same kind and no place. That the report is wrong about one piece is no word on another, and neither is a no to a place of a reel.
+- Their word that it is fine takes it off that version of the piece and those before it. Of two versions what they said of the one made later counts, whichever they spoke of first: that the bass was fine in the first is no word on the second. Said in other words than the complaint it takes nothing off yet: the answer names those it can mean, each with its call. Send the one they mean, and ask where you cannot tell.
+- It narrows where they called it wrong in another piece and the word is plainly meant of more: it is in the very same words, is the code alone, or is the code of what a report looks for with a part of the same kind and no place. Then it is a lesson of that other piece alone, until they say so of that. That the report is wrong about one piece is no word on another, and neither is a no to a place of a reel.
 - What they said of the very piece you make stays until they say of that piece that it is fine.
 - A matter they call wrong again after that begins at its part once more, and stands on nothing until other pieces bear it out again.
 
@@ -193,10 +122,12 @@ A lesson is their own complaint, read again as something a piece can be held to.
 
 ## How to see the loop working
 
-\`keep_verdict\` with \`{}\` says which lessons hold and where each holds. It says how each one it names is taken off once they say that it is fine, with the call where that fits in the line. It counts two things apart:
+\`keep_verdict\` with \`{}\` says which lessons hold and where each holds. It says how each one it names is taken off once they say that it is fine, with the call where that fits in the line. That names the newest version, since "it is fine now" is a word on what they hear now: of the one they called wrong, it would say that they never heard it there. It counts two things apart:
 
-- **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back.
+- **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back. The three they had said last are named.
 - **Lessons nobody has spoken of since**, which is silence and is no repair. Ask about one of those before you count it mended.
+
+It ends with what the reports said and they never answered, each with the version to ask it of, as in \`low_thirds in back-porch@3\`. Send that version to \`make_reel\`, or ask them of the whole piece where it says that no place shows it.
 
 ## A lesson and a \`taste.md\`
 
@@ -222,8 +153,10 @@ What \`make_music\` tells you of what the person said of earlier pieces, each ti
 
 It stands in a place of its own, ahead of what was filled in or mended, whether you sent \`"check": true\` or made the piece. How it came about is in topic "learned".
 
+On a new day ask first what they said of a piece: \`keep_verdict\` with nothing but its name in \`of\`, and no version behind that, tells what stands of it and then all they said of each version. A version that you only look at, by its name in \`from\` or in \`measure_audio\`, has what stands above its report.
+
 - **What this piece does again that they called wrong.** What the piece does and what it was held to, with their words. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. A complaint that names a part is held against that part alone: \`timing: the pad is cut too short\`. \`too short\` with no more can be said of the whole piece, so it is measured only behind \`timing\`. Mend it before they hear it.
-- **What they called wrong in this piece before.** That is every earlier version of its title in this folder, also where the title has a number at its end: \`Slow tide 3\` is a later \`Slow tide\`. Go through all of them before you change anything else. Make it \`from\` an older one, and you are told what they called wrong there too, also where they called it fine in a later one. Under another title it is a new piece, and what was said of it is told as said of others. Their words go along such a number, since a line too many costs little. A no of theirs does not, since the report would then be silent on a piece they never heard. So give two pieces that are no versions of one another names and not numbers.
+- **What they called wrong in this piece before.** That is every earlier version of its title in this folder, also where the title has a number at its end: \`Slow tide 3\` is a later \`Slow tide\`. Go through all of them before you change anything else. Make it \`from\` an older one, and you are told what they called wrong there too, also where they called it fine in a later one. Under another title it is a new piece, and what was said of it is told as said of others. Their words go along such a number, since a line too many costs little. A no of theirs does not, since the report would then be silent on a piece they never heard. So give two pieces that are no versions of one another names and not numbers. One \`in a reel\` has its place behind it, \`at 0:22 (B, bar 7)\`: mend it there, since the same can be fine by them in another bar. A line that begins \`In a blind reel of\` is a yes of theirs where nothing had been spoilt: they heard something wrong there, and nobody asked what. Ask them before you change anything for it.
 - **What they called wrong in a piece of this title that was made in another folder.** It can be the same piece, begun again or moved to another place, and it can be another piece. Ask which, where they did not say it. If it is the same one, all of it counts as if it were said of this one.
 - **What they called wrong in others.** First what is of the kinds of parts this piece has, last what is of parts it has none of.
 - **What they did not like in a trial,** where a part plays that very sound as what it was heard as: \`They did not like "Felt Piano", as pad, in trial-of-pads@1: "a funeral"\`. That is no rejection. Take another one, or let them hear it in the piece and ask.
@@ -2277,7 +2210,7 @@ Now it is 6 dB. \`on a small speaker\` names a section or a bass that a phone lo
 }
 \`\`\`
 
-\`since second-bridge@1\` tells what moved. What moved unmeant is the next round.
+\`since second-bridge@1\` names all that changed. What did so unmeant is next.
 
 ## Before the last render
 
@@ -2369,7 +2302,7 @@ Online players bring all to about -14. What that costs, the answer has as "peaks
 
 ## Three takes
 
-1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music may have up to 11 dB less sub and 6 more mids, as five pieces did, and quiet music up to 7 less highs and air. One piano alone keeps its own balance. With a \`profile\`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids and highs, which have no knob. Of the rest first turn what is furthest off: 2 dB of \`low\` give 1.2 of sub, of \`body\` 1 of low mids, of \`presence\` 1.6 of upper mids, and of \`air\` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets \`presence\` 0. Then measure the biggest section alone (\`measure_audio\`, \`from\`, \`to\`): it may lack low mids.
+1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music may have up to 11 dB less sub and 6 more mids, and quiet music up to 7 less highs and air. One piano alone keeps its own balance. With a \`profile\`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids. Of the rest first turn what is furthest off: 2 dB of \`low\` give 1.2 of sub, of \`body\` 1 of low mids, of \`presence\` 1.6 of upper mids, of a \`parametric-eq\` at 6500 Hz 1.4 of highs, and of \`air\` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets \`presence\` 0. Then measure the biggest section alone (\`measure_audio\`, \`from\`, \`to\`): it may lack low mids.
 2. **Clip.** Where too much is held down, turn \`saturator.driveDb\` up by 1. If the peak lies over 1 dB under \`peak\`, turn it back by that. A \`peak\` 1 dB lower asks for 1 more.
 3. **Density.** If the loudest section lies more than 4 dB over the whole, its \`moves\` get \`"mix.level": -1\`, or -2.
 
@@ -2388,7 +2321,111 @@ One or two bands are often left: stop.
 
 - **One channel.** A copy whose \`effects\` are those of the chain, as the answer printed them, and \`{"device": "utility", "preset": "Mono"}\` behind them: over 500 Hz no band falls by more than 2 dB. If one does, \`stereo-widener.width\` 0.38.
 - **Packed** as an mp3 of 128 kbit the peaks rose by up to 2 dB, once to 1 over 0. Hand over the WAV, or lower the \`peak\` by 1 (second take).
-- **Beside a mix that they love**: \`measure_audio\` with your piece as \`of\` and its file as \`against\` names each band that is off. Beside three or more: topic "by-ear".`,
+- **Beside a mix that they love**: \`measure_audio\` with your piece as \`of\` and its file as \`against\` names each band that is off. Beside three or more: topic "beside".`,
+  },
+  {
+    topic: 'by-ear',
+    text: `# By ear
+
+How the person judges what you cannot hear: sounds side by side, the seconds in doubt, and all that they say of a piece.
+
+The report measures, and a person hears. Where the two do not agree, the person is right. So ask for little at a time, and send what they say to \`keep_verdict\` at once, word for word. It is kept beside what the report said of that very version, so that it comes out how often the report was right.
+
+## Which sound it is to be
+
+Let them hear sounds, and describe none. Take two to six that would do. An instrument and a single sound play the same passage, from soft to full, alone and then with a few others. A loop plays itself, fitted to \`tempo\` and \`key\`. They come one after another in one file, equally loud, each after as many ticks as its number:
+
+\`\`\`json try_sounds
+{
+  "sounds": ["Felt chords 84bpm Dm", "felt-piano", "tine-piano: Soft suitcase"],
+  "as": "chords",
+  "tempo": 84,
+  "key": "D minor"
+}
+\`\`\`
+
+Give them the file, the names by number and who plays along. Ask which they like, and which they never want to hear again:
+
+\`\`\`json keep_verdict
+{
+  "of": "trial-of-chords@1",
+  "said": "the first one is alive, the last one is a toy",
+  "liked": ["1"],
+  "reject": ["3"]
+}
+\`\`\`
+
+- \`as\` says what they are heard as. Without it that is what the first one is.
+- With \`of\`, a name in \`reject\` means what they heard under it: a part of a piece, or its instrument with the preset that played.
+- What is rejected is offered by no search again. A piece that names it still plays it, and its answer says so.
+- "Okay, but too bright" goes to \`liked\`, as \`"2: but too bright"\`.
+- "Not this one" rejects nothing: it goes to \`wrong\`, as \`"2: a funeral"\`, and a piece that plays it as the same is told so. Only "never again" rejects, and \`whole\` only where they said it of the whole folder, series or instrument. \`allow\` takes it back.
+
+## The seconds in doubt
+
+Two notes that rub are a problem: you mend them, and ask nobody (topic "checking"). This tune has an F# over D minor that rubs with nothing. No number knows whether that is a mistake or the best note of all:
+
+\`\`\`json make_music
+{
+  "piece": {
+    "title": "Back porch",
+    "tempo": 84,
+    "key": "D minor",
+    "parts": {
+      "keys": { "sound": "Felt chords 84bpm Dm", "pan": -0.4, "send": "room" },
+      "tune": { "sound": "felt-piano", "role": "lead", "pan": 0.3, "send": "room" },
+      "bow": { "sound": "Porch cello 84bpm Dm", "send": "room" }
+    },
+    "spaces": {
+      "room": { "device": "expanse", "params": { "size": 0.15, "decay": 0.8, "lowCut": 280 } }
+    },
+    "sections": {
+      "A": {
+        "bars": 4,
+        "chords": "Dm7 | Bbmaj7 | F6 | C",
+        "play": {
+          "keys": { "hold": true },
+          "tune": "A4:1 D4:1 F#4:.5 D4:1.5 | F4:1 E4:1 D4:2 | C5:2 A4:2 | G4:4"
+        }
+      },
+      "B": { "like": "A", "play": { "bow": { "hold": true } } }
+    },
+    "form": "A B",
+    "mix": { "preset": "Quiet acoustic" }
+  }
+}
+\`\`\`
+
+Before you mend what may be meant, have those seconds cut out:
+
+\`\`\`json make_reel
+{ "of": "back-porch@1" }
+\`\`\`
+
+It has a question for each place. Give the person the file with the questions, and ask for yes, no or cannot tell by number:
+
+\`\`\`json keep_verdict
+{ "of": "reel-of-back-porch@1", "yes": [2], "no": [1], "unsure": [3] }
+\`\`\`
+
+- Mend what they hear. No reel asks about that again until it is better by over 3 dB. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, or in which band, and no reel asks about that, unless it got worse by as much. An answer is on what the question named and on nothing else: the same thing in another section is asked about in its turn.
+- \`only\` asks about one thing: \`"only": ["hidden_part"]\`. With a section it asks in there alone, also where they have answered it: \`"only": ["low_thirds A"]\`. Use that once you changed what has no figure in dB, such as \`low_thirds\` or \`one_bar\`.
+- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was. A no at a place that the report speaks of counts only where they heard the spoilt one. Where they did not, or can have meant something else there, the report goes on asking for a change, and the next reel asks about it by its name.
+
+## What they say of a piece
+
+All that they say of it goes there too. \`wrong\` takes words or a code, of the report or of what nobody looked at: \`timing\`, \`one_speaker\`, \`rooms\`, \`hit_pitch\` (drums out of tune), \`material\` (clicks), \`recorded_notes\`.
+
+\`\`\`json keep_verdict
+{
+  "of": "back-porch@1",
+  "said": "lovely, but the end comes out of nowhere",
+  "liked": ["the cello"],
+  "wrong": ["sudden_end"]
+}
+\`\`\`
+
+Before the next piece, \`keep_verdict\` with \`{}\` tells what came of all they said: how often each code was right, what they heard that no report said, what they liked, and what they never want to hear again. A code that was wrong more often than right is no reason to change anything. It also says how what they said stands as lessons, which the next piece is held to: topic "learned".`,
   },
   {
     topic: 'a-piece',

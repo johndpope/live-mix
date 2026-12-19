@@ -3,30 +3,33 @@
 // tells it of all that it left out, and whoever plays one all the same is told
 // before anything else is said.
 
-import { hasPreset } from '../../core/devices/presets'
 import { factoryPreset } from '../../dsp/factory'
 import { type LibraryEntry } from '../../library/types'
 import { catalogueEntries } from '../catalogue'
 import { packedPreset } from '../catalogue/packs'
 import { type Issue } from '../issues'
 import { listed } from '../names'
-import { STOCK_DEVICES } from '../piece/sounds'
 import { listedShort } from '../report/say'
 import { amount, cutAt, quoted } from '../say'
-import { writtenOf } from './bank-names'
+import { isByName, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { asCalledHere, asHere, digestHere, isOfOne } from './made-here'
+import { type MadeOfIt, madeOfIt } from './made-of'
 import { type PlayedAt } from './played'
 import {
+  byAll,
   isOfLibrary,
   type KeptRejection,
   type LeftOut,
+  type OutBy,
+  type PartOut,
   type Rejected,
+  rejectedBy,
   rejectedIn,
   rejectionsRead,
   type Unit,
 } from './rejected'
-import { type PartOut, type PartsOut, partsOut } from './rejected-parts'
+import { leftIn, type PartsOut, partsOut } from './rejected-parts'
 import { type Rejection, type WhatIsOut } from './rejections'
 import { pathOf } from './roots'
 import { bankName, calledBy } from './say-bank'
@@ -58,12 +61,16 @@ const theirsFirst = (all: readonly Rejection[]): readonly Rejection[] => [
 const reasonIn = ({ why }: Pick<Rejection, 'why'>): string => why.trim().replace(/\s+/g, ' ')
 
 /** What was said against something, in quotes, and who said it where that was not the person. */
-export function whySaid(rejection: Pick<Rejection, 'why' | 'by'>): string {
+export function saidAgainst(rejection: Pick<Rejection, 'why' | 'by'>): string {
   const line = reasonIn(rejection)
   const who = isTheirs(rejection) ? '' : 'a model said '
-  if (line === '') return isTheirs(rejection) ? `(${NO_REASON})` : '(a model said so)'
-  return `(${who}${JSON.stringify(line.length > LETTERS ? shortened(line) : line)})`
+  if (line === '') return isTheirs(rejection) ? NO_REASON : 'a model said so'
+  return `${who}${JSON.stringify(line.length > LETTERS ? shortened(line) : line)}`
 }
+
+/** The same behind what it was said against. */
+export const whySaid = (rejection: Pick<Rejection, 'why' | 'by'>): string =>
+  `(${saidAgainst(rejection)})`
 
 function shortened(line: string): string {
   const start = cutAt(line, LETTERS)
@@ -71,12 +78,6 @@ function shortened(line: string): string {
   // Not all that is written has a space after each word.
   const words = end > LETTERS / 2 ? start.slice(0, end) : start
   return `${words.replace(/[\s,;:.–-]+$/, '')} …`
-}
-
-/** Whether a preset is one of its device by its name. The others have an id of their own. */
-function isByName(device: string, preset: string): boolean {
-  const its = STOCK_DEVICES.describe(device)
-  return its !== undefined && hasPreset(its, preset)
 }
 
 /** What a rejection is of, as `allow` takes it. A folder and a series are named by the whole path. */
@@ -117,9 +118,20 @@ export const inARow = (units: readonly WhatIsOut[]): string =>
     ...(units.length > NAMED ? [`${units.length - NAMED} more`] : []),
   ])
 
+/** What took all that plays in something. Where that is no one thing, it is told what was said against each. */
+function throughSaid(through: readonly PartOut[]): string {
+  const all = theirsFirst(byAll(through))
+  const [first] = all
+  return through.every(({ by }) => by.includes(first))
+    ? ` with ${unitSaid(first)} ${whySaid(first)}`
+    : ` with all that it plays ${listedShort([...new Set(all.map(whySaid))], NAMED)}`
+}
+
 /** What of it is offered all the same. */
-export const butFor = ({ except = [] }: Pick<Rejection, 'except'>): string =>
-  except.length === 0 ? '' : `, but for ${inARow(except)}`
+export function butFor(rejection: Rejection, rejected: Rejected): string {
+  const left = leftIn(rejection, rejected)
+  return left.length === 0 ? '' : `, but for ${inARow(left)}`
+}
 
 /** The first of a sentence. */
 export const asStart = (text: string): string => text.replace(/^t/, 'T')
@@ -129,6 +141,10 @@ export const asStart = (text: string): string => text.replace(/^t/, 'T')
 /** The call that offers things again. */
 export const allowCall = (handles: readonly string[]): string =>
   `keep_verdict ${JSON.stringify({ allow: handles })}`
+
+/** The call that keeps what the person says against something, for whoever tried that in another way. */
+export const rejectCall = (name: string, isFolder: boolean, said = '…'): string =>
+  `keep_verdict ${JSON.stringify({ said, reject: [name], ...(isFolder && { whole: 'folder' }) })}`
 
 /** The call that takes rejections back. */
 export const liftCall = (units: readonly Unit[]): string => allowCall(units.map(handleOf))
@@ -144,14 +160,18 @@ function labelCall(units: readonly Pick<Unit, 'id'>[]): string {
   return others.length === 0 ? call : `${call}, and the same with each of the others,`
 }
 
+/** What is taken back for it to be offered: what rejected it, or all that did what plays in it. */
+const keptOutBy = (each: OutBy): readonly Rejection[] =>
+  each.through ? byAll(each.through) : [each]
+
 /**
  * How these are offered again, each by the word of whoever turned it down. What
  * a model did is lifted by that of the person too, where they turned down
  * something wider that it lies in.
  */
-function againSaid(units: readonly Rejection[], again: string, isUnderTheirs: boolean): string {
+function againSaid(units: readonly OutBy[], again: string, isUnderTheirs: boolean): string {
   const theirs = units.filter(isTheirs)
-  const others = units.filter((each) => !isTheirs(each))
+  const others = units.filter((each) => !isTheirs(each)).flatMap(keptOutBy)
   if (others.length === 0 || isUnderTheirs) return `${liftCall(units)} offers ${again} again.`
   if (theirs.length === 0) return `${labelCall(others)} offers ${again} again.`
   return `${liftCall(theirs)} offers again what the person turned down, and ${labelCall(others)} what a model did.`
@@ -169,7 +189,7 @@ export function becauseRejected(out: LeftOut): string {
   const isOne = count === 1
   const said = named.map(([each, its]) => {
     const many = all.length > 1 && its > 1 ? `${amount(its)} of ` : ''
-    return `${many}${unitSaid(each)} ${whySaid(each)}`
+    return `${many}${unitSaid(each)}${each.through ? throughSaid(each.through) : ` ${whySaid(each)}`}`
   })
   const again = others > 0 ? 'those named here' : isOne ? 'it' : 'them'
   return [
@@ -201,6 +221,10 @@ export function leftOutSaid(out: LeftOut): string[] {
   return [`${amount(count)} ${count === 1 ? 'was' : 'were'} left out, ${becauseRejected(out)}`]
 }
 
+/** Whether that line names each of these itself, and not only what they went with. */
+export const namesEach = (left: readonly LibraryEntry[], out: LeftOut): boolean =>
+  left.length <= NAMED && left.every((entry) => [...out.keys()].some(({ id }) => id === entry.id))
+
 // --- What is played all the same, or passed over ---------------------------------------------------
 
 /** What there is to say of something that was rejected. */
@@ -208,8 +232,8 @@ export interface SaidRejected {
   readonly called: string
   /** `was rejected with the folder "Old Piano" ("tinny")` */
   readonly was: string
-  /** What rejected it. */
-  readonly by: Rejection
+  /** What rejected it, or all that did what plays in it. */
+  readonly by: readonly Rejection[]
   /** What `allow` takes to have it again, and nothing that was rejected with it. */
   readonly handle: string
   /** The call that offers it again. */
@@ -236,22 +260,38 @@ function withSaid(rejection: Rejection, its: Meant, asked: Pick<Played, 'preset'
 const handleFor = (its: Meant, asked: Pick<Played, 'preset'>): string =>
   writtenOf({ id: its.id, preset: its.preset === undefined ? undefined : asked.preset })
 
+/** With what something was rejected and why, where nothing did that to it by itself: all that plays in it was. */
+const howSaid = (
+  rejection: Rejection,
+  through: readonly PartOut[],
+  its: Meant,
+  asked: Pick<Played, 'preset'>,
+): string =>
+  through.length > 0
+    ? throughSaid(through)
+    : `${withSaid(rejection, its, asked)} ${whySaid(rejection)}`
+
 /** What there is to say of something where it was rejected. Nothing of all else. */
-export async function saidOfRejected(
+export const saidOfRejected = async (
   asked: Played,
   rejected: Rejected,
   host: Pick<ToolHost, 'works' | 'library' | 'hearFile'>,
-): Promise<SaidRejected | undefined> {
-  const its = await asHere(await soundOf(asked, host), rejected, host.works)
-  const rejection = theirsFirst(rejected.all(its.entry ?? its)).at(0)
+): Promise<SaidRejected | undefined> =>
+  saidOf(await asHere(await soundOf(asked, host), rejected, host.works), asked, rejected)
+
+function saidOf(its: Meant, asked: Played, rejected: Rejected): SaidRejected | undefined {
+  const thing = its.entry ?? its
+  const all = theirsFirst(rejected.all(thing))
+  const [rejection] = all
   if (!rejection) return undefined
+  const through = rejected.through(thing)
+  const by = through.length > 0 ? all : [rejection]
   const handle = handleFor(its, asked)
   return {
     // An instrument as it comes is called by its id alone, though it is one of its presets.
     called: its.preset === undefined ? calledBy(its) : bankName({ ...its, preset: asked.preset }),
-    was: `was rejected${withSaid(rejection, its, asked)} ${whySaid(rejection)}`,
-    ...{ by: rejection, handle },
-    back: isTheirs(rejection) ? allowCall([handle]) : labelCall([rejection]),
+    ...{ was: `was rejected${howSaid(rejection, through, its, asked)}`, by, handle },
+    back: by.some(isTheirs) ? allowCall([handle]) : labelCall(by),
   }
 }
 
@@ -285,7 +325,7 @@ export async function stillOffered<Its extends { readonly choice?: Played }>(
 
 /** That something they like is left out all the same. That is no word on whether it may be offered again. */
 export const stillOut = ({ was, by, handle, back }: SaidRejected): string =>
-  `It ${was}, and is still left out. ${isTheirs(by) ? onlyIfSaid([handle]) : `${back} takes that back.`}`
+  `It ${was}, and is still left out. ${by.some(isTheirs) ? onlyIfSaid([handle]) : `${back} takes that back.`}`
 
 /**
  * What there is to say of a sound that was asked for by the name of a preset
@@ -306,10 +346,13 @@ async function saidOfAsked(
   return {
     called: `${id} begins from ${bankName(meant)}, which`,
     was: `was rejected${withSaid(rejection, meant, meant)} ${whySaid(rejection)}`,
-    ...{ by: rejection, handle },
+    ...{ by: [rejection], handle },
     back: isTheirs(rejection) ? allowCall([handle]) : labelCall([rejection]),
   }
 }
+
+/** What there is to say of something in which nothing was rejected. */
+const NOT_TOLD = { anyway: [], inside: [], behind: [] }
 
 /**
  * What is told of all that was rejected and is played all the same, before
@@ -324,37 +367,85 @@ export async function playedAnyway(
   const rejected = await rejectedIn(host)
   // With nothing rejected no file has to be heard for it.
   if (!rejected.isAny) return [...rejected.unread]
-  const said = await Promise.all(
-    played.map(
-      async (each) =>
-        (await saidOfRejected(each, rejected, host)) ?? (await saidOfAsked(each, rejected)),
+  const all = await Promise.all(
+    played.map(async (each) => {
+      const its = await asHere(await soundOf(each, host), rejected, host.works)
+      // What something only begins from is changed. What is left of that is told of where it plays.
+      const isPlayed = each.takes !== 0
+      if (!isPlayed && rejected.anywhere(its.entry ?? its).length === 0) return NOT_TOLD
+      const said = saidOf(its, each, rejected) ?? (await saidOfAsked(each, rejected))
+      if (said) return { ...NOT_TOLD, anyway: [{ ...said, path: each.path }] }
+      const parts = await partsOut(its, rejected, host.works, each.takes)
+      const made = await madeOfIt(its, rejected)
+      const behind = made ? [{ ...made, path: each.path }] : []
+      return { anyway: [], inside: [{ ...each, ...parts }], behind }
+    }),
+  )
+  return [
+    ...rejected.unread,
+    ...anywaySaid(all.flatMap(({ anyway }) => anyway)),
+    ...insideSaid(
+      all.flatMap(({ inside }) => inside),
+      host,
     ),
-  )
-  const all = played.flatMap(({ path }, index) => {
-    const its = said[index]
-    return its ? [{ ...its, path }] : []
-  })
-  const inside = await Promise.all(
-    played
-      .filter((_, index) => said[index] === undefined)
-      .map(async (each) => ({ ...each, ...(await partsOut(each.id, rejected, host, each.takes)) })),
-  )
-  const anyway = [true, false].flatMap((theirs) =>
-    anywaySaid(
-      all.filter(({ by }) => isTheirs(by) === theirs),
-      theirs,
-    ),
-  )
-  return [...rejected.unread, ...anyway, ...insideSaid(inside, host)]
+    ...behindSaid(all.flatMap(({ behind }) => behind)),
+  ]
 }
 
-/** What is told of all that is played though the person turned it down, or though a model did. */
-function anywaySaid(
-  all: readonly (SaidRejected & Pick<PlayedAt, 'path'>)[],
-  isPerson: boolean,
-): string[] {
+/** That they turned down one of these with effects behind it. What is played in several places is told of once. */
+function behindSaid(all: readonly (MadeOfIt & Pick<PlayedAt, 'path'>)[]): string[] {
+  const played = new Map<string, MadeOfIt & { readonly paths: readonly string[] }>()
+  for (const { path, ...its } of all) {
+    const what = JSON.stringify(its.by.map(handleOf))
+    played.set(what, { ...its, paths: [...(played.get(what)?.paths ?? []), path] })
+  }
+  return [...played.values()].map(
+    ({ paths, ...its }) => `They ${turnedDownSaid(its, ` as ${listedShort(paths, PLACES)}`)}.`,
+  )
+}
+
+/** `turned down the same with effects behind it: drum-felt-small-room "Felt kit small room" ("too dull")` */
+export const turnedDownSaid = ({ by, isSame }: MadeOfIt, as = ''): string =>
+  `turned down ${isSame ? '' : 'nearly '}the same${as} with effects behind it: ${listedShort(
+    by.map((each) => `${unitSaid(each)} ${whySaid(each)}`),
+    NAMED,
+  )}`
+
+/**
+ * The same of what an instrument is made of. That can be a recording for each
+ * key and for each strength, so a few are named, and the call is for those.
+ */
+export const madeAnyway = (
+  recordings: readonly (Meant & Pick<PlayedAt, 'path'>)[],
+  rejected: Rejected,
+): string[] => [
+  ...rejected.unread,
+  ...anywaySaid(
+    recordings.flatMap(({ path, ...its }) => {
+      const said = saidOf(its, its, rejected)
+      return said ? [{ ...said, path }] : []
+    }),
+    NAMED,
+  ),
+]
+
+/** Something that was rejected, with where it is played. */
+type SaidThere = SaidRejected & Pick<PlayedAt, 'path'>
+
+/** What is told of all that is played though it was turned down: first what the person did, and then what a model did. */
+const anywaySaid = (all: readonly SaidThere[], most?: number): string[] =>
+  [true, false].flatMap((isPerson) =>
+    playedSaid(
+      all.filter(({ by }) => by.some(isTheirs) === isPerson),
+      isPerson,
+      most,
+    ),
+  )
+
+function playedSaid(all: readonly SaidThere[], isPerson: boolean, most?: number): string[] {
   if (all.length === 0) return []
-  const handles = [...new Set(all.map(({ handle }) => handle))]
+  const meant = all.slice(0, most)
+  const handles = [...new Set(meant.map(({ handle }) => handle))]
   const isOne = handles.length === 1
   const [which, played, others] = isOne
     ? ['this', 'it is', 'another in its place']
@@ -363,12 +454,13 @@ function anywaySaid(
     ? `They asked never to hear ${which} again`
     : `A model turned ${which} down, and not the person`
   const back = isPerson
-    ? onlyIfSaid(handles)
-    : `Where that is not so any more, ${labelCall(all.map(({ by }) => by))} takes it back.`
+    ? onlyIfSaid(handles, meant.length < all.length)
+    : `Where that is not so any more, ${labelCall(meant.flatMap(({ by }) => by))} takes it back.`
+  const named = meant.slice(0, PLACES)
   return [
     `${no}, and ${played} played all the same:`,
-    ...all.slice(0, PLACES).map(({ path, called, was }) => `- ${path}: ${called} ${was}`),
-    ...(all.length > PLACES ? [`- and ${all.length - PLACES} more`] : []),
+    ...named.map(({ path, called, was }) => `- ${path}: ${called} ${was}`),
+    ...(all.length > named.length ? [`- and ${all.length - named.length} more`] : []),
     `Take ${others}. ${back}`,
   ]
 }
@@ -403,7 +495,7 @@ const eachPart = (out: readonly PartOut[], between = ''): readonly string[] =>
   })
 
 /** `door@1-2 too, which was rejected ("that one squeaks"); door@1-1 and door@1-3 are left` */
-function partsSaid({ out, left }: PartsOut): string {
+export function partsSaid({ out, left }: PartsOut): string {
   const which =
     out.length === 1
       ? eachPart(out, ' too, which was rejected').join('')
@@ -461,18 +553,24 @@ export async function nearLeft(
   }))
 }
 
-/** How something is offered again, for whoever would do that to be rid of what is said of it. */
-const onlyIfSaid = (handles: readonly string[]): string =>
+/** How something is offered again, for whoever would do that to be rid of what is said of it. `isSome` where more is told of than that. */
+const onlyIfSaid = (handles: readonly string[], isSome = false): string =>
   handles.length === 1
     ? `Only if they say that it may come back does ${allowCall(handles)} offer it again.`
-    : `Only if they say that these may come back does ${allowCall(handles)} offer them again.`
+    : `Only if they say that these may come back does ${allowCall(handles)} offer ${isSome ? 'those named here' : 'them'} again.`
+
+/** The same for one that a label was to offer again. A model does not say in the place of the person that it may come back. */
+export const backSaid = (name: string, isPerson: boolean): string =>
+  isPerson ? `${allowCall([name])} offers it again.` : onlyIfSaid([name])
 
 // --- What is told of one ----------------------------------------------------------------------------
 
 /** That something was rejected, for a line that says what it is. Nothing of all else. */
 export function rejectedMark(its: Meant, rejected: Rejected): string {
-  const rejection = rejected.by(its.entry ?? its)
-  return rejection ? ` It was rejected${withSaid(rejection, its, its)} ${whySaid(rejection)}.` : ''
+  const thing = its.entry ?? its
+  const rejection = rejected.by(thing)
+  if (!rejection) return ''
+  return ` It was rejected${howSaid(rejection, rejected.through(thing), its, its)}.`
 }
 
 /** The same of a folder, by its whole path. */
@@ -481,7 +579,7 @@ export function folderMark(path: string, rejected: Rejected): string {
   if (!rejection) return ''
   const isIts = handleOf(rejection) === path
   const over = isIts ? '' : ` with ${unitSaid(rejection)}`
-  return ` It was rejected${over} ${whySaid(rejection)}${butFor(rejection)}.`
+  return ` It was rejected${over} ${whySaid(rejection)}${butFor(rejection, rejected)}.`
 }
 
 /** That something was rejected, or some of it, for whoever asks for all that is known of it. */
@@ -495,35 +593,43 @@ export async function toldOfRejected(
   // As it comes, an instrument is one of its presets, and those are told of by themselves.
   const isDevice = (kind === 'sound' || kind === 'effect') && (preset ?? instrument) === undefined
   const own = isDevice ? all.filter(({ what }) => what !== 'preset') : all
-  const was = wasSaid(own, its)
-  const told = own.some(isTheirs)
-    ? `they asked never to hear it again: ${was}. ${onlyIfSaid([handleFor(its, its)])}`
-    : `${was}, and not by the person. ${labelCall(own)} takes that back.`
+  function told(): string {
+    const was = wasSaid(own, its, rejected)
+    return own.some(isTheirs)
+      ? `they asked never to hear it again: ${was}. ${onlyIfSaid([handleFor(its, its)])}`
+      : `${was}, and not by the person. ${labelCall(own)} takes that back.`
+  }
   const ofIt = isDevice
     ? presetsOut(its, rejected)
     : own.length === 0
-      ? eachPart((await partsOut(its.id, rejected, host)).out)
+      ? eachPart((await partsOut(its, rejected, host.works)).out)
       : []
+  const made = await madeOfIt(its, rejected)
   return [
-    ...(own.length === 0 ? [] : [told]),
+    ...(own.length === 0 ? [] : [told()]),
     ...(ofIt.length === 0 ? [] : [`rejected of it: ${listedShort(ofIt, NAMED)}`]),
+    ...(made ? [`they ${turnedDownSaid(made)}`] : []),
   ]
 }
 
 /** `it was rejected ("thin"), on 2031-04-05, and with the folder "Hits" ("boomy")` */
-function wasSaid(all: readonly Rejection[], its: Meant): string {
-  const said = theirsFirst(all.map((each) => asCalledHere(each, its))).map((each, index) => {
+function wasSaid(all: readonly Rejection[], its: Meant, rejected: Rejected): string {
+  const through = rejected.through(its.entry ?? its)
+  const isOfAll = (each: Rejection): boolean => through.every(({ by }) => by.includes(each))
+  // Where only what plays in it was rejected, no one thing need have taken all of that.
+  if (!theirsFirst(all).slice(0, 1).every(isOfAll)) return `it was rejected${throughSaid(through)}`
+  const whole = all.filter(isOfAll).map((each) => asCalledHere(each, its))
+  const said = theirsFirst(whole).map((each, index) => {
     const over = withSaid(each, its, its)
     const alone = index === 0 ? '' : ' by itself'
-    return `${over === '' ? alone : over} ${whySaid(each)}${whenSaid(each)}${over === '' ? butFor(each) : ''}`
+    return `${over === '' ? alone : over} ${whySaid(each)}${whenSaid(each)}${over === '' ? butFor(each, rejected) : ''}`
   })
   return `it was rejected${said.join(', and')}`
 }
 
 /**
  * That a sound of the library is left out all the same, though its label says
- * now that it can be used: with its folder, its series or its instrument. A
- * model does not say in the place of the person that it may come back.
+ * now that it can be used: with its folder, its series or its instrument.
  */
 export function stillOutSaid(
   entry: LibraryEntry,
@@ -533,9 +639,8 @@ export function stillOutSaid(
   const { id, name } = entry
   const all = rejected.all(entry)
   if (all.length === 0) return []
-  const again = isPerson ? `${allowCall([id])} offers it again.` : onlyIfSaid([id])
-  const back = all.some(isTheirs) ? again : `${labelCall(all)} takes that back.`
-  const was = wasSaid(all, { id, name, entry }).replace(/^i/, 'I')
+  const back = all.some(isTheirs) ? backSaid(id, isPerson) : `${labelCall(all)} takes that back.`
+  const was = wasSaid(all, { id, name, entry }, rejected).replace(/^i/, 'I')
   return [`${was}, and is still left out. ${back}`]
 }
 
@@ -598,19 +703,21 @@ export async function rejectedList(
   const all = kept.map(({ rejection }) => rejection)
   const theirs = all.filter(isTheirs).sort((a, b) => b.when.localeCompare(a.when))
   const others = all.filter((each) => !isTheirs(each))
+  const { works, library } = host
+  const around = { works, rejected: rejectedBy(all, library) }
   return [
     ...unread,
     ...(theirs.length === 0
       ? []
       : [
           'What they never want to hear again, the newest first:',
-          ...(await linesOf(theirs, ', from before that', host)),
+          ...(await linesOf(theirs, ', from before that', around)),
         ]),
     ...(others.length === 0
       ? []
       : [
           'What a model turned down, and they did not:',
-          ...(await linesOf(others, '', host)),
+          ...(await linesOf(others, '', around)),
           'label_sound with "rejected":null takes one of these back.',
         ]),
   ]
@@ -620,15 +727,15 @@ export async function rejectedList(
 async function linesOf(
   all: readonly Rejection[],
   since: string,
-  { works }: Partial<Pick<ToolHost, 'works'>>,
+  { works, rejected }: Partial<Pick<ToolHost, 'works'>> & { readonly rejected: Rejected },
 ): Promise<string[]> {
   const lines = await Promise.all(
     all.slice(0, TOLD).map(async (each) => {
-      const { what, except = [] } = each
       const why = reasonIn(each)
-      const left = except.length === 0 ? '' : `, but for ${listed(except.map(handleSaid))}`
-      const about = `${ABOUT[what]}${await elsewhereSaid(each, works)}`
-      return `- ${handleSaid(each)}${about}: ${why === '' ? NO_REASON : JSON.stringify(why)}${whenSaid(each)}${left}`
+      const left = leftIn(each, rejected).map(handleSaid)
+      const but = left.length === 0 ? '' : `, but for ${listed(left)}`
+      const about = `${ABOUT[each.what]}${await elsewhereSaid(each, works)}`
+      return `- ${handleSaid(each)}${about}: ${why === '' ? NO_REASON : JSON.stringify(why)}${whenSaid(each)}${but}`
     }),
   )
   return [...lines, ...(all.length > TOLD ? [`- and ${all.length - TOLD} more${since}`] : [])]

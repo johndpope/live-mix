@@ -137,7 +137,7 @@ describe('what is silent', () => {
     expect(report.problems.map(({ code, parts }) => [code, parts])).toEqual([
       ['silent', ['lines.hello']],
     ])
-    // It is said once, and not among what is by taste as well.
+    // It is said once, and not among what is worth a look as well.
     expect(report.remarks.map(({ said }) => said).join()).not.toContain('lines.hello')
     expect(game.lines).toEqual([])
     expect(game.sounds).toContainEqual({ name: 'hello', kind: 'line', played: 1, dropped: {} })

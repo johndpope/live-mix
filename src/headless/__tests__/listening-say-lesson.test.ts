@@ -90,6 +90,23 @@ describe('what is said of one lesson', () => {
     )
   })
 
+  it('has the place that a yes was to, and of more than two of them how many others there are', () => {
+    const places = [12, 23, 41, 60].map((seconds, n) => ({ seconds, section: 'B', bar: 5 + n }))
+    const said = (count: number): string =>
+      makerLine(coded({ isAsked: true, places: places.slice(0, count) }))
+    const of = 'hidden_part of pad, last said of harbour@2 in a reel'
+    expect([0, 1, 2, 3, 4].map(said)).toEqual([
+      of,
+      `${of}, at 0:12 (B, bar 5)`,
+      `${of}, at 0:12 (B, bar 5) and 0:23 (B, bar 6)`,
+      `${of}, at 0:12 (B, bar 5), 0:23 (B, bar 6) and 1 more`,
+      `${of}, at 0:12 (B, bar 5), 0:23 (B, bar 6) and 2 more`,
+    ])
+    // A sound has no sections, and one without bars has its seconds alone.
+    const at = [{ seconds: 0.5 }]
+    expect(makerLine(coded({ isAsked: true, places: at }))).toBe(`${of}, at 0.5 s`)
+  })
+
   it('cuts words too long for a line, and writes no call that would take nothing off', () => {
     const long = lesson({ words: `cut too short ${'la '.repeat(40)}end` })
     const line = lessonLine(long)
@@ -218,6 +235,32 @@ describe('how the lessons stand', () => {
       '2 matters they spoke of again and no longer call wrong.',
       '1 lesson with no later word at all.',
     ])
+  })
+
+  it('names what stopped coming back, three at most, and counts the others', () => {
+    const settled = [
+      lesson(),
+      coded({ lately: 'hidden_part: the pad' }),
+      coded({ isAsked: true, versions: ['low-tide@4'] }),
+      lesson({ words: 'it drags', heard: [{ of: 'harbour@7', isElsewhere: true }] }),
+      lesson({ words: 'the end is odd' }),
+    ]
+    const those = [
+      `"${SHORT}" (harbour@2)`,
+      '"hidden_part: the pad" (harbour@2)',
+      'hidden_part of pad (low-tide@4)',
+    ]
+    const lineOf = (all: readonly Lesson[]): string | undefined =>
+      lessonStanding([], { stopped: all.length, unspoken: 0, settled: all }).at(-1)
+    expect(lineOf(settled)).toBe(
+      `5 matters they spoke of again and no longer call wrong: ${those.join(', ')} and 2 more.`,
+    )
+    expect(lineOf(settled.slice(0, 3))).toBe(
+      `3 matters they spoke of again and no longer call wrong: ${those[0]}, ${those[1]} and ${those[2]}.`,
+    )
+    expect(lineOf(settled.slice(3, 4))).toBe(
+      '1 matter they spoke of again and no longer call wrong: "it drags" (harbour@7 in another folder).',
+    )
   })
 
   it('writes the calls by what is still here', () => {

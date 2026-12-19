@@ -119,12 +119,12 @@ export function handsIn(
       'struck_at_once',
       atOnce,
       (named) =>
-        `the notes of each chord of ${named(({ strikes }) => `${strikes.length}`)} begin in one instant, as no hand strikes them: ${handFor(atOnce, ', and ')}"roll" in the "feel" of a part spreads its chords over so many milliseconds`,
+        `the notes of each chord of ${named(({ strikes }) => `${strikes.length}`)} begin in one instant, as no hand strikes them: ${handFor(atOnce, ', and ')}"roll" in ${atOnce.length === 1 ? 'its' : 'their'} "feel" spreads them over so many milliseconds`,
     ),
     ...says('one_touch', even, (named) => {
       const range = (part: Struck): string =>
         [...new Set(strengthsOf(part).map((strength) => rounded(strength, 0)))].join(' to ')
-      const how = `${handFor(even, ', ')}"@" behind a note, or X, x and o in a "rhythm", say how hard it is struck`
+      const how = `${handFor(even, ', ')}"@" behind a note, or X, x and o in a "rhythm", say how hard`
       const [{ name, alike }] = even
       if (even.length === 1 && alike !== undefined) {
         return `${quoted(name)} strikes all ${alike} strokes of its figure about as hard: ${how}`
@@ -135,7 +135,7 @@ export function handsIn(
       // A stretch that grows leaves the strokes inside of a figure as they are to each other.
       const grows = even.find((part) => part.alike === undefined)
       const move = grows && JSON.stringify(`${grows.name}.dynamics`)
-      return `${named(which)} ${its} about as hard: ${how}${move ? `, and a move of ${move} lets a stretch grow or fall` : ''}`
+      return `${named(which)} ${its} about as hard: ${how}${move ? `, and a move of ${move} lets it grow or fall` : ''}`
     }),
   ]
 }

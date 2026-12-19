@@ -10,9 +10,12 @@ import { messageOf, quoted } from '../say'
 import { type ToolHost } from './host'
 import { type LibraryFound, namedFolders, type ToolLibrary } from './library'
 import { type HowFar, type Making } from './making'
+import { lyingIn, placeNamed } from './packs'
 import { namingFolder, takingFolderOut } from './rejections-follow'
+import { nameOfFolder, rootsOf } from './roots'
 import { farSaid, foundSaid, hasSounds, howFar, nextSaid, WAITS } from './say-added'
 import { knownSaid, pathSaid } from './say-folders'
+import { rejectCall } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 
 interface Asked {
@@ -259,7 +262,10 @@ async function takenOut(folder: string, library: ToolLibrary, host: ToolHost): P
     // One whose files were not all found yet never was in the library, and now it does not get there.
     if (!isGoing || isThere) {
       const said = messageOf(error)
-      return refused([said, ...stopped, ...ledFrom(folder), ...thoseIn(library, said)].join(' '))
+      const inside = isThere ? undefined : await insideSaid(library, folder)
+      return refused(
+        inside ?? [said, ...stopped, ...ledFrom(folder), ...thoseIn(library, said)].join(' '),
+      )
     }
   }
   const left = pathsNow()
@@ -277,6 +283,37 @@ async function takenOut(folder: string, library: ToolLibrary, host: ToolHost): P
     ].join(' '),
     data: { forgotten, left },
   }
+}
+
+/** The one folder that a name or a path leads to inside those of the library, and which of those it lies in. */
+async function insideOf(
+  library: ToolLibrary,
+  asked: string,
+): Promise<{ readonly path: string; readonly over: string } | undefined> {
+  const place = await placeNamed(library, asked)
+  if (!('within' in place) || !place.within.whole) return undefined
+  const all = await lyingIn(library, place.within)
+  const first = all.at(0)
+  if (!first || all.some(({ at }) => at !== first.at)) return undefined
+  return { path: first.at, over: rootsOf(library).get(first.place.folder) ?? first.at }
+}
+
+/**
+ * What is said of a folder that lies in one of the library, such as a pack.
+ * Whoever would have that out is told first how nothing in it is offered: with
+ * the folder that was named to the library all that lies beside it goes too.
+ */
+async function insideSaid(library: ToolLibrary, asked: string): Promise<string | undefined> {
+  const its = await insideOf(library, asked)
+  if (!its) return undefined
+  const { path, over } = its
+  const name = nameOfFolder(path)
+  const isKnownByName = (await insideOf(library, name))?.path === path
+  return [
+    `${pathSaid(asked)} lies inside a folder of the library, and cannot be taken out by itself.`,
+    `So that nothing in it is offered any more: ${rejectCall(isKnownByName ? name : path, true)}.`,
+    `Only ${pathSaid(over)} as a whole can be taken out.`,
+  ].join(' ')
 }
 
 /** The folders that the library has, where they were not told already. */

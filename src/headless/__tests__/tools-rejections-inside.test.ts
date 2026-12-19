@@ -12,9 +12,9 @@ import { type ToolHost } from '../tools/host'
 import { labelSound } from '../tools/label-sound'
 import { makeSound } from '../tools/make-sound'
 import { heldGames, UNPACKED } from './game-support'
-import { answerOf, beep, pieceOf, say, toldOfPiece, tried } from './rejections-support'
+import { answerOf, beep, kitWith, pieceOf, say, toldOfPiece, tried } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { filed, type FiledInstrument, hostOf, kitOf, libraryOf } from './tools-support'
+import { filed, hostOf, libraryOf } from './tools-support'
 import { upTo, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -25,23 +25,17 @@ const [KICK, SNARE, HAT, CLAP, TOM] = ['Kick', 'Snare', 'Hat', 'Clap', 'Tom'].ma
   filed(`Drums/${name} One.wav`, beep(36 + 5 * index)),
 )
 
-/** A kit that plays these, each on a key of its own. */
-function kitWith(path: string, sounds: readonly (typeof KICK)[]): FiledInstrument {
-  const { instrument, ...its } = kitOf(
-    path,
-    sounds.map((_, index) => [36 + index, index]),
-  )
-  const zones = instrument.zones.map((zone, index) => ({ ...zone, sound: sounds[index].found.id }))
-  return { ...its, instrument: { ...instrument, zones } }
-}
-const KIT = kitWith('Kits/My Kit.sfz', [KICK, SNARE, HAT, CLAP, TOM])
+/** One that lies elsewhere, so that the kit is not out with the folder of the others. */
+const BELL = filed('Bells/Bell One.wav', beep(72))
+
+const KIT = kitWith('Kits/My Kit.sfz', [KICK, SNARE, HAT, CLAP, TOM, BELL])
 const KIT_ID = KIT.instrument.id
 const calledIn = ({ found }: typeof KICK): string =>
   `${found.id} "${found.place.path.replace(/^.*\/|\.wav$/g, '')}"`
 
 let host: ToolHost
 beforeEach(() => {
-  const library = libraryOf({ [SAMPLES]: [KICK, SNARE, HAT, CLAP, TOM, KIT] })
+  const library = libraryOf({ [SAMPLES]: [KICK, SNARE, HAT, CLAP, TOM, BELL, KIT] })
   host = hostOf({ library, games: heldGames(UNPACKED).games })
 })
 
@@ -250,13 +244,18 @@ describe('a recording that a kit of their own plays', () => {
     )
   })
 
-  it('is not told where it is out only with an instrument that has it', async () => {
+  it('is told where it went with another instrument, and not beside that one itself', async () => {
     const other = kitWith('Kits/Other Kit.sfz', [KICK, SNARE])
-    const library = libraryOf({ [SAMPLES]: [KICK, SNARE, HAT, CLAP, TOM, KIT, other] })
+    const library = libraryOf({ [SAMPLES]: [KICK, SNARE, HAT, CLAP, TOM, BELL, KIT, other] })
     host = hostOf({ library })
     await say(host, { reject: [other.instrument.id], said: 'not that kit' })
-    expect(await inPiece(KIT_ID)).toEqual([])
-    expect(await ofIt(KIT_ID)).toBeUndefined()
+    const each = [KICK, SNARE].map(
+      (its) => `${calledIn(its)} with ${other.instrument.id} "Other Kit" ("not that kit")`,
+    )
+    expect((await inPiece(KIT_ID))[1]).toBe(
+      `- parts.hit.sound: ${KIT_ID} "My Kit" plays these too, which were rejected: ${each.join(' and ')}`,
+    )
+    expect(await ofIt(KIT_ID)).toBe(each.join(' and '))
     const text = await toldOfPiece(host, pieceOf({ hit: { sound: other.instrument.id } }))
     expect(text).toContain('"Other Kit" was rejected ("not that kit")')
     expect(insideIn(text)).toEqual([])
