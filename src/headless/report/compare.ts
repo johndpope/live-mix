@@ -13,6 +13,7 @@ import { movedBy, partIn } from './document'
 import { gamesApart } from './game-words'
 import { TONE_CODES } from './harmony-groups'
 import { hasTones, isWorseNow, tonesApart } from './harmony-words'
+import { canSay, type ReportOn, reportOn } from './of-sound'
 import { type OtherField, otherFields, ownersSaid } from './otherwise'
 import { BESIDE, besideEvenMix, figureRemarks, type ProfileReport } from './profile'
 import { listedShort, rounded, signed } from './say'
@@ -109,8 +110,16 @@ const formatOf = ({ format, close }: Report): number => (close ? format : 0)
  * for that, or no earlier than the other, and of what can have it.
  */
 const couldSay = (report: Report, code: ProblemCode | RemarkCode, other: Report): boolean =>
+  (areOfOneKind(report, other) || looksFor(reportOn(report), code)) &&
   formatOf(report) >= Math.min(SAID_FROM[code] ?? 0, formatOf(other)) &&
   (hasTones(report) || !OF_TONES.includes(code))
+
+/** Whether both are on a piece, both on a rehearsal, or both on neither. */
+const areOfOneKind = (one: Report, other: Report): boolean => reportOn(one) === reportOn(other)
+
+/** Of a piece nobody looks for a silence inside it, though it can have one. */
+const looksFor = (on: ReportOn, code: ProblemCode | RemarkCode): boolean =>
+  canSay(on, code) && !(on === 'piece' && code === 'silence_inside')
 
 /**
  * From this format on each part is measured by itself behind the effects over the
@@ -194,7 +203,7 @@ export function compareReports(
     (report) => new Map(report.problems.map((each) => [problemNamed(each), each.code])),
   )
   // A document of another kind has other fields altogether.
-  const both = whatIs(before) === whatIs(after) ? documents : undefined
+  const both = areOfOneKind(before, after) ? documents : undefined
   const others = both ? otherFields(both) : []
   const fields = others.filter((its) => its.kind !== 'whole' || its.field !== 'title')
   const areRenamed = fields.length < others.length
@@ -570,15 +579,14 @@ function sectionsApart(
  * What is worth a look in one of them alone. Of two that are read beside the same
  * recordings, each figure that lies outside of those in one of them alone is
  * named, and so is no remark that says it of such a figure. Of two that are not,
- * nothing is said of what depends on that.
+ * nothing is said of what depends on that. Beside an even mix a piece alone is
+ * told of it, so two of one kind are what can be compared there.
  */
 function remarksApart(before: Report, after: Report, words: Words): string[] {
   const areBeside = isBesideOne(before.profile, after.profile)
   const both = areBeside ? [before, after] : [before, after].map(besideEvenMix)
-  const unlike = [
-    ...(areBeside || !(before.profile ?? after.profile) ? [] : BESIDE),
-    ...(areBeside ? figureRemarks : []),
-  ]
+  const areBesideEvenMix = !(before.profile ?? after.profile) && areOfOneKind(before, after)
+  const unlike = areBeside ? figureRemarks : areBesideEvenMix ? [] : BESIDE
   const outside = both.map(({ profile }) => (profile?.outside ?? []).map(({ figure }) => figure))
   const remarks = both.map((report) => report.remarks.filter(({ code }) => !unlike.includes(code)))
   // A report from before has no parts on a remark, so of such a one the code alone is compared.

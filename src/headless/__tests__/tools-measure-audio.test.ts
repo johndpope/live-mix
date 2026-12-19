@@ -810,6 +810,30 @@ describe('a sound beside another', () => {
     expect(await done({ of: 'tone@1-1', against: 'tone@1-2' })).not.toContain('Both are')
   })
 
+  it('is not told that it alone ends badly, where the other is cut before its end', async () => {
+    const beside = async (of: string, against: string, more: JsonObject = {}): Promise<string> =>
+      (await done({ of, against, ...more })).split('\n').find((it) => it.startsWith('beside ')) ??
+      ''
+    await made('Short', [steady(1)])
+    await made('Long', [steady(3)])
+    host = { ...host, ...withFiles({ './Long.wav': steady(3) }) }
+    const first = { from: 0, to: 1 }
+    expect(await problemsIn({ of: 'short@1', ...first })).toEqual(['cut_ending'])
+    for (const long of ['long@1', './Long.wav']) {
+      expect(await beside('short@1', long, first)).not.toContain('cut_ending')
+      expect(await beside(long, 'short@1', first)).not.toContain('cut_ending')
+    }
+    // What a person is to answer is over with its last question. What goes round has no end to cut.
+    const { report } = await given({ of: 'long@1', ...first })
+    for (const kind of ['reel', 'trial'] as const) {
+      const work = { ...workOf(`Doubts ${kind}`, 1, kind), report }
+      const { name } = await host.works.keep(work, [steady(1)])
+      expect(await beside('short@1', name)).not.toContain('cut_ending')
+    }
+    await made('Round', [steady(1)], true)
+    expect(await beside('short@1', 'round@1')).toContain('a problem here alone: cut_ending')
+  })
+
   it('is compared by the reports there are, which know of the parts of a piece', async () => {
     await host.works.keep(pieceOf('Night'), [steady(1)])
     await host.works.keep(pieceOf('Night', { louder: 3 }), [steady(1)])

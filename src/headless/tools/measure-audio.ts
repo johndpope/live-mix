@@ -20,7 +20,7 @@ import { notBeside, profileInstead, toldBeside, toldOnce } from './profiles'
 import { endedAfter, stillWrongAbove } from './still-wrong'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { whyUnmeasured } from './unmeasured'
-import { isAnswered, type KeptWork, type WorkFiles } from './works'
+import { isAnswered, type KeptWork, type WorkFiles, type WorkKind } from './works'
 
 /** How much of the way it is when all is read, and when it is measured. */
 const READ = 0.35
@@ -58,6 +58,8 @@ interface Side {
   readonly found: boolean
   /** Whether less than all of it is measured. */
   readonly isCut: boolean
+  /** Whether it is over before it ends, so that nothing is known of how it does. */
+  readonly stopsShort: boolean
   readonly measure: () => Promise<{
     readonly report: Report
     readonly picture: () => Promise<Uint8Array | undefined>
@@ -117,6 +119,8 @@ async function measureNamed(
   const { report, lines } = await toldOnce(plain, profile, host, piece, isCut)
   // What is worth a look in both can be compared only where they are read beside the same, in the same way.
   const setBeside = set && (await toldBeside(set.report, report.profile?.title, host, isCut)).report
+  // How one of them ends is no word on the other where that stops short.
+  const ended = side.stopsShort || beside?.stopsShort ? withoutItsEnd : (its: Report) => its
   const { unread = [], ...told } = await toldBefore(
     side.id,
     host,
@@ -150,8 +154,8 @@ async function measureNamed(
           beside: setBeside && {
             name: beside.name,
             changes: compareReports(
-              setBeside,
-              report,
+              ended(setBeside),
+              ended(report),
               'beside',
               beside.document && side.document && [beside.document, side.document],
             ),
@@ -220,10 +224,14 @@ function kept(work: KeptWork, { title, what }: NamedAudio, { works, liveMix }: T
     ...{ id, files, document, name, about: `${name}, ${what}` },
     // What a person is to answer is cut or played by other tools, and no change makes it anew.
     lines: [...variationLines(work), ...(isAnswered(kind) ? [] : olderReport(work, liveMix))],
-    ...{ found: false, isCut: false },
+    ...{ found: false, isCut: false, stopsShort: isStopped(kind) },
     measure: () => Promise.resolve({ report, picture: () => works.picture(id) }),
   }
 }
+
+/** Whether it is over with something else: what a person is to answer with its last question, and a rehearsal with its script. */
+const isStopped = (kind: WorkKind | undefined): boolean =>
+  kind !== undefined && (kind === 'rehearsal' || isAnswered(kind))
 
 /** From when to when a file that is a stretch of a game is of its script, by whose seconds its report is told. */
 const ofScript = ([from, to]: readonly [number, number]): string =>
@@ -268,12 +276,9 @@ async function cutOut(
   const asRead = { channels: cut.slice(0, 2), sampleRate }
   const easeSec = Math.min(EASE_SEC, ((end - first) / sampleRate) * MOST_EASED)
   const audio = isCut ? eased(asRead, easeSec, { start: first > 0, end: end < length }) : asRead
-  // What goes round has no end. What a person is to answer ends where its last question does, and a
-  // rehearsal where its script does.
-  const isStopped = kind !== undefined && (kind === 'rehearsal' || isAnswered(kind))
-  const hasEnd = end === length && !round && !isStopped
+  const stopsShort = end < length || isStopped(kind)
   return {
-    ...{ id, name, found: kind === undefined, isCut },
+    ...{ id, name, found: kind === undefined, isCut, stopsShort },
     about: `${name}, ${what}${isCut ? `, from ${seconds(first)} to ${seconds(end)}` : ''}`,
     lines: [
       ...(said === undefined ? [] : [`${said}.`]),
@@ -285,7 +290,8 @@ async function cutOut(
       const job = { audio, round: goesRound }
       const run = { workers, signal, from: first / sampleRate }
       const { report, picture } = await reportSound(title, job, run)
-      return { report: hasEnd ? report : withoutItsEnd(report), picture }
+      // What goes round has no end.
+      return { report: round || stopsShort ? withoutItsEnd(report) : report, picture }
     },
   }
 }
