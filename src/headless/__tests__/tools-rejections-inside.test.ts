@@ -10,6 +10,7 @@ import { bakeGameAudio } from '../tools/bake-game-audio'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
+import { keepVerdict } from '../tools/keep-verdict'
 import { labelSound } from '../tools/label-sound'
 import { makeSound } from '../tools/make-sound'
 import { callTool } from '../tools/tool'
@@ -182,13 +183,22 @@ describe('a sound of which one take is left', () => {
   const nearTo = async (name: string): Promise<string> =>
     (await callTool(describeSoundsTool, { sounds: [name] }, host)).text
 
-  it.each<readonly [how: string, said: Said]>([
-    ['it was rejected but for that', { reject: ['door@1'], allow: ['door@1-2'] }],
-    ['each of the others was rejected', { reject: ['door@1-1', 'door@1-3'] }],
-  ])('is offered where %s, and is told of so', async (_, said) => {
+  it.each<readonly [how: string, said: Said, out: string]>([
+    [
+      'it was rejected but for that',
+      { reject: ['door@1'], allow: ['door@1-2'] },
+      'door@1 "Door" ("too harsh"). keep_verdict {"allow":["door@1"]}',
+    ],
+    [
+      'each of the others was rejected',
+      { reject: ['door@1-1', 'door@1-3'] },
+      'door@1-1 "Door" ("too harsh"). door@1-2 "Door" ("this too") and door@1-3 "Door" ("too harsh") were rejected as well. keep_verdict {"allow":["door@1-1"]}',
+    ],
+  ])('is offered where %s, and is told of so', async (_, said, out) => {
     await made('Door', 3)
     await say(host, { ...said, said: 'too harsh' })
-    for (const asked of [{ from: 'made' }, { text: 'door' }]) {
+    const both: readonly JsonObject[] = [{ from: 'made' }, { text: 'door' }]
+    for (const asked of both) {
       const text = await found(asked)
       expect(text).toMatch(/^- door@1 "Door": a sound .*, 2 of its 3 takes were rejected$/m)
       expect(text).not.toContain('left out')
@@ -204,9 +214,31 @@ describe('a sound of which one take is left', () => {
     // With that one rejected as well nothing of it is left.
     await say(host, { reject: ['door@1-2'], said: 'this too' })
     expect(await found({ from: 'made' })).toContain(
-      '1 was left out, because it was rejected: door@1',
+      `1 was left out, because it was rejected: ${out} offers it again.`,
     )
     expect(await nearTo('door@2')).not.toContain('Nearest')
+  })
+
+  it.each<readonly [how: string, said: Said, back: string]>([
+    ['it was rejected but for that', { reject: ['door@1'], allow: ['door@1-2'] }, 'door@1'],
+    ['each of the others was rejected', { reject: ['door@1-1', 'door@1-3'] }, 'door@1-1'],
+  ])('stands under what they liked for as long, where %s', async (_, said, back) => {
+    await made('Door', 3)
+    await tried(host, ['door@1', 'felt-piano'], 'chords')
+    const like = { of: 'trial-of-chords@1', liked: ['1'], said: 'lovely' }
+    const liked = (): Promise<string> => answerOf(keepVerdict, like, host)
+    const all = (): Promise<string> => answerOf(keepVerdict, {}, host)
+    await say(host, { ...said, said: 'too harsh' })
+    expect(await liked()).toContain('A part plays it with {"sound":"door@1"}.')
+    expect(await all()).toContain('- "Door", as chords, in trial-of-chords@1')
+
+    await say(host, { reject: ['door@1-2'], said: 'this too' })
+    const text = await liked()
+    expect(text).toContain(
+      '"Door", as chords. It was rejected ("too harsh"), and is still left out.',
+    )
+    expect(text).toContain(`{"allow":["${back}"]}`)
+    expect(await all()).not.toContain('- "Door", as chords, in trial-of-chords@1')
   })
 
   it('has one take of several told in the list, behind its versions', async () => {

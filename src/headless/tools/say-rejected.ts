@@ -271,15 +271,21 @@ const howSaid = (
     ? throughSaid(through)
     : `${withSaid(rejection, its, asked)} ${whySaid(rejection)}`
 
-/** What there is to say of something where it was rejected, and nothing of it is left. Nothing of all else. */
+/**
+ * What there is to say of something where it was rejected, and nothing of it is
+ * left. Nothing of all else. Where each of its takes was rejected by itself the
+ * first of them stands for all: with that one it is offered again.
+ */
 export async function saidOfRejected(
   asked: Played,
   rejected: Rejected,
   host: Pick<ToolHost, 'works' | 'library' | 'hearFile'>,
 ): Promise<SaidRejected | undefined> {
   const its = await asHere(await soundOf(asked, host), rejected, host.works)
-  const { left = [] } = await partsOut(its, rejected, host.works)
-  return left.length > 0 ? undefined : saidOf(its, asked, rejected)
+  const { out, left } = await partsOut(its, rejected, host.works)
+  if (left && left.length > 0) return undefined
+  const [first] = left ? out : []
+  return saidOf(its, asked, rejected) ?? (first && saidOf(first.its, asked, rejected))
 }
 
 function saidOf(its: Meant, asked: Played, rejected: Rejected): SaidRejected | undefined {
