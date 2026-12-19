@@ -266,7 +266,12 @@ function readOne(
     // Whoever is left out of a "fine" is not fine, so it is of nobody rather than of that one too.
     const out = heard ? [] : outOf(items, true)
     const sure = eachOnce(each).filter((its) => !out.some((names) => isIn(its, names, subject)))
-    return { labels: sure.length > 0 ? sure : [label] }
+    const labels = sure.length > 0 ? sure : [label]
+    // It is of those who are named first, so what a later part says of somebody else gets lost.
+    const [, ...far] = apartIn(items, sectionIn(subject))
+    const [later] = sorted(far.flatMap(rowsIn).flat(), subject)
+    const saysMore = !isKept && later.some((name) => labels.every(({ about }) => about !== name))
+    return { labels, saysMore }
   }
   return codeLabels({ words: text, code, heard, told: false }, items, subject, list)
 }

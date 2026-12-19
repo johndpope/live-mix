@@ -2297,6 +2297,52 @@ describe('an entry with more in it than a code', () => {
     },
   )
 
+  it.each<[words: string, labels: readonly string[], isMore: boolean]>([
+    ['the claps come late in the bridge, and the bass drags', ['claps in bridge'], true],
+    ['the claps come late, the bass too', ['claps'], true],
+    ['the claps are late. The keys are early', ['claps'], true],
+    [
+      'the claps in the chorus and the bass in the verse drag, too late, the keys are fine',
+      ['claps in chorus', 'bass in verse'],
+      true,
+    ],
+    ['the claps come late behind the bass', ['claps'], false],
+    ['the claps come late, but not the bass', ['claps'], false],
+    ['the claps come late, except for the bass', ['claps'], false],
+    ['the claps come late, in the verse most of all', ['claps in verse'], false],
+    [
+      'the claps come late in the verse, the bass in the chorus',
+      ['claps in verse', 'bass in chorus'],
+      false,
+    ],
+    ['the claps come late, I think', ['claps'], false],
+    ['it drags, the claps most of all', ['claps'], false],
+  ])(
+    'says so of what nothing looks for where that is about somebody else: %s',
+    async (words, on, isMore) => {
+      const { made, told, labels } = talk()
+      await made('Song', song())
+      const text = await told({ of: OF, wrong: [`timing: ${words}`] })
+      expect(await labels()).toEqual(on.map((whom) => `+timing ${whom}`))
+      expect(text.filter((line) => line.includes('only the code'))).toEqual(
+        isMore ? [onlyCode(`timing: ${words}`)] : [],
+      )
+    },
+  )
+
+  it('says so of what is fine by now, and not where it was said in these very words', async () => {
+    const { made, told, labels } = talk()
+    await made('Song', song())
+    const wrong = 'timing: the claps come late, and the bass drags'
+    await told({ of: OF, wrong: [wrong] })
+    const fine = 'timing: the claps are tight now, but the bass drags'
+    expect(await told({ of: OF, fine: [fine] })).toContain(onlyCode(fine))
+    expect(await labels()).toEqual(['-timing claps'])
+    await told({ of: OF, wrong: [wrong] })
+    expect((await told({ of: OF, fine: [wrong] })).join()).not.toContain('only the code')
+    expect(await labels()).toEqual(['-timing claps'])
+  })
+
   it('says so too where the report says it of whoever that is about', async () => {
     const { made, told, labels } = talk()
     await made('Song', song({ remarks: [{ code: 'dry', said: '"claps" stand in no room' }] }))
