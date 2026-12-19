@@ -544,6 +544,23 @@ describe('a later word that something is fine', () => {
     expect(since(gone('blob'), there('swirl'))).toEqual([`${gone('blob').words} | parts | blob`])
   })
 
+  it('takes off the same words with a code in front or without, and no name alone by a code with that name', () => {
+    const since = (one: Label, other: Label) =>
+      inShort(lessonsOf(history(said('harbour', 1, one), said('low tide', 1, other))))
+    const [late, ofClaps] = ['the claps are late', { about: 'claps' }]
+    const plain = (heard: boolean): Label => ({ words: late, heard, told: false, ...ofClaps })
+    const timed = (heard: boolean): Label => ({ ...under('timing', late, heard), ...ofClaps })
+    expect(since(plain(true), timed(false))).toEqual([])
+    expect(since(timed(true), plain(false))).toEqual([])
+    // Nobody knows what was wrong with that bass, and a bass that is not lost is no word on it.
+    const [bass, ofBass] = [wrong('bass', 'bass'), { about: 'bass' }]
+    expect(since(bass, { ...under(HIDDEN, 'bass', false), ...ofBass })).toEqual([
+      'bass | parts | bass',
+    ])
+    const clicks = (heard: boolean): Label => ({ ...under('material', 'bass', heard), ...ofBass })
+    expect(since(clicks(true), clicks(false))).toEqual([])
+  })
+
   it('leaves it where the same words are what they like in another piece', () => {
     const dry = said('harbour', 1, wrong('dry', undefined, 'dry'))
     const all = (its: Partial<Said>) => lessonsOf(history(dry, { ...said('low tide', 1), ...its }))
@@ -568,6 +585,15 @@ describe('a later word that something is fine', () => {
     const once = said('harbour', 1, ...all)
     const its = lessonsOf(history(once, said('harbour', 2, there('pad', true))))
     expect(inShort(its)).toEqual(['hidden_part | parts | bass | keys'])
+  })
+
+  it('takes a code alone with the part that they named under it, also where a report says it of a section', () => {
+    const alone = { ...wrong('dark', 'chorus', 'dark', true), section: 'chorus' }
+    const ofPad = wrong('dark: the pad', 'pad', 'dark')
+    const two = [said('harbour', 1, alone), said('harbour', 2, ofPad)]
+    expect(inShort(lessonsOf(history(...two)))).toEqual(['dark | parts | pad'])
+    const enough = said('harbour', 3, { ...ofPad, heard: false })
+    expect(lessonsOf(history(...two, enough))).toEqual([])
   })
 
   it('goes by the later version where one message is on two, in whichever order they are kept', () => {

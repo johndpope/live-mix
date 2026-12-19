@@ -494,6 +494,28 @@ describe('a word that something is fine in an older version', () => {
     expect(await linesIn(host)).toEqual([])
   })
 
+  it('says it of the newest one with whom they had named, and else with whom its report says it of', async () => {
+    const { host, made, hears } = studio()
+    const says = (...names: readonly string[]) =>
+      made('Rain', report('Rain', { problems: names.map((name) => hidden(name, 12)) }))
+    await says()
+    const lineOf = async (...wrong: readonly string[]): Promise<string | undefined> => {
+      for (const its of wrong) await hears({ of: 'rain@1', wrong: [its] })
+      const [code = ''] = (wrong[0] ?? '').split(':')
+      const [line = ''] = (await hears({ of: 'rain@1', fine: [code] })).slice(-1)
+      return line.slice(line.indexOf('right again, and then '))
+    }
+    const now = (fine: string, also = ''): string =>
+      `right again, and then ${JSON.stringify({ of: 'rain@2', fine: [fine] })}${also}.`
+    await says('strings')
+    const right = await rightIn(host)
+    expect(await lineOf(BASS, 'hidden_part')).toBe(now(BASS))
+    expect(await lineOf('narrow: in the bridge')).toBe(now('narrow: bridge'))
+    expect(await rightIn(host)).toBe(right)
+    const also = ', which is a no to its report on "strings" as well'
+    expect(await lineOf('hidden_part')).toBe(now('hidden_part', also))
+  })
+
   it('says it of the newest one in words that its report does not turn down', async () => {
     const { host, made, hears } = studio()
     await made('Rain')

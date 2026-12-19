@@ -40,6 +40,7 @@ import {
   saidLater,
   type TakenBack,
   takenElsewhere,
+  whomSaid,
   wrongIn,
 } from '../listening/lessons'
 import {
@@ -52,6 +53,7 @@ import {
   openIn,
   reelOf,
 } from '../listening/reel-answers'
+import { type NowFine } from '../listening/say-lesson'
 import {
   type HeardKind,
   type HeardVersion,
@@ -371,22 +373,21 @@ async function backOf(
         .map((label) => ({ label, words: takenBy(label) }))
         .filter(({ words }) => words.length > 0)
       if (fines.length === 0) return undefined
-      const fine = await Promise.all(
-        fines.map(async ({ label, words: those }) => {
+      const sent = await Promise.all(
+        fines.map(async ({ label, words: those }): Promise<NowFine> => {
           const { words, code } = label
-          const parts = those.map(partNamed)
-          const heard = [
-            { of: now, ...(parts.every((its) => its !== undefined) && { whom: once(parts) }) },
-          ]
+          const whom = whomSaid(those.map((its) => ({ ...its, part: partNamed(its), work: known })))
+          const heard = [{ of: now, ...whom }]
           const its = { kind: what.kind, heard, words, ...(!isUnseen(label) && { code }) }
-          return (await nowFine(its, around, here))?.fine ?? words
+          return (await nowFine(its, around, here)) ?? { of: now, fine: words }
         }),
       )
       const words = once(fines.flatMap((its) => its.words))
       return {
         ...{ of, words, first: once(words.map(({ turn }) => all[turn].of)) },
         again: await againIn(words, all, verdict.of, here),
-        now: { of: now, fine: once(fine) },
+        now: { of: now, fine: once(sent.map(({ fine }) => fine)) },
+        also: once(sent.flatMap(({ also = [] }) => also)),
       }
     },
   }
