@@ -3,14 +3,18 @@
 // report only came near to, and of a reel whose piece is gone or is another one
 // by now.
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { type ReelDocument, type ReelRecord, type ReelTruth } from '../listening/kept'
 import { type Verdict } from '../listening/verdicts'
 import { type Moment, type Problem, type Remark, type RemarkCode, type Report } from '../report'
 import { type ToolHost } from '../tools/host'
+import { keepVerdict } from '../tools/keep-verdict'
+import { makeMusic } from '../tools/make-music'
+import { measureAudio } from '../tools/measure-audio'
 import { memoryWorks } from '../tools/memory-works'
+import { callTool, type HeadlessTool } from '../tools/tool'
 import { BLIND, HARBOUR, hidden, NAME, NARROW, REEL, report, talk, TRUTH } from './verdicts-support'
 
 const OF = 'harbour-at-six@1'
@@ -274,7 +278,10 @@ it('a no is on what was heard before, also where another reel begins that place 
 // --- A blind reel ----------------------------------------------------------------------------------------
 
 describe('a blind reel', () => {
-  const [CLEAN, SPOILT] = TRUTH.truth ?? []
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const [CLEAN, SPOILT, FOUND] = TRUTH.truth ?? []
 
   /** Keeps what was said of it as a call did before it stayed closed: with nothing on which reel that was. */
   const keepOld = async (
@@ -335,6 +342,37 @@ describe('a blind reel', () => {
     expect(all.join()).not.toContain('In blind reels')
     // A program that reads the counts is told as little.
     expect((await call({})).data).toEqual(before)
+  })
+
+  it('gives away as little where one that had its name was told and thrown away', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:00:00Z') })
+    /** All ways to read what they said, with an answer to two places of the open one, which has these. */
+    const readings = async (truth: readonly ReelTruth[]): Promise<string[]> => {
+      const first = talk()
+      await first.made(HARBOUR.title, HARBOUR)
+      await first.blindReel()
+      await first.told({ of: NAME, yes: [2], no: [1, 3] })
+      // The folder is empty now, and the same piece and another reel of it are made anew.
+      const { made, blindReel, host } = talk({ ...first.host, works: memoryWorks() })
+      await made(HARBOUR.title, HARBOUR)
+      const places = truth.map((its, n) => ({ ...its, number: n + 1 }))
+      await blindReel({ ...TRUTH, truth: places, when: new Date().toISOString() })
+      const all: string[] = []
+      const read = async (tool: HeadlessTool, args: JsonObject): Promise<void> => {
+        all.push((await callTool(tool, args, host)).text)
+      }
+      await read(keepVerdict, { of: NAME, yes: [1], no: [2] })
+      for (const of of ['harbour-at-six', OF, NAME]) await read(keepVerdict, { of })
+      await read(keepVerdict, {})
+      for (const of of [OF, NAME]) await read(measureAudio, { of })
+      await read(makeMusic, { from: OF })
+      return all
+    }
+    const one = await readings([SPOILT, CLEAN, FOUND])
+    expect(one[1]).toContain('Yes at: 1. No at: 2.')
+    expect(one[1]).toContain('Yes at: 2 (spoilt on purpose). No at: 1 (clean ')
+    // With other places it says the same to the letter.
+    expect(await readings([FOUND, SPOILT, CLEAN])).toEqual(one)
   })
 
   describe('with words on what a report can say', () => {
@@ -533,6 +571,12 @@ describe('a blind reel', () => {
     await keepOld(host, 4, { blind: [{ number: 1, heard: true, truth: CLEAN, aside: true }] })
     const counted = 'In blind reels they said yes to what was spoilt 1 time in 1.'
     expect(await told({})).toEqual([counted])
+    // Whoever reads it again is told what each place was, though nothing says of which reel it is.
+    const from = `- 2026-12-14, of ${NAME}, cut from ${OF}: `
+    expect((await told({ of: OF })).slice(-4, -1)).toEqual([
+      `${from}Yes at: 1 (clean at 0:08, bridge, bar 3).`,
+      ...['No', 'Yes'].map((said) => `${from}${said} at: 2 (spoilt on purpose).`),
+    ])
     const late: readonly JsonObject[] = [
       { yes: [1, 3], no: [2] },
       ...[{ unsure: [1, 2, 3] }, { unsure: [2] }],

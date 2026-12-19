@@ -455,6 +455,21 @@ describe('a word that something is fine in an older version', () => {
     expect(await labels()).toEqual(kept)
   })
 
+  it('says it of the newest one in words that its report does not turn down', async () => {
+    const { host, made, hears } = studio()
+    await made('Rain')
+    await made('Rain', report('Rain', { problems: [hidden('strings', 12)] }))
+    const first = { of: 'rain@1', wrong: ['hidden_part: the pluck'] }
+    await hears(first)
+    // That report has the code of the strings, and knows of no pluck.
+    const now = { of: 'rain@2', fine: ['the pluck'] }
+    expect((await hears({ of: 'rain@1', fine: first.wrong })).at(-1)).toContain(
+      ` send ${JSON.stringify(now)}, and ${JSON.stringify(first)} to put`,
+    )
+    for (const said of [now, first]) await hears(said)
+    expect(await linesIn(host)).toEqual([])
+  })
+
   it('names no version here for a reel of another piece of that title', async () => {
     // Nothing tells this folder from any other. In one that has a mark the piece was thrown away here.
     const { host, hears, reel, made } = studio(hostOf())

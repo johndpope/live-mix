@@ -337,7 +337,11 @@ describe('what they answered at a place of a reel', () => {
     await made(HARBOUR.title, SONG)
     await reel(reelOf('harbour-at-six@2', [CHORUS]))
     await hears({ of: 'reel-of-harbour-at-six@2', yes: [1] })
-    expect(await own()).toContain(said('0:22 (chorus, bar 9)', 'harbour-at-six@2'))
+    // In the chorus they heard it again. What they heard in the verse of the first one stands beside that.
+    expect(await own()).toEqual([
+      said('0:22 (chorus, bar 9)', 'harbour-at-six@2'),
+      `${said('0:12 (verse, bar 5)')}, 1 render since`,
+    ])
     expect(await lessons()).toEqual([
       'low_thirds of strings, said of 2 versions, last in a reel, at 0:22 (chorus, bar 9).',
     ])
@@ -960,6 +964,20 @@ describe('a version of a piece that is only looked at', () => {
     for (const lines of [await look(), await measured()]) {
       expect(above(lines)).toEqual([])
       expect(lines.at(-1)).toContain('Wrong: "the claps are late".')
+    }
+  })
+
+  it('is told of their words how those are to be taken only where it has any', async () => {
+    const { hears, look, measured, blindReel } = await played(1)
+    await blindReel()
+    await hears({ of: NAME, yes: [1, 2], no: [3] })
+    for (const lines of [await look(), await measured()]) {
+      expect(above(lines)).toEqual([
+        OWN,
+        `- In a blind reel of ${OF} they heard something wrong at 0:08 (bridge, bar 3), where the report says nothing`,
+        'In a blind reel nobody asks what it is that they hear: ask them. Only their own word takes one off. keep_verdict with a name in "of" tells all they said of it.',
+        '',
+      ])
     }
   })
 
