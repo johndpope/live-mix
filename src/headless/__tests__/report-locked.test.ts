@@ -21,7 +21,7 @@ afterAll(() => setAssetReader(undefined))
 const AT_ONCE = 'begin in one instant, as no hand strikes them: '
 const EVENLY = 'about as hard: '
 const HAND = '"performing": true has a hand play '
-const STRENGTH = '"@" behind a note, or X, x and o in a "rhythm", say how hard it is struck'
+const STRENGTH = '"@" behind a note, or X, x and o in a "rhythm", say how hard'
 
 /** Two bars that go round, and a tune in quarter notes with nothing written of how hard it is struck. */
 const FIGURE = 'x..x..x......... ..x...x...x.....'
@@ -163,7 +163,7 @@ describe('a figure that goes round with the drums', () => {
     )
     expect(both).toContain(`${EVENLY}${HAND}"lead", ${STRENGTH}`)
     // A stretch that grows leaves a figure as even as it was, and no other part.
-    expect(both).toMatch(/, and a move of "lead\.dynamics" lets a stretch grow or fall$/)
+    expect(both).toMatch(/, and a move of "lead\.dynamics" lets it grow or fall$/)
     const figures = await saidOf(
       groove({ pluck: { follow: 'chords', rhythm: FIGURE } }, { pluck: 'felt-piano' }),
     )

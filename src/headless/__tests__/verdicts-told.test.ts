@@ -182,10 +182,10 @@ describe('the last line of a report', () => {
       const lineOf = async (): Promise<string | undefined> =>
         /^Nobody looked at .+$/m.exec((await callTool(measureAudio, { of: OF }, host)).text)?.[0]
       expect(await lineOf()).toBe(
-        'Nobody looked at how it sounds from one small speaker, or whether it plays in time and its drums and hits are in tune with the rest.',
+        'Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.',
       )
       await told({ of: OF, [how]: ['timing', 'hit_pitch: the snare'] })
-      expect(await lineOf()).toBe('Nobody looked at how it sounds from one small speaker.')
+      expect(await lineOf()).toBe('Nobody looked at its sound in mono.')
     },
   )
 
