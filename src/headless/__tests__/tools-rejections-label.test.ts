@@ -4,7 +4,7 @@
 // said stays whole, an instrument stays rejected once it has another id, and
 // whoever takes one of the two back takes both, under every id it was kept by.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { type ToolHost } from '../tools/host'
@@ -25,10 +25,12 @@ import {
   WHEN,
   wrongIn,
 } from './rejections-support'
+import { readAssetsFromSource } from './support'
 import { type Disk, filed, type Filed, hostOf, kitOf, libraryOf } from './tools-support'
 import { soundOf, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
+beforeAll(readAssetsFromSource)
 
 const PACKS = '/home/me/Packs'
 const NOTES = { C3: 48, E3: 52, G3: 55, C4: 60, E4: 64, G4: 67 }
