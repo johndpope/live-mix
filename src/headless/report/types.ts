@@ -130,7 +130,8 @@ export const REMARKS = {
   over_full_scale: 'Its peaks go over full scale between the samples.',
   held_noise: 'A noise stands still under most of it.',
   ringing_stroke: 'A stroke up high that is one short tone comes back all through it, as a tick.',
-  off_the_beat: 'The strokes of a recording stray from the beat that a drum keeps.',
+  off_the_beat:
+    'The strokes of a recording stray from the beat that a drum keeps, or from those of another part.',
   low_note_stops: 'The low note of the last chord stops while the rest of it rings on.',
   as_made:
     'Something in the bank or the script of a game came out otherwise than it is written there.',

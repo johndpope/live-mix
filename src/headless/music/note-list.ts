@@ -41,6 +41,8 @@ export function readNoteList(list: unknown, shape: BarShape): Reading<BeatNote[]
   const share = entries.find((entry) => isShare(entry?.velocity))?.velocity
   if (share !== undefined) {
     found.mended(`a velocity of ${shown(share)} was read as a share of full: it goes from 1 to 127`)
+  } else if (entries.some((entry) => entry?.velocity === 1)) {
+    found.mended('a velocity of 1 was read as the softest there is, 1 of 127: for full write 127')
   }
   const end = shape.bars * shape.beatsPerBar
 

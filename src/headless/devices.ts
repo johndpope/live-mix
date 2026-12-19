@@ -7,9 +7,10 @@ import { type PatchDevice } from '../core/devices/patch'
 import { hasPreset, resolvePreset } from '../core/devices/presets'
 import { type DeviceDescriptor } from '../core/devices/registry'
 import { type ParamSpec } from '../core/params'
-import { type FieldReader, type Fields, inside } from './fields'
+import { type FieldReader, type Fields, inside, shareOver } from './fields'
+import { whichEffect } from './general-effects'
 import { listed, nearestNames, plainName, sameName } from './names'
-import { amount, quoted, shown } from './say'
+import { quoted, shown } from './say'
 
 /** The devices a document can name. */
 export interface KnownDevices {
@@ -48,9 +49,10 @@ export function namedDevice(
   const spelled = deviceNamed(id, known)
   if (!spelled) {
     const other = role === 'effect' ? known.otherEffect?.(id) : undefined
+    const kinds = role === 'effect' && !other ? whichEffect(id, known) : undefined
     const { said, near } = other ?? {
-      said: `there is no ${role} ${quoted(id)}`,
-      near: nearestNames(id, idsOf(role, known)),
+      said: kinds ?? `there is no ${role} ${quoted(id)}`,
+      near: kinds ? [] : nearestNames(id, idsOf(role, known)),
     }
     reader.wrong(path, said, near)
     return undefined
@@ -138,7 +140,7 @@ export function readControl(
     return chosen === undefined ? undefined : spec.min + spec.choices.indexOf(chosen)
   }
   const what = `${spec.name}${spec.unit === '' ? '' : ` in ${spec.unit}`}`
-  // A share written as percent: the one way to read 40 where 0 to 1 is all there is.
+  // 40 can only be percent where 0 to 1 is all there is, and 1.2 is all of it.
   if (
     typeof value === 'number' &&
     spec.unit === '' &&
@@ -148,11 +150,9 @@ export function readControl(
     value > 1 &&
     value <= 100
   ) {
-    reader.mended(
-      path,
-      `${what} goes from 0 to 1: ${amount(value)} was read as ${amount(value)} percent`,
-    )
-    return value / 100
+    const { share, said } = shareOver(value)
+    reader.mended(path, `${what} goes from 0 to 1: ${said}`)
+    return share
   }
   if (typeof value === 'object') {
     reader.wrong(path, `is ${shown(value)}, where one number is meant, ${what}`)

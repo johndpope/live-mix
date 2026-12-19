@@ -50,6 +50,10 @@ export function fittingAll(scene: Scene, strokes: readonly PlacedTone[]): number
   return best && best[1].count >= MOST * strokes.length ? best[0] : undefined
 }
 
+/** Whether a wrong tone would rub with nothing on another key, the one that it is wrong beside among what sounds there. */
+export const isFreeAt = (scene: Scene, { mine, beside }: Place, key: number): boolean =>
+  freeOf(scene, mine, beside)(key)
+
 /** Whether nothing that sounds beside a tone would be told of if that lay on another key. */
 function freeOf(scene: Scene, mine: PlacedTone, beside?: PlacedTone): (at: number) => boolean {
   // Another part that lies off its key as a whole is moved itself.

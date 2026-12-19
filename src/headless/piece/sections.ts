@@ -18,7 +18,7 @@ import {
 import { listed, nearestNames } from '../names'
 import { amount, quoted, quotedName, shown } from '../say'
 import { drumNamed } from './drums'
-import { type Line, type Move, type PartSound, type Section } from './format'
+import { type Line, type Move, type PartFeel, type PartSound, type Section } from './format'
 import { targetName } from './lanes'
 import { meansMoves } from './long-moves'
 import { type Movable, readMove } from './moves'
@@ -42,6 +42,8 @@ const MAPS = {
 export interface SectionContext {
   /** What each part plays, by its name. */
   readonly sounds: ReadonlyMap<string, PartSound>
+  /** How each of them plays. */
+  readonly feels: ReadonlyMap<string, PartFeel>
   /** The parts that were written but could not be read: what plays them has been told enough. */
   readonly unread: ReadonlySet<string>
   readonly movables: readonly Movable[]
@@ -270,7 +272,8 @@ class SectionReader {
         const sound = context.sounds.get(part)
         if (sound) {
           const { motifs, playedMotifs } = context
-          const its = { sound, shape, tempo: ends, key, chords: chords ?? [] }
+          const feel = context.feels.get(part)
+          const its = { sound, feel, shape, tempo: ends, key, chords: chords ?? [] }
           return readPlay(value, path, { ...its, motifs, playedMotifs }, found)
         }
         if (!context.unread.has(part)) {
@@ -285,6 +288,7 @@ class SectionReader {
     const over = {
       ...{ what: 'the section', beats: bars * beatsPerBar, beatsPerBar },
       tempo: Math.max(...ends),
+      isSteady: ends[0] === ends[1],
     }
     /** What those before it move: what each is called here, and the section it stands in. */
     const moved = new Map<string, { readonly name: string; readonly of: string }>()

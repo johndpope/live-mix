@@ -48,8 +48,9 @@ const NOTES: Called = { thing: 'note', one: 'C4', row: 'C4:1 D4:1', bars: 'C4:4 
 export const tooMany = ({ thing }: Called): string =>
   `comes to more than 20,000 ${thing}s and rests, which is the most there can be`
 
-const MOST_DEEP = 8
-const MOST_TIMES = 64
+/** How deep groups can stand in each other, and how often one can be played. */
+export const MOST_DEEP = 8
+export const MOST_TIMES = 64
 const SEVERAL =
   'holds more than one note: struck together they are written as in [C4 E4]:2, and one after the other with a space between them'
 
@@ -77,6 +78,8 @@ const GOES_ON_AS_NOTE = /^[a-g][#♯b♭x]{0,2}(?:-1|\d)[\W_]*[a-g][#♯b♭x]{0
 const REST = /^(?:rest|r|z|[-._])$/i
 /** What stands before the rest of a length that has a comma for its point, as `C4:1,` does in `C4:1,5`. */
 const BEGUN_LENGTH = /[a-z\]][^\s,|()]*:\d+,$/i
+/** What stands before a second number behind a chord of names, as `[D3 F#4]@40,` does in `[D3 F#4]@40,90:4`. */
+const BEGUN_LEVELS = /\[[^[\]|()]*[a-g][^[\]|()]*\][^\s,|()[\]]*@[^\s,|()[\]:]+,$/i
 /** Under this number nobody hears a note. */
 const LOWEST = 12
 /** What is played, with how often right after it: `C4:1*4`, or `C4:1x4`. */
@@ -95,6 +98,8 @@ export interface Item {
   readonly notes: readonly number[]
   readonly beats: number
   readonly velocity: number
+  /** How hard those notes of a chord are struck that say it themselves. */
+  readonly own?: ReadonlyMap<number, number>
   readonly tied: boolean
   readonly text: string
   /** The bar it was written in. */
@@ -188,8 +193,10 @@ export class NoteText {
         }
       } else if (sign === '[') this.chord(this.once(token))
       else {
-        const sofar = this.text.slice(Math.max(0, index - 16), index)
-        this.word(this.once(token), !token.includes(':') && BEGUN_LENGTH.test(sofar))
+        const sofar = (signs: number): string => this.text.slice(Math.max(0, index - signs), index)
+        const isNumber = !this.words && before === '[' && /^\d/.test(token)
+        if (isNumber && BEGUN_LEVELS.test(sofar(80))) this.byNumber(token)
+        this.word(this.once(token), !token.includes(':') && BEGUN_LENGTH.test(sofar(16)))
       }
       before = sign
     }
@@ -305,22 +312,49 @@ export class NoteText {
     if (end < 0) this.found.wrong(`${quoted(token)} is not closed with a ]`, this.bar)
     else if (words.length === 0) {
       this.found.wrong(`${quoted(token)} holds no notes: a rest is written r`, this.bar)
-    } else if (words.some((word) => /[:@~]/.test(word))) {
+    } else if (words.some((word) => /[:~]/.test(word))) {
       this.found.wrong(
-        `${quoted(token)} says how long or how hard inside the bracket, and it stands after it: [C4 E4]:2@80`,
+        `${quoted(token)} says how long inside the bracket, and that stands after it, as in [C4 E4]:2. A note inside can say how hard it is struck: [C4@50 E4@90]:2`,
         this.bar,
       )
     } else {
-      const where = ` in ${quoted(token.slice(0, end + 1))}`
-      this.item(
-        token,
-        said,
-        words.map((word) => this.note(word, where)),
-        true,
-      )
+      this.together(token, said, words, ` in ${quoted(token.slice(0, end + 1))}`)
       return
     }
     this.item(token, end < 0 ? '' : said, [], false)
+  }
+
+  /** The notes of a chord, each as hard as it says itself or as is said of all of them. */
+  private together(token: string, said: string, words: readonly string[], where: string): void {
+    const own = new Map<number, number>()
+    const notes = words.map((word) => {
+      const at = word.indexOf('@')
+      if (at === 0) {
+        const message = `${quoted(word)} stands alone${where}, and belongs right after a note, as in C4@80`
+        this.found.wrong(message, this.bar)
+        return undefined
+      }
+      const note = this.note(at < 0 ? word : word.slice(0, at), where)
+      if (note !== undefined && at > 0) own.set(note, this.level(word.slice(at + 1), word))
+      return note
+    })
+    // The 40 of `[D3,40 F#4,90]` was meant for how hard, where the others have names.
+    const byNumber = words.filter((word) => /^\d+$/.test(word))
+    const first =
+      byNumber.length < words.length ? byNumber.find((word) => +word >= LOWEST) : undefined
+    if (first !== undefined) this.byNumber(first)
+    this.item(token, said, notes, true, { own })
+  }
+
+  /** Says of a number in or right behind a chord of names that it is a note, where it was meant for how hard one is struck. */
+  private byNumber(written: string): void {
+    const number = /^\d+/.exec(written)?.[0] ?? ''
+    const note = readPitch(number)
+    if (note === undefined) return
+    this.mended(
+      'number in a chord',
+      `${quoted(number)} was read as a note, ${pitchName(note)}, since a number by itself is one: how hard a note of a chord is struck stands behind its @, as in [C4@50 E4@90]:2`,
+    )
   }
 
   /** `isDecimal` tells that it stands right behind a length and a comma, as the 5 of `C4:1,5` does. */
@@ -367,7 +401,7 @@ export class NoteText {
     }
     if (note !== undefined) return note
     const several = GOES_ON_AS_NOTE.test(word)
-    // In the brackets of a chord a note has nothing after it, and a rest is no part of one.
+    // In the brackets of a chord a note has no length after it, and a rest is no part of one.
     const why =
       where === '' && GOES_ON.test(word)
         ? `${quoted(word)} ${several ? SEVERAL : this.toItsEnd()}`
@@ -378,14 +412,15 @@ export class NoteText {
 
   /**
    * Reads what is said of a note, a chord or a rest, and puts it all in its
-   * place. `own` is how long a word lasts by itself.
+   * place. `by` is what it says itself: how long a word lasts, and how hard
+   * some notes of a chord are struck.
    */
   private item(
     text: string,
     said: string,
     notes: readonly (number | undefined)[],
     known: boolean,
-    own?: Pick<Word, 'beats' | 'loose'>,
+    by: Partial<Pick<Word, 'beats' | 'loose'> & Pick<Item, 'own'>> = {},
   ): void {
     const { bar, called } = this
     const [length, ...lengths] = said.match(/:[^:@~]*/g) ?? []
@@ -403,17 +438,18 @@ export class NoteText {
     // none is known until the next is written.
     if (/:|.[([]/.test(text)) this.beats = beats
     const isOwn = this.words !== undefined && length === undefined
-    const lasts = isOwn ? own?.beats : this.beats
+    const lasts = isOwn ? by.beats : this.beats
     const velocity = level === undefined || !read ? this.velocity : this.level(level.slice(1), text)
     this.into(Math.max(1, notes.length))?.push({
       notes: notes.filter((note) => note !== undefined),
       beats: lasts ?? 1,
       velocity,
+      ...(by.own && by.own.size > 0 && { own: by.own }),
       tied: said.endsWith('~'),
       text,
       bar,
       sure: read && lasts !== undefined && (known || beats !== undefined),
-      ...(isOwn && own?.loose && { loose: true }),
+      ...(isOwn && by.loose && { loose: true }),
     })
     this.begun = true
   }

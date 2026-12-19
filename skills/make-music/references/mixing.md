@@ -79,7 +79,7 @@ The last table of the report, "each part in each section", is your mix. In 75 se
 
 Rain, vinyl, breath or a room under all is heard as noise once the mix is loud. It opens a scene and goes, or it lies 30 dB under, a `texture` at `level` -12. A knock is over in 3 ms, and no LUFS shows it: one second around it peaks at -12 dB or lower.
 
-Can the tune be hummed? In a version without it (`"tune": null` in `play`) the mids of the balance have to fall by 3 dB or more, or the low mids for a tune under 500 Hz. If they hardly move, it was covered. A recording can play one note 10 dB louder than the next: points in `tune.level` even it out.
+Can the tune be hummed? In a version without it (`"tune": null` in `play`) the mids of the balance have to fall by 3 dB or more, or the low mids for a tune under 500 Hz. A recording can play one note 10 dB louder than the next: points in `tune.level` even it out.
 
 ## One low end
 
@@ -91,7 +91,7 @@ Under 120 Hz one thing sounds at a time, in the middle. Under 150 Hz the strokes
 
 A `duck` in their place changed neither number: it is for what is held, a pad, a loop.
 
-The report has the kick against the bass in one line, where the kick strikes more than eight times: `kick over what plays between its strokes`. It is measured before the ready chain, which presses the two together: "House and garage" made 4 dB of 9. Twice through, with `"form": "A A"`, this piece has 5.2 dB there, and 9.2 with the kick 4 dB up. Under 4, turn up the kick.
+The report has the kick against the bass in one line, where the kick strikes over eight times: `kick over what plays between its strokes`. It is taken before the ready chain, which presses both together: "House and garage" made 4 dB of 9. Twice through, with `"form": "A A"`, this piece has 5.2 dB there, and 9.2 with the kick 4 dB up. Under 4, turn up the kick. `close` names a beat of both that differs by over 4 dB.
 
 ## One room
 

@@ -6,10 +6,10 @@ How a played take, a loop and a drum machine become one record.
 
 What was played to no beat is no part for a machine, however well it is cut:
 
-- **Does it keep a beat?** `hits` in `describe_sounds` are its strokes, and `(seconds - first) * tempo / 30` counts eighths. Take thirty and try tempos from 60 to 140 in steps of 0.1: in whole ones a steady hand looks lost. At its best a steady take had every stroke within 30 ms of an eighth, one that wandered half. In sixteenths, by `/ 15`, the steady one had all, the other three quarters: still a no.
+- **Does it keep a beat?** `describe_sounds` says it of a take: `keeps a beat of its own: 84.1 BPM, nine of ten of its 32 hits within 12 ms`, or `keeps no beat of its own`. Give the piece that tempo, or one near it.
 - **Do its chords change where bars begin? Could one sing its line?** `read_notes` shows both: read it before you write a note to it. Before a render `"check": true` tells what rubs ([lining-up](lining-up.md)).
 
-If not, take another, or it stands alone, or drums come and go around it, or an instrument plays its best four bars. Three steady takes needed 18 cuts for 89 strokes, three that wandered 78: a record that skips.
+If not, take another, or it stands alone, or drums come and go around it, or an instrument plays its best four bars.
 
 This take is steady:
 
@@ -24,7 +24,7 @@ This take is steady:
       "sound": "Sunday take",
       "role": "lead",
       "level": 3,
-      "feel": { "late": -44 },
+      "feel": { "late": 6 },
       "send": { "room": -8 }
     },
     "top": {
@@ -46,7 +46,7 @@ This take is steady:
     "in": {
       "bars": 4,
       "play": {
-        "take": { "cut": "1s-2.44s:2 2.39s-6.74s:6 6.69s-8.87s:3 8.82s-12.43s:5" },
+        "take": { "cut": "1s-12.43s", "tight": 1 },
         "top": { "hold": true }
       },
       "moves": { "mix.level": [-3, -3, -3, 0] }
@@ -54,7 +54,7 @@ This take is steady:
     "groove": {
       "bars": 4,
       "play": {
-        "take": { "cut": "12.38s-16.7s:6 16.65s-19.21s:3.5 19.16s-23.15s:5.5 23.1s-23.86s:1" },
+        "take": { "cut": "12.43s-23.86s", "tight": 1 },
         "top": { "hold": true },
         "kick": { "steps": "X.....o...x....o" },
         "clap": { "cut": "r:1 0s-0.05s:2 0s-0.05s:1" },
@@ -64,7 +64,7 @@ This take is steady:
     },
     "end": {
       "bars": 2,
-      "play": { "take": { "cut": "23.81s-27.6s:8" }, "bass": { "cut": "0-1.5 r:6.5" } }
+      "play": { "take": { "cut": "23.86s-27.6s" }, "bass": { "cut": "0-1.5 r:6.5" } }
     }
   },
   "form": "in groove end",
@@ -74,13 +74,13 @@ This take is steady:
 
 ## 2. Lay it on the beat
 
-What a stroke is over or under a whole eighth, times `30000 / tempo`, is its lean in ms. A hand leans slowly: what stands 30 ms off those around it is no stroke, and where it only grows, the tempo is a little off. `hits` ends at 48 and misses soft strokes. Ten seconds of the take, through `sift`, "Only the strikes", and added with `add_sounds`, have more.
+**`"tight": 1` beside a cut** lays each stroke on the nearest sixteenth, or triplet, of the beat that the take keeps. What rings after it goes along, up to the next, so nothing falls silent. The check says how many were moved, and how far: here 14 of the 16 in `in`, the furthest by 14 ms. Begin each cut on a stroke. `late` 6 lays all of it 6 ms behind the kick.
 
-**Cut where the lean has changed by 10 ms since the last cut**, best after a rest. After the colon stand the beats up to the next one.
-
-- Each piece begins 0.05 s before its stroke, or one that has to wait is struck twice, and ends 0.05 s after the next begins. `late` -44 lays all of it 6 ms behind the kick. Only the very first begins at its stroke.
+- `"tight": 15` moves only what is more than 15 ms off, and 0.5 goes half of the way. Both leave more of the hand.
 - A chord is one stroke, and its spread stays as played.
-- Where every second sixteenth is late alike, that is swing. Give the piece `"swing": 0.58` and `"grid": 0.25`, and count from there. Laid straight, one take got 21 cuts, not 3, and lost its swing.
+- Where every second sixteenth is late alike, that is swing, and 1 takes it away, unless the part has that `swing` and `grid` in its `feel`: then its strokes go to the places that swing. `describe_sounds` says of a loop whether it `goes` straight, in triplets or swung, with the `swing` for what you write beside it.
+- By hand, a length after each piece says its beats: `1s-2.44s:2`. One that is over before the next begins leaves a hole, and one cut just before a stroke that was heard already plays it twice. The check tells both.
+- The report names a take that still strays, and two parts that strike the same beat apart each time, with what brings them together.
 
 ## 3. Somebody under the machine
 
@@ -90,7 +90,7 @@ A machine's strokes are alike, so from bar one a hand plays under it: a hand dru
 
 - All go into one small room, the kick hardly.
 - `measure_audio` tells how far the sides of the take lie under its middle. Beside drums in one channel 8 dB is right: `utility` with `width` 0.6 takes 4 off them, 0.4 takes 8.
-- One chain on the whole holds takes and machine together: a ready one of [mastering](mastering.md), here _Breaks with strings_, with nothing of your own in front of it. A machine's strokes stand high: the limiter still held 0.6 dB here. `groove` came out 4 dB over `in`. With a compressor, a tape and a soft clip written by hand in place of the chain it held 3.5, and 2 were left between the two.
+- One chain on the whole holds takes and machine together: a ready one of [mastering](mastering.md), here _Breaks with strings_, with nothing of your own in front of it. A machine's strokes stand high: the limiter still held 0.6 dB here. `groove` came out 4 dB over `in`. With a compressor, a tape and a soft clip written by hand in place of the chain it held 4.9, and 1.3 were left between the two.
 - For the kick a take of chords steps back: `"duck": { "by": "kick", "down": 3 }`. A tune stays, or its first notes go.
 - In a copy without the take the mids fall by 3 dB or more, or the glue has buried it.
 
@@ -102,4 +102,4 @@ Play each drum part alone at -30 through a `filter`, `"type": "High pass", "freq
 
 ## 6. Ride
 
-From scene to scene 3 to 4 dB, over two to four beats, more for an arrival or a hole. Then look at the sections behind the chain: its compressor takes up to 1 dB of a step, and its tone lifts what has bass. Here 4.3 came out as 4.1. Write what is missing into `mix.level`.
+From scene to scene 3 to 4 dB, over two to four beats, more for an arrival or a hole. Then look at the sections behind the chain: its compressor takes up to 1 dB of a step, and its tone lifts what has bass. Here 4.3 came out as 4. Write what is missing into `mix.level`.

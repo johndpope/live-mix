@@ -20,6 +20,7 @@ import { listed, plainName } from '../names'
 import { counted, idAndName, messageOf, quoted } from '../say'
 import { type ToolHost } from './host'
 import {
+  DRUMS,
   type Field,
   FIELDS,
   inWords,
@@ -54,7 +55,8 @@ interface Asked extends SaidOf {
 /** How many are told of those that have one name, and of those that are near to one that nothing has. */
 const ALIKE = 8
 const NEAREST = 3
-/** From here on a sound is what some words say. */
+/** Whose word it is that stands over all others. */
+const THEIRS = 'the word of the person'
 
 // --- Which sound is meant -------------------------------------------------------------------------
 
@@ -294,9 +296,17 @@ async function wholesOf({ id }: LibraryEntry, library: ToolLibrary): Promise<Lib
 
 /**
  * Files that are named by note make an instrument, whose id comes of those
- * notes. With another one it is another instrument. A piece is kept with the id
- * of what it plays, and would be told no more than that nothing has that.
+ * notes. With another one it has another id, to which the library leads the one
+ * before. That is kept with what was said, for every program that opens it.
  */
+async function keepHeirs(was: readonly LibraryInstrument[], library: ToolLibrary): Promise<void> {
+  for (const { id } of was) {
+    const heir = library.get(id)
+    if (heir && heir.id !== id) await library.correct(heir.id, { by: 'model', was: [id] })
+  }
+}
+
+/** What a label has made of the instruments that a recording is a part of, which a piece can have by the ids of before. */
 function wholeSaid(
   was: readonly LibraryInstrument[],
   is: readonly LibraryInstrument[],
@@ -307,7 +317,11 @@ function wholeSaid(
   if (gone.length + come.length === 0) return []
   const now = listed(come.map((each) => entryLine(library, each)))
   const before = listed(gone.map(({ id, name }) => `${id} ${quoted(name)}`))
-  const next = now && before && '. A piece that was made with that one needs the new id'
+  const isLed = gone.every(({ id }) => come.some((each) => each.id === library.get(id)?.id))
+  const led =
+    '. The id before leads to it, so a piece that was made with that one finds it, and what was said of that one holds for it'
+  const next =
+    now && before && (isLed ? led : '. A piece that was made with that one needs the new id')
   return [`- the instrument it is a part of: ${now || 'none'} (before: ${before || 'none'})${next}`]
 }
 
@@ -401,6 +415,7 @@ async function label(
       ].join(' '),
     )
   }
+  await keepHeirs(was, library)
   const whole = wholeSaid(was, hasNote ? await wholesOf(after, library) : [], library)
   const still =
     rejected === null
@@ -410,7 +425,7 @@ async function label(
         : []
   return outcomeSaid({ asked, said, notes, before, after, whole, still, isWanted }, library, {
     isKept,
-    whose: person ? 'the word of the person' : 'your word',
+    whose: person ? THEIRS : 'your word',
   })
 }
 
@@ -492,6 +507,12 @@ function outcomeSaid(
     over.length === 0
       ? []
       : [[...over, 'If they say otherwise now, send it again with "person": true.'].join(' ')]
+  const how =
+    whose === THEIRS || !isKept || over.length > 0
+      ? []
+      : [
+          'If the person said so, send it again with "person": true. Nothing that you say later changes it then.',
+        ]
   if (changes.told.length + same.length + still.length === 0) {
     return refused(['Nothing was changed.', ...theirs].join(' '))
   }
@@ -506,6 +527,7 @@ function outcomeSaid(
       ...still,
       ...outcome.notes,
       ...theirs,
+      ...how,
       `In the library it is${changes.told.length > 0 ? ' now' : ''} ${entryLine(library, outcome.after)}`,
       ...fittedSaid(outcome),
     ].join('\n'),
@@ -545,7 +567,7 @@ export const labelSound: HeadlessTool = {
       name: { type: 'string', description: 'What to call it from now on. No file is renamed.' },
       family: {
         type: 'string',
-        enum: Object.keys(SOUND_FAMILIES),
+        enum: [...Object.keys(SOUND_FAMILIES), DRUMS],
         description:
           'What it is. A "beat" is several drums that play together, a "stab" a chord that is struck once.',
       },
@@ -555,7 +577,7 @@ export const labelSound: HeadlessTool = {
       },
       tempo: {
         type: ['number', 'null'],
-        description: 'In BPM, 20 to 400. null when it has none.',
+        description: 'In BPM, 20 to 300. null when it has none.',
       },
       beats: {
         type: 'integer',

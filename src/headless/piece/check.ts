@@ -28,11 +28,10 @@ import {
   type Section,
 } from './format'
 import { readForm } from './form'
-import { tellLasting } from './lasting'
 import { meansMoves, readLongMoves, standsOnParts } from './long-moves'
 import { type Movable } from './moves'
 import { readFeel, readParts } from './parts'
-import { meansPedal, tellPedals } from './pedal'
+import { meansPedal } from './pedal'
 import { perform, type PlayedPart } from './perform'
 import { OFF } from './plays'
 import { tooManyPoints } from './points'
@@ -41,6 +40,7 @@ import { readKeyAt, readMeter, readSections, readTempo } from './sections'
 import { bankFinder, type SoundFinder, STOCK_DEVICES } from './sounds'
 import { stretchesOf, TAIL_SEC } from './stretches'
 import { Timeline } from './timeline'
+import { tellUnmeant } from './unmeant'
 
 /** What a document can be read with, beside the engine's own sounds and devices. */
 export interface CheckOptions {
@@ -138,6 +138,7 @@ export async function checkPiece(
     document.sections,
     {
       sounds: new Map(parts.read.map((part) => [part.name, part.sound])),
+      feels: new Map(parts.read.map((part) => [part.name, part.feel])),
       ...{ unread, movables },
       ...{ motifs, playedMotifs },
       known: devices,
@@ -346,7 +347,7 @@ function movablesOf(
       devices: [...of(sound), ...effects],
     })),
     ...groups.map(({ name, effects }) => ({ name, pans: false, devices: effects })),
-    ...spaces.map(({ name, devices }) => ({ name, pans: false, devices })),
+    ...spaces.map(({ name, devices }) => ({ name, pans: false, isSpace: true, devices })),
     { name: MIX, pans: false, devices: mix.effects },
   ]
 }
@@ -425,8 +426,7 @@ function checkWhole(
   else {
     const played = perform(piece, timeline)
     checkPlayed(piece, played, { asked, written }, timeline, reader)
-    tellPedals(piece, played, reader)
-    tellLasting(played, reader)
+    tellUnmeant(piece, timeline, played, reader)
   }
 }
 

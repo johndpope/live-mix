@@ -5,7 +5,7 @@
 
 import { applyFeel } from '../music'
 import { planCut } from './cut-plan'
-import { type Line, loopIn, type PiecePart } from './format'
+import { type CutPiece, type Line, loopIn, type PiecePart } from './format'
 import { type PlayedNote } from './perform'
 import { SHORTEST_SEC } from './slurs'
 import { type FittedLoop } from './takes'
@@ -50,6 +50,32 @@ export function cutsOf(part: PiecePart, timeline: Timeline, seed: number): Cut[]
     before = after
   }
   return all.sort((a, b) => a.atSec - b.atSec)
+}
+
+/** A row of pieces as it is written, and each of them as it is played. */
+export interface PlayedRow {
+  readonly pieces: readonly CutPiece[]
+  readonly cuts: readonly Cut[]
+}
+
+/** The rows of a part in one place of the form, before any of their pieces are joined. */
+export function rowsOf(
+  part: PiecePart,
+  place: PlacedSection,
+  timeline: Timeline,
+  seed: number,
+): PlayedRow[] {
+  const fitted = loopsOf(part)
+  return (place.section.lines.get(part.name) ?? []).flatMap((line) =>
+    line.kind === 'cut'
+      ? [
+          {
+            pieces: line.pieces,
+            cuts: inTime(line, fitted(line, place), part, place, timeline, seed),
+          },
+        ]
+      : [],
+  )
 }
 
 /** How a loop is brought to a section, the same thing for every section that brings it there alike. */
@@ -110,7 +136,7 @@ function inTime(
 }
 
 /** How many seconds a piece lasts by itself. */
-function lengthOf({ from, to, loop, semitones }: PlayedCut): number {
+export function lengthOf({ from, to, loop, semitones }: PlayedCut): number {
   const length = Math.abs(to - from)
   return loop ? (length * loop.seconds) / loop.plan.beats : length / 2 ** (semitones / 12)
 }

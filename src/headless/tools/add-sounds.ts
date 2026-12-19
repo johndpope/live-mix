@@ -29,6 +29,8 @@ interface Asked {
 const QUOTED = /^(?:"(.*)"|'(.*)'|`(.*)`|“(.*)”|‘(.*)’)$/s
 /** What leads somewhere by itself: from the top of a disk, or from the home folder. */
 const WHOLE = /^(?:[\\/]|[a-z]:|~(?=$|[\\/]))/i
+/** What leads to another computer, in quotes or not. */
+const LINK = /^\W*(?!file:)[a-z][a-z\d+.-]+:\/\//i
 
 /** The folder a person means, without the quotes round it and the slash behind it. */
 function folderNamed(written: string): string {
@@ -331,6 +333,11 @@ async function addFolder(
 ): Promise<ToolAnswer> {
   const { library } = host
   if (!library) return refused("There is no library of a person's own sounds here.")
+  if (LINK.test(written)) {
+    return refused(
+      `${quoted(written)} is a link, and a folder is on this computer. fetch_sounds gets what a link leads to, and adds that.`,
+    )
+  }
   await library.refresh()
   const folder = folderNamed(written)
   return forget ? takenOut(folder, library, host) : added(folder, library, host, run)

@@ -15,6 +15,7 @@ import {
   type LibraryIndex,
   type UnreadFile,
 } from './entry'
+import { Heirs } from './heirs'
 import { comparedName, versionName } from './instruments/own-file'
 import { judge, judgeInstrument } from './judge'
 import { mergeNames, readName } from './names'
@@ -68,6 +69,8 @@ interface Directory {
   readonly spots: Map<string, Spot>
   /** The instruments that their names make, until something in it changes. */
   sets: readonly LibraryInstrument[] | null
+  /** Those that they made when that was last looked at. */
+  before: readonly LibraryInstrument[] | null
 }
 
 /** A place, and what lies there, or the reason why that could not be read. */
@@ -114,6 +117,10 @@ export class SoundLibrary {
   private readonly failed = new Set<Spot>()
   private readonly folders = new Map<string, Map<string, Directory>>()
   private readonly said = new Map<string, readonly Correction[]>()
+  /** Which of the instruments that names make took the place of which. */
+  private readonly heirs = new Heirs()
+  /** While it reads what was kept, nothing takes the place of anything. */
+  private isReading = false
   // What was answered last. A search keeps what it worked out of a list for as long as it is the same.
   private allSounds: readonly LibrarySound[] | null = null
   private allInstruments: Instruments | null = null
@@ -127,6 +134,8 @@ export class SoundLibrary {
   static from(index: unknown, corrections: unknown): SoundLibrary {
     const kept = readKept(index, corrections)
     const library = new SoundLibrary(kept.leftOut)
+    library.isReading = true
+    for (const each of kept.followed ?? []) library.heirs.follow(each)
     for (const { id, said } of kept.corrections) {
       for (const correction of said) library.correct(id, correction)
     }
@@ -139,11 +148,17 @@ export class SoundLibrary {
       for (const place of instrument.places) library.putInstrument(instrument, place)
     }
     for (const { place, reason } of kept.unreadable) library.unreadable(place, reason)
+    library.isReading = false
     return library
   }
 
   /** What was read of every file, to keep as JSON. */
   index(): LibraryIndex {
+    // What took the place of an instrument has to be known by then.
+    for (const directory of this.directories()) {
+      if (directory.before && directory.before.length > 0) this.setsOf(directory)
+    }
+    const followed = this.heirs.kept()
     return {
       version: 1,
       sounds: [...this.heldSounds.values()].map((sound) => {
@@ -155,6 +170,7 @@ export class SoundLibrary {
         return { ...instrument.made, places: placesOf(instrument) }
       }),
       unreadable: reasonsOf(this.failed),
+      ...(followed.length > 0 && { followed }),
     }
   }
 
@@ -235,6 +251,7 @@ export class SoundLibrary {
   forget(folderOrId: string): void {
     const one = this.heldSounds.get(folderOrId) ?? this.heldInstruments.get(folderOrId)
     if (one) {
+      this.lookAt(one)
       this.changed(one)
       for (const { place, directory } of one.spots) directory.spots.delete(keyOf(place))
       this.heldSounds.delete(one.id)
@@ -261,10 +278,12 @@ export class SoundLibrary {
   correct(id: string, correction: Correction): void {
     const now = readCorrection(correction)
     if (!now) return
+    const held = this.heldSounds.get(id) ?? this.heldInstruments.get(id)
+    if (held) this.lookAt(held)
     const said = this.said.get(id) ?? []
     const before = said.find(({ by }) => by === now.by)
     this.said.set(id, [...said.filter((each) => each !== before), added(before, now)])
-    const held = this.heldSounds.get(id) ?? this.heldInstruments.get(id)
+    for (const each of now.was ?? []) this.heirs.follow({ id: each, by: id })
     if (held) this.changed(held)
     // It can be an instrument that names make, which is in the list alone.
     else this.allInstruments = null
@@ -272,9 +291,12 @@ export class SoundLibrary {
 
   // --- What there is ----------------------------------------------------------------------------
 
+  /** What has an id. That of an instrument which names made before leads to the one that took its place. */
   get(id: string): LibraryEntry | undefined {
     const sound = this.heldSounds.get(id)
-    return sound ? this.soundOf(sound) : this.workedOut().byId.get(id)
+    if (sound) return this.soundOf(sound)
+    const { byId } = this.workedOut()
+    return byId.get(id) ?? byId.get(this.heirs.heirOf(id, (each) => byId.has(each)) ?? '')
   }
 
   /**
@@ -296,9 +318,11 @@ export class SoundLibrary {
 
   /** What is not to be used again, as somebody said, each in the order in which something was first said of it. */
   rejected(): readonly LibraryEntry[] {
-    return [...this.said]
+    const all = [...this.said]
       .filter(([, said]) => turnedDown(said).rejected)
       .flatMap(([id]) => this.get(id) ?? [])
+    // Several ids can lead to one, of which something else was said since.
+    return [...new Set(all)].filter(({ rejected }) => rejected)
   }
 
   /** The files that are there and could not be read, with the reason of each. */
@@ -344,10 +368,11 @@ export class SoundLibrary {
           .filter((each) => !each.own && each.places.some(({ away }) => !away))
           .flatMap(({ zones }) => zones.map(({ sound }) => sound)),
       )
-      const sets = [...this.folders.values()]
-        .flatMap((directories) => [...directories.values()])
-        .flatMap((directory) => this.setsOf(directory))
-        .map((set) => this.judged(set))
+      const sets = this.heirs
+        .leftOf(
+          this.directories().map((each) => ({ sets: this.setsOf(each), isAway: isAllAway(each) })),
+        )
+        .map((set) => this.judged(set, this.saidOfAll([...this.heirs.earlierThan(set.id), set.id])))
         .sort((a, b) => inOrder(a.name, b.name) || inOrder(a.id, b.id))
       // A folder and its copy make the same instrument.
       const byId = new Map<string, LibraryInstrument>()
@@ -372,6 +397,7 @@ export class SoundLibrary {
       was: null,
       entry: null,
     }
+    this.lookAt(sound)
     this.heldSounds.set(id, sound)
     sound.header = header
     sound.heard = heard
@@ -396,8 +422,13 @@ export class SoundLibrary {
     const directories = this.folders.get(place.folder) ?? new Map<string, Directory>()
     this.folders.set(place.folder, directories)
     const name = directoryOf(place.path)
-    const directory = directories.get(name) ?? { spots: new Map<string, Spot>(), sets: null }
+    const directory: Directory = directories.get(name) ?? {
+      spots: new Map(),
+      sets: null,
+      before: null,
+    }
     directories.set(name, directory)
+    this.lookIn(directory)
 
     const before = directory.spots.get(keyOf(place))
     const spot = { place: marked(place, place.away), directory, holds }
@@ -436,10 +467,15 @@ export class SoundLibrary {
   }
 
   private mark(folder: string, isAway: (path: string) => boolean): void {
-    for (const { spots } of this.folders.get(folder)?.values() ?? []) {
-      for (const spot of spots.values()) {
+    for (const directory of this.folders.get(folder)?.values() ?? []) {
+      const all = [...directory.spots.values()]
+      const isSo = ({ place }: Spot): boolean => isAway(place.path) === (place.away ?? false)
+      // What makes an instrument makes the same one while all of it is away.
+      const isWhole = !all.some(isSo) && new Set(all.map(({ place }) => place.away)).size === 1
+      if (!isWhole && !all.every(isSo)) this.lookIn(directory)
+      for (const spot of all) {
         const away = isAway(spot.place.path)
-        if (away === (spot.place.away ?? false)) continue
+        if (isSo(spot)) continue
         spot.place = marked(spot.place, away)
         if (typeof spot.holds !== 'string') this.changed(spot.holds)
       }
@@ -486,18 +522,42 @@ export class SoundLibrary {
   }
 
   private setsOf(directory: Directory): readonly LibraryInstrument[] {
-    directory.sets ??= instrumentsIn(
-      [...directory.spots.values()].flatMap(({ place, holds }) =>
-        typeof holds !== 'string' && holds.type === 'sound' && !place.stretch
-          ? [{ place, sound: this.soundOf(holds) }]
-          : [],
-      ),
+    if (directory.sets) return directory.sets
+    const files = [...directory.spots.values()].flatMap(({ place, holds }) =>
+      typeof holds !== 'string' && holds.type === 'sound' && !place.stretch
+        ? [{ place, sound: this.soundOf(holds) }]
+        : [],
     )
-    return directory.sets
+    const sets = instrumentsIn(files)
+    directory.before = this.heirs.among(directory.before ?? [], sets)
+    directory.sets = sets
+    return sets
+  }
+
+  private directories(): Directory[] {
+    return [...this.folders.values()].flatMap((directories) => [...directories.values()])
+  }
+
+  /** Works out what a directory makes before something in it changes for the first time: only then is it known what took the place of what. */
+  private lookIn(directory: Directory): void {
+    if (!this.isReading && !directory.before) this.setsOf(directory)
+  }
+
+  private lookAt({ spots }: HeldSound | HeldInstrument): void {
+    for (const { directory } of spots) this.lookIn(directory)
+  }
+
+  /** What was said of several, in that order. */
+  private saidOfAll(ids: readonly string[]): readonly Correction[] {
+    return ids.flatMap((id) => this.said.get(id) ?? [])
   }
 }
 
 const inOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/** Whether nothing of a directory is there. */
+const isAllAway = ({ spots }: Directory): boolean =>
+  [...spots.values()].every(({ place }) => place.away)
 
 /** The versions of instruments that have a newer one, by their ids. */
 function olderOf(all: readonly LibraryInstrument[]): ReadonlyMap<string, number> {
@@ -559,7 +619,7 @@ function namesOf(given: string | undefined, places: readonly SoundPlace[]) {
 /** Why something is not to be used again. What a person says of that stands over what a model says. */
 function turnedDown(said: readonly Correction[]): Pick<LibraryEntry, 'rejected'> {
   const words = said.filter(({ rejected }) => rejected !== undefined)
-  const word = words.find(({ by }) => by === 'person') ?? words.at(0)
+  const word = words.filter(({ by }) => by === 'person').at(-1) ?? words.at(-1)
   if (typeof word?.rejected !== 'string') return {}
   const { by, rejected } = word
   return { rejected: { value: rejected, from: by, sure: by === 'person' ? 1 : 0.9 } }
@@ -576,6 +636,7 @@ function added(before: Correction | undefined, now: Correction): Correction {
   const tag = [...(before?.tag ?? []), ...on]
   // Of one that was put on and taken off, taking it off counts, until it is put on again.
   const untag = [...(before?.untag ?? []).filter((each) => !on.includes(each)), ...tidy(now.untag)]
+  const was = [...new Set([...(before?.was ?? []), ...(now.was ?? [])])]
   return {
     ...before,
     ...now,
@@ -583,5 +644,6 @@ function added(before: Correction | undefined, now: Correction): Correction {
     ...(typeof now.rejected === 'string' && { rejected: reasonKept(now.rejected) }),
     tag: [...new Set(tag)],
     untag: [...new Set(untag)],
+    ...(was.length > 0 && { was }),
   }
 }

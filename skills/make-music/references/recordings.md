@@ -15,7 +15,7 @@ Choose the recording that the piece is about, with a figure that comes back and 
 ```
 
 - Names that share a word or a number, at one tempo, are one session. Take the bass, the chords and the tune from there.
-- `describe_sounds` takes six at once. Its `spectrum` says how much lies under 150 Hz, up to 2 kHz, up to 8 kHz and over. Without a line `hits` a break has no strokes.
+- `describe_sounds` takes six at once. Its `spectrum` says how much lies under 150 Hz, up to 2 kHz, up to 8 kHz and over.
 - A kick or a clap whose hits are `0s 0.3s` has a second stroke, and stammers on every beat. Keep the first: `{"cut": "0s-0.25s", "at": [0, 4]}`. A hum can swell in a cut: look at its picture.
 
 ## What goes over what
@@ -27,8 +27,8 @@ The main recording gives the tempo and is not stretched. The others follow:
 - A loop of 100 BPM fits a piece from 80 to 133, a bow, a voice or a horn from 85 to 125: they blur sooner.
 - A move in pitch is a tape that runs faster. A voice or a piano bears two half steps, a bow four.
 - One break has the kick and the snare. Of a second one keep the top, from 2.5 kHz on ([glue](glue.md)).
-- They count alike: triplets, hits on 0.33 and 0.67 of a beat, stumble over sixteenths.
-- They keep the beat: with your `tempo` `describe_sounds` says how hits lie `beside the beat`. Over 40 ms between early and late ones stumbles.
+- They count alike: `describe_sounds` says how a loop `goes`. One in triplets stumbles over sixteenths.
+- They keep the beat: with your `tempo` `describe_sounds` says how hits lie `beside the beat`. Over 40 ms between early and late ones stumbles: `"tight": 1` beside a cut mends it.
 - Two that strike together lie within 12 ms. `"feel": {"late": 13}` moves what is cut, and so does a swing. What is held does not move. A bow speaks 15 to 55 ms late: -25 puts it in time.
 
 ## A piece out of them
@@ -108,7 +108,7 @@ A loop under a tune gives way to it: these chords lose 5 dB at 400 Hz, where it 
 - `@60` plays a piece softer: a note that jumps out gets less. A drive takes up to half of that back, `level` comes after it.
 - A loop stops within 30 ms, a free take within 150 or at its next stroke. A held tone needs a way out: `"moves": {"bow.level": [[7, 0], [8, -40]]}`.
 - `"speed": 0.5` beside a cut plays it half as fast and an octave lower, and its first bar is then `0-8`: for an end, or where a break breathes.
-- A single stroke takes notes. A loop does not: each starts it again, and nothing warns you.
+- A single stroke takes notes. A loop does not: each starts it again, as the check says.
 
 ## Behind them
 

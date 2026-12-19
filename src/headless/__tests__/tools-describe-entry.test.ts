@@ -283,6 +283,96 @@ describe('how its hits lie against the beat', () => {
   })
 })
 
+describe('how a loop goes', () => {
+  /** What is told of a loop of two bars at 100 BPM that is struck at these beats, with no tempo of a piece. */
+  const goes = (beats: readonly number[], piece: ForPiece = {}): Promise<string | undefined> =>
+    line(
+      'goes: ',
+      'Drum loop 100bpm.wav',
+      { seconds: 4.8, heard: { onsetsSec: beats.map((beat) => beat * 0.6) } },
+      piece,
+    )
+  const every = (apart: number, late: (n: number) => number = () => 0): number[] =>
+    Array.from({ length: Math.round(8 / apart) }, (_, n) => n * apart + late(n))
+
+  it('is straight, in triplets, or swung by as much as what is written can be', async () => {
+    expect(await goes(every(1 / 4))).toBe('straight')
+    expect(await goes(every(1 / 2))).toBe('straight')
+    expect(await goes(every(1 / 3))).toBe('in triplets')
+    // As late all through as somebody plays, and no hit just on its place.
+    expect(await goes(every(1 / 3, (n) => 0.02 + (n % 2) * 0.02))).toBe('in triplets')
+    expect(await goes(every(1 / 4, (n) => (n % 2) * 0.04))).toBe(
+      'swung, as "feel": {"swing": 0.58, "grid": 0.25} swings what is written',
+    )
+    expect(await goes(every(1 / 2, (n) => (n % 2) * 0.12))).toBe(
+      'swung, as "feel": {"swing": 0.62, "grid": 0.5} swings what is written',
+    )
+    // With the tempo of a piece it is the same loop.
+    expect(await goes(every(1 / 3), { bpm: 120 })).toBe('in triplets')
+  })
+
+  it('is left out where nothing off the beat says it, and where it is on both', async () => {
+    expect(await goes(every(1))).toBeUndefined()
+    expect(await goes([0, 1, 1.5, 2, 3])).toBeUndefined()
+    expect(await goes([...every(1 / 4).slice(0, 16), ...every(1 / 3).slice(12)])).toBeUndefined()
+  })
+})
+
+describe('the beat that a take keeps by itself', () => {
+  /** Eighths at a tempo that can change from one to the next, each a few ms beside its place, in no order. */
+  const eighths = (count: number, bpm: (n: number) => number, astray = 1): number[] => {
+    let at = 0.4
+    return Array.from({ length: count }, (_, n) => {
+      if (n > 0) at += 30 / bpm(n)
+      return at + (astray * (((n * 7) % 11) - 5)) / 1000
+    })
+  }
+  const kept = async (onsetsSec: readonly number[], piece?: ForPiece): Promise<string[]> => {
+    const memo = listed('Memo.wav', { number: 1, seconds: 60, heard: { onsetsSec }, facts: {} })
+    return (await told([memo], piece)).filter((each) => each.startsWith('keeps '))
+  }
+
+  it('is told with its tempo and with how near to it all of its hits are', async () => {
+    const [said, ...others] = await kept(eighths(81, () => 84))
+    expect(others).toEqual([])
+    expect(said).toMatch(
+      /^keeps a beat of its own: 84\.0 BPM, nine of ten of its 81 hits within [45] ms$/,
+    )
+    // It is told as it was heard, whatever tempo the piece has.
+    expect(
+      await kept(
+        eighths(81, () => 84),
+        { bpm: 120 },
+      ),
+    ).toEqual([said])
+    const threes = eighths(60, () => 135).map((sec) => sec)
+    expect((await kept(threes))[0]).toMatch(/^keeps a beat of its own: /)
+  })
+
+  it('is told of one that goes faster and slower, and of one that keeps none', async () => {
+    const [wanders] = await kept(eighths(81, (n) => 84 + 6 * Math.sin(n / 12)))
+    expect(wanders).toMatch(
+      /^keeps a beat of its own that wanders: 8\d\.\d BPM on the whole and from (7[789]|80|81)\.\d to (8[789]|90)\.\d, nine of ten of its 81 hits within \d+ ms of the beat around them$/,
+    )
+    let state = 7
+    const draw = (): number => (state = (state * 16_807) % 2_147_483_647) / 2_147_483_647
+    let at = 0
+    const [none] = await kept(Array.from({ length: 40 }, () => (at += 0.08 + 0.7 * draw())))
+    expect(none).toMatch(
+      /^keeps no beat of its own: at the best, at \d+\.\d BPM, nine of ten of its 40 hits within \d+ ms$/,
+    )
+  })
+
+  it('is left out of a few hits, of a loop that has beats, and of what goes on with none', async () => {
+    expect(await kept(eighths(7, () => 84))).toEqual([])
+    const loop = listed('Drum loop 100bpm.wav', {
+      ...{ number: 1, seconds: 9.6 },
+      heard: { onsetsSec: Array.from({ length: 32 }, (_, n) => n * 0.3) },
+    })
+    expect((await told([loop])).filter((each) => each.startsWith('keeps '))).toEqual([])
+  })
+})
+
 describe('what a piece does to it', () => {
   it.each<[string, string, ForPiece]>([
     [

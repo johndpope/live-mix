@@ -1258,7 +1258,7 @@ Choose the recording that the piece is about, with a figure that comes back and 
 \`\`\`
 
 - Names that share a word or a number, at one tempo, are one session. Take the bass, the chords and the tune from there.
-- \`describe_sounds\` takes six at once. Its \`spectrum\` says how much lies under 150 Hz, up to 2 kHz, up to 8 kHz and over. Without a line \`hits\` a break has no strokes.
+- \`describe_sounds\` takes six at once. Its \`spectrum\` says how much lies under 150 Hz, up to 2 kHz, up to 8 kHz and over.
 - A kick or a clap whose hits are \`0s 0.3s\` has a second stroke, and stammers on every beat. Keep the first: \`{"cut": "0s-0.25s", "at": [0, 4]}\`. A hum can swell in a cut: look at its picture.
 
 ## What goes over what
@@ -1270,8 +1270,8 @@ The main recording gives the tempo and is not stretched. The others follow:
 - A loop of 100 BPM fits a piece from 80 to 133, a bow, a voice or a horn from 85 to 125: they blur sooner.
 - A move in pitch is a tape that runs faster. A voice or a piano bears two half steps, a bow four.
 - One break has the kick and the snare. Of a second one keep the top, from 2.5 kHz on (topic "glue").
-- They count alike: triplets, hits on 0.33 and 0.67 of a beat, stumble over sixteenths.
-- They keep the beat: with your \`tempo\` \`describe_sounds\` says how hits lie \`beside the beat\`. Over 40 ms between early and late ones stumbles.
+- They count alike: \`describe_sounds\` says how a loop \`goes\`. One in triplets stumbles over sixteenths.
+- They keep the beat: with your \`tempo\` \`describe_sounds\` says how hits lie \`beside the beat\`. Over 40 ms between early and late ones stumbles: \`"tight": 1\` beside a cut mends it.
 - Two that strike together lie within 12 ms. \`"feel": {"late": 13}\` moves what is cut, and so does a swing. What is held does not move. A bow speaks 15 to 55 ms late: -25 puts it in time.
 
 ## A piece out of them
@@ -1351,7 +1351,7 @@ A loop under a tune gives way to it: these chords lose 5 dB at 400 Hz, where it 
 - \`@60\` plays a piece softer: a note that jumps out gets less. A drive takes up to half of that back, \`level\` comes after it.
 - A loop stops within 30 ms, a free take within 150 or at its next stroke. A held tone needs a way out: \`"moves": {"bow.level": [[7, 0], [8, -40]]}\`.
 - \`"speed": 0.5\` beside a cut plays it half as fast and an octave lower, and its first bar is then \`0-8\`: for an end, or where a break breathes.
-- A single stroke takes notes. A loop does not: each starts it again, and nothing warns you.
+- A single stroke takes notes. A loop does not: each starts it again, as the check says.
 
 ## Behind them
 
@@ -1403,7 +1403,7 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 [D3 A3 F4]:3 r:1 | (D4:.5 F4:.5)*2 A4:1/3 G4:1/3 F4:1/3 D4:1
 \`\`\`
 
-- \`D4:1\` is one beat long, and C4 is middle C. A length holds until another is written. A loudness, \`@80\` of 127 or \`@p\`, is for its one note or chord.
+- \`D4:1\` is one beat long, and C4 is middle C. A length holds until another is written. A loudness, \`@80\` of 127 or \`@p\`, is for its one note, in \`[ ]\` too, or its chord.
 - \`r\` is a rest. \`~\` holds a note over the bar line, not into the next section. \`[ ]\` is a chord. \`( )*2\` comes twice.
 - A bar that is too full is refused, a short one ends in a rest, a short row comes again.
 
@@ -1475,8 +1475,8 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 ## Motifs, chords, drums
 
 - \`{"motif": "call", "up": 3, "stretch": 0.5, "at": [8, 12]}\`: \`up\` goes by steps of the key, \`semitones\` by half steps, \`back\` from the end, \`flip\` upside down. It takes no \`velocity\`: a row with a strength of its own is written as \`notes\`.
-- \`chords\` stands on the section, a chord to a bar, and the report checks every note against it. \`Am7:2 D7:2 |\` is one bar with two, \`%\` the same again, \`C/E\` has E in the bass. \`{"follow": "chords", "range": ["E3", "E4"]}\` makes a part of them. What is bowed, blown or sung goes over from chord to chord, and \`"hold": 1\` strikes each anew.
-- \`{"steps": {"kick": "X... ..x. X... ...o", "snare": ".... X..o .... X..."}}\` is a kit: a sign is a sixteenth, strong, plain or soft. \`"swing": 0.56\` with \`"grid": 0.25\` holds back every second one. As keys the drums take a strength each, from C4 up in the order of \`describe_sounds\`: \`F4:.5@40\` is the closed hat of \`club-kit\`. A kit of their own strokes: topic "kits".`,
+- \`chords\` stands on the section, a chord to a bar, and each note is checked against it. \`Am7:2 D7:2 |\` is one bar with two, \`%\` the same again, \`C/E\` has E in the bass. \`{"follow": "chords", "range": ["E3", "E4"]}\` makes a part of them. What is bowed, blown or sung goes over into the next, and \`"hold": 1\` strikes each anew.
+- \`{"steps": {"kick": "X... ..x. X... ...o", "snare": ".... X..o .... X..."}}\` is a kit: a sign is a sixteenth, strong, plain or soft, and \`(x...)*4\` a group. \`"swing": 0.56\` with \`"grid": 0.25\` holds back every second one. As keys the drums take a strength each, from C4 up in the order of \`describe_sounds\`: \`F4:.5@40\`. A kit of their own strokes: topic "kits".`,
   },
   {
     topic: 'lining-up',
@@ -1584,10 +1584,10 @@ How a played take, a loop and a drum machine become one record.
 
 What was played to no beat is no part for a machine, however well it is cut:
 
-- **Does it keep a beat?** \`hits\` in \`describe_sounds\` are its strokes, and \`(seconds - first) * tempo / 30\` counts eighths. Take thirty and try tempos from 60 to 140 in steps of 0.1: in whole ones a steady hand looks lost. At its best a steady take had every stroke within 30 ms of an eighth, one that wandered half. In sixteenths, by \`/ 15\`, the steady one had all, the other three quarters: still a no.
+- **Does it keep a beat?** \`describe_sounds\` says it of a take: \`keeps a beat of its own: 84.1 BPM, nine of ten of its 32 hits within 12 ms\`, or \`keeps no beat of its own\`. Give the piece that tempo, or one near it.
 - **Do its chords change where bars begin? Could one sing its line?** \`read_notes\` shows both: read it before you write a note to it. Before a render \`"check": true\` tells what rubs (topic "lining-up").
 
-If not, take another, or it stands alone, or drums come and go around it, or an instrument plays its best four bars. Three steady takes needed 18 cuts for 89 strokes, three that wandered 78: a record that skips.
+If not, take another, or it stands alone, or drums come and go around it, or an instrument plays its best four bars.
 
 This take is steady:
 
@@ -1602,7 +1602,7 @@ This take is steady:
       "sound": "Sunday take",
       "role": "lead",
       "level": 3,
-      "feel": { "late": -44 },
+      "feel": { "late": 6 },
       "send": { "room": -8 }
     },
     "top": {
@@ -1624,7 +1624,7 @@ This take is steady:
     "in": {
       "bars": 4,
       "play": {
-        "take": { "cut": "1s-2.44s:2 2.39s-6.74s:6 6.69s-8.87s:3 8.82s-12.43s:5" },
+        "take": { "cut": "1s-12.43s", "tight": 1 },
         "top": { "hold": true }
       },
       "moves": { "mix.level": [-3, -3, -3, 0] }
@@ -1632,7 +1632,7 @@ This take is steady:
     "groove": {
       "bars": 4,
       "play": {
-        "take": { "cut": "12.38s-16.7s:6 16.65s-19.21s:3.5 19.16s-23.15s:5.5 23.1s-23.86s:1" },
+        "take": { "cut": "12.43s-23.86s", "tight": 1 },
         "top": { "hold": true },
         "kick": { "steps": "X.....o...x....o" },
         "clap": { "cut": "r:1 0s-0.05s:2 0s-0.05s:1" },
@@ -1642,7 +1642,7 @@ This take is steady:
     },
     "end": {
       "bars": 2,
-      "play": { "take": { "cut": "23.81s-27.6s:8" }, "bass": { "cut": "0-1.5 r:6.5" } }
+      "play": { "take": { "cut": "23.86s-27.6s" }, "bass": { "cut": "0-1.5 r:6.5" } }
     }
   },
   "form": "in groove end",
@@ -1652,13 +1652,13 @@ This take is steady:
 
 ## 2. Lay it on the beat
 
-What a stroke is over or under a whole eighth, times \`30000 / tempo\`, is its lean in ms. A hand leans slowly: what stands 30 ms off those around it is no stroke, and where it only grows, the tempo is a little off. \`hits\` ends at 48 and misses soft strokes. Ten seconds of the take, through \`sift\`, "Only the strikes", and added with \`add_sounds\`, have more.
+**\`"tight": 1\` beside a cut** lays each stroke on the nearest sixteenth, or triplet, of the beat that the take keeps. What rings after it goes along, up to the next, so nothing falls silent. The check says how many were moved, and how far: here 14 of the 16 in \`in\`, the furthest by 14 ms. Begin each cut on a stroke. \`late\` 6 lays all of it 6 ms behind the kick.
 
-**Cut where the lean has changed by 10 ms since the last cut**, best after a rest. After the colon stand the beats up to the next one.
-
-- Each piece begins 0.05 s before its stroke, or one that has to wait is struck twice, and ends 0.05 s after the next begins. \`late\` -44 lays all of it 6 ms behind the kick. Only the very first begins at its stroke.
+- \`"tight": 15\` moves only what is more than 15 ms off, and 0.5 goes half of the way. Both leave more of the hand.
 - A chord is one stroke, and its spread stays as played.
-- Where every second sixteenth is late alike, that is swing. Give the piece \`"swing": 0.58\` and \`"grid": 0.25\`, and count from there. Laid straight, one take got 21 cuts, not 3, and lost its swing.
+- Where every second sixteenth is late alike, that is swing, and 1 takes it away, unless the part has that \`swing\` and \`grid\` in its \`feel\`: then its strokes go to the places that swing. \`describe_sounds\` says of a loop whether it \`goes\` straight, in triplets or swung, with the \`swing\` for what you write beside it.
+- By hand, a length after each piece says its beats: \`1s-2.44s:2\`. One that is over before the next begins leaves a hole, and one cut just before a stroke that was heard already plays it twice. The check tells both.
+- The report names a take that still strays, and two parts that strike the same beat apart each time, with what brings them together.
 
 ## 3. Somebody under the machine
 
@@ -1668,7 +1668,7 @@ A machine's strokes are alike, so from bar one a hand plays under it: a hand dru
 
 - All go into one small room, the kick hardly.
 - \`measure_audio\` tells how far the sides of the take lie under its middle. Beside drums in one channel 8 dB is right: \`utility\` with \`width\` 0.6 takes 4 off them, 0.4 takes 8.
-- One chain on the whole holds takes and machine together: a ready one of topic "mastering", here _Breaks with strings_, with nothing of your own in front of it. A machine's strokes stand high: the limiter still held 0.6 dB here. \`groove\` came out 4 dB over \`in\`. With a compressor, a tape and a soft clip written by hand in place of the chain it held 3.5, and 2 were left between the two.
+- One chain on the whole holds takes and machine together: a ready one of topic "mastering", here _Breaks with strings_, with nothing of your own in front of it. A machine's strokes stand high: the limiter still held 0.6 dB here. \`groove\` came out 4 dB over \`in\`. With a compressor, a tape and a soft clip written by hand in place of the chain it held 4.9, and 1.3 were left between the two.
 - For the kick a take of chords steps back: \`"duck": { "by": "kick", "down": 3 }\`. A tune stays, or its first notes go.
 - In a copy without the take the mids fall by 3 dB or more, or the glue has buried it.
 
@@ -1680,7 +1680,7 @@ Play each drum part alone at -30 through a \`filter\`, \`"type": "High pass", "f
 
 ## 6. Ride
 
-From scene to scene 3 to 4 dB, over two to four beats, more for an arrival or a hole. Then look at the sections behind the chain: its compressor takes up to 1 dB of a step, and its tone lifts what has bass. Here 4.3 came out as 4.1. Write what is missing into \`mix.level\`.`,
+From scene to scene 3 to 4 dB, over two to four beats, more for an arrival or a hole. Then look at the sections behind the chain: its compressor takes up to 1 dB of a step, and its tone lifts what has bass. Here 4.3 came out as 4. Write what is missing into \`mix.level\`.`,
   },
   {
     topic: 'document',
@@ -1688,7 +1688,7 @@ From scene to scene 3 to 4 dB, over two to four beats, more for an arrival or a 
 
 What a piece is written in, by one example.
 
-Send it as \`piece\` to \`make_music\`, first with \`"check": true\`, which only says what is wrong and what could stand there.
+Send it as \`piece\` to \`make_music\`, first with \`"check": true\`, which says what is wrong and what could stand there.
 
 \`\`\`json piece
 {
@@ -1781,7 +1781,7 @@ The effects of the part, then its level and its pan. There a share leaves for th
 
 ## Moves
 
-- \`[4, 0]\` goes evenly through the section, and \`[0, 0, -45]\` stays for its first half. \`[[15, 0], [15, -80]]\` names the beats: two on one beat are a jump. A setting of names, such as "Stop", needs that jump, or it changes halfway.
+- \`[4, 0]\` goes evenly through the section, and \`[0, 0, -45]\` stays for its first half. \`[[15, 0], [15, -80]]\` names the beats: two on one beat are a jump. A setting of names, such as "Stop", needs that jump or \`"curve": "steps"\`, or it changes halfway.
 - 0 is the part's own level, -80 silence, 12 the most. A \`pan\` or a knob stands where you say. \`mix.level\` at -80 silences the room too: for a stop that rings on, end the parts, as in B.
 - What moves: \`level\`, \`pan\` and \`dynamics\` of a part, the \`level\` of a group, a room and the \`mix\`, and each control of an instrument or an effect, as \`last.felt\` and \`drums.analog-drive.mix\`. A send does not: move \`room.level\`.
 - A move ends with its section. The next one begins with what the part itself says, and what still rings jumps there: say the level again, even if the part rests in it.
@@ -1789,7 +1789,7 @@ The effects of the part, then its level and its pan. There a share leaves for th
 
 ## Sections
 
-- \`like\` takes over what A plays and moves, and its pedals. What B writes for a part replaces all it did. A change in A is one in B. Only another value ends a move that came along, not \`null\`.
+- \`like\` takes over what A plays and moves, and its pedals. What B writes for a part replaces all it did. A change in A is one in B. Only another value ends such a move, not \`null\`.
 - \`pickup\` lets A begin early, as the bow does. Notes have it in a short first bar, as in \`C4:1 | D4:4\`.
 - In a section whose tempo moves no loop can play, only notes and what has no beat.
 - A beat is a quarter in every meter: a bar of 6/8 holds three.
@@ -1801,7 +1801,7 @@ The effects of the part, then its level and its pan. There a share leaves for th
 - \`chords\` on a section: topic "notation". \`pedal\` on one, in place of the part's: topic "pedal". \`performing\` plays as a hand does: topic "performing". \`range\` on a part says how many dB \`ff\` lies over \`pp\`.
 - \`"duck": "kick"\`, or a list of parts, on one that gives way to their written strokes by 6 dB, back in half a beat.
 
-Where nothing is said it is 100 BPM, 4/4, -14 LUFS with peaks at -1 dB, and a send of -12 dB. Without a \`key\` no loop is moved to another. The most are 32 parts, 8 rows at once in one, ten minutes, 64 values in a move, and 7 \`semitones\` for a cut.`,
+Where nothing is said it is 100 BPM, 4/4, -14 LUFS with peaks at -1 dB, and a send of -12 dB. Without a \`key\` no loop is moved to another. The most are 32 parts, 8 rows in one, ten minutes, 64 values in a move, and 7 \`semitones\` for a cut.`,
   },
   {
     topic: 'pedal',
@@ -2088,7 +2088,7 @@ The last table of the report, "each part in each section", is your mix. In 75 se
 
 Rain, vinyl, breath or a room under all is heard as noise once the mix is loud. It opens a scene and goes, or it lies 30 dB under, a \`texture\` at \`level\` -12. A knock is over in 3 ms, and no LUFS shows it: one second around it peaks at -12 dB or lower.
 
-Can the tune be hummed? In a version without it (\`"tune": null\` in \`play\`) the mids of the balance have to fall by 3 dB or more, or the low mids for a tune under 500 Hz. If they hardly move, it was covered. A recording can play one note 10 dB louder than the next: points in \`tune.level\` even it out.
+Can the tune be hummed? In a version without it (\`"tune": null\` in \`play\`) the mids of the balance have to fall by 3 dB or more, or the low mids for a tune under 500 Hz. A recording can play one note 10 dB louder than the next: points in \`tune.level\` even it out.
 
 ## One low end
 
@@ -2100,7 +2100,7 @@ Under 120 Hz one thing sounds at a time, in the middle. Under 150 Hz the strokes
 
 A \`duck\` in their place changed neither number: it is for what is held, a pad, a loop.
 
-The report has the kick against the bass in one line, where the kick strikes more than eight times: \`kick over what plays between its strokes\`. It is measured before the ready chain, which presses the two together: "House and garage" made 4 dB of 9. Twice through, with \`"form": "A A"\`, this piece has 5.2 dB there, and 9.2 with the kick 4 dB up. Under 4, turn up the kick.
+The report has the kick against the bass in one line, where the kick strikes over eight times: \`kick over what plays between its strokes\`. It is taken before the ready chain, which presses both together: "House and garage" made 4 dB of 9. Twice through, with \`"form": "A A"\`, this piece has 5.2 dB there, and 9.2 with the kick 4 dB up. Under 4, turn up the kick. \`close\` names a beat of both that differs by over 4 dB.
 
 ## One room
 
@@ -2147,14 +2147,14 @@ In the picture look for a lane that never rests, and a straight right edge: a so
 
 ## Where notes rub
 
-\`"check": true\` tells most of it before a sound is made (topic "lining-up"): send it before each render. These are faults and not taste: mend each, by its change or its words:
+\`"check": true\` tells most of it before a sound is made (topic "lining-up"): send it before every render. Mend each, by its change or its words:
 
 - \`clash\`, \`clash_in_part\`: notes a half step apart, in whichever octave, of two parts or, low down, of one.
 - \`chord_rings_on\`: a low note of the chord before lies over the new one. \`overtone_clash\`: an overtone rubs.
 - \`tone_outside\`: held for a beat, in neither chord nor scale. \`unwritten_notes\`: an instrument sounds more than its key.
 - \`out_of_tune\`: a part, or one note of it, beside the others. \`gone_in_mono\`: a part lost on one speaker.
 
-Two can be meant: a colour of a chord, not told once \`chords\` has it, unless it lies low, and a recording that is to beat against another. The remark \`close_tones\` is what a chord or a line explains.
+Two can be meant: a colour of a chord, not told once \`chords\` has it, unless it lies low, and a recording that is to beat against another. The remark \`close_tones\` is what a chord or a line explains: beside the tune mend it too.
 
 ## A round
 

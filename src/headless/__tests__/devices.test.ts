@@ -166,6 +166,30 @@ describe('the controls of a device in a document', () => {
     ])
   })
 
+  it('brings a share a little over 1 to 1, since nobody writes that little in percent', () => {
+    for (const [asked, percent] of [
+      [1.2, 0.012],
+      [1.27, 0.0127],
+      [2, 0.02],
+    ]) {
+      expect(controls({ feedback: asked })).toEqual({
+        values: { feedback: 1 },
+        issues: [
+          {
+            kind: 'mended',
+            path: 'params.feedback',
+            message: `Repeats goes from 0 to 1: ${asked} was brought to 1, and ${asked} percent is written ${percent}`,
+          },
+        ],
+      })
+    }
+    // Over 2 it can only be percent, and over 100 it is too much of either.
+    expect(controls({ feedback: 2.5 }).values).toEqual({ feedback: 0.025 })
+    expect(controls({ feedback: 140 }).issues[0].message).toBe(
+      'Repeats goes from 0 to 1: 140 was brought to 1',
+    )
+  })
+
   it('leaves out a control it cannot read and keeps the rest', () => {
     const { values, issues } = controls({ time: 'slow', feedback: 0.5, constructor: 1 })
     expect(values).toEqual({ feedback: 0.5 })

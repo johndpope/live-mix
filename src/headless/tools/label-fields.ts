@@ -21,10 +21,13 @@ import { amount, counted, quoted } from '../say'
 import { isFileName } from './named'
 import { secondsSaid } from './say-entry'
 
+/** What many call a kit. */
+export const DRUMS = 'drums'
+
 /** What a call says of a sound. */
 export interface SaidOf {
   readonly name?: string
-  readonly family?: SoundFamily
+  readonly family?: SoundFamily | typeof DRUMS
   readonly loop?: boolean
   readonly tempo?: number | null
   readonly beats?: number
@@ -38,9 +41,9 @@ export interface SaidOf {
 /** The same as it is kept, whoever said it. */
 export type Kept = Omit<Correction, 'by'>
 
-/** The slowest and the fastest that music is, in beats a minute. */
+/** The slowest and the fastest that music is, in beats a minute. No search takes another tempo either. */
 const SLOWEST = 20
-const FASTEST = 400
+const FASTEST = 300
 /** A file is easily cut a little before its last beat is over: by so much of its length. */
 const SHORT = 0.03
 /** The longest name and tag that are kept, in letters. */
@@ -122,11 +125,12 @@ export interface ReadLabel {
 export function readLabel(asked: SaidOf, entry: LibraryEntry): ReadLabel {
   const wrong: string[] = []
   const notes: string[] = []
-  const { family, loop } = asked
+  const { loop } = asked
+  const family = asked.family === DRUMS ? 'kit' : asked.family
   const name = asked.name === undefined ? undefined : nameIn(asked.name)
   if (name === '') wrong.push('"name" is empty. Without it the sound keeps the one it has.')
   const rejected = readWritten(asked.rejected, reasonKept)
-  // From a command line the word null arrives as a text, and would turn down what it was to bring back.
+  // The word null as a text would turn down what it was to bring back.
   if (rejected === '' || rejected === 'null') {
     wrong.push(
       `"rejected" is ${rejected === '' ? 'empty' : 'the text "null"'}. It is the reason in a few words, and {"rejected":null} says that it can be used.`,
@@ -148,6 +152,7 @@ export function readLabel(asked: SaidOf, entry: LibraryEntry): ReadLabel {
     ...(rejected !== undefined && { rejected }),
   }
   if (entry.type === 'instrument') {
+    if (asked.family === DRUMS) notes.push('"drums" is kept as "kit".')
     const others = (['loop', 'tempo', 'beats', 'key', 'note'] as const).filter(
       (field) => asked[field] !== undefined,
     )
@@ -161,7 +166,7 @@ export function readLabel(asked: SaidOf, entry: LibraryEntry): ReadLabel {
 
   if (family === 'kit') {
     wrong.push(
-      'One recording is no "kit": that is an instrument with a drum on each key. Several drums that play together in one are a "beat".',
+      `One recording is no "${String(asked.family)}": that is an instrument with a drum on each key. Several drums that play together in one are a "beat".`,
     )
   }
   const { tempo, beats } = readTime(asked, entry, wrong)
@@ -229,7 +234,7 @@ function noteIn(text: string, wrong: string[]): number | undefined {
 
 const isTempo = (bpm: number): boolean => bpm >= SLOWEST && bpm <= FASTEST
 const IN_MUSIC = `music has ${SLOWEST} to ${FASTEST} beats in a minute`
-// As it is sent: on a command line a word by itself is a text, and no null.
+// As it is sent: the word null as a text is no tempo.
 const NO_TEMPO = '{"tempo":null} says that it has none.'
 
 /** How many beats go into a length at a tempo. */

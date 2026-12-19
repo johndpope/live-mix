@@ -692,7 +692,7 @@ describe('more than there is room for', () => {
     for (let n = 0; n < count; n += 1) expect(notes[n] - notes[count + n]).toBeGreaterThan(14)
   })
 
-  it('leaves out the drums that are struck least, and says how many', async () => {
+  it('draws the drums that are struck least as well, thin and under the others', async () => {
     const kit = (name: string): PictureLane => ({
       name,
       drums: new Map(Array.from({ length: 40 }, (_, n) => [`${name}${n}`, 30 + n])),
@@ -702,16 +702,16 @@ describe('more than there is room for', () => {
     })
     const seen = await see({ ...OVER, lanes: [kit('a'), KEYS, kit('b'), kit('c')] })
     expect(seen.height).toBeLessThanOrEqual(1600)
-    const [keys, hits] = [seen.notes('keys').length, seen.notes().length]
-    expect(keys).toBe(3)
-    // Two of each kit's strokes are the more of the one that is struck three times.
-    const shown = hits - keys - 6
-    expect(shown).toBeGreaterThan(40)
-    seen.place(`${120 - shown} drums, for want of room`, { y: seen.place('left out').y })
+    expect(seen.find('left out')).toEqual([])
+    // Of the 40 of each kit one is struck three times and every other once, and all of that is there.
+    expect(seen.notes()).toHaveLength(3 + 3 * 42)
     for (const name of ['a7', 'b7', 'c7']) seen.place(name)
+    const thin = seen.notes('c').filter(({ high }) => high < 5)
+    expect(thin.length).toBeGreaterThan(20)
+    expect(seen.find(`${thin.length} more`)).toHaveLength(3)
   })
 
-  it('leaves out the pieces of a recording that are played least as well, beside the drums', async () => {
+  it('draws the pieces of a recording that are played least so, beside the drums', async () => {
     const rows = Array.from({ length: 70 }, (_, n) => [`p${n}`, n] as const)
     const lane = (name: string): PictureLane => ({
       name,
@@ -723,14 +723,13 @@ describe('more than there is room for', () => {
     ]
     const seen = await see({ ...OVER, lanes })
     expect(seen.height).toBeLessThanOrEqual(1600)
+    expect(seen.find('left out')).toEqual([])
     // Each is there once in both lanes, but for the one that is there three times.
-    const shown = (seen.notes().length - 4) / 2
-    expect(shown).toBeGreaterThan(20)
+    expect(seen.notes()).toHaveLength(2 * 72)
     expect(seen.find('p7')).toHaveLength(2)
-    seen.place(`${70 - shown} drums and ${70 - shown} pieces, for want of room`)
   })
 
-  it('leaves out parts last of all, from the end', async () => {
+  it('leaves out parts where there are far more than a piece can have, from the end, and says how many', async () => {
     const kits = Array.from({ length: 100 }, (_, n) => ({
       name: `k${n + 1}`,
       notes: [...struck(60, [n / 10]), ...struck(62, [1, 9]), ...struck(64, [12])],
@@ -740,10 +739,9 @@ describe('more than there is room for', () => {
     expect(seen.height).toBeLessThanOrEqual(1600)
     const shown = seen.find('snare').length
     expect(shown).toBeGreaterThan(30)
-    expect(seen.notes()).toHaveLength(2 * shown)
     seen.place(`k${shown}`)
     expect(seen.find(`k${shown + 1}`)).toEqual([])
-    seen.place(`${100 - shown} parts and ${2 * shown} drums, for want of room`)
+    seen.place(`${100 - shown} parts, for want of room`, { y: seen.place('left out').y })
   })
 })
 

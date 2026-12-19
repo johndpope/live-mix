@@ -4,14 +4,15 @@
 // tempo of the piece.
 
 import { type PlayedPart, semitonesFor } from '../piece/perform'
+import { groupOf, type Role } from '../piece/roles'
 import { type FittedLoop, planLoop } from '../piece/takes'
 import { type Loud } from './echoes'
-import { type HeardPiece } from './heard'
+import { type HeardPiece, meanOf } from './heard'
 import { ownSound, roomFor } from './own-sound'
 import { type PartRows } from './rows'
 
 /** A stroke of a part. */
-interface Struck {
+export interface Struck {
   readonly sec: number
   /** Where it lies in its recording, as a cut names it: in beats of a loop, and in seconds of any other. Absent for a note. */
   readonly from?: number
@@ -43,6 +44,30 @@ const AT_ONCE = 0.2
 /** One that is ten decibels under another within so many seconds says nothing of the beat. */
 const UNDER = 0.1
 const BESIDE_SEC = 4
+/** What nobody plays in time to: a voice begins before its vowel, and the others swell or have no beat. */
+export const UNTIMED: readonly Role[] = ['voice', 'pad', 'drone', 'effect', 'texture']
+/** A part whose own "loose" is this high is meant to stray. */
+const MEANT = 0.5
+/** What lies this far under the whole is not noticed, as a share of its power. */
+const FAR_UNDER = 0.01
+
+export const isDrum = ({ part: { part } }: PartRows): boolean =>
+  groupOf(part.role) === 'drums' || part.sound.drums !== undefined
+
+/** Whether a part is there to be in time, and is heard. */
+export function isInTime(rows: PartRows, { measures }: HeardPiece): boolean {
+  const { role, feel } = rows.part.part
+  if (UNTIMED.includes(role) || feel.loose >= MEANT) return false
+  const [its, all] = [rows.power, measures.power].map((row) => meanOf(row, 0, row.length))
+  return its > FAR_UNDER * all
+}
+
+/** Whether a part plays something that somebody played, beside the drums, and is heard. */
+export function isTake(rows: PartRows, heard: HeardPiece): boolean {
+  const { plays } = rows.part.part.sound
+  if (plays.kind !== 'recording' || (plays.onsetsSec ?? []).length < 2) return false
+  return !isDrum(rows) && isInTime(rows, heard)
+}
 
 /** The strokes of a part that lead, in order: of a recording those that are there at once, and are not far softer than what is struck around them. */
 export function strokesIn(rows: PartRows, { rendered, measures }: HeardPiece): PlacedStroke[] {
@@ -95,7 +120,7 @@ function powerIn(channels: readonly Float32Array[], from: number, to: number): n
 }
 
 /** Every stroke of a part, as far as it is known where the strokes of its recording are. */
-function strokesOf(played: PlayedPart): Struck[] {
+export function strokesOf(played: PlayedPart): Struck[] {
   const { plays } = played.part.sound
   // A sound that is struck once is a note, whoever recorded it.
   if (plays.kind !== 'recording' || (plays.onsetsSec ?? []).length < 2) {

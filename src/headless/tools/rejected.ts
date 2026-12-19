@@ -603,8 +603,10 @@ async function asItIsNow(
       ...its,
       // The folder that was named goes by the end of its own path.
       ...(within !== undefined && what === 'folder' && { name: nameOfFolder(pathOf(within, id)) }),
-      ...(isGone(unit) && { id: playing(plays, instruments)?.id ?? id }),
       ...(isOlder(unit) && hasFiles(its) && { files: true }),
+      // The library can know what took its place. One that was taken out and named again it does not.
+      id:
+        library?.get(id)?.id ?? (isGone(unit) ? playing(plays, instruments)?.id : undefined) ?? id,
     }
   }
   /** One that was made here, by its newest version. What a person changed in its file has left no more than its name. */
