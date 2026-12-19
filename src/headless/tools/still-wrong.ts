@@ -144,10 +144,22 @@ export function howToTake(
 
 // --- Of a version that is there -------------------------------------------------------------------
 
+/** How somebody comes upon what stands of a piece. */
+interface Asked {
+  /** By its title alone. Then nothing is said of what the next one is made from, and what they called fine in any of them is fine. */
+  readonly isTitle?: boolean
+  /** With the report of that version, which tells what was said of it. */
+  readonly isReported?: boolean
+}
+
 /** The piece that a version is of, as whoever makes the next one from that has it in hand. */
-const inHandOf = async ({ name, title }: KeptWork, here: Here): Promise<InHand> => ({
+const inHandOf = async (
+  { name, title }: KeptWork,
+  here: Here,
+  { isTitle }: Asked,
+): Promise<InHand> => ({
   own: new Set([name, nameOfTitle(title, 'piece')].map((each) => inSeries(each).series)),
-  ...{ from: inSeries(name), elsewhere: new Set(), roles: [] },
+  ...{ ...(!isTitle && { from: inSeries(name) }), elsewhere: new Set(), roles: [] },
   made: (await here.made()) ?? [],
 })
 
@@ -161,11 +173,12 @@ async function stillWrongOf(
   work: KeptWork,
   all: readonly Verdict[],
   here: Here,
-  isReported: boolean,
+  asked: Asked,
 ): Promise<string[]> {
   if (work.kind !== 'piece' || all.length === 0) return []
+  const { isReported } = asked
   const verdicts = await whose(all, here, work.name)
-  const inHand = await inHandOf(work, here)
+  const inHand = await inHandOf(work, here, asked)
   const own = wrongIn(inHand.own, verdicts, inHand.from)
   // What they answered to a reel of it is not in the last line of its report.
   const isInReport = (lesson: Lesson): boolean => {
@@ -189,14 +202,15 @@ export const stillWrongBefore = (
   work: KeptWork,
   all: readonly Verdict[],
   here: Here,
-): Promise<string[]> => stillWrongOf(work, all, here, false)
+  isTitle: boolean,
+): Promise<string[]> => stillWrongOf(work, all, here, { isTitle })
 
 /** The same for whoever looks at that version, above its report. */
 export const stillWrongAbove = async (
   work: KeptWork,
   { records, works }: Pick<ToolHost, 'records' | 'works'>,
 ): Promise<string[]> =>
-  stillWrongOf(work, (await verdictsRead({ records })).its, hereIn(works), true)
+  stillWrongOf(work, (await verdictsRead({ records })).its, hereIn(works), { isReported: true })
 
 /** How the report on a version ends that nobody has heard yet and in which it finds nothing to put right. */
 const ASKS = 'Ask the person to listen before you change more.'

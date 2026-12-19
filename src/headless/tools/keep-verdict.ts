@@ -233,7 +233,8 @@ async function readAgain(
     ),
   )
   const unsaid = all ? newest.flat() : [name]
-  const open = await Promise.all(works.map((each) => stillWrongBefore(each, kept, here)))
+  const isTitle = all !== undefined
+  const open = await Promise.all(works.map((each) => stillWrongBefore(each, kept, here, isTitle)))
   const above = [
     ...unread,
     ...(unsaid.length > 0 ? [`Nothing was said of ${listed(unsaid)} yet.`] : []),

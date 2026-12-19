@@ -94,7 +94,7 @@ export interface Lesson {
    */
   readonly versions: readonly string[]
   /** The same, each with what tells it from another one of its name. */
-  readonly heard?: readonly HeardVersion[]
+  readonly heard?: readonly SaidOf[]
   /** The parts it was said of, by their names there. */
   readonly parts: readonly string[]
   /** Which of all verdicts said it last: the later one has the higher number. */
@@ -113,11 +113,17 @@ export interface Lesson {
   readonly fineIn?: string
 }
 
+/** A version that a lesson was said of. */
+export interface SaidOf extends HeardVersion {
+  /** The parts that it was said of in all versions of that work, or else the sections. Absent where it was of more than those. */
+  readonly whom?: readonly string[]
+}
+
 /** What the works that a lesson was said of are known by. */
 export const knownIn = ({ known, works }: Lesson): readonly string[] => known ?? works
 
 /** The versions that a lesson was said of, each with what is known of it. */
-export const heardIn = ({ heard, versions }: Lesson): readonly HeardVersion[] =>
+export const heardIn = ({ heard, versions }: Lesson): readonly SaidOf[] =>
   heard ?? versions.map((of) => ({ of }))
 
 // --- What was said ----------------------------------------------------------------------------------
@@ -381,13 +387,18 @@ function areOfOneKind(one: string, other: string): boolean {
   return one === other || (role !== undefined && role === roleNamed(other))
 }
 
+/** Whether there is a code and behind it no more than a name. That alone does not say what was wrong with it. */
+const isNameAlone = ({ behind, part }: Telling): boolean =>
+  part !== undefined && behind === compared(part)
+
 /**
  * Whether a word that something is fine is on what was said of another work as
  * well: in the very same words, by a code alone, or by the code of what a report
  * looks for with a part of the same kind and no place.
  */
 function isOnThatToo(fine: Telling, wrong: Telling): boolean {
-  if (isInItsWords(fine, wrong)) return true
+  const isMore = fine.letters === wrong.letters || ![fine, wrong].some(isNameAlone)
+  if (isMore && isInItsWords(fine, wrong)) return true
   if (fine.label.code === undefined || fine.label.code !== wrong.label.code) return false
   if (fine.behind === '') return true
   if (isUnseen(fine.label) || fine.label.section !== undefined) return false
@@ -674,18 +685,24 @@ export function scopeOfParts(parts: readonly string[], standing: number): Scope 
   return isOfRole ? { of: 'role', role } : { of: 'parts', parts }
 }
 
-/** Where a matter holds: where it was said of, widened by what it stands on and no further. */
-function scopeOf(all: readonly Telling[], standing: number): Scope {
+/** Whom or what some tellings are of: of parts, or else of sections, and of more than those where one of them names neither. */
+function whomIn(all: readonly Telling[]): Partial<Record<'parts' | 'sections', readonly string[]>> {
   // Said of a work another time with no part in it, it is still of those they named there.
   const isNamed = ({ work, turn }: Telling): boolean =>
     all.some((its) => its.part !== undefined && its.work === work && its.turn !== turn)
   const told = all.filter((its) => its.part !== undefined || !isNamed(its))
-  const areOfParts = told.every(({ part }) => part !== undefined)
-  if (areOfParts) return scopeOfParts(once(told.flatMap(({ part }) => part ?? [])), standing)
+  const parts = told.flatMap(({ part }) => part ?? [])
+  const sections = told.flatMap(({ label: { section } }) => section ?? [])
+  if (parts.length === told.length) return { parts: once(parts) }
+  return sections.length === told.length ? { sections: once(sections) } : {}
+}
+
+/** Where a matter holds: where it was said of, widened by what it stands on and no further. */
+function scopeOf(all: readonly Telling[], standing: number): Scope {
+  const { parts, sections } = whomIn(all)
+  if (parts) return scopeOfParts(parts, standing)
   if (standing > 0) return { of: 'piece' }
-  return told.every(({ label: { section } }) => section !== undefined)
-    ? { of: 'sections', sections: once(told.flatMap(({ label: { section } }) => section ?? [])) }
-    : { of: 'work', work: told[0].version.series }
+  return sections ? { of: 'sections', sections } : { of: 'work', work: all[0].version.series }
 }
 
 /**
@@ -754,10 +771,17 @@ function inOrder(told: readonly Telling[]): Telling[] {
 }
 
 /** What some tellings were said of, each once and in the order in which it was last said of them. */
-function versionsIn(told: readonly Telling[]): HeardVersion[] {
-  const all = new Map<string, HeardVersion>()
+function versionsIn(told: readonly Telling[]): SaidOf[] {
+  const whomOf = new Map(
+    once(told.map(({ work }) => work)).map((work) => {
+      const { parts, sections } = whomIn(told.filter((its) => its.work === work))
+      return [work, parts ?? sections] as const
+    }),
+  )
+  const all = new Map<string, SaidOf>()
   for (const each of told) {
-    const its = heardOf(each)
+    const whom = whomOf.get(each.work)
+    const its = { ...heardOf(each), ...(whom && { whom }) }
     const name = JSON.stringify([each.work, its.of])
     all.delete(name)
     all.set(name, its)

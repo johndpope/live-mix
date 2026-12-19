@@ -2007,7 +2007,7 @@ describe('the score', () => {
       'Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.',
       '7 lessons from what they said and stand by:',
       // That the report of F is wrong is no word on A and B.
-      '"hidden_part" of bass and strings, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"b@1","fine":["hidden_part"]}.',
+      '"hidden_part" of bass and strings, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"b@1","fine":["hidden_part: bass and strings"]}.',
       '"dark" anywhere in a piece, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"e@1","fine":["dark"]}.',
       // Two complaints under one code that nothing looks for are two.
       '"timing: late claps" of claps, said once. If they say it is fine now: keep_verdict {"of":"b@1","fine":["timing: late claps"]}.',
@@ -2066,7 +2066,7 @@ describe('the score', () => {
     for (const all of said) await told(all)
     const before = await lessons()
     expect(before.map(({ line }) => line)).toEqual([
-      'hidden_part of bass, said once in a reel, at 0:12 (bridge, bar 5). If they say it is fine now: keep_verdict {"of":"harbour-at-six@1","fine":["hidden_part"]}.',
+      'hidden_part of bass, said once in a reel, at 0:12 (bridge, bar 5). If they say it is fine now: keep_verdict {"of":"harbour-at-six@1","fine":["hidden_part: bass"]}.',
       '"timing: late claps" of claps, said once. If they say it is fine now: keep_verdict {"of":"low-tide@1","fine":["timing: late claps"]}.',
       '"timing: the bass drags" of bass, said once. If they say it is fine now: keep_verdict {"of":"low-tide@1","fine":["timing: the bass drags"]}.',
       '"it rings" of steps, said once. If they say it is fine now: keep_verdict {"of":"steps@1-2","fine":["it rings"]}.',

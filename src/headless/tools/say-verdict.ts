@@ -9,6 +9,7 @@ import { onWhat, type ReadWords } from '../listening/labels'
 import { type Later, type OnAll, type SaidLater, type TakenBack } from '../listening/lessons'
 import { isHeardUntold } from '../listening/questions'
 import { heardBeside, isSpoiltHeard, type OnBlindReel } from '../listening/reel-answers'
+import { alsoSaid } from '../listening/say-lesson'
 import { type HeardVersion, whereItIs } from '../listening/spoken-of'
 import { isBare, once, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
@@ -172,7 +173,9 @@ function noCodeLines(
 /** What they can mean of what they called wrong before, where they called something fine in other words: each as the call that takes it off. */
 export function canMeanLines({ calls, more }: CanMean = { calls: [], more: 0 }): string[] {
   if (calls.length === 0) return []
-  const all = calls.map(({ of, fine }) => JSON.stringify({ of, fine: [fine] }))
+  const all = calls.map(
+    (now) => `${JSON.stringify({ of: now.of, fine: [now.fine] })}${alsoSaid(now)}`,
+  )
   const { name: of } = readWorkName(calls[0].of)
   const others =
     more === 0

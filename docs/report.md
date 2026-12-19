@@ -2256,10 +2256,11 @@ the verse. A complaint on two parts stands until both are fine, and is told in a
 of its words until then. In `fine`, the very words of an entry take it off, with its
 code or without. That is all of its words: "the chorus" is none on
 `hidden_part: the bass in the chorus`. A code alone takes off everything that was
-said under it before, what the report had missed as well. The answer says what
-was taken back. Where an entry in `fine` takes nothing back and is no answer to
-the report either, it says what still stands. A complaint that nothing looks for
-is also taken back by its very words in `liked`. What is said again after that
+said under it before, what the report had missed as well. What they called wrong by a
+code alone goes once each part is fine that they had named under that code another time.
+The answer says what was taken back. Where an entry in `fine` takes nothing back and is
+no answer to the report either, it says what still stands. A complaint that nothing
+looks for is also taken back by its very words in `liked`. What is said again after that
 counts again.
 
 Few people say it in the same words again. "the piano is too loud" takes off
@@ -2281,10 +2282,17 @@ of one made after it, since that tells them apart. Whoever makes the next versio
 what stands, and with it in which older one they called it fine.
 
 That something is fine by now is a word on what they hear now. So every call that is
-offered for it has the newest version in `of`. Sent of the one that they called wrong,
-it is an answer to the report on that one, and says that they never heard it there. It
-is kept all the same, since it is their word. The answer says then what it turned round,
-with the call for the newest version and the one that puts their first word right again.
+offered for it has the newest version in `of`, and of `Slow tide` and `Slow tide 2` the
+newest of the one that was kept last. It takes off that one complaint and no other, and
+is no answer to what the report on that version says of somebody else: a yes to a place
+that asked about the bass goes with `hidden_part: bass`, and not with the code alone.
+Where they named nobody, the code alone can be all that takes it off. The call says then
+whom that report says it of: `which is a no to its report on "strings" as well`.
+
+Sent of the version that they called wrong, it is an answer to the report on that one,
+and says that they never heard it there. It is kept all the same, since it is their word.
+The answer says then what it turned round, with the call for the newest version and the
+one that puts their first word right again.
 
 That something is fine in one piece says nothing of another one that they called it
 wrong in. There it stands until they say so of that one: whoever makes it again is told,

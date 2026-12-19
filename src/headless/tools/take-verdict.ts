@@ -53,7 +53,14 @@ import {
   reelOf,
 } from '../listening/reel-answers'
 import { type HeardKind, knownBy, nameHeard, spokenOf } from '../listening/spoken-of'
-import { isOnSame, once, standingOf, takenBackBy, type Word } from '../listening/standing'
+import {
+  isOnSame,
+  once,
+  partNamed,
+  standingOf,
+  takenBackBy,
+  type Word,
+} from '../listening/standing'
 import {
   byWork,
   digestIn,
@@ -333,22 +340,26 @@ async function backOf(
     newest,
     turned: async () => {
       const of = nameHeard(verdict)
-      const heard = [{ of: await newest(of) }]
-      if (heard[0].of === of) return undefined
+      const now = await newest(of)
+      if (now === of) return undefined
       const fines = verdict.labels
         .filter(({ heard, number }) => !heard && number === undefined)
         .map((label) => ({ label, words: takenBy(label) }))
         .filter(({ words }) => words.length > 0)
       if (fines.length === 0) return undefined
       const fine = await Promise.all(
-        fines.map(async ({ label }) => {
+        fines.map(async ({ label, words: those }) => {
           const { words, code } = label
+          const parts = those.map(partNamed)
+          const heard = [
+            { of: now, ...(parts.every((its) => its !== undefined) && { whom: once(parts) }) },
+          ]
           const its = { kind: what.kind, heard, words, ...(!isUnseen(label) && { code }) }
           return (await nowFine(its, around, here))?.fine ?? words
         }),
       )
       const words = once(fines.flatMap((its) => its.words))
-      return { of, words, first: sentIn(words, all), now: { ...heard[0], fine: once(fine) } }
+      return { of, words, first: sentIn(words, all), now: { of: now, fine: once(fine) } }
     },
   }
 }

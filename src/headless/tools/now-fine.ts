@@ -4,9 +4,14 @@
 // the report on that, and turn their yes round.
 
 import { labelsOf, subjectOf } from '../listening/labels'
+import { type SaidOf } from '../listening/lessons'
+import { behindCode } from '../listening/reading'
 import { type NowFine } from '../listening/say-lesson'
-import { type HeardKind, type HeardVersion } from '../listening/spoken-of'
+import { type HeardKind } from '../listening/spoken-of'
+import { compared, once } from '../listening/standing'
+import { type Label } from '../listening/verdicts'
 import { type Here } from '../listening/whose'
+import { listed } from '../names'
 import { type ToolHost } from './host'
 import { asTold } from './profiles'
 import { wholeOf } from './works'
@@ -14,8 +19,8 @@ import { wholeOf } from './works'
 /** Something they called wrong, as far as that says how it is taken off. */
 export interface CalledWrong {
   readonly kind?: HeardKind
-  /** The versions it was said of, the last one last. */
-  readonly heard: readonly HeardVersion[]
+  /** The versions it was said of, the last one last, each with whom it was of there. */
+  readonly heard: readonly SaidOf[]
   /** The code for it, where a report looks for it. */
   readonly code?: string
   /** Their words for it, with that code in front of them. */
@@ -25,35 +30,56 @@ export interface CalledWrong {
 /**
  * The call that takes something off, or undefined where there is none: nothing of
  * what it was said of is here. Of two titles it is of the one they spoke of last.
+ * It takes nothing else off, and is no answer to what a report says of somebody
+ * else. Where only the code alone is left to say, it names whom that is on as well.
  */
 export async function nowFine(
   { kind = 'piece', heard, code = '', words = code }: CalledWrong,
   host: Pick<ToolHost, 'works' | 'records'>,
   here: Here,
 ): Promise<NowFine | undefined> {
-  for (const { of } of heard.filter(({ isElsewhere }) => !isElsewhere).reverse()) {
+  for (const { of, whom = [] } of heard.filter(({ isElsewhere }) => !isElsewhere).reverse()) {
     // What was said of several is taken off of none of them alone.
     const newest = await here.newest(heard.length > 1 ? wholeOf(of) : of, kind)
-    if (newest !== undefined) {
-      const isTaken = words === code || (await isRead(words, newest, host))
-      if (isTaken || code !== '') return { of: newest, fine: isTaken ? words : code }
+    if (newest === undefined) continue
+    const read = await readerOf(newest, host)
+    for (const fine of waysOf(words, code, whom)) {
+      const labels = read(fine)
+      if (labels === undefined) continue
+      const others = once(labels.flatMap(({ told, about }) => (told && about ? [about] : [])))
+      const also = others.filter((name) => !whom.includes(name))
+      return { of: newest, fine, ...(also.length > 0 && { also }) }
     }
   }
   return undefined
 }
 
 /**
- * Whether their words are taken for what is fine in a version. Where its report
- * says the code of somebody else, words that name nobody it speaks of are turned
- * down, and the code alone is not.
+ * The ways to say in "fine" that something is so, the one that is on it alone
+ * first: their words, or its code with whom it is of where they said no more. A yes
+ * to a reel has none of theirs. A report that says the code of somebody else turns
+ * down words that name nobody it speaks of. Without the code in front it does not,
+ * but a name by itself does not say what was wrong with it.
  */
-async function isRead(
-  words: string,
+function waysOf(words: string, code: string, whom: readonly string[]): string[] {
+  if (code === '') return [words]
+  const behind = behindCode(words, code)
+  if (behind === '') return [...(whom.length > 0 ? [`${code}: ${listed(whom)}`] : []), words]
+  const plain = words.slice(words.indexOf(':') + 1).trim()
+  const isMore = compared(plain) === behind && !whom.map(compared).includes(behind)
+  return [words, ...(isMore ? [plain] : []), code]
+}
+
+/** How an entry of "fine" is read beside a version. Undefined for one that is turned down. */
+async function readerOf(
   of: string,
   host: Pick<ToolHost, 'works' | 'records'>,
-): Promise<boolean> {
+): Promise<(fine: string) => readonly Label[] | undefined> {
   const found = await host.works.open(of)
-  if (!('work' in found)) return true
+  if (!('work' in found)) return () => []
   const subject = subjectOf(await asTold(found.work, host))
-  return labelsOf({ wrong: [], fine: [words] }, subject, [words]).wrong.length === 0
+  return (fine) => {
+    const { labels, wrong } = labelsOf({ wrong: [], fine: [fine] }, subject, [fine])
+    return wrong.length === 0 ? labels : undefined
+  }
 }

@@ -9,10 +9,10 @@ import { knownIn, type Lesson } from '../listening/lessons'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { callTool } from '../tools/tool'
-import { inSeries, readWorkName } from '../tools/works'
-import { asideOf, lessonKey, lessonsIn, randomTalk, rightIn } from './talks-support'
+import { inSeries, readWorkName, wholeOf } from '../tools/works'
+import { asideOf, lessonsIn, NUMBERED, randomTalk, rightIn, saidIn } from './talks-support'
 import { hostOf, markedWorks } from './tools-support'
-import { HARBOUR, NAME, REEL, report, studio } from './verdicts-support'
+import { HARBOUR, hidden, NAME, PIECE, REEL, report, studio } from './verdicts-support'
 import { soundOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 120_000 })
@@ -30,7 +30,7 @@ const HARBOUR_WORK = { kind: 'piece', title: HARBOUR.title, report: HARBOUR } as
 
 /** A call as a line of an answer has it, or undefined where it has none. */
 const offeredIn = (line: string): JsonObject | undefined => {
-  const [, call] = /keep_verdict (\{.*?\})(?:[.\s]|$)/.exec(line) ?? []
+  const [, call] = /keep_verdict (\{.*?\})(?:[.,\s]|$)/.exec(line) ?? []
   return call === undefined ? undefined : (JSON.parse(call) as JsonObject)
 }
 
@@ -42,47 +42,76 @@ async function linesIn(host: ToolHost): Promise<string[]> {
   return from < 0 ? [] : lines.slice(from + 1).filter((line) => offeredIn(line) !== undefined)
 }
 
-/** The number of the newest version here of what something was said of last. */
-async function newestOf(lesson: Lesson, { works }: ToolHost): Promise<number | undefined> {
-  const { name } = readWorkName(lesson.versions.at(-1) ?? '')
-  return (await works.all()).find((its) => its.name === name)?.versions.at(-1)
+/** The version here that was made last of what something was said of last. Titles that differ by a number are of one piece. */
+async function newestOf(lesson: Lesson, { works }: ToolHost): Promise<string | undefined> {
+  const { series } = inSeries(lesson.versions.at(-1) ?? '')
+  const { kind = 'piece' } = lesson
+  const its = (await works.all()).find(
+    (each) => each.kind === kind && inSeries(each.name).series === series,
+  )
+  return its && `${its.name}@${its.versions.at(-1)}`
 }
 
+/** Each matter that some lessons are about, with each piece that it stands of. */
+const mattersIn = (lessons: readonly Lesson[]): string[] =>
+  lessons
+    .flatMap((its) => knownIn(its).map((work) => JSON.stringify([its.matter, work])))
+    .filter((each, n, all) => all.indexOf(each) === n)
+    .sort()
+
 describe('the call that is offered for what they say is fine now', () => {
-  it('takes off that lesson of that piece and no other one in any talk, and turns no answer round', async () => {
+  it('takes off that lesson of that piece and no other one in any talk, and answers no report on anybody else', async () => {
     let sent = 0
-    for (let talk = 1; talk <= 40; talk += 1) {
-      const { host } = await randomTalk(talk)
+    for (let talk = 1; talk <= 60; talk += 1) {
+      const { host } = await randomTalk(talk, 9, talk > 30 ? NUMBERED : undefined)
       const lessons = await lessonsIn(host)
       const right = await rightIn(host)
       for (const [n, line] of (await linesIn(host)).entries()) {
         const call = offeredIn(line) ?? {}
         const lesson = lessons[n]
-        const version = await newestOf(lesson, host)
+        const newest = await newestOf(lesson, host)
         const aside = await asideOf(host)
         vi.setSystemTime(Date.now() + DAY)
         const { text, failed } = await callTool(keepVerdict, call, aside)
+        const { series } = inSeries(newest ?? '')
+        const isThat = (work: string): boolean =>
+          work === series || work.includes(JSON.stringify(series))
+        // Words behind the code that name nobody are told by themselves from then on.
+        const left = (await lessonsIn(aside)).filter(
+          ({ words = '', code, parts, ...its }) =>
+            its.matter !== lesson.matter ||
+            parts.length > 0 ||
+            lesson.parts.length === 0 ||
+            words === code,
+        )
+        const labels = (await saidIn(aside)).at(-1)?.labels ?? []
         const came = {
-          ...{ talk, line, failed, version: readWorkName(`${call.of as string}`).version },
-          left: (await lessonsIn(aside)).map(lessonKey),
+          ...{ talk, line, failed, of: readWorkName(`${call.of as string}`) },
+          left: mattersIn(left),
           right: await rightIn(aside),
+          // Whom the report says it of that nobody named, and of whom nothing was told either.
+          others: labels.flatMap(({ told, about = '' }) =>
+            told && !lesson.parts.includes(about) && !line.includes(`report on "${about}"`)
+              ? [about]
+              : [],
+          ),
         }
         // Where they called it wrong in the newest one, that is the one that is fine by now.
-        const isOfThat = lesson.versions.some((of) => readWorkName(of).version === version)
-        // Of a piece that this call is not on it stands, of that one alone.
-        const { series } = inSeries(`${call.of as string}`)
-        const ofOthers = (lesson.works.length < 2 ? [] : knownIn(lesson))
-          .filter((work) => work !== series)
-          .map((work) => lessonKey({ ...lesson, known: [work], isOfOne: true }))
-        expect({ ...came, left: came.left.sort() }, text).toEqual({
-          ...{ talk, line, failed: undefined, version },
-          left: [...lessons.filter((its) => its !== lesson).map(lessonKey), ...ofOthers].sort(),
+        const isOfThat = lesson.versions.map(wholeOf).includes(newest ?? '')
+        const { variation } = came.of
+        expect(came, text).toEqual({
+          ...{ talk, line, failed: undefined, others: came.others.filter((its) => its === '') },
+          of: { ...readWorkName(newest ?? ''), ...(variation !== undefined && { variation }) },
+          left: mattersIn(lessons).filter((each) => {
+            const [matter, work] = JSON.parse(each) as [string, string]
+            return matter !== lesson.matter || !isThat(work)
+          }),
           right: isOfThat ? came.right : right,
         })
         sent += 1
       }
     }
-    expect(sent).toBeGreaterThan(60)
+    expect(sent).toBeGreaterThan(100)
   })
 
   const FIRST = 'harbour-at-six@1'
@@ -109,7 +138,7 @@ describe('the call that is offered for what they say is fine now', () => {
     }
     await hears({ of: 'harbour-at-six@2', wrong: ['hidden_part: strings'] })
     expect(await linesIn(host)).toEqual([
-      `hidden_part of bass and strings, said of 2 versions, last of harbour-at-six@2 as "hidden_part: strings". ${call('harbour-at-six@3', 'hidden_part')}`,
+      `hidden_part of bass and strings, said of 2 versions, last of harbour-at-six@2 as "hidden_part: strings". ${call('harbour-at-six@3', 'hidden_part: bass and strings')}`,
     ])
   })
 
@@ -118,7 +147,7 @@ describe('the call that is offered for what they say is fine now', () => {
     await reel()
     await hears({ of: NAME, yes: [1] })
     expect(await linesIn(host)).toEqual([
-      `hidden_part of bass, said once of ${FIRST} in a reel, at 0:12 (bridge, bar 5). ${call('harbour-at-six@3', 'hidden_part')}`,
+      `hidden_part of bass, said once of ${FIRST} in a reel, at 0:12 (bridge, bar 5). ${call('harbour-at-six@3', BASS)}`,
     ])
   })
 
@@ -150,15 +179,153 @@ describe('the call that is offered for what they say is fine now', () => {
     expect((await linesIn(host))[1]).toContain(call('steps@4', 'it rings'))
   })
 
-  it('has the code alone where the newest report would turn their words down', async () => {
-    const { host, hears, made, told } = await harbour(1, report(HARBOUR.title))
+  /** Harbour at six once more, with a report that says nothing but this. */
+  const saying = (...problems: readonly ReturnType<typeof hidden>[]) =>
+    report(HARBOUR.title, { problems })
+  const STRINGS = 'hidden_part: strings'
+
+  it('names whom it is of, so that it is no answer to what the report says of somebody else', async () => {
+    const { host, hears, made, labels } = await harbour(1)
+    await hears({ of: FIRST, wrong: ['hidden_part'] })
+    await made(HARBOUR.title, saying(hidden('strings', 30)))
+    // The first report had said it of two, and this is of both.
+    const [both] = await linesIn(host)
+    expect(both).toContain(call('harbour-at-six@2', 'hidden_part: bass and strings'))
+    await hears({ of: FIRST, wrong: [BASS] })
+    await hears({ of: FIRST, fine: [STRINGS] })
+    const right = await rightIn(host)
+    const [line] = await linesIn(host)
+    expect(line).toContain(call('harbour-at-six@2', BASS))
+    expect(await hears(offeredIn(line) ?? {})).toEqual([
+      'Kept for harbour-at-six@2.',
+      `That takes off the lesson from what they said of ${FIRST}: hidden_part of "bass".`,
+    ])
+    expect(await labels()).toEqual(['-hidden_part bass'])
+    expect([await linesIn(host), await rightIn(host)]).toEqual([[], right])
+  })
+
+  it('takes a code alone with it that they said another time of those it names, and no words of their own', async () => {
+    const { host, hears, made } = await harbour(1)
+    await hears({ of: FIRST, wrong: [BASS] })
+    await made(HARBOUR.title, saying())
+    await hears({ of: 'harbour-at-six@2', wrong: ['hidden_part'] })
+    await made(HARBOUR.title, saying(hidden('strings', 30)))
+    const [line] = await linesIn(host)
+    expect(line).toBe(
+      `hidden_part of bass, said of 2 versions, last of harbour-at-six@2. ${call('harbour-at-six@3', BASS)}`,
+    )
+    await hears(offeredIn(line) ?? {})
+    expect(await linesIn(host)).toEqual([])
+    // Said again since then it is of nobody whom they named.
+    await hears({ of: 'harbour-at-six@2', wrong: ['hidden_part'] })
+    expect(await linesIn(host)).toEqual([])
+    await made(HARBOUR.title, saying())
+    await hears({ of: 'harbour-at-six@4', wrong: ['hidden_part'] })
+    await hears({ of: 'harbour-at-six@4', fine: [BASS] })
+    expect(await linesIn(host)).toEqual([
+      `"hidden_part" of harbour-at-six, said once. ${call('harbour-at-six@4', 'hidden_part')}`,
+    ])
+    // Words that name somebody nobody knows are not of the bass for sure.
+    await hears({ of: 'harbour-at-six@4', wrong: [BASS] })
+    await hears({ of: 'harbour-at-six@4', wrong: ['hidden_part: the pluck'] })
+    await hears({ of: 'harbour-at-six@4', fine: [BASS] })
+    expect((await linesIn(host)).join()).toContain('"hidden_part: the pluck" of harbour-at-six')
+  })
+
+  it('says whom else it answers where they named nobody', async () => {
+    const { host, hears, made } = await harbour(1, saying())
+    await hears({ of: FIRST, wrong: ['hidden_part'] })
+    const line = `"hidden_part" of harbour-at-six, said once of ${FIRST}.`
+    await made(HARBOUR.title, saying())
+    expect(await linesIn(host)).toEqual([`${line} ${call('harbour-at-six@2', 'hidden_part')}`])
+    await made(HARBOUR.title, saying(hidden('strings', 30), hidden('bass', 12)))
+    const third = call('harbour-at-six@3', 'hidden_part').slice(0, -1)
+    const also = ', which is a no to its report on "strings" and "bass" as well'
+    expect(await linesIn(host)).toEqual([`${line} ${third}${also}.`])
+    // An answer that names what can be meant says so too.
+    expect((await hears({ of: FIRST, fine: ['it is all there'] })).at(-1)).toBe(
+      `If this is what they mean, send it: {"of":"harbour-at-six@3","fine":["hidden_part"]}${also}.`,
+    )
+  })
+
+  it('names of two pieces whom they named in the one that it is of', async () => {
+    const { host, hears, made } = await harbour(1)
+    await made('Low tide', report('Low tide', { problems: [hidden('strings', 30)] }))
+    await hears({ of: 'low-tide@1', wrong: ['hidden_part'] })
+    vi.setSystemTime(Date.now() + DAY)
+    await hears({ of: FIRST, wrong: [BASS] })
+    await made(HARBOUR.title, HARBOUR)
+    const [line] = await linesIn(host)
+    expect(line).toContain('hidden_part of strings and bass, said of 2 pieces')
+    expect(line).toContain(call('harbour-at-six@2', BASS))
+    vi.setSystemTime(Date.now() + DAY)
+    await hears(offeredIn(line) ?? {})
+    expect(await linesIn(host)).toEqual([
+      `"hidden_part" of strings, said once. ${call('low-tide@1', STRINGS)}`,
+    ])
+  })
+
+  it('names the sections where they named no part', async () => {
+    const [bridge] = PIECE.sections
+    const sections = [bridge, { ...bridge, name: 'last verse' }]
+    const { host, hears } = await harbour(2, { ...saying(), piece: { ...PIECE, sections } })
+    await hears({ of: FIRST, wrong: ['narrow: in the bridge'] })
+    await hears({ of: 'harbour-at-six@2', wrong: ['narrow: the last verse'] })
+    const [line] = await linesIn(host)
+    expect(line).toContain(call('harbour-at-six@2', 'narrow: bridge and last verse'))
+    await hears(offeredIn(line) ?? {})
+    expect(await linesIn(host)).toEqual([])
+  })
+
+  it('has their words without the code where the newest report would turn them down', async () => {
+    const { host, hears, made, told, labels } = await harbour(1, report(HARBOUR.title))
     const words = "hidden_part: you can't hear it"
     await hears({ of: FIRST, wrong: [words] })
     await made(HARBOUR.title, HARBOUR)
     const [line] = await linesIn(host)
-    expect(line).toContain(call('harbour-at-six@2', 'hidden_part'))
+    expect(line).toContain(call('harbour-at-six@2', "you can't hear it"))
     await expect(told({ of: 'harbour-at-six@2', fine: [words] })).rejects.toThrow('names no part')
     await hears(offeredIn(line) ?? {})
+    expect(await linesIn(host)).toEqual([])
+    expect(await labels()).toEqual([`-"you can't hear it"`])
+  })
+
+  it('has the code alone where no more than a name stands behind it that nobody has by now', async () => {
+    const { host, hears, made } = await harbour(1)
+    await hears({ of: FIRST, wrong: [BASS] })
+    const parts = PIECE.parts.map((its) => (its.name === 'bass' ? { ...its, name: 'low' } : its))
+    await made(HARBOUR.title, { ...saying(hidden('low', 12)), piece: { ...PIECE, parts } })
+    const alone = call('harbour-at-six@2', 'hidden_part').slice(0, -1)
+    expect((await linesIn(host))[0]).toContain(
+      `${alone}, which is a no to its report on "low" as well.`,
+    )
+  })
+
+  it('goes on to the title that was made last where two differ by a number', async () => {
+    const { host, hears, made, told } = studio()
+    const remarks = [{ code: 'dry', said: 'nothing in it stands in a room' }] as const
+    await made('Slow tide', report('Slow tide', { remarks }))
+    await hears({ of: 'slow-tide@1', wrong: ['dry'] })
+    await made('Slow tide 2', report('Slow tide 2'))
+    const line = '"dry" of slow-tide, said once of slow-tide@1.'
+    expect(await linesIn(host)).toEqual([`${line} ${call('slow-tide-2@1', 'dry')}`])
+    // The first of them made again after the second is the one that they hear now.
+    await made('Slow tide', report('Slow tide'))
+    const [again] = await linesIn(host)
+    expect(again).toBe(`${line} ${call('slow-tide@2', 'dry')}`)
+    const right = await rightIn(host)
+    vi.setSystemTime(Date.now() + DAY)
+    await hears({ of: 'slow-tide-2@1', wrong: ['it drags'] })
+    await hears(offeredIn(again) ?? {})
+    expect(await rightIn(host)).toBe(right)
+    expect(await linesIn(host)).toEqual([
+      `"it drags" of slow-tide, said once of slow-tide-2@1. ${call('slow-tide@2', 'it drags')}`,
+    ])
+    vi.setSystemTime(Date.now() + DAY)
+    await hears({ of: 'slow-tide@2', fine: ['it drags'] })
+    // By the title it is as {} tells it, and whoever goes on from that version is told what is in it.
+    const WRONG = 'What they called wrong in this piece before:'
+    for (const of of ['slow-tide-2', 'slow-tide']) expect(await told({ of })).not.toContain(WRONG)
     expect(await linesIn(host)).toEqual([])
   })
 
@@ -250,7 +417,7 @@ describe('a word that something is fine in an older version', () => {
     const how = (what: string): string => `called ${what} wrong in ${FIRST}`
     const bass = how('hidden_part of "bass"')
     expect(await hears({ of: FIRST, fine: ['hidden_part'] })).toContain(
-      turned(bass, 'hidden_part', { of: FIRST, wrong: [BASS] }),
+      turned(bass, BASS, { of: FIRST, wrong: [BASS] }),
     )
     await hears({ of: FIRST, wrong: ['the claps are late'] })
     expect(await hears({ of: FIRST, fine: ['The claps are late.'] })).toEqual([
@@ -305,7 +472,7 @@ describe('a word that something is fine in an older version', () => {
       { of: FIRST, wrong: ['hidden_part: strings'] },
     ].map((each) => JSON.stringify(each))
     expect(lines).toContain(
-      `They had called hidden_part of "bass" (place 1) and hidden_part of "strings" wrong in ${NAME} and ${FIRST}, and by this they did not hear them in ${FIRST}. If they mean that they are gone by now, send {"of":"${LAST}","fine":["hidden_part"]}, and ${calls.join(' and ')} to put their first words right again.`,
+      `They had called hidden_part of "bass" (place 1) and hidden_part of "strings" wrong in ${NAME} and ${FIRST}, and by this they did not hear them in ${FIRST}. If they mean that they are gone by now, send {"of":"${LAST}","fine":["hidden_part: bass and strings"]}, and ${calls.join(' and ')} to put their first words right again.`,
     )
   })
 

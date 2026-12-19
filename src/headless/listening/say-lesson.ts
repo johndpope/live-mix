@@ -6,8 +6,8 @@
 import { listed } from '../names'
 import { placeAt } from '../report/moments'
 import { listedShort } from '../report/say'
-import { counted, quotedUpTo } from '../say'
-import { readWorkName, versionName } from '../tools/works'
+import { counted, quoted, quotedUpTo } from '../say'
+import { inSeries, readWorkName, versionName } from '../tools/works'
 import { heardIn, type Lesson, type LessonCounts, type Scope } from './lessons'
 import { type HeardKind, whereItIs } from './spoken-of'
 import { type IsHere } from './whose'
@@ -40,7 +40,13 @@ const allAreHere: IsHere = () => true
 export interface NowFine {
   readonly of: string
   readonly fine: string
+  /** Whom the report on that version says it of besides, where they named nobody: the call says no to that as well. */
+  readonly also?: readonly string[]
 }
+
+/** That behind a call, in as few words as it takes. */
+export const alsoSaid = ({ also = [] }: Pick<NowFine, 'also'>): string =>
+  also.length === 0 ? '' : `, which is a no to its report on ${listed(also.map(quoted))} as well`
 
 /** Where a lesson holds, said plainly. It holds for things of one kind. */
 export function whereOf(scope: Scope, kind: HeardKind = 'piece'): string {
@@ -159,7 +165,7 @@ function offWith(lesson: Lesson, isHere: IsHere, now?: NowFine): string {
       ? `What is called ${of} here is not the one they heard. ${call} in the folder of that one. ${gone}`
       : `${of} is not in this folder. ${call} in the folder it is in. ${gone}`
   }
-  if (what.length <= MOST_LETTERS) return `${call}.`
+  if (what.length <= MOST_LETTERS) return `${call}${now ? alsoSaid(now) : ''}.`
   const whole = of === named ? '' : ` ${named} in "of" and nothing else tells them whole.`
   return `It is taken off by its very words in "fine", with ${of} in "of".${whole}`
 }
@@ -171,8 +177,8 @@ function offWith(lesson: Lesson, isHere: IsHere, now?: NowFine): string {
 function olderThan(now: NowFine | undefined, lesson: Lesson): string {
   const last = heardIn(lesson).at(-1)
   if (!now || !last || last.isElsewhere) return ''
-  const [one, other] = [last, now].map(({ of }) => readWorkName(of))
-  return one.name === other.name && one.version !== other.version ? ` of ${last.of}` : ''
+  const isOfThat = inSeries(last.of).series === inSeries(now.of).series
+  return isOfThat && wholeOf(last.of) !== wholeOf(now.of) ? ` of ${last.of}` : ''
 }
 
 /** One lesson, as a person is told it who asks how their lessons stand. */

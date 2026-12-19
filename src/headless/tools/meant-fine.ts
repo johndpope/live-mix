@@ -10,7 +10,6 @@ import { type NowFine } from '../listening/say-lesson'
 import { compared, once } from '../listening/standing'
 import { type Label } from '../listening/verdicts'
 import { type Here } from '../listening/whose'
-import { listed } from '../names'
 import { type ToolHost } from './host'
 import { nowFine } from './now-fine'
 
@@ -72,14 +71,6 @@ const isUnder = ({ code, words = '' }: Lesson, its: string): boolean =>
   code === its || behindCode(words, its) !== undefined
 
 /**
- * The entry that is on this one alone: their words, or the code with whom it is of
- * where they say no more. A yes to a reel has none of theirs, and a code by itself is
- * on all that was said under it.
- */
-const ownEntry = ({ code = '', words = code, parts }: Lesson): string =>
-  behindCode(words, code) === '' && parts.length > 0 ? `${code}: ${listed(parts)}` : words
-
-/**
  * What entries of "fine" can be meant for that took nothing back. An entry with a
  * code is meant for what stands under that one, and of the version `of` that it is
  * said of this is told by itself. One without is meant for what has a word in common
@@ -106,8 +97,7 @@ export async function canMean(
   let told = 0
   for (; told < named.length && calls.size < MOST; told += 1) {
     const lesson = named[told]
-    const its = { ...lesson, heard: heardIn(lesson), words: ownEntry(lesson) }
-    const now = await nowFine(its, host, here)
+    const now = await nowFine({ ...lesson, heard: heardIn(lesson) }, host, here)
     if (now) calls.set(JSON.stringify(now), now)
   }
   const all = plain.length > 0 ? open : named
