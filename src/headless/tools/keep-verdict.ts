@@ -49,9 +49,9 @@ import { isFileName, isPlace } from './named'
 import { withMeant } from './names-meant'
 import { nowFine } from './now-fine'
 import { type Records, type Unread } from './records'
-import { rejectedBy, type Unit } from './rejected'
+import { rejectedBy, rejectionsRead, type Unit } from './rejected'
 import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
-import { allRejected, isTheirs, rejectedList, stillOffered } from './say-rejected'
+import { isTheirs, rejectedList, stillOffered } from './say-rejected'
 import { scoreText } from './say-score'
 import { anewLine, stillAgainstLines } from './say-verdict'
 import { sentOnce } from './sent-twice'
@@ -559,7 +559,7 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   const counts = { ...lessonCounts(all), settled: settledIn(all) }
   const standing = lessonStanding(lessons, counts, isHere, now)
   const lost = [...unread, ...reelsUnread(await whyNotCounted(all, host, records))]
-  const turnedDown = await allRejected(host)
+  const turnedDown = await rejectionsRead(host)
   const never = await rejectedList(host, turnedDown)
   // What they never want to hear again stands under that, and not under what they liked or did not as well.
   const rejected = rejectedBy(

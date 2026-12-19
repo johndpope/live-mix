@@ -42,11 +42,13 @@ import {
 
 import { encodeWav, type PlanarAudio } from '../../core/render/encode'
 import { readAsset, setAssetReader } from '../../dsp/assets'
-import { answerOf, say, searched } from '../../headless/__tests__/rejections-support'
+import { answerOf, say, searched, trialOf } from '../../headless/__tests__/rejections-support'
 import { findSoundsTool } from '../../headless/tools/find-sounds'
 import { soundFinder } from '../../headless/tools/finder'
+import { keepVerdict } from '../../headless/tools/keep-verdict'
 import { labelSound } from '../../headless/tools/label-sound'
 import { makeMusic } from '../../headless/tools/make-music'
+import { makeSound } from '../../headless/tools/make-sound'
 import { type Order } from '../../headless/tools/making'
 import { callTool, type ToolAnswer } from '../../headless/tools/tool'
 import { flacFile } from '../../library/__tests__/fixtures/flac-writer'
@@ -339,6 +341,37 @@ describe('the library', () => {
     await answerOf(labelSound, { sound: own[0], rejected: 'it is thin' }, other)
     const left = await searched(other, piano)
     expect(left.own.map((id) => other.library.get(id)?.name)).toEqual(['Piano C3'])
+  })
+
+  it('has what was turned down known to a program that has just started, whatever is asked first', async () => {
+    await put('sounds/Quellbrunn.wav')
+    const one = await hostIn()
+    await one.library.add(join(base, 'sounds'))
+    await one.works.keep(trialOf([[ID, 'Quellbrunn']]), [NOTE])
+    const isLiked = [keepVerdict, { of: 'trial-of-keys@1', liked: ['1'] }] as const
+    const parts = { keys: { sound: 'felt-piano', role: 'chords' } }
+    const sections = { A: { bars: 1, play: { keys: 'C4:4' } } }
+    const isPlayed = [
+      makeMusic,
+      { piece: { title: 'One', tempo: 120, parts, sections, form: 'A' }, check: true },
+    ] as const
+    const layers = { it: { kind: 'recorded', sound: ID } }
+    const isIn = [makeSound, { sound: { title: 'Drip', layers }, check: true }] as const
+    /** What a program answers that was asked nothing before. */
+    const first = async ([tool, args]: typeof isLiked | typeof isPlayed | typeof isIn) =>
+      answerOf(tool, args, await hostIn())
+
+    const plays = `A part plays it with {"sound":"${ID}"}.`
+    const before = '- "Quellbrunn", as chords, in trial-of-keys@1'
+    expect(await first(isLiked)).toContain(plays)
+    expect(await first(isPlayed)).toContain(before)
+    expect(await first(isIn)).not.toContain('was rejected')
+    await one.library.correct(ID, { by: 'person', rejected: 'it hums' })
+    const liked = await first(isLiked)
+    expect(liked).toContain('It was rejected ("it hums"), and is still left out.')
+    expect(liked).not.toContain(plays)
+    expect(await first(isPlayed)).not.toContain(before)
+    expect(await first(isIn)).toContain(`${ID} "Quellbrunn" was rejected ("it hums")`)
   })
 
   it('tells what is not to be used, and what a person said can be', async () => {

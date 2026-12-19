@@ -351,9 +351,16 @@ describe("a sound of a person's own", () => {
   })
 
   it('is looked for in what other programs have written since', async () => {
-    const refresh = vi.fn(() => Promise.resolve())
-    await told([CELLO], { library: { ...LIBRARY, refresh } })
-    expect(refresh).toHaveBeenCalledOnce()
+    const late = libraryOf({ [PACKS]: [listed('Old Wood/Pluck.wav', { number: 3 })] }, [])
+    const refresh = async (): Promise<void> => void (await late.add(PACKS))
+    const { found } = await told(['Pluck'], { library: { ...late, refresh } })
+    expect(found).toMatchObject([{ from: 'library', id: madeId(3) }])
+  })
+
+  it('is not said to be nothing where the library cannot be opened', async () => {
+    const refresh = () => Promise.reject(new Error('The library is of a later version.'))
+    const library = { ...libraryOf({}), refresh }
+    expect(await refusedFor(CELLO, { library })).toContain('The library is of a later version.')
   })
 })
 
