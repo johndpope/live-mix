@@ -196,6 +196,30 @@ describe('a rehearsal', () => {
     )
   })
 
+  it('reads those of its lines that its script says, and no other', async () => {
+    const files = withFiles({ './hello.wav': toneOf(0.5, 0.1), './bye.wav': toneOf(0.4, 0.1) })
+    const opened: string[] = []
+    const openFile: ToolHost['openFile'] = (place, run) => {
+      opened.push(place)
+      return files.openFile(place, run)
+    }
+    const { call, said, kept } = rehearsing({ ...files, openFile })
+    const names = ['hello', 'bye', 'lost']
+    const lines = Object.fromEntries(names.map((name) => [name, { file: `./${name}.wav` }]))
+    const sent = { bank: { ...BANK, lines }, seconds: 2 }
+    const text = await said({ ...sent, script: [{ at: 0, say: 'hello' }] })
+    expect(new Set(opened)).toEqual(new Set(['./hello.wav']))
+    expect(lineOf(text, 'never asked for')).toContain('lines.bye and lines.lost')
+    expect((await kept('harbour@1')).document).toMatchObject({ bank: { lines } })
+    // Where the script cannot be read, none of them is.
+    opened.length = 0
+    expect((await call({ ...sent, script: [{ at: 0, say: 'helo' }] })).failed).toBe(true)
+    expect(opened).toEqual([])
+    // One that is not there is told where it is said.
+    const lost = await said({ ...sent, script: [{ at: 0, say: 'lost' }] })
+    expect(lost).toContain('There is no file "./lost.wav"')
+  })
+
   it('says whose the recordings in it are', async () => {
     const door = filed('doors/Old door.wav', toneOf(0.2, 0.1))
     const library = { ...libraryOf({ '/mine': [door] }), credit: () => 'Doors by Ada, CC BY 4.0' }

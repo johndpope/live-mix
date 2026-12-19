@@ -295,8 +295,10 @@ describe('the piece that a call names', () => {
     expect(pieceNamed({ tempo: 96, key: 'Bb' })).toEqual({
       ...{ bpm: 96, key: { root: 10, mode: 'major' } },
     })
-    // The notes of a mode are those of a key.
-    expect(pieceNamed({ key: 'F# dorian' })).toEqual({ key: { root: 4, mode: 'major' } })
+    // The notes of a mode are those of a key, and what has a root alone goes to that of the mode.
+    expect(pieceNamed({ key: 'F# dorian' })).toEqual({
+      key: { root: 4, mode: 'major', own: { root: 6, scale: 'dorian' } },
+    })
   })
 
   it('is told how a key is written where that is none', () => {

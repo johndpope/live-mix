@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { FieldReader } from '../fields'
 import { issueLine } from '../issues'
 import { drumsAsked, notesAsked, stopsAsked } from '../tools/instrument-fields'
+import { takeWord } from '../tools/instrument-take'
 
 /** Reads with a reader of its own, and gives what was read with what was said. */
 function read<T>(reading: (reader: FieldReader) => T) {
@@ -75,9 +76,33 @@ describe('the recordings of an instrument', () => {
     expect(notes('gtr low e').value).toEqual({ heard: [{ path: 'notes', sound: 'gtr low e' }] })
   })
 
+  it('is named by a number as well where all of the notes are in it', () => {
+    expect([takeWord(808), takeWord([808]), takeWord('808')]).toEqual(['808', '808', '808'])
+    expect([takeWord([808, 12]), takeWord(true), takeWord(' ')]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('can be called by a number, which a client may send as one', () => {
+    const { value, said } = drums({ kick: 808, snare: [7, { sound: 12, level: -2 }] })
+    expect(said).toEqual([])
+    expect(value).toMatchObject([
+      { word: 'kick', takes: [{ sound: '808' }] },
+      { word: 'snare', takes: [{ sound: '7' }, { sound: '12', level: -2 }] },
+    ])
+    expect(notes({ E2: 40, 60: '60' }).value).toMatchObject({
+      keys: [
+        { word: '60', key: 60, takes: [{ sound: '60' }] },
+        { word: 'E2', key: 40, takes: [{ sound: '40' }] },
+      ],
+    })
+  })
+
   it('are told what is wrong with each, all at once', () => {
     const { said } = drums({
-      kick: 4,
+      kick: true,
       snare: { from: 1 },
       rim: [],
       clap: { sound: 'CP', volume: -3 },
@@ -87,7 +112,7 @@ describe('the recordings of an instrument', () => {
       ride: { sound: 'RD', cents: -8 },
     })
     expect(said).toEqual([
-      'drums.kick: is 4, where the name or the id of a recording is meant',
+      'drums.kick: is true, where the name or the id of a recording is meant',
       'drums.snare: names no recording: "sound" is its name or its id',
       'drums.rim: has no recording in it. What has none is left out',
       'drums.clap.volume: there is no "volume" here, where sound, from, to, strength, tune, level and pan can stand',

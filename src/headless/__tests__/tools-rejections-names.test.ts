@@ -12,6 +12,7 @@ import { soundFinder } from '../tools/finder'
 import { type ToolHost } from '../tools/host'
 import { calledBy } from '../tools/say-bank'
 import { type Works } from '../tools/works'
+import { ownInMemory } from './own-support'
 import {
   beep,
   instrumentIn,
@@ -28,7 +29,7 @@ import {
   wrongIn,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { filed, hostOf, libraryOf, listed } from './tools-support'
+import { filed, hostOf, kitOf, libraryOf, listed } from './tools-support'
 import { workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -295,6 +296,55 @@ describe('a name that is that of the only sound like it but for a sign', () => {
       expect(await idsIn(host)).toEqual([])
     },
   )
+
+  it.each([
+    ['Break@170', 'Break@179'],
+    ['Pluck @draft', 'Plick @draft'],
+    ['Tom@2-1', 'Tom@2-9'],
+  ])(
+    'is that of the sound in the library where it ends as a version that nothing made has: %s',
+    async (name, other) => {
+      const host = await hostWithMade(name)
+      for (const asked of [name, `Subs/${name}`, `${name}.wav`]) {
+        await say(host, { reject: [asked] })
+        expect(await idsIn(host), asked).toEqual([OWN])
+        await say(host, { allow: [asked] })
+        expect(await idsIn(host), asked).toEqual([])
+      }
+      const [wrong] = await wrongIn(host, { reject: [other] })
+      expect(wrong).toMatch(/^There is nothing named /)
+    },
+  )
+
+  it.each(['a sound', 'an instrument', 'a sound and an instrument'])(
+    'is that of the sound in the library beside other versions here of %s',
+    async (made) => {
+      const library = libraryOf({ [PACKS]: [filed('Subs/Break@170.wav', sound)] })
+      const instruments = ownInMemory((_, called) =>
+        Promise.resolve(kitOf(`Own/${called}.sfz`, [[36, 2]]).instrument),
+      )
+      const host = hostOf({ library: { ...library, instruments } })
+      for (const number of [1, 2]) {
+        if (made.includes('a sound'))
+          await host.works.keep(workOf('Break', number, 'sound'), [beep(50)])
+        if (made.includes('an instrument')) await instruments.keep('break', () => `${number}`)
+      }
+      expect(await playedBy(host, 'Break@170')).toBe(OWN)
+      await say(host, { reject: ['Break@170'] })
+      expect(await idsIn(host)).toEqual([OWN])
+      await say(host, { allow: ['Break@170'] })
+      expect(await idsIn(host)).toEqual([])
+      // The two that are here go by their own numbers.
+      await say(host, { reject: ['break@1'] })
+      expect(await idsIn(host)).not.toEqual([OWN])
+    },
+  )
+
+  it('is that of a version that was made here before that of a sound in the library', async () => {
+    const host = await hostWithMade('low-gate@1')
+    await say(host, { reject: ['low-gate@1'] })
+    expect(await idsIn(host)).toEqual(['low-gate@1'])
+  })
 
   it.each([
     ['808c', '808 C'],

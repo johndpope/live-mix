@@ -215,6 +215,26 @@ describe('a library that was fetched', () => {
     expect(text).not.toContain('Left out')
   })
 
+  it.each<readonly [how: string, said: Said, why: string]>([
+    ['by itself', { reject: [CHOIR], whole: 'folder' }, 'rejected ("all of it hisses").'],
+    [
+      'with a folder over it',
+      { reject: ['/home/me/Live Mix'], whole: 'folder' },
+      'rejected with the folder "Live Mix" ("all of it hisses").',
+    ],
+  ])('that was rejected %s is told to be, right after what it is', async (_, said, why) => {
+    const library = libraryOf({ ...DISK, '/home/me/Live Mix': [] }, ['/home/me/Live Mix', CHOIR])
+    const host = bringing(choir(), { library })
+    const before = await textOf(call(WHOLE, host))
+    expect(before).not.toContain('reject')
+    await say(host, { ...said, said: 'all of it hisses' })
+    const [first, ...more] = before.split('\n')
+    expect((await textOf(call(WHOLE, host))).split('\n')).toEqual([
+      `${first} It was ${why}`,
+      ...more,
+    ])
+  })
+
   it('that has nothing to play in it is told so, and nobody is sent to look for its sounds', async () => {
     const own = libraryOf({ [CHOIR]: [] }, [])
     const passed = [{ count: 4, said: 'These are presets.', examples: [{ path: 'Soft Lead.own' }] }]
@@ -342,6 +362,20 @@ describe('what takes longer to come than a call waits', () => {
       'The fetching of "Kettle Choir" had failed already, and nothing of it is kept.',
     )
     expect(await textOf(call(stop, host), true)).toContain('Nothing is being fetched')
+  })
+
+  it('is not told to be ended where it is over, and what came of it is still there to be told', async () => {
+    const { host, going } = slowHost()
+    const first = call(WHOLE, host)
+    await vi.advanceTimersByTimeAsync(WAIT_MS)
+    await first
+    going[0].come(choir())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(await textOf(call({ ...WHOLE, stop: true }, host))).toBe(
+      'The fetching of "Kettle Choir" is over already, so there is nothing to stop. The same without "stop" answers with what came of it.',
+    )
+    expect(await textOf(call(WHOLE, host))).toContain(`"${CHOIR}" is in the library, with 3 sounds`)
+    expect(going).toHaveLength(1)
   })
 
   it('is told with the folder that is read before it, once it has come', async () => {
@@ -540,6 +574,18 @@ describe('a link', () => {
     const page = 'https://files.example/umbrella-rain.wav'
     await textOf(call({ ...ONE, page, name: 'umbrella-rain.wav' }, host))
   })
+})
+
+it('goes by its tempo and its key too, where the link has them in the name of its file', async () => {
+  const host = bringing(rain())
+  for (const name of ['Felt chords 84bpm Dm', 'Night Bus 140 BPM F#m', 'Night Bus 140BPM F#m']) {
+    const file = encodeURIComponent(`attachment; filename="${name}.wav"`)
+    const link = `https://files.example/rain.wav?response-content-disposition=${file}&signature=b71d04%2Be2`
+    expect(await textOf(call({ link, name }, host))).toContain('It was fetched')
+    expect(await textOf(call({ link, name: `${name} b71d04+e2` }, host), true)).toContain(
+      '"name" has the link in it',
+    )
+  }
 })
 
 it('needs a name, and says what one looks like', async () => {

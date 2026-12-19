@@ -120,7 +120,9 @@ export async function notBeside(
   try {
     if (await profileCalled(name, records)) return undefined
     const title = oneOf(measuredIn(making), name)
-    if (title !== undefined) return `${notYet(title)}, and then it can be named here.`
+    if (title !== undefined && isBeingMeasured(title, making)) {
+      return `${notYet(title)}, and then it can be named here.`
+    }
     return `${await noneCalled(name, records, making)} make_profile makes one of recordings that a person names, and "${EVEN_MIX}" stands for an even mix.`
   } catch (error) {
     return messageOf(error)
@@ -148,19 +150,34 @@ const MEASURED = 'profile '
 /** What the measuring for a profile is called while it goes on. */
 export const whileMeasured = (title: string): string => `${MEASURED}${title}`
 
-/** What those are called that are being measured. */
+/** What those are called that are being measured, or were and nobody has heard yet what came of it. */
 const measuredIn = (making: Making): readonly string[] =>
   making.names().flatMap((name) => (name.startsWith(MEASURED) ? [name.slice(MEASURED.length)] : []))
 
+/** Whether the measuring for one goes on. */
+export const isBeingMeasured = (title: string, making: Making): boolean =>
+  making.isGoingOn(whileMeasured(title))
+
 /** What is said of one that is being measured: which call it is there after. */
 export const notYet = (title: string): string =>
-  `${quoted(title)} is being measured. make_profile with ${JSON.stringify({ name: title })} and nothing else waits for it`
+  `${quoted(title)} is being measured. ${byNameAlone(title)} waits for it`
 
-/** The same of each that is being measured and is not among those that are there. */
+/** The call that leads to what is, or was, being measured. */
+const byNameAlone = (title: string): string =>
+  `make_profile with ${JSON.stringify({ name: title })} and nothing else`
+
+/**
+ * The same of each that is being measured and is not among those that are there.
+ * Where the measuring is over by then nothing came of it, and nobody has heard why.
+ */
 export const notYetThere = (making: Making, there: readonly string[]): readonly string[] =>
   measuredIn(making)
     .filter((title) => !there.includes(title))
-    .map((title) => `${notYet(title)}.`)
+    .map((title) =>
+      isBeingMeasured(title, making)
+        ? `${notYet(title)}.`
+        : `${quoted(title)} was to be measured, and nothing of it is kept. ${byNameAlone(title)} tells why.`,
+    )
 
 // --- What a piece goes by --------------------------------------------------------------------------
 

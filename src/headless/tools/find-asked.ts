@@ -2,6 +2,7 @@
 // and which folder, sound and piece its names mean.
 
 import { readWords } from '../../library/names'
+import { type LibraryEntry } from '../../library/types'
 import { listed } from '../names'
 import { idAndName, quoted } from '../say'
 import { LIMITS } from './find-limits'
@@ -127,11 +128,12 @@ export async function namedIn(
   const place = asked.in === undefined ? undefined : await placeNamed(library, asked.in)
   if (place && 'near' in place) return noPlace(asked.in ?? '', place.near)
   if (asked.like === undefined) return { piece, within: place?.within }
-  const like = await entryNamed(library, await withoutItsName(asked.like))
+  const isOut = (entry: LibraryEntry): boolean => rejected.by(entry) !== undefined
+  const like = await entryNamed(library, await withoutItsName(asked.like), isOut)
   if (like && 'entry' in like) return { piece, within: place?.within, like: like.entry }
   const { hits } = await library.search({ text: asked.like, limit: Infinity })
   const near = hits
-    .filter(({ entry, meets }) => meets >= WELL && !rejected.by(entry))
+    .filter(({ entry, meets }) => meets >= WELL && !isOut(entry))
     .slice(0, NEAREST)
     .map(({ entry }) => idAndName(entry))
   const what =

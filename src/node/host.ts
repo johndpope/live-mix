@@ -74,9 +74,9 @@ export function nodeHost(options: NodeHostOptions): Promise<NodeHost> {
   const workers = new Pool(options.pool)
   const works = new OutputFolder(options.out, version)
   const home = wholePath(options.home ?? homeOf())
-  const library = onDemand({ home, workers, ffmpeg })
+  const library = onDemand({ home, workers, ffmpeg }, cwd)
   const reader = new Reader(workers, () => decoderOf(ffmpeg))
-  const { openFile, hearFile } = filesFrom(cwd, reader, signal)
+  const { openFile, hearFile } = filesFrom(cwd, reader, signal, library)
   return Promise.resolve({
     ...{ workers, works, making, library, openFile, hearFile },
     ...{ held: new HeldRenders(), liveMix: version, records: diskRecords(home) },
@@ -115,6 +115,7 @@ const isThere = (path: string): Promise<boolean> =>
  */
 function onDemand(
   options: LibraryOptions & { readonly home: string },
+  cwd: string,
 ): Required<ToolLibrary> & { close(): Promise<void> } {
   let opening: Promise<DiskLibrary> | undefined
   let opened: DiskLibrary | undefined
@@ -144,8 +145,8 @@ function onDemand(
     missing: async (id) => (await open()).missing(id),
     audio: async (id) => (await open()).audio(id),
     correct: async (id, correction) => (await open()).correct(id, correction),
-    add: async (folder, run) => (await open()).add(folder, run),
-    forget: async (folder) => (await open()).forget(folder),
+    add: async (folder, run) => (await open()).add(wholeFrom(cwd, folder), run),
+    forget: async (folder) => (await open()).forget(wholeFrom(cwd, folder)),
     instruments: {
       folder: join(options.home, 'instruments'),
       named: (name) => opened?.instruments.named(name),
@@ -164,6 +165,7 @@ function filesFrom(
   cwd: string,
   reader: Reader,
   signal: AbortSignal,
+  library: ToolLibrary,
 ): Required<Pick<ToolHost, 'openFile' | 'hearFile'>> {
   const read = async <Made>(
     place: string,
@@ -188,8 +190,13 @@ function filesFrom(
       )
     }
     if (what && kindOf(real) === 'instrument') {
+      const its = await instrumentAt([path, real], library)
+      const next =
+        its === undefined
+          ? `Name the folder it lies in, "${dirname(real)}", to add_sounds, and then play it by its name.`
+          : `The library has it: name ${its} in the place of its file.`
       throw new Error(
-        `"${path}" is the file of an instrument, which is made of other files. Name the folder it lies in, "${dirname(real)}", to add_sounds, and then play it by its name.`,
+        `"${path}" is the file of an instrument, which is made of other files. ${next}`,
       )
     }
     const found = await look(dirname(real), basename(real))
@@ -209,6 +216,27 @@ function filesFrom(
     hearFile: (place, { signal: its } = {}) =>
       read(place, (folder, name) => reader.hear(folder, name, { signal: ended(its) })),
   }
+}
+
+/** What an instrument of the library is named by, where its file lies at one of these paths. */
+async function instrumentAt(
+  paths: readonly string[],
+  library: ToolLibrary,
+): Promise<string | undefined> {
+  await library.refresh()
+  // One that was made here is called as its file is, and its folder is none that was named.
+  const own = library.instruments
+  for (const path of paths.filter((each) => dirname(each) === own?.folder)) {
+    const name = parse(path).name
+    const made = own?.named(name)
+    if (made && 'entry' in made) return JSON.stringify(name)
+  }
+  const roots = new Map(library.folders().map(({ id, path }) => [id, path]))
+  const { hits } = await library.search({ type: 'instrument', limit: Infinity })
+  const its = hits.find(({ entry }) =>
+    entry.places.some((place) => paths.includes(join(roots.get(place.folder) ?? '', place.path))),
+  )
+  return its && `${its.entry.id} ${JSON.stringify(its.entry.name)}`
 }
 
 /**

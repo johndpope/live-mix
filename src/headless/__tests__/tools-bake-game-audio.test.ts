@@ -22,6 +22,7 @@ import { bakeGameAudio } from '../tools/bake-game-audio'
 import { GUIDE_PAGES } from '../tools/guide/pages.gen'
 import { type ToolHost } from '../tools/host'
 import { Making } from '../tools/making'
+import { rehearseGameAudio } from '../tools/rehearse-game-audio'
 import { bakeText } from '../tools/say-bake'
 import { callTool } from '../tools/tool'
 import { heldGames, KNOCK, soundIn, toneOf, UNPACKED, watched, withFiles } from './game-support'
@@ -51,6 +52,22 @@ function baking(over: Partial<ToolHost> = {}) {
   }
   return { ...held, host, call, said }
 }
+
+/** Workers that a test holds back, and lets go again. */
+function heldBack() {
+  const { workers } = watched()
+  let [held, letGo] = [Promise.resolve(), (): void => undefined]
+  const run: ToolHost['workers']['run'] = (name, input, its) => {
+    const done = held.then((): Promise<unknown> => workers.run(name, input, its))
+    return done as ReturnType<Jobs[typeof name]>
+  }
+  const hold = (): void => void (held = new Promise((resolve) => (letGo = resolve)))
+  return { workers: { width: 1, run }, hold, letGo: () => letGo() }
+}
+
+/** Waits until what was begun under a name is over, without hearing of it. */
+const overWith = (name: string, making: Making): Promise<void> =>
+  vi.waitFor(() => expect(making.isGoingOn(name)).toBe(false), { timeout: 20_000 })
 
 /** The line of an answer that says something of this. */
 const lineOf = (text: string, what: string): string | undefined =>
@@ -252,6 +269,23 @@ describe('what is said of a bake', () => {
     expect(files.size).toBe(0)
     expect(await baking().said(bank)).not.toContain('WAV')
     expect(await baking().said(bank, { format: 'wav' })).not.toContain('WAV')
+  })
+
+  it('tells of none where nothing in the bank would be packed: that is effects of a few seconds', async () => {
+    const files = withFiles({ './five.wav': toneOf(5, 0.1), './more.wav': toneOf(5.1, 0.1) })
+    for (const [file, isLong] of [
+      ['./five.wav', false],
+      ['./more.wav', true],
+    ] as const) {
+      const sounds = { door: { sound: file }, knock: { sound: KNOCK } }
+      const plain = await baking({ ...files, games: heldGames().games }).said({ sounds })
+      expect(plain.includes('Nothing here packs sound.'), file).toBe(isLong)
+      // It is so by what is packed where something does that.
+      const { files: written, said } = baking(files)
+      await said({ sounds })
+      const packed = [...written.keys()].filter((name) => name.endsWith('.webm'))
+      expect(packed.length > 0, file).toBe(isLong)
+    }
   })
 })
 
@@ -580,6 +614,173 @@ describe('a bank by its name', () => {
     expect((await call({ from: 'harbour', stop: true })).failed).toBe(true)
   })
 
+  it('is baked with something changed once the one before is done, though nobody has heard of that', async () => {
+    const making = new Making(0)
+    const { workers, hold, letGo } = heldBack()
+    const { files, call } = baking({ workers, making })
+    const bankOf = (seed: number) => ({
+      title: 'Harbour',
+      sounds: { knock: { sound: { ...KNOCK, seed } } },
+    })
+    const written = new Set<unknown>()
+    for (const seed of [1, 2]) {
+      hold()
+      const { text, failed } = await call({ bank: bankOf(seed) })
+      expect([failed, text]).toEqual([undefined, expect.stringContaining('harbour is being baked')])
+      letGo()
+      await overWith('game harbour', making)
+      written.add(String(files.get('harbour/bank.json')))
+    }
+    expect(written.size).toBe(2)
+    // Its name leads to what was baked last, once, and to nothing from before that.
+    expect((await call({ from: 'harbour' })).text).toContain('harbour is baked: 1 thing was made.')
+    expect((await call({ from: 'harbour' })).text).toContain('was sent whole')
+  })
+
+  it('leads to nothing that came of the bank before it, also where that failed and nobody heard', async () => {
+    let fail = (_: Error): void => undefined
+    const lost = new Promise<never>((_, reject) => (fail = reject))
+    const { workers: well, hold, letGo } = heldBack()
+    let isWell = false
+    const run: ToolHost['workers']['run'] = (name, input, its) =>
+      isWell ? well.run(name, input, its) : (lost as ReturnType<Jobs[typeof name]>)
+    const making = new Making(0)
+    const { call } = baking({ workers: { width: 1, run }, making })
+    const sent = (seed: number) => ({
+      bank: { title: 'Harbour', sounds: { knock: { sound: { ...KNOCK, seed } } } },
+    })
+    await call(sent(1))
+    fail(new Error('a worker ran out of memory'))
+    await vi.waitFor(() => expect(making.failedAs('game harbour')).toBeDefined())
+    isWell = true
+    hold()
+    expect((await call(sent(2))).text).toContain('harbour is being baked')
+    letGo()
+    await overWith('game harbour', making)
+    expect((await call({ from: 'harbour' })).text).toContain('harbour is baked: 1 thing was made.')
+    // Nothing is left under its name: it says where the bank is that was sent whole.
+    expect((await call({ from: 'harbour' })).text).toContain('was sent whole')
+  })
+
+  it('has its lines read once, however long that takes and however often it is asked for', async () => {
+    const lines = { hello: { file: './hello.wav' }, bye: { file: './bye.wav' } }
+    const spoken = withFiles({ './hello.wav': toneOf(0.5, 0.1), './bye.wav': toneOf(0.4, 0.1) })
+    const opened: string[] = []
+    let letGo = (): void => undefined
+    const held = new Promise<void>((resolve) => (letGo = resolve))
+    const openFile: ToolHost['openFile'] = async (place, run) => {
+      opened.push(place)
+      await held
+      return spoken.openFile(place, run)
+    }
+    const making = new Making(0)
+    const { call } = baking({ ...spoken, openFile, making })
+    const sent = { bank: { title: 'Harbour', lines, sounds: bank.sounds } }
+    for (let n = 0; n < 3; n += 1) {
+      expect((await call(sent)).text).toContain(
+        'harbour is being baked: 0% is done, what it names is being read.',
+      )
+    }
+    expect(new Set(opened).size).toBe(opened.length)
+    letGo()
+    await overWith('game harbour', making)
+    expect((await call(sent)).text).toContain('harbour is baked: 3 things were made.')
+  })
+
+  it('has all its mistakes told to the call that waits, with nothing written', async () => {
+    const making = new Making(0)
+    const { files, call } = baking({ making })
+    const sent = {
+      bank: {
+        title: 'Harbour',
+        sounds: { step: { sound: 'footstep-gravl' }, door: { sound: {} } },
+      },
+    }
+    await call(sent)
+    await overWith('game harbour', making)
+    const { text, failed } = await call(sent)
+    expect(failed).toBe(true)
+    expect(text).toMatch(/^Nothing was baked: \d things are wrong\.\n/)
+    for (const path of ['sounds.step.sound', 'sounds.door.sound']) {
+      expect(lineOf(text, path)).toBeDefined()
+    }
+    expect(files.size).toBe(0)
+  })
+
+  it('is that of the newest rehearsal, which is waited for where it is being made', async () => {
+    const making = new Making(0)
+    const { workers, hold, letGo } = heldBack()
+    const { host, call } = baking({ workers, making })
+    const rehearse = (args: JsonObject) => callTool(rehearseGameAudio, args, host)
+    const script = [{ at: 0, play: 'knock' }]
+    await rehearse({ bank: { ...bank, title: 'Harbour' }, script, seconds: 1 })
+    await overWith('rehearsal harbour', making)
+    await rehearse({ from: 'harbour' })
+
+    hold()
+    const change = { sounds: { knock: { sound: { ...KNOCK, seed: 2 } } } }
+    await rehearse({ from: 'harbour', change })
+    const { text, failed } = await call({ from: 'harbour' })
+    expect([failed, text]).toEqual([
+      true,
+      'harbour is being made. Wait for it with rehearse_game_audio and {"from":"harbour@draft"}, and then bake. The version before it can be baked now: {"from":"harbour@1"}.',
+    ])
+    letGo()
+    await overWith('rehearsal harbour', making)
+    // What was asked of it is there, whether or not anybody has heard of that.
+    await call({ from: 'harbour' })
+    await overWith('game harbour', making)
+    expect(lineOf((await call({ from: 'harbour' })).text, 'from: ')).toBe('from: harbour@2')
+  })
+
+  it('is waited for by the name it has where something else has that of its title', async () => {
+    const making = new Making(0)
+    const { workers, hold, letGo } = heldBack()
+    const { host, call } = baking({ workers, making })
+    await host.works.keep(workOf('Harbour'), [quieter(0.1)])
+    const rehearse = (args: JsonObject) => callTool(rehearseGameAudio, args, host)
+    const script = [{ at: 0, play: 'knock' }]
+    await rehearse({ bank: { ...bank, title: 'Harbour' }, script, seconds: 1 })
+    await overWith('rehearsal harbour', making)
+
+    hold()
+    const change = { sounds: { knock: { sound: { ...KNOCK, seed: 2 } } } }
+    await rehearse({ from: 'harbour-2', change })
+    const { text, failed } = await call({ from: 'harbour-2' })
+    expect([failed, text]).toEqual([
+      true,
+      'harbour-2 is being made. Wait for it with rehearse_game_audio and {"from":"harbour-2@draft"}, and then bake. The version before it can be baked now: {"from":"harbour-2@1"}.',
+    ])
+    letGo()
+    await overWith('rehearsal harbour', making)
+    await call({ from: 'harbour-2' })
+    await overWith('game harbour', making)
+    expect(lineOf((await call({ from: 'harbour-2' })).text, 'from: ')).toBe('from: harbour-2@2')
+  })
+
+  it('is told by which rehearsal it is of, and that a change to that is not in there', async () => {
+    const { host, call } = baking()
+    const { report } = workOf('Harbour') as { report: Report }
+    const kept = { kind: 'rehearsal' as const, title: 'Harbour', report }
+    const document = { bank: { ...bank, title: 'Harbour' }, script: [] }
+    await host.works.keep({ ...kept, document }, [quieter(0.1)])
+    const { text, data } = await call({ from: 'harbour' })
+    expect(text.split('\n').slice(2, 4)).toEqual([
+      'bank: /games/harbour/bank.json',
+      'from: harbour@1',
+    ])
+    expect(data).toMatchObject({ from: 'harbour@1' })
+    const changed = { ...document, script: [{ at: 0, play: 'knock' }] }
+    const draft = { kind: 'rehearsal' as const, title: 'Harbour', from: 'harbour@1' }
+    await host.works.draft({ ...draft, document: changed })
+    expect(lineOf((await call({ from: 'harbour' })).text, 'from: ')).toBe(
+      'from: harbour@1. A change to it that is not made yet is kept as harbour@draft, and is not in there.',
+    )
+    // One that was sent whole is of nothing.
+    const whole = await call({ bank: { ...bank, title: 'Quay' } })
+    expect(lineOf(whole.text, 'from: ')).toBeUndefined()
+  })
+
   it('is not taken for what is being baked where more was sent than its name', async () => {
     const never: ToolHost['workers'] = {
       width: 1,
@@ -624,6 +825,13 @@ describe('a bank by its name', () => {
     await call({ bank: { ...bank, title: 'Harbour town' } })
     const again = await call({ bank: { ...bank, title: 'Harbour Town!' } })
     expect((again.data as { name: string }).name).toBe('harbour-town')
+    // Whoever ships a game takes its folder away, and the next one stays where it is.
+    for (const name of [...files.keys()]) {
+      if (name.startsWith(`${folders[0]}/`)) files.delete(name)
+    }
+    const second = await call({ bank: { ...bank, title: titles[1] } })
+    expect((second.data as { name: string }).name).toBe(folders[1])
+    expect(second.text).toContain('nothing was changed')
   })
 
   it('is waited for by the call it was sent with, which leads there also once the server was ended', async () => {

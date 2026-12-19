@@ -327,6 +327,27 @@ describe('one folder', () => {
     expect(await textOf({ in: 'pack' }, { library })).toContain(JSON.stringify(name))
   })
 
+  it('has an example that leads to one of its own, whatever else is called so', async () => {
+    const packs = (other: string) =>
+      libraryOf({
+        '/a': many(13, 1, (i) => hit(`Pack/Kick ${i}.wav`, i)),
+        '/b': [hit(`Other/${other}.wav`, 99)],
+      })
+    const exampleOf = async (other: string): Promise<string | undefined> =>
+      /A part plays one with (.*?)\. find/.exec(
+        await textOf({ in: 'Pack' }, { library: packs(other) }),
+      )?.[1]
+    expect(await exampleOf('Kick 14')).toBe('{"sound":"Kick 1"}')
+    expect(await exampleOf('Kick 1')).toBe(`{"sound":"${madeId(1)}"}`)
+  })
+
+  it('tells each by where it lies in that folder, whichever other has it as well', async () => {
+    const [first, second] = [hit('A Pack/Clack.wav', 1), hit('B Pack/Clack.wav', 1)]
+    const library = libraryOf({ '/a': [first, second] })
+    expect(await textOf({ in: 'A Pack' }, { library })).toMatch(/^- .* "Clack": .*, in "A Pack"$/m)
+    expect(await textOf({ in: 'B Pack' }, { library })).toMatch(/^- .* "Clack": .*, in "B Pack"$/m)
+  })
+
   it('of many sounds is told with fewer of their names, and stays short', async () => {
     const families = [
       'Kick',
@@ -426,6 +447,32 @@ describe('how far it is with a folder', () => {
     expect(await textOf({ in: '/nothing' }, { library: empty })).toBe(
       `"/nothing" has no sounds. ${expected}`,
     )
+  })
+
+  it('is told of a folder in it as well, by whichever name that was asked for', async () => {
+    const gone = inState({ there: false })
+    for (const asked of ['Old Wood', `${PACKS}/packs/Old Wood`]) {
+      expect(await textOf({ in: asked }, { library: gone })).toContain(
+        ' It is not there now, so nothing in it can be played. Perhaps its disk is not connected.',
+      )
+    }
+    const two = libraryOf({ '/a': [hit('Keys/Reed.wav', 1)], '/b': [hit('Keys/Bell.wav', 2)] })
+    const one: ToolLibrary = {
+      ...two,
+      folders: () => two.folders().map((each) => ({ ...each, there: each.path === '/a' })),
+    }
+    expect(await textOf({ in: 'Keys' }, { library: one })).toContain(
+      ' "/b": It is not there now, so nothing in it can be played.',
+    )
+  })
+
+  it('is said of the folder that was asked for, and not of the one that it lies in', async () => {
+    const { found } = hit('Drums/Kick.wav', 1)
+    const gone = { found: { ...found, place: { ...found.place, away: true } } }
+    const library = libraryOf({ '/a': [gone, hit('Keys/Reed.wav', 2)] })
+    for (const asked of ['/a/Drums', 'Drums']) {
+      expect(await textOf({ in: asked }, { library })).toBe(`"${asked}" has no sounds.`)
+    }
   })
 
   it('is asked of what other programs have written since', async () => {

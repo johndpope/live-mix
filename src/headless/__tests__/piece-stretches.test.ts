@@ -116,6 +116,17 @@ describe('the stretches of a part in a piece that loops', () => {
     expect(one.at).toBe(0)
   })
 
+  it('are cut there however much there is in the round', () => {
+    // A stroke at each frame of the round, but for a second and a half in the middle.
+    const strokes = Array.from({ length: 200_000 }, (_, frame) => ({
+      atSec: frame / RATE,
+    })).filter(({ atSec }) => atSec < 100 || atSec >= 102.5)
+    const [one, ...more] = stretchesOf(part(strokes), RATE, 200_000)
+    expect(more).toEqual([])
+    expect(one).toMatchObject({ at: 102_500, frames: 198_499 })
+    expect(one.sounds).toHaveLength(197_500)
+  })
+
   it('take what strays over the end at the start', () => {
     const [one] = stretchesOf(part([{ atSec: 40.01 }]), RATE, 40_000)
     expect(one.at).toBe(10)

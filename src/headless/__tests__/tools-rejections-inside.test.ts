@@ -6,18 +6,23 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
+import { madeId } from '../../library/__tests__/made-sounds'
+import { ownFile } from '../../library/instruments/own-file'
+import { type SoundStretch } from '../../library/types'
 import { bakeGameAudio } from '../tools/bake-game-audio'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { labelSound } from '../tools/label-sound'
+import { type OwnInstruments } from '../tools/library'
 import { makeSound } from '../tools/make-sound'
 import { callTool } from '../tools/tool'
 import { heldGames, UNPACKED } from './game-support'
 import {
   answerOf,
   beep,
+  keptIn,
   kitWith,
   pieceOf,
   type Said,
@@ -41,6 +46,11 @@ const [KICK, SNARE, HAT, CLAP, TOM] = ['Kick', 'Snare', 'Hat', 'Clap', 'Tom'].ma
 const BELL = filed('Bells/Bell One.wav', beep(72))
 
 const KIT = kitWith('Kits/My Kit.sfz', [KICK, SNARE, HAT, CLAP, TOM, BELL])
+/** A part of a recording, which is a sound of its own to the library. */
+const partOf = ({ found, ...its }: typeof KICK, stretch: SoundStretch): typeof KICK => ({
+  ...its,
+  found: { ...found, id: madeId(9), place: { ...found.place, stretch } },
+})
 const KIT_ID = KIT.instrument.id
 const calledIn = ({ found }: typeof KICK): string =>
   `${found.id} "${found.place.path.replace(/^.*\/|\.wav$/g, '')}"`
@@ -304,6 +314,50 @@ describe('a recording that a kit of their own plays', () => {
       next,
     ])
     expect(await ofIt(KIT_ID)).toBe(`${calledIn(KICK)} ("boomy")`)
+  })
+
+  it('is told of a kit that was made here, though that plays a stretch of it', async () => {
+    const [from, to] = [0, 4000]
+    // The library has the stretch as a sound of its own, and the file of the kit names the recording.
+    const part = partOf(KICK, { from, to })
+    const sounds = [KICK, SNARE, HAT, CLAP, TOM]
+    const { instrument, ...its } = kitWith('Kits/attic box@1.sfz', [part, ...sounds.slice(1)], 60)
+    const entry = { ...instrument, own: { version: 1 } }
+    const text = ownFile('attic box@1', {
+      ...{ stops: {}, right: [], weak: [] },
+      keys: sounds.map(({ found: { id: sound } }, index) => ({
+        ...{ key: 60 + index, low: 60 + index, high: 60 + index },
+        takes: [{ sound, name: 'as it was called', from, to }],
+      })),
+    })
+    const version = { name: 'attic box', version: 1, entry }
+    const instruments: OwnInstruments = {
+      folder: '/home/me/.live-mix/instruments',
+      named: () => undefined,
+      byId: (id) => (id === entry.id ? version : undefined),
+      text: () => Promise.resolve(text),
+      keep: () => Promise.reject(new Error('nobody writes it')),
+    }
+    const library = libraryOf({ [SAMPLES]: [...sounds, part, { ...its, instrument: entry }] })
+    host = hostOf({ library: { ...library, instruments } })
+    expect(await inPiece(entry.id)).toEqual([])
+    await say(host, { reject: [KICK.found.id], said: 'boomy' })
+    expect(await inPiece(entry.id)).toEqual([
+      HEADING,
+      `- parts.hit.sound: ${entry.id} "attic box@1" plays ${calledIn(KICK)} too, which was rejected ("boomy")`,
+      'Take another sound in its place.',
+    ])
+    expect(await ofIt(entry.id)).toBe(`${calledIn(KICK)} ("boomy")`)
+  })
+
+  it('goes with the kit where that is what is said, though it plays only a part of it', async () => {
+    const part = partOf(KICK, { from: 0, to: 4000 })
+    const short = kitWith('Kits/Short Kit.sfz', [part, SNARE, HAT, CLAP, TOM])
+    const without = kitWith('Kits/No Kick.sfz', [SNARE, HAT, CLAP, TOM, SNARE])
+    const library = libraryOf({ [SAMPLES]: [KICK, SNARE, HAT, CLAP, TOM, part, short, without] })
+    host = hostOf({ library })
+    await say(host, { reject: [KICK.found.id], whole: 'instrument', said: 'boomy' })
+    expect(await keptIn(host)).toMatchObject([{ what: 'instrument', id: short.instrument.id }])
   })
 
   it('is told with what it was rejected with, three of them by their names', async () => {

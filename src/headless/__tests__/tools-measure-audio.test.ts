@@ -13,6 +13,7 @@ import { inline, type Workers } from '../jobs'
 import { eased } from '../listening/line-up'
 import { type GameReport, type PieceReport, type Report, reportSound, reportText } from '../report'
 import { trackOf } from '../report/profile'
+import { soundFinder } from '../tools/finder'
 import { type FileRun, type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { makeMusic } from '../tools/make-music'
@@ -21,6 +22,7 @@ import { profileRecord } from '../tools/profiles'
 import { memoryRecords, recordOf, type Records } from '../tools/records'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { type Work, type Works } from '../tools/works'
+import { say } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { filed, hostOf, libraryOf, listed } from './tools-support'
 import { workOf } from './works-cases'
@@ -152,15 +154,16 @@ describe('what a model is told of measure_audio', () => {
 
 describe('what is measured', () => {
   const kick = hit(0.4, 5)
+  // Each at the note it is named for, as files have to be that are one instrument together.
+  const cello = Object.entries({ C3: 48, E3: 52, G3: 55, C4: 60, E4: 64 }).map(([note, key]) =>
+    filed(`Cello/Cello ${note}.wav`, steady(0.5, 0.5, 440 * 2 ** ((key - 69) / 12))),
+  )
   const library = libraryOf({
     '/music': [
       filed('Drums/Kick 01.wav', kick),
       filed('Beats/Dry Beat Loop 120 BPM.wav', steady(2)),
       listed('Gone/Kick 09.wav', { number: 3 }),
-      // Each at the note it is named for, as files have to be that are one instrument together.
-      ...Object.entries({ C3: 48, E3: 52, G3: 55, C4: 60, E4: 64 }).map(([note, key]) =>
-        filed(`Cello/Cello ${note}.wav`, steady(0.5, 0.5, 440 * 2 ** ((key - 69) / 12))),
-      ),
+      ...cello,
       ...['C1', 'D1', 'E1', 'F1'].map((key, at) =>
         filed(`Kit/Snares ${key}.wav`, hit(0.3, 10 + at)),
       ),
@@ -240,6 +243,10 @@ describe('what is measured', () => {
     expect((await given({ of: 'hit@120' })).name).toBe(ofKick)
     await host.works.draft({ kind: 'sound', title: 'Hit 120', document: {} })
     expect((await given({ of: 'Hit 120' })).name).toBe(ofKick)
+    // It is that also beside the versions there are of something with the rest of its name.
+    for (const number of [2, 3]) await made('Hit', [hit(0.3, number)])
+    expect((await given({ of: 'hit@120' })).name).toBe(ofKick)
+    expect((await given({ of: 'hit@2' })).name).toBe('hit@2')
   })
 
   it('is told of by which one was taken, where several are called so', async () => {
@@ -247,6 +254,20 @@ describe('what is measured', () => {
     const disk = { '/music': [filed('One/Clap.wav', clap(2)), filed('Two/Clap.wav', clap(3))] }
     host = { ...host, library: libraryOf(disk) }
     expect(await done({ of: 'Clap' })).toContain('\n2 sounds are called "Clap", and the one in ')
+  })
+
+  it('is of several with one name the one that a piece plays, and none that was rejected', async () => {
+    const claps = [1, 2, 3].map((number) => filed(`Set ${number}/Clap.wav`, hit(0.3, number)))
+    host = { ...host, library: libraryOf({ '/music': claps }) }
+    for (const others of [1, 2]) {
+      const { name } = await given({ of: 'Clap' })
+      expect(await soundFinder(host).find('Clap')).toMatchObject({ sound: { id: name } })
+      await say(host, { reject: [name] })
+      expect((await given({ of: 'Clap' })).name).not.toBe(name)
+      expect(await done({ of: 'Clap' })).toContain(
+        `${others} more ${others === 1 ? 'was' : 'were'} rejected`,
+      )
+    }
   })
 
   it('has no end that could be cut, where it goes round', async () => {
@@ -317,6 +338,17 @@ describe('what is measured', () => {
       const { report } = answer.data as unknown as { report: Report }
       expect(report.whole.loudness, of).not.toBeNull()
     }
+  })
+
+  it('is told of a recording that an instrument plays, and of none that was rejected', async () => {
+    host = { ...host, library: libraryOf({ '/music': cello }) }
+    const offered = async (): Promise<string> =>
+      /One of its recordings is (lib:\w+) \("Cello/.exec(await refusal({ of: 'Cello' }))?.[1] ?? ''
+    const first = await offered()
+    expect(await done({ of: first })).toContain(`This is ${first} (`)
+    await say(host, { reject: [first] })
+    expect(await offered()).toMatch(/^lib:/)
+    expect(await offered()).not.toBe(first)
   })
 
   it('is no recipe, and is told what makes one', async () => {

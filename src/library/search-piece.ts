@@ -6,14 +6,14 @@
 
 import { camelotDistance } from '../core/music/camelot'
 import { keyName, noteName, pitchClassName, rootName } from './entry'
-import { FARTHEST, MOST_CHANGED, planFit, semitonesBetween } from './fit'
+import { FARTHEST, keyToLeave, MOST_CHANGED, planFit, semitonesBetween } from './fit'
 import { signature } from './keys'
 import { loopOf } from './loop'
 import { type AskedFamily, type NamedNote } from './names'
 import { type Card } from './search-card'
 import { CALLED_AFTER, MET_WELL, NOT_MET, trust, WEIGHT, type Wish } from './search-wish'
 import { isOtherThan, isThingOf, saysSo, saysWhich } from './search-words'
-import { type LibraryEntry, SOUND_FAMILIES, type SoundKey } from './types'
+import { type LibraryEntry, type PieceKey, SOUND_FAMILIES, type SoundKey } from './types'
 
 // --- A tempo, a key and a note ------------------------------------------------------------------
 
@@ -273,7 +273,7 @@ export function pieceTempoWish(bpm: number, goesOn: boolean): Wish {
   }
 }
 
-export function pieceKeyWish(asked: SoundKey, goesOn: boolean): Wish {
+export function pieceKeyWish(asked: PieceKey, goesOn: boolean): Wish {
   /** The key it has to leave, null for what goes into any, and undefined where nobody knows which it is in. */
   const keyOf = ({ entry }: Card): Keyed | null | undefined => {
     if (entry.type === 'instrument') return null
@@ -293,8 +293,10 @@ export function pieceKeyWish(asked: SoundKey, goesOn: boolean): Wish {
       // What goes on is moved there, and so is what can be played as another note.
       if (card.goes || (card.entry.type === 'sound' && card.entry.note)) {
         // One of which the root alone is known is moved from there in the mode of the piece.
-        const [mode] = key.modes.length > 1 ? [asked.mode] : key.modes
-        const steps = Math.abs(semitonesBetween({ root: key.root, mode }, asked))
+        const [mode] = key.modes
+        const own = key.modes.length > 1 ? undefined : { root: key.root, mode }
+        const leaves = keyToLeave({ key: own, keyRoot: key.root }, asked)
+        const steps = leaves ? Math.abs(semitonesBetween(leaves, asked)) : 0
         return (1 - (CHANGED * steps) / FARTHEST) * known
       }
       return staying(key, asked) * known

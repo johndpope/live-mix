@@ -219,18 +219,24 @@ function takesIn(
   return list.flatMap((each, i) => takeIn(each, inside(path, i), reading) ?? [])
 }
 
+/** What a recording is called, or its id. A name of digits alone can come as the number that they are. */
+function calledIn(value: unknown): string | undefined {
+  const name = typeof value === 'number' ? String(value) : value
+  return typeof name === 'string' && name.trim() !== '' ? name.trim() : undefined
+}
+
 function takeIn(value: unknown, path: string, reading: Reading): AskedTake | undefined {
   const { reader } = reading
-  if (typeof value === 'string' && value.trim() !== '') return { path, sound: value.trim() }
+  const own = calledIn(value)
+  if (own !== undefined) return { path, sound: own }
   if (!isMap(value)) {
     reader.wrong(path, `is ${shown(value)}, where ${A_RECORDING} is meant`)
     return undefined
   }
   const { sound } = value
   const fields = fieldsIn(value, path, reading)
-  if (typeof sound === 'string' && sound.trim() !== '') {
-    return { path, sound: sound.trim(), ...fields }
-  }
+  const its = calledIn(sound)
+  if (its !== undefined) return { path, sound: its, ...fields }
   if (sound === undefined) reader.wrong(path, 'names no recording: "sound" is its name or its id')
   else reader.wrong(inside(path, 'sound'), `is ${shown(sound)}, where ${A_RECORDING} is meant`)
   return undefined

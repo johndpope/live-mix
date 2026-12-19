@@ -21,16 +21,17 @@ vi.setConfig({ testTimeout: 30_000 })
  * A server that keeps works with a number each, from the one it is given on, and
  * says their names: ten at once, or one after another for as long as it lives. An
  * odd one is one sound and a picture, an even one is two sounds, and each file
- * holds its number.
+ * holds its number. All have the report that it is given: what has none that is
+ * whole is not read again.
  */
 const PROGRAM = `
 import { OutputFolder } from './output'
 
-const [, , path, first] = process.argv
+const [, , path, first, report] = process.argv
 const folder = new OutputFolder(path, '0.1.0')
 const keep = async (number) => {
   const sound = { channels: [new Float32Array(8).fill(number / 10000)], sampleRate: 8000 }
-  const work = { kind: 'piece', title: 'Rain', document: { number }, report: {} }
+  const work = { kind: 'piece', title: 'Rain', document: { number }, report: JSON.parse(report) }
   const { name } = await (number % 2 === 1
     ? folder.keep(work, [sound], Uint8Array.of(number))
     : folder.keep(work, [sound, sound]))
@@ -77,7 +78,8 @@ afterEach(async () => {
 
 /** Starts a server, and answers once it is ready to be told to begin with a number. */
 async function starting(first: number): Promise<ChildProcess> {
-  const server = fork(join(base, 'server.mjs'), [out, `${first}`])
+  const { report } = workOf('Rain', first)
+  const server = fork(join(base, 'server.mjs'), [out, `${first}`, JSON.stringify(report)])
   servers.push(server)
   await once(server, 'message')
   return server

@@ -1,6 +1,30 @@
 import { describe, expect, it } from 'vitest'
 
-import { editDistance, nearestNames } from '../names'
+import { editDistance, isName, nearestNames } from '../names'
+
+describe('what can name a part', () => {
+  it('has the letters of any writing, with the signs that stand over and under them', () => {
+    const joined = '\u00e9t\u00e9'
+    const loose = joined.normalize('NFD')
+    expect(loose).not.toBe(joined)
+    for (const name of [
+      joined,
+      loose,
+      'नमस्ते',
+      'தமிழ்',
+      'שָׁלוֹם',
+      'Straße 2',
+      "bass'",
+      'a_b.c',
+    ]) {
+      expect([name, isName(name)]).toEqual([name, true])
+    }
+    // It begins with a letter or a digit all the same.
+    for (const name of ['', ' a', 'a ', 'a.', '-a', 'a/b', '\u0301a', '__proto__']) {
+      expect([name, isName(name)]).toEqual([name, false])
+    }
+  })
+})
 
 describe('the names that are near to one', () => {
   it('are those it was most likely meant to be, the nearest first', () => {

@@ -46,6 +46,7 @@ import {
   SOUND_FAMILIES,
   type LibraryEntry,
   type LibraryInstrument,
+  type PieceKey,
   type SoundFamily,
   type SoundKey,
 } from './types'
@@ -55,7 +56,7 @@ import { refusalsIn } from './without'
 export interface SoundQuery {
   readonly text?: string
   /** The piece it is for. What has to be changed least to go round in it comes first. */
-  readonly piece?: { readonly bpm?: number; readonly key?: SoundKey }
+  readonly piece?: { readonly bpm?: number; readonly key?: PieceKey }
   /** What it or one of its files is called, however that is written: `dusty-kick-01` is "Dusty Kick 01". */
   readonly named?: string
   /** An instrument, or a recording. */

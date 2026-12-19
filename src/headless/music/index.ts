@@ -15,6 +15,7 @@ export {
   inKey,
   keyName,
   pitchName,
+  keyToMeet,
   plainKey,
   readKey,
   readPitch,

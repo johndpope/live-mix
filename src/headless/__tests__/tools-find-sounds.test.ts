@@ -777,6 +777,27 @@ describe('what was rejected', () => {
     )
   })
 
+  it('is not what something is to be like, where another sound is called so', async () => {
+    const dull: Partial<HeardSound> = { brightnessHz: 300, shares: [0.8, 0.15, 0.04, 0.01] }
+    const bright: Partial<HeardSound> = { brightnessHz: 9000, shares: [0, 0.05, 0.35, 0.6] }
+    const two = libraryOf({
+      '/a': [
+        listed('Tap.wav', { number: 1, heard: dull }),
+        listed('Dull.wav', { number: 3, heard: dull }),
+      ],
+      '/b': [
+        listed('Tap.wav', { number: 2, heard: bright }),
+        listed('Bright.wav', { number: 4, heard: bright }),
+      ],
+    })
+    const isLike = async (over: Partial<ToolHost>): Promise<string | undefined> =>
+      (await told({ like: 'Tap', from: 'library' }, over)).own.find((name) => name !== 'Tap')
+    const first = await isLike({ library: two })
+    const taken = first === 'Dull' ? 1 : 2
+    const over = await after([{ reject: [madeId(taken)] }], { library: two })
+    expect([first, await isLike(over)].sort()).toEqual(['Bright', 'Dull'])
+  })
+
   it('leaves a list with nothing else of its kind where all of it was rejected', async () => {
     const over = await after([
       { reject: ['One Pack', 'Other Pack'], whole: 'folder', said: 'all click' },

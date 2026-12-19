@@ -531,6 +531,24 @@ describe('a name in a bank', () => {
     expect(said.some((line) => line.startsWith('sounds.step'))).toBe(false)
   })
 
+  it('that is of a piece is told with what plays in it now in the place of what did', async () => {
+    const own = filed('doors/Old door.wav', toneOf(0.5, 0.1))
+    const library = libraryOf({ '/mine': [own] })
+    const [was, is] = ['lib:aaaaaaaaaaaa', own.found.id]
+    const get: typeof library.get = (id) => library.get(id === was ? is : id)
+    const host = hostOf({ library: { ...library, get } })
+    for (const [number, sound] of [is, was].entries()) {
+      const document = { ...BAR, title: 'Harbour', parts: { knock: { sound } } }
+      await host.works.keep({ ...workOf('Harbour', number + 1), document }, [toneOf(0.1, 0.1)])
+    }
+    const music = { first: { piece: 'harbour@1' }, second: { piece: 'harbour@2' } }
+    const { issues } = await thingsOf({ format: 1, music }, host)
+    expect(issues.map(issueLine)).toEqual([
+      'music.first.piece: is harbour@1, and harbour@2 is newer',
+      `music.second.piece.parts.knock.sound: ${was} is ${is} "Old door" now, since its recordings or their notes have changed`,
+    ])
+  })
+
   it('that is of an older version is told of as that', async () => {
     const host = hostOf()
     for (const number of [1, 2, 3]) await host.works.keep(knocks(number), [toneOf(0.1, 0.1)])

@@ -24,6 +24,8 @@ const REASONS = {
   pack: 'These are packs of Live that are not installed. Open each of them in Live, which installs it, then look through the folder that it was installed in.',
   outside:
     'These lead out of the folder, or are SFZ or DSPRESET files that name a file outside it or by its whole path, and none of that is opened. Name a folder that holds both, and have such a file name its sounds from where it lies itself.',
+  partly:
+    'These name a file outside the folder, or one by its whole path, and none of that is opened. Name a folder that holds both, and have such a file name its sounds from where it lies itself.',
   gone: 'These went away or were changed while the folder was looked through. Look through it again.',
   live: 'Only Live opens these samples, since it packed them in a way of its own. Export from Live what you want to use here, as WAV files.',
   kontakt:
@@ -36,7 +38,7 @@ const REASONS = {
     'These are hidden: their names begin with a dot, or a Mac has packed them beside the others.',
   other: 'These are neither sounds nor instruments of a kind that is read here.',
 } satisfies Record<
-  Unread | 'pack' | 'kontakt' | 'rex' | 'soundfont' | 'preset' | 'hidden' | 'other',
+  Unread | 'partly' | 'pack' | 'kontakt' | 'rex' | 'soundfont' | 'preset' | 'hidden' | 'other',
   string
 >
 
@@ -55,6 +57,8 @@ export interface PassedExample {
 /** The files that were passed over for one reason. */
 export interface PassedFiles {
   readonly why: PassedWhy
+  /** They are in the library all the same, and only what they name outside of the folder is not. Left out of all others. */
+  readonly isIn?: true
   readonly count: number
   readonly said: string
   /** The first few of them. */
@@ -79,6 +83,11 @@ export interface ScanReport {
   readonly again?: number
   /** How many of them were read before and are other files since. Left out where none was. */
   readonly changed?: number
+  /**
+   * How many are instruments whose own files are as they were: a recording or a text that they are made of is another
+   * one since, is gone, or is there now. Left out where none was.
+   */
+  readonly anew?: number
   readonly passed: readonly PassedFiles[]
   readonly seconds: number
 }
@@ -117,7 +126,7 @@ export class Tally {
   report(): PassedFiles[] {
     return (Object.keys(REASONS) as PassedWhy[]).flatMap((why) => {
       const so = this.all.get(why)
-      return so ? [{ why, said: REASONS[why], ...so }] : []
+      return so ? [{ why, ...(why === 'partly' && { isIn: true }), said: REASONS[why], ...so }] : []
     })
   }
 }

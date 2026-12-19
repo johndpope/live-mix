@@ -62,6 +62,9 @@ const DITHER = 1
 /** The highest number of a version. Where a name is read it has six digits at most. */
 const MOST_VERSIONS = 999_999
 
+/** How many documents are read at a time. A system lets a program open some hundreds of files. */
+const AT_ONCE = 16
+
 /** Where the notes of what was not made here lie. No name of what was made has a space in it. */
 const NOTES = 'Notes read'
 
@@ -269,6 +272,23 @@ export class OutputFolder implements Works {
     return this.reading(async () => {
       const found = await this.open(nameInTurn(its, await this.shelves.turnOf(its)))
       return 'work' in found && isSameTitle(found.work, its) ? found.work : undefined
+    })
+  }
+
+  newestThat(its: Titled, isIt: (work: KeptWork) => boolean): Promise<KeptWork | undefined> {
+    return this.reading(async () => {
+      const name = nameInTurn(its, await this.shelves.turnOf(its))
+      const shelf = await this.shelves.at(name)
+      const left = [...shelf.versions].reverse()
+      while (left.length > 0) {
+        const some = left
+          .splice(0, AT_ONCE)
+          .map((version) => this.versionOf({ name, shelf, version }, version))
+        for (const work of await Promise.all(some)) {
+          if (!('wrong' in work) && isSameTitle(work, its) && isIt(work)) return work
+        }
+      }
+      return undefined
     })
   }
 

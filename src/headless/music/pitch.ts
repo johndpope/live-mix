@@ -165,6 +165,14 @@ export function plainKey({ root, scale }: MusicKey): { root: number; mode: 'majo
   return { root: mod(root - above, 12), mode: 'major' }
 }
 
+/** A key for what is brought to it: the major or minor one with its notes, and its own beside that where the two begin on other notes. */
+export function keyToMeet(key: MusicKey): ReturnType<typeof plainKey> & {
+  readonly own?: { readonly root: number; readonly scale: string }
+} {
+  const plain = plainKey(key)
+  return plain.root === key.root ? plain : { ...plain, own: { root: key.root, scale: key.scale } }
+}
+
 /** A key's name, which `readKey` reads back: `Bb major`, `F# dorian`. */
 export function keyName(key: MusicKey): string {
   return `${(usesFlats(key) ? FLATS : SHARPS)[mod(key.root, 12)]} ${key.scale}`

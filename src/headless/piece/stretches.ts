@@ -166,7 +166,7 @@ function opened(sounds: readonly Sounding[], lap: number): { row: Sounding[]; qu
   const inside = sounds
     .map((sound) => ({ ...sound, at: sound.at % lap }))
     .sort((a, b) => a.at - b.at)
-  let until = Math.max(...inside.map(({ at, frames }) => at + frames)) - lap
+  let until = inside.reduce((most, { at, frames }) => Math.max(most, at + frames), -Infinity) - lap
   let quiet = -Infinity
   let first = 0
   inside.forEach(({ at, frames }, index) => {

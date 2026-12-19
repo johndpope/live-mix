@@ -135,6 +135,25 @@ describe('a part in the phrases of a game', () => {
       },
     ],
     [
+      'a pickup is longer than what is before it, and begins at the end of a game',
+      {
+        ...{ loop: false, parts: { it: 'bell' }, form: 'a b c' },
+        sections: {
+          a: { bars: 1, meter: '1/4', play: { it: 'C5' } },
+          b: {
+            ...{ bars: 1, pickup: 3 },
+            play: {
+              it: [
+                [-3, 1, 'C5'],
+                [0, 1, 'C5'],
+              ],
+            },
+          },
+          c: { bars: 1, play: { it: 'C5:1 r:3' } },
+        },
+      },
+    ],
+    [
       'the piece rings on after its end, and a game goes into its next round there',
       {
         ...{ loop: false, parts: { it: { sound: 'long-wire', pedal: 'down' } }, form: 'a' },

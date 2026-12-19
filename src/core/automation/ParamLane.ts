@@ -114,8 +114,8 @@ export class ParamLane {
     const last = points[points.length - 1]
     if (timeSec >= last.timeSec) return last.value
 
-    let index = 1
-    while (points[index].timeSec <= timeSec) index += 1
+    // A time that is no number, as a page with no width yet asks for, lies after none of them.
+    const index = Math.max(1, firstFrom(points, timeSec, false))
     const from = points[index - 1]
     const to = points[index]
     return segmentValue(from, to, timeSec)
@@ -152,6 +152,22 @@ export class ParamLane {
     this.version += 1
     this.listeners.emit(this)
   }
+}
+
+/**
+ * Which point is the first one at `sec` or after it, or after it alone where `at` is false. It is
+ * found by halving: a lane that an LFO wrote has a hundred thousand of them, and is asked for each
+ * moment of the sound.
+ */
+function firstFrom(points: readonly Readonly<Breakpoint>[], sec: number, at: boolean): number {
+  let [low, high] = [0, points.length]
+  while (low < high) {
+    const middle = (low + high) >> 1
+    const { timeSec } = points[middle]
+    if (timeSec < sec || (!at && timeSec === sec)) low = middle + 1
+    else high = middle
+  }
+  return low
 }
 
 /** The curve a segment is actually evaluated and written with. */
@@ -203,10 +219,8 @@ export interface LaneEvent {
  * arrival no later than the segment's start.
  */
 export function segmentEndAfter(lane: ParamLane, toSec: number): number {
-  for (const point of lane.breakpoints) {
-    if (point.timeSec > toSec) return point.timeSec
-  }
-  return toSec
+  const next = lane.breakpoints[firstFrom(lane.breakpoints, toSec, false)]
+  return next?.timeSec > toSec ? next.timeSec : toSec
 }
 
 /**
@@ -227,7 +241,7 @@ export function laneEventsInRange(
   if (toSec < fromSec || (toSec === fromSec && !includeEnd)) return events
   const beyond = (timeSec: number): boolean => (includeEnd ? timeSec > toSec : timeSec >= toSec)
   const points = lane.breakpoints
-  for (let index = 0; index < points.length; index += 1) {
+  for (let index = firstFrom(points, fromSec, true); index < points.length; index += 1) {
     const point = points[index]
     if (beyond(point.timeSec)) break
     if (index === 0) {

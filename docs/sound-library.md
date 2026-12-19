@@ -121,7 +121,9 @@ commands beside it. The paths are shortened, and `…` stands for lines that are
 - **It is not watched.** Name the folder again when there is something new in it. A
   file whose size and time are the same is not opened again, and nor is one that a folder
   above or below this one has brought already. One that was changed is read again, and the
-  answer counts it as changed and not as new.
+  answer counts it as changed and not as new. An instrument whose own file is as it was is
+  read again where a file that it is made of is another one, is gone or is there now, and is
+  counted by itself.
 - **A new version can read it once more.** Where it hears sounds or reads instruments in
   another way than the one before, it opens those files again when their folder is named the
   next time, and every `credit.txt` with them. That takes as long as at first, and the answer
@@ -250,11 +252,16 @@ To hear of others, name the folder that they lie in: it gets an answer of its ow
 | A sound of more than ten minutes                                             | These are longer than ten minutes, which is the most for one sound.                                                                                                                                                                     |
 | A file over the size above                                                   | These are too large: the most is 500 MB for a sound and 5 MB for an instrument.                                                                                                                                                         |
 | A link that leads out, or an `.sfz` or `.dspreset` that names a file outside | These lead out of the folder, or are SFZ or DSPRESET files that name a file outside it or by its whole path, and none of that is opened. Name a folder that holds both, and have such a file name its sounds from where it lies itself. |
+| An `.sfz` or `.dspreset` with some of its sounds in the folder, others not   | These name a file outside the folder, or one by its whole path, and none of that is opened. Name a folder that holds both, and have such a file name its sounds from where it lies itself.                                              |
 | A file that is damaged or cut off, or an instrument with nothing to play     | These could not be read. Each has its own reason beside it.                                                                                                                                                                             |
 | A file or a folder whose name is not in UTF-8                                | Its name is not in UTF-8, as older programs leave one, so it cannot be opened here. Give it another name.                                                                                                                               |
 | A file that went away meanwhile                                              | These went away or were changed while the folder was looked through. Look through it again.                                                                                                                                             |
 | A name that begins with a dot                                                | These are hidden: their names begin with a dot, or a Mac has packed them beside the others.                                                                                                                                             |
 | Anything else                                                                | These are neither sounds nor instruments of a kind that is read here.                                                                                                                                                                   |
+
+An instrument that has only some of its sounds outside is in the library all the same. It is
+told after what was passed over, under "In the library, but without what lies outside of the
+folder:".
 
 Two files are not spoken of: the one that Live keeps beside each sample (`.asd`), with the
 picture of it, and a [`credit.txt`](#from-a-link).
@@ -1132,7 +1139,8 @@ tempo of the piece either way:
   left, and that is said. Where its root is known, and not whether it is major or minor, it is
   taken in the mode of the piece and goes from root to root. The answer says that too, and
   `label_sound` with its key settles it. A piece in D dorian counts as one in C major, which has
-  the same notes, so such a loop on D is moved down to C in it.
+  the same notes, for a loop whose key is known. One of which only the root is known goes to D in
+  it.
 - **Without a tempo** it is taken to hold as many beats as fit the piece best, and that is
   said.
 
@@ -1278,7 +1286,7 @@ try {
 | Method                                 | What it takes and gives                                                                                                                                                                                                                                                       |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DiskLibrary.open(options?)`           | Opens the library of this computer, or begins it. `home` is where it is kept, `workers` who reads the files, `ffmpeg` its whole path, or `null` to start no other program                                                                                                     |
-| `add(folder, { onProgress, signal }?)` | Reads a folder. Gives a `ScanReport`: `folder`, `sounds`, `loops`, `families`, `instruments`, `away`, `known`, `read`, `again`, `passed`, `seconds`                                                                                                                           |
+| `add(folder, { onProgress, signal }?)` | Reads a folder. Gives a `ScanReport`: `folder`, `sounds`, `loops`, `families`, `instruments`, `away`, `known`, `read`, `again`, `changed`, `anew`, `passed`, `seconds`                                                                                                        |
 | `folders()`                            | Each folder with how much is in it, whether it is `there`, and how many files are `waiting` to be read                                                                                                                                                                        |
 | `roots()`                              | The same folders by their `id`, `path` and `name` alone. It looks at nothing on the disk, and counts nothing                                                                                                                                                                  |
 | `forget(folder)`                       | Takes one out                                                                                                                                                                                                                                                                 |

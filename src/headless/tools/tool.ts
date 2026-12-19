@@ -12,7 +12,7 @@ import {
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type Issue } from '../issues'
 import { editDistance, nearestNames } from '../names'
-import { messageOf, quoted, shown } from '../say'
+import { messageOf, quoted, quotedName, shown } from '../say'
 import { type ToolHost } from './host'
 
 /**
@@ -37,6 +37,8 @@ export interface ToolRun {
 export interface CallRun extends ToolRun {
   /** What was mended in it before the tool had it, which its answer tells with the rest. */
   readonly mended?: readonly Issue[]
+  /** When the call came, by `performance.now()`: whoever sent it waits from then on. */
+  readonly began?: number
 }
 
 export interface ToolAnswer {
@@ -83,6 +85,7 @@ export async function callTool(
   host: ToolHost,
   run: ToolRun = {},
 ): Promise<ToolAnswer> {
+  const began = performance.now()
   const read = argumentsOf(tool, sent)
   if (typeof read === 'string') return refused(`${tool.name}: ${read}`)
   const { args, mended } = inItsPlace(tool, read)
@@ -97,7 +100,7 @@ export async function callTool(
     run.onKept?.(name)
   }
   try {
-    return await tool.run(args, host, { ...run, onKept, ...(mended && { mended }) })
+    return await tool.run(args, host, { ...run, began, onKept, ...(mended && { mended }) })
   } catch (error) {
     if (run.signal?.aborted) throw error
     return refused([`${tool.name} failed: ${messageOf(error)}`, ...kept].join('\n'))
@@ -239,7 +242,7 @@ const FEW = 2
 
 function issueSaid({ path, message }: SchemaIssue, input: JsonSchema, args: JsonObject): string {
   const { properties = {} } = input
-  const what = path === '' ? 'it' : quoted(path)
+  const what = path === '' ? 'it' : quotedName(path)
   const said = `${what}${message.startsWith('is ') ? '' : ':'} ${message}`
   const [name] = path.split(/[.[]/)
   const wanted = Object.hasOwn(properties, path) ? properties[path] : undefined

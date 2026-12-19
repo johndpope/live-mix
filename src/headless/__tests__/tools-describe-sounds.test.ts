@@ -8,16 +8,18 @@ import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { dying, hertz, RATE, shaped, tone } from '../../library/__tests__/fixtures/made-audio'
 import { madeId } from '../../library/__tests__/made-sounds'
+import { versionIn } from '../../library/instruments/own-file'
 import { type ProfileTrack, trackOf } from '../report/profile'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
+import { type ToolLibrary } from '../tools/library'
 import { memoryWorks } from '../tools/memory-works'
 import { profileRecord } from '../tools/profiles'
 import { memoryRecords, recordOf } from '../tools/records'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { type WorkKind } from '../tools/works'
 import { readAssetsFromSource } from './support'
-import { hostOf, libraryOf, listed } from './tools-support'
+import { hostOf, kitOf, libraryOf, listed } from './tools-support'
 import { soundOf, workOf } from './works-cases'
 
 // The first name that is asked for loads all that has one.
@@ -112,6 +114,9 @@ describe('something that comes with the package', () => {
       const { found } = await told([`${id} "${name}"`])
       expect(found).toMatchObject([{ id }])
     }
+    // What is told of as near has it in brackets.
+    const near = await told(['door-close ("Door closes")', `${madeId(1)} ("${CELLO}")`])
+    expect(near.found).toMatchObject([{ id: 'door-close' }, { id: madeId(1) }])
   })
 
   it('is told as both where an effect and a sound effect have one id', async () => {
@@ -285,6 +290,40 @@ describe("a sound of a person's own", () => {
       expect(found, name).toEqual([{ asked: name, from: 'library', id: madeId(1), kind: 'sound' }])
       expect(text.startsWith(`${madeId(1)} "${CELLO}", in the library:\n- `), name).toBe(true)
     }
+  })
+
+  it('is an instrument that was made here, where the file that its answer names is asked for', async () => {
+    const folder = '/home/me/.live-mix/instruments'
+    const [name, version] = ['attic machine', 2]
+    const { instrument: entry } = kitOf(`${name}@${version}.sfz`, [
+      [36, 2],
+      [38, 3],
+    ])
+    const library: ToolLibrary = {
+      ...LIBRARY,
+      instruments: {
+        folder,
+        named: (asked) => {
+          const its = versionIn(asked)
+          if (its.name !== name) return undefined
+          return its.version === version
+            ? { name, version, entry }
+            : { wrong: `there is no ${asked}: the newest is ${name}@${version}` }
+        },
+        byId: () => undefined,
+        text: () => Promise.reject(new Error('nobody reads it')),
+        keep: () => Promise.reject(new Error('nobody writes it')),
+      },
+    }
+    const { text, found } = await told([`${folder}/attic machine@2.sfz`], { library })
+    expect(found).toMatchObject([{ from: 'library', id: entry.id, kind: 'instrument' }])
+    expect(text).toContain('made of: 2 recordings')
+    expect(await refusedFor(`${folder}/attic machine@9.sfz`, { library })).toBe(
+      'There is no attic machine@9: the newest is attic machine@2.',
+    )
+    // A file of that name that lies elsewhere is another one.
+    const other = '/home/me/Other/attic machine@2.sfz'
+    expect(await refusedFor(other, { library })).toMatch(/^The library has no /)
   })
 
   it('is told of where it is like the name of a version that nothing has', async () => {

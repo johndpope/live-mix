@@ -9,7 +9,7 @@ import { seededRandom } from '../../core/clips/chance'
 import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { type Report, REPORT_FORMAT } from '../report/types'
-import { type FoundWork, type Work, type WorkKind, type Works } from '../tools/works'
+import { type FoundWork, type KeptWork, type Work, type WorkKind, type Works } from '../tools/works'
 
 // --- Works that can be told apart -------------------------------------------------------
 
@@ -243,6 +243,31 @@ export function worksCases(begin: () => Works): void {
       })
       expect(await newest('Rain', 'rehearsal')).toBeUndefined()
       expect(await newest('Snow', 'piece')).toBeUndefined()
+    })
+
+    it('is the newest of its title that is as it is asked for, however many came after it', async () => {
+      const asked = (title: string, number: number, kind: WorkKind = 'piece') =>
+        works.newestThat({ kind, title }, ({ document }: KeptWork) => document.number === number)
+      await keep('Rain', 1, 'sound')
+      expect(await asked('Rain', 1)).toBeUndefined()
+      // Two of one document can have been made at the same moment.
+      for (const number of [1, 2, 2, ...upTo(40).map((more) => more + 2)])
+        await keep('Rain', number)
+      const second = await works.open('rain-2@3')
+      expect(second).toMatchObject({ work: { ...workOf('Rain', 2), name: 'rain-2@3' } })
+      expect({ work: await asked('Rain!', 2) }).toEqual(second)
+      expect(await asked('Rain', 42)).toMatchObject({ name: 'rain-2@43' })
+      expect(await asked('Rain', 1)).toMatchObject({ name: 'rain-2@1' })
+      expect(await asked('Rain', 1, 'sound')).toMatchObject({ kind: 'sound', name: 'rain@1' })
+      for (const [title, number] of [
+        ['Rain', 43],
+        ['Snow', 1],
+      ] as const) {
+        expect(await asked(title, number)).toBeUndefined()
+      }
+      // A draft is no version.
+      await draft('Hail')
+      expect(await asked('Hail', 1)).toBeUndefined()
     })
 
     it('has a version of its own when forty of one title are kept at once', async () => {

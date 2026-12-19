@@ -58,7 +58,7 @@ import { pieceNamed, secondsSaid } from './say-entry'
 import { playedAnyway } from './say-rejected'
 import { soundCalled, withoutItsName } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
-import { type KeptWork, nameOfTitle, readWorkName, versionName, type Works } from './works'
+import { type KeptWork, nameOfTitle, readWorkName, type Works } from './works'
 
 /** What a call sends. */
 interface Asked extends FitTo {
@@ -272,15 +272,12 @@ interface Made {
 
 /** The last trial of a title that was made of this very document. */
 async function madeOf(document: TrialDocument, works: Works): Promise<Kept | undefined> {
-  const newest = await works.newest({ kind: 'trial', title: document.title })
-  if (!newest) return undefined
-  const { name, version } = readWorkName(newest.name)
-  for (let number = Number(version); number > 0; number -= 1) {
-    const found = await works.open(versionName(name, number))
-    const kept = 'work' in found ? asKept(found.work) : undefined
-    if (kept && sameJson(askedOf(asDocument(kept.trial)), asDocument(document))) return kept
+  const isIt = (work: KeptWork): boolean => {
+    const kept = asKept(work)
+    return kept !== undefined && sameJson(askedOf(asDocument(kept.trial)), asDocument(document))
   }
-  return undefined
+  const made = await works.newestThat({ kind: 'trial', title: document.title }, isIt)
+  return made && asKept(made)
 }
 
 // --- What is said --------------------------------------------------------------------------------
@@ -306,13 +303,14 @@ function loudSaid({ loudness, sounds }: TrialHeard): string {
   return `${ticks} ${loud} That is soft, so ask the person to turn it up: the peaks of number ${number} stand ${overLoudness} dB over how loud it is, and they are as high as they can be.`
 }
 
-/** What to do with a trial. */
-function nextSaid({ work: { name }, trial: { sounds } }: Kept): string {
+/** What to do with a trial. `isAlone` says that nothing plays along: else what they say can be of that, so they are told of it. */
+function nextSaid({ work: { name }, trial: { sounds } }: Kept, isAlone: boolean): string {
   const call = (its: JsonObject): string => JSON.stringify({ of: name, said: '…', ...its })
   const nobody = 'Nobody has listened to this: what is said here was measured.'
+  const others = isAlone ? '' : ', say who else is heard'
   return sounds.length === 1
-    ? `${nobody} Give the person the file and ask what they think of it. Their words go to keep_verdict, with "1" in "liked", or in "reject" where they never want to hear it again: ${call({ liked: ['1'] })}.`
-    : `${nobody} Give the person the file with the names by their numbers, and ask which they like and which they never want to hear again. Their words go to keep_verdict, with the numbers: ${call({ liked: ['…'], reject: ['…'] })}.`
+    ? `${nobody} Give the person the file${others}${isAlone ? '' : ','} and ask what they think of it. Their words go to keep_verdict, with "1" in "liked", or in "reject" where they never want to hear it again: ${call({ liked: ['1'] })}.`
+    : `${nobody} Give the person the file with the names by their numbers${others}, and ask which they like and which they never want to hear again. Their words go to keep_verdict, with the numbers: ${call({ liked: ['…'], reject: ['…'] })}.`
 }
 
 /** What there is to say of all of a trial, a line each. */
@@ -363,7 +361,7 @@ function answered(
         ? ['', `to be said wherever it is heard: ${report.credits.join('; ')}`]
         : []),
       '',
-      nextSaid(kept),
+      nextSaid(kept, along.length === 0),
     ].join('\n'),
     data: {
       ...dataOf(work),
@@ -432,7 +430,7 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
   const order: Order<Made> = {
     name: `trial ${nameOfTitle(title, 'trial')}`,
     content: JSON.stringify(canonicalJson(asDocument(trial))),
-    make: async ({ signal, onProgress }) => {
+    make: async ({ signal, onProgress, turn }) => {
       const kept = await madeOf(trial, works)
       if (kept) return { kept, isNew: false }
       const { audio, heard, report } = await renderTrial(title, right, {
@@ -440,8 +438,9 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
         onProgress: (done, mixed) =>
           onProgress(done, `${mixed} of ${counted(all.length, 'sound')} ready`),
       })
-      signal.throwIfAborted()
       const document = asDocument({ ...trial, heard })
+      // What was asked for before it under this title has the version before.
+      await turn()
       const work = await works.keep({ kind: 'trial', title, document, report }, [audio])
       return { kept: { work, trial, heard }, isNew: true }
     },
@@ -461,7 +460,7 @@ export const trySounds: HeadlessTool = {
   description: [
     'Plays up to six sounds through one passage, alone and then with the same few others, one after another in one file, for a person to choose by ear. Each begins with as many ticks as its number, and all are equally loud:',
     '{"sounds":["felt-piano","tine-piano","lib:abcdefghijkl"],"as":"chords"}',
-    'The passage follows the role in "as", or the one of the first sound. A loop is played as it is, or fitted to "tempo" and "key". Give the person the file, the names by number and who plays along, and send what they say to keep_verdict: {"of":"trial-of-chords@1","liked":["2"],"reject":["3"]}.',
+    'The passage follows the role in "as", or the one of the first sound. A loop is played as it is, or fitted to "tempo" and "key".',
   ].join('\n'),
   input: {
     type: 'object',

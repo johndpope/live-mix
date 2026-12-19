@@ -278,7 +278,7 @@ The options of `renderPiece`:
 | `sampleRate` | 48,000              | Of the piece, in Hz                                                                                                                                                                                                                   |
 | `onProgress` | none                | Hears `{ done, parts, of }`: 0 to 1, and how many of the parts are made                                                                                                                                                               |
 | `signal`     | none                | An `AbortSignal` that ends it                                                                                                                                                                                                         |
-| `sliceMs`    | 12                  | How often a thread that renders is given back, in ms. 0 renders in one go                                                                                                                                                             |
+| `sliceMs`    | 12                  | How often a thread that renders is given back, in ms. What is worked out of a whole part once it is rendered, and of the whole mix, is not cut up and holds it for longer. 0 renders in one go                                        |
 | `onlySound`  | `false`             | Set for a piece of which nobody asks a report. What its effects over the whole give back is not tried then, which can take longer than those effects do. `reportPiece` raises an error for one made so that has such effects          |
 
 `new Pool({ threads, idleMs, script })` starts a thread when there is work for
@@ -661,13 +661,15 @@ What `sound` in a part names is looked for in this order:
    then the nearest recipe, then an instrument. A crash and a splash are cymbals in a
    part, and so is a `soft crash`. A `car crash` and a `splash of water` say what they are.
    In a part with the role `texture` and in a sound effect the words alone mean the car and
-   the water.
+   the water. A name with a dash, a dot or an underscore in it is read as words where each of
+   them says something of a sound, as in `warm-pad`, or where what they lead to has each of
+   them. Any other, such as `lab-hooves`, is refused.
 
 What was taken is written into the kept document, and the answer says it wherever
 the name was not that of one thing.
 
-In a layer of a sound effect that is `recorded` a name is a name: `lab-hooves` is refused where
-nothing is called so, with the names that are spelled most like it, and words such as
+In a layer of a sound effect that is `recorded` such a name is never read as words: it is refused
+where nothing is called so, with the names that are spelled most like it, and words such as
 `hooves on gravel` find the nearest. The bank of a game takes names alone, and words are
 answered with the nearest names.
 
@@ -939,7 +941,8 @@ live-mix/
   folder for each title, in which a bake writes over the files that a bake made.
 - **The same is not made twice.** Where a document is that of the newest version,
   the answer says so and gives its report. It is made again all the same once
-  live-mix is another version, or a recording in it is another.
+  live-mix is another version, or a recording in it is another or was put right
+  as something else.
 - **The same document gives the same file**, to the byte, with one thread or
   many. All chance is drawn from the `seed` in the document.
 - **To throw something away**, delete its files. While the JSON file is there the

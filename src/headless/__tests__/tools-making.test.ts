@@ -141,6 +141,27 @@ describe('a call for something to be made', () => {
     rain.finish('rain')
     expect(await call).toEqual({ made: 'rain' })
   })
+
+  it('has waited for so long since it came, whatever it did before it asked for this', async () => {
+    const making = new Making(1000)
+    const rain = new Work('rain')
+    const began = performance.now()
+    await vi.advanceTimersByTimeAsync(700)
+    const heard: unknown[] = []
+    const call = making.order(rain, { began }).then((outcome) => heard.push(outcome))
+    await vi.advanceTimersByTimeAsync(299)
+    expect(heard).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    await call
+    expect(heard).toEqual([{ howFar: { done: 0, said: 'just begun' } }])
+    // One that comes to it too late is told at once how far it is, and has what is made all the same.
+    const late = making.join('rain', { began })
+    await settled()
+    expect(await late).toHaveProperty('howFar')
+    rain.finish('rain')
+    await settled()
+    expect(await making.join('rain', { began })).toEqual({ made: 'rain' })
+  })
 })
 
 describe('a call that is ended', () => {
@@ -247,9 +268,129 @@ describe('what was ordered and has been made, but for writing it down', () => {
     const made = making.madeAs('rain')
     expect(making.isMade(rain)).toBe(false)
     expect(making.failedAs('rain')).toBeUndefined()
+    // Whoever would change it waits for it still.
+    expect(making.isGoingOn('rain')).toBe(true)
     rain.finish('rain')
     expect(await made).toBe('rain')
     expect(making.isMade(rain)).toBe(true)
+    expect(making.isGoingOn('rain')).toBe(false)
+  })
+})
+
+describe('what was begun under a name', () => {
+  it('goes on until it is made or has failed, whether or not anybody has heard of it', async () => {
+    const making = new Making(1000)
+    const [one, two] = [new Work('rain', 'three'), new Work('rain', 'four')]
+    const calls = [making.order(one), making.order(two)]
+    await vi.advanceTimersByTimeAsync(1000)
+    await Promise.all(calls)
+    expect([making.isGoingOn('rain'), making.isGoingOn('snow')]).toEqual([true, false])
+    two.finish('four')
+    await settled()
+    expect(making.isGoingOn('rain')).toBe(true)
+    one.fail(new Error('the disk is full'))
+    await settled()
+    expect([making.has('rain'), making.isGoingOn('rain')]).toEqual([true, false])
+  })
+
+  /** Work that is done at once and is kept when its turn has come, as a version is. */
+  const keeping = (content: string, kept: string[], done?: Promise<unknown>): Order<string> => ({
+    ...{ name: 'rain', content },
+    make: async ({ turn }) => {
+      await done
+      await turn()
+      kept.push(content)
+      return content
+    },
+  })
+
+  it('is led to by it where it was begun last, and never again once there is another', async () => {
+    const making = new Making(0)
+    const [first, last] = [new Work('rain', 'first'), new Work('rain', 'last')]
+    for (const work of [first, last]) {
+      const call = making.order(work)
+      await settled()
+      expect(await call).toHaveProperty('howFar')
+      work.finish(work.content)
+      await settled()
+    }
+    expect(await making.madeAs('rain')).toBe('last')
+    expect(await making.join('rain')).toEqual({ made: 'last' })
+    expect(await making.join('rain')).toBeUndefined()
+    // It is held all the same. Whoever sends it again has it, and it is not made twice.
+    expect(await making.madeAs('rain')).toBe('first')
+    expect(await making.order(first)).toEqual({ made: 'first' })
+    expect(first.begun).toHaveLength(1)
+  })
+
+  it('is waited for by it while it goes on, though what was begun after it is over', async () => {
+    const making = new Making(0)
+    const [first, last] = [new Work('rain', 'first'), new Work('rain', 'last')]
+    const calls = [making.order(first), making.order(last)]
+    await settled()
+    await Promise.all(calls)
+    last.fail(new Error('no'))
+    await settled()
+    await expect(making.join('rain')).rejects.toThrow('no')
+    const call = making.join('rain')
+    first.finish('first')
+    expect(await call).toEqual({ made: 'first' })
+  })
+
+  it('is kept in the order in which it was asked for, whatever is done first', async () => {
+    const making = new Making()
+    const kept: string[] = []
+    let done: () => void = () => undefined
+    const slow = new Promise<void>((resolve) => (done = resolve))
+    const calls = [
+      making.order(keeping('one', kept, slow)),
+      making.order(keeping('two', kept)),
+      making.order({ ...keeping('else', kept), name: 'snow' }),
+    ]
+    await settled()
+    expect(kept).toEqual(['else'])
+    done()
+    expect(await Promise.all(calls)).toEqual(['one', 'two', 'else'].map((made) => ({ made })))
+    expect(kept).toEqual(['else', 'one', 'two'])
+  })
+
+  it('has its turn also after one that failed, and none once it was ended', async () => {
+    const making = new Making()
+    const kept: string[] = []
+    const [first, last] = [new Work('rain', 'first'), new Work('rain', 'last')]
+    const calls = [making.order(first), making.order(keeping('two', kept))]
+    await settled()
+    first.fail(new Error('the disk is full'))
+    await expect(calls[0]).rejects.toThrow('the disk is full')
+    expect(await calls[1]).toEqual({ made: 'two' })
+    void making.order(last).catch(() => undefined)
+    const waits = making.order(keeping('three', kept))
+    await settled()
+    making.stop('rain')
+    await expect(waits).rejects.toThrow('the making of rain was stopped')
+    last.finish('last')
+    await settled()
+    expect(kept).toEqual(['two'])
+  })
+
+  it('is as good as made once it is being kept, and whoever would end it has it', async () => {
+    const making = new Making(1000)
+    let done: (made: string) => void = () => undefined
+    const order: Order<string> = {
+      ...{ name: 'rain', content: 'rain' },
+      make: async ({ turn }) => {
+        await turn()
+        return new Promise((resolve) => (done = resolve))
+      },
+    }
+    const call = making.order(order)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(await call).toHaveProperty('howFar')
+    const its = making.madeAs('rain')
+    await settled()
+    done('rain')
+    expect(await its).toBe('rain')
+    expect(await making.join('rain')).toEqual({ made: 'rain' })
   })
 })
 

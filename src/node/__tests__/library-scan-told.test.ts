@@ -101,6 +101,26 @@ describe('a folder that is looked through again', () => {
     expect(next.changed).toBeUndefined()
   })
 
+  it('has an instrument that is as it was told apart, where only a file that it is made of is another one', async () => {
+    for (const [i, name] of ['Low', 'High'].entries()) await put(`${name}.wav`, note(48 + 12 * i))
+    const both = '<region> sample=Low.wav key=48 <region> sample=High.wav key=60'
+    const write = (text: string) => put('Harp.sfz', new TextEncoder().encode(text))
+    await write(both)
+    const library = await opening()
+    await library.add(samples)
+    const told = async () => {
+      const { known, read, changed, anew } = await library.add(samples)
+      return { known, read, changed, anew }
+    }
+    await rm(join(samples, 'High.wav'))
+    expect(await told()).toEqual({ known: 1, read: 1, changed: undefined, anew: 1 })
+    // Of the two that are read only the recording is another file than the one that was there.
+    await put('High.wav', note(62))
+    expect(await told()).toEqual({ known: 1, read: 2, changed: 1, anew: 1 })
+    await write(`${both} // mine`)
+    expect(await told()).toEqual({ known: 2, read: 1, changed: 1, anew: undefined })
+  })
+
   it('has what is too long for a sound told each time, also right after an update', async () => {
     const all = Int16Array.from(oneAfterAnother(), (sample) => sample * 2 ** 15)
     const [frames, file] = [RATE * 601, join(samples, 'All.wav')]

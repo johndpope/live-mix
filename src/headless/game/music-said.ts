@@ -7,6 +7,7 @@ import { listed } from '../names'
 import { type Piece } from '../piece'
 import { pedalIn } from '../piece/pedal'
 import { recordingSaid, recordingsSaid } from '../piece/sounds'
+import { Timeline } from '../piece/timeline'
 import { counted, quoted, sizeSaid } from '../say'
 import { isSetting, nameOf } from './goes-on'
 import { type Layers } from './layers'
@@ -154,12 +155,15 @@ function fadesSaid({ mix: { fadeIn, fadeOut } }: Piece): string[] {
       ]
 }
 
-function pickupSaid({ form: [first], loop }: Piece): string[] {
-  return loop || first.pickup === 0
-    ? []
-    : [
-        `The pickup of ${quoted(first.name)} is at the end of the last phrase, so it is heard from the second time round on.`,
-      ]
+/** What of a pickup comes before the first beat of all, which is that of the first section or of one after it that is longer than what is before it. */
+function pickupSaid({ form, loop }: Piece): string[] {
+  const { places, pickup } = new Timeline(form, loop)
+  const its = places.find(({ section, beat }) => pickup > 0 && section.pickup - beat === pickup)
+  if (!its) return []
+  const what = its.index === 0 ? 'The pickup' : 'The start of the pickup'
+  return [
+    `${what} of ${quoted(its.section.name)} is at the end of the last phrase, so it is heard from the second time round on.`,
+  ]
 }
 
 /** What begins again with each round and is somewhere else by then, and how it does not jump there. */

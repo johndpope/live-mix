@@ -25,6 +25,7 @@ import { recipeNamed, renderSound } from '../sound'
 import { soundFinder } from '../tools/finder'
 import { type ToolHost } from '../tools/host'
 import { memoryWorks } from '../tools/memory-works'
+import { say } from './rejections-support'
 import { filed, hostOf, libraryOf, listed } from './tools-support'
 import { workOf } from './works-cases'
 
@@ -100,6 +101,22 @@ describe('a sound of the library', () => {
       sound: { name: 'Kick 01' },
       said: expect.stringContaining('2 sounds are called "kick 01"') as string,
     })
+  })
+
+  it('is found as every answer names it, with its name after its id', async () => {
+    const own = libraryOf({ '/music': [filed('Thud 01.wav', deep)] })
+    const its = await found({ library: own }, 'Thud @07')
+    const [near = ''] = 'near' in its ? (its.near ?? []) : []
+    expect(near).toBe(`${filed('', deep).found.id} ("Thud 01")`)
+    // As what is near is told, and as a line of a list begins.
+    for (const asked of [near, near.replace(/[()]/g, '')]) {
+      const sound = await found({ library: own }, asked)
+      expect(sound, asked).toMatchObject({ sound: { name: 'Thud 01' } })
+      expect(sound, asked).not.toHaveProperty('said')
+    }
+    // One that is called so has the brackets in its name.
+    const hard = libraryOf({ '/music': [filed('Thud ("Hard").wav', deep)] })
+    expect(await taken({ library: hard }, 'Thud ("Hard")')).toMatchObject({ name: 'Thud ("Hard")' })
   })
 
   it('is found by what any of its files is called', async () => {
@@ -567,6 +584,118 @@ describe('plain words', () => {
     expect(await found({ library: own }, 'string-bas')).toMatchObject({
       sound: { id: 'string-bass' },
       said: '"string-bas" is the name of no sound, and the nearest to it was taken: string-bass',
+    })
+  })
+
+  it('are a name and no wish where a dash holds them together, and lead nowhere unless it has a slip in it', async () => {
+    for (const asked of ['own-kick-c2', 'own_hat', 'Lab.Hooves']) {
+      const words = asked.replace(/[-_.]/g, ' ')
+      const { id } = await taken({}, words)
+      expect(await found({}, asked)).toMatchObject({
+        wrong: expect.stringContaining(
+          `there is no sound "${asked}" here. One that was made in another folder is named by the place of its file. As words, "${words}" would find ${id}`,
+        ) as string,
+      })
+    }
+    expect(await taken({}, 'felt-pino')).toMatchObject({ id: 'felt-piano' })
+  })
+
+  it('are words still where a dash holds them together and what they lead to has each of them', async () => {
+    const bell = filed('Bells/Tower Bell Close.wav', voice)
+    const own = libraryOf({ '/music': [bell] })
+    const { id } = bell.found
+    expect(await found({ library: own }, 'tower-bell')).toMatchObject({
+      sound: { id },
+      said: `"tower-bell" is the name of no sound, and the nearest to it in the library was taken: ${id} ("Tower Bell Close")`,
+    })
+    expect(await found({ library: own }, 'tower-bell-c2')).toHaveProperty('wrong')
+    // It is read as that word with an ending, and not as one with a slip in it.
+    expect(await taken({ library: own }, 'felt-pianoo')).toMatchObject({ id: 'felt-piano' })
+  })
+
+  it('are a name all the same in a layer that is recorded, though a sound has each of them', async () => {
+    const bell = filed('Bells/Tower Bell Close.wav', voice)
+    const { id } = bell.found
+    const finder = soundFinder(hostOf({ library: libraryOf({ '/music': [bell] }) }), {
+      namesAreNames: true,
+    })
+    expect(await finder.find('tower-bell')).toMatchObject({
+      wrong: expect.stringContaining(
+        `there is no sound "tower-bell" here. One that was made in another folder is named by the place of its file. As words, "tower bell" would find ${id}`,
+      ) as string,
+    })
+    expect(await finder.find('tower bell')).toMatchObject({ sound: { id } })
+  })
+
+  it('that are one name are told the sound of their own that is spelled most like it, unless it was rejected', async () => {
+    const hooves = filed('Field/lab-hooves-01.wav', voice)
+    const ladder = filed('Glass/Glass_Ladder.wav', hit(0.2, 5))
+    const host = hostOf({ library: libraryOf({ '/music': [hooves, ladder] }) })
+    const { id } = hooves.found
+    const near = async (
+      namesAreNames: boolean,
+      asked = 'lab-hoves-01',
+    ): Promise<readonly string[] | undefined> => {
+      const its = await soundFinder(host, { namesAreNames }).find(asked)
+      return 'wrong' in its ? its.near : undefined
+    }
+    for (const isLayer of [false, true]) {
+      expect(await near(isLayer)).toContain(`${id} ("lab-hooves-01")`)
+    }
+    // Its words find this one as well, and it is told once.
+    const those = await near(true, 'Glass_Ladders')
+    expect(those?.filter((each) => each.includes('Ladder'))).toEqual([
+      `${ladder.found.id} ("Glass_Ladder")`,
+    ])
+    await say(host, { reject: [id], said: 'too wet' })
+    for (const isLayer of [false, true]) {
+      expect((await near(isLayer))?.join()).not.toContain('hooves')
+    }
+  })
+
+  it('are words still where a dash holds them together and each of them says something of a sound', async () => {
+    for (const asked of ['warm-pad', 'deep-kick', 'hand_drum', 'Electric-Bass']) {
+      const { id } = await taken({}, asked.replace(/[-_]/, ' '))
+      expect(await found({}, asked)).toMatchObject({
+        sound: { id },
+        said: expect.stringContaining(
+          `"${asked}" is the name of no sound, and the nearest to it was taken: ${id}`,
+        ) as string,
+      })
+    }
+    // One that says nothing is enough: somebody has called something so.
+    for (const asked of ['my-warm-pad', 'deep-kick-2', 'main_drum']) {
+      expect(await found({}, asked)).toHaveProperty('wrong')
+    }
+  })
+
+  it('that are one name lead to what ships where they have a slip in it, and else nowhere', async () => {
+    const named = (asked: string): Promise<FoundSound> =>
+      soundFinder(hostOf({ library })).find(asked)
+    for (const [asked, meant] of [
+      ['string-bas', 'string-bass'],
+      ['tape-orchestr', 'tape-orchestra'],
+    ]) {
+      expect(await named(asked)).toMatchObject({
+        sound: { id: meant },
+        said: `"${asked}" is the name of no sound, and the nearest to it was taken: ${meant}`,
+      })
+    }
+    // Made in another folder, say. As words it is nearest to a kit.
+    expect(await named('own-kick-c2')).toMatchObject({
+      wrong: expect.stringMatching(/^there is no sound "own-kick-c2" here\. /) as string,
+    })
+    expect(await named('own kick c2')).toHaveProperty('sound')
+  })
+
+  it('are one name in any writing, with the signs that stand over and under its letters', async () => {
+    // The accent stands by itself, as some systems write the names of files.
+    const asked = 'cl\u00e9-kick'.normalize('NFD')
+    const { id } = await taken({}, asked.replace('-', ' '))
+    expect(await found({}, asked)).toMatchObject({
+      wrong: expect.stringContaining(
+        `there is no sound "${asked}" here. One that was made in another folder is named by the place of its file. As words, "${asked.replace('-', ' ')}" would find ${id}`,
+      ) as string,
     })
   })
 

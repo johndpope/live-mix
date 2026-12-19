@@ -507,9 +507,9 @@ only a recording will do. From code, `renderSound` has to be handed what it name
 `sounds`. Two things are different from a piece:
 
 - **A name is a name.** `lab-hooves` is written as names are, with a dash, a dot or an underscore
-  in it. Where nothing is called so it is refused. The names that are spelled most like it are
-  told, and what its words would find. Words such as `hooves on gravel` find the nearest recording,
-  which is told too.
+  in it. Where nothing is called so it is refused, also where a sound has each of its words, which
+  a part of a piece would take. The names that are spelled most like it are told, and what its
+  words would find. Words such as `hooves on gravel` find the nearest recording, which is told too.
 - **One recording in two layers**, each cut to a part of it, does not come back as it was, for
   each layer is brought to one loudness after its cuts. In `door-close` what lies over 3,000 Hz is
   15.8 dB softer than the rest. The answer of `make_sound` says so, with the `level` that puts the

@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { encodeWav } from '../../core/render/encode'
 import { expectSounds, numberOf, soundOf, upTo, workOf } from '../../headless/__tests__/works-cases'
+import { type Report } from '../../headless/report/types'
 import { type KeptWork, type WorkKind } from '../../headless/tools/works'
 import { OutputFolder } from '../output'
 
@@ -202,6 +203,9 @@ describe('what a person did to a version', () => {
       expect(await found('rain@2')).toBe(2)
       expect(await folder().all()).toMatchObject([{ name: 'rain', versions: [1, 2, 3] }])
     }
+    const { report, ...rest } = JSON.parse(text) as { readonly report: Report }
+    const reportWithout = (part: keyof Report): string =>
+      JSON.stringify({ ...report, [part]: undefined })
     const isListedAs = async (number: number) =>
       expect(await folder().all()).toMatchObject([{ document: { number } }])
     await isListedAs(3)
@@ -226,11 +230,17 @@ describe('what a person did to a version', () => {
       ['variations', '"2"'],
       ['document', '[]'],
       ['report', 'null'],
+      ['report', '{}'],
+      ...(['problems', 'remarks', 'whole'] as const).map((part) => ['report', reportWithout(part)]),
     ]) {
       const fields = { ...(JSON.parse(text) as object), [field]: JSON.parse(wrong) as unknown }
       await becomes(JSON.stringify(fields))
       await isSaid(`" has no "${field}" that can be read. `)
     }
+    // One that a later version said more in is whole all the same.
+    const problems = [{ code: 'of_later', said: 'A later one said it.' }]
+    await becomes(JSON.stringify({ ...rest, report: { ...report, problems, more: 1 } }))
+    expect(await found('rain@3')).toBe(3)
     await truncate(path, 70 * 2 ** 20)
     await isSaid(/ is 70 MB large, and a document has 64 at most\. /)
     await rm(path)

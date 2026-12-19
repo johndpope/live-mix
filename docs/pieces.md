@@ -1599,7 +1599,10 @@ fill their section, which stand last since nearly every piece has some.
 The two answer differently to a `sound` that has no such name. `checkPiece`, which knows
 what ships, refuses it, as above. `make_music` looks further and takes the sound whose name
 is nearest: `felt-pino` becomes `felt-piano`, and `nope` becomes `ui-error`. It says so under
-"filled in or mended", which is the place to look when a part sounds like another one.
+"filled in or mended", which is the place to look when a part sounds like another one. A name
+with a dash that is no slip in another, such as `own-kick-c2` from another machine, it refuses as
+well, unless each of its words says something of a sound, as in `warm-pad`, or what it would lead
+to has each of them.
 
 ## Limits
 

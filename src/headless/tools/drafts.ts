@@ -8,7 +8,7 @@ import { type JsonObject, sameJson } from '../../core/json'
 import { type ToolHost } from './host'
 import { isNextDraft, nameInTurn, type Titled } from './memory-works'
 import { begunFrom, type PlayedAt } from './played'
-import { type Draft, type KeptWork, readWorkName, versionName, type Works } from './works'
+import { type Draft, type KeptWork, versionName, type Works } from './works'
 
 /** Where a document comes from, and what it plays. */
 interface Origin {
@@ -50,14 +50,8 @@ export async function hasOtherDraft(
 
 /** Whether a draft was made as it is. It need not be the newest: another can have been made at the same time. */
 async function wasMade({ kind, title, document }: Draft, works: Works): Promise<boolean> {
-  const newest = await works.newest({ kind, title })
-  if (!newest) return false
-  const { name, version } = readWorkName(newest.name)
-  for (let number = Number(version); number > 0; number -= 1) {
-    const found = await works.open(versionName(name, number))
-    if ('work' in found && sameJson(found.work.document, document)) return true
-  }
-  return false
+  const made = await works.newestThat({ kind, title }, (its) => sameJson(its.document, document))
+  return made !== undefined
 }
 
 /** The change to the newest version of a title that was sent since and never made, where there is one. */

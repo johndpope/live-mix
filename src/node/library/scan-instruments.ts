@@ -233,12 +233,20 @@ class Names implements InstrumentHost {
       const known = soundAt(library, place)
       if (known && known.heard.version >= HEARING_VERSION) return known
     }
-    for (const place of places) {
+    for (const [i, place] of places.entries()) {
       const folder = finder.folderOf(place)
       const read = folder && (await hear(place, folder.root))
+      // Its file can have come back with another time, and what is heard is kept under that.
+      const now = { ...place, ...read?.file, path: place.path }
+      const isAnew = now.size !== place.size || now.changedMs !== place.changedMs
+      const whole = { ...now, stretch: sound?.places[i].stretch }
+      const all = folder && isAnew ? await hear(whole, folder.root) : undefined
       await before
+      // Another recording can lie there by now, and a stretch of that is none of this one.
+      if (all) take(whole, all)
+      if (all && library.known(whole) !== id) continue
       if (read) take(place, read, stretch?.name)
-      const heard = soundAt(library, place)
+      const heard = soundAt(library, now)
       if (heard) return heard
     }
     await before

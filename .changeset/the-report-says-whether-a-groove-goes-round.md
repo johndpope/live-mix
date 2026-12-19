@@ -18,7 +18,7 @@ hard a stroke is, as `@` does behind a note.
 
 The skill `make-music` has a page on writing one, `grooves`: a rhythm of two bars each for the
 chords and the bass, how it stays the same every time round, what changes in its place, and a piece
-of 24 bars with sounds that come with the package. A second page, `layers`, says what fills such a
+of 20 bars with sounds that come with the package. A second page, `layers`, says what fills such a
 groove: a part that holds, one that moves in sixteenths, one that answers and one that goes on while
 the others go round, how far under the keys each of them lies in an example of 18 bars, and how they
 make room for the figure. The pages `styles`, `variation`, `composing`, `glue`, `recordings`,

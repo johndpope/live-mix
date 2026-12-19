@@ -178,6 +178,22 @@ const OF_THE_WORLD = setOf(
 export const isOfWorld = (word: string): boolean => OF_THE_WORLD.has(singular(word))
 
 /**
+ * Whether a word says something of a sound: what it is, what it is like, which of them it is, or
+ * what in the world makes it. Names that people give are made of others as well: "own", "main".
+ */
+export function saysWhat(word: string): boolean {
+  const meaning = meaningOf(word)
+  return (
+    (meaning !== undefined && meaning.nothing !== true) ||
+    isStyle(word) ||
+    isMood(word) ||
+    isMatter(word) ||
+    saysWhich(word) ||
+    isOfWorld(word)
+  )
+}
+
+/**
  * Whether a word only makes sense in what a sound is called, since it says nothing of any sound:
  * not its key, not how it is or how it goes on. A letter and a number may be anything.
  */

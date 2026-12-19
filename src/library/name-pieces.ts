@@ -196,7 +196,8 @@ export function letterAt(all: readonly Piece[], at: number, isAmongChords = fals
   const [, name, joinedSign = '', joinedMode = ''] = match
   // Nobody writes B sharp or E sharp with an s: BS6 and ES4 are codes.
   if (joinedSign === 's' && (name === 'b' || name === 'e')) return null
-  const capital = !piece.text.startsWith(name)
+  // A letter with an accent begins with neither, and is no capital because of that.
+  const capital = piece.text.startsWith(name.toUpperCase())
   const shouted = capital && /\p{Lu}/u.test(piece.text.slice(1))
   let sign = joinedSign
   let next = at + 1

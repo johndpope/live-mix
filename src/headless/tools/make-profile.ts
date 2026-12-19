@@ -27,6 +27,7 @@ import { isPlace } from './named'
 import { audioNamed, channelsSaid, type NamedAudio } from './named-audio'
 import {
   EVEN_MIX,
+  isBeingMeasured,
   meantIn,
   noneCalled,
   notUnderstood,
@@ -133,7 +134,7 @@ async function profiles(
     if (before && !add && !forget) return refused(isTaken(before))
     // The same call, sent twice at once, can have begun it while this one looked.
     if (!before && !making.hasOrder(order)) {
-      if (making.has(whileMeasured(title))) {
+      if (isBeingMeasured(title, making)) {
         return refused(
           forget
             ? `${notYet(title)}, and then some can be taken out.`
@@ -144,6 +145,8 @@ async function profiles(
         const none = await noneCalled(title, records, making)
         return refused(add ? `${none} Without "add" a new one is made.` : none)
       }
+      // One that came to nothing is not asked for any more: from now on its name is that of this one.
+      making.stop(order.name)
     }
   }
   const outcome = await making.order(order, run)

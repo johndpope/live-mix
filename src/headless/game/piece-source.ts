@@ -37,9 +37,9 @@ export async function pieceOf(
   const { piece, issues } = await checkPiece(made.document, { finder })
   if (piece) {
     const said = await versionSaid(asked.trim(), made, host)
-    return { piece, issues: said, kept: versionOf(made, undefined) }
+    // It is kept as it was mended. What is mended in it now has changed since, such as what an instrument plays.
+    return { piece, issues: [...said, ...issues], kept: versionOf(made, undefined) }
   }
-  // What was mended in it was told when it was made.
   const wrong = issues.filter(({ kind }) => kind === 'wrong').map(issueLine)
   return { issues: [wrongly(`${made.name} cannot be made again. ${wrong.join('. ')}`)] }
 }

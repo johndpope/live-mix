@@ -120,6 +120,7 @@ async function bakeInto(
       said: said.map((each) => withoutName(each, thing)),
     }
     await record.keep(path, kept, files)
+    record.follow(asLeft, paths)
   }
 
   const paths = things.map(({ path }) => path)
@@ -137,6 +138,10 @@ async function bakeInto(
     const [made, kept] = [hashes.get(path), record.get(path)]
     return made !== undefined && kept !== undefined && kept.made !== made
   }
+
+  /** The bank of a bake that is not done. */
+  const asLeft = (): GameBank =>
+    byNow(withMusicOf(record.shipped, bank, isStillToMake)).shipped.bank
 
   const keeping: Promise<void>[] = []
   try {
@@ -160,9 +165,8 @@ async function bakeInto(
   } catch (error) {
     // Others were being written when one failed. Nothing is to be written once the folder is let go of.
     await Promise.allSettled(keeping)
-    const { shipped } = byNow(withMusicOf(record.shipped, bank, isStillToMake))
     // What ended it is what is told, whatever else goes wrong.
-    await record.leave(shipped.bank, paths).catch(() => undefined)
+    await record.leave(asLeft(), paths).catch(() => undefined)
     throw error
   }
 }

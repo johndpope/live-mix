@@ -61,16 +61,14 @@ export interface Concerned {
 /** A file by its folder and its path. */
 export const keyOf = (folder: string, path: string): string => `${folder}\n${path}`
 
-/** The files of the instruments that play a sound which is none of these, as `keyOf` has them. */
-export const thatPlayOthers = (
-  sounds: ReadonlySet<string>,
+/** The files of the instruments that play such a sound, as `keyOf` has them. */
+export const thatPlay = (
+  isSuch: (sound: string) => boolean,
   { instruments }: LibraryIndex,
-): ReadonlySet<string> =>
-  new Set(
-    instruments
-      .filter(({ zones }) => zones.some(({ sound }) => !sounds.has(sound)))
-      .flatMap(({ places }) => places.map(({ folder, path }) => keyOf(folder, path))),
-  )
+): readonly string[] =>
+  instruments
+    .filter(({ zones }) => zones.some(({ sound }) => isSuch(sound)))
+    .flatMap(({ places }) => places.map(({ folder, path }) => keyOf(folder, path)))
 
 /** Whether a file can lie in a folder at all, by the names that are in its listing. */
 export const mayLieIn =

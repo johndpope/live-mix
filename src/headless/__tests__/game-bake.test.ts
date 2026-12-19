@@ -2,13 +2,15 @@
 // the bank that names them. What is held here is what a game finds there, what
 // a second bake leaves alone, and what no bake ever writes over.
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { type BankFile, type GameBank, readBank, type SoundSource } from '../../game'
 import { bake as bakeInto } from '../game/bake'
 import { bankOf } from '../game/baked'
+import { type GameFolder } from '../game/games'
+import { BakeRecord, type KeptThing } from '../game/record'
 import { thingsOf } from '../game/things'
 import { type Jobs } from '../jobs'
 import { bakeGameAudio } from '../tools/bake-game-audio'
@@ -436,6 +438,34 @@ describe('a second bake that is ended', () => {
   const framesIn = ({ files }: HeldGames, url: string): number =>
     soundIn(files.get(`harbour/${url}`)).channels[0].length
 
+  it('has had its bank follow what it wrote over by then, for where nobody leaves it in order', async () => {
+    const bankWith = (sound: JsonObject): JsonObject => ({
+      title: 'Harbour',
+      sounds: { door: { sound }, step: { sound: { ...sound, variations: 2 } } },
+    })
+    const held = heldGames(UNPACKED)
+    await baking({}, held).baked(bankWith(KNOCK))
+    const asBefore = shipped(held)
+    let open = (): void => undefined
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    const games = writing(held, (file) => (file.includes('step') ? gate : undefined))
+    const going = baking({ games }, held).bake(bankWith(LONGER))
+    const goesWith = (): void => {
+      for (const { url, frames } of filesOf(shipped(held))) {
+        expect([url, frames]).toEqual([url, framesIn(held, url)])
+      }
+    }
+    await vi.waitFor(() => expect(goesWith).toThrow(), { timeout: 20_000, interval: 5 })
+    await vi.waitFor(goesWith, { timeout: 20_000 })
+    expect(shipped(held)).not.toEqual(asBefore)
+    open()
+    expect(await going).toMatchObject({ failed: undefined })
+    goesWith()
+    expect(Object.keys(shipped(held).sounds ?? {})).toEqual(['door', 'step'])
+    // What follows it knows the bank for its own, and has nothing to make.
+    expect(await baking({}, held).baked(bankWith(LONGER))).toEqual([])
+  })
+
   it('leaves a bank that goes with what lies there, whichever write it was ended at', async () => {
     const first = heldGames(UNPACKED)
     const bankWith = (sound: JsonObject): JsonObject => ({
@@ -538,6 +568,87 @@ describe('a second bake that is ended', () => {
     const music = { village: { ...village, layers: { bells: { parts: ['bell'] } } } }
     expect((await withoutMusic(held).bake({ ...HARBOUR, music })).failed).toBe(true)
     expect(held.files).toEqual(before)
+  })
+})
+
+describe('the bank that follows a bake while that goes on', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const PATHS = ['sounds.door']
+  const bankCalled = (title: string): GameBank => ({ format: 1, title })
+  const door = (made: string): KeptThing => ({
+    ...{ at: 'sounds/door', made, baked: {}, said: [], loudest: null },
+    sizes: { 'sounds/door.wav': [1, 1] },
+  })
+  const titleIn = ({ files }: Pick<HeldGames, 'files'>): string | undefined =>
+    (JSON.parse(String(files.get('harbour/bank.json'))) as GameBank).title
+  const recordIn = async (folder: GameFolder): Promise<BakeRecord> => {
+    const record = await BakeRecord.open(folder)
+    if ('wrong' in record) throw new Error(record.wrong)
+    return record
+  }
+
+  /** Bakes the bank called "first", and goes on to where the one called "between" follows the next bake. */
+  async function followed(held: HeldGames, games: HeldGames['games']): Promise<BakeRecord> {
+    const bytes = new Map([['sounds/door.wav', new Uint8Array(1)]])
+    const first = await recordIn(held.games.folder('harbour'))
+    await first.keep('sounds.door', door('once'), bytes)
+    await first.close(bankCalled('first'), PATHS)
+    const next = await recordIn(games.folder('harbour'))
+    await next.keep('sounds.door', door('again'), bytes)
+    next.follow(() => bankCalled('between'), PATHS)
+    await vi.advanceTimersByTimeAsync(1000)
+    return next
+  }
+
+  it('is known to the next one for its own at every write up to the last', async () => {
+    const held = heldGames(UNPACKED)
+    /** What lay there before each write. */
+    const moments: HeldGames['files'][] = []
+    const games = writing(held, () => void moments.push(new Map(held.files)))
+    const record = await followed(held, games)
+    expect(titleIn(held)).toBe('between')
+    await record.close(bankCalled('last'), PATHS)
+    expect(titleIn(held)).toBe('last')
+    expect(moments.map((files) => titleIn({ files }))).toContain('between')
+    for (const there of [...moments, held.files]) {
+      const later = heldGames(UNPACKED)
+      for (const [file, content] of there) later.files.set(file, content)
+      expect(await BakeRecord.open(later.games.folder('harbour'))).not.toHaveProperty('wrong')
+    }
+  })
+
+  it('is not left there where the last one is the same as the first', async () => {
+    const held = heldGames(UNPACKED)
+    const record = await followed(held, held.games)
+    expect(titleIn(held)).toBe('between')
+    expect(await record.close(bankCalled('first'), PATHS)).toMatchObject({ isNewBank: false })
+    expect(titleIn(held)).toBe('first')
+  })
+
+  it('is written before the last one, however long that takes', async () => {
+    const held = heldGames(UNPACKED)
+    let letGo = (): void => undefined
+    const gate = new Promise<void>((resolve) => (letGo = resolve))
+    let banks = 0
+    const games = writing(held, (file) => {
+      if (file !== 'bank.json') return undefined
+      banks += 1
+      return banks === 1 ? gate : undefined
+    })
+    const record = await followed(held, games)
+    const closed = record.close(bankCalled('last'), PATHS)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(titleIn(held)).toBe('first')
+    letGo()
+    await closed
+    await vi.advanceTimersByTimeAsync(0)
+    expect(titleIn(held)).toBe('last')
   })
 })
 

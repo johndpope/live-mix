@@ -18,10 +18,11 @@ import { bankTold } from './describe-bank'
 import { entryTold } from './describe-entry'
 import { draftTold, madeLine, madeTold } from './describe-made'
 import { type ToolHost } from './host'
+import { type FoundOwn, type ToolLibrary } from './library'
 import { WELL } from './look'
 import { notesOfMade } from './made-played'
 import { saidWhole } from './memory-works'
-import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
+import { compared, entryNamed, isFileName, isPlace, type NamedEntry, namesIn } from './named'
 import { namesMeant } from './names-meant'
 import { sentenceOf } from './own-named'
 import { placeNamed } from './packs'
@@ -49,7 +50,6 @@ const OTHERS = 4
 const NEAREST = 3
 /** A name is misspelled with one letter wrong in so many, and is another one with more. */
 const WRONG_IN = 5
-/** From here on a sound is what some words say. */
 
 /** Something that a name means. */
 interface Meant {
@@ -92,7 +92,8 @@ async function meantBy(asked: string, call: Call): Promise<Meant[] | string> {
   const called = bank.called.get(name) ?? []
   const made = await works.open(asked)
   const isOut = (entry: LibraryEntry): boolean => rejected.by(entry) !== undefined
-  const own = library && (await entryNamed(library, asked, isOut))
+  const at = library && ownAt(asked, library)
+  const own = at && 'entry' in at ? at : library && (await entryNamed(library, asked, isOut))
   const found = [
     ...written.map(ofBank),
     ...madeMeant(asked, made, call),
@@ -101,10 +102,19 @@ async function meantBy(asked: string, call: Call): Promise<Meant[] | string> {
   ]
   if (found.length > 0) return found
   // The packs take a while to open, and have no version of an instrument that was made here.
-  const instrument = library?.instruments?.named(asked)
+  const instrument = at ?? library?.instruments?.named(asked)
   if (instrument && 'wrong' in instrument) return sentenceOf(instrument.wrong)
   const packed = name === '' ? undefined : await packedMeant(name, call)
   return packed ? [packed] : whyNothing(asked.trim(), made, call)
+}
+
+/** The version of an instrument that was made here, by the place of its file. The answers name that, and it lies in no folder that was named to the library. */
+function ownAt(place: string, { instruments }: ToolLibrary): FoundOwn | undefined {
+  const names = isPlace(place) ? namesIn(place) : []
+  const [, version] = /^(.+)\.sfz$/i.exec(names.at(-1)?.trim() ?? '') ?? []
+  if (!instruments || version === undefined) return undefined
+  const isThere = compared(names.slice(0, -1)) === compared(namesIn(instruments.folder))
+  return isThere ? instruments.named(version) : undefined
 }
 
 const lettersOf = ({ count }: Call): number => LETTERS / count

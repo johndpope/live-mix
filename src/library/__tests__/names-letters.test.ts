@@ -66,6 +66,12 @@ describe('the code of a pack that looks like a note', () => {
   })
 })
 
+describe('a word of one letter with an accent', () => {
+  it.each(['Basse à 90 bpm', 'Basso è 90 bpm', 'Basse À 90 bpm'])('is no note in %s', (name) => {
+    expect([note(`${name}.wav`), readName(`${name}.wav`).key]).toEqual([null, null])
+  })
+})
+
 describe('a letter in a folder that says that its sounds are tuned', () => {
   it('is the note of one wherever it stands, unless it labels a take or is a word', () => {
     expect(note('Tin Scenes/Tuned_Bowls/xy_B_Slow_1.wav')).toEqual(letter(11))

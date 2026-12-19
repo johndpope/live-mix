@@ -8,7 +8,7 @@ import { fitLoop, type FitPlan, type LoopFacts, planFit } from '../../library/fi
 import { BEFORE_SECONDS, findHits } from '../../library/fit-cut'
 import { around } from '../../library/fit-round'
 import { resample } from '../../separation/resample'
-import { type MusicKey, plainKey } from '../music'
+import { keyToMeet, type MusicKey } from '../music'
 
 export type Channels = readonly Float32Array[]
 
@@ -33,7 +33,7 @@ export const planLoop = (
   loop: LoopFacts,
   bpm: number,
   key: MusicKey | undefined,
-): ReturnType<typeof planFit> => planFit(loop, { bpm, key: key ? plainKey(key) : null })
+): ReturnType<typeof planFit> => planFit(loop, { bpm, key: key ? keyToMeet(key) : null })
 
 /** How the key of a sound is settled of which only the root is known, in a sentence. */
 export function settlesKey(root: number): string {

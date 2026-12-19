@@ -40,10 +40,10 @@ const ANY_KEY = 60
 /** Over so many seconds an end is faded that is cut here. */
 const FADE_SEC = 0.02
 
-/** The name or the id that "of" has, also where it stands in a list by itself. */
+/** The name or the id that "of" has, also where it stands in a list by itself or was sent as a number. */
 export function takeWord(of: unknown): string | undefined {
   const words: readonly unknown[] = Array.isArray(of) ? of : [of]
-  const [word, ...others] = words
+  const [word, ...others] = words.map((each) => (typeof each === 'number' ? String(each) : each))
   return typeof word === 'string' && others.length === 0 && word.trim() !== '' ? word : undefined
 }
 

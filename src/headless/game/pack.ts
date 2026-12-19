@@ -43,7 +43,7 @@ export interface PackedSound {
 }
 
 /** An effect up to so long is not packed, in seconds. */
-const SHORT_SEC = 5
+export const SHORT_SEC = 5
 /** What is put around a sound, in seconds. A block of the coders here is a quarter of that at most. */
 const AROUND_SEC = 0.1
 const ENDINGS: Readonly<Record<GameFormat, string>> = {

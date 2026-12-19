@@ -2015,7 +2015,7 @@ sounds that have the name that is sent, one that was not rejected is played, and
 that is the one that `reject` means by it. Where nothing else is near, nothing
 is made, and the answer says what was passed over. Where a name has a letter
 wrong, no sound and no effect that was rejected, at once or take by take, is told
-as near to it, but by `keep_verdict` itself.
+as near to it, but by `keep_verdict` and `label_sound`, which can take that back.
 
 What only lies beside something that was rejected, in its folder, in its series
 or among the presets of its instrument, is still offered, after what is as good
@@ -2088,7 +2088,9 @@ A few presets are written just as the id of a sound that begins from them, and a
 piece that asks for `aurora: Wide strings` plays `aurora-wide-strings`. Where
 that preset was rejected, the answer says that what plays begins from it.
 
-`sound_folders` and `describe_sounds` go on telling all there is. They say of a
+`sound_folders` goes on counting all there is. What lies in one folder is told
+without what was rejected, and that is named with how it is offered again.
+`describe_sounds` goes on telling all of what it is asked for. Both say of a
 folder and of a sound that it was rejected and why, of a folder how many of its
 sounds were, and of a sound which of its takes, its recordings or its presets.
 No search names what went with a folder, a series or an instrument. Asked for one
@@ -2103,7 +2105,8 @@ Rejected, by name. keep_verdict {"allow":["Piano C2"]} offers one of them alone:
 ```
 
 `fetch_sounds` says it of a sound that it has just brought, which is out with the
-folder that it was put into. With nothing rejected every search answers as it did
+folder that it was put into, and it and `add_sounds` say it of a folder that was
+just read. With nothing rejected every search answers as it did
 before.
 
 What was made before is not looked into again. A piece that a game takes by its

@@ -3,12 +3,12 @@
 // measured. They lie where they lie, and stay as they are.
 
 import { type PlanarAudio } from '../../core/render/encode'
-import { type Measured, type MeasuredKey, SURE } from '../../library/instruments/even'
+import { type Measured, SURE } from '../../library/instruments/even'
 import { partName, type Take } from '../../library/instruments/own'
 import { movedOn } from '../../library/instruments/stroke'
 import { type LibrarySound } from '../../library/types'
 import { type FieldReader } from '../fields'
-import { counted, quoted } from '../say'
+import { counted, idAndName, quoted } from '../say'
 import { type ToolHost } from './host'
 import { type AskedTake } from './instrument-fields'
 import { type ToolLibrary } from './library'
@@ -17,6 +17,7 @@ import { entryNamed, placeOf, recordingNamed } from './named'
 import { type Known, nearestLying } from './named-units'
 import { placeNamed } from './packs'
 import { type Rejected } from './rejected'
+import { recordingInside } from './rejected-parts'
 import { secondsSaid } from './say-entry'
 import { withoutItsName } from './sound-names'
 import { type ToolRun } from './tool'
@@ -118,8 +119,8 @@ export async function soundNamed(
   }
   const other = await entryNamed(library, asked)
   if (other && 'entry' in other && other.entry.type === 'instrument') {
-    const [one] = asWritten(library, [other.entry.zones[0].sound])
-    const such = one === undefined ? '' : `, such as ${one}, which is one of its own`
+    const one = await recordingInside(other.entry, library, rejected)
+    const such = one ? `, such as ${idAndName(one)}, which is one of its own` : ''
     return { wrong: `${quoted(asked)} is an instrument, and ${ONE[part]}${such}` }
   }
   const made = await host.works.open(asked)
@@ -250,11 +251,6 @@ export function takeOf(asked: AskedTake, { id, name, heard }: LibrarySound): Tak
 export interface Unmeasured extends Pick<Measured, 'take' | 'stays' | 'moved' | 'wasIn'> {
   /** The note that it is said to be, where it is one. */
   readonly said?: number
-}
-
-/** A key with takes that are to be measured. */
-export interface UnmeasuredKey extends Omit<MeasuredKey, 'takes'> {
-  readonly takes: readonly Unmeasured[]
 }
 
 /**

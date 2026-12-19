@@ -228,9 +228,9 @@ function splitUp(
 
 /**
  * The section a note is written in, and the note in seconds from where that
- * begins. A pickup stands at the end of the section before, that of the first
- * one at the end of the last. What a hand plays before its section begins is
- * struck where it does: the music can begin there.
+ * begins. A pickup stands at the end of the section before, and what of it comes
+ * before the first beat of all at the end of the last. What a hand plays before
+ * its section begins is struck where it does: the music can begin there.
  */
 function placedIn(
   note: PlayedNote,

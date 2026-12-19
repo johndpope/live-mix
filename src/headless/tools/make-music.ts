@@ -124,7 +124,7 @@ export const makeMusic: HeadlessTool = {
     `"mix":{"preset":"…"} finishes the whole with a ready chain for its kind of music: ${MIX_PRESETS_SAID}.`,
     'All that is made stays, as versions of its title. The next version comes of a change to one, which names only what is different, and null takes a thing away:',
     '{"from":"harbour-at-six@1","change":{"parts":{"bass":{"level":-3}}}}',
-    'Only what changed is rendered again. A piece with mistakes is not made: all are told at once, and it is kept as a draft, which a change puts right. Where a piece takes longer than a call waits, the answer says how far it is, and {"from":"harbour-at-six@draft"} waits for the rest.',
+    'Only what changed is rendered again. Where a piece takes longer than a call waits, the answer says how far it is, and {"from":"harbour-at-six@draft"} waits for the rest.',
   ].join('\n'),
   input: {
     type: 'object',

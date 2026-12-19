@@ -11,6 +11,7 @@ import { type ToolHost } from './host'
 import { type LibraryFound, namedFolders, type ToolLibrary } from './library'
 import { type HowFar, type Making } from './making'
 import { lyingIn, placeNamed } from './packs'
+import { type Rejected, rejectedIn } from './rejected'
 import { namingFolder, takingFolderOut } from './rejections-follow'
 import { nameOfFolder, rootsOf } from './roots'
 import { farSaid, foundSaid, hasSounds, howFar, nextSaid, WAITS } from './say-added'
@@ -121,7 +122,7 @@ async function added(
   const hasToWait = isBusy(library, host)
   // One that ended unheard is as old as it is, and a person can have put more into the folder since. So it is looked
   // through once more. Where that has to wait for another one, what is known by now is told at once.
-  if (before?.found && hasToWait) return done(before.found, host, true)
+  if (before?.found && hasToWait) return done(before.found, host, await rejectedIn(host), true)
   const reading: Reading = isGoing
     ? before
     : { name: nameOf(folder), folder, isBegun: false, hasEnded: false, isTakenOut: false }
@@ -151,7 +152,7 @@ async function added(
     const outcome = await making.order({ name: reading.name, content: '', make }, run)
     if ('howFar' in outcome) return notYet(folder, reading, outcome.howFar, library)
     letGo(reading, host)
-    return done(outcome.made, host)
+    return done(outcome.made, host, await rejectedIn(host))
   } catch (error) {
     if (run.signal?.aborted) throw error
     letGo(reading, host)
@@ -164,7 +165,12 @@ async function added(
 }
 
 /** What a folder came to, now or while nobody waited for it, and what there is to do with it. */
-function done(found: LibraryFound, host: ToolHost, isFromBefore = false): ToolAnswer {
+function done(
+  found: LibraryFound,
+  host: ToolHost,
+  rejected: Rejected,
+  isFromBefore = false,
+): ToolAnswer {
   const next = hasSounds(found)
     ? [nextSaid(found.folder)]
     : [
@@ -173,7 +179,7 @@ function done(found: LibraryFound, host: ToolHost, isFromBefore = false): ToolAn
       ]
   return {
     text: [
-      ...foundSaid(found),
+      ...foundSaid(found, rejected),
       ...(isFromBefore
         ? [
             'That was while no call waited for it. A file that was put into it since then is not in the library yet: another folder is being read now, and once that is done add_sounds takes it in.',
@@ -194,7 +200,7 @@ function notYet(
 ): ToolAnswer {
   const isKnown = library
     .folders()
-    .some(({ path, lookedMs }) => lookedMs !== null && isAt(path, folder))
+    .some(({ path, there, lookedMs }) => there && lookedMs !== null && isAt(path, folder))
   const [state, what] = reading.isBegun
     ? ['is not read to its end yet', 'was read already']
     : isKnown
@@ -221,7 +227,10 @@ function notAdded(
   library: ToolLibrary,
   host: ToolHost,
 ): ToolAnswer {
-  const away = library.folders().find(({ path, there }) => !there && isAt(path, folder))
+  // The library names a folder that is not there by its whole path. Another one can end as a path from the home folder does.
+  const away = library
+    .folders()
+    .find(({ path, there }) => !there && (path === folder || said.includes(`"${path}"`)))
   if (away && !isBegun) {
     return refused(
       `${said} The library has it from before and keeps what it knows of it, so its sounds can be played as soon as it is there again. ${JSON.stringify({ folder: away.path, forget: true })} takes it out of the library.`,
