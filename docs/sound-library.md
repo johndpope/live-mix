@@ -267,6 +267,7 @@ lib:vcd4gxtzuroc "Dusty break 92 bpm", in the library:
 - level: -16.8 LUFS, -6.3 dB where it is loudest, peaks at -1.0 dB
 - spectrum: centred on 329 Hz, with 87% under 150 Hz, 9.7% up to 2 kHz, 1.7% up to 8 kHz and 1.3% over that
 - hits, on these of its 8 beats: 0 0.5 0.75 1 1.5 1.75 2 2.5 2.75 3 3.5 3.75 4 4.5 4.75 5 5.5 5.75 6 6.25 6.5 6.75 7 7.5 7.75
+- goes: straight
 - in a piece at 88 BPM in A minor: it holds 8 beats at 92 BPM and is cut at its hits to play at 88
 - to play it: a part with {"sound":"lib:vcd4gxtzuroc"}, and in a section {"hold":true} to let it run, or {"cut":"0-4 0-4 4-8"} for pieces of it by its beats
 - words: dusty, break, room
@@ -294,6 +295,18 @@ and of that the line says how far:
 - beside the beat at 100 BPM: its 16 hits go from 0 ms behind the beat at its start to 90 ms behind it at its end, so it is 2% slower than it is taken for
 ```
 
+Of a recording that is no loop one line says whether it keeps a beat of its own, as this one
+of a take that somebody played:
+
+```text
+- keeps a beat of its own: 84.1 BPM, nine of ten of its 32 hits within 12 ms
+```
+
+Tempos from 56 to 184 are tried on it. A piece at the tempo it keeps plays it as it is, and
+`"tight": 1` beside a cut lays it on the beat of any other ([a cut](./pieces.md#a-cut)). Where
+its tempo gives, the line says between which two it goes, and where it keeps none, how near it
+comes to one at the best. With fewer than eight hits there is no such line.
+
 | Fact            | What it is                                                                                                                                                                                                                                                         |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | kind            | Its family, one of those below                                                                                                                                                                                                                                     |
@@ -305,6 +318,7 @@ and of that the line says how far:
 | level           | Loudness in LUFS, the loudest 50 ms and the highest peak                                                                                                                                                                                                           |
 | spectrum        | Where the middle of its energy lies, in Hz, which is how bright it is, and how the energy is shared out                                                                                                                                                            |
 | hits            | Where something is struck in it, counted in its beats                                                                                                                                                                                                              |
+| goes            | Of a loop with four strokes or more off the beat: straight, in triplets, or swung, with the `swing` for what is written beside it                                                                                                                                  |
 | beside the beat | With a `tempo`, of what is struck eight times or more: how far its hits lie behind the sixteenths or the triplets on the whole, and how far the late ones lie behind the early ones, or from where to where they go                                                |
 | words           | From its name, its folders and its file, with the tags that somebody put on                                                                                                                                                                                        |
 | in doubt        | What can hardly be true of it as it is labelled, such as a kick of nine seconds                                                                                                                                                                                    |
@@ -479,16 +493,17 @@ In the library it is now lib:frhzxzkxszvk "Upright by the window": piano, an ins
 | `name`                 | What it is to be called here, 120 letters at most. The file keeps its own name                                                                      |
 | `family`               | One of the families above. One recording is never a `kit`                                                                                           |
 | `loop`                 | `true` where it goes round, `false` where it is played once                                                                                         |
-| `tempo`, `beats`       | 20 to 400 beats a minute, and 1 or more of them. One of the two gives the other out of the length. Where it rings on after its last beat, send both |
+| `tempo`, `beats`       | 20 to 300 beats a minute, and 1 or more of them. One of the two gives the other out of the length. Where it rings on after its last beat, send both |
 | `key`                  | `G minor`, `Bb`, `F# dorian`. It is kept as the major or minor key with the same notes, and said                                                    |
 | `note`                 | The note it was recorded at: `A2`, `F#3`                                                                                                            |
 | `tags`, `untag`        | Lists of words to find it by, and of words to take off. 40 letters each at most                                                                     |
 | `rejected`             | Why it is not to be used again, 200 letters at most. No search offers it from then on                                                               |
-| `person`               | `true` where a person said it. Without it, it is kept as the word of a model                                                                        |
+| `person`               | `true` where a person said it. Without it, it is kept as the word of a model, and the answer says how it becomes theirs                             |
 
 What is left out stays as it is. `tempo`, `key`, `note` and `rejected` can be `null`,
-which says that there is none, or that the sound can be used again. In a terminal `null`
-has to stand in JSON ([arguments](./mcp.md#arguments)). This is `no-note.json`:
+which says that there is none, or that the sound can be used again. In a terminal
+`note=null` says it, and so does a file ([arguments](./mcp.md#arguments)). This is
+`no-note.json`:
 
 <!-- example: examples/library/no-note.json -->
 
@@ -534,9 +549,11 @@ says against it or against an instrument that plays it, until they turn it down 
 - **Of an instrument** only `name`, `family`, `tags`, `untag` and `rejected` can be said.
   The rest is said of each recording.
 - **Another `note`** for one recording of an instrument that was put together by names makes
-  another instrument of it, with another id. The answer says so. A piece that names the old
-  id does not find it, and what was said of the old one, its name and its family, has to be
-  said again. That it was turned down holds for the new one too.
+  another instrument of it, with another id, as the answer says, and so does one more file in
+  its folder. The id before leads to it: a piece that names that one plays what took its
+  place and says so, and what was said of the old one, its name, its family and its tags,
+  holds for the new one, as does that it was turned down. The id leads nowhere once the library's
+  [`index.json`](#where-it-is-kept-and-how-to-throw-it-away) is lost.
 
 ## Search in plain words
 
@@ -921,7 +938,8 @@ lib:tugonfso36zd "Upright", in the library:
 - A file that plays every recording of a set that was put together by names takes the place
   of that set.
 - When the file is changed so that something else plays, it is another instrument with
-  another id, as after [another `note`](#putting-it-right).
+  another id, as after [another `note`](#putting-it-right), but there the id before leads to
+  nothing.
 - An instrument is moved to the notes that are heard where its file has it an octave off
   ([when, and when not](./instrument-formats.md#the-note-that-is-written-is-the-note-that-is-heard)).
 

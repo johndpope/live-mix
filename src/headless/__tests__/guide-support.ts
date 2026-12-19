@@ -183,7 +183,7 @@ const NOTHING_FOUND = /^Nothing (?:is really that|that comes with)/m
 const MENDED = /^filled in or mended:\n((?:- .*\n)+)/m
 /** What is told of how something is played, and is as it should be. */
 const TOLD =
-  /: (?:as .+? has it, )?\d+ bars?(?: of .+?)? repeats? to fill |^- what is shorter than its section repeats to fill it, | is a loop: | is in the library, as |mix\.preset: the chain "[^"]+" is on, |: "[^"]+" is .+@\d+$|seconds: is missing, so it is \d|^As its file says, /
+  /: (?:as .+? has it, )?\d+ bars?(?: of .+?)? repeats? to fill |^- what is shorter than its section repeats to fill it, | is a loop: | is laid on the beat by | is in the library, as |mix\.preset: the chain "[^"]+" is on, |: "[^"]+" is .+@\d+$|seconds: is missing, so it is \d|^As its file says, /
 const DRAFT = /^It is kept as (\S+),/m
 /** What is told of a piece that is only checked, where two of its notes rub. */
 const RUBS = 'It can be made, but not all of its notes go together.'

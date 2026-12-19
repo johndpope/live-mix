@@ -167,9 +167,16 @@ export async function recordingNamed(
   return entries.length === 0 ? undefined : takenOf(library, text, entries, isOut)
 }
 
-const withId = (library: ToolLibrary, id: string): NamedEntry => {
+function withId(library: ToolLibrary, id: string): NamedEntry {
   const entry = library.get(id)
-  return entry ? { entry } : { wrong: `the library has nothing with the id ${id}`, near: [] }
+  if (!entry) return { wrong: `the library has nothing with the id ${id}`, near: [] }
+  // One that files named by note make has another id as soon as its recordings change.
+  return entry.id === id
+    ? { entry }
+    : {
+        entry,
+        said: `${id} is ${entry.id} ${quoted(entry.name)} now, since its recordings or their notes have changed`,
+      }
 }
 
 /** What is called by a text that can have folders before it. */

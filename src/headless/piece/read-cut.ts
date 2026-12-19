@@ -7,11 +7,13 @@ import { at as putAt } from '../issues'
 import { type BarShape, type LaidWord, readWords } from '../music'
 import { NEAR } from '../music/bars'
 import { quoted } from '../say'
-import { MOST_MOVED, planCut, type Run, speedFor } from './cut-plan'
+import { planCut, type Run, speedFor } from './cut-plan'
+import { leftAsItWas, readMoved, saidElsewhere } from './cut-ways'
 import { type CutPiece, type Line } from './format'
 import { keepsTempo, pastItsEnd, type PlayContext, readPlaces, readVelocity } from './play-fields'
 import { type Cutting, inOneWord, type Span, spanWords } from './spans'
 import { loopSaid } from './takes'
+import { readTight } from './tight'
 
 /** `written` is where its pieces stand, which is the play itself where that is nothing but their text. */
 export function readCut(
@@ -30,39 +32,47 @@ export function readCut(
     )
     return []
   }
-  reader.only(map, path, ['cut', 'speed', 'semitones', 'at', 'velocity'])
+  const known = ['cut', 'speed', 'semitones', 'at', 'velocity', 'tight']
+  reader.only(map, path, known, (key) => saidElsewhere(key, sound))
   const speed = reader.number(map.speed ?? 1, inside(path, 'speed'), {
     ...{ what: 'the speed it runs at, 1 for its own,', least: 0.25, most: 4 },
   })
-  const semitones = reader.number(map.semitones ?? 0, inside(path, 'semitones'), {
-    ...{ what: 'the semitones to move it by', least: -MOST_MOVED, most: MOST_MOVED },
-  })
+  const loop = plays.loop === 'bed' ? undefined : plays.loop
+  const semitones = readMoved(map.semitones ?? 0, inside(path, 'semitones'), sound, reader)
   const velocity = readVelocity(map, path, reader)
   if (speed === undefined || semitones === undefined) return []
   const run: Run = { speed, semitones }
-  const loop = plays.loop === 'bed' ? undefined : plays.loop
   const cutting = loop
-    ? loopCut(loop, run, context, path, reader)
+    ? loopCut(loop, run, context, path, reader, map.cut)
     : runCut(plays.seconds, run, context)
   if (!cutting) return []
+  const tight = readTight(map, path, context, cutting, run, reader)
+  if (tight === null) return []
 
   const { text, said } = typeof map.cut === 'string' ? inOneWord(map.cut) : { text: map.cut }
   if (said !== undefined) reader.mended(written, said)
-  const cut = spanWords(cutting)
+  const cut = spanWords(tight?.cutting ?? cutting)
   // Where its places are given it is played at those, and does not come again to fill the section.
   const isPlaced = map.at != null
   const row = isPlaced ? { beatsPerBar: shape.beatsPerBar } : shape
   const { value, issues } = readWords(text, row, cut.words, { velocity })
   reader.add(...putAt(written, issues))
   for (const each of cut.said) reader.mended(written, each)
-  const pieces = value.map((word) => pieceOf(word, cut.spans[word.note], cutting))
-  const all = isPlaced ? placed(pieces, map, path, shape, reader) : pieces
+  const its = value.map((word) => pieceOf(word, cut.spans[word.note], cutting))
+  const laid = tight && its.length > 0 ? tight.lay(its, value, 0) : undefined
+  if (laid) reader.mended(path, laid.said)
+  const pieces = laid?.pieces ?? its
+  // Laid on the beat it is another row at each place: the tempo and the swing there are others.
+  const at = (place: number): readonly CutPiece[] =>
+    laid && tight ? tight.lay(its, value, place).pieces : its
+  const all = isPlaced ? placed(pieces.length, at, map, path, shape, reader) : pieces
   return all.length > 0 ? [{ kind: 'cut', pieces: all, ...run }] : []
 }
 
 /** A row of pieces at each of its places. Where it goes on past the end of the section it is cut off there, which is said. */
 function placed(
-  row: readonly CutPiece[],
+  each: number,
+  rowAt: (place: number) => readonly CutPiece[],
   map: Fields,
   path: string,
   shape: BarShape,
@@ -70,7 +80,8 @@ function placed(
 ): CutPiece[] {
   const end = shape.beatsPerBar * shape.bars
   let isCut = false
-  const all = readPlaces(map, path, shape, reader, row.length).flatMap((place) => {
+  const all = readPlaces(map, path, shape, reader, each).flatMap((place) => {
+    const row = rowAt(place)
     const there = row
       .map((piece) => ({ ...piece, beat: piece.beat + place }))
       .filter(({ beat }) => beat < end - NEAR)
@@ -104,6 +115,7 @@ function loopCut(
   context: PlayContext,
   path: string,
   reader: FieldReader,
+  cut: unknown,
 ): Cutting | undefined {
   if (!keepsTempo(context, path, reader)) return undefined
   const { sound, key, tempo } = context
@@ -118,7 +130,11 @@ function loopCut(
   }
   const { plan } = fitted
   const said = loopSaid(loop, plan, key)
-  if (said !== undefined) reader.mended(path, `${name} ${said}`)
+  const isGuess = (loop.beats ?? loop.tempo) === undefined
+  if (said !== undefined) {
+    const kept = plan.how !== 'as it is' || isGuess ? leftAsItWas(cut, isGuess) : ''
+    reader.mended(path, `${name} ${said}${kept}`)
+  }
   const seconds = beatsTake(loop)
   return { name, seconds, perSecond: plan.beats / seconds, loop: true }
 }

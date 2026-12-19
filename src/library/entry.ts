@@ -7,6 +7,7 @@
 // altogether. So it is read field by field, against the same types it was
 // written from, and what does not fit is left out and counted.
 
+import { type Followed } from './heirs'
 import {
   SOUND_FAMILIES,
   type Correction,
@@ -160,6 +161,8 @@ export interface LibraryIndex {
   /** Those with a file of their own. The ones that names make are found again. */
   readonly instruments: readonly LibraryInstrument[]
   readonly unreadable: readonly UnreadFile[]
+  /** Which of those that names make took the place of which. Absent where none did. */
+  readonly followed?: readonly Followed[]
 }
 
 /** All that people and models said. Nothing can make it again. */
@@ -464,6 +467,7 @@ const readSaid = record<Correction>({
   tag: maybe(list(readText)),
   untag: maybe(list(readText)),
   rejected: maybe(orNull(readText)),
+  was: maybe(list(readId)),
 })
 
 const readVersion: Read<1> = (value) => (value === 1 ? value : undefined)
@@ -474,6 +478,7 @@ const readIndex = record<Pick<LibraryIndex, 'version'> & Partial<LibraryIndex>>(
   sounds: maybe(list(readSound)),
   instruments: maybe(list(readInstrument)),
   unreadable: maybe(list(record<UnreadFile>({ place: readPlace, reason: readText }))),
+  followed: maybe(list(record<Followed>({ id: readId, by: readId }))),
 })
 
 const readCorrections = record<LibraryCorrections>({
@@ -499,6 +504,7 @@ export function readKept(index: unknown, corrections: unknown): Kept {
     sounds: kept?.index?.sounds ?? [],
     instruments: kept?.index?.instruments ?? [],
     unreadable: kept?.index?.unreadable ?? [],
+    followed: kept?.index?.followed ?? [],
     corrections: kept?.corrections?.corrections ?? [],
     leftOut: lost.count,
   }

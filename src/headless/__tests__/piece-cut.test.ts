@@ -151,7 +151,7 @@ describe('a recording that is cut', () => {
     [
       'how far it is moved',
       { cut: '0-4 4-8 0-8', semitones: -12 },
-      'wrong: sections.A.play.a.semitones: is -12, and the semitones to move it by goes from -7 to 7',
+      'wrong: sections.A.play.a.semitones: is -12, and the semitones to move it by goes from -7 to 7: once label_sound with "note" says which note it plays, notes in place of the cut go up to 24 each way, and each of them starts all of it',
     ],
     [
       'a place after the section',
@@ -160,8 +160,33 @@ describe('a recording that is cut', () => {
     ],
     [
       'anything else',
-      { cut: '0-4 4-8 0-8', stretch: 2 },
-      'wrong: sections.A.play.a.stretch: there is no "stretch" here, where cut, speed, semitones, at and velocity can stand',
+      { cut: '0-4 4-8 0-8', swirl: 2 },
+      'wrong: sections.A.play.a.swirl: there is no "swirl" here, where cut, speed, semitones, at, velocity and tight can stand',
+    ],
+    [
+      'what is said of the sound: that it is no loop',
+      { cut: '0-4 4-8 0-8', stretch: false },
+      'wrong: sections.A.play.a.stretch: there is no "stretch" here, since a loop is brought to the tempo and the key of the piece: label_sound with "loop": false plays it as it was recorded',
+    ],
+    [
+      'and how fast it was played',
+      { cut: '0-4 4-8 0-8', tempo: 90 },
+      'wrong: sections.A.play.a.tempo: there is no "tempo" here, since a loop is brought to the tempo and the key of the piece: label_sound with "tempo" says how fast it was played',
+    ],
+    [
+      'what lays it on the beat, by another name',
+      { cut: '0-4 4-8 0-8', quantize: '1/16' },
+      'wrong: sections.A.play.a.quantize: there is no "quantize" here: "tight": 1 beside the cut lays each of its strokes on the beat',
+    ],
+    [
+      'what stands beside a cut, where there is none',
+      { hold: true, tight: 1 },
+      'wrong: sections.A.play.a.tight: lays the strokes of a cut on the beat, and stands beside one, as in {"cut": "0-8", "tight": 1}',
+    ],
+    [
+      'bars that do not come out',
+      '0-6 | 6-8 | 0-8',
+      'wrong: sections.A.play.a, bar 1: holds 6 beats where 4 fit: "0-6", and a piece takes the beats it holds, 4 for 0-4, unless a length stands after it, as in 0-4:2. With no bar lines they follow each other as they are',
     ],
     [
       'what goes past the end of the section',
@@ -180,6 +205,53 @@ describe('a recording that is cut', () => {
     ],
   ])('is told what is wrong about %s', async (_, play, said) => {
     expect(await told(song(play))).toContain(said)
+  })
+
+  it('is told what moves a recording further in pitch than a cut does, as it can be moved', async () => {
+    const FROM = 'and the semitones to move it by goes from -7 to 7: '
+    const NOTES =
+      'notes in place of the cut go up to 24 each way, and each of them starts all of it'
+    const by = async (semitones: number, note: number | null): Promise<string[]> => {
+      const horn = recording('horn', { seconds: 20, note })
+      return told({ ...song({ cut: '0s-4s', semitones }), parts: { a: 'horn' } }, horn)
+    }
+    expect((await by(12, 60))[0]).toBe(
+      `wrong: sections.A.play.a.semitones: is 12, ${FROM}"speed": 2 plays it an octave higher and twice as fast, and ${NOTES}`,
+    )
+    expect((await by(-9, 60))[0]).toContain(
+      `is -9, ${FROM}"speed": 0.5 plays it an octave lower and half as fast, and ${NOTES}`,
+    )
+    // Notes do not move one of which nobody knows what it plays.
+    expect((await by(12, null))[0]).toContain(
+      `twice as fast, and once label_sound with "note" says which note it plays, ${NOTES}`,
+    )
+  })
+
+  it('is told of a recording with no beat that nothing brings it to a tempo, with what does that', async () => {
+    const whistled = { ...song({ cut: '0s-4s', tempo: 90 }), parts: { a: WHISTLE.id } }
+    expect(await told(whistled, WHISTLE)).toContain(
+      'wrong: sections.A.play.a.tempo: there is no "tempo" here, since "whistle" is no loop and is played as it was recorded: "tight": 1 beside the cut lays each of its strokes on the beat, and "speed" says how fast it runs',
+    )
+  })
+
+  it('is told where "tight" stands, wherever else it was written', async () => {
+    const SAID =
+      'tight: lays the strokes of a cut on the beat, and stands beside one, as in {"cut": "0-8", "tight": 1}'
+    const plays: JsonObject[] = [
+      { steps: 'x...x...', tight: 1 },
+      { notes: 'C4:4', tight: 1 },
+      { tight: 1 },
+    ]
+    for (const play of plays) {
+      expect(await told(song(play)), JSON.stringify(play)).toContain(
+        `wrong: sections.A.play.a.${SAID}`,
+      )
+    }
+    const part = (more: JsonObject): JsonObject => ({ parts: { a: { sound: BREAK.id, ...more } } })
+    expect(await told(song('0-8', part({ tight: 1 })))).toContain(`wrong: parts.a.${SAID}`)
+    expect(await told(song('0-8', part({ feel: { tight: 1 } })))).toContain(
+      `wrong: parts.a.feel.${SAID}`,
+    )
   })
 
   it('is refused in a section that slows down, as in one that speeds up', async () => {
@@ -240,7 +312,7 @@ describe('a recording that is cut', () => {
       loop: { tempo: undefined, beats: undefined, seconds: 4, hits: true },
     }
     expect(await told(song(full), { ...BREAK, plays: unknown })).toEqual([
-      'mended: sections.A.play.a: "break" is a loop: nothing says its tempo; as 8 beats it is at 120 BPM, the nearest to the piece, and is played as it is',
+      'mended: sections.A.play.a: "break" is a loop: nothing says its tempo; as 8 beats it is at 120 BPM, the nearest to the piece, and is played as it is. label_sound with "tempo" says how fast it was played',
     ])
     expect(await told(song(full), looping({ tempo: 80, beats: 7 }))).toEqual([
       expect.stringMatching(/^wrong: sections\.A\.play\.a: "break" does not fit: /),

@@ -21,7 +21,8 @@ import { type Report, type WholeReport } from './types'
 export const UNSEEN = {
   recorded_notes:
     'What is played in a recording or in a sound that was made could not be made out, so its notes were held against nothing.',
-  timing: 'Whether what is struck comes in time was measured only of a recording beside a drum.',
+  timing:
+    'Whether what is struck comes in time was measured only of a recording beside a drum or beside another part.',
   one_speaker:
     'What is left of it where both sides come out of one speaker was not measured, but for the tones of its parts.',
   rooms:

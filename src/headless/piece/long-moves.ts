@@ -9,7 +9,7 @@ import { plainName } from '../names'
 import { quoted } from '../say'
 import { MIX, type Move, type MoveTarget, type Section } from './format'
 import { targetName } from './lanes'
-import { controlOf, isChoice, type Movable, readMoveOf, readTargetIn } from './moves'
+import { meansSend, type Movable, readMoveOf, readTargetIn } from './moves'
 import { isMap } from './moving-words'
 import { type Over } from './shaped'
 
@@ -62,6 +62,7 @@ export function readLongMoves(
     beats: beats > 0 ? beats : Infinity,
     beatsPerBar,
     tempo: form.reduce((most, { tempo }) => Math.max(most, ...tempo), 0),
+    isSteady: new Set(form.flatMap(({ tempo }) => tempo)).size < 2,
   }
   const movers = moversOf(document)
   return movers.flatMap(({ name, place, moves }) => {
@@ -73,15 +74,13 @@ export function readLongMoves(
     return Object.entries(reader.map(moves, at, 'what moves') ?? {}).flatMap(([control, value]) => {
       const path = inside(at, control)
       const target = readOwn(own, control, path, { movables, movers, known }, reader)
-      if (!target) return []
+      if (!target || meansSend(control, target, value, path, movables, known, reader)) return []
       const other = moved.get(targetName(target))
       if (other !== undefined) {
         reader.wrong(path, `is what ${quoted(other)} moves, which stands here as well`)
         return []
       }
       moved.set(targetName(target), control)
-      const spec = target.kind === 'control' && controlOf(target, movables, known)
-      if (spec && isChoice(spec, path, reader)) return []
       return readMoveOf(target, value, path, movables, known, over, reader) ?? []
     })
   })
@@ -122,10 +121,10 @@ function readOwn(
         .map(({ name }) => name)
         .filter((name) => control.startsWith(`${name}.`))
         .sort((a, b) => b.length - a.length)
-  if (whose === undefined) return readTargetIn(own, control, path, known, reader)
+  if (whose === undefined) return readTargetIn(own, control, path, known, reader, '', movables)
   const rest = control.slice(whose.length + 1)
   if (whose === own.name) {
-    const target = readTargetIn(own, rest, path, known, reader)
+    const target = readTargetIn(own, rest, path, known, reader, '', movables)
     if (target) {
       reader.mended(
         path,

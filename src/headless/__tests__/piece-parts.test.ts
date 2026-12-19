@@ -210,6 +210,21 @@ describe('where a part goes', () => {
     expect(percent.said).toEqual([expect.stringContaining('-30 was read as -30 percent')])
   })
 
+  it('is all the way to its side where a little more than that is asked for', async () => {
+    for (const [asked, side, percent] of [
+      [1.2, 1, 0.012],
+      [-1.5, -1, -0.015],
+      [2, 1, 0.02],
+    ]) {
+      const { part, said } = await read(piano({ pan: asked }))
+      expect(part?.pan).toBe(side)
+      expect(said).toEqual([
+        `parts.one.pan: a pan goes from -1 to 1: ${asked} was brought to ${side}, and ${asked} percent is written ${percent}`,
+      ])
+    }
+    expect((await read(piano({ pan: -2.5 }))).part?.pan).toBe(-0.025)
+  })
+
   it('is told of its spaces by their names, by one name or with how much', async () => {
     const sends = async (send: JsonValue) => [...((await read(piano({ send }))).part?.sends ?? [])]
     expect(await sends('hall')).toEqual([['hall', -12]])

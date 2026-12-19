@@ -163,7 +163,7 @@ function wayOver(way: Way, target: MoveTarget, span: Span, drawing: Drawing): Br
 }
 
 /** The values of a way on the beats of what they go over, of which that has `beats`. */
-function pointsOf(
+export function pointsOf(
   { values, beats: stands, curves }: Way,
   beats: number,
 ): { at: number; value: number; by?: Curve }[] {

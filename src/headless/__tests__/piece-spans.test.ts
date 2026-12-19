@@ -135,6 +135,9 @@ describe('the pieces of a loop', () => {
     expect(read('0-8', BREAK).said).toBe('')
     expect(read('10-6', BREAK).said).toContain('"10-6" goes past the end')
     expect(read('9:4', BREAK).said).toContain('"9" goes past the end')
+    // One that goes round once from a little further in is all of the loop, as it was meant.
+    expect(read('.06-8.06', BREAK).said).toBe('')
+    expect(read('.06-8.16', BREAK).said).toContain('goes past the end')
   })
 
   it('are as long as they are written where they have no section to fill', () => {

@@ -342,4 +342,6 @@ export interface Correction {
   readonly untag?: readonly string[]
   /** Why it is not to be used again. `null` says that it can be. */
   readonly rejected?: string | null
+  /** The ids of the instruments that names made before, and whose place it took. */
+  readonly was?: readonly string[]
 }

@@ -32,6 +32,8 @@ const sayBack: HeadlessTool = {
       check: { type: 'boolean', description: 'Only looks at it.' },
       piece: { type: 'object', description: 'A whole piece.' },
       tags: { type: 'array', items: { type: 'string' } },
+      turns: { type: 'array', items: { type: 'integer' } },
+      scenes: { type: 'array', items: { type: 'object' } },
       sound: { anyOf: [{ type: 'string' }, { type: 'object' }] },
       limit: { type: ['number', 'null'] },
       form: { type: 'string', enum: ['wav', 'flac'] },
@@ -51,6 +53,30 @@ const sayNo: HeadlessTool = {
   input: { type: 'object', properties: { why: { type: 'string' } }, required: ['why'] },
   run: ({ why }) => Promise.resolve(refused(`No: ${why as string}.`)),
 }
+
+/** The same with other arguments: one text that it needs, a list of them, or one text and no need of it. */
+const asking = (name: string, input: HeadlessTool['input']): HeadlessTool => ({
+  ...{ ...sayBack, name },
+  input: { type: 'object', ...input },
+})
+const ASKING = [
+  asking('say_of', {
+    properties: {
+      ...{ of: { type: 'string' }, against: { type: 'string' } },
+      picture: { type: 'boolean' },
+    },
+    required: ['of'],
+  }),
+  asking('say_all', {
+    properties: { sounds: { type: 'array', items: { type: 'string' } }, title: { type: 'string' } },
+    required: ['sounds'],
+  }),
+  asking('say_more', { properties: { topic: { type: 'string' } } }),
+  asking('say_two', {
+    properties: { link: { type: 'string' }, name: { type: 'string' } },
+    required: ['link', 'name'],
+  }),
+]
 
 /** A tool that does what a test says. */
 const doing = (run: HeadlessTool['run']): HeadlessTool => ({ ...sayBack, name: 'do_it', run })
@@ -123,13 +149,22 @@ async function run(args: readonly string[], over: CommandOptions = {}) {
 const sent = async (args: readonly string[], over?: CommandOptions): Promise<unknown> =>
   JSON.parse((await run(['say-back', ...args], over)).out)
 
+/** What one of the tools that ask for a text was sent. */
+const asked = async (args: readonly string[], over?: CommandOptions): Promise<unknown> =>
+  JSON.parse((await run(args, { tools: ASKING, ...over })).out)
+
 const PIECE = { title: 'Harbour at six', parts: { keys: { sound: 'felt-piano' } } }
+
+const KICK_AND_SNARE = { of: 'kick.wav', against: 'a snare', picture: true }
+const LINK = 'https://files.example/kick.wav?signature=b71d04'
 
 beforeAll(async () => {
   folder = await realpath(await mkdtemp(join(tmpdir(), 'live-mix-command-')))
   await writeFile(join(folder, 'harbour.json'), JSON.stringify(PIECE))
   await writeFile(join(folder, 'arguments.json'), JSON.stringify({ piece: PIECE, check: true }))
   await writeFile(join(folder, 'noted.json'), '{\n  // how fast\n  "tempo": 84\n}')
+  await writeFile(join(folder, 'owl'), '\ufeff\n {"of": "owl at night"}')
+  await writeFile(join(folder, 'kick.wav'), 'RIFF\u0024\u0000\u0000\u0000WAVEfmt ')
   await mkdir(join(folder, 'the "müsic" folder'))
   await writeFile(join(folder, 'the "müsic" folder', "it's one.json"), '\ufeff{"tempo": 1}')
 })
@@ -275,6 +310,12 @@ describe('a call', () => {
     [['other=[5]'], { other: [5] }],
     [['limit=5'], { limit: 5 }],
     [['form=wav'], { form: 'wav' }],
+    [['limit=null', 'other=null'], { limit: null, other: null }],
+    [['tags=warm'], { tags: ['warm'] }],
+    [['tags=warm and dark'], { tags: ['warm and dark'] }],
+    [['tags=84'], { tags: ['84'] }],
+    [['turns=3'], { turns: [3] }],
+    [['turns=[3,5]'], { turns: [3, 5] }],
   ])('reads each argument by what the tool takes: %j', async (args, read) => {
     expect(await sent(args)).toEqual(read)
   })
@@ -286,12 +327,42 @@ describe('a call', () => {
     [['tempo=fast'], /"tempo": expected number, got string/],
     [['tempo='], /"tempo": expected number, got string/],
     [['check=yes'], /"check": expected boolean, got string/],
+    [['text=null'], /"text": expected string, got null/],
+    [['tags=null'], /"tags": expected array, got null/],
+    [['turns=three'], /"turns\[0\]": expected integer, got string/],
     [['[1,2]'], /its arguments are one JSON object, such as \{.+\}, and a list of 2 was sent/],
   ])('leaves it to the tool to say what is wrong with them: %j', async (args, said) => {
     const { code, out, err } = await run(['say-back', ...args])
     expect(code).toBe(1)
     expect(out).toMatch(said)
     expect(err).toBe('')
+  })
+
+  it.each<[string[], object]>([
+    [['say-of', 'kick.wav'], { of: 'kick.wav' }],
+    [['say-of', './made/soft kick.wav'], { of: './made/soft kick.wav' }],
+    [['say-of', 'soft kick'], { of: 'soft kick' }],
+    [['say-of', 'the "müsic" folder'], { of: 'the "müsic" folder' }],
+    [['say-of', 'https://files.example/a.json'], { of: 'https://files.example/a.json' }],
+    [['say-of', 'https://files.example/a?b=c'], { of: 'https://files.example/a?b=c' }],
+    [['say-of', 'kick.wav', 'against=a snare', 'picture'], KICK_AND_SNARE],
+    [['say-all', 'soft kick'], { sounds: ['soft kick'] }],
+    [['say-more', 'movement'], { topic: 'movement' }],
+    [['say-more', '84'], { topic: '84' }],
+  ])('takes a word in front for what the tool asks about: %j', async (args, read) => {
+    expect(await asked(args)).toEqual(read)
+  })
+
+  it('takes it for all the arguments where it is JSON, or the file of one', async () => {
+    const all = { of: 'owl at night' }
+    expect(await asked(['say-of', '{"of":"owl at night"}'])).toEqual(all)
+    expect(await asked(['say-of', 'owl'])).toEqual(all)
+    expect(await asked(['say-of', 'of=owl'])).toEqual({ of: 'owl' })
+    const stdin = Readable.from(['{"of":"owl at night"}'])
+    expect(await asked(['say-of', '-'], { stdin })).toEqual(all)
+    // A flag stays one.
+    const flag = await run(['say-of', 'picture'], { tools: ASKING })
+    expect(flag.out).toMatch(/"of" is required/)
   })
 
   it('exits with 1 when the tool says that it did not do it, and gives its words all the same', async () => {
@@ -318,7 +389,14 @@ describe('a command that cannot be read', () => {
     [['say-back', 'arguments.json', 'check'], /arguments\.json/],
     [['say-back', 'piece=nowhere.json'], /"piece" is an object.*nowhere\.json/],
     [['say-back', 'piece=the "müsic" folder'], /müsic" folder" cannot be read.*EISDIR/],
-    [['say-back', 'tags=warm'], /"tags".*list/],
+    [['say-back', 'the "müsic" folder'], /müsic" folder" cannot be read: it is a folder/],
+    [['say-back', ''], /What was given is empty\. The arguments are one JSON object/],
+    [['say-back', 'piece= '], /What was given for "piece" is empty\. "piece" is an object as JSON/],
+    [['say-back', 'kick.wav'], /kick\.wav" is no JSON: it begins with neither \{ nor \[\./],
+    [['say-back', 'piece=kick.wav'], /kick\.wav" is no JSON: it begins with neither \{ nor \[\./],
+    [['say-back', 'tags=warm,dark'], /"tags".*list/],
+    [['say-back', 'tags=nowhere.json'], /"tags" is a list.*nowhere\.json/],
+    [['say-back', 'scenes=one'], /"scenes" is a list.*one/],
     [['say-back', 'noted.json'], /"\/.*\/noted\.json" is no JSON.*line 2.*no comments/],
     [['say-back', 'piece=noted.json'], /"\/.*\/noted\.json" is no JSON.*line 2.*no comments/],
     [['say-back', '{text:hello}'], /JSON.*single quotes/],
@@ -343,6 +421,8 @@ describe('a command that cannot be read', () => {
     const { code, out, err, hosts } = await run(args)
     expect(err.replaceAll('\n', ' ')).toMatch(said)
     expect(err).toMatch(/^live-mix: .*[.?]\n$/s)
+    // Nothing of what is in a file that is no text.
+    expect(err).not.toContain('RIFF')
     expect({ code, out, hosts }).toEqual({ code: 2, out: '', hosts: [] })
   })
 
@@ -396,6 +476,43 @@ describe('a command that cannot be read', () => {
     const { code, err } = await run(['say-back', 'piece=harbour.json'])
     expect(err).toMatch(/harbour\.json" cannot be read.*ERR_STRING_TOO_LONG.*JSON/)
     expect(code).toBe(2)
+  })
+
+  it.each([
+    [['say-of', 'nowhere.json'], /one JSON object.*nowhere\.json/],
+    [['say-of', 'kick.wav', 'of=snare'], /"of".*twice/],
+    [['say-of', 'kick.wav', 'pictrue'], /"pictrue" is no argument.*"picture"/],
+    [['say-of', 'picture', 'kick.wav'], /"kick\.wav" is no argument/],
+    [['say-two', 'soft kick'], /one JSON object.*soft kick/],
+  ])('is one where the word in front cannot be all of it: %j', async (args, said) => {
+    const { code, err } = await run(args, { tools: ASKING })
+    expect(err).toMatch(said)
+    expect(code).toBe(2)
+  })
+
+  it.each([
+    [['say-two', LINK]],
+    [['say-back', LINK]],
+    [['say-back', `piece=${LINK}`]],
+    [['say-back', 'check', LINK]],
+    [['say-back', `${LINK}${'0'.repeat(400)}`]],
+  ])('names a link without what stands behind its question mark: %j', async (args) => {
+    const { code, err } = await run(args, { tools: [sayBack, ...ASKING] })
+    expect(err).toContain('"https://files.example/kick.wav?..."')
+    expect(err).not.toMatch(/signature|b71d04/)
+    expect(code).toBe(2)
+  })
+
+  it.each([
+    ['s3://sounds/kick.wav?signature=b71d04', '"s3://sounds/kick.wav?..."'],
+    ['ftp://me:b71d04@files.example/kick.wav', '"ftp://...@files.example/kick.wav"'],
+  ])('names a link of any kind without what can open it: %j', async (link, said) => {
+    for (const word of [link, `piece=${link}`]) {
+      const { code, err } = await run(['say-back', word])
+      expect(err).toContain(`There is no file at ${said}.`)
+      expect(err).not.toContain('b71d04')
+      expect(code).toBe(2)
+    }
   })
 
   it('is told from a fault of the program itself', async () => {

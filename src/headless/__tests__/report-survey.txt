@@ -99,13 +99,13 @@ station | tilt | sub | . | . | o narrow | o dark narrow
 station | to_the_middle |  | x narrow | x narrow | x narrow | x narrow
 station | no_rooms |  | . | . | . | x dry
 station | short_fade |  | . | . | x sudden_end | x sudden_end
-waltz | turned_down | tune | . | . | x hidden_part | x hidden_part
+waltz | turned_down | tune | o close_tones | o close_tones | x hidden_part | x hidden_part
 waltz | turned_down | harp | . | x hidden_part | x hidden_part | x hidden_part
 waltz | turned_down | strings | . | x hidden_part | x hidden_part | x hidden_part
 waltz | turned_down | bass | . | . | . | .
 waltz | turned_up | tune | . | . | . | o lopsided
 waltz | turned_up | harp | . | . | . | .
-waltz | turned_up | strings | . | . | . | x hidden_part
+waltz | turned_up | strings | o close_tones | o close_tones | o close_tones | x hidden_part close_tones
 waltz | turned_up | bass | . | o narrow | o narrow | o narrow
 waltz | wrong_note |  | x wrong_notes | x wrong_notes | x tone_outside | x clash
 waltz | second_bass |  | o one_touch | x crowded_low_end one_touch | x crowded_low_end one_touch | x crowded_low_end one_touch
@@ -133,9 +133,9 @@ waltz | short_fade |  | . | . | x sudden_end | x sudden_end
 bedroom | turned_down | keys | . | . | o bare | x hidden_part bare
 bedroom | turned_down | bass | . | . | . | .
 bedroom | turned_down | drums | o dark | o dark | o dark | o dark
-bedroom | turned_down | guitar | . | . | . | .
+bedroom | turned_down | guitar | o close_tones | . | . | .
 bedroom | turned_down | dust | . | . | . | x silent_part
-bedroom | turned_up | keys | . | . | . | o dark
+bedroom | turned_up | keys | o close_tones | o close_tones | o close_tones | o dark close_tones
 bedroom | turned_up | bass | . | . | o dark | o dark
 bedroom | turned_up | drums | . | . | . | .
 bedroom | turned_up | guitar | . | . | . | o dark
@@ -165,13 +165,13 @@ bedroom | tilt | sub | . | . | . | o dark
 bedroom | to_the_middle |  | = | = | = | =
 bedroom | no_rooms |  | . | . | . | x dry
 bedroom | short_fade |  | . | . | . | x sudden_end
-arcade | turned_down | lead | . | o sudden_end narrow | x hidden_part sudden_end narrow | x hidden_part sudden_end narrow
+arcade | turned_down | lead | o close_tones | o sudden_end narrow | x hidden_part sudden_end narrow | x hidden_part sudden_end narrow
 arcade | turned_down | arp | . | x hidden_part | x hidden_part | x hidden_part
 arcade | turned_down | bass | . | . | . | x hidden_part
 arcade | turned_down | drums | x hidden_part | x hidden_part | x hidden_part | x silent_part
 arcade | turned_down | beat | . | . | x hidden_part | x hidden_part
 arcade | turned_up | lead | . | . | . | o lopsided
-arcade | turned_up | arp | . | . | o sudden_end | .
+arcade | turned_up | arp | o close_tones | o close_tones | o sudden_end close_tones | o close_tones
 arcade | turned_up | bass | . | . | . | x hidden_part dark narrow
 arcade | turned_up | drums | . | . | . | .
 arcade | turned_up | beat | . | . | o narrow | o narrow

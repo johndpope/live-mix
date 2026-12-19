@@ -109,7 +109,8 @@ function joined(row: readonly Placed[], found: Findings, told: Set<Item>): LaidW
     for (const note of item.notes) {
       let at = held.get(note)
       if (at === undefined) {
-        const { beats, velocity, loose } = item
+        const { beats, own, loose } = item
+        const velocity = own?.get(note) ?? item.velocity
         at = notes.push({ beat, beats, note, velocity, ...(loose && { loose }) }) - 1
       } else notes[at].beats = beat + item.beats - notes[at].beat
       if (item.tied) holds.set(note, at)

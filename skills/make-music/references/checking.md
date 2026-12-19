@@ -17,14 +17,14 @@ In the picture look for a lane that never rests, and a straight right edge: a so
 
 ## Where notes rub
 
-`"check": true` tells most of it before a sound is made ([lining-up](lining-up.md)): send it before each render. These are faults and not taste: mend each, by its change or its words:
+`"check": true` tells most of it before a sound is made ([lining-up](lining-up.md)): send it before every render. Mend each, by its change or its words:
 
 - `clash`, `clash_in_part`: notes a half step apart, in whichever octave, of two parts or, low down, of one.
 - `chord_rings_on`: a low note of the chord before lies over the new one. `overtone_clash`: an overtone rubs.
 - `tone_outside`: held for a beat, in neither chord nor scale. `unwritten_notes`: an instrument sounds more than its key.
 - `out_of_tune`: a part, or one note of it, beside the others. `gone_in_mono`: a part lost on one speaker.
 
-Two can be meant: a colour of a chord, not told once `chords` has it, unless it lies low, and a recording that is to beat against another. The remark `close_tones` is what a chord or a line explains.
+Two can be meant: a colour of a chord, not told once `chords` has it, unless it lies low, and a recording that is to beat against another. The remark `close_tones` is what a chord or a line explains: beside the tune mend it too.
 
 ## A round
 

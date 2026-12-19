@@ -209,7 +209,8 @@ function scoreOf(document: JsonObject, sections: readonly string[]): Score {
     sections: readSections(
       Object.fromEntries(bare),
       {
-        ...{ sounds: new Map(), unread: new Set(), motifs: new Map(), playedMotifs: new Set() },
+        ...{ sounds: new Map(), feels: new Map(), unread: new Set() },
+        ...{ motifs: new Map(), playedMotifs: new Set() },
         movables: [{ name: MIX, pans: false, devices: [] }],
         ...{ known: STOCK_DEVICES, tempo: TEMPO[0], meter },
         key: readKeyAt(document.key, '', reader),

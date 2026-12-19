@@ -543,7 +543,7 @@ describe('what cannot be read', () => {
       expect(stops(reading.issues), text).toBe(true)
       expect(said(reading), text).toContain(right)
     }
-    // In the brackets of a chord nothing stands after a note, so nothing of that is said.
+    // In the brackets of a chord no length stands after a note, so nothing of that is said.
     expect(said(readNotes('[C4/2 E4]:4', section(1)))).toMatch(/^"C4\/2" is no note/)
     // A wave is how some write a rest.
     expect(said(readNotes('C4:2 ~ ~', section(1)))).toMatch(/rest is written r/)
@@ -936,7 +936,29 @@ describe('an exact list of notes', () => {
     )
     expect(reading.issues.map(({ kind }) => kind)).toEqual(['mended'])
     expect(reading.value.map(({ velocity }) => velocity)).toEqual([0.5, 1])
-    expect(readNoteList([[0, 1, 60, 1]], section(1)).value[0].velocity).toBe(1 / 127)
+  })
+
+  it('takes 1 for the softest where no share stands beside it, and says so once', () => {
+    const softest = [
+      {
+        kind: 'mended',
+        message: 'a velocity of 1 was read as the softest there is, 1 of 127: for full write 127',
+      },
+    ]
+    const ones = readNoteList(
+      [0, 1, 2].map((at) => [at, 1, 60, 1]),
+      section(1),
+    )
+    expect(ones.value.map(({ velocity }) => velocity)).toEqual([1 / 127, 1 / 127, 1 / 127])
+    expect(ones.issues).toEqual(softest)
+    const among = readNoteList(
+      [[0, 1, 60, 90], { at: 1, beats: 1, note: 60, velocity: 1 }],
+      section(1),
+    )
+    expect(among.value.map(({ velocity }) => velocity)).toEqual([90 / 127, 1 / 127])
+    expect(among.issues).toEqual(softest)
+    expect(readNoteList([[0, 1, 60, 127]], section(1)).issues).toEqual([])
+    expect(readNoteList([[0, 1, 60, 2]], section(1)).issues).toEqual([])
   })
 
   it('answers in words when it is no list', () => {

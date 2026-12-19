@@ -4,7 +4,8 @@
 // the part says it is everywhere else.
 
 import { type Breakpoint, segmentValue } from '../../core/automation/ParamLane'
-import { patchDeviceParams } from '../../core/devices/patch'
+import { type PatchDevice, patchDeviceParams } from '../../core/devices/patch'
+import { type DeviceDescriptor } from '../../core/devices/registry'
 import { type KnownDevices } from '../devices'
 import { listed } from '../names'
 import { quoted } from '../say'
@@ -96,34 +97,52 @@ function courseOf(
 /** What a control is where nothing moves it, and whether it is heard in steps of its size. */
 function atRest(
   target: MoveTarget,
-  { parts, groups, spaces, mix }: Piece,
+  piece: Piece,
   known: KnownDevices,
 ): { base: number; exponential: boolean } {
-  const part = parts.find(({ name }) => name === target.of)
-  const group = groups.find(({ name }) => name === target.of)
-  const space = spaces.find(({ name }) => name === target.of)
   if (target.kind !== 'control') {
+    const { parts, groups, spaces } = piece
+    const part = parts.find(({ name }) => name === target.of)
+    const group = groups.find(({ name }) => name === target.of)
+    const space = spaces.find(({ name }) => name === target.of)
     if (target.kind === 'pan') return { base: part?.pan ?? 0, exponential: false }
     // The whole has no level of its own.
     const level = (part ?? group ?? space)?.level
     return { base: gainOf(level ?? 0), exponential: true }
   }
-  const { device: index, control } = target
-  const ofSound = part?.sound.plays.kind === 'instrument' ? part.sound.plays.patch : undefined
-  const devices = part
-    ? [ofSound?.instrument, ...(ofSound?.effects ?? []), ...part.effects]
-    : (group?.effects ?? space?.devices ?? mix.effects)
-  const device = devices[index]
-  const descriptor = device && known.describe(device.deviceId)
-  if (!descriptor || !Object.hasOwn(descriptor.params, control)) {
-    throw new Error(`live-mix: nothing called ${control} moves in ${target.of}`)
-  }
-  const spec = descriptor.params[control]
+  const { device, descriptor } = ownerOf(target, piece, known)
+  const spec = descriptor.params[target.control]
   return {
-    base: patchDeviceParams(descriptor, device)[control] ?? spec.default,
+    base: patchDeviceParams(descriptor, device)[target.control] ?? spec.default,
     exponential: spec.taper === 'log',
   }
 }
+
+/** The effect or the instrument that a control is of, with what is known of it. */
+function ownerOf(
+  { of, device: index, control }: Extract<MoveTarget, { kind: 'control' }>,
+  { parts, groups, spaces, mix }: Piece,
+  known: KnownDevices,
+): { device: PatchDevice; descriptor: DeviceDescriptor } {
+  const part = parts.find(({ name }) => name === of)
+  const ofSound = part?.sound.plays.kind === 'instrument' ? part.sound.plays.patch : undefined
+  const devices = part
+    ? [ofSound?.instrument, ...(ofSound?.effects ?? []), ...part.effects]
+    : (groups.find(({ name }) => name === of)?.effects ??
+      spaces.find(({ name }) => name === of)?.devices ??
+      mix.effects)
+  const device = devices[index]
+  const descriptor = device && known.describe(device.deviceId)
+  if (!descriptor || !Object.hasOwn(descriptor.params, control)) {
+    throw new Error(`live-mix: nothing called ${control} moves in ${of}`)
+  }
+  return { device, descriptor }
+}
+
+/** Whether a target is a setting of names, such as whether a record turns or stops. */
+export const isOfNames = (target: MoveTarget, piece: Piece, known: KnownDevices): boolean =>
+  target.kind === 'control' &&
+  ownerOf(target, piece, known).descriptor.params[target.control].choices !== undefined
 
 /** The points without those that lie between two of their own value. The ends stay: a piece may go round. */
 function withoutRests(points: readonly Breakpoint[]): Breakpoint[] {

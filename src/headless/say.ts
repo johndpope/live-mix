@@ -23,9 +23,20 @@ export function cutAt(text: string, most: number): string {
 /** How long a text is between its quotes, where a quotation mark in it is written as two signs. */
 export const lengthQuoted = (text: string): number => JSON.stringify(text).length - 2
 
-/** What was read, in quotes and on one line, cut off where it is long. */
+/**
+ * A link of any kind but to a file here, and what in it can open what it leads
+ * to: a password before the name of the computer, and what stands behind its
+ * question mark or its #, which often is a signature.
+ */
+const LINK = /\b((?!file:)[a-z][a-z\d+.-]+:\/\/)([^\s/?#@]*@)?([^\s?#]*)(?:([?#])\S+)?/gi
+
+/** The same link without that. */
+const openLink = (_: string, start: string, who = '', where: string, sign = ''): string =>
+  `${start}${who && '...@'}${where}${sign && `${sign}...`}`
+
+/** What was read, in quotes and on one line, cut off where it is long. A link in it has nothing in it that opens it. */
 export function quoted(text: string): string {
-  const line = cutAt(text, 200).trim().replace(/\s+/g, ' ')
+  const line = cutAt(text, 200).trim().replace(/\s+/g, ' ').replace(LINK, openLink)
   return JSON.stringify(line.length > 48 ? `${cutAt(line, 45)}...` : line)
 }
 

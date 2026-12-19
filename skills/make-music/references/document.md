@@ -2,7 +2,7 @@
 
 What a piece is written in, by one example.
 
-Send it as `piece` to `make_music`, first with `"check": true`, which only says what is wrong and what could stand there.
+Send it as `piece` to `make_music`, first with `"check": true`, which says what is wrong and what could stand there.
 
 ```json piece
 {
@@ -95,7 +95,7 @@ The effects of the part, then its level and its pan. There a share leaves for th
 
 ## Moves
 
-- `[4, 0]` goes evenly through the section, and `[0, 0, -45]` stays for its first half. `[[15, 0], [15, -80]]` names the beats: two on one beat are a jump. A setting of names, such as "Stop", needs that jump, or it changes halfway.
+- `[4, 0]` goes evenly through the section, and `[0, 0, -45]` stays for its first half. `[[15, 0], [15, -80]]` names the beats: two on one beat are a jump. A setting of names, such as "Stop", needs that jump or `"curve": "steps"`, or it changes halfway.
 - 0 is the part's own level, -80 silence, 12 the most. A `pan` or a knob stands where you say. `mix.level` at -80 silences the room too: for a stop that rings on, end the parts, as in B.
 - What moves: `level`, `pan` and `dynamics` of a part, the `level` of a group, a room and the `mix`, and each control of an instrument or an effect, as `last.felt` and `drums.analog-drive.mix`. A send does not: move `room.level`.
 - A move ends with its section. The next one begins with what the part itself says, and what still rings jumps there: say the level again, even if the part rests in it.
@@ -103,7 +103,7 @@ The effects of the part, then its level and its pan. There a share leaves for th
 
 ## Sections
 
-- `like` takes over what A plays and moves, and its pedals. What B writes for a part replaces all it did. A change in A is one in B. Only another value ends a move that came along, not `null`.
+- `like` takes over what A plays and moves, and its pedals. What B writes for a part replaces all it did. A change in A is one in B. Only another value ends such a move, not `null`.
 - `pickup` lets A begin early, as the bow does. Notes have it in a short first bar, as in `C4:1 | D4:4`.
 - In a section whose tempo moves no loop can play, only notes and what has no beat.
 - A beat is a quarter in every meter: a bar of 6/8 holds three.
@@ -115,4 +115,4 @@ The effects of the part, then its level and its pan. There a share leaves for th
 - `chords` on a section: [notation](notation.md). `pedal` on one, in place of the part's: [pedal](pedal.md). `performing` plays as a hand does: [performing](performing.md). `range` on a part says how many dB `ff` lies over `pp`.
 - `"duck": "kick"`, or a list of parts, on one that gives way to their written strokes by 6 dB, back in half a beat.
 
-Where nothing is said it is 100 BPM, 4/4, -14 LUFS with peaks at -1 dB, and a send of -12 dB. Without a `key` no loop is moved to another. The most are 32 parts, 8 rows at once in one, ten minutes, 64 values in a move, and 7 `semitones` for a cut.
+Where nothing is said it is 100 BPM, 4/4, -14 LUFS with peaks at -1 dB, and a send of -12 dB. Without a `key` no loop is moved to another. The most are 32 parts, 8 rows in one, ten minutes, 64 values in a move, and 7 `semitones` for a cut.

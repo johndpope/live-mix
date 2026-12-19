@@ -103,6 +103,41 @@ describe('a change put into a piece', () => {
     expect(said).toEqual([])
   })
 
+  it('says what goes with a part that a change names by a sound alone, and how it stays', () => {
+    const { document, said } = changed({ parts: { keys: 'harp' } })
+    expect(document).toEqual({ ...BASE, parts: { keys: 'harp', bass: { sound: 'string-bass' } } })
+    expect(said).toEqual([
+      'parts.keys: is "harp" and nothing else now, so "preset", "params" and "level" of the one before went. "keys": {"sound": "harp"} keeps "level"',
+    ])
+    // What the line says to write does that.
+    const kept = changed({ parts: { keys: { sound: 'harp' } } }).document
+    expect(kept).toMatchObject({ parts: { keys: { sound: 'harp', level: -2 } } })
+    expect(changed({ parts: { keys: 'felt-piano' } }).said).toEqual([
+      'parts.keys: is "felt-piano" and nothing else now, so "preset", "params" and "level" of the one before went. "keys": {"sound": "felt-piano"} keeps them',
+    ])
+  })
+
+  it('says it of a space that is named by a device alone as well', () => {
+    const { document, said } = changed({ spaces: { hall: 'plate-reverb' } })
+    expect(document.spaces).toEqual({ hall: 'plate-reverb' })
+    expect(said).toEqual([
+      'spaces.hall: is "plate-reverb" and nothing else now, so "preset" and "level" of the one before went. "hall": {"device": "plate-reverb"} keeps "level"',
+    ])
+  })
+
+  it('says no more of it than of another sound, where nothing else could have stayed', () => {
+    const left = (part: JsonObject): string[] =>
+      changePiece({ ...BASE, parts: { keys: part } }, { parts: { keys: 'harp' } }).issues.map(
+        issueLine,
+      )
+    expect(left({ sound: 'felt-piano', preset: 'Lean' })).toEqual([
+      'parts.keys: has another sound now, so "preset" of the one before went',
+    ])
+    expect(left({ sound: 'felt-piano' })).toEqual([])
+    // One that was not there before, and one that is taken away.
+    expect(changed({ parts: { tune: 'flute', keys: null } }).said).toEqual([])
+  })
+
   it('puts another way to play in the place of the one before', () => {
     const steps = { steps: { C2: 'x...' } }
     const { document, said } = changed({ sections: { A: { play: { bass: steps } } } })

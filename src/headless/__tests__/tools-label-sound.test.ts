@@ -10,9 +10,11 @@ import { madeId } from '../../library/__tests__/made-sounds'
 import { type FitPlan, planFit } from '../../library/fit'
 import { loopOf } from '../../library/loop'
 import { type LibraryEntry, type LibrarySound } from '../../library/types'
+import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
+import { entryNamed } from '../tools/named'
 import { entryLine } from '../tools/say-entry'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { type Disk, hostOf, kitOf, libraryOf, listed } from './tools-support'
@@ -308,6 +310,29 @@ describe('what is said of a sound', () => {
   })
 })
 
+describe('a word that has a limit or another name', () => {
+  it('is a kit where it is called drums, which is told', async () => {
+    const { say } = its()
+    const text = textOf(await say({ sound: 'Cardboard Kit', family: 'drums' }))
+    expect(text).toContain('- family: kit (before: percussion, by its name)')
+    expect(text).toContain('"drums" is kept as "kit".')
+    expect(textOf(await say({ sound: 'Cardboard Kit', family: 'kit' }))).not.toContain(
+      'is kept as "kit"',
+    )
+  })
+
+  it('is a tempo that a search takes too, and one that is kept stays', async () => {
+    const { say, sound, library } = its()
+    expect(findSoundsTool.input.properties?.tempo.maximum).toBe(300)
+    textOf(await say({ sound: BREAK, tempo: 300 }))
+    expect(sound(BREAK).tempo?.value).toBe(300)
+    // From before there was one limit for both.
+    await library.correct(BREAK, { by: 'model', tempo: 350, beats: null })
+    textOf(await say({ sound: BREAK, tags: ['fast'] }))
+    expect(sound(BREAK).tempo).toMatchObject({ value: 350, from: 'model' })
+  })
+})
+
 describe('the note of a recording that makes an instrument with others', () => {
   const A3 = madeId(20)
   const KIT = '/home/me/Cardboard'
@@ -330,6 +355,7 @@ describe('the note of a recording that makes an instrument with others', () => {
     const { say } = its({ library: { ...own, correct } })
     return {
       label: async (args: JsonObject) => textOf(await say({ sound: A3, ...args })),
+      own,
       /** The instrument that they make now, and its line. */
       async whole() {
         const { hits } = await own.search({ type: 'instrument', limit: Infinity })
@@ -339,18 +365,34 @@ describe('the note of a recording that makes an instrument with others', () => {
     }
   }
 
-  it('makes another one, which is told with its id and the one that a piece may have', async () => {
+  it('gives it another id, which is told with the one that a piece may have', async () => {
     const { label, whole } = bells()
     const was = await whole()
     const text = await label({ note: 'F3' })
     const is = await whole()
     expect(is.id).not.toBe(was.id)
     expect(text).toContain(
-      `- the instrument it is a part of: ${is.line} (before: ${was.id} "Puddle Bell"). A piece that was made with that one needs the new id\n`,
+      `- the instrument it is a part of: ${is.line} (before: ${was.id} "Puddle Bell"). The id before leads to it, so a piece that was made with that one finds it, and what was said of that one holds for it\n`,
     )
     // Nothing else that is said of a recording makes another one.
     expect(await label({ name: 'Tin Lid', loop: true })).not.toContain('a part of')
     expect(await label({ note: 'F3', tags: ['tin'] })).not.toContain('a part of')
+  })
+
+  it('leaves what was said of it, and leads there from the id before', async () => {
+    const { label, own, whole } = bells()
+    const { id = '' } = await whole()
+    await label({ sound: id, name: 'Kitchen bells', tags: ['warm'], person: true })
+    expect(await label({ note: 'F3' })).toContain('"Kitchen bells": ')
+    const now = own.get(id)
+    expect(now).toMatchObject({ type: 'instrument', name: 'Kitchen bells' })
+    expect(now?.id).not.toBe(id)
+    // It is said where a piece or a call names it by the id before.
+    expect(await entryNamed(own, id)).toEqual({
+      entry: now,
+      said: `${id} is ${now?.id} "Kitchen bells" now, since its recordings or their notes have changed`,
+    })
+    expect(await label({ sound: id, family: 'bell' })).toContain(`${now?.id} "Kitchen bells"`)
   })
 
   it('can leave none, and bring it back', async () => {
@@ -369,6 +411,20 @@ describe('the note of a recording that makes an instrument with others', () => {
 })
 
 describe('the word of the person', () => {
+  it('is what a word becomes with "person": true, as each that is none of theirs is told', async () => {
+    const { say, sound } = its()
+    const HOW =
+      'If the person said so, send it again with "person": true. Nothing that you say later changes it then.'
+    expect(textOf(await say({ sound: KICK, tags: ['soft'] }))).toContain(HOW)
+    expect(textOf(await say({ sound: KICK, tags: ['soft'], person: true }))).not.toContain(HOW)
+    textOf(await say({ sound: KICK, family: 'tom', person: true }))
+    // Where theirs stands in the way, that is told with it.
+    const no = textOf(await say({ sound: KICK, family: 'snare', tags: ['dull'] }))
+    expect(no).toContain('send it again with "person": true.')
+    expect(no).not.toContain(HOW)
+    expect(sound(KICK).family.value).toBe('tom')
+  })
+
   it('stands over that of a model, which is told so and changes nothing', async () => {
     const { say, sound } = its()
     textOf(await say({ sound: BREAK, tempo: 100, person: true }))
@@ -505,11 +561,12 @@ describe('what cannot be true', () => {
     args: JsonObject & { sound: string },
     said: readonly string[],
   ])[] = [
-    [{ sound: BREAK, tempo: 0 }, ['"tempo" is 0', '20 to 400', '{"tempo":null} says']],
-    [{ sound: BREAK, tempo: 1000 }, ['"tempo" is 1000', '20 to 400']],
-    // 33 beats a second are 1980 a minute, and 400 a minute are six in a second.
-    [{ sound: PENCIL, beats: 33 }, ['33 beats in 1 s would be 1980 BPM', 'holds 1 to 6 beats']],
-    [{ sound: RAIN, beats: 2 }, ['2 beats in 30 s would be 4 BPM', 'holds 10 to 200 beats']],
+    [{ sound: BREAK, tempo: 0 }, ['"tempo" is 0', '20 to 300', '{"tempo":null} says']],
+    // No search takes more than 300 either, so nobody would find it by that.
+    [{ sound: BREAK, tempo: 301 }, ['"tempo" is 301', '20 to 300']],
+    // 33 beats a second are 1980 a minute, and 300 a minute are five in a second.
+    [{ sound: PENCIL, beats: 33 }, ['33 beats in 1 s would be 1980 BPM', 'holds 1 to 5 beats']],
+    [{ sound: RAIN, beats: 2 }, ['2 beats in 30 s would be 4 BPM', 'holds 10 to 150 beats']],
     [{ sound: BREAK, beats: 0 }, ['"beats" is 0', '{"tempo":null} says']],
     // Eight beats at 60 take eight seconds.
     [
@@ -520,7 +577,8 @@ describe('what cannot be true', () => {
     [{ sound: GUITAR, key: 'H minor' }, ['"H minor" is no key', '"G minor"', '{"key":null} says']],
     // A command line has no null but in an object, so the word arrives as a text.
     [{ sound: KEYS, note: 'null' }, ['"null" is no note', '"A2"', '{"note":null} says']],
-    [{ sound: KICK, family: 'kit' }, ['kit', '"beat"']],
+    [{ sound: KICK, family: 'kit' }, ['One recording is no "kit"', '"beat"']],
+    [{ sound: KICK, family: 'drums' }, ['One recording is no "drums"', '"beat"']],
     [{ sound: KICK, tags: ['dusty'], untag: ['Dusty'] }, ['"dusty"', '"untag"']],
     [{ sound: KICK, name: ' ' }, ['"name" is empty']],
     [{ sound: KICK, rejected: ' ' }, ['"rejected" is empty', '{"rejected":null}']],

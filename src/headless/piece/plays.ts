@@ -26,6 +26,7 @@ import { NEAR } from '../music/bars'
 import { listed, nearestNames, plainName } from '../names'
 import { quoted, quotedName, shown } from '../say'
 import { cutInstead } from './cut-plan'
+import { meansTight } from './cut-ways'
 import { drumNamed, kitsWith } from './drums'
 import { type Line, loopIn } from './format'
 import { meansPedal } from './pedal'
@@ -63,8 +64,9 @@ export function waysIn(map: Fields): (typeof WAYS)[number][] {
   return WAYS.filter((way) => map[way] != null && !(way === 'hold' && share))
 }
 
-/** Whether it is a row of steps and nothing else: no note is written with these signs alone. */
-export const isSteps = (text: string): boolean => /[xXo]/.test(text) && /^[xXo.\-|\s]*$/.test(text)
+/** Whether it is a row of steps and nothing else, with groups or without: no note is written with these signs alone. */
+export const isSteps = (text: string): boolean =>
+  /[xXo]/.test(text) && /^(?:[xXo.\-|\s(]|\)(?:\s*[*xX×]\s*\d+)?)*$/.test(text)
 
 /** What each way of following the chords plays between, when nothing is said. */
 const RANGES: Readonly<Record<FollowOptions['style'], readonly [number, number]>> = {
@@ -210,7 +212,7 @@ class PlayReader {
       this.reader.wrong(path, `says ${runs}, as in {"cut": "${cut}", "speed": 0.5}`)
       return []
     }
-    this.reader.only(map, path, WAYS)
+    this.reader.only(map, path, WAYS, meansTight)
     if (map.hold !== undefined) {
       const held =
         sound.plays.kind === 'recording'
@@ -230,7 +232,8 @@ class PlayReader {
 
   private notes(map: Fields, path: string, at = inside(path, 'notes')): Line[] {
     const { reader } = this
-    reader.only(map, path, ['notes', 'hold', 'velocity'], (field) => meansPedal(field, 'play'))
+    const known = ['notes', 'hold', 'velocity']
+    reader.only(map, path, known, (field) => meansPedal(field, 'play') ?? meansTight(field))
     const velocity = readVelocity(map, path, reader)
     const share = this.share(map, path)
     const written = map.notes
@@ -283,7 +286,7 @@ class PlayReader {
   private steps(map: Fields, path: string, at = inside(path, 'steps')): Line[] {
     const { reader } = this
     const { sound, shape } = this.context
-    reader.only(map, path, ['steps', 'step', 'hold'])
+    reader.only(map, path, ['steps', 'step', 'hold'], meansTight)
     const share = this.share(map, path)
     const step = reader.number(map.step, inside(path, 'step'), {
       what: 'a step in beats',
@@ -520,7 +523,7 @@ class PlayReader {
   private hold(map: Fields, path: string): Line[] {
     const { reader } = this
     const { sound, key } = this.context
-    reader.only(map, path, ['hold'])
+    reader.only(map, path, ['hold'], meansTight)
     const where = inside(path, 'hold')
     if (sound.plays.kind === 'recording' && sound.plays.loop && sound.plays.loop !== 'bed') {
       if (map.hold !== true) {

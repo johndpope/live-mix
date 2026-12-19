@@ -5,11 +5,13 @@
 // at its dots.
 
 import { type PatchDevice, patchDeviceParams } from '../../core/devices/patch'
+import { type DeviceDescriptor } from '../../core/devices/registry'
 import { controlNamed, type KnownDevices, readControl } from '../devices'
 import { type FieldReader, inside } from '../fields'
 import { listed, nearestNames, plainName } from '../names'
 import { DYNAMICS } from '../music'
 import { amount, quoted, shown } from '../say'
+import { tellFlips } from './flips'
 import { type Curve, CURVES, type Move, type MoveTarget, MIX, type Way } from './format'
 import { curveMeant, inPairs, isMap, written } from './moving-words'
 import { type Control, isHeardEven, type Over, readShaped, type WrittenWay } from './shaped'
@@ -18,6 +20,7 @@ import { type Control, isHeardEven, type Over, readShaped, type WrittenWay } fro
 export interface Movable {
   readonly name: string
   readonly pans: boolean
+  readonly isSpace?: boolean
   /** Its devices in order. A part's first is what plays it, or null for a recording. */
   readonly devices: readonly (PatchDevice | null)[]
 }
@@ -49,7 +52,8 @@ export function readMove(
   reader: FieldReader,
 ): Move | undefined {
   const target = readTarget(name, path, movables, known, reader)
-  return target && readMoveOf(target, value, path, movables, known, over, reader)
+  if (!target || meansSend(name, target, value, path, movables, known, reader)) return undefined
+  return readMoveOf(target, value, path, movables, known, over, reader)
 }
 
 /** The same where it is known already what moves. */
@@ -63,31 +67,17 @@ export function readMoveOf(
   reader: FieldReader,
 ): Move | undefined {
   const control = target.kind === 'control' ? controlOf(target, movables, known) : undefined
-  if (!isMap(value)) {
-    const pairs = inPairs(value)
-    if (pairs !== value) reader.mended(path, `was read as ${written(pairs)}`)
-    const [way] = readWays(target, control, [{ value: pairs, path }], path, over, reader)
-    return way && { target, ...way }
-  }
-  if (control && isChoice(control, path, reader)) return undefined
   const ways = (lists: readonly WrittenWay[], found: FieldReader): (Way | undefined)[] =>
     readWays(target, control, lists, path, over, found)
-  const shaped = readShaped(value, path, { target, control, over, ways }, reader)
-  return shaped && { target, ...shaped }
-}
-
-/** Whether a control switches between named things. It has no way from one to the next, which is said. */
-export function isChoice(
-  { spec: { name, choices } }: Control,
-  path: string,
-  reader: FieldReader,
-): boolean {
-  if (!choices) return false
-  reader.wrong(
-    path,
-    `${name} is a choice between ${listed(choices)}, and nothing lies between them to go through`,
-  )
-  return true
+  let read: Omit<Move, 'target'> | undefined
+  if (isMap(value)) read = readShaped(value, path, { target, control, over, ways }, reader)
+  else {
+    const pairs = inPairs(value)
+    if (pairs !== value) reader.mended(path, `was read as ${written(pairs)}`)
+    read = ways([{ value: pairs, path }], reader)[0]
+  }
+  if (read && control) tellFlips(read, control, over, path, reader)
+  return read && { target, ...read }
 }
 
 /** The values of one control: one list of them, or two that it goes to and fro between. `path` is where its move stands. */
@@ -99,15 +89,16 @@ function readWays(
   over: Over,
   reader: FieldReader,
 ): (Way | undefined)[] {
-  const all = lists.map((each) => ({
-    ...each,
-    list: reader.list(each.value, each.path, 'values', MOST_VALUES) ?? [],
-  }))
-  const empty = all.filter(({ list }) => list.length === 0)
-  for (const { value, path: at } of empty) {
-    reader.wrong(at, `is ${shown(value)}, where a value is meant or a list of them`)
-  }
-  if (empty.length > 0) return []
+  const all = lists.flatMap((each) => {
+    const list = reader.list(each.value, each.path, 'values', MOST_VALUES)
+    if (list && list.length > 0) return [{ ...each, list }]
+    // One that holds too many was told of as it was counted.
+    if (list || each.value === undefined) {
+      reader.wrong(each.path, `is ${shown(each.value)}, where a value is meant or a list of them`)
+    }
+    return []
+  })
+  if (all.length < lists.length) return []
   // What is said of a note can be a share of full, and so can this where no number is over 1.
   const numbers = all
     .flatMap(({ list }) => list)
@@ -219,7 +210,11 @@ export function controlOf(
   const descriptor = held && known.describe(held.deviceId)
   const spec = descriptor?.params[control]
   if (!held || !descriptor || !spec) throw new Error(`${of} has no control ${control}`)
-  return { spec, stands: patchDeviceParams(descriptor, held)[control] ?? spec.default }
+  return {
+    ...{ spec, stands: patchDeviceParams(descriptor, held)[control] ?? spec.default },
+    // A name is no signal of the audio graph. A device that is a node of it takes each as soon as it is written, whatever beat that is for.
+    ...(descriptor.kind === 'node' && spec.choices && { isSetOnce: true }),
+  }
 }
 
 /** The thing of the longest name that `target` begins with, and what comes after its dot. */
@@ -253,10 +248,14 @@ function readTarget(
     return undefined
   }
   const [held, rest] = split
-  return readTargetIn(held, rest, path, known, reader, `${held.name}.`)
+  return readTargetIn(held, rest, path, known, reader, `${held.name}.`, movables)
 }
 
-/** What moves of one thing. `before` is what stands before that where it is written: the name of the thing, or nothing. */
+/**
+ * What moves of one thing. `before` is what stands before that where it is
+ * written: the name of the thing, or nothing. `all` is what else there is, for
+ * a name that is that of a space.
+ */
 export function readTargetIn(
   { name: of, pans, devices }: Movable,
   rest: string,
@@ -264,19 +263,13 @@ export function readTargetIn(
   known: KnownDevices,
   reader: FieldReader,
   before = '',
+  all: readonly Movable[] = [],
 ): MoveTarget | undefined {
   if (rest === 'level') return { kind: 'level', of }
   // What has a place from left to right is a part, and so is what plays.
   if ((rest === 'pan' || rest === 'dynamics') && pans) return { kind: rest, of }
 
-  // Each device by its id, the second of one kind as `auto-filter 2`.
-  const named = devices.flatMap((device, index) => {
-    if (!device) return []
-    const same = devices.slice(0, index).filter((other) => other?.deviceId === device.deviceId)
-    const name = same.length === 0 ? device.deviceId : `${device.deviceId} ${same.length + 1}`
-    const descriptor = known.describe(device.deviceId)
-    return descriptor ? [{ name, index, descriptor }] : []
-  })
+  const named = inOrder(devices, known)
   const inDevice = splitAt(rest, named) ?? splitAt(respelled(rest, named), named)
   if (inDevice) {
     const [{ name, index, descriptor }, word] = inDevice
@@ -296,12 +289,10 @@ export function readTargetIn(
   if (meant && control !== undefined) return { kind: 'control', of, device: meant.index, control }
 
   const send = /^sends?(?:\.(.+))?$/i.exec(rest)
-  if (send) {
-    const [, space] = send
-    const how = space
-      ? `${quoted(`${space}.level`)} in a section or as "level" in the moves of ${space}`
-      : '"level" in the moves of that space'
-    reader.wrong(path, `a send does not move. The level of its space does, as ${how}`)
+  const spaces = pans ? all.filter(({ isSpace }) => isSpace) : []
+  const space = spaces.find(({ name }) => plainName(name) === plainName(rest))?.name
+  if (send || space !== undefined) {
+    reader.wrong(path, `a send does not move. ${movesFor(space ?? send?.[1])}`)
     return undefined
   }
   const own = ['level', ...(pans ? ['pan', 'dynamics'] : [])]
@@ -318,6 +309,77 @@ export function readTargetIn(
       : `${of} has nothing that moves called ${quoted(rest)}. It has ${listed(can)}`
   reader.wrong(path, message, having.length > 1 ? [] : near)
   return undefined
+}
+
+/** Each device by its id, the second of one kind as `auto-filter 2`. */
+function inOrder(
+  devices: Movable['devices'],
+  known: KnownDevices,
+): { name: string; index: number; descriptor: DeviceDescriptor }[] {
+  return devices.flatMap((device, index) => {
+    if (!device) return []
+    const same = devices.slice(0, index).filter((other) => other?.deviceId === device.deviceId)
+    const name = same.length === 0 ? device.deviceId : `${device.deviceId} ${same.length + 1}`
+    const descriptor = known.describe(device.deviceId)
+    return descriptor ? [{ name, index, descriptor }] : []
+  })
+}
+
+/** What moves in the place of a send. */
+const movesFor = (space?: string): string =>
+  `The level of its space does, as ${
+    space
+      ? `${quoted(`${space}.level`)} in a section or as "level" in the moves of ${space}`
+      : '"level" in the moves of that space'
+  }`
+
+/**
+ * Whether a move that was read as one of a control is meant for a send. Where a
+ * control of a part has the name of a space, that name stands for two things.
+ * The control is taken, since a send does not move, and that is told. A level
+ * under 0 is one of a send for certain where the control begins at 0.
+ * `written` is the name of the move as it stands there.
+ */
+export function meansSend(
+  written: string,
+  target: MoveTarget,
+  value: unknown,
+  path: string,
+  movables: readonly Movable[],
+  known: KnownDevices,
+  reader: FieldReader,
+): boolean {
+  if (target.kind !== 'control') return false
+  const { of, device, control } = target
+  const part = movables.find(({ name, pans }) => name === of && pans)
+  const before = written.startsWith(`${of}.`) ? `${of}.` : ''
+  const word = plainName(written.slice(before.length))
+  const space = movables.find(({ name, isSpace }) => isSpace && plainName(name) === word)?.name
+  const its = part && inOrder(part.devices, known).find(({ index }) => index === device)
+  if (space === undefined || !its) return false
+
+  const { name, min, max } = its.descriptor.params[control]
+  const sent = `what ${quoted(of)} sends to the space ${quoted(space)}. A send does not move. ${movesFor(space)}`
+  const under = numbersIn(value).find((each) => each < 0)
+  if (under !== undefined && min >= 0) {
+    const range = `goes from ${amount(min)} to ${amount(max)}`
+    reader.wrong(
+      path,
+      `is the control ${name} of ${its.name}, which ${range}, and ${amount(under)} is meant for ${sent}`,
+    )
+    return true
+  }
+  const taken = quoted(`${before}${its.name}.${control}`)
+  reader.mended(path, `was read as ${taken}, which is the control ${name}, and not as ${sent}`)
+  return false
+}
+
+/** Every number of what is written for a move, whatever its shape, but for where in a round a wave begins. */
+function numbersIn(value: unknown): number[] {
+  if (typeof value === 'number') return [value]
+  if (Array.isArray(value)) return value.flatMap(numbersIn)
+  if (!isMap(value)) return []
+  return Object.entries(value).flatMap(([field, its]) => (field === 'phase' ? [] : numbersIn(its)))
 }
 
 /** `rest` with the name of its device as the piece has it, where that differs in capitals and signs alone. */

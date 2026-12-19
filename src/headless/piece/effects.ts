@@ -6,8 +6,10 @@ import { type JsonValue, sameJson } from '../../core/json'
 import { FACTORY_CHAINS } from '../../dsp/factory'
 import { deviceNamed, idsOf, type KnownDevices, readEffect } from '../devices'
 import { FieldReader, type Fields, inside } from '../fields'
+import { whichEffect } from '../general-effects'
 import { nearestNames, plainName } from '../names'
 import { quoted } from '../say'
+import { tellWideKnee } from './knee'
 import { MIX_PRESETS, type MixPreset, mixPresetNamed, placeOfChain } from './mix-presets'
 
 const MOST_EFFECTS = 16
@@ -35,10 +37,13 @@ export function readEffectOrChain(
     const at = map ? inside(path, 'device') : path
     const ofMix = mixPresetNamed(name)
     const other = known.otherEffect?.(name)
+    const kinds = whichEffect(name, known)
     if (!chain && ofMix) {
       reader.wrong(at, placeOfChain(ofMix))
     } else if (!chain && other) {
       reader.wrong(at, other.said, other.near)
+    } else if (!chain && kinds) {
+      reader.wrong(at, kinds)
     } else if (!chain) {
       const names = () => [...idsOf('effect', known), ...FACTORY_CHAINS.map((each) => each.name)]
       reader.wrong(at, `there is no effect ${quoted(name)}`, () => nearestNames(name, names()))
@@ -49,7 +54,9 @@ export function readEffectOrChain(
     return chain ?? []
   }
   const effect = readEffect(value, path, known, reader)
-  return effect ? [effect] : []
+  if (!effect) return []
+  tellWideKnee(effect, path, reader)
+  return [effect]
 }
 
 /** A list of effects, in the order the sound goes through them. */
