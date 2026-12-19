@@ -82,6 +82,18 @@ describe('a blind reel that was told what its places were', () => {
     expect(settled).toEqual(expect.arrayContaining(after(again).slice(1, 5)))
   })
 
+  it('tells it by the call that whoever would measure it is told, and nothing before that', async () => {
+    const { host, hears, told } = await evening()
+    const { text } = await callTool(measureAudio, { of: NAME }, host)
+    const [, sent = '{}'] = /keep_verdict (\{.*\}) tells what each was\.$/.exec(text) ?? []
+    const asks = JSON.parse(sent) as JsonObject
+    expect((await told(asks)).join()).toMatch(
+      /^Nothing was said of reel-of-harbour-at-six@1\. Send /,
+    )
+    await hears({ of: NAME, yes: [2, 3], no: [1] })
+    expect(await told(asks)).toContain(`${CLEAN} They said no.`)
+  })
+
   it('tells it with the answers that count, whatever they say of its places since', async () => {
     const { hears, told } = await evening()
     await hears({ of: NAME, yes: [1], no: [2, 3] })
