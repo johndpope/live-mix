@@ -460,6 +460,13 @@ export function byWork(verdicts: readonly Verdict[]): Turn[][] {
 const placeIn = ({ of, reel }: Pick<Verdict, 'of' | 'reel'>, number: number): string =>
   JSON.stringify([of, reel?.digest, number])
 
+/** What the words of a verdict were said beside. Of a sound they can have heard one variation alone. */
+export function besideIn({ verdict, turn }: Turn): Pick<Word, 'turn' | 'variation' | 'report'> {
+  const { work, report } = verdict
+  const heard = nameHeard(verdict)
+  return { turn, report, ...(heard !== work && { variation: heard }) }
+}
+
 /** The words on one work that count, each in full and with what it was said beside. */
 export function wordsIn(turns: readonly Turn[]): Word[] {
   // Of a place of a reel they can say later on that they cannot tell.
@@ -471,9 +478,8 @@ export function wordsIn(turns: readonly Turn[]): Word[] {
     ),
   )
   const words = turns.flatMap(({ verdict, turn }): Word[] => {
-    const { work, labels, report, blind, liked = [] } = verdict
-    const heard = nameHeard(verdict)
-    const beside = { turn, report, ...(heard !== work && { variation: heard }) }
+    const { labels, blind, liked = [] } = verdict
+    const beside = besideIn({ verdict, turn })
     const counts = ({ aside, number = 0 }: Label): boolean =>
       !aside && (unsure.get(placeIn(verdict, number)) ?? turn) <= turn
     return [

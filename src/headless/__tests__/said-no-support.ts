@@ -59,37 +59,40 @@ export const SPOILT: Omit<ReelTruth, 'number'> = {
   ...{ fault: 'turned_down', strength: 12, unit: 'dB' },
 }
 
-/** A person who hears one version of the piece after the other. What is told of what they say comes back line by line. */
-export function listener(host: ToolHost = hostOf()) {
+/** A person who hears one version of a piece after the other. What is told of what they say comes back line by line. */
+export function listener(host: ToolHost = hostOf(), title = TITLE) {
   const { made, reel, blindReel, told } = talk(host)
   let version = 0
+  const nameOf = (its = version): string => `${title.toLowerCase().replaceAll(' ', '-')}@${its}`
   const next = async (its: Report): Promise<string> => {
     version += 1
-    return (await made(TITLE, its)).name
+    return (await made(title, its)).name
+  }
+  /** They answer to a reel of the last version that asks about each time of all that is said of it. */
+  const answers = async (its: Report, said: JsonObject): Promise<string[]> => {
+    const places = timesIn(its).flatMap(([claim, at], index) => {
+      const question = at && questionOf(claim, at, its)
+      return question === undefined ? [] : [{ number: index + 1, question, at, code: claim.code }]
+    })
+    const { name } = await reel({ title: `Reel of ${title}`, of: nameOf(), places })
+    return told({ of: name, ...said })
   }
   return {
-    ...{ host, next },
+    ...{ host, next, answers },
     /** What they say in words of the last version, or of all that there is where it is nothing. */
-    tell: (words: JsonObject): Promise<string[]> =>
-      told({ of: `harbour-at-six@${version}`, ...words }),
+    tell: (words: JsonObject): Promise<string[]> => told({ of: nameOf(), ...words }),
     all: (): Promise<string[]> => told({}),
-    /** They hear the next version, and answer to a reel that asks about each time of all that is said of it. */
-    hears: async (its: Report, answers?: JsonObject): Promise<string[]> => {
-      const of = await next(its)
-      if (!answers) return []
-      const places = timesIn(its).flatMap(([claim, at], index) => {
-        const question = at && questionOf(claim, at, its)
-        return question === undefined ? [] : [{ number: index + 1, question, at, code: claim.code }]
-      })
-      const { name } = await reel({ title: `Reel of ${TITLE}`, of, places })
-      return told({ of: name, ...answers })
+    /** They hear the next version, and answer to a reel of it. */
+    hears: async (its: Report, said?: JsonObject): Promise<string[]> => {
+      await next(its)
+      return said ? answers(its, said) : []
     },
     /**
      * They answer to a blind reel of the last version, in which each time of all that is
      * said of it comes first, and after those a place that was spoilt.
      */
     hearsBlind: async (its: Report, ...answers: readonly JsonObject[]): Promise<string[]> => {
-      const of = `harbour-at-six@${version}`
+      const of = nameOf()
       const found = timesIn(its).flatMap(([{ code, said }, at]) =>
         at ? [{ what: 'found' as const, at, code, said }] : [],
       )
@@ -97,7 +100,7 @@ export function listener(host: ToolHost = hostOf()) {
       const { name } = await blindReel(
         { ...{ name: '', of, blind: true, when: '2026-12-14T17:00:00.000Z' }, truth },
         {
-          ...{ title: `Reel of ${TITLE}`, of, blind: true },
+          ...{ title: `Reel of ${title}`, of, blind: true },
           places: truth.map(({ number }) => ({ number, question: BLIND_QUESTION })),
         },
       )
@@ -106,22 +109,18 @@ export function listener(host: ToolHost = hostOf()) {
       return lines
     },
     /** What stands of all that they said for each time of what a report says of the next version. */
-    left: async (its: Report, name = `harbour-at-six@${version + 1}`): Promise<string[]> => {
+    left: async (its: Report, name = nameOf(version + 1)): Promise<string[]> => {
       const saidTo = saidToIn(name, its, await verdictsOrNone(host))
       return timesIn(its).map(([claim, at]) => inShort(saidTo(claim, at)))
     },
     /** The bars that a reel of the next version asks about, in the order in which it does. */
     asks: async (its: Report, seconds = 30): Promise<(number | undefined)[]> => {
-      const noTo = saidToIn(`harbour-at-six@${version + 1}`, its, await verdictsOrNone(host))
+      const noTo = saidToIn(nameOf(version + 1), its, await verdictsOrNone(host))
       return choose(its, { seconds: 32 }, { seconds, noTo }).asked.map(({ at }) => at.bar)
     },
-    /** What a model is told of the last version, line by line: what stands of it, and what its report says. */
-    shown: async (): Promise<string[]> => {
-      const { text, failed } = await callTool(
-        measureAudio,
-        { of: `harbour-at-six@${version}` },
-        host,
-      )
+    /** What a model is told of the last version, or of one before, line by line: what stands of it, and what its report says. */
+    shown: async (of = version): Promise<string[]> => {
+      const { text, failed } = await callTool(measureAudio, { of: nameOf(of) }, host)
       if (failed) throw new Error(text)
       return text.split('\n')
     },

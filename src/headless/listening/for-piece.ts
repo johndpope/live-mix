@@ -10,6 +10,7 @@ import { inSeries, isAsLate, type ListedWork, readWorkName } from '../tools/work
 import { type ReelTruth } from './kept'
 import { knownIn, type Lesson, stillLiked } from './lessons'
 import { isSpoiltHeard, settledReels } from './reel-answers'
+import { blindWordsIn } from './said-no'
 import {
   type HeardVersion,
   knownBy,
@@ -19,8 +20,16 @@ import {
   spokenOf,
   versionMade,
 } from './spoken-of'
-import { compared, once } from './standing'
-import { byWork, type Label, type Liked, likedIn, type Turn, type Verdict } from './verdicts'
+import { compared, isStill, once } from './standing'
+import {
+  byWork,
+  type Label,
+  type Liked,
+  likedIn,
+  type Turn,
+  type Verdict,
+  wordsIn,
+} from './verdicts'
 import { type SinceHeard } from './way'
 
 /** The piece in hand, as far as it matters to what was said before. */
@@ -215,13 +224,19 @@ export function heardBlind(
 /**
  * The same of all that they said of one version, the newest first. A yes counts of
  * an ear that heard what was spoilt, and where they were asked about the same place
- * since it is what they said then that counts.
+ * since, or called fine what the report says there, it is what they said then that counts.
  */
 function blindIn(turns: readonly Turn[]): HeardBlind[] {
+  const verdicts = turns.map(({ verdict }) => verdict)
+  const words = wordsIn(turns)
+  const fine = blindWordsIn(verdicts)(turns)
+    .filter(({ word }) => !isStill(word, words))
+    .map(({ answer }) => answer)
   const counted = new Set(
-    settledReels(turns.map(({ verdict }) => verdict))
+    settledReels(verdicts)
       .filter(isSpoiltHeard)
-      .flat(),
+      .flat()
+      .filter((answer) => !fine.includes(answer)),
   )
   const placeOf = ({ code, at }: Pick<Label, 'code' | 'at'>): string =>
     JSON.stringify([code, at?.seconds])

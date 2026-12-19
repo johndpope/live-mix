@@ -14,7 +14,15 @@ import {
   reelOf,
   unheldIn,
 } from '../listening/reel-answers'
-import { confirmedIn, deniedIn, fineBandsIn, noesOf, saidAt, saidToIn } from '../listening/said-no'
+import {
+  blindNoes,
+  confirmedIn,
+  deniedIn,
+  fineBandsIn,
+  noesOf,
+  saidAt,
+  saidToIn,
+} from '../listening/said-no'
 import { GONE, isElsewhere, kindSaid, nameHeard, spokenOf } from '../listening/spoken-of'
 import { compared, isOnSame, once, standingOf } from '../listening/standing'
 import {
@@ -331,7 +339,9 @@ function standingIn(
   own: readonly Verdict[],
   all: readonly Verdict[],
 ): { readonly wrong: readonly Label[]; readonly fine: readonly string[] } {
-  const standing = byWork(all).flatMap((turns) => standingOf(wordsIn(turns)))
+  // What a no in a blind reel takes back is gone here as well. It is told of that reel itself.
+  const noesIn = blindNoes(all)
+  const standing = byWork(all).flatMap((turns) => standingOf([...wordsIn(turns), ...noesIn(turns)]))
   const theirs = standing.filter(({ turn }) => own.includes(all[turn]))
   const labels = theirs.map(({ label }) => label)
   // What they heard in another variation of a sound is no word on this one.

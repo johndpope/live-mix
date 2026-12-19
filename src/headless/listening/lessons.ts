@@ -19,6 +19,7 @@ import { type Role, roleNamed } from '../piece/roles'
 import { type Moment } from '../report'
 import { inSeries, isAsLate, readWorkName } from '../tools/works'
 import { isOfBand } from './claims'
+import { blindNoes } from './said-no'
 import {
   asOnAll,
   elsewhereIn,
@@ -272,14 +273,16 @@ function tellingOf(
 type InTurn = Pick<Telling, 'turn'>
 const byTurn = (one: InTurn, other: InTurn): number => one.turn - other.turn
 
-/** Everything that was said, by the works it is on. */
-function seriesIn(verdicts: readonly Verdict[]): Map<string, Series> {
+/** Everything that was said, by the works it is on. `from` is the version that the next one is made from. */
+function seriesIn(verdicts: readonly Verdict[], from?: MadeVersion): Map<string, Series> {
   const messages = messagesIn(verdicts)
+  const noesIn = blindNoes(verdicts, from)
   const versions = byWork(verdicts)
     .map((turns) => {
       const [{ verdict }] = turns
       const its = { kind: spokenOf(verdict).kind, work: knownBy(verdict) }
-      return { turns, words: wordsIn(turns), its: { ...its, version: versionMade(verdict) } }
+      const words = [...wordsIn(turns), ...noesIn(turns)]
+      return { turns, words, its: { ...its, version: versionMade(verdict) } }
     })
     // What is said of a trial is about sounds to choose between, and what is said of a finished file
     // or of a sound of the library is about something that nobody makes here.
@@ -1090,7 +1093,10 @@ export function wrongIn(
   verdicts: readonly Verdict[],
   from?: MadeVersion,
 ): Lesson[] {
-  const series = seriesIn(verdicts.filter((verdict) => works.has(knownBy(verdict))))
+  const series = seriesIn(
+    verdicts.filter((verdict) => works.has(knownBy(verdict))),
+    from,
+  )
   const wrong = wrongsIn(series)
   const { all = [] } = (from && series.get(from.series)) ?? {}
   const those = from ? wrongFrom(from, { all, wrong }) : wrong

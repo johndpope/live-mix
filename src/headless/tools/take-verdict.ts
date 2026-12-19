@@ -54,6 +54,7 @@ import {
   openIn,
   reelOf,
 } from '../listening/reel-answers'
+import { blindNoes } from '../listening/said-no'
 import { type NowFine } from '../listening/say-lesson'
 import {
   type HeardKind,
@@ -317,10 +318,17 @@ async function backOf(
   const verdict = all[before.length]
   const known = knownBy(verdict)
   const versions = byWork(all).filter(([{ verdict: its }]) => knownBy(its) === known)
-  const words = wordsIn(versions.find((each) => each.at(-1)?.verdict === verdict) ?? [])
+  const turns = versions.find((each) => each.at(-1)?.verdict === verdict) ?? []
   const ofTitle = versions.flatMap(wordsIn)
-  const now = words.filter(({ turn }) => turn === before.length)
-  const earlier = words.filter(({ turn }) => turn < before.length)
+  // The noes of a blind reel are words from the call on that has the last answer to it.
+  const [noes, had] = [all, all.slice(0, -1)].map((said) => blindNoes(said)(turns))
+  const isNew = ({ turn, label }: Word): boolean =>
+    had.every((its) => its.turn !== turn || its.label.number !== label.number)
+  const words = [...wordsIn(turns), ...noes]
+  const now = words.filter(
+    (word) => word.turn === before.length || (noes.includes(word) && isNew(word)),
+  )
+  const earlier = words.filter((word) => !now.includes(word))
   const standing = standingOf(words, ofTitle)
   const allWith = (label: Label | undefined): readonly Verdict[] =>
     label ? [...all.slice(0, -1), { ...verdict, labels: [label], liked: [] }] : all
@@ -733,11 +741,12 @@ async function ofPlain(
 const unsureIn = (unsure: readonly number[]): Pick<Verdict, 'unsure'> =>
   unsure.length > 0 ? { unsure } : {}
 
-function ofBlind(
+async function ofBlind(
   heard: Heard,
   said: Said,
-  { record, unread, piece, beside, kind, subject, answered, read, before }: OfReel,
-): Pick<Taken, 'its' | 'lines' | 'whenKept'> {
+  { reel: document, record, unread, piece, beside, kind, subject, answered, read, ...on }: OfReel,
+): Promise<Pick<Taken, 'its' | 'lines' | 'whenKept'>> {
+  const { before } = on
   const { name } = heard
   const { claims } = subject
   const { unsure } = said
@@ -748,7 +757,11 @@ function ofBlind(
   const its = {
     ...{ ...beside, ...likingIn(said.liked), blind, ...unsureIn(unsure) },
     ...(reel && {
-      reel: { ...reel, ...(isLate && { isTold: true as const }), ...(kind && { kind }) },
+      reel: {
+        ...{ ...reel, of: document.of },
+        ...(isLate && { isTold: true as const }),
+        ...(kind && { kind }),
+      },
     }),
   }
   /** What words come to once every place has an answer: they are held against the places as well. */
@@ -758,7 +771,11 @@ function ofBlind(
       [...answers.values()].flatMap((answer) => answer ?? []),
       claims,
     )
-  const toldLines = (answers: OnBlindReel['answers'], labels: readonly Label[]): string[] => [
+  const toldLines = (
+    answers: OnBlindReel['answers'],
+    labels: readonly Label[],
+    { takenBy, takenElsewhere, left }: Back,
+  ): string[] => [
     ...(truth
       ? isLate && !hasNumbers(said)
         ? []
@@ -766,6 +783,8 @@ function ofBlind(
       : [unknownPlaces(unread)]),
     ...labelLines(labels, piece && saidIn(piece.report, claims)),
     ...asideLines(labels, piece?.name),
+    ...takenBackLines(takenBy(), labels, left),
+    ...lessonsOffLines(takenElsewhere()),
     ...(piece ? changeLines(labels, piece) : []),
   ]
   // Once it was told, what they say of its places now changes nothing of what counts.
@@ -776,20 +795,25 @@ function ofBlind(
     const labels = read.labels.map(isAside)
     return {
       ...{ its: { ...its, labels }, lines: closedLines({ answers, open }, labels.length > 0) },
-      whenKept: (kept) => {
+      whenKept: async (kept) => {
         const those = blindSoFar(name, truth, kept).earlier
         const [now] = onBlindReels(those).filter((each) => each.open.length === 0)
-        if (!now) return undefined
+        const last = those.at(-1)
+        if (!now || !last) return undefined
         // Where the other call has done this by now it comes to the same.
         const held = new Map(those.map((each) => [each, heldIn(now.answers, each.labels)]))
-        return { held, lines: toldLines(now.answers, [...held.values()].flat()) }
+        const labels = [...held.values()].flat()
+        const sofar = { ...on, before: kept.slice(0, kept.indexOf(last)) }
+        const back = await backOf(heard, said, { ...last, labels }, sofar)
+        return { held, lines: toldLines(now.answers, labels, back) }
       },
     }
   }
   // What they said in words while it was closed is held against the places as well.
   const words = isLate ? [] : earlier.flatMap((each) => each.labels)
   const labels = heldIn(answers, [...words, ...read.labels])
-  return { its: { ...its, labels }, lines: toldLines(answers, labels) }
+  const back = await backOf(heard, said, { ...its, labels }, on)
+  return { its: { ...its, labels }, lines: toldLines(answers, labels, back) }
 }
 
 // --- A trial ---------------------------------------------------------------------------------------

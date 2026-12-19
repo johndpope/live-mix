@@ -21,3 +21,11 @@ sections has what was measured in each in `data` now, as `bySection`, and `hollo
 of the section they heard. `crowded_low_end` and `loudness_missed` have one figure for the whole
 piece, as before. A report from before this version has no such figures: a no to another section
 than the first one that it tells of is asked for once more, and a yes holds.
+
+A no in a blind reel takes back what they had called wrong there, as a no in any other reel does.
+It counts once every place has an answer and they heard the one that was spoilt. Until now the next
+version was told what they had called wrong, above a report that said of the same thing that it is
+fine by them. The answer that tells what each place was says what it takes back, and a yes in a
+blind reel since gives it back. What they call fine in words is no longer told as something that
+they heard in a blind reel. Of a sound in several variations, such an answer is on the one that the
+reel was cut from.

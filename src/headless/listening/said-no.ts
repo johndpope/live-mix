@@ -41,9 +41,19 @@ import {
   questionOfAll,
 } from './questions'
 import { countedReels } from './reel-answers'
-import { GONE, isOneVersion, lastOf, type MadeVersion, spokenOf, versionMade } from './spoken-of'
+import {
+  GONE,
+  isBehind,
+  isOneVersion,
+  knownBy,
+  lastOf,
+  type MadeVersion,
+  spokenOf,
+  versionMade,
+} from './spoken-of'
 import { isBare, notesOf, standingOf, type Word, wordOf } from './standing'
 import {
+  besideIn,
   type BlindAnswer,
   byWork,
   type Label,
@@ -155,15 +165,10 @@ export function saidToIn(name: string, report: Report, verdicts: readonly Verdic
       readWorkName(each.work).name === its.name &&
       (each.kind !== 'reel' || isCutFrom(each, its.variation)),
   )
-  // A yes says that something is wrong there. A no counts of an ear alone that heard what was spoilt.
-  const answers = new Set(
-    countedReels(own).flatMap(({ answers, isSpoiltHeard }) =>
-      answers.filter(({ heard }) => heard || isSpoiltHeard),
-    ),
-  )
+  const inBlind = blindWordsIn(own)
   const words = byWork(own).flatMap((turns) => {
     const version = versionMade(turns[0].verdict)
-    return standingOf([...wordsIn(turns), ...turns.flatMap((turn) => blindWordsIn(turn, answers))])
+    return standingOf([...wordsIn(turns), ...inBlind(turns).map(({ word }) => word)])
       .filter(({ variation }) => variation === undefined || isOneOf(variation, its.variation))
       .map((word) => ({ word, version }))
   })
@@ -461,34 +466,99 @@ const whomSaid = (
 
 // --- What a word is on --------------------------------------------------------------------------------
 
+/** An answer to a place of a blind reel, as a word on what the report says there. */
+interface BlindWord {
+  readonly answer: BlindAnswer
+  readonly word: Word
+  readonly claim: Claim
+  readonly at: Moment
+  /** All of whom it is a word. */
+  readonly whom: readonly Who[]
+  readonly report: ReportSaid
+}
+
 /**
- * The answers to a blind reel that count, as words on what the report says at
- * each of its places. They were asked whether anything is wrong there, so a no
- * is one to that. On what was spoilt or clean they are no word on the piece.
+ * The answers to blind reels that count, as words on what the report says at each of their
+ * places, by the verdicts that they are in. They were asked whether anything is wrong there. So
+ * a yes says that, and a no counts of an ear alone that heard what was spoilt. On what was
+ * spoilt or clean they are no word on the piece.
  */
-const blindWordsIn = (
-  { verdict: { blind = [], report }, turn }: Turn,
-  answers: ReadonlySet<BlindAnswer>,
-): Word[] =>
-  blind.flatMap((answer) => {
+export function blindWordsIn(
+  verdicts: readonly Verdict[],
+): (turns: readonly Turn[]) => readonly BlindWord[] {
+  const counted = new Set(
+    countedReels(verdicts).flatMap(({ answers, isSpoiltHeard }) =>
+      answers.filter(({ heard }) => heard || isSpoiltHeard),
+    ),
+  )
+  const wordsOf = (its: Turn, answer: BlindAnswer): BlindWord[] => {
     const { number, heard, truth } = answer
-    if (!answers.has(answer) || truth?.what !== 'found') return []
+    const { report } = its.verdict
+    if (!report || !counted.has(answer) || truth?.what !== 'found') return []
     const { code, said, at } = truth
-    const claim = [...(report?.problems ?? []), ...(report?.remarks ?? [])].find(
-      (its) => its.code === code && its.said === said,
+    const claim = [...report.problems, ...report.remarks].find(
+      (each) => each.code === code && each.said === said,
     )
     if (!claim) return []
+    const whom = whomOf(claim, at, report)
     // Which band it was is known by the report that is kept with it.
-    const [about, ...others] = code === OF_BANDS ? [] : whomOf(claim, at, report)
+    const [about, ...others] = code === OF_BANDS ? [] : whom
     // All of them were asked the same, so its words are what the report says there.
     const label = { words: claim.said, code, number, at, heard, told: true }
-    return [
-      wordOf(others.length > 0 || about === undefined ? label : { ...label, about }, {
-        turn,
-        report,
-      }),
-    ]
+    const isOfOne = others.length === 0 && about !== undefined
+    const word = wordOf(isOfOne ? { ...label, about } : label, besideIn(its))
+    return [{ answer, word, claim, at, whom, report }]
+  }
+  return (turns) =>
+    turns.flatMap((its) => (its.verdict.blind ?? []).flatMap((answer) => wordsOf(its, answer)))
+}
+
+/**
+ * The noes of blind reels that count, as words on what the report says there: they take back what
+ * was called wrong as those of any other reel do. A yes to that very thing since takes such a no
+ * back. It is no word itself, since nobody asked them what they heard. What is made `from` a
+ * version has what they said of that and of those before it, so a yes in a later one takes back
+ * nothing of that.
+ */
+export function blindNoes(
+  verdicts: readonly Verdict[],
+  from?: MadeVersion,
+): (turns: readonly Turn[]) => readonly Word[] {
+  const wordsOf = blindWordsIn(verdicts)
+  const all = byWork(verdicts).flatMap((turns) => {
+    const [{ verdict }] = turns
+    const version = versionMade(verdict)
+    // As for any no, two pieces that only the number in their titles tells apart are two.
+    const its = { title: JSON.stringify([knownBy(verdict), version.number]), version }
+    return wordsOf(turns).map((each) => ({ ...each, ...its, turn: each.word.turn }))
   })
+  type Its = (typeof all)[number]
+  const isOnWay = ({ version }: Its): boolean =>
+    from?.series === version.series && isBehind(version, from)
+  const isTakenBack = (no: Its, who: Who): boolean =>
+    all.some((yes) => {
+      const { claim, at, whom, report } = yes
+      const isSince = yes.title === no.title && lastOf([no, yes]) === yes
+      if (!yes.word.label.heard || !isSince || (isOnWay(no) && !isOnWay(yes))) return false
+      const on = { whole: report.whole, piece: report }
+      return (
+        whom.includes(who) &&
+        isOn(no.word, { claim, at, who, whom }, verdicts[no.turn], on) === true &&
+        // They answer one place after another, so what they say to the second is no word on the first.
+        (yes.version !== no.version || isOneBar([no.at, no.report], [at, report]))
+      )
+    })
+  const noes = all.flatMap((its): Word[] => {
+    const { word, whom } = its
+    if (word.label.heard) return []
+    const left = whom.filter((who) => !isTakenBack(its, who))
+    // A place can be of several parts, and one of them can be wrong since.
+    return left.length === whom.length
+      ? [word]
+      : left.map((about) => ({ ...word, label: { ...word.label, about } }))
+  })
+  return (turns) => noes.filter(({ turn }) => turns.some((its) => its.turn === turn))
+}
 
 /** Whether a word is on that very place, or on another one like it. Undefined where it is on something else. */
 function isOn(

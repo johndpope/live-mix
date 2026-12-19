@@ -2720,16 +2720,19 @@ that place was answered in the same way.
 Two things are remembered of the answers themselves, once every place has one. They were
 asked whether anything sounds wrong there, so a no at a place that the report speaks of
 is one to the thing that the place was cut for, and [no later version asks about
-that](#the-seconds-in-doubt). What else the report says of the same seconds is still
-asked about. A yes there takes such a no back.
+that](#the-seconds-in-doubt). It also [takes back what they had called wrong
+there](#what-takes-a-word-back), as a no in any other reel does, and the answer that
+tells what each place was says so. What else the report says of the same seconds is
+still asked about. A yes there since takes such a no back, and then what they had called
+wrong stands again. What is made `from` a version before that yes goes by the no.
 
 A yes at a place that was not spoilt says that something is wrong there, and nobody asked
 what. So it is no lesson and counts for no code, but whoever makes that piece again is
 told when it was and what the report says there: `In a blind reel of rainy-window@6 they
 heard something wrong at 0:33 (C, bar 10), where the report says muddy_pedal`. That stands
 behind what they called wrong in it in words, two such places at most, for as long as they
-spoke of no later version. Where a reel that is not blind asked about the very same thing
-since, what they said to that takes its place.
+spoke of no later version. Where a reel that is not blind asked about the very same
+thing since, or they called it fine in words, what they said then takes its place.
 
 Both count only where they said yes to what was spoilt in that same reel. The
 spoilt place is there to show whether an ear hears a fault that nobody names to it, and
