@@ -2449,27 +2449,28 @@ them than what is kept.
 - **How much there is of a room.** `dry` and `clean` read what the sounds go
   through, and not how much of it is heard. A room that is turned down 24 dB is
   still a room.
-- **Just what a room or an effect makes of one part.** How much a room gives back
-  of a part, and when, is read off the two by themselves, and taken to be so for
-  low and high tones alike. In a room that swallows the highs that is not so: the
-  drums of `harbour`, 32 dB down, are called hidden with 5% of their loudness
-  left, and have 9%. What the effects of a group make of each band is read off
-  the group by itself, where it is loudest, and taken to be so wherever it plays.
-  What the effects over the whole give back of each band, and when, is read off
-  two short noises that go through them by themselves, a soft one and a loud one.
-  Where the effects move, that is done in each place where they turn, and in three
-  more between two that are far apart. What comes back is not always the same: a
-  compressor lets less of the loud one through, and a filter less in the one place
-  than in the next. Then the file says where between the two each band lies, and
-  what it has over both is of no part. Nor are all parts together said to be more
-  than 1 dB louder than the file was before its limiter. All of that is near the
-  truth and no more. In 114 pieces each part was also mixed by itself, to know
-  what of it is in the file. Of 485 parts 13 were called by another word than the
-  true one, such as "clear" for "behind", and one was called hidden that is not.
-  How loud a part is said to be behind an effect over the whole was 0.3 dB off on
-  average, and 2.1 dB at the most. With each of the five
-  [ready chains](pieces.md#a-chain-by-name) on each of the ten pieces with nothing
-  wrong the report found no problem.
+- **Just what a room or an effect makes of one part.** How much a room gives
+  back of a part, and when, is read off the two by themselves, and taken to be
+  so for low and high tones alike. In a room that swallows the highs that is not
+  so: the drums of `harbour`, 32 dB down, are called hidden with 5% of their
+  loudness left, and have 9%. What the effects of a group make of each band is
+  read off the group by itself, where it is loudest, and taken to be so wherever
+  it plays. What the effects over the whole give back of each band, and when, is
+  read off two short noises that go through them by themselves, a soft one and a
+  loud one. Where the effects move, that is done in each place where they turn,
+  and in three more between two that are far apart. What comes back is not
+  always the same: a compressor lets less of the loud one through, and a filter
+  less in the one place than in the next. Then the file says where between the
+  two each band lies. What it has over both, such as a hiss that an effect puts
+  out, is of no part, as long as it is no more than a quarter of all there is.
+  Nor are all parts together said to be more than 1 dB louder than the file was
+  before its limiter. All of that is near the truth and no more. In 114 pieces
+  each part was also mixed by itself, to know what of it is in the file. Of 485
+  parts 13 were called by another word than the true one, such as "clear" for
+  "behind", and one was called hidden that is not. How loud a part is said to be
+  behind an effect over the whole was 0.3 dB off on average, and 2.1 dB at the
+  most. With each of the five [ready chains](pieces.md#a-chain-by-name) on each
+  of the ten pieces with nothing wrong the report found no problem.
 - **What an effect over the whole makes of a sound that is no noise.** A tone that
   is held can come out of a reverb 3 dB louder or softer than a noise does. What
   an effect brings to another pitch is told of where it was, and behind one that
@@ -2480,8 +2481,32 @@ them than what is kept.
   the whole moves, 11 of 421 parts were called by another word than the true one.
   How loud they are said to be was 0.5 dB off on average, and 3.7 dB at the most.
   In 52 behind effects that shift a sound in time or in pitch it was 11 of 234
-  parts, 1 dB on average and 4.6 dB at the most. In 28 behind effects that put out
-  a noise of their own it was 20 of 112 parts, 1.2 dB and 10 dB.
+  parts, 0.9 dB on average and 5.6 dB at the most. In 28 behind effects that put
+  out a noise of their own it was 19 of 112 parts, 1.2 dB and 12 dB.
+- **What an effect over the whole gives back of music, and not of a short
+  noise.** Some effects give next to nothing back of the two noises, and of
+  music all that there is: one that swells in, one that waits for a tone to
+  last, one that takes hold of a moment and plays it on. Most of the file is
+  then over what the noises told. Where that is more than a quarter of it, it is
+  shared out: in each band by how much was told of each part there, and where
+  next to nothing was, by how much of the part goes in. Such an effect can also
+  put out a tone in a band where only a soft part lies. So no part gets back
+  more than one and a half times what all of them together do, each for what it
+  puts in. In 18 mixes behind nine such effects no part that is heard was called
+  hidden or silent, and three that are hardly heard were told as heard. Of 72
+  parts 14 were called by another word than the true one. How loud they are said
+  to be was 3.3 dB off on average, and 15 dB at the most, behind an effect that
+  lets only the tails of what is struck through. A part some 30 dB under the
+  others can be told as 4 to 12 dB louder than it is behind an effect that holds
+  a sound on without an end, or puts out octaves of it. Behind one that brings
+  whatever goes in to a level of its own, such as a reverb that feeds on itself,
+  it can be more than 20 dB off, and there what is of which part is no clear
+  question any more.
+- **A noise that sleeps.** `noise-floor` puts its noise out only once something
+  goes through it. Where an effect before it lets next to nothing of the two
+  short noises through, it sleeps while they are sent, and what it puts out
+  later is taken for something of the parts. A noise 10 dB under the music made
+  about 1 dB of difference then, and one as loud as the music up to 5 dB.
 - **What the last limiter holds down.** How loud each part is said to be is as it
   was before that limiter, with effects over the whole and without. In ten pieces
   made for -14 LUFS it held the peaks of three down by 8 to 10 dB. All the parts

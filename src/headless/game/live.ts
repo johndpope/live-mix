@@ -76,7 +76,7 @@ export async function liveMusic(
     ...run
   }: LiveMusicOptions = {},
 ): Promise<LiveMusic> {
-  const written = await renderPiece(piece, { workers, held, sampleRate, ...run })
+  const written = await renderPiece(piece, { workers, held, sampleRate, onlySound: true, ...run })
   const open = held.open()
   const { plan, heard } = await inGame(written.prepared, { open, workers, run }).finally(() =>
     open.close(),

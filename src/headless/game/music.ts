@@ -83,7 +83,7 @@ export async function renderMusic(
   }: RenderMusicOptions = {},
 ): Promise<MusicSound> {
   const inLayer = (part: string): string => layerOf(layers, part)
-  const written = await renderPiece(piece, { workers, held, sampleRate, ...run })
+  const written = await renderPiece(piece, { workers, held, sampleRate, onlySound: true, ...run })
   const { piece: bare, ...shared } = await withoutShared(piece, inLayer, { sampleRate, ...run })
   const open = held.open()
   try {

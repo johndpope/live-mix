@@ -67,6 +67,8 @@ export interface Rings {
    */
   readonly least: Float32Array
   readonly most: Float32Array
+  /** What they put out by themselves in each band of a tenth of a second, as power: a hiss, a crackle. */
+  readonly byThemselves: Float32Array
 }
 
 /** What has to be rendered to hear what the effects over the whole give back. Nothing for a piece that has none. */
@@ -135,18 +137,20 @@ function comesOutOf(bands: Float32Array, sent: Float64Array): Omit<Rings, 'timeS
   return {
     least: loud.map((share, at) => Math.min(share, soft[at])),
     most: loud.map((share, at) => Math.max(share, soft[at])),
+    byThemselves: Float32Array.from(own),
   }
 }
 
 /**
  * What is given back of a sound that goes in at some second, the least or the
- * most that it can be. Between two moments that is the least or the most of
- * both: a filter on its way lets a tone through until it comes to it, and then
- * no more, and when that is shows in the file.
+ * most that it can be, or what they put out by themselves there. Between two
+ * moments that is the least or the most of both: a filter on its way lets a
+ * tone through until it comes to it, and then no more, and when that is shows
+ * in the file.
  */
-export function sharesAt(
+export function ringsAt(
   rings: readonly Rings[],
-  which: 'least' | 'most',
+  which: 'least' | 'most' | 'byThemselves',
   sec: number,
 ): Float32Array {
   const next = rings.findIndex(({ timeSec }) => timeSec > sec)

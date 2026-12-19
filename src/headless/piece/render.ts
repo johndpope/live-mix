@@ -33,6 +33,13 @@ export interface RenderPieceOptions extends JobRun {
   /** What was made for the pieces before this one, and is held for the next. */
   readonly held?: HeldRenders
   readonly sampleRate?: number
+  /**
+   * Set for a piece of which only the sound is wanted. What the effects over the
+   * whole give back is not tried for it then, so nobody can ask how well its
+   * parts are heard. That takes longer than the effects themselves where they
+   * move a lot.
+   */
+  readonly onlySound?: boolean
   readonly onProgress?: (progress: PieceProgress) => void
 }
 
@@ -42,7 +49,10 @@ export interface RenderedPiece extends Finished {
   readonly parts: readonly SoundingPart[]
   /** What all of it was turned up by on its way to the effects of the mix. */
   readonly up: number
-  /** What the effects over the whole give back of a sound, from each moment on. Absent where there are none. */
+  /**
+   * What the effects over the whole give back of a sound, from each moment on.
+   * Absent where there are none, and where only the sound was wanted.
+   */
   readonly rings?: readonly Rings[]
 }
 
@@ -53,6 +63,7 @@ export async function renderPiece(
     workers = inline,
     held = new HeldRenders(),
     sampleRate = USUAL_RATE,
+    onlySound = false,
     onProgress,
     ...run
   }: RenderPieceOptions = {},
@@ -61,7 +72,7 @@ export async function renderPiece(
   const made = (one: Asked): RenderedStretch => madeOf(one, open)
   try {
     const prepared = await prepareToPlay(piece, sampleRate, { open, workers, run })
-    const whole = wholeTrialOf(prepared)
+    const whole = onlySound ? undefined : wholeTrialOf(prepared)
     const told = progressOf(prepared, whole, workers.width, onProgress)
     const make = async (asked: readonly Asked[]): Promise<void> => {
       const missing = missingOf(asked, open)

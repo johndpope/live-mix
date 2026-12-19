@@ -126,6 +126,23 @@ describe('how well a part is heard', () => {
     }
   })
 
+  it.each<[string, JsonObject]>([
+    ['takes hold of a moment and plays it on', { device: 'glitch', preset: 'Stuck' }],
+    ['lets it through in pulses', { device: 'pulses', preset: 'Hard chop' }],
+    ['lets it fall and leaves nothing else', { device: 'falling', preset: 'Falls alone' }],
+    ['spreads it out into a cloud', { device: 'stretch', preset: 'Cloud alone' }],
+  ])('is said about as it is where an effect over the whole %s', async (_, effect) => {
+    const { rendered, report } = await reporter.of({
+      ...CLEAN_PIECES.waltz,
+      mix: { effects: [effect] },
+    })
+    // Next to nothing comes back of a short noise. What does of the piece is all that is heard.
+    expect(problemsIn(report)).toEqual([])
+    for (const { name, heard } of report.piece?.parts ?? []) {
+      expect(Math.abs(heard - (await trulyHeard(rendered, name))), name).toBeLessThan(0.8)
+    }
+  })
+
   it.each<[string, string | JsonObject]>([
     ['a reverb', 'plate-reverb'],
     ['an echo', ECHO],

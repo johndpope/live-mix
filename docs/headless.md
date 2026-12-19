@@ -278,6 +278,7 @@ The options of `renderPiece`:
 | `onProgress` | none                | Hears `{ done, parts, of }`: 0 to 1, and how many of the parts are made                                                                                                                                                               |
 | `signal`     | none                | An `AbortSignal` that ends it                                                                                                                                                                                                         |
 | `sliceMs`    | 12                  | How often a thread that renders is given back, in ms. 0 renders in one go                                                                                                                                                             |
+| `onlySound`  | `false`             | Set for a piece of which nobody asks a report. What its effects over the whole give back is not tried then, which can take longer than those effects do. `reportPiece` raises an error for one made so that has such effects          |
 
 `new Pool({ threads, idleMs, script })` starts a thread when there is work for
 one, up to one for each core (`threads`), and ends one that had nothing to do for

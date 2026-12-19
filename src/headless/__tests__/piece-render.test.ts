@@ -180,6 +180,24 @@ describe('a piece that is changed', () => {
   })
 })
 
+describe('a piece of which only the sound is wanted', () => {
+  it('sounds the same, and nothing is tried of what its effects over the whole give back', async () => {
+    const opening = changed({
+      mix: { effects: ['filter'] },
+      sections: { A: { moves: { 'mix.frequency': [400, 8000] } } },
+    })
+    const [held, workers] = [new HeldRenders(), counting()]
+    const run = { held, workers, sliceMs: 0 }
+    const sound = await renderPiece(await pieceOf(opening), { ...run, onlySound: true })
+    // Its three parts are all that it is made of.
+    expect(workers.asked).toBe(3)
+    // Else the filter is heard as well, in more than one of the places that it comes by.
+    const whole = await renderPiece(await pieceOf(opening), run)
+    expect(workers.asked).toBeGreaterThan(4)
+    expect(sound.audio.channels).toEqual(whole.audio.channels)
+  })
+})
+
 describe('what is said of a render on the way', () => {
   it('goes from nothing to all of it, with the parts that are done', async () => {
     const told: PieceProgress[] = []

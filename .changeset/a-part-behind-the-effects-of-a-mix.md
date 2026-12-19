@@ -17,3 +17,11 @@ move taken out, and is not told of as one whose sound makes nothing.
 
 None of this changes a sample of a piece. A report takes longer where an effect over the whole rings
 for long: behind a reverb of twelve seconds about two seconds more, for ten parts and three minutes.
+It takes longer as well where such an effect moves, since what it gives back is measured in each
+place where it turns. For a piece of 20 seconds and four parts that was about two seconds more with
+a filter that goes to and fro before a tape and a plate, and three where the filter jumps with each
+beat.
+
+Whoever wants only the sound of a piece says so with `onlySound`, a new option of `renderPiece`, and
+none of that is measured. The music and the stings of a game are made so, and take no longer than
+before.

@@ -15,7 +15,7 @@ import { levelInGroup } from '../piece/levels'
 import { type SoundingPart } from '../piece/mix'
 import { type RenderedPiece } from '../piece/render'
 import { gainOf, HOP_SEC, loudnessOf, pannedPower } from '../piece/series'
-import { type Rings, sharesAt } from '../piece/whole'
+import { type Rings, ringsAt } from '../piece/whole'
 import { BAND_WEIGHTS, weighed } from './ear'
 import { isHeard, roundedOr } from './say'
 
@@ -28,6 +28,16 @@ const NEXT_TO_NOTHING = 2 ** -30
  * them meet out of step, less is heard than the two have.
  */
 const OVER_WHOLE = 1
+/**
+ * How much of a file the trial of the effects over the whole can leave untold,
+ * as a share of how strong it is. With three quarters of it told the parts are
+ * told within some 1.3 dB of what they are.
+ */
+const UNTOLD = 0.25
+/** How much more of one part than of all of them together can come back of what is untold. */
+const OF_ANY = 1.5
+/** What goes into the effects counts for this much beside what was told of it. */
+const SENT = 2 ** -10
 
 /** One part in the finished file. */
 export interface PartRows {
@@ -97,7 +107,10 @@ function rowsIn(
   isFollowed: (part: number) => boolean,
 ): PartRows[] {
   const { prepared, parts, rings, audio, up: intoEffects, gainDb } = rendered
-  const { sampleRate, lap, courses, timeline, spaces } = prepared
+  const { piece, sampleRate, lap, courses, timeline, spaces } = prepared
+  if (!rings && piece.mix.effects.length > 0) {
+    throw new Error('how well its parts are heard is not known of a piece made only for its sound')
+  }
   const hops = Math.ceil(audio.channels[0].length / sampleRate / HOP_SEC)
   const lapSec = lap === undefined ? undefined : lap / sampleRate
   const ofMix = valueOver(courses, { kind: 'level', of: MIX }, 1, lapSec)
@@ -205,8 +218,7 @@ function rowsIn(
       gainAt: (row) => gains[row] * ofMost(bands, heard.bands, row),
     }
   })
-  const most = heldBack(rendered) + OVER_WHOLE
-  return meeting(rings ? behindWhole(rows, rings, file, most, lap !== undefined) : rows, file)
+  return meeting(rings ? behindWhole(rows, rings, rendered, file) : rows, file)
 }
 
 /** How much louder the whole was before its limiter, in dB. */
@@ -250,34 +262,31 @@ function ofMost(before: Float32Array, after: Float32Array, row: number): number 
  * middle. What they make of a part in the midst of the others lies between the
  * least and the most that they make of a sound by itself, and where between
  * shows in the file: they are taken to do the same to all that sounds in a band
- * at a moment. What the file has over the most of it is of none of the parts.
- * Some effects hold what goes into them at a level of their own, and make far
- * more of a short noise than of a mix. So the parts together are said to be no
- * more than `over` dB louder than the file.
+ * at a moment. Some effects hold what goes into them at a level of their own,
+ * and make far more of a short noise than of a mix. So the parts together are
+ * said to be no more than so much louder than the file.
  */
 function behindWhole(
   rows: readonly PartRows[],
   rings: readonly Rings[],
+  rendered: RenderedPiece,
   file: Float32Array,
-  over: number,
-  round: boolean,
 ): PartRows[] {
+  const { lap } = rendered.prepared
   const [least, most] = (['least', 'most'] as const).map((which) =>
-    laidBehind(rows, (row) => sharesAt(rings, which, (row + 0.5) * HOP_SEC), round),
+    laidBehind(rows, (row) => ringsAt(rings, which, (row + 0.5) * HOP_SEC), lap !== undefined),
   )
-  const together = (parts: readonly Laid[]): Float32Array =>
-    file.map((_, at) => parts.reduce((sum, { bands, wet }) => sum + bands[at] + wet[at], 0))
-  // A stroke on the edge between two rows can lie in the one here and in the other there.
-  const [low, high, has] = [together(least), together(most), file].map((of) =>
-    of.map((power, at) => (of[at - BANDS] ?? 0) + power + (of[at + BANDS] ?? 0)),
-  )
+  const allOf = (parts: readonly Laid[]): Float32Array => together(parts, file.length)
+  const [low, high, has] = [allOf(least), allOf(most), file].map(withBeside)
   const up = has.map((power, at) =>
     high[at] > low[at] ? Math.max(0, Math.min(1, (power - low[at]) / (high[at] - low[at]))) : 1,
   )
-  const laid = rows.map((_, n) => between(least[n], most[n], up))
+  const told = rows.map((_, n) => between(least[n], most[n], up))
+  const laid = withUntold(rows, told, file, putOutBy(rings, rendered, file.length))
   // How loud a sound is said to be leaves out where next to nothing is, and behind a hiss that is
   // nowhere. So all that they have is laid beside all that the file has.
-  const [all, atMost] = [strengthOf(together(laid)), strengthOf(file) * gainOf(over) ** 2]
+  const over = gainOf(heldBack(rendered) + OVER_WHOLE) ** 2
+  const [all, atMost] = [strengthOf(allOf(laid)), strengthOf(file) * over]
   const down = all > atMost ? atMost / all : 1
   return rows.map((each, n) => ({
     ...each,
@@ -286,6 +295,82 @@ function behindWhole(
     gainAt: (row) => each.gainAt(row) * ofMost(each.bands, laid[n].bands, row) * down,
   }))
 }
+
+/**
+ * The parts with what the trial of those effects did not tell of. Some give
+ * next to nothing back of a short noise, and of music all that there is: what
+ * swells in, what waits for a tone to last, what takes hold of a moment and
+ * plays it on. Then the file has far more than all that was told can come to,
+ * also where it meets in step, and than the effects put out `byThemselves`.
+ *
+ * What there is over that is of whatever was told of there, in each band by how
+ * much of it was, and where next to nothing was told by how much goes in. An
+ * effect can also put out a sound in bands that it did not go in with, where
+ * only a soft part lies: so of none much more comes back than of all of them.
+ */
+function withUntold(
+  rows: readonly PartRows[],
+  laid: readonly Laid[],
+  file: Float32Array,
+  byThemselves: Float32Array,
+): readonly Laid[] {
+  const over = (told: Float32Array): Float32Array =>
+    file.map((power, at) => Math.max(0, power - told[at] - byThemselves[at]))
+  const inStep = file.map((_, at) => {
+    const highest = laid.map(({ bands, wet }) => Math.sqrt(bands[at]) + Math.sqrt(wet[at]))
+    return highest.reduce((sum, each) => sum + each, 0) ** 2
+  })
+  if (!(strengthOf(over(inStep)) > UNTOLD * strengthOf(file))) return laid
+  const left = over(together(laid, file.length))
+  const sent = rows.map((each) => together([each], file.length))
+  const by = laid.map((each, n) =>
+    withBeside(together([each], file.length).map((told, at) => told + SENT * sent[n][at])),
+  )
+  const byAll = file.map((_, at) => by.reduce((sum, each) => sum + each[at], 0))
+  const [comesBack, goesIn] = [left, together(rows, file.length)].map(strengthOf)
+  return laid.map((its, n) => {
+    // No more where a part is followed past the end of the file, nor where nothing goes in.
+    const more = its.bands.map((_, at) => (byAll[at] > 0 ? (left[at] * by[n][at]) / byAll[at] : 0))
+    const [has, most] = [strengthOf(more) * goesIn, OF_ANY * comesBack * strengthOf(sent[n])]
+    const down = has > most ? most / has : 1
+    return {
+      power: its.power.map((power, row) => power + weighed(more, row) * down),
+      bands: its.bands.map((power, at) => power + more[at] * down),
+      wet: its.wet,
+      inAll: its.inAll.map((power, at) => power + more[at] * down),
+    }
+  })
+}
+
+/** What the effects over the whole put out by themselves, in the file and its rows. */
+function putOutBy(
+  rings: readonly Rings[],
+  { gainDb }: RenderedPiece,
+  length: number,
+): Float32Array {
+  const all = new Float32Array(length)
+  for (let row = 0; row * BANDS < length; row += 1) {
+    const its = ringsAt(rings, 'byThemselves', (row + 0.5) * HOP_SEC)
+    all.set(
+      its.map((power) => power * gainOf(gainDb) ** 2),
+      row * BANDS,
+    )
+  }
+  return all
+}
+
+/** What some parts come to in each band of so many rows, with what comes back of them. */
+const together = (
+  parts: readonly Pick<PartRows, 'bands' | 'wet'>[],
+  length: number,
+): Float32Array =>
+  new Float32Array(length).map((_, at) =>
+    parts.reduce((sum, { bands, wet }) => sum + bands[at] + wet[at], 0),
+  )
+
+/** The same with the rows beside each: a stroke on the edge between two can lie in the one here and in the other there. */
+const withBeside = (of: Float32Array): Float32Array =>
+  of.map((power, at) => (of[at - BANDS] ?? 0) + power + (of[at + BANDS] ?? 0))
 
 /** How strong it is over all of its rows, as the ear weighs it. */
 function strengthOf(bands: Float32Array): number {
@@ -381,14 +466,19 @@ const endOf = ({ sounds }: SoundingPart, sampleRate: number): number =>
     ...sounds.map(({ at, made }) => Math.round(at / sampleRate / HOP_SEC) + made.power.length),
   )
 
-const sumOf = (row: Float64Array, from: number, to: number): number => {
+const sumOf = (row: ArrayLike<number>, from: number, to: number): number => {
   let sum = 0
   for (let at = from; at < to; at += 1) sum += row[at]
   return sum
 }
 
 /** What is left of a power over some tenths of a second, in dB. 0 where there was nothing. */
-function leftOf(all: Float64Array, after: Float64Array, from: number, to: number): number {
+export function leftOf(
+  all: ArrayLike<number>,
+  after: ArrayLike<number>,
+  from = 0,
+  to = all.length,
+): number {
   const before = sumOf(all, from, to)
   return before > 0 ? 10 * Math.log10(sumOf(after, from, to) / before) : 0
 }
