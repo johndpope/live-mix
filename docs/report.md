@@ -1413,10 +1413,10 @@ with what the recordings reached and how much room there is past that.
 where the piece lies, in its first line and in one of its own:
 
 ```
-Harbour at six: 1 problem, and outside "quiet piano records" in air, sub and highs. 11.8 s, 4 bars, 84 BPM, D minor
+Harbour at six: no problem found, but outside "quiet piano records" in air, sub and highs. 11.8 s, 4 bars, 84 BPM, D minor
 
-too_peaky and lopsided beside "quiet piano records", 3 recordings: outside in air +6.9, sub +4.4 and highs +3.6 dB from the nearest; at -13.6 LUFS its last limiter holds 12 dB and makes it 5.8 dB denser, as dense as they are: leave 3.8 dB of that to the limiter, and 2 dB to drive on parts, groups or the mix; an EQ that lowers "low" and "air" brings it nearer; duller sounds, a filter that closes, or a "parametric-eq" on the mix that lowers 6500 Hz take back its highs
-balance, in dB beside their middle: sub +5.0, bass -0.2, low mids +0.1, mids -0.3, upper mids +6.4, highs +13.4, air +14.1
+too_peaky and lopsided beside "quiet piano records", 3 recordings: outside in air +8.0, sub +4.4 and highs +4.3 dB from the nearest; at -13 LUFS its last limiter holds 8.2 dB and makes it 6 dB denser, as dense as they are: leave 4.6 dB of that to the limiter, and 1.4 dB to drive on parts, groups or the mix; an EQ that lowers "low" and "air" brings it nearer; duller sounds, a filter that closes, or a "parametric-eq" on the mix that lowers 6500 Hz take back its highs
+balance, in dB beside their middle: sub +5.1, bass -0.1, low mids +0.2, mids -1.3, upper mids +5.7, highs +12.9, air +13.5
 ```
 
 Each distance is told from the lowest or the highest of the recordings, and
