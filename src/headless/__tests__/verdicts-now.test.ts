@@ -340,8 +340,9 @@ describe('the call that is offered for what they say is fine now', () => {
     await made('Slow tide 2', report('Slow tide 2'))
     const line = '"dry" of slow-tide, said once of slow-tide@1.'
     expect(await linesIn(host)).toEqual([`${line} ${call('slow-tide-2@1', 'dry')}`])
-    // The first of them made again after the second is the one that they hear now.
+    // The first of them made again after the second is the one that they hear now, and none that was only written.
     await made('Slow tide', report('Slow tide'))
+    await host.works.draft({ kind: 'piece', title: 'Slow tide 3', document: {} })
     const [again] = await linesIn(host)
     expect(again).toBe(`${line} ${call('slow-tide@2', 'dry')}`)
     const right = await rightIn(host)
