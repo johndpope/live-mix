@@ -222,6 +222,7 @@ describe('the page about the report', () => {
   const AGAIN = 'write the page again with SURVEY=write'
   const inWords = ({ piece, fault, place, strength }: Tried): string =>
     [fault.name, strength, 'in', piece, place].join(' ').trim()
+  const said = (each: Answered): string => `${inWords(each)}: ${each.answer} ${each.news.join()}`
 
   it('rests on every fault at each of its places in every piece, at every strength', () => {
     const all = Object.entries(CLEAN_PIECES).flatMap(([piece, document]) =>
@@ -250,7 +251,6 @@ describe('the page about the report', () => {
     const some = await survey(reporter, isWanted)
     expect(some).toHaveLength(2 * FAULTS.length + 1)
     expect(some.map(({ answer }) => answer)).toEqual(expect.arrayContaining(['named', 'nothing']))
-    const said = (each: Answered): string => `${inWords(each)}: ${each.answer} ${each.news.join()}`
     expect(kept().filter(isWanted).map(said), AGAIN).toEqual(some.map(said))
     // It is the fourth of the pieces, so what is planted once is planted at its fourth place.
     const clean = await reporter.of(CLEAN_PIECES.waltz)
@@ -258,6 +258,29 @@ describe('the page about the report', () => {
     const changes = planted.mock.calls.map(([, change]) => change)
     expect(changes).toContainEqual(fourth)
     expect(changes).not.toContainEqual(first)
+  }, 600_000)
+
+  it('says in each piece at which strength a part begins to be told as hidden', async () => {
+    // What moves first when a detector or a level does lies on both sides of there. In each piece the last such place.
+    const around = Object.keys(CLEAN_PIECES).flatMap((piece) => {
+      const own = kept().filter((each) => each.piece === piece)
+      const isTold = ({ answer, news }: Answered): boolean =>
+        answer === 'named' && news.includes('hidden_part')
+      const begins = own.map((each, at) => {
+        const weaker = at > 0 ? own[at - 1] : each
+        const isSame = weaker.fault === each.fault && weaker.place === each.place
+        return isSame && weaker.answer !== 'nowhere' && !isTold(weaker) && isTold(each)
+      })
+      const last = begins.lastIndexOf(true)
+      return last < 0 ? [] : own.slice(last - 1, last + 1)
+    })
+    // There is one in each of them but the one that has a single part.
+    expect(new Set(around.map(({ piece }) => piece)).size).toBe(
+      Object.keys(CLEAN_PIECES).length - 1,
+    )
+    const wanted = around.map(inWords)
+    const some = await survey(new Reporter(), (each) => wanted.includes(inWords(each)))
+    expect(around.map(said), AGAIN).toEqual(some.map(said))
   }, 600_000)
 
   it('names the bands that it says nothing of when they are lifted', () => {
