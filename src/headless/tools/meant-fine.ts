@@ -61,7 +61,7 @@ export function meantBy(entry: string, open: readonly Lesson[]): string | undefi
 
 /** The call that takes something off that still stands. */
 export interface Meant extends NowFine {
-  /** What it was last said of, where that was made after the version they speak of now. */
+  /** What it was said of, where that was made after the version they speak of now. */
   readonly later?: HeardVersion
 }
 
@@ -114,7 +114,7 @@ export async function canMean(
     const lesson = named[told]
     const heard = heardIn(lesson)
     const now = await nowFine({ ...lesson, heard }, host, here)
-    const later = heard.slice(-1).find(isLater)
+    const later = heard.find(isLater)
     if (now) calls.set(JSON.stringify(now), { ...now, ...(later && { later }) })
   }
   const all = plain.length > 0 ? open : named
