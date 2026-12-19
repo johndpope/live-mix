@@ -18,6 +18,14 @@ export interface OlderHearing {
 /** What it costs one thread to hear a file, in seconds, and each second that the file lasts. Measured on files of half a second to 200 s. */
 const [FILE_SEC, EACH_SEC] = [0.03, 0.003]
 
+/** Whether an older version has read any of it at all. That is one look over all sounds, and `olderIn` takes one for each folder. */
+export const isAnyOlder = (
+  library: SoundLibrary,
+  folders: readonly { readonly instrumentFiles: ReadonlyMap<string, InstrumentFile> }[],
+): boolean =>
+  library.sounds().some(({ heard }) => heard.version < HEARING_VERSION) ||
+  folders.some(({ instrumentFiles }) => [...instrumentFiles.values()].some(isOfOlder))
+
 /** How much of a folder an older version has read, for as many threads as read it. Undefined where it was this one. */
 export function olderIn(
   library: SoundLibrary,

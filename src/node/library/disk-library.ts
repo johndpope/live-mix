@@ -24,7 +24,7 @@ import { refusal } from './inside'
 import { list } from './listing'
 import { isSame, OpenLibrary, realOf, type HeldFolder } from './open-library'
 import { home as homeOf, wholePath } from './places'
-import { olderIn, type OlderHearing } from './older'
+import { isAnyOlder, olderIn, type OlderHearing } from './older'
 import { takeIn } from './passed'
 import { missingOf, samplesOf, type Looking, type Missing } from './play'
 import { Reader } from './read-file'
@@ -211,6 +211,8 @@ export class DiskLibrary {
   async newlyOlder(): Promise<readonly FolderState[]> {
     const { open } = this
     const those: FolderState[] = []
+    // Every search asks this, and mostly none is. What is in each folder is not counted for that.
+    if (!isAnyOlder(open.library, open.folders)) return those
     for (const folder of open.folders) {
       const { told = 0 } = folder.kept
       if (told >= READERS) continue
