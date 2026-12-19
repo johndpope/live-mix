@@ -5,13 +5,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
-import { knownIn, type Lesson } from '../listening/lessons'
+import { heardIn, knownIn, type Lesson } from '../listening/lessons'
 import { digestIn } from '../listening/verdicts'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { callTool } from '../tools/tool'
 import { inSeries, readWorkName, wholeOf } from '../tools/works'
-import { asideOf, lessonsIn, NUMBERED, randomTalk, rightIn, saidIn } from './talks-support'
+import { asideOf, lessonsIn, NUMBERED, OF_FEW, randomTalk, rightIn, saidIn } from './talks-support'
 import { hostOf, markedWorks } from './tools-support'
 import { HARBOUR, hidden, NAME, PIECE, REEL, report, studio } from './verdicts-support'
 import { soundOf } from './works-cases'
@@ -63,8 +63,11 @@ const mattersIn = (lessons: readonly Lesson[]): string[] =>
 describe('the call that is offered for what they say is fine now', () => {
   it('takes off that lesson of that piece and no other one in any talk, and answers no report on anybody else', async () => {
     let sent = 0
-    for (let talk = 1; talk <= 60; talk += 1) {
-      const { host } = await randomTalk(talk, 9, talk > 30 ? NUMBERED : undefined)
+    for (let talk = 1; talk <= 90; talk += 1) {
+      // Of one piece they say much of the same few parts.
+      const [pieces, words] =
+        talk > 60 ? [[HARBOUR.title], OF_FEW] : [talk > 30 ? NUMBERED : undefined]
+      const { host } = await randomTalk(talk, 9, pieces, words)
       const lessons = await lessonsIn(host)
       const right = await rightIn(host)
       for (const [n, line] of (await linesIn(host)).entries()) {
@@ -77,17 +80,32 @@ describe('the call that is offered for what they say is fine now', () => {
         const { series } = inSeries(newest ?? '')
         const isThat = (work: string): boolean =>
           work === series || work.includes(JSON.stringify(series))
-        const left = await lessonsIn(aside)
+        const isIt = (each: string): boolean => {
+          const [matter, work] = JSON.parse(each) as [string, string]
+          return matter === lesson.matter && isThat(work)
+        }
+        // Said of whom they named alone it leaves what they said there of nobody. What holds of that piece
+        // alone is a lesson of its own.
+        const leavesSome =
+          heardIn(lesson).some(({ hasMore }) => hasMore) &&
+          JSON.stringify(call.fine) !== JSON.stringify([lesson.code])
+        const isTwo = lessons.some(
+          (its) => its !== lesson && its.matter === lesson.matter && knownIn(its).some(isThat),
+        )
+        const left = mattersIn(await lessonsIn(aside)).filter(
+          (each) => !((leavesSome || isTwo) && isIt(each)),
+        )
         const labels = (await saidIn(aside)).at(-1)?.labels ?? []
+        const [, also = ''] = /a no to its report on (.*) as well\.$/.exec(line) ?? []
+        const { scope } = lesson
+        const named = scope.of === 'sections' ? scope.sections : lesson.parts
         const came = {
           ...{ talk, line, failed, of: readWorkName(`${call.of as string}`) },
-          left: mattersIn(left),
+          left,
           right: await rightIn(aside),
           // Whom the report says it of that nobody named, and of whom nothing was told either.
           others: labels.flatMap(({ told, about = '' }) =>
-            told && !lesson.parts.includes(about) && !line.includes(`report on "${about}"`)
-              ? [about]
-              : [],
+            told && !named.includes(about) && !also.includes(JSON.stringify(about)) ? [about] : [],
           ),
         }
         // Where they called it wrong in the newest one, that is the one that is fine by now.
@@ -96,10 +114,7 @@ describe('the call that is offered for what they say is fine now', () => {
         expect(came, text).toEqual({
           ...{ talk, line, failed: undefined, others: came.others.filter((its) => its === '') },
           of: { ...readWorkName(newest ?? ''), ...(variation !== undefined && { variation }) },
-          left: mattersIn(lessons).filter((each) => {
-            const [matter, work] = JSON.parse(each) as [string, string]
-            return matter !== lesson.matter || !isThat(work)
-          }),
+          left: mattersIn(lessons).filter((each) => !isIt(each)),
           right: isOfThat ? came.right : right,
         })
         sent += 1
@@ -110,6 +125,11 @@ describe('the call that is offered for what they say is fine now', () => {
 
   const FIRST = 'harbour-at-six@1'
   const BASS = 'hidden_part: bass'
+  const NO_BASS = { ...PIECE, parts: PIECE.parts.filter(({ name }) => name !== 'bass') }
+  const WITH_VERSE = {
+    ...PIECE,
+    sections: [...PIECE.sections, { ...PIECE.sections[0], name: 'verse' }],
+  }
   const call = (of: string, fine: string): string =>
     `If they say it is fine now: keep_verdict ${JSON.stringify({ of, fine: [fine] })}.`
 
@@ -322,14 +342,67 @@ describe('the call that is offered for what they say is fine now', () => {
   })
 
   it('has the code alone where no more than a name stands behind it that nobody has by now', async () => {
-    const { host, hears, made } = await harbour(1)
-    await hears({ of: FIRST, wrong: [BASS] })
     const parts = PIECE.parts.map((its) => (its.name === 'bass' ? { ...its, name: 'low' } : its))
-    await made(HARBOUR.title, { ...saying(hidden('low', 12)), piece: { ...PIECE, parts } })
     const alone = call('harbour-at-six@2', 'hidden_part').slice(0, -1)
-    expect((await linesIn(host))[0]).toContain(
-      `${alone}, which is a no to its report on "low" as well.`,
-    )
+    for (const name of ['bass', 'the bass']) {
+      const { host, hears, made } = await harbour(1)
+      await hears({ of: FIRST, wrong: [`hidden_part: ${name}`, `timing: ${name}`] })
+      await made(HARBOUR.title, { ...saying(hidden('low', 12)), piece: { ...PIECE, parts } })
+      const line = (await linesIn(host)).find((its) => its.startsWith('"hidden_part'))
+      expect(line).toContain(`${alone}, which is a no to its report on "low" as well.`)
+      // What they said of that one under another code is none of it.
+      await hears(offeredIn(line ?? '') ?? {})
+      expect((await lessonsIn(host)).map(({ words }) => words)).toEqual([`timing: ${name}`])
+    }
+  })
+
+  it('is the code alone where one of several whom it is of is not in it any more', async () => {
+    for (const [first, wrong, piece, code] of [
+      [HARBOUR, ['hidden_part'], NO_BASS, 'hidden_part'],
+      [
+        { ...saying(), piece: WITH_VERSE },
+        ['narrow: in the bridge', 'narrow: the verse'],
+        PIECE,
+        'narrow',
+      ],
+    ] as const) {
+      const { host, hears, made } = await harbour(1, first)
+      for (const words of wrong) await hears({ of: FIRST, wrong: [words] })
+      await made(HARBOUR.title, { ...saying(), piece })
+      const [line, ...others] = await linesIn(host)
+      expect(line).toContain(call('harbour-at-six@2', code))
+      expect(others).toEqual([])
+      await hears(offeredIn(line) ?? {})
+      expect(await linesIn(host)).toEqual([])
+    }
+  })
+
+  it('leaves what they said of others under that code, though nobody has its name by now', async () => {
+    for (const [first, wrong, piece] of [
+      [HARBOUR, ['hidden_part: the bass', STRINGS], NO_BASS],
+      [{ ...saying(), piece: WITH_VERSE }, ['narrow: the verse', 'narrow: the bridge'], PIECE],
+    ] as const) {
+      const { host, hears, made } = await harbour(1, first)
+      await hears({ of: FIRST, wrong: [...wrong] })
+      await made(HARBOUR.title, { ...saying(), piece })
+      const lines = await hears({ of: FIRST, fine: ['it is all there'] })
+      const calls = wrong.map((words) => JSON.stringify({ of: 'harbour-at-six@2', fine: [words] }))
+      for (const [n, its] of calls.entries()) {
+        expect(lines).toContain(`- ${its}`)
+        const aside = await asideOf(host)
+        vi.setSystemTime(Date.now() + DAY)
+        await callTool(keepVerdict, JSON.parse(its) as JsonObject, aside)
+        expect((await lessonsIn(aside)).map(({ words }) => words)).toEqual([wrong[1 - n]])
+      }
+    }
+    // A code alone has no words of theirs in it, also where it had been the bass alone that it was of.
+    const { host, hears, made } = await harbour(1, saying(hidden('bass', 12)))
+    await hears({ of: FIRST, wrong: ['hidden_part'] })
+    await made(HARBOUR.title, saying(hidden('strings', 30)))
+    await hears({ of: 'harbour-at-six@2', wrong: [STRINGS] })
+    await made(HARBOUR.title, { ...saying(), piece: NO_BASS })
+    await hears({ of: 'harbour-at-six@3', fine: ['hidden_part'] })
+    expect(await linesIn(host)).toEqual([])
   })
 
   it('goes on to the title that was made last where two differ by a number', async () => {
@@ -402,6 +475,101 @@ describe('the call that is offered for what they say is fine now', () => {
     const { text } = await callTool(keepVerdict, {}, another)
     expect(text).toContain(
       `What is called ${FIRST} here is not the one they heard. If they say it is fine now: keep_verdict {"of":"${FIRST}","fine":["${BASS}"]} in the folder of that one.`,
+    )
+  })
+})
+
+// --- Two complaints on one part ---------------------------------------------------------------------
+
+describe('one of two complaints on one part under a code that nothing looks for', () => {
+  const [FIRST, SECOND] = [1, 2].map((version) => `harbour-at-six@${version}`)
+  const [LATE, RUSH] = ['timing: the claps are late', 'timing: the claps rush in the bridge']
+
+  /** Somebody who called some things wrong in one version, and others in the next one. */
+  async function saidOfTwo(first: string[], second: string[]) {
+    const its = studio()
+    for (const [of, wrong] of [[FIRST, first] as const, [SECOND, second] as const]) {
+      await its.made(HARBOUR.title, HARBOUR)
+      if (wrong.length > 0) await its.hears({ of, wrong })
+    }
+    return its
+  }
+  const left = async (host: ToolHost): Promise<string[]> =>
+    (await lessonsIn(host)).map(({ words = '' }) => words).sort()
+
+  it('goes alone by the call that is offered for it, whichever version each of them is of', async () => {
+    const inTheBridge = [
+      'timing: the claps come late in the bridge',
+      'timing: the bass rushes in the bridge',
+    ]
+    for (const [first, second] of [
+      [[LATE], [RUSH]],
+      [['timing: the bridge drags'], inTheBridge],
+    ]) {
+      const { host } = await saidOfTwo(first, second)
+      const all = [...first, ...second].sort()
+      expect(await left(host)).toEqual(all)
+      for (const line of await linesIn(host)) {
+        const said = offeredIn(line) ?? {}
+        const aside = await asideOf(host)
+        vi.setSystemTime(Date.now() + DAY)
+        const { text } = await callTool(keepVerdict, said, aside)
+        const others = all.filter((words) => !line.startsWith(`"${words}"`))
+        expect(await left(aside), text).toEqual(others)
+        // What stands is told of in all that {} says.
+        const { text: every } = await callTool(keepVerdict, {}, aside)
+        for (const words of others) expect(every).toMatch(new RegExp(`^- \\S+: "${words}"$`, 'm'))
+      }
+    }
+  })
+
+  it('goes alone by the same call in the two other answers that give it', async () => {
+    const { host, hears } = await saidOfTwo([LATE], [RUSH])
+    const now = JSON.stringify({ of: SECOND, fine: [LATE] })
+    expect((await hears({ of: SECOND, fine: ['no longer late'] })).join()).toContain(
+      `If this is what they mean, send it: ${now}.`,
+    )
+    const first = { of: FIRST, wrong: [LATE] }
+    expect((await hears({ of: FIRST, fine: [LATE] })).at(-1)).toContain(
+      ` send ${JSON.stringify(first)} to put their first word right again, and then ${now}.`,
+    )
+    await hears(first)
+    expect(await left(host)).toEqual([LATE, RUSH])
+    expect(await hears({ of: SECOND, fine: [LATE] })).toEqual([
+      `Kept for ${SECOND}.`,
+      `That takes off the lesson from what they said of ${FIRST}: "${LATE}".`,
+    ])
+    expect(await left(host)).toEqual([RUSH])
+  })
+
+  it('can be fine by now in the very message that has the other one in it', async () => {
+    const { host, hears, turnedDown, reel } = await saidOfTwo([LATE], [])
+    // By a reel of that version it is the same.
+    await reel({ ...REEL, of: SECOND })
+    for (const of of [SECOND, NAME]) {
+      const aside = studio(await asideOf(host))
+      await aside.hears({ of, wrong: [RUSH], fine: [LATE] })
+      expect(await left(aside.host)).toEqual([RUSH])
+    }
+    // Words that are of neither are on both, so they cannot stand beside one of them.
+    expect(await turnedDown({ of: SECOND, wrong: [RUSH], fine: ['timing: the claps'] })).toEqual([
+      'timing of "claps" in "bridge" is in it as heard and as not heard. Send one of the two.',
+    ])
+    await hears({ of: SECOND, wrong: [RUSH] })
+    await hears({ of: SECOND, fine: ['timing: the claps are tight now'] })
+    expect(await left(host)).toEqual([])
+  })
+
+  it('stays gone where the words that took it off are said of something wrong later on', async () => {
+    const { host, hears } = await saidOfTwo([LATE], [])
+    for (const of of [FIRST, SECOND]) {
+      const aside = studio(await asideOf(host))
+      await aside.hears({ of, fine: ['timing: the claps'] })
+      await aside.hears({ of: SECOND, wrong: ['timing: the claps'] })
+      expect(await left(aside.host)).toEqual(['timing: the claps'])
+    }
+    expect(await hears({ of: SECOND, fine: ['timing: the claps'] })).toContain(
+      `That takes off the lesson from what they said of ${FIRST}: "${LATE}".`,
     )
   })
 })

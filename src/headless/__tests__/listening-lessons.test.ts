@@ -1112,15 +1112,21 @@ describe('how the lessons stand', () => {
     expect(lessonCounts(own)).toEqual({ stopped: 1, unspoken: 0 })
   })
 
-  it('counts what was taken back of one version, though the words are those for another one', () => {
+  it('counts one alone as stopped where its very words are fine, though it is of another version', () => {
     const timing = (words: string) => wrong(`timing: ${words}`, 'keys', 'timing')
-    const all = history(
-      said('harbour', 1, timing('the keys')),
-      said('harbour', 2, timing('the keys drag')),
-      said('harbour', 2, { ...timing('the keys'), heard: false }),
-    )
-    expect(lessonsOf(all)).toEqual([])
-    expect(lessonCounts(all)).toEqual({ stopped: 2, unspoken: 0 })
+    const with2 = (words: string) =>
+      history(
+        said('harbour', 1, timing('the keys')),
+        said('harbour', 2, timing('the keys drag')),
+        said('harbour', 2, { ...timing(words), heard: false }),
+      )
+    const one = with2('the keys')
+    expect(lessonsOf(one).map(({ words }) => words)).toEqual(['timing: the keys drag'])
+    expect(lessonCounts(one)).toEqual({ stopped: 1, unspoken: 1 })
+    // Words that are those of neither are on both.
+    const both = with2('keys')
+    expect(lessonsOf(both)).toEqual([])
+    expect(lessonCounts(both)).toEqual({ stopped: 2, unspoken: 0 })
   })
 
   it('counts a matter nobody has spoken of since apart, and never as repair', () => {

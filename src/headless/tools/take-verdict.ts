@@ -285,6 +285,8 @@ interface Back {
   readonly later: (label?: Label) => Later
   /** What was said of all variations of a sound, where they are on one alone and have no say in that either. */
   readonly onAll: (label?: Label) => OnAll
+  /** All words on any version of it, these among them. */
+  readonly ofTitle: readonly Word[]
   /** What still stands of it. What was said of another variation of a sound is none of that. */
   readonly left: readonly Word[]
   /** Whether one of them stands by itself. What another entry says better stands there alone. */
@@ -313,21 +315,23 @@ async function backOf(
   const beside = { ...{ form: 1 as const, of, kind, title, when, turn: 0, said }, ...its }
   const all = await whose([...before, { ...beside, folder: await here.mark() }], here)
   const verdict = all[before.length]
-  const turns = byWork(all).find((each) => each.at(-1)?.verdict === verdict) ?? []
-  const words = wordsIn(turns)
+  const known = knownBy(verdict)
+  const versions = byWork(all).filter(([{ verdict: its }]) => knownBy(its) === known)
+  const words = wordsIn(versions.find((each) => each.at(-1)?.verdict === verdict) ?? [])
+  const ofTitle = versions.flatMap(wordsIn)
   const now = words.filter(({ turn }) => turn === before.length)
   const earlier = words.filter(({ turn }) => turn < before.length)
-  const standing = standingOf(words)
+  const standing = standingOf(words, ofTitle)
   const allWith = (label: Label | undefined): readonly Verdict[] =>
     label ? [...all.slice(0, -1), { ...verdict, labels: [label], liked: [] }] : all
   const takenBy = (label?: Label): readonly Word[] =>
-    takenBackBy(label ? now.filter((word) => word.label === label) : now, earlier)
+    takenBackBy(label ? now.filter((word) => word.label === label) : now, earlier, ofTitle)
   const [takenOff, later, onAll] = [
     (label?: Label) => takenElsewhere(allWith(label)),
     (label?: Label) => saidLater(allWith(label)),
     (label?: Label) => leftOnAll(allWith(label)),
   ]
-  const [known, { variation }] = [knownBy(verdict), readWorkName(nameHeard(verdict))]
+  const { variation } = readWorkName(nameHeard(verdict))
   const own = all.filter((its) => knownBy(its) === known)
   const isLater = (other: HeardVersion): boolean =>
     own.some(
@@ -355,7 +359,7 @@ async function backOf(
   const newest = async (of: string): Promise<string> =>
     (what.elsewhere === undefined ? await here.newest(of, what.kind) : undefined) ?? of
   return {
-    ...{ takenBy, takenElsewhere: takenOff, later, onAll, open },
+    ...{ takenBy, takenElsewhere: takenOff, later, onAll, open, ofTitle },
     isOnAny: (label) =>
       takenBy(label).length + takenOff(label).length > 0 ||
       later(label).wrong.length + onAll(label).words.length > 0,
@@ -506,6 +510,7 @@ async function ofPiece(heard: Heard, said: Said, around: Around): Promise<Taken>
   const meant = await asMeant(read.labels, subject, backWith)
   const labels = await asFarAsKnown(meant, report && work.unread, backWith)
   const its = { ...own, labels }
+  const back = await backWith(labels)
   const [, what] = MAKERS[work.kind]
   return {
     its,
@@ -517,7 +522,7 @@ async function ofPiece(heard: Heard, said: Said, around: Around): Promise<Taken>
       ...(labels.length === 0 && said.said !== undefined
         ? [unlabelledLine(report ? codesOf(report) : [])]
         : []),
-      ...(await wordLines(read, labels, await backWith(labels), {
+      ...(await wordLines(read, labels, back, {
         ...(report && { codes: codesOf(report) }),
         ...{ on: reportOn(work.report), bands: bandsIn(subject) },
       })),
@@ -531,7 +536,7 @@ async function ofPiece(heard: Heard, said: Said, around: Around): Promise<Taken>
           ]
         : []),
       ...read.wrong,
-      ...saidBothWays(labels, its),
+      ...saidBothWays(labels, its, back.ofTitle),
     ],
   }
 }
@@ -635,6 +640,7 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
     ...{ before, when, here, works, records },
   })
   const { its } = taken
+  const { ofTitle } = await backOf(heard, said, its, around)
   return {
     ...taken,
     cutFrom: {
@@ -644,7 +650,7 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
     wrong: [
       ...wrong,
       ...alone.wrong,
-      ...saidBothWays(reel.blind ? alone.labels : its.labels, its, asked),
+      ...saidBothWays(reel.blind ? alone.labels : its.labels, its, ofTitle, asked),
     ],
   }
 }

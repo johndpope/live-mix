@@ -5,7 +5,7 @@
 
 import { labelsOf, subjectOf } from '../listening/labels'
 import { type SaidOf } from '../listening/lessons'
-import { behindCode } from '../listening/reading'
+import { behindCode, isNames, itemsIn } from '../listening/reading'
 import { type NowFine } from '../listening/say-lesson'
 import { type HeardKind } from '../listening/spoken-of'
 import { compared, once } from '../listening/standing'
@@ -46,9 +46,12 @@ export async function nowFine(
     const newest = await here.newest(heard.length > 1 ? wholeOf(of) : of, kind)
     if (newest === undefined) continue
     const read = await readerOf(newest, host)
-    const ways = waysOf(words, code, whom).flatMap((fine): NowFine[] => {
+    const ways = waysOf(words, code, whom).flatMap(({ fine, by = [] }): NowFine[] => {
       const labels = read(fine)
       if (labels === undefined) return []
+      // Whoever is not in it any more is read as nobody, and of them it would stay.
+      const named = labels.flatMap(({ about, section }) => [about, section])
+      if (!by.every((name) => named.includes(name))) return []
       const others = once(labels.flatMap(({ told, about }) => (told && about ? [about] : [])))
       const also = others.filter((name) => !whom.includes(name))
       return [{ of: newest, fine, ...(also.length > 0 && { also }) }]
@@ -60,20 +63,30 @@ export async function nowFine(
   return undefined
 }
 
+/** A way to say in "fine" that something is so. */
+interface Way {
+  readonly fine: string
+  /** The names that it is made of, where it is none of their own words. */
+  readonly by?: readonly string[]
+}
+
 /**
- * The ways to say in "fine" that something is so, the one that is on it alone
- * first: their words, or its code with whom it is of where they said no more. A yes
- * to a reel has none of theirs. A report that says the code of somebody else turns
- * down words that name nobody it speaks of. Without the code in front it does not,
- * but a name by itself does not say what was wrong with it.
+ * The ways to say it, the one that is on it alone first: their words, or its code
+ * with whom it is of where they said no more. A yes to a reel has none of theirs. A
+ * report that says the code of somebody else turns down words that name nobody it
+ * speaks of. Without the code in front it does not, but names by themselves do not
+ * say what was wrong with them.
  */
-function waysOf(words: string, code: string, whom: readonly string[]): string[] {
-  if (code === '') return [words]
+function waysOf(words: string, code: string, whom: readonly string[]): Way[] {
+  if (code === '') return [{ fine: words }]
   const behind = behindCode(words, code)
-  if (behind === '') return [...(whom.length > 0 ? [`${code}: ${listed(whom)}`] : []), words]
+  if (behind === '') {
+    const named = whom.length > 0 ? [{ fine: `${code}: ${listed(whom)}`, by: whom }] : []
+    return [...named, { fine: words }]
+  }
   const plain = words.slice(words.indexOf(':') + 1).trim()
-  const isMore = compared(plain) === behind && !whom.map(compared).includes(behind)
-  return [words, ...(isMore ? [plain] : []), code]
+  const isMore = compared(plain) === behind && !isNames(itemsIn(plain, whom))
+  return [words, ...(isMore ? [plain] : []), code].map((fine) => ({ fine }))
 }
 
 /** How an entry of "fine" is read beside a version. Undefined for one that is turned down. */

@@ -11,7 +11,7 @@ import { memoryWorks } from '../tools/memory-works'
 import { outlineOf } from './pedal-support'
 import { hiss, take } from './piece-support'
 import { hostOf, markedWorks } from './tools-support'
-import { HARBOUR, NAME, NARROW, part, PIECE, REEL, report, talk } from './verdicts-support'
+import { HARBOUR, NAME, NARROW, part, PIECE, REEL, report, studio, talk } from './verdicts-support'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -486,6 +486,62 @@ describe('what takes off a lesson from another version, or leaves it to another 
     ])
   })
 
+  it.each<[string, readonly string[], string, string, string]>([
+    [
+      'timing: the bass and the claps drag',
+      ['timing: the claps are tight now', 'timing: the bass'],
+      ...(['timing of "claps"', 'timing of "bass"', 'of bass'] as const),
+    ],
+    [
+      'timing: late in the bridge and in the verse',
+      ['timing: on time in the bridge', 'timing: the verse'],
+      ...(['timing of "bridge"', 'timing of "verse"', 'in verse'] as const),
+    ],
+    [
+      'timing: the claps are late in bridge and verse',
+      ['timing: the claps are fine in the verse', 'timing: the claps'],
+      ...(['timing of "claps" in "verse"', 'timing of "claps" in "bridge"', 'of claps'] as const),
+    ],
+  ])(
+    'says whom a complaint on two is off of, and of whom {} goes on to tell it: %s',
+    async (wrong, [fine, last], what, rest, where) => {
+      const { made, hears, lessons } = studio()
+      const sections = ['bridge', 'verse'].map((name) => ({ ...PIECE.sections[0], name }))
+      const says = { ...HARBOUR, piece: { ...PIECE, sections } }
+      await made(HARBOUR.title, says)
+      await made(HARBOUR.title, says)
+      await hears({ of: OF, wrong: [wrong] })
+      expect(await hears({ of: LATER, fine: [fine] })).toEqual([
+        `Kept for ${LATER}.`,
+        `${off(what)} The rest of that still stands: ${rest}.`,
+      ])
+      expect(await lessons()).toEqual([
+        expect.stringContaining(`"${wrong}" ${where}, said once of`),
+      ])
+      // With that gone too it is off as a whole, and so it is told in their words.
+      expect(await hears({ of: LATER, fine: [last] })).toEqual([
+        ...[`Kept for ${LATER}.`, off(`"${wrong}"`)],
+      ])
+      expect(await lessons()).toEqual([])
+    },
+  )
+
+  it('says that once of one that they said of two versions, and leaves out what stands of a later one', async () => {
+    const both = 'timing: bass and claps'
+    const { say, made } = await three()
+    const { name: last } = await made(HARBOUR.title, HARBOUR)
+    await say({ of: OF, wrong: [both] })
+    await say({ of: OF, fine: ['timing: claps'] })
+    await say({ of: LATER, wrong: [both] })
+    expect(await say({ of: last, fine: ['timing: bass'] })).toEqual([
+      `Kept for ${last}.`,
+      `${off('timing of "bass"', `${OF} and ${LATER}`)} The rest of that still stands: timing of "claps".`,
+    ])
+    await say({ of: OF, wrong: [both] })
+    await say({ of: last, wrong: [both] })
+    expect(await say({ of: LATER, fine: [both] })).toContain(off(`"${both}"`))
+  })
+
   it('is said in the words that all they said was kept in, with two codes in them, of a blind reel too', async () => {
     const { made, blindReel, told, labels, turnedDown } = talk()
     await made(HARBOUR.title, HARBOUR)
@@ -833,6 +889,17 @@ describe('a word on one variation of a sound', () => {
       `That takes back what they said before: "${words}".`,
     )
     expect(complaintsIn(await its.told({}))).toEqual([`- ${of}: "${words}"`])
+  })
+
+  it('is told so of an older version too, where another one has the same', async () => {
+    const its = talk()
+    const words = 'material: it clicks'
+    for (let version = 1; version <= 2; version += 1) await steps(its)
+    for (const of of ['steps@1-1', 'steps@1-3']) await its.told({ of, wrong: [words] })
+    expect(await its.told({ of: 'steps@2-3', fine: [words] })).toContain(
+      `That takes off the lesson from what they said of steps@1-3: "${words}".`,
+    )
+    expect(complaintsIn(await its.told({}))).toEqual([`- steps@1-1: "${words}"`])
   })
 
   it.each([
