@@ -7,6 +7,7 @@ What a person turns down is what they heard, and no more goes out than that. Wit
 they heard: by the name of a part, and by what plays there, however deep, also with a sign too many
 in the name or by the name of a file. An instrument or an effect goes with the preset that played
 and keeps its others. All of it goes with `"whole": "instrument"`, and comes back by the same name.
+Where the name of an instrument brings back one preset, the answer names the others that stay out.
 The answer to a part says what that plays, and of something that was not in there it says so. "The
 kit" is nobody's name, and is answered with the kit that they heard. In a trial `01` is the sound
 that is called just that, and the number where none is. What is made right there, such as a layer
