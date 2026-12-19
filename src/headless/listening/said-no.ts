@@ -572,10 +572,9 @@ const isOf = (about: string | undefined, who: string | undefined): boolean =>
  * can be on anybody.
  */
 function isWordOf(label: Label, who: string | undefined, then: ReportSaid | undefined): boolean {
-  const { code, section, heard, told } = label
+  const { code, section, heard } = label
   const about = label.about === section ? undefined : label.about
   const isNamed = about !== undefined && !isBare(label)
-  if (heard && !isNamed && !told) return true
   // Before it was kept which bands a report told of, it can have been any.
   if (!heard && code === OF_BANDS && (who === undefined || !then?.bands)) return about === undefined
   const whom = [
