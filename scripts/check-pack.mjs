@@ -141,6 +141,22 @@ try {
     )
   }
 
+  // `./pro-ui` stands alone too: its scripts import only their neighbours, so an
+  // app that wants its controls loads none of the engine, and needs no React.
+  const proUiScripts = [...files].filter(
+    (file) => file.startsWith('dist/pro-ui/') && file.endsWith('.js'),
+  )
+  const proUiOutside = proUiScripts.flatMap((file) =>
+    specifiersOf(readFileSync(file, 'utf8'))
+      .filter((spec) => !/^\.\/[^/]+\.js$/.test(spec))
+      .map((spec) => `${file} imports ${spec}`),
+  )
+  if (proUiScripts.length === 0 || proUiOutside.length > 0) {
+    throw new Error(
+      `check-pack: ${proUiScripts.length} scripts of Pro UI, ${proUiOutside.join(', ')}`,
+    )
+  }
+
   // A built script finds its files (a device's .wasm, a worklet) beside
   // itself: `new URL('../wasm/x.wasm', import.meta.url)`. Code splitting may
   // move that line into a shared chunk at another depth, where the same path
@@ -224,6 +240,7 @@ try {
       `${wasm.length} wasm, ${worklets.length} worklet(s), ` +
       `optional peers (${optionalPeers.join(', ')}) confined to their entries and none bundled, ` +
       `./motion imports nothing, ./visuals imports only its own ${shaderScripts.length} shader scripts, ` +
+      `./pro-ui imports only its own ${proUiScripts.length} scripts, ` +
       `Node's own modules are reached by ./node alone`,
   )
 } finally {

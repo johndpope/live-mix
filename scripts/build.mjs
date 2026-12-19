@@ -7,7 +7,7 @@
 
 import { build, stop, version } from 'esbuild'
 import ts from 'typescript'
-import { fork } from 'node:child_process'
+import { execFile, fork } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { watch } from 'node:fs'
@@ -15,6 +15,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
@@ -153,14 +154,26 @@ async function scripts({ anew }) {
   }
 
   await placeAddresses()
+  if (anew) await proUi()
 
   // A chunk is named after what is in it, so while `dev` runs the last ones are still there.
   for (const file of await readdir(dist, { recursive: true })) {
-    const old = /\.js(\.map)?$/.test(file) && !written.has(join(dist, file))
+    const ofProUi = file.startsWith(`pro-ui${sep}`)
+    const old = /\.js(\.map)?$/.test(file) && !ofProUi && !written.has(join(dist, file))
     if (old) await rm(join(dist, file))
   }
   // esbuild runs as a process of its own and holds 1 GB of what it read until it is ended.
   await stop()
+}
+
+/**
+ * Pro UI has a build of its own, which makes its scripts, its types and its
+ * stylesheet. It is brought from elsewhere (scripts/bring-pro-ui.mjs), so it is
+ * made as it is made there, and shares nothing with the engine.
+ */
+async function proUi() {
+  const env = { ...process.env, OUT: '../dist/pro-ui' }
+  await promisify(execFile)(process.execPath, ['build.mjs'], { cwd: join(root, 'pro-ui'), env })
 }
 
 /**
@@ -262,10 +275,15 @@ async function placeAddresses() {
 
 /** Every file that `dist/` is made of, by its name and what is in it, and what makes it, as one word. */
 async function sources() {
-  const inside = await readdir(join(root, 'src'), { recursive: true, withFileTypes: true })
-  const files = inside
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(root, join(entry.parentPath, entry.name)))
+  const inside = async (folder) => {
+    const all = await readdir(join(root, folder), { recursive: true, withFileTypes: true })
+    return all
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(root, join(entry.parentPath, entry.name)))
+  }
+  const files = [...(await inside('src')), ...(await inside('pro-ui/src'))]
+  const proUiBuild = ['api', 'build', 'facts', 'types'].map((name) => `pro-ui/${name}.mjs`)
+  files.push(...proUiBuild, 'pro-ui/helpers.d.ts')
   const word = createHash('sha256').update(`esbuild ${version}, TypeScript ${ts.version}\n`)
   for (const file of ['package.json', 'tsconfig.json', 'scripts/build.mjs', ...files.sort()]) {
     const content = await readFile(join(root, file))

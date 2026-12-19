@@ -1,0 +1,86 @@
+<style>
+  .picture-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; } .picture-parts figure { margin: 0; min-width: 0; } .picture-parts .wide { grid-column: 1 / -1; } .picture-parts figcaption { margin-bottom: 8px; font: var(--pro-label-size)/var(--pro-leading) var(--pro-mono); color: var(--pro-muted); }
+  .picture-parts .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; } .picture-parts .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; } .picture-parts figure > pro-wave + pro-wave { margin-top: 8px; }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 8px; align-items: start; } @media (min-width: 720px) { .notes { grid-template-columns: minmax(0, 1fr) 260px; } }
+</style>
+<div class="picture-parts">
+  <figure class="wide"><figcaption>pro-stage, pro-box, pro-path</figcaption>
+    <div class="row" id="stage-tools">
+      <pro-segment label="Tool" bare value=""><option value="">Choose</option><option value="pen">Pen</option><option value="arrow">Arrow</option><option value="box">Box</option><option value="text">Text</option></pro-segment>
+      <pro-button data-align="left">Left</pro-button><pro-button data-align="centre">Centre</pro-button><pro-button data-align="spread-across">Spread</pro-button>
+    </div>
+    <pro-stage id="show" label="Live show, 12 March" size="1920x1080" rulers zooms thirds safe="title" guides="y:88" style="height: 440px">
+      <pro-box label="Screen recording" x="0" y="0" w="100" h="100" locked why="The recording fills the picture"><canvas width="960" height="540" data-scene="desk"></canvas></pro-box>
+      <pro-box id="camera" label="Camera, Mia" x="68" y="56" w="27" h="34" radius="10" selected><canvas width="480" height="340" data-scene="face"></canvas></pro-box>
+      <pro-box id="title" label="Title" is-text words="One synthesizer, one take" letters="7" x="6" y="80" w="44" h="9"></pro-box>
+      <pro-box id="logo" label="Logo" x="6" y="8" w="9" h="16" ratio="1/1" hidden-now tag="Logo, from 0:42"><canvas width="160" height="160" data-scene="logo"></canvas></pro-box>
+      <pro-path for="logo" ghosts="3" eases points="10.5,16,0 28,30,.8 50,16,1.6" time=".5"></pro-path>
+    </pro-stage>
+  </figure>
+
+  <figure class="wide"><figcaption>pro-stage, with notes</figcaption>
+    <div class="notes"><pro-stage label="Teaser, 0:14" size="1920x1080" for="notes" style="height: 300px">
+      <pro-box label="Teaser" x="0" y="0" w="100" h="100" locked><canvas width="960" height="540" data-scene="dusk"></canvas></pro-box>
+      <pro-box id="n1" mark="box" number="1" label="Sun behind the title" color="#ffffff" x="60" y="28" w="22" h="28"><span slot="note">The title will stand on the sun</span></pro-box>
+      <pro-box id="n2" mark="arrow" number="2" label="Haze" color="#ffd23f" from="14,30" to="34,52"></pro-box>
+      <pro-box id="n3" mark="oval" number="3" label="Too dark" color="#ff6a5c" x="24" y="70" w="24" h="20"></pro-box>
+    </pro-stage>
+    <pro-list id="notes" label="Notes" order="false" eyes="false"><pro-line value="n1" label="1. Sun behind the title" detail="Mia, 0:14"></pro-line><pro-line value="n2" label="2. Keep this haze" detail="Owen, 0:14"></pro-line><pro-line value="n3" label="3. Too dark to print" detail="Mia, 0:15"></pro-line></pro-list></div>
+  </figure>
+
+  <figure><figcaption>pro-stage, what is sent</figcaption>
+    <div class="two"><pro-stage label="Shared part" size="1920x1080" style="height: 190px"><pro-box label="Screen" x="0" y="0" w="100" h="100" locked><canvas width="960" height="540" data-scene="desk"></canvas></pro-box><pro-box label="Shared part" dims selected handles="corners" x="22" y="18" w="54" h="60"></pro-box></pro-stage>
+    <pro-stage label="Two people" size="1920x1080" style="height: 190px"><pro-box label="Room" x="0" y="0" w="100" h="100" locked><canvas width="960" height="540" data-scene="flat"></canvas></pro-box><pro-box label="Mia, standing" handles="top" selected x="36" y="30" w="28" h="70"><canvas width="280" height="394" data-scene="stands"></canvas></pro-box></pro-stage></div>
+  </figure>
+
+  <figure><figcaption>pro-stage, empty or busy</figcaption>
+    <div class="two"><pro-stage label="Empty" empty="Drop a video here" accepts="file:video/* file:image/*" style="height: 150px"></pro-stage><pro-stage label="Waiting" busy="Reading A003_C012.mov" style="height: 150px"><pro-box x="0" y="0" w="100" h="100" locked label="Still"><canvas width="480" height="270" data-scene="dusk"></canvas></pro-box></pro-stage></div>
+  </figure>
+
+  <figure><figcaption>pro-curve</figcaption>
+    <div class="two">
+      <pro-curve id="cutoff" label="Cutoff" unit="kHz" min="0" max="20" step="0.1" length="4" points="0,1.2 0.8,14 1.6,9.5,1 2.8,16 4,2.4" default="0,10 4,10"></pro-curve>
+      <pro-curve id="ease" label="Ease of the move" mode="ease" points=".42,0 .58,1" said="Starts slowly and slows down at the end" presets="Ease:.25,.1,.25,1 In:.42,0,1,1 Out:0,0,.58,1 In and out:.42,0,.58,1 Over:.34,1.56,.64,1"></pro-curve>
+      <pro-curve id="grade" label="Curves" smooth snap default="0,0 1,1"></pro-curve>
+      <pro-curve label="Volume, 3 clips" mixed points="0,0.7 1,0.7"></pro-curve>
+    </div>
+  </figure>
+
+  <figure class="wide"><figcaption>pro-wave</figcaption>
+    <pro-wave id="take" label="Upright piano, take 4" start="0.62" end="7.1" fade-in="0.35" fade-out="1.2" gain="-2.5" time="2.4" length="8" slices></pro-wave>
+    <pro-wave id="loop" label="Juno pad" channels="2" level-line loop loop-start="2" loop-end="6" seam length="8"></pro-wave>
+    <div class="two" style="margin-top: 8px"><pro-wave id="bars" label="Kick" look="bars" press="play" length="2"></pro-wave><pro-wave id="tape" label="Microphone 1" state="recording"></pro-wave><pro-wave id="slow" label="Interview, Owen" state="reading" progress="46" length="1840"></pro-wave><pro-wave label="Strings.aif" state="missing" words="Strings.aif is missing"></pro-wave></div>
+  </figure>
+
+  <figure><figcaption>pro-scrub</figcaption>
+    <pro-scrub id="line" time="80" length="300" fps="25" in="24" out="268" buffered="190"></pro-scrub>
+    <pro-scrub id="chapters" label="Episode 41" time="1312" length="3420"></pro-scrub>
+    <div style="position: relative"><canvas width="960" height="300" data-scene="dusk" style="display: block; width: 100%"></canvas><pro-scrub over time="41" length="163" buffered="120" style="position: absolute; left: 12px; right: 12px; bottom: 4px"></pro-scrub></div>
+  </figure>
+
+  <figure><figcaption>pro-compare</figcaption>
+    <div class="row"><pro-segment id="way" bare label="Way" value="wipe"><option value="wipe">Wipe</option><option value="side">Side</option><option value="flip">Flip</option><option value="mix">Mix</option></pro-segment></div>
+    <pro-compare id="versions" label="Grade" names="Version 3,Version 4" value="42" style="height: 230px"><canvas slot="a" width="960" height="540" data-scene="flat"></canvas><canvas slot="b" width="960" height="540" data-scene="dusk"></canvas></pro-compare>
+  </figure>
+
+  <figure><figcaption>pro-viewer</figcaption>
+    <p>Finished pictures, looked at large, two beside each other, and as small as they will be seen.</p>
+    <div class="row"><pro-button data-look="0" icon="picture">Look at the cover…</pro-button><pro-button data-look="1">The one before it…</pro-button></div>
+    <pro-viewer id="finals" heading="Cover" note="Goodnight, the long version" sizes="Album:300 Search:160 Phone:96 List:48">
+      <canvas width="900" height="900" data-scene="dusk" aria-label="Version 3, dusk" data-note="In use"></canvas>
+      <canvas width="900" height="900" data-scene="flat" aria-label="Version 2, before the grade"></canvas>
+      <canvas width="900" height="900" data-scene="face" aria-label="Version 1, a face"></canvas>
+      <pro-button slot="foot" data-pro-close="no">Close</pro-button><pro-button slot="foot" kind="first" data-pro-close="yes">Use this one</pro-button>
+    </pro-viewer>
+  </figure>
+
+  <figure class="wide"><figcaption>pro-scopes</figcaption>
+    <div class="two"><pro-scopes label="Version 4" for="graded" kinds="waveform parade histogram vectorscope"></pro-scopes><pro-scopes label="Version 4" for="graded" kind="parade"></pro-scopes><pro-scopes label="Version 4" for="graded" kind="histogram"></pro-scopes><pro-scopes label="Version 4" for="graded" kind="vectorscope"></pro-scopes></div>
+    <canvas id="graded" width="640" height="360" data-scene="dusk" style="width: 160px; margin-top: 8px"></canvas>
+  </figure>
+
+  <figure class="wide"><figcaption>pro-words</figcaption>
+    <pro-words id="talk" label="Interview, 12 March" follows moves time="6" style="height: 320px"><div slot="range" id="run-tools" style="display: flex; gap: 4px; padding: 4px; background: var(--pro-raised); border-radius: 3px; box-shadow: 0 0 0 1px var(--pro-edge)"><pro-button data-do="remove">Remove</pro-button><pro-button data-do="mark">Mark</pro-button></div></pro-words>
+    <pro-timeline label="Interview" length="60" zoom="120" style="height: 84px; margin-top: 8px"><pro-lane label="Words"><pro-words id="lane" on-lane></pro-words></pro-lane></pro-timeline>
+  </figure>
+</div>

@@ -6,6 +6,9 @@ symlink to this file. [README.md](README.md) says what the engine is, and
 that make music with the package, not for work on it: after a change to a page
 there, run `node scripts/gen-guide.mjs`.
 
+`pro-ui/` is a copy and is not changed here: [docs/pro-ui.md](docs/pro-ui.md)
+says where it is worked on and how a newer one is brought.
+
 ## Checks before a merge
 
 `pnpm check` runs the typecheck, the lint, the tests, the build and the

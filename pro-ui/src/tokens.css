@@ -1,0 +1,265 @@
+/* Every size and colour in the library is one of these. An app changes the
+   library by setting them at its own root, and in no other way. They stand in
+   a layer, so an app's plain `:root { --pro-accent: … }` always wins. */
+@property --pro-safe-top { syntax: "<length>"; inherits: true; initial-value: 0px; } /* A length even where it is a sum, which a script reads. */
+@property --pro-safe-right { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --pro-safe-bottom { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --pro-safe-left { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@layer pro-ui {
+  /* Sizes. `--pro-scale` makes all of them larger or smaller at once: 1.2 for a
+     wall, .9 for a small window. Under a finger the controls grow by themselves,
+     so that one stands every 44 points. `data-pro-size="mouse"` or `"finger"`, on
+     the page or on any part of it, says which of the two whatever the device. */
+  :root, [data-pro-size] {
+    --pro-scale: 1;
+    --pro-u: calc(1px * var(--pro-scale)); /* The small parts of a control: a space, a thumb, a mark. */
+
+    /* One module: every control is one row high. */
+    --pro-row: calc(24px * var(--pro-scale));
+    --pro-first: calc(32px * var(--pro-scale));
+    --pro-head: calc(28px * var(--pro-scale)); /* A panel's heading and a line of a list. */
+    --pro-small: calc(20px * var(--pro-scale)); /* A number that is typed into. */
+    --pro-least: 0px; /* The least height of what stands against its neighbour, such as a menu's lines. */
+    --pro-grip: calc(24px * var(--pro-scale)); /* What is taken hold of, however small it is drawn. */
+    --pro-end: calc(10px * var(--pro-scale)); /* The end of a clip. */
+    --pro-reach: calc(5px * var(--pro-scale)); /* How far beside a line it can still be taken. */
+    --pro-gap: calc(4px * var(--pro-scale));
+    --pro-space: calc(8px * var(--pro-scale));
+    --pro-label: calc(88px * var(--pro-scale));
+    --pro-radius: calc(3px * var(--pro-scale));
+    --pro-icon: calc(16px * var(--pro-scale));
+
+    /* Four kinds of text, by what each is for. */
+    --pro-text-size: calc(12px * var(--pro-scale));
+    --pro-label-size: calc(11px * var(--pro-scale));
+    --pro-number-size: calc(11px * var(--pro-scale));
+    --pro-hint-size: calc(10px * var(--pro-scale));
+    --pro-type-size: var(--pro-number-size); /* What is being typed. */
+    --pro-leading: calc(16px * var(--pro-scale));
+
+    --pro-knob: calc(40px * var(--pro-scale));
+    --pro-fader: calc(140px * var(--pro-scale));
+    --pro-lane: calc(48px * var(--pro-scale));
+    --pro-lane-head: calc(136px * var(--pro-scale));
+    --pro-ruler: calc(32px * var(--pro-scale));
+    --pro-read-size: calc(13px * var(--pro-scale)); /* Text that is read at length. */
+    --pro-time-size: calc(20px * var(--pro-scale)); /* A time that stands by itself. */
+    --pro-lead-size: calc(16px * var(--pro-scale)); /* The time beside Play. */
+    --pro-bar: calc(40px * var(--pro-scale)); /* A bar of controls. */
+    --pro-keys: inline; /* The key beside a command. */
+    --pro-sign: none; /* The ± beside a number: the keys of an iPhone have no minus. */
+  }
+
+  [data-pro-size="finger"] {
+    --pro-u: calc(1.4px * var(--pro-scale));
+    --pro-row: calc(40px * var(--pro-scale));
+    --pro-first: calc(44px * var(--pro-scale));
+    --pro-head: calc(44px * var(--pro-scale));
+    --pro-small: calc(32px * var(--pro-scale));
+    --pro-least: calc(44px * var(--pro-scale));
+    --pro-grip: calc(44px * var(--pro-scale));
+    --pro-end: calc(22px * var(--pro-scale));
+    --pro-reach: calc(16px * var(--pro-scale));
+    --pro-space: calc(10px * var(--pro-scale));
+    --pro-label: calc(96px * var(--pro-scale));
+    --pro-radius: calc(5px * var(--pro-scale));
+    --pro-icon: calc(20px * var(--pro-scale));
+    --pro-text-size: calc(14px * var(--pro-scale));
+    --pro-label-size: calc(13px * var(--pro-scale));
+    --pro-number-size: calc(14px * var(--pro-scale));
+    --pro-hint-size: calc(11px * var(--pro-scale));
+    --pro-type-size: max(16px, var(--pro-number-size)); /* Under 16 Safari zooms the page into it. */
+    --pro-leading: calc(20px * var(--pro-scale));
+    --pro-knob: calc(56px * var(--pro-scale));
+    --pro-fader: calc(200px * var(--pro-scale));
+    --pro-lane: calc(64px * var(--pro-scale));
+    --pro-lane-head: calc(152px * var(--pro-scale));
+    --pro-ruler: calc(44px * var(--pro-scale));
+    --pro-read-size: calc(16px * var(--pro-scale));
+    --pro-time-size: calc(22px * var(--pro-scale));
+    --pro-lead-size: var(--pro-number-size);
+    --pro-bar: calc(56px * var(--pro-scale));
+    --pro-keys: none;
+    --pro-sign: inline-grid;
+  }
+  @media (pointer: coarse) {
+    :root:not([data-pro-size="mouse"]), [data-pro-size=""] {
+      --pro-u: calc(1.4px * var(--pro-scale));
+      --pro-row: calc(40px * var(--pro-scale));
+      --pro-first: calc(44px * var(--pro-scale));
+      --pro-head: calc(44px * var(--pro-scale));
+      --pro-small: calc(32px * var(--pro-scale));
+      --pro-least: calc(44px * var(--pro-scale));
+      --pro-grip: calc(44px * var(--pro-scale));
+      --pro-end: calc(22px * var(--pro-scale));
+      --pro-reach: calc(16px * var(--pro-scale));
+      --pro-space: calc(10px * var(--pro-scale));
+      --pro-label: calc(96px * var(--pro-scale));
+      --pro-radius: calc(5px * var(--pro-scale));
+      --pro-icon: calc(20px * var(--pro-scale));
+      --pro-text-size: calc(14px * var(--pro-scale));
+      --pro-label-size: calc(13px * var(--pro-scale));
+      --pro-number-size: calc(14px * var(--pro-scale));
+      --pro-hint-size: calc(11px * var(--pro-scale));
+      --pro-type-size: max(16px, var(--pro-number-size)); /* Under 16 Safari zooms the page into it. */
+      --pro-leading: calc(20px * var(--pro-scale));
+      --pro-knob: calc(56px * var(--pro-scale));
+      --pro-fader: calc(200px * var(--pro-scale));
+      --pro-lane: calc(64px * var(--pro-scale));
+      --pro-lane-head: calc(152px * var(--pro-scale));
+      --pro-ruler: calc(44px * var(--pro-scale));
+      --pro-read-size: calc(16px * var(--pro-scale));
+      --pro-time-size: calc(22px * var(--pro-scale));
+      --pro-lead-size: var(--pro-number-size);
+      --pro-bar: calc(56px * var(--pro-scale));
+      --pro-keys: none;
+      --pro-sign: inline-grid;
+    }
+  }
+  /* A part of the page where much stands close together. It is drawn smaller and nearer,
+     and nothing in it is harder to take: a row and what a pointer takes hold of stay as they are. */
+  [data-pro-dense] {
+    --pro-gap: calc(2 * var(--pro-u)); --pro-space: calc(4 * var(--pro-u)); --pro-radius: 0px;
+    --pro-knob: calc(28 * var(--pro-u)); --pro-column: calc(40 * var(--pro-u));
+    --pro-head: max(24 * var(--pro-u), var(--pro-grip)); --pro-first: max(28 * var(--pro-u), var(--pro-grip)); --pro-bar: calc(var(--pro-row) + 8 * var(--pro-u));
+  }
+  :root {
+    --pro-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --pro-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --pro-quick: 80ms;
+    /* What the notch and the home bar of a phone leave free, and its keyboard while it is up:
+       nothing of ours opens beyond these. A bar of the app's own that is always there may be added. */
+    --pro-safe-top: env(safe-area-inset-top, 0px); --pro-safe-right: env(safe-area-inset-right, 0px); --pro-safe-bottom: env(safe-area-inset-bottom, 0px); --pro-safe-left: env(safe-area-inset-left, 0px);
+    /* On a picture, in every scheme: light marks with a dark edge. */
+    --pro-over: #ffffff; --pro-over-edge: #000000; --pro-over-guide: #ff9ad5; --pro-stage: #0b0d0c; --pro-scrim: #0006;
+  }
+  /* Each of these is another token until an app says what it is, and follows that one where a part
+     of the page has a scheme or sizes of its own. */
+  :root, [data-pro-scheme], [data-pro-size] {
+    --pro-figures: var(--pro-font); /* A number, a time and a key: the letters of the words, with figures of one width. */
+    --pro-code: var(--pro-mono); /* What is code, as the lines of a log. */
+    --pro-playhead: var(--pro-danger);
+    --pro-seen-height: calc(100dvh - var(--pro-safe-top) - var(--pro-safe-bottom));
+  }
+  @container style(--pro-type-size: var(--pro-number-size)) { [data-pro-scheme]:not([data-pro-size]) { --pro-type-size: var(--pro-number-size); } }
+  @container style(--pro-type-size: max(16px, var(--pro-number-size))) { [data-pro-scheme]:not([data-pro-size]) { --pro-type-size: max(16px, var(--pro-number-size)); } }
+  @container style(--pro-lead-size: var(--pro-number-size)) { [data-pro-scheme]:not([data-pro-size]) { --pro-lead-size: var(--pro-number-size); } }
+  /* One that an app has set further out holds in such a part too. */
+  @container not style(--pro-figures: var(--pro-font)) { [data-pro-scheme], [data-pro-size] { --pro-figures: inherit; } }
+  @container not style(--pro-code: var(--pro-mono)) { [data-pro-scheme], [data-pro-size] { --pro-code: inherit; } }
+  @container not style(--pro-playhead: var(--pro-danger)) { [data-pro-scheme], [data-pro-size] { --pro-playhead: inherit; } }
+  @container not style(--pro-seen-height: calc(100dvh - var(--pro-safe-top) - var(--pro-safe-bottom))) { [data-pro-scheme], [data-pro-size] { --pro-seen-height: inherit; } }
+
+  /* Until an app sets one of these, what it is for has the colour or the size it has without:
+     on a meter `--pro-average`, `--pro-loudness`, `--pro-true-peak`, `--pro-warm` and `--pro-hot`;
+     `--pro-removed` for words that are cut out, `--pro-grid` for the lines of the bars behind
+     clips, `--pro-focus` for the ring round what has the focus, `--pro-clip-round` for the
+     corners of a clip and `--pro-column` for the width of a knob with its name. */
+  :root, [data-pro-scheme="own"], [data-pro-scheme="graphite"] {
+    color-scheme: dark;
+    --pro-ground: #171b1a;
+    --pro-panel: #222726;
+    --pro-raised: #323937;
+    --pro-sunken: #141817;
+    --pro-field: var(--pro-sunken); /* What is typed into or chosen from. In the light schemes it is white: a grey one looks switched off. */
+    --pro-line: #343c39;
+    --pro-edge: #77847f;
+    --pro-text: #e9eeeb;
+    --pro-muted: #aab5b0;
+    --pro-off: #7c8783;
+    --pro-accent: #7fd0bd;
+    --pro-on-accent: #0c1614;
+    --pro-on-off: #0c1614; /* On a fill of what is switched off. */
+    --pro-accent-soft: #7fd0bd2b;
+    --pro-good: #7fd0bd;
+    --pro-warn: #ecc557;
+    --pro-danger: #f08a78;
+    --pro-on-warn: #1b1503;
+    --pro-on-danger: #200a05;
+    /* One colour, one meaning. The colour of solo is written and drawn as a line; a key that is
+       down is filled with `--pro-solo-fill`, which in the light scheme is a lighter one. */
+    --pro-solo: #f2d14e; --pro-on-solo: #1b1503; --pro-solo-fill: var(--pro-solo); --pro-on-solo-fill: var(--pro-on-solo);
+    --pro-mute: #f0a35e; --pro-on-mute: #1f1003;
+    --pro-record: #ff7a6b; --pro-on-record: #200a05;
+    --pro-automation: #c9a6ff; --pro-on-automation: #1a0d33;
+    --pro-note: #8fc7f5; --pro-note-soft: #8fc7f52b;
+    --pro-guide: #ff9ad5; /* Where something snaps. */
+    /* What a thing is made from. Past the last one they begin again. */
+    --pro-clip-1: #2f6f78; --pro-clip-2: #6a5a94; --pro-clip-3: #7a6430; --pro-clip-4: #3f6e4c;
+    --pro-clip-5: #8a4a6b; --pro-clip-6: #3f659c; --pro-clip-7: #8c4f3a; --pro-clip-8: #5c6670;
+    --pro-on-clip: #ffffff;
+    --pro-shadow: 0 8px 24px #0009, 0 0 0 1px #0006;
+  }
+
+  [data-pro-scheme="own-light"], [data-pro-scheme="paper"] {
+    color-scheme: light;
+    --pro-ground: #e3e7e5;
+    --pro-panel: #f5f7f6;
+    --pro-raised: #ffffff;
+    --pro-sunken: #e4e8e6;
+    --pro-field: #ffffff;
+    --pro-line: #d3d9d6;
+    --pro-edge: #77837e;
+    --pro-text: #17201d;
+    --pro-muted: #4c5954;
+    --pro-off: #7f8b86;
+    --pro-accent: #1c6b5d;
+    --pro-on-accent: #ffffff;
+    --pro-on-off: #17201d;
+    --pro-accent-soft: #1c6b5d1f;
+    --pro-good: #19705b;
+    --pro-warn: #7d5500;
+    --pro-danger: #b43a26;
+    --pro-on-warn: #ffffff;
+    --pro-on-danger: #ffffff;
+    --pro-solo: #765a00; --pro-on-solo: #ffffff; --pro-solo-fill: #f7cb1f; --pro-on-solo-fill: #1b1503;
+    --pro-mute: #b04400; --pro-on-mute: #ffffff;
+    --pro-record: #b3261e; --pro-on-record: #ffffff;
+    --pro-automation: #6b3fb5; --pro-on-automation: #ffffff;
+    --pro-note: #1b5f94; --pro-note-soft: #1b5f941f;
+    --pro-guide: #a01f6d;
+    --pro-clip-1: #2b6d77; --pro-clip-2: #66548f; --pro-clip-3: #7a622a; --pro-clip-4: #3a6b48;
+    --pro-clip-5: #8a4a6b; --pro-clip-6: #3f659c; --pro-clip-7: #8c4f3a; --pro-clip-8: #5c6670;
+    --pro-on-clip: #ffffff;
+    --pro-shadow: 0 8px 24px #0f1f1a33, 0 0 0 1px #0f1f1a22;
+  }
+
+  /* The ink on each of the eight. Who makes one of them light gives it a dark ink of its own. */
+  :root, [data-pro-scheme] {
+    --pro-on-clip-1: var(--pro-on-clip); --pro-on-clip-2: var(--pro-on-clip); --pro-on-clip-3: var(--pro-on-clip); --pro-on-clip-4: var(--pro-on-clip);
+    --pro-on-clip-5: var(--pro-on-clip); --pro-on-clip-6: var(--pro-on-clip); --pro-on-clip-7: var(--pro-on-clip); --pro-on-clip-8: var(--pro-on-clip);
+  }
+
+  /* An app's own, dark as `own` or light as `own-light`: it sets the ground, the text and the
+     accent, and what lies between them is worked out. The accent is to be read on the ground. */
+  [data-pro-scheme^="own"] {
+    --pro-panel: color-mix(in srgb, var(--pro-ground), var(--pro-text) 5%); --pro-raised: color-mix(in srgb, var(--pro-ground), var(--pro-text) 13%); --pro-sunken: color-mix(in srgb, var(--pro-ground), #000 14%);
+    --pro-line: color-mix(in srgb, var(--pro-ground), var(--pro-text) 15%); --pro-edge: color-mix(in srgb, var(--pro-ground), var(--pro-text) 50%); --pro-off: color-mix(in srgb, var(--pro-ground), var(--pro-text) 52%); --pro-muted: color-mix(in srgb, var(--pro-ground), var(--pro-text) 74%);
+    --pro-on-accent: var(--pro-ground); --pro-on-off: var(--pro-ground); --pro-accent-soft: color-mix(in srgb, var(--pro-accent) 17%, transparent);
+  }
+  [data-pro-scheme="own-light"] { --pro-panel: color-mix(in srgb, var(--pro-ground), #fff 60%); --pro-raised: #ffffff; --pro-sunken: var(--pro-ground); --pro-on-off: #000000; }
+
+  /* The colours of a person's own system, as high contrast on Windows sets them: each of
+     ours is one of theirs, over an app's too, and all is then drawn as it is without. */
+  @media (forced-colors: active) {
+    :root, [data-pro-scheme] {
+      --pro-ground: Canvas !important; --pro-panel: Canvas !important; --pro-sunken: Canvas !important; --pro-field: Canvas !important; --pro-raised: ButtonFace !important; --pro-line: color-mix(in srgb, CanvasText 45%, Canvas) !important; --pro-edge: CanvasText !important;
+      --pro-text: CanvasText !important; --pro-muted: CanvasText !important; --pro-off: GrayText !important; --pro-on-off: Canvas !important; --pro-focus: Highlight !important; --pro-shadow: 0 0 0 1px CanvasText !important;
+      --pro-accent: Highlight !important; --pro-on-accent: HighlightText !important; --pro-accent-soft: color-mix(in srgb, Highlight 25%, transparent) !important;
+      --pro-solo: Highlight !important; --pro-on-solo: HighlightText !important; --pro-solo-fill: Highlight !important; --pro-on-solo-fill: HighlightText !important; --pro-mute: Highlight !important; --pro-on-mute: HighlightText !important; --pro-record: Highlight !important; --pro-on-record: HighlightText !important;
+      --pro-good: CanvasText !important; --pro-warn: CanvasText !important; --pro-on-warn: Canvas !important; --pro-danger: CanvasText !important; --pro-on-danger: Canvas !important;
+      --pro-automation: LinkText !important; --pro-on-automation: Canvas !important; --pro-note: LinkText !important; --pro-note-soft: color-mix(in srgb, LinkText 25%, transparent) !important; --pro-guide: LinkText !important; --pro-over-guide: LinkText !important;
+    }
+  }
+
+  /* An app's own words beside the controls: a number, a label, text that is read, a large time. */
+  .pro-number { font: var(--pro-number-size)/var(--pro-leading) var(--pro-figures); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pro-label { font: var(--pro-label-size)/var(--pro-leading) var(--pro-font); color: var(--pro-muted); }
+  .pro-read { font: var(--pro-read-size)/1.6 var(--pro-font); color: var(--pro-text); }
+  .pro-time { font: var(--pro-time-size)/1.3 var(--pro-figures); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* While something is carried: every place that takes it, and the one it is over. */
+  [data-pro-drop] { outline: 1px dashed var(--pro-accent); outline-offset: -1px; } [data-pro-drop="over"] { outline: 2px solid var(--pro-accent); outline-offset: -2px; }
+  [data-pro-scheme] { background: var(--pro-ground); color: var(--pro-text); }
+  :not(:defined):is(pro-knob, pro-fader, pro-field, pro-slider, pro-timeline, pro-stage) { visibility: hidden; }
+}

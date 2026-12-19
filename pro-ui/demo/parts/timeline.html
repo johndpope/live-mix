@@ -1,0 +1,162 @@
+<style>.tl-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 8px 0; } .tl-row .tl-row, figcaption + .tl-row { margin-top: 0; } .tl-row .tl-row, .tl-row:last-child { margin-bottom: 0; } .tl-rulers { display: grid; gap: 8px; } #tl-auto { flex: 1; min-width: 280px; height: 96px; }</style>
+<figure><figcaption>pro-timeline</figcaption>
+  <div class="tl-row"><pro-transport for="tl-film" parts="previous play next loop follow time length" hears-keys></pro-transport></div>
+  <pro-overview for="tl-film" label="Whole film"></pro-overview>
+  <pro-timeline id="tl-film" style="height:380px" length="150" zoom="16" time="14.5" start="2" loop loop-start="4" loop-end="18" ranges gaps end-handle label="Film">
+    <pro-mark slot="marks" time="2" label="Opening"></pro-mark>
+    <pro-mark slot="marks" time="20" label="The visit" color="3" line></pro-mark>
+    <pro-mark slot="marks" time="27" look="pin" number="4" text="The name is spelled wrong here"></pro-mark>
+    <pro-mark slot="marks" time="33" end="41" label="Fix the colour" state="done"></pro-mark>
+    <pro-lane label="Titles" kind="title" icon="type" controls="eye lock" color="4">
+      <pro-clip label="Lower third" start="4" end="9"></pro-clip>
+      <pro-clip label="Name of the guest" start="22" end="27" proposed></pro-clip>
+      <pro-clip label="End card" start="42" end="50" is-placeholder></pro-clip>
+    </pro-lane>
+    <pro-lane label="Camera" note="4K, 30 fps" kind="picture" icon="camera" controls="eye lock" color="1" height="64">
+      <pro-clip id="tl-film-a" label="Interview" start="0" end="15" source="60" link="one"></pro-clip>
+      <pro-clip label="Street, slow" start="15" end="26" source="40" offset="4" rate="0.5" selected></pro-clip>
+      <pro-clip label="Harbour.mov" start="29" end="38" missing></pro-clip>
+      <pro-clip label="Night drive" start="38" end="52" generated="the agent" reading="0.6"></pro-clip>
+      <pro-transition start="14.25" end="15.75" label="Dissolve"></pro-transition>
+    </pro-lane>
+    <pro-lane label="Voice" kind="sound" icon="mic" controls="mute solo record" color="2" armed height="60">
+      <pro-clip id="tl-voice-a" label="Interview, sound" start="0" end="15" source="60" fade-in="1" level-line gain="-2" link="one"></pro-clip>
+      <pro-clip id="tl-voice-b" label="Second answer" start="14" end="29" source="40" takes="3" chosen-take="2"></pro-clip>
+      <pro-clip id="tl-rec" label="New take" start="34" end="42" recording></pro-clip>
+      <pro-automation slot="under" label="Volume" min="-60" max="6" unit="dB" taper="db" default="0">
+        <pro-keyframe time="1" value="-14" ease="smooth"></pro-keyframe><pro-keyframe time="8" value="0"></pro-keyframe><pro-keyframe time="19" value="-6" ease="hold"></pro-keyframe><pro-keyframe time="29" value="2"></pro-keyframe>
+      </pro-automation>
+    </pro-lane>
+    <pro-lane id="tl-music" label="Music" kind="sound" icon="music" controls="mute solo" color="5" muted>
+      <pro-clip id="tl-loop" label="Loop" start="4" end="28" source="6" loops></pro-clip>
+      <pro-clip label="Out" start="30" end="48" fade-out="4"></pro-clip>
+    </pro-lane>
+    <span slot="foot">Drag a clip, trim its ends, ⌥ drag copies. A finger scrolls.</span>
+  </pro-timeline>
+  <div class="tl-row"><pro-zoom for="tl-film"></pro-zoom>
+  <pro-segment id="tl-tool" label="Tool" value="select"><option value="select">Select</option><option value="paint">Paint</option><option value="erase">Erase</option><option value="razor">Razor</option><option value="slip">Slip</option></pro-segment></div>
+</figure>
+
+<figure><figcaption>pro-timeline, in bars</figcaption>
+  <pro-timeline id="tl-song" style="height:330px" units="bars" tempo="124" grid="1/4" length="62" zoom="26" time="3.87" head="136" ranges range-start="7.742" range-end="15.484" label="Song">
+    <pro-mark slot="marks" time="0" label="Intro"></pro-mark><pro-mark slot="marks" time="7.742" label="Verse" color="2"></pro-mark><pro-mark slot="marks" time="23.226" label="Chorus" color="5"></pro-mark>
+    <pro-lane label="Chords" kind="chords" height="28" tiles color="6"><pro-clip label="Am" start="0" end="7.742"></pro-clip><pro-clip label="F" start="7.742" end="15.484"></pro-clip><pro-clip label="C" start="15.484" end="23.226"></pro-clip><pro-clip label="G" start="23.226" end="30.968"></pro-clip></pro-lane>
+    <pro-lane label="Drums" kind="group" color="3">
+      <pro-lane label="Kick" kind="notes" controls="mute solo" color="3"><pro-clip id="tl-kick" label="Four on the floor" start="0" end="15.484" look="notes"></pro-clip><pro-clip label="Fill" start="15.484" end="19.355"></pro-clip></pro-lane>
+      <pro-lane label="Hats" kind="notes" controls="mute solo" color="3"><pro-clip label="Closed" start="7.742" end="23.226"></pro-clip></pro-lane>
+    </pro-lane>
+    <pro-lane label="Bass" kind="notes" controls="mute solo" color="1"><pro-clip id="tl-bass" label="Bass line" start="7.742" end="23.226" look="notes"></pro-clip></pro-lane>
+    <pro-lane label="Sweep" kind="fx" color="8"><pro-clip label="Filter opens" start="11.613" end="23.226" look="ramp" from-level="0.1" to-level="1"></pro-clip><pro-clip label="Idea" start="25.16" end="30.968" look="ghost"></pro-clip></pro-lane>
+  </pro-timeline>
+</figure>
+
+<figure><figcaption>pro-lane, said over time</figcaption>
+  <pro-timeline id="tl-says" style="height:190px" length="40" zoom="20" time="6" label="Signals">
+    <pro-lane id="tl-face" label="A face" note="Seen by the walk" kind="signal"></pro-lane>
+    <pro-lane id="tl-cams" label="Cameras" kind="cut" tiles height="28" color="1"><pro-clip label="Ada" start="0" end="9"></pro-clip><pro-clip label="Both" start="9" end="16" color="4"></pro-clip><pro-clip label="Ben" start="16" end="31" color="6"></pro-clip></pro-lane>
+    <pro-lane label="Notes" kind="note" rows="auto" height="60" color="7"><pro-clip label="Hum" start="1" end="8" look="span"></pro-clip><pro-clip label="Look here" start="5" end="14" look="span"></pro-clip><pro-clip label="Too dark" start="15" end="22" look="span"></pro-clip></pro-lane>
+    <pro-lane label="Effects" empty="Drop a sound here" kind="sound"></pro-lane>
+  </pro-timeline>
+</figure>
+
+<figure><figcaption>pro-timeline, gaps and cuts</figcaption>
+  <div class="tl-row"><pro-zoom for="tl-cut-room"></pro-zoom><span id="tl-carry" class="tl-row"><button data-pro-drag="sound" data-take="4">Door, 4 s</button><button data-pro-drag="sound" data-take="7">Rain, 7 s, still read</button></span>
+    <pro-segment id="tl-keys" label="Keys" value="own"><option value="own">Our keys</option><option value="other">Another editor's</option></pro-segment><pro-button id="tl-sheet">Every key</pro-button></div>
+  <pro-timeline id="tl-cut-room" style="height:290px" length="44" zoom="18" time="9" start="3" gaps="always" cuts wheel="time" accepts="sound" label="Cutting room">
+    <pro-lane label="Picture" kind="picture" controls="eye fold" color="1"><pro-clip label="Harbour" start="3" end="9" source="30" offset="6"></pro-clip><pro-clip label="Market" start="9" end="16" source="30" offset="6"></pro-clip><pro-clip label="Night drive" start="24" end="32" source="30" offset="6"></pro-clip><pro-clip label="End" start="33" end="38"></pro-clip></pro-lane>
+    <pro-lane label="Sound" kind="sound" controls="mute fold" color="2"><pro-clip label="Voice" start="3" end="12" source="30"></pro-clip><pro-clip label="Door, to come" start="12" end="16" is-placeholder></pro-clip><pro-clip label="Street" start="20" end="32" source="40"></pro-clip>
+      <pro-automation slot="under" label="Level" min="-60" max="6" unit="dB" taper="db"><pro-keyframe time="4" value="-12"></pro-keyframe><pro-keyframe time="11" value="0" selected></pro-keyframe><pro-keyframe time="24" value="-6"></pro-keyframe></pro-automation>
+      <pro-automation slot="under" label="Pan" min="-100" max="100" value="0" color="5"><pro-keyframe time="6" value="-40"></pro-keyframe><pro-keyframe time="13" value="30" selected></pro-keyframe><pro-keyframe time="26" value="0"></pro-keyframe></pro-automation></pro-lane>
+    <pro-lane label="Notes" kind="note" controls="fold" color="7"><pro-clip label="Cut this earlier" start="6" end="11" look="span"></pro-clip></pro-lane>
+  </pro-timeline>
+  <pro-hints rest="Point at a part of the timeline: Says what a press does there"></pro-hints>
+  <pro-menu id="tl-menu" opens-on="#tl-cut-room pro-clip"><pro-item value="split" keys="split">Split here</pro-item><pro-item value="duplicate" keys="duplicate">Duplicate</pro-item><hr><pro-item type="radio" value="0.5">Half speed</pro-item><pro-item type="radio" value="1" on>As recorded</pro-item><pro-item type="radio" value="2">Twice as fast</pro-item></pro-menu>
+</figure>
+
+<figure><figcaption>pro-timeline, only looked at</figcaption>
+  <div class="tl-row"><pro-transport for="tl-review" parts="play time speed" push></pro-transport><pro-zoom for="tl-review"></pro-zoom></div>
+  <pro-timeline id="tl-review" style="height:170px" readonly aside length="60" zoom="13" time="22" label="Review">
+    <pro-mark slot="marks" time="26" label="Too loud?" look="pin" number="1"></pro-mark>
+    <pro-lane label="Film" color="1"><pro-clip label="Opening" start="0" end="14"></pro-clip><pro-clip label="Interview" start="14" end="38" selected></pro-clip><pro-clip label="End card" start="38" end="52"></pro-clip></pro-lane>
+    <pro-lane label="Sound" color="2"><pro-clip id="tl-review-a" label="Voice" start="0" end="38" source="60"></pro-clip><pro-clip label="Music" start="38" end="52"></pro-clip></pro-lane>
+  </pro-timeline>
+</figure>
+
+<figure><figcaption>pro-timeline, still empty</figcaption>
+  <pro-timeline id="tl-new" style="height:190px" length="40" zoom="18" label="A new film">
+    <pro-lane label="Picture" kind="picture" color="1"></pro-lane><pro-lane label="Sound" kind="sound" color="2"></pro-lane>
+    <span slot="empty">Drop a film here, or start with one of these.</span><pro-button slot="empty" data-start="Recording" icon="record">Record</pro-button><pro-button slot="empty" data-start="Harbour.mov">Choose a file</pro-button>
+  </pro-timeline>
+</figure>
+
+<figure><figcaption>pro-zoom</figcaption><pro-zoom for="tl-song"></pro-zoom></figure>
+
+<figure><figcaption>pro-ruler</figcaption>
+  <div class="tl-rulers"><pro-ruler zoom="30" length="40" time="7.5"></pro-ruler><pro-ruler id="tl-feet" zoom="30" length="40" time="7.5" seeks="false"></pro-ruler><pro-ruler zoom="60" units="bars" tempo="120" start="3"></pro-ruler></div>
+</figure>
+
+<figure><figcaption>pro-automation</figcaption>
+  <div class="tl-row"><pro-knob id="tl-cut" label="Cutoff" min="20" max="20000" unit="Hz" taper="log" value="400"></pro-knob>
+  <pro-automation id="tl-auto" label="Cutoff" target="#tl-cut" write="read" length="8" time="2" show-head><pro-keyframe time="0" value="120" ease="smooth"></pro-keyframe><pro-keyframe time="3" value="6000" ease="in"></pro-keyframe><pro-keyframe time="6" value="300" ease="hold"></pro-keyframe><pro-keyframe time="7" value="1200"></pro-keyframe></pro-automation></div>
+</figure>
+
+<figure><figcaption>pro-time</figcaption>
+  <div class="tl-row"><pro-time value="72.4" of="300"></pro-time><pro-time value="8" units="bars" choices="bars timecode"></pro-time><pro-time size="small" value="12" of="300" remaining label="Time left"></pro-time><pro-time size="small" value="12" readonly></pro-time></div>
+</figure>
+
+<figure><figcaption>pro-transport</figcaption>
+  <pro-transport id="tl-deck" parts="start play stop end record loop metronome speed time length" loop loop-length="4 bars" pass="3" length="300" time="0"></pro-transport>
+  <div class="tl-row"><pro-transport parts="play stop record" record-state="on" recorded="12.4" playing label="Recording"></pro-transport><pro-transport parts="play stop record" record-state="waiting" label="Waiting"></pro-transport><pro-transport parts="play stop record" record-state="refused" why="No microphone" label="Refused"></pro-transport></div>
+</figure>
+
+<figure><figcaption>pro-clip, facts and tags</figcaption>
+  <pro-timeline id="cl-facts" style="height:236px" units="bars" tempo="96" length="40" zoom="24" time="7" label="Loops with their facts">
+    <pro-lane label="Drums" kind="audio" color="3" height="28"><pro-clip id="cl-break" label="Dusty break 04" note="96 bpm" tags="straight|2 bars" start="0" end="15" source="5" loops></pro-clip><pro-clip label="Fill, take 3 of the second evening B" tags="96 bpm" start="15" end="21" data-seed="2"></pro-clip><pro-clip label="Fill, take 3 of the second evening C" start="21" end="27" data-seed="4"></pro-clip></pro-lane>
+    <pro-lane label="Rhodes" kind="audio" color="2"><pro-clip id="cl-keys" label="Verse chords" note="Am7" start="0" end="12.5" data-seed="6"></pro-clip><pro-clip id="cl-keys-b" label="Verse chords" note="Fmaj9" start="12.5" end="20" data-seed="7"></pro-clip><pro-clip label="Answer" note="60%" tags="chance" start="20" end="25" data-seed="8"></pro-clip></pro-lane>
+    <pro-lane label="Rooftop interview, camera 2 left" kind="audio" color="6"><pro-clip id="cl-rec" label="Rooftop interview" start="0" end="14" data-seed="3"></pro-clip><pro-clip id="cl-off" label="Room tone" start="16" end="26" data-seed="9"></pro-clip></pro-lane>
+    <pro-lane label="Rooftop interview, camera 2 right" kind="audio" color="6" height="28"><pro-clip label="Rooftop interview" start="0" end="14" data-seed="3"></pro-clip></pro-lane>
+  </pro-timeline>
+</figure>
+
+<figure><figcaption>pro-clip, its drawings</figcaption>
+  <pro-timeline id="cl-drawn" style="height:310px" length="36" zoom="24" time="5" label="Drawings">
+    <pro-lane label="Loop" kind="audio" color="3"><pro-clip id="cl-hits" label="Break, hits" start="0" end="15" source="4" loops></pro-clip><pro-clip id="cl-turned" label="Break, backwards" start="17" end="29" source="4" loops reversed></pro-clip></pro-lane>
+    <pro-lane label="Phrase" kind="audio" color="5"><pro-clip id="cl-phrase" label="Answer, three times" start="0" end="12" source="4" loops look="notes"></pro-clip><pro-clip id="cl-phrase-b" label="Turned round" start="17" end="25" source="4" loops reversed look="notes"></pro-clip></pro-lane>
+    <pro-lane label="Voice" kind="audio" color="1"><pro-clip id="cl-mean" label="Chorus, take 2" start="0" end="15" fade-in="1" fade-out="2"></pro-clip><pro-clip id="cl-behind" label="Take 1, and take 2 behind" start="17" end="32"></pro-clip></pro-lane>
+    <pro-lane label="Zoom" kind="effect" color="7"><pro-clip id="cl-slope" label="Zoom" note="2.2×" start="1" end="9" fade-in="2" fade-out="1.5" look="slopes" selected></pro-clip><pro-clip label="Zoom" note="1.4×" start="11" end="15" fade-in="1" fade-out="1" look="slopes" curve-in="line" curve-out="line"></pro-clip><pro-clip label="Punch in" note="3×" start="17" end="21" fade-in="3" fade-out="3" look="slopes"></pro-clip><pro-clip label="Blur" note="8 px" start="23" end="33" fade-in="3" fade-out="1" look="slopes" color="6"></pro-clip></pro-lane>
+    <pro-lane label="Parts" kind="note" color="2" height="32"><pro-clip label="Verse to chorus" start="1" end="12" fade-in="3" look="span"></pro-clip><pro-clip label="Lights go down" start="14" end="26" fade-in="2" fade-out="4" look="span" color="7"></pro-clip></pro-lane>
+  </pro-timeline>
+</figure>
+
+<figure><figcaption>pro-clip, over two rows</figcaption>
+  <div class="tl-row"><pro-segment id="cl-pen" label="Tool" value="select"><option value="select">Select</option><option value="paint">Paint two rows</option></pro-segment></div>
+  <pro-timeline id="cl-field" style="height:226px" units="bars" tempo="100" length="32" zoom="28" time="3" grid="beat" overlap="refuse" label="Playlist">
+    <pro-lane label="Field" rows="7" height="184"><pro-clip label="Drums" start="0" end="9.6" row="0" color="3" data-seed="2"></pro-clip><pro-clip id="cl-tall" label="Strings, all of them" note="C minor" start="2.4" end="14.4" row="1" row-span="3" color="2" data-seed="5"></pro-clip><pro-clip label="Bass" start="9.6" end="19.2" row="0" color="8" data-seed="7"></pro-clip><pro-clip label="Lead" start="16.8" end="26.4" row="2" row-span="2" color="5" data-seed="4"></pro-clip><pro-clip label="Filter" start="4.8" end="14.4" row="5" row-span="2" color="6" look="ramp" from-level="0.2" to-level="0.9"></pro-clip></pro-lane>
+  </pro-timeline>
+</figure>
+
+<figure><figcaption>pro-lane, groups and faults</figcaption>
+  <pro-timeline id="cl-lanes" style="height:344px" length="60" zoom="13" time="21" playing follow="off" label="Interview, two cameras">
+    <pro-lane id="cl-seen" label="On the picture" kind="signal" height="36"></pro-lane>
+    <pro-lane label="Camera A" kind="video" link="a" color="4" height="36"><pro-clip label="A001 interview" start="0" end="56" link="a1"></pro-clip></pro-lane>
+    <pro-lane id="cl-a" label="Camera A" note="Lavalier" kind="audio" link="a" color="4" height="56"><pro-clip id="cl-a-clip" label="A001 interview" start="0" end="56" link="a1"></pro-clip></pro-lane>
+    <pro-lane id="cl-b" label="Recorder" note="Boom" kind="audio" color="1" height="56"><pro-clip label="Boom, whole evening" start="4" end="56" data-seed="5"></pro-clip></pro-lane>
+    <pro-lane id="cl-bed" label="Bed" kind="music" color="2"><pro-clip id="cl-bed-clip" label="Harbour loop" start="8" end="44" source="7" loops data-seed="8"><pro-automation label="Level" min="0" max="100" unit="%"><pro-keyframe time="0" value="70"></pro-keyframe><pro-keyframe time="12" value="35"></pro-keyframe><pro-keyframe time="36" value="35"></pro-keyframe></pro-automation></pro-clip></pro-lane>
+  </pro-timeline>
+  <output id="cl-told">Press a fault, on its lane or under the ruler.</output>
+</figure>
+
+<figure><figcaption>pro-mark, who made it</figcaption>
+  <pro-timeline style="height:96px" length="40" zoom="18" time="3" label="Notes on a cut">
+    <pro-lane label="Notes" kind="marks" height="28"><pro-mark time="2" label="Start later"></pro-mark><pro-mark time="8" label="Breath here" by="agent"></pro-mark><pro-mark time="14.500" label="Fix the name" by="outside" color="6"></pro-mark><pro-mark time="21" label="Too long" changed-by="Codex"></pro-mark><pro-mark time="27" end="33" label="Quiet part" by="agent" color="1"></pro-mark><pro-mark time="35" number="4" look="pin" by="agent" changed-by="Ada"></pro-mark></pro-lane>
+    <pro-lane label="Voice" color="1" height="28"><pro-clip label="Narration" start="0" end="38" data-seed="4"></pro-clip></pro-lane>
+  </pro-timeline>
+</figure>
+
+<figure><figcaption>pro-wave, where notes play</figcaption>
+  <pro-wave id="cl-sample" label="Rhodes, one note" length="6"></pro-wave>
+</figure>
+
+<figure><figcaption>pro-words, with a proposal</figcaption>
+  <pro-words id="cl-talk" label="Interview" time="1" style="height:176px"></pro-words>
+</figure>

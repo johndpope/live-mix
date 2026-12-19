@@ -38,6 +38,8 @@ export default tseslint.config(
       '.changeset/**',
       'playground/dist/**',
       'browser-tests/.build/**',
+      // Brought as it is from elsewhere (docs/pro-ui.md).
+      'pro-ui/**',
       // The site is a project of its own, with its own checks (docs/site.md).
       'site/**',
     ],

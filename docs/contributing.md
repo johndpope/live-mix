@@ -93,6 +93,7 @@ src/
   game/               the sound of a game in a page: a bank, and what plays it → its own entry
   node/               what needs Node → its own entry: files, threads (pool), library/ on disk, output/ folder, mcp/ server; cli.ts and command/ are the program live-mix
 native/               shell.mjs → ./native/shell; host/ is the plug-in host in C++ (JUCE)
+pro-ui/               Pro UI, a copy of a commit of EveryInc/everycut that is not changed here ([pro-ui.md](./pro-ui.md)) → its own entries, by its own build
 playground/           Vite demo app (not published): score-driven demo, mixer, devices, agent console, grid, bounce
 examples/readme/      the README's code samples as modules, type-checked against src/ (examples/tsconfig.json), and its first piece, pinned to README.md by src/__tests__/readme-examples.test.ts
 examples/pieces/, sounds/   the pieces and the sound recipes that their two pages show
@@ -125,6 +126,9 @@ site/                 the public site (not published with the package): lessons,
   it shares no chunk with the other entries. A preset's numbers are pinned by the golden tables of
   `presets.test.ts` and explained in [motion.md](./motion.md): change the
   table and the page with them.
+- **`./pro-ui` stands alone too, and is not changed here.** It is worked on in
+  another repository for now: [pro-ui.md](./pro-ui.md) says how a newer one is
+  brought and what holds it to that.
 - **`./visuals` stands beside the engine.** It imports nothing from outside
   `src/visuals/` but the JSON types, its files that work on plain values name
   no browser type, and loading it touches no `window`:
