@@ -61,6 +61,9 @@ describe('a name in a change that is written a little otherwise', () => {
       const all = { ...(BASE[field] as JsonObject), [name]: value }
       expect([document, said], name).toEqual([{ ...BASE, [field]: all }, []])
     }
+    // A mark that makes another letter is no accent: these are two words.
+    const other = changed({ motifs: { がき: 'A4:2' } }, { ...BASE, motifs: { かき: 'D4:2' } })
+    expect(other.document.motifs).toEqual({ かき: 'D4:2', がき: 'A4:2' })
     // What a section says of such a part is said of that part, and is refused where there is none.
     const verse = {
       play: { 'piano+': 'A4:4', piano: "tune'" },

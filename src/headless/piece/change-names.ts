@@ -121,12 +121,12 @@ function isLike(
   return like === other || isLike(sections, like, other, [...trail, like])
 }
 
-/** A name in lower case, without accents, spaces and hyphens: all that two spellings of one can differ in. */
+/** A name in lower case, without accents, spaces and hyphens: all that two spellings of one can differ in. The marks of other scripts make another letter there, and stay. */
 const asCalled = (name: string): string =>
   name
     .normalize('NFD')
     .toLowerCase()
-    .replace(/[\s\p{M}-]+/gu, '')
+    .replace(/[\u0300-\u036f\s-]+/g, '')
 
 /** The one of `there` that `asked` is but for how it is spelled. Nothing where it is there as it stands, or more than one could be meant. */
 function meantBy(asked: string, there: readonly Named[]): Named | undefined {
