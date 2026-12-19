@@ -995,6 +995,20 @@ describe('a version of a piece that is only looked at', () => {
     }
   })
 
+  it('is told above what they said of its name where nobody knows any more which one had that then', async () => {
+    const { host, hears, look, measured } = await played(1)
+    await hears({ of: OF, wrong: ['the claps are late'] })
+    // As words are kept that came with the answers to a reel whose piece was gone.
+    const unknown = ({ digest: _, ...rest }: JsonObject): JsonObject => rest
+    for (const { name, record } of (await host.records?.all('verdicts')) ?? []) {
+      await host.records?.keep('verdicts', name, unknown(record))
+    }
+    for (const lines of [await look(OF), await measured({ of: OF })]) {
+      expect(above(lines)[1]).toBe(`- "the claps are late" of harbour-at-six, last said of ${OF}`)
+      expect(lines.at(-1)).not.toContain('the claps are late')
+    }
+  })
+
   it('is told above what was said of another one that had its number, which that line does not say', async () => {
     const first = await played(1)
     await first.hears({ of: OF, wrong: ['the claps are late'] })

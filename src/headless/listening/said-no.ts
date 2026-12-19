@@ -146,7 +146,7 @@ export function saidToIn(name: string, report: Report, verdicts: readonly Verdic
   })
   const now = reportSaid(report, undefined)
   const { close = [] } = now
-  /** The version that they said something of, by its name. That is the one of this where it had the same number. */
+  /** The version that they said something of, by its name. One that was thrown away can have had the name of this one. */
   const nameOf = (turn: number): string => {
     const { work } = own[turn]
     const isOther = spokenOf(own[turn]).isThrownAway && readWorkName(work).version === its.version
