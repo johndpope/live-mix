@@ -146,6 +146,9 @@ describe('what is only known of all that is played', () => {
     expect(unnamed(before, { ...both, plays: { take: 'a 1', door: 'b 1' } })).toEqual(NOT_SAID)
     expect(unnamed(before, { ...both, plays: { take: 'c 1', door: 'b 1' } })).toEqual(SOMEWHERE)
     expect(unnamed({ ...both, plays: { take: 'c 1', door: 'b 1' } }, before)).toEqual(SOMEWHERE)
+    // What the other part plays can lie at its place by now, so that nothing new came and one went.
+    const two = { ...both, plays: { take: 'a 1', door: 'b 1' } }
+    expect(unnamed(two, { ...both, plays: { take: 'a 1', door: 'a 1' } })).toEqual(SOMEWHERE)
   })
 
   it('goes by the name of a part too, which can say what it is in the mix', () => {
