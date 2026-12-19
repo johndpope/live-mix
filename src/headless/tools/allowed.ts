@@ -223,10 +223,11 @@ export async function lifting(
     const found = back.map((each) => allowedOf(each, rejected))
     return isOfAll(back, known.of) ? { allowed: found } : theOne(name, found)
   }
+  const elsewhere = (): Promise<Lifting | Wrong> =>
+    lifting(asked, rejections, { ...known, of: undefined, heard: undefined }, isFresh)
   if (isHeard) {
     // By this name something else can have been rejected, where nobody said what they heard.
-    const other = { ...known, of: undefined, heard: undefined }
-    const lifts = isNumbered ? undefined : await lifting(asked, rejections, other, isFresh)
+    const lifts = isNumbered ? undefined : await elsewhere()
     return lifts && 'allowed' in lifts ? lifts : { offered: named.map(asOffered) }
   }
 
@@ -260,9 +261,10 @@ export async function lifting(
   if (found) return isShipped ? { allowed: found } : theOne(name, found)
   if (!isWrong(things) || others.length > 0) return { offered: named.map(asOffered), others }
   if (lying.length > 0) return { offered: lying.map((unit) => ({ unit })) }
-  return isNumber(name) || name === ''
-    ? things
-    : (otherwiseNumbered(name, known.of) ?? neverRejected(name, rejections, known, isOut))
+  if (isNumber(name) || name === '') return things
+  // What has this name there cannot be rejected, and a sound can be called so all the same.
+  if (things.isThere) return elsewhere()
+  return otherwiseNumbered(name, known.of) ?? neverRejected(name, rejections, known, isOut)
 }
 
 const asOffered = ({ its, alone }: Thing): Allowed => ({ unit: alone, its })

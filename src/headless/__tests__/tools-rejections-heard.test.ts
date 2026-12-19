@@ -1098,6 +1098,25 @@ describe('one drum of a kit beside what they heard', () => {
     expect(await out()).toEqual([[CRASH, undefined]])
   })
 
+  it("is not said to be nobody's name in allow, where a sound is called so", async () => {
+    const kit = await pieceWith({ kit: { sound: 'club-soft-touch' } })
+    const layer = { kind: 'noise', seconds: 0.2 }
+    const boom = await made('Boom', { layers: { crash: layer, 7: layer } }, 'sound')
+    for (const of of [kit, boom]) {
+      const allowed = (): Promise<string> => say(host, { of, allow: ['crash'] })
+      expect(await allowed()).toBe(`${CRASH} "Crash" is not rejected, so nothing was changed.`)
+      await say(host, { reject: [CRASH], said })
+      expect(await allowed()).toBe(`${CRASH} "Crash" is offered again.`)
+    }
+    expect(await wrongIn(host, { of: kit, allow: ['snare'] })).toEqual(
+      await wrongIn(host, { allow: ['snare'] }),
+    )
+    // Nobody is told that a number needs an "of" where there is one.
+    expect(await wrongIn(host, { of: boom, allow: ['7'] })).toEqual([
+      expect.stringMatching(/^"7" is made in boom@1 itself, /),
+    ])
+  })
+
   it('is told with both where a kit of the package and one of their own have it', async () => {
     const own = await instrumentIn(library, 'Found Kit')
     const of = await pieceWith({ kit: { sound: 'club-soft-touch' }, perc: { sound: own } })
