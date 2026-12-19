@@ -13,6 +13,7 @@ import { type Lying, packsIn } from './folder-tree'
 import { type ToolHost } from './host'
 import { type LibraryFolder, namedFolders, type ToolLibrary } from './library'
 import { type Within } from './named'
+import { isFew } from './named-units'
 import { lyingIn, type LyingIn, noPlace, placeNamed } from './packs'
 import { type LeftOut, leftOutOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
 import { pathOf } from './roots'
@@ -242,10 +243,13 @@ function outNamed(
     .filter(isInstrument)
     .map(({ name }) => name)
     .sort(inOrder)
-  // What a model turned down is taken back in another way, which is told before this. And what is
-  // offered from another folder is not offered from this one for its name.
+  // What a model turned down is taken back in another way, which is told before this. What is
+  // offered from another folder is not offered from this one for its name. And one that is called
+  // by a number of a trial goes by its id.
   const theirs = new Set(
-    entries.filter((entry) => rejected.all(entry).some(isTheirs)).map(({ name }) => name),
+    entries
+      .filter((entry) => rejected.all(entry).some(isTheirs) && !isFew(entry.name))
+      .map(({ name }) => name),
   )
   const one = [...sounds.flatMap(([, names]) => names), ...instruments].find((name) =>
     theirs.has(name),

@@ -25,6 +25,7 @@ import {
   searched,
   trialOf,
   WHEN,
+  wrongIn,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { hostOf, libraryOf, listed } from './tools-support'
@@ -233,6 +234,20 @@ describe('what was rejected by itself and with something wider', () => {
       expect(await offered(its)).toEqual([madeId(1)])
     },
   )
+
+  it('comes back by its id where the package has that name too and all of that is out', async () => {
+    const own = [listed('Odd/Bells.wav', { number: 1 }), listed('Odd/Other.wav', { number: 2 })]
+    const its = hostOf({ library: libraryOf({ [SAMPLES]: own }) })
+    await say(its, { reject: ['modal-bells'], whole: 'instrument' })
+    await say(its, { reject: [`${SAMPLES}/Odd`] })
+    expect(await wrongIn(its, { allow: ['Bells'] })).toEqual([
+      `"Bells" is the name of 2 things that were rejected. Send the one that is meant: ${madeId(1)} or modal-bells.`,
+    ])
+    await say(its, { allow: ['modal-bells'] })
+    // Now it is the name of one alone.
+    await say(its, { allow: ['Bells'] })
+    expect(await offered(its)).toEqual([madeId(1)])
+  })
 
   it('comes back by a name that its folder has too, and how all of that does is told', async () => {
     await say(host, { of, reject: ['3'], said: 'sounds like a toy' })

@@ -30,7 +30,7 @@ import {
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { hostOf, libraryOf, listed } from './tools-support'
-import { soundOf } from './works-cases'
+import { soundOf, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -579,6 +579,37 @@ describe('a list of folders', () => {
     const { text: found } = await searched(host, { in: 'Bright Keys', limit: 40 })
     expect(found).toContain('11 were left out')
     expect(found).not.toContain('Bright Keys C3')
+  })
+
+  it('names what comes back by that, whatever else is called so', async () => {
+    // Of these two come with the package, one was made here, and two are numbers that no trial has.
+    const names = ['Bells', 'choir', 'Door', '808', '01']
+    const odd = names.map((name, index) => listed(`Odd/${name}.wav`, { number: 1 + index }))
+    host = hostOf({
+      library: libraryOf({ [SAMPLES]: [...odd, listed('Few/1.wav', { number: 9 })] }),
+    })
+    await host.works.keep(workOf('Door', 1, 'sound'), [soundOf(1)])
+    await say(host, { reject: ['Odd'], whole: 'folder', said: 'cheap' })
+    for (const [index, name] of names.entries()) {
+      const { named = [] } = outIn(await folders({ in: 'Odd' }))
+      expect(named.join('\n')).toContain(`: ${JSON.stringify(name)}`)
+      expect(await say(host, { allow: [name] })).toMatch(
+        new RegExp(`^${madeId(1 + index)} "${name}" is offered again\\.`),
+      )
+    }
+    expect((await keptIn(host))[0].except).toHaveLength(names.length)
+  })
+
+  it('has no call by a number that a sound in a trial can have, which goes by its id', async () => {
+    const few = ['1', '2'].map((name, index) => listed(`Few/${name}.wav`, { number: 1 + index }))
+    host = hostOf({ library: libraryOf({ [SAMPLES]: few }) })
+    await say(host, { reject: ['Few'], whole: 'folder', said: 'cheap' })
+    const [heading] = outIn(await folders({ in: 'Few' })).named ?? []
+    expect(heading).toBe('Rejected, by name:')
+    const [wrong] = await wrongIn(host, { allow: ['1'] })
+    expect(wrong).toMatch(/^"1" is a number, and without "of" nobody knows of which trial\./)
+    const [id] = /lib:\w+/.exec(wrong) ?? []
+    expect(await say(host, { allow: [id ?? ''] })).toMatch(`${madeId(1)} "1" is offered again.`)
   })
 
   it('names those of a series beside what is left of the folder', async () => {

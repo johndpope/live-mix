@@ -10,6 +10,7 @@ import { digestHere, isOfOne } from './made-here'
 import { saidWhole } from './memory-works'
 import { entriesNamed } from './named'
 import {
+  isFew,
   isHeardAs,
   isNumber,
   isOfAll,
@@ -170,14 +171,16 @@ export async function lifting(
   const named = isWrong(things) ? [] : things
   const isOwn = named.some(({ its }) => its.entry)
   const isHeard = isNumbered || there.length > 0
-  // Of two sounds with one name the one that was rejected is meant. What they heard is known.
+  // Of two sounds with one name the one that was rejected is meant, also where the other comes with
+  // the package, or where the name is a number that no trial has. What they heard is known.
+  const isOwns = isOwn || !(isPath(name) || isFew(name))
   const alike =
-    library && isOwn && !isHeard ? (await entriesNamed(library, name, JUST_SO)).filter(isOut) : []
-  const out = (
-    alike.length > 0
-      ? alike.map((entry) => thingOf({ id: entry.id, name: entry.name, entry }))
-      : named
-  ).filter(({ its }) => rejected.by(its.entry ?? its))
+    library && isOwns && !isHeard ? (await entriesNamed(library, name, JUST_SO)).filter(isOut) : []
+  const isTold = ({ its }: Thing): boolean => alike.some(({ id }) => id === its.id)
+  const out = [
+    ...alike.map((entry) => thingOf({ id: entry.id, name: entry.name, entry })),
+    ...named.filter((each) => rejected.by(each.its.entry ?? each.its) && !isTold(each)),
+  ]
 
   // Whatever tells of a rejection says how it is lifted, and that is taken as it stands. Only what
   // a part is called there says before it what is meant.
@@ -229,7 +232,7 @@ export async function lifting(
   if (isFolder) return { offered: lying.map((unit) => ({ unit })) }
 
   // Something that was made here and what comes with the package are both meant by a name they share.
-  const isShipped = out.length > 0 && !isOwn
+  const isShipped = out.length > 0 && !isOwn && alike.length === 0
   // The name can be that of something else as well, or a number.
   const { units, others } = await lifted(isShipped ? [] : calledSo(name, rejections, named), works)
   const narrow = onceEach([

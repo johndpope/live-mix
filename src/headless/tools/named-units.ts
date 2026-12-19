@@ -108,6 +108,8 @@ const NUMBER = /^#?(\d+)\.?(?:\s*:\s*(.+))?$/s
 /** The number that a text is of a trial, with nothing that is said of it. Undefined for a name. */
 export const numberIn = (asked: string): string | undefined => NUMBER.exec(asked.trim())?.[1]
 export const isNumber = (asked: string): boolean => numberIn(asked) !== undefined
+/** Whether a text is a number that any trial can have: there are a few sounds in one. "808" and "01" are what a sound is called. */
+export const isFew = (asked: string): boolean => /^\d$/.test(asked)
 
 /** What stands under a number, or why nothing does. */
 function numbered(number: number, of: KeptWork | undefined): TrialSound | Wrong {
