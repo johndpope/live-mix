@@ -1995,8 +1995,8 @@ where the sound of the library that is called just that was rejected. Of several
 sounds that have the name that is sent, one that was not rejected is played, and
 that is the one that `reject` means by it. Where nothing else is near, nothing
 is made, and the answer says what was passed over. Where a name has a letter
-wrong, no sound and no effect that was rejected is told as near to it, but by
-`keep_verdict` itself.
+wrong, no sound and no effect that was rejected, at once or take by take, is told
+as near to it, but by `keep_verdict` itself.
 
 What only lies beside something that was rejected, in its folder, in its series
 or among the presets of its instrument, is still offered, after what is as good
@@ -2028,11 +2028,13 @@ rejected again. Where only some of its recordings are out it is offered, and a
 search says how many. `allow` offers those again too, whatever was allowed of
 them before, and the rest of what they went with stays out. Only a recording
 that was rejected by itself does not come back with it, nor a series that has
-nothing but some of its recordings: the answer says what brings these back. The
-same goes for what comes with the package and has an instrument in it. With all
-of `mallets` out, `ui-cancel` is out as well, since nothing else plays in it,
-and `ui-confirm` is offered and says what it has of that, until `allow` names
-it.
+nothing but some of its recordings: the answer says what brings these back. A
+sound that was made here is offered too for as long as one of its takes is left,
+whether each of the others was rejected or all of it but for that one, and its
+line in a search ends with `2 of its 3 takes were rejected`. The same goes for
+what comes with the package and has an instrument in it. With all of `mallets`
+out, `ui-cancel` is out as well, since nothing else plays in it, and
+`ui-confirm` is offered and says what it has of that, until `allow` names it.
 
 What is named by its id or its whole name is played, whatever was said of it: as
 the sound of a part, in a trial, as a layer of a sound effect, as a recording of
@@ -2048,7 +2050,7 @@ Take another in its place. Only if they say that it may come back does keep_verd
 
 Of what a model turned down it says that the person did not.
 
-A sound that nobody turned down can have something in it that they did: one of
+A sound that is offered can have something in it that they turned down: one of
 several takes of what was made here, a recording that an instrument of their own
 plays, or an instrument that plays in a sound effect of the package or beside
 the one of a preset. It is played in its turn, and told of after all that was
@@ -2122,11 +2124,15 @@ takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that
 `keep_verdict` was told: no word of a model stands over theirs. Where they turn
 down without a word what a model had labelled, the reason of the model does not
-become theirs. What they allowed by its own name no model turns down: the answer
-of `label_sound` says that it stays on offer. Nor does it go with an instrument
-that plays it where `label_sound` turns that down, for them or for a model, and
-the answer names it. The library has the first 200 letters of a long reason, and
-here all of it is kept and told.
+become theirs. What they allowed by its own name no model turns down, and no
+recording of an instrument that they allowed so: the answer of `label_sound`
+says that it stays on offer. Nor does it go with an instrument that plays it, or
+the same recordings, where `label_sound` turns that down, for them or for a
+model, and the answer names it. It is the same with what had been turned down by
+itself and can be used since, by whichever of the two calls that was said. What
+was allowed out of a folder is as all else in it once the whole of that is
+offered again. The library has the first 200 letters of a long reason, and here
+all of it is kept and told.
 
 Where the library cannot be written to, since a newer live-mix wrote it, what
 the person said is kept all the same and counts. The answer says then that the
@@ -2173,17 +2179,23 @@ It is known again by what lay in it. Up to eight of those sounds are kept with t
 rejection, and more than half of them have to lie at the same way in the folder that
 was named. Under its old name that is enough. Under another name, or with fewer of
 them left, most of what is there now has to be of them too. So a larger folder of
-another name that has copies of all of them, such as a whole pack in the place of a few
-of its sounds, is another one and is offered. Whenever a folder is named to the library
-or taken out of it, each rejection is brought up to date with where its folder lies then
-and what is in it. So it is known again after the next change as well.
+another name that has copies of all of them, such as a whole pack in the place of a
+few of its sounds, is another one and is offered. What they allowed in it is known
+again by its own sounds, and counts for nothing where the rest is looked for. So the
+one good folder of a rejected pack stays on offer where only that is kept, or it and
+the folder around it, and the rest stays out wherever that goes. Whenever a folder is
+named to the library or taken out of it, each rejection is brought up to date with
+where its folder lies then and what is in it. So it is known again after the next
+change as well.
 
-An instrument that the names of recordings make goes by those recordings. It
-stays rejected when one more comes into its folder, for as long as one
-instrument plays more than half of those it had. Its id changes with them. So what
-`label_sound` says against one is kept here as well, as the word of whoever said it.
-And what takes a no back takes away all that was kept of it, also under an id that it
-had before.
+An instrument that was not made here goes by the recordings that it plays, and one
+with a file of its own, such as an `.sfz`, by its name and the kind of that file as
+well. It stays rejected when one more recording comes into its folder, or when its
+file is changed, for as long as one such instrument plays more than half of those it
+had. Its id changes with them. Where none does any more, what it played stays rejected
+all the same. So what `label_sound` says against one is kept here as well, as the word
+of whoever said it. And what takes a no back takes away all that was kept of it, also
+under an id that it had before.
 
 ### What it does not know
 

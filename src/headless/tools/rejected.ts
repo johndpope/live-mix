@@ -16,11 +16,12 @@ import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { isOfOne, madeFrom, recipeOf, titleIn, versionOf } from './made-here'
-import { movedTo } from './moved'
+import { asItIsFound } from './moved'
 import { liesIn, placesOf, upFrom } from './named'
 import { type Unread } from './records'
+import { allOut } from './rejected-parts'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
-import { folderAt, nameOfFolder, pathOf, type Roots, rootsOf } from './roots'
+import { folderAt, pathOf, type Roots, rootsOf } from './roots'
 import { filesIn, namedAt, seriesOf } from './series'
 import { type Meant, type Offered } from './sound-names'
 import { type AsRead, asRead } from './unread'
@@ -61,8 +62,8 @@ export interface Rejected {
   inFolder(path: string): readonly Rejection[]
   /** Whether one of this title was rejected, or left in, by what it was made from. Of no other that has to be known. */
   isByDigest(its: Offered): boolean
-  /** Whether one of the takes of this version can have been rejected by itself. */
-  hasTakeOut(version: string): boolean
+  /** Whether one of the takes of this version can have been rejected, or left in, by itself. A take has none. */
+  hasTakeOut(id: string): boolean
   /** An entry that may be offered, with only those of its places that were not rejected. */
   left(entry: LibraryEntry): LibraryEntry
   beside(entry: LibraryEntry): Beside
@@ -146,10 +147,10 @@ const isKind = (what: unknown): what is RejectedUnit =>
 /** Whether a record still says what it is of. One that was changed by hand, or is of a later version, may not. */
 function saysWhat(record: JsonValue): boolean {
   if (!isJsonObject(record)) return false
-  const { what, digest = '', preset = '', plays = [], holds = [] } = record
+  const { what, digest = '', preset = '', dry = '', plays = [], holds = [] } = record
   return (
     isKind(what) &&
-    [digest, preset].every((text) => typeof text === 'string') &&
+    [digest, preset, dry].every((text) => typeof text === 'string') &&
     ['id', 'name', ...NEEDS[what]].every((field) => typeof record[field] === 'string') &&
     [plays, holds].every(Array.isArray)
   )
@@ -196,6 +197,16 @@ export const playedBy = ({ zones }: LibraryInstrument): readonly string[] => [
 export const isMadeHere = (entry: LibraryEntry): boolean =>
   entry.type === 'instrument' && entry.own !== undefined
 
+/** The recordings of an instrument of a library: those it has now, and those it had when it was spoken of. */
+export function recordingsOf(
+  { id, plays = [] }: WhatIsOut,
+  library: ToolLibrary | undefined,
+): readonly string[] {
+  const entry = library?.get(id)
+  const isWhole = entry?.type === 'instrument' && !isMadeHere(entry)
+  return [...plays, ...(isWhole ? playedBy(entry) : [])]
+}
+
 /**
  * What something is allowed by. Each change to an instrument that was made here
  * is an entry of its own, and was allowed with it: all of them go by its name.
@@ -224,19 +235,13 @@ export const lazily = <T>(make: () => T): (() => T) => {
 export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibrary): Rejected {
   const its = countingFrom(rejections)
 
-  /** The recordings of an instrument of a library: those it has now, and those it had when it was spoken of. */
-  function recordingsOf({ id, plays = [] }: WhatIsOut): readonly string[] {
-    const entry = library?.get(id)
-    const isWhole = entry?.type === 'instrument' && !isMadeHere(entry)
-    return [...plays, ...(isWhole ? playedBy(entry) : [])]
-  }
   /** What each leaves in, an instrument with all that it plays. */
   const exceptions = new Map(
     rejections.flatMap((each) => {
       const units = (each.except ?? []).flatMap((unit): readonly Unit[] => [
         allowedAs(unit, library),
         ...(unit.what === 'instrument' && isOfLibrary(unit)
-          ? recordingsOf(unit).map((id) => ({ what: 'sound' as const, id }))
+          ? recordingsOf(unit, library).map((id) => ({ what: 'sound' as const, id }))
           : []),
       ])
       return units.length > 0 ? [[each, countingFrom(units)] as const] : []
@@ -279,15 +284,14 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
 
   // --- What was made here
 
+  const named = rejections.flatMap((each): readonly Unit[] => [each, ...(each.except ?? [])])
   /** The titles of which something says what a version was made from. */
   const byDigest = new Set(
-    rejections
-      .flatMap((each): readonly Unit[] => [each, ...(each.except ?? [])])
-      .flatMap(({ id, digest }) => (digest === undefined ? [] : [titleIn(id)])),
+    named.flatMap(({ id, digest }) => (digest === undefined ? [] : [titleIn(id)])),
   )
-  /** Of what a take was rejected by itself: the titles, and the versions where nobody knows what those were made from. */
+  /** Of what a take was rejected or left in by itself: the titles, and the versions where nobody knows what those were made from. */
   const inTakes = new Set(
-    rejections.flatMap(({ what, id, digest }) => {
+    named.flatMap(({ what, id, digest }) => {
       const version = what === 'sound' ? versionOf(id) : undefined
       return version === undefined ? [] : [digest === undefined ? version : titleIn(id)]
     }),
@@ -359,7 +363,8 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
     if (before) return before
     const over = upFrom(path)
     const own: Unit = { what: 'folder', within: path, id: '' }
-    const found = [...its(own), ...(over === '' ? [] : without(ofFolder(over), own))]
+    // What was allowed in a folder can have come to the very place of that.
+    const found = without([...its(own), ...(over === '' ? [] : ofFolder(over))], own)
     known.set(path, found)
     return found
   }
@@ -389,7 +394,7 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
     const found = new Map<string, Rejection[]>()
     for (const each of rejections) {
       if (each.what !== 'instrument' || !isOfLibrary(each)) continue
-      for (const id of new Set(recordingsOf(each))) {
+      for (const id of new Set(recordingsOf(each, library))) {
         if (without([each], { what: 'sound', id }).length === 0) continue
         found.set(id, [...(found.get(id) ?? []), each])
       }
@@ -487,7 +492,8 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
     },
     inFolder: ofFolder,
     isByDigest: ({ id }) => byDigest.has(titleIn(id)),
-    hasTakeOut: (version) => inTakes.has(version) || inTakes.has(titleIn(version)),
+    hasTakeOut: (id) =>
+      versionOf(id) === undefined && (inTakes.has(id) || inTakes.has(titleIn(id))),
     left(entry) {
       if (!isAnyWide) return entry
       const places = library ? placesOf(library, entry) : entry.places
@@ -540,13 +546,15 @@ export async function namesLeft(
   rejected: Rejected,
 ): Promise<readonly string[]> {
   if (!rejected.isAny) return names
-  const found = await Promise.all(names.map((name) => works.open(name)))
-  return names.filter((name, index) => {
-    const its = found[index]
-    const near =
-      'work' in its ? madeFrom({ id: its.work.name }, its.work.document, rejected) : { id: name }
-    return rejected.by(near) === undefined
-  })
+  const out = await Promise.all(
+    names.map(async (name) => {
+      const its = await works.open(name)
+      const near =
+        'work' in its ? madeFrom({ id: its.work.name }, its.work.document, rejected) : { id: name }
+      return (await allOut(near, rejected, works)).length > 0
+    }),
+  )
+  return names.filter((_, index) => !out[index])
 }
 
 // --- What is kept ----------------------------------------------------------------------------------
@@ -560,14 +568,23 @@ export interface KeptRejection {
   readonly was?: string
 }
 
-/** The instrument that plays the most of these recordings, where that is more than half of them. */
-function playing(
-  plays: readonly string[],
+/**
+ * What an instrument is now that had another id: the one that plays the most of
+ * its recordings, where that is more than half of them. One with a file of its
+ * own has that kind of file and that name still. Any other is another one,
+ * whatever it plays.
+ */
+function nowOf(
+  { plays = [], made, name }: WhatIsOut,
   instruments: readonly LibraryInstrument[],
 ): LibraryInstrument | undefined {
   const asked = new Set(plays)
+  const canBe = (each: LibraryInstrument): boolean =>
+    each.made === (made ?? 'names') &&
+    !isMadeHere(each) &&
+    (made === undefined || composed(each.name) === composed(name))
   let [most, best]: [number, LibraryInstrument | undefined] = [asked.size / 2, undefined]
-  for (const each of instruments) {
+  for (const each of instruments.filter(canBe)) {
     const count = playedBy(each).filter((id) => asked.has(id)).length
     if (count > most) [most, best] = [count, each]
   }
@@ -576,9 +593,9 @@ function playing(
 
 /**
  * What was kept of a library, by what is known of it now. A folder that was
- * named to it can lie elsewhere since. An instrument that names make has
- * another id once a recording comes into its folder. And a series was kept once
- * by what its sounds were called, which can be the name of files or of none.
+ * named to it can lie elsewhere since. An instrument has another id once a
+ * recording comes into its folder, or its file is changed. And a series was kept
+ * once by what its sounds were called, which can be the name of files or of none.
  */
 async function asItIsNow(
   kept: readonly Rejection[],
@@ -600,23 +617,16 @@ async function asItIsNow(
         () => [],
       )
     : []
-  // One with a file of its own is another instrument, whatever it plays.
-  const instruments = hits.flatMap(({ entry }) =>
-    entry.type === 'instrument' && entry.made === 'names' ? [entry] : [],
-  )
-  function renewed<T extends WhatIsOut>(unit: T, within: string | undefined): T {
-    const { what, id, plays = [] } = unit
-    const its = { ...unit, ...(within !== undefined && { within }) }
-    return {
-      ...its,
-      // The folder that was named goes by the end of its own path.
-      ...(within !== undefined && what === 'folder' && { name: nameOfFolder(pathOf(within, id)) }),
-      ...(isOlder(unit) && hasFiles(its) && { files: true }),
-      // The library can know what took its place. One that was taken out and named again it does not.
-      id:
-        library?.get(id)?.id ?? (isGone(unit) ? playing(plays, instruments)?.id : undefined) ?? id,
-    }
-  }
+  const instruments = hits.flatMap(({ entry }) => (entry.type === 'instrument' ? [entry] : []))
+  const renewed = <T extends WhatIsOut>(unit: T): T => ({
+    ...unit,
+    // The library can know what took its place. One that was taken out and named again it does not.
+    id:
+      library.get(unit.id)?.id ??
+      (isGone(unit) ? nowOf(unit, instruments)?.id : undefined) ??
+      unit.id,
+    ...(isOlder(unit) && hasFiles(unit) && { files: true }),
+  })
   /** One that was made here, by its newest version. What a person changed in its file has left no more than its name. */
   function newest(unit: WhatIsOut): WhatIsOut {
     const own = library?.instruments
@@ -628,16 +638,9 @@ async function asItIsNow(
   }
   return Promise.all(
     kept.map(async (each) => {
-      const within = await movedTo(each, library, roots)
-      const except = (each.except ?? []).map(async (unit) => {
-        // What was allowed in a folder goes where that goes, also with nothing left in it.
-        const there = unit.within === each.within ? within : await movedTo(unit, library, roots)
-        return newest(renewed(unit, there))
-      })
-      return {
-        ...renewed(each, within),
-        ...(each.except && { except: eachOnce(await Promise.all(except)) }),
-      }
+      const found = await asItIsFound(each, library, roots)
+      const except = found.except?.map((unit) => newest(renewed(unit)))
+      return { ...renewed(found), ...(except && { except: eachOnce(except) }) }
     }),
   )
 }

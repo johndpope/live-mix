@@ -17,6 +17,7 @@ import { type ToolLibrary } from '../tools/library'
 import { makeSound } from '../tools/make-sound'
 import { rejectedIn } from '../tools/rejected'
 import { soundFoldersTool } from '../tools/sound-folders'
+import { callTool } from '../tools/tool'
 import {
   answerOf,
   beep,
@@ -485,6 +486,23 @@ describe('what comes with the package and has an instrument in it', () => {
     expect((await builtIn('cancel')).text).toContain(
       'ui-cancel "Cancel" with all that it plays ("thin") and ("dull")',
     )
+    // A list of all of its kind has it once: with what was left out of that.
+    const { text } = await searched(host, { kind: 'recipe' })
+    expect(text.match(/\bui-\w+/g)).toContain('ui-confirm')
+    expect(text.match(/.*\bui-cancel\b.*/g)).toEqual([
+      expect.stringMatching(/^1 was left out, because it was rejected: ui-cancel "Cancel" /),
+    ])
+  })
+
+  it('is near to its name with a letter too many where something else plays in it', async () => {
+    const nearest = async (from: string): Promise<string | undefined> => {
+      const { text } = await callTool(makeSound, { from, check: true }, host)
+      return / Nearest: (.*)\.$/m.exec(text)?.[1]
+    }
+    const both = () => Promise.all(['level-upp', 'ui-cancell'].map(nearest))
+    expect(await both()).toEqual(['level-up', 'ui-cancel'])
+    await say(host, { reject: ['fm-glass', 'mallets'], whole: 'instrument', said: 'no more' })
+    expect(await both()).toEqual(['level-up', undefined])
   })
 
   it('is told of a second instrument that a preset has', async () => {

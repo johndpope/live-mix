@@ -3,6 +3,7 @@
 // here before any of it is kept.
 
 import { type JsonObject } from '../../core/json'
+import { type InstrumentFileKind } from '../../library/instrument-host'
 import { type LibraryEntry } from '../../library/types'
 import { quoted } from '../say'
 import { type Allowed, allowing, isLeftOut, type Lifting, lifting, tookPartOf } from './allowed'
@@ -73,12 +74,16 @@ export interface WhatIsOut {
   readonly holds?: readonly string[]
   /** The preset, for one of an instrument: its name, or its id where it has one. Absent for an instrument as it comes that is none of its presets. */
   readonly preset?: string
+  /** What one with an id of its own is without its effects: another preset of the instrument. The packs are not opened to find that out again. */
+  readonly dry?: string
   /** The name without its numbers, for a series. */
   readonly series?: string
   /** Whether that is the name of its files. A series that was kept before goes by what its sounds are called, where no file in the folder has its name. */
   readonly files?: true
-  /** The recordings of an instrument that names make. Its id changes with them, and it is known again by these. */
+  /** The recordings of an instrument that was not made here. Its id changes with them and with its file, and it is known again by these. */
   readonly plays?: readonly string[]
+  /** The kind of that file. One that has a file is known again by its name as well. */
+  readonly made?: InstrumentFileKind
   /** What it is called, for a person. */
   readonly name: string
 }

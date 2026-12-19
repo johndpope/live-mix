@@ -42,7 +42,7 @@ import { isSame, rejectedIn, type Unit } from './rejected'
 import { type WhatIsOut } from './rejections'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
-import { backSaid, inARow, rejectCall, stillOutSaid } from './say-rejected'
+import { backSaid, inARow, rejectCall, stillOutSaid, unitSaid } from './say-rejected'
 import { withoutItsName } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
 import { untilReadSaid } from './unread'
@@ -155,8 +155,10 @@ interface Outcome extends Pick<ReadLabel, 'said' | 'notes'> {
   readonly whole: readonly string[]
   /** That it is left out all the same, where somebody said that it can be used. And that a no may not last. */
   readonly still: readonly string[]
-  /** Whether a model turned down what the person had asked for out of something else, which does not count. */
+  /** Whether a model turned down what the person had asked for, which does not count. */
   readonly isWanted: boolean
+  /** The instrument that they had asked for, where it is a recording of that. */
+  readonly playedIn?: WhatIsOut
 }
 
 /** What is something else in an entry than was said of it. */
@@ -394,7 +396,7 @@ async function label(
   if (Object.keys(said).length === 0) return refused(nothingSaid(before, library))
 
   const isNo = typeof said.rejected === 'string'
-  const { isIt, parts } = isNo ? await askedFor(before, host) : NOTHING_ASKED
+  const { isIt, playedIn, parts } = isNo ? await askedFor(before, host) : NOTHING_ASKED
   const isWanted = !person && isIt
   const counts = person ? said : withoutTheirs(said, before, isWanted)
   const isKept = Object.keys(counts).length > 0
@@ -425,7 +427,8 @@ async function label(
       : isBeside
         ? leftInSaid(after, parts, inTheWay, person)
         : []
-  return outcomeSaid({ asked, said, notes, before, after, whole, still, isWanted }, library, {
+  const outcome = { asked, said, notes, before, after, whole, still, isWanted, playedIn }
+  return outcomeSaid(outcome, library, {
     isKept,
     whose: person ? THEIRS : 'your word',
   })
@@ -498,9 +501,10 @@ function outcomeSaid(
   const changes = changesIn(outcome)
   const same = soBefore(outcome)
   const { fields, told } = overruled(outcome)
-  const { still, isWanted } = outcome
+  const { still, isWanted, playedIn } = outcome
+  const wanted = playedIn ? `${unitSaid(playedIn)}, which plays this one` : 'this one'
   const over = [
-    ...(isWanted ? ['The person asked for this one, so it stays on offer.'] : []),
+    ...(isWanted ? [`The person asked for ${wanted}, so it stays on offer.`] : []),
     ...(told.length === 0
       ? []
       : [`The person has said that ${listed(told)}, and their word stands over yours.`]),

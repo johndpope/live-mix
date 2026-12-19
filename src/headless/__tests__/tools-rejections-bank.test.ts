@@ -8,6 +8,7 @@ import { FACTORY_PRESETS, loadFactoryPacks } from '../../dsp/factory'
 import { catalogueEntries } from '../catalogue'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
+import { keepVerdict } from '../tools/keep-verdict'
 import { answerOf, pieceOf, say, searched, toldOfPiece, tried } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { hostOf } from './tools-support'
@@ -19,6 +20,9 @@ let host: ToolHost
 beforeEach(() => {
   host = hostOf()
 })
+
+/** All that was turned down, as whoever asks for that is told of it. */
+const kept = (): Promise<string> => answerOf(keepVerdict, {}, host)
 
 /** All that a search for this tells of. */
 const offered = async (text: string): Promise<readonly string[]> =>
@@ -63,6 +67,31 @@ describe('a patch that plays a preset with nothing of it changed', () => {
     expect(await told(patch)).toMatch(
       'was rejected with felt-piano with the preset "Still strings" ("no strings")',
     )
+  })
+
+  it.each([
+    ['ensemble-strings-hall', '', 'string-machine: Ensemble strings'],
+    // It is in a pack.
+    [
+      'falling-inner-line-plain-strings-one-step',
+      ' "Plain strings, one step"',
+      'felt-piano: Still strings',
+    ],
+  ])('is said to go with it where that alone was left: %s', async (patch, name, preset) => {
+    const [device] = preset.split(': ')
+    await say(host, { reject: [device], said: 'no more of it' })
+    await say(host, { allow: [patch] })
+    expect(await told(patch)).toBeUndefined()
+
+    const said = { reject: [preset], said: 'too dull' }
+    expect(await say(host, said)).toContain(
+      ` That ends what was allowed of it: ${patch}${name}. To keep that one: "allow":["${patch}"] in the same call.`,
+    )
+    expect(await told(patch)).toMatch('was rejected')
+    expect(await kept()).not.toContain('but for')
+    await say(host, { ...said, allow: [patch] })
+    expect(await told(patch)).toBeUndefined()
+    expect(await kept()).toMatch(new RegExp(`"no more of it".*, but for "${patch}"$`, 'm'))
   })
 
   it('can come back alone, and does not take the preset along where it is rejected itself', async () => {
