@@ -5,7 +5,7 @@
 // something else.
 
 import { plainName } from '../names'
-import { isOwnWord } from './own-words'
+import { isOwnEnd, isOwnWord } from './own-words'
 
 /** A word of a text, or several that are a name together. */
 export interface Item {
@@ -40,8 +40,9 @@ function leftOut(before: readonly Item[], gap: string): string[] {
 
 /**
  * The words of a text, with the names that stand in it. Of two names that begin
- * with one word it is the longer. Of two that have the same letters it is one of
- * the later kind, and in one kind the one that is written there as it is.
+ * with one word it is the longer, as long as its last word is no other one there.
+ * Of two that have the same letters it is one of the later kind, and in one kind
+ * the one that is written there as it is.
  */
 export function itemsIn(text: string, ...kinds: readonly (readonly string[])[]): Item[] {
   const asWritten = (name: string): number => (text.includes(name) ? name.length : 0)
@@ -59,10 +60,13 @@ export function itemsIn(text: string, ...kinds: readonly (readonly string[])[]):
     const gap = text.slice(at === 0 ? 0 : words[at - 1].to, first.from)
     const isOwn = isOwnWord(text, first.from, first.to)
     let [count, name]: [number, string | undefined] = [1, undefined]
-    for (let size = Math.min(longest, words.length - at); size > 0 && !name; size -= 1) {
-      const asked = words.slice(at, at + size).map(({ compared }) => compared)
-      const found = byWords.get(asked.join(' '))
-      if (found !== undefined && !(size === 1 && isOwn)) [count, name] = [size, found]
+    for (let size = 1; size <= Math.min(longest, words.length - at); size += 1) {
+      const asked = words.slice(at, at + size)
+      const found = byWords.get(asked.map(({ compared }) => compared).join(' '))
+      if (found === undefined) continue
+      const { from, to } = asked[size - 1]
+      const isNone = size === 1 ? isOwn : name !== undefined && isOwnEnd(text, from, to)
+      if (!isNone) [count, name] = [size, found]
     }
     if (!isOwn) name ??= byWords.get([...leftOut(items, gap), first.compared].join(' '))
     items.push({

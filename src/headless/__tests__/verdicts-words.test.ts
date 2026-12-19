@@ -435,6 +435,46 @@ describe('a section that is named behind a code', () => {
     ])
   })
 
+  it.each<[string, string]>([
+    ['lead 2 dB too low', 'lead told'],
+    ['the lead 2.5 dB too low', 'lead told'],
+    ['lead 2-3 dB too low', 'lead told'],
+    ['lead 2 to 3 dB too low', 'lead told'],
+    ['the lead 2 steps too low', 'lead told'],
+    ['the lead in the verse 2 dB too low', 'lead in verse told'],
+    ['in the chorus I lose the lead', 'lead in chorus'],
+    // Here that is the name, and something else counts.
+    ['lead 2', 'lead 2'],
+    ['lead 2 is 2 dB too low', 'lead 2'],
+    ['lead 2 2 dB too low', 'lead 2'],
+    ['lead 2, 3 dB too low', 'lead 2'],
+    ['lead 2 and 3 dB too low', 'lead 2'],
+    ['the lead 2 notes are gone', 'lead 2'],
+    ['the lead in verse 2 bar 3', 'lead in verse 2'],
+    ['the lead in verse 2 of the song', 'lead in verse 2'],
+    ['the lead in chorus I is gone', 'lead in chorus I'],
+  ])(
+    'is the shorter of two where the last word of the longer one is no name there: %s',
+    async (words, whom) => {
+      const { made, told, labels } = talk()
+      const sections = ['verse', 'verse 2', 'chorus', 'chorus I'].map((name) => ({
+        ...{ ...PIECE.sections[0], name },
+      }))
+      const problems = [covered('lead', ['verse'])]
+      await made('Song', song({ problems }, { parts: ['lead', 'lead 2'].map(part), sections }))
+      await told({ of: OF, wrong: [`hidden_part: ${words}`] })
+      expect(await labels()).toEqual([`+hidden_part ${whom}`])
+    },
+  )
+
+  it('is the longer one all the same where nothing has the shorter name', async () => {
+    const { made, told, labels } = talk()
+    const problems = [covered('lead 2', ['verse'])]
+    await made('Song', song({ problems }, { parts: ['lead 2', 'pad'].map(part) }))
+    await told({ of: OF, wrong: ['hidden_part: lead 2 dB too low'] })
+    expect(await labels()).toEqual(['+hidden_part lead 2 told'])
+  })
+
   it('is not one more where nothing joins the two', async () => {
     const { made, told, labels } = talk()
     const parts = ['lead synth', 'lead bass'].map(part)
