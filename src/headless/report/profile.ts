@@ -66,6 +66,12 @@ export interface ProfileReport {
   readonly outside: readonly Past[]
   /** What lies past all of them by no more than that, which is near enough, the furthest first. */
   readonly near: readonly Past[]
+  /**
+   * How far its highs still are from the end of theirs that they go towards as its
+   * upper mids are brought back, in dB. Set only where the upper mids lie outside
+   * and the highs do not, nor are past that end.
+   */
+  readonly highsInside?: number
   /** The figures that it has and none of them has, which are held against nothing. Absent where there is none. */
   readonly alone?: readonly string[]
   /** The figures that they have and nobody knows of it, as the loudness of a sound too short for one. Absent where there is none. */
@@ -192,6 +198,8 @@ export function besideProfile(
   const spans = FIGURES.map((figure) =>
     isStretch && figure.name === RANGE ? undefined : spanOf(figure, tracks),
   )
+  // One that is silent lacks everything, and that is told already.
+  const past = report.whole.loudest === null ? { outside: [], near: [] } : pastThem(its, spans)
   const profile: ProfileReport = {
     ...{ title, of: tracks.length, ...(own >= 0 && { oneOf: all.length }) },
     ...(isStretch && { isStretch }),
@@ -199,8 +207,8 @@ export function besideProfile(
       const middle = spans[spans.length - BANDS.length + band]?.middle
       return each === null || middle === undefined ? null : rounded(each - middle)
     }),
-    // One that is silent lacks everything, and that is told already.
-    ...(report.whole.loudest === null ? { outside: [], near: [] } : pastThem(its, spans)),
+    ...past,
+    ...insideOf(its, past, spans),
     ...notCompared(its, spans),
     ...tooHighOf(report, tracks),
   }
@@ -302,6 +310,20 @@ function pastThem(
   const those = (isOut: boolean): readonly Past[] =>
     past.flatMap(({ said, out }) => (out === isOut ? [said] : []))
   return { outside: those(true), near: those(false) }
+}
+
+/** How far the highs lie from the end that they go towards with upper mids that are brought back, where that is to be told. */
+function insideOf(
+  { balance }: ProfileTrack,
+  past: Pick<ProfileReport, 'outside'>,
+  spans: readonly (Span | undefined)[],
+): Pick<ProfileReport, 'highsInside'> {
+  const highs = balance[BANDS.indexOf(HIGHS)]
+  const span = spans[FIGURES.findIndex(({ name }) => name === HIGHS)]
+  const upperMids = wayOf(past, UPPER_MIDS)
+  if (highs === null || !span || upperMids === 0 || wayOf(past, HIGHS) !== 0) return {}
+  const inside = rounded(upperMids > 0 ? highs - span.low : span.high - highs)
+  return inside >= 0 && inside < Infinity ? { highsInside: inside } : {}
 }
 
 /**
@@ -740,6 +762,8 @@ const BELL_END = 18
 const KNOB_END = 12
 /** How far "presence" can take the highs along for each dB of it: in thirty tries that was 0.26 to 0.68. */
 const HIGHS_ALONG = 0.5
+/** How far that bell can be counted on to bring them back for each dB of it: in 29 tries that was 0.45 to 0.75. */
+const BELL_GIVES = 0.5
 /** How much sub "low" makes up for or takes away, in dB: of 24 pieces further out one was near enough with "low" at its end. */
 const LOW_REACHES = 10
 /** Where a low cut takes away more than that and the bass mostly stays, in Hz. At half of it it took 2 dB at most from ten of twelve pieces. */
@@ -809,10 +833,13 @@ function subOf(
 }
 
 /** How far the highs lie on the other side of upper mids that lie outside by so much, once "presence" brings those back. */
-function highsAcross({ outside, near }: ProfileReport, upperMids: number): number {
+function highsAcross(
+  { outside, near, highsInside = Infinity }: ProfileReport,
+  upperMids: number,
+): number {
   const by = [...outside, ...near].find(({ figure }) => figure === HIGHS)?.by ?? 0
-  if (by * upperMids >= 0) return 0
-  return Math.abs(by) + HIGHS_ALONG * Math.min(Math.abs(upperMids), KNOB_END)
+  const past = by * upperMids < 0 ? Math.abs(by) : -highsInside
+  return Math.max(past + HIGHS_ALONG * Math.min(Math.abs(upperMids), KNOB_END), 0)
 }
 
 /**
@@ -832,6 +859,13 @@ function highsAcross({ outside, near }: ProfileReport, upperMids: number): numbe
  * after it. By itself it took the highs outside in eight of ten pieces in which they
  * were near enough there, and further out in all of ten in which they were not. With
  * the bell they stayed near enough in the first ten, and came nearer in the others.
+ *
+ * Highs that lie inside count from the end that they go towards. In 27 tries, on ten
+ * pieces beside three, five and eight others, half of what "presence" had to do led
+ * past that by more than there is room for. By itself it took the highs outside in 13,
+ * and with the bell they were near enough in all. The upper mids came nearer in all.
+ * They still lay outside in 15 without the bell, in 19 with one by all that the highs
+ * lack, and in 16 with one by twice what is over the room, where that is less.
  *
  * Sub that lies more than 10 dB out is too far for "low". A cut at 80 Hz took 10 to
  * 24 dB of it from twelve pieces with too much, and six were near enough then. Their
@@ -881,11 +915,15 @@ function tonesOf(
   const isTheirs = ([knob, way]: Knob): boolean =>
     isAlong && way === toEq && (knob === 'presence' || knob === 'air')
   // Highs that are near enough stay so, where going along would leave them no room.
-  const isKept = wayOf(left, HIGHS) === 0 && across > roomBeside(BAND_ROOM, all.of)
+  const over = across - roomBeside(BAND_ROOM, all.of)
+  const isKept = wayOf(left, HIGHS) === 0 && over > 0
+  // Those that lie inside only have to come back to where they are near enough, and never by more than they lack.
+  const isInside = isKept && all.highsInside !== undefined
+  const size = isInside ? Math.min(over / BELL_GIVES, across) : across
   const bellWay = isKept ? -upperMids : isAlong ? 0 : toEq
   const bell = (where: string): readonly string[] => {
     if (bellWay === 0) return []
-    const by = across > 0 ? ` by ${Math.round(Math.min(across, BELL_END))} dB` : ''
+    const by = across > 0 ? ` by ${Math.round(Math.min(Math.max(size, 1), BELL_END))} dB` : ''
     return [
       `a "parametric-eq"${where} that ${bellWay < 0 ? 'lifts' : 'lowers'} ${HIGHS_AT} Hz${by}`,
     ]

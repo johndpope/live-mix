@@ -1241,6 +1241,42 @@ describe('the text of a report beside recordings', () => {
     )
   })
 
+  it('keeps highs that lie between theirs, where "presence" takes them out on the far side', () => {
+    /** Beside some whose highs lie from those of an even mix up to so many dB over them. */
+    const beside = (
+      upperMids: number,
+      highs: number,
+      spread: number,
+      recordings = 3,
+    ): string | undefined =>
+      next(
+        piece({}, -14, { balance: [0, 0, 0, 0, upperMids, highs, 0] }),
+        ...Array.from({ length: recordings }, (_, n) =>
+          dense(13, [0, 0, 0, 0, 0, (n * spread) / (recordings - 1), 0]),
+        ),
+      )
+    const kept = (db: number): string =>
+      `${PRESENCE('lowers')}; ${BELL} lifts 6500 Hz by ${db} dB keeps its highs`
+    // They would come to lie 4.5 dB under the lowest, where 3 are near enough. The bell gives back half of its dB.
+    expect(beside(9, 0, 4)).toBe(kept(3))
+    expect(beside(-9, 4, 4)).toBe(
+      `${PRESENCE('lifts')}; ${BELL} lowers 6500 Hz by 3 dB keeps its highs`,
+    )
+    expect(beside(9, 1.4, 4)).toBe(kept(1))
+    expect(beside(9, 1.5, 4)).toBe(PRESENCE('lowers'))
+    // "presence" goes no further than 12 dB.
+    expect(beside(20, 0, 4)).toBe(kept(6))
+    // Beside more of them less is near enough, and all that they lack is 4.5 dB still.
+    expect(beside(9, 2, 7, 8)).toBe(kept(2))
+    expect(beside(9, 0, 7, 8)).toBe(kept(5))
+    // A little over the highest of some that lie close together they are as near to the lowest.
+    expect(beside(12, 2, 0.5)).toBe(kept(2))
+    // A piece can have as little of them as it likes where one of the recordings has none.
+    const none = dense(13, [0, 0, 0, 0, 0, null, 0])
+    const its = piece({}, -14, { balance: [0, 0, 0, 0, 9, 0, 0] })
+    expect(next(its, dense(13, EVEN), dense(13, EVEN), none)).toBe(PRESENCE('lowers'))
+  })
+
   it('has its bass play lower where it has one, and else asks for one more part', () => {
     const plays = (role: Role): string | undefined => {
       const low: PartReport = {
@@ -2192,6 +2228,17 @@ describe('pieces that were made', () => {
     )
     const eq = { device: 'ambient-eq', params: { presence: -8 } }
     const bell = { device: 'parametric-eq', params: { band3Freq: 6500, band3Gain: 7 } }
+    expect((await outsideWith(theirs, { effects: [eq] })).outside).toEqual(['highs'])
+    expect((await outsideWith(theirs, { effects: [eq, bell] })).outside).toEqual([])
+  })
+
+  it('keep highs that lie level with those of the recordings by what the text says as well', async () => {
+    const theirs = { 'upper mids': -10.5 }
+    expect((await outsideWith(theirs)).line).toMatch(
+      /; an EQ that lowers "presence" brings it nearer; a "parametric-eq" on the mix that lifts 6500 Hz by 5 dB keeps its highs$/,
+    )
+    const eq = { device: 'ambient-eq', params: { presence: -10.5 } }
+    const bell = { device: 'parametric-eq', params: { band3Freq: 6500, band3Gain: 5 } }
     expect((await outsideWith(theirs, { effects: [eq] })).outside).toEqual(['highs'])
     expect((await outsideWith(theirs, { effects: [eq, bell] })).outside).toEqual([])
   })

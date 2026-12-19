@@ -1463,6 +1463,15 @@ says they and the upper mids were near enough in all ten. In ten more they lay o
 `presence` alone took them 0.9 to 2.7 dB further out. With what the line says they came
 nearer in all ten and near enough in eight, and so did the upper mids in eight.
 
+Highs that lie inside have some way to go before they lie outside on the far side, and
+the line counts that. Where half of what `presence` has to do leads past the last of the
+recordings by more than the room, it tells the `parametric-eq` too: by twice what is over
+the room, or by all that is past that recording where this is less. That was tried 27
+times, on ten of the sixty pieces beside three, five and eight others. `presence` alone
+took the highs outside in 13 of these, and with what the line says that was so in none.
+The upper mids came nearer in all 27. Both were near enough in 11 then, and in 7 with
+`presence` alone.
+
 More than 10 dB of sub is too much for `low`: of 24 pieces that lay further out one came
 near enough with it at its end. For a piece that is further over, the line says that
 `lowCut` has to stand at 80. That took 10 to 24 dB from twelve pieces. Six were near enough

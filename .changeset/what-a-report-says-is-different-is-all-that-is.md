@@ -40,7 +40,8 @@ drone, texture, effect or voice comes late there any more, since those swell or 
 late on.
 
 Beside recordings a piece that has to stay as loud is no longer told in the line `lift` to ask for
-a lower `mix.loudness`.
+a lower `mix.loudness`. Highs that lie inside are looked after as well: where an EQ with `presence`
+would take them outside on the far side, the line tells the `parametric-eq` that keeps them.
 
 A `stop` that comes once the making or the bake has failed says so, with the reason. One that comes
 while a version is being written waits for that, and answers that it is made.
