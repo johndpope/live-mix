@@ -665,10 +665,15 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
   const works = all
     .filter((turns) => !isTrial(turns))
     .map((turns) => ({ turns, words: wordsIn(turns), title: knownBy(turns[0].verdict) }))
-  const versions = works.flatMap(({ turns, words, title }) => {
-    const ofTitle = works.flatMap((its) => (its.title === title ? its.words : []))
-    return countedIn(turns, words, ofTitle) ?? []
-  })
+  const ofTitle = new Map<string, Word[]>()
+  for (const { title, words } of works) {
+    const those = ofTitle.get(title) ?? []
+    those.push(...words)
+    ofTitle.set(title, those)
+  }
+  const versions = works.flatMap(
+    ({ turns, words, title }) => countedIn(turns, words, ofTitle.get(title) ?? []) ?? [],
+  )
 
   const codes = new Map<string, { heard: number; not: number; open: number }>()
   for (const [code, heard] of versions.flatMap(({ told }) => [...told])) {
