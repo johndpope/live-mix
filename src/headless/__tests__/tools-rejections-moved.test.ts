@@ -405,6 +405,16 @@ describe('an instrument with a file of its own', () => {
     expect(await offered(host, 'kick')).toHaveLength(HITS.length)
   })
 
+  it('is not taken for one that was made here of what it plays, under its name', async () => {
+    const own = changed(KEYS, { own: { version: 1 } })
+    const host = await later((kit) => ({ reject: [kit], said: 'too soft' }), own)
+    expect((await searched(host, SEARCH)).own).toEqual([])
+    expect(await turnedDown(host, NOW)).toEqual([])
+    await say(host, { allow: [NOW] })
+    expect((await searched(host, SEARCH)).own).toEqual([NOW])
+    expect(await offered(host, 'kick')).toEqual([madeId(4)])
+  })
+
   it('is not taken for one that names make of its recordings and of others', async () => {
     const notes = pianoNotes('Old Piano', 'Piano', 100)
     const low = kitOf(

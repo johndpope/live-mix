@@ -322,7 +322,7 @@ describe('the word of a model on what the person asked for out of all that they 
     expect(await left()).toEqual(before)
     // What they say themselves is their later word.
     const theirs = await label({ sound: its(), rejected: 'muddy', person: true })
-    expect(theirs).not.toContain('asked for this one')
+    expect(theirs).not.toMatch(/asked for this one|still offered/)
     expect(await left()).not.toContain(its())
   })
 
@@ -334,13 +334,15 @@ describe('the word of a model on what the person asked for out of all that they 
   })
 
   it('takes no recording out of an instrument that they asked for', async () => {
-    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'too dull', allow: [keys] })
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'too dull', allow: [FIRST] })
+    await say(host, { allow: [keys] })
     const [kept, before] = [await keptIn(host), await left()]
     for (const { found } of KEYS) {
       const { text } = await callTool(labelSound, { sound: found.id, rejected: 'muddy' }, host)
-      expect(text).toBe(
-        `Nothing was changed. The person asked for ${keys} "Bright Keys", which plays this one, so it stays on offer. If they say otherwise now, send it again with "person": true.`,
-      )
+      // They asked for the first of them by itself as well.
+      const wanted = `${keys} "Bright Keys", which plays this one`
+      const its = found.id === FIRST ? STAYS : STAYS.replace('this one', wanted)
+      expect(text).toBe(`Nothing was changed. ${its}`)
     }
     expect(await keptIn(host)).toEqual(kept)
     expect(await left()).toEqual(before)
