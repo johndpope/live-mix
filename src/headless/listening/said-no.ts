@@ -489,8 +489,10 @@ function isOn(
   }
   if (!isWordOf(label, who, then)) return undefined
   const was = then ? saidOf(asked, then) : []
-  // Of two parts in each other's way it is another thing with a third one in the place of either.
-  if (isProblem(claim) && label.told && then && was.length === 0 && !heard) return undefined
+  // Of two parts in each other's way it is another thing with a third one in the place of either. A part
+  // that they name in a complaint is what is wrong there, whatever is beside it.
+  const isOnPair = !heard || isBare(label)
+  if (isProblem(claim) && label.told && then && was.length === 0 && isOnPair) return undefined
   // What is asked about as a whole is fine where they say so of all of it.
   if (at === undefined) return heard || section === undefined ? true : undefined
   if (section !== undefined) return section === at.section
@@ -564,18 +566,23 @@ function whomAsked(
 const isOf = (about: string | undefined, who: string | undefined): boolean =>
   about === undefined || who === undefined || about === who
 
-/** Whether words that they were not asked for are on this one. A code alone is on everybody that the report said it of. */
+/**
+ * Whether words that they were not asked for are on this one. A code alone is on
+ * everybody that the report said it of, and a complaint that the report did not say
+ * can be on anybody.
+ */
 function isWordOf(label: Label, who: string | undefined, then: ReportSaid | undefined): boolean {
-  const { code, section, heard } = label
+  const { code, section, heard, told } = label
   const about = label.about === section ? undefined : label.about
   const isNamed = about !== undefined && !isBare(label)
-  if (heard) return isOf(isNamed ? about : undefined, who)
+  if (heard && !isNamed && !told) return true
   // Before it was kept which bands a report told of, it can have been any.
-  if (code === OF_BANDS && (who === undefined || !then?.bands)) return about === undefined
+  if (!heard && code === OF_BANDS && (who === undefined || !then?.bands)) return about === undefined
   const whom = [
     ...(about === undefined ? [] : [about]),
     ...(isNamed || !then ? [] : whomSaid(code, then)),
   ]
+  if (heard) return who === undefined || whom.length === 0 || whom.includes(who)
   return who === undefined ? whom.length === 0 : whom.includes(who)
 }
 

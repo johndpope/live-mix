@@ -899,7 +899,7 @@ describe('a word that something is fine', () => {
     expect(await left(its)).toEqual(['no@1'])
   })
 
-  it('goes with a complaint, which is of everybody where it names nobody', async () => {
+  it('goes with a complaint, which is of everybody where neither that nor the report names anybody', async () => {
     const { hears, tell, left } = person()
     const its = said({ remarks: [thirds([inBar(3)]), DARK] })
     await hears(its, { no: [1] })
@@ -909,12 +909,12 @@ describe('a word that something is fine', () => {
     await hears(said({}))
     await tell({ of: 'harbour-at-six@2', wrong: ['low_thirds', 'dark: the bass'] })
     expect(await left(its)).toEqual(['ask', 'ask'])
-    // They name nobody with a code alone, whomever the report says it of by then.
+    // A code alone is of whom the report says it by then, and leaves the no to another part.
     const other = person()
     await other.hears(its, { no: [1] })
     await other.hears(said({ remarks: [thirds([inBar(3)], 'keys')] }))
     await other.tell({ of: 'harbour-at-six@2', wrong: ['low_thirds'] })
-    expect(await other.left(said({ remarks: [thirds([inBar(3)])] }))).toEqual(['ask'])
+    expect(await other.left(said({ remarks: [thirds([inBar(3)])] }))).toEqual(['no@1'])
   })
 
   it('goes with a complaint of one section where it is asked about as a whole', async () => {
@@ -1591,6 +1591,69 @@ describe('what they said yes to', () => {
     expect(await heard(now)).toEqual(['ask', 'ask'])
     await tell({ of, fine: ['low_thirds: keys'] })
     expect(await heard(its)).toEqual(['yes@1', 'yes@1', 'no@1', 'yes@1'])
+  })
+
+  it.each<[what: string, first: Partial<Report>, second: Partial<Report>, name: string]>([
+    [
+      'part of a problem',
+      { problems: [hidden([inBar(3)])] },
+      { problems: [hidden([inBar(11)], { parts: ['lead', 'bass'] })] },
+      'hidden_part: the pad',
+    ],
+    [
+      'part of a remark',
+      { remarks: [thirds([inBar(3)])] },
+      { remarks: [thirds([inBar(3)], 'keys')] },
+      'low_thirds: the lead',
+    ],
+    [
+      'two that are in the way of each other',
+      ...(['bass', 'lead'].map((other) => {
+        const parts = ['pad', other]
+        const said = `"pad" is as strong as "${other}" under 112 Hz`
+        return { problems: [{ ...hidden([inBar(3)]), code: 'crowded_low_end', said, parts }] }
+      }) as [Partial<Report>, Partial<Report>]),
+      'crowded_low_end: the pad',
+    ],
+  ])(
+    'is by a code alone on those that a report said it of, and on no other %s',
+    async (_, first, second, name) => {
+      const both = said({
+        problems: [first, second].flatMap(({ problems = [] }) => problems),
+        remarks: [first, second].flatMap(({ remarks = [] }) => remarks),
+      })
+      for (const [how, its] of [
+        ['wrong', 'yes@1'],
+        ['fine', 'no@1'],
+      ]) {
+        const { hears, tell, heard } = person()
+        await hears(said(first))
+        await tell({ of, [how]: [name] })
+        await hears(said(second))
+        await tell({ of: 'harbour-at-six@2', wrong: [name.split(':')[0]] })
+        expect(await heard(both)).toEqual([its, 'yes@2'])
+      }
+    },
+  )
+
+  it('is by a code alone on the bands that a report told of, and on any where nobody knows those', async () => {
+    const { hears, tell, heard, keptBefore } = person()
+    const over = (sub: number, mids: number, air: number): Report =>
+      said(
+        { remarks: [{ code: 'lopsided', said: 'it stands out' }] },
+        {
+          balance: [sub, 0, 0, mids, 0, 0, air],
+        },
+      )
+    await hears(over(0, 0, 12))
+    await tell({ of, wrong: ['lopsided'] })
+    await hears(over(14, 12, 0))
+    await tell({ of: 'harbour-at-six@2', wrong: ['lopsided'] })
+    const now = async (): Promise<string[][]> =>
+      Promise.all([over(0, 0, 12), over(14, 0, 0), over(0, 12, 0)].map((its) => heard(its)))
+    expect(await now()).toEqual([['yes@1'], ['yes@2'], ['yes@2']])
+    await keptBefore('bands')
+    expect(await now()).toEqual([['yes@2'], ['yes@2'], ['yes@2']])
   })
 
   it('is asked about again once a note of it is another one, or one of several is mended', async () => {
