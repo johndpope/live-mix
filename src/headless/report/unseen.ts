@@ -10,7 +10,7 @@ import { quoted } from '../say'
 import { playsCymbal } from '../sheet/cymbals'
 import { isPiece } from './notes'
 import { listedShort, short } from './say'
-import { type Report, type WholeReport } from './types'
+import { type ProblemCode, type RemarkCode, type Report, type WholeReport } from './types'
 
 /**
  * What can be left unlooked at, and what each of them means. Nothing here
@@ -42,6 +42,17 @@ export const UNSEEN_SHORT: Readonly<Record<UnseenCode, string>> = {
   rooms: 'how the rooms of its recordings go together',
   hit_pitch: 'the tuning of its drums and hits',
   material: 'how clean its recordings are',
+}
+
+/**
+ * What a report can say of them all the same, each by the little of it that is
+ * measured. Where it does, that nobody looked is no longer all of the truth.
+ */
+const SAID_OF: Readonly<Partial<Record<UnseenCode, readonly (ProblemCode | RemarkCode)[]>>> = {
+  timing: ['off_the_beat'],
+  one_speaker: ['gone_in_mono'],
+  hit_pitch: ['clash', 'overtone_clash', 'tone_outside', 'close_tones', 'drum_off_key'],
+  material: ['held_noise', 'ringing_stroke'],
 }
 
 /** Something that was not looked at. */
@@ -139,7 +150,8 @@ export interface HeardOf {
  * true of nearly every piece, and a line that is always there is not read. It
  * asks nobody who heard the piece, and leaves out what they spoke of, notes by
  * the part they are in. Nobody can say it of a part that is not heard, and the
- * report has a problem with that.
+ * report has a problem with that. Where the report has something of one of them
+ * all the same, the sentence says so.
  */
 export function unseenLines(
   report: Report,
@@ -159,7 +171,7 @@ export function unseenLines(
   )
   const notes = `the notes in ${named}`
   const rest = unseen.filter(({ code }) => code !== 'recorded_notes' && !codesSaid.includes(code))
-  if (all) return nobodyLooked(rest, parts.length > 0 ? [`whether ${notes} fit`] : [])
+  if (all) return nobodyLooked(rest, parts.length > 0 ? [`whether ${notes} fit`] : [], report)
   if (parts.length === 0) return []
   const kindOf = (name: string): string => (Object.hasOwn(made, name) ? made[name] : 'recording')
   const are = parts.length === 1 ? 'is' : 'are'
@@ -172,7 +184,24 @@ const inSound = ({ piece, whole: { width } }: Report): readonly Unseen[] =>
   piece || width === null ? [] : [{ code: 'one_speaker' }]
 
 /** The one sentence that names all of it. The notes come last, since they can be those of several parts. */
-function nobodyLooked(unseen: readonly Unseen[], notes: readonly string[]): readonly string[] {
+function nobodyLooked(
+  unseen: readonly Unseen[],
+  notes: readonly string[],
+  report: Report,
+): readonly string[] {
   const all = [...unseen.map(({ code }) => UNSEEN_SHORT[code]), ...notes]
-  return all.length > 0 ? [`Nobody looked at ${listed(all, 'or')}.`] : []
+  if (all.length === 0) return []
+  const them = all.length === 1 ? 'it' : 'them'
+  const but = unseen.some((its) => isSaidOf(its, report))
+    ? `, but for what the report says of ${them}`
+    : ''
+  return [`Nobody looked at ${listed(all, 'or')}${but}.`]
 }
+
+/** Whether a report has something of what was not looked at: of the parts that it is true of, where it names some. */
+const isSaidOf = ({ code, parts }: Unseen, { problems, remarks }: Report): boolean =>
+  [...problems, ...remarks].some(
+    (found) =>
+      SAID_OF[code]?.includes(found.code) &&
+      (!parts || found.parts?.some((name) => parts.includes(name))),
+  )

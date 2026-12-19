@@ -15,10 +15,11 @@ What is worth a look is no longer said to be by taste. One remark of each code i
 second one of any, and where more are only named the text says that they stand whole in the `.json`
 beside the file. The first report of a piece, and `measure_audio` each time, says in one sentence
 what nobody looked at: `Nobody looked at its timing or its sound in mono.` It leaves out what the
-person has spoken of, and of a stretch of a piece it says what is true of all of it. The table names
-each instrument with the preset it plays, `ladder-bass: Warm growl`, which is the name that `reject`
-and `try_sounds` take for that preset alone. `reportText` has three more options for this, `kept`,
-`allUnseen` and `cutFrom`.
+person has spoken of, and of a stretch of a piece it says what is true of all of it. Where the
+report has something of one of these all the same, the sentence ends with `, but for what the
+report says of them`. The table names each instrument with the preset it plays, `ladder-bass: Warm
+growl`, which is the name that `reject` and `try_sounds` take for that preset alone. `reportText`
+has three more options for this, `kept`, `allUnseen` and `cutFrom`.
 
 `try_sounds` says who plays along: `From the middle of each place the bass and the drums play along,
 the same each time.`

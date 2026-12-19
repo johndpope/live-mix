@@ -2659,6 +2659,11 @@ to somebody who asks what nobody checked:
 Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.
 ```
 
+Where the report has something of one of them all the same, it ends with
+`, but for what the report says of them.` That is a take that strays from the beat, a
+part that is gone in mono, a drum whose tone rubs or lies outside the key, or a tick or a
+noise in a recording.
+
 It is told once of a piece, of the version that was changed from no other, where a
 version is told again as it is, and wherever `measure_audio` tells of something that
 was made here. Of a stretch of a piece that says what is true of all of it: nobody
