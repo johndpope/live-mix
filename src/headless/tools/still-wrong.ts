@@ -7,12 +7,13 @@ import { type HeardBlind, heardBlind, type InHand, lessonsFor } from '../listeni
 import { heardIn, type Lesson, wrongIn } from '../listening/lessons'
 import { BEFORE, makerLine, type NotFrom } from '../listening/say-lesson'
 import { type HeardVersion } from '../listening/spoken-of'
-import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
+import { compared } from '../listening/standing'
+import { type Verdict, verdictsRead } from '../listening/verdicts'
 import { APART, sinceHeard } from '../listening/way'
 import { type Here, hereIn, whose } from '../listening/whose'
 import { placeAt } from '../report/moments'
 import { counted } from '../say'
-import { type OfTitle } from './heard'
+import { namedInLine, type OfTitle } from './heard'
 import { type ToolHost } from './host'
 import { inSeries, type KeptWork, nameOfTitle, readWorkName } from './works'
 
@@ -182,10 +183,18 @@ const inHandOf = async (
   made: (await here.made()) ?? [],
 })
 
-/** Whether the last line of the report on a version tells a lesson. What came with the answers to a reel of it is not in that. */
-export function isInReport(lesson: Lesson, reported: KeptWork): boolean {
-  const { of, digest = digestIn(reported) } = heardIn(lesson).at(-1) ?? { of: '' }
-  return !lesson.isInReel && of === reported.name && digest === digestIn(reported)
+/**
+ * What stands of a piece without what the last line of the report on a version of
+ * it names, where that is told below. What that line only counts is nowhere else.
+ */
+export function notNamedBelow(
+  lessons: readonly Lesson[],
+  verdicts: readonly Verdict[],
+  reported?: KeptWork,
+): readonly Lesson[] {
+  if (!reported) return lessons
+  const named = namedInLine(reported, verdicts)
+  return lessons.filter(({ words }) => words === undefined || !named.has(compared(words)))
 }
 
 /**
@@ -205,9 +214,8 @@ async function stillWrongOf(
   const verdicts = await whose(all, here, work.name)
   const inHand = await inHandOf(work, here, asked)
   const own = wrongIn(inHand.own, verdicts, inHand.from)
-  const lessons = lessonsFor({ own, elsewhere: [], others: [] }, inHand).own.filter(
-    (lesson) => !reported || !isInReport(lesson, reported),
-  )
+  const bearing = lessonsFor({ own, elsewhere: [], others: [] }, inHand)
+  const lessons = notNamedBelow(bearing.own, all, reported)
   const its: StillWrong = { lessons, blind: heardBlind(verdicts, inHand) }
   const lines = await stillWrongLines(its, inHand, here, asked.isTitle ? undefined : work.name)
   const isBlind = its.blind.length > 0

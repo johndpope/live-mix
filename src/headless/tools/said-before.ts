@@ -31,10 +31,10 @@ import { stillOffered } from './say-rejected'
 import { soundOf } from './sound-names'
 import {
   howToTake,
-  isInReport,
   LETTERS,
   listedUp,
   nameOfAll,
+  notNamedBelow,
   stillWrongLines,
   tailOf,
   under,
@@ -169,7 +169,7 @@ export async function saidBefore(
   // What was said of a sound or of a rehearsal is of those alone.
   const lessons = lessonsOf(verdicts).filter(({ kind = 'piece' }) => kind === 'piece')
   const all = wrongIn(titles, verdicts, inHand.from)
-  const own = shown ? all.filter((lesson) => !isInReport(lesson, shown)) : all
+  const own = notNamedBelow(all, its, shown)
   const elsewhere = wrongElsewhere(inHand.elsewhere, verdicts)
   // What they said of this very piece stands by itself, whatever they said of others since, and so
   // does what they said of each of its title elsewhere. A lesson of one of them alone is that same

@@ -16,7 +16,7 @@ import {
 } from '../listening/reel-answers'
 import { confirmedIn, deniedIn, fineBandsIn, noesOf, saidAt, saidToIn } from '../listening/said-no'
 import { GONE, isElsewhere, kindSaid, nameHeard, spokenOf } from '../listening/spoken-of'
-import { isOnSame, once, standingOf } from '../listening/standing'
+import { compared, isOnSame, once, standingOf } from '../listening/standing'
 import {
   type BlindAnswer,
   byWork,
@@ -64,14 +64,17 @@ export async function saidOf(
   verdicts: readonly Verdict[],
   records: Records,
 ): Promise<readonly Verdict[]> {
-  if (work.kind !== 'reel') {
-    const digest = digestIn(work)
-    return verdicts.filter((its) => its.work === work.name && its.digest === digest)
-  }
+  if (work.kind !== 'reel') return saidOfThis(work, verdicts)
   const plain = reelIn(work)
   if (plain) return onReel(work.name, plain, verdicts)
   const truth = await truthOf(work, records)
   return onReel(work.name, truth && reelOf(truth), verdicts)
+}
+
+/** The same of all but a reel, for which nothing has to be looked up. */
+function saidOfThis(work: KeptWork, verdicts: readonly Verdict[]): readonly Verdict[] {
+  const digest = digestIn(work)
+  return verdicts.filter((its) => its.work === work.name && its.digest === digest)
 }
 
 /**
@@ -236,7 +239,7 @@ export function saidOfIts(
 /** What they said of something by this name, or that they heard it in part. Undefined where they heard nothing of it. */
 function heardLine(name: string, work: KeptWork, all: readonly Verdict[]): string | undefined {
   const own = all.filter(({ of }) => of === name)
-  if (own.length > 0) return ownLine(name, own, all)
+  if (own.length > 0) return ownLine(name, own, all).line
   const last = all
     .filter(({ of, reel }) => name === work.name || of === work.name || reel?.of === name)
     .at(-1)
@@ -248,19 +251,35 @@ function heardLine(name: string, work: KeptWork, all: readonly Verdict[]): strin
 const askFor = (name: string): string =>
   `keep_verdict ${JSON.stringify({ of: name })} tells all they said.`
 
-function ownLine(name: string, own: readonly Verdict[], all: readonly Verdict[]): string {
+/**
+ * What they called wrong in a version by its own name that the last line of its
+ * report names, in their words as the package compares them. What that line only
+ * counts is not among them.
+ */
+export function namedInLine(work: KeptWork, verdicts: readonly Verdict[]): ReadonlySet<string> {
+  const all = saidOfThis(work, verdicts)
+  const own = all.filter(({ of }) => of === work.name)
+  return own.length > 0 ? ownLine(work.name, own, all).named : new Set()
+}
+
+function ownLine(
+  name: string,
+  own: readonly Verdict[],
+  all: readonly Verdict[],
+): { readonly line: string; readonly named: ReadonlySet<string> } {
   const last = own.filter(({ said }) => said !== undefined).at(-1) ?? own[own.length - 1]
   const { said } = last
   const heard = `The person heard this on ${dayOf(last)}`
   const rest = askFor(name)
   const { wrong, fine } = standingIn(own, all)
+  const things = once(wrong.map(wrongSaid))
   const liked = likedIn(own).map(({ sound, words = '' }) =>
     sound === undefined
       ? quoted(words)
       : `${quoted(sound)}${words === '' ? '' : ` (${quoted(words)})`}`,
   )
   const lists: readonly (readonly [what: string, those: readonly string[]])[] = [
-    ['Wrong:', wrong],
+    ['Wrong:', things],
     ['They liked', liked],
     ['Fine:', fine],
   ]
@@ -268,27 +287,42 @@ function ownLine(name: string, own: readonly Verdict[], all: readonly Verdict[])
   const least = Math.min(LEAST_SAID, lengthQuoted(said ?? ''))
   let room = LONGEST_LINE - heard.length - around.length - rest.length
   const told: string[] = []
+  let most = 0
   for (const [what, those] of lists) {
-    const clause = waysToTell(those)
-      .map((way) => `${what} ${way}.`)
-      .find(({ length }) => length + 1 <= room - least)
-    if (clause === undefined) continue
+    const [named, clause] =
+      waysToTell(those)
+        .map(([each, way]) => [each, `${what} ${way}.`] as const)
+        .find(([, { length }]) => length + 1 <= room - least) ?? []
+    if (named === undefined || clause === undefined) continue
+    if (those === things) most = named
     told.push(clause)
     room -= clause.length + 1
   }
   const words =
     said === undefined ? '' : ` and said ${quotedUpTo(said, Math.min(LONGEST_SAID, room))}`
-  return [`${heard}${words}.`, ...told, rest].join(' ')
+  // One of several parts is as many things, and is named where each of these is.
+  const left = wrong.filter((label) => things.indexOf(wrongSaid(label)) >= most).map(lettersOf)
+  return {
+    line: [`${heard}${words}.`, ...told, rest].join(' '),
+    named: new Set(wrong.map(lettersOf).filter((letters) => !left.includes(letters))),
+  }
 }
 
-/** A list in one line, each way shorter than the one before: with fewer of them and the others counted, and at last with nothing but how many there are. */
-function waysToTell(those: readonly string[]): string[] {
+const lettersOf = ({ words }: Label): string => compared(words)
+
+/** What they called wrong as that line has it. */
+const wrongSaid = (label: Label): string => (isUnseen(label) ? quoted(label.words) : onWhat(label))
+
+/** A list in one line and how many of it that names, each way shorter than the one before: with fewer of them and the others counted, and at last with nothing but how many there are. */
+function waysToTell(those: readonly string[]): (readonly [named: number, way: string])[] {
   if (those.length === 0) return []
   const fewer = [...those.keys()].slice(1, NAMED + 1).reverse()
   return [
-    listedShort(those, NAMED),
-    ...fewer.map((most) => listed([...those.slice(0, most), `${those.length - most} more`])),
-    counted(those.length, 'thing'),
+    [those.length > NAMED + 1 ? NAMED : those.length, listedShort(those, NAMED)],
+    ...fewer.map(
+      (most) => [most, listed([...those.slice(0, most), `${those.length - most} more`])] as const,
+    ),
+    [0, counted(those.length, 'thing')],
   ]
 }
 
@@ -296,7 +330,7 @@ function waysToTell(those: readonly string[]): string[] {
 function standingIn(
   own: readonly Verdict[],
   all: readonly Verdict[],
-): { readonly wrong: readonly string[]; readonly fine: readonly string[] } {
+): { readonly wrong: readonly Label[]; readonly fine: readonly string[] } {
   const standing = byWork(all).flatMap((turns) => standingOf(wordsIn(turns)))
   const theirs = standing.filter(({ turn }) => own.includes(all[turn]))
   const labels = theirs.map(({ label }) => label)
@@ -310,11 +344,7 @@ function standingIn(
         (its.about === undefined || about === undefined || its.about === about),
     )
   return {
-    wrong: once(
-      labels
-        .filter(({ heard }) => heard)
-        .map((label) => (isUnseen(label) ? quoted(label.words) : onWhat(label))),
-    ),
+    wrong: labels.filter(({ heard }) => heard),
     fine: once(
       labels.filter((label) => !label.heard && !isUnseen(label) && !isHeard(label)).map(onWhat),
     ),

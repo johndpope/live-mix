@@ -941,6 +941,52 @@ describe('a version of a piece that is only looked at', () => {
     expect(line).toMatch(/^- "the lead is dull" of harbour-at-six, last said of harbour-at-six@2/)
   })
 
+  it.each<[string, JsonObject, number]>([
+    ['four short ones', { wrong: ['it is dull', 'it drags', 'it hums', 'the end is silly'] }, 4],
+    ['five of them', { wrong: ['it is dull', 'it drags', 'it hums', 'it ends', 'it clicks'] }, 3],
+    [
+      'three long ones',
+      {
+        said: 'Nice start, but the strings are too loud at the end and the claps are late.',
+        wrong: [1, 2, 3].map((n) => `${n} is odd in the bridge, and more so later on`),
+      },
+      2,
+    ],
+    // Each part of one entry is a thing by itself in that line.
+    ['two parts in one', { wrong: ['it is dull', 'it drags', 'hidden_part: bass, lead'] }, 3],
+    ['one that it names in part', { wrong: ['it hums', 'a', 'b', 'hidden_part: bass, lead'] }, 3],
+    ['the same with one part', { wrong: ['it hums', 'a', 'hidden_part: bass, lead', 'b'] }, 2],
+  ])('is told above what its last line only counts, of %s', async (_, said, named) => {
+    const { hears, look, measured } = await played(1)
+    await hears({ of: OF, ...said })
+    const left = (said.wrong as string[]).slice(named)
+    for (const lines of [await look(), await measured()]) {
+      const told = above(lines).filter((line) => line.startsWith('- '))
+      expect(told.map((line) => /^- "(.*?)" of /.exec(line)?.[1])).toEqual(left)
+      expect(above(lines).slice(0, 1)).toEqual(left.length > 0 ? [OWN] : [])
+    }
+  })
+
+  it('is told above all of it where its last line says no more than how much that is', async () => {
+    const { made, hears, look } = await played(0)
+    const title = 'A song about the harbour at seven in the morning'
+    const { name } = await made(title, report(title))
+    const wrong = ['one', 'two'].map((word) => `${word} ${'"'.repeat(48)}`)
+    await hears({ of: name, said: 'a b '.repeat(90), wrong })
+    const lines = await look(name)
+    expect(lines.at(-1)).toContain('Wrong: 2 things.')
+    expect(lines.filter((line) => /^- "(one|two) .* last said of /.test(line))).toHaveLength(2)
+  })
+
+  it('is told once what they said of it and of one that was made later', async () => {
+    const { hears, look, measured } = await played(2)
+    for (const of of [OF, 'harbour-at-six@2']) await hears({ of, wrong: ['the claps are late'] })
+    for (const lines of [await look(OF), await measured({ of: OF })]) {
+      expect(above(lines)).toEqual([])
+      expect(lines.at(-1)).toContain('Wrong: "the claps are late".')
+    }
+  })
+
   it('is told above what was said of another one that had its number, which that line does not say', async () => {
     const first = await played(1)
     await first.hears({ of: OF, wrong: ['the claps are late'] })
