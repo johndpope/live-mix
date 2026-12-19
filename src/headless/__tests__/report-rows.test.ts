@@ -220,7 +220,7 @@ describe('a part in the finished piece', () => {
     const rendered = await made({
       parts: {
         wind: { sound: 'hiss', level: -4, duck: { by: 'clacks', down: 30, back: 4 } },
-        clacks: 'clack',
+        clacks: { sound: 'clack', level: -3 },
       },
       sections: {
         A: { bars: 2, play: { wind: { hold: true } }, moves: { 'wind.level': -24 } },
@@ -233,12 +233,16 @@ describe('a part in the finished piece', () => {
     // By itself each takes half its power, since it leaves it alone for the other half.
     expect(rows.moved).toBeCloseTo(-3, 0)
     expect(rows.ducked).toBeCloseTo(-3, 0)
-    const half = rows.made.length / 2
+    const half = Math.floor(rows.made.length / 2)
     const [ofMoves, ofDucking] = [rows.takenIn(0, half), rows.takenIn(half, 2 * half)]
     expect(ofMoves).toBeCloseTo(24, 0)
     expect(ofDucking).toBeGreaterThan(20)
     const left = (10 ** (-ofMoves / 10) + 10 ** (-ofDucking / 10)) / 2
     expect(rows.takenIn(0, 2 * half)).toBeCloseTo(-10 * Math.log10(left), 0)
+    // And nothing is taken from one that rests all along.
+    const clacks = rowsIn(rendered)[1]
+    expect(Math.max(...clacks.made.subarray(0, 10))).toBe(0)
+    expect(clacks.takenIn(0, 10)).toBeCloseTo(0, 5)
   })
 
   it('goes up and down with its group, which is counted among its moves and not in its level', async () => {
@@ -439,6 +443,45 @@ describe('a part in the finished piece', () => {
     const [{ inAll = new Float32Array() }] = rowsIn(rendered)
     const struck = all(inAll.slice(0, 5 * BANDS))
     expect(apart(struck, all(bandsOf(rendered.audio)))).toBeLessThan(1)
+  })
+
+  it('knows how loud it would be without the effects of its group, of the mix, or of both', async () => {
+    const shut = { device: 'filter', params: { type: 'Low pass', frequency: 220 } }
+    const through = (group: JsonValue[], mix: JsonValue[]): Promise<RenderedPiece> =>
+      made({
+        parts: {
+          low: { sound: 'ring', group: 'both' },
+          bell: { sound: 'ring', level: -6, group: 'both' },
+          // Nothing of this one is in the file, and nor would it be without the effects of the others.
+          wind: { sound: 'hiss', group: 'off' },
+        },
+        groups: {
+          both: { effects: group },
+          off: { effects: [{ device: 'utility', params: { gainDb: -80 } }] },
+        },
+        sections: {
+          A: { bars: 2, play: { low: 'A2:4 | D3:4', bell: 'A4:4 | D5:4', wind: { hold: true } } },
+        },
+        mix: { loudness: -30, effects: mix },
+      })
+    const rendered = await through([shut], [shut])
+    const without = {
+      group: await through(['utility'], [shut]),
+      mix: await through([shut], []),
+      both: await through(['utility'], []),
+    }
+    const told = rowsIn(rendered)
+    for (const effects of ['group', 'mix', 'both'] as const) {
+      const is = rowsIn(without[effects]).map(({ power }) => loudnessOf(power))
+      const wouldBe = told.map(({ powerWithout }) => loudnessOf(powerWithout(effects)))
+      expect(wouldBe[0], `low without ${effects}`).toBeCloseTo(is[0], 0)
+      expect(wouldBe[1], `bell without ${effects}`).toBeCloseTo(is[1], 0)
+      // Each of the two filters takes some of the bell.
+      expect(wouldBe[1], `bell without ${effects}`).toBeGreaterThan(loudnessOf(told[1].power) + 6)
+      // Where there are none, it is as it is.
+      const [, bell] = rowsIn(without.both)
+      expect(loudnessOf(bell.powerWithout(effects))).toBeCloseTo(loudnessOf(bell.power), 2)
+    }
   })
 
   it('meets what an echo over the whole gives back of it', async () => {
@@ -759,14 +802,19 @@ describe('a part in the finished piece', () => {
     'is about as loud as it is measured alone where an effect over the whole %s',
     async (_, effect, mix) => {
       const play = { low: 'A2:4 | D3:4 | E3:4 | A2:4', bell: 'A4:4 | D5:4 | B4:4 | A4:4' }
-      const rendered = await made({
-        parts: { low: 'ring', bell: { sound: 'ring', level: -6 } },
-        sections: { A: { bars: 4, play } },
-        mix: { ...mix, effects: [effect] },
-      })
-      for (const name of ['low', 'bell']) {
+      const through = (effects: JsonValue[]): Promise<RenderedPiece> =>
+        made({
+          parts: { low: 'ring', bell: { sound: 'ring', level: -6 } },
+          sections: { A: { bars: 4, play } },
+          mix: { ...mix, effects },
+        })
+      const [rendered, without] = [await through([effect]), rowsIn(await through([]))]
+      for (const [n, name] of ['low', 'bell'].entries()) {
         const { rows, power } = await beside(rendered, name)
         expect(Math.abs(loudnessOf(rows.power) - loudnessOf(power)), name).toBeLessThan(3.5)
+        // Without that effect the piece comes to its loudness all the same.
+        const wouldBe = loudnessOf(rows.powerWithout('mix'))
+        expect(Math.abs(wouldBe - loudnessOf(without[n].power)), name).toBeLessThan(4)
         // What comes through at once is a share of all that is heard of it, and is held to no more.
         for (const [row, heard] of rows.power.entries()) {
           const atOnce = rows.gainAt(row) * rows.made[row]

@@ -163,14 +163,18 @@ too. The change is then for every bar that is covered at one time or another.
 
 A part that is not heard at all, and a section that is silent, are answered by what does it.
 For the part that is whatever takes the most from it: its level or that of its group, its
-moves, stepping back for another part, or what moves the mix. Where that alone does not bring
-it back, the next report names what takes the most then. Where all of them together would not,
-no change is named, and the report says that it lies with the effects of its group or of the
-mix. For a section in which something is played it is a level that goes so far down there over
-the whole piece, that of a part, a group or the mix. Any other section is left out of the form
-at the times when it is silent. Where it is played several times in a row, one right beside
-those can be heard only for what rings on out of the time before it, or for what leads into
-the time after it. It would be as silent without that, and is left out too.
+moves, stepping back for another part, or what moves the mix. Where that alone does not
+bring it back, the next report names what takes the most then. Where all of them together
+would not, the effects of its group, those of the mix or both take it away. The report says
+which, and has no change for them, since it does not know what of them does it. Where the
+part would not be heard without those effects either, the change for whatever takes the most
+of the rest stands beside that. Where nothing takes it away and all else is turned up that
+far over it, it is turned up itself, as far as its level goes. For a section in which
+something is played it is a level that goes so far down there over the whole piece, that of
+a part, a group or the mix. Any other section is left out of the form at the times when it
+is silent. Where it is played several times in a row, one right beside those can be heard
+only for what rings on out of the time before it, or for what leads into the time after it.
+It would be as silent without that, and is left out too.
 
 What came near to being a problem is in `close`, with its times: a part that is
 covered for one bar alone, or while it comes in or dies away, and a figure within a
