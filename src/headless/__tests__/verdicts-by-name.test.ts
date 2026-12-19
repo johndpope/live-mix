@@ -261,9 +261,12 @@ describe('a question about all of a sound', () => {
 
   it('is one about all that has a code where the report knows nobody by a name', async () => {
     const { makes, asked, told } = listener()
-    const of = await makes(saying(12, [gone('pad'), gone('bass')], { piece: undefined }))
     const question =
       'gone_in_mono: Do you miss the pad when you play it on one speaker, or do you miss the bass when you play it on one speaker?'
+    // A no by the code alone is none to what it only came near to, and that has no other name.
+    const near = { piece: undefined, close: [nearly(gone('bass'))] }
+    expect(linesOf(await asked(await makes(saying(12, [gone('pad')], near))))).toEqual([question])
+    const of = await makes(saying(12, [gone('pad'), gone('bass')], { piece: undefined }))
     expect(linesOf(await asked(of))).toEqual([question])
     await told({ of, fine: ['gone_in_mono'] })
     expect(linesOf(await asked(of))).toEqual([])

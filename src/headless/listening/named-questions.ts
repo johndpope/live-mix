@@ -74,8 +74,8 @@ function namesFor(those: readonly Claim[]): string[] {
 }
 
 /**
- * All that an answer by a name is on, once it is read and counted. It is a no here,
- * and a yes is on the same. Undefined where it leaves something of those to ask.
+ * All that an answer by a name is on, once it is read and counted: a no, which is on
+ * no less than a yes. Undefined where it leaves something of those to ask.
  */
 function leadingTo(
   name: string,
