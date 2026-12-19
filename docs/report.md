@@ -3200,8 +3200,8 @@ that has one does not end as if nothing were left to do. Its first line reads
 `no problem found, but look at ringing_stroke first`, and its last one asks for an
 answer to it before anybody listens. One that the person has mostly
 [not heard](#what-comes-of-it) when they were asked is not named there, and any remark that
-[they heard](#what-is-told-of-it-afterwards) in a version before is named ahead of them. And
-`clean` is not said of a piece that has `held_noise`.
+[they heard](#what-is-told-of-it-afterwards) in a version before is named ahead of them. No
+code is named twice there. And `clean` is not said of a piece that has `held_noise`.
 
 ### A tick at one pitch
 

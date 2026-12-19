@@ -793,10 +793,20 @@ describe('what the person heard before', () => {
       'no problem found, but look at bare first',
       `Answer bare${thenAsk}`,
     ])
-    expect(ends({ remarks: [BARE] }, said([]))).toEqual([
+    const unlessMeant = [
       'no problem found, but look at bare first',
       `Answer bare unless that is meant${thenAsk}`,
-    ])
+    ]
+    expect(ends({ remarks: [BARE] }, said([]))).toEqual(unlessMeant)
+    // Of two parts it is named once as well, and where they heard one of them no more as what can be meant.
+    const ofTwo = [BARE, { ...BARE, parts: ['lead'] }]
+    expect(ends({ remarks: ofTwo }, said([]))).toEqual(unlessMeant)
+    for (const heard of ['bare', 'lead']) {
+      expect(ends({ remarks: ofTwo }, said([heard]))).toEqual([
+        'no problem found, but look at bare first',
+        `Answer bare${thenAsk}`,
+      ])
+    }
   })
 
   it('is to be answered beside the problems that are left, which come first', () => {
