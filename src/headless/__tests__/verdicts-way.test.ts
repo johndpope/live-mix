@@ -313,6 +313,46 @@ describe('what they took back of a version that the next one is not made from', 
   })
 })
 
+describe('what they said of a title in a set, for what is made from one of its versions', () => {
+  const [FIRST, LATER, NEXT] = ['slow-tide@1', 'slow-tide@2', 'slow-tide-2@1']
+  const LATE = '"the claps are late" of slow-tide, last said of'
+
+  /** Two that were made from the first: the second version of its title, and the next title of the set. */
+  async function set() {
+    const { its, answer } = await versionsFrom([])
+    for (const [n, title] of ['Slow tide', 'Slow tide', 'Slow tide 2'].entries()) {
+      const more = n === 0 ? {} : { from: FIRST }
+      await its.made(title, report(title), { document: pieceOf(60 + n, title), ...more })
+    }
+    const told = async (from: string): Promise<string[]> => {
+      const lines = await answer(makeMusic, { from, change: { tempo: 200 }, check: true })
+      return lines.filter((line) => /^- .*slow-tide/.test(line))
+    }
+    return { ...its, told }
+  }
+
+  it('is wrong there as well, whatever they call fine in a later version of that title', async () => {
+    const { hears, told } = await set()
+    await hears({ of: FIRST, wrong: ['the claps are late'] })
+    await hears({ of: LATER, fine: ['the claps are late'] })
+    const line = `- ${LATE} ${FIRST}, in ${LATER} they called it fine`
+    expect(await told(FIRST)).toEqual([line])
+    expect(await told(NEXT)).toEqual([`${line}, 1 render since`])
+    expect(await told(LATER)).toEqual([])
+  })
+
+  it('is to be kept there as well, whatever they call wrong in a later version of that title', async () => {
+    const { hears, told } = await set()
+    await hears({ of: FIRST, liked: ['the claps are late'] })
+    await hears({ of: LATER, wrong: ['the claps are late'] })
+    const liked = `- ${FIRST}: "the claps are late"`
+    for (const from of [FIRST, NEXT]) {
+      expect(await told(from)).toEqual([`- ${LATE} ${LATER}, ${APART}`, liked])
+    }
+    expect(await told(LATER)).toEqual([`- ${LATE} ${LATER}`])
+  })
+})
+
 describe('what they heard in a blind reel of a version', () => {
   const LATE = `- "the claps are late" of harbour-at-six, last said of ${at(2)}`
   const place = (version: number, aside = ''): string =>
@@ -624,6 +664,26 @@ describe('the way to a version', () => {
     expect(await answer(makeMusic, args)).toContain(
       `${LINE('slow-tide@1', 'slow-tide')}, 1 render since`,
     )
+  })
+
+  it('has nothing on it that was made after one on it, also from one of another title that is gone', async () => {
+    const { its } = withGone(1)
+    const { made, hears, answer } = await versionsFrom([0], its)
+    const title = 'Slow tide'
+    for (const from of [at(1), 'slow-tide@1', 'slow-tide@1', 'slow-tide@3']) {
+      await made(title, report(title), { document: pieceOf(90, title), from })
+    }
+    const own = async (from: string): Promise<string[]> => {
+      const args = { from, change: { tempo: 200 }, check: true }
+      const lines = await answer(makeMusic, args)
+      return lines.filter((line) => line.startsWith(`- "${DULL}"`))
+    }
+    await hears({ of: 'slow-tide@2', wrong: [DULL] })
+    const line = LINE('slow-tide@2', 'slow-tide')
+    for (const from of ['slow-tide@1', 'slow-tide@3', 'slow-tide@4']) {
+      expect(await own(from)).toEqual([`${line}, ${APART}`])
+    }
+    expect(await own('slow-tide@2')).toEqual([line])
   })
 
   it('is not known for one of a set that has another name than its title gives it', async () => {

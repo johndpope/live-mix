@@ -24,7 +24,6 @@ import {
   elsewhereIn,
   type HeardKind,
   type HeardVersion,
-  isBehind,
   isMadeAfter,
   isOneVersion,
   knownBy,
@@ -381,14 +380,16 @@ const isAfter = (one: Telling, other: Telling): boolean =>
     other.isPutRight === true)
 
 /** The version of a work that the next one is made from. */
-export interface MadeFrom extends MadeVersion {
-  /** Whether that has in it what another one has. Where nobody knows it, it has what was made before it. */
-  readonly has?: (its: HeardVersion) => boolean
+export interface MadeFrom {
+  /** What all versions of that work are called. */
+  readonly series: string
+  /** Whether that version has in it what another one has. */
+  readonly has: (its: HeardVersion) => boolean
 }
 
 /** The words on what is made from one version of a work: on that one, and on what that was made from. */
-const wordsBehind = ({ has = () => true, ...from }: MadeFrom, all: readonly Telling[]): Telling[] =>
-  all.filter((word) => isBehind(word.version, from) && has(heardOf(word)))
+const wordsBehind = ({ has }: MadeFrom, all: readonly Telling[]): Telling[] =>
+  all.filter((word) => has(heardOf(word)))
 
 /** Whether a word that something is fine is in the very words that it was called wrong in. */
 const isInItsWords = (fine: Telling, wrong: Telling): boolean =>

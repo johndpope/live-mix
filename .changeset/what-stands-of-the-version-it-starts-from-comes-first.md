@@ -8,7 +8,8 @@ made from, names both: `last said of tide@2, which this one is not made from, an
 tide@1`. What the person heard in a blind reel of it is told also once they spoke of the later one.
 What they liked in the later one has the same words behind it as a complaint. A word on a version
 that it is not made from takes nothing off: what they called wrong in tide@1 and fine in tide@2 is
-told to whoever goes on from tide@3, where that was made from tide@1 as well.
+told to whoever goes on from tide@3, where that was made from tide@1 as well. The same holds in a
+set of numbered titles, and for a piece that was begun from another one which is gone.
 
 A change that was made already is answered with what stands of the version that it made. Where the
 last line of a report only counts some of what they called wrong, as `and 2 more`, that is told

@@ -50,14 +50,15 @@ export function sinceOnWay(
   const at = versions.indexOf(said)
   if (at >= 0) return at
   const its = inSeries(said)
-  if (end.series !== its.series) {
-    // Nobody knows what one was made from that is not here any more. And where something else had its
-    // name already, a piece of a set has one whose numbers are none of that set.
-    return isLost || inHand.own.has(end.series) ? madeSince(said, inHand) : undefined
-  }
-  if (!isAsLate(end, its)) return undefined
+  // Nobody knows what one was made from that is not here any more. And where something else had its
+  // name already, a piece of a set has one whose numbers are none of that set.
+  if (end.series !== its.series && !isLost && !inHand.own.has(end.series)) return undefined
+  // What was made after one on the way is not what that was made from.
+  const last = [...versions.map(inSeries), end].filter(({ series }) => series === its.series).at(-1)
+  if (!last) return madeSince(said, inHand)
+  if (!isAsLate(last, its)) return undefined
   const isLeft = (name: string): boolean =>
-    !versions.includes(name) && isAsLate(end, inSeries(name))
+    !versions.includes(name) && isAsLate(last, inSeries(name))
   const made = inHand.made.map((each) => ({
     ...each,
     versions: each.versions.filter((number) => isLeft(versionName(each.name, number))),
@@ -112,10 +113,10 @@ export async function sinceHeard(
     const origin = origins.get(its.of) ?? its.of
     return origin === its.of ? since + 1 : undefined
   }
-  const { from: start } = inHand
+  const { series } = inHand.from ?? {}
   return {
     of: sinceOf,
     aside: (its) => `${isAnother(its) ? GONE : ''}${APART}`,
-    ...(start && { from: { ...start, has: (its) => sinceOf(its) !== undefined } }),
+    ...(series !== undefined && { from: { series, has: (its) => sinceOf(its) !== undefined } }),
   }
 }
