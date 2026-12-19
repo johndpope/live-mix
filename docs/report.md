@@ -2832,7 +2832,7 @@ Each fault in each piece, from its weakest strength to its strongest. Where each
 | `second_bass`      | .xxx                | ooxx                | oxxx                     | oxxx                | ..xx                     | ..xx                     | ----  | ..xx                | ..xx                     | ooxx                |
 | `late`             | ....                | ....                | ....                     | ....                | ....                     | ....                     | ----  | ....                | ....                     | ....                |
 | `low_thirds`       | xxxx                | oooo                | xx--                     | xxxx                | xxxx                     | ----                     | xxx-  | xxxx                | xxxx                     | .o.o                |
-| `rest`             | .o..                | ....                | oo..                     | ....                | ....                     | ....                     | ....  | ....                | ....                     | ....                |
+| `rest`             | ....                | ....                | ....                     | ....                | ....                     | ....                     | ....  | ....                | ....                     | ....                |
 | `silenced`         | xxxx xxx- xxxx xxxx | xxxx .xx- xxxx xxxx | xxxx xxxx xxxx xxxx xxxx | xxxx xxxx xxxx .xxx | xxxx ..xx xxxx ..xx xxxx | xxxx xxxx xxxx xxxx xxxx | ----  | xxxx xxxx .xx- ooox | xxxx .xxx xxxx xxxx .xxx | .xx- xxxx xxxx xxxx |
 | `one_bar`          | oo-x                | o-x-                | ooox                     | .--x                | =--x                     | o--x                     | -.--  | -.--                | ----                     | .o--                |
 | `thrown_rhythm`    | ----                | ----                | .oxx                     | ----                | .oxx                     | ----                     | ----  | ----                | ....                     | ----                |
@@ -2860,7 +2860,7 @@ What is new where the report says something else. One fault can bring more than 
 | `lopsided`        |     12 |
 | `one_touch`       |      7 |
 | `limited`         |      7 |
-| `hidden_part`     |      6 |
+| `hidden_part`     |      3 |
 | `bare`            |      3 |
 | `close_tones`     |      3 |
 | `rubbing_notes`   |      2 |

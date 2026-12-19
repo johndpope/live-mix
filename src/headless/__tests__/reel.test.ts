@@ -1597,13 +1597,13 @@ describe('a blind reel', () => {
     const saidIn = async (its: Unspoilt, draw: string): Promise<ReelTruth['saidThere']> =>
       those(await blind(its, draw), 'spoilt')[0].saidThere
     // One bar is played over and over from the eleventh on, which the first of these reaches into.
-    expect(await saidIn(doubted, 'six')).toEqual(['hidden_part', 'one_bar'])
+    expect(await saidIn(doubted, 'one')).toEqual(['hidden_part', 'one_bar'])
     expect(await saidIn(doubted, 'two')).toEqual(['hidden_part'])
     expect(await saidIn(doubted, 'three')).toEqual(['hidden_part'])
     // What it only came near to it does not say.
     const { problems, remarks } = doubted.claims
     const near = { ...doubted, claims: { problems: [], remarks, close: problems } }
-    expect(await saidIn(near, 'six')).toEqual(['one_bar'])
+    expect(await saidIn(near, 'one')).toEqual(['one_bar'])
     // Where there is room for it the place lies where nothing is said.
     expect(reels.filter((reel) => 'saidThere' in those(reel, 'spoilt')[0])).toEqual([])
   })
