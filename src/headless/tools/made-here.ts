@@ -7,7 +7,7 @@
 import { type JsonObject } from '../../core/json'
 import { digestOfDocument } from './records'
 import { type Rejected } from './rejected'
-import { type Rejection, type WhatIsOut } from './rejections'
+import { type Rejection, type WhatIsOut } from './rejection'
 import { type Offered } from './sound-names'
 import { readWorkName, type Works } from './works'
 

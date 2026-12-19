@@ -8,7 +8,7 @@ import { packedPreset } from '../catalogue/packs'
 import { asItComes } from '../piece/sounds'
 import { isByName } from './bank-names'
 import { type Rejected } from './rejected'
-import { type Rejection } from './rejections'
+import { type Rejection } from './rejection'
 import { type Offered } from './sound-names'
 
 /**

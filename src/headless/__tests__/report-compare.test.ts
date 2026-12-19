@@ -1,6 +1,7 @@
 // What is different between two sounds, told from their reports alone: one
 // part that moved is one thing to say, whatever it did to the others.
 
+import { type Past, type ProfileReport } from '../report/profile-figures'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
@@ -19,7 +20,6 @@ import {
   reportSound,
 } from '../report'
 import { SAID_FROM } from '../report/compare'
-import { type Past, type ProfileReport } from '../report/profile'
 import { REPORT_FORMAT } from '../report/types'
 import { hiss, recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'

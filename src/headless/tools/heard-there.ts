@@ -21,7 +21,7 @@ import { type MadeThere, madeInBank, madeInPiece, madeInSound, type PlayedAt } f
 import { heardInBank, heardInPiece, heardInSound, nowOf, playedInside } from './played-inside'
 import { digestOfDocument } from './records'
 import { isPartOf, lazily, outByAlone } from './rejected'
-import { type WhatIsOut } from './rejections'
+import { type WhatIsOut } from './rejection'
 import { bankNamed, type Meant, ofWork, soundOf } from './sound-names'
 import { type KeptWork, nameOfTitle, readWorkName, type Works } from './works'
 

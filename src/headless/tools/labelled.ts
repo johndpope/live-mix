@@ -7,24 +7,13 @@
 
 import { type Correction, type LibraryEntry } from '../../library/types'
 import { type ToolHost } from './host'
-import { type ToolLibrary } from './library'
+import { playedBy, type ToolLibrary } from './library'
 import { thingOf } from './named-units'
 import { inTurn } from './records'
-import {
-  allowedAs,
-  eachOnce,
-  isMadeHere,
-  isSame,
-  keepRejection,
-  type KeptRejection,
-  keptRejections,
-  ofWhat,
-  playedBy,
-  recordingsOf,
-  rejectedBy,
-} from './rejected'
+import { allowedAs, isMadeHere, recordingsOf, rejectedBy } from './rejected'
 import { leftIn } from './rejected-parts'
-import { type Rejection, type WhatIsOut } from './rejections'
+import { eachOnce, isSame, ofWhat, type Rejection, type WhatIsOut } from './rejection'
+import { keepRejection, type KeptRejection, keptRejections } from './rejections-kept'
 
 /** What a label says of whether a sound can be used: why it cannot, or null where it can. */
 export interface SaidOfUse extends Pick<Correction, 'by'> {

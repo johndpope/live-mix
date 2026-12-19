@@ -8,7 +8,7 @@ import { type Role } from '../piece/roles'
 import { type GameReport } from './game'
 import { type Close } from './moments'
 // Without a trace in what runs: that module reads the bands below while it is loaded.
-import type { ProfileReport } from './profile'
+import { type ProfileReport } from './profile-figures'
 import { type Unseen } from './unseen'
 
 /**

@@ -3,6 +3,7 @@
 // Whoever says no to something wider takes back what was allowed of it, and the
 // answer tells of that. No list goes on saying that it is offered.
 
+import { rejectedIn } from '../tools/rejections-kept'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { madeId } from '../../library/__tests__/made-sounds'
@@ -13,7 +14,6 @@ import { writtenOf } from '../tools/bank-names'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { type ToolLibrary } from '../tools/library'
-import { rejectedIn } from '../tools/rejected'
 import { soundFoldersTool } from '../tools/sound-folders'
 import {
   answerOf,

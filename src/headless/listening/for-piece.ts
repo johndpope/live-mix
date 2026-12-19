@@ -22,15 +22,8 @@ import {
   versionMade,
 } from './spoken-of'
 import { compared, isStill, once } from './standing'
-import {
-  byWork,
-  type Label,
-  type Liked,
-  likedIn,
-  type Turn,
-  type Verdict,
-  wordsIn,
-} from './verdicts'
+import { byWork, type Liked, likedIn, type Turn, wordsIn } from './tally'
+import { type Label, type Verdict } from './verdicts'
 import { type SinceHeard } from './way'
 
 /** The piece in hand, as far as it matters to what was said before. */

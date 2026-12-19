@@ -7,10 +7,11 @@
 // comes from nobody's recordings.
 
 import { type Issue } from '../issues'
-import { type Lesson, matterOfWords, type Scope, scopeOfParts } from '../listening/lessons'
+import { type Lesson, type Scope, scopeOfParts } from '../listening/lessons'
 import { behindCode, itemsIn, namesIn } from '../listening/reading'
 import { brokenLine } from '../listening/say-lesson'
 import { compared } from '../listening/standing'
+import { matterOfWords } from '../listening/tellings'
 import { type UnseenCode } from '../report/unseen'
 import { roleNamed } from './roles'
 import { timelineOf } from './clock'

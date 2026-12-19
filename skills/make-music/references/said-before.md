@@ -13,7 +13,7 @@ On a new day ask first what they said of a piece: `keep_verdict` with nothing bu
 - **What they did not like in a trial,** where a part plays that very sound as what it was heard as: `They did not like "Felt Piano", as pad, in trial-of-pads@1: "a funeral"`. That is no rejection. Take another one, or let them hear it in the piece and ask.
 - **What they liked,** under the same three as what they called wrong. A change that mends a complaint and loses what they liked is no better. What they liked in a version `which this one is not made from` may not be in it: then bring it over from there.
 
-Behind what a check or a report finds by itself stands what they said of that very thing in an earlier version. `(the person heard this in back-porch@1, at 0:27 (bar 9))` is a yes: mend it there, also where you had meant it. Where it goes on `and said of back-porch@2 that it is fine at 0:13 (bar 5)`, leave that place as it is. Once it is over 3 dB better, or its notes are other ones, nothing stands behind it any more: ask them anew.
+Behind what a check or a report finds by itself stands what they said of that very thing in an earlier version. `(the person heard this in back-porch@1, here at 0:27 (bar 9))` is a yes: mend it there, also where you had meant it. Where it goes on `and said of back-porch@2 that it is fine, here at 0:13 (bar 5)`, leave that place as it is. Once it is over 3 dB better, or its notes are other ones, nothing stands behind it any more: ask them anew.
 
 A matter marked `not said again of` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
 

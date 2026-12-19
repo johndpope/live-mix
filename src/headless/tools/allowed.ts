@@ -5,7 +5,7 @@
 import { type LibraryEntry, type LibraryInstrument } from '../../library/types'
 import { listed, plainName } from '../names'
 import { idAndName, quoted } from '../say'
-import { type ToolLibrary } from './library'
+import { playedBy, type ToolLibrary } from './library'
 import { composed, JUST_SO, likenessTo } from './likeness'
 import { digestHere, isOfOne } from './made-here'
 import { saidWhole } from './memory-works'
@@ -28,20 +28,9 @@ import {
   thingsThere,
   type Wrong,
 } from './named-units'
-import {
-  byAll,
-  countsFor,
-  eachOnce,
-  isOfLibrary,
-  isSame,
-  outByAlone,
-  playedBy,
-  type Rejected,
-  rejectedBy,
-  type Unit,
-} from './rejected'
+import { byAll, isOfLibrary, outByAlone, type Rejected, rejectedBy } from './rejected'
 import { offeredAs } from './rejected-parts'
-import { type Rejection, type WhatIsOut } from './rejections'
+import { countsFor, eachOnce, isSame, type Rejection, type Unit, type WhatIsOut } from './rejection'
 import { handleOf } from './say-rejected'
 import { type IsOut, type Meant, type Offered } from './sound-names'
 import { type Works } from './works'

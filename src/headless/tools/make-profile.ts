@@ -10,17 +10,15 @@ import {
   isSameTrack,
   lackedBy,
   oddOneOut,
-  type Profile,
   type ProfileSpan,
-  type ProfileTrack,
   spansOf,
   trackOf,
 } from '../report/profile'
+import { type Profile, type ProfileTrack } from '../report/profile-figures'
 import { roomSaid, spansSaid } from '../report/profile-words'
 import { clock, listedShort } from '../report/say'
 import { amount, counted, idAndName, messageOf, quoted } from '../say'
 import { type InFolder, type ToolHost } from './host'
-import { asCall } from './make'
 import { type HowFar, type Making, type Order, type Outcome } from './making'
 import { saidWhole } from './memory-works'
 import { isPlace } from './named'
@@ -42,6 +40,7 @@ import {
   whileMeasured,
 } from './profiles'
 import { inTurn, type Records, type Unread } from './records'
+import { asCall } from './say-work'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { unreadSaid } from './unread'
 

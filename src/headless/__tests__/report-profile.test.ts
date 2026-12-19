@@ -1,21 +1,14 @@
 // A report read beside recordings that a person chose: what is kept of them,
 // how far they span, what lies outside of that, and what is said of it.
 
+import { type Profile, type ProfileTrack } from '../report/profile-figures'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { type Role } from '../piece/roles'
 import { type PieceReport, type Remark, type Report, reportText, type Score } from '../report'
-import {
-  BESIDE,
-  besideEvenMix,
-  besideProfile,
-  oddOneOut,
-  type Profile,
-  type ProfileTrack,
-  trackOf,
-} from '../report/profile'
+import { BESIDE, besideEvenMix, besideProfile, oddOneOut, trackOf } from '../report/profile'
 import { roomSaid, spansSaid } from '../report/profile-words'
 import { BALANCE_BANDS, type PartReport, type Problem, type WholeReport } from '../report/types'
 import { CLEAN_PIECES } from './report-pieces'
@@ -1484,7 +1477,7 @@ describe('the text of a report beside recordings', () => {
     const text = reportText(timed, {
       saidNo: (_, moment) => (moment === second ? 'slow-lamp@7' : undefined),
     })
-    const there = ' (the person said of slow-lamp@7 that this is fine at 1:23 (bar 33))'
+    const there = ' (the person said of slow-lamp@7 that this is fine, here at 1:23 (bar 33))'
     expect(text).toContain(`\nlopsided${there} beside `)
     expect(text.replace(there, '')).toBe(reportText(timed))
   })
@@ -1495,7 +1488,7 @@ describe('the text of a report beside recordings', () => {
     const text = reportText(beside, {
       fineBands: [{ band: 'air', of: 'slow-lamp@7', at: { seconds: 83.1, bar: 33 } }],
     })
-    const there = ' (the person said of slow-lamp@7 that this is fine in air at 1:23 (bar 33))'
+    const there = ' (the person said of slow-lamp@7 that this is fine in air here at 1:23 (bar 33))'
     expect(text).toContain(`\nlopsided${there} beside `)
     expect(text.replace(there, '')).toBe(reportText(beside))
     expect(text).toContain('an EQ with "lowCut" at 80 that lowers "air" brings it nearer')

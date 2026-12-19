@@ -7,9 +7,9 @@ import { readReel } from '../listening/kept'
 import { clock } from '../report/say'
 import { cutAt } from '../say'
 import { readRecipe, strokesOf } from '../sound'
-import { changeTo, fileLines } from './make'
 import { versionsSaid } from './memory-works'
 import { playedOnce, RUN, secondsSaid, STRUCK, tunePlayed, tuneSaid } from './say-entry'
+import { changeTo, fileLines } from './say-work'
 import {
   type Draft,
   isAnswered,

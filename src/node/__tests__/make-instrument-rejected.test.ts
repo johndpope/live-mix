@@ -3,6 +3,7 @@
 // named by its version, and whoever makes one is offered nothing that was
 // turned down, and is told where they name it all the same.
 
+import { rejectedIn } from '../../headless/tools/rejections-kept'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -21,7 +22,6 @@ import { findSoundsTool } from '../../headless/tools/find-sounds'
 import { soundFinder } from '../../headless/tools/finder'
 import { keepVerdict } from '../../headless/tools/keep-verdict'
 import { labelSound } from '../../headless/tools/label-sound'
-import { rejectedIn } from '../../headless/tools/rejected'
 import { callTool } from '../../headless/tools/tool'
 import { type LibraryEntry } from '../../library/types'
 import { type Attic, atticOf, plainly, RECORDINGS } from './instrument-kit'

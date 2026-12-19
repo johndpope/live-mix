@@ -2,13 +2,13 @@
 // with what lies in it now, wherever that was before, and it stays rejected
 // wherever the folder that was named to the library has gone since.
 
+import { rejectedIn } from '../tools/rejections-kept'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { madeId, madePlace } from '../../library/__tests__/made-sounds'
 import { type LibraryInstrument } from '../../library/types'
 import { type ToolHost } from '../tools/host'
 import { memoryRecords } from '../tools/records'
-import { rejectedIn } from '../tools/rejected'
 import { rejectedList } from '../tools/say-rejected'
 import {
   beep,

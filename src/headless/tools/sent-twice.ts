@@ -3,8 +3,8 @@
 // answer of the first.
 
 import { type JsonObject, sameJson } from '../../core/json'
-import { AT_ONCE_MS } from '../listening/lessons'
 import { isElsewhere, knownBy } from '../listening/spoken-of'
+import { AT_ONCE_MS } from '../listening/tellings'
 import { type Verdict } from '../listening/verdicts'
 import { type Around, type Heard, type Said, type Taken, takenOf } from './take-verdict'
 

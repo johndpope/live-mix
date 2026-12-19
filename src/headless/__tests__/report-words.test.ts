@@ -1,5 +1,6 @@
 // A report as text: what comes first, what is left out, and how long it gets.
 
+import { type ProfileReport } from '../report/profile-figures'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -15,7 +16,6 @@ import {
   type UnseenCode,
 } from '../report'
 import { soundAsItComes } from '../piece/sounds'
-import { type ProfileReport } from '../report/profile'
 import { clock } from '../report/say'
 import { type FineBand, type SaidOf, type Score } from '../report/score'
 import { type RemarkCode, type SectionReport } from '../report/types'
@@ -115,16 +115,15 @@ describe('a report as text', () => {
     }
     const saidThere = (_: unknown, moment?: Moment): string | undefined =>
       moment && moment !== at[0] ? 'harbour-at-six@12' : undefined
+    // With as many times as that there is no room for the bars of them.
     const text = reportText(timed, { ...made, saidNo: saidThere })
-    expect(
-      text.match(/ that this is fine at 0:43 \(bar 40\) and 2:03 \(bar 40\)\)$/gm),
-    ).toHaveLength(6)
+    expect(text.match(/ that this is fine, here at 0:43 and 2:03\)$/gm)).toHaveLength(6)
     expect(text.length).toBeLessThan(3800)
     // Also where they heard each at that one time. With the others beside it there is no room for a place.
     const saidYes = () => [{ of: 'harbour-at-six@12', at: at[0] }]
     const heard = ' \\(the person heard this in harbour-at-six@12'
     const worst = reportText(timed, { ...made, saidYes })
-    expect(worst.match(new RegExp(`${heard}, at 1:23 \\(bar 40\\)\\)$`, 'gm'))).toHaveLength(6)
+    expect(worst.match(new RegExp(`${heard}, here at 1:23 \\(bar 40\\)\\)$`, 'gm'))).toHaveLength(6)
     expect(worst.length).toBeLessThan(3800)
     const both = reportText(timed, { ...made, saidYes, saidNo: saidThere })
     expect(both.match(new RegExp(`${heard}, and some of it is fine\\)$`, 'gm'))).toHaveLength(6)
@@ -138,9 +137,15 @@ describe('a report as text', () => {
     })
     const [ofNone, ofFine] = some.split('\n').filter((line) => /^\d\. /.test(line))
     expect(ofNone).toMatch(/, worst at 1:23 \(bar 40\)$/)
-    expect(ofFine).toMatch(/ that this is fine at 0:43 \(bar 40\) and 2:03 \(bar 40\)\)$/)
+    expect(ofFine).toMatch(/ that this is fine, here at 0:43 and 2:03\)$/)
     expect(some.match(new RegExp(`${heard}, and some of it is fine\\)$`, 'gm'))).toHaveLength(4)
     expect(some.length).toBeLessThan(3800)
+    // With so much else in it that it is too long without the places as well, it has every one.
+    const changes = NAMES.map((name) => `"${name}" -2.0 dB against the rest`)
+    const long = { ...made, since: { ...since, changes } }
+    const all = reportText(timed, { ...long, saidYes, saidNo: saidThere })
+    const places = `${heard}, here at 1:23 \\(bar 40\\), and said of harbour-at-six@12 that it is fine, here at 0:43 \\(bar 40\\) and 2:03 \\(bar 40\\)\\)$`
+    expect(all.match(new RegExp(places, 'gm'))).toHaveLength(6)
   })
 
   it('begins with what was found, and with the change that answers it', () => {
@@ -585,7 +590,7 @@ describe('what the person said is fine', () => {
       (each: Problem | Remark, moment?: Moment): string | undefined =>
         each === its && moment ? of[at.indexOf(moment)] : undefined
     const said = (time: string, of = 'slow-lamp@7'): string =>
-      ` (the person said of ${of} that this is fine at ${time})`
+      ` (the person said of ${of} that this is fine, here at ${time})`
     const first = `1. hidden_part: ${keys.said}, worst at 0:43 (bar 17)`
     const change = `   change: ${JSON.stringify(keys.try)}`
     const problems = [keys, bass]
@@ -628,10 +633,10 @@ describe('what the person said is fine', () => {
     const all = '- there is much of it (the person said of slow-lamp@7 that this is fine in'
     expect(lineOf({ band: 'sub', of })).toBe(`${all} sub)`)
     expect(lineOf({ band: 'sub', of, at: first }, { band: 'sub', of, at: second })).toBe(
-      `${all} sub at 0:43 (bar 17) and 1:23 (bar 33))`,
+      `${all} sub here at 0:43 (bar 17) and 1:23 (bar 33))`,
     )
     expect(lineOf({ band: 'sub', of }, { band: 'air', of, at: first })).toBe(
-      `${all} sub and in air at 0:43 (bar 17))`,
+      `${all} sub and in air here at 0:43 (bar 17))`,
     )
     expect(lineOf({ band: 'sub', of }, { band: 'air', of: 'slow-lamp@6' })).toBe(
       `${all} sub) (the person said of slow-lamp@6 that this is fine in air)`,
@@ -788,10 +793,20 @@ describe('what the person heard before', () => {
       'no problem found, but look at bare first',
       `Answer bare${thenAsk}`,
     ])
-    expect(ends({ remarks: [BARE] }, said([]))).toEqual([
+    const unlessMeant = [
       'no problem found, but look at bare first',
       `Answer bare unless that is meant${thenAsk}`,
-    ])
+    ]
+    expect(ends({ remarks: [BARE] }, said([]))).toEqual(unlessMeant)
+    // Of two parts it is named once as well, and where they heard one of them no more as what can be meant.
+    const ofTwo = [BARE, { ...BARE, parts: ['lead'] }]
+    expect(ends({ remarks: ofTwo }, said([]))).toEqual(unlessMeant)
+    for (const heard of ['bare', 'lead']) {
+      expect(ends({ remarks: ofTwo }, said([heard]))).toEqual([
+        'no problem found, but look at bare first',
+        `Answer bare${thenAsk}`,
+      ])
+    }
   })
 
   it('is to be answered beside the problems that are left, which come first', () => {
@@ -832,9 +847,9 @@ describe('what the person heard before', () => {
         },
       ).find((line) => line.startsWith('- it is'))
     const heard = '- it is low (the person heard this in'
-    expect(lineOf([{ of: OF, at: second }])).toBe(`${heard} ${OF}, at 1:23 (bar 33))`)
+    expect(lineOf([{ of: OF, at: second }])).toBe(`${heard} ${OF}, here at 1:23 (bar 33))`)
     expect(lineOf([{ of: OF, at: second }], ['slow-lamp@9', undefined, 'slow-lamp@9'])).toBe(
-      `${heard} ${OF}, at 1:23 (bar 33), and said of slow-lamp@9 that it is fine at 0:43 (bar 17) and 2:03 (bar 49))`,
+      `${heard} ${OF}, here at 1:23 (bar 33), and said of slow-lamp@9 that it is fine, here at 0:43 (bar 17) and 2:03 (bar 49))`,
     )
     expect(
       lineOf(
@@ -845,7 +860,7 @@ describe('what the person heard before', () => {
         [undefined, OF],
       ),
     ).toBe(
-      `${heard} ${OF}, at 0:43 (bar 17), and in slow-lamp@6, at 2:03 (bar 49), and said of ${OF} that it is fine at 1:23 (bar 33))`,
+      `${heard} ${OF}, here at 0:43 (bar 17), and in slow-lamp@6, here at 2:03 (bar 49), and said of ${OF} that it is fine, here at 1:23 (bar 33))`,
     )
     // A section that it names and has no time in is told by its name.
     expect(lineOf([{ of: OF, at: { seconds: NaN, section: 'bridge' } }])).toBe(
@@ -856,7 +871,13 @@ describe('what the person heard before', () => {
         { of: OF, at: second },
         { of: OF, at: { seconds: NaN, section: 'bridge' } },
       ]),
-    ).toBe(`${heard} ${OF}, at 1:23 (bar 33) and in bridge)`)
+    ).toBe(`${heard} ${OF}, here at 1:23 (bar 33) and in bridge)`)
+    // What is wrong with an end is at the end, and not where that section or the bar of it begins.
+    const end: Moment = { seconds: 97.2, lasts: 4, section: 'bridge', bar: 39 }
+    const sudden: Remark = { code: 'sudden_end', said: 'it is over at once', at: [end] }
+    expect(lineOf([{ of: OF, at: end }], [], sudden)).toBe(
+      `- it is over at once (the person heard this in ${OF}, here at 1:41)`,
+    )
     // A band is told of alone.
     const lopsided: Remark = { code: 'lopsided', said: 'it is loud down there', at }
     const [yes, fineBands] = [
@@ -865,7 +886,7 @@ describe('what the person heard before', () => {
     ]
     const banded = linesOf({ remarks: [lopsided] }, { saidYes: () => yes, fineBands })
     expect(banded).toContain(
-      `- it is loud down there (the person heard this in ${OF}, in sub at 0:43 (bar 17), and said of slow-lamp@6 that it is fine in air)`,
+      `- it is loud down there (the person heard this in ${OF}, in sub here at 0:43 (bar 17), and said of slow-lamp@6 that it is fine in air)`,
     )
   })
 

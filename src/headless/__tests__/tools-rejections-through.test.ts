@@ -4,6 +4,7 @@
 // only some of it is out it is offered, and says how much. The same goes for
 // what comes with the package and has an instrument in it.
 
+import { rejectedIn } from '../tools/rejections-kept'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
@@ -15,7 +16,6 @@ import { keepVerdict } from '../tools/keep-verdict'
 import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
 import { makeSound } from '../tools/make-sound'
-import { rejectedIn } from '../tools/rejected'
 import { soundFoldersTool } from '../tools/sound-folders'
 import { callTool } from '../tools/tool'
 import {

@@ -1,9 +1,10 @@
 // A piece held to what a person said before: what it does again that they said
 // was wrong is told while the piece is read, and the piece is made all the same.
 
+import { matterOfWords } from '../listening/tellings'
 import { describe, expect, it } from 'vitest'
 
-import { type Lesson, matterOfWords } from '../listening/lessons'
+import { type Lesson } from '../listening/lessons'
 import { holdsBroken } from '../piece/holds'
 import { type Piece } from '../piece/format'
 import { pieceOf, STRICT } from './piece-support'

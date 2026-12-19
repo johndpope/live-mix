@@ -2,6 +2,7 @@
 // which of it is kept as the reason, what to send where one call cannot say it
 // all, and how everything that was rejected is told of on another day.
 
+import { rejectedIn } from '../tools/rejections-kept'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
@@ -11,7 +12,6 @@ import { keepVerdict } from '../tools/keep-verdict'
 import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
 import { memoryRecords } from '../tools/records'
-import { rejectedIn } from '../tools/rejected'
 import { rejectedList } from '../tools/say-rejected'
 import { soundFoldersTool } from '../tools/sound-folders'
 import { callTool } from '../tools/tool'

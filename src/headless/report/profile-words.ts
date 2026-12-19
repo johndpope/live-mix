@@ -4,25 +4,17 @@
 
 import { listed } from '../names'
 import { lengthQuoted, quoted } from '../say'
+import { dealtWith, peaksOf, type PeaksSaid, type Remedies, remediesFor } from './nearer'
+import { BANDS, BESIDE, type ProfileSpan, spansOf, withoutCodes } from './profile'
 import {
-  BANDS,
-  BESIDE,
-  dealtWith,
   LOUDNESS,
   OVER_LOUDNESS,
   type Past,
-  peaksOf,
-  type PeaksSaid,
   type Profile,
   type ProfileReport,
-  type ProfileSpan,
   RANGE,
-  type Remedies,
-  remediesFor,
   SIDES,
-  spansOf,
-  withoutCodes,
-} from './profile'
+} from './profile-figures'
 import { signed } from './say'
 import { isFine, type SaidBefore, saidWhen, seldomSaid } from './score'
 import { type Report } from './types'

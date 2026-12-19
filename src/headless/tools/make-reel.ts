@@ -31,6 +31,7 @@ import {
   SHORT_SEC,
 } from '../listening/reel'
 import { saidToIn } from '../listening/said-no'
+import { asOnAll } from '../listening/spoken-of'
 import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
 import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
@@ -58,7 +59,7 @@ import {
 } from './reel-said'
 import { playedAnyway } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
-import { fileNamed } from './unmeasured'
+import { fileNamed, madeHere } from './unmeasured'
 import { isAnswered, type KeptWork, MAKERS, nameOfTitle, nextName } from './works'
 
 /** How long one is, in seconds, unless a call says it. */
@@ -176,7 +177,7 @@ async function makeOne(
   const verdicts = isMade
     ? await saidOfVersions(id, said.its, host.works)
     : saidOfFile(id, cutFrom, said.its)
-  const wanted = { ...wish, noTo: saidToIn(id, report, verdicts) }
+  const wanted = { ...wish, saidTo: saidToIn(id, report, verdicts) }
   const choice = choose(report, { seconds, timeline }, wanted)
   const aside = [
     ...said.unread,
@@ -235,7 +236,7 @@ const saidOfFile = (
   verdicts: readonly Verdict[],
 ): readonly Verdict[] =>
   verdicts.flatMap((its) =>
-    digest !== undefined && its.digest === digest ? [{ ...its, work: id }] : [],
+    digest !== undefined && its.digest === digest ? [asOnAll({ ...its, work: id })] : [],
   )
 
 /** Why something is so, to be followed by more: what it says of a file can be a sentence of its own. */
@@ -421,7 +422,7 @@ async function blindOne(
   const draw = String(Math.random())
   const reel = await blindReel(piece, {
     ...{ draw, before: before?.truth?.find(({ what }) => what === 'spoilt') },
-    ...{ seconds, only, noTo: saidToIn(id, piece.report, verdicts) },
+    ...{ seconds, only, saidTo: saidToIn(id, piece.report, verdicts) },
     ...{ finder: soundFinder(host), workers, held, signal },
   })
   if ('wrong' in reel) return reel
@@ -437,17 +438,6 @@ async function blindOne(
   if ('wrong' in kept) return kept
   const found = truth.filter(({ what }) => what === 'found').length
   return { reel: kept, document, found, noClean }
-}
-
-/** What was made here that a call names, by its name or by the place of its file. Undefined for what comes from elsewhere. */
-export async function madeHere(
-  { id, work }: NamedAudio,
-  { works }: Pick<ToolHost, 'works'>,
-): Promise<KeptWork | undefined> {
-  const file = fileNamed(id)
-  if (file === undefined) return work
-  const found = await works.open(file)
-  return 'work' in found ? found.work : undefined
 }
 
 // --- Kept --------------------------------------------------------------------------------------------

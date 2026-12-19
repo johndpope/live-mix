@@ -3,6 +3,7 @@
 // calls open the other one asks about, and what one of them leaves out so does the
 // other.
 
+import { tallyOf } from '../listening/tally'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
@@ -12,7 +13,6 @@ import { type ReelPlace, type ReelTruth } from '../listening/kept'
 import { BLIND_QUESTION } from '../listening/questions'
 import { choose } from '../listening/reel'
 import { saidToIn } from '../listening/said-no'
-import { tallyOf } from '../listening/verdicts'
 import { type Moment, type Problem, type Remark, type Report, reportSound } from '../report'
 import { trackOf } from '../report/profile'
 import { saidOfVersions } from '../tools/heard'
@@ -428,8 +428,8 @@ async function talkOn(talk: number) {
   const choiceOf = async ({ name, says }: (typeof made)[number]) => {
     const { records, works } = its.host
     const verdicts = await saidOfVersions(name, await verdictsOrNone({ records }), works)
-    const noTo = saidToIn(name, says, verdicts)
-    return choose(says, { seconds: SECONDS }, { seconds: 25, noTo })
+    const saidTo = saidToIn(name, says, verdicts)
+    return choose(says, { seconds: SECONDS }, { seconds: 25, saidTo })
   }
   /** Those of some places that they say yes to, and no, and those where they cannot tell. */
   const answersTo = (numbers: readonly number[]) => {

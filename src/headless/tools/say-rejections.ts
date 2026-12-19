@@ -13,26 +13,17 @@ import { amount, counted, messageOf, quoted } from '../say'
 import { readRecipe, RECIPES } from '../sound'
 import { type Allowed, type Offering } from './allowed'
 import { writtenOf } from './bank-names'
-import { type ToolLibrary } from './library'
+import { countOf, type LeftOut, leftOutOf } from './left-out'
+import { playedBy, type ToolLibrary } from './library'
 import { asCalledHere, isOfOne } from './made-here'
 import { madeOfRejected } from './made-of'
 import { liesIn } from './named'
 import { isHeardAs, numberIn } from './named-units'
 import { digestOfDocument } from './records'
-import {
-  countOf,
-  isMadeHere,
-  isPartOf,
-  isSame,
-  type LeftOut,
-  leftOutOf,
-  ofWhat,
-  outByAlone,
-  playedBy,
-  type Rejected,
-} from './rejected'
+import { isMadeHere, isPartOf, outByAlone, type Rejected } from './rejected'
 import { type Rejecting } from './rejecting'
-import { type Rejection, type SaidOfSounds, type WhatIsOut } from './rejections'
+import { isSame, ofWhat, type Rejection, type WhatIsOut } from './rejection'
+import { type SaidOfSounds } from './rejections'
 import { folderAt, pathOf, rootsOf } from './roots'
 import { bankName, calledBy } from './say-bank'
 import {

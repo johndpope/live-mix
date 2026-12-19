@@ -3,6 +3,7 @@
 // says in one line, once, that something does not count and what to do. Only a
 // call that would write over such a thing, or take it away, fails.
 
+import { ofWhat } from '../tools/rejection'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { seededRandom } from '../../core/clips/chance'
@@ -27,7 +28,6 @@ import {
   type Records,
   type Unread,
 } from '../tools/records'
-import { ofWhat } from '../tools/rejected'
 import { soundFoldersTool } from '../tools/sound-folders'
 import { callTool, type HeadlessTool } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'

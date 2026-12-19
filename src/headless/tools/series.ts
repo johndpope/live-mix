@@ -9,7 +9,7 @@ import { type LibraryEntry, type SoundPlace } from '../../library/types'
 import { entriesIn, type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { liesIn } from './named'
-import { type WhatIsOut } from './rejections'
+import { type WhatIsOut } from './rejection'
 import { folderAt, pathOf, type Roots } from './roots'
 
 /** A name without its numbers, which all of a series have in common. */

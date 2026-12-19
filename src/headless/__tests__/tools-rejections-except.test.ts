@@ -2,13 +2,13 @@
 // a preset out of its instrument. Whoever allows it has that thing back and no
 // more, and what is wider stays rejected until it is named itself.
 
+import { rejectedIn } from '../tools/rejections-kept'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { madeId } from '../../library/__tests__/made-sounds'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { memoryRecords, type Records } from '../tools/records'
-import { rejectedIn } from '../tools/rejected'
 import { readRejections } from '../tools/rejections'
 import { type KeptWork } from '../tools/works'
 import {

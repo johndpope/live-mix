@@ -21,7 +21,8 @@ import {
   wholeOf,
   type Wrong,
 } from './named-units'
-import { type SaidOfSounds, type WhatIsOut } from './rejections'
+import { type WhatIsOut } from './rejection'
+import { type SaidOfSounds } from './rejections'
 import { handleOf } from './say-rejected'
 
 /** What a name in `reject` comes to, with the sound that was named. There is none where that was a folder. */

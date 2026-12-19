@@ -2,13 +2,15 @@
 // it goes to make_reel with it, so it goes by the same as that does: by what is said
 // of a version now, and by what they said of it in every other version.
 
+import { answeredIn } from '../listening/answered'
 import { type NamedQuestion, questionsOfWhole } from '../listening/named-questions'
 import { asksOf, SHORT_SEC } from '../listening/reel'
-import { answeredIn, saidToIn } from '../listening/said-no'
+import { saidToIn } from '../listening/said-no'
 import { knownBy, lastOf, type MadeVersion, nameHeard, versionMade } from '../listening/spoken-of'
 import { once } from '../listening/standing'
+import { type OpenVersion } from '../listening/tally'
 import { together } from '../listening/together'
-import { type OpenVersion, type ReportSaid, type Verdict } from '../listening/verdicts'
+import { type ReportSaid, type Verdict } from '../listening/verdicts'
 import { type Report } from '../report'
 import { REPORT_FORMAT } from '../report/types'
 import { type ToolHost } from './host'
@@ -108,7 +110,7 @@ const leftOf = (
     const left = all.flatMap(({ of, report, saidTo }) => {
       const claims = [...report.problems, ...report.remarks].filter((claim) => claim.code === code)
       const open = claims.filter((claim) => answeredIn(claim, saidTo) === undefined)
-      const asks = asksOf(open, report, { noTo: saidTo })
+      const asks = asksOf(open, report, { saidTo })
       const isInPlace = asks.length > 0 && report.whole.seconds > SHORT_SEC
       const questions = isInPlace ? undefined : questionsOfWhole(open, report)
       return open.length > 0 ? [{ code, of, isInPlace, ...(questions && { questions }) }] : []

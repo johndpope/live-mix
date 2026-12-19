@@ -8,7 +8,8 @@ import { wordsOf } from '../../library/names'
 import { meaningOf, stem } from '../../library/words'
 import { apartFrom, nearestNames } from '../names'
 import { type Nowhere } from './memory-works'
-import { namesLeft, type Rejected, rejectedBy } from './rejected'
+import { type Rejected, rejectedBy } from './rejected'
+import { namesLeft } from './rejections-kept'
 import { isAnswered, type ListedWork, readWorkName, versionName, type Works } from './works'
 
 /** How many names an answer offers for one that leads nowhere. */

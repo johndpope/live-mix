@@ -2,11 +2,12 @@
 // that version of a piece, and that recording. Another one can have its name by
 // now, or lie at its place, and what they said is none of that one's.
 
+import { notLikedIn } from '../listening/tally'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { asDocument, type ReelDocument, type TrialDocument } from '../listening/kept'
-import { digestIn, notLikedIn } from '../listening/verdicts'
+import { digestIn } from '../listening/verdicts'
 import { saidOfVersions } from '../tools/heard'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool } from '../tools/tool'

@@ -4,6 +4,7 @@
 // beside the questions says nothing that nobody said yet: sent as it stands it
 // keeps nothing.
 
+import { rejectedIn } from '../tools/rejections-kept'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
@@ -17,7 +18,6 @@ import { type CueReport, type GameReport, type MusicReport } from '../report/gam
 import { type ToolHost } from '../tools/host'
 import { makeMusic } from '../tools/make-music'
 import { makeReel } from '../tools/make-reel'
-import { rejectedIn } from '../tools/rejected'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
 import { readAssetsFromSource } from './support'
