@@ -14,8 +14,10 @@ line `beside` of `measure_audio` does so of any two of one kind that were made h
 A file that was replaced under its name is told as `another recording for "take"`, or as a sound
 that is another one where nobody knows which part plays it. `compareReports` takes that after the
 documents. A section that comes into the form or goes out of it is told with what was changed in
-it, as in `also changed: section C (play)`. A piece beside a file, a rehearsal or a stretch is not
-said to have alone what no report on such a one can say, as `dry` and `limited` are.
+it, as in `also changed: section C (play)`. Two long forms are told from where they part, as in
+`its form after the first 12 sections B and C, before C and B`. A piece beside a file, a rehearsal
+or a stretch is not said to have alone what no report on such a one can say, as `dry` and `limited`
+are.
 
 What is worth a look is no longer said to be by taste. One remark of each code is told before a
 second one of any, and where more are only named the text says that they stand whole in the `.json`

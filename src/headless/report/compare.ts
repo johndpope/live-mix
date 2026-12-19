@@ -554,6 +554,20 @@ const formOf = ({ sections }: PieceReport): string[] => sections.map(({ name }) 
 const isSameForm = (was: PieceReport, is: PieceReport): boolean =>
   formOf(was).join('\n') === formOf(is).join('\n')
 
+/** As many sections of a form are named from its start on. */
+const FORM_NAMED = 12
+
+/** Another form. Where it is the same for as long as it would be named, that front is counted, and what comes after it is named. */
+function formsApart(before: readonly string[], after: readonly string[], there: string): string {
+  const other = after.findIndex((name, n) => name !== before[n])
+  const shared = other < 0 ? after.length : other
+  if (shared < FORM_NAMED) {
+    return `its form ${listedShort(after, FORM_NAMED)}, ${there} ${listedShort(before, FORM_NAMED)}`
+  }
+  const [had, has] = [before, after].map((form) => listedShort(form.slice(shared), MOST) || 'none')
+  return `its form after the first ${shared} sections ${has}, ${there} ${had}`
+}
+
 function sectionsApart(
   was: PieceReport,
   is: PieceReport,
@@ -561,9 +575,7 @@ function sectionsApart(
   { there, sections }: Words,
 ): string[] {
   const [before, after] = [formOf(was), formOf(is)]
-  if (!isSameForm(was, is)) {
-    return [`its form ${listedShort(after, 12)}, ${there} ${listedShort(before, 12)}`]
-  }
+  if (!isSameForm(was, is)) return [formsApart(before, after, there)]
   const names = [...new Set(after)]
   // By all the times it is played: what moves over the whole piece makes one of them louder than another.
   const loudnessOf =

@@ -302,6 +302,27 @@ describe('what is told of two versions', () => {
     expect(await apart([before, after])).toEqual(['its form A, before A and B'])
   })
 
+  it('counts the front that two long forms share, and names what comes after it', async () => {
+    const said = (was: string, is: string, how?: Compared) => {
+      const [before, after] = [was, is].map((form) => ({ ...PIECE, form: [...form].join(' ') }))
+      return apart([before, after], how)
+    }
+    const front = 'ABABABABABAB'
+    const from = 'its form after the first 12 sections'
+    expect(await said(`${front}AB`, `${front}BA`)).toEqual([`${from} B and A, before A and B`])
+    expect(await said(front, `${front}B`, 'beside')).toEqual([`${from} B, there none`])
+    expect(await said(`${front}AAAAAAAA`, front)).toEqual([
+      `${from} none, before A, A, A, A, A, A and 2 more`,
+    ])
+    expect(await said(`${front}ABA`, `${front}ABB`)).toEqual([
+      'its form after the first 14 sections B, before A',
+    ])
+    // Where the twelfth is another one both are told from the first on.
+    const [same] = await said(`${front}AB`, `${front.slice(0, -1)}AAB`)
+    const start = 'A, B, A, B, A, B, A, B, A, B, A'
+    expect(same).toBe(`its form ${start}, A and 2 more, before ${start}, B and 2 more`)
+  })
+
   it('names six of them, and counts the rest', async () => {
     const parts = Object.fromEntries([...'abcdefgh'].map((name) => [name, { sound: 'organ' }]))
     expect(await since({ parts })).toEqual([

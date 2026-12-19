@@ -2743,7 +2743,9 @@ whole piece can make one of them louder than another.
 
 Of a piece these are named as well:
 
-- another tempo, another key and another form,
+- another tempo, another key and another form. Where both forms begin with the same
+  twelve sections or more, those are counted and what comes after them is named, as in
+  `its form after the first 12 sections B and C, before C and B`,
 - a part that came or went,
 - one that has another sound or another preset,
 - one that plays another recording under the same name, as in
