@@ -131,6 +131,23 @@ describe('a setting in a change that a move over the whole piece holds', () => {
     }
   })
 
+  it('is told by its name where it is a setting of names', () => {
+    const wah = (type: string): JsonObject => ({
+      device: 'auto-filter',
+      params: { type, cutoffHz: 900 },
+    })
+    const keys = {
+      ...{ sound: 'felt-piano', effects: [wah('Lowpass')] },
+      moves: { 'auto-filter.type': ['Highpass'] },
+    }
+    const change = { parts: { keys: { effects: [wah('Bandpass')] } } }
+    expect(changed(change, { parts: { keys } }).said).toEqual([
+      expect.stringContaining(
+        'parts.keys.effects: auto-filter.type is Bandpass here and is not heard, since "moves" holds it at Highpass over the whole piece.',
+      ),
+    ])
+  })
+
   it('is told of an instrument that somebody made, which has the settings of the sampler', () => {
     const own = { sound: 'lib:abcdefghjkmn', params: { attack: 0.01 }, moves: { attack: 0.5 } }
     const base = { ...BASE, parts: { ...(BASE.parts as JsonObject), own } }

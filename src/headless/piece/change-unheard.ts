@@ -16,12 +16,16 @@ import { readEffectOrChain, readEffects } from './effects'
 import { MIX, type MoveTarget } from './format'
 import { controlOf, type Movable, readMoveOf, readTargetIn } from './moves'
 import { readPan } from './parts'
+import { type Over } from './shaped'
 import { bankSound, STOCK_DEVICES } from './sounds'
 
 /** So many of them are told one by one. */
 const MOST_TOLD = 6
 /** Moves are read here for their values, whatever the piece is that they go over. */
-const OVER = { what: 'the piece', beats: Infinity, beatsPerBar: 4, tempo: 0 }
+const OVER: Over = {
+  ...{ what: 'the piece', beats: Infinity, beatsPerBar: 4 },
+  ...{ tempo: 0, isSteady: true },
+}
 
 /** A setting that is not heard. */
 interface Unheard {
@@ -76,8 +80,8 @@ function unheardIn(
     if (value === undefined || !goes || value === standsAt(targetIn(was, name), was, before))
       return []
     if (goes.length === 1 && goes[0] === value) return []
-    const how = goes.length === 1 ? `holds it at ${amount(goes[0])}` : 'moves it'
-    const said = `${name} is ${amount(value)} here and is not heard, since "moves" ${how} over the whole piece`
+    const how = goes.length === 1 ? `holds it at ${valueSaid(goes[0], target, is)}` : 'moves it'
+    const said = `${name} is ${valueSaid(value, target, is)} here and is not heard, since "moves" ${how} over the whole piece`
     return [{ path: [...place, ...field].reduce(inside), said, move }]
   })
 }
@@ -118,6 +122,13 @@ function standsAt(
 ): number | undefined {
   if (target?.kind === 'pan') return readPan(pan, '', new FieldReader()) ?? 0
   return target?.kind === 'control' ? controlOf(target, [thing], STOCK_DEVICES).stands : undefined
+}
+
+/** A value as it is written: a setting of names by its name. */
+function valueSaid(value: number, target: MoveTarget, thing: Movable): string {
+  if (target.kind !== 'control') return amount(value)
+  const { spec } = controlOf(target, [thing], STOCK_DEVICES)
+  return spec.choices?.[value - spec.min] ?? amount(value)
 }
 
 /** The values that a move goes through, each once. Nothing where it cannot be read. */
