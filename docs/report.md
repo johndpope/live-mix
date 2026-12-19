@@ -1849,8 +1849,10 @@ one. Where one is only as like it, nothing is rejected and the answer tells
 both. Where a piece has the same title, the sound is meant: `Foggy pier` is
 `foggy-pier-2` where the piece was made first. After a number can stand what was
 said of that one alone: `"3: sounds like a toy"`. The reason of all the others
-is `said`. A number that is written in another way, such as `"3) like a toy"`,
-is not taken, and the answer shows how it is.
+is `said`. Many files are called by a number with a zero before it, and `01` is
+the sound of the trial that has just this name. Where none has, it is number 1.
+A number that is written in another way, such as `"3) like a toy"`, is not
+taken, and the answer shows how it is.
 
 | What is sent                                                 | What is rejected                                                                                                              |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |

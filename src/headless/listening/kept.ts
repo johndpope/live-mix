@@ -116,6 +116,16 @@ export function withItsPreset(sound: TrialSound): TrialSound {
   return preset === undefined ? sound : { ...sound, preset, name: `${name}: ${preset}` }
 }
 
+/**
+ * The sound of a trial that some digits mean: the one with this number. Files
+ * are often called "01" and "02", and what begins with a zero is each sound that
+ * is called just that, where there is one.
+ */
+export function numberedIn(sounds: readonly TrialSound[], digits: string): readonly TrialSound[] {
+  const called = digits.startsWith('0') ? sounds.filter(({ name }) => name === digits) : []
+  return called.length > 0 ? called : sounds.filter(({ number }) => number === Number(digits))
+}
+
 /** A sound of a trial as it was heard: where it is in the file, and what was measured of it. */
 export interface HeardSound {
   readonly number: number

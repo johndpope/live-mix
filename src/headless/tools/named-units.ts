@@ -9,7 +9,7 @@ import { type LibraryEntry, type SoundPlace } from '../../library/types'
 import { catalogueEntries, type CatalogueEntry, searchCatalogue } from '../catalogue'
 import { entryOfPreset } from '../catalogue/entries'
 import { packedPreset } from '../catalogue/packs'
-import { readTrial, type TrialSound } from '../listening/kept'
+import { numberedIn, readTrial, type TrialSound } from '../listening/kept'
 import { apartFrom, listed, nearestNamed, plainName } from '../names'
 import { drumNamed, kitDrums, kitsWith } from '../piece/drums'
 import { counted, idAndName, quoted } from '../say'
@@ -113,8 +113,9 @@ export const isNumber = (asked: string): boolean => numberIn(asked) !== undefine
 /** Whether a text is a number that any trial can have: there are a few sounds in one. "808" and "01" are what a sound is called. */
 export const isFew = (asked: string): boolean => /^\d$/.test(asked)
 
-/** What stands under a number, or why nothing does. */
-function numbered(number: number, of: KeptWork | undefined): TrialSound | Wrong {
+/** What some digits mean in a trial, or why that is nothing. */
+function numbered(digits: string, of: KeptWork | undefined): TrialSound | Wrong {
+  const number = Number(digits)
   const start = `"${number}" is a number, and`
   if (!of) {
     return {
@@ -128,17 +129,18 @@ function numbered(number: number, of: KeptWork | undefined): TrialSound | Wrong 
   if (!trial) return { wrong: `${of.name} does not say any more what its numbers are. ${BY_NAME}` }
   const { sounds } = trial
   const many = `${counted(sounds.length, 'sound')}${sounds.length > 1 ? `, 1 to ${sounds.length}` : ''}`
-  return (
-    sounds.find((each) => each.number === number) ?? {
-      wrong: `${of.name} has no number ${number}. It has ${many}.`,
-    }
-  )
+  const [heard, ...others] = numberedIn(sounds, digits)
+  if (others.length > 0) {
+    const numbers = [heard, ...others].map((each) => String(each.number))
+    return severalThere(digits, numbers, of)
+  }
+  return heard ?? { wrong: `${of.name} has no number ${number}. It has ${many}.` }
 }
 
 /** Whether a text is a number that a trial has. One that it has not can be what a sound is called. */
 export function isHeardAs(asked: string, of: KeptWork | undefined): boolean {
   const number = numberIn(asked)
-  return number !== undefined && !('wrong' in numbered(Number(number), of))
+  return number !== undefined && !('wrong' in numbered(number, of))
 }
 
 /** What begins with a number and is written as a list or a person can write it: "3) too bright", "number 3", "3 and 4". */
@@ -250,15 +252,10 @@ export const isOfAll = (
     things.every(({ alone }) => alone.what === 'preset' && alone.id === things[0].alone.id))
 
 /** That a name is of several sounds there, with what each goes by. */
-function severalThere(name: string, things: readonly Thing[], { kind, name: of }: KeptWork): Wrong {
-  const handles = things.map(({ alone, there }) =>
-    quoted(kind === 'trial' && there ? there.path : handleOf(alone)),
-  )
-  return {
-    wrong: `${quoted(name)} is the name of ${things.length} sounds in ${of}. Send the one that is meant: ${listed(handles, 'or')}.`,
-    isThere: true,
-  }
-}
+const severalThere = (name: string, handles: readonly string[], of: KeptWork): Wrong => ({
+  wrong: `${quoted(name)} is the name of ${handles.length} sounds in ${of.name}. Send the one that is meant: ${listed(handles.map(quoted), 'or')}.`,
+  isThere: true,
+})
 
 /** Why what is made there cannot be rejected by itself, and what can be instead. */
 function madeSaid(name: string, { work }: Heard, { holds }: MadeThere): Wrong {
@@ -342,14 +339,18 @@ export async function meantBy(
     }
   }
   const [, number, why] = NUMBER.exec(name) ?? []
-  const heard = number === undefined ? undefined : numbered(Number(number), of)
+  const heard = number === undefined ? undefined : numbered(number, of)
   if (heard && isRight(heard)) {
     const at = { ...heard, path: String(heard.number) }
     return [{ ...asHeard({ its: await soundOf(heard, host), at }), why }]
   }
   const there = await thingsThere(name, known)
   if (of && there.length > 0) {
-    return isOfAll(there, of, whole) ? there : severalThere(name, there, of)
+    if (isOfAll(there, of, whole)) return there
+    const handles = there.map(({ alone, there: at }) =>
+      of.kind === 'trial' && at ? at.path : handleOf(alone),
+    )
+    return severalThere(name, handles, of)
   }
   const around = await known.heard?.()
   const made = around && madeThere(name, around)

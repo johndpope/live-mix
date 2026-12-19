@@ -505,6 +505,64 @@ describe('a number that something in the library is called by as well', () => {
   })
 })
 
+describe('a number with a zero before it, as many files are called', () => {
+  const [ONE, TWO, THREE] = [1, 2, 3].map(madeId)
+  const library = libraryOf({
+    [PACKS]: ['01', '02', '03'].map((name, i) => listed(`Hits/${name}.wav`, { number: i + 1 })),
+  })
+  // They were heard in another order.
+  const of = trialOf([
+    [THREE, '03'],
+    [TWO, '02'],
+    [ONE, '01'],
+    ['felt-piano', 'Felt Piano'],
+  ])
+
+  it.each([
+    ['01', ONE],
+    ['#01', ONE],
+    ['03', THREE],
+    // No sound is called so, and this is the fourth.
+    ['04', 'felt-piano'],
+    ['1', THREE],
+    ['3', ONE],
+  ])('is the sound of the trial that is called just that: %s', async (asked, its) => {
+    const host = hostOf({ library })
+    for (const [text, why] of [
+      [asked, 'no'],
+      [`${asked}: too thin`, 'too thin'],
+    ]) {
+      await say(host, { of, reject: [text], said: 'no' })
+      expect(await keptIn(host)).toMatchObject([{ id: its, why, of: of.name }])
+      await say(host, { of, allow: [asked] })
+      expect(await keptIn(host)).toEqual([])
+    }
+  })
+
+  it('is told by that name, to be sent as it is', async () => {
+    const host = hostOf({ library })
+    // It would go with its folder.
+    const all = { of, reject: ['03'], whole: 'folder', said: 'no' } as const
+    const [wrong] = await wrongIn(host, { ...all, liked: ['01'] })
+    expect(wrong).toMatch(/^01 is in "liked", .* "allow":\["01"\] in the same call keeps it\.$/)
+    await say(host, { ...all, liked: ['01'], allow: ['01'] })
+    expect(await keptIn(host)).toMatchObject([{ what: 'folder', except: [{ id: ONE }] }])
+  })
+
+  it('is that of two where both are called so, which have their numbers', async () => {
+    const twice = trialOf([
+      [THREE, '03'],
+      [ONE, '01'],
+      [TWO, '01'],
+    ])
+    for (const asked of ['01', '01: too thin']) {
+      expect(await wrongIn(hostOf({ library }), { of: twice, reject: [asked] })).toEqual([
+        '"01" is the name of 2 sounds in trial-of-keys@1. Send the one that is meant: "2" or "3".',
+      ])
+    }
+  })
+})
+
 describe('a number of a trial that is written in another way', () => {
   const of = trialOf([
     ['felt-piano', 'Felt Piano'],

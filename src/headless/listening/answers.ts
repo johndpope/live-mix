@@ -3,7 +3,13 @@
 import { listed, plainName } from '../names'
 import { type Moment, PROBLEMS } from '../report'
 import { type Claim, claimAt, isOtherBand } from './claims'
-import { type ReelPlace, type ReelTruth, type TrialDocument, type TrialSound } from './kept'
+import {
+  numberedIn,
+  type ReelPlace,
+  type ReelTruth,
+  type TrialDocument,
+  type TrialSound,
+} from './kept'
 import { namesIn } from './reading'
 import { type BlindAnswer, type Choice, type Label } from './verdicts'
 
@@ -227,8 +233,8 @@ function namedIn(
 ): { readonly number?: number; readonly its: readonly TrialSound[]; readonly words?: string } {
   const [, written, behind] = NUMBERED.exec(text) ?? []
   if (written !== undefined) {
-    const number = Number(written)
-    return { number, its: sounds.filter((each) => each.number === number), words: behind }
+    const its = numberedIn(sounds, written)
+    return { number: its.at(0)?.number ?? Number(written), its, words: behind }
   }
   function called(asked: string): readonly TrialSound[] {
     const isIt = (its: string): boolean => plainName(its) === plainName(asked)
