@@ -557,14 +557,67 @@ describe('a part that is played only where the whole mix is down', () => {
     expect(await answers(asked)).toEqual([level('pad', 0)])
   })
 
-  it('is brought to its place first where the mix takes the most, and it would not be heard without that alone', async () => {
+  it('comes back from what moves the mix first where its own level and that of its group each take less', async () => {
     // Without the move of the mix it lies 39 dB under the whole.
     const pad = { sound: 'high', level: -16, group: 'air' }
     const down = { A: { ...sections.A, moves: { 'mix.level': -25 } }, B: sections.B }
     const groups = { air: { level: -16 } }
     const asked = tones({ ...LEAD, pad }, { groups, sections: down, form: 'A B B' })
     const still = { sections: { A: { moves: { 'mix.level': null } } } }
-    expect(await answers(asked)).toEqual([level('pad', 0), still])
+    expect(await answers(asked)).toEqual([still, level('pad', 0)])
+  })
+
+  // From here on the lead plays along where the mix is down, or nothing would be left there of anything.
+  const both = { bars: 2, play: { lead: 'C4:8', pad: 'C4:6 r:2' } }
+  const without = (move: string): JsonObject => ({ sections: { A: { moves: { [move]: null } } } })
+
+  it('is heard once its own level does not move there where that takes more from it than the mix does', async () => {
+    // Each of the two would be enough by itself.
+    const down = { A: { ...both, moves: { 'pad.level': -25, 'mix.level': -20 } }, B: sections.B }
+    const asked = tones(parts, { sections: down, form: 'A B B' })
+    expect((await answered(asked)).try).toEqual(without('pad.level'))
+  })
+
+  it.each<[order: string, its: number, moves: JsonObject, changes: JsonObject[]]>([
+    ['the mix, then its level', -30, { 'mix.level': -35 }, [without('mix.level'), level('pad', 0)]],
+    ['its level, then the mix', -35, { 'mix.level': -30 }, [level('pad', 0), without('mix.level')]],
+    [
+      'the mix, then what moves it',
+      -8,
+      { 'mix.level': -45, 'pad.level': -40 },
+      [without('mix.level'), without('pad.level')],
+    ],
+  ])(
+    'comes back from what takes most of it first where one is not enough: %s',
+    async (_, its, moves, changes) => {
+      const down = { A: { ...both, moves }, B: sections.B }
+      const pad = { ...parts.pad, level: its }
+      const asked = tones({ ...LEAD, pad }, { sections: down, form: 'A B B' })
+      expect(await answers(asked)).toEqual(changes)
+    },
+  )
+
+  it('is heard once it is at its place where the mix takes nothing from it and much from the rest', async () => {
+    // Behind these two filters it would not be heard beside a lead from which nothing is taken.
+    const filter = { device: 'filter', params: { type: 'Low pass', frequency: 2100 } }
+    const down = {
+      A: { bars: 2, play: { lead: 'C4:8' }, moves: { 'mix.level': -20 } },
+      B: { ...both, moves: { 'lead.level': -20 } },
+    }
+    const pad = { ...parts.pad, level: -30 }
+    const mix = { effects: [filter, filter] }
+    const asked = tones({ ...LEAD, pad }, { sections: down, form: 'A B', mix })
+    expect((await answered(asked)).try).toEqual(level('pad', 0))
+  })
+
+  it('is heard once nothing moves the mix there where all that it plays is one short stroke as the mix goes down', async () => {
+    // The step of the mix is in the tenth of a second right before it.
+    const down = {
+      A: { bars: 2, play: { lead: 'C4:8' } },
+      B: { bars: 1, play: { lead: 'C4:4', pad: 'C4:0.1 r:3.9' }, moves: { 'mix.level': DOWN } },
+    }
+    const still = { sections: { B: { moves: { 'mix.level': null } } } }
+    expect((await answered(tones(parts, { sections: down, form: 'A B' }))).try).toEqual(still)
   })
 })
 
@@ -628,6 +681,11 @@ describe('a part that begins once the file has ended', () => {
       'its own level and that of its group',
       late({ level: -40, group: 'air' }, {}, { groups: { air: { level: -40 } } }),
       [level('pad', 0), { groups: { air: { level: 0 } } }],
+    ],
+    [
+      'a move of the mix there and its own level',
+      late({ level: -40 }, { 'mix.level': -60 }),
+      [without('mix.level'), level('pad', 0)],
     ],
   ])('comes back once %s no longer takes it away', async (_, document, changes) => {
     const { report } = await reporter.of(document)

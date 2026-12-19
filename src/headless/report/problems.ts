@@ -24,7 +24,7 @@ import { crowdedLowEnd } from './low-end'
 import { type Rows } from './masking'
 import { isSilence, isSilent, type SoundMeasures } from './measure'
 import { endAt, holding, joined, type Spot, tenthFrom, type Wrong } from './moments'
-import { type PartRows } from './rows'
+import { leftOf, type PartRows } from './rows'
 import { isHeard, NOT_HEARD, rounded, roundedOr } from './say'
 import { type Problem } from './types'
 import { longSaid, moveOf } from './uncover'
@@ -215,8 +215,9 @@ const leadIn = ({ bars: [first] }: HeardPiece): HeardBar => ({
 /**
  * What brings back a part that is not heard: its level, what is `taken` by its
  * moves and its ducking, or how the mix moves, whatever takes the most from it.
- * Where it is not heard without any of those either, what is done to the whole
- * or to its group takes it away.
+ * Where that is not enough by itself, the next report names what is left. Where
+ * it is not heard without any of those either, what is done to the whole or to
+ * its group takes it away.
  */
 function heardAgain(
   heard: HeardPiece,
@@ -233,17 +234,18 @@ function heardAgain(
     isHeard(roundedOr(loudnessOf(rows.power.map((power) => power * gainOf(db) ** 2))), whole)
   const [own, ofGroup] = [part.level, group?.level ?? 0].map((level) => Math.max(0, -level))
   const turnedDown = Math.max(own, ofGroup)
-  const { byMix, without } = takenByMix(heard, rows)
-  if (byMix > Math.max(turnedDown, taken) && without <= NOT_HEARD) {
+  const byMix = takenByMix(heard, rows)
+  // Where the mix takes more from the rest than from the part, it stays as it is, and helps.
+  const all = taken + own + ofGroup + Math.max(0, byMix)
+  if (!isBackWith(all)) {
+    const isInGroup = group !== undefined && isBackWith(all - rows.behindGroup)
+    return { how: isInGroup ? lostIn(group.name) : LOST_IN_THE_WHOLE }
+  }
+  if (byMix > Math.max(turnedDown, taken)) {
     return {
       try: mixStilled(heard.document, bars),
       how: 'Or let the mix go down less where it plays',
     }
-  }
-  const all = taken + own + ofGroup
-  if (!isBackWith(all)) {
-    const isInGroup = group !== undefined && isBackWith(all - rows.behindGroup)
-    return { how: isInGroup ? lostIn(group.name) : LOST_IN_THE_WHOLE }
   }
   if (turnedDown <= taken) return nearer(heard, rows)
   return group && group.level < part.level
@@ -251,25 +253,14 @@ function heardAgain(
     : { try: { parts: { [part.name]: { level: 0 } } } }
 }
 
-/**
- * How much what moves the mix takes from a part, beside what it takes from the
- * whole, and how far under the whole the part is without that, in dB. One that
- * plays only where all of it is down lies far under it.
- */
-function takenByMix(
-  { measures }: HeardPiece,
-  { power, mixAt }: PartRows,
-): { byMix: number; without: number } {
-  const under = (ofWhole: PartRows['mixAt'], ofPart: PartRows['mixAt']): number => {
-    const loud = (all: ArrayLike<number>, mix: PartRows['mixAt']): number =>
-      loudnessOf(Float64Array.from(all, (each, row) => each / mix(row) ** 2))
-    return Math.min(MEASURED_UNDER, loud(measures.power, ofWhole) - loud(power, ofPart))
-  }
+/** How much what moves the mix takes from a part beside what it takes from the whole, in dB. */
+function takenByMix({ measures }: HeardPiece, { power, mixAt }: PartRows): number {
+  const without = (all: ArrayLike<number>, mix: PartRows['mixAt']): Float64Array =>
+    Float64Array.from(all, (each, row) => each / mix(row) ** 2)
   // The mix can step anywhere in a tenth of a second, and what is loud on one side of that is all that counts there.
   const most = (row: number): number => Math.max(mixAt(row - 1), mixAt(row), mixAt(row + 1))
-  const without = under(most, mixAt)
-  const still = (): number => 1
-  return { byMix: under(still, still) - without, without }
+  const ofWhole = leftOf(without(measures.power, most), measures.power)
+  return ofWhole - leftOf(without(power, mixAt), power)
 }
 
 /** The change after which the mix does not move any more in these bars. */
