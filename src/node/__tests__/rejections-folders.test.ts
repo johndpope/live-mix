@@ -537,7 +537,8 @@ describe('a title with several versions', () => {
     const playing = { piece: pieceOf({ hit: { sound: 'door@1' } }), check: true }
     const play = (): Promise<string> => answerOf(makeMusic, playing, here.host)
     const [offered, played] = [await openedFor(here.offered), await openedFor(play)]
-    expect(offered).toEqual([])
+    // The list opens the one it names, to tell the notes in it, and nothing for the rejections.
+    expect(offered).toEqual(['door@2'])
     // What was rejected before is asked for by its name alone.
     await here.before('door@1')
     expect(await openedFor(here.offered)).toEqual(offered)
