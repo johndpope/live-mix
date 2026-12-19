@@ -330,7 +330,7 @@ describe('a change put into a piece', () => {
           ])
         }
       }
-      // With other effects beside it the sound is what it was, and only a pack has some that could be meant.
+      // With other effects beside it the sound is what it was, and what only it can have had stays.
       const filter = [
         'has other effects now, so the move of "auto-filter.cutoffHz" of the one before went',
       ]
@@ -340,10 +340,10 @@ describe('a change put into a piece', () => {
         filter,
       ])
       expect(left({ sound: 'soft-pedal-first-snow', effects, moves }, more)).toEqual([
-        Object.keys(moves),
-        [],
+        ['level', 'pan', 'tape.drive', 'release'],
+        filter,
       ])
-      // Where the sound is another one as well, the effects before are known all the same.
+      // So it is where the sound is another one as well.
       const packed = { sound: 'soft-pedal-first-snow', ...more }
       expect(left({ sound: 'felt-piano', effects, moves: { ...both, felt: 0.5 } }, packed)).toEqual(
         [

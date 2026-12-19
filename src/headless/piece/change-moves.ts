@@ -4,7 +4,6 @@
 // of the sections too. What the change says of a move itself is left as it is.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
-import { isId } from '../../library/entry'
 import { mapIn, movingIn, says } from './change-mix'
 import { canMove, movableOf } from './change-unheard'
 import { splitAt } from './moves'
@@ -22,8 +21,7 @@ export interface LostMove {
  * that can be read as it `was` and as nothing that it has `become`. What a sound
  * has that is not of the bank is not known here. Where it is another one now, the
  * one before can have had whatever moved, and the new one may be a recording,
- * which has nothing. Where it is the same one, a person's has no effects of its
- * own, and a preset of a pack has some that nobody can tell from those beside it.
+ * which has nothing. Where it is the same one, what only that can have had stays.
  */
 export function movesLost(
   document: JsonObject,
@@ -36,8 +34,6 @@ export function movesLost(
   const isKnown = (thing: JsonObject): boolean =>
     field !== 'parts' || bankSound(nameOf(thing)) !== undefined
   const isOther = nameOf(was) !== nameOf(become[0])
-  if (!isOther && !isKnown(was) && !isId(nameOf(was))) return []
-
   const before = movableOf([field, name], was)
   const after = become.map((thing) => {
     const all = movableOf([field, name], thing)
