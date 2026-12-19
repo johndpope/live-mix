@@ -1274,7 +1274,9 @@ describe('the text of a report beside recordings', () => {
     // A piece can have as little of them as it likes where one of the recordings has none.
     const none = dense(13, [0, 0, 0, 0, 0, null, 0])
     const its = piece({}, -14, { balance: [0, 0, 0, 0, 9, 0, 0] })
-    expect(next(its, dense(13, EVEN), dense(13, EVEN), none)).toBe(PRESENCE('lowers'))
+    const three = [dense(13, EVEN), dense(13, EVEN), none]
+    expect(next(its, ...three)).toBe(PRESENCE('lowers'))
+    expect(besideProfile(its, profile(...three)).profile).not.toHaveProperty('highsInside')
   })
 
   it('has its bass play lower where it has one, and else asks for one more part', () => {

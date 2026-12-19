@@ -918,8 +918,7 @@ function tonesOf(
   const over = across - roomBeside(BAND_ROOM, all.of)
   const isKept = wayOf(left, HIGHS) === 0 && over > 0
   // Those that lie inside only have to come back to where they are near enough, and never by more than they lack.
-  const isInside = isKept && all.highsInside !== undefined
-  const size = isInside ? Math.min(over / BELL_GIVES, across) : across
+  const size = all.highsInside === undefined ? across : Math.min(over / BELL_GIVES, across)
   const bellWay = isKept ? -upperMids : isAlong ? 0 : toEq
   const bell = (where: string): readonly string[] => {
     if (bellWay === 0) return []
