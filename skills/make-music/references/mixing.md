@@ -71,13 +71,13 @@ Who leads, one low end, one room, and how dirty is dirty.
 }
 ```
 
-Last comes a ready chain on the whole ([mastering](mastering.md)): without it the limiter held 3.5 dB of this, with it nothing.
+Last comes a ready chain on the whole ([mastering](mastering.md)): without it the limiter held 3.5 dB of this.
 
 ## Who leads
 
 The last table of the report, "each part in each section", is your mix. In 75 sections of finished pieces the loudest part lay 1 dB under the whole, the second 6, the third 8, all others 10 and deeper. Where the first three lie within 2 dB, nobody leads: turn two of them down. What lies under 20 goes out until there is room for it.
 
-Rain, vinyl, breath or a room under all is heard as noise once the mix is loud. It opens a scene and goes, or it lies 30 dB under, a `texture` at `level` -12. A knock is over in 3 ms, and no LUFS shows it: one second around it peaks at -12 dB or lower.
+Rain, vinyl, breath or a room is heard as noise once the mix is loud. It opens a scene under what rings, and goes, or it lies 30 dB under, a `texture` at `level` -12. A knock is over in 3 ms: its line among the parts says how far it peaks over the rest.
 
 Can the tune be hummed? In a version without it (`"tune": null` in `play`) the mids of the balance have to fall by 3 dB or more, or the low mids for a tune under 500 Hz. A recording can play one note 10 dB louder than the next: points in `tune.level` even it out.
 
@@ -85,13 +85,13 @@ Can the tune be hummed? In a version without it (`"tune": null` in `play`) the m
 
 Under 120 Hz one thing sounds at a time, in the middle. Under 150 Hz the strokes of kick and bass came out up to 3.9 dB apart in the plain version, 12 dB over what was just before. In the mixed one it is 1.3 and 35:
 
-- A rest of a quarter beat before each kick lets it rise. With `release` at 0.05 the bass is gone by then.
+- A rest of a quarter beat before each kick lets it rise, and only there: else notes last to the next. With `release` at 0.05 the bass is gone by then.
 - `feel` at 0 makes the strokes alike. The usual hand moves both by some ms, so they add up in one bar and cancel in the next.
 - The break gives up all under 90 Hz to the kick.
 
 A `duck` in their place changed neither number: it is for what is held, a pad, a loop.
 
-The report has the kick against the bass in one line, where the kick strikes over eight times: `kick over what plays between its strokes`. It is taken before the ready chain, which presses both together: "House and garage" made 4 dB of 9. Twice through, with `"form": "A A"`, this piece has 5.2 dB there, and 9.2 with the kick 4 dB up. Under 4, turn up the kick. `close` names a beat of both that differs by over 4 dB.
+Where the kick strikes over eight times, the report has it against the bass: `kick over what plays between its strokes`. It is taken before the ready chain, which presses both together: "House and garage" made 4 dB of 9. Twice through, this piece has 5.2 dB there, and 9.2 with the kick 4 dB up. Under 4, turn up the kick. `close` names a beat of both that differs by over 4 dB.
 
 ## One room
 

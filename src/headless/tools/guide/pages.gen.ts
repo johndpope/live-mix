@@ -12,7 +12,7 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 ## How to work
 
 1. **Ask** what it is for, how long, how it should feel and where their sounds are. See what \`make_profile\` with \`{}\` lists: the recordings they gave before. If some are of the kind they want, send their name as \`profile\` with the piece. If none are, ask for three or more of that kind (topic "beside"). What they said of earlier pieces \`keep_verdict\` with \`{}\` tells (topic "learned", topic "said-before"), and a \`taste.md\` beside their music, which no tool finds. If it should tell a story or go somewhere, follow the steps of topic "make-music-from-a-story" in place of these: it names those here that it needs. Other kinds: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
-2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: topic "composing". If a recording is to have the tune, do step 3 first, and the film comes out of what it plays. The tune comes back, told differently each time: topic "variation", which has the glitches too. Where a drum machine goes round, chords and bass stay one figure each to the end, without the \`performing\` of step 5: topic "grooves". What fills that is in topic "layers". Where a chord is held or a synth plays, each scene says what opens and what stops: topic "movement".
+2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune one can hum: topic "composing". If a recording is to have the tune, do step 3 first, and the film comes out of what it plays. The tune comes back, told differently each time, glitches too: topic "variation". Where a drum machine goes round, chords and bass stay one figure each to the end, without \`performing\`: topic "grooves". Who fills them: topic "layers", what comes when: topic "arranging". Where a chord is held or a synth plays, each scene says what opens and what stops: topic "movement".
 3. **Find what leads**: a recording in which somebody plays, first of all one that they made themselves, or one instrument of theirs, whichever is more alive. How to ask for their folders and search them: topic "use-sound-libraries". Then others from beside it: topic "recordings". Single notes they recorded become an instrument: topic "make-instruments-from-samples". What comes with Live Mix is computed: it is for a deep bass or a pad behind them. In music for synths the one with the tune leads. With no recordings, or none in which somebody plays, say so and begin, with an instrument that was recorded key by key if they have one. If a computed one must have the tune: over C5 \`tine-piano\` has hardly an overtone, and whistles (topic "notation").
 4. **Know what each of them plays** before two sound together. \`read_notes\` says it of a recording: topic "lining-up". Of an instrument you learn it key by key: topic "notation". Whether a take fits a machine or a loop, and how it is laid on the beat: topic "glue".
 5. **Write** four bars with two or three parts and send them with \`"check": true\`, which only tells what is wrong and which notes rub: topic "document". A piano, and all that is struck and should ring, has a foot: topic "pedal", before its notes. Then a hand plays them with \`"performing": true\`: topic "performing". Beside a drum machine it goes on each part that a hand plays, the bass too, not on the machine, nor on a figure of bass or chords that goes round with it. Where bass and kick strike together, the bass rests for a quarter beat before: topic "mixing".
@@ -135,9 +135,11 @@ Where a lesson and a \`taste.md\` beside their music say different things, follo
 
 ## From their words to a change
 
+First \`{"from": "rain@9", "check": true}\` reads the version they heard anew, by what the program knows today.
+
 - **The same part again, after a mend**: the idea is wrong, not the detail. Hear the piece without it, and write another.
 - **Like a machine**: a hand and its strengths (topic "performing"), a foot (topic "pedal"), or a recording in place of notes.
-- **Boring**: the story (topic "composing"), what opens and what stops (topic "movement"), then the last column of the parts (topic "checking").
+- **Boring**: the story (topic "composing"), what opens and what stops (topic "movement"), in a groove what comes when (topic "arranging"), then the last column of the parts (topic "checking").
 - **Heard that already**: what is new in each hearing (topic "variation").
 - **It sits apart, is sharp, is late**: stroke by stroke (topic "glue").
 - **Fake**: the sound that has the tune, key by key (topic "notation"). **Too clean**: dirt on the drums, and no rain or crackle. **Noisy**: what lies under everything (topic "mixing").
@@ -461,24 +463,23 @@ Wrong: all enter at once and stay, one tune in three parts at one pitch, a hall 
     topic: 'styles',
     text: `# Styles
 
-Felt piano with strings, house, two-step, fast breaks, dusty beats, big, no beat: tempo, strokes, form, how each goes wrong.
+Felt piano with strings, house, dark and driving, two-step, fast breaks, dusty beats, big, no beat: strokes, form, how each goes wrong.
 
-The forms are one way of many. In each, what a person played carries the tune or the beat: look for that first (topic "recordings"). Over a drum machine chords and bass are a figure each (topic "grooves"), filled as in topic "layers", and beside it somebody plays: topic "glue". The room is short: topic "mixing". What opens: topic "movement".
+The forms are one way of many. What a person played carries the tune or the beat: look for that first (topic "recordings"). Over a drum machine go by topic "grooves", topic "layers" and topic "arranging", and beside it somebody plays: topic "glue". The room is short: topic "mixing".
 
 ## Where the strokes lie
 
 \`\`\`json piece
 {
-  "title": "Five floors",
+  "title": "Four floors",
   "tempo": 122,
   "feel": { "swing": 0.58, "grid": 0.25, "loose": 0 },
-  "groups": { "drums": { "effects": [{ "device": "tape", "preset": "Mastering deck" }] } },
   "parts": {
-    "kick": { "sound": "Kick", "group": "drums" },
-    "snare": { "sound": "Snare 1", "group": "drums" },
-    "hat": { "sound": "Closed Hat", "group": "drums" },
-    "open": { "sound": "Open Hat", "group": "drums" },
-    "break": { "sound": "Dusty break 84bpm", "group": "drums" },
+    "kick": { "sound": "Kick" },
+    "snare": { "sound": "Snare 1" },
+    "hat": { "sound": "Closed Hat" },
+    "open": { "sound": "Open Hat" },
+    "break": { "sound": "Dusty break 84bpm" },
     "bass": { "sound": "sub-bass", "params": { "release": 0.05 } }
   },
   "sections": {
@@ -518,18 +519,9 @@ The forms are one way of many. In each, what a person played carries the tune or
         "break": { "cut": "0-4 | 4-6 2-2.5 2-3.5" },
         "bass": "r:.25 D2:1 r:.25 D2:.25 r:.25 F2:1.75 r:.25 | r:4"
       }
-    },
-    "big": {
-      "bars": 2,
-      "tempo": 140,
-      "play": {
-        "kick": { "steps": "X.............o. | ..X............." },
-        "snare": { "steps": "........X......." },
-        "bass": "r:.5 D2:7 r:.5"
-      }
     }
   },
-  "form": "house two-step fast dusty big"
+  "form": "house two-step fast dusty"
 }
 \`\`\`
 
@@ -541,7 +533,11 @@ A tune in one hand, alone for 8 bars, then over a figure in eighths with holes. 
 
 ## Deep and organic house, 119 to 122
 
-A chord that a hand played, off the beat in one figure, and hand drums with a line of their own (topic "lining-up"), another every 4 bars. The bass lies between the kicks. A voice says three words into an echo of three sixteenths (\`tape-echo\`, its \`time\` 45000 / tempo) and is silent for 4 bars. The groove is in by bar 8, one by one, in mid-phrase. One filter opens over 16 bars. After 24 to 40 bars the kick is out for 8 under the tune, then a beat of nothing, then something new. Wrong: all in from bar 1, a riser before each section.
+A chord that a hand played, off the beat in one figure, and hand drums with a line of their own (topic "lining-up"), another every 4 bars. The bass lies between the kicks. A voice says three words into an echo of three sixteenths (\`tape-echo\`, its \`time\` 45000 / tempo) and is silent for 4 bars. The groove is in by bar 8, one by one, in mid-phrase. After 24 to 40 bars the kick is out for 8 under the tune, then a beat of nothing, then something new. Wrong: all in from bar 1, a riser before each section.
+
+## Dark and driving, 124 to 132
+
+The kick on all four, and the bass has the figure. A hand strikes dark chords off the beat, two or three in two bars, and somebody holds one low. The tune is short, asks by 15 s and is whole by 30. One filter opens over 16 bars, the break lasts 8, and after it all are back at once, with the tune. Wrong: a pad for the hand, half a minute of bits of a tune, a last chord of 15 s.
 
 ## Chopped, funky house, 122 to 126
 
@@ -549,7 +545,7 @@ Two bars of one session are the hook, cut into pieces of a sixteenth to a beat, 
 
 ## Swung two-step, 130 to 133
 
-The kick on 1 and on one "and", never on all four. The bass talks: short notes, a leap of an octave, a bar of nothing. One chord in two or three positions, struck short, in one figure. A voice cut into syllables, moved by 2 to 5 semitones, answers. 8 bars of chords, 16 full, 8 without kick, one at half speed, 24 with new bass notes. Wrong: straight hats, a bass that never stops.
+The kick on 1 and on one "and", never on all four. The bass talks: short notes, a leap of an octave, a bar of nothing. One chord in two or three positions, struck short in one figure. A voice cut into syllables, moved by 2 to 5 semitones, answers. 8 bars of chords, 16 full, 8 without kick, one at half speed, 24 with new bass notes. Wrong: straight hats, a bass that never stops.
 
 ## Fast breaks, 172 to 178
 
@@ -557,11 +553,11 @@ Bass, chords and tune live at half that speed. One recorded break carries kick a
 
 ## Slow dusty beats, 78 to 90
 
-One break with its own swing, or a kit with the snare 15 ms late. Two bars of recorded chords in four pieces, in another order each time. A noise opens it and goes when the drums come. 4 bars of the phrase, 16 with drums, 4 without, 16 in a new order, and it ends in mid-phrase. Wrong: four bars go round, crackle over everything.
+One break with its own swing, or a kit with the snare 12 ms late, swung, its fills too. Two bars of recorded chords in four pieces, in another order each time. They open it and ring. A noise under them is never alone in a rest, and goes when the drums come. 4 bars of the phrase, 16 with drums, 4 without, 16 in a new order, and the last chord rings. Wrong: four bars go round, crackle over everything.
 
 ## Big, 140 felt as 70
 
-Three acts, three landings, each with something new, and a tail. The first act has no drums and no bass. One low note is held until the last landing, which alone has the lowest of all. Drums at half speed, once for 4 bars at full. Glass, bows and a crash bring the top. Wrong: landings of one size, a climax that is the first act with more on it.
+Three acts, three landings, each with something new, and a tail. The first act has no drums and no bass. One low note is held until the last landing, which alone has the lowest of all. Drums at half speed, the snare on 3, once for 4 bars at full. Glass, bows and a crash bring the top. Wrong: landings of one size, a climax that is the first act with more on it.
 
 ## Quiet, with no beat
 
@@ -817,24 +813,24 @@ Then ask \`measure_audio\`, with \`from\` and \`to\`, for that beat \`against\` 
 
 Over a drum machine chords and bass keep one rhythm each from the first bar to the last, and other things change.
 
-That is for people who dance or nod. Under a story, or under somebody who plays, chords and bass are players too: there topic "variation" holds.
+That is for people who dance or nod. Under a story chords and bass are players: topic "variation".
 
 ## The figure
 
-- **Two bars**, five to nine strokes on the sixteenths, at least three of them off the beat, and one on beat 1, with the kick, or the foot guesses where the bar begins.
-- **One stroke is long** and 5 dB louder than the rest. Short and alike they only tap.
-- **On top** three or four tones stay nearly the same while the chords move. The tune one hums is another voice, no louder than the figure, in its holes, there from the first bars.
-- **Two or four chords** with thirds go round, and any of them may begin. Their lowest tone comes from the bass.
-- **The bass is a second figure**, as long, in the holes of the first, never away for two beats.
+- **Two bars**, five to nine strokes on the sixteenths, three or more off the beat, and the first on beat 1, with the kick and no softer than the next, or the foot guesses where a bar begins. In a hole of half a bar somebody answers, in every round.
+- **One stroke is long** and 5 dB louder than the rest.
+- **On top it has a face**: the same tones at the same strokes each round, moving at one place, here D to F. The tune one hums is another voice in the holes, some 2 dB over the keys in the report's last table, there within 15 s.
+- **Two or four chords** with thirds go round, and any may begin. Their lowest tone comes from the bass.
+- **The bass is a second figure**, as long, in the holes of the first: held notes, never away for two beats, the last one leading to the next chord. Two-step has another: topic "styles".
 
-Write three for the keys, lay each beside the others, and keep the one that leaves them room:
+Write three for the keys, lay each beside the others, keep the one with room:
 
 - \`k...c...k...c...|k...c...k...c...\` kick, with the clap at c
 - \`x.....x..x....x.|x........x...xx.\` bass
 - \`x..x......X.....|x..x..x...X.....\` keys
 - \`......xxx.......|............x...\` lead
 
-Short, short, long, and in the second bar one short stroke more. Only the first falls on the kick, and none on the sixteenth behind a clap: one that did lay 5 dB under its tail.
+None of the keys lies on the sixteenth behind a clap: there one was 5 dB under its tail.
 
 \`\`\`json piece
 {
@@ -844,6 +840,7 @@ Short, short, long, and in the second bar one short stroke more. Only the first 
   "feel": { "swing": 0.54, "grid": 0.25, "loose": 0, "touch": 0, "shape": 0 },
   "parts": {
     "drums": { "sound": "club-kit" },
+    "hats": { "sound": "club-kit" },
     "keys": {
       "sound": "tine-piano",
       "params": { "tone": 0.9 },
@@ -851,7 +848,7 @@ Short, short, long, and in the second bar one short stroke more. Only the first 
       "send": { "room": -8 },
       "level": 2
     },
-    "lead": { "sound": "organ", "send": "room", "pan": 0.3, "level": -5 },
+    "lead": { "sound": "organ", "send": "room", "pan": 0.3 },
     "bass": { "sound": "sub-bass", "params": { "harmonics": 0.5, "release": 0.05 } }
   },
   "spaces": {
@@ -862,9 +859,10 @@ Short, short, long, and in the second bar one short stroke more. Only the first 
       "bars": 4,
       "chords": "Ebmaj9 | Dm7 | Cm9 | Gm9",
       "play": {
-        "drums": { "steps": { "kick": "o...", "closed hat": "x..ox.o.X..ox.oo" } },
+        "drums": { "steps": { "kick": "o..." } },
+        "hats": "(F4:.75@112 F4:.25@30 F4:.5@100 F4@24)*2",
         "keys": [
-          "D5:.5@68 r:.25 F5:.5@74 r:1.25 D5:1.5@112 | D5:.5@68 r:.25 F5:.5@74 r:.25 D5:.5@66 r:.5 G5:1.5@112",
+          "D5:.5@68 r:.25 D5:.5@74 r:1.25 D5:1.5@112 | D5:.5@68 r:.25 D5:.5@74 r:.25 D5:.5@66 r:.5 F5:1.5@112",
           {
             "follow": "chords",
             "rhythm": "x..x............ | x..x..x.........",
@@ -879,20 +877,13 @@ Short, short, long, and in the second bar one short stroke more. Only the first 
     },
     "gone": {
       "like": "door",
-      "play": { "drums": "off", "bass": "Eb2:4@70 | D2 | C2 | G1" },
+      "play": { "drums": "C4:1 r:15", "hats": "off", "bass": "Eb2:4@70 | D2 | C2 | G1" },
       "moves": { "keys.tone": 0.1, "keys.release": 2 }
     },
     "floor": {
       "like": "door",
       "play": {
-        "drums": {
-          "steps": {
-            "kick": "X...",
-            "clap": "....x...",
-            "closed hat": "x..ox.o.X..ox.oo",
-            "open hat": "..x."
-          }
-        },
+        "drums": { "steps": { "kick": "X...", "clap": "....X.......x...", "open hat": "..o." } },
         "bass": "Eb2:1@110 r:.5 Eb2:.5@84 r:.25 Bb2:.25@92 r:1 D2:.5@76 | D2:1.25@110 r:1 A2:.5@92 r:.5 A1:.25@72 C2:.5@80 | C2:1@110 r:.5 C2:.5@84 r:.25 G2:.25@92 r:1 A1:.5@76 | G1:1.25@110 r:1 D2:.5@92 r:.5 F1:.25@72 D2:.5@80"
       },
       "moves": { "keys.tone": 0.9 }
@@ -909,36 +900,32 @@ Short, short, long, and in the second bar one short stroke more. Only the first 
 }
 \`\`\`
 
-Chords, sounds and form are one choice of many: a guitar, an organ or a stab carries a figure too.
+Chords, sounds and form are one choice of many: a guitar, a stab or the bass carries a figure too. A bass that does strikes beat 1 in every second bar, and a hand still strikes two or three short chords in its holes: a held pad is no hand. From \`@84\` to \`@116\` \`string-bass\` gets 4 dB louder, \`ladder-bass\` not at all.
 
-A kick has a tone, that of \`club-kit\` a G, and beside a bass in another key it rubs on every beat. \`tune\` moves the kit by half steps: 2 makes it an A, -5 a D. A ride is a part of its own with \`ride-cymbal\`, whose \`o\`, \`x\` and \`X\` are three strokes and which has no note, while the ride of \`club-kit\` rings at D7, A7, E8 and G8 in every key. An arrival takes \`crash-cymbal\` on its first beat, with \`cymbal-swell\` begun 3 s before it.
+## The drums
+
+- **The kick** strikes beat 1 of every bar, in a break only the first. That of \`club-kit\` is a G: for a bass in another key \`tune\` moves it by half steps, 2 to an A, -5 to a D.
+- **Hats have two strengths**, 8 to 12 dB apart, the loud ones on the beat or the half beat. In \`steps\` an \`o\` lies only 7 under an \`X\`, so notes here: \`@30\` is 9 dB under \`@112\`, but \`@66\` only 3 under \`@92\`. A roll or a build keeps both, and the swing. The closed one is 20 dB down after 16 ms, a tick: \`"length": 3\` makes that 49.
+- **The clap** on four is 3 dB softer than on two. As notes (\`G#4:1@106\`) bars differ too, by 1 dB.
+- **A ride** is a part of its own, \`ride-cymbal\`: that of \`club-kit\` rings at D7, A7, E8 and G8 in every key.
+- **An arrival** takes \`crash-cymbal\`, \`cymbal-swell\` 3 s before.
 
 ## Locked
 
-Each stroke of the figure has its own lateness, 0 to 15 ms, and its own strength, the same each time round. Here \`late\` lays the keys 4 ms behind the drums, and \`swing\` holds back every second sixteenth by 10, at 0.58 by 20: a choice.
+Each stroke of the figure has its own lateness, 0 to 15 ms, and strength, the same each round: in the last column of \`"check": true\` the keys have \`20, 4 different, 2-bar figure\`. Here \`late\` lays the keys 4 ms behind the drums, \`swing\` holds back every second sixteenth by 10, at 0.58 by 20: a choice. For a crooked one each part leans by its own \`swing\`, \`grid\` and \`late\`, in its \`feel\`.
 
-- \`loose\`, \`touch\` and \`shape\` are 0. As they come they moved one stroke by up to 10 ms and 3 dB from one time to the next.
-- \`performing\` is not there: it rolled each chord over more than 30 ms, and slowed the last bar down.
-- Nor is \`pedal\`: with \`"chords"\` a short stroke rings on like the long one.
-- A \`phaser\` turns with the bars, two at a \`rate\` of tempo / 480. At its own, a stroke's mids moved by up to 7 dB.
+- \`loose\`, \`touch\` and \`shape\` are 0. As they come a stroke moved by up to 10 ms and 3 dB.
+- \`performing\` is not there: it rolled each chord over more than 30 ms. Nor is \`pedal\`: with \`"chords"\` a short stroke rings on like the long one.
+- A \`phaser\` turns once in two bars: \`rate\` tempo / 480.
 
 ## What changes
 
-Every four or eight bars one of these:
+Every four or eight bars one of these, in the order of topic "arranging":
 
-- **What is open**: one filter over 8 or 16 bars (topic "movement"). Here the \`tone\` of the keys gives 14 dB over 900 Hz from 0 to 0.8, and nothing from there to 1.
+- **What is open**: one filter over 8 or 16 bars (topic "movement").
 - **The ground**: the same strokes over another bass.
-- **Who doubles or fills it**: an octave above, a hum, a shaker, an answer (topic "layers").
-- **What is gone**: the kick for eight bars, or all strokes for one beat before the return. Where the tune goes, another voice has its hole from the same bar on.
-- **A turn-round** in bar 8 or 16: three strokes of the snare.
-
-If it has to be full from bar one, keep two of these back.
-
-In the break, eight bars at most, the figure goes on, darker and with a longer \`release\`, and so do the tune and a soft long bass. The end is the long stroke, and \`pedal\` holds the bass as long as the chord.
-
-## Count it
-
-With \`"check": true\` the last column counts it: the keys have \`20, 4 different, 2-bar figure\`.`,
+- **Who fills it**, who is gone: topic "layers".
+- **The end of a section**: three strokes of the snare, or one tone of the last chord turned.`,
   },
   {
     topic: 'layers',
@@ -955,13 +942,13 @@ Ask of each eight bars:
 - **Who answers**, in the hole of the figure?
 - **Who goes on for four bars or more**, while the others go round?
 
-With two or fewer it is bare, unless one holds and the other moves: \`"check": true\` counts that and says \`bare\`. The first three are in within half a minute.
+With two or fewer it is bare, unless one holds and the other moves: \`"check": true\` counts that and says \`bare\`. Who holds comes with the bass, the next two within half a minute.
 
-That counts notes. The report measures the hole \`between the strokes of the chords\`, in dB: \`one 35, two 40\`. Filled as below it is 7 and 7. From 10 on, for sixteen bars in four-four, \`bare\` or \`hollow\` says where it lies and what fills it: who has to come up and to which \`level\`, or a left hand that holds the two lowest notes of each chord to the next stroke, 4 dB under the chords, with a \`duck\` under the kick.
+The check counts notes. The report measures the hole \`between the strokes of the chords\`, in dB: \`one 28, two 31\`. Filled as below it is 10 and 8. From 10 on, for 16 bars, \`bare\` or \`hollow\` says where it lies and what fills it. Where the drums differ from bar to bar nothing is told: look yourself.
 
 ## Four who fill
 
-Bare: a figure in the keys (topic "grooves"), its bass and three drums.
+Bare: a figure in the keys (topic "grooves"), three drums, and a bass that holds its notes and leads with the last, so that 60 to 130 Hz stands over every band above.
 
 \`\`\`json piece
 {
@@ -997,7 +984,7 @@ Bare: a figure in the keys (topic "grooves"), its bass and three drums.
           "hold": 0.4,
           "velocity": 0.6
         },
-        "bass": "C2:.75@110 r:2 C2:.25@84 r G1@76 r:.5 | Eb2:1@110 r Eb2:.5@84 r:.25 Bb1@76 r:1 | F1:.75@110 r:2 F1:.25@84 r C2@76 r:.5 | Ab1:1@110 r Ab1:.5@84 r:.25 Eb2@76 r:1"
+        "bass": "C2:2.5@110 r:.25 C2:.25@84 r Bb1:.75@76 | Eb2:2@110 r:.25 Eb2:.5@84 r:.25 G1:1@76 | F1:2.5@110 r:.25 F1:.25@84 r G1:.75@76 | Ab1:2@110 r:.25 Ab1:.5@84 r:.25 G1:1@76"
       }
     },
     "two": { "like": "one" },
@@ -1019,14 +1006,7 @@ Filled:
 \`\`\`json change
 {
   "parts": {
-    "bed": {
-      "sound": "choir",
-      "preset": "Humming",
-      "effects": [{ "device": "filter", "params": { "type": "Low pass", "frequency": 600 } }],
-      "duck": { "by": "keys", "down": 8, "back": 1 },
-      "send": { "room": -14 },
-      "level": 2
-    },
+    "left": { "sound": "organ", "role": "chords", "duck": "drums.kick", "level": -1 },
     "hands": { "sound": "club-kit", "pan": -0.5, "send": { "room": -14 }, "level": -11 },
     "pluck": {
       "sound": "guitar",
@@ -1047,8 +1027,8 @@ Filled:
   "sections": {
     "one": {
       "play": {
-        "bed": { "follow": "chords", "range": "G3-Eb4", "voices": 2, "velocity": 0.6 },
-        "pluck": "r:4 | r:2.5 D4:.5@74 r:.25 Bb3:.5@60 r:.25 | r:4 | r:2.5 Eb4:.5@74 r:.25 C4:.5@60 r:.25 | r:16"
+        "left": { "follow": "chords", "range": "Eb3-C4", "voices": 2 },
+        "pluck": "r:4 | r:2.5 D4:.5@74 r:.25 Bb3:.5@60 r:.25 | r:4 | r:2.5 Eb4:.5@74 r:.25 C4:.5@60 r:.25"
       }
     },
     "two": {
@@ -1057,35 +1037,172 @@ Filled:
         "line": "r:16 G5:6@70 F5:2@62 Eb5:6@72 C5:2@58"
       }
     },
-    "end": { "play": { "pluck": "off" } }
+    "end": { "play": { "pluck": "off" }, "moves": { "left.release": 2 } }
   }
 }
 \`\`\`
 
-- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 to 6 dB under the keys in the report's last table.
-- **A shaker moves**, left, in three strengths: 10 dB under.
-- **A plucked string answers**, right, twice in eight bars, at the same place: 13 dB under.
-- **Flutes go on**, in a line that falls over the other four bars: 12 dB under.
+- **A left hand holds**, here an organ, two low tones of each chord to the next one, 4 dB under the keys in the report's last table, and steps back under the kick. From 130 to 260 Hz no sixteenth is now 10 dB under the loudest: before it 10 of 32 were.
+- **A shaker moves**, left, in three strengths: 8 dB under.
+- **A plucked string answers**, right, in the longest hole of the figure and in every round of it: 10 dB under.
+- **Flutes go on**, in a line that falls over the other four bars: 9 dB under.
+
+Who they are is a choice: take others.
 
 ## They make room
 
-The figure stays in front. Filled for the first time, two grooves lost theirs: most strokes rose 3 dB or less out of what lay before them, not 4 to 18.
+The figure stays in front. With the left hand 7 dB louder its strokes rose by 2 to 7 dB over 800 Hz, not by 4 to 12. So:
 
-To see it, measure a copy with two \`filter\`s on the \`mix\`, each \`"type": "Band pass", "frequency": 1300, "q": 2\`: the tenth of a second before a stroke and the one from it on. Here they lie 9 to 17 dB apart, in the bare one 11 to 38. So:
-
-- **What is held is dark**, or has a dip of 4 dB around 1300 Hz. Over an organ in the hum's place the strokes rose by 2 to 11.
-- **It bows to the hand** that plays the figure, not to the kick alone: \`duck\` by the keys, or by \`["keys", "drums.kick"]\`, 8 dB with a \`back\` of half the hole, here a beat. The line: 5 dB, 2 beats.
+- **What is held is dark**, or has a dip of 4 dB around 1300 Hz.
+- **What lies in the octave of the figure bows to it**, as the line does: \`duck\` by the keys, or by \`["keys", "drums.kick"]\`, 5 to 8 dB with a \`back\` of a beat or two.
 - **The sixteenth before a stroke is empty**, in the shaker and in hand drums. Over 800 Hz a shaker on every sixteenth took up to 9 dB.
-- **One voice in a hole**, and one over C5. Tune, answer, echo and long line all like that octave, and two grooves had a crowd there and nobody in the one below. Here the answer lies below. Over the line the strokes rise by 2 to 10: four bars are enough.
-- **Short tails.** A bright room on the clap lay over two strokes of the figure, until its \`send\` went down by 9 dB.
+- **One voice in a hole**, and one over C5. Tune, answer, echo and long line all like that octave: here the answer lies below. A tone held there is alone in every rest of the tune: it rests too, or lies 12 dB under.
 
-No kick is left out for them: the bass moves.
+## Over them the tune
+
+- **One voice, one sound** to the end: others join or answer. Its octave lies 6 to 10 dB under the note and its twelfth 10 to 16, as in \`close-alto-reed\`, \`ember\` or the "Trombone" of \`horns\`. In "Flugel breath" the octave of A4 is 3 under: a second voice.
+- **A hand plays it**, over a machine too: \`performing\` on this part, and \`late-vibrato\` with \`wait\` 250 and \`grow\` 400. After half a second a held note sways by 25 cents, as it comes by 8 and at one level.
+- **Its long note** begins in a gap of the figure. Struck with the chords it is only their top.
+- **It rests** for eight bars after 16 at most, no longer, the break counted, and another answers in every second one. While it plays, half a bar in four is the figure's own.
 
 ## Not all at once
 
-Each eight bars one of them comes or goes. Where a tune or an answer goes, somebody else has its hole from the same bar on, or it stands open. All four together are for one place late in the piece, 8 or 16 bars. The break keeps the figure, who holds and a low note. At the end they leave one by one, within four bars.
+Every eight bars one of them comes or goes (topic "arranging"). All four together are for one place late in the piece. In the break the figure, who holds and a low note stay, so that 90 to 250 Hz loses only 2 dB.
 
-Recordings of the person go first: strings and horns that hold, a flute, a loop of a shaker or congas at the tempo (topic "recordings"). See that a held one is in tune (topic "lining-up").`,
+Recordings of the person go first (topic "recordings"), those that hold in tune (topic "lining-up").`,
+  },
+  {
+    topic: 'arranging',
+    text: `# Arranging
+
+What comes when in a groove that goes round: the opening, the tune and its rest, the break, the return, the last event, the end.
+
+First write the fullest eight bars: the figure (topic "grooves"), who fills it (topic "layers"), the tune. Then a line for every eight bars, 20 s at 96 BPM and 15 at 128: what comes, what opens, what goes. None stays empty.
+
+\`\`\`json piece
+{
+  "title": "Side door",
+  "tempo": 108,
+  "key": "E minor",
+  "feel": { "loose": 0, "touch": 0, "shape": 0, "roll": 12 },
+  "parts": {
+    "kick": { "sound": "club-kit", "params": { "tune": -3 } },
+    "clap": { "sound": "club-kit", "send": "room", "level": -2 },
+    "hats": { "sound": "club-kit", "send": "room", "pan": 0.4 },
+    "ride": { "sound": "ride-cymbal", "pan": -0.5 },
+    "crash": { "sound": "crash-cymbal" },
+    "bass": { "sound": "string-bass", "preset": "Quiet deep fretless", "level": 1 },
+    "left": { "sound": "organ", "role": "chords", "duck": "kick", "level": -3 },
+    "keys": { "sound": "guitar", "effects": ["auto-filter", "chorus"], "send": "room" },
+    "lead": { "sound": "close-alto-reed", "send": "room", "level": -3 },
+    "answer": { "sound": "clarinet", "role": "lead", "send": "room", "pan": 0.5, "level": -4 }
+  },
+  "spaces": {
+    "room": { "device": "expanse", "params": { "size": 0.25, "decay": 1.2, "lowCut": 280 } }
+  },
+  "motifs": {
+    "tune": "r:.5 E5:1.5 D5:.5 B4:.5 r:1 | r:3 B4:.25 B4 r:.5 | r:.5 F#5:1.5 E5:.5 D5:.5 r:1 | r:3 B4:.25 B4 r:.5"
+  },
+  "sections": {
+    "dark": {
+      "bars": 4,
+      "chords": "Em7 | A9 | Cmaj7 | Bm7",
+      "play": {
+        "kick": { "steps": { "kick": "X..o....X.......|X.......X..o...." } },
+        "bass": "E2:1.75@110 r:.25 D2:.75 G2:1 r:.25 | A2:1.75@110 r:.25 E2:.75 C#2:1 r:.25 | C2:1.75@110 r:.25 E2:.75 C2:1 r:.25 | B1:1.75@110 r:.25 A1:.75 B1:1 r:.25",
+        "left": { "follow": "chords", "range": "C3-B3", "voices": 2 },
+        "keys": [
+          {
+            "follow": "chords",
+            "rhythm": "x.....x...X.....|...o..X.........",
+            "range": "C#4-B4",
+            "hold": 0.5
+          },
+          "r:2.5 D5:1.25@112 r:4.25"
+        ]
+      }
+    },
+    "call": {
+      "like": "dark",
+      "play": {
+        "hats": "(F4:.5@112 F4:.25@30 F4:.25@20)*4",
+        "lead": "r:7 B4:.25 B4 r:1 E5:1.5 D5:.5 B4:.5 r:4 B4:.25 B4 r:.5"
+      },
+      "moves": { "keys.auto-filter.cutoffHz": [1000, 2000] }
+    },
+    "open": {
+      "like": "call",
+      "bars": 8,
+      "play": {
+        "clap": "r:1 G#4:1@114 r:1 G#4:1@98 | r:1 G#4:1@100 r:1 G#4:1@86",
+        "lead": { "motif": "tune", "at": [0, 16] },
+        "answer": "r:3 B4:.5 A4:.25 G4:1 r:.25 E4:.5 r:5.5 B4:.5 A4:.25 F#4:1 r:3.25"
+      },
+      "moves": { "keys.auto-filter.cutoffHz": 18000 }
+    },
+    "rest": {
+      "like": "open",
+      "chords": "Em7 | A9 | Cmaj7 | Bm7 | Em7 | A9 | Cmaj7 | B7",
+      "play": { "lead": "off", "ride": { "steps": "X...o...X...o..." } }
+    },
+    "break": {
+      "like": "dark",
+      "bars": 8,
+      "chords": "Em7 | A9 | Cmaj7 | Bm7 | Em7 | A9 | Cmaj7 | B7:3 r:1",
+      "play": {
+        "kick": "C4:1 r:31",
+        "bass": "(E2:2)*14 B1:2 B1:1 r:1",
+        "hats": "r:16 (F4:.5@70 F4:.5@20)*15 r:1",
+        "lead": "r:.5 E5:1.5 D5:.5 B4:.5 r:28 B4:.25 B4 r:.5"
+      },
+      "moves": { "keys.auto-filter.cutoffHz": [1000, 1500], "left.level": 4 }
+    },
+    "back": {
+      "like": "rest",
+      "play": { "crash": "C4:4 r:28", "lead": { "motif": "tune", "at": [0, 16] } }
+    },
+    "top": {
+      "like": "back",
+      "bars": 4,
+      "chords": "Em7 | A9 | Cmaj7 | B7",
+      "play": {
+        "crash": "C4:4 r:12",
+        "lead": "r:.5 B5:2 A5:.5 F#5:.5 r:.5 | r:3 B4:.25 B4 r:.5 | r:.5 F#5:1.5 E5:.5 D5:.5 r:1 | r:3 B4:.25 B4 r:.5"
+      },
+      "moves": { "lead.level": 3, "keys.level": 5, "left.level": 5, "hats.level": -2 }
+    },
+    "away": {
+      "like": "call",
+      "bars": 8,
+      "play": { "hats": "(F4:.5@112 F4:.5@30)*16 r:16" },
+      "moves": { "keys.auto-filter.cutoffHz": [18000, 18000, 1000] }
+    },
+    "end": {
+      "like": "dark",
+      "bars": 2,
+      "chords": "Em9 | %",
+      "play": { "kick": "C4:1 r:7", "bass": "E2:8", "keys": "[G4 B4 D5 F#5]:8@112" }
+    }
+  },
+  "form": "dark call open rest break back top away end",
+  "mix": { "preset": "House and garage" }
+}
+\`\`\`
+
+121 s:
+
+- **0, \`dark\`**: figure, left hand, bass and kick, the filter of the keys at 1000 Hz. No upbeat before the first kick: the foot counts from it.
+- **9, \`call\`**: hats, at 14 the tune, one bar long.
+- **18, \`open\`**: clap and filter, 14 dB more over 1.2 kHz than at 0. Another sound answers.
+- **36, \`rest\`**: only the tune goes, for eight bars. The answer comes in every second one, and a ride is new. The eighth bar turns one tone.
+- **53, \`break\`**: the kick strikes the first beat and stops. Figure, left hand and a bass on one note stay: 2.6 dB softer. From 62 it builds and gives nothing away: hats in the same swing, 4 dB softer than after it, no clap, the filter at 1500 Hz at most.
+- **71, \`back\`**: the hole is one beat long, _before_ the one, with only the tune's upbeat in it. On the one all strike, a cymbal too, and the tune is there: 10 dB more over 1.2 kHz, and no darker than before the break.
+- **89, \`top\`**: the last third needs one more event, here the highest note. It goes up by 3 dB, keys and left hand under it by 5, the hats down by 2.
+- **98, \`away\`**: clap, ride and answer go, at 107 the hats, at 116 the kick. The end is a stroke of two bars, its low note no louder than before, and no fade.
+
+Chords, sounds, figure and order are a choice. What is dark and drives is darker, not emptier: a hand and a tune are in it too, and one filter opens over 16 bars. What is slow may begin with the tune. A story names these lines and empties none: where nobody answers in it, that is the beat before \`back\`.
+
+No report says where nothing new comes, or that hats and ride are as loud as the keys, here 4 dB under: read your lines and its last table.`,
   },
   {
     topic: 'movement',
@@ -1367,7 +1484,7 @@ Notes, chords and drums as text, and how a hand plays them.
 
 ## First, each key alone
 
-First play every key of an instrument for one second, all alike:
+\`find_sounds\` says \`plays G4 to G8\`: write the tune within it. First play every key for a second, all alike:
 
 \`\`\`json piece
 {
@@ -1392,9 +1509,9 @@ Then hold each for three beats. One piano lost 9 dB in a second at A#3 and 21 at
 
 **Then strike one \`@30\`, \`@75\` and \`@120\`.** Where it gets louder and its balance stands still, no strengths make a line live. \`tine-piano\` "Dark felt" came 12 dB louder at E4, its upper mids moved by 7. Open it: \`"hardness": 1, "bark": 0.6, "tone": 0.5, "drive": 0\` moved them by 22.
 
-**Then its overtones**, for a tune over C5. \`bare_tone\` in the report says where eight notes of it are nearly plain sines, as on \`tine-piano\`, and names what has more.
+**Then its overtones**, for a tune over C5. \`bare_tone\` says where eight notes of it are nearly plain sines, and names what has more.
 
-What is bowed or blown ends with its recording unless it goes round: see \`describe_sounds\`. A note that rings into the next needs a \`release\` in \`params\`, such as 0.25.
+What is bowed or blown ends with its recording unless it goes round (\`describe_sounds\`). A note that rings into the next needs a \`release\` in \`params\`, as 0.25.
 
 ## A row
 
@@ -1403,7 +1520,7 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 [D3 A3 F4]:3 r:1 | (D4:.5 F4:.5)*2 A4:1/3 G4:1/3 F4:1/3 D4:1
 \`\`\`
 
-- \`D4:1\` is one beat long, and C4 is middle C. A length holds until another is written. A loudness, \`@80\` of 127 or \`@p\`, is for its one note, in \`[ ]\` too, or its chord.
+- \`D4:1\` is one beat long, C4 is middle C. A length holds until another is written. A loudness, \`@80\` of 127 or \`@p\`, is for its one note, in \`[ ]\` too, or its chord.
 - \`r\` is a rest. \`~\` holds a note over the bar line, not into the next section. \`[ ]\` is a chord. \`( )*2\` comes twice.
 - A bar that is too full is refused, a short one ends in a rest, a short row comes again.
 
@@ -1564,7 +1681,7 @@ A pad or a chord that you write yourself never holds the note a half step beside
 - What rings over a change of the chord once its key is up, and what the room gives back: \`chord_rings_on\`. End those notes sooner, or send less to the room.
 - The overtones of a recorded bass, and what a drive adds to them: C#2 rings a G#3 along, which rubs with a held G3 (\`overtone_clash\`).
 - What a drum rings on, in a kit or by itself. \`read_notes\` says \`It rings on G2\` of a hit, a knock or a chair: strike it at another note, move it with \`semitones\`, or keep its first 150 ms: \`{"cut": "0s-0.15s", "at": [2, 6]}\`.
-- **A hand drum is a voice.** Write it a line in tones of the chords: a recorded stroke takes notes. In \`club-kit\` the congas ring on G3 and D4, the kick on G1, in the kit "Deep" on F1. A move of its \`tune\` takes them elsewhere, a tenth of a beat before the stroke.
+- **A hand drum is a voice.** Write it a line in tones of the chords: a recorded stroke takes notes. In \`club-kit\` the congas ring on G3 and D4, the kick on G1, in the kit "Deep" on F1. A move of its \`kit\` or \`tune\`, a tenth of a beat before the stroke, takes them elsewhere: \`kick rings on\` says where by section.
 
 ## What stays
 
@@ -1995,13 +2112,13 @@ With \`depth\` at 0 both are as the instrument has them, and so they are where a
 Leave out \`roll\` and how hard each note is struck: the hand adds its own. Write:
 
 - **Rests.** Phrases are found by them.
-- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. But over a drum machine one figure of one or two bars repeats to the end (topic "grooves"), and what changes is the layers (topic "layers"), the filter and the hook.
+- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. But over a drum machine one figure of one or two bars repeats to the end (topic "grooves"), and other things change (topic "arranging").
 - **A note held on purpose**, past the next chord, and the last chord until it has died away.
-- **An accent or an echo**, with \`@\` on that note. Keep every other step small: from note to note pianists move by 4 of 127, nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar, and over drums that go round \`one_touch\` asks for that.
+- **An accent or an echo**, with \`@\` on that note. Keep every other step small: from note to note pianists move by 4 of 127, nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
 - **Where a section goes**: \`"keys.dynamics": ["p", "ff"]\`.
 - **What is different when a tune comes back.** The same notes are played nearly the same way.
 
-The report says \`one_touch\` of a part that strikes all of its notes about as hard: with a hand on it a tune that stays where it is, and never a bass.
+The report says \`one_touch\` of a part that strikes all of its notes about as hard: with a hand on it a tune that stays where it is, and never a bass. Over drums it asks only whether the strokes of a figure are alike within 1.5 dB.
 
 It writes no music and no topic "pedal", and leaves nothing to chance.`,
   },
@@ -2080,13 +2197,13 @@ Who leads, one low end, one room, and how dirty is dirty.
 }
 \`\`\`
 
-Last comes a ready chain on the whole (topic "mastering"): without it the limiter held 3.5 dB of this, with it nothing.
+Last comes a ready chain on the whole (topic "mastering"): without it the limiter held 3.5 dB of this.
 
 ## Who leads
 
 The last table of the report, "each part in each section", is your mix. In 75 sections of finished pieces the loudest part lay 1 dB under the whole, the second 6, the third 8, all others 10 and deeper. Where the first three lie within 2 dB, nobody leads: turn two of them down. What lies under 20 goes out until there is room for it.
 
-Rain, vinyl, breath or a room under all is heard as noise once the mix is loud. It opens a scene and goes, or it lies 30 dB under, a \`texture\` at \`level\` -12. A knock is over in 3 ms, and no LUFS shows it: one second around it peaks at -12 dB or lower.
+Rain, vinyl, breath or a room is heard as noise once the mix is loud. It opens a scene under what rings, and goes, or it lies 30 dB under, a \`texture\` at \`level\` -12. A knock is over in 3 ms: its line among the parts says how far it peaks over the rest.
 
 Can the tune be hummed? In a version without it (\`"tune": null\` in \`play\`) the mids of the balance have to fall by 3 dB or more, or the low mids for a tune under 500 Hz. A recording can play one note 10 dB louder than the next: points in \`tune.level\` even it out.
 
@@ -2094,13 +2211,13 @@ Can the tune be hummed? In a version without it (\`"tune": null\` in \`play\`) t
 
 Under 120 Hz one thing sounds at a time, in the middle. Under 150 Hz the strokes of kick and bass came out up to 3.9 dB apart in the plain version, 12 dB over what was just before. In the mixed one it is 1.3 and 35:
 
-- A rest of a quarter beat before each kick lets it rise. With \`release\` at 0.05 the bass is gone by then.
+- A rest of a quarter beat before each kick lets it rise, and only there: else notes last to the next. With \`release\` at 0.05 the bass is gone by then.
 - \`feel\` at 0 makes the strokes alike. The usual hand moves both by some ms, so they add up in one bar and cancel in the next.
 - The break gives up all under 90 Hz to the kick.
 
 A \`duck\` in their place changed neither number: it is for what is held, a pad, a loop.
 
-The report has the kick against the bass in one line, where the kick strikes over eight times: \`kick over what plays between its strokes\`. It is taken before the ready chain, which presses both together: "House and garage" made 4 dB of 9. Twice through, with \`"form": "A A"\`, this piece has 5.2 dB there, and 9.2 with the kick 4 dB up. Under 4, turn up the kick. \`close\` names a beat of both that differs by over 4 dB.
+Where the kick strikes over eight times, the report has it against the bass: \`kick over what plays between its strokes\`. It is taken before the ready chain, which presses both together: "House and garage" made 4 dB of 9. Twice through, this piece has 5.2 dB there, and 9.2 with the kick 4 dB up. Under 4, turn up the kick. \`close\` names a beat of both that differs by over 4 dB.
 
 ## One room
 
@@ -2136,9 +2253,9 @@ What the report says, and the list before the last render.
 
 ## The report, in this order
 
-1. **Problems.** Mend them all first, and read "filled in or mended": a value past its range is changed. A \`hidden_part\` is not too soft: something else fills its range (topic "mixing").
+1. **Problems.** Mend all first, and read "filled in or mended": first what is missing or was changed, last what only repeats. A \`hidden_part\` is not too soft: something else fills its range (topic "mixing").
 2. **The sections, in LUFS**: the form as it is heard. One loud chord carries the number of its scene: measure the bars before it.
-3. **Each part in each section.** The highest number leads there, by 2 at least. If you meant another, this is the round. \`behind\` under \`heard\` says that the others cover most of a part.
+3. **Each part in each section.** The highest number leads there, by 2 at least: over a drum machine, under kick and bass, the tune. If you meant another, this is the round. \`behind\` under \`heard\` says that the others cover most of a part.
 4. **The last column of the parts.** If all have \`20, 4 different\`, the piece only went round (topic "variation"). Over a drum machine chords want \`figure\` there (topic "grooves").
 5. **\`pedal:\` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings on (topic "pedal").
 6. **Worth a look.** What the first line names, a listener minds at once: mend it too, unless you meant it. Low thirds, notes beside the chord and how a hand strikes (topic "performing") are more than taste: look at each. Of the rest answer one line, or none.
@@ -2147,14 +2264,14 @@ In the picture look for a lane that never rests, and a straight right edge: a so
 
 ## Where notes rub
 
-\`"check": true\` tells most of it before a sound is made (topic "lining-up"): send it before every render. Mend each, by its change or its words:
+\`"check": true\` tells most of it before a sound is made (topic "lining-up"): send it before every render. Mend each:
 
 - \`clash\`, \`clash_in_part\`: notes a half step apart, in whichever octave, of two parts or, low down, of one.
 - \`chord_rings_on\`: a low note of the chord before lies over the new one. \`overtone_clash\`: an overtone rubs.
 - \`tone_outside\`: held for a beat, in neither chord nor scale. \`unwritten_notes\`: an instrument sounds more than its key.
 - \`out_of_tune\`: a part, or one note of it, beside the others. \`gone_in_mono\`: a part lost on one speaker.
 
-Two can be meant: a colour of a chord, not told once \`chords\` has it, unless it lies low, and a recording that is to beat against another. The remark \`close_tones\` is what a chord or a line explains: beside the tune mend it too.
+Two can be meant: a colour of a chord, not told once \`chords\` has it, unless it lies low, and a recording that is to beat against another. \`close_tones\` is what a chord or a line explains: beside the tune mend it too.
 
 ## A round
 
@@ -2195,7 +2312,7 @@ B stands 0.9 dB over A. More level in B is no help: all is brought to one loudne
 }
 \`\`\`
 
-Now it is 6 dB. \`on a small speaker\` names a section or a bass that a phone loses. A copy with a title of its own tells what it plays: there it is 5:
+Now it is 6 dB, and \`since second-bridge@1\` names what changed, meant or not. \`on a small speaker\` names a section or a bass that a phone loses. A copy with its own title tells what it plays, there 5 dB:
 
 \`\`\`json change
 {
@@ -2210,30 +2327,28 @@ Now it is 6 dB. \`on a small speaker\` names a section or a bass that a phone lo
 }
 \`\`\`
 
-\`since second-bridge@1\` names all that changed. What did so unmeant is next.
-
 ## Before the last render
 
-Go through it all at the final loudness. Only the copy for a phone stays at -24, its two effects in place of the chain. Mend all that fails in one version, and begin at 1 again.
+Go through it at the final loudness. Only the copy for a phone stays at -24, its two effects in place of the chain. Mend all that fails in one version, and begin at 1 again.
 
-1. The biggest section stands 3 dB or more over every one before it, in the table and in that copy. An earlier one that is as loud gets less to do, not less \`level\`.
+1. The biggest section stands 3 dB or more over every one before it, in the table and in that copy. An earlier one that is as loud gets less to do, not less \`level\`. That of a groove stands 1 dB over and opens at the top (topic "arranging"): nothing before it is made smaller.
 2. In that copy the opening lies at most 8 dB under it, or nobody hears that it began. A higher octave brings it up.
-3. It is wider, except for a piano alone. \`measure_audio\` with \`from\` and \`to\` says how far the sides lie under the middle: here 11 dB in B. Where a kick comes in, ask a copy with the \`filter\` alone.
+3. It is wider, except for a piano alone. \`measure_audio\` with \`from\` and \`to\` says how far the sides lie under the middle: 10 to 16 dB.
 4. Where something opens, \`highs\` rise from section to section (topic "movement").
 5. It does not enter small: in its first ten seconds \`over time\` begins no softer than it goes on, nor than another scene begins, or its first note gets a strength (topic "notation").
 6. Nobody waits over eight seconds for the tune or a person. Single notes that look for something are neither. Where nobody comes or goes, \`over time\` moves by 3 dB, or nothing happens there.
-7. For a dance floor \`kick over\` in the report is 4 dB or more (topic "mixing").
+7. For a dance floor \`kick over\` in the report is 4 dB or more (topic "mixing"), and \`bass\` the highest of its \`balance\`.
 8. In its longest rest something rings on, no half second under -60, yet one second lies 30 dB under the whole, or noise runs under all of it.
-9. A player ends it, and the last ten seconds fall evenly, on a phone too (topic "composing"). One last piano chord loses 10 dB in its first second: leave it so.
+9. A player ends it, and the last ten seconds fall evenly, but for one last piano chord, on a phone too (topic "composing").
 10. The notes once more: nothing rubs, and what \`notes heard\` names outside the key is meant.
 
 ## Then somebody hears it
 
 **First one who does not know the story**, for you hear what you meant. If you can start another agent, give it the sound alone, beside a piece the person liked and one they did not, equally loud, without names: sing me the tune, where are you lost, where would you stop, which would you send? If it ranks those two wrongly, look up its seconds and leave its taste.
 
-**Then the person.** After three rounds send the path, what was measured, and one question about one place (topic "by-ear"). If nobody answers, stop when the list is done.
+**Then the person.** After three rounds send the path, what was measured, and one question (topic "by-ear"). If nobody answers, stop when the list is done.
 
-What they say goes to \`keep_verdict\`, word for word, and into \`taste.md\` beside the music. What to change then: topic "learned".`,
+What they say goes to \`keep_verdict\`, word for word, and into \`taste.md\`: topic "learned".`,
   },
   {
     topic: 'mastering',
@@ -2273,7 +2388,7 @@ It is the last tenth: an arrival is written (topic "composing"), a balance made 
 }
 \`\`\`
 
-It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 3.4, and \`out\` stood 3.1 dB over \`quay\`, not 4.
+It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 3.4.
 
 | \`preset\`              | for                                                 | held down here |
 | --------------------- | --------------------------------------------------- | -------------- |
@@ -2291,18 +2406,18 @@ It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it h
 { "mix": { "moves": { "ambient-eq.body": -4.5, "ambient-eq.presence": -1 } } }
 \`\`\`
 
-A value under \`moves\` is where the knob stands from start to end, and not how far it turns. The first answer prints all of them: \`body\` stood at -2.5, \`presence\` at -3. This took the low mids from +2.7 to +1.5 and the upper mids from -8.5 to -6.2. The line \`mix:\` of each answer says what is on, and \`null\` puts a knob back. For an effect more send \`effects\` whole, yours before the \`saturator\`. Another \`preset\` takes the place of it all, your knobs too.
+A value under \`moves\` is where the knob stands from start to end, and not how far it turns. The first answer has all: \`body\` stood at -2.5, \`presence\` at -3. This took low mids from +2.7 to +1.5, upper mids from -8.5 to -6.2. The line \`mix:\` of each answer says what is on, and \`null\` puts a knob back. For an effect more send \`effects\` whole, yours before the \`saturator\`. Another \`preset\` takes the place of it all, your knobs too.
 
 ## How loud
 
-Online players bring all to about -14. What that costs, the answer has as "peaks held down", or no line:
+Online players bring all to about -14. What that costs, the answer has as "peaks held down", in dB or as "none":
 
 - **With a beat** 3 dB at most, or kicks lose their edge: the second take.
 - **Quiet**, a piano alone or a scene, 3 dB at most. Where it is more, \`"loudness": -16\` goes beside the \`preset\`, or -18. What is asked 2 dB softer has about 2 dB less to hold.
 
 ## Three takes
 
-1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music may have up to 11 dB less sub and 6 more mids, and quiet music up to 7 less highs and air. One piano alone keeps its own balance. With a \`profile\`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids. Of the rest first turn what is furthest off: 2 dB of \`low\` give 1.2 of sub, of \`body\` 1 of low mids, of \`presence\` 1.6 of upper mids, of a \`parametric-eq\` at 6500 Hz 1.4 of highs, and of \`air\` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets \`presence\` 0. Then measure the biggest section alone (\`measure_audio\`, \`from\`, \`to\`): it may lack low mids.
+1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music with no beat may have up to 11 dB less sub and 6 more mids, and quiet music up to 7 less highs and air. The groove of topic "arranging" has bass +3, highs -6 and air -8. One piano alone keeps its own balance. With a \`profile\`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids. Of the rest first turn what is furthest off: 2 dB of \`low\` give 1.2 of sub, of \`body\` 1 of low mids, of \`presence\` 1.6 of upper mids, of a \`parametric-eq\` at 6500 Hz 1.4 of highs, and of \`air\` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets \`presence\` 0. Then measure the biggest section (\`measure_audio\`, \`from\`, \`to\`): it may lack low mids.
 2. **Clip.** Where too much is held down, turn \`saturator.driveDb\` up by 1. If the peak lies over 1 dB under \`peak\`, turn it back by that. A \`peak\` 1 dB lower asks for 1 more.
 3. **Density.** If the loudest section lies more than 4 dB over the whole, its \`moves\` get \`"mix.level": -1\`, or -2.
 
@@ -2581,7 +2696,7 @@ Somebody runs for the last bus, and it waits:
 - The held note is the fifth of F# minor, then alone, then the third of A major. On major chords the tune comes back, softly, and somebody else has it.
 - The chords have one habit in each scene: in \`run\` on 1 and on the half after 2, in \`home\` a beat behind the bass. Only the bar that leads on has two of them, on 1 and on 3.
 - \`performing\` stands on the four that hands play, and not on the kit. It lets the last note of a phrase go early, a bow by up to 0.7 s: \`"length": 0\` holds it.
-- The last chord is struck, and rings until it is gone.`,
+- The last chord is struck, and rings until it is gone. \`low_note_stops\` says where its low note is let go before the rest.`,
   },
   {
     topic: 'make-game-audio',
@@ -3808,7 +3923,7 @@ A man tries running shoes on the belt in the shop. Its seam knocks once a round.
 
 ## The machine and the players
 
-The machine is exact, its strokes alike, beside one loop of a real hand. **Bass and keys are players and no part of it**: under each return they do something new. Single notes get no time of their own from \`performing\`: \`"feel": { "late": 8 }\` lays this bass 8 ms behind the kick. A kick or a bass goes on under four fifths of the piece, in one tempo and meter, or nobody knows what a free phrase is late against.
+The machine is exact, beside a loop of a real hand. **Bass and keys are players and no part of it**: under each return they do something new. For people who dance they go round: topic "grooves". Single notes get no time of their own from \`performing\`: \`"feel": { "late": 8 }\` lays this bass 8 ms behind the kick. A kick or a bass goes on under four fifths of the piece, in one tempo and meter, or nobody knows what a free phrase is late against.
 
 What goes tells as much as what comes. How much softer the \`walk\` gets, on speakers and on a phone:
 
@@ -3825,7 +3940,7 @@ A control moves because something happens, and ten are plenty. Four ways nearer,
 - **far away**, \`belt.level\` from -14, \`room.level\` from 8, a high-pass from 250 Hz: 9 and 6
 - **a small speaker**, a high-pass at 600 Hz, a low-pass at 2500, then all at once: 4 and 1
 
-The belt took the first. Take another, or none.
+Take one or none.
 
 **A glitch** has a reason too: he trips, the power fails. Where it stands and how it is made: topic "variation". A stutter on a bow is cut where the tune moves: on a held note nothing changes.
 

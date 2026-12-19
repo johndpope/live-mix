@@ -76,12 +76,12 @@ With `depth` at 0 both are as the instrument has them, and so they are where a p
 Leave out `roll` and how hard each note is struck: the hand adds its own. Write:
 
 - **Rests.** Phrases are found by them.
-- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. But over a drum machine one figure of one or two bars repeats to the end ([grooves](grooves.md)), and what changes is the layers ([layers](layers.md)), the filter and the hook.
+- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. But over a drum machine one figure of one or two bars repeats to the end ([grooves](grooves.md)), and other things change ([arranging](arranging.md)).
 - **A note held on purpose**, past the next chord, and the last chord until it has died away.
-- **An accent or an echo**, with `@` on that note. Keep every other step small: from note to note pianists move by 4 of 127, nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar, and over drums that go round `one_touch` asks for that.
+- **An accent or an echo**, with `@` on that note. Keep every other step small: from note to note pianists move by 4 of 127, nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
 - **Where a section goes**: `"keys.dynamics": ["p", "ff"]`.
 - **What is different when a tune comes back.** The same notes are played nearly the same way.
 
-The report says `one_touch` of a part that strikes all of its notes about as hard: with a hand on it a tune that stays where it is, and never a bass.
+The report says `one_touch` of a part that strikes all of its notes about as hard: with a hand on it a tune that stays where it is, and never a bass. Over drums it asks only whether the strokes of a figure are alike within 1.5 dB.
 
 It writes no music and no [pedal](pedal.md), and leaves nothing to chance.

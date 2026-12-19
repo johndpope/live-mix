@@ -34,7 +34,7 @@ It is the last tenth: an arrival is written ([composing](composing.md)), a balan
 }
 ```
 
-It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 3.4, and `out` stood 3.1 dB over `quay`, not 4.
+It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it held 3.4.
 
 | `preset`              | for                                                 | held down here |
 | --------------------- | --------------------------------------------------- | -------------- |
@@ -52,18 +52,18 @@ It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it h
 { "mix": { "moves": { "ambient-eq.body": -4.5, "ambient-eq.presence": -1 } } }
 ```
 
-A value under `moves` is where the knob stands from start to end, and not how far it turns. The first answer prints all of them: `body` stood at -2.5, `presence` at -3. This took the low mids from +2.7 to +1.5 and the upper mids from -8.5 to -6.2. The line `mix:` of each answer says what is on, and `null` puts a knob back. For an effect more send `effects` whole, yours before the `saturator`. Another `preset` takes the place of it all, your knobs too.
+A value under `moves` is where the knob stands from start to end, and not how far it turns. The first answer has all: `body` stood at -2.5, `presence` at -3. This took low mids from +2.7 to +1.5, upper mids from -8.5 to -6.2. The line `mix:` of each answer says what is on, and `null` puts a knob back. For an effect more send `effects` whole, yours before the `saturator`. Another `preset` takes the place of it all, your knobs too.
 
 ## How loud
 
-Online players bring all to about -14. What that costs, the answer has as "peaks held down", or no line:
+Online players bring all to about -14. What that costs, the answer has as "peaks held down", in dB or as "none":
 
 - **With a beat** 3 dB at most, or kicks lose their edge: the second take.
 - **Quiet**, a piano alone or a scene, 3 dB at most. Where it is more, `"loudness": -16` goes beside the `preset`, or -18. What is asked 2 dB softer has about 2 dB less to hold.
 
 ## Three takes
 
-1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music may have up to 11 dB less sub and 6 more mids, and quiet music up to 7 less highs and air. One piano alone keeps its own balance. With a `profile`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids. Of the rest first turn what is furthest off: 2 dB of `low` give 1.2 of sub, of `body` 1 of low mids, of `presence` 1.6 of upper mids, of a `parametric-eq` at 6500 Hz 1.4 of highs, and of `air` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets `presence` 0. Then measure the biggest section alone (`measure_audio`, `from`, `to`): it may lack low mids.
+1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music with no beat may have up to 11 dB less sub and 6 more mids, and quiet music up to 7 less highs and air. The groove of [arranging](arranging.md) has bass +3, highs -6 and air -8. One piano alone keeps its own balance. With a `profile`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids. Of the rest first turn what is furthest off: 2 dB of `low` give 1.2 of sub, of `body` 1 of low mids, of `presence` 1.6 of upper mids, of a `parametric-eq` at 6500 Hz 1.4 of highs, and of `air` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets `presence` 0. Then measure the biggest section (`measure_audio`, `from`, `to`): it may lack low mids.
 2. **Clip.** Where too much is held down, turn `saturator.driveDb` up by 1. If the peak lies over 1 dB under `peak`, turn it back by that. A `peak` 1 dB lower asks for 1 more.
 3. **Density.** If the loudest section lies more than 4 dB over the whole, its `moves` get `"mix.level": -1`, or -2.
 
