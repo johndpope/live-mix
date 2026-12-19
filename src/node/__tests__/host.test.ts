@@ -42,7 +42,9 @@ import {
 
 import { encodeWav, type PlanarAudio } from '../../core/render/encode'
 import { readAsset, setAssetReader } from '../../dsp/assets'
+import { answerOf, say, searched } from '../../headless/__tests__/rejections-support'
 import { soundFinder } from '../../headless/tools/finder'
+import { labelSound } from '../../headless/tools/label-sound'
 import { makeMusic } from '../../headless/tools/make-music'
 import { type Order } from '../../headless/tools/making'
 import { callTool } from '../../headless/tools/tool'
@@ -308,6 +310,24 @@ describe('the library', () => {
     await one.library.forget(folder)
     await other.library.refresh()
     expect(other.library.folders()).toEqual([])
+  })
+
+  it('knows what the person said can be used, which no model turns down with what plays it', async () => {
+    for (const [note, pitch] of Object.entries({ C3: 48, E3: 52, G3: 55 })) {
+      const channels = [tone(1 / 3, hertz(pitch), harmonics(1, 3))]
+      await put(`sounds/Piano ${note}.wav`, encoded({ ...NOTE, channels }))
+    }
+    const one = await hostIn()
+    await one.library.add(join(base, 'sounds'))
+    await say(one, { reject: ['Piano C3'], said: 'it squeaks' })
+    await say(one, { allow: ['Piano C3'] })
+    // A server is started anew each time, and has nothing but what is kept.
+    const other = await hostIn()
+    const piano = { text: 'piano', from: 'library' }
+    const { own } = await searched(other, { ...piano, kind: 'instrument' })
+    await answerOf(labelSound, { sound: own[0], rejected: 'it is thin' }, other)
+    const left = await searched(other, piano)
+    expect(left.own.map((id) => other.library.get(id)?.name)).toEqual(['Piano C3'])
   })
 
   it('has nothing in it any more once its own folder was deleted, also where it is open', async () => {

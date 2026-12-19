@@ -136,6 +136,7 @@ function onDemand(
     roots: () => opened?.roots() ?? [],
     get: (id) => opened?.get(id),
     rejected: () => opened?.rejected() ?? [],
+    allowed: () => opened?.allowed() ?? [],
     credit: (id) => opened?.credit(id),
     search: async (query) => ((await begun()) ?? new SoundLibrary()).search(query),
     missing: async (id) => (await open()).missing(id),
