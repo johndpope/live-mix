@@ -22,6 +22,7 @@ import { scoreText } from '../tools/say-score'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { type KeptWork } from '../tools/works'
 import { readAssetsFromSource } from './support'
+import { hostOf, markedWorks } from './tools-support'
 import {
   BLIND,
   HARBOUR,
@@ -569,6 +570,29 @@ describe('the last line of a report', () => {
     expect(await fine()).toBeUndefined()
     await told({ of: two.name, fine: ['narrow'] })
     expect(await fine()).toBe(two.name)
+  })
+
+  it('says of one that had its number that it was thrown away since', async () => {
+    const { made, told, host } = talk(hostOf({ works: markedWorks() }))
+    const its = report(HARBOUR.title, { problems: [hidden('bass', 12)], remarks: [NARROW] })
+    for (const count of [1, 2]) await made(HARBOUR.title, its, { document: { count } })
+    await told({ of: 'harbour-at-six@2', wrong: ['hidden_part'], fine: ['narrow'] })
+    // The same folder, in which another second one was made, and a third.
+    const later = talk({ ...host, works: markedWorks() })
+    const lines = async (of: string): Promise<string> =>
+      (await callTool(measureAudio, { of }, later.host)).text
+    for (const count of [1, 2, 3]) {
+      await later.made(HARBOUR.title, its, { document: { title: HARBOUR.title, is: count } })
+    }
+    const second = await lines('harbour-at-six@2')
+    expect(second).toContain(' (the person heard this in harbour-at-six@2 (thrown away since))')
+    expect(second).toContain(
+      ' (the person said of harbour-at-six@2 (thrown away since) that this is fine)',
+    )
+    // No other one can be taken for the one that they heard.
+    const third = await lines('harbour-at-six@3')
+    expect(third).toContain(' (the person heard this in harbour-at-six@2)')
+    expect(third).toContain(' (the person said of harbour-at-six@2 that this is fine)')
   })
 
   it('is of no other piece that has its title, such as one that was made in another folder', async () => {

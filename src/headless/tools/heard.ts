@@ -15,7 +15,7 @@ import {
   unheldIn,
 } from '../listening/reel-answers'
 import { confirmedIn, deniedIn, fineBandsIn, noesOf, saidAt, saidToIn } from '../listening/said-no'
-import { isElsewhere, kindSaid, nameHeard, spokenOf } from '../listening/spoken-of'
+import { GONE, isElsewhere, kindSaid, nameHeard, spokenOf } from '../listening/spoken-of'
 import { isOnSame, once, standingOf } from '../listening/standing'
 import {
   type BlindAnswer,
@@ -359,8 +359,7 @@ function eachListed(names: readonly string[]): string {
 }
 
 /** Of something by its name that another one can have by now, whether it is here. */
-const orGone = (name: string, isThere: boolean): string =>
-  `${name}${isThere ? '' : ' (thrown away since)'}`
+const orGone = (name: string, isThere: boolean): string => `${name}${isThere ? '' : GONE}`
 
 /** How what they said of several versions is told at once. */
 interface AtOnce {

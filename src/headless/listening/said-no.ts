@@ -39,7 +39,7 @@ import {
   questionOfAll,
 } from './questions'
 import { countedReels } from './reel-answers'
-import { isOneVersion, lastOf, type MadeVersion, versionMade } from './spoken-of'
+import { GONE, isOneVersion, lastOf, type MadeVersion, spokenOf, versionMade } from './spoken-of'
 import { isBare, notesOf, standingOf, type Word, wordOf } from './standing'
 import {
   type BlindAnswer,
@@ -146,6 +146,12 @@ export function saidToIn(name: string, report: Report, verdicts: readonly Verdic
   })
   const now = reportSaid(report, undefined)
   const { close = [] } = now
+  /** The version that they said something of, by its name. That is the one of this where it had the same number. */
+  const nameOf = (turn: number): string => {
+    const { work } = own[turn]
+    const isOther = spokenOf(own[turn]).isThrownAway && readWorkName(work).version === its.version
+    return `${work}${isOther ? GONE : ''}`
+  }
 
   /** Whether a no is one to what is there now, of this one alone: another part can have a note there that it had not. */
   const counts = ({ label, turn }: Word, asked: Asked): boolean => {
@@ -229,11 +235,11 @@ export function saidToIn(name: string, report: Report, verdicts: readonly Verdic
     const yes = lastOf(said.filter(({ isYes }) => isYes))
     if (yes) {
       const { turn, isOfPlace } = yes
-      return { of: own[turn].work, isHere: true, isYes: true, ...(isOfPlace && { isOfPlace }) }
+      return { of: nameOf(turn), isHere: true, isYes: true, ...(isOfPlace && { isOfPlace }) }
     }
     if (said.length < all.length) return undefined
     const last = Math.max(...said.map(({ turn }) => turn))
-    return { of: own[last].work, isHere: said.every(({ isHere }) => isHere) }
+    return { of: nameOf(last), isHere: said.every(({ isHere }) => isHere) }
   }
 }
 

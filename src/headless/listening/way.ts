@@ -6,6 +6,7 @@
 
 import { inSeries, type InSeries, isAsLate, readWorkName, versionName } from '../tools/works'
 import { type InHand, madeSince } from './for-piece'
+import { GONE, type HeardVersion } from './spoken-of'
 import { type Here } from './whose'
 
 /** The way that leads to one version. */
@@ -60,4 +61,44 @@ export function sinceOnWay(
     versions: each.versions.filter((number) => isLeft(versionName(each.name, number))),
   }))
   return versions.length + madeSince(said, { ...inHand, made })
+}
+
+/** What is said behind the name of a version that this one is not made from. */
+export const APART = ', which this one is not made from'
+
+/** What came after some versions that they heard, up to the one that this starts from. */
+export interface SinceHeard {
+  /** How many renders there were since one of them. Undefined where this one is not made from it. */
+  readonly of: (its: HeardVersion) => number | undefined
+  /** What is said behind the name of one that this is not made from. */
+  readonly aside: (its: HeardVersion) => string
+}
+
+/**
+ * The same of some versions. `from` is the one that this starts from, and without
+ * that all count that were made later.
+ */
+export async function sinceHeard(
+  versions: readonly HeardVersion[],
+  inHand: InHand,
+  here: Here,
+  from?: string,
+): Promise<SinceHeard> {
+  // A number is given again once its version was thrown away. What has it by now was made since.
+  const digests = await here.digests(versions.map(({ of }) => of))
+  const isAnother = ({ of, digest }: HeardVersion): boolean =>
+    digest !== undefined && digests.has(of) && digests.get(of) !== digest
+  const way = from === undefined ? undefined : await wayTo(from, here)
+  const origins = new Map<string, string | undefined>()
+  for (const { of } of way ? versions.filter(isAnother) : []) {
+    origins.set(of, (await here.changedFrom(of))?.from)
+  }
+  const sinceOf = (its: HeardVersion): number | undefined => {
+    const since = way ? sinceOnWay(its.of, way, inHand) : madeSince(its.of, inHand)
+    if (since === undefined || !isAnother(its)) return since
+    // That other one can say itself that it was made from none that had its number.
+    const origin = origins.get(its.of) ?? its.of
+    return origin === its.of ? since + 1 : undefined
+  }
+  return { of: sinceOf, aside: (its) => `${isAnother(its) ? GONE : ''}${APART}` }
 }

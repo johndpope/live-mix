@@ -10,6 +10,7 @@ import { type JsonObject } from '../../core/json'
 import { keepVerdict } from '../tools/keep-verdict'
 import { makeMusic } from '../tools/make-music'
 import { measureAudio } from '../tools/measure-audio'
+import { digestOfDocument } from '../tools/records'
 import { callTool, type HeadlessTool } from '../tools/tool'
 import { type FoundWork } from '../tools/works'
 import { readAssetsFromSource } from './support'
@@ -43,12 +44,12 @@ const pieceOf = (tempo: number, title = TITLE): JsonObject => ({
 /**
  * Versions of one piece in the order in which they were made, each with the one
  * that it was changed from, or 0 where it was written whole. All of them are there
- * before anybody hears one.
+ * before anybody hears one. The first is at this tempo, and each at another one.
  */
-async function versionsFrom(from: readonly number[], its = studio()) {
+async function versionsFrom(from: readonly number[], its = studio(), tempo = 60) {
   for (const [n, version] of from.entries()) {
     const more = version === 0 ? {} : { from: at(version) }
-    await its.made(TITLE, report(TITLE), { document: pieceOf(60 + n), ...more })
+    await its.made(TITLE, report(TITLE), { document: pieceOf(tempo + n), ...more })
   }
   const answer = async (tool: HeadlessTool, args: JsonObject): Promise<string[]> => {
     const { text, failed } = await callTool(tool, args, its.host)
@@ -63,7 +64,7 @@ async function versionsFrom(from: readonly number[], its = studio()) {
     const last = lines.findIndex((line, n) => n >= first && !line.startsWith('- '))
     return { own: lines.slice(first, last), below: lines[last] }
   }
-  return { ...its, answer, nextFrom }
+  return { ...its, its, answer, nextFrom }
 }
 
 /** Ten versions, each from the one before. The next is from the first again, and two are from the twelfth. */
@@ -324,6 +325,46 @@ describe('what a change comes to that was made already', () => {
     expect(lines.join(' ').split('Only their own word takes one off.')).toHaveLength(2)
     // They called the start of the first fine, and nothing is to be kept of what is not changed.
     expect(lines.join(' ')).not.toContain('to be kept')
+  })
+})
+
+describe('what they said of a version that was thrown away, whose number was given again', () => {
+  const line = `- "the claps are late" of harbour-at-six, last said of ${at(2)}`
+
+  /** The same folder after that, with those that were made since. */
+  const madeAgain = async (...from: readonly number[]) => {
+    const { host, hears, blindReel } = await versionsFrom([0, 1])
+    const cutFrom = { kind: 'piece', digest: digestOfDocument(pieceOf(61)) } as const
+    await blindReel({ ...TRUTH, of: at(2) }, { ...BLIND, of: at(2), cutFrom })
+    await hears({ of: NAME, yes: [1, 2], no: [3] })
+    await hears({ of: at(2), wrong: ['the claps are late'] })
+    const { its } = await versionsFrom([0], studio({ ...host, works: markedWorks() }))
+    return versionsFrom(from, its, 90)
+  }
+
+  it('is on none that this one is made from where the one that has it says what it is from', async () => {
+    const { nextFrom, told } = await madeAgain(1, 2)
+    const gone = ` (thrown away since), ${APART}`
+    for (const version of [2, 3, 1]) {
+      const { own, below } = await nextFrom(at(version))
+      expect(own).toEqual([
+        `${line}${gone}`,
+        `- In a blind reel of ${at(2)}${gone}, they heard something wrong at 0:08 (bridge, bar 3), where the report says nothing`,
+      ])
+      expect(below).toContain(NOT_IN_IT)
+      expect(below).not.toContain(MAY_NOT)
+    }
+    // Whoever asks by the title alone starts from none, and the two were made after it.
+    expect(await told({ of: 'harbour-at-six' })).toContain(`${line}, 2 renders since`)
+  })
+
+  it.each([
+    ['was written whole', 0],
+    ['was made from that one', 2],
+  ])('is on one before this where the one that has it %s', async (_, from) => {
+    const { nextFrom } = await madeAgain(from, 2)
+    expect((await nextFrom(at(2))).own[0]).toBe(`${line}, 1 render since`)
+    expect((await nextFrom(at(3))).own[0]).toBe(`${line}, 2 renders since`)
   })
 })
 

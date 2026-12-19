@@ -3,19 +3,13 @@
 // whoever asks what they said of it: on another day each of these can be another
 // one than was told it before.
 
-import {
-  type HeardBlind,
-  heardBlind,
-  type InHand,
-  lessonsFor,
-  madeSince,
-} from '../listening/for-piece'
+import { type HeardBlind, heardBlind, type InHand, lessonsFor } from '../listening/for-piece'
 import { heardIn, type Lesson, wrongIn } from '../listening/lessons'
 import { BEFORE, makerLine, type NotFrom } from '../listening/say-lesson'
 import { type HeardVersion } from '../listening/spoken-of'
 import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
-import { sinceOnWay, wayTo } from '../listening/way'
-import { areHere, type Here, hereIn, whose } from '../listening/whose'
+import { APART, sinceHeard } from '../listening/way'
+import { type Here, hereIn, whose } from '../listening/whose'
 import { placeAt } from '../report/moments'
 import { counted } from '../say'
 import { type OfTitle } from './heard'
@@ -54,9 +48,6 @@ export interface StillWrong {
   readonly blind: readonly HeardBlind[]
 }
 
-/** What a line says of a version that is not on the way to the one that this starts from. */
-const APART = ', which this one is not made from'
-
 /**
  * The same in lines, with how many renders there were since. `from` is the
  * version that this one starts from, where there is one. None where nothing stands.
@@ -68,31 +59,19 @@ export async function stillWrongLines(
   from?: string,
 ): Promise<string[]> {
   if (lessons.length + blind.length === 0) return []
-  // A number is given again once its version was thrown away. What has it by now was made since.
-  const isHere = await areHere(
-    [
-      ...lessons.flatMap((lesson) => [...heardIn(lesson).slice(-1), ...(lesson.before ?? [])]),
-      ...blind,
-    ],
-    here,
-  )
-  const way = from === undefined ? undefined : await wayTo(from, here)
-  /** How many renders there were since they heard one. Undefined where this one is not made from it. */
-  const sinceOf = (its: HeardVersion): number | undefined => {
-    const since = way ? sinceOnWay(its.of, way, inHand) : madeSince(its.of, inHand)
-    return since === undefined || !isHere(its.of) || isHere(its.of, its) ? since : since + 1
-  }
+  const those = lessons.flatMap((its) => [...heardIn(its).slice(-1), ...(its.before ?? [])])
+  const since = await sinceHeard([...those, ...blind], inHand, here, from)
   /** A line on what was last said of a version, or else of one before that which this one is made from, with what was made since. */
   const lineOf = (
     last: HeardVersion,
     line: (beside: NotFrom) => string,
     before: readonly HeardVersion[] = [],
   ): string => {
-    const isOnWay = (its: HeardVersion): boolean => sinceOf(its) !== undefined
+    const isOnWay = (its: HeardVersion): boolean => since.of(its) !== undefined
     const its = isOnWay(last) ? last : [...before].reverse().find(isOnWay)
-    const since = (its && sinceOf(its)) ?? 0
-    const said = line(its === last ? {} : { aside: APART, before: its?.of })
-    return `${said}${since > 0 ? `, ${counted(since, 'render')} since` : ''}`
+    const count = (its && since.of(its)) ?? 0
+    const said = line(its === last ? {} : { aside: since.aside(last), before: its?.of })
+    return `${said}${count > 0 ? `, ${counted(count, 'render')} since` : ''}`
   }
   return under('What they called wrong in this piece before:', [
     ...listedUp(

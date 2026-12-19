@@ -329,6 +329,10 @@ export async function areHere(versions: readonly HeardVersion[], here: Here): Pr
     if (made === undefined) return its !== undefined && !its.isElsewhere
     if (its?.isElsewhere) return false
     const name = wholeOf(of)
-    return its?.digest === undefined ? names.has(name) : digests.get(name) === its.digest
+    const digest = digests.get(name)
+    // What is there and cannot be read can be the very one that they heard.
+    return its?.digest === undefined || digest === undefined
+      ? names.has(name)
+      : digest === its.digest
   }
 }
