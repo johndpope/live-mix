@@ -1148,9 +1148,9 @@ and so are a section that is played twice as often, a part that is twice as far 
 tune, and notes that do not go together in twice as many places: the same ones, where
 the report had the time of each. The 3 dB are a choice that nothing was measured for.
 `crowded_low_end`, `loudness_missed`, `clipped` and `gone_in_mono` have one figure for
-all of the piece, and are held against that. Where a report is from before it kept what
-was measured in each section, its figure counts for the section of its first time alone,
-and a no in another one is asked for once more. A report has no figure for how far off
+the whole, and are held against that. Where a report is from before it kept what was
+measured in each section, its figure counts for the section of its first time alone, and
+a no in another one is asked for once more. A report has no figure for how far off
 `low_thirds`, `drum_off_key`, `muddy_pedal`, `close_tones`, `one_bar`, `all_play`,
 `one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`, `clean` and
 `sudden_end` are, so a no to one of these holds however much of it there is by now. Of
