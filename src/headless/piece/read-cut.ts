@@ -11,6 +11,7 @@ import { MOST_MOVED, planCut, type Run, speedFor } from './cut-plan'
 import { type CutPiece, type Line } from './format'
 import { keepsTempo, pastItsEnd, type PlayContext, readPlaces, readVelocity } from './play-fields'
 import { type Cutting, inOneWord, type Span, spanWords } from './spans'
+import { loopSaid } from './takes'
 
 /** `written` is where its pieces stand, which is the play itself where that is nothing but their text. */
 export function readCut(
@@ -116,8 +117,8 @@ function loopCut(
     return undefined
   }
   const { plan } = fitted
-  const isGuess = (loop.beats ?? loop.tempo) === undefined
-  if (plan.how !== 'as it is' || isGuess) reader.mended(path, `${name} is a loop: ${plan.said}`)
+  const said = loopSaid(loop, plan, key)
+  if (said !== undefined) reader.mended(path, `${name} ${said}`)
   const seconds = beatsTake(loop)
   return { name, seconds, perSecond: plan.beats / seconds, loop: true }
 }

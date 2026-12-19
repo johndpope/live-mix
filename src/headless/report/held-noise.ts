@@ -2,14 +2,14 @@
 // stands still under most of a piece. It is said once, with the part it comes
 // from. One that opens a piece and goes, or that lies far under the rest, is
 // how such a sound is meant, and so is one in a piece that has nothing but
-// such sounds. The breath of an instrument is what it sounds like, and so is
-// the noise of brushes. Nothing is said of those.
+// such sounds. The breath of an instrument is what it sounds like, and so are
+// the noise of brushes and the wash of a cymbal. Nothing is said of those.
 
 import { type PatchDevice } from '../../core/devices/patch'
 import { type PreparedPiece } from '../piece/prepare'
 import { groupOf } from '../piece/roles'
 import { HOP_SEC } from '../piece/series'
-import { STOCK_DEVICES } from '../piece/sounds'
+import { recordingSaid, STOCK_DEVICES } from '../piece/sounds'
 import { quoted } from '../say'
 import { isColour } from './crowd'
 import { type HeardPiece } from './heard'
@@ -32,13 +32,15 @@ const UNDER = 3
 /** What effects call a noise that they add to what goes through them. */
 const ADDS_NOISE = ['hiss', 'noise', 'static']
 
-/** Whether the noise of a part is what it sounds like and nothing that came with it: the breath of an instrument, and brushes that go round. */
+/** Whether the noise of a part is what it sounds like and nothing that came with it: the breath of an instrument, a cymbal that rings on, and brushes that go round. */
 function isItsOwn(rows: PartRows, noises: readonly StillNoise[]): boolean {
   const { role, sound, effects } = rows.part.part
   if (isColour(role)) return false
-  return sound.plays.kind === 'recording'
-    ? groupOf(role) === 'drums' && isStirred(rows, noises)
-    : noiseOff(effects, '') === undefined
+  const { plays } = sound
+  const isRecorded = plays.kind === 'recording'
+  if (isRecorded && groupOf(role) === 'drums' && isStirred(rows, noises)) return true
+  // What an effect adds is neither breath nor wash.
+  return (!isRecorded || plays.ringsOn === true) && noiseOff(effects, '') === undefined
 }
 
 /** The noise that stands still under a piece, where there is one. */
@@ -105,14 +107,14 @@ export function heldNoise(heard: HeardPiece): Found<Remark>[] {
 
 /** What takes a noise out of a part: one that is nothing else is let go, and out of a recording of something else it is cleaned, unless an effect of the part adds it. */
 function mendOf(rows: PartRows, most: number): string {
-  const { name, role, effects } = rows.part.part
+  const { name, role, effects, sound } = rows.part.part
   const down = Math.ceil(most - NOTICED + UNDER)
   if (isColour(role)) {
     return `play ${quoted(name)} in no more than a third of the piece, or turn it down to ${lessLevel(rows, down)}`
   }
   return (
     noiseOff(effects, quoted(name)) ??
-    `${effectSaid('de-noise', { reduction: down })} at the start of the "effects" of ${quoted(name)} takes it out, or another recording`
+    `${effectSaid('de-noise', { reduction: down })} at the start of the "effects" of ${quoted(name)} takes it out, or another ${recordingSaid(sound)}`
   )
 }
 

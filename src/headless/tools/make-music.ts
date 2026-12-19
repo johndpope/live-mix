@@ -40,7 +40,7 @@ const PIECES: Craft<Piece> = {
   async before(piece, document, { workers, held }, { signal }) {
     const sheet = await sheetOf(piece, { workers, held, signal })
     const before = await harmonyBefore(piece, document, sheet, { workers, held, signal })
-    const wrong = 'It can be made, but not all of its notes go together.'
+    const wrong = 'not all of its notes go together'
     return {
       ...{ lines: beforeLines(before), outline: outlineText(outlinePiece(piece, before)) },
       ...(before.problems.length > 0 && { wrong }),

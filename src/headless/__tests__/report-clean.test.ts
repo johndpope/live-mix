@@ -2,7 +2,8 @@
 // The report finds no problem in any of them, and none that a ready chain on
 // the mix would make. Nothing in their sound is heard at once, though there are
 // hats in them, rain, a sea and the crackle of a radio. Two of them are a groove
-// that nobody joins, and are told so.
+// that hardly anybody joins, by the notes alone. What rings on between their
+// chords fills them, so once their sound is measured nothing is said of that.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -10,6 +11,7 @@ import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { MIX_PRESETS } from '../piece'
 import { type RemarkCode, reportText } from '../report'
+import { bareIn } from '../report/bare'
 import { CLEAN_PIECES } from './report-pieces'
 import { problemsIn, Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -26,19 +28,20 @@ const AT_ONCE: readonly RemarkCode[] = [
   'off_the_beat',
   'no_figure',
   'bare',
+  'hollow',
+  'bare_tone',
 ]
-/** What is said at once of the two that have a keyboard, a bass and drums, and little else. */
-const SAID: Readonly<Record<string, readonly RemarkCode[]>> = {
-  station: ['bare'],
-  bedroom: ['bare'],
-}
+/** The two that have a keyboard, a bass and drums, and little else. */
+const FEW_JOIN: readonly string[] = ['station', 'bedroom']
 
 describe('a piece with nothing wrong', () => {
   it.each(Object.keys(CLEAN_PIECES))('%s', async (name) => {
     const { report, rendered } = await new Reporter().of(CLEAN_PIECES[name])
     expect(problemsIn(report)).toEqual([])
     const said = report.remarks.map(({ code }) => code).filter((code) => AT_ONCE.includes(code))
-    expect(said).toEqual(SAID[name] ?? [])
+    expect(said).toEqual([])
+    const { timeline } = rendered.prepared
+    expect(bareIn(rendered.parts, timeline).length > 0).toBe(FEW_JOIN.includes(name))
     expect(Math.abs((report.whole.loudness ?? 0) - -14)).toBeLessThan(0.7)
     expect(report.piece?.parts.map(({ name: part }) => part)).toEqual(
       rendered.parts.map(({ part }) => part.name),

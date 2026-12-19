@@ -124,6 +124,7 @@ export class Scan {
   private known = 0
   private read = 0
   private again = 0
+  private changed = 0
   private done = 0
   private total = 0
   /** The first file that nobody has begun to read, and the first that is not taken in. */
@@ -193,10 +194,11 @@ export class Scan {
       this.takeInAll()
       await keep()
     }
-    const { known, read, again } = this
+    const { known, read, again, changed } = this
     return {
       ...{ folder: root, ...countsIn(library, folder), known, read },
       ...(again > 0 && { again }),
+      ...(changed > 0 && { changed }),
       passed: tally.report(),
     }
   }
@@ -380,15 +382,17 @@ export class Scan {
     const { library } = this.given
     // One that the library has as it was is read once more only where an older ear has heard it.
     const isAgain = isRead(library.known(place))
+    const isChanged = library.isChanged(place)
     takeIn(library, place, read)
     this.seen.add(place.path)
     if (isKnown) this.known += 1
-    else this.countRead(isAgain)
+    else this.countRead({ isAgain, isChanged })
   }
 
-  private countRead(isAgain: boolean): void {
+  private countRead(file: { readonly isAgain: boolean; readonly isChanged: boolean }): void {
     this.read += 1
-    if (isAgain) this.again += 1
+    if (file.isAgain) this.again += 1
+    if (file.isChanged) this.changed += 1
   }
 
   private step(): void {
@@ -420,10 +424,13 @@ export class Scan {
       return
     }
     const { file } = read
+    const isAgain = this.madeByOlder.has(path)
+    // It can be as it was, and play a recording that is another one now.
+    const isChanged = !isAgain && instrumentFiles.has(path)
     const refused = this.putInstrument(read)
     if (refused !== undefined) this.odd.push({ file, refused })
     else {
-      this.countRead(this.madeByOlder.has(path))
+      this.countRead({ isAgain, isChanged })
       if (file.outside !== undefined) this.odd.push({ file })
     }
     instrumentFiles.set(path, file)

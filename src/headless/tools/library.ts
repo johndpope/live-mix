@@ -29,7 +29,7 @@ export interface LibraryCounts {
   readonly loops: number
   readonly families: Readonly<Partial<Record<SoundFamily, number>>>
   readonly instruments: number
-  /** How many were in it once and are not there now. */
+  /** How many were in it once and whose files are not there now. */
   readonly away: number
 }
 
@@ -45,6 +45,8 @@ export interface LibraryFolder extends LibraryCounts {
   readonly scanning: boolean
   /** How many of its files wait to be read. */
   readonly waiting: number
+  /** How many of its files an older version has read, and about how many seconds it takes to read them again. Left out where there are none. */
+  readonly older?: { readonly files: number; readonly seconds: number }
 }
 
 /** A folder that was named, by where it is alone. */
@@ -58,6 +60,8 @@ export interface LibraryFound extends LibraryCounts {
   readonly read: number
   /** How many of those that were read have not changed either: an older version had read them. */
   readonly again?: number
+  /** How many of them were read before and were changed since. */
+  readonly changed?: number
   /** What was passed over, with the reason in a sentence and the first few of each kind. */
   readonly passed: readonly {
     readonly count: number
@@ -86,6 +90,8 @@ export interface ToolLibrary extends Shelf {
    * where the other takes no time.
    */
   roots?(): readonly LibraryRoot[]
+  /** Those of them that an older version has read, each only once: whoever asks again is told of none. */
+  newlyOlder?(): Promise<readonly LibraryFolder[]>
   /** The entries that come nearest to what is asked for, the best first, and how far it is with what was not read yet. */
   search(query: SoundQuery): Promise<SearchResult & { readonly scan?: LibraryScan }>
   /**

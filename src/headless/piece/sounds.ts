@@ -8,7 +8,7 @@ import { defaultPreset, listPresets, presetParams } from '../../core/devices/pre
 import { describeStockWasmDevice, STOCK_WASM_DEVICES } from '../../dsp/registry'
 import { FACTORY_PRESETS, factoryPreset } from '../../dsp/factory'
 import { type KnownDevices } from '../devices'
-import { nearestNames, plainName } from '../names'
+import { listed, nearestNames, plainName } from '../names'
 import { quoted } from '../say'
 import { kitDrums } from './drums'
 import { type InstrumentSound, type PartSound } from './format'
@@ -27,9 +27,29 @@ export type FoundSound =
     }
   | { readonly wrong: string; readonly near?: readonly string[] }
 
+/** The part of a piece that a sound is looked up for. */
+export interface AskingPart {
+  /** What it is in the mix, where the piece says it. */
+  readonly role?: Role
+}
+
 /** Who knows of sounds beside the engine's own: a library, made sounds, files beside the piece. */
 export interface SoundFinder {
-  find(asked: string): Promise<FoundSound>
+  /**
+   * What a name or some words lead to. A crash is a cymbal in a piece, and an accident by itself,
+   * so a part says that it is one. No part is given for a sound that is to be heard alone.
+   */
+  find(asked: string, part?: AskingPart): Promise<FoundSound>
+}
+
+/** What to call a sound that is played as a recording is: many a one was computed here. */
+export const recordingSaid = ({ made }: PartSound): string => made?.as ?? 'recording'
+
+/** The same of several, each kind once: `a recording and sound effects`. */
+export function recordingsSaid(sounds: readonly string[]): string {
+  const kinds = [...new Set(sounds)]
+  const isOne = (kind: string): boolean => sounds.indexOf(kind) === sounds.lastIndexOf(kind)
+  return listed(kinds.map((kind) => (isOne(kind) ? `a ${kind}` : `${kind}s`)))
 }
 
 /** Every device there is, the browser's own nodes among them. */

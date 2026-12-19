@@ -174,6 +174,11 @@ export class SoundLibrary {
     return spot && (typeof spot.holds === 'string' ? UNREADABLE : spot.holds.id)
   }
 
+  /** Whether the file at a place was read once, and is another one since. */
+  isChanged(place: SoundPlace): boolean {
+    return this.laidAt(place) !== undefined && this.known(place) === undefined
+  }
+
   /** The file at a place that could not be read, with the reason, as long as it has not changed. */
   unreadAt(place: SoundPlace): UnreadFile | undefined {
     const spot = this.spotAt(place)
@@ -376,9 +381,14 @@ export class SoundLibrary {
 
   /** What lies at a place, when its file has not changed since it was read. */
   private spotAt(place: SoundPlace): Spot | undefined {
-    const { folder, path, size, changedMs } = place
-    const spot = this.folders.get(folder)?.get(directoryOf(path))?.spots.get(keyOf(place))
-    return spot?.place.size === size && spot.place.changedMs === changedMs ? spot : undefined
+    const spot = this.laidAt(place)
+    const isSame = spot?.place.size === place.size && spot.place.changedMs === place.changedMs
+    return isSame ? spot : undefined
+  }
+
+  /** What lay at a place when it was read last. */
+  private laidAt(place: SoundPlace): Spot | undefined {
+    return this.folders.get(place.folder)?.get(directoryOf(place.path))?.spots.get(keyOf(place))
   }
 
   /** Puts something at a place, in the stead of what was there. */

@@ -2,10 +2,11 @@
 // what no figure of loudness or of balance shows. It is told before all else
 // that is worth a look.
 
-import { bareIn } from './bare'
+import { bareTones } from './bare-tone'
 import { groovesIn } from './groove'
 import { type HeardPiece } from './heard'
 import { heldNoise } from './held-noise'
+import { hollowIn } from './hollow'
 import { type Found } from './moments'
 import { offTheBeat } from './off-the-beat'
 import { ringingStrokes } from './ringing-strokes'
@@ -25,6 +26,7 @@ export function atFirstHearing(heard: HeardPiece): Found<Remark>[] {
     ...heldNoise(heard),
     ...offTheBeat(heard),
     ...groovesIn(parts, prepared.timeline),
-    ...bareIn(parts, prepared.timeline),
+    ...hollowIn(heard),
+    ...bareTones(heard),
   ]
 }

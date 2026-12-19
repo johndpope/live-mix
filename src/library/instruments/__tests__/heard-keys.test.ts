@@ -31,6 +31,16 @@ describe('the keys that recordings are heard on', () => {
     expect(those({ ...note(57), known: named(45) })).toEqual([[[45, '57 at -20']], []])
   })
 
+  it('are not far under them, where the library heard the hum of the room before', () => {
+    expect(those({ ...note(78), known: named(30, 'sound') })).toEqual([
+      [[78, '78 at -20']],
+      ['"78 at -20" is on F#5, as it was heard, and not on F#1, as it was heard before.'],
+    ])
+    expect(those({ ...note(78), known: named(54, 'sound') })).toEqual([[[54, '78 at -20']], []])
+    // What a file or a name says was not heard.
+    expect(those({ ...note(78), known: named(30, 'file') })).toEqual([[[30, '78 at -20']], []])
+  })
+
   it('are those that are heard where a name says another, and that is told', () => {
     expect(those({ ...note(47), known: named(45) })).toEqual([
       [[47, '47 at -20']],

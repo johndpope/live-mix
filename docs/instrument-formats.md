@@ -324,6 +324,11 @@ both what was asked for: the whole half steps, and the cents that are left of th
 when it was made is in the lines of comment above, `// Weak: …` and others, and is told from
 there again. An `.sfz` that a person writes can have the same hint.
 
+A held note that goes round has `loop_mode=loop_continuous` on its region, with `loop_start`, with
+`loop_end`, which is the last frame of the stretch, and with `loop_crossfade` in seconds: for so long
+the end runs over into what comes before the start. `loop_mode=no_loop` on a region says that its
+note was asked to end with its recording, and under `<global>` that all of them were.
+
 ### The note that is written is the note that is heard
 
 A recording can be put on the keys by ear. It then stays at the root that its device has

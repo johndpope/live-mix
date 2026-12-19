@@ -14,6 +14,7 @@ import { counted, quoted } from '../say'
 import { changeNotMade, hasOtherDraft, keepAsDraft } from './drafts'
 import { toldBefore } from './heard'
 import { type ToolHost } from './host'
+import { mendedLines, onceEach, wrongLines } from './issue-lines'
 import { type Order, type Outcome, type Unmade } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
 import { begunFrom, type PlayedAt, playedAsSent } from './played'
@@ -34,9 +35,7 @@ import {
   type Works,
 } from './works'
 
-/** How much is said of one document. */
-export const MOST_WRONG = 24
-const MOST_MENDED = 12
+/** So many files of a work are named. */
 const MOST_FILES = 6
 
 /** What was made, before it is kept. */
@@ -68,7 +67,7 @@ export interface Read<T> {
 
 /** What can be told of a thing before it is made. */
 export interface Foretold {
-  /** That something in it is wrong though it can be made, in a sentence. */
+  /** What is wrong in it though it can be made, as the end of a sentence: `not all of its notes go together`. */
   readonly wrong?: string
   readonly lines: readonly string[]
   /** What it comes to, without what those lines say. Absent where they say nothing of that. */
@@ -127,6 +126,8 @@ interface Start {
   readonly base?: Pick<Base, 'name' | 'document'>
   /** What it begins from. None for one that is all new, whatever it is set against. */
   readonly begins: readonly string[]
+  /** The version that is only looked at, as it stands. */
+  readonly looked?: KeptWork
 }
 
 /** What the name in "from" means. */
@@ -219,10 +220,10 @@ export async function makeWith<T>(
     'made' in outcome
       ? madeAnswer(craft, outcome.made, host, { picture, profile })
       : stillMaking(title, outcome, kind, profile)
-  // A name with no version is the newest one, and that is the one being made.
+  // A name with no version is the newest one, and that is the one being made. A look at it waits for nothing.
   const inMaking =
     from !== undefined && version === undefined && host.making.has(whileMade(name, kind))
-  if (inMaking && !whole) {
+  if (inMaking && !whole && (change || !check)) {
     if (change) {
       const kept = host.making.keptOf(whileMade(name, kind))
       return refused(waitFirst(name, kept, await host.works.newest({ kind, title: name })))
@@ -231,7 +232,7 @@ export async function makeWith<T>(
     if (outcome) return answered(outcome, name)
   }
 
-  const start = await startOf(craft, { whole, from, change, picture, profile }, host)
+  const start = await startOf(craft, { whole, from, change, check, picture, profile }, host)
   if ('text' in start) return start
   const { document: sent } = start
   const read = await craft.read(sent, host, start.against)
@@ -252,11 +253,13 @@ export async function makeWith<T>(
       { begins, against: start.against, plays: craft.plays(its) },
       host,
     )
+  const { looked } = start
   if (thing === null || document === null || check) {
-    const draft = document ? await asDraft(document) : undefined
+    // A version is kept as it is, and a draft of it would take the place of a change that waits to be made.
+    const draft = looked ?? (document ? await asDraft(document) : undefined)
     // What puts it right is sent as a change to the draft, and does not say again what this did.
     const unkept: string[] = []
-    if (draft) {
+    if (draft && !(looked && profile === undefined)) {
       const { name } = await besideFor(profile, [base], host)
       // Where nothing is known of that, it goes by what the version before it goes by once it is made.
       const { unread } = await besideFor(profile, [base, start.before], host)
@@ -265,11 +268,17 @@ export async function makeWith<T>(
     const anyway = document
       ? await anywayLines(craft, document, { issues, sent, begins }, host)
       : []
-    if (thing === null) return notMade(craft, issues, anyway, draft, unkept, amiss)
+    const anew = looked && `${looked.name} was checked anew, by what live-mix knows today.`
+    if (thing === null) return notMade(craft, issues, { anew, anyway, unkept }, draft, amiss)
     const foretold = await craft.before?.(thing, document ?? start.document, host, run)
-    const lines = { anyway, earlier, foretold }
+    const next = looked
+      ? [
+          ...olderReport(looked, liveMix),
+          `What was measured of its sound is in its report, which ${asCall({ from: looked.name })} answers with. A change to it is sent as ${changeTo(looked.name)}.`,
+        ]
+      : draft && [`It is kept as ${draft.name}, and ${asCall({ from: draft.name })} makes it.`]
     const outline = foretold?.outline ?? craft.outline(thing)
-    return checked(outline, issues, lines, draft?.name, unkept)
+    return checked(outline, issues, { anew, anyway, earlier, foretold, next, unkept })
   }
 
   const newest = await host.works.newest({ kind, title })
@@ -373,11 +382,10 @@ async function startOf<T>(
     whole,
     from,
     change,
+    check,
     picture,
     profile,
-  }: Pick<Asked, 'from' | 'change' | 'picture' | 'profile'> & {
-    readonly whole?: JsonObject
-  },
+  }: Omit<Asked, 'stop'> & { readonly whole?: JsonObject },
   host: ToolHost,
 ): Promise<Start | ToolAnswer> {
   if (from === undefined) return { document: whole ?? {}, issues: [], begins: [] }
@@ -394,8 +402,10 @@ async function startOf<T>(
   const { before, against, work, begins } = base
   const changes = whole ?? change
   if (!changes) {
-    if (!work || !isWhole(work)) {
-      return { document: base.document, issues: base.issues, before, against, base, begins }
+    const isThere = work && isWhole(work)
+    if (!isThere || check) {
+      const looked = isThere ? work : undefined
+      return { document: base.document, issues: base.issues, before, against, base, begins, looked }
     }
     const said = await saidOf(work, from, host)
     return toldAgain(craft, work, host, { said, picture, profile, begins: begunFrom(begins) })
@@ -530,29 +540,6 @@ export const isWhole = ({ files, variations }: KeptWork): boolean =>
 
 // --- Answers -----------------------------------------------------------------------------
 
-/** Each of them once: what is said of a change is often said of the whole that it comes to as well. */
-export const onceEach = (issues: readonly Issue[]): Issue[] => [
-  ...new Map(issues.map((issue) => [`${issue.kind} ${issueLine(issue)}`, issue])).values(),
-]
-
-/** Issues as the lines of an answer, and how many more there are. */
-export const listOf = (issues: readonly Issue[], most: number): string[] => [
-  ...issues.slice(0, most).map((issue) => `- ${issueLine(issue)}`),
-  ...(issues.length > most ? [`- and ${issues.length - most} more`] : []),
-]
-
-/**
- * What was filled in or mended, with a line before it and an empty one after it.
- * What is as usual comes last, since there can be a lot of that.
- */
-export function mendedLines(issues: readonly Issue[]): string[] {
-  const mended = issues.filter((issue) => issue.kind === 'mended')
-  if (mended.length === 0) return []
-  const usual = mended.filter((issue) => issue.usual)
-  const inOrder = [...mended.filter((issue) => !issue.usual), ...usual]
-  return ['filled in or mended:', ...listOf(inOrder, MOST_MENDED), '']
-}
-
 /** What is said of all that was rejected and is played all the same. A name with a mistake in it plays nothing. */
 async function anywayLines<T>(
   craft: Craft<T>,
@@ -589,13 +576,20 @@ export const changeTo = (name: string): string => nextOf(name, CHANGE)
 /** The first name of a place in a document: `script` of "script[0].play". */
 const stepIn = (path: string): string => path.split(/[.[]/)[0]
 
+/** What is said of a document that nothing is made of, beside what is right and wrong with it. */
+interface Looked {
+  /** Which version was looked at, where it is one as it stands. */
+  readonly anew?: string
+  readonly anyway: readonly string[]
+  readonly unkept: readonly string[]
+}
+
 /** `amiss` is what is wrong with what it is to be read beside, which no change to it puts right. */
 function notMade<T>(
   craft: Craft<T>,
   issues: readonly Issue[],
-  anyway: readonly string[],
-  draft: Draft | undefined,
-  unkept: readonly string[],
+  { anew, anyway, unkept }: Looked,
+  draft: Pick<Draft, 'name' | 'document'> | undefined,
   amiss: Issue | undefined,
 ): ToolAnswer {
   const wrong = issues.filter((issue) => issue.kind === 'wrong')
@@ -619,8 +613,9 @@ function notMade<T>(
   ]
   return refused(
     [
+      ...(anew === undefined ? [] : [anew]),
       `Nothing was made: ${wrong.length === 1 ? 'one thing is' : `${wrong.length} things are`} wrong.`,
-      ...listOf(wrong, MOST_WRONG),
+      ...wrongLines(issues),
       '',
       ...anyway,
       ...mendedLines(issues),
@@ -635,36 +630,54 @@ function notMade<T>(
   )
 }
 
+/** What is said first of what was only checked: of something new, and of a version that is there already. */
+const checkedOnly = (wrong: string | undefined): string =>
+  `${wrong === undefined ? 'Nothing is wrong with it' : `It can be made, but ${wrong}`}. It was only checked, and nothing was made.`
+const checkedAgain = (wrong = 'nothing is wrong with it'): string =>
+  `${wrong.charAt(0).toUpperCase()}${wrong.slice(1)}, and nothing was made.`
+
 /** Of most things nothing more can be told before they are made. */
 const NOTHING: Foretold = { lines: [] }
 
 /** What is told of something that was only checked, beside what it comes to. */
-interface Told {
-  readonly anyway: readonly string[]
+interface Told extends Looked {
   readonly earlier: readonly string[]
   readonly foretold?: Foretold
+  /** What can be done with it now, where it is kept. */
+  readonly next?: readonly string[]
 }
 
 const checked = (
   outline: string,
   issues: readonly Issue[],
-  { anyway, earlier, foretold: { wrong = 'Nothing is wrong with it.', lines } = NOTHING }: Told,
-  draft: string | undefined,
-  unkept: readonly string[],
+  { anew, anyway, earlier, foretold: { wrong, lines } = NOTHING, next, unkept }: Told,
 ): ToolAnswer => ({
   text: [
-    `${wrong} It was only checked, and nothing was made.`,
+    anew === undefined ? checkedOnly(wrong) : `${anew} ${checkedAgain(wrong)}`,
     '',
     ...(lines.length > 0 ? [...lines, ''] : []),
     ...anyway,
     ...earlierLines(earlier),
     ...mendedLines(issues),
     outline,
-    ...(draft === undefined
-      ? []
-      : ['', `It is kept as ${draft}, and ${asCall({ from: draft })} makes it.`, ...unkept]),
+    ...(next === undefined ? [] : ['', ...next, ...unkept]),
   ].join('\n'),
 })
+
+/**
+ * What there is to know of a report that another live-mix has written, which
+ * can be silent of what is found today. Nothing where it is of this one, and
+ * where nobody knows of which it is.
+ */
+export const olderReport = (
+  { name, liveMix: its }: Pick<KeptWork, 'name' | 'liveMix'>,
+  liveMix: string | undefined,
+): string[] =>
+  isSameIfSaid(its, liveMix)
+    ? []
+    : [
+        `Its report is that of live-mix ${its}, and this is ${liveMix}: ${asCall({ from: name, change: {} })} makes it anew, with what is known today.`,
+      ]
 
 async function madeAnswer<T>(
   craft: Craft<T>,
@@ -721,6 +734,7 @@ async function toldAgain<T>(
   const { unread, ...before } = await toldBefore(work.name, host, { ...work, report })
   const lines = [
     ...workLines(craft, work),
+    ...olderReport(work, host.liveMix),
     ...about,
     '',
     ...(await anywayLines(craft, work.document, { issues, sent, begins }, host)),

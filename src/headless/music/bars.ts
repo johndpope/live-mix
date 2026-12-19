@@ -2,7 +2,7 @@
 // text, the lengths and the bars in it, and how what is written goes into a
 // section more than once.
 
-import { type TextIssue } from '../issues'
+import { type Repeats, type TextIssue } from '../issues'
 import { counted } from '../say'
 
 /** The most issues a text is answered with. A list of two hundred is not read to its end. */
@@ -20,6 +20,7 @@ interface Finding {
   /** Asked for only when the issue is shown: looking for what is near takes long in a long text. */
   readonly near?: () => readonly string[]
   readonly usual?: true
+  readonly repeats?: Repeats
 }
 
 /** What a reader has to say about a text, gathered as it goes. */
@@ -35,12 +36,19 @@ export class Findings {
     this.mends.push({ message, bar })
   }
 
-  /** Says that `bars` of something, or of `what`, go into a section more than once. */
+  /**
+   * Says that `bars` of something, or of `what`, go into a section more than
+   * once. That is as usual where they go into it evenly. Where the last time is
+   * cut off, a bar may be missing, or be one too many.
+   */
   repeats(bars: number, section: number, what = ''): void {
     const over = section % bars
     const end = over === 0 ? '' : `, the last time cut off after ${over}`
     const again = `${bars === 1 ? 'repeats' : 'repeat'} to fill ${section}${end}`
-    this.mends.push({ message: `${counted(bars, 'bar')}${what} ${again}`, usual: true })
+    this.mends.push({
+      message: `${counted(bars, 'bar')}${what} ${again}`,
+      ...(over === 0 && { usual: true, repeats: { bars, of: section, what } }),
+    })
   }
 
   /** The issues, what is wrong first and each kind in the order of the bars. */
@@ -48,7 +56,7 @@ export class Findings {
     const place = ({ bar }: Finding): number => bar ?? Number.MAX_SAFE_INTEGER
     const issue =
       (kind: TextIssue['kind']) =>
-      ({ message, bar, near, usual }: Finding): TextIssue => {
+      ({ message, bar, near, usual, repeats }: Finding): TextIssue => {
         const names = near?.() ?? []
         return {
           kind,
@@ -56,6 +64,7 @@ export class Findings {
           ...(bar === undefined ? {} : { bar }),
           ...(names.length > 0 ? { near: names } : {}),
           ...(usual && { usual }),
+          ...(repeats && { repeats }),
         }
       }
     const all = this.wrongs.length + this.mends.length

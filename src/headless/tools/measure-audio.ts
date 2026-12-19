@@ -10,7 +10,7 @@ import { compareReports, type Report, reportSound, reportText, withoutItsEnd } f
 import { amount, quoted } from '../say'
 import { toldBefore } from './heard'
 import { type ToolHost } from './host'
-import { dataOf, fileLines, variationLines } from './make'
+import { dataOf, fileLines, olderReport, variationLines } from './make'
 import { madeHere } from './make-reel'
 import { type Nowhere, saidWhole } from './memory-works'
 import { audioNamed, channelsSaid, type NamedAudio, type Stretch } from './named-audio'
@@ -180,12 +180,14 @@ async function lostSaid(
 const called = (id: string, title: string): string => `${id} (${quoted(title)})`
 
 /** Something that was made, with the report and the picture it has since then. */
-function kept(work: KeptWork, { title, what }: NamedAudio, { works }: ToolHost): Side {
-  const { name: id, files, document, report } = work
+function kept(work: KeptWork, { title, what }: NamedAudio, { works, liveMix }: ToolHost): Side {
+  const { name: id, files, document, report, kind } = work
   const name = called(id, title)
   return {
     ...{ id, files, document, name, about: `${name}, ${what}` },
-    ...{ lines: variationLines(work), found: false },
+    // What a person is to answer is cut or played by other tools, and no change makes it anew.
+    lines: [...variationLines(work), ...(isAnswered(kind) ? [] : olderReport(work, liveMix))],
+    found: false,
     measure: () => Promise.resolve({ report, picture: () => works.picture(id) }),
   }
 }

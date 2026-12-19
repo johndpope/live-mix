@@ -44,9 +44,15 @@ describe('one line about a sound', () => {
       'Kicks/Dusty Kick 01.wav',
       { seconds: 0.456 },
     ],
-    ['"Pluck C2": bass, one-shot at C2, 0.5 s, in "Bass"', 'Bass/Pluck C2.wav', { seconds: 0.5 }],
+    // A tune meets the ends of what has a note. A drum is struck, and a loop runs.
     [
-      '"E-Piano Dm": keys, one-shot in D minor, 3 s, in "Keys"',
+      '"Pluck C2": bass, one-shot at C2, 0.5 s, plays C0 to C4, in "Bass"',
+      'Bass/Pluck C2.wav',
+      { seconds: 0.5 },
+    ],
+    ['"Crash C3": cymbal, one-shot at C3, 7 s, in "Drums"', 'Drums/Crash C3.wav', { seconds: 7 }],
+    [
+      '"E-Piano Dm": keys, one-shot in D minor, 3 s, plays D2 to D6, in "Keys"',
       'Keys/E-Piano Dm.wav',
       { seconds: 3 },
     ],
@@ -56,7 +62,7 @@ describe('one line about a sound', () => {
       { seconds: 78.4 },
     ],
     [
-      '"Viola A3": strings, a note that can be held at A3, 6 s, in "Held"',
+      '"Viola A3": strings, a note that can be held at A3, 6 s, plays A1 to A5, in "Held"',
       'Held/Viola A3.wav',
       { seconds: 6, facts: { rootNote: 57, loop: { startFrame: 40_000, endFrame: 200_000 } } },
     ],
@@ -249,9 +255,28 @@ describe('a line about a loop for a piece', () => {
       ...{ number: 1, seconds: 9.6, heard: { ...HITS, loop: GOES_ROUND } },
     })
     expect(fit(unknown, { bpm: 100, key: E_MINOR })).toBe(
-      'fits the piece as it is, counted as 16 beats, its key is not known, ',
+      'fits the piece as it is, counted as 16 beats, its key is not known for sure, ',
     )
-    expect(fit(unknown, { key: E_MINOR })).toBe('its key is not known, ')
+    expect(fit(unknown, { key: E_MINOR })).toBe('its key is not known for sure, ')
+  })
+
+  it('has the root of its key where no more is known, and what it is taken for in the piece', () => {
+    const letter = listed('Cello 100bpm C loop.wav', { number: 1, seconds: 9.6, heard: HITS })
+    expect(said([letter])).toContain(
+      ': strings, loop of 16 beats at 100 BPM in C, major or minor not heard, 9.6 s, ',
+    )
+    expect(fit(letter, { bpm: 100, key: E_MINOR })).toBe(
+      'fits the piece 4 semitones up, if it is in C minor, ',
+    )
+    expect(fit(letter, { bpm: 100, key: { root: 0, mode: 'major' } })).toBe(
+      'fits the piece as it is, if it is in C major, ',
+    )
+    expect(fit(letter, { key: E_MINOR })).toBe('4 semitones up to E minor, if it is in C minor, ')
+    expect(fit(letter, { key: key(0) })).toBe('has the notes of C minor, if it is in C minor, ')
+    expect(fit(letter, { bpm: 100 })).toBe('fits the piece as it is, ')
+    expect(said([listed('Slow Piano Chord C.wav', { number: 1 })])).toContain(
+      'one-shot in C, major or minor not heard, 1 s',
+    )
   })
 
   it('says nothing of it where a sound goes into any piece', () => {

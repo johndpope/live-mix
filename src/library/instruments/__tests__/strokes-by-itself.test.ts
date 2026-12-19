@@ -70,3 +70,46 @@ describe('a soft stroke that is held for long', () => {
     expect(ends[1]).toBeLessThan(9)
   })
 })
+
+/** A rod that is struck: the tones of one that swings freely, which lie in no row and die away the sooner the higher they are. */
+function rod(key: number, seconds: number): Float32Array {
+  const out = new Float32Array(Math.round(seconds * RATE))
+  const tones = [
+    [1, 0.2],
+    [2.756, 0.12],
+    [5.404, 0.06],
+    [8.933, 0.03],
+  ] as const
+  for (const [i, [ratio, gain]] of tones.entries()) {
+    const sounds = shaped(tone(seconds, ratio * hertz(key), [[1, gain]]), (sec) =>
+      Math.exp(-(2 + i) * sec),
+    )
+    for (let at = 0; at < out.length; at += 1) out[at] += sounds[at]
+  }
+  return shaped(out, (sec) => Math.min(1, sec / 0.001))
+}
+
+describe('a rod that is struck', () => {
+  const told = (audio: Float32Array) => found(audio).map(({ kept, left }) => kept?.key ?? left)
+
+  it('is its lowest tone, and those over it are no other note', () => {
+    const keys = [72, 76, 79, 83]
+    const audio = laid(
+      8.4,
+      keys.map((key, i) => [0.2 + 2 * i, rod(key, 2)] as const),
+    )
+    expect(told(audio)).toEqual(keys)
+  })
+
+  // The second tone of a rod lies between the keys that are 17 and 18 half steps over it.
+  it('is told from a string with a softer one so near to where such a tone would be', () => {
+    for (const over of [17, 18]) {
+      const audio = laid(4.2, [
+        [0.2, pluck({ key: 60 }, 2)],
+        [0.2, pluck({ key: 60 + over, db: -6 }, 2)],
+        [2.2, pluck({ key: 64 }, 2)],
+      ])
+      expect(told(audio), `${over} half steps`).toEqual(['beside', 64])
+    }
+  })
+})

@@ -76,7 +76,7 @@ This is 15.000 seconds long:
 - The full part is 6.5 dB louder than the hook, and 5 on a phone. The tune goes up by 2 there, to lie over the drums. Make the copy for a phone of the first version already, or nobody may hear the hook: the list in [checking](checking.md) says how far it may lie under the rest.
 - Before the last hit comes what nobody expects: the tune stops on a note that wants to go on, and one beat is empty but for the room. One is enough.
 - The last hit falls at 12 seconds: the kick, then the deep note, and both die away until the end. A `decay` of 5 seconds takes 12 dB a second. In 30 seconds it falls at 27.
-- The ready chain on the whole is _Bright and short_ of [mastering](mastering.md): the limiter held 0.5 dB down. Without its effects it held 12, the most that it does, and of the 6.5 dB 1 was left.
+- The ready chain on the whole is _Bright and short_ of [mastering](mastering.md): the limiter held 0.5 dB down. Without its effects it held 9.2, and of the 6.5 dB 4.1 were left.
 
 Wrong: a slow start before the hook, a full part that brings only bass and drums, a full part as narrow as what was before it, the same clap twenty times, a low note that hums on after the last chord.
 

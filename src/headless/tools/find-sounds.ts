@@ -14,7 +14,7 @@ import {
   dataOfMade,
   findMade,
   leftOfMade,
-  listedLine,
+  listedLines,
   madeLeftOut,
   madeSounds,
   newestOf,
@@ -38,7 +38,7 @@ import { noPlace, placeNamed } from './packs'
 import { type LeftOut, leftOutOf, type Rejected, rejectedIn } from './rejected'
 import { bankLine } from './say-bank'
 import { entryLine, pieceNamed } from './say-entry'
-import { noFolders, scanSaid } from './say-folders'
+import { noFolders, olderSaid, scanSaid } from './say-folders'
 import { leftOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type ListedWork } from './works'
@@ -376,7 +376,8 @@ async function findSounds(
   if (!isElsewhere) await library?.refresh()
   const rejected = await rejectedIn(host)
   if (asked.from === 'made') {
-    const found = await findMade(host.works, asked.text, asked.limit ?? LIMIT, rejected)
+    const { works, workers } = host
+    const found = await findMade(works, asked.text, asked.limit ?? LIMIT, rejected, workers)
     return { ...found, text: [...rejected.unread, found.text].join('\n\n') }
   }
   const named = await namedIn(asked, library, rejected)
@@ -408,7 +409,7 @@ async function findSounds(
   } else if (own && made.length + told.bank.length > 0) {
     said.push(`Nothing${own.out.size > 0 ? ' else' : ''} in the library is that.`)
   }
-  if (made.length > 0) said.push(headed('Made here before:', told.made.map(listedLine)))
+  if (made.length > 0) said.push(headed('Made here before:', await listedLines(told.made, host)))
   if (told.bank.length > 0) said.push(headed('What comes with Live Mix:', told.bank.map(bankLine)))
   let without: readonly string[] = []
   if (isList) {
@@ -438,6 +439,7 @@ async function findSounds(
     ...leftOutSaid(new Map(outs.flatMap((out) => [...out]))),
     ...(without.length + made.length === 0 ? unmet(found) : []),
     ...(own?.scan ? [scanSaid(own.scan)] : []),
+    ...(own ? olderSaid((await library?.newlyOlder?.()) ?? []) : []),
     ...(library && !own && look.where !== 'built-in' ? [noFolders(host)] : []),
     ...(isAnyNamed ? [await usage(told, host.works, lacks !== undefined)] : []),
   )

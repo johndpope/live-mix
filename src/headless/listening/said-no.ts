@@ -609,6 +609,10 @@ const FAR_OFF: Readonly<Partial<Record<ProblemCode | RemarkCode, FarOff>>> = {
   over_full_scale: (_, { whole }) => levelOf(whole?.peak),
   silence_before: asLong,
   silence_inside: asLong,
+  hollow: (_, { sections = [] }) => {
+    const holes = sections.flatMap(({ hole }) => (hole ? [hole.deep] : []))
+    return holes.length > 0 ? Math.max(...holes) : NaN
+  },
   same_again: ({ who = '' }, report) => {
     const isSaid = whomSaid(OF_SECTION, report).includes(who)
     const played = (report.sections ?? []).filter(({ name }) => name === who).length

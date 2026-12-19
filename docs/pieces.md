@@ -287,7 +287,8 @@ An instrument that ships plays any note. The second command says between which o
 at home, and one far outside them is played all the same, with nothing said of it.
 
 An instrument of your own library has no presets, and its `params` are those of
-[`zone-sampler`](./zone-sampler.md#parameters).
+[`zone-sampler`](./zone-sampler.md#parameters). A note of a bow, a breath or a voice that is held for
+longer than its recording lasts is told, with its second and with how much of it is missing.
 
 What is not an instrument is a **recording**, and has no `preset` and no `params`.
 With `"hold": true` it runs from the start of the section:
@@ -299,9 +300,10 @@ With `"hold": true` it runs from the start of the section:
 Notes and steps strike a recording: each starts it again from its beginning. A loop then
 plays at its own tempo, which is hardly ever what is meant.
 
-A step plays it as it was recorded. A note moves it up or down, as a tape would, where
-the recording has a note of its own, or a key, which counts as its root nearest to C4. It
-goes two octaves each way, and a note beyond is refused:
+A step plays it as it was recorded, and a [cymbal](#cymbals) as one that was struck
+about as hard. A note moves it up or down, as a tape would, where the recording has a
+note of its own, or a key, which counts as its root nearest to C4. It goes two octaves
+each way, and a note beyond is refused:
 `C4 is outside what "Glasses clink" has, G4 to G8`. A recording with neither, such as a
 door, sounds the same for every note. A single note whose file says where it goes round
 is an instrument here, and lasts for as long as it is written.
@@ -363,15 +365,15 @@ from the `feel` of the piece.
 
 <!-- fields: feel -->
 
-| Field   | Takes       | Left out | Out of range | What it is                                                                                                                                                                                                                                                                                                                |
-| ------- | ----------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `swing` | 0.5 to 0.75 | `0.5`    | refused      | The share of a pair of notes that the first of them takes. 0.5 is straight, 0.56 a light swing, and triplets are 0.67. 50 to 75 is read as percent                                                                                                                                                                        |
-| `grid`  | 1/16 to 2   | `0.5`    | refused      | The beats of one half of a pair: 0.5 swings eighths, 0.25 sixteenths                                                                                                                                                                                                                                                      |
-| `loose` | 0 to 1      | `0.2`    | brought in   | How far notes stray in time: at 1 by up to 30 ms, and never by more than a quarter of the way to the next                                                                                                                                                                                                                 |
-| `touch` | 0 to 1      | `0.2`    | brought in   | How far they stray in how hard they are played: at 1 by up to 0.4 of full                                                                                                                                                                                                                                                 |
-| `shape` | 0 to 1      | `0.5`    | brought in   | How far phrases grow and fall. They end at rests, or after four bars. At 1 one is up to 42 percent harder at its highest note and as much softer at its end, and the first beat of a bar up to 16 percent harder. Not for a kit. Where a hand [performs](#performing) the part, it is how far the hand lets a phrase grow |
-| `late`  | -60 to 60   | `0`      | brought in   | Milliseconds behind the beat, and before it under 0. What is held does not move                                                                                                                                                                                                                                           |
-| `roll`  | 0 to 400    | `0`      | brought in   | Milliseconds from the lowest note of a chord to its highest, and half of its time at most                                                                                                                                                                                                                                 |
+| Field   | Takes       | Left out | Out of range | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------- | ----------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `swing` | 0.5 to 0.75 | `0.5`    | refused      | The share of a pair of notes that the first of them takes. 0.5 is straight, 0.56 a light swing, and triplets are 0.67. 50 to 75 is read as percent                                                                                                                                                                                                                                                                                                                                                      |
+| `grid`  | 1/16 to 2   | `0.5`    | refused      | The beats of one half of a pair: 0.5 swings eighths, 0.25 sixteenths                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `loose` | 0 to 1      | `0.2`    | brought in   | How far notes stray in time: at 1 by up to 30 ms, and never by more than a quarter of the way to the next                                                                                                                                                                                                                                                                                                                                                                                               |
+| `touch` | 0 to 1      | `0.2`    | brought in   | How far they stray in how hard they are played: at 1 by up to 0.4 of full                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `shape` | 0 to 1      | `0.5`    | brought in   | How far phrases grow and fall. They end at rests, or after four bars. At 1 one is up to 42 percent harder at its highest note and as much softer at its end, and the first beat of a bar up to 16 percent harder. A long note of a pad, a drone, a lead, a voice or a texture swells with it: at 0.5 one of twelve seconds rises by 7 dB to its middle and falls by 9, and at 0 it stays level. Not for a kit. Where a hand [performs](#performing) the part, it is how far the hand lets a phrase grow |
+| `late`  | -60 to 60   | `0`      | brought in   | Milliseconds behind the beat, and before it under 0. What is held does not move                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `roll`  | 0 to 400    | `0`      | brought in   | Milliseconds from the lowest note of a chord to its highest, and half of its time at most                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 The pairs of a swing are counted from the start of the section and not of each bar. In a
 bar of 7/8 with a `grid` of 0.5 every second bar then begins inside a pair, and its first
@@ -537,6 +539,32 @@ otherwise. For such a kit this holds:
 - What is written for the same moment sounds together, and nothing is ended.
 - A drum that others end rings for all of its recording where none of them comes, also when it
   is struck again.
+
+### Cymbals
+
+Seven of the [sound recipes](./sound-recipes.md#cymbal) that ship are cymbals: `ride-cymbal`,
+`ride-bell`, `flat-ride`, `crash-cymbal`, `crash-choke`, `splash-cymbal` and `cymbal-swell`. A
+part plays one as it plays any recording, beside a kit or without one. It is written
+`"ride": {"sound": "ride-cymbal"}`, and in a section `"ride": {"steps": "x.o.x.o."}`.
+
+In a part the words `crash` and `splash` lead to them as well
+([in plain words](./headless.md#make_music-and-make_sound)), and not to a car or to water.
+
+None of them has a note, so they stand in every key. The `ride` of `club-kit` rings at four,
+D7, A7, E8 and G8, which only the `tune` of the kit moves. Where the strongest of them lie
+outside the key, [the report says so](./report.md#a-drum-that-rings-at-notes-of-its-own).
+
+- **How hard a step is says what is struck**, and not only how loud it is. An `o` is a soft
+  stroke, and darker. An `x` is struck as the recipe says, and an `X` is a full stroke, the
+  brightest. What lies between goes to the nearest of the three. Each is there in four takes,
+  which are played in turn, and no two of the twelve are one stroke turned up or down.
+- **It rings on** when it is struck again, until it has rung out. So does a sound that was made
+  here with a layer `cymbal`, which has only the stroke that it was made with. A note with a
+  length, as in `C4:1`, is stopped by a hand after that.
+- **It lies as deep as [`hats`](#roles)** do, unless the part has another `role`.
+- **`cymbal-swell` is full 3 s after it begins**: two mallets roll on it from nothing. So it
+  begins that long before what it leads to, which is 6 beats at 120. One that is shorter is
+  [made from it](./sound-recipes.md#starting-from-another-recipe) with another `roll`.
 
 ## Effects
 
@@ -1227,8 +1255,12 @@ piece round and round, and there [the same is so of all that moves](./game-audio
 | `moves`    | what changes over the whole piece, [as of a part](#over-the-whole-piece)  | none                  | refused      | Everything through a filter that opens, or one setting of an effect made another                                                                                                                                     |
 
 The whole is turned up or down to its loudness once it is mixed. Where peaks would then
-go over the ceiling a limiter holds them down, by up to 12 dB. Music with sharp peaks may come
-out softer than it was asked to be: the report says what was asked and what it came to.
+go over the ceiling a limiter holds them down, by up to 12 dB. The whole piece is there before
+it begins, so it turns the piece down for about a tenth of a second at each of them, and cuts off
+the little that is still over. A big section then still stands over a soft one. Music with sharp
+peaks may come out softer than it was asked to be: the report says what was asked and what it came
+to, and [what a big section lost](./report.md#what-being-loud-takes-from-a-big-section) where that
+is 1.5 dB and more.
 
 With no fade a piece ends where it has died away to 60 dB under its loudest, be that after
 its last bar or before it: bars of rest at the end are not in the file. A piece that goes
@@ -1411,8 +1443,9 @@ And these are texts for one bar of 4/4:
 | `Dm9:2`     | `bar 1: the chords take 2 beats where the bar has 4, so "Dm9" lasts 2 longer`                                                                                  |
 | `Dm9 \| G7` | `2 bars of chords stand where the section has 1`                                                                                                               |
 
-In a tool's answer the wrong ones come first, and the others under "filled in or mended". Last
-of those come the texts that are repeated to fill their section, since nearly every piece has some.
+In a tool's answer the wrong ones come first, and the others under "filled in or mended". What is
+the same of several parts or bars is one line there, and so are the texts that are repeated to
+fill their section, which stand last since nearly every piece has some.
 `checkPiece` gives both as `issues`, and `issueLine` prints one as above.
 
 The two answer differently to a `sound` that has no such name. `checkPiece`, which knows
@@ -1508,9 +1541,9 @@ stand here, and whether one is missing is not looked at. The figures between the
 as how far a level is turned up on its way through the mix, were read in the code.
 
 All four were rendered whole in Node 22 on a Linux container with 4 processors. `two-dusty-bars`
-came to 5.1 s and -14.8 LUFS, with its peaks held down by 5.7 dB, `kettle-on-the-stove` to 47.2 s
+came to 5.1 s and -14.4 LUFS, with its peaks held down by 3.6 dB, `kettle-on-the-stove` to 47.2 s
 and -18.0 LUFS, its change to 47.4 s and -20.0 LUFS, and `dusty-bars-cut-up` to 21.0 s and -14.4
-LUFS, with 5.2 dB held down. The report found no problem in any of them. The first and the last
+LUFS, with 4.7 dB held down. The report found no problem in any of them. The first and the last
 say nothing of a mix: with the [chain](#a-chain-by-name) `Breaks with strings` on theirs, nothing
 was held down in either. What the engine does with a document is held by the `piece-*` and
 `music-*` tests in `src/headless/__tests__`.

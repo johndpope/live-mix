@@ -38,7 +38,7 @@ export function inside(path: string, key: string | number): string {
   return path === '' ? key : `${path}.${key}`
 }
 
-/** The most that one document is told of what is wrong in it, and of what was mended. */
+/** The most that one document is told of what is wrong in it, of what was mended, and of what is as usual. */
 export const MOST_ISSUES = 60
 
 /** The names that are near to a word, or how they are found. */
@@ -69,8 +69,9 @@ function told({ near = [], none = '', more: _, ...issue }: Finding): Issue {
  */
 export class FieldReader {
   private readonly kept: Readonly<Record<IssueKind, Finding[]>> = { wrong: [], mended: [] }
-  /** How many there were beyond those that are told. */
-  private readonly left: Record<IssueKind, number> = { wrong: 0, mended: 0 }
+  /** How many are told, and how many there were beyond those. What is as usual is counted by itself: there is a lot of it, and it takes no room from the rest. */
+  private readonly count: Record<IssueKind | 'usual', number> = { wrong: 0, mended: 0, usual: 0 }
+  private readonly left: Record<IssueKind | 'usual', number> = { wrong: 0, mended: 0, usual: 0 }
 
   /** What was found, what is wrong first and each kind in the order it was met. */
   get issues(): readonly Issue[] {
@@ -79,11 +80,14 @@ export class FieldReader {
 
   /** The same for another reader, which takes it over with `add`. */
   get findings(): readonly Finding[] {
-    return (['wrong', 'mended'] as const).flatMap((kind) => {
-      const more = this.left[kind]
-      const rest = { kind, path: '', message: `and ${more} more`, more }
-      return [...this.kept[kind], ...(more > 0 ? [rest] : [])]
-    })
+    const { wrong, mended, usual } = this.left
+    const rest = (kind: IssueKind, more: number, of = ''): Finding[] =>
+      more > 0 ? [{ kind, path: '', message: `and ${more} more${of}`, more }] : []
+    return [
+      ...[...this.kept.wrong, ...rest('wrong', wrong)],
+      ...[...this.kept.mended, ...rest('mended', mended)],
+      ...rest('mended', usual, ' that repeat').map((its) => ({ ...its, usual: true as const })),
+    ]
   }
 
   /** Whether something is wrong, so that the document cannot be used. */
@@ -103,9 +107,11 @@ export class FieldReader {
   /** Takes over what another reader had to say. */
   add(...findings: readonly Finding[]): void {
     for (const finding of findings) {
-      const kept = this.kept[finding.kind]
-      if (finding.more === undefined && kept.length < MOST_ISSUES) kept.push(finding)
-      else this.left[finding.kind] += finding.more ?? 1
+      const of = finding.usual ? 'usual' : finding.kind
+      if (finding.more === undefined && this.count[of] < MOST_ISSUES) {
+        this.count[of] += 1
+        this.kept[finding.kind].push(finding)
+      } else this.left[of] += finding.more ?? 1
     }
   }
 

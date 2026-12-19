@@ -5650,19 +5650,19 @@ ui-click|-20 3500 0 .16 .16
 ui-tick|-23 3200 0 .095 .095
 ui-hover|-23 870 0 .07 .07
 ui-confirm|-9 870 0 .53 .64
-ui-cancel|-7 520 0 .82 .94
-ui-error|-12 1100 0 .38 .4
+ui-cancel|-7 520 0 .82 .94 33 81
+ui-error|-12 1100 0 .38 .4 36 84
 ui-open|-11 1700 .04 .17 .27
 ui-close|-13 1400 .03 .1 .28
-notification|-6 1300 0 1.1 1.4
+notification|-6 1300 0 1.1 1.4 36 84
 message-sent|-10 3200 .24 .21 .48
 typing-key|-21 3200 0 .16 .17
-coin|-6 1900 0 .68 .77
+coin|-6 1900 0 .68 .77 67 115
 pickup|-9 820 0 .075 .23
 power-up|-6 1000 .005 .65 1.2
 power-down|-11 1200 0 1.2 1.4
-level-up|-8 1100 0 1.2 1.5
-game-over|-10 700 0 1.2 2.5
+level-up|-8 1100 0 1.2 1.5 24 72
+game-over|-10 700 0 1.2 2.5 33 81
 laser|-5 1700 0 .24 .29
 jump|-11 430 0 .2 .2
 pause|-7 1100 0 .04 .21
@@ -5670,11 +5670,11 @@ countdown-beep|-2 1600 0 3.4 3.5
 alarm-beep|-4 2100 1
 phone-ring|-8 2200 0 1.5 2.9
 timer-done|-10 2400 0 .99 3.2
-elevator-ding|-8 1400 0 1.5 1.5
-scanner-beep|-1 3000 0 .12 .13
+elevator-ding|-8 1400 0 1.5 1.5 52 100
+scanner-beep|-1 3000 0 .12 .13 74 122
 cash-register|-10 2800 0 1.2 1.2
-low-battery|-6 1700 0 .29 .78
-sonar-ping|-3 940 0 5.4 5.4
+low-battery|-6 1700 0 .29 .78 38 86
+sonar-ping|-3 940 0 5.4 5.4 58 106
 modem-handshake|-10 1400 0 5 6.4
 door-close|-11 420 0 .29 .29
 door-open|-10 1600 .16 1.2 1.4
@@ -5685,21 +5685,21 @@ switch-flick|-13 2900 0 .13 .13
 lock-turn|-11 1200 .55 .31 .86
 keys-jingle|-6 6700 .35 .56 1.5
 zipper|-9 2700 .01 .24 .48
-glass-clink|-7 2400 0 .58 .58
+glass-clink|-7 2400 0 .58 .58 67 115
 glass-break|-14 3600 0 1.2 1.2
-plate-set-down|-10 1400 0 .52 .52
+plate-set-down|-10 1400 0 .52 .52 61 109
 page-turn|-9 6300 .67 .55 1.3
 paper-rustle|-10 6000 .25 1.4 1.7
 paper-tear|-10 7500 .75 .76 1.5
-cork-pop|-11 760 0 .21 .21
+cork-pop|-11 760 0 .21 .21 54 102
 can-open|-9 7800 .14 .94 1.2
-coin-drop|-8 6400 0 1.6 1.6
+coin-drop|-8 6400 0 1.6 1.6 20 68
 dice-roll|-17 3800 0 1.7 1.7
-bell-small|-4 2500 0 1.9 2
+bell-small|-4 2500 0 1.9 2 72 120
 box-drop|-11 230 0 .44 .47
 wood-knock|-13 310 0 .35 .35
 metal-clang|-10 1700 0 .71 .71
-chain-rattle|-7 2200 0 1.5 2.8
+chain-rattle|-7 2200 0 1.5 2.8 69 117
 wind-chimes|-8 5900 .17 3.1 3.7
 sleigh-bells|-6 6000 .07 .53 2
 ball-bounce|-15 500 0 3.6 3.6
@@ -5741,11 +5741,11 @@ pig-grunt|-9 730 .025 1.5 2
 whale-song|-11 180 .79 2.6 7.7
 crickets|-18 5200 12
 bees|-22 1000 12
-fly|-19 470 .67 2 3.1
-mosquito|-16 1100 1.1 2 3.4
+fly|-19 470 .67 2 3.1 35 83
+mosquito|-16 1100 1.1 2 3.4 51 99
 bird-chirp|-8 4700 0 .63 .85
 birdsong|-14 3300 12
-owl|-10 330 .045 .66 1.9
+owl|-10 330 .045 .66 1.9 38 86
 crow-caw|-10 1800 .015 1.7 1.8
 duck-quack|-7 1900 0 1.3 1.4
 seagull|-7 2600 .025 2.8 3.2
@@ -5773,7 +5773,7 @@ sea-rough|-15 860 14
 stream|-18 1400 12
 river|-17 1500 12
 waterfall|-14 1600 12
-drip|-15 1000 0 .29 .3
+drip|-15 1000 0 .29 .3 59 107
 splash-small|-10 2100 .005 .74 .88
 splash-big|-9 1500 0 1.3 1.4
 bubbles|-18 950 12
@@ -5801,13 +5801,13 @@ gears|-19 3000 12
 steam-hiss|-10 8900 .02 1.8 1.9
 server-room|-22 760 12
 spaceship-hum|-16 100 12
-computer-bleeps|-13 2000 0 .85 2.9
+computer-bleeps|-13 2000 0 .85 2.9 59 107
 radio-static|-21 2900 12
 drill|-13 3100 .03 .16 3
 chainsaw|-14 2600 .83 2.4 3.9
 vacuum-cleaner|-18 1300 12
 sewing-machine|-19 2800 12
-kettle-whistle|-9 2600 2 1.9 5
+kettle-whistle|-9 2600 2 1.9 5 73 121
 film-projector|-18 4800 12
 geiger-counter|-30 7800 1 1.3 4.8
 electric-arc|-17 2700 0 3 3
@@ -5818,15 +5818,15 @@ helicopter|-17 370 12
 train-pass|-14 500 1.3 3.8 7.9
 propeller-plane|-17 310 12
 motorbike-pass|-13 580 1.8 2.1 4.2
-train-horn|-10 790 .05 1.9 2.5
-foghorn|-10 190 .1 7.3 7.7
+train-horn|-10 790 .05 1.9 2.5 39 87
+foghorn|-10 190 .1 7.3 7.7 22 70
 siren|-7 1700 .09 2.8 6
 impact-heavy|-9 190 0 .56 .58
-impact-metal|-10 2000 0 .78 .79
+impact-metal|-10 2000 0 .78 .79 50 98
 impact-wood|-14 1300 0 .42 .42
 stone-fall|-13 1700 0 2.9 2.9
 debris|-16 2200 0 2.4 2.4
-car-skid|-9 1300 .07 1 2.5
+car-skid|-9 1300 .07 1 2.5 57 105
 car-crash|-10 1300 1.2 1.5 2.7
 ice-crack|-17 2500 0 .58 .58
 sword-clash|-12 1900 0 .6 .6
@@ -5836,7 +5836,7 @@ whoosh|-8 2600 .39 .47 1
 whoosh-fast|-8 2700 .14 .27 .56
 riser|-8 4600 3.1 .09 4
 downer|-9 2800 .34 1.2 1.7
-swell|-13 290 1.8 2.3 5
+swell|-13 290 1.8 2.3 5 33 81
 reverse-swell|-9 2900 1.3 .08 1.6
 glitch|-11 2900 .12 .4 1
 sub-drop|-8 78 0 2.8 2.8
@@ -5849,7 +5849,7 @@ sparkle|-12 2700 0 2.7 3.1
 magic-cast|-9 1700 .34 2.3 2.7
 teleport|-9 3600 .49 1.5 2.4
 freeze|-20 4300 .28 1.4 2.2
-shield-up|-11 280 .32 .57 2
+shield-up|-11 280 .32 .57 2 21 69
 portal-open|-12 2600 .37 3.8 4.4
 heal|-12 910 0 2.7 3.1
 time-stop|-18 2800 .005 2.4 3.7
@@ -5873,5 +5873,12 @@ jungle|-18 3300 14
 beach|-18 1200 14
 swamp|-23 1300 12
 volcano|-14 240 12
+ride-cymbal|-13 3500 0 2.4 2.4
+ride-bell|-11 3600 0 2.7 2.7
+crash-cymbal|-8 2500 0 3.7 3.7
+crash-choke|-8 2400 0 .61 .61
+cymbal-swell|-8 2900 2.5 3.8 6.9
+flat-ride|-13 4200 0 1.7 1.7
+splash-cymbal|-9 3000 0 2.1 2.1
 `,
 }

@@ -10,6 +10,7 @@ import { atOnceIn } from './at-once'
 import { type Compared, problemNamed } from './compare'
 import { gameLines } from './game-words'
 import { toldInFull, twelveLine } from './harmony-words'
+import { leftLines } from './left-words'
 import { whenSaid } from './moments'
 import { throughSaid } from './on-mix'
 import { type Outline } from './outline'
@@ -48,6 +49,8 @@ const BEHIND = 1.4
 const AS_LOUD = 1.5
 /** What a problem of the tones says names its worst place itself: `in A, bar 3, beat 1 (0:12)`. */
 const HAS_TIME = /\(\d+:\d\d\)/
+/** From how much on the lift of a piece that its last step took is told, in dB. */
+const LIFT_LOST = 1.5
 
 /**
  * What is said last of a sound that was not made here. A finished mix in which
@@ -99,6 +102,7 @@ function textOf(
     ...wholeLines(report, besideThem?.line),
     ...(piece
       ? [
+          ...leftLines(piece),
           ...['', ...sectionLines(piece), '', ...partLines(piece, report.whole.loudness)],
           ...levelLines(piece),
           ...twelveLine(piece),
@@ -225,7 +229,7 @@ function wholeLines(report: Report, besideThem: string | undefined): string[] {
     ...of(loudness, (lufs) => `${lufs} LUFS${piece ? ` (asked ${piece.asked.loudness})` : ''}`),
     ...(piece ? [] : of(loudest, (lufs) => `loudest moment ${lufs} LUFS`)),
     ...of(peak, (db) => `peak ${db} dBTP`),
-    ...(piece && piece.limited > 0 ? [`peaks held down ${piece.limited.toFixed(1)} dB`] : []),
+    ...(piece && peak !== null ? [heldDownSaid(piece.limited)] : []),
     ...of(range, (lu) => `range ${lu} LU`),
     ...(width === null
       ? []
@@ -233,6 +237,7 @@ function wholeLines(report: Report, besideThem: string | undefined): string[] {
   ]
   return [
     ...(figures.length > 0 ? [`whole: ${figures.join(', ')}`] : []),
+    ...liftLine(piece?.liftLost),
     ...(piece?.through ? [`mix: ${throughSaid(piece.through)}`] : []),
     ...(besideThem === undefined ? [] : [besideThem]),
     ...(known.length > 1
@@ -240,6 +245,18 @@ function wholeLines(report: Report, besideThem: string | undefined): string[] {
       : []),
   ]
 }
+
+/** How far the limiter at the end holds the peaks down. That it holds none is told too: nobody has to wonder whether it was measured. */
+const heldDownSaid = (limited: number): string =>
+  limited > 0 ? `peaks held down ${limited.toFixed(1)} dB` : 'peaks held down: none'
+
+/** What the last step took from its big sections, where that is much, and what gives it back. */
+const liftLine = (lost = 0): string[] =>
+  lost < LIFT_LOST
+    ? []
+    : [
+        `lift: holding its peaks down took ${lost.toFixed(1)} dB from how far its loudest two seconds stand over the rest: ask for a lower "mix.loudness", or hold them down in the parts they come from`,
+      ]
 
 const stretchLine = ({ stretches = [] }: Report): string[] =>
   stretches.length === 0
@@ -318,25 +335,45 @@ function whoPlays(plays: SectionOutline['parts'], parts: readonly PartOutline[])
     : listedShort(plays, 6)
 }
 
-/** One line for each part: how it measures beside the `whole`, or the level it has where nothing is measured. Its pedal is a line under it. */
+/** One line for each part: how it measures beside the `whole`, or the level it has where nothing is measured. Its pedal is a line under it, and so is what its kick rings on where that changes. */
 function partLines(piece: PieceOutline | PieceReport, whole: number | null): string[] {
-  const line = (part: PartOutline, ...measured: readonly string[]): string[] => [
+  const line = (
+    part: PartOutline & Partial<PartReport>,
+    ...measured: readonly string[]
+  ): string[] => [
     row(
       ...[short(part.name), short(part.sound), part.role, ...measured],
       ...[strikes(part), playsFrom(part)],
       barsOf(part),
     ),
     ...(part.pedal ? [`  pedal: ${pedalSaid(part.pedal)}`] : []),
+    ...(part.kick ? [`  kick rings on: ${kickSaid(part.kick)}`] : []),
   ]
   const head = (...measured: readonly string[]): string =>
     row('part', 'sound', 'role', ...measured, 'notes', 'what', 'bars')
   return isMeasured(piece)
     ? [
         head('LUFS', 'heard'),
-        ...piece.parts.flatMap((part) => line(part, lufs(part.loudness), heardAs(part, whole))),
+        ...piece.parts.flatMap((part) => line(part, loudAs(part), heardAs(part, whole))),
       ]
     : [head('level'), ...piece.parts.flatMap((part) => line(part, signed(part.level)))]
 }
+
+/** `F1 in A and C, F1 and then G1 in B`: the sections in which it rings on the same are told together. */
+function kickSaid(kick: NonNullable<PartReport['kick']>): string {
+  const [note, another] = new Set(kick.flatMap(({ on }) => on))
+  if (another === undefined) return `${note} all along`
+  const sections = new Map<string, string[]>()
+  for (const { section, on } of kick) {
+    const notes = on.length > 3 ? listedShort(on, 3) : on.join(' and then ')
+    sections.set(notes, [...(sections.get(notes) ?? []), short(section)])
+  }
+  return [...sections].map(([notes, names]) => `${notes} in ${listedShort(names)}`).join(', ')
+}
+
+/** How loud a part is, and where its ticks stand out of all else, which that does not say. */
+const loudAs = ({ loudness, peaks }: PartReport): string =>
+  `${lufs(loudness)}${peaks ? `, peaks ${peaks.over} dB over the rest in ${short(peaks.section)}` : ''}`
 
 /** How clear a part is beside the others. */
 function heardAs({ loudness, heard }: PartReport, whole: number | null): string {

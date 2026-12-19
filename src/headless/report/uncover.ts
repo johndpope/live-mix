@@ -3,8 +3,10 @@
 // answers the problem, and it leaves the bars alone in which there is none. A
 // move turns a part up by so much and no more: where it is covered in all of a
 // section and that is not enough, the rest is put on the part itself, or all of
-// it where no move does it, and is heard in its other sections as well. Where
-// no such change can be written, words say what does it.
+// it where no move does it, and is heard in its other sections as well. What
+// leads the piece or keeps its figure is not turned down for another, unless it
+// stands higher than any part is turned up here: the other one comes up, or is
+// moved. Where no such change can be written, words say what does it.
 
 import { type JsonObject } from '../../core/json'
 import { MIX, type Move, type Section } from '../piece/format'
@@ -36,6 +38,7 @@ import {
   stretchOf,
   writtenAs,
 } from './curve'
+import { staysBeside } from './groove'
 import { barsAtWork, type HeardBar, type HeardPiece, mapIn } from './heard'
 import { type GainAt, type Rows } from './masking'
 import { inItsSection } from './moments'
@@ -43,15 +46,13 @@ import { playsIn } from './notes'
 import { LOOKS, type PartRows } from './rows'
 import { listedShort, rounded } from './say'
 import { type Problem } from './types'
+import { type Levels, levels, levelsBeside, MOST_DOWN, MOST_UP } from './uncover-levels'
 
 /** How much more than the least a change is to leave of a part, and what does where no level leaves that. */
 const ENOUGH = 1.5
 const STILL_ENOUGH = 1.2
 /** How much more in each bar: what is reckoned comes out a tenth lower at times, and hardly ever in two bars in a row. */
 const ENOUGH_IN_A_BAR = 1.1
-/** How far a part is turned up at most, and what covers it down, in dB from where their roles put them. */
-const MOST_UP = 6
-const MOST_DOWN = -6
 
 /** What the level of a part does in a section. */
 interface Line {
@@ -122,6 +123,9 @@ export function uncovering(
   const meant = hidden.map((its, index) => eachTime[index] ?? its)
   const up = faderOf(heard, own, meant, others)
   const down = other && faderOf(heard, other, meant, others)
+  const { timeline } = heard.rendered.prepared
+  /** Why what covers it stays as it is, where it does. */
+  const stays = other && staysBeside(other.part, own.part, timeline)
   const isSome = hidden.some(({ some }) => some !== undefined)
   const [canUp, canDown] = [up, down].map(
     (fader) => fader !== undefined && others.length === 0 && (fader.isAlone || isWritable(fader)),
@@ -140,17 +144,17 @@ export function uncovering(
   const ways = [fading, inEach, up].flatMap((fader) => (fader ? [standing(fader)] : []))
 
   // Beside that, or beside bars in which it is heard as it was, a little more than the least does.
-  const enough = isHeld || isSome ? [ENOUGH, STILL_ENOUGH] : [ENOUGH]
+  const enough = isHeld || isSome || stays ? [ENOUGH, STILL_ENOUGH] : [ENOUGH]
   /** The first change that leaves so much, of those in which the part goes up as well or what covers it down alone. */
   const firstOf = (standings: readonly Standing[], isUp: boolean): Named | undefined => {
     const tries = standings.flatMap((way) =>
       way.most.flatMap((most) => enough.map((each) => ({ ...way, most, each }))),
     )
     for (const { mine, its, most, each, changedTo, isEnough } of tries) {
-      for (const to of levels(mine, its, most, isUp, canDown)) {
+      for (const to of (stays ? levelsBeside : levels)(mine, its, most, isUp, canDown)) {
         const changed = changedTo(to)
         if (!changed.every(isInReach) || !isEnough(changed, each)) continue
-        const change = changeOf(heard.rendered.prepared.timeline, changed, !isSome)
+        const change = changeOf(timeline, changed, !isSome)
         if (change) return change
       }
     }
@@ -160,7 +164,7 @@ export function uncovering(
   if (named) return named
   for (const { mine, its, most, changedTo, isEnough } of isHeld ? ways : []) {
     // What goes far enough by itself is named so, and both together only where neither does.
-    const [highest, lowest] = [Math.max(mine, most[0]), Math.min(its, MOST_DOWN)]
+    const [highest, lowest] = [Math.max(mine, most[0]), Math.min(its, stays ? MOST_UP : MOST_DOWN)]
     const does = (...to: Levels): readonly Changed[] =>
       isEnough(changedTo(to), STILL_ENOUGH) ? changedTo(to) : []
     const either = [...does(highest, its), ...does(mine, lowest)]
@@ -181,9 +185,13 @@ export function uncovering(
     }
   }
   const alone = isSome ? ' in those bars alone' : ''
-  const rest = other ? ` while ${quoted(other.part.part.name)} plays` : ''
+  const name = quoted(own.part.part.name)
+  const its = other && quoted(other.part.part.name)
+  const rest = other ? ` while ${its} plays` : ''
   return {
-    how: `No level${alone} makes room for it: move one of them an octave away, or let ${quoted(own.part.part.name)} rest${rest}`,
+    how: stays
+      ? `No level of its own${alone} makes room for it beside ${its}, which ${stays}: move ${name} an octave away, or let it rest${rest}`
+      : `No level${alone} makes room for it: move one of them an octave away, or let ${name} rest${rest}`,
   }
 }
 
@@ -699,33 +707,4 @@ function inWords(
         ]
       : []),
   ].join('. ')
-}
-
-/**
- * The levels that are tried for a part and for what covers it, the likeliest
- * first: a part that was turned down goes back up, what was turned up goes
- * back down, and only then is either of them moved from where its role has it.
- * Where one of them cannot be written it stays, and the other goes all the way.
- */
-type Levels = readonly [mine: number, its: number]
-function* levels(
-  mine: number,
-  its: number,
-  most: number,
-  canUp: boolean,
-  canDown: boolean,
-): Generator<Levels> {
-  const isBoth = canUp && canDown
-  const back = isBoth ? Math.min(0, most) : most
-  for (let level = Math.floor(mine) + 1; canUp && level <= back; level += 1) yield [level, its]
-  for (let level = Math.ceil(its) - 1; canDown && level >= (isBoth ? 0 : MOST_DOWN); level -= 1) {
-    yield [mine, level]
-  }
-  if (!isBoth) return
-  const [up, down] = [Math.max(mine, back), Math.min(its, 0)]
-  yield [up, down]
-  for (let level = Math.floor(up) + 1; level <= most; level += 1) yield [level, down]
-  for (let level = Math.ceil(down) - 1; level >= MOST_DOWN; level -= 1) {
-    yield [Math.max(up, most), level]
-  }
 }

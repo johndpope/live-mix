@@ -6,10 +6,13 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { hearSound } from '../../library/hear'
 import { type Playing, type PlayingGrid, playingOf } from '../../library/playing'
+import { type HeardSound } from '../../library/types'
 import { type PartSound } from '../piece/format'
 import { type PlayedPart, semitonesFor } from '../piece/perform'
 import { type Timeline } from '../piece/timeline'
+import { readInCrowd, thinnedTo, TONE_FRAME } from '../report/tones'
 import { classesIn, withTones } from './chord-tones'
+import { withoutNotes } from './cymbals'
 import { type Ask, type ListenOptions } from './listen'
 import { sectionAt } from './place'
 import { roundIn, type TakeRead } from './recorded'
@@ -35,10 +38,35 @@ const LEAST_OF_CHORD = 3
 /** What is read begins and ends on a multiple of this, so that the next version of a piece asks for the same. */
 const STEP_SEC = 10
 
-/** Reads what a take plays, and what a key that strikes it sounds. */
-export function readTake({ audio, grid, note }: ReadJob): TakeRead {
-  const { channels, sampleRate } = audio
+/**
+ * Reads what a take plays, and what a key that strikes it sounds. Of what rings
+ * as a cymbal does no note is told, but for that of a low drum under it. The
+ * high lines of a cymbal are gone first, and what is left of it can read as a
+ * note. So each note is looked at from the stroke on that it rings on from.
+ */
+export function readTake(job: ReadJob): TakeRead {
+  const { channels, sampleRate } = job.audio
   const heard = hearSound(channels, sampleRate)
+  const read = readIn(job, heard)
+  const { notes } = read.playing
+  if (notes.length === 0) return read
+  const its = notes.map(({ atSec, endSec, note }) => {
+    const strokes = heard.onsetsSec.filter((sec) => sec <= atSec + TONE_FRAME)
+    const sinceSec = strokes.at(-1) ?? heard.beginSec ?? atSec
+    const [from, to] = [sinceSec, endSec].map((sec) => Math.round(sec / TONE_FRAME))
+    return { from, to, note }
+  })
+  const areNone = readInCrowd(thinnedTo(job.audio), its)
+  if (!areNone.includes(true)) return read
+  const playing = withoutNotes(
+    read.playing,
+    notes.filter((_, i) => !areNone[i]),
+  )
+  return { ...read, playing, ...(playing.notes.length === 0 && { isCymbal: true }) }
+}
+
+function readIn({ audio, grid, note }: ReadJob, heard: HeardSound): TakeRead {
+  const { channels, sampleRate } = audio
   const beginSec = heard.beginSec ?? 0
   const playing = playingOf(channels, sampleRate, heard, grid)
   const seconds = channels[0].length / sampleRate
@@ -191,13 +219,17 @@ function between(
 }
 
 /** What was read of a stretch that begins at a second of a file, by the seconds of that file. */
-function inFile({ playing, struck }: TakeRead, fromSec: number, seconds: number): TakeRead {
+function inFile(
+  { playing, struck, isCymbal }: TakeRead,
+  fromSec: number,
+  seconds: number,
+): TakeRead {
   const later = <T extends { readonly atSec: number; readonly endSec: number }>(
     all: readonly T[],
   ): T[] => all.map((one) => ({ ...one, atSec: one.atSec + fromSec, endSec: one.endSec + fromSec }))
   const { notes, chords, strokes, phrases } = playing
   return {
-    ...{ seconds, ...(struck && { struck }) },
+    ...{ seconds, ...(struck && { struck }), ...(isCymbal && { isCymbal }) },
     playing: {
       ...{ ...playing, notes: later(notes), chords: later(chords), strokes: later(strokes) },
       phrases: phrases.map((one) => ({

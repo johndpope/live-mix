@@ -644,18 +644,37 @@ describe('a layer that plays a recording', () => {
     expect(await done(playing('Snare Dusty'))).not.toContain('to be said')
   })
 
+  /** Expects that each variation of what was made plays the next one of these takes. */
+  const expectInTurn = async (name: string, takes: readonly PlanarAudio[]): Promise<void> => {
+    const its = await recipeOf(name)
+    const made = await host.works.audio(name)
+    expect(made.length).toBeGreaterThan(takes.length)
+    for (const [variation, audio] of made.entries()) {
+      const sounds = (): PlanarAudio => takes[variation % takes.length]
+      // Each is as loud as the first, which plays a take of its own.
+      expect(audio).toEqual(await renderSound(its, { variation, sounds, first: made[0] }))
+    }
+  }
+
   it('plays another take in each variation, where there are several', async () => {
     const takes = [hit(0.3, 7), hit(0.3, 8)]
     await host.works.keep(workOf('Tap', 1, 'sound'), takes)
     const tap = { kind: 'recorded', sound: 'tap@1' }
     await done({ sound: { title: 'Taps', variations: 3, layers: { tap } } })
-    const its = await recipeOf('taps@1')
-    const made = await host.works.audio('taps@1')
-    for (const [variation, audio] of made.entries()) {
-      const sounds = (): PlanarAudio => takes[variation % 2]
-      // Each is as loud as the first, which plays a take of its own.
-      expect(audio).toEqual(await renderSound(its, { variation, sounds, first: made[0] }))
+    await expectInTurn('taps@1', takes)
+  })
+
+  it('plays one stroke of a cymbal in all of them, and none of its softer and fuller ones', async () => {
+    const [one, other, soft, full] = [7, 8, 9, 10].map((number) => hit(0.3, number))
+    const plays = {
+      ...({ kind: 'recording', seconds: 0.3, note: null, struck: [0.7, 0.7, 0.4, 1] } as const),
+      takes: () => Promise.resolve([one, other, soft, full]),
     }
+    const sound = { id: 'ride-cymbal', name: 'Ride cymbal', role: 'hats', plays } as const
+    vi.mocked(soundFinder).mockReturnValueOnce({ find: () => Promise.resolve({ sound }) })
+    const ride = { kind: 'recorded', sound: 'ride-cymbal' }
+    await done({ sound: { title: 'Rides', variations: 4, layers: { ride } } })
+    await expectInTurn('rides@1', [one, other])
   })
 
   it('is told where it is over before the loop it is to go round in, and what loop has no gap', async () => {

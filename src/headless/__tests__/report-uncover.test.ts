@@ -30,7 +30,8 @@ const hum = (id: string, hz: number): PartSound =>
     { role: 'pad' },
   )
 // A D4 of the second one lies at 208 Hz, beside the C4 of the first, and a D6 two octaves over that.
-const reporter = new Reporter(hum('soft', 200), hum('cover', 185))
+// The first one is out of tune with it, and the third is not: its C4 is that D4.
+const reporter = new Reporter(hum('soft', 200), hum('cover', 185), hum('even', 207.65))
 
 const line = (bars: number, at: (bar: number) => string): string =>
   Array.from({ length: bars }, (_, n) => at(n + 1)).join(' | ')
@@ -396,14 +397,119 @@ describe('a part that is hidden in all of a section', () => {
   })
 
   it('is answered by both levels where a move takes neither of them far enough', async () => {
-    // A lead is louder by its role, and a move takes the pad no further than to its own.
+    // Chords are louder by their role, and a move takes the pad no further than to its own.
     const piece = covered(ALL, { over: { cover: STRAIGHT } })
-    const made = await reporter.of(at(-12, { role: 'lead', level: 6 }, piece))
+    const made = await reporter.of(at(-12, { role: 'chords', level: 9 }, piece))
     expect(await answer(made, [3, 4, 5, 6, 7, 8, 9, 10])).toEqual({
       ...inB({ pad: 12, cover: some }),
       how: ends('B', '"cover.level" does'),
     })
   })
+})
+
+describe('a part that is hidden by what the piece is about', () => {
+  /** Four strokes that come again in every bar, or one that is held for as long. */
+  const FIGURE = 'D4:0.75 D4:0.75 D4:1 D4:1.5'
+  const HELD = 'D4:4'
+  const PLACES = [3, 4, 5, 6, 7, 8, 9, 10]
+
+  /** The pad under a cover that plays this in every bar of B, with a role and a level for each. */
+  const under = (
+    cover: JsonObject,
+    bar: string,
+    pad: JsonObject = {},
+    move: Moved = {},
+  ): JsonObject => {
+    const { sections, parts, ...piece } = covered([], move) as Record<string, JsonObject>
+    const { A, B } = sections as Record<'A' | 'B', JsonObject>
+    const play = { ...(B.play as JsonObject), cover: line(8, () => bar) }
+    const its = parts as Record<'pad' | 'cover', JsonObject>
+    return {
+      ...piece,
+      parts: { pad: { ...its.pad, level: 0, ...pad }, cover: { ...its.cover, ...cover } },
+      sections: { A, B: { ...B, play } },
+    }
+  }
+
+  it.each<[string, JsonObject, string]>([
+    ['leads', { role: 'lead', level: 3 }, HELD],
+    ['is sung', { role: 'voice', level: 3 }, HELD],
+    ['keeps the figure', { role: 'chords', level: 6 }, FIGURE],
+  ])('comes up, and nothing is taken from what covers it where that %s', async (_, cover, bar) => {
+    const made = await reporter.of(under(cover, bar))
+    expect(hiddenIn(made).said).toContain('most of it lost to "cover"')
+    expect(await answer(made, PLACES)).toEqual(inB({ pad: some }))
+  })
+
+  it.each<[string, JsonObject, string, JsonObject]>([
+    ['holds its chords', { role: 'chords', level: 6 }, HELD, {}],
+    ['keeps a figure behind the rest', { role: 'pad', level: 9 }, FIGURE, {}],
+    [
+      'keeps the figure over a tune',
+      { role: 'chords', level: 12 },
+      FIGURE,
+      { role: 'lead', level: -3 },
+    ],
+  ])('has what covers it turned back down as ever where that %s', async (_, cover, bar, pad) => {
+    const { try: change } = await answer(await reporter.of(under(cover, bar, pad)), PLACES)
+    const { moves } = (change?.sections as { B: { moves: JsonObject } }).B
+    expect(Object.keys(moves)).toContain('cover.level')
+  })
+
+  it('goes back itself where it stands higher than any part is turned up, and that is enough', async () => {
+    const made = await reporter.of(under({ role: 'chords', level: 11 }, FIGURE))
+    expect(await answer(made, PLACES)).toEqual(inB({ cover: some }))
+  })
+
+  it('goes back to that most and no lower where the hidden part has to come up as well', async () => {
+    // In its place it would stand as far over the pad as in the case above that hides it.
+    const made = await reporter.of(under({ role: 'chords', level: 11 }, FIGURE, { level: -6 }))
+    expect(await answer(made, PLACES)).toEqual(inB({ pad: some, cover: -5 }))
+  })
+
+  it('goes back further than that where what it hides is a tune, which comes before all else', async () => {
+    const tune = { role: 'lead', level: -9 }
+    const made = await reporter.of(under({ role: 'chords', level: 11 }, FIGURE, tune))
+    const { try: change } = await answer(made, PLACES)
+    const { moves } = (change?.sections as { B: { moves: Record<string, number> } }).B
+    expect(moves['cover.level']).toBeLessThan(-5)
+  })
+
+  it.each<[string, JsonObject, string]>([
+    ['leads', { role: 'lead', level: 6 }, HELD],
+    ['keeps the figure', { role: 'chords', level: 9 }, FIGURE],
+  ])(
+    'comes up in its other section as well where a move alone does not bring it far enough beside what %s',
+    async (_, cover, bar) => {
+      // A move takes the pad no further than to its place.
+      const move = { over: { cover: STRAIGHT } }
+      const made = await reporter.of(under(cover, bar, { level: -12 }, move))
+      const moves = named({ pad: 12, cover: expect.anything() as JsonValue })
+      expect(await answer(made, [1, 2, ...PLACES])).toEqual({
+        try: { parts: { pad: { level: some } }, sections: { B: { moves } } },
+        how: ends('B', '"cover.level" does'),
+      })
+    },
+  )
+
+  it.each<[string, JsonObject, string, string]>([
+    ['leads', { role: 'lead', level: 6 }, HELD, 'leads'],
+    ['keeps the figure', { role: 'chords', level: 9 }, FIGURE, 'keeps the figure'],
+  ])(
+    'is to be moved where no level of its own is enough beside what %s',
+    async (_, cover, bar, why) => {
+      // With its group so far down, all that a part is turned up brings the pad no further than to its place.
+      const piece = under(cover, bar, { sound: 'even', group: 'back' })
+      const made = await reporter.of({ ...piece, groups: { back: { level: -12 } } })
+      const problem = hiddenIn(made)
+      expect([problem.try, problem.how]).toEqual([
+        undefined,
+        `No level of its own makes room for it beside "cover", which ${why}: move "pad" an octave away, or let it rest while "cover" plays`,
+      ])
+      const higher = { sections: { B: { play: { pad: line(8, () => 'C5:4') } } } }
+      expect(problemsIn((await reporter.changed(made.document, higher)).report)).toEqual([])
+    },
+  )
 })
 
 describe('a hidden part for which no change can be written', () => {

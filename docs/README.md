@@ -26,7 +26,7 @@ from code, or by a language model that is given the same tools.
   where what is made is kept.
 - [Pieces](./pieces.md): everything that can be written in a piece of music.
 - [Sound recipes](./sound-recipes.md): everything that can be written in a sound
-  effect, and the 227 that ship.
+  effect, and the 234 that ship.
 - [A person's own sounds](./sound-library.md): folders of recordings, what is
   worked out about each sound, and the instruments, kits and loops made of them.
 - [The sound of a game](./game-audio.md): effects, music that follows what

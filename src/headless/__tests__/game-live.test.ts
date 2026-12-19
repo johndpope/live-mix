@@ -197,19 +197,23 @@ describe('a piece that a game plays note by note', () => {
   })
 
   it('has no part that plays recordings, and says what to do with one', async () => {
+    const made = { as: 'sound effect', ofRecordings: false } as const
+    const players = { keys: 'fm-glass', spine: 'One spine, five players' }
     const piece = await pieceOf(
       {
-        parts: { tune: 'bell', wind: 'air', keys: 'fm-glass', spine: 'One spine, five players' },
+        parts: { tune: 'bell', wind: 'air', ...players, switch: 'flick' },
         sections: { a: { bars: 1, play: { tune: 'C5:4', wind: { hold: true } } } },
         form: 'a',
       },
-      ...[BELL, AIR],
+      ...[BELL, AIR, { ...BELL, id: 'flick', name: 'Switch flick', made }],
     )
-    const [tune, wind, keys, spine] = piece.parts.map(whyNotLive)
+    const [tune, wind, keys, spine, clicks] = piece.parts.map(whyNotLive)
     expect(tune).toBe(
       'plays the recording "bell", and while a game runs it can only play instruments of the engine: take "live" off this music, so that it is baked to files, or give the part an instrument',
     )
     expect(wind).toContain('plays the recording "air"')
+    // It was computed, and a file of it is played all the same.
+    expect(clicks).toContain('plays the sound effect "Switch flick", and while a game runs')
     expect(keys).toBeUndefined()
     expect(spine).toContain('a note maker')
   })

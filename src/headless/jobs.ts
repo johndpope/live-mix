@@ -13,6 +13,8 @@ import {
   type SoundFile,
   type RefusedFile,
 } from '../library/hear-file'
+import { type Loop } from '../library/instruments/own'
+import { type HeldPart, roundIn } from '../library/instruments/round'
 import { type Part, type Stroke, strokeIn } from '../library/instruments/stroke'
 import { type FoundStrokes, strokesIn } from '../library/instruments/strokes'
 import { type Flaws, flawsIn, type RingJob, rung } from '../library/ringing/ring'
@@ -71,6 +73,9 @@ export const JOBS = {
   /** Measures a stroke of a recording for the instrument it goes into. */
   stroke: ({ channels, sampleRate, ...part }: PlanarAudio & Part): Promise<Stroke> =>
     Promise.resolve(strokeIn(channels, sampleRate, part)),
+  /** Finds the stretch that a held note can go round in, where there is one. */
+  round: ({ channels, sampleRate, ...held }: PlanarAudio & HeldPart): Promise<Loop | undefined> =>
+    Promise.resolve(roundIn(channels, sampleRate, held)),
   /** Finds the strokes of a recording that an instrument can be made of. */
   strokes: ({ audio, heard }: TakeJob): Promise<FoundStrokes> =>
     Promise.resolve(strokesIn(audio, heard)),

@@ -134,7 +134,20 @@ const stirred = (gain: number, swells = 7.5): Wave => {
   return (sec) => noise() * 10 ** ((swells * (Math.sin(Math.PI * sec) ** 2 - 1)) / 20)
 }
 
+/** What is struck and dies away for seconds, and whether it rings on when it is struck again. */
+const cymbal = (id: string, ringsOn: boolean) => {
+  const noise = hiss(0.3)
+  const takes = [take(4, (sec) => noise() * Math.exp(-sec / 1.5))]
+  return recording(
+    id,
+    { seconds: 4, ringsOn, takes: () => Promise.resolve(takes) },
+    { role: 'hats' },
+  )
+}
+
 const reporter = new Reporter(
+  cymbal('ride', true),
+  cymbal('noisy hats', false),
   held('hum', 'lead', () => tone(220, 0.2)),
   held('rain', 'texture', () => hiss(0.2)),
   held('more rain', 'texture', () => together(hiss(0.2), tone(60, 0.05))),
@@ -146,6 +159,10 @@ const reporter = new Reporter(
   held('hardly noisy keys', 'chords', () => together(keys(0.2), hiss(0.0008))),
   held('noisy drums', 'drums', () => together(keys(0.2), hiss(0.12))),
   held('brushes', 'drums', () => stirred(0.2)),
+  {
+    ...held('engine', 'drums', () => together(keys(0.2), hiss(0.12))),
+    made: { as: 'sound effect', ofRecordings: false },
+  },
   // A hiss is never quite even. This one goes up and down by a little more than most.
   held('uneven drums', 'drums', () => together(keys(0.2), stirred(0.12, 4))),
   // They are stirred for the first of its sixteen seconds, and what is left is what came with them.
@@ -353,6 +370,26 @@ describe('a piece with a noise that never moves', () => {
         /^"drums" holds a noise .* at the start of the "effects" of "drums" takes it out, or another recording$/,
       )
     }
+    const engine = await saidOf(over({ drums: { sound: 'engine', level: 6 } }, 'A A A A'))
+    expect(engine).toMatch(/ takes it out, or another sound effect$/)
+  })
+
+  it('is told nothing of a cymbal that rings on under its strokes: that is its wash', async () => {
+    const struckBy = (sound: string, more: JsonObject = {}): JsonObject => {
+      const play = { hum: HOLD, ride: { steps: 'x.x.x.x.x.x.x.x.' } }
+      return { ...over({ ride: { sound, level: 6, ...more } }), sections: { A: { bars: 2, play } } }
+    }
+    expect(await saidOf(struckBy('ride'))).toBeUndefined()
+    // What its next stroke cuts off has no wash. A noise that is always there came with it.
+    expect(await saidOf(struckBy('noisy hats'))).toMatch(/^"ride" holds a noise .*"de-noise"/)
+    // What an effect adds to it is no wash.
+    const by = (level: number): JsonObject => ({
+      effects: [{ device: 'radio', params: { static: level } }],
+    })
+    expect(await saidOf(struckBy('ride', by(1)))).toMatch(
+      /^"ride" holds a noise .*: "static" at 0 in the "radio" of "ride" takes it out$/,
+    )
+    expect(await saidOf(struckBy('ride', by(0)))).toBeUndefined()
   })
 
   it('is told nothing of one that is made of nothing else: there it is what one came to hear', async () => {

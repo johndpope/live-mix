@@ -93,6 +93,29 @@ describe('a recording', () => {
     expect(await line('tempo: ', 'REC0012.wav')).toBeUndefined()
   })
 
+  it('has the root of a key of which no more is known, what else was found, and how it is settled', async () => {
+    const heard = { ...HITS, loop: { value: true, sure: 0.9 } } as const
+    const settle = 'label_sound with "key": "C major" or "C minor" settles it'
+    expect(await line('key: ', 'Viola loop 100bpm C.wav', { seconds: 9.6, heard })).toBe(
+      `C, major or minor not heard, by its name. ${settle}`,
+    )
+    const [C, G] = [0, 7]
+    const noteShares = Array.from({ length: 12 }, (_, i) => (i === C || i === G ? 0.5 : 0))
+    const key = { value: { root: G, mode: 'major' }, sure: 0.62 } as const
+    const more: Making = {
+      ...{ seconds: 9.6, heard: { ...heard, key, noteShares } },
+      facts: { rootNote: 58, beats: 16 },
+    }
+    expect(await line('key: ', 'Viola loop 100bpm C.wav', more)).toBe(
+      `C, major or minor not heard, by its name (Bb as its file says, G major by its sound). ${settle}`,
+    )
+    // A key that was hardly heard is told nowhere, and so not here.
+    const guess: Making = { ...more, heard: { ...more.heard, key: { ...key, sure: 0.45 } } }
+    expect(await line('key: ', 'Viola loop 100bpm C.wav', guess)).toBe(
+      `C, major or minor not heard, by its name (Bb as its file says). ${settle}`,
+    )
+  })
+
   it('has what is in doubt in words', async () => {
     const other: Making = { heard: { pitch: { value: 43.02, sure: 0.9 } } }
     expect(await line('note: ', 'Pluck C2.wav', other)).toBe(
@@ -338,7 +361,7 @@ describe('how it is played', () => {
     // A cymbal rings for long, and is struck all the same. No drum has a note to be played at.
     ['"x... x..." to strike it as it was recorded', 'Crash C3.wav', { seconds: 7 }],
     [
-      '"x... x..." to strike it as it was recorded, or notes to play it higher and lower than its own "C2:2"',
+      '"x... x..." to strike it as it was recorded, or notes from C0 to C4 to play it higher and lower than its own "C2:2"',
       'Pluck C2.wav',
       { seconds: 0.5 },
     ],
@@ -352,7 +375,7 @@ describe('how it is played', () => {
       'Field/Rain.wav',
       { seconds: 78 },
     ],
-    ['notes, each held for as long as it lasts: "A3:4"', 'Held/Viola A3.wav', held],
+    ['notes from A1 to A5, each held for as long as it lasts: "A3:4"', 'Held/Viola A3.wav', held],
     [
       '{"hold":true} to let it run, or {"cut":"0-1 0-1 1-2"} for pieces of it by its beats',
       'Drum loop 120bpm.wav',

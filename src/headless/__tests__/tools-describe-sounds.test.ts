@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
+import { dying, hertz, RATE, shaped, tone } from '../../library/__tests__/fixtures/made-audio'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { type ProfileTrack, trackOf } from '../report/profile'
 import { describeSoundsTool } from '../tools/describe-sounds'
@@ -245,6 +246,19 @@ describe('something that was made here', () => {
     expect(await goBy({ ...its, seconds: its.seconds + 60 })).toBe(
       '- it goes by the profile "this one": its report is read beside those recordings, and so is that of each version after it',
     )
+  })
+
+  it('says which notes a part can ask a sound for, where it has one of its own', async () => {
+    const works = memoryWorks()
+    const rung = { channels: [shaped(tone(0.5, hertz(69)), dying(0.5))], sampleRate: RATE }
+    await works.keep(workOf('Bowl', 1, 'sound'), [rung])
+    await works.keep(workOf('Grit', 1, 'sound'), [soundOf(1)])
+    const { text } = await told(['bowl', 'grit'], { works })
+    const played = text.split('\n').filter((line) => line.startsWith('- to play it'))
+    expect(played).toEqual([
+      '- to play it in a piece: a part with {"sound":"bowl@1"}, and in a section "x... x...", or notes from A2 to A6 to play it higher and lower',
+      '- to play it in a piece: a part with {"sound":"grit@1"}, and in a section "x... x..."',
+    ])
   })
 
   it('is what a part plays where a sound effect that it began from has its name', async () => {

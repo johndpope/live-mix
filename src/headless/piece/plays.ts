@@ -38,8 +38,9 @@ import {
   readVelocity,
 } from './play-fields'
 import { readCut } from './read-cut'
+import { recordingSaid } from './sounds'
 import { holdsSpan, isOnePiece, namesNote } from './spans'
-import { planLoop } from './takes'
+import { loopSaid, planLoop } from './takes'
 
 /** A part that rests. */
 export const OFF = 'off'
@@ -241,7 +242,7 @@ class PlayReader {
     const text = typeof written === 'string' ? written : undefined
     if (sound.plays.kind === 'recording' && text && holdsSpan(text) && !namesNote(text)) {
       const cut = `and they are written as in {"cut": ${quoted(text)}}`
-      reader.wrong(at, `holds pieces of a recording and no notes, ${cut}`)
+      reader.wrong(at, `holds pieces of a ${recordingSaid(sound)} and no notes, ${cut}`)
       return []
     }
     const read =
@@ -325,14 +326,16 @@ class PlayReader {
 
   /** The note a row of steps plays: a drum of a kit, or the note its name is. */
   private voice(voice: string, path: string): number | undefined {
-    const { drums, name } = this.context.sound
+    const { drums, name, plays } = this.context.sound
     const note = drums ? (drumNamed(voice, drums) ?? readPitch(voice)) : readPitch(voice)
     if (note !== undefined) return note
     if (!drums) {
-      this.reader.wrong(
-        path,
-        `${quoted(name)} is no drum kit, so each row is named by the note it plays, as in "C3"`,
-      )
+      // A recording is struck as it is, and at a low note it would be another sound.
+      const how =
+        plays.kind === 'recording'
+          ? 'is one sound and no drum kit, so its steps are one text, as in "steps": "x..."'
+          : 'is no drum kit, so each row is named by the note it plays, as in "C3"'
+      this.reader.wrong(path, `${quoted(name)} ${how}`)
       return undefined
     }
     const has = Object.keys(drums)
@@ -568,9 +571,10 @@ class PlayReader {
       const instead = cutInstead(loop, { bpm: tempo[0], key }, shape)
       const how = instead === undefined ? '' : `. ${instead} plays it`
       this.reader.wrong(path, `${name} does not fit: ${plan.refused}${how}`)
-    } else if (plan.how !== 'as it is' || (loop.beats ?? loop.tempo) === undefined) {
-      this.reader.mended(path, `${name} is a loop: ${plan.said}`)
+      return
     }
+    const said = loopSaid(loop, plan, key)
+    if (said !== undefined) this.reader.mended(path, `${name} ${said}`)
   }
 
   // --- Shared -----------------------------------------------------------------------

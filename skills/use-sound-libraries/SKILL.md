@@ -60,8 +60,8 @@ If they have none, say that most of what comes with Live Mix is computed and not
 
 - The folder is only read, and nothing leaves the computer. Say so when you ask.
 - Name the folder that all the packs lie in. Every pack in it can still be looked at by its name.
-- Every file is listened to once: what it is, whether it goes round, its tempo, its key or its note, how loud and how bright it is. That takes about five minutes for 20,000 sounds. A call answers within a minute, and the reading goes on by itself: the same call again waits for the rest, and you can search in the meantime. The command `live-mix` waits until all is read. Cut off, send it again: what was read is kept.
-- For what is new in the folder send the same call: only that is read.
+- Every file is listened to once: what it is, whether it goes round, its tempo, key or note, how loud and bright it is. 20,000 sounds take about five minutes. A call answers within a minute and the reading goes on: the same call again waits for the rest, and you can search meanwhile. The command `live-mix` waits for all. Where it is cut off, send it again.
+- For what is new or changed send the same call: only that is read. After an update `sound_folders` tells what to read again.
 
 ## What it cannot open
 

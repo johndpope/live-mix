@@ -484,6 +484,35 @@ describe('an instrument that is there', () => {
   })
 })
 
+describe('a check of one that is there', () => {
+  it('measures it anew, says which version it is of, and keeps nothing', async () => {
+    const before = await filesOf(attic)
+    const { text, data } = await attic.call({ from: 'attic machine@1', check: true })
+    const lines = text.split('\n')
+    expect(lines[0]).toBe(
+      'attic machine@1 was checked anew, by what live-mix knows today, and nothing was kept: it is a kit of 5 drums out of 6 recordings.',
+    )
+    expect(lines).toContain('- snare: "SD 1" and "SD 2" in turn')
+    expect(data).toEqual({ name: 'attic machine', checked: true })
+    expect(await attic.said({ from: 'attic machine', check: true })).toMatch(
+      /^attic machine@2 was checked anew, /,
+    )
+    expect(await filesOf(attic)).toEqual(before)
+  })
+
+  it('tells of a recording that is not where it was', async () => {
+    await attic.call({ name: 'borrowed machine', drums: { kick: 'BD 04', cowbell: 'CB lent' } })
+    const [at, elsewhere] = ['sounds/Machine/CB lent.wav', 'CB lent.wav'].map((path) =>
+      join(attic.base, path),
+    )
+    await rename(at, elsewhere)
+    const said = await attic.said({ from: 'borrowed machine', check: true })
+    await rename(elsewhere, at)
+    expect(said).toMatch(/^borrowed machine@1 was checked anew, /)
+    expect(said).toContain('- it cannot be played now: ')
+  })
+})
+
 describe('work that takes long', () => {
   it('goes on after the call was answered, and the same call again waits for it', async () => {
     const host = { ...attic.host, making: new Making(0) }

@@ -2,7 +2,7 @@
 // one, how far it is with reading them, and which this computer has that
 // nobody named yet.
 
-import { keyName } from '../../library/entry'
+import { keyName, rootName } from '../../library/entry'
 import { type LoopFacts } from '../../library/fit'
 import { loopOf } from '../../library/loop'
 import { type LibraryEntry, type LibrarySound } from '../../library/types'
@@ -37,10 +37,11 @@ export const soundsOf = (entries: readonly LibraryEntry[]): LibrarySound[] =>
   entries.flatMap((entry) => (entry.type === 'sound' ? [entry] : []))
 
 /** What loops have to have alike to go together as they are. */
-export function beatAndKey({ tempo: bpm, key }: LoopFacts): string {
+export function beatAndKey({ tempo: bpm, key, keyRoot }: LoopFacts): string {
   const tempo = bpm === undefined ? 'tempo not known' : `${amount(Math.round(bpm))} BPM`
   if (key === null) return `${tempo}, drums`
-  return key === undefined ? `${tempo}, key not known` : `${tempo} in ${keyName(key)}`
+  if (key) return `${tempo} in ${keyName(key)}`
+  return keyRoot === undefined ? `${tempo}, key not known` : `${tempo} in ${rootName(keyRoot)}`
 }
 
 /** The tempo and the key of a loop whose tempo is known. */
@@ -89,8 +90,30 @@ export function scanSaid({ folder, doing, done, total }: LibraryScan): string {
   return `${pathSaid(folder)} is still being read, ${files} so far, so there can be more later.`
 }
 
+/** About how long something takes, in seconds: nobody knows it any better before it is done. */
+function aboutSaid(seconds: number): string {
+  if (seconds < 60) return 'less than a minute'
+  const minutes = Math.ceil(seconds / 60)
+  return minutes < 90
+    ? `about ${counted(minutes, 'minute')}`
+    : `about ${Math.round(minutes / 60)} hours`
+}
+
+/** What a search says once of the folders that an older version has read, in one line. */
+export function olderSaid(folders: readonly LibraryFolder[]): string[] {
+  const older = folders.flatMap(({ path, older }) => (older ? [{ path, ...older }] : []))
+  if (older.length === 0) return []
+  const time = aboutSaid(older.reduce((sum, { seconds }) => sum + seconds, 0))
+  const paths = listedShort(older.map(({ path }) => pathSaid(path)))
+  return [
+    older.length === 1
+      ? `An older live-mix has read ${paths}, so what is said of its sounds can be another thing today. add_sounds with it hears them again, in ${time}.`
+      : `An older live-mix has read ${paths}, so what is said of their sounds can be another thing today. add_sounds with each of them hears them again, in ${time} for all.`,
+  ]
+}
+
 /** What is to be known of a folder before what is in it, in a sentence of its own. */
-export function stateSaid({ there, scanning, waiting, lookedMs }: LibraryFolder): string[] {
+export function stateSaid({ there, scanning, waiting, lookedMs, older }: LibraryFolder): string[] {
   if (!there) {
     return [
       'It is not there now, so nothing in it can be played. Perhaps its disk is not connected.',
@@ -102,9 +125,14 @@ export function stateSaid({ there, scanning, waiting, lookedMs }: LibraryFolder)
       `${counted(waiting, 'file')} in it wait to be read. add_sounds with it goes on with that.`,
     ]
   }
-  return lookedMs === null
-    ? ['It was never looked through to its end. add_sounds with it does that.']
-    : []
+  if (lookedMs === null) {
+    return ['It was never looked through to its end. add_sounds with it does that.']
+  }
+  if (!older) return []
+  const [were, them] = older.files === 1 ? ['was', 'it'] : ['were', 'them']
+  return [
+    `${counted(older.files, 'file')} in it ${were} read by an older live-mix, in another way than now. add_sounds with it reads ${them} again, in ${aboutSaid(older.seconds)}.`,
+  ]
 }
 
 /** The folders that have nothing in them, in one line. */

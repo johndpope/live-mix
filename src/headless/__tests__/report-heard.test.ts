@@ -160,20 +160,24 @@ describe('how well a part is heard', () => {
     },
   )
 
-  it.each<[string, string, string[], JsonObject]>([
+  // At the end how far off it is at most. The less the last step holds a piece down the more of that is
+  // left in the file: where it holds nothing these are 1.0 dB off and 0.74.
+  it.each<[string, string, string[], JsonObject, number]>([
     [
       'lift what it plays',
       'four',
       ['bass', 'chords'],
       { device: 'parametric-eq', params: { band1Freq: 300, band1Gain: 12 } },
+      0.9,
     ],
     [
       'take most of it away',
       'waltz',
       ['tune', 'bass'],
       { device: 'filter', params: { type: 'Low pass', frequency: 250 } },
+      0.8,
     ],
-  ])('is said as it is where the effects of its group %s', async (_, piece, names, effect) => {
+  ])('is said as it is where the effects of its group %s', async (_, piece, names, effect, by) => {
     const { document } = await reporter.of(CLEAN_PIECES[piece])
     const { rendered, report } = await reporter.changed(document, {
       parts: Object.fromEntries(names.map((name) => [name, { group: 'both' }])),
@@ -181,7 +185,7 @@ describe('how well a part is heard', () => {
     })
     for (const name of names) {
       const off = partOf(report, name).heard - (await trulyHeard(rendered, name))
-      expect(Math.abs(off), name).toBeLessThan(0.8)
+      expect(Math.abs(off), name).toBeLessThan(by)
     }
   })
 })

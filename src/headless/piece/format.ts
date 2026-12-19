@@ -43,6 +43,12 @@ export interface InstrumentSound {
    * on from there. Any other plays them all alike, and is given the `whole`.
    */
   readonly swells?: 'struck' | 'whole'
+  /**
+   * After how many seconds from its time on each of these notes is over, however
+   * long it is held. Undefined for one that goes round. Only what a bow, a breath
+   * or a voice kept going was recorded has it: nobody holds what is struck.
+   */
+  readonly lasts?: (notes: readonly StruckNote[], touch?: number) => readonly (number | undefined)[]
 }
 
 /** Some of the notes that were asked for, by where they stand among them, and the recordings they play. */
@@ -109,6 +115,22 @@ export interface RecordedSound {
   readonly onsetsSec?: readonly number[]
   /** Its takes, at any rate, read when they are needed. They are played in turn. */
   readonly takes: () => Promise<readonly PlanarAudio[]>
+  /**
+   * How hard each of its takes was struck, 0 to 1, where they were not all struck
+   * alike. A stroke is played by those that were struck about as hard, in turn.
+   */
+  readonly struck?: readonly number[]
+  /** It rings on when it is struck again, as a cymbal does. Any other is cut off by its next stroke. */
+  readonly ringsOn?: boolean
+  /** It was made as a cymbal, which has no note. A recording of one is known by its name. */
+  readonly isCymbal?: boolean
+}
+
+/** What something is that was made here. It is played as a recording is, and is none. */
+export interface Made {
+  readonly as: 'sound effect' | 'piece' | 'rehearsal'
+  /** Whether something that was recorded plays in it. All else of it was computed. */
+  readonly ofRecordings: boolean
 }
 
 /** Something a part can play, as whoever found it hands it over. */
@@ -130,6 +152,8 @@ export interface PartSound {
   readonly content?: string
   /** What its licence asks to be said where it is used. */
   readonly credit?: string
+  /** What it is, where it was made here. Absent for an instrument, and for a file of somebody's. */
+  readonly made?: Made
   readonly plays: InstrumentSound | RecordedSound
 }
 

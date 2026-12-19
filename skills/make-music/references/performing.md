@@ -25,9 +25,9 @@ Write the notes alone, and set it on the piece, or on each part that a hand play
 }
 ```
 
-That sound is a clean electric piano that opens up where it is struck harder, over a quiet felt piano. Any other that answers to a hand will do.
+That sound is a clean electric piano that opens up where it is struck harder, over a quiet felt piano. Any that answers to a hand will do.
 
-Both hands of one player are one part, as two texts of its list: so it is known which note is the tune. A left hand in a part of its own is another player. Give that one a lower `level` and `"feel": { "late": 18 }`. A sound in unison is a second part with the same text and hand, at a lower `level`, and with `loose` and `touch` at 0 in both.
+Both hands of one player are one part, as two texts of its list: so the tune is known. A left hand in a part of its own is another player. Give that one a lower `level` and `"feel": { "late": 18 }`. A sound in unison is a second part with the same text and hand, at a lower `level`, and with `loose` and `touch` at 0 in both.
 
 Whose hand it is comes from the sound: its instrument, or for a recording what it was heard to be, its name and its tags. `"performing": "piano"` names one for all but the drums (`keys`, `strings`, `winds`, `guitar`, `plucked`, `drums`), and `false` leaves a part to its `feel`, which still strays and lets a phrase grow. A machine needs `loose`, `touch` and `shape` at 0 there as well.
 
@@ -78,10 +78,10 @@ Leave out `roll` and how hard each note is struck: the hand adds its own. Write:
 - **Rests.** Phrases are found by them.
 - **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. But over a drum machine one figure of one or two bars repeats to the end ([grooves](grooves.md)), and what changes is the layers ([layers](layers.md)), the filter and the hook.
 - **A note held on purpose**, past the next chord, and the last chord until it has died away.
-- **An accent or an echo**, with `@` on that note. Keep every other step small: from note to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
+- **An accent or an echo**, with `@` on that note. Keep every other step small: from note to note pianists move by 4 of 127, nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar, and over drums that go round `one_touch` asks for that.
 - **Where a section goes**: `"keys.dynamics": ["p", "ff"]`.
 - **What is different when a tune comes back.** The same notes are played nearly the same way.
 
-The report says `one_touch` of a part that strikes all of its notes about as hard. With a hand on it that is a tune that stays where it is, and never a bass.
+The report says `one_touch` of a part that strikes all of its notes about as hard: with a hand on it a tune that stays where it is, and never a bass.
 
-It writes no music and no [pedal](pedal.md), and nothing that it does is left to chance.
+It writes no music and no [pedal](pedal.md), and leaves nothing to chance.

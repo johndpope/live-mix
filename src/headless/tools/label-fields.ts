@@ -3,7 +3,7 @@
 // was heard. The length of a sound joins its tempo and its beats. Who says one
 // of the two has said the other as well, so they are always kept as a pair.
 
-import { keyName, noteName } from '../../library/entry'
+import { keyName, noteName, rootName } from '../../library/entry'
 import { reasonKept } from '../../library/library'
 import {
   type Correction,
@@ -91,17 +91,21 @@ export function wordsOf(entry: LibraryEntry): Words {
   const { name, family, rejected } = entry
   const its = { name, family: family.value, rejected: rejected?.value ?? null }
   if (entry.type === 'instrument') return inWords(its)
-  const { loop, tempo, beats, key, note } = entry
-  return inWords({
+  const { loop, tempo, beats, key, keyRoot, note } = entry
+  const said = inWords({
     ...{ ...its, loop: loop.value, key: key?.value, note: note?.value },
     ...{ tempo: tempo?.value, beats: beats?.value },
   })
+  return keyRoot ? { ...said, key: rootName(keyRoot.value) } : said
 }
 
 /** Who says so. Nobody keeps who gave a name. Of an instrument there is no more than this: the rest is of each recording. */
 export function sourceOf(entry: LibraryEntry, field: Field): FactSource | undefined {
   if (field === 'name') return undefined
-  if (entry.type === 'sound') return entry[field]?.from
+  if (entry.type === 'sound') {
+    const root = field === 'key' ? entry.keyRoot : undefined
+    return (root ?? entry[field])?.from
+  }
   return field === 'family' || field === 'rejected' ? entry[field]?.from : undefined
 }
 

@@ -76,7 +76,7 @@ The note of each is heard. Where you know it better, or have several of one note
 
 It answers with the keys: "C3 (soft and hard), Eb3 (soft and hard), F#3 (soft and hard). It is played from C2 to F#4". It takes the strokes that stand alone and long enough, and tells which it left out, with their times and why. So a stroke of 0.3 s that was cut in the middle of its sound is on no key.
 
-No name says how many keys a recording has: many give one, and some none. So find several with `find_sounds`, by the instrument and what it plays, as in "guitar melody": what it calls "slow" is slow to start. Send each with `"check": true`, which makes nothing, and take the one with the most keys. Strokes of drums are refused, with the call that makes a kit of them.
+No name says how many keys a recording has: many give one, and some none. So find several with `find_sounds`, by the instrument and what it plays, as in "guitar melody": what it calls "slow" is slow to start. Send each with `"check": true`, which makes nothing, and take the one with the most keys. A drum loop is refused with the call for a kit of it, and chords as several notes at once.
 
 ## Before you write with it
 
@@ -112,7 +112,7 @@ A wrong note, a noise or a buzz is in no number. The person hears it at once, so
 ## When you write with it
 
 - Stay where it was recorded. A note outside of it is refused, and at its edges each recording is moved the furthest. In the key of the take most notes are played as they were recorded.
-- What is struck or plucked rings on where its recording stops. A bow, a breath or a voice ends there: play it again, or have it recorded longer.
+- What is struck or plucked rings on where its recording stops. A bow, a breath or a voice goes round in it while its key is held, if it was held steadily for 4 s or longer: [record-an-instrument](references/record-an-instrument.md).
 - A piano, a harp or a guitar gets a foot, `"pedal": "chords"` on its part, or each note stops as its key goes up: [pedal](../make-music/references/pedal.md).
 - A note with no number is struck at 91 of 127: the loudest of two or three layers. Write some as `C3:1@60` and some as `C3:1@30`, or nobody hears the others. Where a key has a soft and a hard recording, the answer tells how far they lay apart, and with which `range` on the part they do so again.
 - Where keys die too soon, another piano lies under them: a part with the same row and `role`, `felt-piano` with its preset "Bare", `"level": -6`, and `"loose": 0` in the `feel` of both. One had up to 7 dB more of a note after a second. But two strings of one note can eat each other: D5 of a grand began 8 dB softer, and 3 dB louder with a `late` of 1 ms, which another key did not want. So play each key alone again, and give the second only those that need it.

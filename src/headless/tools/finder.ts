@@ -14,14 +14,16 @@ import { type SearchHit } from '../../library/search'
 import { canBeThing } from '../../library/search-words'
 import { type LibraryEntry } from '../../library/types'
 import { bankByWords, type CatalogueEntry, catalogueEntries, searchCatalogue } from '../catalogue'
-import { isMisspelt } from '../catalogue/finder'
+import { isMisspelt, nearestRecipe } from '../catalogue/finder'
 import { packedPreset } from '../catalogue/packs'
 import { type Unwanted } from '../catalogue/search'
 import { stemOf, stemsOf } from '../catalogue/stems'
 import { plainKey, readKey } from '../music'
 import { nearestNames, plainName } from '../names'
 import {
+  type AskingPart,
   type FoundSound,
+  type Made,
   type PartSound,
   presetSound,
   shelfSound,
@@ -29,9 +31,19 @@ import {
 } from '../piece'
 import { bankSound } from '../piece/sounds'
 import { idAndName, messageOf, quoted } from '../say'
-import { recipeNamed, type StartingRecipe } from '../sound'
+import { readRecipe, recipeNamed, type StartingRecipe, strokesOf } from '../sound'
 import { writtenOf } from './bank-names'
-import { heardOnce, heardSound, type HeardTakes, heardTakes, type KnownFacts } from './heard-sound'
+import {
+  GOES_ON,
+  heardOnce,
+  heardRecipe,
+  heardSound,
+  type HeardTakes,
+  heardTakes,
+  type KnownFacts,
+  type KnownSound,
+  ringsAs,
+} from './heard-sound'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { setBack, WELL } from './look'
@@ -73,7 +85,7 @@ export function soundFinder(host: FinderHost): SoundFinder {
   const { library } = host
   let known: Promise<Rejected> | undefined
   return {
-    async find(text) {
+    async find(text, part) {
       // The sounds of a piece are asked for side by side, and looked up in one state of the library.
       // Where that cannot be opened, all else is found without it, and a search of it says why.
       known ??= (library?.refresh().catch(() => undefined) ?? Promise.resolve()).then(() =>
@@ -91,7 +103,7 @@ export function soundFinder(host: FinderHost): SoundFinder {
         (await byPack(asked)) ??
         (await byPreset(asked)) ??
         (await noVersion(asked, host, rejected)) ??
-        (await byWords(asked, host, rejected))
+        (await byWords(asked, host, rejected, isMusic(part)))
       )
     },
   }
@@ -172,6 +184,17 @@ async function byWork(asked: string, host: FinderHost): Promise<FoundSound | und
   const wrong = whyUnmeasured(work)
   if (wrong !== undefined) return { wrong }
   const id = variation === undefined ? work.name : `${work.name}-${variation}`
+  const sound = await playedWork(work, id, { works, workers })
+  if ('wrong' in sound) return sound
+  return { sound, ...(version === undefined && { said: `${quoted(asked)} is ${id}` }) }
+}
+
+/** Something that was made here, or the one of its variations with this name, as a part plays it. */
+async function playedWork(
+  work: KeptWork,
+  id: string,
+  { works, workers }: Pick<FinderHost, 'works' | 'workers'>,
+): Promise<PartSound | { readonly wrong: string }> {
   const read = (): Promise<readonly PlanarAudio[]> => works.audio(id)
   let heard: HeardTakes
   try {
@@ -180,10 +203,32 @@ async function byWork(asked: string, host: FinderHost): Promise<FoundSound | und
     return { wrong: messageOf(error) }
   }
   const { title, report } = work
-  const known = { id, path: title, facts: factsOf(work, heard.seconds) }
+  const known = { id, path: title, facts: factsOf(work, heard.seconds), made: madeFrom(work) }
   const credit = report.credits?.join('; ')
-  const sound = await heardSound(heard, { ...known, credit }, read)
-  return { sound, ...(version === undefined && { said: `${quoted(asked)} is ${id}` }) }
+  return heardSound(heard, { ...known, credit, struck: ringsIn(work) }, read)
+}
+
+/**
+ * Which notes a part can ask for of a sound that was made here: those the piece
+ * itself holds it to. Nothing for one with no note, for what goes round, and
+ * where its file is gone. No tune is played on a piece.
+ */
+export async function notesOfMade(
+  work: KeptWork,
+  host: Pick<FinderHost, 'works' | 'workers'>,
+): Promise<PartSound['range']> {
+  if (work.kind !== 'sound' || work.document.loop === true) return undefined
+  const sound = await playedWork(work, work.name, host)
+  return 'wrong' in sound ? undefined : sound.range
+}
+
+/**
+ * A cymbal that was made here rings on as those that ship do, and has no note as
+ * they have none. It is struck in the one way that it was made.
+ */
+function ringsIn({ kind, document }: KeptWork): KnownSound['struck'] {
+  const { value: recipe } = kind === 'sound' ? readRecipe(document) : {}
+  return recipe ? ringsAs(recipe) : undefined
 }
 
 /** Why there is nothing under the name of a version. A sound can have a name that ends like one, so it is said last. */
@@ -214,8 +259,13 @@ function factsOf({ document, report: { piece } }: KeptWork, seconds: number): Kn
   }
 }
 
-/** A sound effect that loops goes on as rain does. It has no beat. */
-const GOES_ON: KnownFacts = { loop: true, family: 'ambience' }
+/** What it is, and whether something that was recorded plays in it, as far as its version tells. */
+function madeFrom({ kind, recordings = [], report: { unseen = [] } }: KeptWork): Made {
+  if (kind === 'sound') return { as: 'sound effect', ofRecordings: recordings.length > 0 }
+  if (kind === 'rehearsal') return { as: 'rehearsal', ofRecordings: recordings.length > 0 }
+  // What a piece plays is kept with it whether it was recorded or computed, and its report tells them apart.
+  return { as: 'piece', ofRecordings: unseen.some(({ code }) => code === 'material') }
+}
 
 // --- A recipe that ships ---------------------------------------------------------------------
 
@@ -228,19 +278,29 @@ async function byRecipe(asked: string, { workers }: FinderHost): Promise<FoundSo
 }
 
 async function ofRecipe(
-  { id, recipe }: StartingRecipe,
+  starting: StartingRecipe,
   workers: FinderHost['workers'],
 ): Promise<PartSound> {
+  const { id, recipe } = starting
   const goesOn = recipe.loop === true
   const count = goesOn ? 1 : Math.min(MOST_TAKES, Math.max(TAKES, recipe.variations ?? 1))
+  // What rings on is struck as its recipe says, softly and fully. No two of those are one variation, or
+  // the soft stroke would be the full one over again, and only quieter.
+  const strokes = strokesOf(recipe)
+  const ways = strokes.length > 0 ? strokes.map((stroke) => stroke.recipe) : [recipe]
+  const [, ...later] = ways.flatMap((way, n) =>
+    Array.from({ length: count }, (_, take) => ({ recipe: way, variation: n * count + take })),
+  )
   const render = async (): Promise<readonly PlanarAudio[]> => {
     // Every later one is as loud as the first, which is made once for all of them.
     const first = await workers.run('sound', { recipe })
-    const later = Array.from({ length: count - 1 }, (_, n) =>
-      workers.run('sound', { recipe, variation: n + 1, first }),
-    )
-    return [first, ...(await Promise.all(later))]
+    const made = later.map((each) => workers.run('sound', { ...each, first }))
+    return [first, ...(await Promise.all(made))]
   }
+  const struck =
+    strokes.length === 0
+      ? undefined
+      : strokes.flatMap(({ strength }) => Array<number>(count).fill(strength))
   let made: readonly PlanarAudio[] | undefined
   const hear = async (): Promise<HeardTakes> => {
     made = await render()
@@ -249,10 +309,11 @@ async function ofRecipe(
   const heard = heardRecipes.get(id) ?? hear()
   heardRecipes.set(id, heard)
   try {
-    return await heardSound(
+    return await heardRecipe(
       await heard,
-      { id, path: recipe.title, facts: goesOn ? GOES_ON : { loop: false } },
+      starting,
       () => (made ? Promise.resolve(made) : render()),
+      struck,
     )
   } catch (error) {
     heardRecipes.delete(id)
@@ -299,7 +360,16 @@ type Refused = Extract<FoundSound, { readonly wrong: string }>
 const written = ({ id, name, preset }: Played): string =>
   isId(id) ? idAndName({ id, name }) : bankName({ id, preset })
 
-async function byWords(asked: string, host: FinderHost, rejected: Rejected): Promise<FoundSound> {
+/** Whether words are to be read as a musician means them. What lies far behind a piece is as often water. */
+const isMusic = (part: AskingPart | undefined): boolean =>
+  part !== undefined && part.role !== 'texture'
+
+async function byWords(
+  asked: string,
+  host: FinderHost,
+  rejected: Rejected,
+  inMusic: boolean,
+): Promise<FoundSound> {
   const { library, works } = host
   const unwanted = butNamed(asked, rejected.ofBank)
   const all = library ? await nearestOwn(asked, library, mostOf(rejected)) : []
@@ -307,8 +377,12 @@ async function byWords(asked: string, host: FinderHost, rejected: Rejected): Pro
   // like it, but not where they have something with every word as it stands.
   const hits = isMisspelt(asked, unwanted) ? all.filter(({ entry }) => hasAll(entry, asked)) : all
   const near = leftOf(hits, rejected)
-  const led = (await firstOf(near, asked, host)) ?? (await inBank(asked, host, unwanted))
-  const passed = rejected.isAny ? await passedOver(asked, hits, led, host, rejected) : undefined
+  const bank = (its?: Unwanted): Promise<Led | Refused> => inBank(asked, host, inMusic, its)
+  const led = (await firstOf(near, asked, host)) ?? (await bank(unwanted))
+  // What they would lead to if nothing was rejected.
+  const first = async (): Promise<Led | Refused | undefined> =>
+    (await firstOf(hits, asked, host)) ?? (rejected.ofBank ? await bank() : undefined)
+  const passed = rejected.isAny ? await passedOver(asked, first, led, host, rejected) : undefined
   if ('wrong' in led) {
     const made = await works.open(asked)
     // Where nothing is like the name, it is told of all that was made.
@@ -408,12 +482,13 @@ async function firstOf(
 async function inBank(
   asked: string,
   { workers }: FinderHost,
+  inMusic: boolean,
   unwanted?: Unwanted,
 ): Promise<Led | Refused> {
-  const nearest = (kind: 'recipe' | 'sound') =>
-    searchCatalogue(catalogueEntries(), { text: asked, kind, limit: 1 }, unwanted).hits.at(0)
-  const recipe = nearest('recipe')
-  const isNearer = recipe && recipe.meets >= WELL && recipe.meets > (nearest('sound')?.meets ?? 0)
+  const recipe = nearestRecipe(asked, inMusic, unwanted)
+  const query = { text: asked, kind: 'sound', limit: 1 } as const
+  const sounds = searchCatalogue(catalogueEntries(), query, unwanted).hits
+  const isNearer = recipe && recipe.meets >= WELL && recipe.meets > (sounds.at(0)?.meets ?? 0)
   const starting = isNearer ? recipeNamed(recipe.entry.id) : undefined
   if (starting) {
     return {
@@ -439,7 +514,7 @@ function butNamed(asked: string, unwanted: Unwanted | undefined): Unwanted | und
 /** What the words would lead to if it was not rejected, and how that is lifted. Undefined where they lead to what is taken. */
 async function passedOver(
   asked: string,
-  hits: readonly SearchHit[],
+  nearest: () => Promise<Led | Refused | undefined>,
   taken: Led | Refused,
   host: FinderHost,
   rejected: Rejected,
@@ -447,10 +522,7 @@ async function passedOver(
   const { library } = host
   const named = library && (await entryNamed(library, asked))
   const first: Played | Refused | undefined =
-    named && 'entry' in named
-      ? named.entry
-      : ((await firstOf(hits, asked, host)) ??
-        (rejected.ofBank ? await inBank(asked, host) : undefined))
+    named && 'entry' in named ? named.entry : await nearest()
   if (!first || 'wrong' in first) return undefined
   const isTaken = 'id' in taken && taken.id === first.id && taken.preset === first.preset
   if (isTaken) return undefined

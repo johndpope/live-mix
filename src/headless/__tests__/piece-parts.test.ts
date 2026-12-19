@@ -138,6 +138,33 @@ describe('what plays a part', () => {
     })
   })
 
+  it('is looked for as that of a part, with what its role or its name says it is', async () => {
+    const asked: unknown[] = []
+    const finder: SoundFinder = {
+      find: (text, part) => {
+        asked.push([text, part])
+        return Promise.resolve({ sound: TAPE })
+      },
+    }
+    const parts = {
+      splash: 'a splash',
+      pool: { sound: 'a splash', role: 'field' },
+      Textures: { sound: 'a splash' },
+      keys: { sound: 'a splash', role: 'hats' },
+      piano: { sound: 'felt-piano' },
+    }
+    await checkPiece(
+      { title: 'A test', parts, sections: { A: { bars: 1, play: { splash: 'x...' } } } },
+      { finder },
+    )
+    expect(asked).toEqual([
+      ['a splash', { role: undefined }],
+      ['a splash', { role: 'texture' }],
+      ['a splash', { role: 'texture' }],
+      ['a splash', { role: 'hats' }],
+    ])
+  })
+
   it('has its settings put on it', async () => {
     const { part, said } = await read({ sound: 'organ', params: { tone: 900 } })
     expect(said).toEqual([])
@@ -150,6 +177,21 @@ describe('what plays a part', () => {
   it('has none to set where it is a recording', async () => {
     const { said } = await read({ sound: 'my tape', params: { tone: 900 } })
     expect(said).toEqual([expect.stringContaining('is a recording, and has no params')])
+  })
+
+  it('is called what it is where it was made here, and has none to set either', async () => {
+    const made = { as: 'sound effect', ofRecordings: false } as const
+    const flick = recording('switch-flick', { seconds: 0.3 }, { name: 'Switch flick', made })
+    const { issues } = await checkPiece(
+      {
+        ...{ title: 'A test', tempo: 100, parts: { it: { sound: 'the switch', preset: 'Warm' } } },
+        sections: { A: { bars: 1, play: { it: 'C4:4' } } },
+      },
+      { finder: { find: () => Promise.resolve({ sound: flick }) } },
+    )
+    expect(issues.map(issueLine)).toEqual([
+      'parts.it.preset: "Switch flick" is a sound effect, and has no preset',
+    ])
   })
 
   it('has to be named', async () => {

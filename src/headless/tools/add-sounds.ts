@@ -93,6 +93,7 @@ const together = (first: LibraryFound, then: LibraryFound): LibraryFound => ({
   ...then,
   read: first.read + then.read,
   again: (first.again ?? 0) + (then.again ?? 0),
+  changed: (first.changed ?? 0) + (then.changed ?? 0),
   known: Math.max(0, then.known - first.read),
   seconds: first.seconds + then.seconds,
 })

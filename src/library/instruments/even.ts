@@ -21,6 +21,8 @@ export interface Measured {
   readonly stays?: boolean
   /** It stays, and is moved by other half steps than before: these can bring it to its key. */
   readonly moved?: boolean
+  /** It was in the instrument before, for other strokes: only its level is another now. */
+  readonly wasIn?: boolean
 }
 
 export interface MeasuredKey extends Pick<OwnKey, 'key' | 'drum'> {
@@ -57,7 +59,7 @@ export function evened<Key extends MeasuredKey>(keys: readonly Key[]): readonly 
   const layered = keys.map((own) => ({ ...own, takes: byStrength(own.takes).map(asCut) }))
   const lineAt = lineOver(layered)
   return layered.map((own) => {
-    const tuned = own.drum === undefined ? inTune(own) : own.takes
+    const tuned = own.drum === undefined ? inTune(agreed(own)) : own.takes
     return { ...own, takes: levelled({ ...own, takes: tuned }, lineAt) }
   })
 }
@@ -120,6 +122,29 @@ export function offTogether({ key, takes }: MeasuredKey): number | undefined {
   })
   const apart = Math.max(...near) - Math.min(...near)
   return near.length > 0 && apart <= ONE_STRING ? median(near) : undefined
+}
+
+/**
+ * The takes of a key, with a second look at those whose lines leave open which
+ * is their note: it is the one where more of the others have theirs.
+ */
+function agreed(own: MeasuredKey): MeasuredKey {
+  const offs = own.takes.map((one): readonly number[] => {
+    const { line, sure = 0 } = one.stroke?.note ?? {}
+    const notes = [noteIn(one), sure >= SURE ? line : undefined]
+    return notes.map((note) =>
+      note === undefined ? NaN : centsOver(broughtTo(own.key, note, one.take), own.key),
+    )
+  })
+  const takes = own.takes.map((one, i) => {
+    const [read, line] = offs[i]
+    const there = (at: number): number =>
+      offs.filter((its, k) => k !== i && its.some((off) => Math.abs(off - at) <= ONE_STRING)).length
+    const { stroke } = one
+    if (!stroke?.note?.line || there(line) <= there(read)) return one
+    return { ...one, stroke: { ...stroke, note: { ...stroke.note, value: stroke.note.line } } }
+  })
+  return { ...own, takes }
 }
 
 /**

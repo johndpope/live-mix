@@ -31,6 +31,9 @@ const NEAR_HZ = 2
 const [AS_LOUD, ITS_PARTIALS] = [2, 6]
 /** A note that is sung can be so far off itself for a moment, in cents. Another one is further off. */
 const MOVES_CENTS = 80
+/** The tones of a bar or a rod that swings freely, over its note. They lie in no row, and none of them is a key of a piano that is in tune with it. */
+const BAR = [2.756, 5.404, 8.933]
+const BAR_CENTS = 25
 /** Under this the ear hears a tone as softer and softer, in Hz. */
 const EAR_HZ = 200
 /** What is not there at all, in dB. */
@@ -49,6 +52,14 @@ function partialOf(hz: number, tone: number, most: number, cents: number): numbe
   if (partial < 1 || partial > most) return 0
   const off = Math.abs(1200 * Math.log2(hz / (partial * tone)))
   return off < cents || Math.abs(hz - partial * tone) < NEAR_HZ ? partial : 0
+}
+
+/** Those of some peaks that are tones of a bar. None where its lowest is not there, since the others lie near to keys. */
+function ofBar(peaks: readonly Peak[], tone: number): ReadonlySet<Peak> {
+  const [lowest, ...others] = BAR.map((ratio) =>
+    peaks.filter(({ hz }) => Math.abs(1200 * Math.log2(hz / (ratio * tone))) < BAR_CENTS),
+  )
+  return new Set(lowest.length > 0 ? [...lowest, ...others.flat()] : [])
 }
 
 /** Whether one of the peaks, which lie low to high, is far louder than those about it, as no partial of a tone is among its own. */
@@ -78,8 +89,13 @@ export function shareOf(
     notes.some((each) => partialOf(hz, hertz(each), most, THEIR_CENTS) > 0)
   let [own, rung, other, tuned, weight] = [0, 0, 0, 0, 0]
   for (const { peaks } of places) {
+    const bar = ofBar(peaks, tone)
     for (const [i, peak] of peaks.entries()) {
       const loud = eared(peak)
+      if (bar.has(peak)) {
+        own += loud
+        continue
+      }
       const partial = partialOf(peak.hz, tone, Infinity, OWN_CENTS)
       const isTheirs = isOf(before, peak)
       const ringsOn =

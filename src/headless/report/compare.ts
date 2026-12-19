@@ -46,13 +46,13 @@ const TOGETHER = 0.25
 export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number>>> = {
   // It took nothing at all for silence, and not what is next to nothing.
   silent: 1,
-  // It did not know what the effects of a group and of the mix leave of a part. Until 4 it took
+  // It did not know what the effects of a group and of the mix leave of a part. Until 6 it took
   // what still rang in those of the mix for whatever part had a trace there.
-  silent_part: 5,
+  silent_part: 7,
   // It went by whole sections, then by one bar or two and by what comes in or dies away. Until 2
   // a part was not told of in bars in which one that it goes along with elsewhere did nothing,
-  // and until 4 it had what still rang of others in the effects of the mix.
-  hidden_part: 5,
+  // and until 6 it had what still rang of others in the effects of the mix.
+  hidden_part: 7,
   // It went by whole sections, and not by the bars in which the bass is heard.
   crowded_low_end: 2,
   too_peaky: 1,
@@ -63,7 +63,8 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   // The first of format 1 had nothing of how a hand strikes either, nor of whether chords come back
   // to a rhythm, and who joins them.
   struck_at_once: 2,
-  one_touch: 2,
+  // It went by all that a part strikes, and not by the strokes of a figure where the drums go round.
+  one_touch: 6,
   no_figure: 2,
   bare: 2,
   // Nobody listened for a stroke that rings on, a noise that is held and a recording that strays.
@@ -85,6 +86,12 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   unwritten_notes: 4,
   gone_in_mono: 4,
   close_tones: 4,
+  // Nobody asked at what notes a drum rings.
+  drum_off_key: 5,
+  // Nobody measured what lies between the strokes of a groove, over the first partial of a tune, and under the last chord.
+  hollow: 6,
+  bare_tone: 6,
+  low_note_stops: 6,
 }
 /** What is only said of a piece whose tones were held against each other. */
 const OF_TONES: readonly (ProblemCode | RemarkCode)[] = [...TONE_CODES, 'close_tones']
@@ -105,7 +112,7 @@ const couldSay = (report: Report, code: ProblemCode | RemarkCode, other: Report)
  * whole. Until then it was read off the finished file there, with what still rang
  * of the others and without what the last limiter holds down.
  */
-const PARTS_BY_THEMSELVES = 5
+const PARTS_BY_THEMSELVES = 7
 
 /** Whether how loud its parts are was read off the finished file. */
 const isOffTheFile = (report: Report): boolean =>

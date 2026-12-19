@@ -17,9 +17,10 @@ import {
 import { madeId } from '../../library/__tests__/made-sounds'
 import { catalogueEntries } from '../catalogue'
 import { inline, type Workers } from '../jobs'
-import { type FoundSound, type PartSound } from '../piece'
+import { type AskingPart, type FoundSound, type PartSound } from '../piece'
 import { type RecordedSound } from '../piece/format'
 import { type PieceReport } from '../report/types'
+import { messageOf } from '../say'
 import { recipeNamed, renderSound } from '../sound'
 import { soundFinder } from '../tools/finder'
 import { type ToolHost } from '../tools/host'
@@ -34,6 +35,12 @@ const audioOf = (...channels: Float32Array[]): PlanarAudio => ({ channels, sampl
 /** A hit, and another one for each number. */
 const hit = (seconds: number, number = 1): PlanarAudio =>
   audioOf(shaped(noise(seconds, 0.5, number), dying(seconds)))
+const levelOf = (x: Float32Array): number => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0))
+/** How much of a sound is high: how far it goes from one sample to the next, beside how far it goes at all. */
+const highIn = (x: Float32Array): number => levelOf(x.slice(1).map((v, n) => v - x[n])) / levelOf(x)
+/** How far one sound is the other over again, however loud each is: 1 for the same one. */
+const sameIn = (a: Float32Array, b: Float32Array): number =>
+  Math.abs(a.reduce((sum, v, n) => sum + v * (b[n] ?? 0), 0)) / (levelOf(a) * levelOf(b))
 /** What goes on as it is. */
 const steady = (seconds: number, number = 1): PlanarAudio => audioOf(noise(seconds, 0.2, number))
 
@@ -278,6 +285,23 @@ describe('something that was made', () => {
     expect(second.content).not.toBe(third.content)
   })
 
+  it('is known for what it is, and for whether something that was recorded is in it', async () => {
+    const own = memoryWorks()
+    const taped = [filed('Door.wav', hit(0.3)).found.id]
+    await own.keep(made('Gate', 1), [hit(0.2)])
+    await own.keep({ ...made('Door', 1), recordings: taped }, [hit(0.3)])
+    const [plain, played] = [workOf('Tide', 1), workOf('Reel', 1)]
+    const material = [{ code: 'material', parts: ['keys'] }] as const
+    await own.keep({ ...plain, recordings: taped }, [steady(4)])
+    await own.keep({ ...played, report: { ...played.report, unseen: material } }, [steady(4)])
+    const madeAs = async (name: string) => (await taken({ works: own }, name)).made
+    expect(await madeAs('gate@1')).toEqual({ as: 'sound effect', ofRecordings: false })
+    expect(await madeAs('door@1')).toEqual({ as: 'sound effect', ofRecordings: true })
+    // What tells the sounds of a piece from others is kept of what was computed too, and its report says what was recorded.
+    expect(await madeAs('tide@1')).toEqual({ as: 'piece', ofRecordings: false })
+    expect(await madeAs('reel@1')).toEqual({ as: 'piece', ofRecordings: true })
+  })
+
   it('goes round as it was made to', async () => {
     for (const name of ['drizzle@1', 'motor@1']) {
       const sound = await taken({ works }, name)
@@ -288,6 +312,40 @@ describe('something that was made', () => {
     expect(loop).toMatchObject({ seconds, tempo: 90, beats: 8, key: { root: 4, mode: 'major' } })
     // Its beats are not all of one length, so nothing says how it would fit another piece.
     expect(recordingOf(await taken({ works }, 'ebb@1')).loop).not.toMatchObject({ tempo: 90 })
+  })
+
+  it('rings on when it is struck again where it is a cymbal, and is struck in one way', async () => {
+    const own = memoryWorks()
+    const of = async (title: string, layer: JsonObject, over: JsonObject = {}) => {
+      const document = { title, layers: { it: layer }, ...over }
+      await own.keep({ ...workOf(title, 1, 'sound'), document }, [hit(0.5)])
+      return recordingOf(await taken({ works: own }, title))
+    }
+    const ride = await of('My ride', { kind: 'cymbal', size: 0.9 })
+    expect(ride).toMatchObject({ ringsOn: true, seconds: 0.5 })
+    expect(ride).not.toHaveProperty('struck')
+    expect(await of('My gate', { kind: 'struck' })).not.toHaveProperty('ringsOn')
+    // What goes round has no end that it could ring to.
+    const rolls = await of('My roll', { kind: 'cymbal' }, { loop: true, seconds: 2 })
+    expect(rolls).not.toHaveProperty('ringsOn')
+  })
+
+  it('has no note where it is a cymbal, and keeps that of a bell which is laid over one', async () => {
+    const own = memoryWorks()
+    const of = async (title: string, layers: JsonObject, over: JsonObject = {}) => {
+      const document = { title, layers, ...over }
+      await own.keep({ ...workOf(title, 1, 'sound'), document }, [hit(0.5)])
+      return recordingOf(await taken({ works: own }, title))
+    }
+    const plate = { kind: 'cymbal', size: 0.9 }
+    expect(await of('My plate', { plate })).toHaveProperty('isCymbal', true)
+    const [stick, bell] = [{ kind: 'burst' }, { kind: 'struck', pitch: 'A5' }]
+    expect(await of('My stick', { plate, stick })).toHaveProperty('isCymbal', true)
+    expect(await of('My roll', { plate }, { loop: true, seconds: 2 })).toHaveProperty('isCymbal')
+    const both = await of('My bell', { plate, bell })
+    expect(both).toHaveProperty('ringsOn', true)
+    expect(both).not.toHaveProperty('isCymbal')
+    expect(await of('My gate', { bell })).not.toHaveProperty('isCymbal')
   })
 
   it('is taken for a piece only under the name of a version', async () => {
@@ -349,6 +407,16 @@ describe('a sound effect of the bank', () => {
     expect(await found({ workers }, 'footstep-wood')).not.toHaveProperty('said')
   })
 
+  it('is no recording, as a file or a sound of the library is', async () => {
+    const effect = { as: 'sound effect', ofRecordings: false }
+    for (const id of ['switch-flick', 'cat-purr'])
+      expect((await taken({}, id)).made, id).toEqual(effect)
+    const { host } = withFiles({ './door.wav': hit(0.3) })
+    expect((await taken(host, './door.wav')).made).toBeUndefined()
+    const library = libraryOf({ '/music': [filed('Kick 01.wav', hit(0.4))] })
+    expect((await taken({ library }, 'Kick 01')).made).toBeUndefined()
+  })
+
   it('that goes round is one take, for as long as it is wanted', async () => {
     const { done, workers } = counting()
     const purr = await taken({ workers }, 'cat-purr')
@@ -370,6 +438,39 @@ describe('a sound effect of the bank', () => {
     expect(knock.id).toBe('door-knock')
     // Nothing in this one says how many of it there are.
     expect(await recordingOf(knock).takes()).toHaveLength(4)
+  })
+
+  it('that is a cymbal is struck as written, softly and fully, and each four times', async () => {
+    const splash = await taken({}, 'splash-cymbal')
+    expect(splash.role).toBe('hats')
+    const { struck = [], takes } = recordingOf(splash)
+    expect(struck).toEqual([0.7, 0.4, 1].flatMap((each) => [each, each, each, each]))
+    const made = await takes()
+    expect(made).toHaveLength(struck.length)
+    // How much of a take is high, and how loud it is: a soft one is dark, and no softer by itself.
+    const [bright, loud] = [highIn, levelOf].map((of) =>
+      [0, 4, 8].map((from) => made.slice(from, from + 4).map(({ channels }) => of(channels[0]))),
+    )
+    const [written, soft, full] = bright
+    expect(Math.max(...soft)).toBeLessThan(Math.min(...written))
+    expect(Math.max(...written)).toBeLessThan(Math.min(...full))
+    expect(Math.max(...loud.flat()) / Math.min(...loud.flat())).toBeLessThan(1.5)
+    // And none of them is another one, struck harder.
+    const begins = made.map(({ channels }) => channels[0].slice(0, 0.3 * 48_000))
+    const same = begins.flatMap((one, n) => begins.slice(n + 1).map((other) => sameIn(one, other)))
+    expect(Math.max(...same)).toBeLessThan(0.6)
+  })
+
+  it('that is a cymbal rings on when it is struck again, as nothing else does', async () => {
+    const { done, workers } = counting()
+    const door = recordingOf(await taken({}, 'door-knock'))
+    expect(door).not.toHaveProperty('ringsOn')
+    expect(door).not.toHaveProperty('struck')
+    // Two mallets roll on this one, so it comes in one strength, and rings on as the others do.
+    const swell = recordingOf(await taken({ workers }, 'cymbal-swell'))
+    expect(swell).toMatchObject({ ringsOn: true, isCymbal: true })
+    expect(swell).not.toHaveProperty('struck')
+    expect(done.sound).toBe(4)
   })
 })
 
@@ -550,6 +651,48 @@ describe('plain words', () => {
       said: '"footsteps on gravel" is the name of no sound, and the nearest to it was taken: footstep-gravel',
     })
   })
+
+  it.each<[text: string, inPiece: string, alone: string]>([
+    ['crash', 'Crash cymbal', 'Car crash'],
+    ['a splash', 'Splash cymbal', 'Small splash'],
+    // The car is the longer of the two, and is tagged as metal, which is not what was asked first.
+    ['a long crash', 'Crash cymbal', 'Car crash'],
+    ['metal crash', 'Crash cymbal', 'Car crash'],
+    // A slip in it changes nothing.
+    ['crahs', 'Crash cymbal', 'Car crash'],
+    // What is named beside it says which it is, and so does a whole name.
+    ['crash cymbal', 'Crash cymbal', 'Crash cymbal'],
+    ['crash of a car', 'Car crash', 'Car crash'],
+    ['water splash', 'Small splash', 'Small splash'],
+    ['splash in a pool', 'Big splash', 'Big splash'],
+    ['big splash', 'Big splash', 'Big splash'],
+  ])(
+    'that are "%s" lead a part of a piece to %s, and by themselves to %s',
+    async (text, ...its) => {
+      // Which one it is is known before it is made, so none of them is made for this.
+      const workers: Workers = {
+        width: 1,
+        run: (_, input) => {
+          throw new Error((input as { recipe: { title: string } }).recipe.title)
+        },
+      }
+      const led = async (part?: AskingPart): Promise<string> => {
+        try {
+          const answer = await soundFinder(hostOf({ workers })).find(text, part)
+          // It is known already where another test had it made.
+          return 'sound' in answer ? answer.sound.name : answer.wrong
+        } catch (error) {
+          return messageOf(error)
+        }
+      }
+      const [inPiece, alone] = its
+      expect(await led({})).toBe(inPiece)
+      expect(await led({ role: 'hats' })).toBe(inPiece)
+      expect(await led()).toBe(alone)
+      // Far behind a piece lies what is heard in a place.
+      expect(await led({ role: 'texture' })).toBe(alone)
+    },
+  )
 
   it('are met by an instrument where that is nearer than any sound effect', async () => {
     expect(await found({}, 'static')).toMatchObject({ sound: { id: 'shortwave' } })

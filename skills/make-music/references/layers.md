@@ -13,7 +13,7 @@ Ask of each eight bars:
 
 With two or fewer it is bare, unless one holds and the other moves: `"check": true` counts that and says `bare`. The first three are in within half a minute.
 
-It counts notes and hears none, and it let two hollow grooves pass. So measure a hole, in a copy with two `filter`s on the `mix`, each `"type": "Band pass", "frequency": 400, "q": 2`: `measure_audio` gives the `peak` of a stroke, and of the sixteenth with least in it. In those two it was 14 dB deep. Here it is 35 while the groove is bare, and 10 filled. Over 12, turn up who holds.
+That counts notes. The report measures the hole `between the strokes of the chords`, in dB: `one 35, two 40`. Filled as below it is 7 and 6. From 10 on, for sixteen bars in four-four, `bare` or `hollow` says where it lies and what fills it: who has to come up and to which `level`, or a left hand that holds the two lowest notes of each chord to the next stroke, 4 dB under the chords, with a `duck` under the kick.
 
 ## Four who fill
 
@@ -118,7 +118,7 @@ Filled:
 }
 ```
 
-- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 dB under the keys in the last table of the report. Strings cut at 900 lay 12 under, and left a hole of 19.
+- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 dB under the keys in the last table of the report.
 - **A shaker moves**, left, in three strengths: 10 dB under.
 - **A plucked string answers**, right, twice in eight bars, at the same place: 13 dB under.
 - **Flutes go on**, in a line that falls over the other four bars: 12 dB under.
@@ -127,7 +127,7 @@ Filled:
 
 The figure stays in front. Filled for the first time, two grooves lost theirs: most strokes rose 3 dB or less out of what lay before them, not 4 to 18.
 
-To see it, set both filters to 1300, and measure the tenth of a second before a stroke and the one from it on. Here they lie 9 to 17 dB apart, in the bare one 11 to 38. So:
+To see it, measure a copy with two `filter`s on the `mix`, each `"type": "Band pass", "frequency": 1300, "q": 2`: the tenth of a second before a stroke and the one from it on. Here they lie 9 to 17 dB apart, in the bare one 11 to 38. So:
 
 - **What is held is dark**, or has a dip of 4 dB around 1300 Hz. Over an organ in the hum's place the strokes rose by 2 to 11.
 - **It bows to the hand** that plays the figure, not to the kick alone: `duck` by the keys, or by `["keys", "drums.kick"]`, 8 dB with a `back` of half the hole, here a beat. The line: 5 dB, 2 beats.

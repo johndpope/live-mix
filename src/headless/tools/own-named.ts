@@ -14,7 +14,8 @@ import { type OwnInstruments, type ToolLibrary } from './library'
 import { AS_SAID } from './likeness'
 import { entriesNamed, entryNamed, placesOf } from './named'
 import { awaySaid } from './say-entry'
-import { instrumentLines, lastsSaid, ownRangeSaid, sizeSaid } from './say-instrument'
+import { instrumentLines, ownRangeSaid, sizeSaid } from './say-instrument'
+import { type Lasting, lastingSaid } from './say-lasting'
 import { type Works } from './works'
 
 /** A version of one, with all that its file says. */
@@ -157,9 +158,10 @@ export function fileOf(
 export function standingLines(
   library: ToolLibrary,
   own: OwnInstruments,
-  { entry, instrument }: Pick<OwnNamed, 'entry' | 'instrument'>,
+  its: Lasting,
   name: string,
 ): string[] {
+  const { entry, instrument } = its
   const credit = library.credit(entry.id)
   const heardIn = (id: string): HeardSound | undefined => {
     const sound = library.get(id)
@@ -169,7 +171,7 @@ export function standingLines(
     ...instrumentLines(instrument, name),
     ...(isKit(instrument)
       ? []
-      : [...lastsSaid(entry, heardIn), ...ownRangeSaid(entry.zones, heardIn)]),
+      : [...lastingSaid(its, heardIn), ...ownRangeSaid(entry.zones, heardIn)]),
     ...(credit === undefined ? [] : [`to be said wherever it is heard: ${credit}`]),
     `its file: ${JSON.stringify(fileOf(library, own, entry))}`,
   ]

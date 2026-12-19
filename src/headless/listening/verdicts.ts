@@ -18,7 +18,7 @@ import {
   type Remark,
   type Report,
   type Score,
-  type SectionOutline,
+  type SectionReport,
   type Unseen,
   type WholeReport,
 } from '../report'
@@ -119,7 +119,7 @@ export interface ReportSaid {
    * The sections of a piece as they are played, by their bars: what is in one is
    * found there again wherever that is played later on. Absent where nobody knows.
    */
-  readonly sections?: readonly Pick<SectionOutline, 'name' | 'bar' | 'bars'>[]
+  readonly sections?: readonly Pick<SectionReport, 'name' | 'bar' | 'bars' | 'hole'>[]
   /** How far the peaks were held down, and how far the highest lay over the loudness before that. */
   readonly limited?: number
   readonly overLoudness?: number | null
@@ -200,7 +200,12 @@ export function reportSaid(report: Report, liveMix: string | undefined): ReportS
     ...(unseen && { unseen }),
     ...(piece && piece.outside.length > 0 && { outside: piece.outside }),
     ...(piece && piece.rubbing.length > 0 && { rubbing: piece.rubbing }),
-    ...(piece && { sections: piece.sections.map(({ name, bar, bars }) => ({ name, bar, bars })) }),
+    ...(piece && {
+      sections: piece.sections.map(({ name, bar, bars, hole }) => ({
+        ...{ name, bar, bars },
+        ...(hole && { hole }),
+      })),
+    }),
     ...(piece && { limited: piece.limited }),
     ...(piece?.overLoudness !== undefined && { overLoudness: piece.overLoudness }),
     ...(bands.length > 0 && { bands }),

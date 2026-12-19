@@ -24,6 +24,7 @@ import { memoryWorks } from '../tools/memory-works'
 import { readNotes } from '../tools/read-notes'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { type Works } from '../tools/works'
+import { cymbalOf } from './cymbal-support'
 import { readAssetsFromSource } from './support'
 import { filed, hostOf, libraryOf } from './tools-support'
 
@@ -99,6 +100,27 @@ const PIECE: JsonObject = {
   },
   form: 'A B',
 }
+
+describe('the notes of a cymbal', () => {
+  it('are none, and one sentence says so', async () => {
+    const [ride, unnamed] = [cymbalOf(), cymbalOf({ seed: 2 })]
+    const files = [filed('Drums/Ride 3.wav', ride), filed('Drums/Take 14.wav', unnamed)]
+    host = { ...host, library: libraryOf({ '/music': files }) }
+    const known = await call({ of: 'ride 3' })
+    expect(known.text).toContain('It is a cymbal and has no note.')
+    const heard = await call({ of: 'take 14' })
+    expect(heard.text).toContain(
+      'It rings on many lines at once, as a cymbal does, and has no note.',
+    )
+    for (const { text, data } of [known, heard]) {
+      const { sheet } = data as unknown as { sheet: Sheet }
+      expect(sheet.parts[0]).toMatchObject({ notes: [], chords: [] })
+      expect(text).not.toMatch(/[A-G]#?\d/)
+      // It is sure, and not as unsure as whoever read it was that there is nothing.
+      expect(text).not.toContain('percent sure')
+    }
+  })
+})
 
 describe('the notes of a recording', () => {
   it('are told in bars where it goes by beats, and kept as a file of its tempo', async () => {

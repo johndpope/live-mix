@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
+import { noteFrequency } from '../../dsp/note-frequency'
 import { readPitch } from '../music'
 import { changePiece } from '../piece/change'
 import { type PartSound } from '../piece/format'
@@ -36,6 +37,7 @@ import {
   type WholeReport,
 } from '../report'
 import { besideProfile } from '../report/profile'
+import { noted } from './groove-support'
 import { LOW, pianoOf } from './pedal-support'
 import { click, hiss, recording, STRICT, take, tone } from './piece-support'
 import { TONE_CLAIMS } from './report-claims-tones'
@@ -150,6 +152,17 @@ export const reporter = new Reporter(
   ...[hum('mid', 1000, 'lead'), hum('low', 350, 'chords'), hum('high', 6300, 'pad')],
   ...[hum('deep', 60, 'bass'), hum('as deep', 80, 'pad'), hum('higher', 2800, 'pad')],
   hum('hush', 0, 'pad'),
+  // Two that sound at the pitch of the key they are struck on.
+  hum('at its pitch', noteFrequency(60), 'lead'),
+  recording(
+    'ground',
+    {
+      seconds: 16,
+      note: 36,
+      takes: () => Promise.resolve([take(16, tone(noteFrequency(36), 0.2))]),
+    },
+    { role: 'bass' },
+  ),
   recording(
     'credited',
     { seconds: 16, note: 60, takes: () => Promise.resolve([take(16, tone(6300, 0.2))]) },
@@ -232,6 +245,20 @@ const clacks = (level: number, loudness: number, more: JsonObject = {}): JsonObj
   return tones(parts, asked(loudness), { play })
 }
 
+/** Four soft seconds of a tone, and four loud ones that have a clack on each beat as well. */
+const arrival = (loudness: number): JsonObject =>
+  tones(
+    { ...LEAD, clacks: { sound: 'clack', level: 0 } },
+    {
+      ...asked(loudness),
+      sections: {
+        A: { bars: 2, play: { lead: 'C4:8' }, moves: { 'mix.level': -8 } },
+        B: { bars: 2, play: { lead: 'C4:8', clacks: ON_EACH_BEAT } },
+      },
+      form: 'A B',
+    },
+  )
+
 /** A tone with six ticks in its two bars, so far from where their role has them, or with fewer. */
 const ticks = (level: number): JsonObject =>
   tones(
@@ -240,6 +267,19 @@ const ticks = (level: number): JsonObject =>
     { play: { lead: 'C4:8', ticks: 'x...x...x...x... | x...x...........' } },
   )
 const FIVE_TICKS = 'x...x...x...x... | x...............'
+
+/** A kick on each beat of two sections, and in the second of them it is tuned so many half steps higher. */
+const kitMoved = (tune: number): JsonObject =>
+  tones(
+    { kit: { sound: 'drum-kit' } },
+    {
+      sections: {
+        A: { bars: 1, play: { kit: { steps: { kick: 'x...x...x...x...' } } } },
+        B: { like: 'A', moves: { 'kit.tune': tune } },
+      },
+      form: 'A B',
+    },
+  )
 
 /** The level at which rain lies 17 dB under a tone. Another decibel down it is not noticed any more. */
 const RAINS = 5
@@ -360,6 +400,29 @@ const JOINED: JsonObject = {
   parts: { pad: { sound: 'high' }, shaker: { sound: 'clack', role: 'percussion' } },
   ...plays('A', { pad: 'C4:4', shaker: { steps: 'x' } }),
 }
+/** Twice eight bars of short chords that go round with a drum and that such two join. Nobody holds anything there between 250 and 2500 Hz. */
+const HOLLOW: JsonObject = {
+  ...{ tempo: 120, feel: STRICT, form: 'A A' },
+  parts: {
+    ...{ ...LEAD, kick: { sound: 'clack', role: 'kick' } },
+    ...{ pad: { sound: 'high' }, shaker: { sound: 'tick' } },
+  },
+  sections: {
+    A: {
+      bars: 8,
+      play: {
+        lead: noted('x..x..x......... ..x...x...x.....'.repeat(4), ['C4', 'E4', 'G4']),
+        ...{ kick: ON_EACH_BEAT, pad: 'C4:4', shaker: { steps: 'x' } },
+      },
+    },
+  },
+}
+/** A chord of eight seconds, whose low note is let go after four. */
+const LAST = tones(
+  { ...LEAD, bass: 'ground' },
+  {},
+  { bars: 4, play: { lead: '[C4 E4 G4]:16', bass: 'C2:8 r:8' } },
+)
 const moves = (section: string, to: JsonObject): JsonObject => ({
   sections: { [section]: { moves: to } },
 })
@@ -634,12 +697,12 @@ export const CLAIMS = {
   ],
   loudness_missed: [
     {
-      // With 12 dB taken off its clacks, which is the most there is, it comes to -22.3 however
+      // With 12 dB taken off its clacks, which is the most there is, it comes to -19.5 however
       // loud it is asked.
-      ...piece(clacks(0, -21), asked(-21.7)),
+      ...piece(clacks(0, -18.2), asked(-18.9)),
       when: 'a piece that comes to 1.3 LU under what was asked, and not to 0.6',
-      said: /^it came to -22\.\d LUFS where -21 was asked/,
-      measured: [-23, -22],
+      said: /^it came to -19\.\d LUFS where -18\.2 was asked/,
+      measured: [-20, -19],
     },
   ],
   clipped: [
@@ -711,6 +774,20 @@ export const CLAIMS = {
       ...piece(tune('[A2 C#3]:8'), plays('A', { lead: '[A2 D3]:8' })),
       when: 'a third on A2, and not a fourth',
       said: /^"lead" plays thirds or less/,
+    },
+  ],
+  drum_off_key: [
+    {
+      ...piece(
+        tones(
+          { kit: { sound: 'club-kit' } },
+          { key: 'C minor' },
+          { play: { kit: { steps: { ride: 'x...' } } } },
+        ),
+        { key: 'C major' },
+      ),
+      when: 'a ride that rings at A7 and E8 in C minor, and not in C major',
+      said: /^the ride of "kit" rings at .* and A7 and E8 lie outside C minor/,
     },
   ],
   muddy_pedal: [
@@ -793,6 +870,14 @@ export const CLAIMS = {
     },
     {
       ...piece(
+        overKick(['x..x..x.........']),
+        plays('A', { lead: { follow: 'chords', rhythm: 'x..x..X.........' } }),
+      ),
+      when: 'a figure over a drum whose three strokes are alike, and not with an accent on one',
+      said: /^"lead" strikes all 3 strokes of its figure about as hard/,
+    },
+    {
+      ...piece(
         {
           ...{ tempo: 120, feel: STRICT, parts: { keys: 'felt-piano' } },
           sections: {
@@ -837,18 +922,48 @@ export const CLAIMS = {
       said: /^over drums that go round, no more than two others join the chords of "lead"/,
     },
   ],
+  hollow: [
+    {
+      ...piece(changePiece(HOLLOW, { parts: { pad: { sound: 'mid' } } }).document, level('pad', 3)),
+      when: 'a groove with a tone at 1000 Hz held as loud as a pad is, and not 3 dB louder',
+      said: /^between the strokes of "lead" what lies from 250 to 2500 Hz falls by 1\d dB for two sixteenths or longer, .*, turn up "pad", which holds there and is too soft, to a "level" of 3$/,
+    },
+    {
+      ...piece(HOLLOW, { form: 'A' }),
+      when: 'twice eight bars of it, and not eight',
+      said: /^between the strokes of "lead" .*, and so in 16 bars: /,
+    },
+  ],
+  bare_tone: [
+    {
+      ...piece(
+        tones({ lead: 'at its pitch' }, {}, { play: { lead: 'C5:1 D5 E5 F5 | G5 A5 G5 E5' } }),
+        plays('A', { lead: 'C5:1 D5 E5 F5 | G5 A5 G5 r' }),
+      ),
+      when: 'eight notes that have nothing over their first partial, and not seven',
+      said: /^"lead" plays 8 notes from C5 up that are nearly plain sines, with all their overtones together \d\d dB under/,
+    },
+    {
+      ...piece(
+        tones({ lead: 'at its pitch' }, {}, { play: { lead: 'C5:1 D5 E5 C5 | C5 D5 E5 C5' } }),
+        plays('A', { lead: 'B4:1 C#5 D#5 B4 | B4 C#5 D#5 B4' }),
+      ),
+      when: 'a tune from C5 up, and not from B4',
+      said: /^"lead" plays 8 notes from C5 up that are nearly plain sines, /,
+    },
+  ],
   limited: [
     {
-      ...piece(clacks(-10, -17), asked(-18)),
+      ...piece(clacks(-10, -15), asked(-16)),
       when: 'peaks that are held down by more than 6 dB, and not by less',
       said: /^its peaks are held down by 6(\.\d)? dB to make it this loud/,
     },
   ],
   too_peaky: [
     {
-      ...besideDense(16, piece(clacks(-9.5, -17), level('clacks', -11))),
-      when: 'peaks that are held down by 6.7 dB to be as dense as a recording, and not by 4.8',
-      said: /^at -17 LUFS its last limiter holds 6\.\d dB and makes it 3\.\d dB denser, nearly as dense as that of "some": leave 3\.\d dB of that to the limiter, and 0\.\d dB to drive /,
+      ...besideDense(15, piece(clacks(-9, -16), level('clacks', -11))),
+      when: 'peaks that are held down by 6.7 dB to be as dense as a recording, and not by 4.7',
+      said: /^at -16 LUFS its last limiter holds 6\.\d dB and makes it 5\.\d dB denser, nearly as dense as that of "some": leave [45](\.\d)? dB of that to the limiter, and 0\.\d dB to drive /,
     },
   ],
   lopsided: [
@@ -1076,6 +1191,18 @@ export const CLAIMS = {
       said: /^"take" strays from the beat that "kick" keeps, /,
     },
   ],
+  low_note_stops: [
+    {
+      ...piece(LAST, plays('A', { bass: 'C2:16' })),
+      when: 'a last chord whose low note is let go halfway, and not with the rest of it',
+      said: /^"bass" lets go of C2 under the last chord, .*, and what lies from 30 to 120 Hz falls by \d\d dB more than that rest: /,
+    },
+    {
+      ...piece(LAST, plays('A', { lead: '[C4 E4 G4]:10 r:6' })),
+      when: 'where the rest of it rings on for four seconds, and not for one',
+      said: /^"bass" lets go of C2 under the last chord, the rest of which rings on for 4\.\d s, /,
+    },
+  ],
 
   // What is told of the whole.
   'whole.seconds': [
@@ -1252,6 +1379,16 @@ export const CLAIMS = {
       moves: -3.9,
     },
   ],
+  'piece.liftLost': [
+    {
+      ...piece(arrival(-14), asked(-34)),
+      when: 'the piece is asked so softly that no peak of it has to be held',
+      read: ({ piece }) => piece?.liftLost,
+      // To hold a clack 12 dB down the tone under it goes down by half and more for a twentieth of a
+      // second. With one in each half second a tenth of the time has a quarter of its power at most.
+      moves: -0.3,
+    },
+  ],
   'piece.overLoudness': [
     {
       ...piece(clacks(0, -24), without('clacks')),
@@ -1261,6 +1398,21 @@ export const CLAIMS = {
       // has to have a thousand times its power, which is 30 dB, and a few less for how much
       // clearer an ear takes it. A tone by itself peaks at its loudness.
       moves: -20,
+    },
+  ],
+  'piece.kickOver': [
+    {
+      ...piece(
+        tones(
+          { kick: { sound: 'deep', role: 'kick' }, bass: 'as deep' },
+          {},
+          { bars: 3, play: { kick: ON_EACH_BEAT, bass: 'C4:12' } },
+        ),
+        level('kick', 6),
+      ),
+      when: 'its kick is turned up 6 dB',
+      read: ({ piece }) => piece?.kickOver,
+      moves: 5.9,
     },
   ],
   'piece.outside': [
@@ -1353,6 +1505,35 @@ export const CLAIMS = {
       moves: -3.8,
     },
   ],
+  'section.hole': [
+    {
+      ...piece(changePiece(HOLLOW, { form: 'A' }).document, {
+        parts: { pad: { sound: 'mid' } },
+      }),
+      when: 'whoever holds there does so at 1000 Hz, and not at 6300',
+      read: (report) => sectionOf(report, 'A')?.hole?.deep,
+      // With nobody there it is as good as silent, and a pad in its place lies 7 dB under a lead.
+      moves: -20,
+    },
+  ],
+  'section.small': [
+    {
+      ...piece(
+        tones(TWO, {
+          parts: { lead: { sound: 'mid' }, bass: { sound: 'deep' } },
+          sections: {
+            A: { bars: 1, play: { bass: 'C4:4' } },
+            B: { bars: 1, play: { lead: 'C4:4', bass: 'C4:4' } },
+          },
+          form: 'A B',
+        }),
+        plays('A', { lead: 'C4:4' }),
+      ),
+      when: 'a tone at 1000 Hz joins the one at 60 that it has',
+      read: (report) => sectionOf(report, 'A')?.small,
+      moves: 20,
+    },
+  ],
   'section.levels': [
     {
       ...piece(
@@ -1423,6 +1604,26 @@ export const CLAIMS = {
       moves: -1,
     },
   ],
+  'part.low': [
+    {
+      ...piece(LAST, { parts: { bass: { sound: 'mid' } } }),
+      // Two octaves under its pitch that one is at 250 Hz, where half of a tone is told to lie under it.
+      when: 'its bass is a tone at 250 Hz, and not at 65',
+      read: (report) => partOf(report, 'bass')?.low,
+      moves: -40,
+    },
+  ],
+  'part.higher': [
+    {
+      ...piece(
+        tones({ ...LEAD, bass: 'ground' }, {}, { play: { lead: 'C3:4 D4:4', bass: 'C2:4 D2:4' } }),
+        plays('A', { lead: 'E3:4 F4:4' }),
+      ),
+      when: 'the part that strikes its notes an octave and two higher strikes others',
+      read: (report) => partOf(report, 'bass')?.higher?.length ?? 0,
+      moves: -1,
+    },
+  ],
   'part.notes': [
     {
       ...piece(tune('C4:4 | D4:2 E4:2'), plays('A', { lead: 'C4:4 | D4:4' })),
@@ -1483,6 +1684,23 @@ export const CLAIMS = {
       // It is under 1 for what is hidden. By itself all of its loudness is left, which is 14 times
       // the seven in a hundred that it has to have.
       moves: 13,
+    },
+  ],
+  'part.peaks': [
+    {
+      // Far under where anything holds a peak down.
+      ...piece(clacks(9, -24), level('clacks', 6)),
+      when: 'its strokes are turned down 3 dB',
+      read: (report) => partOf(report, 'clacks')?.peaks?.over,
+      moves: -2.9,
+    },
+  ],
+  'part.kick': [
+    {
+      ...piece(kitMoved(3), moves('B', { 'kit.tune': 1 })),
+      when: 'the move that tunes its kick up goes two half steps less far',
+      read: (report) => readPitch(partOf(report, 'kit')?.kick?.at(-1)?.on.at(-1) ?? ''),
+      moves: -2,
     },
   ],
 } satisfies Claims

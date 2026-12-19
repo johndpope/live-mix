@@ -9,21 +9,32 @@ const round = { loop: { value: true, sure: 0.8 } }
 const heardIn = (root: number, mode: SoundKey['mode']) => ({
   key: { value: { root, mode }, sure: 0.6 },
 })
+/** A minor chord on a root, as the shares of the twelve notes. */
+const minorOn = (root: number) => ({
+  noteShares: Array.from({ length: 12 }, (_, i) =>
+    [0, 3, 7].includes((i + 12 - root) % 12) ? 1 / 3 : 0,
+  ),
+})
 
 describe('a letter beside the tempo of a folder', () => {
   const inKit = (path: string, heard: Partial<HeardSound> = {}) =>
     madeSound(path, { seconds: secondsOf(16, 124), heard: { ...round, ...heard } })
 
   it('is the key of the kit in it, with the mode that was heard', () => {
-    expect(inKit('Copper Kits/Lantern_B_124/Vox.wav').key).toMatchObject({
-      value: { root: 11, mode: 'major' },
+    expect(inKit('Copper Kits/Lantern_B_124/Vox.wav', minorOn(11)).key).toMatchObject({
+      value: { root: 11, mode: 'minor' },
       from: 'name',
+    })
+    // Where nothing was heard of it, it is the root of a key and no more.
+    expect(inKit('Copper Kits/Lantern_B_124/Vox.wav')).toMatchObject({
+      key: null,
+      keyRoot: { value: 11, from: 'name' },
     })
     const minor = inKit('Copper Kits/KIT_7_124BPM_F/Slow Guitar.wav', heardIn(8, 'major'))
     expect(minor.key?.value).toEqual({ root: 5, mode: 'minor' })
     // Its own letter says the same, which makes it surer.
-    const twice = inKit('Copper Kits/Lantern_B_124/Vox_124_B.wav').key?.sure ?? 0
-    expect(twice).toBeGreaterThan(inKit('Copper Kits/Lantern/Vox_124_B.wav').key?.sure ?? 1)
+    const twice = inKit('Copper Kits/Lantern_B_124/Vox_124_B.wav').keyRoot?.sure ?? 0
+    expect(twice).toBeGreaterThan(inKit('Copper Kits/Lantern/Vox_124_B.wav').keyRoot?.sure ?? 1)
   })
 
   it('gives way to a key of its own, and is none of drums', () => {
@@ -31,36 +42,43 @@ describe('a letter beside the tempo of a folder', () => {
     expect(own?.value).toEqual({ root: 9, mode: 'minor' })
     expect(own?.sure).toBe(inKit('Copper Kits/Lantern_124/Vox Am.wav').key?.sure)
     // Its own letter comes first too.
-    expect(inKit('Copper Kits/Lantern_B_124/Vox_124_A.wav').key?.value.root).toBe(9)
-    expect(inKit('Copper Kits/Lantern_B_124/Shaker.wav').key).toBeNull()
+    expect(inKit('Copper Kits/Lantern_B_124/Vox_124_A.wav').keyRoot?.value).toBe(9)
+    const shaker = inKit('Copper Kits/Lantern_B_124/Shaker.wav')
+    expect(shaker.key).toBeNull()
+    expect(shaker).not.toHaveProperty('keyRoot')
   })
 
   it('is no note of what is struck once in it', () => {
-    const { note, key } = madeSound('Copper Kits/Lantern_B_124/Bass Shot 2.wav', {
+    const shot = madeSound('Copper Kits/Lantern_B_124/Bass Shot 2.wav', {
       seconds: 0.9,
       heard: { pitch: { value: 33, sure: 0.8 } },
     })
-    expect(note).toMatchObject({ value: 33, from: 'sound' })
-    expect(key).toBeNull()
+    expect(shot).toMatchObject({ note: { value: 33, from: 'sound' }, key: null })
+    expect(shot).not.toHaveProperty('keyRoot')
   })
 
   it('says nothing where no tempo is by it, or where it tells one kit from another', () => {
     for (const folder of ['Lantern B', 'Kit B 124', 'Side_B_124', 'Lantern B Takes 124']) {
-      expect(inKit(`Copper Kits/${folder}/Vox.wav`).key).toBeNull()
+      const vox = inKit(`Copper Kits/${folder}/Vox.wav`)
+      expect(vox.key).toBeNull()
+      expect(vox).not.toHaveProperty('keyRoot')
     }
   })
 })
 
 describe('a letter beside the tempo of a name, in a folder that has a key in full', () => {
-  const keyIn = (path: string, heard: Partial<HeardSound> = {}) =>
-    madeSound(path, { seconds: secondsOf(16, 124), heard: { ...round, ...heard } }).key?.value
+  const madeIn = (path: string, heard: Partial<HeardSound> = {}) =>
+    madeSound(path, { seconds: secondsOf(16, 124), heard: { ...round, ...heard } })
+  const keyIn = (...how: Parameters<typeof madeIn>) => madeIn(...how).key?.value
 
   it('is the key where it is another, with the mode that was heard', () => {
     const path = 'Copper Loops Am/Slow Guitar_124_G.wav'
-    expect(keyIn(path)).toEqual({ root: 7, mode: 'major' })
+    expect(madeIn(path)).toMatchObject({ key: null, keyRoot: { value: 7 } })
     expect(keyIn(path, heardIn(10, 'major'))).toEqual({ root: 7, mode: 'minor' })
+    expect(keyIn(path, minorOn(7))).toEqual({ root: 7, mode: 'minor' })
     // The word is no key at all in the title of a pack.
-    expect(keyIn('Up Am Late/Bass/xy_Eb_124_Bass_Cedar.wav')).toMatchObject({ root: 3 })
+    const bass = madeIn('Up Am Late/Bass/xy_Eb_124_Bass_Cedar.wav')
+    expect(bass).toMatchObject({ key: null, keyRoot: { value: 3 } })
   })
 
   it('has the mode of the folder where it is the same, and else tells two files apart', () => {
@@ -79,13 +97,15 @@ describe('a letter with a sign in a name that does not say what plays', () => {
   it('is the key of something that plays notes, though a beat was heard', () => {
     expect(said('xy_96_F#_Lantern_3')).toMatchObject({
       family: { value: 'unknown' },
-      key: { value: { root: 6 } },
+      keyRoot: { value: 6 },
     })
   })
 
   it('is no more than a letter by drums, and a bare one tells two loops apart', () => {
-    expect(said('xy_96_F#_Lantern_Drums')).toMatchObject({ family: { value: 'beat' }, key: null })
-    expect(said('xy_Lantern_96_B')).toMatchObject({ family: { value: 'beat' }, key: null })
+    for (const sound of [said('xy_96_F#_Lantern_Drums'), said('xy_Lantern_96_B')]) {
+      expect(sound).toMatchObject({ family: { value: 'beat' }, key: null })
+      expect(sound).not.toHaveProperty('keyRoot')
+    }
   })
 })
 

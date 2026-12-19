@@ -5,15 +5,15 @@
 // for what was asked for alone: a horn at the right note is still no trombone.
 
 import { camelotDistance } from '../core/music/camelot'
-import { keyName, noteName, pitchClassName } from './entry'
+import { keyName, noteName, pitchClassName, rootName } from './entry'
 import { FARTHEST, MOST_CHANGED, planFit, semitonesBetween } from './fit'
 import { signature } from './keys'
 import { loopOf } from './loop'
-import { type AskedFamily, type Named, type NamedNote } from './names'
+import { type AskedFamily, type NamedNote } from './names'
 import { type Card } from './search-card'
 import { CALLED_AFTER, MET_WELL, NOT_MET, trust, WEIGHT, type Wish } from './search-wish'
 import { isOtherThan, isThingOf, saysSo, saysWhich } from './search-words'
-import { type LibraryEntry, type LibrarySound, SOUND_FAMILIES, type SoundKey } from './types'
+import { type LibraryEntry, SOUND_FAMILIES, type SoundKey } from './types'
 
 // --- A tempo, a key and a note ------------------------------------------------------------------
 
@@ -28,8 +28,10 @@ const OF_ITS_KEY = 0.5
 const ANOTHER = -0.3
 /** What has the notes of the key that was asked for, and is called after another, is worth so much. */
 const OF_ITS_NOTES = 0.95
-/** From here on a name has said more of a key than its letter, which leaves open whether it is minor. */
+/** Under this the mode of a key is as doubtful as the key is. */
 const WITH_MODE = 0.6
+/** And so sure it is that a root of which no more is known is that of the one of its two keys that was asked for. */
+const EITHER = 0.5
 
 /** Two tempos this far apart are still near: a loop follows that much without harm. */
 const NEAR_TEMPO = 0.06
@@ -68,7 +70,33 @@ function placeOf(key: SoundKey): number {
   return ((signature(key) * 7 + 7) % 12) + 1
 }
 
-export function keyGrade(key: SoundKey, asked: SoundKey): number {
+const MODES: readonly SoundKey['mode'][] = ['major', 'minor']
+
+/** The key of an entry: one, or the two that it can be where no more than its root is known. */
+interface Keyed {
+  readonly root: number
+  readonly modes: readonly SoundKey['mode'][]
+  readonly sure: number
+}
+
+function keyedIn(entry: LibraryEntry): Keyed | null {
+  if (entry.type === 'instrument') return null
+  const { key, keyRoot } = entry
+  if (key) return { root: key.value.root, modes: [key.value.mode], sure: key.sure }
+  return keyRoot ? { root: keyRoot.value, modes: MODES, sure: EITHER } : null
+}
+
+/** How near the key of an entry is to the one that was asked for: that one of the two it can be which is nearer. */
+const nearest = ({ root, modes }: Omit<Keyed, 'sure'>, asked: SoundKey): number =>
+  Math.max(...modes.map((mode) => keyGrade({ root, mode }, asked)))
+
+/** Whether the key of an entry is, or can be, the one that was asked for or one near it. */
+export function isNearKey(entry: LibraryEntry, asked: SoundKey): boolean {
+  const keyed = keyedIn(entry)
+  return keyed !== null && nearest(keyed, asked) > 0
+}
+
+function keyGrade(key: SoundKey, asked: SoundKey): number {
   const steps = camelotDistance(placeOf(key), placeOf(asked))
   if (steps > 1) return 0
   const same = key.mode === asked.mode
@@ -77,28 +105,29 @@ export function keyGrade(key: SoundKey, asked: SoundKey): number {
 
 /**
  * How well something goes into a key that is played once, and so stays in its own: the less
- * the farther that is, and against it where it is another. A letter alone may be of either mode.
+ * the farther that is, and against it where it is another.
  */
-function staying({ value: { root, mode }, sure }: Named<SoundKey>, asked: SoundKey): number {
-  const modes: readonly SoundKey['mode'][] = sure < WITH_MODE ? ['major', 'minor'] : [mode]
-  const near = Math.max(...modes.map((each) => keyGrade({ root, mode: each }, asked)))
+function staying({ root, modes, sure }: Keyed, asked: SoundKey): number {
+  const near = nearest({ root, modes: sure < WITH_MODE ? MODES : modes }, asked)
   return near === 1 ? 1 : near > 0.5 ? OF_ITS_NOTES : ANOTHER * (1 - near)
 }
 
 export function keyWish(asked: SoundKey): Wish {
-  const keyOf = ({ entry }: Card) => (entry.type === 'sound' ? entry.key : null)
   return {
     weight: WEIGHT.fit,
     grade: (card) => {
-      const key = keyOf(card)
-      if (!key) return NO_KEY_KNOWN
-      return (card.goes ? keyGrade(key.value, asked) : staying(key, asked)) * trust(key.sure)
+      const keyed = keyedIn(card.entry)
+      if (!keyed) return NO_KEY_KNOWN
+      return (card.goes ? nearest(keyed, asked) : staying(keyed, asked)) * trust(keyed.sure)
     },
-    why: (card) => {
-      const key = keyOf(card)
-      if (!key) return ''
-      const grade = keyGrade(key.value, asked)
-      const said = `in ${grade > 0 ? keyName(key.value) : pitchClassName(key.value.root)}`
+    why: ({ entry }) => {
+      const keyed = keyedIn(entry)
+      if (!keyed) return ''
+      const { root, modes } = keyed
+      if (modes.length > 1) return `in ${rootName(root)}`
+      const key = { root, mode: modes[0] }
+      const grade = keyGrade(key, asked)
+      const said = `in ${grade > 0 ? keyName(key) : pitchClassName(root)}`
       if (grade === 1 || grade === 0) return said
       return grade > 0.5
         ? `${said}, which has the notes of ${keyName(asked)}`
@@ -122,14 +151,16 @@ export function noteWish({ pitchClass, midi }: NamedNote): Wish {
         return (midi === null || midi === value ? 1 : 0.6) * trust(sure)
       }
       // Nobody knows what it is at, which is better than another.
-      if (!entry.key) return 0
-      if (entry.key.value.root !== pitchClass) return ANOTHER
-      return (goes === 'round' ? OF_ITS_KEY : 0.9) * trust(entry.key.sure)
+      const root = entry.key?.value.root ?? entry.keyRoot?.value
+      if (root === undefined) return 0
+      if (root !== pitchClass) return ANOTHER
+      return (goes === 'round' ? OF_ITS_KEY : 0.9) * trust((entry.key ?? entry.keyRoot)?.sure ?? 0)
     },
     why: ({ entry }) => {
       if (entry.type === 'instrument') return `plays ${asked}`
       if (entry.note) return `at ${noteName(entry.note.value)}`
-      return entry.key ? `in ${keyName(entry.key.value)}` : ''
+      if (entry.key) return `in ${keyName(entry.key.value)}`
+      return entry.keyRoot ? `in ${rootName(entry.keyRoot.value)}` : ''
     },
   }
 }
@@ -237,12 +268,12 @@ export function pieceTempoWish(bpm: number, goesOn: boolean): Wish {
 
 export function pieceKeyWish(asked: SoundKey, goesOn: boolean): Wish {
   /** The key it has to leave, null for what goes into any, and undefined where nobody knows which it is in. */
-  const keyOf = ({ entry }: Card): LibrarySound['key'] | undefined => {
+  const keyOf = ({ entry }: Card): Keyed | null | undefined => {
     if (entry.type === 'instrument') return null
     const group = SOUND_FAMILIES[entry.family.value]
     if (group === 'drums' || group === 'effects') return null
     // One note is in no key, and can be played as any other.
-    return entry.key ?? (entry.note && !entry.loop.value ? null : undefined)
+    return keyedIn(entry) ?? (entry.note && !entry.loop.value ? null : undefined)
   }
   return {
     ...{ weight: WEIGHT.fit, of: 'order' },
@@ -254,7 +285,9 @@ export function pieceKeyWish(asked: SoundKey, goesOn: boolean): Wish {
       const known = trust(key.sure) * most
       // What goes on is moved there, and so is what can be played as another note.
       if (card.goes || (card.entry.type === 'sound' && card.entry.note)) {
-        const steps = Math.abs(semitonesBetween(key.value, asked))
+        // One of which the root alone is known is moved from there in the mode of the piece.
+        const [mode] = key.modes.length > 1 ? [asked.mode] : key.modes
+        const steps = Math.abs(semitonesBetween({ root: key.root, mode }, asked))
         return (1 - (CHANGED * steps) / FARTHEST) * known
       }
       return staying(key, asked) * known

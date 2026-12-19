@@ -25,6 +25,16 @@ export interface Issue {
    * and it is told after all else.
    */
   readonly usual?: true
+  /** What comes again until its section is full, where that is all there is to it. */
+  readonly repeats?: Repeats
+}
+
+/** Something that has so many bars of its own in a section of so many, and goes into it evenly. */
+export interface Repeats {
+  readonly bars: number
+  readonly of: number
+  /** What of it is meant, where that is not all of it: ` of kick and snare`. */
+  readonly what?: string
 }
 
 /** An issue as a reader of one text gives it: the caller knows where the text stood. */

@@ -9,6 +9,7 @@ import { listed } from '../names'
 import { pedalSaid } from '../report/pedals'
 import { clock, listedShort, rounded } from '../report/say'
 import { amount, counted } from '../say'
+import { cymbalSaid } from './cymbals'
 import { struckSaid } from './keys-said'
 import { meterOf } from './place'
 import { namesIn, rowsOf, type SheetRow, tunedBy, UNSURE_SAID, writtenChords } from './rows'
@@ -315,6 +316,7 @@ function partSaid(part: SheetPart, { sections }: Sheet): string {
     isRead ? movedSaid(reading) : '',
     isRead ? strokeSaid(reading) : '',
     isDrum(part) ? ringsSaid(notes, nameOf) : '',
+    cymbalSaid(part),
     notes.length > 0 ? tunedSaid(tunedBy(part)) : '',
     reading?.back ? 'Some of it goes backwards.' : '',
     struckSaid(part, { nameOf }),

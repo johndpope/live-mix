@@ -102,6 +102,24 @@ describe('the recordings of an instrument', () => {
     ])
   })
 
+  it('go round or not where they are notes, and no drum does', () => {
+    const { value, said } = notes({ C4: { sound: 'reed', loop: false } })
+    expect(said).toEqual([])
+    expect(value).toMatchObject({ keys: [{ takes: [{ sound: 'reed', loop: false }] }] })
+    expect(notes({ C4: { sound: 'reed', volume: -3, loop: 'no' } }).said).toEqual([
+      'notes.C4.volume: there is no "volume" here, where sound, from, to, strength, tune, level, pan and loop can stand',
+      'notes.C4.loop: is "no", where true or false is meant',
+    ])
+    // Null takes back that it does not, and then a place for it is looked for.
+    expect(notes({ C4: { loop: null } }, true).value).toMatchObject({
+      keys: [{ fields: { loop: true } }],
+    })
+    for (const loop of [true, 'no'])
+      expect(drums({ kick: { sound: 'BD', loop } }).said).toEqual([
+        'drums.kick.loop: is for the notes of an instrument, which can be held. A drum is played to its end',
+      ])
+  })
+
   it('are read where a client sends them as a text, and a text that is none can be a folder of them', () => {
     expect(drums('{"kick":"BD 04"}')).toEqual({
       value: [

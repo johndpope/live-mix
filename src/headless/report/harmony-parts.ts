@@ -16,12 +16,15 @@ import { type Key, ringsIn } from '../piece/ringing'
 import { groupOf } from '../piece/roles'
 import { gainOf } from '../piece/series'
 import { type Timeline } from '../piece/timeline'
+import { cymbalsIn, playsCymbal } from '../sheet/cymbals'
 import { voicesOf } from '../sheet/voices'
 import { type PartHeard } from './harmony-scene'
 import {
   type GivenNote,
+  type HeardTone,
   type PartTones,
   thinnedTo,
+  TONE_FRAME,
   TONES_RATE,
   type TonesJob,
   turned,
@@ -73,7 +76,8 @@ export async function partsHeard(
     run.signal?.throwIfAborted()
     held.delete(key)
     held.set(key, tones)
-    heard[index] = { name: part.part.name, struck: isStruck(part), ...turned(tones, gain) }
+    const its = { ...tones, tones: lessCymbals(part, tones.tones) }
+    heard[index] = { name: part.part.name, struck: isStruck(part), ...turned(its, gain) }
   }
 
   await inTurn(parts, { width: workers.width, secondsOf: soundingOf }, hear)
@@ -94,9 +98,40 @@ interface AskedPart {
 function askedOf(rendered: RenderedPiece, part: SoundingPart): AskedPart {
   const struck = isStruck(part)
   const notes = struck ? undefined : knownOf(rendered, part)
+  const cymbal = playsCymbal(part.part)
   const { sides, gain } = sidesOf(rendered, part)
-  const key = soundId(sides, TONES_RATE) + idOfText(JSON.stringify([struck, notes ?? null]))
-  return { job: { sides, struck, ...(notes && { notes }) }, key, gain }
+  const how = JSON.stringify([struck, notes ?? null, cymbal])
+  const key = soundId(sides, TONES_RATE) + idOfText(how)
+  return { job: { sides, struck, cymbal, ...(notes && { notes }) }, key, gain }
+}
+
+/** What begins no later than this before a tone may have struck it, in seconds. */
+const STRUCK_BY = TONE_FRAME
+/** Tones this near to each other are of one drum, in half steps. */
+const ONE_DRUM = 0.3
+
+/**
+ * The tones of a kit less those of its cymbals, which have no note: each pitch
+ * that only ever begins after a stroke of a cymbal, with no other drum beside it.
+ */
+export function lessCymbals(
+  { part, notes }: Pick<SoundingPart, 'part' | 'notes'>,
+  tones: readonly HeardTone[],
+): readonly HeardTone[] {
+  const { drums } = part.sound
+  if (!drums || tones.length === 0) return tones
+  const cymbals = cymbalsIn(drums)
+  const isOfOther = ({ from }: HeardTone): boolean => {
+    const before = notes.filter(({ atSec }) => atSec <= from * TONE_FRAME + STRUCK_BY)
+    const last = before.reduce((latest, { atSec }) => Math.max(latest, atSec), -Infinity)
+    const struck = before.filter(({ atSec }) => atSec >= last - STRUCK_BY)
+    return struck.length === 0 || struck.some(({ note }) => !cymbals.has(note))
+  }
+  const others = tones.filter(isOfOther)
+  return tones.filter(
+    (tone) =>
+      others.includes(tone) || others.some(({ note }) => Math.abs(note - tone.note) < ONE_DRUM),
+  )
 }
 
 /**

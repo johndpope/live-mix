@@ -311,6 +311,9 @@ function struckSoftly(keys: readonly MeasuredKey[]): string[] {
   ]
 }
 
+/** Whether a recording is over at some time: one that goes round is not. */
+const ends = ({ take }: Measured): boolean => typeof take.loop !== 'object'
+
 /**
  * Keys with a recording that is cut before it is softer. The player makes a
  * string ring on where it was cut, but not what can have been held. A bow that
@@ -318,11 +321,13 @@ function struckSoftly(keys: readonly MeasuredKey[]): string[] {
  */
 function stopDead(keys: readonly MeasuredKey[], { isStruck = false, isHeld }: Ending): string[] {
   const those = keys.flatMap((own) => {
-    const seconds = own.takes.flatMap(({ stroke }) =>
-      stroke?.ringsOn === false && !(isStruck ? stroke.held : isHeld && stroke.letGo)
-        ? [stroke.ringsSec]
-        : [],
-    )
+    const seconds = own.takes
+      .filter(ends)
+      .flatMap(({ stroke }) =>
+        stroke?.ringsOn === false && !(isStruck ? stroke.held : isHeld && stroke.letGo)
+          ? [stroke.ringsSec]
+          : [],
+      )
     return seconds.length > 0 ? [`${nameOf(own)} (${hundredth(Math.min(...seconds))} s)`] : []
   })
   if (those.length === 0) return []
@@ -369,8 +374,9 @@ function neverAlone(keys: readonly MeasuredKey[]): string[] {
 }
 
 /** How long a recording rings, in seconds. Of one that was cut while it rings nobody can tell: it rings on from there. */
-function ringOf({ stroke, sampleRate = 48_000 }: Measured): number | undefined {
-  if (!stroke) return undefined
+function ringOf(one: Measured): number | undefined {
+  const { stroke, sampleRate = 48_000 } = one
+  if (!stroke || !ends(one)) return undefined
   const { ringsOn, ringsSec, from, to } = stroke
   const isCut = ringsOn !== undefined && ringsSec > (to - from) / sampleRate - LAST_SEC
   return isCut ? undefined : ringsSec

@@ -210,6 +210,49 @@ describe('what is done to a loop', () => {
     }
   })
 
+  it('takes one that is known by the root of its key alone in the mode of the piece', () => {
+    const riff = loopOf(8, 120, { beats: 8, hits: true, keyRoot: C })
+    // The way is the one from root to root, up or down, whichever is shorter.
+    for (const [key, semitones, from] of [
+      [minor(A), -3, 'from C minor to A minor'],
+      [major(A), -3, 'from C major to A major'],
+      [minor(E_FLAT), 3, 'from C minor to Eb minor'],
+      [major(D), 2, 'from C major to D major'],
+    ] as const) {
+      const plan = planned(riff, { bpm: 120, key })
+      expect(plan.semitones).toBe(semitones)
+      expect(plan.how).toBe('cut')
+      expect(plan.said).toContain(from)
+      expect(plan.said).toMatch(
+        /; it is in C, major or minor not heard, and is taken in the mode of the piece$/,
+      )
+    }
+  })
+
+  it('says so too where such a loop has the root of the piece, and not where the piece has no key', () => {
+    const riff = loopOf(8, 120, { beats: 8, hits: true, keyRoot: C })
+    const plan = planned(riff, { bpm: 120, key: minor(C) })
+    expect(plan).toMatchObject({ how: 'as it is', semitones: 0 })
+    expect(plan.said).toBe(
+      'it holds 8 beats at 120 BPM and is played as it is; ' +
+        'it is in C, major or minor not heard, and is taken in the mode of the piece',
+    )
+    for (const key of [undefined, null]) {
+      expect(planned(riff, { bpm: 120, key }).said).toBe(
+        'it holds 8 beats at 120 BPM and is played as it is',
+      )
+    }
+  })
+
+  it('goes by a key that is known, and leaves what has none, whatever root is given with it', () => {
+    const known = loopOf(8, 120, { beats: 8, key: minor(A), keyRoot: C })
+    expect(planned(known, { bpm: 120, key: minor(C) }).semitones).toBe(3)
+    const drums = loopOf(8, 120, { beats: 8, key: null, keyRoot: C })
+    expect(planned(drums, { bpm: 120, key: minor(A) })).toMatchObject({
+      ...{ semitones: 0, said: 'it holds 8 beats at 120 BPM and is played as it is' },
+    })
+  })
+
   it('moves a loop with hits to the piece’s key too, and cuts it all the same', () => {
     const riff = loopOf(8, 120, { beats: 8, hits: true, key: minor(A) })
     for (const bpm of [110, 120]) {

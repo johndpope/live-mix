@@ -1006,16 +1006,27 @@ describe('what a no is not to', () => {
     {
       limited = 1,
       overLoudness = 12,
+      deep,
       ...whole
     }: Partial<WholeReport> & {
       readonly limited?: number
       readonly overLoudness?: number
+      /** How deep the hole is in the last of its sections. In the others it is 2 dB. */
+      readonly deep?: number
     } = {},
   ): Report =>
     said(
       {
         remarks: [{ code, said: 'so far off', ...(code !== 'dark' && { at: [inBar(3)] }) }],
-        piece: { ...PIECE, sections: SECTIONS, parts: PARTS.map(part), limited, overLoudness },
+        piece: {
+          ...{ ...PIECE, parts: PARTS.map(part), limited, overLoudness },
+          sections: SECTIONS.map((section, index) => ({
+            ...section,
+            ...(deep && {
+              hole: { deep: index === SECTIONS.length - 1 ? deep : 2, bar: 2, beat: 4.5 },
+            }),
+          })),
+        },
       },
       whole,
     )
@@ -1177,6 +1188,13 @@ describe('what a no is not to', () => {
       remark('over_full_scale', { peak: 0.5 }),
       remark('over_full_scale', { peak: 7 }),
       remark('over_full_scale', { peak: 7.1 }),
+    ],
+    [
+      'hollow',
+      remark('hollow', { deep: 14 }),
+      remark('hollow', { deep: 10 }),
+      remark('hollow', { deep: 17 }),
+      remark('hollow', { deep: 17.1 }),
     ],
     ['same_again', verses(6), verses(3), verses(11), verses(12)],
     [

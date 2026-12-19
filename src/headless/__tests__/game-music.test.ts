@@ -12,7 +12,7 @@ import { BUDGET } from '../../game/loader'
 import { type MusicSound, renderMusic, type RenderMusicOptions } from '../game/music'
 import { saidOfMusic } from '../game/music-said'
 import { truePeakOf } from '../piece/finish'
-import { type Piece } from '../piece/format'
+import { type PartSound, type Piece } from '../piece/format'
 import { HeldRenders } from '../piece/held'
 import { mixOf } from '../piece/mix'
 import { renderPiece } from '../piece/render'
@@ -409,7 +409,10 @@ describe('what is said of music in layers', () => {
 
   it('is each part whose recording is cut past the end of a section, and is gone with it', async () => {
     /** Two seconds with so much of a recording laid half a second in. */
-    const saidWith = async (cut: string): Promise<string> => {
+    const saidWith = async (
+      cut: string,
+      sounds: readonly PartSound[] = SOUNDS,
+    ): Promise<string> => {
       const document = one({
         ...{ parts: { thud: 'thud', beats: 'beats' }, form: 'a b' },
         sections: {
@@ -417,12 +420,16 @@ describe('what is said of music in layers', () => {
           b: { bars: 1, play: { thud: 'x...............' } },
         },
       })
-      return saidOf(document, await madeOf(document))
+      const piece = await pieceOf(document, ...sounds)
+      return saidOfMusic(piece, {}, await renderMusic(piece, RUN)).join(' ')
     }
     expect(await saidWith('0s-1s')).not.toContain('cut out of')
     expect(await saidWith('0s-2s')).toContain(
       '"beats" is cut out of a recording past the end of a section, and each section has it up to its own end: where the music stops or a layer leaves, it is gone at once.',
     )
+    const made = { as: 'piece', ofRecordings: false } as const
+    const own = SOUNDS.map((sound) => (sound.id === 'beats' ? { ...sound, made } : sound))
+    expect(await saidWith('0s-2s', own)).toContain('"beats" is cut out of a piece past the end of')
   })
 
   it('is no other loudness of a section than what is heard of it', async () => {

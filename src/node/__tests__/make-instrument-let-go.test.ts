@@ -92,7 +92,8 @@ beforeAll(async () => {
     { name: 'taken guitar', of: 'evening take' },
     { name: 'single guitar', ...single },
     { name: 'evening oboe', notes: { A3: 'reed' } },
-    { name: 'evening cello', of: 'bowed take' },
+    // What goes round has no end of its own.
+    { name: 'evening cello', of: 'bowed take', loop: false },
   ]
   for (const sent of calls) {
     told[sent.name] = (await madeBy(attic, sent)).split('\n')
@@ -146,7 +147,7 @@ describe('the notes of a take that were let go while they rang', () => {
 
 describe('the notes of a take that a bow kept going', () => {
   it('are over once nothing but the room is left of them, and nothing is said of it', () => {
-    const [lasts] = linesOf('evening cello', '- a note lasts no longer than its recording: ')
+    const [lasts] = linesOf('evening cello', '- none of its notes goes round, as was asked. ')
     const seconds = [...lasts.matchAll(/([\d.]+) s/g)].map(([, each]) => Number(each))
     expect(Math.min(...seconds)).toBeGreaterThan(1.5)
     expect(Math.max(...seconds)).toBeLessThan(1.8)

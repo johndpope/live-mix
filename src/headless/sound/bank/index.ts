@@ -3,6 +3,7 @@
 
 import { type StartingRecipe } from '../types'
 import { CREATURES } from './creatures'
+import { CYMBALS } from './cymbals'
 import { FIRE } from './fire'
 import { IMPACTS } from './impacts'
 import { INTERFACE } from './interface'
@@ -27,6 +28,7 @@ export const RECIPES: readonly StartingRecipe[] = [
   ...IMPACTS,
   ...TRANSITIONS,
   ...PLACES,
+  ...CYMBALS,
 ]
 
 const byId = new Map(RECIPES.map((recipe) => [recipe.id, recipe]))

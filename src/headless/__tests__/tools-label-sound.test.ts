@@ -62,8 +62,8 @@ interface Its {
 }
 
 function its(over: Partial<ToolHost> = {}): Its {
-  const library = libraryOf(DISK)
-  const host = hostOf({ library, ...over })
+  const library = over.library ?? libraryOf(DISK)
+  const host = hostOf({ ...over, library })
   const entry = (id: string): LibraryEntry => {
     const found = library.get(id)
     if (!found) throw new Error(`there is no ${id}`)
@@ -222,6 +222,22 @@ describe('what is said of a sound', () => {
     textOf(await say({ sound: KEYS, note: 'A2' }))
     // 60 is C4, so A2 is three semitones under C3, which is 48.
     expect(sound(KEYS).note?.value).toBe(45)
+  })
+
+  it('settles the key of a loop of which the letter alone is known', async () => {
+    const lettered = 'Loops/Brook Guitar Loop 100bpm E.wav'
+    const library = libraryOf({
+      [PACK]: [listed(lettered, { number: 3, seconds: EIGHT_SEC, heard: HITS })],
+    })
+    for (const key of ['E minor', null] as const) {
+      const { say, sound } = its({ library })
+      const before = key ? 'E, major or minor not heard, by its name' : 'E minor, as a model said'
+      expect(sound(GUITAR).keyRoot?.value).toBe(key ? 4 : undefined)
+      const text = textOf(await say({ sound: GUITAR, key }))
+      expect(text).toContain(`- key: ${key ?? 'none'} (before: ${before})`)
+      expect(sound(GUITAR).key?.value).toEqual(key ? { root: 4, mode: 'minor' } : undefined)
+      expect(sound(GUITAR)).not.toHaveProperty('keyRoot')
+    }
   })
 
   it('is what it is found by from then on', async () => {

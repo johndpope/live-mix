@@ -5,7 +5,7 @@
 // version of its own: a piece that was made with the one before stays as it is.
 
 import { canonicalJson, type JsonObject, type JsonValue } from '../../core/json'
-import { assembled } from '../../library/instruments/assembled'
+import { type Beside, type PlacedKey } from '../../library/instruments/assembled'
 import { type Measured } from '../../library/instruments/even'
 import { keysHeard, saidOf } from '../../library/instruments/heard-keys'
 import { isKit, type OwnInstrument } from '../../library/instruments/own'
@@ -19,11 +19,13 @@ import { listed } from '../names'
 import { quoted } from '../say'
 import { type ToolHost } from './host'
 import { type ChangedPlan, changePlanned } from './instrument-change'
+import { NO_ROUND } from './instrument-fields'
 import { kitPlanned, notesPlanned, type Plan, type PlannedTake } from './instrument-plan'
 import { type Finding, measured } from './instrument-recordings'
+import { assembledInRounds, halvesOf } from './instrument-round'
 import { strokesTaken, takeNamed, takeWord } from './instrument-take'
+import { mendedLines, wrongLines } from './issue-lines'
 import { type KeptVersion, type OwnInstruments } from './library'
-import { listOf, mendedLines, MOST_WRONG } from './make'
 import { type HowFar } from './making'
 import {
   changeOf,
@@ -36,6 +38,7 @@ import {
   takenBy,
 } from './own-named'
 import { type Rejected, rejectedIn } from './rejected'
+import { awaySaid } from './say-entry'
 import { noFolders } from './say-folders'
 import { instrumentLines, sizeSaid, staySaid } from './say-instrument'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
@@ -47,6 +50,8 @@ interface Asked {
   readonly notes?: JsonValue
   readonly of?: JsonValue
   readonly stops?: JsonValue
+  /** Whether its held notes go round in their recordings. */
+  readonly loop?: boolean
   readonly from?: string
   readonly change?: JsonObject
   readonly check?: boolean
@@ -78,6 +83,10 @@ type Made =
       readonly kept?: KeptVersion
       /** What is different from what it was changed from. */
       readonly changed: readonly string[]
+      /** Whether each of its held notes was looked at for a stretch to go round in. */
+      readonly isLookedAt: boolean
+      /** Whether the call has asked for that. */
+      readonly isAskedFor: boolean
     })
 
 /** A file is called by so many signs, and names that are alike in all of these would be one. */
@@ -112,7 +121,9 @@ async function make(sent: Asked, host: ToolHost, run: ToolRun): Promise<ToolAnsw
       ? undefined
       : await ownCalled(asked.from, library, own, leftBy(place.rejected))
   if (typeof base === 'string') return refused(base)
-  if (base && asked.change === undefined && asked.name === undefined) return told(place, base)
+  if (base && asked.change === undefined && asked.name === undefined && !asked.check) {
+    return told(place, base)
+  }
   const name = await nameFor(asked, base, place, reader)
   const outcome = await host.making.order(
     {
@@ -144,8 +155,10 @@ async function worked(work: Work, place: Place, run: Required<ToolRun>): Promise
   const instrument = await instrumentOf(source, { name, asked }, { place, reader: found }, run)
   if (found.stopped) return { wrong: [...found.issues, ...issues] }
   run.signal.throwIfAborted()
-  const changed = 'plan' in source && 'changed' in source.plan ? source.plan.changed : []
-  const made = { name, base, issues, changed, instrument }
+  const plan = 'plan' in source && 'changed' in source.plan ? source.plan : undefined
+  const isAskedFor = (plan ?? asked).loop === true
+  const looks = { isLookedAt: !base || isAskedFor, isAskedFor }
+  const made = { ...{ name, base, issues, instrument }, changed: plan?.changed ?? [], ...looks }
   if (asked.check) return made
   const after = base && isNewestMeant(asked, base) ? base.version : undefined
   const kept = await own.keep(name, (called) => ownFile(called, instrument), after)
@@ -172,7 +185,7 @@ const isNewestMeant = ({ from = '', name }: Asked, base: OwnNamed): boolean =>
 
 /** A call that says one thing to make, or else what it would have to say. */
 function oneWay(asked: Asked, reader: FieldReader): Asked | string {
-  const { from, change, drums, notes, of, stops, ...its } = asked
+  const { from, change, drums, notes, of, stops, loop, ...its } = asked
   const ways = WAYS.filter((way) => asked[way] !== undefined)
   if (from === undefined) {
     if (change !== undefined) {
@@ -189,13 +202,13 @@ function oneWay(asked: Asked, reader: FieldReader): Asked | string {
   if (of !== undefined) {
     return '"of" makes a new instrument, and "from" is one that was made and is to be changed. Send one of the two.'
   }
-  const beside = { drums, notes, stops }
+  const beside = { drums, notes, stops, loop }
   const those = Object.entries(beside).filter(([, value]) => value !== undefined)
   if (those.length === 0) return asked
   const fields = those.map(([field]) => field)
   const right = JSON.stringify({
     from,
-    change: Object.fromEntries(fields.map((each) => [each, {}])),
+    change: Object.fromEntries(fields.map((each) => [each, each === 'loop' ? loop : {}])),
   })
   if (change !== undefined) {
     return `What is to be different stands in "change", and ${listed(fields.map(quoted))} beside it: ${right.replaceAll('{}', '{…}')} has all of it.`
@@ -251,12 +264,13 @@ async function nameFor(
 
 /** What it is to be made of, with its recordings found. Undefined where there is none, which was told. */
 async function sourceOf(
-  { drums, notes, of, stops, change }: Asked,
+  { drums, notes, of, stops, loop, change }: Asked,
   base: OwnNamed | undefined,
   finding: Finding,
 ): Promise<Source | undefined> {
   const { reader } = finding
   if (base) return { plan: await changePlanned(change ?? {}, base, finding) }
+  if (drums !== undefined && loop !== undefined) reader.wrong('loop', NO_ROUND)
   if (drums !== undefined) return { plan: await kitPlanned({ drums, stops }, finding) }
   if (stops !== undefined) {
     reader.wrong(
@@ -274,10 +288,16 @@ async function sourceOf(
 /** The instrument, with all of its recordings measured and put right. What cannot be used is told. */
 async function instrumentOf(
   source: Source,
-  { name, asked: { of } }: { readonly name: string; readonly asked: Asked },
+  { name, asked: { of, ...asked } }: { readonly name: string; readonly asked: Asked },
   { place: { host, library }, reader }: { readonly place: Place; readonly reader: FieldReader },
-  run: Required<ToolRun>,
+  whole: Required<ToolRun>,
 ): Promise<OwnInstrument> {
+  const loop = 'plan' in source && 'changed' in source.plan ? source.plan.loop : asked.loop
+  const isDrums = 'plan' in source && 'keys' in source.plan && isKit(source.plan)
+  // What was measured of notes may be looked at once more.
+  const [run, after] = isDrums || loop === false ? [whole, whole] : halvesOf(whole)
+  const inRounds = (keys: readonly PlacedKey[], said: Beside): Promise<OwnInstrument> =>
+    assembledInRounds(keys, said, loop, { library, workers: host.workers }, after)
   const soundOf = (id: string): LibrarySound | undefined => {
     const entry = library.get(id)
     return entry?.type === 'sound' ? entry : undefined
@@ -286,7 +306,7 @@ async function instrumentOf(
     const { workers } = host
     const its = { asked: takeWord(of) ?? source.take.id, name, sound: source.take }
     const { keys, ...said } = await strokesTaken(its, { library, workers }, reader, run)
-    return assembled(keys, said)
+    return inRounds(keys, said)
   }
   const { plan } = source
   if ('heard' in plan) {
@@ -299,7 +319,7 @@ async function instrumentOf(
         ? []
         : [`There is nothing to hear in ${listed(silent)}, so it is left out.`]
     if (keys.length === 0) reader.wrong('notes', [...weak, ...nothing].join(' '))
-    return assembled(keys, {
+    return inRounds(keys, {
       ...{ right, weak: [...weak, ...nothing] },
       ...endingOf(name, keys, soundOf),
     })
@@ -317,7 +337,7 @@ async function instrumentOf(
     ...{ key, drum, low, high },
     takes: all.filter((one) => one.at === at),
   }))
-  return assembled(keys, {
+  return inRounds(keys, {
     ...{ stops: plan.stops, right: plan.right },
     ...endingOf(name, keys, soundOf),
   })
@@ -340,23 +360,28 @@ const withMended = (lines: readonly string[], issues: readonly Issue[]): string 
 function notMade(issues: readonly Issue[]): ToolAnswer {
   const wrong = issues.filter(({ kind }) => kind === 'wrong')
   const many = wrong.length === 1 ? 'one thing is' : `${wrong.length} things are`
-  const lines = [`Nothing was made: ${many} wrong.`, ...listOf(wrong, MOST_WRONG)]
+  const lines = [`Nothing was made: ${many} wrong.`, ...wrongLines(issues)]
   return refused(withMended(lines, issues))
 }
 
 async function answered(
   made: Exclude<Made, { readonly wrong: unknown }>,
-  { host, library, own }: Place,
+  { host, library, own, rejected }: Place,
 ): Promise<ToolAnswer> {
-  const { name: asked, base, issues, changed, instrument, kept } = made
+  const { name: asked, base, issues, changed, instrument, kept, isLookedAt, isAskedFor } = made
   const { works } = host
   const size = sizeSaid(instrument)
   const different = changed.length === 0 ? [] : [`changed: ${changed.join(', ')}`]
   if (!kept) {
-    const head = `${quoted(asked)} would be ${size}. It was only checked, and nothing was kept: the same call without "check" makes it.`
+    // One that is there and stays as it is.
+    const looked = base?.name === asked && changed.length === 0 ? base : undefined
+    const head = looked
+      ? `${looked.called} was checked anew, by what live-mix knows today, and nothing was kept: it is ${size}.`
+      : `${quoted(asked)} would be ${size}. It was only checked, and nothing was kept: the same call without "check" makes it.`
+    const away = looked ? await awaySaid(library, looked.entry.id, leftBy(rejected)) : []
     // One that is not kept has no id that a part could play it by where its name is another's.
     const played = (await takenBy(asked, works)) === undefined ? asked : undefined
-    const lines = [head, ...different, ...instrumentLines(instrument, played)].join('\n- ')
+    const lines = [head, ...different, ...instrumentLines(instrument, played), ...away].join('\n- ')
     return {
       text: withMended([lines], issues),
       data: { name: asked, checked: true },
@@ -379,10 +404,11 @@ async function answered(
     before === undefined
       ? ''
       : ` What was made with ${versionName(name, before)} plays that as before.`
+  const its = { entry, instrument, isLookedAt, isAskedFor }
   const lines = [
     `${head}${older}`,
     ...(isNew ? different : []),
-    ...standingLines(library, own, { entry, instrument }, await playedAs(name, entry, works)),
+    ...standingLines(library, own, its, await playedAs(name, entry, works)),
     `a change to it: ${changeOf(name, instrument)}`,
   ]
   return {
@@ -450,29 +476,26 @@ export const makeInstrument: HeadlessTool = {
       name: { type: 'string', description: 'What a piece calls it.' },
       drums: {
         description:
-          'A recording for each, a list of them to play in turn, or {"sound":"…","from":1.2,"to":1.9,"strength":[90,127],"tune":-2,"level":-3,"pan":0.2}, in seconds, half steps and dB.',
+          'A recording for each, a list to play in turn, or {"sound":"…","from":1.2,"to":1.9,"strength":[90,127],"tune":-2,"level":-3,"pan":0.2}, in seconds, half steps and dB.',
       },
       notes: {
-        description:
-          'The same by keys, {"C4":"open c"}, or a list of recordings whose notes are heard.',
+        description: 'The same by keys, {"C4":"open c"}, or a list whose notes are heard.',
       },
-      of: { description: 'One recording in which somebody plays single notes.' },
+      of: { description: 'One recording of single notes.' },
       stops: {
         type: 'object',
         description: 'Which drum ends which: {"closed hat":["open hat"]} unless given.',
       },
+      loop: { type: 'boolean', description: 'False: no held note goes round.' },
       from: {
         type: 'string',
-        description: 'One that was made, or a version of it: "attic machine@1".',
+        description: 'One that was made, or a version: "attic machine@1".',
       },
       change: {
         type: 'object',
-        description: 'What is different in its "drums", "notes" or "stops", for its next version.',
+        description: 'What is different in its "drums", "notes", "stops" or "loop".',
       },
-      check: {
-        type: 'boolean',
-        description: 'Tells what would come of it and keeps nothing.',
-      },
+      check: { type: 'boolean', description: 'Only tells what would come of it.' },
     },
     additionalProperties: false,
   },

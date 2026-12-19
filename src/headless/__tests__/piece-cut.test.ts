@@ -656,6 +656,24 @@ describe('how a loop is run where it is cut', () => {
     expect(fitted.seconds).toBe(beats / 2)
   })
 
+  it('is moved from root to root where nobody knows whether its key is major or minor', () => {
+    const open = loopOf({ hits: false, keyRoot: 9 })
+    for (const [speed, moved] of [
+      [1, 3],
+      [2, 15],
+      // 1.5 is seven semitones up and a hair, from A to E, and C minor is four under that.
+      [1.5, 3],
+    ]) {
+      const fitted = planCut(open, { bpm: 120, key: C_MINOR }, { speed, semitones: 0 })
+      if ('refused' in fitted) throw new Error(fitted.refused)
+      expect(fitted.plan.semitones).toBeCloseTo(moved, 9)
+      expect(fitted.plan.said).toContain('major or minor not heard')
+    }
+    expect(planCut(open, { bpm: 120 }, { speed: 1, semitones: 0 })).toMatchObject({
+      plan: { semitones: 0 },
+    })
+  })
+
   it('is the slowest and the fastest there is where only its tempo is known as well', () => {
     for (const [speed, beats] of [
       [0.25, 32],

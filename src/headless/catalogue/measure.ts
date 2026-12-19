@@ -20,8 +20,9 @@ import { hearSound } from '../../library/hear'
 import { inline, type Workers } from '../jobs'
 import { livesInContext, throughDevices } from '../piece/chain'
 import { kitDrums } from '../piece/drums'
-import { recipeNamed, renderSound, type SoundRecipe } from '../sound'
+import { recipeNamed, renderSound, type StartingRecipe } from '../sound'
 import { loudestPower } from '../sound/loudness'
+import { heardRecipe, heardTakes } from '../tools/heard-sound'
 import { INTO_EFFECTS } from './facts'
 import {
   factsOfEffect,
@@ -89,7 +90,7 @@ export async function measureEntry(
     case 'recipe': {
       const starting = recipeNamed(id)
       if (!starting) throw new Error(`live-mix: there is no recipe "${id}"`)
-      return measureRecipe(starting.recipe, options)
+      return measureRecipe(starting, options)
     }
   }
 }
@@ -218,13 +219,16 @@ async function measureEffects(
 
 // --- Recipes ------------------------------------------------------------------------
 
-/** Measures a sound effect as it is written. */
+/** Measures a sound effect as it is written, and which notes a part can ask it for. What goes round is held, and plays no tune. */
 async function measureRecipe(
-  recipe: SoundRecipe,
-  { signal }: MeasureOptions,
+  starting: StartingRecipe,
+  { workers = inline, signal }: MeasureOptions,
 ): Promise<CatalogueFacts> {
-  return factsOfRecipe(
-    await renderSound(recipe, { sampleRate: RATE, signal }),
-    recipe.loop === true,
-  )
+  const { recipe } = starting
+  const audio = await renderSound(recipe, { sampleRate: RATE, signal })
+  if (recipe.loop === true) return factsOfRecipe(audio, true)
+  const read = (): Promise<readonly PlanarAudio[]> => Promise.resolve([audio])
+  const { range } = await heardRecipe(await heardTakes([audio], workers), starting, read)
+  const facts = factsOfRecipe(audio, false)
+  return range ? { ...facts, lowest: range[0], highest: range[1] } : facts
 }

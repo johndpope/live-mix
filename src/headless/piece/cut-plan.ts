@@ -2,7 +2,8 @@
 // that is asked for, as a tape is, its pitch going with it. From there it is
 // fitted to the tempo and the key of the piece as a loop that is held is.
 
-import { beatsTake, type LoopFacts, planFit } from '../../library/fit'
+import { beatsTake, keyToLeave, type LoopFacts, planFit } from '../../library/fit'
+import { classOf } from '../../library/keys'
 import { type BarShape, type MusicKey, plainKey } from '../music'
 import { amount, counted } from '../say'
 import { type FittedLoop } from './takes'
@@ -41,12 +42,13 @@ export function planCut(
     {
       ...{ hits: loop.hits, beats: loop.beats && loop.beats / twice, seconds: seconds / speed },
       tempo: loop.tempo && (loop.tempo * speed) / twice,
-      key: loop.key && { ...loop.key, root: (((loop.key.root + whole) % 12) + 12) % 12 },
+      key: loop.key && { ...loop.key, root: classOf(loop.key.root + whole) },
+      ...(loop.keyRoot !== undefined && { keyRoot: classOf(loop.keyRoot + whole) }),
     },
     { bpm, key: key ? plainKey(key) : null },
   )
   if ('refused' in plan) return { refused: first + plan.refused }
-  const toKey = loop.key && key ? plan.semitones + whole - tape : 0
+  const toKey = key && keyToLeave(loop, plainKey(key)) ? plan.semitones + whole - tape : 0
   const moved = toKey + semitones
   if (Math.abs(moved) > MOST_MOVED) {
     const [both, own] = [moved, toKey].map((by) => amount(Math.round(by * 100) / 100))

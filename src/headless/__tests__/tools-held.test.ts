@@ -205,12 +205,14 @@ describe('a piece read against what a person said before', () => {
   it('has a place of its own, which a long list of what was mended does not cut', async () => {
     const host = hostOf()
     await said(host, 'Harbour', { wrong: [OF_KEYS] })
-    // Twenty sections, and in each of them a bar that is not full.
+    // Twenty sections, and in each of them a bar that is not full, and no two of those alike.
     const names = Array.from({ length: 20 }, (_, at) => `S${at + 1}`)
-    const cut = { bars: 1, play: { keys: 'C4:0.25 r:0.75 E4:0.25' } }
+    const cut = (at: number): JsonObject => ({
+      ...{ bars: 1, play: { keys: `C4:0.25 r:${0.75 + at / 16} E4:0.25` } },
+    })
     const long = {
       ...{ ...CUT, form: names.join(' ') },
-      sections: Object.fromEntries(names.map((name) => [name, cut])),
+      sections: Object.fromEntries(names.map((name, at) => [name, cut(at)])),
     }
     const text = await told(host, long)
     expect(under(text, 'filled in or mended:').at(-1)).toBe('- and 8 more')

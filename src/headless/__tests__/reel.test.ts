@@ -99,6 +99,7 @@ describe('a question', () => {
     ['wrong_notes', ['lead'], 'Does a note of the lead sound wrong here?'],
     ['rubbing_notes', ['lead'], 'Does a note of the lead clash with the others here?'],
     ['low_thirds', ['keys'], 'Do the low notes of the keys sound muddy here?'],
+    ['drum_off_key', ['hats'], 'Does something in the hats ring out of tune here?'],
     ['muddy_pedal', ['keys'], 'Do the low notes of the keys ring on for too long here?'],
     ['close_tones', ['keys'], 'Do the notes of the keys clash here?'],
     ['limited', [], 'Do the hits sound pressed flat here?'],
@@ -117,6 +118,9 @@ describe('a question', () => {
     ['ringing_stroke', ['drums'], 'Do you hear a short tick in the drums that sticks out here?'],
     ['held_noise', ['rain'], 'Is there a noise under it here that you would rather not hear?'],
     ['off_the_beat', ['guitar'], 'Does the guitar come too early or too late here?'],
+    ['hollow', ['keys'], 'Is it empty here each time between the chords of the keys?'],
+    ['bare_tone', ['lead'], 'Is the lead as plain as a whistle to you here?'],
+    ['low_note_stops', ['bass'], 'Does the bass stop too early here, before the rest?'],
   ]
   const report = reportOf({ whole: { ...reportOf().whole, balance: [2, 7.5, 1, 0, -3, -9, null] } })
 

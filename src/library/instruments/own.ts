@@ -5,6 +5,17 @@
 
 import { type Treatment } from './treated'
 
+/**
+ * The stretch that a held note goes round in, in frames of its recording: from
+ * its first to one past its last. Its end runs over so many seconds into what
+ * leads up to its start.
+ */
+export interface Loop {
+  readonly start: number
+  readonly end: number
+  readonly fadeSec: number
+}
+
 /** A recording on a key, or a part of one. */
 export interface Take extends Treatment {
   /** The id of the sound in the library, and what it is called there. */
@@ -24,6 +35,8 @@ export interface Take extends Treatment {
   readonly strength?: readonly [low: number, high: number]
   /** Whether the notes that were struck before it still sound in it, as in a recording that somebody played. */
   readonly rung?: boolean
+  /** Where it goes round for as long as its key is held. False where it is asked not to, and true until a place is looked for. */
+  readonly loop?: Loop | boolean
 }
 
 /** What lies on a key: takes of the same strength are played in turn. */
@@ -50,6 +63,8 @@ export interface OwnInstrument {
   readonly levels?: string
   /** Which note the kick of one has. */
   readonly note?: string
+  /** Set where none of its notes is to go round. */
+  readonly loop?: false
 }
 
 /** Which drums a stroke of one ends, as a closed hat ends the open one. */
@@ -62,7 +77,7 @@ const PAST_THE_END = 12
 const LAST_KEY = 127
 
 /** Whether it is one: each of its keys is a drum with a name then. */
-export const isKit = ({ keys }: Pick<OwnInstrument, 'keys'>): boolean =>
+export const isKit = ({ keys }: { readonly keys: readonly Pick<OwnKey, 'drum'>[] }): boolean =>
   keys.length > 0 && keys.every(({ drum }) => drum !== undefined)
 
 /** Notes with the keys that each is played on: as far as halfway to the next one. */

@@ -181,6 +181,12 @@ export interface Kind<H extends Handles = Handles> {
   /** How many semitones one time may differ from another, up or down, where everything varies as much as it can. */
   readonly detune: number | ((layer: Fields) => number)
   /**
+   * It is one thing that goes on ringing when it is struck again, and its
+   * `strength` says how hard it is struck. A piece has it struck as hard as each
+   * of its strokes is.
+   */
+  readonly ringsOn?: boolean
+  /**
    * Checks what `handles` cannot say, and tells `reader` what is wrong. What it
    * gives back is kept in place of what was written. Nothing of the layer is
    * heard after `longest` seconds of it.

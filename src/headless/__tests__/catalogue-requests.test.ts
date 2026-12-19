@@ -90,6 +90,37 @@ describe('what people ask the bank for', () => {
   })
 
   it.each([
+    ['ride', 'ride-cymbal'],
+    ['ride cymbal', 'ride-cymbal'],
+    ['a jazz ride', 'ride-cymbal'],
+    ['ride bell', 'ride-bell'],
+    ['flat ride', 'flat-ride'],
+    ['crash cymbal', 'crash-cymbal'],
+    ['a choked crash', 'crash-choke'],
+    ['splash cymbal', 'splash-cymbal'],
+    ['cymbal swell', 'cymbal-swell'],
+    ['cymbal roll', 'cymbal-swell'],
+    ['a suspended cymbal with mallets', 'cymbal-swell'],
+  ])('is a cymbal that is one, before the drum machine that has one: %s', (text, id) => {
+    expect(found(text)[0]).toBe(id)
+  })
+
+  it('is a cymbal among other things of that name, and none that goes backwards', () => {
+    for (const [text, id] of [
+      ['crash', 'crash-cymbal'],
+      ['splash', 'splash-cymbal'],
+    ] as const) {
+      const before = found(text).slice(0, found(text).indexOf(id) + 1)
+      expect(before, text).toContain(id)
+      expect(before.join(), text).not.toMatch(/kit|reverse/)
+    }
+    expect(found('cymbal').slice(0, 5).join()).not.toMatch(/kit|reverse|rewind/)
+    // Those are still found by what they are called, and a car still crashes.
+    expect(found('reverse cymbal')[0]).toBe('reverse-swell')
+    expect(found('a car crash')[0]).toBe('car-crash')
+  })
+
+  it.each([
     ['monks', 'voice'],
     ['upright piano', 'keys'],
     ['whoosh', 'transitions'],

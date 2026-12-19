@@ -5,8 +5,11 @@
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { wordsOf } from '../../library/names'
 import { meaningOf, stem } from '../../library/words'
+import { inline, type Workers } from '../jobs'
 import { quoted } from '../say'
-import { madeLine } from './describe-made'
+import { madeLine, type Notes } from './describe-made'
+import { notesOfMade } from './finder'
+import { type ToolHost } from './host'
 import { type SoundKind } from './look'
 import { asCalledHere, asHere, madeFrom } from './made-here'
 import { versionsSaid } from './memory-works'
@@ -48,11 +51,25 @@ export const dataOfMade = (work: ListedWork): JsonObject => ({
 })
 
 /** Something that was made in a line, which begins with its newest version. */
-export function listedLine(work: ListedWork): string {
+export function listedLine(work: ListedWork, notes?: Notes): string {
   const { kind, title, versions, seconds } = work
-  const line = madeLine({ name: newestOf(work), kind, title }, seconds)
+  const line = madeLine({ name: newestOf(work), kind, title }, seconds, notes)
   return versions.length > 1 ? `${line}, the newest of ${versionsSaid(versions)}` : line
 }
+
+/** Several in such lines, each with the notes that a part can ask it for. */
+export const listedLines = (
+  works: readonly ListedWork[],
+  host: Pick<ToolHost, 'works' | 'workers'>,
+): Promise<string[]> =>
+  Promise.all(
+    works.map(async (work) => {
+      const isSound = work.kind === 'sound' && work.versions.length > 0
+      const found = isSound ? await host.works.open(newestOf(work)) : undefined
+      const notes = found && 'work' in found ? await notesOfMade(found.work, host) : undefined
+      return listedLine(work, notes)
+    }),
+  )
 
 /** What was made here, without what was rejected of it and with what that was. */
 interface MadeLeft {
@@ -138,6 +155,7 @@ export async function findMade(
   text = '',
   limit = Infinity,
   rejected: Rejected = rejectedBy([]),
+  workers: Workers = inline,
 ): Promise<ToolAnswer> {
   const all = await leftOfMade(works, rejected)
   const words = saidIn(text)
@@ -158,7 +176,7 @@ export async function findMade(
     return { text: [said, ...leftOutSaid(out)].join('\n\n'), data }
   }
   const many = found.length > told.length ? `${told.length} of ${found.length}, ` : ''
-  const lines = told.map((work) => `- ${listedLine(work)}`)
+  const lines = (await listedLines(told, { works, workers })).map((line) => `- ${line}`)
   return {
     text: [
       [`Made here, ${many}the last one first:`, ...lines].join('\n'),
