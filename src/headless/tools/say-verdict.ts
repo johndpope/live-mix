@@ -270,6 +270,8 @@ export interface Turned {
   }[]
   /** The same said of the newest version that is here. */
   readonly now: { readonly of: string; readonly fine: readonly string[] }
+  /** Of whom else the report on that one says it. */
+  readonly also: readonly string[]
 }
 
 /**
@@ -278,7 +280,7 @@ export interface Turned {
  * now" is a word on the newest one. That comes last: of two titles that differ by
  * a number nobody knows which was made later, and what is said later counts.
  */
-export function turnedLines({ of, words, first, again, now }: Turned): string[] {
+export function turnedLines({ of, words, first, again, now, also }: Turned): string[] {
   const what = once(words.map(wordSaid))
   const [it, is, word] = what.length === 1 ? ['it', 'is', 'word'] : ['them', 'are', 'words']
   const [named, where] = [what, first].map((all) => listedShort(all, MOST_WORDS))
@@ -288,7 +290,7 @@ export function turnedLines({ of, words, first, again, now }: Turned): string[] 
   const there = first.every((its) => its === of) ? 'there' : `in ${of}`
   const calls = again.slice(0, MOST_WORDS).map((its) => JSON.stringify(its))
   return [
-    `They had ${had}, and by this they did not hear ${it} ${there}. If they mean that ${it === 'it' ? it : 'they'} ${is} gone by now, send ${listed(calls)} to put their first ${word} right again, and then ${JSON.stringify(now)}.`,
+    `They had ${had}, and by this they did not hear ${it} ${there}. If they mean that ${it === 'it' ? it : 'they'} ${is} gone by now, send ${listed(calls)} to put their first ${word} right again, and then ${JSON.stringify(now)}${alsoSaid({ also })}.`,
   ]
 }
 

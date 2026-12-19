@@ -198,9 +198,25 @@ describe('a reel that says what it was cut from', () => {
     await first.reel({ ...REEL, of: 'door@1-2', cutFrom })
     await first.hears({ of: NAME, yes: [1] })
     const its = emptied(first)
+    // By its name, and by that of the very one, they are found again.
+    for (const of of ['door@1', 'door@1-2'])
+      expect((await its.told({ of })).join()).toContain(': Yes at: 1 (hidden_part at 0:12')
+    expect((await its.call({ of: 'door@1-1' })).text).toContain('nothing named "door@1-1"')
     await its.reel({ ...REEL, of: 'door@1-2', cutFrom })
     await its.hears({ of: NAME, no: [1] })
     expect(await its.score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+  })
+
+  it('is told with all of that title where nobody knows which one that was, and as of none that was thrown away', async () => {
+    const its = studio()
+    await its.reel()
+    await its.hears({ of: NAME, yes: [1] })
+    expect((await its.kept())[0]).not.toHaveProperty('digest')
+    await its.made(HARBOUR.title, HARBOUR)
+    const told = await its.told({ of: OF })
+    expect(told[0]).toBe(`Nothing was said of ${OF} yet.`)
+    expect(told.join()).toContain(`, cut from ${OF}: Yes at: 1 (hidden_part`)
+    expect(told.join()).not.toContain('thrown away')
   })
 
   it.each<[string, Pick<ReelDocument, 'cutFrom'>]>([

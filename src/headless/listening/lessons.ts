@@ -689,16 +689,27 @@ export function scopeOfParts(parts: readonly string[], standing: number): Scope 
   return isOfRole ? { of: 'role', role } : { of: 'parts', parts }
 }
 
+/** Some words on one work, as far as they say whom they are of. */
+type Naming = Pick<Telling, 'label' | 'behind' | 'part' | 'work' | 'turn'>
+
 /** Whom or what some tellings are of: of parts, or else of sections, and of more than those where one of them names neither. */
-function whomIn(all: readonly Telling[]): Partial<Record<'parts' | 'sections', readonly string[]>> {
+function whomIn(all: readonly Naming[]): Partial<Record<'parts' | 'sections', readonly string[]>> {
   // Said of a work another time with no part in it, it is still of those they named there.
-  const isNamed = ({ work, turn }: Telling): boolean =>
+  const isNamed = ({ work, turn }: Naming): boolean =>
     all.some((its) => its.part !== undefined && its.work === work && its.turn !== turn)
   const told = all.filter((its) => its.part !== undefined || !isNamed(its))
   const parts = told.flatMap(({ part }) => part ?? [])
   const sections = told.flatMap(({ label: { section } }) => section ?? [])
   if (parts.length === told.length) return { parts: once(parts) }
   return sections.length === told.length ? { sections: once(sections) } : {}
+}
+
+/** The same of one work as a call names it that says it is fine by now, and whether some of them stay after that. */
+export function whomSaid(all: readonly Naming[]): Pick<SaidOf, 'whom' | 'hasMore'> {
+  const { parts, sections } = whomIn(all)
+  const whom = parts ?? sections
+  const hasMore = parts && all.some(({ part, behind }) => part === undefined && behind)
+  return { ...(whom && { whom }), ...(hasMore && { hasMore: true as const }) }
 }
 
 /** Where a matter holds: where it was said of, widened by what it stands on and no further. */
@@ -776,14 +787,9 @@ function inOrder(told: readonly Telling[]): Telling[] {
 
 /** What some tellings were said of, each once and in the order in which it was last said of them. */
 function versionsIn(told: readonly Telling[]): SaidOf[] {
+  const works = once(told.map(({ work }) => work))
   const whomOf = new Map(
-    once(told.map(({ work }) => work)).map((work) => {
-      const those = told.filter((its) => its.work === work)
-      const { parts, sections } = whomIn(those)
-      const whom = parts ?? sections
-      const hasMore = parts && those.some(({ part, behind }) => part === undefined && behind)
-      return [work, { ...(whom && { whom }), ...(hasMore && { hasMore: true as const }) }] as const
-    }),
+    works.map((work) => [work, whomSaid(told.filter((its) => its.work === work))] as const),
   )
   const all = new Map<string, SaidOf>()
   for (const each of told) {
