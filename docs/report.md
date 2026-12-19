@@ -2273,7 +2273,9 @@ said under the same code, or what has a word in common with it, and where nothin
 newest that stand. Three are named and the others are counted. Whoever heard the person
 sends the one they mean.
 What was last said of a version made later than the one they speak of is named apart,
-since the call for that is a word on the piece as a whole.
+since the call for that is a word on the piece as a whole. What the same message says of
+such a version, or of one that only the number in its title tells from this, is not named:
+they tell the two apart themselves.
 
 Of two words on one matter in two versions of a piece the one on the version that was
 made later counts, whichever of them was said first. `fine` takes off what was said of

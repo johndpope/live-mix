@@ -227,7 +227,7 @@ interface Message {
  * each other at once, one of which has none of their words, both are on one
  * message.
  */
-function messagesIn(verdicts: readonly Verdict[]): number[] {
+export function messagesIn(verdicts: readonly Verdict[]): number[] {
   const sent = new Map<string, Message>()
   let last: Message | undefined
   return verdicts.map((verdict, turn) => {
