@@ -327,6 +327,35 @@ describe('what they heard in a blind reel of a version', () => {
   })
 })
 
+describe('what they liked in a version', () => {
+  /** What whoever makes the next one from a version is told of that. */
+  const likedFrom = async (
+    { answer }: Awaited<ReturnType<typeof versionsFrom>>,
+    version: string,
+  ): Promise<string[]> => {
+    const lines = await answer(makeMusic, { from: version, change: { tempo: 200 }, check: true })
+    const first = lines.indexOf('What they liked in this piece, to be kept:') + 1
+    const last = lines.findIndex((line, n) => n >= first && !line.startsWith('- '))
+    return first === 0 ? [] : lines.slice(first, last)
+  }
+
+  it('is told with that where the next one is not made from it, behind what is in this one', async () => {
+    const its = await versionsFrom([0, 1, 1])
+    await its.hears({ of: at(1), liked: ['the bass'] })
+    await its.hears({ of: at(2), liked: ['the new ending'] })
+    const [bass, ending] = [`- ${at(1)}: "the bass"`, `- ${at(2)}: "the new ending"`]
+    expect(await likedFrom(its, at(2))).toEqual([ending, bass])
+    for (const version of [at(1), at(3)]) {
+      expect(await likedFrom(its, version)).toEqual([
+        ...[bass, `- ${at(2)}, ${APART}: "the new ending"`],
+      ])
+    }
+    // Said of both in the same words it is told of the one that this is made from.
+    await its.hears({ of: at(2), liked: ['the bass'] })
+    expect(await likedFrom(its, at(1))).toEqual([bass, `- ${at(2)}, ${APART}: "the new ending"`])
+  })
+})
+
 describe('what a change comes to that was made already', () => {
   const [DULL, LATE] = ['it is dull', 'the claps are late']
   /** The change that made the second version of the first, sent once more. */

@@ -7,7 +7,13 @@
 import { type JsonObject } from '../../core/json'
 import { inside } from '../fields'
 import { issueLine } from '../issues'
-import { heardBlind, type InHand, lessonsFor, likedFor } from '../listening/for-piece'
+import {
+  heardBlind,
+  type InHand,
+  lessonsFor,
+  type LikedBefore,
+  likedFor,
+} from '../listening/for-piece'
 import {
   heardIn,
   knownIn,
@@ -62,9 +68,9 @@ const OF_ITS_TITLE = 'a piece of this title that was made in another folder'
 const toldUnder = (head: string, lines: readonly string[], most: number): string[] =>
   under(head, listedUp(lines, most))
 
-const likedLine = (its: Liked): string => {
-  const { sound, as, words } = its
-  const of = `${its.of}${whereItIs(its)}`
+const likedLine = (its: LikedBefore): string => {
+  const { sound, as, words, aside = '' } = its
+  const of = `${its.of}${whereItIs(its)}${aside}`
   const what = sound === undefined || as === undefined ? of : `${quoted(sound)}, as ${as}, in ${of}`
   return `${what}${words === undefined ? '' : `: ${quotedUpTo(words, LETTERS_LIKED)}`}`
 }
@@ -205,7 +211,7 @@ export async function saidBefore(
   )
   const since = await sinceHeard(verdicts, inHand, here, from ?? kept?.name)
   const still = { lessons: said.own, blind: heardBlind(verdicts, inHand, since) }
-  const liked = likedFor(verdicts, inHand)
+  const liked = likedFor(verdicts, inHand, since)
   const [likedOthers, disliked] = await offeredStill(
     [liked.others, await dislikedOf(piece, document, verdicts, host)],
     host,

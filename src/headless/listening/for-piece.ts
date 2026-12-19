@@ -143,12 +143,23 @@ function onceEach(all: readonly Liked[]): Liked[] {
   })
 }
 
+/** Something they liked, with what is said behind the version where the piece in hand is not made from that. */
+export interface LikedBefore extends Liked {
+  readonly aside?: string
+}
+
 /**
  * What they liked that bears on a piece: of that very piece and of those of its
  * title in other folders the newest first, and of others the nearest. Of a sound,
- * only where it was heard as a part the piece has.
+ * only where it was heard as a part the piece has. What they liked in a version
+ * that this one is made from is there to be kept, and stands before what is in
+ * none of these.
  */
-export function likedFor(verdicts: readonly Verdict[], inHand: InHand): Bearing<Liked> {
+export function likedFor(
+  verdicts: readonly Verdict[],
+  inHand: InHand,
+  since: SinceHeard,
+): Bearing<LikedBefore> {
   const kinds = kindsOf(inHand.roles)
   const likeness = likenessIn(inHand)
   // What they chose in a trial is for pieces. What they said of a sound that was made is of that alone,
@@ -171,7 +182,12 @@ export function likedFor(verdicts: readonly Verdict[], inHand: InHand): Bearing<
     for (const { words = '' } of its) said.add(compared(words))
     return its
   }
-  const [own, elsewhere] = [from(isOwn), from(isThere)]
+  const asideOf = ({ work: of, digest }: Verdict): string =>
+    since.of({ of, digest }) === undefined ? since.aside({ of, digest }) : ''
+  const own = once(['', ...all.filter(isOwn).map(asideOf)]).flatMap((aside) =>
+    from((its) => isOwn(its) && asideOf(its) === aside).map((its) => ({ ...its, aside })),
+  )
+  const elsewhere = from(isThere)
   const others = likedIn(all.filter((its) => !isOwn(its) && !isThere(its)))
     .filter((its) => bears(its) && !isSaid(its))
     .map((its) => ({ its, far: isFar(its), alike: isAlike(its) }))
