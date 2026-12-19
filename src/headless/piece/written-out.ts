@@ -112,7 +112,9 @@ const saysWhat = (more: JsonObject): boolean =>
 const played: WriteOut = (value, more, within) => {
   if (isMap(value)) {
     const isOfSteps = ['steps', 'step', 'hold'].some((field) => (more[field] ?? null) !== null)
-    return isOfSteps && areRows(value) ? { steps: value } : undefined
+    // A text of steps can stand in "steps" itself, and a motif can be called `X`.
+    const isRows = waysIn(value).length === 0 && areRows(value)
+    return isOfSteps && isRows ? { steps: value } : undefined
   }
   if (Array.isArray(value) && value.length === 1 && isMap(value[0])) return value[0]
   if (saysWhat(more)) return undefined

@@ -223,6 +223,27 @@ describe('what is written short', () => {
     }
   })
 
+  it('is no rows of steps where it says itself which way it is, though it looks like one', async () => {
+    const shaken = having(['motifs'], { X: 'E4:1 G4:1', xo: 'C5:2' })
+    shaken.parts = { tune: { sound: 'my tape' }, drums: { sound: 'felt-piano' } }
+    const cases: [part: string, value: JsonObject, more: JsonObject, isRead: boolean][] = [
+      ['tune', { steps: 'x..x' }, { hold: 0.5 }, true],
+      ['tune', { steps: 'x..x' }, { step: 0.5 }, true],
+      ['drums', { motif: 'X' }, { hold: 0.5 }, true],
+      ['drums', { motif: 'xo' }, { hold: 0.5 }, true],
+      // A motif has no steps, and that is said where the change writes it.
+      ['drums', { motif: 'X' }, { step: 0.5 }, false],
+    ]
+    for (const [part, value, more, isRead] of cases) {
+      const base = { ...shaken, sections: { A: { bars: 1, play: { [part]: value } } } }
+      const { document } = changePiece(base, { sections: { A: { play: { [part]: more } } } })
+      expect(at(document, ['sections', 'A', 'play', part])).toEqual({ ...value, ...more })
+      const { issues } = await checkPiece(document, { finder: finderOf(TAPE, LOOP) })
+      const wrong = issues.filter(({ kind }) => kind === 'wrong').map(({ path }) => path)
+      expect(wrong).toEqual(isRead ? [] : [`sections.A.play.${part}.step`])
+    }
+  })
+
   it('is all that is played where a recording is held, whatever stands beside that', () => {
     expect(after(play, 'hold', { velocity: 80 }).is).toEqual({ hold: true, velocity: 80 })
   })
