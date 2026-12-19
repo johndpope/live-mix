@@ -5,7 +5,7 @@
 // at once, so a plain merge would only ever end in a piece that is refused.
 // A name that was misspelt is no thing, so what was said beside it stays.
 
-import { type JsonObject, type JsonValue } from '../../core/json'
+import { type JsonObject, type JsonValue, sameJson } from '../../core/json'
 import { FACTORY_PACKS } from '../../dsp/factory'
 import { isId } from '../../library/entry'
 import { applyChange } from '../change'
@@ -14,19 +14,17 @@ import { inside } from '../fields'
 import { type Issue } from '../issues'
 import { listed } from '../names'
 import { shown } from '../say'
-import { chainStays, mixGivesWay, peakStays } from './change-mix'
-import { madeAWord } from './change-part'
+import { chainStays, isMap, mixGivesWay, peakStays } from './change-mix'
+import { namesMeant } from './change-names'
+import { settingsUnheard } from './change-unheard'
 import { MIX } from './format'
 import { mixPresetNamed, placeOfChain } from './mix-presets'
-import { OFF, waysIn } from './plays'
+import { areRows, OFF, waysIn } from './plays'
 import { bankSound, saysTwice, STOCK_DEVICES } from './sounds'
 import { writeOut } from './written-out'
 
 /** What a piece has several of, each by a name of its own. */
 export const BY_NAME = ['parts', 'groups', 'spaces', 'motifs', 'sections']
-
-const isMap = (value: JsonValue | undefined): value is JsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The maps that stand under `key` in both, by name: what a change can make into something else. */
 function pairs(
@@ -195,15 +193,17 @@ export function changePiece(
 ): { document: JsonObject; issues: readonly Issue[] } {
   // Both are changed in place from here on, which leaves what was handed in as it was.
   const document = applyChange({}, base) as JsonObject
-  const change = structuredClone(asked)
+  const given = structuredClone(asked)
   const issues: Issue[] = []
   // A list of parts is a slip, and would take the place of all the parts there are. So is a mix of one word.
   for (const field of [...BY_NAME, MIX]) {
-    const value = change[field] ?? null
+    const value = given[field] ?? null
     if (value === null || isMap(value) || !isMap(document[field])) continue
-    delete change[field]
+    delete given[field]
     issues.push({ kind: 'wrong', path: field, message: slipSaid(field, value) })
   }
+  const { change, issues: said } = namesMeant(document, given)
+  issues.push(...said, ...writeOut(document, change))
   const drop = (from: JsonObject, keys: readonly string[], path: string, why: string): void => {
     const gone = keys.filter((key) => Object.hasOwn(from, key))
     for (const key of gone) delete from[key]
@@ -213,7 +213,6 @@ export function changePiece(
     }
   }
 
-  issues.push(...writeOut(document, change))
   for (const [field, names] of Object.entries({ parts: 'sound', spaces: 'device' })) {
     for (const [name, was, becomes] of pairs(document, change, field)) {
       if (becomes[names] === undefined) continue
@@ -221,15 +220,22 @@ export function changePiece(
       drop(was, itsOwn(names, was, becomes[names]), path, `has another ${names} now`)
     }
   }
-  issues.push(...madeAWord(document, change, itsOwn))
+  for (const [name, was, becomes] of pairs(document, change, 'parts')) {
+    const [before, now] = [was, becomes].map((part) => ownMap(part, 'duck'))
+    if (now.by === undefined || sameJson(now.by, before.by)) continue
+    const path = inside(inside(inside('parts', name), 'duck'), 'by')
+    drop(before, ['voice'], path, 'makes room for another part now')
+  }
   for (const { from, keys, path, why } of mixGivesWay(document, change)) {
     drop(from, keys, path, why)
   }
   issues.push(...chainStays(document, change), ...peakStays(document, change))
   for (const [name, section, changes] of pairs(document, change, 'sections')) {
     for (const [part, was, becomes] of pairs(section, changes, 'play')) {
-      const [way] = waysIn(becomes)
-      if (way === undefined || waysIn(was).includes(way)) continue
+      const [[way], before] = [waysIn(becomes), waysIn(was)]
+      if (way === undefined || before.includes(way)) continue
+      // One that did not say yet what it plays loses nothing to a way that does.
+      if (before.length === 0 && !areRows(was)) continue
       const path = inside(inside(inside(inside('sections', name), 'play'), part), way)
       drop(was, Object.keys(was), path, 'is another way to play')
     }
@@ -252,6 +258,7 @@ export function changePiece(
     const path = inside(inside(inside('sections', name), 'play'), part)
     issues.push({ kind: 'mended', path, message: `null was read as "${OFF}"` })
   }
+  issues.push(...settingsUnheard(base, change, changed))
   return {
     document: rests.reduce<JsonObject>(
       (all, [name, part]) =>

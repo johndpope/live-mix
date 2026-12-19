@@ -196,7 +196,7 @@ export async function saidBefore(
   )
   const wrong = [
     ...toldUnder('This piece does again what they called wrong:', broken, broken.length),
-    ...(await stillWrongLines(still, inHand, here)),
+    ...(await stillWrongLines(still, inHand, here, from ?? kept?.name)),
     ...toldUnder(
       `What they called wrong in ${OF_ITS_TITLE}:`,
       said.elsewhere.map((lesson) => makerLine(lesson, LETTERS)),

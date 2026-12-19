@@ -238,7 +238,7 @@ describe('what they say of a version once they spoke of one that was made later'
     const [LATE, CODED] = ['the claps are late', 'timing: the claps are late']
     await hears({ of: SECOND, fine: [BASS, LATE] })
     await hears({ of: FIRST, wrong: [BASS, LATE] })
-    const last = `last said of ${FIRST}, in ${SECOND} they called it fine, 2 renders since`
+    const last = `last said of ${FIRST}, in ${SECOND} they called it fine`
     const both = [`- "${BASS}" of bass, ${last}`, `- "${LATE}" of harbour-at-six, ${last}`]
     expect(await ownFrom(FIRST)).toEqual(both)
     for (const later of [SECOND, THIRD, 'harbour-at-six']) expect(await ownFrom(later)).toEqual([])
@@ -246,7 +246,7 @@ describe('what they say of a version once they spoke of one that was made later'
     // It is no other where they put it better of a later one, and where they call it wrong in that one.
     await hears({ of: SECOND, wrong: [CODED] })
     expect(await ownFrom(FIRST)).toEqual([
-      `- "${CODED}" of claps, last said of ${SECOND}, 1 render since`,
+      `- "${CODED}" of claps, last said of ${SECOND}, which this one is not made from`,
       both[0],
     ])
     await hears({ of: SECOND, fine: [CODED] })
@@ -261,8 +261,9 @@ describe('what they say of a version once they spoke of one that was made later'
     await hears({ of: FIRST, wrong: [BASS] })
     await hears({ of: SECOND, liked: ['the slow start'] })
     await hears({ of: THIRD, fine: [BASS] })
-    const line = `- "${BASS}" of bass, last said of ${FIRST}, not said again of ${SECOND}, in ${THIRD} they called it fine, 2 renders since`
-    for (const older of [FIRST, SECOND]) expect(await ownFrom(older)).toEqual([line])
+    const line = `- "${BASS}" of bass, last said of ${FIRST}, not said again of ${SECOND}, in ${THIRD} they called it fine`
+    expect(await ownFrom(FIRST)).toEqual([line])
+    expect(await ownFrom(SECOND)).toEqual([`${line}, 1 render since`])
     expect([...(await ownFrom(THIRD)), ...(await own())]).toEqual([])
     // A draft of a change to it is made from it as well.
     expect(await from(FIRST, { tempo: 'quick' })).toContain('Nothing was made')
@@ -310,7 +311,7 @@ describe('what they say of the pieces of a set, each of which has a number in it
     await hears({ of: 'study-1@1', wrong: [BASS], said })
     await told({ of: 'study-2@1', fine: [BASS], said })
     expect(under(await before('Study 1'), OWN)).toEqual([
-      `- "${BASS}" of bass, last said of study-1@1, 1 render since`,
+      `- "${BASS}" of bass, last said of study-1@1`,
     ])
   })
 })

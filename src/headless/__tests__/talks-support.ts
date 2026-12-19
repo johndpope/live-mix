@@ -29,8 +29,9 @@ export function drawsOf(talk: number) {
 
 /** What is made in them. Of the sound there are three variations. */
 const PIECES = ['Harbour at six', 'Slow tide']
+/** Two titles that are one piece, for whoever numbers them. */
+export const NUMBERED = ['Slow tide', 'Slow tide 2']
 const SOUND = 'Footstep'
-const TITLES = [...PIECES, SOUND]
 
 const FAR: Problem = {
   ...{ code: 'far_part', said: '"lead" is far away', parts: ['lead'], how: 'Turn it up' },
@@ -70,8 +71,13 @@ const reportWith = (title: string, says: readonly (Problem | Remark)[]): Report 
   })
 
 /** A talk of so many messages as it was held, and the one who goes on with it. */
-export async function randomTalk(talk: number, messages = 9): Promise<ReturnType<typeof studio>> {
+export async function randomTalk(
+  talk: number,
+  messages = 9,
+  pieces: readonly string[] = PIECES,
+): Promise<ReturnType<typeof studio>> {
   const its = studio()
+  const titles = [...pieces, SOUND]
   const { isSo, oneOf, someOf } = drawsOf(talk)
   const made: { readonly name: string; readonly title: string; readonly says: Report }[] = []
   const make = async (title: string): Promise<void> => {
@@ -102,13 +108,13 @@ export async function randomTalk(talk: number, messages = 9): Promise<ReturnType
     const list = oneOf(['wrong', 'wrong', 'wrong', 'fine', 'fine', 'liked'])
     return { of, [list]: [...new Set([oneOf(words), ...(isSo(0.3) ? [oneOf(words)] : [])])] }
   }
-  for (const title of TITLES) await make(title)
+  for (const title of titles) await make(title)
   for (let turn = 0; turn < messages; turn += 1) {
-    if (isSo(0.4)) await make(oneOf(TITLES))
+    if (isSo(0.4)) await make(oneOf(titles))
     // What is turned down was not said.
     await its.hears(await say()).catch(() => [])
   }
-  for (const title of someOf(TITLES, 0.7)) await make(title)
+  for (const title of someOf(titles, 0.7)) await make(title)
   return its
 }
 

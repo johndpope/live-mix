@@ -1853,6 +1853,19 @@ describe('how much longer a report is beside recordings', () => {
     }
   })
 
+  it('tells in full what the person heard, also where there is no room for anything else worth a look', () => {
+    const its = crowded(LONG, far, 0, [LIMITED, DRY, SAME])
+    expect(reportText(its)).toContain('\n- 3 in the report: limited, dry and same_again\n')
+    const isHeard = ({ code }: Problem | Remark): boolean => ['dry', 'same_again'].includes(code)
+    const text = reportText(its, {
+      saidYes: (each) => (isHeard(each) ? [{ of: 'slow-lamp@7' }] : []),
+    })
+    const heard = ' (the person heard this in slow-lamp@7)'
+    expect(text).toContain(
+      `\n- ${DRY.said}${heard}\n- ${SAME.said}${heard}\n- and 1 more in the report: limited\n`,
+    )
+  })
+
   it('says more with more room: what to do about three figures first, and then how far everything lies', () => {
     // There is the least room for one of them, and for a name of signs that are written as two each.
     const title = '"'.repeat(48)

@@ -71,6 +71,9 @@ const HEADS = [AGAIN, OWN, ELSEWHERE, OTHERS, LIKED, LIKED_ELSEWHERE, LIKED_OTHE
 /** What is told of `words`, said of a version of the piece: here, or in another folder. */
 const said = (words: string, version: number, isElsewhere = false): string =>
   `"${words}" of main-theme, last said of main-theme@${version}${isElsewhere ? ' in another folder' : ''}`
+/** The same of one that the next is not made from: it is gone, or in another folder that has the piece. */
+const apart = (words: string, version: number): string =>
+  `${said(words, version)}, which this one is not made from`
 /** The same where they heard a later one since, and were silent on it. */
 const silent = (words: string, version: number, later: number): string =>
   `${said(words, version)}, not said again of main-theme@${later}`
@@ -259,7 +262,7 @@ describe('what is asked of them, and how a word is taken back', () => {
   /** What there still is to be answered, and how what they said goes. */
   const asked = 'No answer yet to narrow in main-theme@1'
   const off = `If they say it is fine now: keep_verdict {"of":"main-theme@1","fine":["${LONG}"]}`
-  const thrownAway = 'the same words in "fine" of another piece take it off.'
+  const others = 'The same in "fine" of another piece can end it for all but this one.'
 
   it('is on what is here alone, and on nothing that only has its name', async () => {
     const [a, b] = [at('a'), at('b')]
@@ -272,13 +275,13 @@ describe('what is asked of them, and how a word is taken back', () => {
     const before = await b.hears({})
     expect(before).not.toContain('No answer yet')
     expect(before).toContain(
-      `said once. main-theme@1 is not in this folder. ${off} in the folder it is in. If it was thrown away, ${thrownAway}`,
+      `said once. main-theme@1 is not in this folder. ${off} in the folder it is in. ${others}`,
     )
     await b.make(2)
     const beside = await b.hears({})
     expect(beside).not.toContain('No answer yet')
     expect(beside).toContain(
-      `said once. What is called main-theme@1 here is not the one they heard. ${off} in the folder of that one. If it was thrown away, ${thrownAway}`,
+      `said once. What is called main-theme@1 here is not the one they heard. ${off} in the folder of that one. ${others}`,
     )
   })
 
@@ -315,7 +318,7 @@ describe('a piece that stays the one they heard', () => {
     // What was thrown away before that went with it.
     await a.throwAway(3)
     await rename(join(base, 'a'), join(base, 'moved'))
-    const all = [said('fault 3', 3), silent('fault 2', 2, 3)]
+    const all = [apart('fault 3', 3), silent('fault 2', 2, 3)]
     expect(await at('moved').before()).toEqual({
       [OWN]: [...all, `${silent('fault 1', 1, 3)}, 1 render since`],
     })
@@ -446,7 +449,7 @@ describe('one piece, on both sides of a change of its folder', () => {
     const b = at(await copy())
     await b.make(2)
     await b.hears({ of: 'main-theme@2', wrong: [SHORT], fine: [DRAGS] })
-    expect(await a.before()).toEqual({ [OWN]: [said(SHORT, 2), silent(LONG, 1, 2)] })
+    expect(await a.before()).toEqual({ [OWN]: [apart(SHORT, 2), silent(LONG, 1, 2)] })
   })
 
   it.each<[string, (now: ReturnType<typeof at>) => Promise<unknown>, string]>([
@@ -542,13 +545,13 @@ describe('what they say of a version once one with a higher number was thrown aw
     for (const bars of [1, 2]) await make(bars)
     await a.hears({ of: 'main-theme@1', wrong: [LONG] })
     await a.hears({ of: 'main-theme@2', fine: [LONG] })
-    const right = `${said(LONG, 1)}, in main-theme@2 they called it fine, 1 render since`
+    const right = `${said(LONG, 1)}, in main-theme@2 they called it fine`
     expect(await a.beforeFrom(1)).toEqual({ [OWN]: [right] })
     await a.throwAway(2)
     expect(await a.beforeFrom(1)).toEqual({ [OWN]: [said(LONG, 1)] })
     // Nobody has heard the one that has its number by now.
     await make(3)
-    expect(await a.beforeFrom(1)).toEqual({ [OWN]: [`${said(LONG, 1)}, 1 render since`] })
+    expect(await a.beforeFrom(1)).toEqual({ [OWN]: [said(LONG, 1)] })
   })
 })
 
@@ -564,7 +567,7 @@ describe('what was kept before a verdict said of which folder it is', () => {
     // With the mark of this folder all of it is of this piece.
     expect(await a.before()).toEqual({
       [OWN]: [
-        said('fault 4', 4),
+        apart('fault 4', 4),
         silent('fault 3', 3, 4),
         `${silent('fault 2', 2, 4)}, 1 render since`,
         `${silent('fault 1', 1, 4)}, 1 render since`,

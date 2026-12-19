@@ -2,14 +2,18 @@
 // it goes to make_reel with it, so it goes by the same as that does: by what is said
 // of a version now, and by what they said of it in every other version.
 
+import { questionOfWhole } from '../listening/questions'
 import { asksOf, SHORT_SEC } from '../listening/reel'
 import { answeredIn, saidToIn } from '../listening/said-no'
 import { knownBy, lastOf, type MadeVersion, nameHeard, versionMade } from '../listening/spoken-of'
+import { once } from '../listening/standing'
 import { together } from '../listening/together'
-import { type OpenVersion, type Verdict } from '../listening/verdicts'
+import { type OpenVersion, type ReportSaid, type Verdict } from '../listening/verdicts'
 import { type Report } from '../report'
+import { REPORT_FORMAT } from '../report/types'
 import { type ToolHost } from './host'
 import { asTold } from './profiles'
+import { type KeptWork } from './works'
 
 /** Something that the report of a version says and that is left to ask. */
 interface Left {
@@ -18,6 +22,8 @@ interface Left {
   readonly of: string
   /** Whether make_reel has seconds to cut out for it. */
   readonly isInPlace: boolean
+  /** What to ask about the whole of that, where it has none. */
+  readonly questions?: readonly string[]
 }
 
 /** The same with what says which of several versions is the newest. */
@@ -46,7 +52,6 @@ export async function leftToAsk(
   for (const { of, codes, turns } of open) {
     const found = await host.works.open(of).catch(() => undefined)
     if (!found || !('work' in found)) continue
-    const report = await asTold(found.work, host)
     const said = turns.map(({ verdict }) => verdict)
     const title = knownBy(said[0])
     const its = {
@@ -54,29 +59,59 @@ export async function leftToAsk(
       version: versionMade(said[0]),
       turn: Math.max(...turns.map(({ turn }) => turn)),
     }
-    // Of several variations it is the one they heard last.
-    const names = [...new Set([...said].reverse().map(nameHeard))]
-    const all = leftOf(codes, names, report, titles.get(title) ?? [])
+    const all = leftOf(codes, await heardOf(found.work, said, host), titles.get(title) ?? [])
     left.push(...all.map((each) => ({ ...each, ...its })))
   }
   return together(left, ({ code }) => [code]).map(newestOf)
 }
 
-/** What of some codes of a report is left, each by the first of these names that it is left of. */
+/** A version or one variation of it, with what is said of that very one. */
+interface Heard {
+  readonly of: string
+  readonly report: Report
+}
+
+/**
+ * What they heard of a version, the last one first. The report beside a sound in
+ * several variations is on the first. So each of them has the one that was kept
+ * with what they said of it, and where none was nobody knows what there is to ask.
+ */
+async function heardOf(
+  work: KeptWork,
+  said: readonly Verdict[],
+  host: Pick<ToolHost, 'records'>,
+): Promise<readonly Heard[]> {
+  const reports = new Map(
+    said.flatMap((its) => (its.report ? [[nameHeard(its), asReport(its.report)] as const] : [])),
+  )
+  reports.set(work.name, await asTold(work, host))
+  return once([...said].reverse().map(nameHeard)).flatMap((of) => {
+    const report = reports.get(of)
+    return report ? [{ of, report }] : []
+  })
+}
+
+/** What was kept of the report on a sound, to ask by. The changes that it offered were not. */
+const asReport = ({ problems, remarks, whole }: ReportSaid): Report => ({
+  ...{ format: REPORT_FORMAT, title: '', remarks, whole },
+  problems: problems.map((its) => ({ ...its, how: '' })),
+})
+
+/** What of some codes is left, each by the first of those heard that it is left of. */
 const leftOf = (
   codes: readonly string[],
-  names: readonly string[],
-  report: Report,
+  heard: readonly Heard[],
   verdicts: readonly Verdict[],
 ): readonly Left[] => {
-  const all = names.map((of) => ({ of, saidTo: saidToIn(of, report, verdicts) }))
+  const all = heard.map((its) => ({ ...its, saidTo: saidToIn(its.of, its.report, verdicts) }))
   return codes.flatMap((code) => {
-    const claims = [...report.problems, ...report.remarks].filter((claim) => claim.code === code)
-    const left = all.flatMap(({ of, saidTo }) => {
+    const left = all.flatMap(({ of, report, saidTo }) => {
+      const claims = [...report.problems, ...report.remarks].filter((claim) => claim.code === code)
       const open = claims.filter((claim) => answeredIn(claim, saidTo) === undefined)
       const asks = asksOf(open, report, { noTo: saidTo })
       const isInPlace = asks.length > 0 && report.whole.seconds > SHORT_SEC
-      return open.length > 0 ? [{ code, of, isInPlace }] : []
+      const questions = [...new Set(open.flatMap((claim) => questionOfWhole(claim, report) ?? []))]
+      return open.length > 0 ? [{ code, of, isInPlace, ...(!isInPlace && { questions }) }] : []
     })
     return left.slice(0, 1)
   })
@@ -85,6 +120,6 @@ const leftOf = (
 /** Of each title it is the version that was made last, and of several the one that they spoke of last. */
 function newestOf(all: readonly LeftIn[]): LeftToAsk {
   const each = together(all, ({ title }) => [title]).flatMap((its) => lastOf(its) ?? [])
-  const [{ code, of, isInPlace }] = each.sort((a, b) => b.turn - a.turn)
-  return { code, of, isInPlace, count: all.length }
+  const [{ code, of, isInPlace, questions }] = each.sort((a, b) => b.turn - a.turn)
+  return { code, of, isInPlace, questions, count: all.length }
 }

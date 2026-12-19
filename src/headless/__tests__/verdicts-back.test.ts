@@ -129,6 +129,37 @@ describe('words in "fine" that take something back', () => {
     expect(complaintsIn(await told({}))).toEqual([])
   })
 
+  it('take a code alone back once each is fine whom they had named under it another time', async () => {
+    const { made, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    const missed = async (): Promise<string | undefined> =>
+      (await told({})).find((line) => line.startsWith('They heard what the report did not say'))
+    const heard = 'They heard what the report did not say: far_part in 1 version.'
+    await told({ of: OF, wrong: ['far_part: claps', 'far_part: strings'] })
+    await told({ of: OF, wrong: ['far_part'] })
+    // Of one of the two it is said yet, and so is what they said with nobody in it.
+    const back = 'That takes back what they said before:'
+    expect(await told({ of: OF, fine: ['far_part: claps'] })).toEqual([
+      ...[`Kept for ${OF}.`, `${back} far_part of "claps".`],
+    ])
+    expect(await missed()).toBe(heard)
+    expect(await told({ of: OF, fine: ['far_part: strings'] })).toEqual([
+      ...[`Kept for ${OF}.`, `${back} far_part of "strings" and far_part.`],
+    ])
+    expect(await missed()).toBeUndefined()
+    // Sent beside a name, or with words of their own, it is of more than whom they named.
+    for (const wrong of [
+      [['far_part: claps', 'far_part']],
+      [['far_part: claps'], ['far_part: far off']],
+    ]) {
+      for (const all of wrong) await told({ of: OF, wrong: all })
+      await told({ of: OF, fine: ['far_part: claps'] })
+      expect(await missed()).toBe(heard)
+      await told({ of: OF, fine: ['far_part'] })
+      expect(await missed()).toBeUndefined()
+    }
+  })
+
   it('are told with what still stands where they take nothing back', async () => {
     const { made, told } = talk()
     await made(HARBOUR.title, HARBOUR)

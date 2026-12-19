@@ -25,6 +25,8 @@ const MOST_LIKED = 12
 const LEAST_LIKED = 1
 const MOST_DISLIKED = 3
 const MOST_WAITING = 3
+/** How many questions about the whole of something are named, where there is room: a person is asked no more at once. */
+const MOST_ASKED = 3
 /** How long what they liked can be there, in characters, and what has no answer yet with the versions to ask it of. */
 const LONGEST_LIKED = 72
 const LONGEST_ASKED = 200
@@ -78,13 +80,16 @@ export function scoreText(
     ...dislikedLines(disliked),
   ]
   const after = [...blindLine(blind), ...waitingLine(tally), ...openLines(tally)]
-  const lines = [
-    ...before,
-    ...likedLines(liked, LONGEST - lengthOf([...before, ...after])),
-    ...after,
-  ]
+  // The newest of what they liked is told in any case, and the questions have the room behind that.
+  const asks = questionLines(tally, roomBeside(before, likedLines(liked, 0), after))
+  const liking = likedLines(liked, roomBeside(before, after, asks))
+  const lines = [...before, ...liking, ...after, ...asks]
   return lines.length > 0 ? lines.join('\n') : NOTHING_YET
 }
+
+/** How many characters these leave of a page. */
+const roomBeside = (...all: readonly (readonly string[])[]): number =>
+  LONGEST - lengthOf(all.flat())
 
 const lengthOf = (lines: readonly string[]): number =>
   lines.reduce((sum, line) => sum + line.length + 1, 0)
@@ -235,16 +240,22 @@ function waitingLine({ waiting }: Tally): string[] {
   ]
 }
 
-/** What the reports said and they never spoke of, or else what they spoke of in some versions alone, and how that gets an answer. */
-function openLines({ codes, left = [] }: Score): string[] {
+/**
+ * What the reports said and they never spoke of, or else what they spoke of in some
+ * versions alone: what a reel has a place for, and what it has none for.
+ */
+function openIn({ codes, left = [] }: Score): readonly (readonly LeftToAsk[])[] {
   const never = left.filter(({ code }) => {
     const { heard = 0, not = 0 } = codes.get(code) ?? {}
     return heard + not === 0
   })
   const asked = never.length > 0 ? never : left
-  const [inPlaces, ofAll] = [true, false].map((is) =>
-    asked.filter(({ isInPlace }) => isInPlace === is),
-  )
+  return [true, false].map((is) => asked.filter(({ isInPlace }) => isInPlace === is))
+}
+
+/** What has no answer yet, and how it gets one. */
+function openLines(score: Score): string[] {
+  const [inPlaces, ofAll] = openIn(score)
   return [
     ...(inPlaces.length > 0
       ? [`No answer yet to ${inNewest(inPlaces)}: make_reel cuts out the seconds to ask about.`]
@@ -257,13 +268,25 @@ function openLines({ codes, left = [] }: Score): string[] {
   ]
 }
 
+/** What to ask of the whole piece, each behind its code as `make_reel` has it, as far as there is room for so many characters. */
+function questionLines(score: Score, room: number): readonly string[] {
+  const [, ofAll] = openIn(score)
+  return inMostVersions(ofAll)
+    .flatMap(({ code, questions = [] }) => questions.map((each) => `${code}: ${each}`))
+    .slice(0, MOST_ASKED)
+    .filter((_, n, all) => lengthOf(all.slice(0, n + 1)) <= room)
+}
+
+const inMostVersions = (all: readonly LeftToAsk[]): readonly LeftToAsk[] =>
+  most(all, ({ count }) => count)
+
 /**
  * `low_thirds (5 versions) and dry in rain@8 and to narrow in snow@1`: each with
  * the newest version to ask it of. What is in most of them comes first, and what
  * there is no room for is counted.
  */
 function inNewest(all: readonly LeftToAsk[]): string {
-  const each = most(all, ({ count }) => count).map(({ code, of, count }, n) => ({
+  const each = inMostVersions(all).map(({ code, of, count }, n) => ({
     of,
     said: count > 1 ? `${code} (${n === 0 ? counted(count, 'version') : count})` : code,
   }))

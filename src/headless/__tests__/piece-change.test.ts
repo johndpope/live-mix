@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
+import { applyChange } from '../change'
 import { issueLine } from '../issues'
 import { changePiece } from '../piece/change'
 import { checkPiece } from '../piece/check'
@@ -115,45 +116,161 @@ describe('a change put into a piece', () => {
       document: { parts: { pad: { ...pad, sound: 'Warm chorus pad' } } },
       issues: [],
     })
-    // One word is all of the part, and the line says what would have kept the rest.
-    expect(changed({ parts: { keys: 'Felt Piano' } }).said).toEqual([
-      'parts.keys: is "Felt Piano" and nothing else now, so "preset", "params" and "level" of the one before went. "keys": {"sound": "Felt Piano"} keeps them',
-    ])
   })
 
-  it('says what goes with a part that a change names by a sound alone, and how it stays', () => {
-    const { document, said } = changed({ parts: { keys: 'harp' } })
-    expect(document).toEqual({ ...BASE, parts: { keys: 'harp', bass: { sound: 'string-bass' } } })
+  it('reads a text in the place of a part or a space as its sound or its device, and lets the rest stay', () => {
+    const { document, said } = changed({
+      parts: { keys: 'harp' },
+      spaces: { hall: 'plate-reverb' },
+    })
+    const inFull = {
+      parts: { keys: { sound: 'harp' } },
+      spaces: { hall: { device: 'plate-reverb' } },
+    }
+    expect({ document, said }).toEqual(changed(inFull))
+    expect(document).toMatchObject({
+      parts: { keys: { sound: 'harp', level: -2 } },
+      spaces: { hall: { device: 'plate-reverb', level: -3 } },
+    })
     expect(said).toEqual([
-      'parts.keys: is "harp" and nothing else now, so "preset", "params" and "level" of the one before went. "keys": {"sound": "harp"} keeps "level"',
-    ])
-    // What the line says to write does that.
-    const kept = changed({ parts: { keys: { sound: 'harp' } } }).document
-    expect(kept).toMatchObject({ parts: { keys: { sound: 'harp', level: -2 } } })
-    expect(changed({ parts: { keys: 'felt-piano' } }).said).toEqual([
-      'parts.keys: is "felt-piano" and nothing else now, so "preset", "params" and "level" of the one before went. "keys": {"sound": "felt-piano"} keeps them',
+      'parts.keys.sound: has another sound now, so "preset" and "params" of the one before went',
+      'spaces.hall.device: has another device now, so "preset" of the one before went',
     ])
   })
 
-  it('says it of a space that is named by a device alone as well', () => {
-    const { document, said } = changed({ spaces: { hall: 'plate-reverb' } })
-    expect(document.spaces).toEqual({ hall: 'plate-reverb' })
-    expect(said).toEqual([
-      'spaces.hall: is "plate-reverb" and nothing else now, so "preset" and "level" of the one before went. "hall": {"device": "plate-reverb"} keeps "level"',
-    ])
+  it('changes nothing where that names what is there, also as it is printed', () => {
+    for (const keys of ['felt-piano', 'Felt Piano', { sound: 'Felt piano' }]) {
+      const { document, said } = changed({ parts: { keys }, spaces: { hall: 'Hall Reverb' } })
+      const { parts, spaces } = document as Record<string, Record<string, JsonObject>>
+      expect(parts.keys, JSON.stringify(keys)).toMatchObject({
+        ...{ preset: 'Close and creaky', params: { tone: 0.3 }, level: -2 },
+      })
+      expect(spaces.hall).toMatchObject({ preset: 'Dark hall', level: -3 })
+      expect(said).toEqual([])
+    }
   })
 
-  it('says no more of it than of another sound, where nothing else could have stayed', () => {
-    const left = (part: JsonObject): string[] =>
-      changePiece({ ...BASE, parts: { keys: part } }, { parts: { keys: 'harp' } }).issues.map(
-        issueLine,
+  it('does the same for all that can be written as a text or as an object, whichever of the two comes second', () => {
+    /** What becomes of a field of a part, or of what it plays or how it is pedalled in a section. */
+    const becomes = (
+      place: 'part' | 'play' | 'pedal',
+      key: string,
+      was: JsonValue,
+      now: JsonValue,
+    ) => {
+      const put = (value: JsonValue): JsonObject =>
+        place === 'part'
+          ? { parts: { keys: { [key]: value } } }
+          : { sections: { A: { [place]: { [key]: value } } } }
+      const base = applyChange({ ...BASE, motifs: { tune: 'D4', reply: 'A4' } }, put(was))
+      const { document, issues } = changePiece(base as JsonObject, put(now))
+      const its = document as { parts: { keys: JsonObject }; sections: { A: JsonObject } }
+      const { [key]: value } =
+        place === 'part' ? its.parts.keys : (its.sections.A[place] as JsonObject)
+      return [value, ...issues.map(issueLine)]
+    }
+
+    const duck = { by: 'bass', down: 9, back: 1 }
+    expect(becomes('part', 'duck', duck, 'bass')).toEqual([duck])
+    expect(becomes('part', 'duck', 'bass', { down: 9 })).toEqual([{ by: 'bass', down: 9 }])
+    const hand = { hand: 'piano', amount: 0.4 }
+    expect(becomes('part', 'performing', hand, 'guitar')).toEqual([{ ...hand, hand: 'guitar' }])
+    expect(becomes('part', 'performing', 'guitar', { amount: 0.4 })).toEqual([
+      { hand: 'guitar', amount: 0.4 },
+    ])
+    // The hand that plays all of a piece is written the same two ways.
+    const ofAll = (was: JsonValue, now: JsonValue) =>
+      changePiece({ ...BASE, performing: was }, { performing: now }).document.performing
+    expect(ofAll(hand, 'guitar')).toEqual({ ...hand, hand: 'guitar' })
+    expect(ofAll('guitar', { amount: 0.4 })).toEqual({ hand: 'guitar', amount: 0.4 })
+    const pedal = { change: 'chords', depth: 0.5 }
+    expect(becomes('part', 'pedal', pedal, 'bars')).toEqual([{ change: 'bars', depth: 0.5 }])
+    expect(becomes('pedal', 'keys', pedal, 'bars')).toEqual([{ change: 'bars', depth: 0.5 }])
+    expect(becomes('pedal', 'keys', 'bars', { depth: 0.5 })).toEqual([
+      { change: 'bars', depth: 0.5 },
+    ])
+
+    // Half says how far down it goes as well as when it is changed.
+    const half = { change: 'chords', depth: 0.5 }
+    expect(becomes('part', 'pedal', { change: 'bars', depth: 1 }, 'half')).toEqual([half])
+    expect(becomes('part', 'pedal', 'half', { change: 'bars' })).toEqual([
+      { ...half, change: 'bars' },
+    ])
+    expect(becomes('part', 'send', 'hall', { room: -20 })).toEqual([{ hall: -12, room: -20 }])
+    expect(becomes('part', 'send', ['hall', 'attic'], { hall: -3 })).toEqual([
+      { hall: -3, attic: -12 },
+    ])
+
+    // What a part plays, in the way it did before.
+    const ways: [JsonObject, string, JsonObject][] = [
+      [{ notes: 'D4', velocity: 0.4 }, 'E4 F4', { notes: 'E4 F4', velocity: 0.4 }],
+      [{ follow: 'chords', voices: 3 }, 'arp', { follow: 'arp', voices: 3 }],
+      [{ motif: 'tune', at: 4 }, 'reply', { motif: 'reply', at: 4 }],
+      [{ steps: 'x...', step: 0.5 }, 'x.x.', { steps: 'x.x.', step: 0.5 }],
+      [{ cut: '0-4', speed: 0.5 }, '2:2 r:2', { cut: '2:2 r:2', speed: 0.5 }],
+    ]
+    for (const [was, now, both] of ways) {
+      expect(becomes('play', 'keys', was, now), now).toEqual([both])
+      const [[way, text], [field, value]] = Object.entries(was)
+      expect(becomes('play', 'keys', text, { [field]: value }), way).toEqual([was])
+    }
+    // So it is with a motif that the change brings along, and an object with nothing in it changes nothing.
+    const { document } = changePiece(
+      {
+        ...BASE,
+        sections: { A: { bars: 4, play: { keys: { motif: 'tune', at: 4 }, bass: 'D2' } } },
+      },
+      { motifs: { reply: 'A4' }, sections: { A: { play: { keys: 'reply', bass: {} } } } },
+    )
+    expect(document.sections).toEqual({
+      A: { bars: 4, play: { keys: { motif: 'reply', at: 4 }, bass: { notes: 'D2' } } },
+    })
+  })
+
+  it('takes a text whole where it says all there is, or that a part plays in another way', () => {
+    const play = (was: JsonValue, now: JsonValue) => {
+      const base = { ...BASE, sections: { A: { bars: 4, play: { keys: was } } } }
+      const { document, issues } = changePiece(base, { sections: { A: { play: { keys: now } } } })
+      expect(issues).toEqual([])
+      return (document as { sections: { A: { play: JsonObject } } }).sections.A.play.keys
+    }
+    expect(play({ notes: 'D4', velocity: 0.4 }, 'off')).toBe('off')
+    expect(play({ hold: 'D3' }, 'hold')).toBe('hold')
+    expect(play({ follow: 'chords', voices: 3 }, 'E4 F4')).toBe('E4 F4')
+    // Rows of steps with nothing around them are a way to play as well.
+    const rows = { kick: 'x...', snare: '..x.' }
+    expect(play('C2:4', rows)).toEqual(rows)
+    expect(play(rows, 'C2:4')).toBe('C2:4')
+    // The spaces in a text are all that a part is sent to.
+    const base = applyChange(BASE, { parts: { keys: { send: { hall: -14, room: -20 } } } })
+    const { document } = changePiece(base as JsonObject, { parts: { keys: { send: 'hall' } } })
+    expect(document).toMatchObject({ parts: { keys: { send: 'hall' } } })
+  })
+
+  it('lets the drum that a part made room for go with the part it was of', () => {
+    const base = applyChange(BASE, {
+      parts: { keys: { duck: { by: 'drums', voice: 'snare', down: 9 } }, drums: 'drum-kit' },
+    }) as JsonObject
+    for (const duck of ['bass', { by: 'bass' }]) {
+      const { document, issues } = changePiece(base, { parts: { keys: { duck } } })
+      expect(document).toMatchObject({ parts: { keys: { duck: { by: 'bass', down: 9 } } } })
+      expect((document as { parts: { keys: JsonObject } }).parts.keys.duck).not.toHaveProperty(
+        'voice',
       )
-    expect(left({ sound: 'felt-piano', preset: 'Lean' })).toEqual([
-      'parts.keys: has another sound now, so "preset" of the one before went',
-    ])
-    expect(left({ sound: 'felt-piano' })).toEqual([])
-    // One that was not there before, and one that is taken away.
-    expect(changed({ parts: { tune: 'flute', keys: null } }).said).toEqual([])
+      expect(issues.map(issueLine)).toEqual([
+        'parts.keys.duck.by: makes room for another part now, so "voice" of the one before went',
+      ])
+    }
+    // The part that is there already is no other one, also where it stands in a list.
+    const inList = applyChange(base, { parts: { keys: { duck: { by: ['drums'] } } } }) as JsonObject
+    for (const [was, duck] of [
+      [base, 'drums'],
+      [base, { by: 'drums' }],
+      [inList, ['drums']],
+    ] as [JsonObject, JsonValue][]) {
+      const { document, issues } = changePiece(was, { parts: { keys: { duck } } })
+      expect({ document, issues }).toEqual({ document: was, issues: [] })
+    }
   })
 
   it('puts another way to play in the place of the one before', () => {

@@ -13,10 +13,12 @@ On a new day ask first what they said of a piece: `keep_verdict` with nothing bu
 - **What they did not like in a trial,** where a part plays that very sound as what it was heard as: `They did not like "Felt Piano", as pad, in trial-of-pads@1: "a funeral"`. That is no rejection. Take another one, or let them hear it in the piece and ask.
 - **What they liked,** under the same three as what they called wrong. A change that mends a complaint and loses what they liked is no better.
 
+Behind what a check or a report finds by itself stands what they said of that very thing in an earlier version. `(the person heard this in back-porch@1, at 0:27 (bar 9))` is a yes: mend it there, also where you had meant it. Where it goes on `and said of back-porch@2 that it is fine at 0:13 (bar 5)`, leave that place as it is. Once it is over 3 dB better, or its notes are other ones, nothing stands behind it any more: ask them anew.
+
 A matter marked `not said again of` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
 
 One that another version has right by their word says so, `in back-porch@1 they called it fine`: see what that one did there.
 
-One with `renders since` is on a version that newer ones were made after here, which nobody may have heard. They may not have it any more: look at what is different there before you change anything for it.
+One with `2 renders since` is on a version that this one comes from, and two were made on the way since, which nobody may have heard. They may not have it any more: look at what is different there before you change anything for it. One with `which this one is not made from` is on a version that is not on that way. This one may never have had it, and what was changed for it later is not in this one.
 
 Nothing here measures what has no figure beside it, such as a sound they did not believe. It is theirs to say and yours to act on. Only their own word takes any of it off, in `fine`. Never send that for them: you are not the person who heard the piece.

@@ -1498,10 +1498,18 @@ live-mix make-music kettle-late-at-night.json
 It becomes `kettle-on-the-stove@2`, and the first stays as it was. With another `title`
 in the change it becomes the first version of a piece of its own.
 
-- **An object is gone into** by its names, and what the change does not name stays.
-- **A text, a number and a list are replaced whole.** So `"tune": "flute"` for a part
-  drops its level, its sends and its effects, and `"room": "expanse"` for a space what that one
-  had. The answer says what went, and what keeps it: `"tune": {"sound": "flute"}`.
+- **An object is gone into** by its names, and what the change does not name stays. So it is
+  where the piece has it as a text, a number or a list: `{"hold": 0.5}` for a part that plays
+  `"D4:1 F4:3"` makes `{"notes": "D4:1 F4:3", "hold": 0.5}`. Of several effects in a list, or
+  several things that sound together, nobody can tell which is meant, and that is refused.
+- **A text, a number and a list are replaced whole:** a title, a level, the effects.
+- **A text where an object can stand is one field of it,** and what else was said there
+  stays. `"tune": "flute"` is `"tune": {"sound": "flute"}`, and the part keeps its level,
+  its sends and its effects. A space by its name alone is its `device`, and the same holds
+  for the `by` of a `duck`, the `change` of a `pedal` and the `hand` of `performing`, also
+  where a list of parts or a number of beats says it. What a part plays is read so too, as long
+  as it plays in the same way as before: `"D4:1 F4:3"` is `{"notes": "D4:1 F4:3"}`. The spaces
+  in a `send` that is a text or a list are all that the part is sent to.
 - **`null` takes away** what is under that name. For a part in a section it takes back
   what the section said of it. Where the section said nothing itself, and only the one it
   is `like` does, the part rests. All else that only that one says goes on, such as a move, a
@@ -1511,7 +1519,18 @@ in the change it becomes the first version of a piece of its own.
 - **Another chain on the mix** drops what the one before stood for
   ([a chain by name](#a-chain-by-name)). Other `effects` on it, or `null` for all of it, drop the
   moves of what is no longer there, in the sections too. That is told as well.
+- **What [moves over the whole piece](#over-the-whole-piece)** is where its move has it, whatever
+  a change sets it to: a knob in the `effects`, one of the `params`, a `pan`. That is told of each
+  that the change turns, with what takes the move away. A `level` is heard in any case, since what
+  moves it counts from there.
 - **A part that is taken out** has to leave every section as well, as the drums do here.
+- **A name that differs from one that is there** in capitals, spaces, signs or accents alone is
+  that one, and that is told: `Tune` is `tune`. So it is for parts, groups, spaces, motifs and
+  sections, and for the parts and the moves that a section names. Where more than one could be
+  meant, it is taken for none.
+- **Any other name is of something new.** Where that lacks what it cannot do without, the
+  `sound` of a part, the `device` of a space, the bars of a section or what it is like, it is
+  refused with the names that are there, and is not in the draft that is kept.
 
 From code `changePiece(document, change)` gives the changed `document`, and in `issues` what
 went because of the change.
@@ -1531,6 +1550,8 @@ it. These are changes to the kettle, and what comes back:
 | `{"loop": "yes"}`                                                                                                   | `loop: is "yes", where true or false is meant`                                                                                                                                                |
 | `{"parts": {"keys": {"level": 40}}}`                                                                                | `parts.keys.level: a level in dB goes from -40 to 12: 40 was brought to 12`                                                                                                                   |
 | `{"parts": {"keys": {"pan": 30}}}`                                                                                  | `parts.keys.pan: a pan goes from -1 to 1: 30 was read as 30 percent`                                                                                                                          |
+| `{"parts": {"Tune": {"level": -3}}}`                                                                                | `parts.Tune: was read as tune, as the part is called`                                                                                                                                         |
+| `{"parts": {"flute": {"level": -3}}}`                                                                               | `parts.flute: is not in it, and names no sound, which a new part needs. It has tune, keys, bass and drums.`                                                                                   |
 | `{"parts": {"keys": {"sound": "felt-pino"}}}`                                                                       | `parts.keys.sound: there is no instrument and no preset "felt-pino". Nearest: felt-piano, Close felt piano, Felt magnet piano.`                                                               |
 | `{"parts": {"keys": {"preset": "Loud"}}}`                                                                           | `parts.keys.preset: felt-piano has no preset "Loud". Nearest: Soft thud, Lean, Pedal down.`                                                                                                   |
 | `{"parts": {"keys": {"send": {"hall": -12}}}}`                                                                      | `parts.keys.send.hall: there is no space "hall". Nearest: room.`                                                                                                                              |

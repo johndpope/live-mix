@@ -14,6 +14,7 @@ import { keepVerdict } from '../tools/keep-verdict'
 import { callTool } from '../tools/tool'
 import { readWorkName } from '../tools/works'
 import { asideOf, drawsOf, randomTalk, saidIn } from './talks-support'
+import { markedWorks } from './tools-support'
 import { HARBOUR, NAME, report, studio } from './verdicts-support'
 import { soundOf } from './works-cases'
 
@@ -52,7 +53,7 @@ const open = async (host: ToolHost, name?: string): Promise<string[]> =>
 /** The calls that an answer offers for what they can mean, each as it stands there. */
 const offeredIn = (lines: readonly string[]): JsonObject[] =>
   lines.flatMap((line) => {
-    const [, call] = /^(?:- |If this is what they mean, send it: )(\{"of":.*?\]\})/.exec(line) ?? []
+    const [, call] = /(?:^- |, send it(?: as well)?: )(\{"of":.*?\]\})/.exec(line) ?? []
     return call === undefined ? [] : [JSON.parse(call) as JsonObject]
   })
 
@@ -121,6 +122,51 @@ describe('something that they call fine in other words than they called it wrong
     )
   })
 
+  it('leaves what was last said of a version made later to a word on the piece as a whole', async () => {
+    const { host, hears } = await harbour()
+    await hears({ of: of(1), wrong: ['the hats rush'] })
+    await hears({ of: of(2), wrong: ['the bass drags'] })
+    const first = { of: of(1), said: 'In the first one that was fine.' }
+    const [now, whole] = ['the hats rush', 'the bass drags'].map((words) =>
+      JSON.stringify({ of: of(3), fine: [words] }),
+    )
+    const LATER = `What they called wrong in ${of(2)}, which was made later, still stands. If they mean`
+    expect((await hears({ ...first, fine: ['the bass'] })).slice(2)).toEqual([
+      `${LATER} that, and the piece as a whole, send it as well: ${whole}. keep_verdict {"of":"harbour-at-six"} tells the other one that stands.`,
+    ])
+    // What they can mean of that version or an older one comes first, and needs no more than that.
+    expect((await hears({ ...first, fine: ['the hats and the bass'] })).slice(2)).toEqual([
+      `If this is what they mean, send it: ${now}.`,
+      `${LATER} that, and the piece as a whole, send it as well: ${whole}.`,
+    ])
+    await hears({ of: of(3), wrong: ['too long'] })
+    expect((await hears({ ...first, fine: ['the end of it'] })).slice(2)).toEqual([
+      `If this is what they mean, send it: ${now}.`,
+      `What they called wrong in ${of(3)} and ${of(2)}, which were made later, still stands. If they mean one of these, and the piece as a whole, send that as well:`,
+      ...['too long', 'the bass drags'].map(
+        (words) => `- ${JSON.stringify({ of: of(3), fine: [words] })}`,
+      ),
+    ])
+    // Of the version that it was said of it is as it was.
+    expect((await hears({ of: of(2), fine: ['the bass'] })).slice(2, 3)).toEqual([
+      `If this is what they mean, send it: ${whole}. keep_verdict {"of":"harbour-at-six"} tells the 2 others that stand.`,
+    ])
+    expect(await open(host)).toHaveLength(3)
+  })
+
+  it('says that of none that was thrown away, since nobody knows what was made before it', async () => {
+    const first = await harbour(2)
+    await first.hears({ of: of(2), wrong: ['the bass drags'] })
+    const { made, hears } = studio({ ...first.host, works: markedWorks() })
+    for (const is of ['new', 'newer']) await made(HARBOUR.title, HARBOUR, { document: { is } })
+    // Of the one that has its number by now that is known.
+    await hears({ of: of(2), liked: ['the lead'] })
+    const call = { of: of(2), fine: ['the bass drags'] }
+    expect((await hears({ of: of(1), fine: ['the bass'] })).slice(2)).toEqual([
+      `If this is what they mean, send it: ${JSON.stringify(call)}.`,
+    ])
+  })
+
   it('is told as ever where nothing of that piece stands', async () => {
     const { hears, made } = await harbour()
     await made('Rain')
@@ -142,6 +188,38 @@ describe('something that they call fine in other words than they called it wrong
     const lines = await hears({ of: of(3), wrong: ['the bass drags'], fine: ['the end'] })
     expect(offeredIn(lines)).toEqual([{ of: of(3), fine: ['the hats rush'] }])
     expect(lines.join()).not.toContain('tells the')
+  })
+
+  it('is not meant for what they say of another one in the same message, which they tell apart themselves', async () => {
+    const { host, hears, made } = await harbour(2)
+    for (const words of ['the hats rush', 'the bass drags']) {
+      await hears({ of: of(1), wrong: [words] })
+    }
+    // The number in a title does not tell which of two was made later, so neither takes back what is said of the other.
+    await made('Harbour at six 2', HARBOUR)
+    const second = 'harbour-at-six-2@1'
+    const said = 'The hum is creepy in the second. In the first it is fine.'
+    /** What the second of two calls is offered that are on one message, and follow each other at once. */
+    const offered = async (first: JsonObject, then: JsonObject): Promise<JsonObject[]> => {
+      const aside = await asideOf(host)
+      await callTool(keepVerdict, { ...first, said }, aside)
+      vi.setSystemTime(Date.now() + 5_000)
+      const { text } = await callTool(keepVerdict, { ...then, said }, aside)
+      return offeredIn(text.split('\n'))
+    }
+    const hum = 'the hum is creepy'
+    const before = ['the bass drags', 'the hats rush'].map((words) => ({
+      of: second,
+      fine: [words],
+    }))
+    expect(await offered({ of: second, wrong: [hum] }, { of: of(2), fine: [hum] })).toEqual(before)
+    // So it is with one that was made later, and what was wrong in one before it they can mean all the same.
+    expect(await offered({ of: of(2), wrong: [hum] }, { of: of(1), fine: ['the end'] })).toEqual(
+      before,
+    )
+    expect(await offered({ of: of(1), wrong: [hum] }, { of: of(2), fine: ['the hum'] })).toEqual([
+      { of: second, fine: [hum] },
+    ])
   })
 
   it('names a yes to a reel by its code and whom it was of, and takes off no other one', async () => {
@@ -218,6 +296,25 @@ describe('the words of one complaint', () => {
     expect(await open(host)).toEqual(['the hum is creepy'])
   })
 
+  it('are left as they are where something else was called wrong in the very same ones, also once that stands no more', async () => {
+    const { host, hears } = await harbour()
+    const plain = 'the piano is too loud'
+    await hears({ of: of(1), wrong: [plain] })
+    await hears({ of: of(2), wrong: [PIANO] })
+    // It was fine there. What the answer sends for "it is gone by now" is on their first word, and on no other.
+    await hears({ of: of(1), fine: [plain] })
+    const [now, first] = [
+      { of: of(3), fine: ['The piano is too loud.'] },
+      { of: of(1), wrong: [plain] },
+    ]
+    expect((await hears(now)).at(-1)).toBe(
+      `If this is what they mean, send it: ${JSON.stringify({ of: of(3), fine: [PIANO] })}.`,
+    )
+    expect(await open(host)).toEqual([PIANO])
+    await hears(first)
+    expect(await open(host)).toEqual([PIANO])
+  })
+
   it('are kept as they were said, also of a version before the one that they leave as it is', async () => {
     const { hears, told } = await harbour()
     await hears({ of: of(2), wrong: ['it drags'] })
@@ -285,15 +382,22 @@ describe('what can be meant, in any talk', () => {
         const left = (await standing(aside, name)).map(said)
         return { talk, call, text, failed, aside, left }
       }
-      const idle = await send({ of: `${name}@${oneOf(versions)}`, fine: [oneOf(ENTRIES)] }, host)
+      const heard = `${name}@${oneOf(versions)}`
+      const idle = await send({ of: heard, fine: [oneOf(ENTRIES)] }, host)
       expect(idle).toMatchObject({ failed: undefined, left: before.map(said) })
       const calls = offeredIn(idle.text.split('\n'))
+      const [, later = ''] = idle.text.split('What they called wrong in ')
       expect({ ...idle, isAny: calls.length > 0 }).toMatchObject({ isAny: before.length > 0 })
       for (const call of calls) {
         const that = before.find((lesson) => JSON.stringify(call.fine) === `["${entryOf(lesson)}"]`)
         const came = await send(call, idle.aside)
         expect(came).toMatchObject({ failed: undefined })
         if (!that) throw new Error(`Nothing stands that ${JSON.stringify(call)} is on, in ${talk}.`)
+        const [of = 0, now = 0] = [that.versions.at(-1) ?? '', heard].map(
+          (its) => readWorkName(its).version,
+        )
+        const isApart = later.includes(JSON.stringify(call))
+        expect({ ...idle, call, isApart }).toMatchObject({ isApart: of > now })
         expect({ ...came, isOff: !came.left.includes(said(that)) }).toMatchObject({ isOff: true })
         const others = before.filter((lesson) => !goWith(lesson, that)).map(said)
         expect(came.left).toEqual(expect.arrayContaining(others))

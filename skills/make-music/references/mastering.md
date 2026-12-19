@@ -52,7 +52,7 @@ It comes out at -14 LUFS, and the limiter holds nothing down. With no chain it h
 { "mix": { "moves": { "ambient-eq.body": -4.5, "ambient-eq.presence": -1 } } }
 ```
 
-A value under `moves` is where the knob stands from start to end, and not how far it turns. The first answer has all: `body` stood at -2.5, `presence` at -3. This took low mids from +2.7 to +1.5, upper mids from -8.5 to -6.2. The line `mix:` of each answer says what is on, and `null` puts a knob back. For an effect more send `effects` whole, yours before the `saturator`. Another `preset` takes the place of it all, your knobs too.
+A value under `moves` is where a knob stands from start to end, not how far it turns: what `effects` says of it is not heard. The first answer has all: `body` stood at -2.5, `presence` at -3. It took low mids from +2.7 to +1.5, upper mids from -8.5 to -6.2. The line `mix:` says what is on, `null` puts a knob back. For one more effect send `effects` whole, yours before `saturator`. Another `preset` replaces it all, your knobs too.
 
 ## How loud
 

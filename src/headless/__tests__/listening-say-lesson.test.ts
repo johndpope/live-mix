@@ -120,6 +120,27 @@ describe('what is said of one lesson', () => {
     expect(lessonLine(lesson({ words: `${whole}.` }))).not.toContain('keep_verdict {')
   })
 
+  it('leads to long words in this folder, also once the version that they are of was thrown away', () => {
+    const words = `cut too short ${'la '.repeat(40)}end`
+    const heard = [{ of: 'harbour@1' }, { of: 'harbour-2@1', isElsewhere: true as const }]
+    const versions = heard.map(({ of }) => of)
+    expect(
+      lessonLine(lesson({ words, versions, heard }), () => false, { of: 'harbour@2', fine: words }),
+    ).toContain(
+      'It is taken off by its very words in "fine", with harbour@2 in "of". harbour@1 in "of" and nothing else tells them whole.',
+    )
+  })
+
+  it('says what it was last said of where the call is of another version, also of another title', () => {
+    const heard = [{ of: 'low-tide@1' }, { of: 'harbour@2' }]
+    const of = { heard, versions: heard.map((its) => its.of), works: ['low-tide', 'harbour'] }
+    const line = (now: string): string =>
+      lessonLine(lesson({ ...of, standing: 1, times: 2 }), () => true, { of: now, fine: SHORT })
+    for (const now of ['harbour@3', 'low-tide@1'])
+      expect(line(now)).toContain('said of 2 pieces, last of harbour@2. If they say it is fine now')
+    expect(line('harbour@2')).toContain('said of 2 pieces. If they say it is fine now')
+  })
+
   it('names the newest version that is still here in the call that takes it off', () => {
     const versions = ['harbour@1', 'low-tide@3', 'low-tide@4']
     const call = (isHere?: (version: string) => boolean): string =>
@@ -141,25 +162,20 @@ describe('what is said of one lesson', () => {
     expect(call('footstep@1-3', 'footstep@2-3')).toContain('said of 2 versions. If')
   })
 
-  it('says where the call is taken where none of them is in this folder, and what else takes it off', () => {
+  it('says where the call is taken where none of them is in this folder, and what a word on another one can do', () => {
     const gone = (its: Lesson): string => lessonLine(its, () => false)
     const call = (fine: string): string =>
       `harbour@2 is not in this folder. If they say it is fine now: keep_verdict {"of":"harbour@2","fine":["${fine}"]} in the folder it is in.`
-    expect(gone(lesson())).toBe(
-      `"${SHORT}" of pad, said once. ${call(SHORT)} If it was thrown away, the same words in "fine" of another piece take it off.`,
-    )
-    const byItsCode =
-      'If it was thrown away, hidden_part in "fine" of another piece whose report does not say it takes it off.'
+    const others = 'The same in "fine" of another piece can end it for all but this one.'
+    expect(gone(lesson())).toBe(`"${SHORT}" of pad, said once. ${call(SHORT)} ${others}`)
     expect(gone(coded({ isAsked: true }))).toBe(
-      `hidden_part of pad, said once in a reel. ${call('hidden_part')} ${byItsCode}`,
+      `hidden_part of pad, said once in a reel. ${call('hidden_part')} ${others}`,
     )
     expect(gone(coded({ words: 'hidden_part: the pad' }))).toBe(
-      `"hidden_part: the pad" of pad, said once. ${call('hidden_part: the pad')} ${byItsCode}`,
+      `"hidden_part: the pad" of pad, said once. ${call('hidden_part: the pad')} ${others}`,
     )
-    // A word on a thing of another kind takes nothing off.
-    expect(gone(lesson({ kind: 'sound' }))).toContain(
-      ' the same words in "fine" of another sound take it off.',
-    )
+    // A word on a thing of another kind does nothing.
+    expect(gone(lesson({ kind: 'sound' }))).toContain(' in "fine" of another sound can end it')
     // Of several versions it is the one that they said it of last, and not one variation of that.
     expect(gone(lesson({ versions: ['footstep@1-3', 'footstep@2-3'] }))).toContain(
       '. footstep@2 is not in this folder. If they say it is fine now: keep_verdict {"of":"footstep@2",',

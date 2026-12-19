@@ -12,7 +12,13 @@ import { inline, type Workers } from '../jobs'
 import { HeldRenders } from '../piece'
 import { checkPiece } from '../piece/check'
 import { type PartSound } from '../piece/format'
-import { beforeLines, type HarmonyBefore, harmonyBefore } from '../report/harmony-before'
+import { type Problem, type Remark } from '../report'
+import {
+  beforeLines,
+  type HarmonyBefore,
+  harmonyBefore,
+  worstBefore,
+} from '../report/harmony-before'
 import { sheetOf } from '../sheet'
 import { type MadeTone, soundOf } from './harmony-support'
 import { finderOf, recording, STRICT } from './piece-support'
@@ -95,6 +101,7 @@ describe('what is written', () => {
         ...{ measured: 1, wanted: 0 },
         // A flute speaks a moment after its key, and what is told is in tenths of a second.
         at: [{ section: 'A', bar: 3, beat: 1, seconds: 4.1, lasts: 1.4 }],
+        sections: ['A'],
         how: 'Write D4 or F4 for Eb4 in A, bar 3, beat 1',
       },
     ])
@@ -543,5 +550,25 @@ describe('the words for it', () => {
 
   it('are none where nothing has a pitch', () => {
     expect(beforeLines(NOTHING)).toEqual([])
+  })
+
+  it('are of the worst for whoever waits, and count nothing that is fine by them', () => {
+    const problems = ['C4 beside B3', 'E4 beside F4', 'G4 beside F#4'].map((said): Problem => ({
+      code: 'clash',
+      said,
+      how: 'Write another',
+    }))
+    const told = (...fine: readonly number[]): string | undefined => {
+      const saidNo = (its: Problem | Remark): string | undefined =>
+        fine.some((n) => problems[n] === its) ? 'low-lamp@1' : undefined
+      return worstBefore({ problems }, { saidNo })
+    }
+    const first = 'Not all of its notes go together: '
+    expect([told(), told(1), told(0, 1), told(0, 1, 2)]).toEqual([
+      `${first}C4 beside B3. Write another. 2 more things are wrong with them`,
+      `${first}C4 beside B3. Write another. 1 more thing is wrong with them`,
+      `${first}G4 beside F#4. Write another`,
+      undefined,
+    ])
   })
 })

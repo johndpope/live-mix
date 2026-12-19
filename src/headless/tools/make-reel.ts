@@ -176,7 +176,7 @@ async function makeOne(
   }
   const { asked: places } = choice
   if (places.length === 0) {
-    return refused([nothingToAsk(id, choice, isMade), ...about].join('\n'))
+    return refused([nothingToAsk(id, choice, report, isMade), ...about].join('\n'))
   }
   const document: ReelDocument = {
     ...{ title: titleOf(named), of: id, cutFrom },
@@ -188,7 +188,8 @@ async function makeOne(
   }
   const cut = { audio: cutOut(audio, places), document }
   const { reel, lost } = await keptPlain(cut, report, host, run)
-  return plainAnswer(reel, document, choice, [...aside, ...overIn(audio, places), ...lost])
+  const besides = [...aside, ...overIn(audio, places), ...lost]
+  return plainAnswer(reel, document, choice, report, besides)
 }
 
 const secondsOf = ({ channels: [{ length }], sampleRate }: PlanarAudio): number =>

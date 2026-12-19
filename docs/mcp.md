@@ -298,9 +298,9 @@ effect takes, and how the sound of a whole game is made.
   kept, and `openWorldHint`, true for the one that goes to the network, `fetch_sounds`.
   The two are `make_profile`, which deletes what was measured, and `bake_game_audio`,
   which writes over what a bake made before under the same title. That a sound is offered
-  again, after a no that was kept, is not counted as deleting. All seventeen as a model
-  is given them, each with its name, its description and its inputs, come to about 28,900
-  characters of JSON, and a test keeps them under 30,000.
+  again, after a no that was kept, is not counted as deleting. All of them as a model is
+  given them, each with its name, its description and its inputs, come to almost 30,000
+  characters of JSON, and a test keeps them under that.
 - **An answer** has a text first. With `"picture": true` a PNG picture follows it,
   as `image/png` in base64.
 - **`isError`** is true when a tool did not do what was asked. The text says why, and

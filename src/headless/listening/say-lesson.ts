@@ -6,7 +6,7 @@
 import { listed } from '../names'
 import { placeAt } from '../report/moments'
 import { listedShort } from '../report/say'
-import { counted, quotedUpTo } from '../say'
+import { counted, quoted, quotedUpTo } from '../say'
 import { readWorkName, versionName } from '../tools/works'
 import { heardIn, type Lesson, type LessonCounts, type Scope } from './lessons'
 import { type HeardKind, whereItIs } from './spoken-of'
@@ -40,7 +40,13 @@ const allAreHere: IsHere = () => true
 export interface NowFine {
   readonly of: string
   readonly fine: string
+  /** Whom the report on that version says it of besides, where they named nobody: the call says no to that as well. */
+  readonly also?: readonly string[]
 }
+
+/** That behind a call, in as few words as it takes. */
+export const alsoSaid = ({ also = [] }: Pick<NowFine, 'also'>): string =>
+  also.length === 0 ? '' : `, which is a no to its report on ${listed(also.map(quoted))} as well`
 
 /** Where a lesson holds, said plainly. It holds for things of one kind. */
 export function whereOf(scope: Scope, kind: HeardKind = 'piece'): string {
@@ -67,11 +73,10 @@ const firstOf = (all: readonly string[], most: number): string =>
   listed([...all.slice(0, most), ...(all.length > most ? [`${all.length - most} more`] : [])])
 
 /** In what they said it last, where it is told by its code: that alone does not say it, nor where it was. */
-function lastIn({ isAsked, lately, places = [] }: Lesson, letters = MOST_LETTERS): string {
+function lastIn({ isAsked, lately, code, places = [] }: Lesson, letters = MOST_LETTERS): string {
   if (!isAsked) return lately === undefined ? '' : ` as ${quotedUpTo(lately, letters)}`
-  return places.length === 0
-    ? ' in a reel'
-    : ` in a reel, at ${firstOf(places.map(placeAt), MOST_PLACES)}`
+  const at = places.map((each) => placeAt(each, code))
+  return ` in a reel${at.length === 0 ? '' : `, at ${firstOf(at, MOST_PLACES)}`}`
 }
 
 /** A version with no number of a variation behind it. */
@@ -141,60 +146,57 @@ function offWith(lesson: Lesson, isHere: IsHere, now?: NowFine): string {
   const { words, code, kind = 'piece' } = lesson
   const heard = heardIn(lesson)
   const newest = heard.filter((its) => isHere(its.of, its)).at(-1)
-  const { of: named } = newest ?? heard.at(-1) ?? { of: '' }
+  const { of: last } = newest ?? heard.at(-1) ?? { of: '' }
   const { of, fine: what } = now ?? {
     // What was said of several is taken off of none of them alone.
-    of: heard.length > 1 ? wholeOf(named) : named,
+    of: heard.length > 1 ? wholeOf(last) : last,
     fine: words ?? code ?? '',
   }
   const call = `If they say it is fine now: keep_verdict {"of":${JSON.stringify(of)},"fine":[${JSON.stringify(what)}]}`
   if (now === undefined && newest === undefined) {
-    // Beside a report that says it, a word that it is fine is on that report.
-    const other =
-      code === undefined
-        ? `the same words in "fine" of another ${kind} take it off`
-        : `${code} in "fine" of another ${kind} whose report does not say it takes it off`
-    const gone = `If it was thrown away, ${other}.`
+    // Of a piece whose report says it, a word that it is fine is on that report alone.
+    const others = `The same in "fine" of another ${kind} can end it for all but this one.`
     return isHere(of)
-      ? `What is called ${of} here is not the one they heard. ${call} in the folder of that one. ${gone}`
-      : `${of} is not in this folder. ${call} in the folder it is in. ${gone}`
+      ? `What is called ${of} here is not the one they heard. ${call} in the folder of that one. ${others}`
+      : `${of} is not in this folder. ${call} in the folder it is in. ${others}`
   }
-  if (what.length <= MOST_LETTERS) return `${call}.`
-  const whole = of === named ? '' : ` ${named} in "of" and nothing else tells them whole.`
+  if (what.length <= MOST_LETTERS) return `${call}${now ? alsoSaid(now) : ''}.`
+  // One that was thrown away tells them here still, and one in another folder does so there alone.
+  const { of: its } = newest ?? heard.filter(({ isElsewhere }) => !isElsewhere).at(-1) ?? { of }
+  const whole = of === its ? '' : ` ${its} in "of" and nothing else tells them whole.`
   return `It is taken off by its very words in "fine", with ${of} in "of".${whole}`
 }
 
 /**
- * What a lesson was last said of, where the call that takes it off is of a newer
- * version of that very title: with one of the same version it is in the call.
+ * What a lesson was last said of, where the call that takes it off is of another
+ * version: with one of the same version it is in the call.
  */
-function olderThan(now: NowFine | undefined, lesson: Lesson): string {
+function lastOf(now: NowFine | undefined, lesson: Lesson): string {
   const last = heardIn(lesson).at(-1)
   if (!now || !last || last.isElsewhere) return ''
-  const [one, other] = [last, now].map(({ of }) => readWorkName(of))
-  return one.name === other.name && one.version !== other.version ? ` of ${last.of}` : ''
+  return wholeOf(last.of) === wholeOf(now.of) ? '' : ` of ${last.of}`
 }
 
 /** One lesson, as a person is told it who asks how their lessons stand. */
 export function lessonLine(lesson: Lesson, isHere: IsHere = allAreHere, now?: NowFine): string {
   const often = oftenSaid(lesson) ?? oftenInOne(lesson)
-  const last = `${olderThan(now, lesson)}${lastIn(lesson)}`
+  const last = `${lastOf(now, lesson)}${lastIn(lesson)}`
   const said = `${often}${last === '' || lesson.times < 2 ? last : `, last${last}`}`
   return `${saidOf(lesson)}${placed(lesson)}, ${said}${unsaid(lesson)}. ${offWith(lesson, isHere, now)}`
 }
 
-/** What a lesson was last said of and in which words, and whether it was said again after that. */
-const lastSaid = (lesson: Lesson, letters?: number): string => {
+/** What a lesson was last said of and in which words, and whether it was said again after that. `aside` is what is told of that version. */
+const lastSaid = (lesson: Lesson, letters?: number, aside = ''): string => {
   const { kind = 'piece' } = lesson
   const last = heardIn(lesson).at(-1)
-  const of = last ? `${last.of}${whereItIs(last)}` : `a ${kind}`
+  const of = `${last ? `${last.of}${whereItIs(last)}` : `a ${kind}`}${aside}`
   return `last said of ${of}${lastIn(lesson, letters)}${unsaid(lesson, ' there')}${wasFine(lesson)}`
 }
 
-/** One lesson, as whoever makes a piece is told it. */
-export const makerLine = (lesson: Lesson, letters?: number): string => {
+/** One lesson, as whoever makes a piece is told it. `aside` stands behind the version that it was last said of. */
+export const makerLine = (lesson: Lesson, letters?: number, aside?: string): string => {
   const often = oftenSaid(lesson)
-  return `${saidOf(lesson, letters)}${placed(lesson)}, ${often ? `${often}, ` : ''}${lastSaid(lesson, letters)}`
+  return `${saidOf(lesson, letters)}${placed(lesson)}, ${often ? `${often}, ` : ''}${lastSaid(lesson, letters, aside)}`
 }
 
 /** What is told of a piece that breaks a lesson, with what was found in it. */

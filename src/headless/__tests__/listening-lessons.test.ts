@@ -11,6 +11,7 @@ import {
   lessonsOf,
   lessonsOfOne,
   matterOfWords,
+  stillLiked,
   wrongIn,
 } from '../listening/lessons'
 import { type Label, type Verdict } from '../listening/verdicts'
@@ -544,6 +545,23 @@ describe('a later word that something is fine', () => {
     expect(since(gone('blob'), there('swirl'))).toEqual([`${gone('blob').words} | parts | blob`])
   })
 
+  it('takes off the same words with a code in front or without, and no name alone by a code with that name', () => {
+    const since = (one: Label, other: Label) =>
+      inShort(lessonsOf(history(said('harbour', 1, one), said('low tide', 1, other))))
+    const [late, ofClaps] = ['the claps are late', { about: 'claps' }]
+    const plain = (heard: boolean): Label => ({ words: late, heard, told: false, ...ofClaps })
+    const timed = (heard: boolean): Label => ({ ...under('timing', late, heard), ...ofClaps })
+    expect(since(plain(true), timed(false))).toEqual([])
+    expect(since(timed(true), plain(false))).toEqual([])
+    // Nobody knows what was wrong with that bass, and a bass that is not lost is no word on it.
+    const [bass, ofBass] = [wrong('bass', 'bass'), { about: 'bass' }]
+    expect(since(bass, { ...under(HIDDEN, 'bass', false), ...ofBass })).toEqual([
+      'bass | parts | bass',
+    ])
+    const clicks = (heard: boolean): Label => ({ ...under('material', 'bass', heard), ...ofBass })
+    expect(since(clicks(true), clicks(false))).toEqual([])
+  })
+
   it('leaves it where the same words are what they like in another piece', () => {
     const dry = said('harbour', 1, wrong('dry', undefined, 'dry'))
     const all = (its: Partial<Said>) => lessonsOf(history(dry, { ...said('low tide', 1), ...its }))
@@ -568,6 +586,15 @@ describe('a later word that something is fine', () => {
     const once = said('harbour', 1, ...all)
     const its = lessonsOf(history(once, said('harbour', 2, there('pad', true))))
     expect(inShort(its)).toEqual(['hidden_part | parts | bass | keys'])
+  })
+
+  it('takes a code alone with the part that they named under it, also where a report says it of a section', () => {
+    const alone = { ...wrong('dark', 'chorus', 'dark', true), section: 'chorus' }
+    const ofPad = wrong('dark: the pad', 'pad', 'dark')
+    const two = [said('harbour', 1, alone), said('harbour', 2, ofPad)]
+    expect(inShort(lessonsOf(history(...two)))).toEqual(['dark | parts | pad'])
+    const enough = said('harbour', 3, { ...ofPad, heard: false })
+    expect(lessonsOf(history(...two, enough))).toEqual([])
   })
 
   it('goes by the later version where one message is on two, in whichever order they are kept', () => {
@@ -621,6 +648,26 @@ describe('a later word that something is fine', () => {
     const both = [again(gone('pad')), fourth(there('pad'))].map((its) => ({ ...its, ...message }))
     expect(left(...both)).toEqual([['study 1@2']])
     expect(left(...[...both].reverse())).toEqual([['study 1@2']])
+    // So it is where they had said the first of that before. Had they called it fine there since, that puts
+    // their first word right again, and what comes behind it is the later one.
+    const [isGone, isThere] = [again(gone('pad')), again(there('pad'))]
+    expect(left(isGone, ...both)).toEqual([['study 1@2']])
+    expect(left(isGone, isThere, ...both)).toEqual([])
+    expect(left(isGone, isThere, isGone, ...both)).toEqual([['study 1@2']])
+    expect(left(again(gone('bass')), again(there('bass')), ...both)).toEqual([['study 1@2']])
+    // Fine in the version before that is no word on this one, and nor is one of later on what they say now.
+    expect(left(said('study 1', 1, gone('pad')), first, ...both)).toEqual([['study 1@2']])
+    const [was, is] = [gone('pad'), there('pad')].map((its) =>
+      again({ ...its, words: `${its.words} in the bridge`, section: 'bridge' }),
+    )
+    expect(left(was, ...both, is)).toEqual([['study 1@2']])
+    // Nor does it make a complaint of what they like there again.
+    const likes = { ...again(there('pad')), labels: [], liked: ['the pad'] }
+    const inOne = [likes, fourth(wrong('the pad'))].map((its) => ({ ...its, ...message }))
+    const before = [again(wrong('the pad')), again(fine('the pad'))]
+    expect(stillLiked(history(...before, ...inOne)).flatMap(({ liked = [] }) => liked)).toEqual([
+      'the pad',
+    ])
   })
 
   it('goes by the later word where a version was thrown away, whose number is given again', () => {

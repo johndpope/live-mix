@@ -1,0 +1,330 @@
+// What whoever goes on from one version is told of what they said of another one.
+// Versions are not all made from the last: somebody goes back to an older one, and
+// makes two from the same. What was changed in a version is in those alone that
+// were made from it. So what a line says of the renders since goes by what each
+// was changed from, and not by when it was made.
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { keepVerdict } from '../tools/keep-verdict'
+import { makeMusic } from '../tools/make-music'
+import { measureAudio } from '../tools/measure-audio'
+import { callTool, type HeadlessTool } from '../tools/tool'
+import { type FoundWork } from '../tools/works'
+import { readAssetsFromSource } from './support'
+import { hostOf, markedWorks } from './tools-support'
+import { BLIND, NAME, report, studio, TRUTH } from './verdicts-support'
+
+vi.setConfig({ testTimeout: 60_000 })
+beforeAll(readAssetsFromSource)
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:00:00Z') })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const OWN = 'What they called wrong in this piece before:'
+const APART = 'which this one is not made from'
+/** What is said once below the lines, where one of them has what it explains. */
+const NOT_IN_IT = 'What was changed after a version that this one is not made from is not in it.'
+const MAY_NOT = 'A render since may not have it any more: '
+
+const TITLE = 'Harbour at six'
+const at = (version: number, name = 'harbour-at-six'): string => `${name}@${version}`
+
+/** A piece that can be read. Its tempo tells it from any other. */
+const pieceOf = (tempo: number, title = TITLE): JsonObject => ({
+  ...{ title, tempo, parts: { keys: 'felt-piano' } },
+  sections: { A: { bars: 1, play: { keys: 'C4:4' } } },
+})
+
+/**
+ * Versions of one piece in the order in which they were made, each with the one
+ * that it was changed from, or 0 where it was written whole. All of them are there
+ * before anybody hears one.
+ */
+async function versionsFrom(from: readonly number[], its = studio()) {
+  for (const [n, version] of from.entries()) {
+    const more = version === 0 ? {} : { from: at(version) }
+    await its.made(TITLE, report(TITLE), { document: pieceOf(60 + n), ...more })
+  }
+  const answer = async (tool: HeadlessTool, args: JsonObject): Promise<string[]> => {
+    const { text, failed } = await callTool(tool, args, its.host)
+    if (failed) throw new Error(text)
+    return text.split('\n')
+  }
+  /** The lines on this piece with what stands below them, for whoever makes the next one from a version. */
+  const nextFrom = async (version: string, change: JsonObject = { tempo: 200 }) => {
+    const lines = await answer(makeMusic, { from: version, change, check: true })
+    const first = lines.indexOf(OWN) + 1
+    if (first === 0) return { own: [], below: '' }
+    const last = lines.findIndex((line, n) => n >= first && !line.startsWith('- '))
+    return { own: lines.slice(first, last), below: lines[last] }
+  }
+  return { ...its, answer, nextFrom }
+}
+
+/** Ten versions, each from the one before. The next is from the first again, and two are from the twelfth. */
+const EVENING = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 10, 12, 12, 14]
+
+describe('the renders since they said something of a version', () => {
+  const BORING = '- "the bass is boring" of harbour-at-six, last said of harbour-at-six@10'
+  const SOFT = '- "the kick is soft" of harbour-at-six, last said of harbour-at-six@14'
+  const SILENT = ', not said again of harbour-at-six@14'
+
+  const evening = async () => {
+    const its = await versionsFrom(EVENING)
+    await its.hears({ of: at(10), wrong: ['the bass is boring'] })
+    await its.hears({ of: at(14), wrong: ['the kick is soft'] })
+    return its
+  }
+
+  it('are those on the way to the one that the next is made from', async () => {
+    const { nextFrom } = await evening()
+    expect((await nextFrom(at(14))).own).toEqual([SOFT, `${BORING}${SILENT}, 2 renders since`])
+    expect((await nextFrom(at(15))).own).toEqual([
+      `${SOFT}, 1 render since`,
+      `${BORING}${SILENT}, 3 renders since`,
+    ])
+    // Another one was made from the twelfth as well, and what is in that is not in this one.
+    expect((await nextFrom(at(12))).own).toEqual([
+      `${SOFT}, ${APART}`,
+      `${BORING}${SILENT}, 1 render since`,
+    ])
+  })
+
+  it('are counted from one that was written whole as from the one before it', async () => {
+    const { nextFrom, hears } = await versionsFrom([0, 1, 1, 0])
+    await hears({ of: at(1), wrong: ['the bass is boring'] })
+    await hears({ of: at(2), wrong: ['the kick is soft'] })
+    const said = 'of harbour-at-six, last said of harbour-at-six'
+    expect((await nextFrom(at(4))).own).toEqual([
+      `- "the kick is soft" ${said}@2, ${APART}`,
+      `- "the bass is boring" ${said}@1, not said again of harbour-at-six@2, 2 renders since`,
+    ])
+  })
+
+  it('are none where the next is made from that very version, whatever was made of it since', async () => {
+    const { nextFrom, hears } = await versionsFrom([0, 1, 1])
+    await hears({ of: at(1), wrong: ['the last chord is late'] })
+    const { own, below } = await nextFrom(at(1))
+    expect(own).toEqual([
+      '- "the last chord is late" of harbour-at-six, last said of harbour-at-six@1',
+    ])
+    expect(below).not.toMatch(/since|made from/)
+  })
+
+  it('are not told of a version that the next is not made from, which is said in their place', async () => {
+    const { nextFrom } = await evening()
+    for (const older of [1, 9, 11]) {
+      const { own, below } = await nextFrom(at(older))
+      expect(own).toEqual([`${SOFT}, ${APART}`, `${BORING}, ${APART}${SILENT}`])
+      expect(below.split(NOT_IN_IT)).toHaveLength(2)
+      expect(below).not.toContain(MAY_NOT)
+    }
+  })
+
+  it('are explained only where a line has them, and so is what the next is not made from', async () => {
+    const { nextFrom } = await evening()
+    const both = (await nextFrom(at(13))).below
+    expect([both.includes(NOT_IN_IT), both.includes(MAY_NOT)]).toEqual([true, true])
+    const counted = (await nextFrom(at(15))).below
+    expect([counted.includes(NOT_IN_IT), counted.includes(MAY_NOT)]).toEqual([false, true])
+  })
+
+  it('are the same to whoever looks at a version, measures it, or asks what they said of it', async () => {
+    const { answer, nextFrom } = await evening()
+    for (const version of [at(1), at(12), at(15)]) {
+      const { own } = await nextFrom(version)
+      expect(await answer(makeMusic, { from: version })).toEqual(expect.arrayContaining(own))
+      expect(await answer(measureAudio, { of: version })).toEqual(expect.arrayContaining(own))
+      expect(await answer(keepVerdict, { of: version })).toEqual(expect.arrayContaining(own))
+    }
+  })
+
+  it('are counted for a draft and for a whole one from the version that these go on from', async () => {
+    const { answer, nextFrom, before } = await evening()
+    const { own } = await nextFrom(at(12))
+    await answer(makeMusic, { from: at(12), change: { tempo: 90 }, check: true })
+    expect((await nextFrom('harbour-at-six@draft')).own).toEqual(own)
+    const piece = pieceOf(90)
+    const beside = await answer(makeMusic, { from: at(12), piece, check: true })
+    expect(beside).toEqual(expect.arrayContaining(own))
+    // Whoever sends one with nothing beside it has the newest in front of them.
+    expect((await before(TITLE)).split('\n')).toEqual(
+      expect.arrayContaining((await nextFrom(at(15))).own),
+    )
+  })
+
+  it('are those made later to whoever asks by the title alone, which starts from none of them', async () => {
+    const { hears, told, made } = await versionsFrom([0, 1, 1])
+    await hears({ of: at(1), wrong: ['the bass is boring'] })
+    await hears({ of: at(2), wrong: ['the kick is soft'] })
+    const [said, silent] = ['of harbour-at-six, last said of harbour-at-six', 'not said again of']
+    const ofTitle = await told({ of: 'harbour-at-six' })
+    expect(ofTitle.slice(0, 4)).toEqual([
+      ...['Nothing was said of harbour-at-six@3 yet.', OWN],
+      `- "the kick is soft" ${said}@2, 1 render since`,
+      `- "the bass is boring" ${said}@1, ${silent} harbour-at-six@2, 2 renders since`,
+    ])
+    expect(ofTitle.join(' ')).not.toMatch(/made from/)
+    // By the name of the third it is on none that this one is made from.
+    expect((await told({ of: at(3) })).join(' ')).toContain(`${said}@2, ${APART}`)
+    // One of a set of numbered titles is in the same list, whichever of them is asked for.
+    for (const title of ['Slow tide', 'Slow tide 2']) {
+      await made(title, report(title), { document: pieceOf(90, title) })
+    }
+    await hears({ of: 'slow-tide-2@1', wrong: ['the end is silly'] })
+    const line = '- "the end is silly" of slow-tide, last said of slow-tide-2@1'
+    expect(await told({ of: 'slow-tide' })).toContain(line)
+    expect(await told({ of: 'slow-tide@1' })).toContain(`${line}, ${APART}`)
+  })
+
+  it('are told of a place in a blind reel as well, behind the version that it was cut from', async () => {
+    const { nextFrom, hears, blindReel } = await versionsFrom([0, 1, 1])
+    await blindReel({ ...TRUTH, of: at(2) }, { ...BLIND, of: at(2) })
+    await hears({ of: NAME, yes: [2, 3], no: [1] })
+    const place = 'they heard something wrong at 30.0 s, where the report says hidden_part'
+    const [reel, from] = [
+      `- In a blind reel of ${at(2)}`,
+      async (n: number) => (await nextFrom(at(n))).own,
+    ]
+    expect(await from(2)).toEqual([`${reel} ${place}`])
+    expect(await from(3)).toEqual([`${reel}, ${APART}, ${place}`])
+    expect((await nextFrom(at(3))).below).toContain(NOT_IN_IT)
+  })
+})
+
+describe('the way to a version', () => {
+  const DULL = 'it is dull'
+  const LINE = (version: string, series = 'harbour-at-six'): string =>
+    `- "${DULL}" of ${series}, last said of ${version}`
+
+  /** The same studio, in which some versions were thrown away, and how often each was opened. */
+  const withGone = (...gone: readonly number[]) => {
+    const works = markedWorks()
+    const opened: string[] = []
+    const isGone = (name: string): boolean => gone.some((version) => name === at(version))
+    const its = {
+      ...works,
+      all: async () =>
+        (await works.all()).map((each) => ({
+          ...each,
+          versions: each.versions.filter((version) => !isGone(`${each.name}@${version}`)),
+        })),
+      open: (name: string): Promise<FoundWork> => {
+        opened.push(name)
+        return isGone(name) ? Promise.resolve({ wrong: 'it is gone', near: [] }) : works.open(name)
+      },
+    }
+    return { opened, its: studio(hostOf({ works: its })) }
+  }
+
+  it('goes on by the numbers from where one is not here any more', async () => {
+    // The fourth is from the third, which is gone, and the sixth from the first.
+    const { its } = withGone(3)
+    const { nextFrom, hears } = await versionsFrom([0, 1, 1, 3, 4, 1], its)
+    const lineOf = async (version: number): Promise<string[]> => {
+      await hears({ of: at(version), wrong: [DULL] })
+      const { own } = await nextFrom(at(5))
+      await hears({ of: at(version), fine: [DULL] })
+      return own
+    }
+    expect(await lineOf(1)).toEqual([`${LINE(at(1))}, 3 renders since`])
+    expect(await lineOf(2)).toEqual([`${LINE(at(2))}, 2 renders since`])
+    expect(await lineOf(6)).toEqual([`${LINE(at(6))}, ${APART}`])
+  })
+
+  it('leads through pieces of other titles, and by the numbers in the titles of a set', async () => {
+    const { made, hears, answer } = await versionsFrom([0, 1])
+    const make = (title: string, from?: string) =>
+      made(title, report(title), { document: pieceOf(90, title), from })
+    await make('Slow tide')
+    await make('Slow tide 2')
+    await make('Slow tide 2')
+    await make('Slow tide 3', 'slow-tide-2@1')
+    await make('Slow tide 4', at(2))
+    const own = async (from: string, title?: string): Promise<string[]> => {
+      const change = { tempo: 200, ...(title !== undefined && { title }) }
+      const lines = await answer(makeMusic, { from, change, check: true })
+      return lines.filter((line) => line.startsWith(`- "${DULL}"`))
+    }
+    const line = LINE('slow-tide-2@1', 'slow-tide')
+    await hears({ of: 'slow-tide-2@1', wrong: [DULL] })
+    // The third was made from the first of the second, and the second one of that is not in it.
+    expect(await own('slow-tide-3@1')).toEqual([`${line}, 1 render since`])
+    expect(await own('slow-tide-2@2')).toEqual([`${line}, 1 render since`])
+    // One that was made from a piece of another title is from none of these, and so is what is called so by now.
+    expect(await own('slow-tide-4@1')).toEqual([`${line}, ${APART}`])
+    expect(await own(at(2), 'Slow tide 5')).toEqual([`${line}, ${APART}`])
+    await hears({ of: 'slow-tide-2@1', fine: [DULL] })
+    await hears({ of: 'slow-tide@1', wrong: [DULL] })
+    // The first of a title was made after those with a lower number, and by whom nobody wrote down.
+    expect(await own('slow-tide-2@1')).toEqual([
+      `${LINE('slow-tide@1', 'slow-tide')}, 1 render since`,
+    ])
+    expect(await own('slow-tide-3@1')).toEqual([
+      `${LINE('slow-tide@1', 'slow-tide')}, 2 renders since`,
+    ])
+  })
+
+  it('goes on by the numbers where one of another title is not here any more', async () => {
+    const { its } = withGone(2)
+    const { made, hears, answer } = await versionsFrom([0, 1], its)
+    const title = 'Slow tide'
+    for (const from of [undefined, at(2)]) {
+      await made(title, report(title), { document: pieceOf(90, title), from })
+    }
+    await hears({ of: 'slow-tide@1', wrong: [DULL] })
+    // What is gone may have been made from the first of these itself.
+    const args = { from: 'slow-tide@2', change: { tempo: 200 }, check: true }
+    expect(await answer(makeMusic, args)).toContain(
+      `${LINE('slow-tide@1', 'slow-tide')}, 1 render since`,
+    )
+  })
+
+  it('is not known for one of a set that has another name than its title gives it', async () => {
+    const { made, hears, answer } = await versionsFrom([])
+    const make = (title: string, kind: 'piece' | 'sound' = 'piece') =>
+      made(title, report(title), { document: pieceOf(90, title), kind })
+    await make('Slow tide 2')
+    await make('Slow tide 3', 'sound')
+    const { name } = await make('Slow tide 3')
+    expect(name).toBe('slow-tide-3-2@1')
+    await hears({ of: 'slow-tide-2@1', wrong: [DULL] })
+    // It was written whole, and the number in its name says nothing of the one before it.
+    const lines = await answer(makeMusic, { from: name, change: { tempo: 200 }, check: true })
+    expect(lines).toContain(LINE('slow-tide-2@1', 'slow-tide'))
+  })
+
+  it('is looked up only where they said something of this piece, and opens each on it once', async () => {
+    const { its, opened } = withGone()
+    const { hears, nextFrom, made } = await versionsFrom(EVENING, its)
+    await made('Rain')
+    await hears({ of: 'rain@1', wrong: [DULL] })
+    const openedBy = async (version: number): Promise<string[]> => {
+      opened.length = 0
+      await nextFrom(at(version))
+      return opened.filter((name) => name.startsWith('harbour'))
+    }
+    const plain = await openedBy(12)
+    await hears({ of: at(12), liked: ['the start'] })
+    const liked = await openedBy(12)
+    await hears({ of: at(11), wrong: [DULL] })
+    const added = await openedBy(12)
+    // What they liked is told with nothing opened for it but the version that they spoke of. What
+    // stands behind the outline is looked up by itself, as of the one that is made next.
+    const behind = [at(16), at(12)]
+    expect(liked.slice(plain.length).sort()).toEqual([at(12), ...behind].sort())
+    const way = [12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((version) => at(version))
+    expect(added.slice(plain.length).sort()).toEqual([...way, at(11), ...behind, at(11)].sort())
+  })
+
+  it('ends where one names a later one that was made from it', async () => {
+    const { nextFrom, hears } = await versionsFrom([0, 3, 2])
+    await hears({ of: at(1), wrong: [DULL] })
+    expect((await nextFrom(at(3))).own).toEqual([`${LINE(at(1))}, 2 renders since`])
+  })
+})
