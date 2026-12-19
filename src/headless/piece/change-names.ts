@@ -1,14 +1,16 @@
 // The names in a change, as the piece has them. One that differs from a name
-// that is there in capitals, spaces, signs and accents alone is that one,
-// since nobody wants two parts that are told apart by a capital. One that is
-// not there and lacks what a new thing cannot do without is a slip as well,
-// and what is there is told. It stays out of the draft: a part with no sound
-// would only be given one next, and then be a part that nobody plays.
+// that is there in capitals, accents, spaces and hyphens alone is that one,
+// since nobody wants two parts that are told apart by a capital. Any other
+// sign is part of a name: `A'` is the second A. One that is not there and lacks
+// what a new thing cannot do without is a slip as well, and what is there is
+// told. It stays out of the draft: a part with no sound would only be given
+// one next, and then be a part that nobody plays.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { applyChange } from '../change'
 import { inside } from '../fields'
 import { type Issue } from '../issues'
-import { listed, nearestNames, plainName } from '../names'
+import { listed, nearestNames } from '../names'
 import { isMap, mapIn } from './change-mix'
 import { MIX } from './format'
 import { roleByName } from './parts'
@@ -54,7 +56,13 @@ export function namesMeant(
     if (!isMap(those)) continue
     const there = mapIn(document, field)
     const names = Object.keys(there).map((name) => ({ name, what }))
-    all[field] = meantIn(those, field, (name) => meantBy(name, names), issues)
+    const both = applyChange(there, those) as JsonObject
+    // Nobody writes a ring: what is like the one that it would be read as is a new one beside it.
+    const meant = (name: string): Named | undefined => {
+      const its = meantBy(name, names)
+      return its && isLike(both, name, its.name) ? undefined : its
+    }
+    all[field] = meantIn(those, field, meant, issues)
     const known = Object.entries(withNames(those, all[field])).filter(([name, value]) => {
       const slip = notThere(field, name, value, there)
       if (slip) issues.push(slip)
@@ -101,10 +109,29 @@ function inSections(document: JsonObject, change: JsonObject, issues: Issue[]): 
   }
 }
 
-/** The one of `there` that `asked` is but for its capitals, spaces and signs. Nothing where it is there as it stands, or more than one could be meant. */
+/** Whether a section is like `other`, or like one that is. */
+function isLike(
+  sections: JsonObject,
+  name: string,
+  other: string,
+  trail: readonly string[] = [],
+): boolean {
+  const { like } = mapIn(sections, name)
+  if (typeof like !== 'string' || trail.includes(like)) return false
+  return like === other || isLike(sections, like, other, [...trail, like])
+}
+
+/** A name in lower case, without accents, spaces and hyphens: all that two spellings of one can differ in. */
+const asCalled = (name: string): string =>
+  name
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/[\s\p{M}-]+/gu, '')
+
+/** The one of `there` that `asked` is but for how it is spelled. Nothing where it is there as it stands, or more than one could be meant. */
 function meantBy(asked: string, there: readonly Named[]): Named | undefined {
   if (there.some(({ name }) => name === asked)) return undefined
-  const same = there.filter(({ name }) => plainName(name) === plainName(asked))
+  const same = there.filter(({ name }) => asCalled(name) === asCalled(asked))
   return same.length === 1 ? same[0] : undefined
 }
 

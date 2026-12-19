@@ -7,8 +7,8 @@ a change gives the part that sound, and its level, its sends and its effects sta
 object can stand is one field of that object. So it is for a space, a `duck`, a `pedal`, a hand that
 performs, and what a part plays.
 
-A name in a change that differs from one that is there in capitals, spaces, signs or accents alone is
-that one, and the answer says so. Any other name is of something new. A part with no sound, a space
+A name in a change that differs from one that is there in capitals, accents, spaces or hyphens alone
+is that one, and the answer says so. Any other name is of something new. A part with no sound, a space
 with no device or a section with neither bars nor another that it is like is refused then with the
 names that are there, and is not in the draft that is kept.
 

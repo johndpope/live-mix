@@ -1524,10 +1524,11 @@ in the change it becomes the first version of a piece of its own.
   that the change turns, with what takes the move away. A `level` is heard in any case, since what
   moves it counts from there.
 - **A part that is taken out** has to leave every section as well, as the drums do here.
-- **A name that differs from one that is there** in capitals, spaces, signs or accents alone is
+- **A name that differs from one that is there** in capitals, accents, spaces or hyphens alone is
   that one, and that is told: `Tune` is `tune`. So it is for parts, groups, spaces, motifs and
   sections, and for the parts and the moves that a section names. Where more than one could be
-  meant, it is taken for none.
+  meant, it is taken for none. Any other sign tells two apart, so `A'` and `keys+` are new beside
+  `A` and `keys`. So is a section `a` that is `like` `A`.
 - **Any other name is of something new.** Where that lacks what it cannot do without, the
   `sound` of a part, the `device` of a space, the bars of a section or what it is like, it is
   refused with the names that are there, and is not in the draft that is kept.

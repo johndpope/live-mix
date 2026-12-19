@@ -47,6 +47,49 @@ describe('a name in a change that is written a little otherwise', () => {
     }
   })
 
+  it('is a new thing where one of the signs a name can hold tells the two apart', () => {
+    const cases: [field: string, name: string, value: JsonValue][] = [
+      ['parts', 'piano+', { sound: 'flute', level: -4 }],
+      ['parts', 'pi.ano', { sound: 'flute' }],
+      ['groups', 'low&end', { level: 2 }],
+      ['spaces', 'big_hall', { device: 'plate-reverb' }],
+      ['motifs', "tune'", 'A4:2'],
+      ['sections', "Verse'", { like: 'Verse', tempo: 60 }],
+    ]
+    for (const [field, name, value] of cases) {
+      const { document, said } = changed({ [field]: { [name]: value } })
+      const all = { ...(BASE[field] as JsonObject), [name]: value }
+      expect([document, said], name).toEqual([{ ...BASE, [field]: all }, []])
+    }
+    // What a section says of such a part is said of that part, and is refused where there is none.
+    const verse = {
+      play: { 'piano+': 'A4:4', piano: "tune'" },
+      pedal: { 'piano+': 'bars' },
+      moves: { 'piano+.level': 3, 'big_hall.level': -6 },
+    }
+    const { document, said } = changed({ sections: { Verse: verse }, motifs: { "tune'": 'A4:2' } })
+    expect(document.sections).toMatchObject({ Verse: verse })
+    expect(said).toEqual([])
+  })
+
+  it('is a new section where it is like the one that it would be read as', () => {
+    const cases: [change: JsonObject, name: string][] = [
+      [{ verse: { like: 'Verse', play: { bass: 'off' } } }, 'verse'],
+      // By way of another one, which is like that.
+      [{ 'ver-se': { like: 'Out' } }, 'ver-se'],
+      [{ OUT: { like: 'Coda' }, Coda: { like: 'Out', tempo: 60 } }, 'OUT'],
+    ]
+    for (const [sections, name] of cases) {
+      const { document, said } = changed({ sections })
+      expect([document, said], name).toEqual([applyChange(BASE, { sections }), []])
+    }
+    // Like any other it is the one that is there, and so it is where it says that it is like itself.
+    const other = changed({ sections: { OUT: { like: 'Verse' } } })
+    expect(other.said).toEqual([expect.stringContaining('OUT: was read as Out')])
+    const itself = changed({ sections: { OUT: { like: 'OUT' } } })
+    expect(itself.document.sections).toMatchObject({ Out: { like: 'Out' } })
+  })
+
   it('is so too where it names a sound of its own, or is to go', () => {
     const other = changed({ parts: { PIANO: { sound: 'harp', level: 0 } } })
     expect((other.document.parts as JsonObject).piano).toEqual({ sound: 'harp', level: 0 })
