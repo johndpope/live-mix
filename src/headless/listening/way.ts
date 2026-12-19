@@ -9,7 +9,7 @@ import { type InHand, madeSince, saidOfOwn } from './for-piece'
 import { type MadeFrom } from './lessons'
 import { GONE, type HeardVersion } from './spoken-of'
 import { type Verdict } from './verdicts'
-import { type Here } from './whose'
+import { areHere, type Here } from './whose'
 
 /** The way that leads to one version. */
 export interface Way {
@@ -90,10 +90,9 @@ export async function sinceHeard(
   from?: string,
 ): Promise<SinceHeard> {
   const versions = saidOfOwn(verdicts, inHand).map(({ work: of, digest }) => ({ of, digest }))
+  const isHere = await areHere(versions, here)
   // A number is given again once its version was thrown away. What has it by now was made since.
-  const digests = await here.digests(versions.map(({ of }) => of))
-  const isAnother = ({ of, digest }: HeardVersion): boolean =>
-    digest !== undefined && digests.has(of) && digests.get(of) !== digest
+  const isAnother = (its: HeardVersion): boolean => isHere(its.of) && !isHere(its.of, its)
   // Where they spoke of no other one than that, nothing more has to be looked up.
   const isAll = versions.every(({ of }) => of === from)
   const way: Way | undefined =
@@ -116,6 +115,7 @@ export async function sinceHeard(
   const { series } = inHand.from ?? {}
   return {
     of: sinceOf,
+    // One that is not here at all can be in a copy of the folder, and nobody threw it away then.
     aside: (its) => `${isAnother(its) ? GONE : ''}${APART}`,
     ...(series !== undefined && { from: { series, has: (its) => sinceOf(its) !== undefined } }),
   }
