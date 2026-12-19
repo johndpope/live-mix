@@ -449,22 +449,71 @@ describe('what was made, and is named whole', () => {
     expect(await done({ of: 'footstep', from: 0.1 })).not.toMatch(older)
   })
 
-  it('is told of by its files, and a sound that it is set beside is not', async () => {
-    const { works } = host
-    const open: Works['open'] = async (text) => {
+  /** The same works, each of them with files in a folder. */
+  const inFolder = (works: Works): Works => ({
+    ...works,
+    open: async (text) => {
       const found = await works.open(text)
       if (!('work' in found)) return found
       const file = `/music/${found.work.name}`
       const files = { audio: [`${file}.wav`], document: `${file}.json` }
       return { work: { ...found.work, files } }
-    }
+    },
+  })
+
+  it('is told of by its files, and a sound that it is set beside is not', async () => {
+    const { works } = host
     await works.keep(workOf('Rain', 1, 'sound'), [hit(0.3), hit(0.3, 2)])
     await works.keep(workOf('Rain', 2, 'sound'), [hit(0.3), hit(0.3, 2)])
-    host = { ...host, works: { ...works, open } }
+    host = { ...host, works: inFolder(works) }
     const { text, data } = await call({ of: 'rain@2', against: 'rain@1' })
     expect(text.match(/^file: .*$/gm)).toEqual(['file: /music/rain@2.wav'])
     expect(text).toContain('It has 2 variations, rain@1-1 to rain@1-2.')
     expect(data).toMatchObject({ files: { audio: ['/music/rain@2.wav'] } })
+  })
+
+  it('says where the rest of its report can be read, which is beside its file where it has one', async () => {
+    const { report, ...rain } = workOf('Rain', 1, 'sound')
+    const codes = ['dry', 'clean', 'narrow', 'dark'] as const
+    const remarks = codes.map((code) => ({ code, said: `it is ${code}` }))
+    await host.works.keep({ ...rain, report: { ...report, remarks } }, [hit(0.3)])
+    const rest = async (): Promise<string | undefined> =>
+      /^- and 1 more.*/m.exec(await done({ of: 'rain' }))?.[0]
+    expect(await rest()).toBe('- and 1 more in the report: dark')
+    host = { ...host, works: inFolder(host.works) }
+    expect(await rest()).toBe(
+      '- and 1 more, whole under "report" in the .json beside its file: dark',
+    )
+  })
+
+  it('says what nobody looked at in it, whichever version it is', async () => {
+    const lineOf = async (args: JsonObject): Promise<string | undefined> =>
+      /^Nobody looked at .*/m.exec(await done(args))?.[0]
+    const speaker = 'how it sounds from one small speaker'
+    const wide = alone(noise(1, 0.3), noise(1, 0.3, 2))
+    await made('Rain', [steady(1), wide])
+    await made('Wind', [wide])
+    expect(await lineOf({ of: 'wind' })).toBe(`Nobody looked at ${speaker}.`)
+    // One variation of a sound, and a stretch, have a report of their own.
+    expect(await lineOf({ of: 'rain@1-2' })).toBe(`Nobody looked at ${speaker}.`)
+    expect(await lineOf({ of: 'wind', to: 0.5 })).toBe(`Nobody looked at ${speaker}.`)
+    // Of one whose sides are the same, one speaker leaves all.
+    expect(await lineOf({ of: 'rain' })).toBeUndefined()
+
+    const night = pieceOf('Night')
+    const unseen = [{ code: 'timing' }, { code: 'one_speaker' }] as const
+    const { name: from } = await host.works.keep(night, [wide])
+    await host.works.keep({ ...night, from, report: { ...night.report, unseen } }, [wide])
+    const all = `Nobody looked at ${speaker}, or whether it plays in time.`
+    expect(await lineOf({ of: 'night@2' })).toBe(all)
+    expect(await lineOf({ of: 'night@2', against: from })).toBe(all)
+    // Nobody looked at more in a stretch of a piece. Of one from before that was kept nothing is known.
+    expect(await lineOf({ of: 'night@2', from: 0.2, to: 0.7 })).toBe(all)
+    expect(await lineOf({ of: from, from: 0.2 })).toBeUndefined()
+    // Of a file nobody knows as much, and its last line says so.
+    host = { ...host, ...withFiles({ './door.wav': wide }) }
+    const text = await done({ of: './door.wav' })
+    expect(text.match(/looked at/g)).toEqual(['looked at'])
   })
 })
 
@@ -720,10 +769,14 @@ describe('a sound beside another', () => {
   it('that is the same sound is told of as that, since it is no word on either', async () => {
     await made('Tone', [steady(1), steady(1, 0.2)])
     const same = '\nBoth are the same, so nothing can be different.'
-    for (const of of ['tone', 'tone@1-2']) {
+    // What it was made from is read for all of its variations and not for one of them.
+    for (const [of, said] of [
+      ['tone', 'nothing in it is different'],
+      ['tone@1-2', 'no figure is much different'],
+    ]) {
       const text = await done({ of, against: of })
       expect(text).toContain(`${same}\n`)
-      expect(text).toContain('no figure is much different')
+      expect(text).toContain(`: ${said}\n`)
     }
     // A stretch that was to be set beside all of it is set beside that stretch.
     for (const span of [{ from: 0.5 }, { to: 0.5 }] as JsonObject[]) {
@@ -742,10 +795,16 @@ describe('a sound beside another', () => {
     )
     // What no figure tells is in what both are written as.
     const { document, ...open } = pieceOf('Night')
-    const keys = { sound: 'felt-piano', moves: { level: [-6, 0] } }
-    await host.works.keep({ ...open, document: { ...document, parts: { keys } } }, [steady(1)])
-    expect(await done({ of: 'night@3', against: 'night@1' })).toContain(
-      '\nbeside night@1 ("Night"): moves here alone: "keys.level" (over the whole piece); no other figure',
+    const fields: JsonObject[] = [{}, { moves: { level: [-6, 0] } }, { pan: 0.2 }]
+    for (const more of fields) {
+      const parts = { keys: { sound: 'felt-piano', ...more } }
+      await host.works.keep({ ...open, document: { ...document, parts } }, [steady(1)])
+    }
+    expect(await done({ of: 'night@4', against: 'night@3' })).toContain(
+      '\nbeside night@3 ("Night"): moves here alone: "keys.level" (over the whole piece); no other figure',
+    )
+    expect(await done({ of: 'night@5', against: 'night@3' })).toContain(
+      '\nbeside night@3 ("Night"): different: "keys" (pan); no other figure is much different\n',
     )
     expect(jobs).toEqual([])
     // A piece beside a sound is told as any two sounds are.

@@ -148,23 +148,24 @@ A | 4 | bar 1 (0:00) | -15.6 | 4.0 | tune and bass
 B | 4 | bar 5 (0:13) | -13.1 | 16 | all
 
 part | sound | role | LUFS | heard | notes | what | bars
-tune | felt-piano | lead | -17.8 | clear | 24 | E4 to F#5 | 8, 4 different
-keys | tine-piano | chords | -22.2 | clear | 16 | E3 to C5 | 4, 4 different
-bass | string-bass | bass | -17.5 | clear | 8 | E1 to D2 | 8, 4 different
-drums | drum-kit | drums | -14.9 | clear | 32 | kick, brush and closed hat | 4, all alike
+tune | felt-piano: Felt | lead | -17.8 | clear | 24 | E4 to F#5 | 8, 4 different
+keys | tine-piano: Soft suitcase | chords | -22.2 | clear | 16 | E3 to C5 | 4, 4 different
+bass | string-bass: Warm fingers | bass | -17.5 | clear | 8 | E1 to D2 | 8, 4 different
+drums | drum-kit: Brushed | drums | -14.9 | clear | 32 | kick, brush and closed hat | 4, all alike
 
 each part in each section, in dB beside the whole of it:
 part | A | B
 tune | -2 | -5
-keys | . | -9
+keys | . | -10
 bass | -2 | -5
 drums | . | -2
 
 notes heard, in % of the time: C 24, D 34, E 49, F# 20, G 52, A 21, B 32
 
-worth a look, by taste (narrow):
+worth a look (narrow):
 - the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
 
+Nobody looked at how it sounds from one small speaker, or whether it plays in time and its drums and hits are in tune with the rest.
 This was measured, and nobody has heard it. Ask the person to listen before you change more.
 A change to it is sent as {"from": "first-light@1", "change": {…}}.
 ```
@@ -188,7 +189,7 @@ first-light@2 is made.
 whole: -14.0 LUFS (asked -14), peak -1.4 dBTP, peaks held down: none, range 4.9 LU, sides 15.6 dB under the middle
 mix: the chain "Breaks with strings", with stereo-widener.width at 0.56 (0.5 in the chain)
 
-since first-light@1: moves now: "mix.stereo-widener.width" (over the whole piece); its sides +2.1 dB; no longer worth a look: narrow; no other figure moved by much
+since first-light@1: moves now: "mix.stereo-widener.width" (over the whole piece); also changed: "tune" (pan) and "keys" (pan); its sides +2.1 dB; no longer worth a look: narrow; no other figure moved by much
 ```
 
 `first-light@1` is still there. Listen to both: that is the part no report does.
@@ -260,8 +261,8 @@ WAV file and the MIDI file it writes hold the same bytes as those of the command
 | `changePiece(document, change)`                   | `{ document, issues }`: a document with a change merged into it, by names, and what went because of that. `null` takes a field away. The new `document` goes to `checkPiece`                                                                                                                                                                                                                    |
 | `renderPiece(piece, options?)`                    | The sound: `audio` (planar samples, `sampleRate`), `loudness`, `peak`, `gainDb` (what it was turned up by), `heldDb` (how far peaks were held), `liftLostDb` (how much lift that took), `up` (its gain into the effects of its mix: 1 unless that says `into`), and what it was made of in `prepared` and `parts`                                                                               |
 | `reportPiece(rendered, document, options?)`       | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                                                                                                                     |
-| `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one                                                                                                                                                                                                                                                                           |
-| `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it tells of the pedals, the ranges and the moves of two pieces as well, which no figure does                                                                                        |
+| `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one. With `kept` it says that what it only names stands whole in the `.json` beside the file. With `allUnseen` it names all that nobody looked at, as it does by itself of a piece without `since`. `cutFrom` is the report on all of a piece, for one on a stretch of it     |
+| `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it names all that is another in what was written, and says where nothing is. Without them it goes by what is in the two reports                                                     |
 | `sheetOf(piece, options?)`                        | The notes of a piece, with nothing rendered: what is written, what a part makes of the chords it follows, and what was read in each recording, each with its beat, its second, its pitch and how sure it is. A few keys of each instrument are struck and heard for it. `workers`, `held` and `signal` are those of `renderPiece`                                                               |
 | `sheetOfRecording(recording, options?)`           | `{ sheet, playing, grid }`: the same of one recording, `{ id, title, audio }`, with `loop` where its length in beats is known                                                                                                                                                                                                                                                                   |
 | `sheetText(sheet, options?)`, `midiOf(sheet)`     | A sheet as text, of one `part` or one `section` where it is told so, and as the bytes of a MIDI file                                                                                                                                                                                                                                                                                            |
@@ -958,15 +959,18 @@ What it rests on, how far it can be believed and how often it misses something i
 | `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
+An instrument is named with the preset it plays, as in `ladder-bass: Sequence bass`, also
+where that is the one it comes with: by that name [a person's no](./report.md#left-out-of-every-search)
+turns down that one alone, and by `ladder-bass` all of its presets.
+
 `bars` of a part ends with `2-bar figure` where its rhythm goes round, whatever its notes
 are ([what counts as one](./report.md#whether-the-chords-go-round)).
 
-`since` tells each figure that moved by more than a little, the parts that have another
-sound or play something else, a pedal, a range and a move that came, went or is another
-one, and the problems and remarks that came or went. Of a note it tells where it is heard for more
-or less of the time, and of a problem between notes that is still there how much of it is
-left. It leaves out what is small and ends
-with `no other figure moved by much`
+`since` names whatever is another in what was written: the parts that have another sound or
+play something else, a pedal, a range and a move, and every other field by its key. It tells
+each figure that moved by more than a little, and the problems and remarks that came or went.
+Of a note it tells where it is heard for more or less of the time, and of a problem between
+notes that is still there how much of it is left. It ends with `no other figure moved by much`
 ([from how much on each is told](./report.md#what-is-different-since-the-version-before)).
 
 A problem has a code, what was measured, [when it is heard](./report.md#when-it-is-heard),
@@ -996,8 +1000,8 @@ The last eight are of a piece, and of a sound that `try_sounds` plays in one. Of
 are told [before it is rendered and after](./report.md#whether-the-notes-go-together). They
 name the two notes, the bar and the beat, and what would answer it.
 
-A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and the key),
-`rubbing_notes`, `low_thirds`, `drum_off_key` (a drum that [rings at notes of its
+A remark is no problem, since it can be meant: `wrong_notes` (outside the chord and the
+key), `rubbing_notes`, `low_thirds`, `drum_off_key` (a drum that [rings at notes of its
 own](./report.md#a-drum-that-rings-at-notes-of-its-own) does so outside the key),
 `muddy_pedal` (notes under C3 that a pedal lets ring on into another harmony), `close_tones`
 (two notes a half step apart that are likely meant so, with the reason), `struck_at_once`
@@ -1022,10 +1026,16 @@ problem and one of these, `no_figure` or `bare` says so in its first line, and a
 answer to it in its last. The codes of those that are told stand in the line over them, so
 that a person's answer can name them.
 
+Three problems and three remarks are told in full, and eight remarks of a game: of the
+remarks one of each code before a second one of any. The others are only named. All of
+them stand under `report` in the `.json` beside the file, and where any are only named the
+text says so.
+
 An empty list of problems means that nothing this looks for was found. It does
 not mean that the piece is good. What nothing looked at is in `unseen` of the
-report ([what that can be](./report.md#what-was-not-looked-at)), and faults that were
-planted on purpose show [how often it stays silent](./report.md#how-often-it-stays-silent).
+report, and the text of a first version names it in one sentence
+([what that can be](./report.md#what-was-not-looked-at)). Faults that were planted on
+purpose show [how often it stays silent](./report.md#how-often-it-stays-silent).
 
 Five more codes are [of a rehearsal](./game-audio.md#bake-and-rehearse) alone.
 

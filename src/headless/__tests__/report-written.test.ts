@@ -1,6 +1,7 @@
-// What two versions of a piece say of a pedal, of how much louder harder is and
-// of what moves. Nearly all of it is read from their documents, so but for one
-// test both have the same report here, and nothing but that is told.
+// What two versions of a piece say of what their parts play, of a pedal, of how
+// much louder harder is and of what moves. Nearly all of it is read from their
+// documents, so but for one test both have the same report here, and nothing but
+// that is told.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -26,7 +27,14 @@ const struck = (id: string, hz: number): PartSound =>
     ...{ seconds: 1, note: 60 },
     takes: () => Promise.resolve([take(1, tone(hz, 0.2))]),
   })
-const SOUNDS = [struck('keys', 262), struck('pad', 440), struck('flute', 1760)]
+const SOUNDS = [
+  ...[struck('keys', 262), struck('pad', 440), struck('flute', 1760)],
+  recording('kit', { seconds: 1 }, { drums: { kick: 36, snare: 38, 'closed hat': 42, boom: 50 } }),
+  recording('loop', { seconds: 16, loop: { seconds: 16, beats: 32, hits: false } }),
+  recording('speech', { seconds: 20 }),
+]
+/** What is said where nothing at all is another. */
+const SAME = ['nothing in it is different']
 
 const PIECE: JsonObject = {
   feel: STRICT,
@@ -90,14 +98,206 @@ const part = (name: string, more: JsonObject): JsonObject => ({ parts: { [name]:
 const section = (name: string, more: JsonObject): JsonObject => ({ sections: { [name]: more } })
 
 describe('what two versions of a piece write', () => {
-  it('is told of a pedal, a range and a move alone', async () => {
-    expect(await since({})).toEqual([])
+  it('is told by the fields it stands in, where there are no better words for it', async () => {
+    expect(await since({})).toEqual(SAME)
     const others = { parts: { pad: { level: -3 }, keys: { pan: 0.2 } }, mix: { loudness: -20 } }
-    expect(await since({ title: 'Another', ...others })).toEqual([])
+    expect(await since({ title: 'Another', ...others })).toEqual([
+      'changed: "keys" (pan), "pad" (level) and the mix (loudness)',
+    ])
   })
 
   it('is told of no report whose document is not at hand', () => {
     expect(compareReports(report, report)).toEqual([])
+  })
+})
+
+describe('what the parts of two versions play', () => {
+  /** What the keys play in A, and in B and in C, which are like it. */
+  const plays = (play: JsonValue): JsonObject => section('A', { play: { keys: play } })
+  /** What is said where they play that, and before something else. */
+  const played = (is: JsonValue, was: JsonValue, more: JsonObject = {}): Promise<string[]> =>
+    instead(changed(more, plays(is)), changed(more, plays(was)))
+  /** Two changes as one. */
+  const changed = (one: JsonObject, other: JsonObject): JsonObject =>
+    changePiece(one, other).document
+  const OTHER = ['"keys" plays something else']
+
+  it('is told where its notes are others, as many as they are and wherever they lie', async () => {
+    const others = ['E3:2 C3:2', 'C3:1 E3:3', 'C3:2 E3:1 r:1', 'C3:2 r:.5 E3:1.5']
+    for (const other of [...others, 'C3:2.01 E3:1.99']) {
+      expect(await played(other, 'C3:2 E3:2'), other).toEqual(OTHER)
+    }
+    expect(await played('C3:4', 'off')).toEqual(OTHER)
+    expect(await played({ hold: 'D3' }, { hold: 'C3' })).toEqual(OTHER)
+  })
+
+  it('is told with the sections it is in, where that is not wherever it plays', async () => {
+    const [inA, inB] = ['A', 'B'].map((name) => section(name, { play: { keys: 'D3:4' } }))
+    expect(await since(inB)).toEqual(['"keys" plays something else (in B)'])
+    expect(await since(inA)).toEqual(OTHER)
+    expect(await since(inA, inB)).toEqual(['"keys" plays something else (in A and C)'])
+    const rests = section('C', { play: { keys: 'off' } })
+    expect(await since(rests)).toEqual(['"keys" plays something else (in C)'])
+    // It plays nothing in C before and after.
+    expect(await since(inA, rests)).toEqual(OTHER)
+  })
+
+  it('is told of several parts at once, each with its own sections where those are others', async () => {
+    const two = { play: { keys: 'D3:4', pad: 'D4:4' } }
+    expect(await since(section('A', two))).toEqual(['"keys" and "pad" play something else'])
+    expect(await since(section('B', two))).toEqual(['"keys" and "pad" play something else (in B)'])
+    const each = {
+      sections: {
+        A: { play: { flute: 'D5:4' } },
+        B: { play: { keys: 'D3:4' } },
+        C: { play: { pad: 'D4:4' } },
+      },
+    }
+    expect(await since(each)).toEqual([
+      '"keys" (in B), "pad" (in C) and "flute" play something else',
+    ])
+  })
+
+  it('is told to be harder or softer, where that is all that is another', async () => {
+    expect(await played('C3:4@100', 'C3:4')).toEqual(['"keys" plays harder or softer'])
+    expect(await played('D3:4@100', 'C3:4')).toEqual(OTHER)
+    const softer = section('B', { play: { keys: { notes: 'C3:4', velocity: 0.4 } } })
+    expect(await since(softer)).toEqual(['"keys" plays harder or softer (in B)'])
+    expect(await since(changed(plays('D3:4'), softer))).toEqual([
+      '"keys" plays something else (in A and C)',
+      '"keys" plays harder or softer (in B)',
+    ])
+  })
+
+  it('is the same in another spelling', async () => {
+    const same: [JsonValue, JsonValue][] = [
+      ['C3:4', { notes: 'C3:4' }],
+      ['C3:4', ['C3:4']],
+      ['C#3:4', 'Db3:4'],
+      ['C3:4@80', 'C3:4@mf'],
+      ['C3:4@80', { notes: 'C3:4', velocity: 80 }],
+      [
+        { notes: 'C3:4', velocity: 0.5 },
+        { notes: 'C3:4', velocity: 63.5 },
+      ],
+      ['(C3:1 D3:1)*2', 'C3:1 D3:1 C3:1 D3:1'],
+      ['C3:1/3 D3:1/3 E3:1/3 r:3', 'C3:.33333 D3:.33333 E3:.33334 r:3'],
+      ['C3:1/3 D3:1/3 E3:1/3 r:3', 'C3:.333 D3:.333 E3:.334 r:3'],
+      ['C3:1/3 D3:1/3 E3:1/3 r:3', 'C3:.33 D3:.33 E3:.34 r:3'],
+      [
+        { notes: 'C3:1/3 D3:1/3 E3:1/3 r:3', hold: 0.5 },
+        { notes: 'C3:.33 D3:.33 E3:.34 r:3', hold: 0.5 },
+      ],
+      ['[C3 E3]:4', ['E3:4', 'C3:4']],
+      ['hold', { hold: true }],
+      ['x...x...', { steps: 'x...x...' }],
+      ['x...x...', { steps: 'x.x.', step: 0.5 }],
+      [{ steps: { 'C#3': 'x...' } }, { steps: { Db3: 'x...' } }],
+      ['chords', { follow: 'chords', voices: 4 }],
+      ['theme', { motif: 'theme', at: 0 }],
+    ]
+    const more = { motifs: { theme: 'C3:4' }, sections: { A: { chords: 'Dm7' } } }
+    for (const [one, other] of same) {
+      const both = [played(one, other, more), played(other, one, more)]
+      expect(await Promise.all(both), JSON.stringify(other)).toEqual([SAME, SAME])
+    }
+  })
+
+  it('is told by its field where it says something else and that is no other note', async () => {
+    // A hand makes one phrase of notes that are given their time and let go early, and two of these.
+    expect(await played({ notes: 'C3:2 E3:2', hold: 0.5 }, 'C3:1 r:1 E3:1 r:1')).toEqual([
+      'changed: section A (play)',
+    ])
+    // B has what A has, and now it says so itself.
+    expect(await since(section('B', { play: { keys: 'C3:4' } }))).toEqual([
+      'changed: section B (play)',
+    ])
+  })
+
+  it('is another where the chords, the motif, the key or the seed that it goes by is', async () => {
+    const chords = (chords: string): JsonObject => section('A', { chords })
+    const follows = changed(chords('Dm7'), plays('chords'))
+    expect(await since(chords('G7'), follows)).toEqual([
+      ...OTHER,
+      'also changed: section A (chords)',
+    ])
+    expect(await since(chords('Dmin7'), follows)).toEqual(['changed: section A (chords)'])
+
+    const theme = (theme: string): JsonObject => ({ motifs: { theme } })
+    expect(await since(theme('D3:4'), changed(theme('C3:4'), plays('theme')))).toEqual(OTHER)
+    // Nobody plays it here.
+    expect(await since(theme('D3:4'), theme('C3:4'))).toEqual(['changed: the piece (motifs)'])
+
+    // An instrument holds the first note of the key, and a recording itself.
+    const holds = (sound: string): JsonObject =>
+      changed(part('keys', { sound }), changed(plays({ hold: true }), { key: 'D minor' }))
+    expect(await since({ key: 'E minor' }, holds('organ'))).toEqual(OTHER)
+
+    const draws = changed(chords('Dm9'), plays({ follow: 'arp', order: 'random', every: 0.25 }))
+    expect(await since({ seed: 7 }, draws)).toEqual([...OTHER, 'also changed: the piece (seed)'])
+    expect(await since({ seed: 7 }, follows)).toEqual(['changed: the piece (seed)'])
+  })
+
+  it('is read for a kit by its drums, whatever they are called', async () => {
+    const row = 'x...x...'
+    for (const sound of ['kit', 'drum-kit']) {
+      const kit = part('keys', { sound })
+      const steps = (rows: JsonObject): JsonObject => ({ steps: rows })
+      const beat = steps({ kick: row, 'closed hat': '..x...x.' })
+      expect(await played(steps({ BD: row, hh: '..x...x.' }), beat, kit), sound).toEqual(SAME)
+      expect(await played(steps({ snare: row, hh: '..x...x.' }), beat, kit), sound).toEqual(OTHER)
+      const own = part('keys', { sound: 'kit' })
+      expect(await played(steps({ Boom: row }), steps({ boom: row }), own)).toEqual(SAME)
+      // A drum rings out, however long the step is that it is struck on.
+      const wide = { steps: { kick: 'x.x.' }, step: 0.5 }
+      expect(await played(wide, steps({ kick: row }), kit), sound).toEqual(SAME)
+    }
+    // The drums of a kit that comes with the package lie on notes that are known.
+    const stock = part('keys', { sound: 'drum-kit' })
+    expect(await played('(C4)*4', { steps: { kick: row } }, stock)).toEqual(SAME)
+  })
+
+  it('is read for a recording by the pieces it is cut into, at whatever tempo', async () => {
+    const loop = part('keys', { sound: 'loop' })
+    expect(await played({ cut: '24-28', speed: 1 }, '24-28', loop)).toEqual(SAME)
+    expect(await played('r:.33 0-1:.33 r:3.34', 'r:1/3 0-1:1/3 r:10/3', loop)).toEqual(SAME)
+    const others: JsonValue[] = [
+      ...['4-0', '4-8', '0-2 0-2'],
+      { cut: '0-4', speed: 0.5 },
+      { cut: '0-4', semitones: 2 },
+    ]
+    for (const other of others) {
+      expect(await played(other, '0-4', loop), JSON.stringify(other)).toEqual(OTHER)
+    }
+    expect(await played('0-4:3 r:1', '0-4:2 r:2', loop)).toEqual(OTHER)
+    const speech = part('keys', { sound: 'speech' })
+    expect(await played('1.5s-3s', { cut: '1.5s-3s' }, speech)).toEqual(SAME)
+    expect(await played('1.5s-2.5s', '1.5s-3s', speech)).toEqual(OTHER)
+    for (const [sound, cut] of [
+      ['loop', '0-2 r:1 4-5'],
+      ['speech', '1s-2.5s 4s-5s'],
+    ]) {
+      const cuts = changed(part('keys', { sound }), plays(cut))
+      expect(await since({ tempo: 110 }, cuts), sound).toEqual(['changed: the piece (tempo)'])
+    }
+  })
+
+  it('is read in the meter of the piece, and for a section with all that it is like', async () => {
+    const three = changed(
+      { meter: '3/4', motifs: { theme: 'C3:3 | D3:3' } },
+      section('A', { bars: 2, play: { pad: null, flute: null } }),
+    )
+    for (const same of ['C3:3 D3:3', 'theme']) {
+      expect(await played(same, 'C3:3 | D3:3', three), same).toEqual(SAME)
+    }
+  })
+
+  it('goes by its text where what is written can be read for nothing that is known here', async () => {
+    // A kit whose rows stand by themselves is told to be one by its sound alone.
+    const kit = part('keys', { sound: 'kit' })
+    const more = changed(kit, section('A', { bars: 1 }))
+    expect(await played({ kick: 'x...' }, { kick: 'x...' }, more)).toEqual(SAME)
+    expect(await played({ kick: 'x.x.' }, { kick: 'x...' }, more)).toEqual(OTHER)
   })
 })
 
@@ -114,10 +314,10 @@ describe('the pedal of two versions', () => {
   })
 
   it('is the same one in other words', async () => {
-    expect(await since(pedal('off'))).toEqual([])
+    expect(await since(pedal('off'))).toEqual(SAME)
     const same: JsonValue[] = [{ change: 'chords' }, { change: 'chords', depth: 1 }, 'legato']
     for (const other of same) {
-      expect(await since(pedal(other), pedal('chords'))).toEqual([])
+      expect(await since(pedal(other), pedal('chords'))).toEqual(SAME)
     }
   })
 
@@ -140,12 +340,17 @@ describe('the pedal of two versions', () => {
       const all = compareReports(before.report, after.report, 'since', documents)
       return all.filter((each) => each.includes('pedal'))
     }
+    // It is no other pedal, and what it goes by is another field.
+    const named = ['changed: "keys" (pedal)']
     for (const same of ['bars', 4, { change: 'bars', depth: 1 }]) {
-      expect(await said('chords', same), JSON.stringify(same)).toEqual([])
-      expect(await said(same, 'chords'), JSON.stringify(same)).toEqual([])
+      expect(await said('chords', same), JSON.stringify(same)).toEqual(named)
+      expect(await said(same, 'chords'), JSON.stringify(same)).toEqual(named)
     }
     expect(await said('chords', 2)).toEqual(['another pedal for "keys" (in A and B)'])
-    expect(await said('chords', 'bars', 2)).toEqual(['another pedal for "keys" (in B)'])
+    expect(await said('chords', 'bars', 2)).toEqual([
+      'another pedal for "keys" (in B)',
+      'also changed: "keys" (pedal)',
+    ])
     const half = { change: 'bars', depth: 0.5 }
     expect(await said('chords', half)).toEqual(['another pedal for "keys" (in A and B)'])
     // Told to on its beats, a foot goes down again in C as well.
@@ -201,7 +406,7 @@ describe('how much louder harder is in two versions', () => {
 
   it('is the same by another name', async () => {
     const renamed = range({ range: null, dynamicRange: 24 })
-    expect(await since(renamed, range({ range: 24 }))).toEqual([])
+    expect(await since(renamed, range({ range: 24 }))).toEqual(SAME)
   })
 })
 
@@ -332,16 +537,16 @@ describe('what moves in two versions', () => {
     for (const [one, other] of same) {
       const long = (way: JsonValue): JsonObject => part('pad', { moves: { level: way } })
       const both = [instead(long(other), long(one)), instead(long(one), long(other))]
-      expect(await Promise.all(both), JSON.stringify(other)).toEqual([[], []])
+      expect(await Promise.all(both), JSON.stringify(other)).toEqual([SAME, SAME])
     }
   })
 
   it('is the same control under another spelling', async () => {
     const renamed = part('pad', { moves: { level: null, 'pad.level': [-12, 0] } })
-    expect(await since(renamed, part('pad', { moves: { level: [-12, 0] } }))).toEqual([])
+    expect(await since(renamed, part('pad', { moves: { level: [-12, 0] } }))).toEqual(SAME)
     const [ours, other] = ['pad.auto-filter.cutoffHz', 'pad.Auto Filter.cutoffHz']
     const filter = section('B', { moves: { [ours]: null, [other]: [400, 4000] } })
-    expect(await since(filter, section('B', { moves: { [ours]: [400, 4000] } }))).toEqual([])
+    expect(await since(filter, section('B', { moves: { [ours]: [400, 4000] } }))).toEqual(SAME)
   })
 
   it('is told of six of them, and how many more there are', async () => {
@@ -373,7 +578,8 @@ describe('two versions that are not of the same parts and sections', () => {
     const pad = { pedal: 'down', range: 24, moves: { level: [-12, 0] } }
     const [was, is] = await versions({ parts: { pad } }, {})
     const [none, all] = [only(['keys', 'flute']), only(['keys', 'flute', 'pad'])]
-    const without = { ...was, parts: { keys: 'keys', flute: 'flute' } }
+    const parts = { keys: { sound: 'keys', group: 'all' }, flute: { sound: 'flute' } }
+    const without = { ...was, parts }
     expect(compareReports(none, all, 'since', [without, is])).toEqual(['"pad" new'])
     expect(compareReports(all, none, 'since', [is, without])).toEqual(['"pad" gone'])
   })

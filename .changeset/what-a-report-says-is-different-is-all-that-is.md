@@ -1,0 +1,33 @@
+---
+'@kieranklaassen/live-mix': minor
+---
+
+What a report tells of a version is all that is different in it, so what it does not name was not
+changed, or left every note as it was. The line `since` is read from the two documents as well as
+from the two reports. It says of a part whether it plays something else, or the same notes harder or
+softer, and in which sections. Every other field that is another is named by whose it is and by its
+key, as in `also changed: "keys" (params, effects), section B (chords) and the mix (fadeIn)`, and
+more than six are counted. Where the two say the same it reads `nothing in it is different`. The
+line `beside` of `measure_audio` does so of any two that were made here, and `compareReports` where
+it is given the `documents`.
+
+What is worth a look is no longer said to be by taste. One remark of each code is told before a
+second one of any, and where more are only named the text says that they stand whole in the `.json`
+beside the file. The first report of a piece, and `measure_audio` each time, says in one sentence
+what nobody looked at: `Nobody looked at how it sounds from one small speaker, or whether it plays in
+time.` It leaves out what the person has spoken of, and of a stretch of a piece it says what is true
+of all of it. The table names each instrument with the preset it plays, `ladder-bass: Warm growl`,
+which is the name that `reject` and `try_sounds` take for that preset alone. `reportText` has three
+more options for this, `kept`, `allUnseen` and `cutFrom`.
+
+`try_sounds` says who plays along: `From the middle of each place the bass and the drums play along,
+the same each time.`
+
+What is spoilt on purpose in a blind reel is heard there for longer. A part that is turned up or
+down, that comes late or that is a second bass plays through half of the place at the least, and
+nothing comes in at the end of it alone. A silence has something before it and after it there, or
+takes half of what is heard in the place, since it would pass for one that begins late. No pad,
+drone, texture, effect or voice comes late there any more, since those swell or have no beat to be
+late on.
+
+No sample of a piece changes, and reports that were kept before are read as they are.

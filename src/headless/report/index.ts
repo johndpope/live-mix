@@ -68,7 +68,7 @@ export {
   type SectionReport,
   type WholeReport,
 } from './types'
-export { type Unseen, UNSEEN, type UnseenCode } from './unseen'
+export { type Unseen, UNSEEN, UNSEEN_SHORT, type UnseenCode } from './unseen'
 export { outlineText, reportText, type WordsOptions } from './words'
 
 export interface ReportOptions extends JobRun {

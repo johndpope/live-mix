@@ -636,7 +636,7 @@ describe('the text of a report beside recordings', () => {
     // What is worth a look besides has its own list, with its own codes.
     const wide = besideProfile(beside({ balance: its.whole.balance }), five)
     expect(codesIn(wide)).toBe('lopsided')
-    expect(reportText(wide)).toContain('worth a look, by taste (dry):')
+    expect(reportText(wide)).toContain('worth a look (dry):')
     expect(codesIn(besideProfile(beside({}), profile(track())))).toBeUndefined()
     const far = beside({ ...band('highs', -20), width: null })
     expect(codesIn(besideProfile(far, profile(track())))).toBe('dark and narrow')
@@ -1427,7 +1427,7 @@ describe('how much longer a report is beside recordings', () => {
       const one = { ...piece({}, -14, { range: 6, balance: [20, 0, 0, 0, 0, -20, 0] }), remarks }
       return line(besideProfile(one, profile(dense(13, EVEN))), 'beside ') ?? ''
     }
-    const [none, some] = [its(0), its(200)]
+    const [none, some] = [its(10), its(200)]
     const at =
       '"quiet piano records", one recording alone (lopsided and dark): outside in sub +20.0 and highs -20.0 dB from it'
     expect(some).toContain(`${at}; near enough in range +1.0 dB; brighter sounds, `)
@@ -1472,7 +1472,7 @@ describe('how much longer a report is beside recordings', () => {
     // It takes the only one as well before anything that brings the piece nearer.
     const its = { ...piece({ overLoudness: 41.5 }), remarks: LONGEST }
     const alone = reportText(besideProfile(its, { title: 'ours', tracks: far }))
-    expect(alone).toContain('\nworth a look, by taste:\n- 1 in the report: dry\n\n')
+    expect(alone).toContain('\nworth a look:\n- 1 in the report: dry\n\n')
     expect(line(alone, 'beside ')).toMatch(/; drive .*, a lower .* bring it nearer$/)
   })
 

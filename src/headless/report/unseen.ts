@@ -1,6 +1,7 @@
 // What a report did not look at. It says nothing of that by itself, and to say
 // nothing reads like a yes.
 
+import { listed } from '../names'
 import { type Made } from '../piece/format'
 import { type PlayedPart } from '../piece/perform'
 import { groupOf } from '../piece/roles'
@@ -33,6 +34,16 @@ export const UNSEEN = {
 
 export type UnseenCode = keyof typeof UNSEEN
 
+/** Each of them in a few words that go on from "nobody looked at". */
+export const UNSEEN_SHORT: Readonly<Record<UnseenCode, string>> = {
+  recorded_notes: 'whether the notes in its recordings fit',
+  timing: 'whether it plays in time',
+  one_speaker: 'how it sounds from one small speaker',
+  rooms: 'whether the rooms of its recordings go together',
+  hit_pitch: 'whether its drums and hits are in tune with the rest',
+  material: 'whether its recordings are clean',
+}
+
 /** Something that was not looked at. */
 export interface Unseen {
   readonly code: UnseenCode
@@ -42,6 +53,8 @@ export interface Unseen {
   readonly made?: Readonly<Record<string, Made['as']>>
 }
 
+/** What most of them begin with. It is said once for all of those. */
+const WHETHER = 'whether '
 /** How many parts the text names, and one more where that is all of them. */
 const NAMED = 3
 
@@ -116,35 +129,62 @@ export interface HeardOf {
    * recording: a part each time, and all of them where it is no such part.
    */
   readonly saidOfNotes?: readonly (string | undefined)[]
+  /** The codes of all that they spoke of. What they heard is no more told as something that nobody looked at. */
+  readonly codesSaid?: readonly string[]
 }
 
 /**
- * What was not looked at, in the words of a report: the notes that could not be
- * read, because a model can ask about those. It asks nobody who heard the piece,
- * and leaves out a part whose notes they spoke of. Nobody can say it of a part
- * that is not heard, and the report has a problem with that. One or another of
- * the rest is true of nearly every piece, and a line that is always there is not
- * read.
+ * What was not looked at, in the words of a report, of which a line is enough.
+ * `all` of it is told once of a piece, and whenever something is measured: a
+ * person asks what nobody checked. After that it is only the notes that could not
+ * be made out, because a model can ask about those: one or another of the rest is
+ * true of nearly every piece, and a line that is always there is not read. It
+ * asks nobody who heard the piece, and leaves out what they spoke of, notes by
+ * the part they are in. Nobody can say it of a part that is not heard, and the
+ * report has a problem with that.
  */
 export function unseenLines(
-  { unseen = [], problems }: Report,
-  { heard, saidOfNotes = [] }: HeardOf = {},
+  report: Report,
+  { heard, saidOfNotes = [], codesSaid = [] }: HeardOf = {},
+  all = false,
 ): readonly string[] {
+  const { problems, unseen = inSound(report) } = report
   const silent = problems.flatMap((its) => (its.code === 'silent_part' ? (its.parts ?? []) : []))
   const { parts: unread = [], made = {} } =
     unseen.find(({ code }) => code === 'recorded_notes') ?? {}
   const isAnswered = (name: string): boolean =>
     saidOfNotes.some((of) => of === name || of === undefined || !unread.includes(of))
   const parts = unread.filter((name) => !silent.includes(name) && !isAnswered(name))
-  if (parts.length === 0) return []
   const named = listedShort(
     parts.map((name) => quoted(short(name))),
     NAMED,
   )
+  const notes = `the notes in ${named}`
+  const rest = unseen.filter(({ code }) => code !== 'recorded_notes' && !codesSaid.includes(code))
+  if (all) return nobodyLooked(rest, parts.length > 0 ? [`${WHETHER}${notes} fit`] : [])
+  if (parts.length === 0) return []
   const kindOf = (name: string): string => (Object.hasOwn(made, name) ? made[name] : 'recording')
   const are = parts.length === 1 ? 'is' : 'are'
   const ask = heard === undefined ? ' Ask the person whether they fit.' : ''
-  return [
-    `not made out: the notes in ${named}, which ${are} ${recordingsSaid(parts.map(kindOf))}.${ask}`,
+  return [`not made out: ${notes}, which ${are} ${recordingsSaid(parts.map(kindOf))}.${ask}`]
+}
+
+/** What can be known of a sound that is no piece: whether its sides are the same. */
+const inSound = ({ piece, whole: { width } }: Report): readonly Unseen[] =>
+  piece || width === null ? [] : [{ code: 'one_speaker' }]
+
+/** The one sentence that names all of it. The notes come last, since they can be those of several parts. */
+function nobodyLooked(unseen: readonly Unseen[], notes: readonly string[]): readonly string[] {
+  const said = unseen.map(({ code }) => UNSEEN_SHORT[code])
+  const whether = said.flatMap((each) =>
+    each.startsWith(WHETHER) ? [each.slice(WHETHER.length)] : [],
+  )
+  const all = [
+    ...said.filter((each) => !each.startsWith(WHETHER)),
+    // The word is said once for all that it stands before.
+    ...(whether.length > 0 ? [`${WHETHER}${listed(whether)}`] : []),
+    ...notes,
   ]
+  const named = all.map((each, n) => (n > 0 && n === all.length - 1 ? `or ${each}` : each))
+  return all.length > 0 ? [`Nobody looked at ${named.join(', ')}.`] : []
 }

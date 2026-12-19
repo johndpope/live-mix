@@ -82,4 +82,4 @@ One or two bands are often left: stop.
 
 - **One channel.** A copy whose `effects` are those of the chain, as the answer printed them, and `{"device": "utility", "preset": "Mono"}` behind them: over 500 Hz no band falls by more than 2 dB. If one does, `stereo-widener.width` 0.38.
 - **Packed** as an mp3 of 128 kbit the peaks rose by up to 2 dB, once to 1 over 0. Hand over the WAV, or lower the `peak` by 1 (second take).
-- **Beside a mix that they love**: `measure_audio` with your piece as `of` and its file as `against` names each band that is off. Beside three or more: [by-ear](by-ear.md).
+- **Beside a mix that they love**: `measure_audio` with your piece as `of` and its file as `against` names each band that is off. Beside three or more: [beside](beside.md).

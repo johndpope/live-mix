@@ -124,45 +124,59 @@ describe('the last line of a report', () => {
   })
 
   it.each([
-    ['nothing of them', { said: 'lovely' }, '"lead" and "strings", which are recordings.'],
+    ['nothing of them', { said: 'lovely' }, 'whether the notes in "lead" and "strings" fit'],
     [
       'something else of one of them',
       { wrong: ['hidden_part: strings'] },
-      '"lead" and "strings", which are recordings.',
+      'whether the notes in "lead" and "strings" fit',
     ],
     ['that they fit', { fine: ['recorded_notes'] }, undefined],
     ['that they do not', { wrong: ['recorded_notes'] }, undefined],
     [
       'of one part that they do',
       { fine: ['recorded_notes: strings'] },
-      '"lead", which is a recording.',
+      'whether the notes in "lead" fit',
     ],
     // Said of all of them, and then of whom it was: the other one's are as unknown as before.
     [
       'whose do not',
       { wrong: ['recorded_notes', 'recorded_notes: strings'] },
-      '"lead", which is a recording.',
+      'whether the notes in "lead" fit',
     ],
     // Those of the bass are written, so what they mean is all that is a recording.
     ['whom they clash with', { wrong: ['recorded_notes: clash with the bass'] }, undefined],
   ])(
-    'asks for the notes in its recordings no more where they heard it and said %s',
+    'tells no more of the notes in its recordings where they heard it and said %s',
     async (_, said, left) => {
       const { made, told, host } = talk()
       const parts = ['lead', 'strings']
       const its = report(HARBOUR.title, { unseen: [{ code: 'recorded_notes', parts }] })
       const lineOf = async (of: string): Promise<string | undefined> =>
-        /^not made out: the notes in (.+)$/m.exec(
-          (await callTool(measureAudio, { of }, host)).text,
-        )?.[1]
-      const ASKED = '"lead" and "strings", which are recordings. Ask the person whether they fit.'
+        /^Nobody looked at (.+)\.$/m.exec((await callTool(measureAudio, { of }, host)).text)?.[1]
+      const BOTH = 'whether the notes in "lead" and "strings" fit'
       await made(HARBOUR.title, its)
-      expect(await lineOf(OF)).toBe(ASKED)
+      expect(await lineOf(OF)).toBe(BOTH)
       await told({ of: OF, ...said })
       expect(await lineOf(OF)).toBe(left)
       // It is an answer on that version, and the next one can have others.
       await made(HARBOUR.title, its)
-      expect(await lineOf('harbour-at-six@2')).toBe(ASKED)
+      expect(await lineOf('harbour-at-six@2')).toBe(BOTH)
+    },
+  )
+
+  it.each(['wrong', 'fine'])(
+    'tells no more of what else nobody looked at where they heard it and said it is %s',
+    async (how) => {
+      const { made, told, host } = talk()
+      const unseen = [{ code: 'timing' }, { code: 'one_speaker' }, { code: 'hit_pitch' }] as const
+      await made(HARBOUR.title, report(HARBOUR.title, { unseen }))
+      const lineOf = async (): Promise<string | undefined> =>
+        /^Nobody looked at .+$/m.exec((await callTool(measureAudio, { of: OF }, host)).text)?.[0]
+      expect(await lineOf()).toBe(
+        'Nobody looked at how it sounds from one small speaker, or whether it plays in time and its drums and hits are in tune with the rest.',
+      )
+      await told({ of: OF, [how]: ['timing', 'hit_pitch: the snare'] })
+      expect(await lineOf()).toBe('Nobody looked at how it sounds from one small speaker.')
     },
   )
 

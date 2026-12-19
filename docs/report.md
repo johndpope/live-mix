@@ -1240,20 +1240,34 @@ against intent, because the record lies on the disk for whoever goes looking. Th
 file is known by its name, so a copy under another one is a file like any other,
 and so is one in a folder of the library.
 
-- **How a place is spoilt.** One of the faults that are done to a place
-  ([below](#how-often-it-stays-silent)) is planted in the document and the piece
-  is rendered again. The two renders are brought to one level and one is taken
-  from the other, and the place is one of those where most is left of that, as
-  the ear weighs it. Another fault is tried where what is left lies 25 dB under
-  what is heard there, or where nothing but the spoilt part is heard. A part that is
-  turned down leaves the others a little louder at the end of the mix, also where it
-  rests, so the place is one in which it plays. That a part comes late is heard where
-  one of its notes begins beside one of another part, so the place has both. Where
-  notes were changed one of those begins in the place: a bass of one voice goes on in
-  another phase after them, which is left over just as much and which nobody hears. A
-  hand gives and takes time by what it plays, so with another note all that comes after
-  it can move, in one of the ten pieces by 0.8 seconds. A fault that moves a bar is
+- **How a place is spoilt.** One of the faults that are done to a part or to one place
+  in it ([below](#how-often-it-stays-silent)) is planted in the document and the piece
+  is rendered again. The two renders are brought to one level and one is taken from
+  the other, and the place is one of those where most is left of that, as the ear
+  weighs it. Another fault is tried where what is left lies 25 dB under what is heard
+  there, or where nothing but the spoilt part is heard. A part that is turned down
+  leaves the others a little louder at the end of the mix, also where it rests, so the
+  place is one in which it plays. That a part comes late is heard where one of its
+  notes begins beside one of another part, so the place has both, and both are of
+  parts that are played in time: a voice, a pad, a drone, a texture and an effect
+  swell or have no beat, so nobody could say that they are late. Where notes were
+  changed one of those begins in the place: a bass of one voice goes on in another
+  phase after them, which is left over just as much and which nobody hears. A hand
+  gives and takes time by what it plays, so with another note all that comes after it
+  can move, in one of the ten pieces by 0.8 seconds. A fault that moves a bar is
   passed over, since every place after it would differ as much as its own.
+- **For how long that is heard.** Whoever listened is told afterwards that a part was
+  turned down in that place, so it has to play there. What is done to all that a part
+  plays, `turned_down`, `turned_up`, `second_bass` and `late`, is heard through half of
+  the place at the least. A drum that plays all through a place sounds in a third of it
+  or less, so each stroke counts for a second after it. A `wrong_note`, `low_thirds` and
+  a `rest` are over sooner, and are heard for a third of a second at the least. Around
+  each place it is silent, so a `rest` at an end of one would pass for a place that
+  begins late or is over early: something is heard for as long before it and after it,
+  or half of what is heard there is gone. A pause that the piece has there by itself
+  counts for neither. What comes in the last half second of a place counts for none of
+  them. It counts as heard in a tenth of a second where it lies no more than the same
+  25 dB under what is heard just then, and under what is heard in all of the place.
 - **What it does not ask about.** `same_again`, `one_bar`, `sudden_end` and
   `cut_ending`. That a piece ends there, or what it has played by then, is heard in a
   few seconds only by somebody who is told to compare it. A file that is not blind asks
@@ -1291,6 +1305,22 @@ clean one. In 40 pieces that were drawn by chance, in which a part that is sent 
 no space is covered while its level moves, the change that the report names answered
 it at once. In 160 more, in most of which a part comes in or dies away, one was covered
 67 times, and each time the change answered it.
+
+Of those ten pieces and of two longer ones forty more blind files were worked out each,
+with and without the limits on how long a fault is heard and on who comes late. Without
+them the place would have been one in which it is heard for less in about 9 of the 480,
+mostly because the part comes in at the end of it. In 17 a part would have come late that
+swells, or that has only such parts beside it. No piece is left without a blind file for
+the limits, and 1.1 faults were planted for one on average with them as without.
+
+What a silence has to have beside it was tried by itself. In those ten pieces and in three
+longer ones 72 can be planted that are heard in a place. Without the limit 36 draws in 100
+would have given a place with the silence at one of its ends and less than half of it
+silent, and with it none does. Seven of the 72 have no other place, so another fault is
+tried there. Twenty more blind files were worked out of each of these pieces and of one
+that takes no silence, and each had its spoilt place. None of these pieces pauses by itself
+in such a place. In four short ones that do, a silence that runs into a pause at an end of
+the place would have been taken in 7 of 158 files, and it is in none.
 
 Not known is whether three to five seconds are enough to judge a place by, whether
 the ticks are counted without trouble, whether a question means to a person what
@@ -1513,8 +1543,8 @@ to any of it.
 ## Sounds side by side
 
 Several sounds would do for a part, and which one is right is for an ear to say.
-`try_sounds` plays up to six of them through one and the same passage, one after
-another in one file:
+`try_sounds` plays up to six of them through one and the same passage, alone and
+then with a few others, one after another in one file:
 
 ```json
 {
@@ -1524,10 +1554,11 @@ another in one file:
 ```
 
 Before each come as many ticks as its number. The answer has a line for each
-number, with what it is and what was measured of it, and it chooses none. What
-the person says of them goes to [`keep_verdict`](#what-a-person-said) with the
-numbers: those they like in `liked`, and in `reject` those they [never want to
-hear again](#left-out-of-every-search).
+number, with what it is and what was measured of it, and it chooses none. Before
+those it says [who plays along](#who-plays-along). What the person says of them
+goes to [`keep_verdict`](#what-a-person-said) with the numbers: those they like
+in `liked`, and in `reject` those they [never want to hear
+again](#left-out-of-every-search).
 
 A sound is named as a part of a piece names it, with its preset after it. An
 instrument that is named by itself is told with the preset that it comes with.
@@ -1596,6 +1627,23 @@ fits it. Then it is alone for the first half and has others under it for the
 second: notes under a beat, and a beat under notes. What rings on in its file
 after its last beat is not heard. A loop without a beat, such as rain, goes on
 through all four bars.
+
+### Who plays along
+
+A person hears the others too. What they say of a bass can be of the one that
+plays under every number, and is then no word on the sound. So the answer names
+the others, for whoever passes on the names by number:
+
+```
+From the middle of each place the bass and the drums play along, the same each time.
+```
+
+It says `Later in each place` where a sound is alone for fewer or for more bars
+than the two that the others play in, as an effect can be. Where only some of
+the sounds have others under them, or not all have the same ones, a sentence
+names them by their numbers. Nobody plays along with a loop that is played as it
+is. Loops that keep a tempo or a key of their own can have the same others under
+them that do not play the same. Then it is not said that they do.
 
 ### As loud as each other
 
@@ -2303,16 +2351,17 @@ what was spoilt there. With nothing in it the tool tells it, under the name of t
 ### What was not looked at
 
 A report that says nothing of a thing reads as if that were in order. `unseen`
-in the report names what nothing looked at, as far as this piece has it:
+in the report names what nothing looked at, as far as this piece has it, and its
+text says it in a few words of its own:
 
-| Code             | What was not looked at                                                                                                                                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recorded_notes` | The notes of a recording that could not be made out. A sound effect or a piece that was made here counts as well, and is called what it is. A cymbal has none                                                              |
-| `timing`         | Whether what is struck comes in time, but for a recording that plays beside a drum ([below](#a-take-that-strays-from-the-beat))                                                                                            |
-| `one_speaker`    | What is left of it on one speaker, but for the notes of its parts                                                                                                                                                          |
-| `rooms`          | Whether the rooms its recordings were made in go with each other and with the rest                                                                                                                                         |
-| `hit_pitch`      | Whether its drums and its hits are in tune with the rest, but for two cases                                                                                                                                                |
-| `material`       | Whether its recordings are good ones, with no clicks and no wrong cuts in them. Only a [tick](#a-tick-at-one-pitch) that comes back at one pitch and a [noise](#a-noise-that-stands-still) that never stops are looked for |
+| Code             | In the text                                          | What was not looked at                                                                                                                                                                                                     |
+| ---------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `one_speaker`    | how it sounds from one small speaker                 | What is left of it where both sides come out of one speaker, but for the notes of its parts                                                                                                                                |
+| `timing`         | whether it plays in time                             | Whether what is struck comes in time, but for a recording that plays beside a drum ([below](#a-take-that-strays-from-the-beat))                                                                                            |
+| `rooms`          | whether the rooms of its recordings go together      | Whether the rooms its recordings were made in go with each other and with the rest                                                                                                                                         |
+| `hit_pitch`      | whether its drums and hits are in tune with the rest | Whether its drums and its hits are in tune with the rest, but for two cases                                                                                                                                                |
+| `material`       | whether its recordings are clean                     | Whether its recordings are good ones, with no clicks and no wrong cuts in them. Only a [tick](#a-tick-at-one-pitch) that comes back at one pitch and a [noise](#a-noise-that-stands-still) that never stops are looked for |
+| `recorded_notes` | whether the notes in "strings" fit                   | The notes of a recording that could not be made out. A sound effect or a piece that was made here counts as well, and is called what it is. A cymbal has none                                                              |
 
 A drum or a hit is held against the rest in two cases. One is where its tone rubs with
 another note, an octave and a half step away at the most. The other is where it lies under
@@ -2320,18 +2369,32 @@ A2, on a key that neither the chord nor the scale has, and rings on there for a 
 drum down there that is over within 0.6 seconds is left out of both, because its pitch
 still falls.
 
-The text of a report has a line for the first of these alone, with the names of
-the parts, since a person can be asked whether those notes fit. It leaves out a
-part that is not heard, which is a problem of its own. Once they heard that very
-version it asks nobody, and it leaves out each part of whose notes they said that
-they are `fine` or `wrong`, as in `recorded_notes: strings`. One or another of the
-rest is true of nearly every piece, and a line that is always there is not read
-any more. A complaint can be given under each of the six, as `timing` is above,
-and the score tells which of them would have caught most.
+All that is true of a piece stands in one sentence, in words that can be passed on
+to somebody who asks what nobody checked:
+
+```
+Nobody looked at how it sounds from one small speaker, or whether it plays in time and its drums and hits are in tune with the rest.
+```
+
+It is told once of a piece, of the version that was changed from no other, where a
+version is told again as it is, and wherever `measure_audio` tells of something that
+was made here. Of a stretch of a piece that says what is true of all of it: nobody
+looked at more there. The versions after the first have a line for the notes alone
+that could not be made out, since a person can be asked whether those fit. One or
+another of the rest is true of nearly every piece, and a line that is always there is
+not read any more.
+
+Neither names a part that is not heard, which is a problem of its own. Once they
+heard that very version nobody is asked, and what they said is `fine` or `wrong` is
+left out: `timing` by its code, and notes by the part they are in, as in
+`recorded_notes: strings`. A complaint can be given under each of the six, as
+`timing` is above, and the score tells which of them would have caught most.
 
 A sound that is no piece has no `unseen`, since nothing is known of what plays in
-it. Of one that was not made here `measure_audio` ends with a sentence instead: that
-nobody looked at its notes, at its timing, or for noise and clicks in it.
+it. Where its two sides are not the same, `measure_audio` says that nobody looked at
+how it sounds from one small speaker. Of one that was not made here it ends with a
+sentence of its own instead: that nobody looked at its notes, at its timing, or for
+noise and clicks in it.
 
 ### What it does not know
 
@@ -2363,8 +2426,11 @@ about as long again where all thousand were on one version of it.
 Where a piece is made anew, a line that begins with `since` says what is
 different from the version it was changed from. With `"against"`,
 `measure_audio` says the same of any two sounds, in a line that begins with
-`beside`. Both are worked out from the two reports, and of two pieces from what
-is written in them as well.
+`beside`. Both are worked out from the two reports and, of what was made here,
+from the two documents. Whatever is another in those is named or counted. A change
+that the line has nothing of was not taken, or it left every note as it was. A field
+that is written out at the value it has anyway, such as `"fadeIn": 0`, is named all the
+same, though nothing sounds different.
 
 | What is told                                             | From how much on |
 | -------------------------------------------------------- | ---------------- |
@@ -2388,15 +2454,14 @@ Of a piece these are named as well:
 - another tempo, another key and another form,
 - a part that came or went,
 - one that has another sound or another preset,
-- one that plays something else: more or fewer notes, in more or fewer bars, in
-  another range or on other drums. In another form of the same sections a part
-  plays more or less of the same, so there its number of notes says nothing and
-  only the rest counts. Where a section came in or went, nothing is said of what
-  the parts play,
+- one that plays something else, as in `"piano" plays something else (in Landing)`,
+  or the same notes harder or softer. What it plays is read from both documents: on
+  which beat each note is struck, how long it lasts, which one it is and how hard it
+  is played, and of a recording the pieces it is cut into. The same notes in another
+  spelling are no change, and a third of a beat is the same as `1/3` and as `.33`,
 - a section that is silent now, or no longer is,
 - a [sustain pedal](./pieces.md#the-sustain-pedal) that a part has now, has no
-  longer or uses in another way, as in `a pedal now for "keys" (in B)`. No section
-  is named where it is so in all that both versions play,
+  longer or uses in another way, as in `a pedal now for "keys" (in B)`,
 - another range from soft to hard, as in
   `from pp to ff: "flute" 24 dB (before as it comes)`,
 - which of the twelve notes are heard more or less, from 5 % of the time on, and from
@@ -2411,9 +2476,30 @@ Of a piece these are named as well:
   where that is no straight way: `in waves`, `on a curve` or `in steps`.
 
 The range, the pedal and what moves are read from the documents of both, since a report
-has too little of them. A pedal that comes up on the same beats and goes as far down is no other
-one, whatever it is called: `"bars"` does what `"chords"` did where the harmony
-changes once a bar. Of a part that came or went nothing more than that is told.
+has too little of them. No section is named where it is so wherever the part plays, and
+of a pedal where it is so in all that both versions play. A pedal that comes up on the
+same beats and goes as far down is no other one, whatever it is called: `"bars"` does
+what `"chords"` did where the harmony changes once a bar. Of a part that came or went
+nothing more than that is told.
+
+Every other field that is another is named after these, by whose it is and by the key
+it stands under in the document:
+
+```
+since first-light@2: "keys" and "bass" (in B) play something else; also changed: "keys" (params, effects), section B (chords) and the mix (fadeIn); 0.1 s shorter; no other figure moved by much
+```
+
+What it was and what it is now is not told, since that stands in the documents. A
+group, a space or a section that only one of the two has is `new` or `gone`. Six are
+named and the others are counted. Of a sound its layers are named in this way, and
+`the sound` where a field says something of all of it. Of two pieces with different
+titles that differ in more than six, `beside` has no list, and says that `much else is
+different`.
+
+Of two that say the same in every field the line says `nothing in it is different`.
+Another title is told only there, as in `nothing in it is different but its title`.
+A file, one variation of a sound and a stretch of something longer have no document
+here, so of those only the figures are told.
 
 Each problem and each remark that came or went is named by its code and the part
 it is of, so of two parts with wrong notes the one that was mended is told. Where the
@@ -2438,9 +2524,8 @@ alone: bass`, where `there` is the sound that the other is set against. So it is
 with a pedal, `a pedal here alone for "keys"`, and with what moves.
 
 The line ends with `no other figure moved by much`, or with `no other figure is
-much different` where it began with `beside`, and that is all it can say. Other
-notes that are as many and in the same range, and a control of an instrument that
-was turned a little, are not seen in a report.
+much different` where it began with `beside`. That says nothing of whether anybody
+hears what is different.
 
 ## What is heard at once
 

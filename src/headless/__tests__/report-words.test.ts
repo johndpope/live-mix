@@ -9,8 +9,12 @@ import {
   type Problem,
   type Remark,
   type Report,
+  outlineText,
   reportText,
+  UNSEEN,
+  type UnseenCode,
 } from '../report'
+import { soundAsItComes } from '../piece/sounds'
 import { type ProfileReport } from '../report/profile'
 import { clock } from '../report/say'
 import { type FineBand, type Score } from '../report/score'
@@ -90,10 +94,20 @@ describe('a report as text', () => {
       remarks: [0, 1, 2, 3, 4].map(remark),
     }
     const since = { name: '@3', changes: ['"keys" -2.0 dB against the rest', '2.4 s longer'] }
-    expect(reportText(most, { since }).length).toBeLessThan(3800)
+    const made = { since, kept: true }
+    // No instrument with its preset has a longer name than this one.
+    const sound = { sound: 'ringing-order', preset: 'Reeds round a chord' }
+    const { piece } = report({ sections, parts: NAMES.map((name) => part(name, sound)) })
+    const presets = { ...most, piece }
+    expect(reportText(presets, made).length).toBeLessThan(3800)
+    // Also in a first version, which says what nobody looked at.
+    const unseen = (Object.keys(UNSEEN) as UnseenCode[]).map((code) => ({ code, parts: NAMES }))
+    const first = reportText({ ...presets, unseen }, { kept: true })
+    expect(first).toMatch(/^bells \| ringing-order: Reeds round a chord \|.*^Nobody looked at /ms)
+    expect(first.length).toBeLessThan(3800)
     // Also where they said of all of it that it is fine, or of all but the worst time of each.
     const saidNo = (): string => 'harbour-at-six@12'
-    expect(reportText(most, { since, saidNo }).length).toBeLessThan(3800)
+    expect(reportText(presets, { ...made, saidNo }).length).toBeLessThan(3800)
     const at = [83, 43, 123].map((seconds) => ({ seconds, bar: 40, section: 'chorus' }))
     const timed = {
       ...{ ...most, problems: most.problems.map((each) => ({ ...each, at })) },
@@ -101,7 +115,7 @@ describe('a report as text', () => {
     }
     const saidThere = (_: unknown, moment?: Moment): string | undefined =>
       moment && moment !== at[0] ? 'harbour-at-six@12' : undefined
-    const text = reportText(timed, { since, saidNo: saidThere })
+    const text = reportText(timed, { ...made, saidNo: saidThere })
     expect(
       text.match(/ that this is fine at 0:43 \(bar 40\) and 2:03 \(bar 40\)\)$/gm),
     ).toHaveLength(6)
@@ -214,7 +228,66 @@ describe('a report as text', () => {
       (code) => ({ code, said: `this is ${code}` }),
     )
     const text = reportText({ ...FULL, remarks })
+    expect(text).toContain('\nworth a look (one_bar, narrow and limited):\n- this is one_bar\n')
     expect(text).toContain('- this is limited\n- and 2 more in the report: lopsided and all_play')
+  })
+
+  it('tells one remark of each kind before another of a kind that was told', () => {
+    const codes = ['rubbing_notes', 'rubbing_notes', 'low_thirds', 'muddy_pedal'] as const
+    const remarks = codes.map((code, n): Remark => ({ code, said: `${n}: ${code}` }))
+    const told = [
+      'worth a look (rubbing_notes, low_thirds and muddy_pedal):',
+      ...['- 0: rubbing_notes', '- 2: low_thirds', '- 3: muddy_pedal'],
+    ]
+    const linesOf = (text: string): string[] => {
+      const lines = text.split('\n')
+      const from = lines.findIndex((line) => line.startsWith('worth a look'))
+      return lines.slice(from, from + 5)
+    }
+    const its = { ...FULL, remarks }
+    expect(linesOf(reportText(its))).toEqual([...told, '- and 1 more in the report: rubbing_notes'])
+    // In what was only checked as well, where nothing can be answered by a code yet.
+    const { title, whole, piece } = FULL
+    if (!piece) throw new Error('there is no piece in the report')
+    expect(linesOf(outlineText({ title, seconds: whole.seconds, piece, remarks }))).toEqual([
+      ...['worth a look:', ...told.slice(1), '- and 1 more: rubbing_notes'],
+    ])
+    // What they mostly do not hear is told after all that they do, and what is fine by them last.
+    const seldom: Score = { rubbing_notes: { heard: 1, not: 4 } }
+    expect(linesOf(reportText(its, { score: seldom })).slice(1, 4)).toEqual([
+      ...['- 2: low_thirds', '- 3: muddy_pedal', '- 0: rubbing_notes (heard 1 time in 5)'],
+    ])
+    const saidNo = (each: Problem | Remark): string | undefined =>
+      each === remarks[0] ? '@1' : undefined
+    expect(linesOf(reportText(its, { saidNo })).slice(1, 4)).toEqual([
+      ...['- 1: rubbing_notes', '- 2: low_thirds', '- 3: muddy_pedal'],
+    ])
+  })
+
+  it('says where the rest can be read, where it is kept beside the file', () => {
+    const remarks = (['one_bar', 'narrow', 'limited', 'lopsided'] as const).map((code) => ({
+      ...{ code, said: `this is ${code}` },
+    }))
+    const its = { ...FULL, remarks }
+    const more = { ...its, problems: [0, 1, 2, 4].map(problem) }
+    const rest = (of: Report, kept?: boolean): string[] =>
+      reportText(of, { kept })
+        .split('\n')
+        .filter((line) => /^(- )?and/.test(line))
+    const there = 'whole under "report" in the .json beside its file'
+    for (const problems of [[], [0, 1, 2].map(problem)]) {
+      expect(rest({ ...its, problems }, true)).toEqual([`- and 1 more, ${there}: lopsided`])
+    }
+    // It is said once.
+    expect(rest(more, true)).toEqual([
+      `and, ${there}: hidden_part "lead"`,
+      '- and 1 more there: lopsided',
+    ])
+    for (const kept of [undefined, false]) {
+      expect(rest(more, kept)).toEqual([
+        ...['and: hidden_part "lead"', '- and 1 more in the report: lopsided'],
+      ])
+    }
   })
 
   it('says who plays, or who rests where those are fewer', () => {
@@ -320,6 +393,26 @@ describe('a report as text', () => {
     expect(text).toContain('| 6 pieces | - |')
   })
 
+  it('names what a part plays by what it is turned down by, however long that is', () => {
+    const cell = (sound: string, preset?: string | null): string | undefined =>
+      reportText(report({ parts: [part('keys', { sound, preset })] }))
+        .split('\n')
+        .find((line) => line.startsWith('keys |'))
+        ?.split(' | ')[1]
+    expect(cell('ladder-bass', 'Warm growl')).toBe('ladder-bass: Warm growl')
+    expect(cell('ringing-order', 'Reeds round a chord')).toBe('ringing-order: Reeds round a chord')
+    // By its own name an instrument is turned down with all of its presets, also where it plays the one it comes with.
+    expect(cell('ladder-bass', soundAsItComes('ladder-bass'))).toBe('ladder-bass: Sequence bass')
+    // Some come with settings that no preset has. Another name than its own is there for none of those.
+    expect(soundAsItComes('drum-kit')).toBeUndefined()
+    expect(cell('drum-kit', 'Brushed')).toBe('drum-kit: Brushed')
+    expect(cell('drum-kit', null)).toBe('drum-kit')
+    // A preset of the bank and a recording have no presets, also where an effect has the id of the first.
+    expect(cell('crystal-pad-drift', 'Drift')).toBe('crystal-pad-drift')
+    expect(cell('overtone-singer', 'Drift')).toBe('overtone-singer')
+    expect(cell('footsteps-on-a-wet-wooden-stair@12')).toBe('footsteps-on-a-wet-wooden-stair@12')
+  })
+
   it('says that a rhythm goes round, and how often where that is not all the time', () => {
     const figure = { bars: 2, row: 'x..x..x.........|..x...x...x.....', stretches: 16 }
     const said = (counts: { same: number; near: number; again: number }, different = 8) => {
@@ -358,6 +451,10 @@ describe('a report as text', () => {
       'since @1: the whole +1.0 dB; 2 s longer; no other figure moved by much',
     )
     expect(since([])).toBe('since @1: no figure moved by much')
+    // Where nothing at all is another, that says all of it.
+    for (const all of ['nothing in it is different', 'nothing in it is different but its title']) {
+      expect(since([all])).toBe(`since @1: ${all}`)
+    }
   })
 
   it('does not leave it at that no problem was found, where a listener minds something at once', () => {
@@ -439,10 +536,8 @@ describe('what the person said is fine', () => {
     const seldom = { heard: 1, not: 4 }
     const score = { one_bar: seldom, limited: seldom }
     const told = linesOf({ remarks }, { score, saidNo: fine('narrow', 'one_bar') })
-    expect(
-      told.slice(told.indexOf('worth a look, by taste (lopsided, all_play and limited):'), -2),
-    ).toEqual([
-      'worth a look, by taste (lopsided, all_play and limited):',
+    expect(told.slice(told.indexOf('worth a look (lopsided, all_play and limited):'), -2)).toEqual([
+      'worth a look (lopsided, all_play and limited):',
       ...['- this is lopsided', '- this is all_play', '- this is limited (heard 1 time in 5)'],
       `- and 2 more in the report: narrow${FINE} and one_bar (heard 1 time in 5)${FINE}`,
     ])

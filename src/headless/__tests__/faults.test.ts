@@ -98,11 +98,11 @@ describe('every fault', () => {
     }
   })
 
-  it('is of a place only where that place gives it away, and otherwise of the whole', () => {
-    const ofPlaces = FAULTS.filter(({ of }) => of === 'place').map(({ name }) => name)
-    expect(ofPlaces).toEqual([
-      ...['turned_down', 'turned_up', 'wrong_note', 'second_bass', 'late', 'low_thirds', 'rest'],
-    ])
+  it('is of all that a part plays or of one place in it only where a place gives it away', () => {
+    const of = (what: Fault['of']) =>
+      FAULTS.filter((its) => its.of === what).map(({ name }) => name)
+    expect(of('part')).toEqual(['turned_down', 'turned_up', 'second_bass', 'late'])
+    expect(of('place')).toEqual(['wrong_note', 'low_thirds', 'rest'])
   })
 
   it.each(FAULTS)('$name fits a clean piece, and can be made', async (fault) => {
@@ -119,7 +119,7 @@ describe('every fault', () => {
     expect(fits).toBeGreaterThan(8)
   })
 
-  it.each(FAULTS.filter(({ of }) => of === 'place'))(
+  it.each(FAULTS.filter(({ of }) => of !== 'whole'))(
     '$name leaves every bar where it was, so that it is heard where it is planted',
     async (fault) => {
       const bars = ({ form, loop }: Piece) => [
@@ -159,7 +159,7 @@ describe('every fault', () => {
 
     // The player gives and takes by what is played, so one other note can move all that comes after
     // it. Then a bar is moved as well, and by that whoever cuts up both of them passes it over.
-    it.each(FAULTS.filter(({ of }) => of === 'place'))(
+    it.each(FAULTS.filter(({ of }) => of !== 'whole'))(
       '$name moves nothing but the part that it is done to, unless it moves a bar',
       async (fault) => {
         const [, , strength, strongest] = fault.strengths

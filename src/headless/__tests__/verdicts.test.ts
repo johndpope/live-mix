@@ -307,15 +307,15 @@ describe('a remark in a report', () => {
   it('has its code over it, by which an answer can name it, in the order they are told in', async () => {
     const codes = ['narrow', 'dry', 'all_play', 'dark'] as const
     const told = report(codes)
-    expect(headOf(reportText(told))).toBe('worth a look, by taste (narrow, dry and all_play):')
+    expect(headOf(reportText(told))).toBe('worth a look (narrow, dry and all_play):')
     // The fourth is named under them.
     expect(reportText(told)).toContain('- and 1 more in the report: dark')
     const scored = await answered('narrow', 0, 4)
     expect(headOf(reportText(told, { score: scored }))).toBe(
-      'worth a look, by taste (dry, all_play and dark):',
+      'worth a look (dry, all_play and dark):',
     )
     const twice = report(['same_again', 'same_again'])
-    expect(headOf(reportText(twice))).toBe('worth a look, by taste (same_again):')
+    expect(headOf(reportText(twice))).toBe('worth a look (same_again):')
   })
 })
 

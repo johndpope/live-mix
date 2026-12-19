@@ -1,31 +1,12 @@
 # By ear
 
-How the person judges what you cannot hear: music that they like, sounds side by side, and the seconds in doubt.
+How the person judges what you cannot hear: sounds side by side, the seconds in doubt, and all that they say of a piece.
 
 The report measures, and a person hears. Where the two do not agree, the person is right. So ask for little at a time, and send what they say to `keep_verdict` at once, word for word. It is kept beside what the report said of that very version, so that it comes out how often the report was right.
 
-## Music that they like
-
-What they gave for an earlier piece is kept, and `make_profile` with `{}` lists it by name. If one is of the kind of music that they want, send that name as `profile`, as below, and ask for nothing. Otherwise ask for three to ten recordings of that kind. `make_profile` keeps twelve numbers of each, and nothing of its sound:
-
-```json make_profile
-{
-  "name": "quiet records",
-  "of": [
-    "~/Sounds/Quiet records/One.wav",
-    "~/Sounds/Quiet records/Two.wav",
-    "~/Sounds/Quiet records/Three.wav"
-  ]
-}
-```
-
-- Send `"profile": "quiet records"` with a piece once. It and every version of it are then read beside those recordings, and no longer beside an even mix.
-- The line that begins with "beside" tells how far the piece lies from the nearest of them, in what, and what brings it nearer. What it neither names nor counts needs nothing.
-- It knows nothing of whether a piece is good. What the person likes stays, also where it lies outside.
-
 ## Which sound it is to be
 
-Do not describe sounds to them, let them hear them. Take two to six that would do. An instrument and a single sound play one and the same passage, as a hand plays it and from soft to full. A loop plays itself, fitted to `tempo` and `key`. They come one after another in one file, all equally loud, each after as many ticks as its number:
+Let them hear sounds, and describe none. Take two to six that would do. An instrument and a single sound play the same passage, from soft to full, alone and then with a few others. A loop plays itself, fitted to `tempo` and `key`. They come one after another in one file, equally loud, each after as many ticks as its number:
 
 ```json try_sounds
 {
@@ -36,7 +17,7 @@ Do not describe sounds to them, let them hear them. Take two to six that would d
 }
 ```
 
-Give them the file and the names by number. Ask which they like, and which they never want to hear again:
+Give them the file, the names by number and who plays along. Ask which they like, and which they never want to hear again:
 
 ```json keep_verdict
 {
@@ -57,7 +38,6 @@ Two notes that rub are a problem: you mend them, and ask nobody ([checking](chec
 
 ```json make_music
 {
-  "profile": "quiet records",
   "piece": {
     "title": "Back porch",
     "tempo": 84,
@@ -105,7 +85,7 @@ It has a question for each place. Give the person the file with the questions, a
 
 ## What they say of a piece
 
-All that they say of it goes there too. `wrong` takes a code of the report or a few words:
+All that they say of it goes there too. `wrong` takes words or a code, of the report or of what nobody looked at: `timing`, `one_speaker`, `rooms`, `hit_pitch` (drums out of tune), `material` (clicks), `recorded_notes`.
 
 ```json keep_verdict
 {
