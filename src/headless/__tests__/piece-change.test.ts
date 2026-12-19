@@ -164,6 +164,11 @@ describe('a change put into a piece', () => {
     expect(becomes('part', 'performing', 'guitar', { amount: 0.4 })).toEqual([
       { hand: 'guitar', amount: 0.4 },
     ])
+    // The hand that plays all of a piece is written the same two ways.
+    const ofAll = (was: JsonValue, now: JsonValue) =>
+      changePiece({ ...BASE, performing: was }, { performing: now }).document.performing
+    expect(ofAll(hand, 'guitar')).toEqual({ ...hand, hand: 'guitar' })
+    expect(ofAll('guitar', { amount: 0.4 })).toEqual({ hand: 'guitar', amount: 0.4 })
     const pedal = { change: 'chords', depth: 0.5 }
     expect(becomes('part', 'pedal', pedal, 'bars')).toEqual([{ change: 'bars', depth: 0.5 }])
     expect(becomes('pedal', 'keys', pedal, 'bars')).toEqual([{ change: 'bars', depth: 0.5 }])
@@ -195,6 +200,17 @@ describe('a change put into a piece', () => {
       const [[way, text], [field, value]] = Object.entries(was)
       expect(becomes('play', 'keys', text, { [field]: value }), way).toEqual([was])
     }
+    // So it is with a motif that the change brings along, and an object with nothing in it changes nothing.
+    const { document } = changePiece(
+      {
+        ...BASE,
+        sections: { A: { bars: 4, play: { keys: { motif: 'tune', at: 4 }, bass: 'D2' } } },
+      },
+      { motifs: { reply: 'A4' }, sections: { A: { play: { keys: 'reply', bass: {} } } } },
+    )
+    expect(document.sections).toEqual({
+      A: { bars: 4, play: { keys: { motif: 'reply', at: 4 }, bass: { notes: 'D2' } } },
+    })
   })
 
   it('takes a text whole where it says all there is, or that a part plays in another way', () => {
@@ -230,6 +246,11 @@ describe('a change put into a piece', () => {
       expect(issues.map(issueLine)).toEqual([
         'parts.keys.duck.by: makes room for another part now, so "voice" of the one before went',
       ])
+    }
+    // The part that is there already is no other one.
+    for (const duck of ['drums', { by: 'drums' }]) {
+      const { document, issues } = changePiece(base, { parts: { keys: { duck } } })
+      expect({ document, issues }).toEqual({ document: base, issues: [] })
     }
   })
 

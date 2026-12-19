@@ -21,12 +21,12 @@ const THINGS = {
   ...{ parts: 'part', groups: 'group', spaces: 'space' },
   ...{ motifs: 'motif', sections: 'section' },
 }
-/** Where else such a name stands, and in which of those it is looked for. `*` is any name. */
+/** Where else such a name stands, and in which of those it is looked for, by its `patternOf`. */
 const NAMED_AT: Readonly<Record<string, string>> = {
   'parts.*.group': 'groups',
   'parts.*.send': 'spaces',
   'parts.*.duck': 'parts',
-  'parts.*.duck.by': 'parts',
+  'parts.*.duck.*': 'parts',
   'sections.*.like': 'sections',
   'sections.*.play.*': 'motifs',
   'sections.*.play.*.motif': 'motifs',

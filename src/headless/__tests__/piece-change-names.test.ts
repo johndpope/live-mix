@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { applyChange } from '../change'
 import { issueLine } from '../issues'
 import { changePiece } from '../piece/change'
 
@@ -107,7 +108,12 @@ describe('a name in a change that is written a little otherwise', () => {
 
   it('is so wherever the same change names that thing', () => {
     const { document, said } = changed({
-      parts: { bass: { send: { 'Big Hall': -9 }, duck: ['KICK'] }, KICK: { group: 'Low End' } },
+      parts: {
+        bass: { send: { 'Big Hall': -9 }, duck: ['KICK'] },
+        wide: { duck: { by: 'Piano', down: 6 } },
+        KICK: { group: 'Low End' },
+        Piano: { level: -4 },
+      },
       groups: { 'Low End': { level: 2 } },
       spaces: { 'Big Hall': { level: -8 } },
       motifs: { Tune: 'A4:2' },
@@ -117,7 +123,11 @@ describe('a name in a change that is written a little otherwise', () => {
       },
     })
     expect(document).toMatchObject({
-      parts: { bass: { send: { 'big hall': -9 }, duck: ['kick'] }, kick: { group: 'low end' } },
+      parts: {
+        bass: { send: { 'big hall': -9 }, duck: ['kick'] },
+        wide: { duck: { by: 'piano', down: 6 } },
+        kick: { group: 'low end' },
+      },
       motifs: { tune: 'A4:2' },
       sections: {
         Verse: { play: { piano: ['tune', { motif: 'tune', at: 4 }], bass: 'tune' } },
@@ -126,8 +136,8 @@ describe('a name in a change that is written a little otherwise', () => {
     })
     // It is said once of each, where it stands by its name.
     expect(said.map((line) => line.replace(/ was read as .*/, ''))).toEqual([
-      ...['mended: parts.KICK:', 'mended: groups.Low End:', 'mended: spaces.Big Hall:'],
-      ...['mended: motifs.Tune:', 'mended: sections.verse:'],
+      ...['mended: parts.KICK:', 'mended: parts.Piano:', 'mended: groups.Low End:'],
+      ...['mended: spaces.Big Hall:', 'mended: motifs.Tune:', 'mended: sections.verse:'],
     ])
   })
 
@@ -144,6 +154,17 @@ describe('a name in a change that is written a little otherwise', () => {
     expect(said).toEqual([
       'mended: sections.Verse.play.flute: was read as Flute, as the part is called',
     ])
+    // Where the change takes all the groups away none of them is meant.
+    const none = { groups: null, sections: { Verse: { moves: { 'Low End.level': 1 } } } }
+    expect(changed(none).said).toEqual([])
+  })
+
+  it('is no other one there where what stands before a dot is there as it is', () => {
+    const base = applyChange(BASE, { groups: { 'Bass.tape': { level: 1 } } }) as JsonObject
+    const drive = { sections: { Verse: { moves: { 'bass.tape.drive': 1 } } } }
+    const { document, said } = changed(drive, base)
+    expect(document.sections).toMatchObject(drive.sections)
+    expect(said).toEqual([])
   })
 })
 
