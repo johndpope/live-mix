@@ -51,7 +51,7 @@ export const spokenOf = (verdict: Verdict): SpokenOf =>
 export const nameHeard = ({ kind, of, work, reel }: Verdict): string =>
   kind === 'reel' ? (reel?.of ?? work) : of
 
-/** A verdict on one variation of a sound as it would be if it were on all of them. */
+/** A verdict as it would be if what they heard had the name of its work: of one variation of a sound it is then on all of them. */
 export const asOnAll = (verdict: Verdict): Verdict => {
   const { kind, of, work, reel } = verdict
   return {
