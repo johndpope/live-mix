@@ -343,6 +343,18 @@ const playedIn = (under: readonly Under[], isOut: IsOut): (readonly [name: Under
     return its ? [[name, its] as const] : []
   })
 
+/** Who can have played along with something that was heard as this. With a loop it is some of them, or nobody. */
+export const alongWith = (
+  as: Role,
+  instead?: Instead,
+): readonly Pick<Played, 'sound' | 'preset'>[] =>
+  // A trial that was kept can have been heard as something that is not known here.
+  (Object.hasOwn(UNDER_ROLE, as) ? UNDER_ROLE[as] : []).flatMap((name) => {
+    const { sound, instead: other } = UNDER[name]
+    const its = instead?.[name]
+    return its === null ? [] : [its === undefined ? sound : other]
+  })
+
 const calledIn = ({ sound, preset }: Played): string =>
   preset === undefined ? sound : `${sound}: ${preset}`
 

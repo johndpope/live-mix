@@ -198,6 +198,24 @@ describe('a name beside a trial', () => {
     expect(said).toMatch(/It is not in trial-of-keys@1\.$/)
   })
 
+  it('was heard there too where it only played along, or stood in for one that did', async () => {
+    /** Those of them that are told not to be in the trial. */
+    const notIn = async (names: readonly string[]): Promise<string[]> => {
+      const told = await Promise.all(names.map((name) => say(host, { of, reject: [name] })))
+      return names.filter((_, n) => told[n].endsWith('It is not in trial-of-keys@1.'))
+    }
+    const ALONG = ['string-bass', 'drum-kit: Brushed', 'fm-bass', 'club-kit: Warm and soft']
+    // Nobody plays an organ under chords.
+    expect(await notIn([...ALONG, 'organ'])).toEqual([...ALONG.slice(2), 'organ'])
+    expect(await out()).toContainEqual(['string-bass', TRIAL])
+    const heard = of.document
+    of = { ...of, document: { ...heard, instead: { bass: 'fm-bass', drums: null } } }
+    expect(await notIn(ALONG)).toEqual(ALONG.filter((name) => name !== 'fm-bass'))
+    // A later version of this package can have more to hear a sound as.
+    of = { ...of, document: { ...heard, as: 'humming' } }
+    expect(await notIn(ALONG)).toEqual(ALONG)
+  })
+
   it('takes nothing where it is that of several, and names their numbers', async () => {
     of = trialOf([
       ['dusk', 'Dusk: Wide pulse', 'Wide pulse'],

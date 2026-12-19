@@ -7,6 +7,7 @@
 
 import { isJsonObject } from '../../core/json'
 import { cutFromIn, readReel, readTrial } from '../listening/kept'
+import { alongWith } from '../listening/passages'
 import { plainName } from '../names'
 import { drumNamed, kitDrums } from '../piece/drums'
 import { drumsOf } from '../piece/shelf-kit'
@@ -321,5 +322,12 @@ export async function isThere(
     out.anywhere(its.entry ?? its).length > 0 ||
     // One of the sounds that something is was heard with all of it.
     units.some((unit) => isPartOf(unit, { what: 'sound', id: its.id, digest: its.digest }))
-  return all.some(({ its }) => isIt(its)) || (await inside()).some(isIt)
+  return all.some(({ its }) => isIt(its)) || alongIn(work).some(isIt) || (await inside()).some(isIt)
+}
+
+/** Who played along in a trial: they heard that as well, though it has no number. */
+function alongIn(work: KeptWork): readonly Meant[] {
+  const trial = work.kind === 'trial' ? readTrial(work) : undefined
+  const along = trial ? alongWith(trial.as, trial.instead) : []
+  return along.map(({ sound: id, preset }) => ({ kind: 'sound', id, name: id, preset }))
 }
