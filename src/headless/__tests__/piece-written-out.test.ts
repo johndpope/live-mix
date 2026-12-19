@@ -305,6 +305,20 @@ describe('what is written short', () => {
       expect(after(play, was, now)).toEqual({ is, said: [] })
       expect(after(play, [was], now)).toEqual({ is, said: [] })
     }
+    const effects = ['parts', 'tune', 'effects']
+    const tape = { device: 'tape', params: { hiss: 0 } }
+    for (const was of [tape, [tape]]) {
+      expect(after(effects, was, { device: 'tape', params: { drive: 0.4 } })).toEqual({
+        is: { device: 'tape', params: { hiss: 0, drive: 0.4 } },
+        said: [],
+      })
+      expect(after(effects, was, { device: 'chorus' })).toEqual({
+        is: { device: 'chorus' },
+        said: [
+          'mended: parts.tune.effects.device: has another device now, so "params" of the one before went',
+        ],
+      })
+    }
   })
 
   it('goes with the way it was, where that is rows of steps with nothing around them', () => {

@@ -69,9 +69,10 @@ const amongSeveral = (many: readonly JsonValue[], what: string, more: JsonObject
   `is a list of ${many.length} ${what}, and ${listed(Object.keys(more).map(quotedName))} says of none of them which: a list is written whole, with each of them in it`
 
 const effects: WriteOut = (value, more) => {
-  if (more.device !== undefined) return undefined
   const list = Array.isArray(value) ? value : [value]
-  if (list.length > 1) return amongSeveral(list, 'effects', more)
+  if (list.length > 1) {
+    return more.device === undefined ? amongSeveral(list, 'effects', more) : undefined
+  }
   const [one] = list
   return typeof one === 'string' ? { device: one } : isMap(one) ? one : undefined
 }
