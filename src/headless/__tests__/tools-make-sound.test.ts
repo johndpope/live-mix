@@ -584,7 +584,9 @@ describe('a layer that plays a recording', () => {
     expect(await done(playing(door))).toMatch(/^boom@1 is made\./)
     expect(await done(playing(door))).toMatch(/^It is the same as boom@1, so nothing was made\./)
     files[door] = since
-    expect(await done(playing(door))).toMatch(/^boom@2 is made\./)
+    const replaced = await done(playing(door))
+    expect(replaced).toMatch(/^boom@2 is made\./)
+    expect(replaced).toContain('\nsince boom@1: another recording for "hit"; ')
     for (const [name, sound] of [
       ['boom@1', before],
       ['boom@2', since],
@@ -622,6 +624,15 @@ describe('a layer that plays a recording', () => {
       '- layers.hit.sound: "Harbour at six" is the sound harbour-at-six-2@1\n',
     )
     expect((await host.works.audio('boom'))[0]).toEqual(await expected('boom', tap))
+    // Another can have a title that is written like that name.
+    await host.works.keep(workOf('Harbour at six 2', 3, 'sound'), [tap])
+    for (const [asked, id] of [
+      ['harbour-at-six-2', 'harbour-at-six-2@1'],
+      ['Harbour at six 2', 'harbour-at-six-2-2@1'],
+    ]) {
+      await done(playing(asked))
+      expect(await playedBy('boom')).toBe(id)
+    }
   })
 
   it('is kept with what was found for it, and what was taken is told', async () => {

@@ -8,11 +8,11 @@ import { inside } from '../fields'
 import { type Issue, stops } from '../issues'
 import { type JobRun } from '../jobs'
 import { type RenderedPiece, renderPiece } from '../piece'
+import { timelineOf } from '../piece/clock'
 import { type ToolHost } from '../tools/host'
 import { sideBySide } from '../tools/make-sound'
 import { lineThing } from './line'
 import { musicThing, within } from './music-thing'
-import { phraseLengths } from './phrases'
 import { contentOf, pieceOf, usedIn } from './piece-source'
 import { type Ending, sourceOf } from './source'
 import { type FoundThing, type MadeThing, type Thing, type ThingKind } from './thing'
@@ -187,7 +187,7 @@ async function stingThing(name: string, sting: BankSting, host: ToolHost): Promi
   const thing: Thing = {
     ...{ path, kind: 'sting', names: [name], goesOn: false, uses: usedIn(piece), make },
     ...{ kept, content: { piece: contentOf(piece) } },
-    lasts: phraseLengths(piece).reduce((sum, { seconds }) => sum + seconds, 0),
+    lasts: timelineOf(piece).seconds,
   }
   return { issues, thing }
 }

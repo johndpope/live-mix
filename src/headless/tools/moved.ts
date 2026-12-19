@@ -17,6 +17,12 @@ const HELD = 8
 
 const isMost = (count: number, all: number): boolean => 2 * count > all
 
+const idsOf = (entries: readonly LibraryEntry[]): readonly string[] => entries.map(({ id }) => id)
+
+/** The way from a folder to one that lies in it. */
+const wayFrom = (over: string, path: string): string =>
+  path.split('/').slice(over.split('/').length).join('/')
+
 /** All that a library has. What cannot be opened is said where it is looked through. */
 export const entriesIn = (library: ToolLibrary): Promise<readonly LibraryEntry[]> =>
   library.search({ limit: Infinity }).then(
@@ -42,21 +48,132 @@ function lyingIn(
   return here.length > 0 ? here : all
 }
 
+/** The ids of what they allowed of something that was rejected: all that lies in a folder, and what an instrument plays. */
+const idsLeftIn = (
+  except: readonly WhatIsOut[],
+  entries: readonly LibraryEntry[],
+  roots: Roots,
+): ReadonlySet<string> =>
+  new Set(
+    except.flatMap((unit) => {
+      const { id, plays = [], holds = [] } = unit
+      if (unit.within !== undefined) return [...holds, ...idsOf(lyingIn(unit, entries, roots))]
+      const its = entries.find((each) => each.id === id)
+      return [
+        ...[id, ...plays],
+        ...(its?.type === 'instrument' ? its.zones.map(({ sound }) => sound) : []),
+      ]
+    }),
+  )
+
+/** Some of what lies in it now. What they allowed of it is not among that: it can go another way. */
+function someOf(
+  unit: WhatIsOut,
+  except: readonly WhatIsOut[],
+  entries: readonly LibraryEntry[],
+  roots: Roots,
+): readonly string[] {
+  const left = idsLeftIn(except, entries, roots)
+  return idsOf(lyingIn(unit, entries, roots))
+    .filter((id) => !left.has(id))
+    .slice(0, HELD)
+}
+
 // --- Known again ----------------------------------------------------------------------------------
 
 /** A folder, and each that it lies in. */
 const waysUp = (path: string): readonly string[] =>
   path === '' ? [] : [path, ...waysUp(upFrom(path))]
 
+const isCalledAs = (path: string, other: string): boolean =>
+  composed(nameOfFolder(path)) === composed(nameOfFolder(other))
+
+/** Something that was rejected or allowed in a folder, by where that lies now. */
+const placed = <Its extends WhatIsOut>(unit: Its, within: string | undefined, id = unit.id): Its =>
+  within === undefined
+    ? unit
+    : {
+        ...{ ...unit, within, id },
+        // The folder that was named goes by the end of its own path.
+        ...(unit.what === 'folder' && { name: nameOfFolder(pathOf(within, id)) }),
+      }
+
 /**
- * Where the folder that was named to the library lies now, for something that
- * was rejected in it. Undefined where the path that was kept still says it, and
- * where nothing here is known to be it.
+ * What they allowed, in a folder that the rest has come to: at its way there, and
+ * where nothing of it is there in the folder of its name that has most of it. A
+ * series is wherever its sounds are.
  */
-export async function movedTo(
+function foundIn(unit: WhatIsOut, path: string, library: ToolLibrary, roots: Roots): WhatIsOut {
+  const { what, id, within = '', holds = [] } = unit
+  const itself = pathOf(within, id)
+  const lies = holds.map((each) =>
+    (library.get(each)?.places ?? []).flatMap((place) =>
+      place.away ? [] : [folderAt(roots, place)],
+    ),
+  )
+  const countAt = (folder: string): number =>
+    lies.filter((folders) => folders.some((each) => isUnder(each, folder))).length
+  if (countAt(itself) > 0) return unit
+  const all = what === 'series' ? lies.flat() : lies.flat().flatMap(waysUp)
+  const found = all.find(
+    (each) =>
+      isUnder(each, path) &&
+      (what === 'series' || isCalledAs(each, itself)) &&
+      isMost(countAt(each), holds.length),
+  )
+  return found === undefined ? unit : placed(unit, path, wayFrom(path, found))
+}
+
+/**
+ * A rejection and each thing that they allowed of it, by where the folders lie
+ * now that were named to the library. It stays as it is where the path that was
+ * kept still says it, and where nothing here is known to be it.
+ */
+export async function asItIsFound(
+  rejection: Rejection,
+  library: ToolLibrary,
+  roots: Roots,
+): Promise<Rejection> {
+  const { within, holds = [], except = [] } = rejection
+  if (within === undefined) return rejection
+  // One that was kept before can have some of what they allowed among the rest.
+  const alone = except.flatMap(({ id }) => library.get(id) ?? [])
+  const left = idsLeftIn(except, alone, roots)
+  const rest = holds.filter((each) => !left.has(each))
+  const own = await Promise.all(
+    except.map(async (each) =>
+      each.within === within
+        ? each
+        : placed(each, await movedTo(each, library, roots, each.what === 'folder' ? rest : [])),
+    ),
+  )
+  /** What they allowed, where the rest is in this folder: there with it, also with nothing left in it, or where it went by itself. */
+  const leftAt = (path: string): readonly WhatIsOut[] =>
+    own.map((each, index) => {
+      const { within: its } = each
+      return each !== except[index] || its === undefined || !isUnder(its, within)
+        ? each
+        : foundIn(placed(each, pathOf(path, wayFrom(within, its))), path, library, roots)
+    })
+  const now = await movedTo({ ...rejection, holds: rest }, library, roots, [], leftAt)
+  return {
+    ...placed(rejection, now),
+    ...(rejection.except && { except: now === undefined ? own : leftAt(now) }),
+  }
+}
+
+/**
+ * Where the folder that was named to the library lies now, for one of them.
+ * Undefined where the path that was kept still says it, and where nothing here is
+ * known to be it. `rest` is what lay beside a folder that they allowed, and
+ * `leftAt` what they allowed of a rejected one, where that is in this folder.
+ */
+async function movedTo(
   unit: WhatIsOut,
   library: ToolLibrary,
   roots: Roots,
+  rest: readonly string[] = [],
+  leftAt: (path: string) => readonly WhatIsOut[] = () => [],
 ): Promise<string | undefined> {
   const { id, folder = '', within, holds = [] } = unit
   if (within === undefined) return undefined
@@ -81,13 +198,20 @@ export async function movedTo(
 
   // Under another id it goes by its name. One that was moved into a folder that was named has no
   // id of its own any more, and its files have left their place. Those of a copy have not.
-  const isCalledSo = (path: string): boolean =>
-    composed(nameOfFolder(path)) === composed(nameOfFolder(within))
+  const isCalledSo = (path: string): boolean => isCalledAs(path, within)
   const hasLeft = lay.some((places) => places.some((place) => place.away && isAt(within, place)))
   const inOthers = hasLeft
     ? lies.flatMap((places) => places.flatMap((place) => waysUp(folderAt(roots, place))))
     : []
-  const others = [...roots.values(), ...inOthers.filter(isCalledSo)]
+  // What was put into a folder that they allowed does not make that one of this.
+  const isLeftIn = (path: string): boolean =>
+    leftAt(path).some(
+      ({ what, within: over = '', id: way }) =>
+        what === 'folder' && isUnder(pathOf(path, id), pathOf(over, way)),
+    )
+  const others = [...roots.values(), ...inOthers.filter(isCalledSo)].filter(
+    (path) => !isLeftIn(path),
+  )
   const called = others.filter((path) => isCalledSo(path) && isMost(countAt(path), holds.length))
   // The one that it lies in by now can be called so as well.
   const isIn = (one: string, over: string): boolean =>
@@ -96,13 +220,20 @@ export async function movedTo(
   if (inmost !== undefined) return inmost
 
   // Under another name as well, or with little of it left, it is known by having little else in it.
-  // A larger folder can have copies of all that lay there, beside what nobody rejected.
-  const like = others.filter((path) => isMost(countAt(path), lies.length))
+  // A larger folder can have copies of all that lay there, beside what nobody rejected. And where
+  // the rest is as well, it lies in that folder.
+  const restAt = (path: string): number =>
+    rest.filter((each) =>
+      library.get(each)?.places.some((place) => !place.away && isAt(path, place)),
+    ).length
+  const like = others.filter(
+    (path) => isMost(countAt(path), lies.length) && !isMost(restAt(path), rest.length),
+  )
   if (like.length === 0) return undefined
   const entries = await entriesIn(library)
   return like.find((path) => {
-    const some = lyingIn({ ...unit, within: path }, entries, roots).slice(0, HELD)
-    return isMost(some.filter((each) => holds.includes(each.id)).length, some.length)
+    const some = someOf({ ...unit, within: path }, leftAt(path), entries, roots)
+    return isMost(some.filter((each) => holds.includes(each)).length, some.length)
   })
 }
 
@@ -120,7 +251,7 @@ export function asItLies(
   roots: Roots,
   before: Roots = roots,
 ): Rejection {
-  function now<Its extends WhatIsOut>(unit: Its): Its {
+  function now<Its extends WhatIsOut>(unit: Its, allowed: readonly WhatIsOut[] = []): Its {
     const { id, folder = '', holds = [] } = unit
     if (unit.within === undefined) return unit
     // One that the library itself has found at its new place takes along what lies in it.
@@ -133,19 +264,19 @@ export function asItLies(
         .filter(([, each]) => isUnder(path, each))
         .sort(([, one], [, other]) => other.length - one.length)
         .at(0) ?? []
-    const some = lyingIn(unit, entries, roots).slice(0, HELD)
+    const some = someOf(unit, allowed, entries, roots)
     const isSo =
       some.length === 0 ||
-      (some.length === holds.length && some.every((each) => holds.includes(each.id)))
+      (some.length === holds.length && some.every((each) => holds.includes(each)))
     if (root === unit.folder && over === unit.within && isSo) return unit
     return {
       ...{ ...unit, within: over, ...(root !== undefined && { folder: root }) },
-      id: path.split('/').slice(over.split('/').length).join('/'),
-      holds: isSo ? holds : some.map((each) => each.id),
+      id: wayFrom(over, path),
+      holds: isSo ? holds : some,
     }
   }
-  const its = now(rejection)
   const { except = [] } = rejection
-  const left = except.map(now)
+  const left = except.map((unit) => now(unit))
+  const its = now(rejection, left)
   return left.every((unit, index) => unit === except[index]) ? its : { ...its, except: left }
 }

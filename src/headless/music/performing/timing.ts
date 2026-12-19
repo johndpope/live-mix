@@ -190,8 +190,10 @@ interface Holding {
 /**
  * The strokes with the lengths a hand really gives them: a note held into the
  * one that follows it where the line goes on, and let go early where it ends.
- * A note that is written to ring far past the next stroke is left alone: it is
- * held on purpose. So is the last one where the piece `ends` with these.
+ * One that its document holds for less than its time is let go early as well,
+ * however soon the next one comes: it is short on purpose. A note that is
+ * written to ring far past the next stroke is left alone: it is held on
+ * purpose. So is the last one where the piece `ends` with these.
  *
  * Where the instrument `joins` what is held to the next note, each ends as that
  * is struck. One that its document holds on over it, by however little, is meant
@@ -219,7 +221,8 @@ export function lengths<T extends StruckAt & { readonly held: number }>(
       const most = joins ? then.atSec - CLEAR_SEC - note.atSec : Infinity
       // It already rings past the next stroke, so it is held on purpose and is not let go for that.
       const isHeld = joins ? then !== after : until > begins + over
-      const goesOn = begins - until <= over
+      const isShort = note.held < (note.beats ?? note.held) - NEAR
+      const goesOn = !isShort && begins - until <= over
       const lasts = isHeld
         ? note.durSec
         : goesOn

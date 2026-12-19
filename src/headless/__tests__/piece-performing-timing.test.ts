@@ -93,6 +93,68 @@ describe('a note that nothing follows', () => {
   })
 })
 
+describe('quick notes that are held for half of their time', () => {
+  const QUICK: JsonObject = { tempo: 160, parts: { keys: 'felt-piano' } }
+  const LINE = 'C5:1/4 D5 E5 F5 G5 A5 B5 C6'
+  /** What is played so, with how long the hand holds each note beside how long it is written, and beside the way to the next. */
+  async function heldIn(
+    play: JsonValue,
+    over: JsonObject = {},
+  ): Promise<{ written: number; held: number; next: number }[]> {
+    const document = { ...QUICK, sections: { A: { bars: 1, chords: 'Am', play: { keys: play } } } }
+    const [written, played] = [
+      await struckIn({ ...document, performing: false, ...over }),
+      await struckIn({ ...document, ...over }),
+    ]
+    // The last of a piece is held to its end.
+    return played.slice(0, -1).map(({ atSec, durSec }, n) => ({
+      ...{ written: written[n].durSec, held: durSec, next: played[n + 1].atSec - atSec },
+    }))
+  }
+
+  it.each<[string, JsonValue, JsonObject]>([
+    ['a line', { notes: LINE, hold: 0.5 }, {}],
+    ['a row of steps', { steps: { C4: 'xxxxxxxx' }, hold: 0.5 }, {}],
+    ['chords played one note at a time', { follow: 'arp', every: 0.25, hold: 0.5 }, {}],
+    [
+      'a line of bows',
+      { notes: LINE, hold: 0.5 },
+      { tempo: 120, parts: { keys: 'chamber-strings' } },
+    ],
+    [
+      'a line on an instrument that joins what is held',
+      { notes: 'C4:1/4 D4 E4 F4 G4 A4 B4 C5', hold: 0.5 },
+      { parts: { keys: { sound: 'hand-horn', params: { play: 'Solo' } } } },
+    ],
+  ])('are let go before they end in %s', async (_, play, over) => {
+    const notes = await heldIn(play, over)
+    expect(notes.length).toBeGreaterThan(6)
+    for (const { written, held, next } of notes) {
+      expect(written / next).toBeCloseTo(0.5, 6)
+      expect(held).toBeLessThan(written)
+      // As any other note before a rest, and no sooner.
+      expect(held).toBeGreaterThan(0.7 * written)
+    }
+  })
+
+  it('are let go so however little is missing to the next', async () => {
+    for (const { written, held, next } of await heldIn({ notes: LINE, hold: 0.95 })) {
+      expect(written / next).toBeCloseTo(0.95, 6)
+      expect(held).toBeLessThan(0.9 * written)
+    }
+  })
+
+  it.each<[string, JsonValue]>([
+    ['until that', LINE],
+    ['until that, in thirds of a beat', 'C5:1/3 D5 E5 F5 G5 A5 B5 C6 B5 A5 G5 F5'],
+    ['for a little longer', { notes: LINE, hold: 1.1 }],
+  ])('are held into the next where they are written to last %s', async (_, play) => {
+    const notes = await heldIn(play)
+    expect(notes.length).toBeGreaterThan(6)
+    for (const { held, next } of notes) expect(held - next).toBeCloseTo(0.05, 6)
+  })
+})
+
 describe('a tune with a pickup', () => {
   /** The pickup, two notes at a time, and the first bar that it leads to. */
   const howOf = async (over: JsonObject): Promise<number[][]> => {

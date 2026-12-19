@@ -21,15 +21,16 @@ import {
 import { madeAgain } from './made-again'
 import { noSound } from './memory-works'
 import { whyUnmeasured } from './unmeasured'
-import { type KeptWork, readWorkName } from './works'
+import { type KeptWork, readWorkName, soundMade } from './works'
 
 /** What was made here under a name, or one variation of it. Undefined where nothing was made that has the name. */
 export async function byWork(asked: string, host: FinderHost): Promise<FoundSound | undefined> {
   const { version, variation } = readWorkName(asked, 'sound')
-  const found = await host.works.open(asked)
-  if ('wrong' in found) return undefined
   // A piece is often called after what is in it: "Rain" has rain, and that is not the piece.
-  if (version === undefined && ('draft' in found || found.work.kind !== 'sound')) return undefined
+  const made = version === undefined ? await soundMade(asked, host.works) : undefined
+  if (version === undefined && !made) return undefined
+  const found = made ? { work: made } : await host.works.open(asked)
+  if ('wrong' in found) return undefined
   if ('draft' in found) return { wrong: noSound(readWorkName(asked, found.draft.kind).name) }
   const { work } = found
   const wrong = whyUnmeasured(work)

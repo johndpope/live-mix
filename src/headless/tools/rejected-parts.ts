@@ -21,7 +21,8 @@ const NOTHING: PartsOut = { out: [] }
 
 /**
  * What was rejected of something that may be offered. `heard` is how many of its
- * takes are played at most. A work is opened only where a take of it was rejected.
+ * takes are played at most. A work is opened only where a take of it was rejected,
+ * or was allowed where it was rejected itself.
  */
 export async function partsOut(
   { entry, ...its }: Omit<Meant, 'name'>,
@@ -49,27 +50,35 @@ export async function partsOut(
   }
 }
 
-/** All that rejected something that was made here: it by itself, or each of its takes, after which nothing of it is left. */
+/**
+ * All that rejected something that was made here, where nothing of it is left:
+ * it by itself, or each of its takes. One of which a take is left is offered,
+ * also where it was rejected but for that.
+ */
 export async function allOut(
   its: Offered,
   rejected: Rejected,
   works: ToolHost['works'],
 ): Promise<readonly Rejection[]> {
   const own = rejected.all(its)
-  if (own.length > 0) return own
   const { out, left } = await partsOut(its, rejected, works)
-  return left?.length === 0 ? out.flatMap(({ by }) => by.slice(0, 1)) : []
+  if (left === undefined) return own
+  if (left.length > 0) return []
+  return own.length > 0 ? own : out.flatMap(({ by }) => by.slice(0, 1))
+}
+
+/** What a rejection of one thing alone is of, as whoever offers that asks for it. */
+export function offeredAs({ what, id, digest, preset, dry }: WhatIsOut): Offered {
+  if (what !== 'preset') return { id, digest }
+  // One with an id of its own can be what another preset is with effects behind it.
+  const its = catalogueEntries().find((each) => each.id === preset && each.instrument === id)
+  const plays = dry === undefined ? undefined : { preset: dry }
+  return its ?? { id, preset, plays, kind: 'sound' }
 }
 
 /** What keeps out something that was allowed by itself: it goes with something else that was rejected. */
-export function keptOutAgain(unit: WhatIsOut, rejected: Rejected): readonly Rejection[] {
-  const { what, id, digest, preset, within } = unit
-  if (within !== undefined) return rejected.over(unit)
-  if (what !== 'preset') return rejected.all({ id, digest })
-  // One with an id of its own can be what another preset is with effects behind it.
-  const its = catalogueEntries().find((each) => each.id === preset && each.instrument === id)
-  return rejected.all(its ?? { id, preset, kind: 'sound' })
-}
+export const keptOutAgain = (unit: WhatIsOut, rejected: Rejected): readonly Rejection[] =>
+  unit.within === undefined ? rejected.all(offeredAs(unit)) : rejected.over(unit)
 
 /** What of something that was rejected is offered all the same. What was allowed of it can have gone with something else since. */
 export const leftIn = (

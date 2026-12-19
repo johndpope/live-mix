@@ -16,6 +16,7 @@ import { versionsSaid } from './memory-works'
 import { answeredLast, saidIn } from './names-meant'
 import { type LeftOut, leftOutOf, type Rejected, rejectedBy } from './rejected'
 import { allOut } from './rejected-parts'
+import { takesMark } from './say-inside'
 import { leftOutSaid } from './say-rejected'
 import { type Offered } from './sound-names'
 import { type ToolAnswer } from './tool'
@@ -54,17 +55,19 @@ export function listedLine(work: ListedWork, notes?: Notes): string {
   return versions.length > 1 ? `${line}, the newest of ${versionsSaid(versions)}` : line
 }
 
-/** Several in such lines, each with the notes that a part can ask it for. */
+/** Several in such lines, each with the notes that a part can ask it for and with how much of it was rejected. */
 export const listedLines = (
   works: readonly ListedWork[],
   host: Pick<ToolHost, 'works' | 'workers'>,
+  rejected: Rejected,
 ): Promise<string[]> =>
   Promise.all(
     works.map(async (work) => {
       const isSound = work.kind === 'sound' && work.versions.length > 0
       const found = isSound ? await host.works.open(newestOf(work)) : undefined
       const notes = found && 'work' in found ? await notesOfMade(found.work, host) : undefined
-      return listedLine(work, notes)
+      const mark = await takesMark(offeredOf(work, rejected), rejected, host.works)
+      return `${listedLine(work, notes)}${mark}`
     }),
   )
 
@@ -184,7 +187,7 @@ export async function findMade(
     return { text: [said, ...leftOutSaid(out)].join('\n\n'), data }
   }
   const many = found.length > told.length ? `${told.length} of ${found.length}, ` : ''
-  const lines = (await listedLines(told, { works, workers })).map((line) => `- ${line}`)
+  const lines = (await listedLines(told, { works, workers }, rejected)).map((line) => `- ${line}`)
   return {
     text: [
       [`Made here, ${many}the last one first:`, ...lines].join('\n'),

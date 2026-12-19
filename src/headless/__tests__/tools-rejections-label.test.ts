@@ -7,6 +7,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
+import { madeId } from '../../library/__tests__/made-sounds'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { labelSound } from '../tools/label-sound'
@@ -26,7 +27,7 @@ import {
   wrongIn,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { type Disk, filed, type Filed, hostOf, kitOf, libraryOf } from './tools-support'
+import { filed, type Filed, hostOf, kitOf, libraryOf } from './tools-support'
 import { soundOf, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -202,15 +203,22 @@ describe.each(WHO)('an instrument that %s turned down by a label', (_, who, by) 
 })
 
 describe('what else a label turns down', () => {
-  it('is kept in the library alone: a recording, and an instrument with a file of its own', async () => {
-    const disk: Disk = { [PACKS]: [...folder, kitOf('Kits/Dry Kit.sfz', [[36, 1]])] }
-    library = libraryOf(disk)
-    host = hostOf({ library })
-    const kit = await instrumentIn(library, 'Dry Kit')
-    for (const sound of [KICK.found.id, FIRST, kit]) {
+  it('is kept in the library alone where that is a recording', async () => {
+    for (const sound of [KICK.found.id, FIRST]) {
       await label({ sound, rejected: 'it hums', person: true })
     }
-    expect(library.rejected?.()).toHaveLength(3)
+    expect(library.rejected?.()).toHaveLength(2)
+    expect(await keptIn(host)).toEqual([])
+  })
+
+  it('is kept with what it plays where that is an instrument with a file of its own', async () => {
+    const files = [...folder, kitOf('Kits/Dry Kit.sfz', [[36, 1]])]
+    library = libraryOf({ [PACKS]: files })
+    host = hostOf({ library })
+    const kit = await instrumentIn(library, 'Dry Kit')
+    await label({ sound: kit, rejected: 'it hums', person: true })
+    expect(await keptIn(host)).toMatchObject([{ id: kit, plays: [madeId(1)], made: 'sfz' }])
+    await label({ sound: kit, rejected: null, person: true })
     expect(await keptIn(host)).toEqual([])
   })
 
@@ -314,7 +322,7 @@ describe('the word of a model on what the person asked for out of all that they 
     expect(await left()).toEqual(before)
     // What they say themselves is their later word.
     const theirs = await label({ sound: its(), rejected: 'muddy', person: true })
-    expect(theirs).not.toContain('asked for this one')
+    expect(theirs).not.toMatch(/asked for this one|still offered/)
     expect(await left()).not.toContain(its())
   })
 
@@ -325,9 +333,23 @@ describe('the word of a model on what the person asked for out of all that they 
     expect(text).toBe(`Nothing was changed. ${STAYS}`)
   })
 
+  it('takes no recording out of an instrument that they asked for', async () => {
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'too dull', allow: [FIRST] })
+    await say(host, { allow: [keys] })
+    const [kept, before] = [await keptIn(host), await left()]
+    for (const { found } of KEYS) {
+      const { text } = await callTool(labelSound, { sound: found.id, rejected: 'muddy' }, host)
+      // They asked for the first of them by itself as well.
+      const wanted = `${keys} "Bright Keys", which plays this one`
+      const its = found.id === FIRST ? STAYS : STAYS.replace('this one', wanted)
+      expect(text).toBe(`Nothing was changed. ${its}`)
+    }
+    expect(await keptIn(host)).toEqual(kept)
+    expect(await left()).toEqual(before)
+  })
+
   it('counts where they turned that down again, and for all they did not name', async () => {
     await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'too dull', allow: [keys] })
-    expect(await label({ sound: FIRST, rejected: 'muddy' })).toContain('- rejected: "muddy"')
     await say(host, { reject: [keys], said: 'no, not that either' })
     const [, second] = KEYS.map(({ found }) => found.id)
     expect(await label({ sound: second, rejected: 'muddy' })).toContain('- rejected: "muddy"')
@@ -383,6 +405,53 @@ describe.each(WHO)('what they asked for in an instrument that %s turns down', (_
     await label({ sound: id, rejected: null, ...who })
     expect(await left(kick.id, FIRST)).toEqual([kick.id, FIRST])
     expect(await keptIn(host)).toMatchObject([{ what: 'folder' }])
+  })
+
+  it('is still offered, and that is said: another instrument that plays the same', async () => {
+    const notes = [1, 2, 3].map((note) => filed(`Upright/Soft ${note}.wav`, beep(40 + note)))
+    const [long, short] = ['Long', 'Short'].map((name) => kitWith(`Upright/${name}.sfz`, notes))
+    library = libraryOf({ [PACKS]: [...folder, ...notes, long, short] })
+    host = hostOf({ library })
+    const { id } = long.instrument
+    await say(host, { reject: ['Upright'], whole: 'folder', said: 'dull', allow: [id] })
+    const said = await label({ sound: short.instrument.id, rejected: 'cheap', ...who })
+    expect(said.split('\n')).toContain(stays(id, 'Long', short.instrument.id))
+    const { own } = await searched(host, { in: PACKS, kind: 'instrument', limit: 40 })
+    expect(own).toContain(id)
+    expect(own).not.toContain(short.instrument.id)
+    const ids = notes.map(({ found }) => found.id)
+    expect(await left(...ids)).toEqual(ids)
+    expect((await keptIn(host)).map(({ except = [] }) => except.map((each) => each.id))).toEqual([
+      [id],
+      [id],
+    ])
+  })
+
+  it.each<readonly [how: string, said: () => Promise<unknown>]>([
+    [
+      'turned down by itself, and allowed since',
+      async () => {
+        await say(host, { reject: [FIRST], said: 'it squeaks' })
+        await say(host, { allow: [FIRST] })
+      },
+    ],
+    [
+      'turned down by itself, and said to be of use by a label since',
+      async () => {
+        await label({ sound: FIRST, rejected: 'it squeaks', person: true })
+        await label({ sound: FIRST, rejected: null, person: true })
+      },
+    ],
+  ])('is still offered, and that is said: a recording that was %s', async (__, said) => {
+    await said()
+    expect(await keptIn(host)).toEqual([])
+    expect((await label({ sound: keys, rejected: 'cheap', ...who })).split('\n')).toContain(
+      stays(FIRST, 'Bright Keys C3', keys),
+    )
+    expect(await left(FIRST, HIGHEST)).toEqual([FIRST])
+    // What went with something wider since is not on offer, and nobody is told that it is.
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'none of it' })
+    expect(await label({ sound: keys, rejected: 'poor', ...who })).not.toContain('still offered')
   })
 
   it('is offered as before once the folder that took it along is, whatever was said meanwhile', async () => {

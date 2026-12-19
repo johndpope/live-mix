@@ -106,6 +106,30 @@ describe('a sound of a bank', () => {
     expect(await soundsOf(its['sounds.second'])).toEqual([await rendered(KNOCK, 1)])
   })
 
+  it('is the newest that was made under a title, and by a name the one that has it here', async () => {
+    const host = hostOf()
+    for (const [title, kind] of [
+      ['Hatch', 'piece'],
+      ['Hatch', 'sound'],
+      ['Hatch 2', 'sound'],
+      ['Hatch 2 1', 'sound'],
+    ] as const) {
+      await host.works.keep({ ...workOf(title, 1, kind), document: KNOCK }, [toneOf(0.1, 0.1)])
+    }
+    const meant = {
+      ...{ one: 'Hatch', two: 'Hatch 2', name: 'hatch-2' },
+      // A version is no title, also where one is written like it.
+      version: 'Hatch 2@1',
+    }
+    const sounds = Object.fromEntries(
+      Object.entries(meant).map(([name, sound]) => [name, { sound }]),
+    )
+    const its = await found({ sounds }, host)
+    expect(Object.values(its).map(({ kept }) => kept)).toEqual([
+      ...['hatch-2@1', 'hatch-2-2@1', 'hatch-2@1', 'hatch-2@1'],
+    ])
+  })
+
   it('is a recording as it is, at the rate of a game and never over -1 dBTP', async () => {
     const own = filed('doors/Old door.wav', toneOf(0.5, 0.1, 44_100))
     const library = { ...libraryOf({ '/mine': [own] }), credit: () => 'Doors by Ada, CC BY' }
@@ -313,6 +337,25 @@ describe('a sting', () => {
     )
     expect(same).toEqual([true, true])
   })
+
+  it.each<[string, JsonObject, number]>([
+    ['with what leads to its first bar', { pickup: 1 }, 4.5],
+    ['with the time a hand takes for its end', { performing: true }, 4.25],
+  ])(
+    'is said to last for as long as it is played, %s',
+    async (_, { pickup = 0, ...how }, least) => {
+      const piece: JsonObject = {
+        ...{ feel: STRICT, tempo: 120, parts: { bell: 'fm-glass' }, form: 'a', ...how },
+        sections: { a: { bars: 2, pickup, play: { bell: 'C5:1 E5 G5 E5 | F5 D5 C5:2' } } },
+        // It fades out with its last bar, so nothing of it rings on after that.
+        mix: { fadeOut: 1 },
+      }
+      const { 'stings.won': won } = await found({ stings: { won: { piece } } })
+      const [sound] = await soundsOf(won)
+      expect(secondsOf(sound)).toBeGreaterThanOrEqual(least)
+      expect(won.lasts).toBeCloseTo(secondsOf(sound), 3)
+    },
+  )
 
   it('asks for nothing that only a report would', async () => {
     const { workers, jobs } = watched()

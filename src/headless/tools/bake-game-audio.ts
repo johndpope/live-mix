@@ -14,6 +14,7 @@ import { thingsOf } from '../game/things'
 import { pinned } from '../game/versions'
 import { type Issue, stops } from '../issues'
 import { plainName } from '../names'
+import { messageOf } from '../say'
 import { type ToolHost } from './host'
 import { mendedLines, onceEach, wrongLines } from './issue-lines'
 import { asCall } from './make'
@@ -120,8 +121,10 @@ async function stopped(name: string, making: ToolHost['making']): Promise<ToolAn
       text: `The baking of ${name} is over already, so there is nothing to stop. ${asCall({ from: name })} answers with what came of it.`,
     }
   }
+  const failed = making.failedAs(its)
+  const how = failed ? `had failed already: ${messageOf(failed.why)}\n` : 'was ended. '
   return making.stop(its)
-    ? { text: `The baking of ${name} was ended. The next one goes on from there.` }
+    ? { text: `The baking of ${name} ${how}The next one goes on from there.` }
     : refused(`Nothing is being baked under the name ${name}.`)
 }
 

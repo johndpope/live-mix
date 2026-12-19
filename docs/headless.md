@@ -262,7 +262,7 @@ WAV file and the MIDI file it writes hold the same bytes as those of the command
 | `renderPiece(piece, options?)`                    | The sound: `audio` (planar samples, `sampleRate`), `loudness`, `peak`, `gainDb` (what it was turned up by), `heldDb` (how far peaks were held), `liftLostDb` (how much lift that took), `up` (its gain into the effects of its mix: 1 unless that says `into`), and what it was made of in `prepared` and `parts`                                                                               |
 | `reportPiece(rendered, document, options?)`       | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                                                                                                                     |
 | `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one. With `kept` it says that what it only names stands whole in the `.json` beside the file. With `allUnseen` it names all that nobody looked at, as it does by itself of a piece without `since`. `cutFrom` is the report on all of a piece, for one on a stretch of it     |
-| `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it names all that is another in what was written, and says where nothing is. Without them it goes by what is in the two reports                                                     |
+| `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone. With `documents`, `[before, after]`, it names all that is another in what was written, and says where nothing is. Without them it goes by the two reports. After them, `{ said, parts }` tells of what plays another recording under the same name   |
 | `sheetOf(piece, options?)`                        | The notes of a piece, with nothing rendered: what is written, what a part makes of the chords it follows, and what was read in each recording, each with its beat, its second, its pitch and how sure it is. A few keys of each instrument are struck and heard for it. `workers`, `held` and `signal` are those of `renderPiece`                                                               |
 | `sheetOfRecording(recording, options?)`           | `{ sheet, playing, grid }`: the same of one recording, `{ id, title, audio }`, with `loop` where its length in beats is known                                                                                                                                                                                                                                                                   |
 | `sheetText(sheet, options?)`, `midiOf(sheet)`     | A sheet as text, of one `part` or one `section` where it is told so, and as the bytes of a MIDI file                                                                                                                                                                                                                                                                                            |
@@ -515,10 +515,12 @@ no other program is at the same, so that nothing is lost of a record that is rea
 and kept again.
 
 A `library` of your own is of the type `ToolLibrary`. It can do without `roots`, which
-gives its folders with no count of what is in them, and without `rejected`, which tells
-what it keeps as turned down. `bake_game_audio` writes files, so it needs `games`, of the
-type `Games`: a folder for each game, and what packs sound. Without it that tool answers
-that nothing is written to a disk there. A rehearsal goes without.
+gives its folders with no count of what is in them, without `rejected`, which tells what
+it keeps as turned down, and without `allowed`, which tells what a person said can be
+used and keeps that from going with an instrument that a model turns down.
+`bake_game_audio` writes files, so it needs `games`, of the type `Games`: a folder for
+each game, and what packs sound. Without it that tool answers that nothing is written to
+a disk there. A rehearsal goes without.
 
 ## Three ways in, one list of tools
 
@@ -630,7 +632,8 @@ What `sound` in a part names is looked for in this order:
 1. An instrument or a preset that ships, by its name: `felt-piano`.
 2. A file by its place: `~/…`, `/…`, `./…` or `C:\…`.
 3. A piece or a sound effect that was made here. A piece needs its version, as in
-   `first-light@1`, since a piece is often called after what is in it.
+   `first-light@1`, since a piece is often called after what is in it. The title alone,
+   `First light`, is that of the newest sound effect that has it.
 4. A recipe that ships, by its id: `door-creak`.
 5. An instrument that was made with `make_instrument`, by its name, or by that of a
    version: `attic machine@1`. One drum of such a kit is no sound of its own but a row

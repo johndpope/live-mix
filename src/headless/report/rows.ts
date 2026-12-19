@@ -64,10 +64,15 @@ export interface PartRows {
   /** What its moves and those of its group make of its loudness over the whole piece, in dB, and what is left when it steps back for another. */
   readonly moved: number
   readonly ducked: number
-  /** How much of it both of them take from one tenth of a second to another, in dB. */
+  /**
+   * How much of it both of them take from one tenth of a second to another, in
+   * dB. Where they do so in turns that is far more than what each of them takes.
+   */
   readonly takenIn: (from: number, to: number) => number
-  /** What the effects of its group make of that, in dB. 0 for a part that goes through none. */
-  readonly behindGroup: number
+  /** Its power and its bands as they go into the effects of its group. They are as above where there are none. */
+  readonly bare: Pick<PartRows, 'power' | 'bands'>
+  /** What its power would be in the file without the effects of its group, without those of the mix, or without both. */
+  readonly powerWithout: (effects: 'group' | 'mix' | 'both') => Float64Array
   /** What its own level is in a tenth of a second, as a factor: what the part says, or what a move does there. */
   readonly levelAt: (row: number) => number
   /** The same of its group. 1 for a part that is in none. */
@@ -82,8 +87,12 @@ export interface PartRows {
   readonly gainAt: (row: number) => number
 }
 
+/** What a part has in each tenth of a second, and what comes back of it there. */
+type Sounding = Pick<PartRows, 'power' | 'bands' | 'wet'>
 /** What there is of a part behind some effects: what was given back at once, and what came later. */
-type Laid = Required<Pick<PartRows, 'power' | 'bands' | 'wet' | 'inAll'>>
+type Laid = Required<Sounding & Pick<PartRows, 'inAll'>>
+/** A part before it is known what it would be without some effects. */
+type Placed = Omit<PartRows, 'powerWithout'>
 
 /**
  * Every part of a finished piece as it is in the file, which is `file` in rows
@@ -145,7 +154,7 @@ function rowsIn(
     return wet
   }
   const turnedUp = intoEffects * gainOf(gainDb)
-  const rows = parts.map((part, index): PartRows => {
+  const rows = parts.map((part, index): Placed => {
     const { name, level, pan, duck } = part.part
     const group = part.within?.group
     const own = valueOver(courses, { kind: 'level', of: name }, gainOf(level), lapSec)
@@ -179,8 +188,9 @@ function rowsIn(
     const sounds = Math.max(...power) > NEXT_TO_NOTHING
     const made = power.slice()
     const gains = new Float64Array(length)
-    // What its moves and its stepping back each leave of what it has by itself.
+    // What its moves and its stepping back each leave of what it has by itself, and what they do together.
     const [afterMoves, afterDucking] = [new Float64Array(length), new Float64Array(length)]
+    const afterBoth = new Float64Array(length)
     const byMix = new Float64Array(length)
     for (let row = 0; row < length; row += 1) {
       for (let look = 0; look < LOOKS; look += 1) {
@@ -193,14 +203,15 @@ function rowsIn(
         byMix[row] += inMix ** 2 / LOOKS
         afterMoves[row] += (made[row] * set ** 2) / LOOKS
         afterDucking[row] += (made[row] * back ** 2) / LOOKS
+        afterBoth[row] += (made[row] * (set * back) ** 2) / LOOKS
       }
       power[row] *= gains[row]
       for (let band = 0; band < BANDS; band += 1) bands[row * BANDS + band] *= gains[row]
     }
     const still = levelInGroup(part.part, prepared.groups)
-    const movedIn = (from: number, to: number): number =>
-      leftOf(made, afterMoves, from, to) - (sumOf(made, from, to) > 0 ? still : 0)
-    const duckedIn = (from: number, to: number): number => leftOf(made, afterDucking, from, to)
+    /** What is left of it beside what its level alone leaves. */
+    const besideLevel = (after: Float64Array, from: number, to: number): number =>
+      leftOf(made, after, from, to) - (sumOf(made, from, to) > 0 ? still : 0)
     const makes = part.within?.bands
     const heard = makes
       ? behind({ power, bands }, (row, band) => valueAt(makes[band], (row + 0.5) * HOP_SEC))
@@ -209,16 +220,51 @@ function rowsIn(
       ...{ part, ...heard, made, sounds },
       // What it sends to its spaces goes there past the effects of its group.
       wet: givenBack(part, bands, byMix),
-      ...{ moved: movedIn(0, length), ducked: duckedIn(0, length) },
-      takenIn: (from, to) => -movedIn(from, to) - duckedIn(from, to),
-      behindGroup: leftOf(power, heard.power, 0, length),
+      ...{ moved: besideLevel(afterMoves, 0, length), ducked: leftOf(made, afterDucking) },
+      takenIn: (from, to) => -besideLevel(afterBoth, from, to),
+      bare: { power, bands },
       levelAt: (row) => own((row + 0.5) * HOP_SEC),
       groupAt: (row) => ofGroup((row + 0.5) * HOP_SEC),
       mixAt: (row) => Math.sqrt(byMix[row] ?? 0),
       gainAt: (row) => gains[row] * ofMost(bands, heard.bands, row),
     }
   })
-  return meeting(rings ? behindWhole(rows, rings, rendered, file) : rows, file)
+  return meeting(
+    rings ? behindWhole(rows, rings, rendered, file) : knowingWithout(rows, rows, file.length),
+    file,
+  )
+}
+
+/**
+ * The parts as they are in the file, each of which knows what it would be
+ * without some effects. All that is in its group is without those then, and
+ * the piece comes to its loudness all the same: together they are as strong as
+ * they are now. `behindMix` is what the effects of the mix make of parts that
+ * go into them, as `into` does.
+ */
+function knowingWithout(
+  told: readonly Placed[],
+  into: readonly Placed[],
+  length: number,
+  {
+    strength = strengthOf(together(told, length)),
+    behindMix = (parts) => parts,
+  }: {
+    readonly strength?: number
+    readonly behindMix?: (parts: readonly Sounding[]) => readonly Sounding[]
+  } = {},
+): PartRows[] {
+  return told.map((each, n) => ({
+    ...each,
+    powerWithout: (effects) => {
+      const isBare = ({ part }: Placed): boolean =>
+        effects !== 'mix' && part.within?.group === each.part.within?.group
+      const parts = into.map((its) => (isBare(its) ? { ...its, ...its.bare } : its))
+      const without = effects === 'group' ? behindMix(parts) : parts
+      const back = strength / strengthOf(together(without, length))
+      return without[n].power.map((power) => power * back)
+    },
+  }))
 }
 
 /** How much louder the whole was before its limiter, in dB. */
@@ -267,33 +313,41 @@ function ofMost(before: Float32Array, after: Float32Array, row: number): number 
  * said to be no more than so much louder than the file.
  */
 function behindWhole(
-  rows: readonly PartRows[],
+  rows: readonly Placed[],
   rings: readonly Rings[],
   rendered: RenderedPiece,
   file: Float32Array,
 ): PartRows[] {
   const { lap } = rendered.prepared
-  const [least, most] = (['least', 'most'] as const).map((which) =>
-    laidBehind(rows, (row) => ringsAt(rings, which, (row + 0.5) * HOP_SEC), lap !== undefined),
-  )
+  const layBehind = (parts: readonly Sounding[]): Laid[][] =>
+    (['least', 'most'] as const).map((which) =>
+      laidBehind(parts, (row) => ringsAt(rings, which, (row + 0.5) * HOP_SEC), lap !== undefined),
+    )
+  const [least, most] = layBehind(rows)
   const allOf = (parts: readonly Laid[]): Float32Array => together(parts, file.length)
   const [low, high, has] = [allOf(least), allOf(most), file].map(withBeside)
   const up = has.map((power, at) =>
     high[at] > low[at] ? Math.max(0, Math.min(1, (power - low[at]) / (high[at] - low[at]))) : 1,
   )
-  const told = rows.map((_, n) => between(least[n], most[n], up))
+  const inMix = ([least, most]: readonly Laid[][]): Laid[] =>
+    least.map((each, n) => between(each, most[n], up))
+  const told = inMix([least, most])
   const laid = withUntold(rows, told, file, putOutBy(rings, rendered, file.length))
   // How loud a sound is said to be leaves out where next to nothing is, and behind a hiss that is
   // nowhere. So all that they have is laid beside all that the file has.
   const over = gainOf(heldBack(rendered) + OVER_WHOLE) ** 2
   const [all, atMost] = [strengthOf(allOf(laid)), strengthOf(file) * over]
   const down = all > atMost ? atMost / all : 1
-  return rows.map((each, n) => ({
+  const inFile = rows.map((each, n) => ({
     ...each,
     ...laid[n],
     power: laid[n].power.map((power) => power * down),
-    gainAt: (row) => each.gainAt(row) * ofMost(each.bands, laid[n].bands, row) * down,
+    gainAt: (row: number) => each.gainAt(row) * ofMost(each.bands, laid[n].bands, row) * down,
   }))
+  return knowingWithout(inFile, rows, file.length, {
+    strength: all * down,
+    behindMix: (parts) => inMix(layBehind(parts)),
+  })
 }
 
 /**
@@ -309,7 +363,7 @@ function behindWhole(
  * only a soft part lies: so of none much more comes back than of all of them.
  */
 function withUntold(
-  rows: readonly PartRows[],
+  rows: readonly Sounding[],
   laid: readonly Laid[],
   file: Float32Array,
   byThemselves: Float32Array,
@@ -360,10 +414,7 @@ function putOutBy(
 }
 
 /** What some parts come to in each band of so many rows, with what comes back of them. */
-const together = (
-  parts: readonly Pick<PartRows, 'bands' | 'wet'>[],
-  length: number,
-): Float32Array =>
+const together = (parts: readonly Sounding[], length: number): Float32Array =>
   new Float32Array(length).map((_, at) =>
     parts.reduce((sum, { bands, wet }) => sum + bands[at] + wet[at], 0),
   )
@@ -386,7 +437,7 @@ function strengthOf(bands: Float32Array): number {
  * comes round with it.
  */
 function laidBehind(
-  rows: readonly PartRows[],
+  rows: readonly Sounding[],
   sharesIn: (row: number) => Float32Array,
   round: boolean,
 ): Laid[] {

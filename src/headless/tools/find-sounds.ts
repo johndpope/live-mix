@@ -43,6 +43,7 @@ import { entryLine, pieceNamed } from './say-entry'
 import { noFolders, olderSaid, scanSaid } from './say-folders'
 import { behindMark, insideMark, recordingsMark } from './say-inside'
 import { leftOutSaid } from './say-rejected'
+import { withoutItsName } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type ListedWork } from './works'
 
@@ -164,7 +165,7 @@ async function namedIn(
   const place = asked.in === undefined ? undefined : await placeNamed(library, asked.in)
   if (place && 'near' in place) return noPlace(asked.in ?? '', place.near)
   if (asked.like === undefined) return { piece, within: place?.within }
-  const like = await entryNamed(library, asked.like)
+  const like = await entryNamed(library, await withoutItsName(asked.like))
   if (like && 'entry' in like) return { piece, within: place?.within, like: like.entry }
   const { hits } = await library.search({ text: asked.like, limit: Infinity })
   const near = hits
@@ -242,11 +243,14 @@ const bankOf = ({ kind, seconds }: Asked): readonly CatalogueEntry[] =>
 /**
  * The same by its family, without what was rejected. As it comes an instrument
  * is one of its presets, and with that one alone rejected it still has others.
+ * A sound effect is out with a preset only where nothing else plays in it.
  */
 function bankListed(all: readonly CatalogueEntry[], { kind }: Asked, rejected: Rejected): string {
+  const isOut = (entry: CatalogueEntry): boolean =>
+    rejected.all(entry).some(({ what }) => what !== 'preset' || entry.kind === 'recipe')
   const families = new Map<string, string[]>()
   for (const entry of all) {
-    if (rejected.all(entry).some(({ what }) => what !== 'preset')) continue
+    if (isOut(entry)) continue
     families.set(entry.family, [...(families.get(entry.family) ?? []), entry.id])
   }
   if (families.size === 0) {
@@ -432,7 +436,9 @@ async function findSounds(
   } else if (own && made.length + told.bank.length > 0) {
     said.push(`Nothing${own.out.size > 0 ? ' else' : ''} in the library is that.`)
   }
-  if (made.length > 0) said.push(headed('Made here before:', await listedLines(told.made, host)))
+  if (made.length > 0) {
+    said.push(headed('Made here before:', await listedLines(told.made, host, rejected)))
+  }
   if (told.bank.length > 0) {
     said.push(headed('What comes with Live Mix:', await shippedLines(told.bank)))
   }

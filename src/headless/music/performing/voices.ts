@@ -61,10 +61,13 @@ export function strokesOf<T extends StruckAt>(notes: readonly T[], carrier: Carr
     })
 }
 
-/** Whether a note is struck under one that carries, or over it in a bass, while that one is still held. */
+/**
+ * Whether a note is struck under one that carries, or over it in a bass, while that one is
+ * still held: for no longer than it is written, whatever holds it on over the next.
+ */
 const isBehind = (own: StruckAt, line: StruckAt, carrier: Carrier): boolean =>
   (carrier === 'top' ? own.note < line.note : own.note > line.note) &&
-  line.atSec + line.durSec > own.atSec + LET_GO_SEC
+  line.atSec + Math.min(line.durSec, line.writtenSec ?? Infinity) > own.atSec + LET_GO_SEC
 
 /** The note of a stroke that carries the line, where one does. */
 export const carrying = <T extends StruckAt>({ notes, carries }: Stroke<T>): T | undefined =>

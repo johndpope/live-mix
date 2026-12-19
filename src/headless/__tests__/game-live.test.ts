@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { readBank } from '../../game/bank'
-import { liveMusic, whyNotLive } from '../game/live'
+import { type LiveMusic, liveMusic, whyNotLive } from '../game/live'
 import { inline, type Workers } from '../jobs'
 import { renderPiece } from '../piece/render'
 import { dbOf } from '../piece/series'
@@ -190,10 +190,18 @@ describe('a piece that a game plays note by note', () => {
   })
 
   it('has a part that a hand performs as loud as it is in the piece, by how hard it is struck there', async () => {
-    const piece = await pieceOf(PERFORMED)
+    // It goes round here too: with a slower end it is set otherwise.
+    const piece = await pieceOf({ ...PERFORMED, loop: true })
     const [{ gain }] = (await renderPiece(piece, RUN)).parts
     const { parts } = await liveMusic(piece, RUN)
     expect(parts.keys.level).toBeCloseTo(dbOf(gain), 1)
+  })
+
+  it('is as loud as the piece where nobody slows down for its end, since a game goes on there', async () => {
+    const of = async (performing: JsonValue): Promise<LiveMusic> =>
+      liveMusic(await pieceOf({ ...PERFORMED, performing }), RUN)
+    // `close` is how far a hand slows down there.
+    expect(await of(true)).toEqual(await of({ close: 0 }))
   })
 
   it('has no part that plays recordings, and says what to do with one', async () => {

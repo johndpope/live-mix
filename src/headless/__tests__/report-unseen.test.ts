@@ -9,6 +9,8 @@ import { setAssetReader } from '../../dsp/assets'
 import { type LoopFacts } from '../../library/fit'
 import { type Made, type PartSound } from '../piece/format'
 import {
+  type ProblemCode,
+  type RemarkCode,
   type Report,
   reportSound,
   reportText,
@@ -334,6 +336,55 @@ describe('the line a report has for it', () => {
     )
     // A report from before this was kept says nothing of it.
     expect(lineIn(report(), { ...stretch, cutFrom: ofPiece() })).toBeUndefined()
+  })
+
+  it('leaves room in it for what the report says of one of them all the same', () => {
+    const unseen: readonly Unseen[] = [
+      ...([{ code: 'timing' }, { code: 'one_speaker' }] as const),
+      { code: 'hit_pitch', parts: ['kick', 'clap'] },
+      { code: 'material', parts: ['singer'] },
+    ]
+    const endOf = (
+      found: Partial<Pick<Report, 'problems' | 'remarks'>>,
+      codesSaid?: readonly string[],
+      of = unseen,
+    ): string | undefined => {
+      const line = lineIn({ ...ofPiece(of), ...found }, { codesSaid })
+      expect(line).toMatch(/^Nobody looked at its [^.]*\.$/)
+      return /, but .*/.exec(line ?? '')?.[0]
+    }
+    const said = 'what it is'
+    const problem = (code: ProblemCode, ...parts: readonly string[]) => ({
+      problems: [{ code, said, parts }],
+    })
+    const remark = (code: RemarkCode, ...parts: readonly string[]) => ({
+      remarks: [{ code, said, parts }],
+    })
+    const spoken = [
+      ...[remark('off_the_beat', 'singer'), problem('gone_in_mono', 'keys')],
+      ...[remark('drum_off_key', 'kick'), problem('clash', 'bass', 'kick')],
+      ...[problem('tone_outside', 'clap'), remark('close_tones', 'keys', 'clap')],
+      problem('overtone_clash', 'bass', 'clap'),
+      ...[remark('held_noise', 'singer'), remark('ringing_stroke', 'keys', 'singer')],
+    ]
+    for (const found of spoken)
+      expect(endOf(found), JSON.stringify(found)).toBe(', but for what the report says of them.')
+    // What is said of other parts, or of something else, is nothing of these.
+    const other = [
+      ...[{}, remark('too_peaky'), problem('hidden_part', 'kick'), problem('clash', 'bass')],
+      ...[remark('close_tones', 'keys', 'bass'), remark('held_noise', 'organ')],
+    ]
+    for (const found of other) expect(endOf(found), JSON.stringify(found)).toBeUndefined()
+    // Nor is it of the ones that they spoke of, which are not in it.
+    const strays = remark('off_the_beat', 'singer')
+    expect(endOf(strays, ['timing'])).toBeUndefined()
+    expect(endOf(strays, ['one_speaker'])).toBe(', but for what the report says of them.')
+    expect(endOf(strays, [], [{ code: 'timing' }])).toBe(', but for what the report says of it.')
+    const notes = { code: 'recorded_notes', parts: ['singer'] } as const
+    expect(endOf(strays, [], [notes, { code: 'timing' }])).toMatch(/ says of them\.$/)
+    // Of a stretch that is known from the report on all of the piece.
+    const whole = { ...ofPiece(unseen), ...strays }
+    expect(lineIn(report(), { allUnseen: true, cutFrom: whole })).toMatch(/ says of them\.$/)
   })
 
   it('names in it no part that is not heard or of whose notes they spoke', () => {

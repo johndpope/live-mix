@@ -13,7 +13,7 @@ import { type Problem, reportText } from '../report'
 import { recording, take, tone } from './piece-support'
 import { hum, LEAD, level, plays, tones } from './report-claims'
 import { CLEAN_PIECES } from './report-pieces'
-import { problemsIn, Reporter } from './report-support'
+import { type Made, problemsIn, Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -50,6 +50,16 @@ const reporter = new Reporter(
       seconds: 8,
       takes: () =>
         Promise.resolve([take(8, (sec) => tone(6300, 0.2)(sec) * Math.min(1, sec / 3) ** 2)]),
+    },
+    { role: 'pad' },
+  ),
+  recording(
+    'high, and then a rumble',
+    {
+      seconds: 8,
+      // 43 dB under it, and so low that nobody hears it. A file is cut from 60 dB under its loudest on.
+      takes: () =>
+        Promise.resolve([take(8, (sec) => (sec < 1 ? tone(6300, 0.2) : tone(30, 0.0014))(sec))]),
     },
     { role: 'pad' },
   ),
@@ -365,6 +375,76 @@ describe('a part that steps back too far', () => {
       },
     })
   })
+
+  /** Moved down where no drum is struck, and stepping back for one where nothing moves it. */
+  const inTurns = (move: number, down: number, more: JsonObject = {}): JsonObject =>
+    tones(
+      {
+        ...{ ...LEAD, drums: { sound: 'drum-kit' } },
+        air: { sound: 'high', duck: { by: 'drums', down, back: 4 } },
+      },
+      {
+        sections: {
+          A: { bars: 2, play: { lead: 'C4:8', air: 'C4:8' }, moves: { 'air.level': move } },
+          B: {
+            ...{ bars: 2, ...more },
+            play: { lead: 'C4:8', air: 'C4:8', drums: { steps: { kick: 'x...x...x...x...' } } },
+          },
+        },
+        form: 'A B',
+      },
+    )
+
+  it('is as far away where it does so at some times and is moved down at the others', async () => {
+    const problem = await answered(inTurns(-24, 30))
+    expect(problem).toMatchObject({ code: 'far_part', parts: ['air'] })
+    // By itself either of the two takes 3 dB, since it is untouched for the other half.
+    expect(problem.measured).toBeLessThan(-20)
+    expect(problem.said).toMatch(
+      /^"air" is far away most of the time: its moves and stepping back for "drums" take 2\d dB from it over the whole piece$/,
+    )
+  })
+
+  it.each<[string, [number, number, number], string, number]>([
+    [
+      'its moves where these are enough by themselves',
+      [-20, 6, -16],
+      'its moves take 18 dB',
+      -17.5,
+    ],
+    [
+      'both where its moves by themselves only come near',
+      [-14, 10, -14],
+      'its moves and stepping back for "drums" take 16 dB',
+      -16.5,
+    ],
+  ])('is told of with %s', async (_, [before, down, after], said, measured) => {
+    const { report } = await reporter.of(inTurns(before, down, { moves: { 'air.level': after } }))
+    expect(problemsIn(report)).toEqual(['far_part air'])
+    expect(report.problems[0].said).toContain(`: ${said} from it over the whole piece`)
+    expect(report.problems[0].measured).toBeCloseTo(measured, 1)
+  })
+
+  it.each<[string, [number, number, number], string]>([
+    ['its moves where these come near by themselves', [-14, 1, -14], 'its moves take 14 dB'],
+    [
+      'both where neither does so by itself',
+      [-13, 3, -13],
+      'its moves and stepping back for "drums" take 14.1 dB',
+    ],
+  ])('comes near to being far away with %s', async (_, [before, down, after], said) => {
+    const { report } = await reporter.of(inTurns(before, down, { moves: { 'air.level': after } }))
+    expect(problemsIn(report)).toEqual([])
+    expect(report.close?.map((close) => close.said)).toEqual([
+      `${said} from "air" over the whole piece, and from 15 on it is far away`,
+    ])
+  })
+
+  it('can be heard again after one of the two where both take it out of hearing', async () => {
+    const problem = await answered(inTurns(-50, 60))
+    expect(problem).toMatchObject({ code: 'silent_part', parts: ['air'] })
+    expect(problem).toHaveProperty('try')
+  })
 })
 
 describe('a part that is not heard', () => {
@@ -446,7 +526,9 @@ describe('a part that is not heard', () => {
     const alone = { ...LEAD, pad: { sound: 'high', group: 'one' } }
     for (const [asked, by] of [
       [grouped(0, [filter, filter]), '"both"'],
-      [grouped(-40, [filter, filter]), '"both"'],
+      [grouped(-6, [filter, filter]), '"both"'],
+      // Without one of the two it is heard, be it this one or that one.
+      [grouped(0, [filter], { mix: { effects: [filter] } }), '"both"'],
       [tones(alone, { groups: { one: { effects: [shut] } } }), '"one"'],
       [grouped(0, ['utility'], { mix: { effects: [filter, filter] } }), 'the whole'],
     ] as const) {
@@ -455,7 +537,109 @@ describe('a part that is not heard', () => {
       expect(report.problems[0]).not.toHaveProperty('try')
       expect(report.problems[0].how).toContain(`What is done to ${by} takes it away`)
     }
-    expect(problemsIn((await reporter.of(grouped(0, ['utility']))).report)).toEqual([])
+    for (const heard of [
+      grouped(0, ['utility']),
+      grouped(0, [filter]),
+      grouped(0, ['utility'], { mix: { effects: [filter] } }),
+    ]) {
+      expect(problemsIn((await reporter.of(heard)).report)).toEqual([])
+    }
+  })
+
+  // Each of these hides the pad by itself: two filters two octaves under it that the whole goes
+  // through, a shut group, a level of -40, a move down to that, and stepping back as far.
+  const filter = { device: 'filter', params: { type: 'Low pass', frequency: 1500 } }
+  const ofMix = { mix: { effects: [filter, filter] } }
+  const ofGroup = { groups: { air: { effects: [{ device: 'utility', params: { gainDb: -80 } }] } } }
+  const quiet = level('pad', -40)
+  const moves = (down: number | null): JsonObject => ({
+    sections: { A: { moves: { 'pad.level': down } } },
+  })
+  const ducks = (down: number, back: number): JsonObject => ({
+    parts: { pad: { duck: { by: 'lead', down, back } } },
+  })
+  it.each<[string, JsonObject[], string, change?: JsonObject]>([
+    ['of the mix', [ofMix], 'the whole'],
+    ['of the mix, and its level', [ofMix, quiet], 'the whole', level('pad', 0)],
+    [
+      'of the mix, and the level of its group',
+      [ofMix, { groups: { air: { level: -40 } } }],
+      'the whole',
+      { groups: { air: { level: 0 } } },
+    ],
+    ['of the mix, and its moves', [ofMix, moves(-40)], 'the whole', moves(null)],
+    ['of the mix, and stepping back', [ofMix, ducks(40, 8)], 'the whole', ducks(6, 0.5)],
+    ['of its group', [ofGroup], '"air"'],
+    ['of its group, and its level', [ofGroup, quiet], '"air"', level('pad', 0)],
+    ['of its group and the mix', [ofGroup, ofMix], '"air" and to the whole'],
+    [
+      'of its group and the mix, and its level',
+      [ofGroup, ofMix, quiet],
+      '"air" and to the whole',
+      level('pad', 0),
+    ],
+  ])('is told all that takes it away: the effects %s', async (_, takers, by, change) => {
+    const piece = tones(
+      { ...LEAD, pad: { sound: 'high', group: 'air' } },
+      { groups: { air: { effects: ['utility'] } } },
+      { play: { lead: 'C4:1 C4 C4 C4 C4 C4 C4 C4', pad: 'C4:8' } },
+    )
+    const after = (...changes: JsonObject[]): Promise<Made> =>
+      reporter.of(changes.reduce((all, one) => changePiece(all, one).document, piece))
+    const { report } = await after(...takers)
+    expect(problemsIn(report)).toEqual(['silent_part pad'])
+    const [problem] = report.problems
+    const effects = {
+      'the whole': 'the effects of the mix',
+      '"air"': 'the effects of that group',
+      '"air" and to the whole': 'the effects of both',
+    }[by]
+    expect(problem.how).toBe(
+      change
+        ? `What is done to ${by} takes it away as well: change ${effects} too`
+        : `What is done to ${by} takes it away: change ${effects}, and not the part`,
+    )
+    expect(problem.try).toEqual(change)
+    for (const one of takers) {
+      expect(problemsIn((await after(one)).report)).toEqual(['silent_part pad'])
+    }
+    // With all of that changed, and nothing else, it is heard.
+    const without = {
+      ...(by.includes('whole') && { mix: { effects: null } }),
+      ...(by.includes('air') && { groups: { air: { effects: null } } }),
+    }
+    const mended = [...takers, without, ...(change ? [change] : [])]
+    expect(problemsIn((await after(...mended)).report)).toEqual([])
+  })
+
+  describe('where nothing takes it away and all else is only that much louder', () => {
+    // A level of its own, that of its group and a move turn the lead up by 12 dB each, which is as far
+    // as one of them goes. A texture lies 14 dB under a lead, and a pad 7.
+    const under = (pad: JsonObject, moved = 12): JsonObject =>
+      tones(
+        { lead: { sound: 'mid', level: 12, group: 'front' }, pad: { sound: 'high', ...pad } },
+        { groups: { front: { level: 12 } } },
+        { moves: { 'lead.level': moved } },
+      )
+
+    it.each([
+      ['by its own level', under({}), 10],
+      ['by its own level, from under its place', under({ level: -6 }), 10],
+      ['as far as a level goes', under({ role: 'texture' }, 7), 12],
+    ])('is turned up %s', async (_, piece, to) => {
+      const problem = await answered(piece)
+      expect(problem).toMatchObject({ code: 'silent_part', parts: ['pad'] })
+      expect(problem.try).toEqual(level('pad', to))
+      expect(problem.how).toBe('Or turn down what lies over it')
+    })
+
+    it('is told of with nothing to change where a level goes no further than that', async () => {
+      const { report } = await reporter.of(under({ role: 'texture' }, 8))
+      expect(problemsIn(report)).toEqual(['silent_part pad'])
+      const [problem] = report.problems
+      expect(problem.try).toBeUndefined()
+      expect(problem.how).toBe('No level of its own makes up for that: turn down what lies over it')
+    })
   })
 
   it('is told of from the level on at which the table of the parts has it so', async () => {
@@ -707,6 +891,18 @@ describe('a part that begins once the file has ended', () => {
     expect(report.problems[0].how).toContain('What is done to "one" takes it away')
   })
 
+  it('is told of with the effects of the mix too where they take it away as well', async () => {
+    const filter = { device: 'filter', params: { type: 'Low pass', frequency: 1500 } }
+    const { report } = await reporter.of(
+      late({}, { 'mix.level': -60 }, { mix: { effects: [filter, filter] } }),
+    )
+    expect(problemsIn(report)).toEqual(['silent_part pad'])
+    expect(report.problems[0].try).toEqual(without('mix.level'))
+    expect(report.problems[0].how).toBe(
+      'Or let the mix go down less where it plays. What is done to the whole takes it away as well: change the effects of the mix too',
+    )
+  })
+
   it('is told of as silent where no sound was made for it', async () => {
     const shut = { device: 'gate', params: { threshold: 0, range: -80 } }
     const { report } = await reporter.of(late({ effects: [shut] }, { 'mix.level': -60 }))
@@ -884,6 +1080,13 @@ describe('a section that is silent for most of its time', () => {
     ...{ bars: 2, pickup: 4 },
     play: { pad: { notes: [-4, 0, 7].map((beat) => [beat, 1, 'C4']) } },
   }
+  /** Twelve seconds under a recording of sixteen: over in the second time, and struck anew in the third. */
+  const held: JsonObject = { bars: 6, play: { pad: { hold: true } } }
+  /** One second that is heard, and then what is in the file and is not. */
+  const rumbling: JsonObject = {
+    parts: { ...parts, pad: { sound: 'high, and then a rumble' } },
+    sections: { A: { bars: 4, play: { pad: 'C4:16' } }, B: other() },
+  }
   /** Four bars, and one that leads into them. */
   const leading: JsonObject = {
     ...{ bars: 4, pickup: 4 },
@@ -922,8 +1125,16 @@ describe('a section that is silent for most of its time', () => {
     ['B A A', ['B', 'A'], THERE, { sections: { A: struck(2), B: other() } }],
     ['B A A A', ['B', 'A'], THERE, { sections: { A: struck(4), B: other() } }],
     ['A A', ['A'], THERE, { sections: { A: struck(4) } }],
+    ['A A B', ['A', 'B'], THERE, { sections: { A: struck(4), B: { bars: 4 } } }],
+    // So it is where a recording that is held goes on into it from the time before, which is not the last.
+    ['A A A', ['A', 'A'], THERE, { sections: { A: held } }],
+    ['B A A A', ['B', 'A', 'A'], THERE, { sections: { A: held, B: other() } }],
+    ['A A A B', ['A', 'B'], BESIDE, { sections: { A: held, B: other() } }],
+    // It has one where the file goes on with what nobody hears.
+    ['B A A', ['B'], WHOLE, rumbling],
     // One that fades out goes on for as long as it is written, and so does one that goes round.
     ['B A A', ['B'], WHOLE, { sections: { A: struck(4), B: other() }, mix: { fadeOut: 2 } }],
+    ['A A A', ['A'], BESIDE, { sections: { A: held }, mix: { fadeOut: 2 } }],
     ['B A A', ['B'], WHOLE, { sections: { A: struck(4), B: other() }, loop: true }],
     // The filter is shut from the second time on, so the file is over long before the last, and what is
     // left would lie where it is silent. Or it is shut the first time, and nothing would be heard there.

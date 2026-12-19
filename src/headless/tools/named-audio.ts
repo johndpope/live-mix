@@ -18,8 +18,9 @@ import { noSound, type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
 import { namesMeant, withMeant } from './names-meant'
 import { openLeft, type Rejected, rejectedIn } from './rejected'
+import { withoutItsName } from './sound-names'
 import { blindReelIn } from './unmeasured'
-import { type KeptWork, readWorkName, type WorkKind, type Works } from './works'
+import { type KeptWork, readWorkName, soundMade, type WorkKind, type Works } from './works'
 
 // --- A recording -----------------------------------------------------------------------------
 
@@ -70,7 +71,7 @@ export async function madeCalled(
   const found = await works.open(asked)
   const isNewest = readWorkName(asked).version === undefined
   if (!isNewest || !('work' in found)) return undefined
-  const sound = await works.newest({ kind: 'sound', title: asked })
+  const sound = await soundMade(asked, works)
   if (sound) return sound
   const other = recipeNamed(asked.trim()) ?? (library && (await ownNamed(library, asked)))
   return other ? undefined : found.work
@@ -129,7 +130,7 @@ export async function audioNamed(
   host: ToolHost,
   stretch?: Stretch,
 ): Promise<NamedAudio | Nowhere> {
-  const name = asked.trim()
+  const name = await withoutItsName(asked)
   if (isPlace(name)) return ofFile(name, host, stretch)
   const { library, works } = host
   const found = await openLeft(name, host)

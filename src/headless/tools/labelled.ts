@@ -1,9 +1,9 @@
 // What is kept beside the library of a sound that a label turns down, or says
-// can be used again. The label goes by the id of the sound. An instrument that
-// names make has another id once a recording comes into its folder, and is known
-// again by what it plays. So a no to one of those is kept with that as well, the
-// way a verdict keeps it. And whoever takes a no back takes it away under every
-// id that it was kept by.
+// can be used again. The label goes by the id of the sound. An instrument has
+// another id once a recording comes into its folder or its file is changed, and
+// is known again by what it plays. So a no to one is kept with that as well, the
+// way a verdict keeps it, unless it was made here: that goes by its name. And
+// whoever takes a no back takes it away under every id that it was kept by.
 
 import { type JsonObject } from '../../core/json'
 import { type Correction, type LibraryEntry } from '../../library/types'
@@ -20,6 +20,7 @@ import {
   keptRejections,
   ofWhat,
   playedBy,
+  recordingsOf,
   rejectedBy,
 } from './rejected'
 import { leftIn } from './rejected-parts'
@@ -58,11 +59,13 @@ export async function withKeptNo(
   return (await library.correct(entry.id, { by, rejected: why })) ?? entry
 }
 
-/** What of an entry is offered since the person asked for it by itself, out of something that was turned down. */
+/** What of an entry is offered since the person asked for it by itself, with all that it plays. */
 export interface AskedFor {
-  /** Whether that is the entry. */
+  /** Whether that is the entry, or an instrument that plays it. */
   readonly isIt: boolean
-  /** The recordings that go with it where it is turned down. */
+  /** That instrument. */
+  readonly playedIn?: WhatIsOut
+  /** What goes with the entry where it is turned down: its recordings, and other instruments that play them. */
   readonly parts: readonly WhatIsOut[]
 }
 
@@ -72,12 +75,24 @@ export async function askedFor(entry: LibraryEntry, host: ToolHost): Promise<Ask
   const { library } = host
   const all = (await keptRejections(host)).map(({ rejection }) => rejection)
   const rejected = rejectedBy(all, library)
-  const asked = eachOnce(all.flatMap((each) => leftIn(each, rejected)))
+  const left = all.flatMap((each) => leftIn(each, rejected))
+  // What had been turned down by itself is left out of nothing now. Only the library has that they allowed it.
+  const allowed = library?.allowed?.() ?? []
+  const except = allowed.map(({ type: what, id, name }) => ({ what, id, name }))
+  const asked = eachOnce([...leftIn({ except }, rejected), ...left])
+
   const its = allowedAs({ what: entry.type, id: entry.id }, library)
+  const isEntry = (unit: WhatIsOut): boolean => isSame(allowedAs(unit, library), its)
+  const others = asked.filter((unit) => !isEntry(unit))
+  const soundsOf = (unit: WhatIsOut): readonly string[] =>
+    unit.what === 'instrument' ? recordingsOf(unit, library) : [unit.id]
+  const isIt = left.some(isEntry)
+  const playedIn = isIt ? undefined : others.find((unit) => soundsOf(unit).includes(entry.id))
   const plays = entry.type === 'instrument' && !isMadeHere(entry) ? playedBy(entry) : []
   return {
-    isIt: asked.some((unit) => isSame(allowedAs(unit, library), its)),
-    parts: asked.filter(({ what, id }) => what === 'sound' && plays.includes(id)),
+    isIt: isIt || playedIn !== undefined,
+    ...(playedIn && { playedIn }),
+    parts: others.filter((unit) => soundsOf(unit).some((id) => plays.includes(id))),
   }
 }
 
@@ -108,8 +123,8 @@ export async function keepLabelled(
   host: ToolHost,
 ): Promise<void> {
   const { records, library } = host
-  const isByNames = entry.type === 'instrument' && entry.made === 'names'
-  if (!records || (rejected !== null && !isByNames && asked.length === 0)) return
+  const isByPlays = entry.type === 'instrument' && !isMadeHere(entry)
+  if (!records || (rejected !== null && !isByPlays && asked.length === 0)) return
   await inTurn(records, async () => {
     const before = await keptAgainst(entry, host)
     const own = ofWhat({ what: entry.type, id: entry.id })

@@ -191,7 +191,9 @@ describe('what is measured', () => {
     const late = libraryOf({ '/music': [filed('Drums/Kick 01.wav', kick)] }, [])
     const refresh = async (): Promise<void> => void (await late.add('/music'))
     host = { ...host, library: { ...late, refresh } }
-    for (const of of [ofKick, 'kick 01', 'Drums/Kick 01.wav']) {
+    // An answer writes its name after its id, with brackets or without.
+    const written = [`${ofKick} ("Kick 01")`, `${ofKick} "Kick 01"`]
+    for (const of of [ofKick, 'kick 01', 'Drums/Kick 01.wav', ...written]) {
       expect(await done({ of })).toMatch(
         new RegExp(`^This is ${ofKick} \\("Kick 01"\\), a sound of the library\\.\n`),
       )
@@ -810,6 +812,30 @@ describe('a sound beside another', () => {
     expect(await done({ of: 'tone@1-1', against: 'tone@1-2' })).not.toContain('Both are')
   })
 
+  it('is not told that it alone ends badly, where the other is cut before its end', async () => {
+    const beside = async (of: string, against: string, more: JsonObject = {}): Promise<string> =>
+      (await done({ of, against, ...more })).split('\n').find((it) => it.startsWith('beside ')) ??
+      ''
+    await made('Short', [steady(1)])
+    await made('Long', [steady(3)])
+    host = { ...host, ...withFiles({ './Long.wav': steady(3) }) }
+    const first = { from: 0, to: 1 }
+    expect(await problemsIn({ of: 'short@1', ...first })).toEqual(['cut_ending'])
+    for (const long of ['long@1', './Long.wav']) {
+      expect(await beside('short@1', long, first)).not.toContain('cut_ending')
+      expect(await beside(long, 'short@1', first)).not.toContain('cut_ending')
+    }
+    // What a person is to answer is over with its last question. What goes round has no end to cut.
+    const { report } = await given({ of: 'long@1', ...first })
+    for (const kind of ['reel', 'trial'] as const) {
+      const work = { ...workOf(`Doubts ${kind}`, 1, kind), report }
+      const { name } = await host.works.keep(work, [steady(1)])
+      expect(await beside('short@1', name)).not.toContain('cut_ending')
+    }
+    await made('Round', [steady(1)], true)
+    expect(await beside('short@1', 'round@1')).toContain('a problem here alone: cut_ending')
+  })
+
   it('is compared by the reports there are, which know of the parts of a piece', async () => {
     await host.works.keep(pieceOf('Night'), [steady(1)])
     await host.works.keep(pieceOf('Night', { louder: 3 }), [steady(1)])
@@ -836,6 +862,38 @@ describe('a sound beside another', () => {
       '\nbeside ./Steady.wav ("Steady"): ',
     )
     expect(jobs).toEqual(['measure'])
+  })
+
+  it('is not held against what something of another kind was made from', async () => {
+    await made('Thud', [hit(0.4)])
+    const { report } = await given({ of: 'thud' })
+    for (const kind of ['reel', 'trial'] as const) {
+      const document = { format: 1, as: 'chords', sounds: ['organ', 'felt-piano'] }
+      const work = { ...workOf(`Doubts ${kind}`, 1, kind), document, report, recordings: ['a'] }
+      const { name } = await host.works.keep(work, [hit(0.4)])
+      for (const [of, against] of [
+        [name, 'thud'],
+        ['thud', name],
+      ]) {
+        expect(await done({ of, against }), of).toContain(': no figure is much different\n')
+      }
+    }
+  })
+
+  it('is told that it plays something else where both name the same file', async () => {
+    const parts = { take: { sound: './take.wav' } }
+    const { document, ...open } = pieceOf('Night')
+    for (const recordings of [['a 1'], ['b 1'], undefined]) {
+      const work = { ...open, document: { ...document, parts }, recordings }
+      await host.works.keep(work, [steady(1)])
+    }
+    expect(await done({ of: 'night@2', against: 'night@1' })).toContain(
+      '\nbeside night@1 ("Night"): a sound in it is another one under the same name, or is taken for something else; no other figure is much different\n',
+    )
+    // Of a version from before that was kept nobody knows.
+    expect(await done({ of: 'night@3', against: 'night@1' })).toContain(
+      '\nbeside night@1 ("Night"): nothing in it is different\n',
+    )
   })
 })
 

@@ -9,7 +9,7 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { refusedKeys } from '../change'
 import { issueLine, type Issue, stops } from '../issues'
 import { compareReports, type Report, reportText } from '../report'
-import { counted, quoted } from '../say'
+import { counted, messageOf, quoted } from '../say'
 import { changeNotMade, hasOtherDraft, keepAsDraft } from './drafts'
 import { toldBefore } from './heard'
 import { type ToolHost } from './host'
@@ -18,6 +18,7 @@ import { type Order, type Outcome, type Unmade } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
 import { namesMeant, withMeant } from './names-meant'
 import { begunFrom, type PlayedAt, playedAsSent } from './played'
+import { playedAnew } from './played-anew'
 import { besideFor, type GoesBy, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
 import { namesLeft, openLeft, rejectedIn } from './rejected'
 import { nearLeft, playedAnyway } from './say-rejected'
@@ -65,6 +66,8 @@ export interface Read<T> {
   readonly before?: readonly string[]
   /** What tells the recordings in it from any others. Absent where nothing in it could be one. */
   readonly recordings?: readonly string[]
+  /** The same of each part or layer that plays any, by its name. Absent where nobody can say which does. */
+  readonly plays?: ReadonlyMap<string, string>
 }
 
 /** What can be told of a thing before it is made. */
@@ -159,6 +162,8 @@ interface Made {
   readonly said?: readonly string[]
   /** What it is set against. */
   readonly before?: KeptWork
+  /** What tells the recordings of each of its parts from any others. */
+  readonly plays?: ReadonlyMap<string, string>
   readonly picture?: Uint8Array
   /** What it was made to be read beside, for where that could not be kept with it. */
   readonly beside?: GoesBy
@@ -301,6 +306,7 @@ export async function makeWith<T>(
     make: async (making) => {
       const product = await craft.make(thing, document, host, making)
       making.signal.throwIfAborted()
+      making.onWriting()
       const { audio, report, picture: drawn, midi } = product
       const work = await host.works.keep(
         { ...{ kind, title, document, report }, ...origin, liveMix, recordings },
@@ -309,7 +315,7 @@ export async function makeWith<T>(
         midi,
       )
       await keepBeside(work, beside.name, host)
-      const its = { work, issues, said: earlier, before: start.before ?? newest }
+      const its = { work, issues, said: earlier, before: start.before ?? newest, plays: read.plays }
       return { ...its, picture: drawn, beside, sent, begins }
     },
   }
@@ -689,7 +695,7 @@ export const olderReport = (
 
 async function madeAnswer<T>(
   craft: Craft<T>,
-  { work, issues, said = [], before, picture, beside, sent, begins }: Made,
+  { work, issues, said = [], before, plays, picture, beside, sent, begins }: Made,
   host: ToolHost,
   asked: Pick<Asked, 'picture' | 'profile'>,
 ): Promise<ToolAnswer> {
@@ -706,6 +712,7 @@ async function madeAnswer<T>(
             report,
             'since',
             [before.document, work.document],
+            playedAnew(before, work, plays),
           ),
         }
       : undefined
@@ -872,10 +879,11 @@ async function stopped(
       text: `${made.work.name} is made already, so there is nothing to stop. ${asCall({ from: name })} answers with its report.`,
     }
   }
-  const kept = making.keptOf(its)
+  const [kept, failed] = [making.keptOf(its), making.failedAs(its)]
   if (!making.stop(its)) return refused(`Nothing is being made under the name ${name}.`)
   const left = kept === undefined ? '' : `, and ${kept} is there to go on from`
+  const how = failed ? `had failed already: ${messageOf(failed.why)}\n` : 'was ended. '
   return {
-    text: `The making of ${name} was ended. What was made of it before is as it was${left}.`,
+    text: `The making of ${name} ${how}What was made of it before is as it was${left}.`,
   }
 }

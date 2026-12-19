@@ -275,6 +275,7 @@ describe('what takes longer to come than a call waits', () => {
     const going: {
       tell: (done: number, said: string) => void
       come: (what: FetchedSounds) => void
+      fail: (why: Error) => void
       signal?: AbortSignal
     }[] = []
     const host = hostOf({
@@ -283,7 +284,8 @@ describe('what takes longer to come than a call waits', () => {
       fetchSounds: (_, { onProgress, signal } = {}) =>
         new Promise((resolve, reject) => {
           signal?.addEventListener('abort', () => reject(signal.reason as Error))
-          going.push({ signal, come: resolve, tell: (done, said) => onProgress?.(done, said) })
+          const tell = (done: number, said: string): void => onProgress?.(done, said)
+          going.push({ signal, tell, come: resolve, fail: reject })
         }),
     })
     return { host, going }
@@ -326,6 +328,20 @@ describe('what takes longer to come than a call waits', () => {
       'Nothing is being fetched under the name "Kettle Choir".',
     )
     expect(going).toHaveLength(1)
+  })
+
+  it('is told by "stop" to have failed where it had, and not why, since that can have its link in it', async () => {
+    const { host, going } = slowHost()
+    const first = call(WHOLE, host)
+    await vi.advanceTimersByTimeAsync(WAIT_MS)
+    await first
+    going[0].fail(new Error(`${WHOLE.link} was not found`))
+    await vi.advanceTimersByTimeAsync(0)
+    const stop = { name: WHOLE.name, link: 'https://files.example/another.zip', stop: true }
+    expect(await textOf(call(stop, host))).toBe(
+      'The fetching of "Kettle Choir" had failed already, and nothing of it is kept.',
+    )
+    expect(await textOf(call(stop, host), true)).toContain('Nothing is being fetched')
   })
 
   it('is told with the folder that is read before it, once it has come', async () => {

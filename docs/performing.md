@@ -130,11 +130,17 @@ strokes, and published models.
 ### Which note carries
 
 The highest note of a stroke carries the part, and in a bass the lowest, for as
-long as it is held. What is struck under it while it sounds is no line of its
-own. The corpus marks which notes of its four pieces are the melody, 515 of
-them. This rule finds 507 and takes four notes of the accompaniment for the
+long as it is written to be held. What is struck under it until then is no line
+of its own. The corpus marks which notes of its four pieces are the melody, 515
+of them. This rule finds 507 and takes four notes of the accompaniment for the
 tune. The highest note of every stroke, whether another is held over it or not,
 takes 139.
+
+Chords of what is bowed, blown or sung
+[go over into each other](./pieces.md#following-the-chords): what is left of one
+is held on under the next, for longer than it is written. So the highest note of
+each chord carries it, also where the line falls, and a voice that keeps its note
+through two of them carries both. Nobody has listened to that yet.
 
 ### Touch (`touch.ts`)
 
@@ -352,7 +358,7 @@ is meant.
 | A chord is spread          | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes, the line among them                                                                                  | Vienna, by the count of notes in the stroke. It is what a stroke aims at: what the line is ahead is taken off it                                                                                                                                                                                                                                                                                                                                                          |
 | No note is moved further   | than four tenths of the way to the next stroke of its part, in whichever section that is                                                      | **Chosen**, so that no stroke reaches into the next one                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | A chord is struck          | within six tenths of what its instrument takes for one, where that has an end: 60 ms on `bent-blade`, 50 on `pedal-steel`, 30 on `chord-harp` | The time is the instrument's own. Six tenths of it is **chosen**                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Held into the next note    | 50 ms, and nothing where the instrument joins a key that is still held to the next one                                                        | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Held into the next note    | 50 ms, and nothing where its `hold` is under 1, or where the instrument joins a key that is still held to the next one                        | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Let go early               | to 0.55 of what was written where a foot holds the note, to 0.82 where none does                                                              | Vienna measured 0.5–0.6 over whole performances, which is the pedal doing it: the hand leaves the key and the string rings on. So 0.55 is that figure. The 0.82 where no foot holds the note is **chosen**: the releases that were counted are of notes played with a pedal in use, and were not told apart by whether the dampers were down, so nothing is measured of this one. Shortening as far with nothing to hold the sound leaves holes, so there it is kept mild |
 | And no sooner              | than half a second before the end that is written                                                                                             | Vienna: the key went up a median 0.42 s before the end of a note written to sound 0.7 to 1.2 s, and 0.46 s before that of one of 1.2 to 2 s and of one of 2 to 3 s alike. In three quarters of them it was 0.53, 0.65 and 0.65 s at most. Longer notes were too few to go by, 236 of 43,083                                                                                                                                                                               |
 | A foot holds a note        | where the pedal is nine tenths of the way down or more, from when the key goes up until 30 ms before the end that is written                  | **Chosen**                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -364,7 +370,9 @@ written, and of a chord of sixteen seconds all but 0.7. `"length": 0` holds the
 note to its end, and every other one as long as it is written. A quarter of it is
 left however much is asked for, which is **chosen** too, so that a note stays one.
 No share goes under 0, so notes that are to be shorter than they are written take a `hold`
-under 1 where they are played, as in `{"notes": "C4 E4", "hold": 0.5}`.
+under 1 where they are played, as in `{"notes": "C4 E4", "hold": 0.5}`. A hand holds
+none of those into the next one, however soon that comes: it lets go of each a
+little before its end, as of the last of a phrase.
 
 A few instruments make something else of their keys than one strike for each.
 `src/headless/piece/voices.ts` says which. On three of them a key that comes too
@@ -428,8 +436,9 @@ bars, and one of 2 makes it 1.43.
 
 A piece does not slow at its end where somebody keeps time there, where it goes
 round, or where its own `tempo` falls there. In that case nothing is taken off
-what is written. In a game every piece goes round, also one without `"loop"`, so
-none of them slows down there.
+what is written. The music of a game goes round, also where its piece has no
+`"loop"`, so nobody slows down for its end. A [sting](./game-audio.md#stings) is
+played once, and slows down as its piece does.
 
 Set beside the same 88 performances, each half beat is this far from as long as
 a pianist makes it, in percent, in the mean of the four pieces. In the quickest

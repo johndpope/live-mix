@@ -185,7 +185,11 @@ describe('a rehearsal', () => {
     files['./bye.wav'] = toneOf(0.7, 0.1)
     expect(firstLine(await said(asked))).toBe(same)
     files['./hello.wav'] = toneOf(0.7, 0.1)
-    expect(firstLine(await said(asked))).toBe('harbour@2 is made.')
+    const anew = await said(asked)
+    expect(firstLine(anew)).toBe('harbour@2 is made.')
+    expect(lineOf(anew, 'since harbour@1')).toContain(
+      '; a sound in it is another one under the same name, or is taken for something else; ',
+    )
   })
 
   it('says whose the recordings in it are', async () => {

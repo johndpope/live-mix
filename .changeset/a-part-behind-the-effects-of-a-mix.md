@@ -13,7 +13,10 @@ a version with one effect more that changes nothing is not said to have parts th
 The effects of a group are followed on their way as well where they open and shut within a second,
 so a part behind a filter that moves with each beat is not said to be covered where it is heard. A
 part that plays only where the mix is moved far down, to the end of the piece, comes back with that
-move taken out, and is not told of as one whose sound makes nothing.
+move taken out, and is not told of as one whose sound makes nothing. Where no level brings a part
+back, the report names the effects that take it away, those of its group, of the mix or both. Where
+it would not be heard without them either, the change for its level or its moves stands beside that.
+A part that nothing takes away, and that all else is only turned up over, is turned up itself.
 
 None of this changes a sample of a piece. A report takes longer where an effect over the whole rings
 for long: behind a reverb of twelve seconds about two seconds more, for ten parts and three minutes.

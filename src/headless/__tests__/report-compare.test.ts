@@ -9,6 +9,7 @@ import { setAssetReader } from '../../dsp/assets'
 import { USUAL_MIX } from '../piece'
 import {
   compareReports,
+  type GameReport,
   type ProblemCode,
   PROBLEMS,
   type Remark,
@@ -70,6 +71,12 @@ function inFormat(report: Report, format: number, code?: ProblemCode | RemarkCod
 const isNew = (code: ProblemCode | RemarkCode): readonly string[] => [
   `${isProblem(code) ? 'new' : 'worth a look now'}: ${code} "low"`,
 ]
+/** What a game did in a rehearsal in which nothing was asked of it. */
+const NOTHING_ASKED: GameReport = {
+  ...{ music: [], layers: [], neverIn: [], passages: [], sounds: [], lines: [] },
+  ...{ missing: [], silent: [], unasked: [] },
+  groups: { music: null, ambience: null, effects: null, voice: null, rooms: null },
+}
 /** What is said to be different after a change to it. */
 const since = async (change: JsonObject): Promise<string[]> => {
   const before = await reporter.of(THREE)
@@ -847,6 +854,89 @@ describe('two sounds that are no versions of one', () => {
     // What has no word for before and after is said of both in the same way.
     const louder = { ...report, whole: { ...whole, loudness: -10, width: whole.width } }
     expect(compareReports(report, louder, 'beside')).toEqual(compareReports(report, louder))
+  })
+})
+
+describe('a piece beside what is none', () => {
+  const said = (code: ProblemCode | RemarkCode, ...parts: readonly string[]) => ({
+    ...{ code, said: 'It is so.', ...(parts.length > 0 && { parts }) },
+  })
+  const withIt = (report: Report, ...codes: readonly (ProblemCode | RemarkCode)[]): Report => ({
+    ...report,
+    problems: codes.flatMap((code) => (isProblem(code) ? [{ ...said(code), code }] : [])),
+    remarks: codes.flatMap((code) => (isProblem(code) ? [] : [{ ...said(code), code }])),
+  })
+  /** A piece of which nothing is said, and the same sound where it is a file, and where it is a rehearsal. */
+  const three = async (): Promise<readonly Report[]> => {
+    const piece = withIt((await reporter.of(THREE)).report)
+    const file = { ...piece, piece: undefined }
+    return [piece, file, { ...file, game: NOTHING_ASKED }]
+  }
+
+  it('has nothing alone that no report on the other can say', async () => {
+    const [piece, file, game] = await three()
+    // Each part, each note and what the last limiter holds are known of a piece alone.
+    const its = withIt(
+      piece,
+      ...(['hidden_part', 'crowded_low_end', 'loudness_missed', 'clash'] as const),
+      ...(['limited', 'dry', 'clean', 'too_peaky', 'struck_at_once', 'one_bar'] as const),
+    )
+    for (const other of [file, game]) {
+      expect(compareReports(other, its, 'beside')).toEqual([])
+      expect(compareReports(its, other, 'beside')).toEqual([])
+    }
+    // And what a game did is known of a rehearsal alone.
+    const played = withIt(game, 'covered_line', 'held_down', 'as_made')
+    for (const other of [piece, file]) {
+      expect(compareReports(other, played, 'beside')).toEqual([])
+      expect(compareReports(played, other, 'beside')).toEqual([])
+    }
+  })
+
+  it('has alone what the report on the other would have said as well', async () => {
+    const [piece, file, game] = await three()
+    const its = withIt(piece, 'silent', 'silence_before', 'sudden_end')
+    expect(compareReports(file, its, 'beside')).toEqual([
+      'a problem here alone: silent',
+      'worth a look here alone: silence_before and sudden_end',
+    ])
+    expect(compareReports(its, file, 'beside')).toEqual([
+      'a problem there alone: silent',
+      'worth a look there alone: silence_before and sudden_end',
+    ])
+    // A rehearsal is over where its time is, and nobody asks how it ends.
+    expect(compareReports(game, its, 'beside')).toEqual([
+      'a problem here alone: silent',
+      'worth a look here alone: silence_before',
+    ])
+    // Nobody looks for a silence inside a piece either, and it can have one.
+    const gap = withIt(file, 'clipped', 'silence_inside')
+    expect(compareReports(piece, gap, 'beside')).toEqual(['a problem here alone: clipped'])
+    expect(compareReports(gap, game, 'beside')).toEqual([
+      'a problem there alone: clipped',
+      'worth a look there alone: silence_inside',
+    ])
+  })
+
+  it('has no lack of highs or sides alone, which a file is told of beside recordings only', async () => {
+    const [piece, file] = await three()
+    const its = withIt(piece, 'narrow', 'dark', 'lopsided')
+    expect(compareReports(file, its, 'beside')).toEqual([])
+    expect(compareReports(its, file, 'beside')).toEqual([])
+    // Between two pieces that is told, and beside the same recordings by the figure.
+    expect(compareReports(piece, its, 'beside')).toEqual([
+      'worth a look here alone: narrow, dark and lopsided',
+    ])
+    const beside = (report: Report, ...figures: readonly string[]): Report => ({
+      ...report,
+      profile: {
+        ...{ title: 'evenings', of: 3, balance: [], near: [] },
+        outside: figures.map((figure) => ({ figure, by: -8 })),
+      },
+    })
+    expect(compareReports(beside(file), beside(its, 'sides', 'highs'), 'beside')).toEqual([
+      'outside here alone: sides and highs',
+    ])
   })
 })
 

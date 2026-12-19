@@ -52,6 +52,8 @@ export interface StruckAt {
   readonly atSec: number
   /** How long its key is held down. */
   readonly durSec: number
+  /** How long it is written to be held, where it goes on for longer: over into the next chord. */
+  readonly writtenSec?: number
   readonly note: number
   /** How hard, 0 to 1, with the feel of its part on it. What its section makes of that comes after. */
   readonly gain: number

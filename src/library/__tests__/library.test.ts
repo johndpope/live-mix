@@ -322,6 +322,21 @@ describe('what was said of a sound', () => {
     expect(ids()).toEqual([cello])
   })
 
+  it('lists what a person said can be used, and nothing that only a model said so of', () => {
+    const library = libraryOf('Snare.wav', 'Kick.wav', 'Hat.wav')
+    const ids = (its = library) => its.allowed().map(({ id }) => id)
+    library.correct(madeId(0), { by: 'person', family: 'rim' })
+    library.correct(madeId(1), { by: 'model', rejected: null })
+    library.correct(madeId(9), { by: 'person', rejected: null })
+    expect(ids()).toEqual([])
+    library.correct(madeId(2), { by: 'person', rejected: null })
+    library.correct(madeId(2), { by: 'model', rejected: 'it clicks' })
+    expect(library.allowed()).toEqual([library.get(madeId(2))])
+    expect(ids(reopened(library))).toEqual([madeId(2)])
+    library.correct(madeId(2), { by: 'person', rejected: 'too short' })
+    expect(ids()).toEqual([])
+  })
+
   it.each(['of files that are named by note', 'with a file of its own'])(
     'can be why an instrument %s is not to be used again',
     (made) => {

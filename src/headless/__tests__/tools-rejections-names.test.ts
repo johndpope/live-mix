@@ -505,6 +505,64 @@ describe('a number that something in the library is called by as well', () => {
   })
 })
 
+describe('a number with a zero before it, as many files are called', () => {
+  const [ONE, TWO, THREE] = [1, 2, 3].map(madeId)
+  const library = libraryOf({
+    [PACKS]: ['01', '02', '03'].map((name, i) => listed(`Hits/${name}.wav`, { number: i + 1 })),
+  })
+  // They were heard in another order.
+  const of = trialOf([
+    [THREE, '03'],
+    [TWO, '02'],
+    [ONE, '01'],
+    ['felt-piano', 'Felt Piano'],
+  ])
+
+  it.each([
+    ['01', ONE],
+    ['#01', ONE],
+    ['03', THREE],
+    // No sound is called so, and this is the fourth.
+    ['04', 'felt-piano'],
+    ['1', THREE],
+    ['3', ONE],
+  ])('is the sound of the trial that is called just that: %s', async (asked, its) => {
+    const host = hostOf({ library })
+    for (const [text, why] of [
+      [asked, 'no'],
+      [`${asked}: too thin`, 'too thin'],
+    ]) {
+      await say(host, { of, reject: [text], said: 'no' })
+      expect(await keptIn(host)).toMatchObject([{ id: its, why, of: of.name }])
+      await say(host, { of, allow: [asked] })
+      expect(await keptIn(host)).toEqual([])
+    }
+  })
+
+  it('is told by that name, to be sent as it is', async () => {
+    const host = hostOf({ library })
+    // It would go with its folder.
+    const all = { of, reject: ['03'], whole: 'folder', said: 'no' } as const
+    const [wrong] = await wrongIn(host, { ...all, liked: ['01'] })
+    expect(wrong).toMatch(/^01 is in "liked", .* "allow":\["01"\] in the same call keeps it\.$/)
+    await say(host, { ...all, liked: ['01'], allow: ['01'] })
+    expect(await keptIn(host)).toMatchObject([{ what: 'folder', except: [{ id: ONE }] }])
+  })
+
+  it('is that of two where both are called so, which have their numbers', async () => {
+    const twice = trialOf([
+      [THREE, '03'],
+      [ONE, '01'],
+      [TWO, '01'],
+    ])
+    for (const asked of ['01', '01: too thin']) {
+      expect(await wrongIn(hostOf({ library }), { of: twice, reject: [asked] })).toEqual([
+        '"01" is the name of 2 sounds in trial-of-keys@1. Send the one that is meant: "2" or "3".',
+      ])
+    }
+  })
+})
+
 describe('a number of a trial that is written in another way', () => {
   const of = trialOf([
     ['felt-piano', 'Felt Piano'],
@@ -656,6 +714,54 @@ describe('a name without a version that something made here shares with the pack
     await host.works.keep(workOf('Light rain', 1, 'piece'), [beep(60)])
     await say(host, { reject: ['Light rain'] })
     expect(await idsIn(host)).toEqual(['rain-light'])
+  })
+})
+
+describe('a title that a sound made here shares with something else that was made', () => {
+  /** What is made, one after another. A title that something else has already gets a number for its name. */
+  const MADE = [
+    ['Foggy pier', 'piece', 'foggy-pier@1'],
+    ['Foggy pier', 'sound', 'foggy-pier-2@1'],
+    ['Hatch', 'piece', 'hatch@1'],
+    ['Hatch', 'sound', 'hatch-2@1'],
+    ['Hatch 2', 'sound', 'hatch-2-2@1'],
+    ['Hatch', 'sound', 'hatch-2@2'],
+  ] as const
+
+  it.each([
+    ['Foggy pier', 'foggy-pier-2@1'],
+    ['foggy-pier', 'foggy-pier-2@1'],
+    ['foggy-pier-2', 'foggy-pier-2@1'],
+    ['Hatch', 'hatch-2@2'],
+    ['Hatch 2', 'hatch-2-2@1'],
+    // This is written as a name, and is that of one of them.
+    ['hatch-2', 'hatch-2@2'],
+    ['hatch-2-2', 'hatch-2-2@1'],
+    // No title is just this, and it is read as a name.
+    ['Foggy pier 2', 'foggy-pier-2@1'],
+    // A version is of the one that has it in its name.
+    ['hatch-2@1', 'hatch-2@1'],
+    ['Hatch 2@1', 'hatch-2@1'],
+  ])('is that of the sound, the newest: %s', async (asked, id) => {
+    const host = hostOf()
+    for (const [number, [title, kind, name]] of MADE.entries()) {
+      const kept = await host.works.keep(workOf(title, number, kind), [beep(48 + number)])
+      expect(kept.name).toBe(name)
+    }
+    expect(await playedBy(host, asked)).toBe(id)
+    await say(host, { reject: [asked], said: 'no' })
+    expect(await idsIn(host)).toEqual([id])
+    await say(host, { allow: [asked] })
+    expect(await idsIn(host)).toEqual([])
+  })
+
+  it('is of what comes with the package as well', async () => {
+    const host = hostOf()
+    for (const kind of ['piece', 'sound'] as const) {
+      await host.works.keep(workOf('Felt piano', 1, kind), [beep(60)])
+    }
+    await say(host, { reject: ['Felt piano'], said: 'no' })
+    expect(await idsIn(host)).toEqual(['felt-piano', 'felt-piano-2@1'])
   })
 })
 
@@ -1234,6 +1340,38 @@ describe('a name that is like nothing that was rejected', () => {
     const told = near.replace(/\.$/, '').split(', ')
     expect(told).toHaveLength(3)
     expect(all).toEqual(expect.arrayContaining(told.map((each) => each.split(' ')[0])))
+  })
+})
+
+describe('a name that a refusal tells as near', () => {
+  it('is taken as it is written there, in reject and in allow', async () => {
+    const [piano, gate] = ['Piano F4', 'Low Gate'].map((name, i) => {
+      const file = filed(`Mine/${name}.wav`, beep(60 + i))
+      return { file, called: `${file.found.id} ("${name}")` }
+    })
+    const host = hostOf({ library: libraryOf({ [PACKS]: [piano.file, gate.file] }) })
+    await host.works.keep(workOf('Low gate', 1, 'sound'), [beep(48)])
+    const nearTo = async (said: Said): Promise<readonly string[]> => {
+      const [wrong] = await wrongIn(host, said)
+      return wrong.replace(/^.* Nearest: |\.$/g, '').split(', ')
+    }
+    const near = [
+      ...(await nearTo({ reject: ['Piano F5'] })),
+      ...(await nearTo({ reject: ['Low Gate!'] })),
+    ]
+    // Each kind there is: two of their own, an instrument, what was made here, and a preset.
+    expect(near).toEqual(
+      expect.arrayContaining([piano.called, gate.called, 'felt-piano', 'low-gate@1']),
+    )
+    expect(near.some((each) => each.includes(': '))).toBe(true)
+    for (const each of near) {
+      await say(host, { reject: [each], said: 'no' })
+      const [{ id, preset }] = await keptIn(host)
+      expect([id, `${id}: ${preset}`]).toContain(each.split(' (')[0])
+      expect(await nearTo({ allow: ['Blorptangle'] })).toEqual([each])
+      await say(host, { allow: [each] })
+      expect(await keptIn(host), each).toEqual([])
+    }
   })
 })
 
