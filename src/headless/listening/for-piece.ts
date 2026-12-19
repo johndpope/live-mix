@@ -164,7 +164,7 @@ export function likedFor(
   const likeness = likenessIn(inHand)
   // What they chose in a trial is for pieces. What they said of a sound that was made is of that alone,
   // and what they liked in a blind reel can be what was spoilt there on purpose.
-  const all = stillLiked(verdicts, inHand.from).filter(
+  const all = stillLiked(verdicts, since.from).filter(
     (its) => !its.blind && ['piece', 'trial'].includes(spokenOf(its).kind),
   )
   const isOwn = (its: Verdict): boolean => inHand.own.has(knownBy(its))

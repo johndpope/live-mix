@@ -380,9 +380,15 @@ const isAfter = (one: Telling, other: Telling): boolean =>
     one.message !== other.message ||
     other.isPutRight === true)
 
-/** The words on what is made from one version of a work: on that one, and on what was made before it. */
-const wordsBehind = (from: MadeVersion, all: readonly Telling[]): Telling[] =>
-  all.filter(({ version }) => isBehind(version, from))
+/** The version of a work that the next one is made from. */
+export interface MadeFrom extends MadeVersion {
+  /** Whether that has in it what another one has. Where nobody knows it, it has what was made before it. */
+  readonly has?: (its: HeardVersion) => boolean
+}
+
+/** The words on what is made from one version of a work: on that one, and on what that was made from. */
+const wordsBehind = ({ has = () => true, ...from }: MadeFrom, all: readonly Telling[]): Telling[] =>
+  all.filter((word) => isBehind(word.version, from) && has(heardOf(word)))
 
 /** Whether a word that something is fine is in the very words that it was called wrong in. */
 const isInItsWords = (fine: Telling, wrong: Telling): boolean =>
@@ -649,10 +655,11 @@ export function saidLater(verdicts: readonly Verdict[]): Later {
 /**
  * The same verdicts without what they liked and call wrong by now: in the very
  * same words, of that version of a piece or of one that was made later. The next
- * one is not to keep that. Where it is made from an older version, `from`, what
- * they liked in that is there to be kept, whatever they say of a later one.
+ * one is not to keep that. Where it is made from one version, `from`, what they
+ * liked in that is there to be kept, whatever they say of one that it is not made
+ * from.
  */
-export function stillLiked(verdicts: readonly Verdict[], from?: MadeVersion): readonly Verdict[] {
+export function stillLiked(verdicts: readonly Verdict[], from?: MadeFrom): readonly Verdict[] {
   const gone = new Map<number, string[]>()
   for (const [work, { all }] of seriesIn(verdicts)) {
     const behind = work === from?.series ? wordsBehind(from, all) : []
@@ -1019,11 +1026,11 @@ function eachAsLast(
 
 /**
  * What they called wrong in a work, for what is made from one version of it. That
- * begins with all that this one has. So what they said of it and of those before
- * it stands until they take it back of one of these, also where they called it
- * fine in one that was made later.
+ * begins with all that this one has. So what they said of it and of those that it
+ * was made from stands until they take it back of one of these, also where they
+ * called it fine in another one.
  */
-function wrongFrom(from: MadeVersion, { all, wrong }: Pick<Series, 'all' | 'wrong'>): Wrong[] {
+function wrongFrom(from: MadeFrom, { all, wrong }: Pick<Series, 'all' | 'wrong'>): Wrong[] {
   // What they put better of a later one is told as they put it then, for as long as that stands.
   const isTold = ({ word }: Wrong): boolean =>
     wrong.some((its) => !its.isGone && isBetter(its.word, word))
@@ -1038,7 +1045,7 @@ function wrongFrom(from: MadeVersion, { all, wrong }: Pick<Series, 'all' | 'wron
 const putWorse = (
   series: ReadonlyMap<string, Series>,
   standing: readonly Telling[],
-  from?: MadeVersion,
+  from?: MadeFrom,
 ): Telling[] =>
   [...series].flatMap(([work, { all }]) => {
     const those = work === from?.series ? wordsBehind(from, all) : all
@@ -1082,7 +1089,7 @@ export function unseenFine(verdicts: readonly Verdict[]): UnseenFine {
 export function wrongIn(
   works: ReadonlySet<string>,
   verdicts: readonly Verdict[],
-  from?: MadeVersion,
+  from?: MadeFrom,
 ): Lesson[] {
   const series = seriesIn(verdicts.filter((verdict) => works.has(knownBy(verdict))))
   const wrong = wrongsIn(series)

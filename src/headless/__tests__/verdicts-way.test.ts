@@ -289,6 +289,30 @@ describe('what they said both of a version on the way and of a later one', () =>
   })
 })
 
+describe('what they took back of a version that the next one is not made from', () => {
+  const CLAPS = 'the claps are late'
+  const LATE = `- "${CLAPS}" of harbour-at-six, last said of ${at(1)}`
+  const fineIn = (version: number): string => `, in ${at(version)} they called it fine`
+
+  it('stands for what is made from the one that they had said it of, which that one has right', async () => {
+    const { nextFrom, hears, answer } = await versionsFrom([0, 1, 1, 2, 3])
+    const from = async (version: number) => (await nextFrom(at(version))).own
+    await hears({ of: at(1), wrong: [CLAPS] })
+    await hears({ of: at(2), fine: [CLAPS] })
+    const third = `${LATE}${fineIn(2)}, 1 render since`
+    expect(await from(1)).toEqual([`${LATE}${fineIn(2)}`])
+    expect(await from(3)).toEqual([third])
+    expect(await from(5)).toEqual([`${LATE}${fineIn(2)}, 2 renders since`])
+    expect(await answer(makeMusic, { from: at(3) })).toContain(third)
+    expect(await answer(measureAudio, { of: at(3) })).toContain(third)
+    for (const version of [2, 4]) expect(await from(version)).toEqual([])
+    // Once they call it fine on the way to it nothing stands.
+    await hears({ of: at(3), fine: [CLAPS] })
+    for (const version of [3, 5]) expect(await from(version)).toEqual([])
+    expect(await from(1)).toEqual([`${LATE}${fineIn(3)}`])
+  })
+})
+
 describe('what they heard in a blind reel of a version', () => {
   const LATE = `- "the claps are late" of harbour-at-six, last said of ${at(2)}`
   const place = (version: number, aside = ''): string =>
@@ -372,6 +396,16 @@ describe('what they liked in a version', () => {
     // Said of both in the same words it is told of the one that this is made from.
     await its.hears({ of: at(2), liked: ['the bass'] })
     expect(await likedFrom(its, at(1))).toEqual([bass, `- ${at(2)}, ${APART}: "the new ending"`])
+  })
+
+  it('is to be kept in what is made from it, whatever they call wrong in one that this has nothing of', async () => {
+    const its = await versionsFrom([0, 1, 1])
+    await its.hears({ of: at(1), liked: ['the slow start'] })
+    await its.hears({ of: at(2), wrong: ['the slow start'] })
+    for (const version of [at(1), at(3)]) {
+      expect(await likedFrom(its, version)).toEqual([`- ${at(1)}: "the slow start"`])
+    }
+    expect(await likedFrom(its, at(2))).toEqual([])
   })
 })
 
@@ -466,6 +500,17 @@ describe('what they said of a version that was thrown away, whose number was giv
     const { nextFrom } = await madeAgain(from, 2)
     expect((await nextFrom(at(2))).own[0]).toBe(`${line}, 1 render since`)
     expect((await nextFrom(at(3))).own[0]).toBe(`${line}, 2 renders since`)
+  })
+
+  it('takes nothing off that stands of the one before it, where the one that has it is from that', async () => {
+    const { host, hears } = await versionsFrom([0, 1])
+    await hears({ of: at(1), wrong: ['it is dull'] })
+    await hears({ of: at(2), fine: ['it is dull'] })
+    const { its } = await versionsFrom([0], studio({ ...host, works: markedWorks() }))
+    const { nextFrom } = await versionsFrom([1], its, 90)
+    expect((await nextFrom(at(2))).own).toEqual([
+      `- "it is dull" of harbour-at-six, last said of ${at(1)}, 1 render since`,
+    ])
   })
 })
 

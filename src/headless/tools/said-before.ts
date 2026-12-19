@@ -175,7 +175,8 @@ export async function saidBefore(
   }
   // What was said of a sound or of a rehearsal is of those alone.
   const lessons = lessonsOf(verdicts).filter(({ kind = 'piece' }) => kind === 'piece')
-  const all = wrongIn(titles, verdicts, inHand.from)
+  const since = await sinceHeard(verdicts, inHand, here, from ?? kept?.name)
+  const all = wrongIn(titles, verdicts, since.from)
   const own = notNamedBelow(all, its, shown)
   const elsewhere = wrongElsewhere(inHand.elsewhere, verdicts)
   // What they said of this very piece stands by itself, whatever they said of others since, and so
@@ -209,7 +210,6 @@ export async function saidBefore(
     { own: left(own), elsewhere: left(elsewhere), others: left(lessons) },
     inHand,
   )
-  const since = await sinceHeard(verdicts, inHand, here, from ?? kept?.name)
   const still = { lessons: said.own, blind: heardBlind(verdicts, inHand, since) }
   const liked = likedFor(verdicts, inHand, since)
   const [likedOthers, disliked] = await offeredStill(

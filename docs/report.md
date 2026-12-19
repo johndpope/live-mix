@@ -2401,9 +2401,9 @@ What is made `from` an older version begins with all that this one has. So whoev
 that is told what they called wrong in it and in those before it, also where they called
 it fine in a later one, whose name stands beside it: `in tide@2 they called it fine`.
 What they liked in the older one is to be kept there, whatever they said of a later one.
-What they liked in a version that [this one is not made
-from](#what-is-told-of-it-afterwards) comes behind that and says so, since it may have to
-be brought over.
+That goes on for all that is made of it afterwards: a word on a version that [this one is
+not made from](#what-is-told-of-it-afterwards) takes nothing off. What they liked in such
+a version comes behind the rest and says so, since it may have to be brought over.
 
 A number does not always tell which of two was made later. A version that is thrown away
 gives up its number, and the next one gets it. What is there by now was made after that

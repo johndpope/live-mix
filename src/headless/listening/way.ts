@@ -6,6 +6,7 @@
 
 import { inSeries, type InSeries, isAsLate, readWorkName, versionName } from '../tools/works'
 import { type InHand, madeSince, saidOfOwn } from './for-piece'
+import { type MadeFrom } from './lessons'
 import { GONE, type HeardVersion } from './spoken-of'
 import { type Verdict } from './verdicts'
 import { type Here } from './whose'
@@ -73,6 +74,8 @@ export interface SinceHeard {
   readonly of: (its: HeardVersion) => number | undefined
   /** What is said behind the name of one that this is not made from. */
   readonly aside: (its: HeardVersion) => string
+  /** The version of the piece that this starts from, where it starts from one, with what is in that. */
+  readonly from?: MadeFrom
 }
 
 /**
@@ -109,5 +112,10 @@ export async function sinceHeard(
     const origin = origins.get(its.of) ?? its.of
     return origin === its.of ? since + 1 : undefined
   }
-  return { of: sinceOf, aside: (its) => `${isAnother(its) ? GONE : ''}${APART}` }
+  const { from: start } = inHand
+  return {
+    of: sinceOf,
+    aside: (its) => `${isAnother(its) ? GONE : ''}${APART}`,
+    ...(start && { from: { ...start, has: (its) => sinceOf(its) !== undefined } }),
+  }
 }

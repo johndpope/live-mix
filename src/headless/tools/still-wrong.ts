@@ -209,11 +209,11 @@ async function stillWrongOf(
   const { reported } = asked
   const verdicts = await whose(all, here, work.name)
   const inHand = await inHandOf(work, here, asked)
-  const own = wrongIn(inHand.own, verdicts, inHand.from)
-  const bearing = lessonsFor({ own, elsewhere: [], others: [] }, inHand)
-  const lessons = notNamedBelow(bearing.own, all, reported)
   const from = asked.isTitle ? undefined : work.name
   const since = await sinceHeard(verdicts, inHand, here, from)
+  const own = wrongIn(inHand.own, verdicts, since.from)
+  const bearing = lessonsFor({ own, elsewhere: [], others: [] }, inHand)
+  const lessons = notNamedBelow(bearing.own, all, reported)
   const its: StillWrong = { lessons, blind: heardBlind(verdicts, inHand, since) }
   const lines = stillWrongLines(its, since)
   const isBlind = its.blind.length > 0
