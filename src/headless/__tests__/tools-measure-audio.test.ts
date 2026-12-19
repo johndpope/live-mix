@@ -489,7 +489,7 @@ describe('what was made, and is named whole', () => {
   it('says what nobody looked at in it, whichever version it is', async () => {
     const lineOf = async (args: JsonObject): Promise<string | undefined> =>
       /^Nobody looked at .*/m.exec(await done(args))?.[0]
-    const speaker = 'how it sounds from one small speaker'
+    const speaker = 'its sound in mono'
     const wide = alone(noise(1, 0.3), noise(1, 0.3, 2))
     await made('Rain', [steady(1), wide])
     await made('Wind', [wide])
@@ -504,7 +504,7 @@ describe('what was made, and is named whole', () => {
     const unseen = [{ code: 'timing' }, { code: 'one_speaker' }] as const
     const { name: from } = await host.works.keep(night, [wide])
     await host.works.keep({ ...night, from, report: { ...night.report, unseen } }, [wide])
-    const all = `Nobody looked at ${speaker}, or whether it plays in time.`
+    const all = `Nobody looked at its timing or ${speaker}.`
     expect(await lineOf({ of: 'night@2' })).toBe(all)
     expect(await lineOf({ of: 'night@2', against: from })).toBe(all)
     // Nobody looked at more in a stretch of a piece. Of one from before that was kept nothing is known.

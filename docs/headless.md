@@ -165,7 +165,7 @@ notes heard, in % of the time: C 24, D 34, E 49, F# 20, G 52, A 21, B 32
 worth a look (narrow):
 - the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
 
-Nobody looked at how it sounds from one small speaker, or whether it plays in time and its drums and hits are in tune with the rest.
+Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.
 This was measured, and nobody has heard it. Ask the person to listen before you change more.
 A change to it is sent as {"from": "first-light@1", "change": {…}}.
 ```

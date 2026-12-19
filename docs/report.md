@@ -223,7 +223,7 @@ have three strokes or more in a bar, and to be played in eight bars or more. The
 own words then:
 
 ```
-"keys" strikes all 5 strokes of its figure about as hard: "@" behind a note, or X, x and o in a "rhythm", say how hard it is struck
+"keys" strikes all 5 strokes of its figure about as hard: "@" behind a note, or X, x and o in a "rhythm", say how hard
 ```
 
 Where others are told of beside it, `"keys" (in its figure)` stands among them.
@@ -2459,14 +2459,14 @@ A report that says nothing of a thing reads as if that were in order. `unseen`
 in the report names what nothing looked at, as far as this piece has it, and its
 text says it in a few words of its own:
 
-| Code             | In the text                                          | What was not looked at                                                                                                                                                                                                     |
-| ---------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `one_speaker`    | how it sounds from one small speaker                 | What is left of it where both sides come out of one speaker, but for the notes of its parts                                                                                                                                |
-| `timing`         | whether it plays in time                             | Whether what is struck comes in time, but for a recording that plays beside a drum ([below](#a-take-that-strays-from-the-beat))                                                                                            |
-| `rooms`          | whether the rooms of its recordings go together      | Whether the rooms its recordings were made in go with each other and with the rest                                                                                                                                         |
-| `hit_pitch`      | whether its drums and hits are in tune with the rest | Whether its drums and its hits are in tune with the rest, but for two cases                                                                                                                                                |
-| `material`       | whether its recordings are clean                     | Whether its recordings are good ones, with no clicks and no wrong cuts in them. Only a [tick](#a-tick-at-one-pitch) that comes back at one pitch and a [noise](#a-noise-that-stands-still) that never stops are looked for |
-| `recorded_notes` | whether the notes in "strings" fit                   | The notes of a recording that could not be made out. A sound effect or a piece that was made here counts as well, and is called what it is. A cymbal has none                                                              |
+| Code             | In the text                                 | What was not looked at                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `timing`         | its timing                                  | Whether what is struck comes in time, but for a recording that plays beside a drum ([below](#a-take-that-strays-from-the-beat))                                                                                            |
+| `one_speaker`    | its sound in mono                           | What is left of it where both sides come out of one speaker, but for the notes of its parts                                                                                                                                |
+| `rooms`          | how the rooms of its recordings go together | Whether the rooms its recordings were made in go with each other and with the rest                                                                                                                                         |
+| `hit_pitch`      | the tuning of its drums and hits            | Whether its drums and its hits are in tune with the rest, but for two cases                                                                                                                                                |
+| `material`       | how clean its recordings are                | Whether its recordings are good ones, with no clicks and no wrong cuts in them. Only a [tick](#a-tick-at-one-pitch) that comes back at one pitch and a [noise](#a-noise-that-stands-still) that never stops are looked for |
+| `recorded_notes` | whether the notes in "strings" fit          | The notes of a recording that could not be made out. A sound effect or a piece that was made here counts as well, and is called what it is. A cymbal has none                                                              |
 
 A drum or a hit is held against the rest in two cases. One is where its tone rubs with
 another note, an octave and a half step away at the most. The other is where it lies under
@@ -2478,7 +2478,7 @@ All that is true of a piece stands in one sentence, in words that can be passed 
 to somebody who asks what nobody checked:
 
 ```
-Nobody looked at how it sounds from one small speaker, or whether it plays in time and its drums and hits are in tune with the rest.
+Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.
 ```
 
 It is told once of a piece, of the version that was changed from no other, where a
@@ -2497,9 +2497,8 @@ left out: `timing` by its code, and notes by the part they are in, as in
 
 A sound that is no piece has no `unseen`, since nothing is known of what plays in
 it. Where its two sides are not the same, `measure_audio` says that nobody looked at
-how it sounds from one small speaker. Of one that was not made here it ends with a
-sentence of its own instead: that nobody looked at its notes, at its timing, or for
-noise and clicks in it.
+its sound in mono. Of one that was not made here it ends with a sentence of its own
+instead: that nobody looked at its notes, at its timing, or for noise and clicks in it.
 
 ### What it does not know
 

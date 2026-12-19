@@ -37,11 +37,11 @@ export type UnseenCode = keyof typeof UNSEEN
 /** Each of them in a few words that go on from "nobody looked at". */
 export const UNSEEN_SHORT: Readonly<Record<UnseenCode, string>> = {
   recorded_notes: 'whether the notes in its recordings fit',
-  timing: 'whether it plays in time',
-  one_speaker: 'how it sounds from one small speaker',
-  rooms: 'whether the rooms of its recordings go together',
-  hit_pitch: 'whether its drums and hits are in tune with the rest',
-  material: 'whether its recordings are clean',
+  timing: 'its timing',
+  one_speaker: 'its sound in mono',
+  rooms: 'how the rooms of its recordings go together',
+  hit_pitch: 'the tuning of its drums and hits',
+  material: 'how clean its recordings are',
 }
 
 /** Something that was not looked at. */
@@ -53,8 +53,6 @@ export interface Unseen {
   readonly made?: Readonly<Record<string, Made['as']>>
 }
 
-/** What most of them begin with. It is said once for all of those. */
-const WHETHER = 'whether '
 /** How many parts the text names, and one more where that is all of them. */
 const NAMED = 3
 
@@ -161,7 +159,7 @@ export function unseenLines(
   )
   const notes = `the notes in ${named}`
   const rest = unseen.filter(({ code }) => code !== 'recorded_notes' && !codesSaid.includes(code))
-  if (all) return nobodyLooked(rest, parts.length > 0 ? [`${WHETHER}${notes} fit`] : [])
+  if (all) return nobodyLooked(rest, parts.length > 0 ? [`whether ${notes} fit`] : [])
   if (parts.length === 0) return []
   const kindOf = (name: string): string => (Object.hasOwn(made, name) ? made[name] : 'recording')
   const are = parts.length === 1 ? 'is' : 'are'
@@ -175,16 +173,6 @@ const inSound = ({ piece, whole: { width } }: Report): readonly Unseen[] =>
 
 /** The one sentence that names all of it. The notes come last, since they can be those of several parts. */
 function nobodyLooked(unseen: readonly Unseen[], notes: readonly string[]): readonly string[] {
-  const said = unseen.map(({ code }) => UNSEEN_SHORT[code])
-  const whether = said.flatMap((each) =>
-    each.startsWith(WHETHER) ? [each.slice(WHETHER.length)] : [],
-  )
-  const all = [
-    ...said.filter((each) => !each.startsWith(WHETHER)),
-    // The word is said once for all that it stands before.
-    ...(whether.length > 0 ? [`${WHETHER}${listed(whether)}`] : []),
-    ...notes,
-  ]
-  const named = all.map((each, n) => (n > 0 && n === all.length - 1 ? `or ${each}` : each))
-  return all.length > 0 ? [`Nobody looked at ${named.join(', ')}.`] : []
+  const all = [...unseen.map(({ code }) => UNSEEN_SHORT[code]), ...notes]
+  return all.length > 0 ? [`Nobody looked at ${listed(all, 'or')}.`] : []
 }

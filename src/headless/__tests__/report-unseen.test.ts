@@ -168,9 +168,7 @@ describe('what was not looked at in a piece', () => {
     const codes = (report.unseen ?? []).map(({ code }) => code)
     expect(codes).toEqual(['timing', 'one_speaker'])
     expect(reportText(report, { since: BEFORE })).not.toMatch(/looked at|not made out/)
-    expect(reportText(report)).toContain(
-      '\nNobody looked at how it sounds from one small speaker, or whether it plays in time.\n',
-    )
+    expect(reportText(report)).toContain('\nNobody looked at its timing or its sound in mono.\n')
   })
 
   it('is the time things come in, where anything is struck', async () => {
@@ -284,18 +282,16 @@ describe('the line a report has for it', () => {
   it('says the first time all that is true of the piece, in one sentence', () => {
     const said = (...codes: readonly UnseenCode[]): string | undefined =>
       lineIn(ofPiece(codes.map((code) => ({ code, parts: ['loop'] }))))
-    expect(said('timing')).toBe('Nobody looked at whether it plays in time.')
-    expect(said('timing', 'one_speaker')).toBe(
-      'Nobody looked at how it sounds from one small speaker, or whether it plays in time.',
-    )
+    expect(said('timing')).toBe('Nobody looked at its timing.')
+    expect(said('timing', 'one_speaker')).toBe('Nobody looked at its timing or its sound in mono.')
     expect(said('recorded_notes', 'timing', 'one_speaker')).toBe(
-      'Nobody looked at how it sounds from one small speaker, whether it plays in time, or whether the notes in "loop" fit.',
+      'Nobody looked at its timing, its sound in mono or whether the notes in "loop" fit.',
     )
     expect(said('timing', 'one_speaker', 'hit_pitch')).toBe(
-      'Nobody looked at how it sounds from one small speaker, or whether it plays in time and its drums and hits are in tune with the rest.',
+      'Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.',
     )
     expect(said(...ALL)).toBe(
-      'Nobody looked at how it sounds from one small speaker, whether it plays in time, the rooms of its recordings go together, its drums and hits are in tune with the rest and its recordings are clean, or whether the notes in "loop" fit.',
+      'Nobody looked at its timing, its sound in mono, how the rooms of its recordings go together, the tuning of its drums and hits, how clean its recordings are or whether the notes in "loop" fit.',
     )
     // One in which nothing is heard has more to answer, and nothing is known of one from before it.
     for (const none of [ofPiece([]), ofPiece()]) expect(lineIn(none)).toBeUndefined()
@@ -316,7 +312,7 @@ describe('the line a report has for it', () => {
     const mono = { ...sound, whole: { ...WHOLE, width: null } }
     // One that was only just made is told of as it was.
     expect(lineIn(sound)).toBeUndefined()
-    const said = 'Nobody looked at how it sounds from one small speaker.'
+    const said = 'Nobody looked at its sound in mono.'
     expect(lineIn(sound, { allUnseen: true })).toBe(said)
     expect(lineIn(mono, { allUnseen: true })).toBeUndefined()
     const its = ofPiece([{ code: 'timing' }, { code: 'one_speaker' }])
@@ -331,7 +327,7 @@ describe('the line a report has for it', () => {
     }
     const stretch: WordsOptions = { allUnseen: true, cutFrom: its }
     expect(lineIn(report(), stretch)).toBe(
-      'Nobody looked at whether it plays in time, or whether the notes in "singer" fit.',
+      'Nobody looked at its timing or whether the notes in "singer" fit.',
     )
     expect(lineIn(report(), { ...stretch, codesSaid: ['timing'] })).toBe(
       'Nobody looked at whether the notes in "singer" fit.',
@@ -343,13 +339,11 @@ describe('the line a report has for it', () => {
   it('names in it no part that is not heard or of whose notes they spoke', () => {
     const its = ofPiece([{ code: 'timing' }, { code: 'recorded_notes', parts: ['singer', 'roof'] }])
     const silent = { code: 'silent_part', said: '"roof" is not heard', parts: ['roof'] } as const
-    const one = 'Nobody looked at whether it plays in time, or whether the notes in "singer" fit.'
+    const one = 'Nobody looked at its timing or whether the notes in "singer" fit.'
     expect(lineIn({ ...its, problems: [silent] })).toBe(one)
     const heard = 'They heard it.'
     expect(lineIn(its, { heard, saidOfNotes: ['roof'] })).toBe(one)
-    expect(lineIn(its, { heard, saidOfNotes: [undefined] })).toBe(
-      'Nobody looked at whether it plays in time.',
-    )
+    expect(lineIn(its, { heard, saidOfNotes: [undefined] })).toBe('Nobody looked at its timing.')
   })
 
   it('names the parts, one or several', () => {
