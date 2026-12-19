@@ -139,7 +139,7 @@ function textOf(report: Report, options: WordsOptions, besideThem?: BesideThem):
     ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
     '',
     ...(foundHere ? [] : unseenLines(cutFrom, options, allUnseen)),
-    heard ?? (foundHere ? NOT_HEARD_HERE : askedOf(report, before)),
+    heard ?? (foundHere ? NOT_HEARD_HERE : askedOf(report, before, besideThem?.nearer)),
   ].join('\n')
 }
 
@@ -161,10 +161,14 @@ export function outlineText({ title, seconds, piece, remarks }: Outline): string
   ].join('\n')
 }
 
-/** What is asked last. Nobody listens before what is wrong is put right, but for what is fine by them, and before it is nearer to recordings that it lies outside of. */
-function askedOf(report: Report, before: SaidBefore): string {
+/**
+ * What is asked last. Nobody listens before what is wrong is put right, but for
+ * what is fine by them, and before it is nearer to recordings that it lies
+ * outside of, where the text says what brings it `nearer`.
+ */
+function askedOf(report: Report, before: SaidBefore, nearer = false): string {
   const { problems } = report
-  const isOutside = (leftBeside(report, before)?.outside.length ?? 0) > 0
+  const isOutside = nearer && (leftBeside(report, before)?.outside.length ?? 0) > 0
   const atOnce = atOnceIn(report, before)
   const measured = 'This was measured, and nobody has heard it.'
   const left = problems.filter((its) => !isFine(its, before))

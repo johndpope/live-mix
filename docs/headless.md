@@ -148,15 +148,15 @@ A | 4 | bar 1 (0:00) | -15.6 | 4.0 | tune and bass
 B | 4 | bar 5 (0:13) | -13.1 | 16 | all
 
 part | sound | role | LUFS | heard | notes | what | bars
-tune | felt-piano: Felt | lead | -17.8 | clear | 24 | E4 to F#5 | 8, 4 different
-keys | tine-piano: Soft suitcase | chords | -22.2 | clear | 16 | E3 to C5 | 4, 4 different
-bass | string-bass: Warm fingers | bass | -17.5 | clear | 8 | E1 to D2 | 8, 4 different
-drums | drum-kit: Brushed | drums | -14.9 | clear | 32 | kick, brush and closed hat | 4, all alike
+tune | felt-piano: Felt | lead | -17.9 | clear | 24 | E4 to F#5 | 8, 4 different
+keys | tine-piano: Soft suitcase | chords | -22.5 | clear | 16 | E3 to C5 | 4, 4 different
+bass | string-bass: Warm fingers | bass | -18.1 | clear | 8 | E1 to D2 | 8, 4 different
+drums | drum-kit: Brushed | drums | -15.0 | clear | 32 | kick, brush and closed hat | 4, all alike
 
 each part in each section, in dB beside the whole of it:
 part | A | B
 tune | -2 | -5
-keys | . | -10
+keys | . | -9
 bass | -2 | -5
 drums | . | -2
 
@@ -657,9 +657,12 @@ the name was not that of one thing.
 
 What was made here is answered with the report it was kept with, unless a
 stretch or one variation is asked for. Where another version of the program wrote that,
-the answer says which, and what makes it anew. Of a file with more than two channels the
-first two are measured. Where they are silent, the answer says in which channel its
-sound is.
+the answer says which, and what makes it anew. Beside recordings a stretch is told where
+it lies [and no more](./report.md#what-a-piece-goes-by). Of a file with more than two
+channels the first two are measured. Where they are silent, the answer says in which
+channel its sound is. A folder is no sound, and the answer says what is done with one:
+`make_profile` measures the recordings in it, for a piece to be read beside them, and
+`add_sounds` is for what a piece is to play.
 
 ### `read_notes`
 

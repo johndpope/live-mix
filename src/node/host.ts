@@ -81,6 +81,7 @@ export function nodeHost(options: NodeHostOptions): Promise<NodeHost> {
     ...{ workers, works, making, library, openFile, hearFile },
     ...{ held: new HeldRenders(), liveMix: version, records: diskRecords(home) },
     openFolder: (place) => insideOf(wholeFrom(cwd, place)),
+    wholePlace: (place) => wholeFrom(cwd, place),
     knownFolders: () => knownFolders().filter(({ there }) => there),
     fetchSounds: fetchingInto(works.folder, { ffmpeg, workers }, signal),
     games: gamesIn(works.folder, ffmpeg),
@@ -253,15 +254,15 @@ const CUT_OUT =
 
 /**
  * What lies in the folder at a path. No file of it is opened. Undefined for
- * anything else, which whoever opens it is told of. With no sound file in it, it
- * is looked further for one, and only the folders that lead to one are named:
- * what a person calls the others is told to nobody.
+ * anything else, which whoever opens it is told of. The folders in it are looked
+ * into, no further than `leadingToSounds` goes, and only those that lead to a
+ * sound file are named: what a person calls the others is told to nobody.
  */
 async function insideOf(path: string): Promise<InFolder | undefined> {
   const its = await listed(path)
-  if (!its || its.sounds.length > 0) return its
+  if (!its) return undefined
   const { folders, unseen } = await leadingToSounds(path, its.folders)
-  return { sounds: [], folders, others: its.folders.length - folders.length, unseen }
+  return { ...its, folders, others: its.folders.length - folders.length, unseen }
 }
 
 /** The sound files and the folders in a folder, by name, without what is hidden. Undefined where there is no folder. */

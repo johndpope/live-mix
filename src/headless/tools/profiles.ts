@@ -100,7 +100,7 @@ export async function noneCalled(name: string, records: Records, making: Making)
   return [
     `There is no profile ${quoted(name)}.`,
     ...(likely.length === 0 ? [] : [`There is ${listedShort(likely, MOST_NAMES)}.`]),
-    ...(likely.length + unread.length === 0 ? ['None was made yet.'] : unread),
+    ...(likely.length + unread.length === 0 ? ['None is kept.'] : unread),
     ...notYetThere(making, names),
   ].join(' ')
 }
@@ -176,6 +176,8 @@ export interface GoesBy {
   readonly name?: string
   /** The line on what is kept of that and cannot be read. */
   readonly unread: readonly string[]
+  /** What it would go by if an even mix was not asked for, where that is known. */
+  readonly before?: string
 }
 
 const BY_NOTHING: GoesBy = { unread: [] }
@@ -219,7 +221,9 @@ export async function besideFor(
       lost.push(error)
     }
   }
-  return { name, unread: lost.slice(0, 1).map((error) => besideLost(error, name)) }
+  const isEven = asked !== undefined && profileName(asked) === EVEN_MIX
+  const before = isEven ? (await besideFor(undefined, from, host)).name : undefined
+  return { name, unread: lost.slice(0, 1).map((error) => besideLost(error, name)), before }
 }
 
 /**
@@ -299,16 +303,17 @@ export interface Told {
   readonly lines: readonly string[]
 }
 
-/** A report beside what is asked for, or as it is where nothing is. */
+/** A report beside what is asked for, or as it is where nothing is. `isStretch` is for one of a stretch of a sound. */
 export async function toldBeside(
   report: Report,
   asked: string | undefined,
   { records }: Host,
+  isStretch = false,
 ): Promise<Told> {
   if (asked === undefined || !records) return { report, lines: [] }
   const { profile, said } = await meantBy(profileName(asked), records)
   if (!profile) return { report, lines: said === undefined ? [] : [said] }
-  const beside = besideProfile(report, profile)
+  const beside = besideProfile(report, profile, isStretch)
   const isAlone = beside.profile === undefined
   return {
     report: beside,
@@ -318,6 +323,23 @@ export async function toldBeside(
         ]
       : [],
   }
+}
+
+/**
+ * What is said of a piece that an even mix was asked for: that this stays, and
+ * how the recordings come back. Nothing where it went by none that are there.
+ */
+async function evenedSaid(
+  { name }: Named,
+  before: string | undefined,
+  { records }: Host,
+): Promise<readonly string[]> {
+  const { profile } = records ? await meantBy(before ?? EVEN_MIX, records) : {}
+  if (!profile) return []
+  const back = JSON.stringify({ from: name, profile: profile.title })
+  return [
+    `From now on ${name} and each version made from it is read beside an even mix. ${back} brings the recordings back.`,
+  ]
 }
 
 /**
@@ -337,7 +359,9 @@ export async function toldNow(
   const { report, lines } = await toldBeside(work.report, name, host)
   // What cannot be read is written over by nothing but a name that is asked for.
   const unkept = its.unread.length > 0 ? [] : await keepBeside(work, name, host)
-  return { report, lines: [...unread, ...lines, ...unkept] }
+  const isEven = unkept.length === 0 && profileName(name ?? '') === EVEN_MIX
+  const evened = isEven ? await evenedSaid(work, meant?.before ?? its.before, host) : []
+  return { report, lines: [...unread, ...lines, ...unkept, ...evened] }
 }
 
 /** Its report as it was told last. To ask for that changes nothing of what is kept. */
@@ -347,16 +371,18 @@ export const asTold = async (work: Reported, host: Host): Promise<Report> =>
 /**
  * What was measured beside what is asked for, or else beside what the piece
  * goes by that it is of. Nothing of that is kept, and where the piece goes by
- * something else, that is said with it.
+ * something else, that is said with it. `isStretch` says that less than all of
+ * the sound was measured.
  */
 export async function toldOnce(
   report: Report,
   asked: string | undefined,
   host: Host,
   piece: Named | undefined,
+  isStretch: boolean,
 ): Promise<Told> {
   const { name: kept, unread } = piece ? await besideOf(piece, host) : BY_NOTHING
-  const { report: beside, lines } = await toldBeside(report, asked ?? kept, host)
+  const { report: beside, lines } = await toldBeside(report, asked ?? kept, host, isStretch)
   if (!piece || asked === undefined || !host.records) {
     return { report: beside, lines: [...unread, ...lines] }
   }

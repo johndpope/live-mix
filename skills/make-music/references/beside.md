@@ -15,7 +15,9 @@ What they gave for an earlier piece is kept, and `make_profile` with `{}` lists 
 }
 ```
 
-Send that name with a piece once. It and every version of it are then read beside those recordings, and no longer beside an even mix:
+If its answer says that one lies outside the others, ask whether it belongs to them.
+
+Send that name with a piece once. It and every version of it are then read beside those and not beside an even mix:
 
 ```json make_music
 {
@@ -40,5 +42,6 @@ Send that name with a piece once. It and every version of it are then read besid
 }
 ```
 
-- The line that begins with "beside" tells how far the piece lies from the nearest of them, in what, and what brings it nearer. What it neither names nor counts needs nothing.
+- A line of the report tells how far the piece lies from the nearest, in what, and what brings it nearer. What it only counts, `measure_audio` names. What it neither names nor counts needs nothing.
+- "In three rounds at most" is three in all, from the first report that says it.
 - It knows nothing of whether a piece is good. What the person likes stays, also where it lies outside.

@@ -184,7 +184,7 @@ const keep = (title: string): Promise<void> | undefined => {
 
 describe('what a piece is to be read beside, which cannot be read', () => {
   const piece = pieceOf({ low: { sound: 'sub-bass' } })
-  const BESIDE = '\nbeside "late pianos", one recording alone'
+  const BESIDE = ' beside "late pianos", one recording alone'
   const line = (path: string, why: string): string =>
     `What this was to be read beside does not count here, so it is read beside an even mix: "${path}" ${why} "profile" in make_music names it again.`
   beforeEach(async () => {
@@ -227,7 +227,7 @@ describe('what a piece is to be read beside, which cannot be read', () => {
 
 describe('a profile that cannot be read', () => {
   it('is told where all of them are asked for, and then none is said to be there no more', async () => {
-    expect(await told(makeProfile, {})).toMatch(/^No profile was made yet/)
+    expect(await told(makeProfile, {})).toMatch(/^No profile is kept\. /)
     await keep('late pianos')
     await keep('walks')
     const both = (await told(makeProfile, {})).split('\n')
@@ -251,7 +251,7 @@ describe('a profile that cannot be read', () => {
       return text
     }
     expect(await refusal('Late pianos')).toMatch(
-      /^There is no profile "Late pianos"\. None was made/,
+      /^There is no profile "Late pianos"\. None is kept\. /,
     )
     await keep('late pianos')
     const path = await changed('profiles', 'late', byNewer)

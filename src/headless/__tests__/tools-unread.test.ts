@@ -460,7 +460,7 @@ describe('what a piece is to be read beside, which cannot be read', () => {
     const BY = { profile: 'late pianos' }
     const OTHERS = { profile: 'early guitars' }
     const GOES_BY = 'it goes by "late pianos", as the one before it does'
-    const isBeside = (title: string): RegExp => new RegExp(`^beside "${title}", one recording`, 'm')
+    const isBeside = (title: string): RegExp => new RegExp(` beside "${title}", one recording`)
 
     /** The same version in two hosts, and what was said of it next. In the second that was to go by others. */
     async function twoAfter(args: JsonObject) {
@@ -544,7 +544,7 @@ describe('what a piece is to be read beside, which cannot be read', () => {
     }
     Object.assign(own, { records })
     expect(await answerOf(makeMusic, { from: 'one-bar@1' }, own)).toContain(
-      '\nbeside "late pianos", one recording alone',
+      ' beside "late pianos", one recording alone',
     )
   })
 })

@@ -261,15 +261,15 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   expect(profile).toBe('evening takes')
 
   // Only a last limiter that holds it hard makes a piece as dense as recordings of noise.
-  const beside = '\nbeside those 3 recordings (too_peaky'
+  const beside = /\ntoo_peaky\b.* beside those 3 recordings: /
   const first = await call('make_music', { piece: { ...PIECE, mix: { loudness: -9 } }, profile })
   expect(first).toMatch(/ outside "evening takes" in /)
-  expect(first).toContain(beside)
+  expect(first).toMatch(beside)
   expect(first).toMatch(
     /; (?:at -9 LUFS )?its last limiter [^;]*makes it [\d.]+ dB denser[^;]*: leave /,
   )
   const next = await call('make_music', { from: 'late-light', ...louder(-8.5) })
-  expect(next).toContain(beside)
+  expect(next).toMatch(beside)
   expect(next).toContain('\nsince late-light@1: ')
 
   // It is asked about where the peaks are held down, which as loud as that is done hard.
@@ -282,11 +282,12 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   // Measured beside an even mix it goes by them all the same, until it is told to go by none.
   const even = '\nbalance, in dB beside an even mix that is as loud: '
   expect(await call('measure_audio', { of: 'late-light', profile: 'none' })).toContain(even)
-  expect(await call('measure_audio', { of: 'late-light' })).toContain(beside)
+  expect(await call('measure_audio', { of: 'late-light' })).toMatch(beside)
   expect(await call('make_music', { from: 'late-light', profile: 'none' })).toContain(even)
   // An even mix knows nothing of high peaks, and neither does what is made after that.
   expect((await answer('make_reel', { of: 'late-light', only })).text).toContain('has no too_peaky')
   const after = await call('make_music', { from: 'late-light', ...louder(-14) })
+  expect(after).toContain(even)
   expect(after).not.toContain('evening takes')
-  expect(after).not.toContain('\nbeside ')
+  expect(after).not.toContain('beside those')
 })
