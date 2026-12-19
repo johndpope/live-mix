@@ -952,6 +952,14 @@ describe('a version of a piece that is only looked at', () => {
       },
       2,
     ],
+    [
+      'five of them, beside four things that they liked',
+      {
+        wrong: ['it is dull', 'it drags', 'it hums', 'it ends', 'it clicks'],
+        liked: ['a', 'b', 'c', 'd'],
+      },
+      3,
+    ],
     // Each part of one entry is a thing by itself in that line.
     ['two parts in one', { wrong: ['it is dull', 'it drags', 'hidden_part: bass, lead'] }, 3],
     ['one that it names in part', { wrong: ['it hums', 'a', 'b', 'hidden_part: bass, lead'] }, 3],
