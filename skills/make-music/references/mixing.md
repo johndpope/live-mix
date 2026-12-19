@@ -95,7 +95,7 @@ Where the kick strikes over eight times, the report has it against the bass: `ki
 
 ## One room
 
-All stands in one short room: 0.4 to 1 s in a dense piece, to 1.6 in a quiet one, 2.2 for an orchestra, cut under 200 to 280 Hz. `expanse` has its `decay` in seconds, `plate-reverb` from 0 to 1: 0.3 rings for 1.1 s, the usual 0.7 for 3. Half a second after a note it lies 27.5 dB under what is played then, or the old note sounds in the new: the report says `wet`. A long tail has its own space, shut by `"moves": {"level": -60}` and opened by `"hall.level": 0` in its section.
+All stands in one short room: 0.4 to 1 s in a dense piece, to 1.6 in a quiet one, 2.2 for an orchestra, cut under 200 to 280 Hz. `expanse` has its `decay` in seconds, `hall-reverb` its `midDecay`, `plate-reverb` from 0 to 1: 0.3 rings for 1.1 s, the usual 0.7 for 3. What goes on playing stands in nothing over 2.5 s. The report says `wet` only when it drowns. A long tail has its own space, shut by `"moves": {"level": -60}` and opened by `"hall.level": 0` in its section.
 
 ## Dirt
 

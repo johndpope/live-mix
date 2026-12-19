@@ -135,8 +135,9 @@ export async function reportEverywhere(
       ? []
       : besideNoise([
           ...atFirstHearing(heard),
-          ...remarksOf(heard, whole, piece, harmony ? toldIn(harmony.told) : UNTOLD),
+          // A piece that drowns is heard as soon as that, though a long room can be meant.
           ...wet,
+          ...remarksOf(heard, whole, piece, harmony ? toldIn(harmony.told) : UNTOLD),
           ...(harmony?.remarks ?? []),
         ]),
   )

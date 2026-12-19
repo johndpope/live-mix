@@ -162,9 +162,9 @@ drums | . | -2
 
 notes heard, in % of the time: C 24, D 34, E 49, F# 20, G 52, A 21, B 32
 
-worth a look (narrow and wet):
+worth a look (wet and narrow):
+- its rooms ring on into the next note: half a second after one they are still 26 dB under what is played by then, and 27.5 dB under leaves it alone. Most of it is "tune" in "hall": {"spaces":{"hall":{"params":{"lowDecay":2.4,"midDecay":1.7}}}} is short enough
 - the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
-- its rooms ring on into what comes next: half a second after something is played they are still 26 dB under what is played by then, and 27.5 dB under it leaves the next note alone. Most of it is "tune" in "hall": {"spaces":{"hall":{"params":{"lowDecay":2.4,"midDecay":1.7}}}} makes that room as much shorter as it takes
 
 Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.
 This was measured, and nobody has heard it. Ask the person to listen before you change more.

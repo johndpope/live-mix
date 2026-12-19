@@ -18,7 +18,7 @@ import { gainOf, HOP_SEC } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { type HeardPiece } from './heard'
 import { stillHeld } from './held-under'
-import { type PartRows } from './rows'
+import { LOOKS, type PartRows } from './rows'
 import { rounded } from './say'
 import { type RoomReport } from './types'
 
@@ -73,7 +73,11 @@ export function aroundOf({ rendered, masking, measures }: HeardPiece): Around {
   /** How loud something is made in each tenth of a second, as a factor on power. */
   const levelOf = (of: string, still: number): Float64Array => {
     const at = valueOver(courses, { kind: 'level', of }, still, lapSec)
-    return Float64Array.from({ length: hops }, (_, row) => at((row + 0.5) * HOP_SEC) ** 2)
+    return Float64Array.from({ length: hops }, (_, row) => {
+      let sum = 0
+      for (let look = 0.5; look < LOOKS; look += 1) sum += at((row + look / LOOKS) * HOP_SEC) ** 2
+      return sum / LOOKS
+    })
   }
   const whole = levelOf(MIX, 1)
   const round = lap !== undefined
@@ -101,7 +105,7 @@ function givenBack(
   its: PartRows,
   { up, whole, round }: { up: Float64Array; whole: Float64Array; round: boolean },
 ): GivenBack {
-  const { part, sent } = its
+  const { part, sent, mixAt } = its
   const hops = up.length
   const isHeld = stillHeld(its, hops, round)
   const anew = (shares: Float64Array): GivenBack => {
@@ -110,8 +114,10 @@ function givenBack(
       for (let row = 0; share > 0 && row < hops; row += 1) {
         const to = round ? (row + after) % hops : row + after
         if (to >= hops) break
-        if (!(sent[row] > 0) || !(whole[row] > 0)) continue
-        const back = (sent[row] * share * up[to] * whole[to]) / whole[row]
+        // What is sent has the level of the whole in it, as that was while it sounded.
+        const down = mixAt(row) ** 2
+        if (!(sent[row] > 0) || !(down > 0)) continue
+        const back = (sent[row] * share * up[to] * whole[to]) / down
         all[to] += back
         if (after >= LATE) late[to] += back * (1 - isHeld(row, after))
       }

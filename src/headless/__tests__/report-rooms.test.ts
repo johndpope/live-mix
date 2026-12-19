@@ -99,11 +99,11 @@ const reporter = new Reporter(
 )
 
 /** A tenth of a second of noise every 2.1 seconds, seven beats of 200 a minute, sent to some spaces. */
-const knocks = (spaces: JsonObject, send: JsonObject): JsonObject => ({
+const knocks = (spaces: JsonObject, send: JsonObject, moves: JsonObject = {}): JsonObject => ({
   ...{ tempo: 200, meter: '7/4', feel: STRICT, mix: { loudness: -30 } },
   parts: { knock: { sound: 'knock', role: 'effect', send } },
   spaces,
-  sections: { A: { bars: 6, play: { knock: 'C4:1 r:6' } } },
+  sections: { A: { bars: 6, play: { knock: 'C4:1 r:6' }, moves } },
 })
 /** How many tenths of a second lie from one to the next. */
 const EVERY = 21
@@ -128,10 +128,11 @@ const inDb = (power: number): number => 10 * Math.log10(power)
 async function lateOf(
   spaces: JsonObject,
   send: JsonObject,
+  moves: JsonObject = {},
 ): Promise<[heard: number, said: number]> {
   const [bare, made] = [
-    await reporter.of(knocks({}, {})),
-    await reporter.of(knocks(spaces, send)),
+    await reporter.of(knocks({}, {}, moves)),
+    await reporter.of(knocks(spaces, send, moves)),
   ].map((each) => ({ ...each, sound: unturned(each.rendered) }))
   const room = {
     ...made.sound,
@@ -179,6 +180,18 @@ describe('what a room gives back half a second after a short note, and later', (
     ],
   ])('is as the sound has it: %s', async (_, spaces, send) => {
     const [heard, said] = await lateOf(spaces, send)
+    expect(Math.abs(said - heard)).toBeLessThan(1)
+  })
+
+  it('is as the sound has it where the whole is silenced within that note and is back while the room still rings', async () => {
+    // It falls 0.05 s into the fourth note, and comes back 0.6 s later.
+    const still: JsonValue = [
+      [21.17, 0],
+      [21.17, -80],
+      [23.17, -80],
+      [23.17, 0],
+    ]
+    const [heard, said] = await lateOf({ room: plate(0.7) }, { room: -10 }, { 'mix.level': still })
     expect(Math.abs(said - heard)).toBeLessThan(1)
   })
 })

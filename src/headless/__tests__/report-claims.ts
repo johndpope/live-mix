@@ -1026,7 +1026,7 @@ export const CLAIMS = {
     {
       ...piece(inHall(-14), { spaces: { hall: { level: -16 } } }),
       when: 'a room that is 26.5 dB down half a second later, and not once it is 28.5 dB down',
-      said: /^its rooms ring on into what comes next: .* still 26\.\d dB under what is played/,
+      said: /^its rooms ring on into the next note: .* still 26\.\d dB under what is played/,
     },
     {
       ...piece(inHall(-14), { spaces: { hall: { device: 'tape-echo' } } }),

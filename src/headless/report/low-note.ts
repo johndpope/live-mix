@@ -58,12 +58,13 @@ const hasTones = ({ part }: PlayedPart): boolean =>
   !playsCymbal(part)
 
 /**
- * Where the low note of a last chord stops before the rest of it does. Nothing is
- * said of one that is told to be another note, or to end sooner.
+ * Where the low note of a last chord stops before the rest of it does. It is low
+ * by what is heard, where a piece tunes a part. Nothing is said of one that is
+ * told to be another note, or to end sooner.
  */
 export function lowNoteStops(
   { rendered }: HeardPiece,
-  { isTold }: Pick<Told, 'isTold'>,
+  { isTold, tunedBy }: Pick<Told, 'isTold' | 'tunedBy'>,
 ): Found<Remark>[] {
   const { parts, prepared, audio } = rendered
   const { timeline, lap } = prepared
@@ -74,7 +75,9 @@ export function lowNoteStops(
   const chord = lastChord(all)
   const lows = chord.filter(
     ({ part, note }) =>
-      note.note < LOW && endOf(note) - note.atSec >= HELD_SEC && !isTold(part, note),
+      note.note + tunedBy(part) < LOW &&
+      endOf(note) - note.atSec >= HELD_SEC &&
+      !isTold(part, note),
   )
   if (lows.length === 0) return []
   const start = Math.min(...lows.map(({ note }) => note.atSec))

@@ -1190,6 +1190,13 @@ lie within 7.4 cents. The other 13 are stretched whole, and theirs lie within 4.
 way. The others were further off for the moment of the joint, 13 of them by more than 100 cents and
 3 by more than 200.
 
+Recorded loops are harder, since in them something nearly always rings on over the next hit. 142 of
+them, out of one person's own library, were each moved in up to ten ways. From a hit to 60 ms before
+the next one half of the strokes lie within 1.8 cents of the loop and nine in ten within 33, and in
+the last 60 ms within 1 and within 25. What rings on falls as it did in the loop, within 2.9 dB
+after nine in ten. Of 65 kicks, each moved to nine tenths and to eleven tenths of its tempo and up
+by three semitones, 11 to 16 had more than 3 dB more or less body than in the loop.
+
 Some things are not held:
 
 - Where a loop goes back its waves do not go on as they were. A tone turns round in its wave there,
@@ -1199,6 +1206,10 @@ Some things are not held:
   cents or more off for a moment there after 12 of its 16 hits.
 - What is softer for a moment just where a loop goes back, and soon after as loud as before, is up to
   4 dB louder there than in the loop for some 30 ms, measured on two tones made by formula.
+- In a recorded loop the joint can leave a short hole or a bump right before the next hit. In the 142
+  loops above there were 3,661 holes of more than 6 dB and bumps of more than 4 dB in the six ways in
+  which a loop is made longer, and 1,275 in the four in which it is made shorter. Two in three of
+  them are in loops of notes.
 - A note that trembles or glides is at another place in that where it goes back.
 - Under a swell that goes up to the next hit everything is made longer or shorter evenly, so a
   drum that sounds with it falls more slowly or faster than it did.

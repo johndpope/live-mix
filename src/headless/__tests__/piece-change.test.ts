@@ -162,7 +162,14 @@ describe('a change put into a piece', () => {
         place === 'part'
           ? { parts: { keys: { [key]: value } } }
           : { sections: { A: { [place]: { [key]: value } } } }
-      const base = applyChange({ ...BASE, motifs: { tune: 'D4', reply: 'A4' } }, put(was))
+      const base = applyChange(
+        {
+          ...BASE,
+          spaces: { ...(BASE.spaces as JsonObject), attic: 'plate-reverb' },
+          motifs: { tune: 'D4', reply: 'A4' },
+        },
+        put(was),
+      )
       const { document, issues } = changePiece(base as JsonObject, put(now))
       const its = document as { parts: { keys: JsonObject }; sections: { A: JsonObject } }
       const { [key]: value } =

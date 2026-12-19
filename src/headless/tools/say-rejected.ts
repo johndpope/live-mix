@@ -18,6 +18,7 @@ import { type MadeOfIt, madeOfIt } from './made-of'
 import { type PlayedAt } from './played'
 import {
   byAll,
+  isMadeHere,
   isOfLibrary,
   type KeptRejection,
   type LeftOut,
@@ -682,6 +683,12 @@ const ABOUT: Readonly<Record<Rejection['what'], string>> = {
   ...{ folder: ' with all that lies in it', series: ', which is a series' },
 }
 
+/** The same of one rejection. The recordings of an instrument that was made here did not go with it. */
+function aboutIt({ what, id }: WhatIsOut, library: ToolHost['library']): string {
+  const entry = what === 'instrument' ? library?.get(id) : undefined
+  return entry && isMadeHere(entry) ? '' : ABOUT[what]
+}
+
 /** A thing as `allow` takes it, with what it is called where that does not say it. */
 function handleSaid(unit: WhatIsOut): string {
   const { what, id, name } = unit
@@ -716,7 +723,7 @@ export async function rejectedList(
   const theirs = all.filter(isTheirs).sort((a, b) => b.when.localeCompare(a.when))
   const others = all.filter((each) => !isTheirs(each))
   const { works, library } = host
-  const around = { works, rejected: rejectedBy(all, library) }
+  const around = { works, library, rejected: rejectedBy(all, library) }
   return [
     ...unread,
     ...(theirs.length === 0
@@ -739,14 +746,14 @@ export async function rejectedList(
 async function linesOf(
   all: readonly Rejection[],
   since: string,
-  { works, rejected }: Partial<Pick<ToolHost, 'works'>> & { readonly rejected: Rejected },
+  around: Partial<Pick<ToolHost, 'works' | 'library'>> & { readonly rejected: Rejected },
 ): Promise<string[]> {
   const lines = await Promise.all(
     all.slice(0, TOLD).map(async (each) => {
       const why = reasonIn(each)
-      const left = leftIn(each, rejected).map(handleSaid)
+      const left = leftIn(each, around.rejected).map(handleSaid)
       const but = left.length === 0 ? '' : `, but for ${listed(left)}`
-      const about = `${ABOUT[each.what]}${await elsewhereSaid(each, works)}`
+      const about = `${aboutIt(each, around.library)}${await elsewhereSaid(each, around.works)}`
       return `- ${handleSaid(each)}${about}: ${why === '' ? NO_REASON : JSON.stringify(why)}${whenSaid(each)}${but}`
     }),
   )

@@ -13,8 +13,9 @@ import { type PieceReport, type Remark, type SectionReport } from './types'
 
 /**
  * Rooms that are louder than this half a second later, in dB beside what is
- * played by then, ring too long. Of twenty finished pieces the owner called the
- * rooms of five too much and liked four others: it lies halfway between the two.
+ * played by then, ring too long. It lies 1 dB over the loudest rooms of four
+ * finished pieces that their owner liked. Of five whose rooms were too much it
+ * finds one: it tells a piece that drowns, and not a hall that is only too long.
  */
 export const WET = -27.5
 /** A section stands out when its rooms are so much louder than those of the whole piece, in dB. */
@@ -31,7 +32,7 @@ export async function wetSaid(
   const share = mostOf(around.rooms)?.share ?? 0
   const smaller = await smallerRooms(heard.rendered, around, WET, tried)
   const said = [
-    `its rooms ring on into what comes next: half a second after something is played they are still ${beside(rooms.late)} what is played by then, and ${-WET} dB under it leaves the next note alone${wettest(sections, rooms.late)}`,
+    `its rooms ring on into the next note: half a second after one they are still ${beside(rooms.late)} what is played by then, and ${-WET} dB under leaves it alone${wettest(sections, rooms.late)}`,
     `${share > 0.5 ? 'Most' : 'More'} of it is ${quoted(rooms.part)} in ${quoted(rooms.space)}${share > 0.5 ? '' : ' than anything else'}${mendSaid(smaller)}`,
     ...echoSaid(around, rooms.late),
   ].join('. ')
@@ -57,9 +58,9 @@ const mendSaid = (smaller: Smaller | undefined): string => {
   if (!smaller) return ': smaller rooms, or less sent to them, let go of it'
   const { does, all, change } = smaller
   const made = {
-    shorter: 'makes that room as much shorter as it takes',
-    softer: 'turns that room down by as much as it takes',
-    'shorter and softer': 'makes that room shorter and turns it down, by as much as it takes',
+    shorter: 'is short enough',
+    softer: 'is soft enough',
+    'shorter and softer': 'is short and soft enough',
   }[does]
   const madeOfAll = does === 'softer' ? 'turns' : 'makes it shorter and turns'
   return all

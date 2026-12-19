@@ -6,12 +6,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { inline, type Workers } from '../jobs'
 import { STOCK_DEVICES } from '../piece/sounds'
-import { type Remark, type Report, reportPiece } from '../report'
+import { type Remark, type Report, reportPiece, reportText } from '../report'
 import { WET } from '../report/wet'
-import { STRICT } from './piece-support'
+import { hiss, recording, STRICT, take } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { type Made, problemsIn, Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -72,7 +73,7 @@ describe('rooms that ring too long', () => {
     expect(late).toBeGreaterThan(WET)
     expect(said).toContain(`they are still ${-late} dB under what is played by then`)
     expect(said).toContain('Most of it is "piano" in "plate": {')
-    expect(said).toMatch(/ makes that room as much shorter as it takes$/)
+    expect(said).toMatch(/\} is short enough$/)
     // It comes with 0.7 of 1, which rings for three seconds. Half as long is 0.47.
     const { params } = spacesIn(said).plate as { params: Record<string, number> }
     expect(params.decay).toBeGreaterThanOrEqual(0.46)
@@ -100,6 +101,45 @@ describe('rooms that ring too long', () => {
     expect(its?.parts).toBeUndefined()
   })
 
+  it('are told ahead of what is more a matter of taste, and behind what is heard at once', async () => {
+    const hall = { device: 'hall-reverb', params: { lowDecay: 5, midDecay: 6.5 } }
+    const drowned = (more: JsonObject, play: JsonObject): JsonObject => ({
+      ...{ tempo: 92, key: 'D minor', loop: true, spaces: { hall } },
+      parts: {
+        keys: { sound: 'felt-piano', level: -4, send: { hall: 0 } },
+        strings: { sound: 'chamber-strings', level: -8, send: { hall: 2 } },
+        bass: { sound: 'string-bass', level: -6, send: { hall: -4 } },
+        ...more,
+      },
+      sections: {
+        A: {
+          bars: 4,
+          chords: 'Dm9 | Bbmaj7 | C9sus4 | Dm9',
+          play: {
+            keys: 'D5:.5 F5:.5 A5:1 E5:.5 D5:.5 C5:1 | D5:.5 F5:.5 Bb5:1 A5:1 F5:1',
+            strings: { follow: 'chords' },
+            bass: 'D2:2 A2:2 | Bb1:2 F2:2 | C2:2 G2:2 | D2:4',
+            ...play,
+          },
+        },
+      },
+      form: 'A A',
+    })
+    const { report } = await reporter.of(drowned({}, {}))
+    // The text says three of them in full, and of the rest that they are there.
+    expect(report.remarks.length).toBeGreaterThan(3)
+    expect(report.remarks[0].code).toBe('wet')
+    expect(reportText(report)).toContain('its rooms ring on into the next note')
+    // Rain that never stops is heard as soon as the first note is.
+    const rain = { sound: 'rain', level: 6 }
+    const takes = (): Promise<PlanarAudio[]> => Promise.resolve([take(24, hiss(0.2))])
+    const raining = new Reporter(
+      recording('rain', { seconds: 24, note: 60, takes }, { role: 'texture' }),
+    )
+    const both = await raining.of(drowned({ rain }, { rain: 'C4:16' }))
+    expect(both.report.remarks.slice(0, 2).map(({ code }) => code)).toEqual(['held_noise', 'wet'])
+  })
+
   it('are told no more once they are under the line, and never where there is none', async () => {
     const softly = await reporter.of(piano({ hall: 'hall-reverb' }, { hall: -26 }))
     expect(softly.report.piece?.rooms?.late).toBeLessThan(WET)
@@ -117,14 +157,14 @@ describe('rooms that ring too long', () => {
     ],
   ])('are turned down where %s', async (_, spaces) => {
     const { said } = await mended(piano(spaces, { nave: -8 }))
-    expect(said).toMatch(/ turns that room down by as much as it takes$/)
+    expect(said).toMatch(/\} is soft enough$/)
     expect(Object.keys(spacesIn(said).nave)).toEqual(['level'])
   })
 
   it('are only turned down where they ring as short as they may', async () => {
     const nave = { device: 'hall-reverb', params: { lowDecay: 1, midDecay: 1 } }
     const { said } = await mended(piano({ nave }, { nave: 6 }))
-    expect(said).toMatch(/ turns that room down by as much as it takes$/)
+    expect(said).toMatch(/\} is soft enough$/)
     expect(Object.keys(spacesIn(said).nave)).toEqual(['level'])
   })
 
@@ -132,7 +172,7 @@ describe('rooms that ring too long', () => {
     // From a hall that rings for six seconds one that rings for three is still too long.
     const nave = { device: 'hall-reverb', params: { lowDecay: 6, midDecay: 6 } }
     const { made, said } = await mended(piano({ nave }, { nave: -8 }))
-    expect(said).toMatch(/ makes that room shorter and turns it down, by as much as it takes$/)
+    expect(said).toMatch(/\} is short and soft enough$/)
     const change = changeIn(said) as { spaces: { nave: { params: JsonObject; level: number } } }
     expect(change.spaces.nave.params).toEqual({ lowDecay: 3, midDecay: 3 })
     const { level } = change.spaces.nave
