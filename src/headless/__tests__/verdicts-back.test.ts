@@ -138,9 +138,14 @@ describe('words in "fine" that take something back', () => {
     await told({ of: OF, wrong: ['far_part: claps', 'far_part: strings'] })
     await told({ of: OF, wrong: ['far_part'] })
     // Of one of the two it is said yet, and so is what they said with nobody in it.
-    await told({ of: OF, fine: ['far_part: claps'] })
+    const back = 'That takes back what they said before:'
+    expect(await told({ of: OF, fine: ['far_part: claps'] })).toEqual([
+      ...[`Kept for ${OF}.`, `${back} far_part of "claps".`],
+    ])
     expect(await missed()).toBe(heard)
-    await told({ of: OF, fine: ['far_part: strings'] })
+    expect(await told({ of: OF, fine: ['far_part: strings'] })).toEqual([
+      ...[`Kept for ${OF}.`, `${back} far_part of "strings" and far_part.`],
+    ])
     expect(await missed()).toBeUndefined()
     // Sent beside a name, or with words of their own, it is of more than whom they named.
     for (const wrong of [
