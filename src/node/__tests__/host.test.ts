@@ -42,13 +42,14 @@ import {
 
 import { encodeWav, type PlanarAudio } from '../../core/render/encode'
 import { readAsset, setAssetReader } from '../../dsp/assets'
+import { findSoundsTool } from '../../headless/tools/find-sounds'
 import { soundFinder } from '../../headless/tools/finder'
 import { makeMusic } from '../../headless/tools/make-music'
 import { type Order } from '../../headless/tools/making'
 import { callTool } from '../../headless/tools/tool'
 import { flacFile } from '../../library/__tests__/fixtures/flac-writer'
 import { harmonics, hertz, tone } from '../../library/__tests__/fixtures/made-audio'
-import { soundId } from '../../library/entry'
+import { type LibraryIndex, soundId } from '../../library/entry'
 import { version } from '../../../package.json'
 import { readFromDisk } from '../files'
 import { type NodeHost, nodeHost, type NodeHostOptions } from '../host'
@@ -308,6 +309,35 @@ describe('the library', () => {
     await one.library.forget(folder)
     await other.library.refresh()
     expect(other.library.folders()).toEqual([])
+  })
+
+  it('tells what is not to be used, and what a person said can be', async () => {
+    await put('sounds/Quellbrunn.wav')
+    const { library } = await hostIn()
+    const told = () => [library.rejected?.().length, library.allowed?.().length]
+    expect(told()).toEqual([0, 0])
+    await library.add(join(base, 'sounds'))
+    await library.correct(ID, { by: 'person', rejected: 'it hums' })
+    expect(told()).toEqual([1, 0])
+    await library.correct(ID, { by: 'person', rejected: null })
+    expect(told()).toEqual([0, 1])
+  })
+
+  it('tells a search once which folders an older version has read', async () => {
+    await put('sounds/Quellbrunn.wav')
+    const folder = join(base, 'sounds')
+    const one = await hostIn()
+    await one.library.add(folder)
+    await one.close()
+    const file = join(base, 'home/library/index.json')
+    const index = JSON.parse(await readFile(file, 'utf8')) as LibraryIndex
+    const sounds = index.sounds.map((each) => ({ ...each, heard: { ...each.heard, version: 0 } }))
+    await writeFile(file, JSON.stringify({ ...index, sounds }))
+
+    const other = await hostIn()
+    const found = async () => (await callTool(findSoundsTool, { text: 'quellbrunn' }, other)).text
+    expect(await found()).toContain(`An older live-mix has read "${folder}"`)
+    expect(await found()).not.toContain('older live-mix')
   })
 
   it('has nothing in it any more once its own folder was deleted, also where it is open', async () => {
