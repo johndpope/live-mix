@@ -17,6 +17,7 @@ import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
 import { areHere, type Here, hereIn, whose } from '../listening/whose'
 import { placeAt } from '../report/moments'
 import { counted } from '../say'
+import { type OfTitle } from './heard'
 import { type ToolHost } from './host'
 import { inSeries, type KeptWork, nameOfTitle, readWorkName } from './works'
 
@@ -148,13 +149,13 @@ export function howToTake(
 interface Asked {
   /** By its title alone. Then nothing is said of what the next one is made from, and what they called fine in any of them is fine. */
   readonly isTitle?: boolean
-  /** With the report of that version, which tells what was said of it. */
-  readonly isReported?: boolean
+  /** That version, where its report stands below, which tells what was said of it. */
+  readonly reported?: KeptWork
 }
 
 /** The piece that a version is of, as whoever makes the next one from that has it in hand. */
 const inHandOf = async (
-  { name, title }: KeptWork,
+  { name, title }: OfTitle,
   here: Here,
   { isTitle }: Asked,
 ): Promise<InHand> => ({
@@ -170,28 +171,29 @@ const inHandOf = async (
  * is no piece.
  */
 async function stillWrongOf(
-  work: KeptWork,
+  work: OfTitle,
   all: readonly Verdict[],
   here: Here,
   asked: Asked,
 ): Promise<string[]> {
   if (work.kind !== 'piece' || all.length === 0) return []
-  const { isReported } = asked
+  const { reported } = asked
   const verdicts = await whose(all, here, work.name)
   const inHand = await inHandOf(work, here, asked)
   const own = wrongIn(inHand.own, verdicts, inHand.from)
   // What came with the answers to a reel of it is not in the last line of its report.
   const isInReport = (lesson: Lesson): boolean => {
-    const { of, digest = digestIn(work) } = heardIn(lesson).at(-1) ?? { of: '' }
-    return !lesson.isInReel && of === work.name && digest === digestIn(work)
+    if (!reported || lesson.isInReel) return false
+    const { of, digest = digestIn(reported) } = heardIn(lesson).at(-1) ?? { of: '' }
+    return of === reported.name && digest === digestIn(reported)
   }
   const lessons = lessonsFor({ own, elsewhere: [], others: [] }, inHand).own.filter(
-    (lesson) => !isReported || !isInReport(lesson),
+    (lesson) => !isInReport(lesson),
   )
   const its: StillWrong = { lessons, blind: heardBlind(verdicts, inHand) }
   const lines = await stillWrongLines(its, inHand, here)
   const isBlind = its.blind.length > 0
-  const beside: Beside = isReported
+  const beside: Beside = reported
     ? { isInWords: lessons.length > 0, isBlind, name: nameOfAll(its, work.name) }
     : { isBlind, isAllTold: true }
   return [...lines, ...howToTake(lines, beside)]
@@ -199,7 +201,7 @@ async function stillWrongOf(
 
 /** The same for whoever asks for all that they said of it, which is told behind that. */
 export const stillWrongBefore = (
-  work: KeptWork,
+  work: OfTitle,
   all: readonly Verdict[],
   here: Here,
   isTitle: boolean,
@@ -210,7 +212,7 @@ export const stillWrongAbove = async (
   work: KeptWork,
   { records, works }: Pick<ToolHost, 'records' | 'works'>,
 ): Promise<string[]> =>
-  stillWrongOf(work, (await verdictsRead({ records })).its, hereIn(works), { isReported: true })
+  stillWrongOf(work, (await verdictsRead({ records })).its, hereIn(works), { reported: work })
 
 /** How the report on a version ends that nobody has heard yet and in which it finds nothing to put right. */
 const ASKS = 'Ask the person to listen before you change more.'
