@@ -41,7 +41,6 @@ import {
   saidLater,
   type TakenBack,
   takenElsewhere,
-  whomSaid,
   wrongIn,
 } from '../listening/lessons'
 import {
@@ -54,8 +53,8 @@ import {
   openIn,
   reelOf,
 } from '../listening/reel-answers'
-import { type NowFine } from '../listening/say-lesson'
 import {
+  elsewhereIn,
   type HeardKind,
   type HeardVersion,
   isBehind,
@@ -90,7 +89,7 @@ import { BESIDE } from '../report/profile'
 import { type ToolHost } from './host'
 import { changeTo } from './make'
 import { type CanMean, canMean, meantBy } from './meant-fine'
-import { nowFine } from './now-fine'
+import { type NowOff, offNow } from './now-fine'
 import { reportOnOne } from './one-variation'
 import { asTold, besideUnread } from './profiles'
 import { type Records } from './records'
@@ -301,8 +300,8 @@ interface Back {
   readonly near: (idle: readonly Label[], out: readonly string[]) => Promise<CanMean>
   /** What they turn round of what was said of this very version, where a newer one is here. */
   readonly turned: () => Promise<Turned | undefined>
-  /** The newest version here of what another one is of, or that one itself where there is none. */
-  readonly newest: (of: string) => Promise<string>
+  /** The call that takes some of it off, said of the newest version here of what `of` is one of. */
+  readonly nowOff: (of: string, those: readonly { readonly word: Word }[]) => Promise<NowOff>
 }
 
 async function backOf(
@@ -358,6 +357,11 @@ async function backOf(
   // What has its name here is another one where they speak of something in another folder.
   const newest = async (of: string): Promise<string> =>
     (what.elsewhere === undefined ? await here.newest(of, what.kind) : undefined) ?? of
+  const nowOff: Back['nowOff'] = async (of, those) => {
+    const heard = { of: await newest(of), ...elsewhereIn(verdict) }
+    const words = those.map(({ word }) => word)
+    return offNow(words, { kind: what.kind, heard, said: ofTitle }, around, here)
+  }
   return {
     ...{ takenBy, takenElsewhere: takenOff, later, onAll, open, ofTitle },
     isOnAny: (label) =>
@@ -374,31 +378,20 @@ async function backOf(
         word.label.heard && word.turn < before.length && now.some((its) => isOnSame(its, word)),
     ),
     stands: (label) => standing.some((word) => word.label === label),
-    newest,
+    nowOff,
     turned: async () => {
       const of = nameHeard(verdict)
-      const now = await newest(of)
-      if (now === of) return undefined
-      const fines = verdict.labels
-        .filter(({ heard, number }) => !heard && number === undefined)
-        .map((label) => ({ label, words: takenBy(label) }))
-        .filter(({ words }) => words.length > 0)
-      if (fines.length === 0) return undefined
-      const sent = await Promise.all(
-        fines.map(async ({ label, words: those }): Promise<NowFine> => {
-          const { words, code } = label
-          const whom = whomSaid(those.map((its) => ({ ...its, part: partNamed(its), work: known })))
-          const heard = [{ of: now, ...whom }]
-          const its = { kind: what.kind, heard, words, ...(!isUnseen(label) && { code }) }
-          return (await nowFine(its, around, here)) ?? { of: now, fine: words }
-        }),
-      )
-      const words = once(fines.flatMap((its) => its.words))
+      if ((await newest(of)) === of) return undefined
+      const fines = verdict.labels.filter(({ heard, number }) => !heard && number === undefined)
+      const words = once(fines.flatMap(takenBy))
+      if (words.length === 0) return undefined
       return {
         ...{ of, words, first: once(words.map(({ turn }) => all[turn].of)) },
         again: await againIn(words, all, verdict.of, here),
-        now: { of: now, fine: once(sent.map(({ fine }) => fine)) },
-        also: once(sent.flatMap(({ also = [] }) => also)),
+        ...(await nowOff(
+          of,
+          words.map((word) => ({ word })),
+        )),
       }
     },
   }
@@ -460,7 +453,7 @@ async function againIn(
 async function wordLines(
   read: ReadWords,
   labels: readonly Label[],
-  { takenBy, takenElsewhere, later, onAll, left, stands, isOnAny, near, turned, newest }: Back,
+  { takenBy, takenElsewhere, later, onAll, left, stands, isOnAny, near, turned, nowOff }: Back,
   report: ReportCodes,
 ): Promise<string[]> {
   // What takes back something else is told of with that, and what leaves it as it is as well.
@@ -474,6 +467,7 @@ async function wordLines(
   const last = wrong.at(-1)?.of
   // A word on one variation of a sound takes nothing off of another one.
   const areOfOne = once(wrong.map(({ of }) => readWorkName(of).variation)).length < 2
+  const off = last === undefined ? undefined : await nowOff(areOfOne ? last : wholeOf(last), wrong)
   return [
     ...labelLines(
       labels.filter((label) => (label.heard ? stands(label) : !takes.includes(label))),
@@ -484,8 +478,8 @@ async function wordLines(
     ...takenBackLines(takenBy(), labels, left),
     ...(round ? turnedLines(round) : []),
     ...lessonsOffLines(takenElsewhere()),
-    ...laterLines(later(), report, last && (await newest(areOfOne ? last : wholeOf(last)))),
-    ...onAllLines(onAll(), report, await newest(onAll().of)),
+    ...laterLines(later(), report, off),
+    ...onAllLines(onAll(), report, await nowOff(onAll().of, onAll().words)),
     // What can be meant is told with the call that takes it off, where there is one.
     ...stillLines(
       idle.filter(({ code }) => code !== undefined || !canBe?.calls.length),

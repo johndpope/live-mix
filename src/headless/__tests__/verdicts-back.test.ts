@@ -827,14 +827,14 @@ describe('a word on one variation of a sound', () => {
     const its = talk()
     await steps(its)
     const stands = 'What they called wrong in every variation still stands: '
-    const how = (it: string): string =>
-      `. If they mean all of them by now, send ${it} in "fine" with "of": "steps@1" as well.`
+    const how = (...fine: readonly string[]): string =>
+      `. If they mean all of them by now, send this as well: ${JSON.stringify({ of: 'steps@1', fine })}.`
     await its.told({ of: 'steps@1', wrong: ['cut_ending', 'it clicks', 'it hums'] })
     const one = await its.told({ of: 'steps@1-3', fine: ['it clicks'] })
-    expect(one).toContain(`${stands}"it clicks"${how('it')}`)
+    expect(one).toContain(`${stands}"it clicks"${how('it clicks')}`)
     expect(one.join('\n')).not.toContain('answers nothing')
     const both = await its.told({ of: 'steps@1-2', fine: ['cut_ending'], liked: ['it clicks'] })
-    expect(both).toContain(`${stands}cut_ending and "it clicks"${how('them')}`)
+    expect(both).toContain(`${stands}cut_ending and "it clicks"${how('cut_ending', 'it clicks')}`)
     // What it is no word on is not told, nor what was said of another one of them.
     await its.told({ of: 'steps@1-1', wrong: ['it rings'] })
     const other = await its.told({ of: 'steps@1-3', fine: ['it rings'] })
@@ -857,7 +857,9 @@ describe('a word on one variation of a sound', () => {
       for (const of of heard) await its.told({ of, wrong: fine, said: `it clicks in ${of}` })
       const lines = await its.told({ of: 'steps@1', fine, said: 'this one does not' })
       const [, of = ''] =
-        /as a whole, send it in "fine" with "of": "(.*?)"/.exec(lines.join()) ?? []
+        /as a whole, send this as well: \{"of":"(.*?)","fine":\["it clicks"\]\}/.exec(
+          lines.join(),
+        ) ?? []
       await its.told({ of, fine, said: 'none of them does' })
       return [of, ...complaintsIn(await its.told({}))]
     }

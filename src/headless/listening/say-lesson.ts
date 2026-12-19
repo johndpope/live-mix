@@ -28,7 +28,7 @@ const SETTLED_LETTERS = 48
  * take nothing off, and the name of the version alone tells them whole. It does
  * not for one that is not here, so the call for that has them whole.
  */
-const MOST_LETTERS = 72
+export const MOST_LETTERS = 72
 
 /**
  * What they said is kept for all folders, so a version that is not in this one

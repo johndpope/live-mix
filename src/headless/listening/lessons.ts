@@ -566,11 +566,16 @@ export function takenElsewhere(verdicts: readonly Verdict[]): TakenBack[] {
   return takenByLast(verdicts).filter(({ word }) => own.every(({ turn }) => turn !== word.turn))
 }
 
+/** A word of theirs, and the version that it is on. */
+export interface SaidOn extends HeardVersion {
+  readonly word: Word
+}
+
 /** What they called wrong in all variations of a sound and call fine in one of them. */
 export interface OnAll {
   /** The version that this one is of. */
   readonly of: string
-  readonly words: readonly Word[]
+  readonly words: readonly SaidOn[]
 }
 
 /**
@@ -588,8 +593,8 @@ export function leftOnAll(verdicts: readonly Verdict[]): OnAll {
     .slice(0, -1)
     .filter((each) => knownBy(each) === known)
     .map((each) => (isOnAll(each) ? { ...each, report: undefined } : each))
-  const words = takenByLast([...before, asOnAll(last)]).map(({ word }) => word)
-  return { of: last.work, words: words.filter(({ variation }) => variation === undefined) }
+  const words = takenByLast([...before, asOnAll(last)])
+  return { of: last.work, words: words.filter(({ word }) => word.variation === undefined) }
 }
 
 /** A word of theirs, and the version made after the one in hand that it is on or that speaks against it. */

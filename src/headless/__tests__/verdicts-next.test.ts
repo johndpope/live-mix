@@ -49,8 +49,8 @@ describe('what they say of a version once they spoke of one that was made later'
   const [FIRST, SECOND, THIRD] = [1, 2, 3].map((version) => `harbour-at-six@${version}`)
   const BASS = 'hidden_part: bass'
   /** All of them are made before anybody hears one, so the last of them is the newest. */
-  const stands = (of: string, what: string): string =>
-    `What they called wrong in ${of}, which ${of.includes(' and ') ? 'were' : 'was'} made later, still stands: ${what}. If they mean the piece as a whole, send it in "fine" with "of": "${THIRD}" as well.`
+  const stands = (of: string, what: string, fine = BASS): string =>
+    `What they called wrong in ${of}, which ${of.includes(' and ') ? 'were' : 'was'} made later, still stands: ${what}. If they mean the piece as a whole, send this as well: ${JSON.stringify({ of: THIRD, fine: [fine] })}.`
   const right = (of: string, what: string): string =>
     `They called ${what} fine in ${of}, which was made later. So the next version is held to it only where it is made from an older one.`
 
@@ -85,7 +85,7 @@ describe('what they say of a version once they spoke of one that was made later'
       `- "the claps are late" of harbour-at-six, last said of ${SECOND}, 1 render since`,
     ])
     expect(before).toEqual((await own()).map((line) => line.replace(/, in \S+ they.* fine/, '')))
-    // Sent with that name it is off, and nothing is left to be told of the first one.
+    // Sent as it says it is off, and nothing is left to be told of the first one.
     expect(await hears({ of: THIRD, fine: [BASS] })).toEqual([
       `Kept for ${THIRD}.`,
       'They did not hear hidden_part of "bass", which the report said.',
@@ -100,7 +100,7 @@ describe('what they say of a version once they spoke of one that was made later'
     // They go by the order in which they were made, and not by that in which they were heard.
     for (const of of [THIRD, SECOND]) await hears({ of, wrong: [LATE] })
     const [, ...lines] = await hears({ of: FIRST, fine: [LATE], liked: ['the slow start'] })
-    expect(lines).toEqual([stands(`${SECOND} and ${THIRD}`, `"${LATE}"`)])
+    expect(lines).toEqual([stands(`${SECOND} and ${THIRD}`, `"${LATE}"`, LATE)])
     expect(await own()).toEqual([
       `- "${LATE}" of harbour-at-six, last said of ${THIRD}, in ${FIRST} they called it fine`,
     ])
