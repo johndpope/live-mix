@@ -205,8 +205,11 @@ const lastSaid = (
   const { kind = 'piece' } = lesson
   const last = heardIn(lesson).at(-1)
   const of = `${last ? `${last.of}${whereItIs(last)}` : `a ${kind}`}${aside}`
+  const at = lastIn(lesson, letters)
+  // Where it was said is no part of what is said of the version.
+  const its = aside === '' || at === '' ? `${of}${at}` : `${of},${at}`
   const earlier = before === undefined ? '' : `${BEFORE}${before}`
-  return `last said of ${of}${lastIn(lesson, letters)}${earlier}${unsaid(lesson, ' there')}${wasFine(lesson)}`
+  return `last said of ${its}${earlier}${unsaid(lesson, ' there')}${wasFine(lesson)}`
 }
 
 /** One lesson, as whoever makes a piece is told it. */

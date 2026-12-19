@@ -15,7 +15,7 @@ import { callTool, type HeadlessTool } from '../tools/tool'
 import { type FoundWork } from '../tools/works'
 import { readAssetsFromSource } from './support'
 import { hostOf, markedWorks } from './tools-support'
-import { BLIND, NAME, report, studio, TRUTH } from './verdicts-support'
+import { BLIND, HARBOUR, NAME, REEL, report, studio, TRUTH } from './verdicts-support'
 
 vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -249,6 +249,21 @@ describe('what they said both of a version on the way and of a later one', () =>
     expect((await nextFrom('slow-tide@1')).own).toEqual([
       `- "${LATE}" of slow-tide, last said of slow-tide-2@1, ${APART}, and before that of slow-tide@1`,
     ])
+  })
+
+  it('is told with where it was in a reel of the later one, behind what is said of that', async () => {
+    const { made, nextFrom, hears, reel } = await versionsFrom([])
+    for (const [n, from] of [undefined, at(1), at(1)].entries()) {
+      await made(TITLE, HARBOUR, { document: pieceOf(60 + n), from })
+    }
+    for (const version of [1, 2]) {
+      const { name } = await reel({ ...REEL, of: at(version) })
+      await hears({ of: name, yes: [1] })
+    }
+    const inReel = `${line(2, 'hidden_part of bass')}, ${APART}, in a reel, at 0:12 (bridge, bar 5)`
+    expect((await nextFrom(at(1))).own).toEqual([`${inReel}, and before that of ${at(1)}`])
+    await hears({ of: NAME, no: [1] })
+    expect((await nextFrom(at(3))).own).toEqual([`${inReel}, in ${at(1)} they called it fine`])
   })
 
   it('is told of the earlier one for as long as it stands there', async () => {

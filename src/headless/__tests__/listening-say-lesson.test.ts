@@ -236,6 +236,18 @@ describe('the line a maker is told', () => {
     )
   })
 
+  it('sets what is said of the version apart from all that stands behind it', () => {
+    const beside = { aside: ', which this one is not made from', before: 'harbour@1' }
+    const said = 'last said of harbour@2, which this one is not made from'
+    for (const [one, how] of [
+      [coded({ lately: 'hidden_part: the pad' }), ', as "hidden_part: the pad"'],
+      [coded({ isAsked: true }), ', in a reel'],
+      [lesson(), ''],
+    ] as const) {
+      expect(makerLine(one, undefined, beside)).toContain(`${said}${how}, and before that of`)
+    }
+  })
+
   it('has as much of their words as there is room for', () => {
     const long = lesson({ words: 'la '.repeat(40).trim() })
     expect(makerLine(long)).toContain('..."')
