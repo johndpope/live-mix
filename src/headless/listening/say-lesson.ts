@@ -147,10 +147,10 @@ function offWith(lesson: Lesson, isHere: IsHere, now?: NowFine): string {
   const { words, code, kind = 'piece' } = lesson
   const heard = heardIn(lesson)
   const newest = heard.filter((its) => isHere(its.of, its)).at(-1)
-  const { of: named } = newest ?? heard.at(-1) ?? { of: '' }
+  const { of: last } = newest ?? heard.at(-1) ?? { of: '' }
   const { of, fine: what } = now ?? {
     // What was said of several is taken off of none of them alone.
-    of: heard.length > 1 ? wholeOf(named) : named,
+    of: heard.length > 1 ? wholeOf(last) : last,
     fine: words ?? code ?? '',
   }
   const call = `If they say it is fine now: keep_verdict {"of":${JSON.stringify(of)},"fine":[${JSON.stringify(what)}]}`
@@ -162,7 +162,9 @@ function offWith(lesson: Lesson, isHere: IsHere, now?: NowFine): string {
       : `${of} is not in this folder. ${call} in the folder it is in. ${others}`
   }
   if (what.length <= MOST_LETTERS) return `${call}${now ? alsoSaid(now) : ''}.`
-  const whole = of === named ? '' : ` ${named} in "of" and nothing else tells them whole.`
+  // One that was thrown away tells them here still, and one in another folder does so there alone.
+  const { of: its } = newest ?? heard.filter(({ isElsewhere }) => !isElsewhere).at(-1) ?? { of }
+  const whole = of === its ? '' : ` ${its} in "of" and nothing else tells them whole.`
   return `It is taken off by its very words in "fine", with ${of} in "of".${whole}`
 }
 

@@ -120,6 +120,17 @@ describe('what is said of one lesson', () => {
     expect(lessonLine(lesson({ words: `${whole}.` }))).not.toContain('keep_verdict {')
   })
 
+  it('leads to long words in this folder, also once the version that they are of was thrown away', () => {
+    const words = `cut too short ${'la '.repeat(40)}end`
+    const heard = [{ of: 'harbour@1' }, { of: 'harbour-2@1', isElsewhere: true as const }]
+    const versions = heard.map(({ of }) => of)
+    expect(
+      lessonLine(lesson({ words, versions, heard }), () => false, { of: 'harbour@2', fine: words }),
+    ).toContain(
+      'It is taken off by its very words in "fine", with harbour@2 in "of". harbour@1 in "of" and nothing else tells them whole.',
+    )
+  })
+
   it('names the newest version that is still here in the call that takes it off', () => {
     const versions = ['harbour@1', 'low-tide@3', 'low-tide@4']
     const call = (isHere?: (version: string) => boolean): string =>
