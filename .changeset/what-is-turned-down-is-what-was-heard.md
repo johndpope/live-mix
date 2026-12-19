@@ -14,10 +14,11 @@ to send to keep them.
 
 What plays something that was turned down says so, whatever it is called. An instrument of a
 person's own is offered by no search once every recording in it is out, and where some are it is
-told how many. `make_instrument` says it of what it is told to take, as a piece does, and a sound
-effect says it of an instrument that plays in it. The preset that a rejected sound of the package is
-made of is still offered, and whoever finds, describes, tries or plays it is told that the same with
-effects behind it was turned down.
+told how many. Allowed again it has all that it plays, whatever was allowed of that before, and what
+else went with those recordings stays out. `make_instrument` says it of what it is told to take, as
+a piece does, and a sound effect says it of an instrument that plays in it. The preset that a
+rejected sound of the package is made of is still offered, and whoever finds, describes, tries or
+plays it is told that the same with effects behind it was turned down.
 
 `sound_folders` names what was turned down in the folder that it is asked for, so that one of these
 can be had back by its name, and the call that it gives for one brings back that one alone.

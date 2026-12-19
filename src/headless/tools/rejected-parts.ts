@@ -61,15 +61,17 @@ export async function allOut(
   return left?.length === 0 ? out.flatMap(({ by }) => by.slice(0, 1)) : []
 }
 
-/** What keeps out something that was allowed by itself: it goes with something else that was rejected. */
-export function keptOutAgain(unit: WhatIsOut, rejected: Rejected): readonly Rejection[] {
-  const { what, id, digest, preset, within } = unit
-  if (within !== undefined) return rejected.over(unit)
-  if (what !== 'preset') return rejected.all({ id, digest })
+/** What a rejection of one thing alone is of, as whoever offers that asks for it. */
+export function offeredAs({ what, id, digest, preset }: WhatIsOut): Offered {
+  if (what !== 'preset') return { id, digest }
   // One with an id of its own can be what another preset is with effects behind it.
   const its = catalogueEntries().find((each) => each.id === preset && each.instrument === id)
-  return rejected.all(its ?? { id, preset, kind: 'sound' })
+  return its ?? { id, preset, kind: 'sound' }
 }
+
+/** What keeps out something that was allowed by itself: it goes with something else that was rejected. */
+export const keptOutAgain = (unit: WhatIsOut, rejected: Rejected): readonly Rejection[] =>
+  unit.within === undefined ? rejected.all(offeredAs(unit)) : rejected.over(unit)
 
 /** What of something that was rejected is offered all the same. What was allowed of it can have gone with something else since. */
 export const leftIn = (

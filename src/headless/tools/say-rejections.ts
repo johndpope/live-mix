@@ -82,10 +82,17 @@ function keptOutBy(rejection: Rejection, { rejected, entries }: Outcome): number
 
 // --- What is not offered any more ------------------------------------------------------------------
 
+/** Something that they had asked for by itself, and that was offered until now. */
+export interface Ended {
+  readonly unit: WhatIsOut
+  /** Whether no more than a part of it is out, and the rest is offered still. */
+  readonly isInPart: boolean
+}
+
 /** What was named, and what its rejection ends. */
 export interface Named extends Omit<Rejecting, 'asked' | 'units'> {
   /** What was offered all the same until now. */
-  readonly ended: readonly WhatIsOut[]
+  readonly ended: readonly Ended[]
   /** Whether what was kept against it before did not say which one of its name it is of. */
   readonly wasOfAny: boolean
   /** What the person had said against the very same before. */
@@ -141,8 +148,19 @@ function onceMoreSaid({ why, of }: Rejection, before: Rejection): string {
 }
 
 /** What they had asked for by itself, and what to send where they still want it. */
-const endedSaid = (ended: readonly WhatIsOut[]): string =>
-  `That ends what was allowed of it: ${inARow(ended)}. To keep ${ended.length === 1 ? 'that one' : 'those'}: "allow":${JSON.stringify(ended.map(handleOf))} in the same call.`
+function endedSaid(ended: readonly Ended[]): string {
+  const unitsOf = (isWhole: boolean): readonly WhatIsOut[] =>
+    ended.flatMap(({ unit, isInPart }) => (isInPart === isWhole ? [] : [unit]))
+  const [whole, parts] = [unitsOf(true), unitsOf(false)]
+  const handles = [...whole, ...parts].map(handleOf)
+  return [
+    ...(whole.length === 0 ? [] : [`That ends what was allowed of it: ${inARow(whole)}.`]),
+    ...(parts.length === 0
+      ? []
+      : [`That leaves out a part of what was allowed: ${inARow(parts)}.`]),
+    `To keep ${handles.length === 1 ? 'that one' : 'those'}: "allow":${JSON.stringify(handles)} in the same call.`,
+  ].join(' ')
+}
 
 /** What an instrument takes along: all that it plays, unless it was made here of what was there before it. */
 async function withItSaid({ what, id }: Rejection, { library }: Outcome): Promise<string> {
@@ -256,7 +274,7 @@ export interface Again extends Allowed {
 
 /** What is offered again, and what stays out of all that goes with it. */
 export function allowedSaid(
-  { unit, wasOut, over, called = [], alike = [] }: Again,
+  { unit, named = unit, wasOut, over, called = [], alike = [] }: Again,
   outcome: Outcome,
 ): string {
   const said = unit.within === undefined ? unitSaid(unit) : asStart(wholePath(unit))
@@ -273,7 +291,7 @@ export function allowedSaid(
       return `The rest of ${unitSaid(each)} stays out${count === 0 ? '' : ` (${counted(count, 'sound')})`}.`
     }),
     ...(whole.length === 0 ? [] : [`${liftCall(whole)} offers all of it again.`]),
-    ...stillSaid(unit, outcome, over.filter(isPart)),
+    ...stillSaid(named, outcome, over.filter(isPart)),
     ...(others.length === 0
       ? []
       : [

@@ -2,6 +2,7 @@
 // and no more: where something wider was rejected, that stays so, and what was
 // allowed is an exception to it until one of the two is rejected again.
 
+import { type LibraryEntry, type LibraryInstrument } from '../../library/types'
 import { listed } from '../names'
 import { idAndName, quoted } from '../say'
 import { type ToolLibrary } from './library'
@@ -33,13 +34,15 @@ import {
   eachOnce,
   isOfLibrary,
   isSame,
+  playedBy,
   type Rejected,
   rejectedBy,
   type Unit,
 } from './rejected'
+import { offeredAs } from './rejected-parts'
 import { type Rejection, type WhatIsOut } from './rejections'
 import { handleOf } from './say-rejected'
-import { type IsOut, type Meant } from './sound-names'
+import { type IsOut, type Meant, type Offered } from './sound-names'
 import { type Works } from './works'
 
 /** One thing that is offered again. */
@@ -47,6 +50,8 @@ export interface Allowed {
   readonly unit: WhatIsOut
   /** The sound that was named. Absent for all of a folder or a series, and for what is not here any more. */
   readonly its?: Meant
+  /** The instrument that was named, where the preset that it comes with is what is offered again. */
+  readonly named?: WhatIsOut
   /** What has the same name and is wider: the folder that is called as an instrument in it is. */
   readonly called?: readonly Rejection[]
   /** What of a library has the same name and is out as well: a file can be called as the id of what comes with the package. */
@@ -129,7 +134,7 @@ function allowedOf({ its, alone }: Thing, rejected: Rejected): Allowed {
     alone.what === 'instrument' &&
     found?.what === 'preset' &&
     !all.some((each) => isSame(each, alone))
-  return { unit: isAsItComes ? unitOf(found) : alone, its }
+  return isAsItComes ? { unit: unitOf(found), its, named: alone } : { unit: alone, its }
 }
 
 /**
@@ -180,6 +185,10 @@ export async function lifting(
     library && isOwns && !isHeard ? (await entriesNamed(library, name, JUST_SO)).filter(isOut) : []
   const alike = inLibrary.map((entry) => thingOf({ id: entry.id, name: entry.name, entry }))
   const out = [...alike, ...named.filter(({ its }) => rejected.by(its.entry ?? its))]
+  // Something can be on offer without some of what plays in it, and has that to get back.
+  const shelf: Shelf = { library, entries: known.entries }
+  const isPartly = ({ its }: Thing): boolean => tookAlong(its, rejected, shelf).length > 0
+  const back = out.length > 0 ? out : named.filter(isPartly)
 
   // Whatever tells of a rejection says how it is lifted, and that is taken as it stands. Only what
   // a part is called there says before it what is meant.
@@ -205,9 +214,9 @@ export async function lifting(
     const allowed = [...its, ...also.map((each) => allowedOf(each, rejected))]
     return allowed.length > 0 ? { allowed } : { offered: named.map(asOffered), others }
   }
-  if (isHeard && out.length > 0) {
-    const found = out.map((each) => allowedOf(each, rejected))
-    return isOfAll(out, known.of) ? { allowed: found } : theOne(name, found)
+  if (isHeard && back.length > 0) {
+    const found = back.map((each) => allowedOf(each, rejected))
+    return isOfAll(back, known.of) ? { allowed: found } : theOne(name, found)
   }
   if (isHeard) {
     // By this name something else can have been rejected, where nobody said what they heard.
@@ -235,7 +244,7 @@ export async function lifting(
   // The name can be that of something else as well, or a number.
   const { units, others } = await lifted(isShipped ? [] : calledSo(name, rejections, named), works)
   const narrow = onceEach([
-    ...out.map((each) => allowedOf(each, rejected)),
+    ...(units.length > 0 ? out : back).map((each) => allowedOf(each, rejected)),
     ...units.map((unit) => ({ unit, its: ownOf(unit, library) })),
   ]).map((each) => ({ ...each, called: wide }))
   // Answers write a series with its path, and the end of one means what the whole of it does.
@@ -282,14 +291,55 @@ function neverRejected(
   }
 }
 
-/** Whether something was left out by what was rejected until now. */
+/** All that there is in a library. */
+interface Shelf {
+  readonly library: ToolLibrary | undefined
+  readonly entries: readonly LibraryEntry[]
+}
+
+/**
+ * Whether something was said of a part of an instrument alone, which stays out
+ * of it: of one recording, or of a series that has nothing in it but some of its
+ * recordings.
+ */
+function isOfPart(
+  rejection: Rejection,
+  instrument: LibraryInstrument,
+  { library, entries }: Shelf,
+): boolean {
+  if (rejection.what !== 'series') return rejection.what === 'sound'
+  const alone = rejectedBy([{ ...unitOf(rejection), why: '', when: '' }], library)
+  const played = playedBy(instrument)
+  return (
+    alone.through(instrument).length === 0 &&
+    entries.every((entry) => played.includes(entry.id) || alone.anywhere(entry).length === 0)
+  )
+}
+
+/** What took a part of something along that is offered itself, with more than that. */
+function tookAlong(its: Offered, rejected: Rejected, shelf: Shelf): readonly Rejection[] {
+  const all = byAll(rejected.partsOut(its))
+  const entry = shelf.library?.get(its.id)
+  return entry?.type === 'instrument' ? all.filter((each) => !isOfPart(each, entry, shelf)) : all
+}
+
+/** The same of something that was allowed by itself. */
+export const tookPartOf = (
+  unit: WhatIsOut,
+  rejected: Rejected,
+  shelf: Shelf,
+): readonly Rejection[] =>
+  unit.within === undefined ? tookAlong(offeredAs(unit), rejected, shelf) : []
+
+/** Whether something was left out by what was rejected until now, or a part of it. */
 export const isLeftOut = (
   { unit, its }: Allowed,
   rejections: readonly Rejection[],
   rejected: Rejected,
+  shelf: Shelf,
 ): boolean =>
   its
-    ? rejected.by(its.entry ?? its) !== undefined
+    ? rejected.by(its.entry ?? its) !== undefined || tookAlong(its, rejected, shelf).length > 0
     : rejections.some((each) => countsFor(each, unit)) || rejected.over(unit).length > 0
 
 /** What is wider than something that was allowed, and would keep it out. */
@@ -316,10 +366,6 @@ function leaving(rejection: Rejection, units: readonly WhatIsOut[]): Rejection {
   return { ...rejection, except: eachOnce([...(rejection.except ?? []), ...units]) }
 }
 
-/** What turned down all that plays in something, where nothing else keeps that out. */
-const inAllOf = ({ its }: Allowed, rejected: Rejected): readonly Rejection[] =>
-  its ? byAll(rejected.through(its.entry ?? its)) : []
-
 /** What is so once some things are allowed. */
 export interface Allowing {
   /** What stays rejected. */
@@ -332,7 +378,7 @@ export interface Allowing {
 export function allowing(
   allowed: readonly Allowed[],
   rejections: readonly Rejection[],
-  library: ToolLibrary | undefined,
+  shelf: Shelf,
 ): Allowing {
   const left = rejections.filter((each) => !allowed.some(({ unit }) => countsFor(each, unit)))
   const isRejected = (unit: Unit): boolean => left.some((each) => isSame(each, unit))
@@ -340,7 +386,7 @@ export function allowing(
   const still = left.map((each) => closed(each, isRejected))
   /** Leaves each of them in what keeps it out, and tells by its number which that is. */
   function leftIn(before: readonly Rejection[], outBy: typeof widerThan) {
-    const rejected = rejectedBy(before, library)
+    const rejected = rejectedBy(before, shelf.library)
     const found = allowed.map((each) => ({ unit: each.unit, by: outBy(each, rejected) }))
     return {
       all: before.map((each) =>
@@ -353,8 +399,12 @@ export function allowing(
     }
   }
   const wider = leftIn(still, widerThan)
-  // Something can still be out then, with all that plays in it.
-  const { all, numbers } = leftIn(wider.all, inAllOf)
+  // Something can still be out then, with all that plays in it, or a part of that.
+  const { all, numbers } = leftIn(wider.all, ({ its }, rejected) => {
+    if (!its) return []
+    const through = byAll(rejected.through(its.entry ?? its))
+    return through.length > 0 ? through : tookAlong(its, rejected, shelf)
+  })
   const over = allowed.map(
     (each, at) =>
       [each, [...wider.numbers[at], ...numbers[at]].map((number) => all[number])] as const,

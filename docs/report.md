@@ -1977,13 +1977,17 @@ preset.
 An instrument of a person's own is left out as well where every recording in it
 is, whatever those went with: another instrument that plays them, a folder, or
 each by itself. The answer counts it by its own name, and `allow` brings it back
-alone. One that `make_instrument` made is offered from then on with each change to
-it, until they turn that down, and what it was made of before is not told as
+alone. One that `make_instrument` made is offered from then on with each change
+to it, until they turn that down, and what it was made of before is not told as
 rejected again. Where only some of its recordings are out it is offered, and a
-search says how many. The same goes for a sound effect of the package that plays
-an instrument: with all of `mallets` out, `ui-cancel` is out as well, since
-nothing else plays in it, and `ui-confirm` is offered and says what it has of
-that.
+search says how many. `allow` offers those again too, whatever was allowed of
+them before, and the rest of what they went with stays out. Only a recording
+that was rejected by itself does not come back with it, nor a series that has
+nothing but some of its recordings: the answer says what brings these back. The
+same goes for what comes with the package and has an instrument in it. With all
+of `mallets` out, `ui-cancel` is out as well, since nothing else plays in it,
+and `ui-confirm` is offered and says what it has of that, until `allow` names
+it.
 
 What is named by its id or its whole name is played, whatever was said of it: as
 the sound of a part, in a trial, as a layer of a sound effect, as a recording of

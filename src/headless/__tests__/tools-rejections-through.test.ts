@@ -34,7 +34,7 @@ import {
   wrongIn,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { filed, type FiledInstrument, hostOf, libraryOf } from './tools-support'
+import { type Filed, filed, type FiledInstrument, hostOf, libraryOf } from './tools-support'
 
 vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -298,6 +298,80 @@ describe('an instrument of which some recordings were turned down', () => {
   })
 })
 
+describe('an instrument that is allowed where some of its recordings are out', () => {
+  const DRUMS = `${SAMPLES}/Drums`
+  const { id } = OLD.instrument
+  /** Which of the recordings are out by now. */
+  async function out(): Promise<readonly Filed[]> {
+    const rejected = await rejectedIn(host)
+    return [KICK, SNARE, HAT, CLAP, TOM].filter(({ found }) => rejected.by({ id: found.id }))
+  }
+  const back = `${OLD_KIT} is offered again. The rest of the folder "Drums" stays out (2 sounds).`
+
+  it.each([
+    ['one of them was allowed before', [KICK.found.id]],
+    ['none of them was', []],
+    ['it was turned down as well', [KICK.found.id], [id]],
+  ])('comes back with all that it plays where %s', async (_, first, also: string[] = []) => {
+    await say(host, { reject: [DRUMS, ...also], said: 'boomy' })
+    for (const sound of first) await say(host, { allow: [sound] })
+    expect(await say(host, { allow: [id] })).toBe(back)
+    expect(await out()).toEqual([CLAP, TOM])
+    expect(await inPiece(id)).not.toMatch(/rejected|never to hear/)
+    // By now there is nothing to take back.
+    expect(await say(host, { allow: ['old kit'] })).toBe(
+      `${OLD_KIT} is not rejected, so nothing was changed.`,
+    )
+  })
+
+  it('comes back without one of them that was turned down by itself, and says so', async () => {
+    const still = `1 of it is still left out, because it was rejected: ${soundIn(SNARE)} ("dull"). keep_verdict {"allow":["${SNARE.found.id}"]} offers it again.`
+    await say(host, { reject: [SNARE.found.id], said: 'dull' })
+    expect(await say(host, { allow: [id] })).toBe(
+      `${OLD_KIT} is not rejected, so nothing was changed. ${still}`,
+    )
+    await say(host, { reject: [DRUMS], said: 'boomy' })
+    await say(host, { allow: [KICK.found.id] })
+    expect(await say(host, { allow: [id] })).toBe(`${back} ${still}`)
+    expect(await out()).toEqual([SNARE, CLAP, TOM])
+  })
+
+  it('has one that went with another instrument, which stays out', async () => {
+    const { id: mixed } = MIXED.instrument
+    await say(host, { reject: [id], said: 'not that kit' })
+    expect(await say(host, { allow: [mixed] })).toBe(
+      `${mixed} "Mixed Kit" is offered again. The rest of ${OLD_KIT} stays out (2 sounds).`,
+    )
+    expect(await out()).toEqual([SNARE, HAT])
+    expect((await rejectedIn(host)).by({ id })).toBeDefined()
+    // Turned down once more it takes that along again, and the other is offered still.
+    const again = await say(host, { reject: [id], said: 'not that kit' })
+    expect(again).toContain(
+      `That leaves out a part of what was allowed: ${mixed} "Mixed Kit". To keep that one: "allow":["${mixed}"] in the same call.`,
+    )
+  })
+
+  it('has those that went with a series, unless nothing but a part of it is in that', async () => {
+    const keys = pianoNotes('Old Piano', 'Piano', 100)
+    const thuds = keys.filter((_, at) => at % 3 === 0)
+    const ONE = kitWith('Kits/One Thud.sfz', [thuds[0], SNARE])
+    const ALL = kitWith('Kits/All Thuds.sfz', thuds)
+    library = libraryOf({ [SAMPLES]: [...keys, SNARE, ONE, ALL] })
+    host = hostOf({ library })
+    await say(host, { reject: ['Piano C2'], whole: 'series', said: 'it thuds' })
+    const piano = await instrumentIn(library, 'Piano')
+    expect(await say(host, { allow: [piano] })).toBe(
+      `${piano} "Piano" is not rejected, so nothing was changed. 4 of it are still left out, because they were rejected: the series "Piano C#" ("it thuds"). keep_verdict {"allow":["${SAMPLES}/Old Piano/Piano C#"]} offers them again.`,
+    )
+    expect(await say(host, { allow: [ONE.instrument.id] })).toBe(
+      `${called(ONE)} is offered again. The rest of the series "Piano C#" stays out (3 sounds).`,
+    )
+    expect(await say(host, { allow: [ALL.instrument.id] })).toBe(
+      `${called(ALL)} is offered again. The rest of the series "Piano C#" stays out.`,
+    )
+  })
+})
+
 describe('what comes with the package and has an instrument in it', () => {
   const builtIn = (text: string) => searched(host, { text, from: 'built-in', limit: 5 })
   const CHIMES = 'fm-glass with the preset "Chime bars"'
@@ -385,6 +459,27 @@ describe('what comes with the package and has an instrument in it', () => {
     const { builtIn: found, text } = await builtIn(preset.replaceAll('-', ' '))
     expect(found).toContain(preset)
     expect(text).toContain(`It plays ${piano}.`)
+  })
+
+  it.each([
+    ['level-up', 'level-up', 'fm-glass', 'fm-glass "Glass"'],
+    [
+      'mirror-on-d-harp-and-piano',
+      'mirror-on-d-harp-and-piano "Harp meets its fall"',
+      'felt-piano',
+      'felt-piano',
+    ],
+  ])('may be played whole where they ask for it: %s', async (id, name, instrument, called) => {
+    const no = { reject: [instrument], whole: 'instrument', said: 'no more of that' } as const
+    await say(host, no)
+    expect(await say(host, { allow: [id] })).toBe(
+      `${name} is offered again. The rest of ${called} stays out.`,
+    )
+    expect(await inPiece(id)).not.toContain('rejected')
+    expect((await rejectedIn(host)).by({ id: instrument, kind: 'sound' })).toBeDefined()
+    expect(await say(host, no)).toContain(
+      `That leaves out a part of what was allowed: ${name}. To keep that one: "allow":["${id}"] in the same call.`,
+    )
   })
 })
 

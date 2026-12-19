@@ -524,6 +524,18 @@ describe('a preset of an instrument that was rejected', () => {
     },
   )
 
+  it('is told where the name of its instrument has another one back', async () => {
+    await say(host, { reject: ['felt-piano: Felt'], said: 'too dark' })
+    await say(host, { reject: ['felt-piano: Bare'], said: 'it clacks' })
+    const said = await say(host, { allow: ['felt-piano'] })
+    expect(said).toBe(
+      'felt-piano with the preset "Felt" is offered again. 1 of it is still left out, because it was rejected: felt-piano with the preset "Bare" ("it clacks"). keep_verdict {"allow":["felt-piano: Bare"]} offers it again.',
+    )
+    expect(await say(host, liftIn(said))).toBe(
+      'felt-piano with the preset "Bare" is offered again.',
+    )
+  })
+
   it('can be the one that it comes with, which is the instrument as it comes', async () => {
     await say(host, { reject: ['felt-piano'] })
     await say(host, { allow: ['felt-piano: Felt'] })
