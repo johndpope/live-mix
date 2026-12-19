@@ -227,7 +227,7 @@ export async function saidBefore(
     ...howToTake(wrong, {
       isInWords: [broken, said.own, said.elsewhere, said.others].some(({ length }) => length > 0),
       isBlind: still.blind.length > 0,
-      name: nameOfAll(still, kept?.name),
+      name: nameOfAll(still, wrong, kept?.name),
     }),
   ]
 }

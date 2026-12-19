@@ -11,7 +11,7 @@ import {
   madeSince,
 } from '../listening/for-piece'
 import { heardIn, type Lesson, wrongIn } from '../listening/lessons'
-import { makerLine } from '../listening/say-lesson'
+import { BEFORE, makerLine, type NotFrom } from '../listening/say-lesson'
 import { type HeardVersion } from '../listening/spoken-of'
 import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
 import { sinceOnWay, wayTo } from '../listening/way'
@@ -70,26 +70,43 @@ export async function stillWrongLines(
   if (lessons.length + blind.length === 0) return []
   // A number is given again once its version was thrown away. What has it by now was made since.
   const isHere = await areHere(
-    [...lessons.flatMap((lesson) => heardIn(lesson).slice(-1)), ...blind],
+    [
+      ...lessons.flatMap((lesson) => [...heardIn(lesson).slice(-1), ...(lesson.before ?? [])]),
+      ...blind,
+    ],
     here,
   )
   const way = from === undefined ? undefined : await wayTo(from, here)
-  /** A line on what was last said of a version, with what is told of that one, and with what was made since. */
-  const lineOf = (last: HeardVersion, line: (aside: string) => string): string => {
-    const since = way ? sinceOnWay(last.of, way, inHand) : madeSince(last.of, inHand)
-    if (since === undefined) return line(APART)
-    const all = since + (isHere(last.of) && !isHere(last.of, last) ? 1 : 0)
-    return `${line('')}${all > 0 ? `, ${counted(all, 'render')} since` : ''}`
+  /** How many renders there were since they heard one. Undefined where this one is not made from it. */
+  const sinceOf = (its: HeardVersion): number | undefined => {
+    const since = way ? sinceOnWay(its.of, way, inHand) : madeSince(its.of, inHand)
+    return since === undefined || !isHere(its.of) || isHere(its.of, its) ? since : since + 1
+  }
+  /** A line on what was last said of a version, or else of one before that which this one is made from, with what was made since. */
+  const lineOf = (
+    last: HeardVersion,
+    line: (beside: NotFrom) => string,
+    before: readonly HeardVersion[] = [],
+  ): string => {
+    const isOnWay = (its: HeardVersion): boolean => sinceOf(its) !== undefined
+    const its = isOnWay(last) ? last : [...before].reverse().find(isOnWay)
+    const since = (its && sinceOf(its)) ?? 0
+    const said = line(its === last ? {} : { aside: APART, before: its?.of })
+    return `${said}${since > 0 ? `, ${counted(since, 'render')} since` : ''}`
   }
   return under('What they called wrong in this piece before:', [
     ...listedUp(
       lessons.map((lesson) =>
-        lineOf(heardIn(lesson).at(-1) ?? { of: '' }, (aside) => makerLine(lesson, LETTERS, aside)),
+        lineOf(
+          heardIn(lesson).at(-1) ?? { of: '' },
+          (beside) => makerLine(lesson, LETTERS, beside),
+          lesson.before,
+        ),
       ),
       MOST,
     ),
     ...listedUp(
-      blind.map((its) => lineOf(its, (aside) => blindLine(its, aside))),
+      blind.map((its) => lineOf(its, ({ aside }) => blindLine(its, aside))),
       MOST_BLIND,
       'such place',
     ),
@@ -97,16 +114,22 @@ export async function stillWrongLines(
 }
 
 /** Where they heard something wrong in a blind reel, and what the report says there. */
-const blindLine = ({ of, truth: { at, code, what } }: HeardBlind, aside: string): string =>
-  `In a blind reel of ${of}${aside}${aside === '' ? '' : ','} they heard something wrong at ${placeAt(at, code)}, where the report says ${what === 'clean' ? 'nothing' : (code ?? 'something')}`
+const blindLine = ({ of, truth: { at, code, what } }: HeardBlind, aside?: string): string =>
+  `In a blind reel of ${of}${aside === undefined ? '' : `${aside},`} they heard something wrong at ${placeAt(at, code)}, where the report says ${what === 'clean' ? 'nothing' : (code ?? 'something')}`
 
 /**
- * The name of the piece, where what stands was said of more than one version of
- * it: by itself that leads to all of them. `version` is one that is here.
+ * The name of the piece, where the lines on what stands lead to more than one
+ * version of it: by itself that leads to all of them. `version` is one that is
+ * here.
  */
-export function nameOfAll({ lessons, blind }: StillWrong, version?: string): string | undefined {
+export function nameOfAll(
+  { lessons, blind }: StillWrong,
+  lines: readonly string[],
+  version?: string,
+): string | undefined {
   const heard = [...lessons.flatMap(heardIn), ...blind].map(({ of }) => of)
-  return new Set(heard).size > 1 ? readWorkName(version ?? heard[0]).name : undefined
+  const isOfMore = new Set(heard).size > 1 || lines.some((line) => line.includes(BEFORE))
+  return isOfMore ? readWorkName(version ?? heard[0]).name : undefined
 }
 
 /** What is told beside what they called wrong, and what that is. */
@@ -210,7 +233,7 @@ async function stillWrongOf(
   const lines = await stillWrongLines(its, inHand, here, asked.isTitle ? undefined : work.name)
   const isBlind = its.blind.length > 0
   const beside: Beside = reported
-    ? { isInWords: lessons.length > 0, isBlind, name: nameOfAll(its, work.name) }
+    ? { isInWords: lessons.length > 0, isBlind, name: nameOfAll(its, lines, work.name) }
     : { isBlind, isAllTold: true }
   return [...lines, ...howToTake(lines, beside)]
 }

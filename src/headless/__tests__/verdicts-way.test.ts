@@ -197,6 +197,82 @@ describe('the renders since they said something of a version', () => {
   })
 })
 
+describe('what they said both of a version on the way and of a later one', () => {
+  const LATE = 'the claps are late'
+  const line = (last: number, what = `"${LATE}" of harbour-at-six`): string =>
+    `- ${what}, last said of ${at(last)}`
+  /** What stands behind that where the next is made from an earlier one that they had said it of. */
+  const before = (earlier: number): string => `, ${APART}, and before that of ${at(earlier)}`
+  /** What to ask for, where that is all of its versions. */
+  const NAMED = 'keep_verdict with a name in "of", such as "harbour-at-six", tells all'
+
+  it('is told of both, with the renders since the one that the next is made from', async () => {
+    const { nextFrom, hears } = await versionsFrom([0, 1, 1, 3])
+    for (const version of [1, 2]) await hears({ of: at(version), wrong: [LATE] })
+    expect((await nextFrom(at(1))).own).toEqual([`${line(2)}${before(1)}`])
+    expect((await nextFrom(at(3))).own).toEqual([`${line(2)}${before(1)}, 1 render since`])
+    expect((await nextFrom(at(4))).own).toEqual([`${line(2)}${before(1)}, 2 renders since`])
+    // The name of the piece leads to what was said of each of the two.
+    const { below } = await nextFrom(at(3))
+    for (const said of [NOT_IN_IT, MAY_NOT, NAMED]) expect(below).toContain(said)
+  })
+
+  it('is told of the last one alone where the next is made from that', async () => {
+    const { nextFrom, hears } = await versionsFrom([0, 1, 2])
+    for (const version of [1, 2]) await hears({ of: at(version), wrong: [LATE] })
+    expect((await nextFrom(at(2))).own).toEqual([line(2)])
+    const { own, below } = await nextFrom(at(3))
+    expect(own).toEqual([`${line(2)}, 1 render since`])
+    expect(below).not.toContain('such as')
+  })
+
+  it('is told of two of them at most, and of one where the next is made from none', async () => {
+    const { nextFrom, hears } = await versionsFrom([0, 1, 2, 3, 3, 0, 5])
+    const first = await versionsFrom([0, 1, 1, 1])
+    for (const version of [1, 2, 3, 4]) await hears({ of: at(version), wrong: [LATE] })
+    expect((await nextFrom(at(7))).own).toEqual([`${line(4)}${before(3)}, 2 renders since`])
+    for (const version of [2, 3]) await first.hears({ of: at(version), wrong: [LATE] })
+    for (const version of [1, 4]) {
+      const { own, below } = await first.nextFrom(at(version))
+      expect(own).toEqual([`${line(3)}, ${APART}`])
+      expect(below).not.toContain('such as')
+    }
+  })
+
+  it('is told of both also where the later one is of another title in a set', async () => {
+    const { made, hears, nextFrom } = await versionsFrom([])
+    for (const [title, from] of [['Slow tide'], ['Slow tide 2', 'slow-tide@1']]) {
+      await made(title, report(title), { document: pieceOf(90, title), from })
+    }
+    for (const of of ['slow-tide@1', 'slow-tide-2@1']) await hears({ of, wrong: [LATE] })
+    expect((await nextFrom('slow-tide@1')).own).toEqual([
+      `- "${LATE}" of slow-tide, last said of slow-tide-2@1, ${APART}, and before that of slow-tide@1`,
+    ])
+  })
+
+  it('is told of the earlier one for as long as it stands there', async () => {
+    const { nextFrom, hears } = await versionsFrom([0, 1])
+    for (const version of [1, 2]) await hears({ of: at(version), wrong: [LATE] })
+    await hears({ of: at(1), fine: [LATE] })
+    const fine = `in ${at(1)} they called it fine`
+    expect((await nextFrom(at(1))).own).toEqual([`${line(2)}, ${APART}, ${fine}`])
+  })
+
+  it('is told in their better words where they put it so of the later one', async () => {
+    const { nextFrom, hears, before: whole } = await versionsFrom([0, 1, 1])
+    await hears({ of: at(1), wrong: [LATE] })
+    await hears({ of: at(2), wrong: [`timing: ${LATE}`] })
+    const better = line(2, `"timing: ${LATE}" of claps`)
+    expect((await nextFrom(at(1))).own).toEqual([`${better}${before(1)}`])
+    // One that is written whole has the newest before it, and that was made from the first as well.
+    const both = `${better}${before(1)}, 1 render since`
+    expect((await nextFrom(at(3))).own).toEqual([both])
+    expect((await whole(TITLE)).split('\n')).toContain(both)
+    await hears({ of: at(1), fine: [LATE] })
+    expect((await nextFrom(at(1))).own[0]).not.toContain('before that')
+  })
+})
+
 describe('the way to a version', () => {
   const DULL = 'it is dull'
   const LINE = (version: string, series = 'harbour-at-six'): string =>
