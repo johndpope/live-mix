@@ -16,6 +16,7 @@ import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listenin
 import { listed } from '../names'
 import { type Role } from '../piece'
 import { canSay, PROBLEMS, REMARKS, type ReportOn, UNSEEN } from '../report'
+import { isOfItsEnd, timeOf } from '../report/moments'
 import { clock, listedShort } from '../report/say'
 import { quoted } from '../say'
 import { type CanMean } from './meant-fine'
@@ -609,12 +610,12 @@ function idleLines(idle: readonly ReelTruth[], given: readonly BlindAnswer[]): s
   ]
 }
 
-const whereSaid = ({ number, at: { seconds, section, bar } }: ReelTruth): string =>
-  [
-    `${number}`,
-    `at ${clock(seconds)}${section === undefined ? '' : ` in ${section}`}`,
-    ...(bar === undefined ? [] : [`bar ${bar}`]),
-  ].join(', ')
+function whereSaid({ number, code, at }: ReelTruth): string {
+  if (isOfItsEnd(code)) return `${number}, at ${timeOf(code, at)}`
+  const { seconds, section, bar } = at
+  const where = `at ${clock(seconds)}${section === undefined ? '' : ` in ${section}`}`
+  return [`${number}`, where, ...(bar === undefined ? [] : [`bar ${bar}`])].join(', ')
+}
 
 function wasSaid({ what, said, code, strength, unit }: ReelTruth): string {
   if (what === 'clean') return 'nothing was found in it'

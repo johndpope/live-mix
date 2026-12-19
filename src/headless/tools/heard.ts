@@ -492,7 +492,7 @@ function wholeOf(
 const placeSaid = ({ number, code, about, at }: Label): string =>
   code === undefined
     ? String(number)
-    : `${number} (${onWhat({ code, about })}${at ? ` at ${placeWithin(at)}` : ''})`
+    : `${number} (${onWhat({ code, about })}${at ? ` at ${placeWithin(at, code)}` : ''})`
 
 /** A place of a blind reel with what it was. Its number alone where nobody knows that any more. */
 function blindSaid({ number, truth }: BlindAnswer): string {
@@ -500,5 +500,5 @@ function blindSaid({ number, truth }: BlindAnswer): string {
   const { what, code = 'something', at } = truth
   return what === 'spoilt'
     ? `${number} (spoilt on purpose)`
-    : `${number} (${what === 'clean' ? what : code} at ${placeWithin(at)})`
+    : `${number} (${what === 'clean' ? what : code} at ${placeWithin(at, code)})`
 }

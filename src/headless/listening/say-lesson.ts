@@ -73,11 +73,10 @@ const firstOf = (all: readonly string[], most: number): string =>
   listed([...all.slice(0, most), ...(all.length > most ? [`${all.length - most} more`] : [])])
 
 /** In what they said it last, where it is told by its code: that alone does not say it, nor where it was. */
-function lastIn({ isAsked, lately, places = [] }: Lesson, letters = MOST_LETTERS): string {
+function lastIn({ isAsked, lately, code, places = [] }: Lesson, letters = MOST_LETTERS): string {
   if (!isAsked) return lately === undefined ? '' : ` as ${quotedUpTo(lately, letters)}`
-  return places.length === 0
-    ? ' in a reel'
-    : ` in a reel, at ${firstOf(places.map(placeAt), MOST_PLACES)}`
+  const at = places.map((each) => placeAt(each, code))
+  return ` in a reel${at.length === 0 ? '' : `, at ${firstOf(at, MOST_PLACES)}`}`
 }
 
 /** A version with no number of a variation behind it. */

@@ -370,6 +370,61 @@ describe('what they answered at a place of a reel', () => {
     expect((await told({ of: 'door@1' }))[1]).toMatch(/: Yes at: 1 \(narrow at 1\.3 s\)\.$/)
   })
 
+  it('is the end of what they heard where it is about that, as a report has it, and has no bar then', async () => {
+    const at: Moment = { seconds: 11, lasts: 2, section: 'chorus', bar: 5 }
+    const END: Remark = { code: 'sudden_end', said: 'it stops all at once', at: [at] }
+    const question = 'Does it stop too suddenly?'
+    const [clean, spoilt] = TRUTH.truth ?? []
+    const found: ReelTruth = { number: 3, what: 'found', code: 'sudden_end', at }
+    const its = await evening({ ...TRUTH, truth: [clean, spoilt, found] })
+    const { hears, told, lessons, made, reel, blindReel } = its
+    await hears({ of: NAME, yes: [2, 3], no: [1] })
+    const own = async (): Promise<string[]> =>
+      (await its.before(HARBOUR.title)).split('\n').filter((line) => /^- .* at 0:1/.test(line))
+    expect(await own()).toEqual([
+      `- In a blind reel of ${OF} they heard something wrong at 0:13, where the report says sudden_end`,
+    ])
+    expect((await told({ of: OF }))[1]).toContain(
+      'Yes at: 2 (spoilt on purpose); 3 (sudden_end at 0:13).',
+    )
+    expect(await told({ of: NAME })).toContain(
+      '- 3, at 0:13: the report says sudden_end there. They said yes, so they heard something there.',
+    )
+    // One that is not blind, of the next version.
+    const [of, name] = ['harbour-at-six@2', 'reel-of-harbour-at-six@2']
+    await made(HARBOUR.title, report(HARBOUR.title, { remarks: [END] }))
+    await reel({ title: REEL.title, of, places: [{ number: 1, question, code: 'sudden_end', at }] })
+    await hears({ of: name, yes: [1] })
+    expect(await own()).toEqual([
+      `- sudden_end of harbour-at-six, last said of ${of} in a reel, at 0:13`,
+    ])
+    expect(await lessons()).toEqual(['sudden_end of harbour-at-six, said once in a reel, at 0:13.'])
+    expect((await told({ of: name }))[1]).toMatch(/: Yes at: 1 \(sudden_end at 0:13\)\.$/)
+    // A sound has no bars, and tenths of a second.
+    const short = { ...at, section: undefined, bar: undefined, seconds: 1.3 }
+    const door = report('Door', { piece: undefined, remarks: [{ ...END, at: [short] }] })
+    await made('Door', door, { kind: 'sound' })
+    await blindReel(
+      {
+        ...TRUTH,
+        name: 'reel-of-door@1',
+        of: 'door@1',
+        truth: [{ ...found, number: 1, at: short }],
+      },
+      {
+        title: 'Reel of Door',
+        of: 'door@1',
+        blind: true,
+        places: [{ number: 1, question: 'Is something wrong here?' }],
+      },
+    )
+    await hears({ of: 'reel-of-door@1', no: [1] })
+    expect((await told({ of: 'door@1' }))[1]).toContain('No at: 1 (sudden_end at 3.3 s).')
+    expect((await told({ of: 'reel-of-door@1' })).join('\n')).toContain(
+      '- 1, at 3.3 s: the report says sudden_end there.',
+    )
+  })
+
   it('is told of a blind reel as well once that is settled, and of none before', async () => {
     const { hears, told, made } = await evening()
     const linesOf = async (of: string): Promise<string[]> =>

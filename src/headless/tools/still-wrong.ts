@@ -84,7 +84,7 @@ export async function stillWrongLines(
 
 /** Where they heard something wrong in a blind reel, and what the report says there. */
 const blindLine = ({ of, truth: { at, code, what } }: HeardBlind): string =>
-  `In a blind reel of ${of} they heard something wrong at ${placeAt(at)}, where the report says ${what === 'clean' ? 'nothing' : (code ?? 'something')}`
+  `In a blind reel of ${of} they heard something wrong at ${placeAt(at, code)}, where the report says ${what === 'clean' ? 'nothing' : (code ?? 'something')}`
 
 /**
  * The name of the piece, where what stands was said of more than one version of
