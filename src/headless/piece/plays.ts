@@ -68,6 +68,12 @@ export function waysIn(map: Fields): (typeof WAYS)[number][] {
 export const isSteps = (text: string): boolean =>
   /[xXo]/.test(text) && /^(?:[xXo.\-|\s(]|\)(?:\s*[*xX×]\s*\d+)?)*$/.test(text)
 
+/** Whether a map that names no way to play is rows of steps, with nothing around them that says so. */
+export function isRows(map: Fields): boolean {
+  const rows = Object.values(map)
+  return rows.length > 0 && rows.every((row) => typeof row === 'string' && isSteps(row))
+}
+
 /** What each way of following the chords plays between, when nothing is said. */
 const RANGES: Readonly<Record<FollowOptions['style'], readonly [number, number]>> = {
   chords: [50, 74],
@@ -100,6 +106,23 @@ function styleNamed(word: string): FollowOptions['style'] | undefined {
     STYLES.find((style) => style === plain) ??
     (Object.hasOwn(ALSO, plain) ? ALSO[plain] : undefined)
   )
+}
+
+/**
+ * The way to play that a text alone is short for, where `isCut` says that the
+ * part plays pieces of a recording. Nothing for a rest and for what is held,
+ * beside which nothing can stand.
+ */
+export function wayOf(
+  text: string,
+  motifs: { has(name: string): boolean },
+  isCut: boolean,
+): (typeof WAYS)[number] | undefined {
+  if ([OFF, 'hold'].includes(plainName(text))) return undefined
+  if (motifs.has(text)) return 'motif'
+  if (styleNamed(text)) return 'follow'
+  if (isSteps(text)) return 'steps'
+  return holdsSpan(text, isCut) ? 'cut' : 'notes'
 }
 
 /** Everything one part does in a section. Nothing for a part that rests. */
@@ -200,8 +223,7 @@ class PlayReader {
 
   /** A map that does not say which way it is: rows of steps, or nothing that can be read. */
   private unnamed(map: Fields, path: string): Line[] {
-    const rows = Object.values(map)
-    if (rows.length > 0 && rows.every((row) => typeof row === 'string' && isSteps(row))) {
+    if (isRows(map)) {
       this.reader.mended(path, 'rows of steps with nothing around them were read as "steps"')
       return this.steps({ steps: map }, path, path)
     }
@@ -222,7 +244,7 @@ class PlayReader {
         inside(path, 'hold'),
         `is ${shown(map.hold)}, which says how long notes last, and there are none here: ${held}`,
       )
-    } else if (rows.length === 0) {
+    } else if (Object.keys(map).length === 0) {
       this.reader.wrong(path, `is empty, where ${listed(WAYS, 'or')} is meant, or "${OFF}"`)
     }
     return []

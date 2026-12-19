@@ -186,18 +186,18 @@ export function lessonLine(lesson: Lesson, isHere: IsHere = allAreHere, now?: No
   return `${saidOf(lesson)}${placed(lesson)}, ${said}${unsaid(lesson)}. ${offWith(lesson, isHere, now)}`
 }
 
-/** What a lesson was last said of and in which words, and whether it was said again after that. */
-const lastSaid = (lesson: Lesson, letters?: number): string => {
+/** What a lesson was last said of and in which words, and whether it was said again after that. `aside` is what is told of that version. */
+const lastSaid = (lesson: Lesson, letters?: number, aside = ''): string => {
   const { kind = 'piece' } = lesson
   const last = heardIn(lesson).at(-1)
-  const of = last ? `${last.of}${whereItIs(last)}` : `a ${kind}`
+  const of = `${last ? `${last.of}${whereItIs(last)}` : `a ${kind}`}${aside}`
   return `last said of ${of}${lastIn(lesson, letters)}${unsaid(lesson, ' there')}${wasFine(lesson)}`
 }
 
-/** One lesson, as whoever makes a piece is told it. */
-export const makerLine = (lesson: Lesson, letters?: number): string => {
+/** One lesson, as whoever makes a piece is told it. `aside` stands behind the version that it was last said of. */
+export const makerLine = (lesson: Lesson, letters?: number, aside?: string): string => {
   const often = oftenSaid(lesson)
-  return `${saidOf(lesson, letters)}${placed(lesson)}, ${often ? `${often}, ` : ''}${lastSaid(lesson, letters)}`
+  return `${saidOf(lesson, letters)}${placed(lesson)}, ${often ? `${often}, ` : ''}${lastSaid(lesson, letters, aside)}`
 }
 
 /** What is told of a piece that breaks a lesson, with what was found in it. */

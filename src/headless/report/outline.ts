@@ -12,6 +12,7 @@ import { type Timeline } from '../piece/timeline'
 import { bareIn } from './bare'
 import { groovesIn, lockedIn, roundIn } from './groove'
 import { handsIn } from './hands'
+import { type Found, withSections } from './moments'
 import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
 import { offKeyAsWritten } from './off-key-drums'
 import { throughOf } from './on-mix'
@@ -19,7 +20,14 @@ import { whereUp } from './pedals'
 import { samenessIn, slipsIn } from './remarks'
 import { rounded } from './say'
 import { toldIn, type ToldOfTones, UNTOLD } from './told'
-import { type PartOutline, type PieceOutline, type Remark } from './types'
+import {
+  type PartOutline,
+  type PieceOutline,
+  type Problem,
+  type Remark,
+  type Report,
+  REPORT_FORMAT,
+} from './types'
 
 /** A piece as it stands on paper. */
 export interface Outline {
@@ -36,7 +44,18 @@ interface OfTones {
 }
 
 /** What a piece comes to, with nothing rendered. Of the notes that its tones tell of it says nothing. */
-export function outlinePiece(piece: Piece, tones?: OfTones): Outline {
+export const outlinePiece = (piece: Piece, tones?: OfTones): Outline =>
+  outlined(piece, tones, ({ its }) => its)
+
+/** The same with where each thing is heard, to hold it against what was said of a version that was made. */
+export const outlineWithPlaces = (piece: Piece, tones: OfTones): Outline =>
+  outlined(piece, tones, withSections)
+
+function outlined(
+  piece: Piece,
+  tones: OfTones | undefined,
+  told: (found: Found<Remark>, timeline: Timeline) => Remark,
+): Outline {
   const timeline = timelineOf(piece)
   const parts = perform(piece, timeline).filter(({ notes, held }) => notes.length + held.length > 0)
   const outline = outlineOf(piece, timeline, parts)
@@ -50,9 +69,33 @@ export function outlinePiece(piece: Piece, tones?: OfTones): Outline {
         ...bareIn(parts, timeline),
         ...handsIn(parts, lockedIn(parts, timeline, outline)),
         ...samenessIn(parts, timeline, outline),
-      ].map(({ its }) => its),
+      ].map((each) => told(each, timeline)),
       ...(tones?.remarks ?? []),
     ],
+  }
+}
+
+/**
+ * The report on a piece that is not made yet: what its outline says and what is
+ * wrong with its notes, and nothing where a report has what was measured. What a
+ * person said of one that was made can be held against that.
+ */
+export function unmeasured(
+  { title, seconds, piece, remarks }: Outline,
+  problems: readonly Problem[],
+): Report {
+  const loudness = null
+  return {
+    ...{ format: REPORT_FORMAT, title, problems, remarks },
+    whole: {
+      ...{ seconds, sampleRate: 0, channels: 0, loudness, loudest: null, peak: null },
+      ...{ range: null, width: null, balance: [], silence: [0, 0] },
+    },
+    piece: {
+      ...{ ...piece, limited: 0 },
+      sections: piece.sections.map((each) => ({ ...each, loudness, levels: {} })),
+      parts: piece.parts.map((each) => ({ ...each, loudness, heard: 0 })),
+    },
   }
 }
 

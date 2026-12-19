@@ -8,6 +8,7 @@ import { type JsonObject } from '../../core/json'
 import { type ReelTruth } from '../listening/kept'
 import { BLIND_QUESTION, type Claim, questionOf } from '../listening/questions'
 import {
+  confirmedIn,
   deniedIn,
   fineBandsIn,
   noToIn,
@@ -210,6 +211,22 @@ function person(host: ToolHost = hostOf()) {
     denied: async (its: Report, name = 'harbour-at-six@9'): Promise<(string | undefined)[]> => {
       const no = await noTo(its, name)
       return claimsIn(its).map((claim) => deniedIn(claim, no, its))
+    },
+    /**
+     * Where they heard each claim: `@1` for all of it in the first version, else with
+     * the band, and with the bar or the section of each place.
+     */
+    confirmed: async (its: Report, name = 'harbour-at-six@9'): Promise<string[][]> => {
+      const saidTo = saidToIn(name, its, await verdictsOrNone(host))
+      return claimsIn(its).map((claim) =>
+        confirmedIn(claim, saidTo, its).map(({ of, band, at }) =>
+          [
+            of.replace(/^.*(?=@)/, ''),
+            ...(band === undefined ? [] : [band]),
+            ...(at === undefined ? [] : [at.bar === undefined ? at.section : `bar ${at.bar}`]),
+          ].join(' '),
+        ),
+      )
     },
     /** In which of its bands each remark is fine by them. */
     fineBands: async (its: Report, name = 'harbour-at-six@9'): Promise<readonly FineBand[]> => {
@@ -1683,6 +1700,124 @@ describe('what they said yes to', () => {
     await hears(its, { yes: [1] })
     expect(await heard(its, 'harbour-at-six@2-1')).toEqual(['yes@1'])
     expect(await heard(its, 'harbour-at-six@2-2')).toEqual(['ask'])
+  })
+})
+
+describe('where they heard what a report says', () => {
+  const of = 'harbour-at-six@1'
+
+  it('is each place that they said yes to, for as long as it is there as it was', async () => {
+    const { hears, confirmed } = person()
+    const its = said({
+      problems: [hidden([inBar(3)])],
+      remarks: [thirds([inBar(11), inBar(3), inBar(27)]), thirds([inBar(11)], 'keys')],
+    })
+    expect(await confirmed(its)).toEqual([[], [], []])
+    await hears(its, { yes: [2, 4], no: [1, 3] })
+    expect(await confirmed(its)).toEqual([[], ['@1 bar 11', '@1 bar 27'], []])
+    // Also where that is all there is of it, since they were asked about no other one.
+    await hears(its, { yes: [5] })
+    expect(await confirmed(its)).toEqual([[], ['@1 bar 11', '@1 bar 27'], ['@2 bar 11']])
+    const now = said({ remarks: [thirds([inBar(13), inBar(3)])] })
+    expect(await confirmed(now)).toEqual([['@1 bar 13']])
+    // Less of it than that is for them to judge anew.
+    const measured = (figure: number): Report =>
+      said({ problems: [hidden([inBar(3)], { measured: figure })] })
+    const other = person()
+    await other.hears(measured(0.02), { yes: [1] })
+    expect([await other.confirmed(measured(0.03)), await other.confirmed(measured(0.05))]).toEqual([
+      ...[[['@1 bar 3']], [[]]],
+    ])
+  })
+
+  it('is all of it where they called it wrong by its code, and the section where they named one', async () => {
+    const { hears, tell, confirmed } = person()
+    const its = said({
+      remarks: [
+        { ...thirds([inBar(3), inBar(11)]), sections: ['verse', 'chorus', 'bridge'] },
+        DARK,
+      ],
+    })
+    await hears(its)
+    await tell({ of, wrong: ['low_thirds: in the chorus'] })
+    expect(await confirmed(its)).toEqual([['@1 bar 11'], []])
+    await tell({ of, wrong: ['low_thirds: in the bridge'] })
+    expect(await confirmed(its)).toEqual([['@1 bar 11', '@1 bridge'], []])
+    await tell({ of, wrong: ['low_thirds: the lead', 'dark'] })
+    expect(await confirmed(its)).toEqual([['@1'], ['@1']])
+    // A place that is fine by them since is no place of that any more, and what is left has its places.
+    await tell({ of: 'reel-of-harbour-at-six@1', no: [2] })
+    expect(await confirmed(its)).toEqual([['@1 bar 3', '@1 bridge'], ['@1']])
+    // So it is where that section has all of it.
+    const one = person()
+    const there = said({ remarks: [thirds([inBar(11)])] })
+    await one.hears(there)
+    await one.tell({ of, wrong: ['low_thirds: in the chorus'] })
+    expect(await one.confirmed(there)).toEqual([['@1 bar 11']])
+    // Of what is asked about as a whole a word on one section is none, as a no would be none.
+    const whole = person()
+    const even: Remark = {
+      ...{ code: 'one_touch', said: '"keys" is about as loud all along', parts: ['keys'] },
+      ...{ at: [inBar(3)], sections: ['verse', 'bridge'] },
+    }
+    const all = said({ remarks: [DARK, even] })
+    await whole.hears(all)
+    await whole.tell({ of, wrong: ['dark: in the verse', 'one_touch: the keys in the bridge'] })
+    expect(await whole.confirmed(all)).toEqual([[], []])
+    await whole.tell({ of, wrong: ['one_touch: the keys'] })
+    expect(await whole.confirmed(all)).toEqual([[], ['@1']])
+  })
+
+  it('is of each version by itself, the newest that they said it of', async () => {
+    const { hears, tell, confirmed } = person()
+    const its = said({ remarks: [thirds([inBar(3), inBar(11), inBar(27)])] })
+    await hears(its)
+    await tell({ of, wrong: ['low_thirds'] })
+    await hears(its, { yes: [2] })
+    expect(await confirmed(its)).toEqual([['@1 bar 3', '@2 bar 11', '@1 bar 27']])
+    await tell({ of: 'harbour-at-six@2', wrong: ['low_thirds'] })
+    expect(await confirmed(its)).toEqual([['@2']])
+    // They hear it at one more of its places, which is no less than all of it.
+    await tell({ of: 'reel-of-harbour-at-six@2', yes: [3] })
+    expect(await confirmed(its)).toEqual([['@2']])
+    // Two versions that each had one half of it are two words on all of it.
+    const [low, high] = [thirds([inBar(3)]), thirds([inBar(11)])]
+    const halves = person()
+    await halves.hears(said({ remarks: [low] }))
+    await halves.tell({ of, wrong: ['low_thirds'] })
+    await halves.hears(said({ remarks: [high] }))
+    await halves.tell({ of: 'harbour-at-six@2', wrong: ['low_thirds'] })
+    const both = said({ remarks: [thirds([inBar(3), inBar(11)])] })
+    expect(await halves.confirmed(both)).toEqual([['@1', '@2']])
+  })
+
+  it('is none that they gave to a place of a blind reel, whatever that was', async () => {
+    const { hearsBlind, confirmed } = person()
+    const low = thirds([inBar(3)])
+    const its = said({ remarks: [low] })
+    const place = { what: 'found', code: low.code, said: low.said, at: inBar(3) } as const
+    const spoilt = { what: 'spoilt', at: inBar(20) } as const
+    await hearsBlind(its, [place, spoilt], { yes: [1, 2] })
+    expect(await confirmed(its)).toEqual([[]])
+  })
+
+  it('is told of the band that it is in, where the report tells of several', async () => {
+    const at = [inBar(3), inBar(11)]
+    const its = (sub: number, air: number): Report => {
+      const balance = [sub, 0, 0, 0, 0, 0, air]
+      const lopsided: Remark = { code: 'lopsided', said: 'it stands out', at }
+      return said({ remarks: [{ ...lopsided, sections: ['verse', 'chorus'] }] }, { balance })
+    }
+    const { hears, tell, confirmed } = person()
+    await hears(its(14, 12), { yes: [1] })
+    expect(await confirmed(its(14, 12))).toEqual([['@1 sub bar 3']])
+    // Where it tells of one alone, that is the one.
+    expect(await confirmed(its(14, 0))).toEqual([['@1 bar 3']])
+    expect(await confirmed(its(0, 12))).toEqual([[]])
+    await tell({ of, wrong: ['lopsided'] })
+    expect(await confirmed(its(14, 12))).toEqual([['@1 sub', '@1 air']])
+    await tell({ of, fine: ['lopsided: in the chorus'] })
+    expect(await confirmed(its(14, 12))).toEqual([['@1 sub bar 3', '@1 air bar 3']])
   })
 })
 

@@ -25,7 +25,7 @@ A lesson is their own complaint, read again as something a piece can be held to.
 - **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back. The three they had said last are named.
 - **Lessons nobody has spoken of since**, which is silence and is no repair. Ask about one of those before you count it mended.
 
-It ends with what the reports said and they never answered, each with the version to ask it of, as in `low_thirds in back-porch@3`. Send that version to `make_reel`, or ask them of the whole piece where it says that no place shows it.
+It ends with what the reports said and they never answered, each with the version to ask it of, as in `low_thirds in back-porch@3`. Send that version to `make_reel`, or ask them of the whole piece where it says that no place shows it: the question is behind that.
 
 ## A lesson and a `taste.md`
 

@@ -14,6 +14,7 @@ import { heardIn, type Lesson, wrongIn } from '../listening/lessons'
 import { makerLine } from '../listening/say-lesson'
 import { type HeardVersion } from '../listening/spoken-of'
 import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
+import { sinceOnWay, wayTo } from '../listening/way'
 import { areHere, type Here, hereIn, whose } from '../listening/whose'
 import { placeAt } from '../report/moments'
 import { counted } from '../say'
@@ -53,32 +54,42 @@ export interface StillWrong {
   readonly blind: readonly HeardBlind[]
 }
 
-/** The same in lines, with how many renders there were since. None where nothing stands. */
+/** What a line says of a version that is not on the way to the one that this starts from. */
+const APART = ', which this one is not made from'
+
+/**
+ * The same in lines, with how many renders there were since. `from` is the
+ * version that this one starts from, where there is one. None where nothing stands.
+ */
 export async function stillWrongLines(
   { lessons, blind }: StillWrong,
   inHand: InHand,
   here: Here,
+  from?: string,
 ): Promise<string[]> {
+  if (lessons.length + blind.length === 0) return []
   // A number is given again once its version was thrown away. What has it by now was made since.
   const isHere = await areHere(
     [...lessons.flatMap((lesson) => heardIn(lesson).slice(-1)), ...blind],
     here,
   )
-  const madeAfter = (last: HeardVersion): string => {
-    const isGiven = isHere(last.of) && !isHere(last.of, last)
-    const since = madeSince(last.of, inHand) + (isGiven ? 1 : 0)
-    return since > 0 ? `, ${counted(since, 'render')} since` : ''
+  const way = from === undefined ? undefined : await wayTo(from, here)
+  /** A line on what was last said of a version, with what is told of that one, and with what was made since. */
+  const lineOf = (last: HeardVersion, line: (aside: string) => string): string => {
+    const since = way ? sinceOnWay(last.of, way, inHand) : madeSince(last.of, inHand)
+    if (since === undefined) return line(APART)
+    const all = since + (isHere(last.of) && !isHere(last.of, last) ? 1 : 0)
+    return `${line('')}${all > 0 ? `, ${counted(all, 'render')} since` : ''}`
   }
   return under('What they called wrong in this piece before:', [
     ...listedUp(
-      lessons.map(
-        (lesson) =>
-          `${makerLine(lesson, LETTERS)}${madeAfter(heardIn(lesson).at(-1) ?? { of: '' })}`,
+      lessons.map((lesson) =>
+        lineOf(heardIn(lesson).at(-1) ?? { of: '' }, (aside) => makerLine(lesson, LETTERS, aside)),
       ),
       MOST,
     ),
     ...listedUp(
-      blind.map((its) => `${blindLine(its)}${madeAfter(its)}`),
+      blind.map((its) => lineOf(its, (aside) => blindLine(its, aside))),
       MOST_BLIND,
       'such place',
     ),
@@ -86,8 +97,8 @@ export async function stillWrongLines(
 }
 
 /** Where they heard something wrong in a blind reel, and what the report says there. */
-const blindLine = ({ of, truth: { at, code, what } }: HeardBlind): string =>
-  `In a blind reel of ${of} they heard something wrong at ${placeAt(at, code)}, where the report says ${what === 'clean' ? 'nothing' : (code ?? 'something')}`
+const blindLine = ({ of, truth: { at, code, what } }: HeardBlind, aside: string): string =>
+  `In a blind reel of ${of}${aside}${aside === '' ? '' : ','} they heard something wrong at ${placeAt(at, code)}, where the report says ${what === 'clean' ? 'nothing' : (code ?? 'something')}`
 
 /**
  * The name of the piece, where what stands was said of more than one version of
@@ -127,6 +138,9 @@ export function howToTake(
     ...(isBlind ? ['In a blind reel nobody asks what it is that they hear: ask them.'] : []),
     ...(has(', not said again of ')
       ? ['Not said again means they were silent on it, and not that it is mended.']
+      : []),
+    ...(has(APART)
+      ? ['What was changed after a version that this one is not made from is not in it.']
       : []),
     ...(wrong.some((line) => /, \d+ renders? since$/.test(line))
       ? [
@@ -193,7 +207,7 @@ async function stillWrongOf(
     (lesson) => !isInReport(lesson),
   )
   const its: StillWrong = { lessons, blind: heardBlind(verdicts, inHand) }
-  const lines = await stillWrongLines(its, inHand, here)
+  const lines = await stillWrongLines(its, inHand, here, work.name)
   const isBlind = its.blind.length > 0
   const beside: Beside = reported
     ? { isInWords: lessons.length > 0, isBlind, name: nameOfAll(its, work.name) }

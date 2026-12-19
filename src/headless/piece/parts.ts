@@ -26,7 +26,7 @@ const FIELDS = [
 ]
 const LEVEL = { what: 'a level in dB', least: -40, most: 12, bring: true } as const
 /** How much goes to a space that is named with nothing said about it, in dB. */
-const USUAL_SEND = -12
+export const USUAL_SEND = -12
 /** How many others a part makes room for at most. */
 const MOST_LEADERS = 8
 /** Enough of a hand that nothing sounds typed in, and too little to be heard as loose. */
@@ -151,7 +151,7 @@ const handedOn = (own: Performing | undefined, hand: HandName | undefined): type
   own && { ...own, hand: own.hand ?? hand }
 
 /** What a part is by its name, where that says it, and by its sound. A kit stays with the drums. */
-function roleByName(name: string, sound: PartSound): Role {
+export function roleByName(name: string, sound: PartSound): Role {
   const role = roleNamed(name)
   return role === undefined || (sound.drums && groupOf(role) !== groupOf('drums'))
     ? sound.role
@@ -258,7 +258,7 @@ function withSettings(
 
 // --- Where it goes ------------------------------------------------------------------
 
-function readPan(value: unknown, path: string, reader: FieldReader): number | undefined {
+export function readPan(value: unknown, path: string, reader: FieldReader): number | undefined {
   if (typeof value === 'number' && Math.abs(value) > 1 && Math.abs(value) <= 100) {
     const { share, said } = shareOver(value)
     reader.mended(path, `a pan goes from -1 to 1: ${said}`)

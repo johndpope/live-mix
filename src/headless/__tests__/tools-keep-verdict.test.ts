@@ -2038,6 +2038,8 @@ describe('the score', () => {
       'What they liked, the newest first:',
       '- "Slow glass", as chords, in trial-of-chords@1',
       'No answer yet to one_bar (3 versions) in f@1 and to dry (3) in e@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".',
+      'one_bar: Do you miss a change in a part?',
+      'dry: Does all of it sound dry to you, as if there were no room around it?',
     ])
   })
 
@@ -2198,7 +2200,7 @@ describe('the score', () => {
     await call({ of: 'hail@1', wrong: ['narrow'] })
     const lines = (await told({})).split('\n')
     expect(lines).toContain('- dry: heard 1 time, no answer 1 time')
-    expect(lines.at(-1)).toMatch(/^No answer yet to dry in hail@1, which no place shows/)
+    expect(lines.at(-2)).toMatch(/^No answer yet to dry in hail@1, which no place shows/)
     // What was never answered at all is asked for before that.
     await call({ of: 'snow@1', liked: ['the end'] })
     expect((await told({})).split('\n').at(-1)).toBe(

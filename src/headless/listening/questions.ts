@@ -14,10 +14,11 @@ import {
   type ProfileReport,
   type Remark,
   type RemarkCode,
+  type Report,
   type SectionOutline,
   type WholeReport,
 } from '../report'
-import { strongestIn } from '../report/profile'
+import { bandsTold, strongestIn } from '../report/profile'
 import { counted } from '../say'
 import { notesOf } from './standing'
 
@@ -157,6 +158,17 @@ const QUESTIONS = {
   as_made: { ofAll: () => 'Does anything in it sound otherwise than it was meant to?' },
 } satisfies Record<ProblemCode | RemarkCode, Asks | AsksOfAll>
 
+/** What is asked about all of a sound where the question at a place says where that is, or how long something lasts there. */
+const WITHOUT_PLACE: Partial<Record<Claim['code'], (claim: Claim) => string>> = {
+  empty_section: () => 'Is it silent for too long anywhere in it?',
+  silence_inside: () => 'Is it silent for too long anywhere in it?',
+  silence_before: () => 'Is it silent for too long before it begins?',
+  cut_ending: () => 'Does it stop too suddenly?',
+  sudden_end: () => 'Does it stop too suddenly?',
+  same_again: () => 'Do you hear the same too often in it?',
+  one_bar: ({ parts }) => `Do you miss a change in ${oneOf(parts)}?`,
+}
+
 /** What is asked about every place of a blind reel. It leads to none of them. */
 export const BLIND_QUESTION = 'Does anything sound wrong to you here?'
 
@@ -185,6 +197,32 @@ export function questionOf(claim: Claim, at: Moment, report: AskedOf): string | 
 export function questionOfAll(claim: Claim): string | undefined {
   const asks: Asks | AsksOfAll = QUESTIONS[claim.code]
   return typeof asks === 'object' ? asks.ofAll(claim) : undefined
+}
+
+/** Somewhere in a sound, and nobody knows where. */
+const NOWHERE: Moment = { seconds: NaN }
+
+/**
+ * What to ask about all of a sound of which no place is asked about: what is true
+ * of all of it, or else what would be asked at a place. So a report has something
+ * with no time, and a sound can be too short to cut one out. Undefined for a code
+ * of a later version of this package.
+ */
+export function questionOfWhole(claim: Claim, report: Report): string | undefined {
+  if (claim.code === 'lopsided') return tooMuchIn(bandsTold(report))
+  const asked = WITHOUT_PLACE[claim.code]?.(claim) ?? questionOf(claim, NOWHERE, report)
+  return asked === undefined ? questionOfAll(claim) : withoutHere(asked)
+}
+
+const withoutHere = (question: string): string => question.replace(' here', '')
+
+/** `Does it sound too sharp, or is there too much hiss?`: a yes means one of these bands at least. */
+function tooMuchIn(bands: readonly string[]): string | undefined {
+  const [first, ...others] = BALANCE_BANDS.flatMap(([band]) =>
+    bands.includes(band) ? [withoutHere(TOO_MUCH[band]).replace('?', '')] : [],
+  )
+  if (first === undefined) return undefined
+  return `${[first, ...others.map((its) => `or ${its[0].toLowerCase()}${its.slice(1)}`)].join(', ')}?`
 }
 
 const the = (part: string): string => `the ${part}`

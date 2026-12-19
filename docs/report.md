@@ -881,7 +881,8 @@ have it, comes when a hand plays it, and rings for as long as its pedal is down.
 that a hand [performs](./pieces.md#performing) it is struck as hard as that hand comes to
 strike it, and counts as loud as its instrument was heard to be for that. `make_music` does
 the same while it makes a piece, and says it with how far it is, so that a piece that needs
-another note can be ended and mended first.
+another note can be ended and mended first. Behind what is found stands [what the person
+said of it](#what-is-told-of-it-afterwards) in a version before, as in a report.
 
 What only the finished sound shows is left to its report: how a note rings on once it is
 damped, what a room gives back, the overtones of a recording, what the effects behind a
@@ -1246,6 +1247,20 @@ has none.
 | `one_loudness`   | Does it stay equally loud to you, from beginning to end?                           |
 | `all_play`       | Do you miss a stretch of it in which something stays out for a while?              |
 
+What the report has no time for is asked about the whole as well, in the words that a
+place would be asked in, without the `here`. So it is of `lopsided` where another band
+stands out beside recordings than beside an even balance: `Does it sound too sharp, or is
+there too much hiss?` names each band that the report tells of. Where a question would
+say how long something lasts, or where it is, the one about the whole does not:
+
+| What is said                      | What is asked about the whole               |
+| --------------------------------- | ------------------------------------------- |
+| `empty_section`, `silence_inside` | Is it silent for too long anywhere in it?   |
+| `silence_before`                  | Is it silent for too long before it begins? |
+| `cut_ending`, `sudden_end`        | Does it stop too suddenly?                  |
+| `same_again`                      | Do you hear the same too often in it?       |
+| `one_bar`                         | Do you miss a change in the hats?           |
+
 ### One place that was spoilt on purpose
 
 Somebody who is asked whether a part is hard to hear listens for that, and may
@@ -1417,26 +1432,26 @@ The line under it has each of the seven bands beside the middle one of the
 recordings.
 
 A report is to get no more than 250 characters longer than it is beside an even
-mix, not counting what [the person said is fine](#what-is-told-of-it-afterwards). Where
+mix, not counting what [the person said of it](#what-is-told-of-it-afterwards). Where
 there is no room for all of it, what is near enough goes first where
 something else lies outside, and then the words get fewer. What lies least far
 outside is counted then and not named, but how loud the piece is and what the line says
 what to do about are named before the rest. Of what else is worth a look one thing is
-told in full, and then no more than the codes. What to do about three of the figures
-stays longer than that, and the codes of the line itself go at the very end.
-`measure_audio` names each figure that lies outside, however many there are, and what
-it says can get longer for that.
+told in full, and then no more than the codes, but what the person heard keeps its
+words. What to do about three of the figures stays longer than that, and the codes of
+the line itself go at the very end. `measure_audio` names each figure that lies outside,
+however many there are, and what it says can get longer for that.
 
 Three things that are said beside an even mix are said beside the recordings
 alone: `lopsided` is a band over what they span, `dark` is highs under it, and
 `narrow` is sides under it. In the text they are part of the line above, and are
-not told again among what is worth a look. Where the person said that one of them is
-fine, or that `too_peaky` is, the line says so behind its code. It still tells how far
-off that lies, but nothing to do about it, and a piece that is outside in nothing else
-is not asked to come nearer. Of several bands a reel asks about one, so a no there is
-on that one alone: `lopsided (the person said of slow-lamp@7 that this is fine in sub)`.
-The others keep what there is to do about them, without what would take one that is
-fine by them much further out.
+not told again among what is worth a look. What the person heard of one of them, or of
+`too_peaky`, stands behind its code there, and so does that it is fine by them. Then the
+line still tells how far off that lies, but nothing to do about it, and a piece that is
+outside in nothing else is not asked to come nearer. Of several bands a reel asks about
+one, so a no there is on that one alone: `lopsided (the person said of slow-lamp@7 that
+this is fine in sub)`. The others keep what there is to do about them, without what would
+take one that is fine by them much further out.
 
 Some other advice would lead away from the recordings, so it is changed or left out. A
 piece that has to stay as loud is not told to come down because its peaks are held
@@ -2501,9 +2516,24 @@ report keeps three times of a thing and no two in one bar, and no reel asks abou
 So what is heard in four sections stays open in one of them until its code comes in
 `fine`, and so does a second wrong note in one bar where another part plays it, or
 `one_bar` where a part comes in after its three times. `loudness_missed` is of the whole
-piece and names no section, so there a no to each of its times is enough. The outline of
-a piece that is not made yet says nothing of all this, and neither does the report on a
-stretch.
+piece and names no section, so there a no to each of its times is enough.
+
+What they heard is told first, as long as [their yes holds](#the-seconds-in-doubt). The
+report says behind it where they heard it, `(the person heard this in slow-lamp@7, at 0:27
+(bar 9))`, and names no place where they called all of it wrong. That is a yes to a place
+of a reel that is not blind, or a word in `wrong` that begins with its code. A yes to one
+place and a no to another stand there together: `(the person heard this in slow-lamp@7, at
+0:27 (bar 9), and said of slow-lamp@10 that it is fine at 0:13 (bar 5))`. A remark that they
+heard comes before the others, however seldom they hear what is said by that code. The
+first line names it ahead of what is [heard at once](#what-is-heard-at-once), and the last
+one asks for an answer to it, whether that was meant or not. Problems keep their order.
+What is told by its name alone has one version behind it and no place. So has all that they
+heard in a report that would pass 3,800 characters with every place in it, where `and some of
+it is fine` stands for the noes.
+
+A piece that is only checked is told the same of what its notes show by then, as the
+version that is made of it will be, and so is whoever waits while it is made. The report on
+a stretch says nothing of all this.
 
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and
@@ -2526,6 +2556,17 @@ alone as well, and where every one of them was thrown away. A version of which t
 nothing yet says so and leads to the same. So do the names of a sound, of a trial and
 of the reels of something. Where they say anything beside such a name it is refused
 as long as it can mean several: it has to be known which one they heard.
+
+What they called wrong in a version may be mended in one that was made of it and that
+nobody has heard. So each line says how many of those there are, `last said of
+rainy-window@8, 2 renders since`. Not every version is made of the one before it:
+somebody goes back to an older one, or makes two of the same. So what is counted is what
+lies on the way from the version that they spoke of to the one that the next is made
+from, with that one itself. The way goes by what each was changed from, and one that was
+written whole counts as made of the version before it. Where the one that they spoke of
+is not on it, the line has `which this one is not made from` in the place of a number:
+what was changed after that one is not in this one. From a version that was thrown away
+the way goes on by the numbers.
 
 A version that is only looked at, by its name in `make_music` with no change or in
 `measure_audio`, has what they called wrong in that piece and stand by told before
@@ -2567,6 +2608,8 @@ and 4 more
 What they liked, the newest first:
 - mill@1: "the wheel"
 No answer yet to one_bar in arcade@1 and to all_play in mill@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".
+one_bar: Do you miss a change in the hats?
+all_play: Do you miss a stretch of it in which something stays out for a while?
 ```
 
 One version counts once for each code, however often they speak of it. Four versions of
@@ -2586,7 +2629,9 @@ for `make_reel` has a place in that reel, or the answer names it among what ther
 room for. Of a sound in several variations each goes by the report on that very one, as it
 was kept with what they said of it. As long as there is anything that they never said a
 word on, nothing else is named. There are eight at most, and fewer where the names are
-long, and the others are counted.
+long, and the others are counted. What no place shows has [the question about the
+whole](#what-is-asked) behind it. Three questions are there at most, and fewer where a
+page has no room for them.
 
 What nothing looks for is listed as long as they stand by it. How much of that they
 called fine since, in whichever version, is told by its number alone.
@@ -2624,7 +2669,8 @@ figures are choices that nothing was measured for. What is part of [the line on
 recordings](#beside-recordings) stays in it, and has its count there. By that count
 a problem keeps its place whatever they hear, and no limit of a report moves: the
 answers of one person are too few for that. One that they said no to themselves is
-told [after the others and without its change](#what-is-told-of-it-afterwards).
+told [after the others and without its change](#what-is-told-of-it-afterwards), and a
+remark that they said yes to before all others.
 
 ### Answers by number
 
@@ -2946,8 +2992,9 @@ each can be meant, and what follows tells how a document says that it is. But a 
 that has one does not end as if nothing were left to do. Its first line reads
 `no problem found, but look at ringing_stroke first`, and its last one asks for an
 answer to it before anybody listens. One that the person has mostly
-[not heard](#what-comes-of-it) when they were asked is not named there. And `clean` is
-not said of a piece that has `held_noise`.
+[not heard](#what-comes-of-it) when they were asked is not named there, and any remark that
+[they heard](#what-is-told-of-it-afterwards) in a version before is named ahead of them. And
+`clean` is not said of a piece that has `held_noise`.
 
 ### A tick at one pitch
 

@@ -14,7 +14,7 @@ import {
   reelOf,
   unheldIn,
 } from '../listening/reel-answers'
-import { deniedIn, fineBandsIn, noToIn, saidAt } from '../listening/said-no'
+import { confirmedIn, deniedIn, fineBandsIn, noesOf, saidAt, saidToIn } from '../listening/said-no'
 import { isElsewhere, kindSaid, nameHeard, spokenOf } from '../listening/spoken-of'
 import { isOnSame, once, standingOf } from '../listening/standing'
 import {
@@ -41,6 +41,7 @@ import { listed } from '../names'
 import { type WordsOptions } from '../report'
 import { placeWithin } from '../report/moments'
 import { listedShort } from '../report/say'
+import { type SaidBefore } from '../report/score'
 import { counted, lengthQuoted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { KINDS } from './memory-works'
@@ -161,8 +162,8 @@ const NAMED = 3
 
 /**
  * What the report on something is told with: how often the one who listens heard
- * what reports before it said, what of `its` report they said is fine in any of
- * its versions, and what they said of this very thing. A stretch has no `its`,
+ * what reports before it said, what of `its` report they heard or said is fine in any
+ * of its versions, and what they said of this very thing. A stretch has no `its`,
  * since its times are counted from where it begins. `unread` is there where not
  * all that they said can be read: the line on it, for whoever answers.
  */
@@ -171,15 +172,16 @@ export async function toldBefore(
   { works, records }: Pick<ToolHost, 'works' | 'records'>,
   its?: Pick<KeptWork, 'report' | 'variations'>,
 ): Promise<
-  Pick<WordsOptions, 'score' | 'heard' | 'saidNo' | 'saidOfNotes' | 'codesSaid' | 'fineBands'> & {
-    readonly unread?: readonly string[]
-  }
+  SaidBefore &
+    Pick<WordsOptions, 'heard' | 'saidOfNotes' | 'codesSaid'> & {
+      readonly unread?: readonly string[]
+    }
 > {
   const { its: all, unread } = await verdictsRead({ records })
   const before = {
     ...(unread.length > 0 && { unread }),
     score: scoreOf(all),
-    ...(its && fineBefore(name, its, await saidOfVersions(name, all, works))),
+    ...(its && saidOfIts(name, its, await saidOfVersions(name, all, works))),
   }
   const isSpokenOf = all.some(
     ({ of, work, reel }) => [of, work, reel?.of].includes(name) || name.startsWith(`${of}-`),
@@ -202,16 +204,24 @@ function byCode(all: readonly Verdict[]): Pick<WordsOptions, 'saidOfNotes' | 'co
   }
 }
 
-/** What of a report they said is fine, with the version they said it of: all of it, or some of its times or its bands. Nothing where that is none of it. */
-function fineBefore(
+/** What of a report they heard and what is fine by them, each with the version they said it of: all of it, or some of its times or its bands. Nothing where that is none of it. */
+export function saidOfIts(
   name: string,
   { report, variations }: Pick<KeptWork, 'report' | 'variations'>,
   all: readonly Verdict[],
-): Pick<WordsOptions, 'saidNo' | 'fineBands'> {
+): Pick<SaidBefore, 'saidYes' | 'saidNo' | 'fineBands'> {
   // Of several variations the report is of the first.
-  const noTo = noToIn(variations > 1 ? `${name}-1` : name, report, all)
+  const saidTo = saidToIn(variations > 1 ? `${name}-1` : name, report, all)
+  const noTo = noesOf(saidTo)
+  const claims = [...report.problems, ...report.remarks]
+  const yeses = new Map(
+    claims.flatMap((claim) => {
+      const heard = confirmedIn(claim, saidTo, report)
+      return heard.length === 0 ? [] : [[claim, heard] as const]
+    }),
+  )
   const noes = new Map(
-    [...report.problems, ...report.remarks].flatMap((claim) => {
+    claims.flatMap((claim) => {
       const at = new Map(saidAt(claim, noTo).map((no) => [no.at, no.of] as const))
       const of = deniedIn(claim, noTo, report)
       return of === undefined && at.size === 0 ? [] : [[claim, { of, at }] as const]
@@ -219,6 +229,7 @@ function fineBefore(
   )
   const fineBands = report.remarks.flatMap((claim) => fineBandsIn(claim, noTo, report))
   return {
+    ...(yeses.size > 0 && { saidYes: (its) => yeses.get(its) ?? [] }),
     ...(noes.size > 0 && {
       saidNo: (its, at) => (at ? noes.get(its)?.at.get(at) : noes.get(its)?.of),
     }),

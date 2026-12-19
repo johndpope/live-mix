@@ -13,6 +13,7 @@ import { besideProfile, trackOf } from '../report/profile'
 import { toldBefore } from '../tools/heard'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
+import { type LeftToAsk } from '../tools/left-to-ask'
 import { makeMusic } from '../tools/make-music'
 import { makeSound } from '../tools/make-sound'
 import { measureAudio } from '../tools/measure-audio'
@@ -404,6 +405,61 @@ describe('the last line of a report', () => {
     const { text } = await callTool(measureAudio, { of: name }, host)
     expect(text).toContain(
       `worst at 0:12 (bar 5) (the person said of ${OF} that this is fine at 0:52 (bar 21))\n`,
+    )
+  })
+
+  it('comes with where they heard it in another version as well, and that is told first', async () => {
+    const { made, told, host, reel, blindReel } = talk()
+    const [bridge] = PIECE.sections
+    const at = [
+      { seconds: 12, section: 'bridge', bar: 5 },
+      { seconds: 52, section: 'chorus', bar: 21 },
+    ]
+    const its = report(HARBOUR.title, {
+      piece: {
+        ...{ ...PIECE, bars: 32 },
+        sections: [bridge, { ...bridge, name: 'chorus', bar: 17, startSec: 40, endSec: 80 }],
+      },
+      remarks: [NARROW, { code: 'low_thirds', said: 'thirds this low blur', parts: ['bass'], at }],
+    })
+    await made(HARBOUR.title, its)
+    const next = await made(HARBOUR.title, its)
+    const lines = async (): Promise<string[]> =>
+      (await callTool(measureAudio, { of: next.name }, host)).text.split('\n')
+    // In a blind reel they do not know what they are asked about, so a yes there says nothing of it.
+    const what = { what: 'found', code: 'low_thirds', said: 'thirds this low blur' } as const
+    const { name: blind } = await blindReel(
+      {
+        ...{ name: NAME, of: OF, blind: true, when: '2026-12-14T17:00:00.000Z', everywhere: [] },
+        truth: at.map((each, index) => ({ ...what, number: index + 1, at: each })),
+      },
+      { ...BLIND, places: BLIND.places.slice(0, 2) },
+    )
+    const before = await lines()
+    await told({ of: blind, yes: [1, 2] })
+    expect(await lines()).toEqual(before)
+    expect((await toldBefore(next.name, host, next)).saidYes).toBeUndefined()
+
+    const question = questionOf(its.remarks[1], at[0], its) ?? ''
+    const { name: of } = await reel({
+      ...{ title: 'Reel of Harbour at six', of: OF },
+      places: at.map((each, index) => ({
+        ...{ number: index + 1, question, at: each, code: 'low_thirds' },
+      })),
+    })
+    await told({ of, yes: [1], no: [2] })
+    const after = await lines()
+    expect(after).toContainEqual(
+      expect.stringMatching(/^Harbour at six: no problem found, but look at low_thirds first\. /),
+    )
+    const from = after.findIndex((line) => line.startsWith('worth a look'))
+    expect(after.slice(from, from + 3)).toEqual([
+      'worth a look (low_thirds and narrow):',
+      `- thirds this low blur (the person heard this in ${OF}, at 0:12 (bar 5), and said of ${OF} that it is fine at 0:52 (bar 21))`,
+      `- ${NARROW.said}`,
+    ])
+    expect(after.at(-1)).toMatch(
+      / Answer low_thirds, in three rounds at most, then ask the person /,
     )
   })
 
@@ -1091,6 +1147,7 @@ describe('what they liked, as {} tells it', () => {
         // Each of them is named with one of three versions.
         left: codes.map((code, n) => ({
           ...{ code, of: `${String(n % 3).repeat(48)}@13`, isInPlace: n % 2 === 0, count: 10 },
+          questions: [`Do you miss a change in ${`the ${'x'.repeat(24)}, `.repeat(3)}?`],
         })),
         ...{ missed: inTen(codes), unseen: inTen(Object.keys(UNSEEN)) },
         complaints: many({ work: of, words }),
@@ -1215,10 +1272,45 @@ describe('how much they spoke of, as {} tells it', () => {
     ]
     await made('Rain', report('Rain', { remarks }))
     await told({ of: 'rain@1', said: 'nice' })
-    expect((await told({})).slice(-2)).toEqual([
+    expect((await told({})).slice(-3)).toEqual([
       'No answer yet to limited in rain@1: make_reel cuts out the seconds to ask about.',
       'No answer yet to dry in rain@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".',
+      'dry: Does all of it sound dry to you, as if there were no room around it?',
     ])
+  })
+
+  it('says what to ask of the whole for three of those, those in most versions first', () => {
+    const left = [1, 5, 3, 4].map((count) => ({
+      ...{ code: `code_${count}`, of: 'rain@1', isInPlace: false, count },
+      questions: count === 5 ? ['Is it so?', 'Or so?'] : [`Is it ${count}?`],
+    }))
+    const asked = (its: readonly LeftToAsk[]) =>
+      scoreText({ ...tallyOf([]), left: its })
+        .split('\n')
+        .slice(1)
+    expect(asked(left)).toEqual(['code_5: Is it so?', 'code_5: Or so?', 'code_4: Is it 4?'])
+    expect(asked(left.slice(0, 1))).toEqual(['code_1: Is it 1?'])
+    // A code of a later version of live-mix has none.
+    expect(asked(left.slice(0, 1).map((each) => ({ ...each, questions: [] })))).toEqual([])
+  })
+
+  it('has fewer of those questions where a page has no room for them, once it has no more than the newest of what they liked', () => {
+    const liked = [3, 2, 1].map((n) => ({ of: `rain@${n}`, words: `thing ${n}` }))
+    const left = [4, 3, 2].map((count) => ({
+      ...{ code: `code_${count}`, of: 'rain@1', isInPlace: false, count },
+      questions: ['Does all of it sound so to you?'],
+    }))
+    const all = Array.from({ length: 200 }, (_, n) => {
+      const text = scoreText({ ...tallyOf([]), liked, left }, ['x'.repeat(3500 + n * 2)])
+      const [likes, asks] = [/^- rain@/gm, /^code_\d: /gm].map(
+        (its) => text.match(its)?.length ?? 0,
+      )
+      if (asks > 0) expect(text.length).toBeLessThanOrEqual(4000 + '- and 2 more'.length)
+      expect(text).toContain('- rain@3: "thing 3"')
+      return { likes, asks }
+    })
+    expect([...new Set(all.map(({ asks }) => asks))]).toEqual([3, 2, 1, 0])
+    expect(all.find(({ likes }) => likes === 1)?.asks).toBe(3)
   })
 
   it('asks for nothing of a version that was thrown away, and counts what they said of it', async () => {
