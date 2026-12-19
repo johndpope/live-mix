@@ -66,6 +66,12 @@ export function waysIn(map: Fields): (typeof WAYS)[number][] {
 /** Whether it is a row of steps and nothing else: no note is written with these signs alone. */
 export const isSteps = (text: string): boolean => /[xXo]/.test(text) && /^[xXo.\-|\s]*$/.test(text)
 
+/** Whether a map that names no way to play is rows of steps, with nothing around them that says so. */
+export function isRows(map: Fields): boolean {
+  const rows = Object.values(map)
+  return rows.length > 0 && rows.every((row) => typeof row === 'string' && isSteps(row))
+}
+
 /** What each way of following the chords plays between, when nothing is said. */
 const RANGES: Readonly<Record<FollowOptions['style'], readonly [number, number]>> = {
   chords: [50, 74],
@@ -215,8 +221,7 @@ class PlayReader {
 
   /** A map that does not say which way it is: rows of steps, or nothing that can be read. */
   private unnamed(map: Fields, path: string): Line[] {
-    const rows = Object.values(map)
-    if (rows.length > 0 && rows.every((row) => typeof row === 'string' && isSteps(row))) {
+    if (isRows(map)) {
       this.reader.mended(path, 'rows of steps with nothing around them were read as "steps"')
       return this.steps({ steps: map }, path, path)
     }
@@ -237,7 +242,7 @@ class PlayReader {
         inside(path, 'hold'),
         `is ${shown(map.hold)}, which says how long notes last, and there are none here: ${held}`,
       )
-    } else if (rows.length === 0) {
+    } else if (Object.keys(map).length === 0) {
       this.reader.wrong(path, `is empty, where ${listed(WAYS, 'or')} is meant, or "${OFF}"`)
     }
     return []

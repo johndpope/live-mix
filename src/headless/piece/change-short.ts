@@ -9,7 +9,7 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { isMap } from './change-mix'
 import { USUAL_SEND } from './parts'
 import { pedalInFull } from './pedal'
-import { waysIn, wayOf } from './plays'
+import { isRows, waysIn, wayOf } from './plays'
 
 /** The field a text is short for, by where it stands. `*` is any name. */
 const SHORT_FOR: Readonly<Record<string, string>> = {
@@ -45,6 +45,7 @@ function inFull(
   if (at !== PLAY) return Object.hasOwn(SHORT_FOR, at) ? { [SHORT_FOR[at]]: value } : undefined
   // Another way to play takes the place of the one before, and nothing of that holds for it.
   const [way] = waysIn(beside)
+  if (way === undefined && isRows(beside)) return undefined
   const its = wayOf(value, motifs, way === 'cut')
   return its && (way ?? its) === its ? { [its]: value } : undefined
 }

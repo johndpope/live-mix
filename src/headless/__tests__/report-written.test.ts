@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
+import { applyChange } from '../change'
 import { issueLine } from '../issues'
 import { changePiece } from '../piece/change'
 import { checkPiece } from '../piece/check'
@@ -117,9 +118,9 @@ describe('what the parts of two versions play', () => {
   /** What is said where they play that, and before something else. */
   const played = (is: JsonValue, was: JsonValue, more: JsonObject = {}): Promise<string[]> =>
     instead(changed(more, plays(is)), changed(more, plays(was)))
-  /** Two changes as one. */
+  /** Two changes as one. Neither is a piece, whose names a change to it is read against. */
   const changed = (one: JsonObject, other: JsonObject): JsonObject =>
-    changePiece(one, other).document
+    applyChange(one, other) as JsonObject
   const OTHER = ['"keys" plays something else']
 
   it('is told where its notes are others, as many as they are and wherever they lie', async () => {

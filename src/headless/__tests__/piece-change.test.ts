@@ -198,7 +198,7 @@ describe('a change put into a piece', () => {
   })
 
   it('takes a text whole where it says all there is, or that a part plays in another way', () => {
-    const play = (was: JsonObject, now: string) => {
+    const play = (was: JsonValue, now: JsonValue) => {
       const base = { ...BASE, sections: { A: { bars: 4, play: { keys: was } } } }
       const { document, issues } = changePiece(base, { sections: { A: { play: { keys: now } } } })
       expect(issues).toEqual([])
@@ -207,6 +207,10 @@ describe('a change put into a piece', () => {
     expect(play({ notes: 'D4', velocity: 0.4 }, 'off')).toBe('off')
     expect(play({ hold: 'D3' }, 'hold')).toBe('hold')
     expect(play({ follow: 'chords', voices: 3 }, 'E4 F4')).toBe('E4 F4')
+    // Rows of steps with nothing around them are a way to play as well.
+    const rows = { kick: 'x...', snare: '..x.' }
+    expect(play('C2:4', rows)).toEqual(rows)
+    expect(play(rows, 'C2:4')).toBe('C2:4')
     // The spaces in a text are all that a part is sent to.
     const base = applyChange(BASE, { parts: { keys: { send: { hall: -14, room: -20 } } } })
     const { document } = changePiece(base as JsonObject, { parts: { keys: { send: 'hall' } } })
