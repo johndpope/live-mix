@@ -6,7 +6,7 @@ import { usesFlats as chordUsesFlats } from '../../library/keys'
 import { type Chord, type MusicKey, pitchName, usesFlats } from '../music'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { counted } from '../say'
-import { type Scene } from './harmony-scene'
+import { type PlacedTone, type Scene } from './harmony-scene'
 import { type Spot } from './moments'
 import { clock, rounded } from './say'
 import { TONE_FRAME } from './tones'
@@ -98,6 +98,18 @@ export function chordSaid({ timeline }: Scene, frame: number): string | undefine
   return place.section.chords.find(
     ({ beat: from, beats }) => inside >= from && inside < from + beats,
   )?.chord?.symbol
+}
+
+/** Which notes are wrong at a place: two that rub, or one by itself with the chord that it is heard over. */
+export function notesAt(
+  scene: Scene,
+  place: { readonly mine: PlacedTone; readonly beside?: PlacedTone; readonly from: number },
+): Pick<Spot, 'notes' | 'over'> {
+  const { mine, beside, from } = place
+  const nameOf = ({ note }: PlacedTone): string => keySaid(scene, note, from)
+  if (beside) return { notes: [nameOf(mine), nameOf(beside)] }
+  const over = chordSaid(scene, from)
+  return { notes: [nameOf(mine)], ...(over !== undefined && { over }) }
 }
 
 /** The key of a frame, where one is written. */

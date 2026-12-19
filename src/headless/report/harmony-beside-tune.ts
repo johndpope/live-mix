@@ -12,7 +12,7 @@ import { fitting, isFreeAt } from './harmony-fits'
 import { type Place, worstFirst } from './harmony-groups'
 import { type Mending, partOf, playerOf } from './harmony-recut'
 import { type Meant } from './harmony-rubs'
-import { beatOf, beatSaid, beatTimed, keySaid, lastsSaid, spotOf } from './harmony-said'
+import { beatOf, beatSaid, beatTimed, keySaid, lastsSaid, notesAt, spotOf } from './harmony-said'
 import { type PlacedTone } from './harmony-scene'
 import { type Found } from './moments'
 import { around } from './tones-figures'
@@ -70,7 +70,10 @@ export function tuneTold(mending: Mending, all: readonly Close[]): Found<Remark>
         ...{ code: 'close_tones', said: saidOf(mending, worst, places.length) },
         parts: [...new Set([part, ...places.map(({ beside }) => beside.part)])],
       },
-      where: places.map((each) => spotOf(scene, each, each.weight)),
+      where: places.map((each) => ({
+        ...spotOf(scene, each, each.weight),
+        ...notesAt(scene, each),
+      })),
     }
   })
 }

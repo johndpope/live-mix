@@ -27,6 +27,7 @@ import {
   chordSaid,
   keySaid,
   lastsSaid,
+  notesAt,
   placeSaid,
   spotOf,
   type Stretch,
@@ -195,11 +196,14 @@ const notesOffKey = ({ scene, played }: Mending, told: ReadonlySet<PlacedTone>):
       }))
   })
 
-/** Every place where it is heard. Where more than two parts are named each says which of them are meant. */
-const spotsOf = (scene: Scene, { places, outside = [], at, beside }: Trouble): Spot[] =>
+/** Every place where it is heard, with its notes. Where more than two parts are named each says which of them are meant. */
+const spotsOf = (scene: Scene, { code, places, outside = [], at, beside }: Trouble): Spot[] =>
   at.map((stretch) => {
     const place = [...places, ...outside].find((each) => each === stretch)
-    const spot = spotOf(scene, stretch, place?.weight)
+    const spot = {
+      ...spotOf(scene, stretch, place?.weight),
+      ...(place && OF_NOTES.has(code) && notesAt(scene, place)),
+    }
     const other = place?.beside?.part
     return beside.length > 1 && place && other !== undefined
       ? { ...spot, parts: [...new Set([place.mine.part, other])] }
@@ -432,6 +436,7 @@ function meantOf(scene: Scene, close: readonly Close[]): Found<Remark>[] {
       its: { code: 'close_tones', said, parts },
       where: all.map((each) => ({
         ...spotOf(scene, each, each.weight),
+        ...notesAt(scene, each),
         ...(parts.length > 2 && { parts: partsOf([each]) }),
       })),
     },

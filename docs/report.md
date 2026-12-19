@@ -29,14 +29,16 @@ to a tenth of a second. `bar` is counted from 1 over the whole piece, as the
 table of sections counts, and what is struck on a beat has its `beat` too. A
 sound that is no piece has seconds alone. Where a remark names some parts and not
 all of them are meant at one of its times, that time has those that are, as
-`parts`. A remark has every section that it is heard in as `sections`, and so has
-a problem of a part: also those that none of its times is in. `same_again` has
-none, since it is said of a section, and neither has `loudness_missed`, which is
-said of the whole piece. The words of a report say the worst time of each problem
-that they tell in full, `at 0:20 (bar 11)`, or `worst at` where there are more,
-and no time of a remark. What is wrong with [the notes](#whether-the-notes-go-together)
-names its place and its time in what is said of it, so they are not said again
-after that.
+`parts`. A time at which notes do not go together has those as `notes`, as in
+`["Eb4", "D4"]`, first the one that has to give way, and where that is wrong by
+itself the chord it is heard over as `over`. A remark has every section that it is
+heard in as `sections`, and so has a problem of a part: also those that none of its
+times is in. `same_again` has none, since it is said of a section, and neither has
+`loudness_missed`, which is said of the whole piece. The words of a report say the
+worst time of each problem that they tell in full, `at 0:20 (bar 11)`, or `worst
+at` where there are more, and no time of a remark. What is wrong with [the
+notes](#whether-the-notes-go-together) names its place and its time in what is said
+of it, so they are not said again after that.
 
 A time is found by what found the problem, from the figures it had already. In a
 piece that is done bar by bar. Bars that follow on each other are told as one
@@ -1120,9 +1122,14 @@ asked and for nothing else. At a place that is each part that the question names
 that section, wherever the section is played by now. Of `crowded_low_end` it is those
 two parts together, and neither of them beside a third, and so it is of a `clash`. Of a
 wrong or a rubbing note it is that bar of the section alone, and of `lopsided` the one
-band that the question is about. A code in `fine` is a no to all that the report said
-under it then: of every part, in every section and in every band. In another section the
-same thing is asked about once there is nothing else left to ask.
+band that the question is about. Of a `clash`, a `clash_in_part`, an `overtone_clash`, a
+`tone_outside` and of `close_tones` it is the notes that they heard there, in whichever
+bar of that section: other ones are asked about, in the very same bar as well. One that
+is wrong by itself is the same over the same chord, or in the same bar. Where a report
+is from before the notes were kept with their time, it goes by the bar. A code in `fine`
+is a no to all that the report said under it then: of every part, in every section and
+in every band, and of those notes where the report had the time of each. In another
+section the same thing is asked about once there is nothing else left to ask.
 
 Of several words on one place the one on this very version counts, or else the one on
 the version that was made last. Of two on one version it is the later one. So a yes to
@@ -1147,13 +1154,14 @@ sounds and not how often.
 
 What they said yes to is not asked about again either, for as long as it is there as it
 was: they would say yes once more, and it waits to be mended. That is a place of a reel
-that they answered with yes, and a code in `wrong`, of the part and in the section that
-they named. It is asked about once it is over 3 dB nearer by the same measure, and where
-the report only comes near to it by now. So it is once one of the notes in that bar is
-another one, and once one of the parts that the question named is mended, since that can
-be the one they heard. Of what has no figure no report tells that a change has helped,
-so there the reel is asked for it by its name. A yes in a blind reel was to whatever is
-wrong there, and what the report says there is asked about by its name.
+that they answered with yes, and a code in `wrong`, of the part, in the section and of
+the notes that a no there would be of. It is asked about once it is over 3 dB nearer by
+the same measure, and where the report only comes near to it by now. So it is once one
+of the notes in that bar is another one, and once one of the parts that the question
+named is mended, since that can be the one they heard. Of what has no figure no report
+tells that a change has helped, so there the reel is asked for it by its name. A yes in
+a blind reel was to whatever is wrong there, and what the report says there is asked
+about by its name.
 
 The versions of a piece are those with its title, so for a no "Etude 1" and "Etude 2" are
 two pieces. What they called wrong and what they liked goes along such numbers all the

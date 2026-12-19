@@ -66,7 +66,7 @@ describe('two written parts that rub', () => {
         said: '"voice" rubs with "keys": Eb4 beside D4, a half step apart, for 4 beats in A, bar 3, beat 1 (0:04)',
         parts: ['voice', 'keys'],
         ...{ measured: 1, wanted: 0 },
-        at: [{ seconds: 4, lasts: 2, section: 'A', bar: 3, beat: 1 }],
+        at: [{ seconds: 4, lasts: 2, section: 'A', bar: 3, beat: 1, notes: ['Eb4', 'D4'] }],
         // E4 would rub with the F4 of the chord.
         how: 'Write D4 or F4 for Eb4 in A, bar 3, beat 1',
       },
@@ -371,7 +371,7 @@ describe('the chord before', () => {
         said: '"keys" rings on over the change to Eb in A, bar 2, beat 1 (0:02): its D3 stands 6.0 dB over the Eb3 of "bass" 0.2 s after it',
         parts: ['keys', 'bass'],
         ...{ measured: 6, wanted: 0 },
-        at: [{ seconds: 2, lasts: 0.4, section: 'A', bar: 2, beat: 1 }],
+        at: [{ seconds: 2, lasts: 0.4, section: 'A', bar: 2, beat: 1, notes: ['D3', 'Eb3'] }],
         how: 'End its notes before the chord changes, or give it a shorter release',
       },
     ])

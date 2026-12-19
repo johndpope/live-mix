@@ -11,6 +11,7 @@
 // was: they would say yes once more, and it waits to be mended. Once it is nearer by
 // as much as a no would count for, or a note of it is another one, they are asked.
 
+import { readPitch } from '../music'
 import {
   type Moment,
   type NoteReport,
@@ -21,6 +22,7 @@ import {
   type RemarkCode,
   type Report,
 } from '../report'
+import { type ToneCode } from '../report/harmony-groups'
 import { KEPT } from '../report/moments'
 import { BANDS, bandsTold, strongestIn } from '../report/profile'
 import { CLEAR_BAND } from '../report/remarks'
@@ -100,6 +102,27 @@ interface Last {
 const FURTHER_DB = 3
 /** What is said of one note after the other, each of which is heard in its own bar alone. */
 const OF_NOTES: readonly Claim['code'][] = ['wrong_notes', 'rubbing_notes']
+/**
+ * What else is asked about that is of tones: of the notes that are heard at a place, wherever
+ * those come in that section, or of how a part sounds in there, whatever it plays.
+ */
+const HEARD_IN: Readonly<Partial<Record<Claim['code'], 'its notes' | 'the part'>>> = {
+  clash: 'its notes',
+  clash_in_part: 'its notes',
+  overtone_clash: 'its notes',
+  tone_outside: 'its notes',
+  close_tones: 'its notes',
+  chord_rings_on: 'the part',
+  out_of_tune: 'the part',
+  unwritten_notes: 'the part',
+  gone_in_mono: 'the part',
+  low_thirds: 'the part',
+  drum_off_key: 'the part',
+  muddy_pedal: 'the part',
+} satisfies Record<
+  ToneCode | 'close_tones' | 'low_thirds' | 'drum_off_key' | 'muddy_pedal',
+  'its notes' | 'the part'
+>
 /** What is said of a section, and named by its times alone. */
 const OF_SECTION: Claim['code'] = 'same_again'
 /** What is said of some bands of a sound, and asked about at each of its times for one of them alone. */
@@ -495,11 +518,31 @@ function isOn(
   if (isProblem(claim) && label.told && then && was.length === 0 && isOnPair) return undefined
   // What is asked about as a whole is fine where they say so of all of it.
   if (at === undefined) return heard || section === undefined ? true : undefined
+  // What is heard in its notes was so at each place that the report had, where it kept all of those.
+  const there = placesOf(claim, was)
+    .filter((place) => section === undefined || section === place.section)
+    .map((place) => isOnePlace(claim, [place, then], [at, report.piece]))
+  if (there.length > 0 && !there.includes(true)) return there.includes(false) ? false : undefined
   if (section !== undefined) return section === at.section
   // The times of several bands are those of the one that was asked about. When the others are heard nobody knows.
   const isTimed = code !== OF_BANDS || who === undefined || bandAsked(then).includes(who)
-  const there = isTimed ? sectionsOf(was) : undefined
-  return at.section === undefined || there === undefined || there.includes(at.section)
+  const sections = isTimed ? sectionsOf(was) : undefined
+  return at.section === undefined || sections === undefined || sections.includes(at.section)
+}
+
+/**
+ * Where a report said what is heard in its notes, if it kept each place of that: it has the
+ * worst three, and the worst of what begins in one bar. None of any where it can have had more.
+ */
+function placesOf(
+  { code }: Claim,
+  said: readonly (ReportSaid['problems'][number] | Remark)[],
+): readonly Moment[] {
+  const isWhole = said.every(({ at = [], ...its }) => {
+    const all = 'measured' in its ? (its.measured ?? Infinity) : Infinity
+    return at.length < KEPT || all <= at.length
+  })
+  return HEARD_IN[code] === 'its notes' && isWhole ? said.flatMap(({ at = [] }) => at) : []
 }
 
 /**
@@ -591,13 +634,34 @@ const endOf = ({ seconds, lasts = 0 }: Moment): number => seconds + lasts
 /** A moment of a piece, and where the sections of that are played. */
 type Placed = readonly [at: Moment, laid: Laid | undefined]
 
-/** Whether a place they were asked about is this one: in the same section, wherever that is played by now, or at the same seconds where a sound has none. */
-function isOnePlace({ code }: Claim, then: Placed, now: Placed): boolean {
+/**
+ * Whether a place they were asked about is this one: in the same section, wherever that is
+ * played by now, or at the same seconds where a sound has none. What is heard in its notes is
+ * in the same ones as well, or in the same bar where nobody knows that. In other ones it is
+ * something else, which is undefined.
+ */
+function isOnePlace({ code }: Claim, then: Placed, now: Placed): boolean | undefined {
   const [[was], [is]] = [then, now]
+  const isOfNotes = HEARD_IN[code] === 'its notes'
+  const areSame = isOfNotes ? areSameNotes(was, is) : undefined
+  if (areSame === false) return undefined
   if (was.section === undefined && is.section === undefined) {
     return was.seconds === is.seconds || (was.seconds < endOf(is) && is.seconds < endOf(was))
   }
-  return was.section === is.section && (!OF_NOTES.includes(code) || isOneBar(then, now))
+  const isByBar = OF_NOTES.includes(code) || (isOfNotes && !areSame)
+  return was.section === is.section && (!isByBar || isOneBar(then, now))
+}
+
+/**
+ * Whether the same notes are wrong at two places, however they are written. Undefined where
+ * nobody knows: a report from before names none, and one note by itself is another matter over
+ * another chord.
+ */
+function areSameNotes(was: Moment, is: Moment): boolean | undefined {
+  if (!was.notes || !is.notes) return undefined
+  const [then, now] = [was.notes, is.notes].map((names) => String(names.map(readPitch).sort()))
+  if (then !== now) return false
+  return is.notes.length > 1 || (is.over !== undefined && is.over === was.over) || undefined
 }
 
 /** Whether two places of one section are in the same bar of it. Where nobody knows any more where that began, it goes by the bar of the piece. */

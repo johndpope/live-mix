@@ -293,8 +293,8 @@ const isListOfTexts = (list: unknown): boolean =>
 const areNumbers = (list: unknown): boolean =>
   Array.isArray(list) && list.every((each) => typeof each === 'number')
 
-const isTimed = ({ seconds, parts }: JsonObject): boolean =>
-  typeof seconds === 'number' && isListOfTexts(parts)
+const isTimed = ({ seconds, parts, notes, over }: JsonObject): boolean =>
+  typeof seconds === 'number' && [parts, notes].every(isListOfTexts) && areTexts(over)
 
 const isLabel = ({ words, heard, told, code, about, section, number, at }: JsonObject): boolean =>
   typeof words === 'string' &&
