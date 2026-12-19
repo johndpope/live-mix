@@ -65,9 +65,9 @@ const PIECES: Craft<Piece> = {
     // What it plays is known before anything of it is rendered, and whether that goes together.
     const sheet = await sheetOf(piece, { workers, held, signal })
     const before = await harmonyBefore(piece, document, sheet, { workers, held, signal })
-    const its = unmeasured(outlineWithPlaces(piece, before), before.problems)
-    const worst =
-      before.problems.length > 0 ? worstBefore(before, await toldOfNext(its, host)) : undefined
+    const { problems } = before
+    const its = problems.length > 0 && unmeasured(outlineWithPlaces(piece, before), problems)
+    const worst = its ? worstBefore(before, await toldOfNext(its, host)) : undefined
     const says = (done: number, said: string): void =>
       onProgress(done, worst === undefined ? said : `${said}. ${worst}`)
     const rendered = await renderPiece(piece, {
