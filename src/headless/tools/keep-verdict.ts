@@ -26,7 +26,6 @@ import { leftLines, saidOf, soFarLines, toSendAgain } from './heard'
 import { type ToolHost } from './host'
 import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
-import { isNumber } from './named-units'
 import { withMeant } from './names-meant'
 import { type Records, type Unread } from './records'
 import { rejectedBy, type Unit } from './rejected'
@@ -216,10 +215,8 @@ async function keep(
     ...{ here, before, missed: missed.length, when },
   }
   const sent = heard && isOfWork(asked) ? await sentOnce(heard, asked, around) : undefined
-  // A number is that of a sound in a trial, and means nothing where that was not found.
-  const [never, again] = [reject, allow].map((names) =>
-    typeof found === 'string' ? names.filter((each) => !isNumber(each)) : names,
-  )
+  // A number and a name are first of what they heard, and mean nothing where that was not found.
+  const [never, again] = typeof found === 'string' ? [[], []] : [reject, allow]
   // What else they said can speak against a rejection, and has to be sent again with it.
   const { liked, wrong: against, fine, yes, no, unsure } = asked
   const more = Object.entries({ wrong: against, fine, yes, no, unsure }).filter(

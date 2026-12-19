@@ -1838,7 +1838,7 @@ describe('what is not to be offered again', () => {
     expect(keep).not.toHaveBeenCalled()
   })
 
-  it('is looked for by its name also where the trial is not there, and not by its number', async () => {
+  it('is looked for only where what they heard was found, by its number and by its name', async () => {
     await trial()
     vi.mocked(readRejections).mockImplementation(({ reject = [], whole, allow = [] }) =>
       Promise.resolve({
@@ -1850,13 +1850,12 @@ describe('what is not to be offered again', () => {
     )
     const of = 'trial-of-chords@7'
     const gone: unknown = expect.stringMatching(/^"trial-of-chords" has no version 7\. /)
-    expect(await wrong({ of, reject: ['1', 'Klick'], allow: ['2', 'Klack'] })).toEqual([
-      gone,
+    // Of what they heard it can be the right name, whatever else is called so or is not.
+    expect(await wrong({ of, reject: ['1', 'Klick'], allow: ['2', 'Klack'] })).toEqual([gone])
+    expect(await wrong({ of, reject: ['#1', 'Klick'], whole: 'instrument' })).toEqual([gone])
+    expect(await wrong({ of: 'trial-of-chords@1', reject: ['Klick'] })).toEqual([
       'there is no sound called "Klick"',
-      'there is no sound called "Klack"',
     ])
-    expect(await wrong({ of, reject: ['#1', '2.'], whole: 'instrument' })).toEqual([gone])
-    expect(await wrong({ of, reject: ['Klick'], whole: 'instrument' })).toHaveLength(2)
   })
 
   it('goes with all of a kind only where something is named', async () => {

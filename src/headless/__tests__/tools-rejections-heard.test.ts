@@ -13,6 +13,7 @@ import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { type ToolLibrary } from '../tools/library'
 import { digestOfDocument } from '../tools/records'
+import { callTool } from '../tools/tool'
 import { type KeptWork, type WorkKind } from '../tools/works'
 import {
   answerOf,
@@ -882,6 +883,20 @@ describe('keep_verdict', () => {
     )
     const { text: found } = await searched(host, { text: 'dusk wide pulse pad' })
     await say(host, liftIn(found))
+    expect(await keptIn(host)).toEqual([])
+  })
+
+  it('says of a name beside an "of" that leads nowhere what is wrong with that alone', async () => {
+    await made('Night walk', NIGHT)
+    await made('Night walk', { ...NIGHT, tempo: 250 })
+    for (const of of ['night-walk', 'night-walk@3', 'the night walk']) {
+      // It is the right name in both of them, and much like that of others they did not hear.
+      for (const named of [{ reject: ['low end'], said: 'never again' }, { allow: ['low end'] }]) {
+        const { text, failed } = await callTool(keepVerdict, { of, ...named }, host)
+        expect(failed).toBe(true)
+        expect(text).toMatch(/^Nothing was kept:\n- .*night.walk.*$/)
+      }
+    }
     expect(await keptIn(host)).toEqual([])
   })
 })
