@@ -17,6 +17,7 @@ import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { readAssetsFromSource } from './support'
 import { hostOf } from './tools-support'
 import { report } from './verdicts-support'
+import { soundOf, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -264,6 +265,29 @@ describe('what the person said before of what a piece has in it', () => {
     await tell({ of: OF, said: 'lovely' })
     expect(Object.keys(await toldOfNext(report('Low lamp'), host))).toEqual(['score'])
     expect(newest.mock.calls).toEqual([[{ kind: 'piece', title: 'Low lamp' }]])
+  })
+
+  it('is what they said of that very version where one is only looked at', async () => {
+    await call({ piece: LAMP })
+    await call({ from: OF, change: SOFTER })
+    await tell({ of: OF, fine: ['low_thirds'] })
+    await tell({ of: 'low-lamp@2', wrong: ['low_thirds'] })
+    expect(saidIn(await call({ from: OF, check: true }))).toEqual([
+      `- "keys" plays ... (the person said of ${OF} that this is fine)`,
+    ])
+    // Of what is made of it the last word is the one on the version that was made last.
+    const change = { parts: { keys: { level: -2 } } }
+    expect(saidIn(await call({ from: OF, change, check: true }))).toEqual([
+      '- "keys" plays ... (the person heard this in low-lamp@2)',
+    ])
+  })
+
+  it('is nothing that they said of a sound of that title', async () => {
+    const thirds = { code: 'low_thirds', said: '"keys" plays thirds low down', parts: ['keys'] }
+    const its = report('Low lamp', { remarks: [thirds] })
+    await host.works.keep({ ...workOf('Low lamp', 1, 'sound'), report: its }, [soundOf(1)])
+    await tell({ of: OF, wrong: ['low_thirds'] })
+    expect(saidIn(await call({ piece: LAMP, check: true }))).toEqual([])
   })
 
   it('is told of no piece of that title that was begun anew in another folder', async () => {
