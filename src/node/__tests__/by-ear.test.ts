@@ -249,8 +249,9 @@ it('a file that is turned down while it is in no library is not offered once its
   expect(again).toMatch(/^- \S+ "Attic Piano C4"/m)
 })
 
-it('a piece is read beside recordings that a person names, in what it is asked about too', async () => {
-  const takes = await Promise.all(
+/** Three recordings of noise, by their places. */
+const takes = (): Promise<string[]> =>
+  Promise.all(
     [1, 2, 3].map((nth) => {
       const low = tone(3, 80 + 20 * nth, [[1, 0.2]])
       // Each is driven harder than the one before it into the same end, so it is denser.
@@ -260,14 +261,17 @@ it('a piece is read beside recordings that a person names, in what it is asked a
       return recorded('Takes', `Take ${nth}`, all)
     }),
   )
-  const made = await call('make_profile', { name: 'evening takes', of: takes })
+/** Only a last limiter that holds it hard makes a piece as dense as those are. */
+const DENSE: JsonObject = { ...PIECE, mix: { loudness: -8 } }
+
+it('a piece is read beside recordings that a person names, in what it is asked about too', async () => {
+  const made = await call('make_profile', { name: 'evening takes', of: await takes() })
   expect(made).toContain('"evening takes" is kept')
   const { profile } = given(made, 'evening takes" is kept')
   expect(profile).toBe('evening takes')
 
-  // Only a last limiter that holds it hard makes a piece as dense as recordings of noise.
   const beside = /\ntoo_peaky\b.* beside those 3 recordings: /
-  const first = await call('make_music', { piece: { ...PIECE, mix: { loudness: -8 } }, profile })
+  const first = await call('make_music', { piece: DENSE, profile })
   expect(first).toMatch(/ outside "evening takes" in /)
   expect(first).toMatch(beside)
   expect(first).toMatch(
@@ -295,4 +299,17 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   expect(after).toContain(even)
   expect(after).not.toContain('evening takes')
   expect(after).not.toContain('beside those')
+})
+
+it('a reel is answered on what it asks, also where the recordings behind that were forgotten meanwhile', async () => {
+  const [name, only] = ['evening takes', ['too_peaky']]
+  await call('make_profile', { name, of: await takes() })
+  await call('make_music', { piece: DENSE, profile: name })
+  const reel = await call('make_reel', { of: 'late-light', only })
+  await call('make_profile', { name, forget: true })
+  // Nothing says that of the piece any more.
+  expect((await answer('make_reel', { of: 'late-light', only })).text).toContain('has no too_peaky')
+  expect(await call('keep_verdict', given(reel, 'keep_verdict'))).toContain(
+    '\nThe report was right about too_peaky',
+  )
 })
