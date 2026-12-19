@@ -707,7 +707,9 @@ music steps back under it and goes on where it would have been.
 
 It begins 0.05 s after the next turn of the engine, which comes ten times a second.
 It does not wait for a beat of the music, so a sting that has a pulse of its own
-does not sit on it. A short one with no pulse is safest.
+does not sit on it. A short one with no pulse is safest. As a sting a piece is played
+once, so a hand that [performs](./performing.md) it slows down for its end. In the music
+it does not.
 
 The music comes back with a time constant of 0.6 s. Of two stings at once both are
 heard, and the music stays back for the longer one. It does so for all of a sting,
