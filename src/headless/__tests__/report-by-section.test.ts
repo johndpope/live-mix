@@ -59,6 +59,26 @@ describe('a part that is too soft in two sections', () => {
     expect(its.bySection?.map((each) => 'wanted' in each)).toEqual([false, false])
   })
 
+  it('has to have less left of it in one in which more is heard', async () => {
+    // Of five voices as loud as each other the last takes 5^0.3 - 4^0.3 of the whole, and 0.6 of that is asked for.
+    const parts = {
+      ...{ ...LEAD, other: { sound: 'mid', role: 'chords', level: -11 } },
+      ...{ high: { sound: 'high' }, deep: { sound: 'deep' }, low: { sound: 'as deep' } },
+    }
+    const play = { lead: 'C4:8', other: 'C#4:8' }
+    const { report } = await reporter.of({
+      ...{ tempo: 120, feel: STRICT, parts, form: 'A B' },
+      sections: {
+        A: { bars: 2, play },
+        B: { bars: 2, play: { ...play, high: 'D4:8', deep: 'D#4:8', low: 'E4:8' } },
+      },
+    })
+    const its = only(report, 'hidden_part')
+    const [A] = inEach(its)
+    expect(its).toMatchObject({ measured: A, wanted: 0.07 })
+    expect(its.bySection?.map(({ wanted }) => wanted)).toEqual([undefined, 0.063])
+  })
+
   it('is not heard by as much in each as it lies under the whole there', async () => {
     // The place of a pad is 7 dB under that of a lead, which is all there is beside it.
     const other = { sound: 'high', level: -30 }
@@ -82,6 +102,31 @@ describe('a part that is too soft in two sections', () => {
     expect(A).toBeCloseTo(-16, 0)
     expect(B).toBeCloseTo(-26, 0)
     expect(its.measured).toBeCloseTo(-18.6, 0)
+  })
+
+  it('has that of the worst place of a section that is played twice', async () => {
+    const moves = {
+      level: [
+        [0, -30],
+        [16, -30],
+        [16, -38],
+      ],
+    }
+    const document = twice({ ...LEAD, other: { sound: 'high', moves } }, BOTH, {})
+    const its = only((await reporter.of({ ...document, form: 'A B A' })).report, 'silent_part')
+    const [A, B] = inEach(its)
+    expect(A).toBeCloseTo(-45, 0)
+    expect(B).toBeCloseTo(-37, 0)
+  })
+
+  it('is no more than 60 dB down in one from which it was as good as taken out', async () => {
+    const document = twice({ ...LEAD, other: { sound: 'high' } }, BOTH, { 'other.level': -80 })
+    const { report } = await reporter.changed(document, {
+      sections: { A: { moves: { 'other.level': -16 } } },
+    })
+    const [A, B] = inEach(only(report, 'far_part'))
+    expect(A).toBeCloseTo(-16, 0)
+    expect(B).toBe(-60)
   })
 
   it('has it of its only section too where the figure is over all of the piece', async () => {

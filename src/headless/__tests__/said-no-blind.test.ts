@@ -327,9 +327,9 @@ describe('a yes in a blind reel since', () => {
     await one.hearsBlind(VOICE, { no: [1], yes: [2] })
     await other.next(VOICE)
     await other.hearsBlind(VOICE, { yes: [1, 2] })
-    await one.next(VOICE)
-    const complaints = aboveIn(await one.shown()).filter((line) => !line.includes('a blind reel'))
-    expect(complaints).toEqual([])
+    expect(await one.all()).toContain(
+      '1 matter they spoke of again and no longer call wrong: "hidden_part: voice" (harbour-at-six@1).',
+    )
   })
 
   it('does not where that is made from an older version, of which it is no word', async () => {

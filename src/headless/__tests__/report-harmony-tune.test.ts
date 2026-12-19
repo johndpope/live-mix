@@ -57,7 +57,7 @@ describe('a note right beside one that the tune holds', () => {
       {
         said: `"strings" holds A4 a half step under the Bb4 of "tune", for 4 beats in A, bar 4, beat 1 (0:06). ${WHY}: write G4 for A4 there, the sixth of the chord in the place of its seventh`,
         parts: ['strings', 'tune'],
-        at: [{ section: 'A', bar: 4, beat: 1 }],
+        at: [{ section: 'A', bar: 4, beat: 1, notes: ['A4', 'Bb4'] }],
       },
     ])
   })

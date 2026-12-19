@@ -173,6 +173,18 @@ describe('what they said in words of all that a report tells of such a thing', (
     expect(await after(WRONG, was, now)).toEqual(['yes@1', 'yes@1', 'ask'])
   })
 
+  it('is held against how often those are heard in all of it, in whichever section', async () => {
+    const heardIn = (...bars: readonly number[]): Report =>
+      told(
+        'clash',
+        bars.map((bar) => notes(bar, 'Eb4 D4')),
+      )
+    expect(await after(FINE, heardIn(2, 10, 12), heardIn(2, 4, 12))).toEqual([
+      ...['no@1', 'no@1', 'no@1'],
+    ])
+    expect(await after(FINE, heardIn(2), heardIn(2, 12))).toEqual(['ask', 'ask'])
+  })
+
   it('goes by how many there are where it had more than it keeps, since nobody knows them all', async () => {
     const was = (measured: number): Report =>
       told('clash', [notes(2, 'Eb4 D4'), notes(3, 'Eb4 D4'), notes(4, 'Eb4 D4')], measured)
