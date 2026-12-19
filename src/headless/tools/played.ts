@@ -120,6 +120,61 @@ export function playedInBank(bank: JsonObject): readonly PlayedAt[] {
   ]
 }
 
+/** Something that has a name in a document and is no sound that was there before it. */
+export interface MadeThere {
+  readonly name: string
+  /** The names of what plays in it, for what only holds others: a group, an ambience, a piece in a game. */
+  readonly holds?: readonly string[]
+}
+
+const nameIn = ([, , name = '']: Place): string => name
+
+/** The layers of a sound effect that play no sound, but make one. */
+export const madeInSound = (document: JsonObject): readonly MadeThere[] =>
+  namedIn(document, 'layers')
+    .filter((layer) => soundOf(layer).length === 0)
+    .map((layer) => ({ name: nameIn(layer) }))
+
+/** What a piece calls by a name of its own: its groups, with their parts, and its sections. */
+export function madeInPiece(document: JsonObject): readonly MadeThere[] {
+  const parts = namedIn(document, 'parts')
+  return [
+    ...namedIn(document, 'groups').map((group) => ({
+      name: nameIn(group),
+      holds: parts.filter(([, its]) => mapIn(its).group === nameIn(group)).map(nameIn),
+    })),
+    ...namedIn(document, 'sections').map((section) => ({ name: nameIn(section), holds: [] })),
+  ]
+}
+
+/** The same for the bank of a game: what is written out in it, what is made in that, its ambiences and its lines. */
+export function madeInBank(bank: JsonObject): readonly MadeThere[] {
+  const ambiences = namedIn(bank, 'ambience')
+  const bedsOf = ([, its]: Place): readonly Place[] => namedIn(mapIn(its), 'beds')
+  const stings = namedIn(bank, 'stings')
+  const writtenIn = (places: readonly Place[], field: string) =>
+    places.flatMap((place) => {
+      const document = mapIn(place[1])[field]
+      return isJsonObject(document) ? [{ name: nameIn(place), document }] : []
+    })
+  const sounds = writtenIn(
+    [...namedIn(bank, 'sounds'), ...ambiences.flatMap(bedsOf), ...stings],
+    'sound',
+  )
+  const pieces = writtenIn([...namedIn(bank, 'music'), ...stings], 'piece')
+  return [
+    ...sounds.map(({ name }) => ({ name })),
+    ...namedIn(bank, 'lines').map((line) => ({ name: nameIn(line) })),
+    ...pieces.map(({ name, document }) => ({
+      name,
+      holds: namedIn(document, 'parts').map(nameIn),
+    })),
+    ...ambiences.map((each) => ({ name: nameIn(each), holds: bedsOf(each).map(nameIn) })),
+    ...sounds.flatMap(({ document }) => madeInSound(document)),
+    ...pieces.flatMap(({ document }) => madeInPiece(document)),
+  ]
+}
+
 /** What all of a document begins from: what was named for that beside it, and the recipe that it names itself. */
 export const begunFrom = (
   names: readonly string[],

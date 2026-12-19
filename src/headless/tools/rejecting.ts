@@ -4,6 +4,7 @@
 import { listed } from '../names'
 import { quoted } from '../say'
 import { isThere } from './heard-there'
+import { JUST_SO, likenessTo } from './likeness'
 import { saidWhole } from './memory-works'
 import {
   foldersCalled,
@@ -70,7 +71,10 @@ async function rejectedAs(
       : undefined) ??
     // The path of a folder means that, where nothing that is called so has what "whole" says.
     (isWrong(its) ? theOne(asked, folders) : undefined) ??
-    (isWrong(things) && whole === 'folder' ? noFolder(asked, known) : undefined) ??
+    // What they heard says why it has the name, whatever folder is called much like it.
+    (isWrong(things) && !things.isThere && whole === 'folder'
+      ? noFolder(asked, known)
+      : undefined) ??
     its
   )
 }
@@ -107,9 +111,17 @@ function withAll(
   return right.length > 0 ? right : wrong
 }
 
-/** Whether a name is that of a sound first. A folder can have the name of what lies in no folder. */
-const isSound = (asked: string, things: readonly Thing[] | Wrong): boolean =>
-  isRight(things) && (isNumber(asked) || things.some(({ its }) => its.entry))
+/**
+ * Whether a name is that of a sound first. A folder can have the name of what
+ * lies in no folder, and that of the part that plays a sound out of another one.
+ */
+function isSound(asked: string, things: readonly Thing[] | Wrong): boolean {
+  if (isWrong(things)) return false
+  const sureOf = likenessTo([asked], JUST_SO)
+  const isItsOwn = ({ its, there }: Thing): boolean =>
+    there === undefined || [its.name, there.name].some((name) => sureOf([name]) > 0)
+  return isNumber(asked) || things.some((thing) => thing.its.entry && isItsOwn(thing))
+}
 
 /** What there is to say of a name that no folder has, where one is called much like it. */
 function noFolder(asked: string, known: Known): Wrong | undefined {

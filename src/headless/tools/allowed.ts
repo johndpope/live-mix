@@ -18,6 +18,7 @@ import {
   type Known,
   lyingCalled,
   meantBy,
+  nameIn,
   nearestLying,
   otherwiseNumbered,
   type Thing,
@@ -37,7 +38,7 @@ import {
 } from './rejected'
 import { type Rejection, type WhatIsOut } from './rejections'
 import { handleOf } from './say-rejected'
-import { type IsOut, type Meant, withoutItsName } from './sound-names'
+import { type IsOut, type Meant } from './sound-names'
 import { type Works } from './works'
 
 /** One thing that is offered again. */
@@ -166,7 +167,7 @@ export async function lifting(
   const { library, works } = known.host
   const rejected = rejectedBy(rejections, library)
   const isOut: IsOut = (its) => rejected.by(its) !== undefined
-  const name = await withoutItsName(asked)
+  const name = await nameIn(asked, known)
   const isNumbered = isHeardAs(name, known.of)
   const there = isNumbered ? [] : await thingsThere(name, known)
   const things = there.length > 0 ? there : await meantBy(asked, known)

@@ -5,7 +5,7 @@
 import { type JsonObject } from '../../core/json'
 import { insideBank } from './bank-inside'
 import { type ToolHost } from './host'
-import { type PlayedAt, playedInPiece, playedInSound } from './played'
+import { type PlayedAt, playedInBank, playedInPiece, playedInSound } from './played'
 import { playedBy } from './rejected'
 import { type Meant, soundOf } from './sound-names'
 import { readWorkName, type Works } from './works'
@@ -18,6 +18,7 @@ export const heardInPiece = (document: JsonObject): readonly PlayedAt[] =>
   heardOf(playedInPiece(document))
 export const heardInSound = (document: JsonObject): readonly PlayedAt[] =>
   heardOf(playedInSound(document))
+export const heardInBank = (bank: JsonObject): readonly PlayedAt[] => heardOf(playedInBank(bank))
 
 /** What something plays that was made here. */
 async function ofMade(id: string, works: Pick<Works, 'open'>): Promise<readonly PlayedAt[]> {
