@@ -12,7 +12,7 @@ harbour | wrong_note |  | x wrong_notes | x wrong_notes | x clash | x clash
 harbour | second_bass |  | . | x crowded_low_end | x crowded_low_end | x crowded_low_end
 harbour | late |  | . | . | . | .
 harbour | low_thirds |  | x low_thirds | x low_thirds | x low_thirds | x low_thirds
-harbour | rest |  | . | o hidden_part | . | .
+harbour | rest |  | . | . | . | .
 harbour | silenced | keys | x hidden_part | x hidden_part | x silent_part | x silent_part
 harbour | silenced | bass | x hidden_part | x hidden_part | x silent_part | -
 harbour | silenced | drums | x hidden_part | x hidden_part | x hidden_part | x silent_part
@@ -78,7 +78,7 @@ station | wrong_note |  | x wrong_notes | x wrong_notes | x wrong_notes | x clas
 station | second_bass |  | o hidden_part one_touch | x crowded_low_end one_touch | x crowded_low_end one_touch | x crowded_low_end one_touch
 station | late |  | . | . | . | .
 station | low_thirds |  | x low_thirds | x low_thirds | - | -
-station | rest |  | o hidden_part | o hidden_part | . | .
+station | rest |  | . | . | . | .
 station | silenced | drums | x hidden_part dark | x hidden_part dark | x silent_part dark | x silent_part dark
 station | silenced | bass | x hidden_part | x silent_part | x silent_part | x silent_part
 station | silenced | stabs | x hidden_part | x silent_part | x silent_part | x silent_part
@@ -153,7 +153,7 @@ bedroom | silenced | dust | x silent_part | x silent_part | x silent_part | x si
 bedroom | one_bar |  | = | - | - | x one_bar all_play
 bedroom | thrown_rhythm |  | . | o bare struck_at_once one_touch | x no_figure bare struck_at_once one_touch | x no_figure bare struck_at_once one_touch close_tones
 bedroom | emptied | A | . | . | x empty_section | x empty_section silence_before
-bedroom | emptied | B | o sudden_end | o sudden_end | x empty_section sudden_end | x empty_section sudden_end
+bedroom | emptied | B | o sudden_end | o sudden_end | x empty_section sudden_end | x silent_part empty_section sudden_end
 bedroom | too_loud |  | = | = | x loudness_missed | x loudness_missed
 bedroom | filtered |  | x dark | x dark | x dark | x dark
 bedroom | tilt | bass | . | . | . | o dark
