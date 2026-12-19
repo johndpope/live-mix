@@ -105,6 +105,7 @@ describe('a question', () => {
     ['limited', [], 'Do the hits sound pressed flat here?'],
     ['too_peaky', [], 'Do the hits sound pressed flat here?'],
     ['lopsided', [], 'Is there too much bass here?'],
+    ['wet', [], 'Does one note ring on into the next here, as if the room were too big?'],
     [
       'same_again',
       [],

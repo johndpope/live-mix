@@ -2120,7 +2120,7 @@ Leave out \`roll\` and how hard each note is struck: the hand adds its own. Writ
 - **Where a section goes**: \`"keys.dynamics": ["p", "ff"]\`.
 - **What is different when a tune comes back.** The same notes are played nearly the same way.
 
-The report says \`one_touch\` of a part that strikes all of its notes about as hard: with a hand on it a tune that stays where it is, and never a bass. Over drums it asks only whether the strokes of a figure are alike within 1.5 dB.
+The report says \`one_touch\` of a part that strikes all its notes about as hard: with a hand on it a tune that stays put, never a bass with a hand or drums. Over drums it asks only whether the strokes of a figure are alike within 1.5 dB.
 
 It writes no music and no topic "pedal", and leaves nothing to chance.`,
   },
@@ -2223,7 +2223,7 @@ Where the kick strikes over eight times, the report has it against the bass: \`k
 
 ## One room
 
-All stands in one short room: 0.4 to 1 second in a dense piece, up to 1.6 in a quiet one and 2.2 for an orchestra, cut under 200 to 280 Hz. \`expanse\` has its \`decay\` in seconds, \`plate-reverb\` from 0 to 1: 0.3 rings for 1.2 s, the usual 0.7 for 3.8. Between two chords it has to fall by 20 dB, or the old one sounds in the new. A long tail has a space of its own: \`"moves": {"level": -60}\` on that space keeps it shut, and \`"hall.level": 0\` opens it in the one section that has it.
+All stands in one short room: 0.4 to 1 s in a dense piece, to 1.6 in a quiet one, 2.2 for an orchestra, cut under 200 to 280 Hz. \`expanse\` has its \`decay\` in seconds, \`plate-reverb\` from 0 to 1: 0.3 rings for 1.1 s, the usual 0.7 for 3. Half a second after a note it lies 27.5 dB under what is played then, or the old note sounds in the new: the report says \`wet\`. A long tail has its own space, shut by \`"moves": {"level": -60}\` and opened by \`"hall.level": 0\` in its section.
 
 ## Dirt
 
@@ -2255,14 +2255,14 @@ What the report says, and the list before the last render.
 
 ## The report, in this order
 
-1. **Problems.** Mend all first, and read "filled in or mended": first what is missing or was changed, last what only repeats. A \`hidden_part\` is not too soft: something else fills its range (topic "mixing").
+1. **Problems.** Mend all, and read "filled in or mended": first what is missing or was changed, last what only repeats. A \`hidden_part\` is not too soft: something else fills its range (topic "mixing").
 2. **The sections, in LUFS**: the form as it is heard. One loud chord carries the number of its scene: measure the bars before it.
 3. **Each part in each section.** The highest number leads there, by 2 at least: over a drum machine, under kick and bass, the tune. If you meant another, this is the round. \`behind\` under \`heard\` says that the others cover most of a part.
 4. **The last column of the parts.** If all have \`20, 4 different\`, the piece only went round (topic "variation"). Over a drum machine chords want \`figure\` there (topic "grooves").
 5. **\`pedal:\` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings on (topic "pedal").
-6. **Worth a look.** Mend all that \`the person heard\`. What else the first line names is minded at once: mend it, unless meant. Low thirds, notes beside the chord and how a hand strikes (topic "performing") are more than taste. Of the rest, one line or none.
+6. **Worth a look.** Mend all \`the person heard\`. What else the first line names is minded at once: mend it, unless meant. Low thirds, notes beside the chord, \`wet\` rooms and how a hand strikes (topic "performing") are more than taste. Of the rest, one line or none.
 
-In the picture look for a lane that never rests, and a straight right edge: a sound cut off.
+In the picture look for a lane that never rests and a straight right edge: a sound cut off.
 
 ## Where notes rub
 

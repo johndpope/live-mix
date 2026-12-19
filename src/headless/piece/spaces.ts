@@ -10,6 +10,8 @@
 import { canonicalJson, type JsonValue } from '../../core/json'
 import { type PatchDevice } from '../../core/devices/patch'
 import { type PlanarAudio } from '../../core/render/encode'
+import { BAND_WEIGHTS } from '../report/ear'
+import { BANDS, inEachBand } from './bands'
 import { fade } from './ends'
 import { type PieceSpace } from './format'
 import { gainOf, type Heard, HOP_SEC, ownLoudness } from './series'
@@ -36,10 +38,19 @@ export interface Trial extends Asked {
   readonly sent: number
   /** The same in each tenth of a second. */
   readonly into: Float32Array
+  /**
+   * How it is spread from low to high: how much of it lies in each band, as the
+   * ear weighs it. What lies above the highest band counts as in that.
+   */
+  readonly lies: Float64Array
 }
 
 /** How much of a sound there is in all. */
-export const sumOf = (power: Float32Array): number => power.reduce((sum, each) => sum + each, 0)
+export function sumOf(power: Float32Array | Float64Array): number {
+  let sum = 0
+  for (const each of power) sum += each
+  return sum
+}
 
 /** What has to be rendered to hear a part, made into `sounds`, in a space. Nothing for a part that is silent. */
 export function trialOf(
@@ -64,7 +75,7 @@ export function trialOf(
   const drawn = seedFor(devices, seed)
   const tried = { space: devices, of, from, sampleRate, seed: drawn }
   return {
-    ...{ sent, into },
+    ...{ sent, into, lies: lying(power, made.bands.subarray(from * BANDS, to * BANDS)) },
     key: JSON.stringify(canonicalJson(tried as unknown as JsonValue)),
     frames: end - start + RINGS_SEC * sampleRate,
     job: () => {
@@ -73,6 +84,14 @@ export function trialOf(
       return Promise.resolve(heardThrough(devices, { channels, sampleRate }, { gain, seed: drawn }))
     },
   }
+}
+
+/** How much of a sound lies in each band, out of its power in all and in rows of bands. */
+function lying(power: Float32Array, bands: Float32Array): Float64Array {
+  const lies = inEachBand(bands).map((its, band) => its * BAND_WEIGHTS[band])
+  // Noise has a third of its power above the highest band.
+  lies[BANDS - 1] += Math.max(0, sumOf(power) - sumOf(lies))
+  return lies
 }
 
 /**
@@ -148,6 +167,20 @@ export function sharesBack({ sent, into }: Trial, { power }: Heard): Float64Arra
     })
   }
   return shares
+}
+
+/**
+ * A part in a space that it is sent to so loud, in dB: what it is turned up by
+ * there, and how much of it comes back so many tenths of a second later.
+ */
+export function setInSpace(
+  trial: Trial,
+  heard: Heard,
+  send: number,
+): { readonly turned: number; readonly back: Float64Array } {
+  const turned = gainOf(correctionOf(trial, heard))
+  const sent = gainOf(send) * turned
+  return { turned, back: sharesBack(trial, heard).map((share) => share * sent * sent) }
 }
 
 /** What a part is turned up by in a space so that it gets back as much as it sends, in dB. */

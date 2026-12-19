@@ -18,12 +18,13 @@ import { REST_SEC } from './chain'
 import { fade, rungOut } from './ends'
 import { type GroupTrial, groupTrialOf, setGroup } from './groups'
 import { joined } from './join'
+import { fallsOf, type Knock } from './knock'
 import { strokesFor, valueOver } from './lanes'
 import { balance, drumsOf, levelInGroup, peakOver, powerOver } from './levels'
 import { type PlayedPart } from './perform'
 import { type PreparedPiece } from './prepare'
 import { gainOf, hear, HOP_SEC, loudnessOf } from './series'
-import { correctionOf, sharesBack, type Trial, trialOf } from './spaces'
+import { setInSpace, type Trial, trialOf } from './spaces'
 import { type RenderedStretch } from './stretch-job'
 import { JOIN_SEC, TAIL_SEC } from './stretches'
 import { type Asked } from './work'
@@ -60,6 +61,11 @@ export interface SoundingPart extends MadePart {
   readonly wet: ReadonlyMap<string, number>
   /** How much of it each of them gives back so many tenths of a second later, before the level of the space. */
   readonly back: ReadonlyMap<string, Float64Array>
+  /**
+   * As much in all, but when it comes is told by a knock on the space, where the
+   * part itself cannot tell it. Empty where only the sound was wanted.
+   */
+  readonly falls: ReadonlyMap<string, Float64Array>
   /** The group it goes through, as that is set in the mix. */
   readonly within?: SetGroup
 }
@@ -143,6 +149,7 @@ export function setInMix(
   parts: readonly MadePart[],
   trials: readonly GroupTrial[],
   made: Made,
+  knocks: ReadonlyMap<string, Knock> = new Map(),
 ): SoundingPart[] {
   const set = new Map(
     groups.map((group) => {
@@ -154,18 +161,16 @@ export function setInMix(
   return parts.map((each) => {
     const wet = new Map<string, number>()
     const back = new Map<string, Float64Array>()
+    const falls = new Map<string, Float64Array>()
     for (const [space, trial] of each.trials) {
-      const heard = made(trial)
-      const turned = gainOf(correctionOf(trial, heard))
-      const sent = gainOf(each.part.sends.get(space) ?? 0) * turned
-      wet.set(space, turned)
-      back.set(
-        space,
-        sharesBack(trial, heard).map((share) => share * sent * sent),
-      )
+      const its = setInSpace(trial, made(trial), each.part.sends.get(space) ?? 0)
+      wet.set(space, its.turned)
+      back.set(space, its.back)
+      const knock = knocks.get(space)
+      if (knock) falls.set(space, fallsOf(trial, its.back, { knock, heard: made(knock) }))
     }
     const within = each.part.group === undefined ? undefined : set.get(each.part.group)
-    return { ...each, wet, back, within }
+    return { ...each, wet, back, falls, within }
   })
 }
 

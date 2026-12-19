@@ -239,6 +239,20 @@ const IN_C = { key: 'C major' }
 
 const ON_EACH_BEAT = { steps: 'x...x...x...x...' }
 
+/** A tone that is struck on every beat of two sections, in a hall that is so loud. */
+const inHall = (level: number): JsonObject =>
+  tones(
+    { lead: { ...LEAD.lead, send: { hall: 0 } } },
+    {
+      spaces: { hall: { device: 'hall-reverb', level } },
+      sections: {
+        A: { bars: 4, play: { lead: Array(4).fill('C4:1 E4 G4 E4').join(' | ') } },
+        B: { like: 'A' },
+      },
+      form: 'A B',
+    },
+  )
+
 /**
  * A clack is hardly more than a peak, and what is struck on the beat is brought no further up
  * than to 16 dB over the mix by its peaks. By its loudness it would come so much further, in dB.
@@ -1008,6 +1022,18 @@ export const CLAIMS = {
       said: /^nothing in it stands in a room/,
     },
   ],
+  wet: [
+    {
+      ...piece(inHall(-14), { spaces: { hall: { level: -16 } } }),
+      when: 'a room that is 26.5 dB down half a second later, and not once it is 28.5 dB down',
+      said: /^its rooms ring on into what comes next: .* still 26\.\d dB under what is played/,
+    },
+    {
+      ...piece(inHall(-14), { spaces: { hall: { device: 'tape-echo' } } }),
+      when: 'a room, and not an echo in its place',
+      said: /^its rooms ring on .* Most of it is "lead" in "hall": /,
+    },
+  ],
   clean: [
     {
       ...piece(tones(LEAD), { mix: { effects: ['tape'] } }),
@@ -1081,6 +1107,27 @@ export const CLAIMS = {
       ...piece(tune('C4:4', {}, { bars: 12 }), { sections: { A: { bars: 11 } } }),
       when: 'one bar twelve times over, and not eleven',
       said: /^"lead" plays the same bar over and over/,
+    },
+    {
+      ...piece(
+        tones(
+          {
+            ...LEAD,
+            kick: { sound: 'clack', role: 'kick' },
+            snare: { sound: 'clack', role: 'snare' },
+          },
+          {
+            sections: {
+              A: { bars: 12, play: { lead: 'C4:48', kick: ON_EACH_BEAT, snare: ON_EACH_BEAT } },
+              B: { like: 'A' },
+            },
+            form: 'A B',
+          },
+        ),
+        plays('B', { snare: { steps: 'x...x...x...x.x.' } }),
+      ),
+      when: 'drums in which nothing changes at all, and not once one of them does',
+      said: /^"kick" and "snare" play the same bar each over and over/,
     },
   ],
   silence_before: [
@@ -1438,6 +1485,14 @@ export const CLAIMS = {
       moves: 5.9,
     },
   ],
+  'piece.rooms': [
+    {
+      ...piece(inHall(-14), { spaces: { hall: { level: -18 } } }),
+      when: 'its room is turned down 4 dB',
+      read: ({ piece }) => piece?.rooms?.late,
+      moves: -3.9,
+    },
+  ],
   'piece.outside': [
     {
       ...piece(tune('C4:4 | F#4:4', { key: 'C major' }), plays('A', { lead: 'C4:4 | F4:4' })),
@@ -1516,6 +1571,14 @@ export const CLAIMS = {
       when: 'one of its parts rests',
       read: (report) => sectionOf(report, 'B')?.parts.length,
       moves: -1,
+    },
+  ],
+  'section.rooms': [
+    {
+      ...piece(inHall(-14), moves('B', { 'hall.level': -6 })),
+      when: 'the room is turned down 6 dB in it',
+      read: (report) => sectionOf(report, 'B')?.rooms?.late,
+      moves: -5.9,
     },
   ],
   'section.loudness': [

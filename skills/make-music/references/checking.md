@@ -6,14 +6,14 @@ What the report says, and the list before the last render.
 
 ## The report, in this order
 
-1. **Problems.** Mend all first, and read "filled in or mended": first what is missing or was changed, last what only repeats. A `hidden_part` is not too soft: something else fills its range ([mixing](mixing.md)).
+1. **Problems.** Mend all, and read "filled in or mended": first what is missing or was changed, last what only repeats. A `hidden_part` is not too soft: something else fills its range ([mixing](mixing.md)).
 2. **The sections, in LUFS**: the form as it is heard. One loud chord carries the number of its scene: measure the bars before it.
 3. **Each part in each section.** The highest number leads there, by 2 at least: over a drum machine, under kick and bass, the tune. If you meant another, this is the round. `behind` under `heard` says that the others cover most of a part.
 4. **The last column of the parts.** If all have `20, 4 different`, the piece only went round ([variation](variation.md)). Over a drum machine chords want `figure` there ([grooves](grooves.md)).
 5. **`pedal:` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings on ([pedal](pedal.md)).
-6. **Worth a look.** Mend all that `the person heard`. What else the first line names is minded at once: mend it, unless meant. Low thirds, notes beside the chord and how a hand strikes ([performing](performing.md)) are more than taste. Of the rest, one line or none.
+6. **Worth a look.** Mend all `the person heard`. What else the first line names is minded at once: mend it, unless meant. Low thirds, notes beside the chord, `wet` rooms and how a hand strikes ([performing](performing.md)) are more than taste. Of the rest, one line or none.
 
-In the picture look for a lane that never rests, and a straight right edge: a sound cut off.
+In the picture look for a lane that never rests and a straight right edge: a sound cut off.
 
 ## Where notes rub
 

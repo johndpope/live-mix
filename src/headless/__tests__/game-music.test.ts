@@ -360,8 +360,8 @@ describe('music for a game', () => {
     await renderMusic(piece, run)
     const made = jobs.length
     await renderPiece(piece, run)
-    // What the compressor gives back is tried only now.
-    expect(jobs.slice(made)).toEqual(['stretch'])
+    // What the compressor gives back is tried only now, and only now are its hall and its echo knocked on.
+    expect(jobs.slice(made)).toEqual(['stretch', 'stretch', 'stretch'])
   })
 })
 

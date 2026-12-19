@@ -58,6 +58,8 @@ const reporter = new Reporter(
   // Of the last one little is left after a bar of the pieces below.
   ...[hum('high', 2000), hum('low', 70), hum('rumble', 40)],
   hum('fading', 200, (sec) => (sec < 2.4 ? 1 : 0.28)),
+  // As the first one is, and yet another instrument.
+  hum('other', 200),
   { ...hum('deep', 60), role: 'bass' },
   recording(
     'whistle',
@@ -3039,7 +3041,7 @@ describe('what is worth a look in a piece', () => {
 
   it('has no time where it is true of all of it', async () => {
     const { report } = await reporter.of({
-      parts: { one: 'soft', two: 'soft', three: 'soft', four: 'soft' },
+      parts: { one: 'soft', two: 'other', three: 'soft', four: 'soft' },
       sections: {
         A: { bars: 1, play: { one: 'C4:4', two: 'E4:4', three: 'G4:4', four: 'C5:4' } },
         B: { like: 'A' },

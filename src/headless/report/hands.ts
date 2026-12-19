@@ -6,10 +6,11 @@
 // the rest. A kit is struck one drum at a time, and keeps time for the others.
 // Where a hand performs a part, how far apart it strikes a chord is said there.
 // How hard it strikes is heard step by step, so less of that is enough, and a
-// bass is steady under it on purpose. What goes round with the drums is to come
-// the same each time, so no hand is offered to that, and what is asked of it is
-// only whether the strokes of its figure are all alike. Both are habits, and true
-// of all that a part plays, so neither has a time.
+// bass is steady under it on purpose. So is a bass that plays with drums, whoever
+// plays it: it is meant to be as even as they are. What goes round with the drums
+// is to come the same each time, so no hand is offered to that, and what is asked
+// of it is only whether the strokes of its figure are all alike. Both are habits,
+// and true of all that a part plays, so neither has a time.
 
 import { depthOf } from '../piece/depth'
 import { type PlayedPart } from '../piece/perform'
@@ -18,6 +19,7 @@ import { quoted } from '../say'
 import { type Found } from './moments'
 import { isPiece } from './notes'
 import { listedShort, rounded } from './say'
+import { isDrum } from './struck'
 import { type Remark } from './types'
 
 /** What nobody follows note by note, whatever plays it. */
@@ -65,7 +67,7 @@ interface Struck {
   readonly isByHand: boolean
   /** Whether each step of its strikes is heard as a hand means it, and not as its instrument answers by itself. */
   readonly isDeep: boolean
-  /** Whether it is a bass that a hand performs, which goes less far than the rest so that they can stand on it. */
+  /** Whether it is a bass that is even on purpose: the rest stands on it where a hand performs it, and it is one with the drums where they play. */
   readonly isSteady: boolean
   /** Whether it goes round with the drums, */
   readonly isLocked: boolean
@@ -78,12 +80,13 @@ export function handsIn(
   parts: readonly PlayedPart[],
   locked: ReadonlyMap<string, number | undefined>,
 ): Found<Remark>[] {
+  const withDrums = parts.some((part) => isDrum({ part }))
   const struck = parts.filter(isStruck).map((played): Struck => {
     const { name, role, performing } = played.part
     const isByHand = (performing?.amount ?? 0) > 0
     return {
       ...{ name, strikes: strikesOf(played), isByHand },
-      ...{ isDeep: depthOf(played) > 0, isSteady: isByHand && role === 'bass' },
+      ...{ isDeep: depthOf(played) > 0, isSteady: role === 'bass' && (isByHand || withDrums) },
       ...{ isLocked: locked.has(name), alike: locked.get(name) },
     }
   })

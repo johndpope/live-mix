@@ -82,6 +82,6 @@ Leave out `roll` and how hard each note is struck: the hand adds its own. Write:
 - **Where a section goes**: `"keys.dynamics": ["p", "ff"]`.
 - **What is different when a tune comes back.** The same notes are played nearly the same way.
 
-The report says `one_touch` of a part that strikes all of its notes about as hard: with a hand on it a tune that stays where it is, and never a bass. Over drums it asks only whether the strokes of a figure are alike within 1.5 dB.
+The report says `one_touch` of a part that strikes all its notes about as hard: with a hand on it a tune that stays put, never a bass with a hand or drums. Over drums it asks only whether the strokes of a figure are alike within 1.5 dB.
 
 It writes no music and no [pedal](pedal.md), and leaves nothing to chance.

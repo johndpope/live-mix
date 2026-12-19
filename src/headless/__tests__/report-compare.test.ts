@@ -247,6 +247,29 @@ describe('two versions of a piece', () => {
     ])
   })
 
+  it('differ in how loud their rooms still are half a second later, where both have some', async () => {
+    const { report } = await reporter.of(THREE)
+    const { piece } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const its = (late?: number): Report => ({
+      ...report,
+      piece: {
+        ...piece,
+        ...(late !== undefined && { rooms: { all: -12, late, space: 'hall', part: 'low' } }),
+      },
+    })
+    expect(compareReports(its(-24), its(-28.2))).toEqual([
+      'its rooms -4.2 dB half a second after something is played',
+    ])
+    expect(compareReports(its(-28.2), its(-24), 'beside')).toEqual([
+      'its rooms +4.2 dB half a second after something is played',
+    ])
+    expect(compareReports(its(-24), its(-24.9))).toEqual([])
+    // One from before this was kept has nothing of it, and so has a piece with no room.
+    expect(compareReports(its(), its(-24))).toEqual([])
+    expect(compareReports(its(-24), its())).toEqual([])
+  })
+
   it('differ in how far a new part pushes the others down', async () => {
     const { report } = await reporter.of(THREE)
     const { piece } = report
@@ -616,6 +639,7 @@ describe('two versions of a piece', () => {
     [6, ['one_touch', 'hollow', 'bare_tone', 'low_note_stops']],
     [7, ['silent_part', 'hidden_part']],
     [8, ['held_down']],
+    [9, ['wet']],
   ])(
     'call new beside a report of format %d, and of none before, that it is %j',
     async (from, codes) => {

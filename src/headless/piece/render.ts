@@ -1,8 +1,8 @@
 // A piece made into sound. Its parts are rendered side by side, each of their
 // stretches once, and heard as they are made. From that follows how loud each
 // of them is. Then each is tried in the spaces it is sent to, each group in its
-// effects, and what the effects over the whole give back. They are mixed, and
-// the whole is finished.
+// effects, and what the effects over the whole give back, and each space is
+// knocked on. They are mixed, and the whole is finished.
 
 import { inline, type JobRun, type Workers } from '../jobs'
 import { timelineOf } from './clock'
@@ -10,13 +10,14 @@ import { finish, type Finished } from './finish'
 import { type Piece } from './format'
 import { GROUP_TRIAL_SEC, waysOf } from './groups'
 import { HeldRenders } from './held'
+import { type Knock, knocksOn } from './knock'
 import { madeOf, makeAll, missingOf, prepareToPlay } from './make'
 import { groupTrials, type Made, madeInto, mixOf, setInMix, type SoundingPart } from './mix'
 import { type PreparedPiece } from './prepare'
 import { TRIAL_SEC } from './spaces'
 import { type RenderedStretch } from './stretch-job'
 import { type Timeline } from './timeline'
-import { ringsOf, type Rings, type WholeTrial, wholeTrialOf } from './whole'
+import { ringsOf, type Rings, wholeTrialOf } from './whole'
 import { type Asked } from './work'
 
 const USUAL_RATE = 48_000
@@ -37,9 +38,9 @@ export interface RenderPieceOptions extends JobRun {
   readonly sampleRate?: number
   /**
    * Set for a piece of which only the sound is wanted. What the effects over the
-   * whole give back is not tried for it then, so nobody can ask how well its
-   * parts are heard. That takes longer than the effects themselves where they
-   * move a lot.
+   * whole give back is not tried for it then, and no space is knocked on, so
+   * nobody can ask how well its parts are heard. That takes longer than the
+   * effects themselves where they move a lot.
    */
   readonly onlySound?: boolean
   readonly onProgress?: (progress: PieceProgress) => void
@@ -94,13 +95,15 @@ async function renderOn(
   try {
     const prepared = await prepareToPlay(piece, sampleRate, { open, workers, run }, timeline)
     const whole = onlySound ? undefined : wholeTrialOf(prepared)
-    const told = progressOf(prepared, whole, workers.width, onProgress)
+    const knocks = onlySound ? undefined : knocksOn(sentTo(prepared), sampleRate, piece.seed)
+    const beside = { ways: whole?.ways, knocks }
+    const told = progressOf(prepared, beside, workers.width, onProgress)
     const make = async (asked: readonly Asked[]): Promise<void> => {
       const missing = missingOf(asked, open)
       told.missing(missing)
       await makeAll(missing, open, workers, run, told.made)
     }
-    const parts = await soundingParts(prepared, { make, made }, run, whole?.ways)
+    const parts = await soundingParts(prepared, { make, made }, run, beside)
     const { up, ...mix } = await mixOf(prepared, parts, { ...run, onProgress: told.mixed })
     const finished = await finish(mix, piece.mix, piece.loop, run)
     const rings = whole && ringsOf(whole, made, sampleRate)
@@ -109,6 +112,16 @@ async function renderOn(
   } finally {
     open.close()
   }
+}
+
+/** The spaces of a piece that a part is sent to. */
+const sentTo = ({ spaces, parts }: PreparedPiece): PreparedPiece['spaces'] =>
+  spaces.filter(({ name }) => parts.some(({ played }) => played.part.sends.has(name)))
+
+/** What is made only for whoever asks how a piece is heard: what its effects over the whole give back, and when its spaces do. */
+export interface Beside {
+  readonly ways?: readonly Asked[]
+  readonly knocks?: ReadonlyMap<string, Knock>
 }
 
 /** Makes what is asked for, and hands back what was made. */
@@ -122,23 +135,24 @@ export async function soundingParts(
   prepared: PreparedPiece,
   { make, made }: Maker,
   run: JobRun,
-  beside: readonly Asked[] = [],
+  { ways = [], knocks }: Beside = {},
 ): Promise<SoundingPart[]> {
   await make(prepared.parts.flatMap(({ work }) => work))
   const sounding = madeInto(prepared, made)
   const groups = await groupTrials(prepared, sounding, run)
   await make([
     ...sounding.flatMap(({ trials }) => [...trials.values()]),
-    ...groups.flatMap(({ ways }) => ways),
-    ...beside,
+    ...groups.flatMap((group) => group.ways),
+    ...ways,
+    ...(knocks?.values() ?? []),
   ])
-  return setInMix(prepared, sounding, groups, made)
+  return setInMix(prepared, sounding, groups, made, knocks)
 }
 
 /** Tells how far a render is, by the frames that are made of those it needs: the parts, then their trials, then the mix, which is finished at last. */
 function progressOf(
   { parts, groups, courses, timeline, sampleRate }: PreparedPiece,
-  whole: WholeTrial | undefined,
+  { ways: whole = [], knocks }: Beside,
   width: number,
   onProgress: RenderPieceOptions['onProgress'],
 ): {
@@ -155,7 +169,10 @@ function progressOf(
   const ways = groups
     .filter(({ effects }) => effects.length > 0)
     .reduce((sum, group) => sum + waysOf(group, courses).ways.length, 0)
-  const beside = whole?.ways.reduce((sum, { frames }) => sum + frames, 0) ?? 0
+  const beside = [...whole, ...(knocks?.values() ?? [])].reduce(
+    (sum, { frames }) => sum + frames,
+    0,
+  )
   let trials = (sends * TRIAL_SEC + ways * GROUP_TRIAL_SEC) * sampleRate + beside
   let all: number | undefined
   const toGo = (mixed: number): number =>

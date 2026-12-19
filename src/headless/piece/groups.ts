@@ -16,7 +16,7 @@ import { canonicalJson, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { type JobRun } from '../jobs'
 import { bounceOnTime } from '../render'
-import { BANDS, bandsOf } from './bands'
+import { BANDS, bandsOf, inEachBand } from './bands'
 import { scoreOf, type SetGroup, type SetPart, type Window } from './compile'
 import { REST_SEC } from './chain'
 import { fade } from './ends'
@@ -268,15 +268,6 @@ export async function groupTrialOf(
       }
     }),
   }
-}
-
-/** How much of a sound there is in each band, of rows of them. */
-export function inEachBand(rows: Float32Array): Float64Array {
-  const sums = new Float64Array(BANDS)
-  rows.forEach((power, at) => {
-    sums[at % BANDS] += power
-  })
-  return sums
 }
 
 /** A number that is the same when it is worked out again from others that were. */

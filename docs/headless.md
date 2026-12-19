@@ -162,8 +162,9 @@ drums | . | -2
 
 notes heard, in % of the time: C 24, D 34, E 49, F# 20, G 52, A 21, B 32
 
-worth a look (narrow):
+worth a look (narrow and wet):
 - the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
+- its rooms ring on into what comes next: half a second after something is played they are still 26 dB under what is played by then, and 27.5 dB under it leaves the next note alone. Most of it is "tune" in "hall": {"spaces":{"hall":{"params":{"lowDecay":2.4,"midDecay":1.7}}}} makes that room as much shorter as it takes
 
 Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.
 This was measured, and nobody has heard it. Ask the person to listen before you change more.
@@ -173,9 +174,10 @@ A change to it is sent as {"from": "first-light@1", "change": {…}}.
 The places of files are shortened on this page. All else is as it was printed. `midi` is a
 file with the notes of the piece, for a person to open in the program they write music with.
 
-The third takes up the one remark. It moves two parts aside, and turns one setting
-of the chain by its name: how wide the whole is. A change names only what is
-different:
+The third takes up the first remark. The second is 1.5 dB over its limit, and
+a long room can be meant, so it is left as it is. The change moves two parts aside, and
+turns one setting of the chain by its name: how wide the whole is. A change names only
+what is different:
 
 ```sh
 live-mix make-music from=first-light change='{"parts":{"tune":{"pan":-0.3},"keys":{"pan":0.4}},"mix":{"moves":{"stereo-widener.width":0.56}}}'
@@ -271,15 +273,15 @@ WAV file and the MIDI file it writes hold the same bytes as those of the command
 
 The options of `renderPiece`:
 
-| Option       | Default             | What it does                                                                                                                                                                                                                          |
-| ------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workers`    | `inline`            | Who makes the parts. `inline` is the thread that calls. A `Pool` of `./node` has threads                                                                                                                                              |
-| `held`       | a new `HeldRenders` | What was rendered before and is held for the next piece. Hand the same one to every call, and a change renders only what it changed. `new HeldRenders(bytes)` holds 1 GB unless told otherwise, which is about 45 minutes of one part |
-| `sampleRate` | 48,000              | Of the piece, in Hz                                                                                                                                                                                                                   |
-| `onProgress` | none                | Hears `{ done, parts, of }`: 0 to 1, and how many of the parts are made                                                                                                                                                               |
-| `signal`     | none                | An `AbortSignal` that ends it                                                                                                                                                                                                         |
-| `sliceMs`    | 12                  | How often a thread that renders is given back, in ms. What is worked out of a whole part once it is rendered, and of the whole mix, is not cut up and holds it for longer. 0 renders in one go                                        |
-| `onlySound`  | `false`             | Set for a piece of which nobody asks a report. What its effects over the whole give back is not tried then, which can take longer than those effects do. `reportPiece` raises an error for one made so that has such effects          |
+| Option       | Default             | What it does                                                                                                                                                                                                                                                                        |
+| ------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workers`    | `inline`            | Who makes the parts. `inline` is the thread that calls. A `Pool` of `./node` has threads                                                                                                                                                                                            |
+| `held`       | a new `HeldRenders` | What was rendered before and is held for the next piece. Hand the same one to every call, and a change renders only what it changed. `new HeldRenders(bytes)` holds 1 GB unless told otherwise, which is about 45 minutes of one part                                               |
+| `sampleRate` | 48,000              | Of the piece, in Hz                                                                                                                                                                                                                                                                 |
+| `onProgress` | none                | Hears `{ done, parts, of }`: 0 to 1, and how many of the parts are made                                                                                                                                                                                                             |
+| `signal`     | none                | An `AbortSignal` that ends it                                                                                                                                                                                                                                                       |
+| `sliceMs`    | 12                  | How often a thread that renders is given back, in ms. What is worked out of a whole part once it is rendered, and of the whole mix, is not cut up and holds it for longer. 0 renders in one go                                                                                      |
+| `onlySound`  | `false`             | Set for a piece of which nobody asks a report. What its effects over the whole give back is not tried then, which can take longer than those effects do, and no space is knocked on. `reportPiece` raises an error for one made so that has such effects or sends a part to a space |
 
 `new Pool({ threads, idleMs, script })` starts a thread when there is work for
 one, up to one for each core (`threads`), and ends one that had nothing to do for
@@ -1079,9 +1081,11 @@ do](./report.md#whether-the-chords-go-round)), `bare` (over such drums [hardly a
 them](./report.md#whether-anybody-joins-them)), `low_note_stops` (the last chord [loses its low
 note](./report.md#whether-the-last-chord-keeps-its-low-note) before the rest of it),
 `limited` (peaks held down by more than 6 dB), `too_peaky` (only beside recordings: its peaks
-are too high to be as dense as they are), `lopsided`, `dark`, `dry` (no room and no delay
-anywhere), `clean` (nothing roughens it or holds it together), `narrow`, `one_loudness`,
-`all_play`, `same_again`, `one_bar`,
+are too high to be as dense as they are), `lopsided`, `dark` (not said of one kind of sound by
+itself, such as a piano alone), `dry` (no room and no delay anywhere), `wet` (its rooms [ring on
+into what comes next](./report.md#whether-the-rooms-ring-on-into-what-comes-next)), `clean`
+(nothing roughens it or holds it together), `narrow`, `one_loudness`,
+`all_play`, `same_again`, `one_bar` (of drums only where nothing changes in any of them),
 `silence_before`, `silence_inside`, `sudden_end` (from 20 to 40 dB under the whole takes it
 less than half a second, as it also does at the end of a fade in a straight line that is
 shorter than five seconds) and `over_full_scale`. Five more are of what is [heard at

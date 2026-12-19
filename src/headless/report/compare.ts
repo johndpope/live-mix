@@ -33,7 +33,7 @@ import { MOST, type Pair, writtenApart, type WrittenWords } from './written'
 /** Two loudnesses an ear can tell apart, and two levels of a part or a section beside the others, in dB. */
 const LOUDER = 0.2
 const MOVED = 0.5
-/** What colours a sound: in one of its bands, in its peaks, and in its range and its width. */
+/** What colours a sound: in one of its bands, in its peaks, and in its range, its width and its rooms. */
 const COLOURED = 1.5
 const PEAKS = 0.5
 const OPENED = 1
@@ -98,6 +98,8 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   low_note_stops: 6,
   // Nobody heard what comes to the ceiling that a game ends with.
   held_down: 8,
+  // Nobody measured what the rooms of a piece still give back half a second later.
+  wet: 9,
 }
 /** What is only said of a piece whose tones were held against each other. */
 const OF_TONES: readonly (ProblemCode | RemarkCode)[] = [...TONE_CODES, 'close_tones']
@@ -379,7 +381,12 @@ function piecesApart(
 ): Inside {
   const { said, isTold } = partsApart(was, is, areAlike ? louder : null, words, written)
   return {
-    said: [...said, ...groundApart(was, is, words), ...sectionsApart(was, is, louder, words)],
+    said: [
+      ...said,
+      ...groundApart(was, is, words),
+      ...roomsApart(was, is),
+      ...sectionsApart(was, is, louder, words),
+    ],
     rest: written?.fields.filter((its) => !isTold(its) && !isOfForm(was, is, its)) ?? [],
   }
 }
@@ -415,6 +422,14 @@ function groundApart(was: PieceReport, is: PieceReport, { there }: Words): strin
     ...told(tempoOf(was) !== tempoOf(is), `its tempo ${tempoOf(is)} BPM, ${there} ${tempoOf(was)}`),
     ...told(was.key !== is.key, `its key ${is.key ?? 'none'}, ${there} ${was.key ?? 'none'}`),
   ]
+}
+
+/** How much louder the rooms still are half a second later, where both have some. */
+function roomsApart(was: PieceReport, is: PieceReport): string[] {
+  const by = change(was.rooms?.late ?? null, is.rooms?.late ?? null)
+  return isFar(by, OPENED)
+    ? [`its rooms ${signed(by)} dB half a second after something is played`]
+    : []
 }
 
 /**
