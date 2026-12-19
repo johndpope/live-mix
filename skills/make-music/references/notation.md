@@ -4,7 +4,7 @@ Notes, chords and drums as text, and how a hand plays them.
 
 ## First, each key alone
 
-First play every key of an instrument for one second, all alike:
+`find_sounds` says `plays G4 to G8`: write the tune within it. First play every key for a second, all alike:
 
 ```json piece
 {
@@ -29,9 +29,9 @@ Then hold each for three beats. One piano lost 9 dB in a second at A#3 and 21 at
 
 **Then strike one `@30`, `@75` and `@120`.** Where it gets louder and its balance stands still, no strengths make a line live. `tine-piano` "Dark felt" came 12 dB louder at E4, its upper mids moved by 7. Open it: `"hardness": 1, "bark": 0.6, "tone": 0.5, "drive": 0` moved them by 22.
 
-**Then its overtones**, for a tune over C5. `bare_tone` in the report says where eight notes of it are nearly plain sines, as on `tine-piano`, and names what has more.
+**Then its overtones**, for a tune over C5. `bare_tone` says where eight notes of it are nearly plain sines, and names what has more.
 
-What is bowed or blown ends with its recording unless it goes round: see `describe_sounds`. A note that rings into the next needs a `release` in `params`, such as 0.25.
+What is bowed or blown ends with its recording unless it goes round (`describe_sounds`). A note that rings into the next needs a `release` in `params`, as 0.25.
 
 ## A row
 
@@ -40,7 +40,7 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 [D3 A3 F4]:3 r:1 | (D4:.5 F4:.5)*2 A4:1/3 G4:1/3 F4:1/3 D4:1
 ```
 
-- `D4:1` is one beat long, and C4 is middle C. A length holds until another is written. A loudness, `@80` of 127 or `@p`, is for its one note, in `[ ]` too, or its chord.
+- `D4:1` is one beat long, C4 is middle C. A length holds until another is written. A loudness, `@80` of 127 or `@p`, is for its one note, in `[ ]` too, or its chord.
 - `r` is a rest. `~` holds a note over the bar line, not into the next section. `[ ]` is a chord. `( )*2` comes twice.
 - A bar that is too full is refused, a short one ends in a rest, a short row comes again.
 

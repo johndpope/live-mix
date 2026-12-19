@@ -15,11 +15,12 @@ Recordings as an instrument or a kit, in one call.
 
 Look for `music_guide` among your tools. Its name can have more in front of it. If it is there, so are all the others, and you go on below.
 
-If it is not, try the command. It has every tool by its name, and prints what the tool answers:
+If it is not, try the command. It has every tool by its name, and prints what the tool answers, or with `help` what it takes:
 
 ```sh
 live-mix --version
 live-mix find-sounds text="rain on a roof"
+live-mix help make-music
 ```
 
 What is too long for a line goes into a file as JSON: `live-mix make-music piece.json`, where the file holds `{"piece": {…}}`.
