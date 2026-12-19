@@ -5,7 +5,6 @@
 // folder to the library or takes one out does it in here, and what was rejected
 // is kept anew by where it lies after that. Where it cannot be, that is told.
 
-import { type JsonObject } from '../../core/json'
 import { messageOf } from '../say'
 import { type ToolHost } from './host'
 import { entriesIn, type LibraryFound, type ToolLibrary } from './library'

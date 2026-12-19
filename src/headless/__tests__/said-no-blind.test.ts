@@ -8,12 +8,11 @@ import { describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { saidToIn } from '../listening/said-no'
-import { verdictsOrNone } from '../listening/verdicts'
 import { type Problem } from '../report'
 import { inBar, listener, remarkAt, says, SPOILT, wrongAt, wrongIn } from './said-no-support'
 import { drawsOf } from './talks-support'
 import { hostOf } from './tools-support'
-import { report, talk } from './verdicts-support'
+import { report, talk, verdictsOrNone } from './verdicts-support'
 import { soundOf } from './works-cases'
 
 const REEL = 'reel-of-harbour-at-six'

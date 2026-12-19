@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
-import { verdictsOrNone } from '../listening/verdicts'
 import { type Moment, type Problem, type Remark, type Report } from '../report'
 import { keepVerdict } from '../tools/keep-verdict'
 import { makeMusic } from '../tools/make-music'
@@ -18,6 +17,7 @@ import { partKnown, section, timeOf, toldOf } from './harmony-support'
 import { inBar, listener, remarkAt, says, wrongAt, wrongIn } from './said-no-support'
 import { readAssetsFromSource } from './support'
 import { hostOf } from './tools-support'
+import { verdictsOrNone } from './verdicts-support'
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
 beforeAll(readAssetsFromSource)
