@@ -146,6 +146,15 @@ const SMALL = [
 export const isNames = (items: readonly Item[]): boolean =>
   items.every((item) => item.name !== undefined || isWord(item, SMALL))
 
+/** Whether a name first stands as the place of one of `whom` in front of it: the hook, in "the bass in the hook". */
+export function isPlaceOf(items: readonly Item[], place: string, whom: readonly string[]): boolean {
+  const upTo = items.slice(0, items.findIndex(({ name }) => name === place) + 1)
+  const [thought] = splitAt(upTo, isAfterBreak).slice(-1)
+  const near = thought.slice(0, -1).filter((item) => !isWord(item, ['the']))
+  const isWhom = (name: string): boolean => name !== place && whom.includes(name)
+  return near.slice(-1).some((item) => isWord(item, IN)) && namesOf(upTo).some(isWhom)
+}
+
 /** What leaves out who is named behind it, as "except" does. In "apart from that, the bass drags" it is nobody. */
 const APART =
   /\b(?:(?:apart|aside)\s+from|other\s+than|(?:but|except)\s+for|besides)\b(?!\s*[,;:.!?]|\s+(?:that|this)\b)/gi

@@ -16,6 +16,7 @@ import {
   eachIn,
   entryIn,
   isNames,
+  isPlaceOf,
   type Item,
   itemsIn,
   leavesOut,
@@ -185,6 +186,18 @@ function withBands(text: string, subject: Subject): HeldAgainst {
 }
 
 /**
+ * The same without the parts that a section shares its name with, where that is the
+ * place of another part in a text: the hook, in "the bass in the hook".
+ */
+function withPlaces(text: string, subject: HeldAgainst): HeldAgainst {
+  const { parts, sections } = subject
+  const items = itemsIn(text, sections, parts)
+  const isPlace = (name: string): boolean =>
+    sections.some((its) => plainName(its) === plainName(name)) && isPlaceOf(items, name, parts)
+  return { ...subject, parts: parts.filter((name) => !isPlace(name)) }
+}
+
+/**
  * What stands behind the code of the balance, as it is said of a band where one is
  * named in it. A part beside that is where they hear it, and the report tells of
  * none. So it is read as the word "part" and nobody's name: "the pad has too much
@@ -217,7 +230,7 @@ function readOne(
   }: { readonly heard: boolean; readonly said?: string; readonly isKept?: boolean },
   its: Subject,
 ): ReadText {
-  const subject = withBands(text, its)
+  const subject = withPlaces(text, withBands(text, its))
   const { claims, parts, sections, isGame = false, isOnBands = false } = subject
   // Of anything but a game those that are of one alone are words like any other: "missing: the second verse".
   const known = CODES.filter((code) => isGame || canSay('piece', code))
