@@ -425,6 +425,13 @@ describe('words on the balance that name a band', () => {
     }
   })
 
+  it('is in a place that is called like a band, where another band is said to be in it', async () => {
+    const piece = { ...PIECE, sections: [{ ...PIECE.sections[0], name: 'air' }] }
+    const { told } = await begin({ ...MIDS, piece })
+    const text = await told({ of: OF, wrong: ['lopsided: too much of the mids in the air'] })
+    expect(text[1]).toBe('The report was right about lopsided of "mids" in "air".')
+  })
+
   it('is no answer to what the report says of another one', async () => {
     const { told, score } = await begin(MIDS)
     expect(await told({ of: OF, fine: ['lopsided: the bass'] })).toEqual([
