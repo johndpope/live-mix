@@ -75,7 +75,7 @@ export interface SinceHeard {
   readonly of: (its: HeardVersion) => number | undefined
   /** What is said behind the name of one whose number is another one's by now, which can be this one. */
   readonly gone: (its: HeardVersion) => string
-  /** The same behind the name of one that this is not made from. */
+  /** The same, with that this one is not made from it, where that is so. */
   readonly aside: (its: HeardVersion) => string
   /** The version of the piece that this starts from, where it starts from one, with what is in that. */
   readonly from?: MadeFrom
@@ -122,7 +122,7 @@ export async function sinceHeard(
   return {
     of: sinceOf,
     gone,
-    aside: (its) => `${gone(its)}${APART}`,
+    aside: (its) => `${gone(its)}${sinceOf(its) === undefined ? APART : ''}`,
     ...(series !== undefined && { from: { series, has: (its) => sinceOf(its) !== undefined } }),
   }
 }

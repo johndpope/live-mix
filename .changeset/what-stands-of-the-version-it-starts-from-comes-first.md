@@ -20,7 +20,8 @@ A version can be thrown away and its number be another one's by then. The report
 so of what was heard before it, `(the person heard this in tide@2 (thrown away since))`. Where it
 was made from something else, a complaint on the old one has the same mark behind the name and no
 renders are counted since. So has an old one that they were silent on, `not said again of tide@2
-(thrown away since)`. All of that holds already in the answer that gives the number to the new one.
+(thrown away since)`, and one that they liked something in. All of that holds already in the answer
+that gives the number to the new one.
 
 What is made from a draft counts as made from what the draft was begun from, also where that is
 not there any more.

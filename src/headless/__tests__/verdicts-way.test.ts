@@ -460,6 +460,26 @@ describe('what they liked in a version', () => {
     expect(await likedFrom(other, at(1))).toEqual([bass, `- ${at(2)}, ${APART}: "the new ending"`])
   })
 
+  it('is told as one that was thrown away, also where what has its number counts as made from it', async () => {
+    const { host, hears } = await versionsFrom([0, 1, 1, 3])
+    await hears({ of: at(2), liked: ['the bells'] })
+    await hears({ of: at(3), liked: ['the bass'] })
+    await hears({ of: at(4), liked: ['the new ending'] })
+    const bells = `- ${at(2)}, ${APART}: "the bells"`
+    const ending = `- ${at(4)} (thrown away since)`
+    for (const [from, lines] of [
+      // One that was written whole counts as made from what had its number before it.
+      [0, [`${ending}: "the new ending"`, bells]],
+      [3, [bells, `${ending}, ${APART}: "the new ending"`]],
+    ] as const) {
+      const { its } = await versionsFrom([0, 1, 1], studio({ ...host, works: markedWorks() }))
+      const now = await versionsFrom([from, 4], its, 90)
+      for (const version of [at(4), at(5)]) {
+        expect(await likedFrom(now, version)).toEqual([`- ${at(3)}: "the bass"`, ...lines])
+      }
+    }
+  })
+
   it('is to be kept in what is made from it, whatever they call wrong in one that this has nothing of', async () => {
     const its = await versionsFrom([0, 1, 1])
     await its.hears({ of: at(1), liked: ['the slow start'] })
@@ -600,6 +620,29 @@ describe('what they said of a version that was thrown away, whose number was giv
       expect(await said(args, tool)).toEqual(toldOf(gone, ', 1 render since'))
     }
     expect(await said({ ...change, check: true })).toEqual([...toldOf(gone), liked(gone)])
+  })
+
+  it('is told so where nothing of its title is left, and that is written whole once more', async () => {
+    const { host, hears, blindReel } = await versionsFrom([0])
+    const cutFrom = { kind: 'piece', digest: digestOfDocument(pieceOf(60)) } as const
+    await blindReel(TRUTH, { ...BLIND, cutFrom })
+    await hears({ of: NAME, yes: [2, 3], no: [1] })
+    await hears({ of: at(1), wrong: ['the claps are late'], liked: ['the bells'] })
+    const { answer } = await versionsFrom([], studio({ ...host, works: markedWorks() }))
+    const said = async (args: JsonObject): Promise<string[]> =>
+      (await answer(makeMusic, args)).filter((each) => /^- ("|harbour|In a blind)/.test(each))
+    /** What is told of that one, with this behind its name, or this behind the line. */
+    const wrong = (gone = '', since = ''): string[] => [
+      `- "the claps are late" of harbour-at-six, last said of ${at(1)}${gone}${since}`,
+      `- In a blind reel of ${at(1)}${gone}${gone && ','} they heard something wrong at 30.0 s, where the report says hidden_part${since}`,
+    ]
+    const liked = (gone = ''): string => `- ${at(1)}${gone}: "the bells"`
+    const piece = pieceOf(90)
+    const gone = ' (thrown away since)'
+    expect(await said({ piece, check: true })).toEqual([...wrong(), liked()])
+    expect(await said({ piece })).toEqual([...wrong(gone), liked(gone)])
+    // From then on the render since tells the two apart.
+    expect(await said({ from: at(1) })).toEqual(wrong('', ', 1 render since'))
   })
 
   it('is told so in a set of numbered titles, each of which has a first version', async () => {

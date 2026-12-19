@@ -11,6 +11,7 @@ import { type ReelTruth } from './kept'
 import { knownIn, type Lesson, stillLiked } from './lessons'
 import { isSpoiltHeard, settledReels } from './reel-answers'
 import {
+  GONE,
   type HeardVersion,
   knownBy,
   lastOf,
@@ -143,7 +144,7 @@ function onceEach(all: readonly Liked[]): Liked[] {
   })
 }
 
-/** Something they liked, with what is said behind the version where the piece in hand is not made from that. */
+/** Something they liked, with what is said behind the version where that is gone or this one is not made from it. */
 export interface LikedBefore extends Liked {
   readonly aside?: string
 }
@@ -182,9 +183,9 @@ export function likedFor(
     for (const { words = '' } of its) said.add(compared(words))
     return its
   }
-  const asideOf = ({ work: of, digest }: Verdict): string =>
-    since.of({ of, digest }) === undefined ? since.aside({ of, digest }) : ''
-  const own = once(['', ...all.filter(isOwn).map(asideOf)]).flatMap((aside) =>
+  const asideOf = ({ work: of, digest }: Verdict): string => since.aside({ of, digest })
+  // What this one is made from comes first, also where that is gone.
+  const own = once(['', GONE, ...all.filter(isOwn).map(asideOf)]).flatMap((aside) =>
     from((its) => isOwn(its) && asideOf(its) === aside).map((its) => ({ ...its, aside })),
   )
   const elsewhere = from(isThere)

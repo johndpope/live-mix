@@ -66,7 +66,12 @@ export function stillWrongLines({ lessons, blind }: StillWrong, since: SinceHear
   ): string => {
     const its = isOnWay(last) ? last : [...before].reverse().find(isOnWay)
     const count = (its && since.of(its)) ?? 0
-    const said = line(its === last ? {} : { aside: since.aside(last), before: its?.of })
+    // The renders since tell one from what has its number by now and is made from it.
+    const said = line(
+      its !== last
+        ? { aside: since.aside(last), before: its?.of }
+        : { aside: count > 0 ? '' : since.gone(last) },
+    )
     return `${said}${count > 0 ? `, ${counted(count, 'render')} since` : ''}`
   }
   const inOrder = [...lessons.filter(isOfThis), ...lessons.filter((each) => !isOfThis(each))]
@@ -91,8 +96,8 @@ export function stillWrongLines({ lessons, blind }: StillWrong, since: SinceHear
 }
 
 /** Where they heard something wrong in a blind reel, and what the report says there. */
-const blindLine = ({ of, truth: { at, code, what } }: HeardBlind, aside?: string): string =>
-  `In a blind reel of ${of}${aside === undefined ? '' : `${aside},`} they heard something wrong at ${placeAt(at, code)}, where the report says ${what === 'clean' ? 'nothing' : (code ?? 'something')}`
+const blindLine = ({ of, truth: { at, code, what } }: HeardBlind, aside = ''): string =>
+  `In a blind reel of ${of}${aside}${aside === '' ? '' : ','} they heard something wrong at ${placeAt(at, code)}, where the report says ${what === 'clean' ? 'nothing' : (code ?? 'something')}`
 
 /**
  * The name of the piece, where the lines on what stands lead to more than one
