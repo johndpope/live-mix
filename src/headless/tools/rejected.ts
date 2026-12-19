@@ -39,6 +39,8 @@ const NOTHING_BESIDE: Beside = { folder: 0, series: 0 }
 export interface PartOut {
   readonly its: Meant
   readonly by: readonly Rejection[]
+  /** The recording that it is a stretch of, where that was rejected. A person knows that one, and not the stretch. */
+  readonly recording?: PartOut
 }
 
 export interface Rejected {
@@ -369,12 +371,21 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
     return found
   }
   const isAnyWide = rejections.some(({ within }) => within !== undefined)
+  /** The recording of which a place has no more than a stretch. */
+  function cutFrom(place: SoundPlace): LibraryEntry | undefined {
+    if (!place.stretch) return undefined
+    const whole = library?.known?.({ ...place, stretch: undefined })
+    return whole === undefined ? undefined : library?.get(whole)
+  }
   function ofPlace(entry: LibraryEntry, place: SoundPlace): readonly Rejection[] {
-    if (!isAnyWide) return []
     const { type, id, name } = entry
+    const own: Unit = { what: type, id }
+    // To the library a stretch of a recording is a sound of its own. It goes with that all the same.
+    const whole = cutFrom(place)
+    if (!isAnyWide) return whole ? without(ofEntry(whole), own) : []
     const within = pathIn(place)
     const ofSeries = aroundIn(entry, place).series.flatMap(({ ofAll }) => ofAll ?? [])
-    const over = ofFolder(within)
+    const over = whole ? ofEntry(whole) : ofFolder(within)
     // A folder can leave a series in.
     const all = { what: 'series', within, id: '' } as const
     const left: readonly Unit[] =
@@ -384,7 +395,7 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
             ...seriesIn(entry, place).map((series) => ({ ...all, series, files: true as const })),
             { ...all, series: seriesOf(name) },
           ]
-    return without([...ofSeries, ...without(over, ...left)], { what: type, id })
+    return without([...ofSeries, ...without(over, ...left)], own)
   }
 
   // --- What is of the library
@@ -448,9 +459,17 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
   /** What keeps a part of something out of it: nothing that leaves the whole in. */
   const outIn = (thing: Offered | LibraryEntry, { entry, ...its }: Meant): readonly Rejection[] =>
     without(ofIt(entry ?? its), wholeOf(thing))
+  /** The recording that a part of an instrument was cut from, where that was rejected. */
+  function recordingOut(thing: Offered | LibraryEntry, { entry }: Meant): PartOut | undefined {
+    const places = entry ? placesIn(entry) : []
+    return places
+      .flatMap((place) => recordingOf(cutFrom(place)?.id ?? ''))
+      .map((its) => ({ its, by: outIn(thing, its) }))
+      .find(({ by }) => by.length > 0)
+  }
   const partsOut = (thing: Offered | LibraryEntry): readonly PartOut[] =>
     insideOf(thing)
-      .map((its) => ({ its, by: outIn(thing, its) }))
+      .map((its) => ({ its, by: outIn(thing, its), recording: recordingOut(thing, its) }))
       .filter(({ by }) => by.length > 0)
   /** Whether all that plays in it is out there. Most have something that may be offered, and are done with at the first of that. */
   function isAllOut(thing: Offered | LibraryEntry): boolean {
@@ -774,8 +793,9 @@ export function leftOutOf(
   for (const thing of things) {
     const through = rejected.through?.(thing) ?? []
     if (through.length > 0) {
-      // An instrument is none beside a recording that it plays.
-      const isCounted = isEntry(thing) && through.some(({ its }) => ids.has(its.id))
+      // An instrument is none beside a recording that it plays, or that it was cut from.
+      const isCounted =
+        isEntry(thing) && through.some(({ its, recording = { its } }) => ids.has(recording.its.id))
       if (!isCounted) out.set(outThrough(thing, through), [thing])
       continue
     }

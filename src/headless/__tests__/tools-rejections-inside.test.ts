@@ -27,6 +27,7 @@ import {
   pieceOf,
   type Said,
   say,
+  searched,
   toldOfPiece,
   tried,
 } from './rejections-support'
@@ -47,9 +48,13 @@ const BELL = filed('Bells/Bell One.wav', beep(72))
 
 const KIT = kitWith('Kits/My Kit.sfz', [KICK, SNARE, HAT, CLAP, TOM, BELL])
 /** A part of a recording, which is a sound of its own to the library. */
-const partOf = ({ found, ...its }: typeof KICK, stretch: SoundStretch): typeof KICK => ({
+const partOf = (
+  { found, ...its }: typeof KICK,
+  stretch: SoundStretch,
+  { number = 9, name = found.name } = {},
+): typeof KICK => ({
   ...its,
-  found: { ...found, id: madeId(9), place: { ...found.place, stretch } },
+  found: { ...found, id: madeId(number), name, place: { ...found.place, stretch } },
 })
 const KIT_ID = KIT.instrument.id
 const calledIn = ({ found }: typeof KICK): string =>
@@ -400,6 +405,128 @@ describe('a recording that a kit of their own plays', () => {
     expect(text).toContain('"Other Kit" was rejected ("not that kit")')
     expect(insideIn(text)).toEqual([])
     expect(await ofIt(other.instrument.id)).toBeUndefined()
+  })
+})
+
+describe('a recording that an instrument is cut out of', () => {
+  const TAKE = filed('Takes/Take 03.wav', beep(48))
+  const STROKES = ['Soft', 'Loud', 'Rim'].map((name, index) =>
+    partOf(TAKE, { from: index * 1000, to: (index + 1) * 1000 }, { number: 11 + index, name }),
+  )
+  const CUT = kitWith('Kits/Cut Kit.sfz', STROKES)
+  const PARTLY = kitWith('Kits/Partly Cut.sfz', [...STROKES.slice(1), SNARE])
+  const PLAIN = kitWith('Kits/Plain Kit.sfz', [TAKE, HAT])
+  const [TAKE_ID, CUT_ID, PARTLY_ID] = [
+    TAKE.found.id,
+    ...[CUT, PARTLY].map(({ instrument }) => instrument.id),
+  ]
+  const DISK = [TAKE, SNARE, HAT, ...STROKES, CUT, PARTLY]
+  /** Which of these a search has. */
+  const offered = async (...ids: readonly string[]): Promise<readonly string[]> => {
+    const { own } = await searched(host, { from: 'library', limit: 20 })
+    return ids.filter((id) => own.includes(id))
+  }
+  const listing = async (): Promise<string> =>
+    (await searched(host, { from: 'library', limit: 20 })).text
+
+  beforeEach(() => {
+    host = hostOf({ library: libraryOf({ [SAMPLES]: DISK }) })
+  })
+
+  it('takes along what is cut out of nothing else, until either is allowed', async () => {
+    expect(await offered(TAKE_ID, CUT_ID)).toEqual([TAKE_ID, CUT_ID])
+    await say(host, { reject: [TAKE_ID], said: 'boomy' })
+    expect(await offered(TAKE_ID, CUT_ID)).toEqual([])
+    expect(await listing()).toContain(
+      `1 was left out, because it was rejected: ${calledIn(TAKE)} ("boomy"). keep_verdict {"allow":["${TAKE_ID}"]} offers it again.`,
+    )
+    const was = `was rejected with ${calledIn(TAKE)} ("boomy")`
+    expect(await described(CUT_ID)).toContain(was)
+    expect(await toldOfPiece(host, pieceOf({ hit: { sound: CUT_ID } }))).toContain(
+      `- parts.hit.sound: ${CUT_ID} "Cut Kit" ${was}`,
+    )
+    await say(host, { allow: [CUT_ID] })
+    expect(await offered(TAKE_ID, CUT_ID)).toEqual([CUT_ID])
+    await say(host, { reject: [TAKE_ID] })
+    await say(host, { allow: [TAKE_ID] })
+    expect(await offered(TAKE_ID, CUT_ID)).toEqual([TAKE_ID, CUT_ID])
+  })
+
+  it('is told once of what plays more than that, however many strokes of it that has', async () => {
+    await say(host, { reject: [TAKE_ID], said: 'boomy' })
+    expect(await listing()).toMatch(/^- \S+ "Partly Cut": .*, 2 of its 3 recordings were rejected/m)
+    expect(await inPiece(PARTLY_ID)).toEqual([
+      HEADING,
+      `- parts.hit.sound: ${PARTLY_ID} "Partly Cut" plays ${calledIn(TAKE)} too, which was rejected ("boomy")`,
+      'Take another sound in its place.',
+    ])
+    expect(await ofIt(PARTLY_ID)).toBe(`${calledIn(TAKE)} ("boomy")`)
+  })
+
+  it('stays rejected where a stroke of it was allowed, and so do the other strokes', async () => {
+    await say(host, { reject: [TAKE_ID], said: 'boomy' })
+    await say(host, { allow: [STROKES[0].found.id] })
+    expect(await offered(TAKE_ID, CUT_ID)).toEqual([CUT_ID])
+    expect(await listing()).toMatch(/^- \S+ "Cut Kit": .*, 2 of its 3 recordings were rejected/m)
+    expect((await inPiece(CUT_ID))[1]).toBe(
+      `- parts.hit.sound: ${CUT_ID} "Cut Kit" plays ${calledIn(TAKE)} too, which was rejected ("boomy")`,
+    )
+  })
+
+  it.each<readonly [how: string, said: Said]>([
+    ['by itself', { reject: [TAKE_ID] }],
+    ['with its series', { reject: [TAKE_ID], whole: 'series' }],
+    ['with its folder', { reject: [TAKE_ID], whole: 'folder' }],
+    ['with an instrument that plays all of it', { reject: [PLAIN.instrument.id] }],
+  ])('takes it along where it was rejected %s', async (_, said) => {
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [...DISK, PLAIN] }) })
+    expect(await offered(CUT_ID)).toEqual([CUT_ID])
+    await say(host, { ...said, said: 'boomy' })
+    expect(await offered(CUT_ID)).toEqual([])
+    await say(host, { allow: [TAKE_ID] })
+    expect(await offered(CUT_ID)).toEqual([CUT_ID])
+  })
+
+  it('stays where a stroke of it is rejected, and so do the others', async () => {
+    await say(host, { reject: [STROKES[0].found.id], said: 'dull' })
+    expect(await offered(TAKE_ID, CUT_ID, PARTLY_ID)).toEqual([TAKE_ID, CUT_ID, PARTLY_ID])
+    expect((await inPiece(CUT_ID))[1]).toMatch(
+      / plays \S+ "Soft" too, which was rejected \("dull"\)$/,
+    )
+    expect(await inPiece(PARTLY_ID)).toEqual([])
+  })
+
+  it('stays where an instrument that is cut out of it is rejected, and its strokes go', async () => {
+    await say(host, { reject: [CUT_ID], said: 'dull' })
+    expect(await offered(TAKE_ID, CUT_ID, PARTLY_ID)).toEqual([TAKE_ID, PARTLY_ID])
+    const [, loud, rim] = STROKES.map(
+      ({ found: { id, name } }) => `${id} "${name}" with ${CUT_ID} "Cut Kit" ("dull")`,
+    )
+    expect((await inPiece(PARTLY_ID))[1]).toBe(
+      `- parts.hit.sound: ${PARTLY_ID} "Partly Cut" plays these too, which were rejected: ${loud} and ${rim}`,
+    )
+  })
+
+  it('is told of a stroke by itself where the recording was rejected but for that instrument', async () => {
+    await say(host, { reject: [TAKE_ID], said: 'boomy' })
+    await say(host, { allow: [CUT_ID] })
+    await say(host, { reject: [STROKES[0].found.id], said: 'dull' })
+    expect(await offered(TAKE_ID, CUT_ID)).toEqual([CUT_ID])
+    expect((await inPiece(CUT_ID))[1]).toMatch(
+      / plays \S+ "Soft" too, which was rejected \("dull"\)$/,
+    )
+  })
+
+  it('takes no stroke along that lies in another recording too', async () => {
+    const other = { ...TAKE, found: { ...TAKE.found, id: madeId(20) } }
+    host = hostOf({
+      library: libraryOf({ [SAMPLES]: DISK, '/home/me/More Samples': [other, ...STROKES] }),
+    })
+    await say(host, { reject: [TAKE_ID], said: 'boomy' })
+    expect(await offered(TAKE_ID, CUT_ID)).toEqual([CUT_ID])
+    expect(await inPiece(CUT_ID)).toEqual([])
+    await say(host, { reject: [other.found.id], said: 'boomy as well' })
+    expect(await offered(TAKE_ID, CUT_ID)).toEqual([])
   })
 })
 
