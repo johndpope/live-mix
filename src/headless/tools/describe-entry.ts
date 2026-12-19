@@ -303,7 +303,7 @@ function instrumentTold(library: ToolLibrary, instrument: LibraryInstrument): st
   const played = drums ? stepsOf(Object.keys(drums)) : `notes: "${noteName(middle)}:2"`
   return [
     ...kindSaid(family, orKind(instrument)),
-    madeSaid(instrument),
+    madeSaid(instrument, drums ? '' : recordedAt(instrument)),
     ...(drums
       ? [`drums: ${Object.keys(drums).join(', ')}`]
       : [
@@ -317,8 +317,17 @@ function instrumentTold(library: ToolLibrary, instrument: LibraryInstrument): st
   ]
 }
 
+/** From which note to which it was recorded, where it plays more than those: the lowest that it plays can be no recording. */
+function recordedAt({ zones, lowNote, highNote }: LibraryInstrument): string {
+  const keys = [...new Set(zones.map(({ rootNote }) => rootNote))]
+  const [lowest, highest] = [Math.min(...keys), Math.max(...keys)]
+  if (lowest <= lowNote && highest >= highNote) return ''
+  const [from, to] = [noteName(lowest), noteName(highest)]
+  return from === to ? ` at ${from}` : ` from ${from} to ${to}`
+}
+
 /** What it is made of, and how many recordings a key has for strokes of every strength. */
-function madeSaid({ made, zones }: LibraryInstrument): string {
+function madeSaid({ made, zones }: LibraryInstrument, recorded: string): string {
   const recordings = new Set(zones.map(({ sound }) => sound)).size
   const layers = Math.max(
     ...[...new Set(zones.map(({ lowNote }) => lowNote))].map((key) => {
@@ -328,7 +337,7 @@ function madeSaid({ made, zones }: LibraryInstrument): string {
   )
   const takes = zones.reduce((most, { turn }) => Math.max(most, turn?.of ?? 1), 1)
   return [
-    `made of: ${counted(recordings, 'recording')}, put together ${made === 'names' ? 'by the notes in their names' : `by its .${made} file`}`,
+    `made of: ${counted(recordings, 'recording')}${recorded}, put together ${made === 'names' ? 'by the notes in their names' : `by its .${made} file`}`,
     ...(layers > 1 ? [`${layers} layers from soft to loud`] : []),
     ...(takes > 1 ? [`${takes} takes in turn`] : []),
   ].join(', ')

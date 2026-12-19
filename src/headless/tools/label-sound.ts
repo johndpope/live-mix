@@ -31,7 +31,7 @@ import {
   sourceOf,
   wordsOf,
 } from './label-fields'
-import { keepLabelled, type SaidOfUse, withKeptNo } from './labelled'
+import { isAskedFor, keepLabelled, type SaidOfUse, withKeptNo } from './labelled'
 import { namedFolders, type ToolLibrary } from './library'
 import { WELL } from './look'
 import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
@@ -41,7 +41,7 @@ import { isSame, rejectedIn, type Unit } from './rejected'
 import { type WhatIsOut } from './rejections'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
-import { inARow, stillOutSaid } from './say-rejected'
+import { backSaid, inARow, rejectCall, stillOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
 import { untilReadSaid } from './unread'
 import { MAKERS } from './works'
@@ -60,9 +60,22 @@ const NEAREST = 3
 
 const ONLY_OWN = "Only the person's own sounds can be labelled."
 
+/** Where a call turns down what has no label, or takes that back: the tool that does so. */
+function whoRejects(
+  name: string,
+  { rejected, person = false }: Omit<Asked, 'sound'>,
+  isFolder = false,
+): string {
+  if (rejected === undefined) return ''
+  if (rejected === null) return ` ${backSaid(name, person)}`
+  const call = rejectCall(name, isFolder, person ? rejected : undefined)
+  return ` What the person never wants to hear again is kept by ${call}.`
+}
+
 /** The entry that a call names, or why there is none to say something of. */
 async function entryMeant(
   asked: string,
+  said: Omit<Asked, 'sound'>,
   library: ToolLibrary,
   { works }: ToolHost,
 ): Promise<LibraryEntry | string> {
@@ -84,14 +97,15 @@ async function entryMeant(
   if (!('wrong' in made)) {
     const { kind, name } = 'work' in made ? made.work : made.draft
     const [tool, what] = MAKERS[kind]
-    return `${name} is ${what} that was made here, and ${tool} changes it. ${ONLY_OWN}`
+    const rejects = 'work' in made ? whoRejects(name, said) : ''
+    return `${name} is ${what} that was made here, and ${tool} changes it. ${ONLY_OWN}${rejects}`
   }
   if (!isPlace(asked) && (await isInPackage(asked))) {
-    return `${quoted(asked)} comes with Live Mix. ${ONLY_OWN}`
+    return `${quoted(asked)} comes with Live Mix. ${ONLY_OWN}${whoRejects(asked, said)}`
   }
   const place = await placeNamed(library, asked)
   if ('within' in place && (place.within.whole || place.within.path === '')) {
-    return `${quoted(asked)} is a folder, and one sound is labelled at a time. sound_folders with ${JSON.stringify({ in: asked })} tells what lies in it.`
+    return `${quoted(asked)} is a folder, and one sound is labelled at a time.${whoRejects(asked, said, true)} sound_folders with ${JSON.stringify({ in: asked })} tells what lies in it.`
   }
   // All of them, since a part of an instrument that is called otherwise comes after what is nothing of the kind.
   const { hits, scan } = await library.search({ text: asked, limit: Infinity })
@@ -137,6 +151,8 @@ interface Outcome extends Pick<ReadLabel, 'said' | 'notes'> {
   readonly whole: readonly string[]
   /** That it is left out all the same, where somebody said that it can be used. And that a no may not last. */
   readonly still: readonly string[]
+  /** Whether a model turned down what the person had asked for out of something else, which does not count. */
+  readonly isWanted: boolean
 }
 
 /** What is something else in an entry than was said of it. */
@@ -148,8 +164,10 @@ function otherIn(entry: LibraryEntry, said: Kept): Field[] {
 const isTime = (field: string): boolean => field === 'tempo' || field === 'beats'
 
 /** What a model says without what a person has said otherwise. Its tempo and its beats count together or not at all. */
-function withoutTheirs(said: Kept, entry: LibraryEntry): Kept {
-  const theirs = otherIn(entry, said).filter((field) => sourceOf(entry, field) === 'person')
+function withoutTheirs(said: Kept, entry: LibraryEntry, isWanted: boolean): Kept {
+  const theirs = otherIn(entry, said).filter(
+    (field) => sourceOf(entry, field) === 'person' || (isWanted && field === 'rejected'),
+  )
   const isOut = (field: string): boolean =>
     theirs.some((each) => each === field || (isTime(each) && isTime(field)))
   return Object.fromEntries(Object.entries(said).filter(([field]) => !isOut(field)))
@@ -225,7 +243,7 @@ function soBefore({ asked, said, before, after, still }: Outcome): string[] {
  * who gave a name or a tag. So it is read off the entry afterwards: nothing but
  * the word of a person keeps that of a model from counting.
  */
-function overruled({ asked, said, after }: Outcome): {
+function overruled({ asked, said, after, isWanted }: Outcome): {
   readonly fields: readonly string[]
   readonly told: readonly string[]
 } {
@@ -241,9 +259,13 @@ function overruled({ asked, said, after }: Outcome): {
       .filter((each) => after.tags.includes(each))
       .map((each) => `${quoted(each)} is a tag of it`),
   ]
-  // Whoever said a tempo has said no beats, and where there are some they follow from it.
+  // Whoever said a tempo has said no beats, and where there are some they follow from it. That they
+  // asked for it is told by itself.
   const isTold = (field: Field): boolean =>
-    field !== 'beats' || (isAsked(field) && (is.beats !== undefined || !other.includes('tempo')))
+    field === 'rejected'
+      ? !isWanted
+      : field !== 'beats' ||
+        (isAsked(field) && (is.beats !== undefined || !other.includes('tempo')))
   return {
     fields: [...other.filter(isAsked), ...(tags.length === 0 ? [] : ['tags'])],
     told: [...other.filter(isTold).map((field) => clauseOf(field, is[field])), ...tags],
@@ -345,7 +367,7 @@ async function label(
   if (!library) return refused("There is no library of a person's own sounds here.")
   await library.refresh()
   if (namedFolders(library).length === 0) return refused(noFolders(host))
-  const meant = await entryMeant(sound.trim(), library, host)
+  const meant = await entryMeant(sound.trim(), { ...asked, person }, library, host)
   if (typeof meant === 'string') return refused(meant)
   const before = asked.rejected === undefined ? meant : await withKeptNo(meant, library, host)
 
@@ -355,7 +377,8 @@ async function label(
   }
   if (Object.keys(said).length === 0) return refused(nothingSaid(before, library))
 
-  const counts = person ? said : withoutTheirs(said, before)
+  const isWanted = !person && typeof said.rejected === 'string' && (await isAskedFor(before, host))
+  const counts = person ? said : withoutTheirs(said, before, isWanted)
   const isKept = Object.keys(counts).length > 0
   // Nothing but its note says where it belongs among others.
   const hasNote = counts.note !== undefined
@@ -383,7 +406,7 @@ async function label(
     rejected === null
       ? await stillSaid(after, inTheWay, host, person)
       : [...inTheWay.map(notBesideSaid), ...leftInSaid(after, left, person)]
-  return outcomeSaid({ asked, said, notes, before, after, whole, still }, library, {
+  return outcomeSaid({ asked, said, notes, before, after, whole, still, isWanted }, library, {
     isKept,
     whose: person ? 'the word of the person' : 'your word',
   })
@@ -450,13 +473,17 @@ function outcomeSaid(
   const changes = changesIn(outcome)
   const same = soBefore(outcome)
   const { fields, told } = overruled(outcome)
-  const theirs =
-    told.length === 0
+  const { still, isWanted } = outcome
+  const over = [
+    ...(isWanted ? ['The person asked for this one, so it stays on offer.'] : []),
+    ...(told.length === 0
       ? []
-      : [
-          `The person has said that ${listed(told)}, and their word stands over yours. If they say otherwise now, send it again with "person": true.`,
-        ]
-  const { still } = outcome
+      : [`The person has said that ${listed(told)}, and their word stands over yours.`]),
+  ]
+  const theirs =
+    over.length === 0
+      ? []
+      : [[...over, 'If they say otherwise now, send it again with "person": true.'].join(' ')]
   if (changes.told.length + same.length + still.length === 0) {
     return refused(['Nothing was changed.', ...theirs].join(' '))
   }

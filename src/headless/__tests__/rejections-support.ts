@@ -21,7 +21,7 @@ import { readRejections, type Rejection, type SaidOfSounds } from '../tools/reje
 import { callTool, type HeadlessTool } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
 import { type KeptWork } from '../tools/works'
-import { type Disk, type Filed, listed } from './tools-support'
+import { type Disk, type Filed, type FiledInstrument, kitOf, listed } from './tools-support'
 import { workOf } from './works-cases'
 
 // --- What there is ------------------------------------------------------------------------------
@@ -63,6 +63,16 @@ export const DISK: Disk = {
     ...kicks('Kicks', ['1', '2', '3'], 11),
     listed('Upright/Soft Upright.wav', { number: 20, seconds: 3 }),
   ],
+}
+
+/** A kit that plays these, each on a key of its own. */
+export function kitWith(path: string, sounds: readonly Filed[]): FiledInstrument {
+  const { instrument, ...its } = kitOf(
+    path,
+    sounds.map((_, index) => [36 + index, index]),
+  )
+  const zones = instrument.zones.map((zone, index) => ({ ...zone, sound: sounds[index].found.id }))
+  return { ...its, instrument: { ...instrument, zones } }
 }
 
 /** The instrument of a library that is called this. */

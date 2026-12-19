@@ -136,6 +136,9 @@ commands beside it. The paths are shortened, and `…` stands for lines that are
   the folder is added again, or the folder over it or one in it in its place. A folder
   that was moved or got another name meanwhile is known again by what is in it
   ([how](./report.md#where-a-rejection-is-kept)).
+- **`forget` takes out a folder that was named**, and none that lies in it. For a pack in
+  there the answer gives the call of `keep_verdict` after which nothing of it is
+  [offered any more](./report.md#left-out-of-every-search).
 
 `sound_folders` tells what there is. With `in`, a folder or a pack by its path or its
 name alone, it lists the loops by tempo and key, the single sounds by kind and the
@@ -513,15 +516,18 @@ word that was, and what takes it back:
 With `"person": true` it is the word of the person. Their reason stands there without "a model
 said", and `keep_verdict` with `allow` is the call that takes it back.
 
-`sound_folders` and `describe_sounds` go on telling of it, and of a folder with few sounds
-in it the first of them says that it is not to be used and why. A piece that names it plays
-it, and its answer says the same. `keep_verdict`
+`describe_sounds` goes on telling of it, and says that it is not to be used and why. For
+one folder `sound_folders` tells it apart from what is offered there. A piece that names it
+plays it, and its answer says the same. `keep_verdict`
 turns down more than one sound at a time, such as a folder with all that is in it, and what
 comes with the package too ([left out of every search](./report.md#left-out-of-every-search)).
-Its `allow` takes back what was said here. What it was told is always the word of a
-person, so here `"rejected": null` takes that back with `"person": true`. Where the folder of
-the sound was turned down, or its instrument, `"rejected": null` does not bring the sound
-back. The answer says that it is still left out, with what, and how it is offered again.
+`label_sound` answers `rejected` for one of those with that call. `allow` takes back what was
+said here. What `keep_verdict` was told is always the word of a person, so here
+`"rejected": null` takes that back with `"person": true`. Where the folder of the sound was
+turned down, or its instrument, `"rejected": null` does not bring the sound back. The answer
+says that it is still left out, with what, and how it is offered again. Where the person
+asked for one sound out of such a folder with `allow`, it stays on offer whatever a model
+says against it, until they turn it down themselves.
 
 - **What is said belongs to the sound** and not to its file: it holds after the file was
   moved or renamed, and in every copy.
@@ -888,7 +894,7 @@ live-mix describe-sounds sounds='["Upright"]'
 ```text
 lib:tugonfso36zd "Upright", in the library:
 - kind: perhaps bass or piano, by its name
-- made of: 6 recordings, put together by its .sfz file, 2 layers from soft to loud
+- made of: 6 recordings from C3 to C4, put together by its .sfz file, 2 layers from soft to loud
 - notes: C2 to C5
 - a note lasts as long as its recording: 3.6 s. One that stops while it sounds rings on from there, where it is 6 dB softer by then
 - from pp to ff: 28 dB by its recordings and its file. A part plays it so with "range":28

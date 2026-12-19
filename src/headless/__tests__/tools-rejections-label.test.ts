@@ -15,6 +15,7 @@ import { memoryRecords } from '../tools/records'
 import { callTool } from '../tools/tool'
 import { beep, instrumentIn, keptIn, say, searched, WHEN } from './rejections-support'
 import { type Disk, filed, type Filed, hostOf, kitOf, libraryOf } from './tools-support'
+import { soundOf, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -271,6 +272,103 @@ describe('the word of a model on an instrument that the person turned down', () 
     expect(text).toContain('it is rejected ("too dull"), and their word stands over yours.')
     expect(await keptIn(host)).toHaveLength(2)
   })
+})
+
+describe('the word of a model on what the person asked for out of all that they turned down', () => {
+  const STAYS =
+    'The person asked for this one, so it stays on offer. If they say otherwise now, send it again with "person": true.'
+  /** All that is offered of the folder. */
+  const left = async (): Promise<readonly string[]> => {
+    const { own } = await searched(host, { text: 'bright keys', from: 'library', limit: 40 })
+    return own
+  }
+
+  it.each(['one recording', 'the instrument'])('does not take it away: %s', async (what) => {
+    const its = what === 'the instrument' ? () => keys : () => FIRST
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'too dull', allow: [its()] })
+    const [kept, before] = [await keptIn(host), await left()]
+    expect(before).toContain(its())
+    const { text } = await callTool(labelSound, { sound: its(), rejected: 'muddy' }, host)
+    expect(text).toBe(`Nothing was changed. ${STAYS}`)
+    // All else that it says of it counts.
+    const both = await label({ sound: its(), rejected: 'muddy', tags: ['warm'] })
+    expect(both).toContain('- tags: "warm" put on')
+    expect(both).not.toContain('muddy')
+    expect(both.split('\n')).toContain(STAYS)
+    expect(await label({ sound: its(), tags: ['soft'] })).not.toContain('asked for this one')
+    expect(await keptIn(host)).toEqual(kept)
+    expect(await left()).toEqual(before)
+    // What they say themselves is their later word.
+    await label({ sound: its(), rejected: 'muddy', person: true })
+    expect(await left()).not.toContain(its())
+  })
+
+  it('does not take it away once the instrument goes by another id', async () => {
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', allow: [keys] })
+    const now = await withAnother()
+    const { text } = await callTool(labelSound, { sound: now, rejected: 'muddy' }, host)
+    expect(text).toBe(`Nothing was changed. ${STAYS}`)
+  })
+
+  it('counts where they turned that down again, and for all they did not name', async () => {
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'too dull', allow: [keys] })
+    expect(await label({ sound: FIRST, rejected: 'muddy' })).toContain('- rejected: "muddy"')
+    await say(host, { reject: [keys], said: 'no, not that either' })
+    const [, second] = KEYS.map(({ found }) => found.id)
+    expect(await label({ sound: second, rejected: 'muddy' })).toContain('- rejected: "muddy"')
+    // They can have asked for one of what a model had turned down.
+    host = hostOf({ library: libraryOf({ [PACKS]: folder }) })
+    await label({ sound: keys, rejected: 'too dull' })
+    await say(host, { allow: [HIGHEST] })
+    expect(await label({ sound: FIRST, rejected: 'muddy' })).toContain('- rejected: "muddy"')
+    const { text } = await callTool(labelSound, { sound: HIGHEST, rejected: 'muddy' }, host)
+    expect(text).toContain(STAYS)
+  })
+})
+
+// --- What has no label ----------------------------------------------------------------------------------------
+
+describe('what is no sound of their own and is turned down by a label', () => {
+  const refusal = async (args: JsonObject): Promise<string> => {
+    const { text, failed } = await callTool(labelSound, args, host)
+    expect(failed).toBe(true)
+    return text
+  }
+  const callIn = (text: string): JsonObject =>
+    JSON.parse(/keep_verdict (\{.*?\})/.exec(text)?.[1] ?? '{}') as JsonObject
+
+  it.each<readonly [sound: string, isFolder: boolean, start: string, no: string]>([
+    ['Kicks', true, '"Kicks" is a folder', 'Nothing in the folder "/home/me/Packs/Kicks" is'],
+    ['felt-piano', false, '"felt-piano" comes with Live Mix.', 'felt-piano is not'],
+    ['door@1', false, 'door@1 is a sound that was made here', 'door@1 "Door" is not'],
+  ])(
+    'is told which tool does that, with their word in the call: %s',
+    async (sound, isFolder, start, no) => {
+      await host.works.keep(workOf('Door', 1, 'sound'), [soundOf(1)])
+      const text = await refusal({ sound, rejected: 'too muddy', person: true })
+      const whole = isFolder ? ',"whole":"folder"' : ''
+      const call = `keep_verdict {"said":"too muddy","reject":["${sound}"]${whole}}`
+      expect(text.startsWith(start)).toBe(true)
+      expect(text).toContain(`What the person never wants to hear again is kept by ${call}.`)
+      expect(await keptIn(host)).toEqual([])
+      expect((await callTool(keepVerdict, callIn(text), host)).text).toContain(
+        `${no} offered again`,
+      )
+
+      // What a model says is not the word of the person.
+      expect(callIn(await refusal({ sound, rejected: 'too muddy' }))).toMatchObject({ said: '…' })
+      // It is taken back by the same tool, and where nothing is said of that no word is lost on it.
+      const allow = `keep_verdict {"allow":["${sound}"]}`
+      expect(await refusal({ sound, rejected: null })).toContain(
+        `Only if they say that it may come back does ${allow} offer it again.`,
+      )
+      const back = await refusal({ sound, rejected: null, person: true })
+      expect(back).toContain(`. ${allow} offers it again.`)
+      expect((await callTool(keepVerdict, callIn(back), host)).failed).toBeFalsy()
+      expect(await keptIn(host)).toEqual([])
+      expect(await refusal({ sound, name: 'Other' })).not.toContain('keep_verdict')
+    },
+  )
 })
 
 // --- Taken back ----------------------------------------------------------------------------------------------

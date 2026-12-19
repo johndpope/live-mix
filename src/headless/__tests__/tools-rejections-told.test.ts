@@ -8,6 +8,7 @@ import { type JsonObject } from '../../core/json'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
+import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
 import { memoryRecords } from '../tools/records'
 import { rejectedList } from '../tools/say-rejected'
@@ -19,15 +20,17 @@ import {
   instrumentIn,
   keptIn,
   kicks,
+  kitWith,
   pianoNotes,
   type Said,
   say,
+  searched,
   trialOf,
   wrongIn,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { hostOf, libraryOf, listed } from './tools-support'
-import { soundOf } from './works-cases'
+import { soundOf, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -169,6 +172,77 @@ describe('the reason that is kept', () => {
     ['one thing is named twice', { said: WORDS, reject: ['5', 'slowed-tape-piano'] }],
   ])('has nothing more said of it where %s', async (_, said) => {
     expect(await say(host, { of, ...said })).not.toContain('The reason that is kept')
+  })
+})
+
+// --- Said once more ------------------------------------------------------------------------------------------
+
+describe('what is rejected once more', () => {
+  const DULL = 'slowed-tape-piano is not offered again'
+  const TRIAL = 'trial-of-keys@1'
+  const once = (its: Said): Promise<string> => say(host, { reject: ['slowed-tape-piano'], ...its })
+  const another = (): KeptWork => ({ ...of, name: 'trial-of-keys@2' })
+
+  it('says what it takes the place of: what was said before, and what it was heard in', async () => {
+    await once({ of, reject: ['5: sounds like a cheap toy'] })
+    const again = await once({ said: 'never that one again' })
+    expect(again).toContain(
+      `${DULL} ("never that one again"). It was rejected already ("sounds like a cheap toy", of ${TRIAL}), and this takes the place of that.`,
+    )
+    expect(await keptIn(host)).toMatchObject([{ why: 'never that one again' }])
+    expect((await keptIn(host))[0].of).toBeUndefined()
+    // The next one takes the place of this, which was heard nowhere, and of one with no reason.
+    expect(await once({ said: 'dull' })).toContain(
+      '. It was rejected already ("never that one again"), and this takes the place of that.',
+    )
+    host = hostOf({ library })
+    await once({ of })
+    expect(await once({ said: 'dull' })).toContain(
+      `. It was rejected already (no reason was given, of ${TRIAL}), and this takes the place of that.`,
+    )
+  })
+
+  it('takes the place of the same words where they were said of something else', async () => {
+    await once({ of, said: 'dull' })
+    expect(await once({ of: another(), said: 'dull' })).toContain(
+      `. It was rejected already ("dull", of ${TRIAL}), and this takes the place of that.`,
+    )
+  })
+
+  it.each<readonly [how: string, again: () => Said]>([
+    ['with no reason and of nothing they heard', () => ({})],
+    ['with no reason of something else', () => ({ of: another() })],
+    ['just as it was', () => ({ of, said: 'dull', when: '2031-05-01T00:00:00.000Z' })],
+  ])('stays as it was said where it is said %s', async (_, again) => {
+    await once({ of, said: 'dull' })
+    expect(await once(again())).toContain(
+      `${DULL} ("dull"). That was said already, of ${TRIAL}, and stays.`,
+    )
+    expect(await keptIn(host)).toMatchObject([{ why: 'dull', of: TRIAL }])
+  })
+
+  it('is told so with a folder as well, before how much that leaves out', async () => {
+    const drums: Said = { reject: ['Dusty Drums'], whole: 'folder' }
+    await say(host, { ...drums, said: 'too muddy' })
+    expect(await say(host, drums)).toBe(
+      `Nothing in the folder "${SAMPLES}/Dusty Drums" is offered again ("too muddy"). That was said already, and stays. That leaves out 4 sounds now, and what comes into it later too.`,
+    )
+  })
+
+  it('stays where they had said it by a label, which has no word of what they heard', async () => {
+    await answerOf(labelSound, { sound: madeId(1), rejected: 'thin', person: true }, host)
+    expect(await say(host, { of, reject: ['1'] })).toBe(
+      `${madeId(1)} "Kick 1" is not offered again ("thin"). That was said already, and stays.`,
+    )
+  })
+
+  it('has nothing said of it where only a model or something wider had turned it down', async () => {
+    const kick = { reject: [madeId(1)], said: 'dull' }
+    await answerOf(labelSound, { sound: madeId(1), rejected: 'thin' }, host)
+    expect(await say(host, kick)).not.toContain('already')
+    host = hostOf({ library: libraryOf({ [SAMPLES]: kicks('Dusty Drums', ['1', '2'], 1) }) })
+    await say(host, { reject: ['Dusty Drums'], whole: 'folder', said: 'too muddy' })
+    expect(await say(host, kick)).not.toContain('already')
   })
 })
 
@@ -466,7 +540,164 @@ describe('a list of folders', () => {
     expect(none.split('\n\n')).toEqual([
       expect.stringContaining('has 12 sounds, 1 instrument'),
       expect.stringMatching(/^1 was left out, because it was rejected/),
+      expect.stringMatching(/^Rejected, by name\. .*\n- keys \(12\): .*\n- instrument \(1\): /),
     ])
+  })
+
+  /** What an answer says of what was left out: how it is all offered again, and the names. */
+  const outIn = (text: string) => {
+    const [out, named, ...others] = text
+      .split('\n\n')
+      .filter((each) => / left out|^Rejected/.test(each))
+    expect(others).toEqual([])
+    return { out, named: named?.split('\n') }
+  }
+  const oneBack = (name: string): string =>
+    `Rejected, by name. keep_verdict {"allow":["${name}"]} offers one of them alone:`
+
+  it('names what is out where one place is asked for, with the call for one of them', async () => {
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'horrible' })
+    const notes = ['C2', 'C3', 'C4', 'C5', 'E2', 'E3', 'E4', 'E5', 'G#2', 'G#3', 'G#4']
+    expect(outIn(await folders({ in: 'Bright Keys' }))).toEqual({
+      out: `12 were left out, because they were rejected: the folder "Bright Keys" ("horrible"). keep_verdict {"allow":["${SAMPLES}/Bright Keys"]} offers them again.`,
+      named: [
+        oneBack('Bright Keys C2'),
+        `- keys (12): ${notes.map((note) => `"Bright Keys ${note}"`).join(', ')} and "Bright Keys G#5"`,
+        '- instrument (1): "Bright Keys"',
+      ],
+    })
+
+    await say(host, { allow: ['Bright Keys C2'] })
+    const text = await folders({ in: 'Bright Keys' })
+    expect(text).toContain(`\n- ${madeId(200)} "Bright Keys C2": `)
+    expect(outIn(text).named).toEqual([
+      oneBack('Bright Keys C3'),
+      expect.stringMatching(/^- keys \(11\): "Bright Keys C3", /),
+      '- instrument (1): "Bright Keys"',
+    ])
+    // A search names none of them.
+    const { text: found } = await searched(host, { in: 'Bright Keys', limit: 40 })
+    expect(found).toContain('11 were left out')
+    expect(found).not.toContain('Bright Keys C3')
+  })
+
+  it('names what comes back by that, whatever else is called so', async () => {
+    // Of these two come with the package, one was made here, and two are numbers that no trial has.
+    const names = ['Bells', 'choir', 'Door', '808', '01']
+    const odd = names.map((name, index) => listed(`Odd/${name}.wav`, { number: 1 + index }))
+    host = hostOf({
+      library: libraryOf({ [SAMPLES]: [...odd, listed('Few/1.wav', { number: 9 })] }),
+    })
+    await host.works.keep(workOf('Door', 1, 'sound'), [soundOf(1)])
+    await say(host, { reject: ['Odd'], whole: 'folder', said: 'cheap' })
+    for (const [index, name] of names.entries()) {
+      const { named = [] } = outIn(await folders({ in: 'Odd' }))
+      expect(named.join('\n')).toContain(`: ${JSON.stringify(name)}`)
+      expect(await say(host, { allow: [name] })).toMatch(
+        new RegExp(`^${madeId(1 + index)} "${name}" is offered again\\.`),
+      )
+    }
+    expect((await keptIn(host))[0].except).toHaveLength(names.length)
+  })
+
+  it('has no call by a number that a sound in a trial can have, which goes by its id', async () => {
+    const few = ['1', '2'].map((name, index) => listed(`Few/${name}.wav`, { number: 1 + index }))
+    host = hostOf({ library: libraryOf({ [SAMPLES]: few }) })
+    await say(host, { reject: ['Few'], whole: 'folder', said: 'cheap' })
+    const [heading] = outIn(await folders({ in: 'Few' })).named ?? []
+    expect(heading).toBe('Rejected, by name:')
+    const [wrong] = await wrongIn(host, { allow: ['1'] })
+    expect(wrong).toMatch(/^"1" is a number, and without "of" nobody knows of which trial\./)
+    const [id] = /lib:\w+/.exec(wrong) ?? []
+    expect(await say(host, { allow: [id ?? ''] })).toMatch(`${madeId(1)} "1" is offered again.`)
+  })
+
+  it('names those of a series beside what is left of the folder', async () => {
+    await say(host, { reject: ['Kick 1'], whole: 'series', said: 'boomy' })
+    const text = await folders({ in: 'Dusty Drums' })
+    expect(text).toContain(`\n- ${madeId(4)} "Kick Round": `)
+    expect(outIn(text)).toEqual({
+      out: expect.stringMatching(/^3 were left out, .* the series "Kick #" \("boomy"\)/) as unknown,
+      named: [oneBack('Kick 1'), '- kick (3): "Kick 1", "Kick 2" and "Kick 3"'],
+    })
+  })
+
+  it('names nothing twice, where each was rejected by itself and is told with its reason', async () => {
+    await say(host, { reject: ['Kick 1', 'Kick 2', 'Kick 3'], said: 'boomy' })
+    const { out, named } = outIn(await folders({ in: 'Dusty Drums' }))
+    for (const number of [1, 2, 3]) expect(out).toContain(`"Kick ${number}" ("boomy")`)
+    expect(named).toBeUndefined()
+    // Of four one is only counted there.
+    await say(host, { reject: ['Kick Round'], said: 'dull' })
+    expect(outIn(await folders({ in: 'Dusty Drums' }))).toEqual({
+      out: expect.stringMatching(/ and 1 more\. /) as unknown,
+      named: [oneBack('Kick 1'), '- kick (4): "Kick 1", "Kick 2", "Kick 3" and "Kick Round"'],
+    })
+  })
+
+  it('names the recordings of an instrument that lie in the place, and not that', async () => {
+    const all = [
+      ...pianoNotes('Old Piano', 'Piano', 100, ['C2', 'E2', 'G#2', 'C3']),
+      ...pianoNotes('Old Piano/More', 'Piano', 104, ['E3']),
+    ]
+    library = libraryOf({ [SAMPLES]: [...all, kitWith('Kits/Keys.sfz', all)] })
+    host = hostOf({ library })
+    await say(host, { reject: ['Keys'], said: 'tinny' })
+    // It is one alone, and the reason tells of the instrument.
+    expect(outIn(await folders({ in: 'Old Piano/More' }))).toEqual({
+      out: expect.stringContaining('1 was left out') as unknown,
+      named: [oneBack('Piano E3'), '- piano (1): "Piano E3"'],
+    })
+  })
+
+  it('names some of many', async () => {
+    const some = (folder: string, count: number, from: number) =>
+      kicks(
+        folder,
+        Array.from({ length: count }, (_, i) => String(from + i)),
+        from,
+      )
+    host = hostOf({
+      library: libraryOf({ [SAMPLES]: [...some('Old', 40, 1), ...some('New', 40, 100)] }),
+    })
+    await say(host, { reject: ['Old'], whole: 'folder', said: 'old' })
+    const { named = [] } = outIn(await folders({ in: SAMPLES }))
+    expect(named[1]).toMatch(/^- kick \(40\): "Kick 1", "Kick 2", .*, "Kick 12" and 28 more$/)
+  })
+
+  it('names fewer of each kind where that would be long', async () => {
+    const long = ['Kick', 'Snare', 'Clap', 'Tom', 'Rim'].flatMap((kind, at) =>
+      Array.from({ length: 12 }, (_, index) =>
+        listed(`Old/${kind} ${index + 1} ${'of an old machine '.repeat(6)}end.wav`, {
+          ...{ number: 20 * at + index + 1, seconds: 0.4 },
+        }),
+      ),
+    )
+    host = hostOf({ library: libraryOf({ [SAMPLES]: long }) })
+    await say(host, { reject: ['Old'], whole: 'folder', said: 'old' })
+    const { named = [] } = outIn(await folders({ in: 'Old' }))
+    const [, ...lines] = named.map((line) => line.replace(/"[^"]+"/g, '"…"'))
+    expect(lines.sort()).toEqual(
+      ['clap', 'kick', 'rim', 'snare', 'tom'].map(
+        (kind) => `- ${kind} (12): ${'"…", '.repeat(5)}"…" and 6 more`,
+      ),
+    )
+  })
+
+  it('has the call for one that they turned down, and none for what a model did', async () => {
+    const byModel = async (...numbers: readonly number[]): Promise<void> => {
+      for (const number of numbers) {
+        await answerOf(labelSound, { sound: madeId(number), rejected: 'it hums' }, host)
+      }
+    }
+    const all = '- kick (4): "Kick 1", "Kick 2", "Kick 3" and "Kick Round"'
+    await byModel(1)
+    await say(host, { reject: ['Kick 2', 'Kick 3', 'Kick Round'], said: 'boomy' })
+    expect(outIn(await folders({ in: 'Dusty Drums' })).named).toEqual([oneBack('Kick 2'), all])
+    const drums = kicks('Dusty Drums', ['1', '2', '3', 'Round'], 1)
+    host = hostOf({ library: libraryOf({ [SAMPLES]: drums }) })
+    await byModel(1, 2, 3, 4)
+    expect(outIn(await folders({ in: 'Dusty Drums' })).named).toEqual(['Rejected, by name:', all])
   })
 
   it('tells of a sound only from the folders it is still offered from', async () => {
@@ -482,8 +713,13 @@ describe('a list of folders', () => {
     expect(await folders({ in: 'Drums' })).toContain('Its folders: New 8, Newer 6, Old 3.')
     await say(host, { reject: ['Drums/Old'], whole: 'folder', said: 'all of it is old' })
     const old = await folders({ in: 'Drums/Old' })
-    expect(old).not.toContain('"Kick 1"')
+    expect(old).not.toContain(`${madeId(1)} "Kick 1"`)
     expect(old).toContain('3 were left out, because they were rejected')
+    // From another folder each of them is offered, and its name brings back nothing.
+    expect(outIn(old).named).toEqual([
+      'Rejected, by name:',
+      '- kick (3): "Kick 1", "Kick 2" and "Kick 3"',
+    ])
     const wider = await folders({ in: 'Drums' })
     expect(wider).toContain('"Kick 1"')
     expect(wider).toContain('Its folders: New 8, Newer 6.')

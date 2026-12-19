@@ -12,8 +12,10 @@ import { asItComes } from '../piece/sounds'
 import { amount, counted, messageOf, quoted } from '../say'
 import { readRecipe, RECIPES } from '../sound'
 import { type Allowed, type Offering } from './allowed'
+import { writtenOf } from './bank-names'
 import { type ToolLibrary } from './library'
 import { asCalledHere, isOfOne } from './made-here'
+import { madeOfRejected } from './made-of'
 import { liesIn } from './named'
 import { isHeardAs, numberIn } from './named-units'
 import { digestOfDocument } from './records'
@@ -32,13 +34,15 @@ import {
 import { type Rejecting } from './rejecting'
 import { type Rejection, type SaidOfSounds, type WhatIsOut } from './rejections'
 import { folderAt, pathOf, rootsOf } from './roots'
-import { calledBy } from './say-bank'
+import { bankName, calledBy } from './say-bank'
 import {
   asStart,
   becauseRejected,
   butFor,
+  handleOf,
   inARow,
   liftCall,
+  saidAgainst,
   sumOf,
   unitSaid,
   whySaid,
@@ -78,40 +82,67 @@ function keptOutBy(rejection: Rejection, { rejected, entries }: Outcome): number
 
 // --- What is not offered any more ------------------------------------------------------------------
 
-/** What was named, where that was a sound and no folder, and what its rejection ends. */
-export interface Named {
-  readonly its?: Meant
+/** What was named, and what its rejection ends. */
+export interface Named extends Omit<Rejecting, 'asked' | 'units'> {
   /** What was offered all the same until now. */
   readonly ended: readonly WhatIsOut[]
   /** Whether what was kept against it before did not say which one of its name it is of. */
   readonly wasOfAny: boolean
+  /** What the person had said against the very same before. */
+  readonly before?: Rejection
+}
+
+/** What a part plays there or a space is, where it was named by that. Undefined for what was named by its own name. */
+function partSaid({ alone, there }: Named): string | undefined {
+  if (!alone || there?.part === undefined) return undefined
+  return `${quoted(there.part)} ${there.isEffect ? 'is' : 'plays'} ${unitSaid(alone)} there`
 }
 
 /** What is not offered again, what goes with it and what does not. */
 export async function rejectedSaid(
   rejection: Rejection,
-  { its, ended, wasOfAny }: Named,
+  named: Named,
   outcome: Outcome,
 ): Promise<string> {
+  const { its, alone, notIn, ended, wasOfAny, before } = named
   const { what, within, id } = rejection
   const isWide = within !== undefined
+  const part = partSaid(named)
+  const isPart = part !== undefined && alone !== undefined && isSame(rejection, alone)
   const no = isWide
     ? `Nothing ${what === 'folder' ? 'in' : 'of'} ${wholePath(rejection)} is offered again`
-    : `${unitSaid(rejection)} is not offered again${await withItSaid(rejection, outcome)}`
+    : `${isPart ? `${part}, and that` : unitSaid(rejection)} is not offered again${await withItSaid(rejection, outcome)}`
   return [
-    `${no} ${whySaid(rejection)}${butFor(rejection)}.`,
+    ...(part === undefined || isPart ? [] : [`${part}.`]),
+    `${no} ${whySaid(rejection)}${butFor(rejection, outcome.rejected)}.`,
+    ...(before ? [onceMoreSaid(rejection, before)] : []),
     ...(isWide ? wideSaid(rejection, its, outcome) : []),
-    ...(what === 'preset' ? presetSaid(rejection, outcome) : []),
+    ...(what === 'preset' ? await presetSaid(rejection, outcome) : []),
     ...(what === 'sound' ? await madeSaid(rejection, outcome) : []),
-    ...(ended.length === 0 ? [] : [`That ends what was allowed of it: ${inARow(ended)}.`]),
+    ...(ended.length === 0 ? [] : [endedSaid(ended)]),
     ...(wasOfAny
       ? [
           `What an earlier live-mix kept against ${id} is of this one alone now: another ${id}, in another folder, is offered again until it is rejected there.`,
         ]
       : []),
     ...(its?.said === undefined ? [] : [`${its.said}.`]),
+    ...(notIn === undefined ? [] : [`${isWide ? 'Nothing of it is' : 'It is not'} in ${notIn}.`]),
   ].join(' ')
 }
+
+/** What this takes the place of. Where nothing of that is lost, that it is what was said already. */
+function onceMoreSaid({ why, of }: Rejection, before: Rejection): string {
+  const { of: heard } = before
+  const ofIt = heard === undefined ? '' : `, of ${heard}`
+  const isLost = before.why !== why || (heard !== undefined && heard !== of)
+  return isLost
+    ? `It was rejected already (${saidAgainst(before)}${ofIt}), and this takes the place of that.`
+    : `That was said already${ofIt}, and stays.`
+}
+
+/** What they had asked for by itself, and what to send where they still want it. */
+const endedSaid = (ended: readonly WhatIsOut[]): string =>
+  `That ends what was allowed of it: ${inARow(ended)}. To keep ${ended.length === 1 ? 'that one' : 'those'}: "allow":${JSON.stringify(ended.map(handleOf))} in the same call.`
 
 /** What an instrument takes along: all that it plays, unless it was made here of what was there before it. */
 async function withItSaid({ what, id }: Rejection, { library }: Outcome): Promise<string> {
@@ -127,22 +158,37 @@ async function withItSaid({ what, id }: Rejection, { library }: Outcome): Promis
   const all = sounds === 0 ? 0 : sounds + (await packedOf(id)).length
   return [
     presets === 0 ? '' : `, nor any of its ${counted(presets, 'preset')}`,
-    all === 0 ? '' : `, nor the ${counted(all, 'sound')} that it plays`,
+    all === 0 ? '' : `, nor the ${counted(all, 'sound')} that ${all === 1 ? 'plays' : 'play'} it`,
   ].join('')
 }
 
-/** What goes with a preset, and whether the others of its instrument are still offered. */
-function presetSaid({ id, preset }: Rejection, { rejected }: Outcome): string[] {
+/** What goes with a preset, what it is made of, and whether the others of its instrument are still offered. */
+async function presetSaid(rejection: Rejection, { rejected }: Outcome): Promise<string[]> {
+  const { id, preset } = rejection
+  const made = await madeOfRejected(rejection)
+  const its = { id, preset: made?.preset }
+  const isLeft = made !== undefined && !rejected.by({ ...its, kind: 'sound' })
+  const start = `It is ${made?.isSame ? '' : 'nearly '}`
+  if (isLeft && its.preset !== undefined) {
+    return [
+      `${start}${bankName(its)} and effects behind it, and that is still offered: "reject":${JSON.stringify([writtenOf(its)])} turns it down too.`,
+    ]
+  }
   const bank = catalogueEntries()
-  const same = bank.flatMap(({ id: its, instrument, plays }) =>
-    instrument === id && plays && (plays.preset ?? asItComes(id)) === preset ? [its] : [],
-  )
+  // What was allowed of it by itself does not go.
+  const same = bank.flatMap((entry) => {
+    const { id: patch, instrument, plays } = entry
+    const isIt = instrument === id && plays && (plays.preset ?? asItComes(id)) === preset
+    return isIt && rejected.by(entry) ? [patch] : []
+  })
   const isOther = bank.some(
     (entry) =>
       entry.kind !== 'recipe' && (entry.instrument ?? entry.id) === id && !rejected.by(entry),
   )
-  const others = preset === undefined ? 'its presets' : 'its other presets'
+  const others = preset === undefined || isLeft ? 'its presets' : 'its other presets'
   return [
+    // As it comes it is none of its presets, and has no name that turns down that alone.
+    ...(isLeft ? [`${start}${id} as it comes and effects behind it.`] : []),
     ...(same.length > 0
       ? [`What is the same with effects behind it goes too: ${listed(same)}.`]
       : []),
@@ -213,14 +259,17 @@ export function allowedSaid({ unit, wasOut, over, called = [] }: Again, outcome:
   const said = unit.within === undefined ? unitSaid(unit) : asStart(wholePath(unit))
   // What is wider and has the same name goes by its path.
   const whole = over.filter((each) => called.some((other) => isSame(each, other)))
+  // A recording that an instrument plays is a part of it, and nothing that it is the rest of.
+  const isPart = ({ what }: Rejection): boolean => unit.what === 'instrument' && what === 'sound'
+  const wider = over.filter((each) => !isPart(each))
   return [
     `${said} is ${wasOut ? 'offered again' : 'still offered'}.`,
-    ...over.map((each) => {
+    ...wider.map((each) => {
       const count = keptOutBy(each, outcome)
       return `The rest of ${unitSaid(each)} stays out${count === 0 ? '' : ` (${counted(count, 'sound')})`}.`
     }),
     ...(whole.length === 0 ? [] : [`${liftCall(whole)} offers all of it again.`]),
-    ...stillSaid(unit, outcome),
+    ...stillSaid(unit, outcome, over.filter(isPart)),
   ].join(' ')
 }
 
@@ -253,9 +302,9 @@ export function notRejectedSaid(
   ]
 }
 
-/** What stays out of something that is offered, for a reason of its own. */
-function stillSaid(unit: WhatIsOut, outcome: Outcome): string[] {
-  const out = stillOut(unit, outcome)
+/** What stays out of something that is offered, for a reason of its own. `parts` are known to. */
+function stillSaid(unit: WhatIsOut, outcome: Outcome, parts: readonly Rejection[] = []): string[] {
+  const out = new Map([...parts.map((each) => [each, 1] as const), ...stillOut(unit, outcome)])
   const count = sumOf(out)
   if (count === 0) return []
   return [

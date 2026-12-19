@@ -1,13 +1,25 @@
 // What a person says no to, beside the instruments that are made of their
 // recordings: one that is turned down takes nothing else with it, it can be
 // named by its version, and whoever makes one is offered nothing that was
-// turned down.
+// turned down, and is told where they name it all the same.
+
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { say, wrongIn } from '../../headless/__tests__/rejections-support'
+import { type JsonObject } from '../../core/json'
+import {
+  answerOf,
+  pieceOf,
+  type Said,
+  say,
+  toldOfPiece,
+  wrongIn,
+} from '../../headless/__tests__/rejections-support'
 import { findSoundsTool } from '../../headless/tools/find-sounds'
 import { soundFinder } from '../../headless/tools/finder'
+import { keepVerdict } from '../../headless/tools/keep-verdict'
 import { labelSound } from '../../headless/tools/label-sound'
 import { rejectedIn } from '../../headless/tools/rejected'
 import { callTool } from '../../headless/tools/tool'
@@ -33,6 +45,10 @@ async function offered(text: string): Promise<string[]> {
   const { library } = data as unknown as { library: { id: string }[] }
   return library.flatMap(({ id }) => attic.library.get(id)?.name ?? [])
 }
+
+/** The lines that an answer begins with, before the empty one that ends them. */
+const firstOf = async (sent: JsonObject): Promise<readonly string[]> =>
+  (await attic.said(sent)).split('\n\n')[0].split('\n')
 
 /** The version of an instrument that was made here. */
 function version(asked: string): LibraryEntry {
@@ -95,6 +111,171 @@ describe('a recording that was turned down', () => {
     expect(await attic.said({ name: 'thin kit', drums: { snare: 'SD 1' }, check: true })).toContain(
       '- snare: "SD 1"',
     )
+  })
+})
+
+describe('an instrument that is made of what was turned down', () => {
+  const THESE = 'They asked never to hear these again, and they are played all the same:'
+
+  it('says so before all else, also where it is only checked, and wherever it is told of', async () => {
+    const sent = { name: 'thin kit', drums: { kick: 'BD 04', snare: ['SD 2', 'SD 1'] } }
+    expect((await firstOf({ ...sent, check: true }))[0]).toMatch(/^"thin kit" would be /)
+    await say(attic.host, { reject: ['SD 1'], said: 'too thin' })
+    const told = [
+      'They asked never to hear this again, and it is played all the same:',
+      '- drums.snare: lib:… "SD 1" was rejected ("too thin")',
+      'Take another in its place. Only if they say that it may come back does keep_verdict {"allow":["lib:…"]} offer it again.',
+    ]
+    expect(await firstOf({ ...sent, check: true })).toEqual(told)
+    expect(await attic.said({ ...sent, check: true })).toContain('\n\n"thin kit" would be ')
+    expect(await firstOf(sent)).toEqual(told)
+    expect(await attic.said({ from: 'thin kit' })).toContain('\n\n"thin kit" is a kit ')
+    expect(await firstOf({ from: 'thin kit' })).toEqual(told)
+    await say(attic.host, { allow: ['SD 1'] })
+    expect((await firstOf({ from: 'thin kit' }))[0]).toMatch(/^"thin kit" is a kit /)
+  })
+
+  it('names three of them with where each lies on it, and counts the others', async () => {
+    await say(attic.host, { reject: ['low e'], whole: 'folder', said: 'out of tune' })
+    const softly = [
+      { sound: 'a soft', strength: [1, 80] },
+      { sound: 'a hard', strength: [81, 127] },
+    ]
+    const notes = { E2: 'low e', A2: softly, D3: 'open d', E3: 'open d' }
+    const out = 'was rejected with the folder "Guitar" ("out of tune")'
+    expect(await firstOf({ name: 'evening guitar', notes, check: true })).toEqual([
+      THESE,
+      `- notes.E2: lib:… "low e" ${out}`,
+      `- notes.A2: lib:… "a soft" ${out}`,
+      `- notes.A2: lib:… "a hard" ${out}`,
+      '- and 1 more',
+      'Take others in their place. Only if they say that these may come back does keep_verdict {"allow":["lib:…","lib:…","lib:…"]} offer those named here again.',
+    ])
+    // With three there is nothing to count.
+    const three = { name: 'evening guitar', notes: { E2: 'low e', A2: softly }, check: true }
+    const all = await firstOf(three)
+    expect(all).toHaveLength(5)
+    expect(all.at(-1)).toMatch(/ offer them again\.$/)
+  })
+
+  it('is told by who turned each of them down', async () => {
+    await say(attic.host, { reject: ['SD 1'], said: 'too thin' })
+    await callTool(labelSound, { sound: 'BD 04', rejected: 'it clicks' }, attic.host)
+    const drums = { kick: 'BD 04', snare: 'SD 1' }
+    const lines = await firstOf({ name: 'thin kit', drums, check: true })
+    expect(lines).toHaveLength(6)
+    expect(lines[1]).toBe('- drums.snare: lib:… "SD 1" was rejected ("too thin")')
+    expect(lines.slice(3)).toEqual([
+      'A model turned this down, and not the person, and it is played all the same:',
+      '- drums.kick: lib:… "BD 04" was rejected (a model said "it clicks")',
+      'Take another in its place. Where that is not so any more, label_sound {"sound":"lib:…","rejected":null} takes it back.',
+    ])
+  })
+
+  it('is told after what of that cannot be read', async () => {
+    const lost = /^1 rejection does not count here, so what was turned down may come up again: /
+    const sent = { name: 'thin kit', drums: { kick: 'BD 04' }, check: true }
+    await attic.host.records?.keep('rejections', 'by hand', { what: 'maker' })
+    expect(await firstOf(sent)).toEqual([expect.stringMatching(lost)])
+    await say(attic.host, { reject: ['BD 04'], said: 'too thin' })
+    expect((await firstOf(sent)).slice(0, 2)).toEqual([
+      expect.stringMatching(lost),
+      'They asked never to hear this again, and it is played all the same:',
+    ])
+  })
+
+  it('says it of the one that it is made from', async () => {
+    await say(attic.host, { reject: ['attic machine'], said: 'too thin' })
+    const change = { drums: { snare: { level: -4 } } }
+    const lines = await firstOf({ from: 'attic machine', change, check: true })
+    expect(lines).toHaveLength(3)
+    expect(lines[1]).toBe('- from: lib:… "attic machine" was rejected ("too thin")')
+  })
+
+  it('is out with them, and comes back alone', async () => {
+    await say(attic.host, { reject: ['CH 1', 'OH 1'], said: 'too bright' })
+    expect(await offered('hat box')).not.toContain('hat box')
+    // What it is made from is told of once, by what that plays.
+    const lines = await firstOf({ from: 'hat box' })
+    expect(lines.slice(0, 3)).toEqual([
+      THESE,
+      '- drums.closed hat: lib:… "CH 1" was rejected ("too bright")',
+      '- drums.open hat: lib:… "OH 1" was rejected ("too bright")',
+    ])
+    expect(lines).toHaveLength(4)
+    await say(attic.host, { allow: ['hat box'] })
+    expect(await offered('hat box')).toContain('hat box')
+    expect(await offered('hat')).not.toEqual(expect.arrayContaining(['CH 1']))
+    expect((await firstOf({ from: 'hat box' }))[0]).toMatch(/^"hat box" is a kit /)
+  })
+})
+
+describe('an instrument that was allowed, where what it is made of stays out', () => {
+  const OUT: Said = { reject: ['Machine'], whole: 'folder', said: 'no more of that machine' }
+  /** Has the snare of it softer or louder, which makes a version of its own. */
+  const changed = async (level: number, name = 'attic machine'): Promise<string> =>
+    attic.said({ from: 'attic machine', name, change: { drums: { snare: { level } } } })
+  /** What all that was turned down leaves in. */
+  const leftIn = async (): Promise<string | undefined> =>
+    /, but for (.*)$/m.exec(await answerOf(keepVerdict, {}, attic.host))?.[1]
+  const newest = (): string => `"${version('attic machine').id}" ("attic machine")`
+
+  it.each<readonly [how: string, said: readonly Said[]]>([
+    ['by itself', [OUT, { allow: ['attic machine'] }]],
+    ['in the call that turned down the rest', [{ ...OUT, allow: ['attic machine'] }]],
+    ['once for each of two versions', [OUT, { allow: ['attic machine@1', 'attic machine@2'] }]],
+  ])('stays on offer with each change to it: %s', async (_, all) => {
+    for (const said of all) await say(attic.host, said)
+    for (const level of [-4, -6]) {
+      await changed(level)
+      expect(await offered('attic machine')).toContain('attic machine')
+      expect(await leftIn()).toBe(newest())
+    }
+    expect(version('attic machine').id).toBe(version('attic machine@4').id)
+    // A piece plays the version that it was made with.
+    for (const sound of ['attic machine@2', 'attic machine']) {
+      const told = await toldOfPiece(attic.host, pieceOf({ drums: sound }))
+      expect(told).not.toContain('never to hear')
+    }
+    // What it plays is out as it was, and so is all else that was made of that.
+    expect(await offered('snare')).not.toContain('SD 1')
+    await changed(-8, 'dusty machine')
+    expect(await offered('dusty machine')).toEqual(expect.not.arrayContaining(['dusty machine']))
+    expect(await offered('hat box')).not.toContain('hat box')
+  })
+
+  it('stays on offer where a person changes its file', async () => {
+    await say(attic.host, { ...OUT, allow: ['attic machine'] })
+    const { id } = version('attic machine')
+    const path = join(attic.library.instruments.folder, 'attic machine@2.sfz')
+    await writeFile(path, (await readFile(path, 'utf8')).replace('volume=-2', 'volume=-5'))
+    await attic.library.refresh()
+    expect(version('attic machine').id).not.toBe(id)
+    expect(await offered('attic machine')).toContain('attic machine')
+    expect(await leftIn()).toBe(newest())
+  })
+
+  it('is told to be made of nothing that they turned down but for what is new in it', async () => {
+    await say(attic.host, { ...OUT, allow: ['attic machine'] })
+    expect((await firstOf({ from: 'attic machine' }))[0]).toMatch(/^"attic machine" is a kit /)
+    expect((await changed(-4)).split('\n')[0]).toMatch(/^"attic machine" is changed: /)
+    const out = 'was rejected with the folder "Machine" ("no more of that machine")'
+    const change = { drums: { clap: 'CP' } }
+    expect((await firstOf({ from: 'attic machine', change })).slice(0, 2)).toEqual([
+      'They asked never to hear this again, and it is played all the same:',
+      `- drums.clap: lib:… "CP" ${out}`,
+    ])
+    // Under a name of its own it is none that they allowed.
+    expect(await changed(-4, 'dusty machine')).toContain(`- drums.kick: lib:… "BD 04" ${out}`)
+  })
+
+  it('is out again once they turn it down, with each change to it', async () => {
+    await say(attic.host, { ...OUT, allow: ['attic machine'] })
+    await changed(-4)
+    await say(attic.host, { reject: ['attic machine'], said: 'nor that one' })
+    expect(await leftIn()).toBeUndefined()
+    await changed(-6)
+    expect(await offered('attic machine')).not.toContain('attic machine')
   })
 })
 

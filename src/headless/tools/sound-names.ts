@@ -33,6 +33,8 @@ export interface Offered {
   readonly instrument?: string
   /** The preset of that instrument, where it is played with nothing changed. */
   readonly plays?: CatalogueEntry['plays']
+  /** What plays in it beside that instrument. */
+  readonly beside?: CatalogueEntry['beside']
   /** What it was made from, for what was made here. Absent where nobody knows. */
   readonly digest?: string
 }

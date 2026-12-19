@@ -11,7 +11,8 @@ import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { thingOf } from './named-units'
 import { inTurn } from './records'
-import { isSame, type KeptRejection, keptRejections, ofWhat } from './rejected'
+import { isSame, type KeptRejection, keptRejections, ofWhat, rejectedBy } from './rejected'
+import { leftIn } from './rejected-parts'
 import { type Rejection, type WhatIsOut } from './rejections'
 
 /** What a label says of whether a sound can be used: why it cannot, or null where it can. */
@@ -45,6 +46,13 @@ export async function withKeptNo(
   if (!no) return entry
   const { why, by = 'person' } = no
   return (await library.correct(entry.id, { by, rejected: why })) ?? entry
+}
+
+/** Whether an entry is offered since the person asked for it by itself, out of something that was turned down. */
+export async function isAskedFor({ type, id }: LibraryEntry, host: ToolHost): Promise<boolean> {
+  const all = (await keptRejections(host)).map(({ rejection }) => rejection)
+  const rejected = rejectedBy(all, host.library)
+  return all.some((each) => leftIn(each, rejected).some((unit) => isSame(unit, { what: type, id })))
 }
 
 /** The record of a no to an instrument that names make. What of it was allowed before is offered still. */

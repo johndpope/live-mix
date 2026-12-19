@@ -29,6 +29,7 @@ Give them the file, the names by number and who plays along. Ask which they like
 ```
 
 - `as` says what they are heard as. Without it that is what the first one is.
+- With `of`, a name in `reject` means what they heard under it: a part of a piece, or its instrument with the preset that played.
 - What is rejected is offered by no search again. A piece that names it still plays it, and its answer says so.
 - "Okay, but too bright" goes to `liked`, as `"2: but too bright"`.
 - "Not this one" rejects nothing: it goes to `wrong`, as `"2: a funeral"`, and a piece that plays it as the same is told so. Only "never again" rejects, and `whole` only where they said it of the whole folder, series or instrument. `allow` takes it back.

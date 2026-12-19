@@ -43,7 +43,7 @@ import { type ToolHost } from './host'
 import { leftToAsk } from './left-to-ask'
 import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
-import { isNumber } from './named-units'
+import { withMeant } from './names-meant'
 import { nowFine } from './now-fine'
 import { type Records, type Unread } from './records'
 import { rejectedBy, type Unit } from './rejected'
@@ -134,7 +134,9 @@ async function heardAs(of: string, works: Works): Promise<Named | string> {
     return `${found.draft.name} is a draft, which nobody has heard. Make it, and keep what they say of the version it becomes.`
   }
   if ('wrong' in found) {
-    return isPlace(asked) || isFileName(asked) || isId(asked) ? NOT_MADE : saidWhole(found)
+    if (isPlace(asked) || isFileName(asked) || isId(asked)) return NOT_MADE
+    // What they turned down is told of as well: they heard it, and can have more to say of it.
+    return saidWhole(await withMeant(asked, found, works))
   }
   const { work } = found
   const { version, variation } = readWorkName(asked, work.kind)
@@ -310,10 +312,8 @@ async function keep(
     ...{ here, before, missed: missed.length, when },
   }
   const sent = heard && isOfWork(asked) ? await sentOnce(heard, asked, around) : undefined
-  // A number is that of a sound in a trial, and means nothing where that was not found.
-  const [never, again] = [reject, allow].map((names) =>
-    lost === undefined ? names : names.filter((each) => !isNumber(each)),
-  )
+  // A number and a name are first of what they heard, and mean nothing where that was not found.
+  const [never, again] = lost === undefined ? [reject, allow] : [[], []]
   // What else they said can speak against a rejection, and has to be sent again with it.
   const { liked, wrong: against, fine, yes, no, unsure } = asked
   const more = Object.entries({ wrong: against, fine, yes, no, unsure }).filter(

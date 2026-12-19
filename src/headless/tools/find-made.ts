@@ -4,7 +4,7 @@
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { wordsOf } from '../../library/names'
-import { meaningOf, stem } from '../../library/words'
+import { stem } from '../../library/words'
 import { inline, type Workers } from '../jobs'
 import { quoted } from '../say'
 import { madeLine, type Notes } from './describe-made'
@@ -13,6 +13,7 @@ import { type ToolHost } from './host'
 import { type SoundKind } from './look'
 import { asCalledHere, asHere, madeFrom } from './made-here'
 import { versionsSaid } from './memory-works'
+import { answeredLast, saidIn } from './names-meant'
 import { type LeftOut, leftOutOf, type Rejected, rejectedBy } from './rejected'
 import { allOut } from './rejected-parts'
 import { leftOutSaid } from './say-rejected'
@@ -22,10 +23,6 @@ import { type ListedWork, versionName, type Works } from './works'
 
 /** How many sounds are told of beside what else was found. */
 const BESIDE = 3
-
-/** The words of a text that say something. "The" and "some" do not. */
-const saidIn = (text: string): string[] =>
-  wordsOf(text).flatMap((word) => (meaningOf(word)?.nothing ? [] : [stem(word)]))
 
 const textsIn = (value: JsonValue | undefined): string[] =>
   Array.isArray(value) ? value.flatMap(textsIn) : typeof value === 'string' ? [value] : []
@@ -147,6 +144,17 @@ export async function madeSounds(
     return isOfKind && hasAll(work, words)
   }
   return (await works.all()).filter(isMeant).slice(0, most)
+}
+
+/** What was made here that is no sound by itself and has all the words in its title. */
+export function madeTitled(all: readonly ListedWork[], text = ''): readonly ListedWork[] {
+  const words = saidIn(text)
+  if (words.length === 0) return []
+  const isTitled = (title: string): boolean => {
+    const its = saidIn(title)
+    return words.every((word) => its.includes(word))
+  }
+  return all.filter(({ kind, title }) => kind !== 'sound' && isTitled(title)).sort(answeredLast)
 }
 
 /** All that was made here and was not rejected, or what of it has the words, the last made first. */

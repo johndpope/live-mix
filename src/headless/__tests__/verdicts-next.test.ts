@@ -439,7 +439,11 @@ describe('a sound that they liked in a trial, and never want to hear again', () 
   }
 
   it.each<readonly [string, readonly JsonObject[], readonly number[]]>([
-    ['an instrument with all of its presets', [{ reject: ['felt-piano'] }], [3, 4, 5, 6]],
+    [
+      'an instrument with all of its presets',
+      [{ reject: ['felt-piano'], whole: 'instrument' }],
+      [3, 4, 5, 6],
+    ],
     ['an instrument as it comes, which is one of them', [{ reject: ['1'] }], [2, 3, 4, 5, 6]],
     ['its series', [{ of: OF, reject: ['3'], whole: 'series' }], [1, 2, 5, 6]],
     ['its folder', [{ of: OF, reject: ['3'], whole: 'folder' }], [1, 2, 6]],

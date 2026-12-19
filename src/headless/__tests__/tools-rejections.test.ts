@@ -287,7 +287,8 @@ describe('all that goes with a sound', () => {
     expect(said).toContain(`lies in "${MORE}/Kicks" too`)
     expect((await searched(its, { text: 'kick', from: 'library' })).own).toEqual([madeId(1)])
     // The same said again is of the same folder, and does not go on to the other one.
-    expect(await say(its, asked)).toBe(said)
+    const again = await say(its, asked)
+    expect(again.replace(' That was said already, and stays.', '')).toBe(said)
     expect(await keptIn(its)).toHaveLength(1)
     // What the answer says to do leaves it out of both.
     expect(said).toContain('Rejected without "whole" it is left out everywhere.')
@@ -724,7 +725,7 @@ describe('what is offered again', () => {
 
   it.each<[rejected: Said, allowed: Said]>([
     [{ reject: ['felt-piano: Bare'] }, { allow: ['Felt Piano: Bare'] }],
-    [{ reject: ['felt-piano'] }, { allow: ['Felt Piano'] }],
+    [{ reject: ['felt-piano'], whole: 'instrument' }, { allow: ['Felt Piano'] }],
     [{ reject: ['1'] }, { allow: ['1'] }],
     [{ reject: ['1'] }, { allow: ['felt-piano'] }],
     [{ reject: ['3'] }, { allow: ['Kick 2'] }],
