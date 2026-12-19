@@ -95,6 +95,17 @@ describe('the renders since they said something of a version', () => {
     ])
   })
 
+  it('are counted from one that was written whole as from the one before it', async () => {
+    const { nextFrom, hears } = await versionsFrom([0, 1, 1, 0])
+    await hears({ of: at(1), wrong: ['the bass is boring'] })
+    await hears({ of: at(2), wrong: ['the kick is soft'] })
+    const said = 'of harbour-at-six, last said of harbour-at-six'
+    expect((await nextFrom(at(4))).own).toEqual([
+      `- "the kick is soft" ${said}@2, ${APART}`,
+      `- "the bass is boring" ${said}@1, not said again of harbour-at-six@2, 2 renders since`,
+    ])
+  })
+
   it('are none where the next is made from that very version, whatever was made of it since', async () => {
     const { nextFrom, hears } = await versionsFrom([0, 1, 1])
     await hears({ of: at(1), wrong: ['the last chord is late'] })
@@ -233,6 +244,35 @@ describe('the way to a version', () => {
     expect(await own('slow-tide-3@1')).toEqual([
       `${LINE('slow-tide@1', 'slow-tide')}, 2 renders since`,
     ])
+  })
+
+  it('goes on by the numbers where one of another title is not here any more', async () => {
+    const { its } = withGone(2)
+    const { made, hears, answer } = await versionsFrom([0, 1], its)
+    const title = 'Slow tide'
+    for (const from of [undefined, at(2)]) {
+      await made(title, report(title), { document: pieceOf(90, title), from })
+    }
+    await hears({ of: 'slow-tide@1', wrong: [DULL] })
+    // What is gone may have been made from the first of these itself.
+    const args = { from: 'slow-tide@2', change: { tempo: 200 }, check: true }
+    expect(await answer(makeMusic, args)).toContain(
+      `${LINE('slow-tide@1', 'slow-tide')}, 1 render since`,
+    )
+  })
+
+  it('is not known for one of a set that has another name than its title gives it', async () => {
+    const { made, hears, answer } = await versionsFrom([])
+    const make = (title: string, kind: 'piece' | 'sound' = 'piece') =>
+      made(title, report(title), { document: pieceOf(90, title), kind })
+    await make('Slow tide 2')
+    await make('Slow tide 3', 'sound')
+    const { name } = await make('Slow tide 3')
+    expect(name).toBe('slow-tide-3-2@1')
+    await hears({ of: 'slow-tide-2@1', wrong: [DULL] })
+    // It was written whole, and the number in its name says nothing of the one before it.
+    const lines = await answer(makeMusic, { from: name, change: { tempo: 200 }, check: true })
+    expect(lines).toContain(LINE('slow-tide-2@1', 'slow-tide'))
   })
 
   it('is looked up only where they said something of this piece, and opens each on it once', async () => {
