@@ -524,16 +524,21 @@ describe('a change put into a piece', () => {
         'parts.keys.duck.by: makes room for another part now, so "voice" of the one before went',
       ])
     }
-    // The part that is there already is no other one, also where it stands in a list.
+    // The part that is there already is no other one, also where one of the two stands in a list.
     const inList = applyChange(base, { parts: { keys: { duck: { by: ['drums'] } } } }) as JsonObject
-    for (const [was, duck] of [
-      [base, 'drums'],
-      [base, { by: 'drums' }],
-      [inList, ['drums']],
-    ] as [JsonObject, JsonValue][]) {
+    for (const [was, duck, is] of [
+      [base, 'drums', base],
+      [base, { by: 'drums' }, base],
+      [inList, ['drums'], inList],
+      [base, ['drums'], inList],
+      [base, { by: ['drums'] }, inList],
+      [inList, 'drums', base],
+    ] as [JsonObject, JsonValue, JsonObject][]) {
       const { document, issues } = changePiece(was, { parts: { keys: { duck } } })
-      expect({ document, issues }).toEqual({ document: was, issues: [] })
+      expect({ document, issues }).toEqual({ document: is, issues: [] })
     }
+    const two = changePiece(base, { parts: { keys: { duck: ['drums', 'bass'] } } })
+    expect(two.issues.map(({ path }) => path)).toEqual(['parts.keys.duck.by'])
   })
 
   it('puts another way to play in the place of the one before', () => {

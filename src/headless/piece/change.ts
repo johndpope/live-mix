@@ -257,7 +257,8 @@ export function changePiece(
   }
   for (const [name, was, becomes] of pairs(document, change, 'parts')) {
     const [before, now] = [was, becomes].map((part) => ownMap(part, 'duck'))
-    if (now.by === undefined || sameJson(now.by, before.by)) continue
+    // One part by its name and a list of that one are the same.
+    if (now.by === undefined || sameJson([now.by].flat(), [before.by ?? null].flat())) continue
     const path = inside(inside(inside('parts', name), 'duck'), 'by')
     drop(before, ['voice'], path, 'makes room for another part now')
   }
