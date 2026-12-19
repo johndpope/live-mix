@@ -130,11 +130,17 @@ strokes, and published models.
 ### Which note carries
 
 The highest note of a stroke carries the part, and in a bass the lowest, for as
-long as it is held. What is struck under it while it sounds is no line of its
-own. The corpus marks which notes of its four pieces are the melody, 515 of
-them. This rule finds 507 and takes four notes of the accompaniment for the
+long as it is written to be held. What is struck under it until then is no line
+of its own. The corpus marks which notes of its four pieces are the melody, 515
+of them. This rule finds 507 and takes four notes of the accompaniment for the
 tune. The highest note of every stroke, whether another is held over it or not,
 takes 139.
+
+Chords of what is bowed, blown or sung
+[go over into each other](./pieces.md#following-the-chords): what is left of one
+is held on under the next, for longer than it is written. So the highest note of
+each chord carries it, also where the line falls, and a voice that keeps its note
+through two of them carries both. Nobody has listened to that yet.
 
 ### Touch (`touch.ts`)
 

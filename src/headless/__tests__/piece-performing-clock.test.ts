@@ -113,6 +113,20 @@ describe('the beat of a piece that hands play', () => {
     expect(beatsOf(round)).toEqual(beatsOf(open))
   })
 
+  it('is bent alike over chords that go over into each other and over the same ones struck anew', async () => {
+    const over = async (how: JsonObject): Promise<number[]> => {
+      const keys = { follow: 'chords', voices: 4, ...how }
+      const sections = { A: { bars: 4, chords: 'C | F | G | C', play: { keys } } }
+      const parts = { keys: { sound: 'chamber-strings', role: 'chords' } }
+      const time = await clockOf(pieceWith({ parts, more: { sections } }))
+      return [4, 8, 12, 16].map((beat) => time.secondsAt(beat))
+    }
+    const [carried, anew] = [await over({}), await over({ hold: 1 })]
+    // Their line falls in the first two bars, which are a phrase of it: they take longer than 4 s.
+    expect(anew[1]).toBeGreaterThan(4.05)
+    expect(carried).toEqual(anew.map((sec) => expect.closeTo(sec, 6) as number))
+  })
+
   it('never runs backwards, whatever a piece has in it', async () => {
     for (let seed = 0; seed < 60; seed++) {
       const document = { ...anyPiece(seed), performing: { amount: 1 + (seed % 3) / 2 } }
