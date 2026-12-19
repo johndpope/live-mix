@@ -268,7 +268,7 @@ async function asMeant(
   const those = open()
   return labels.flatMap((label) => {
     const isOther = isPlain(label) && !isOnAny(label) && !isAsSaid(label)
-    const words = isOther ? meantBy(label.words, those) : undefined
+    const words = isOther ? meantBy(label.words, those, subject) : undefined
     if (words === undefined) return [label]
     const its = labelsOf({ wrong: [], fine: [words] }, subject, [words])
     return its.wrong.length === 0 ? its.labels : [label]

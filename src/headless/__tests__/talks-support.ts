@@ -86,7 +86,7 @@ function withThose(its: Report, parts: readonly string[], sections: readonly str
   const isIn = ({ parts: of = [] }: Problem): boolean => of.every((name) => parts.includes(name))
   const problems = its.problems.filter(isIn).map((problem) => ({
     ...problem,
-    at: problem.at.map((place) => ({ ...place, section: sections[0] })),
+    at: problem.at?.map((place) => ({ ...place, section: sections[0] })),
   }))
   const piece = {
     ...PIECE,

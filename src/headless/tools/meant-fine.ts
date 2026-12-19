@@ -4,8 +4,9 @@
 // named, each with the call that takes it off, and whoever heard the person can
 // tell which of it they mean.
 
+import { type Subject } from '../listening/claims'
 import { heardIn, type Lesson } from '../listening/lessons'
-import { behindCode, namesIn } from '../listening/reading'
+import { behindCode, isNames, itemsIn, namesIn } from '../listening/reading'
 import { type NowFine } from '../listening/say-lesson'
 import { type HeardVersion } from '../listening/spoken-of'
 import { compared, once } from '../listening/standing'
@@ -45,15 +46,21 @@ const waysOf = (words: string): string[] =>
 /**
  * The words of the one complaint that an entry of "fine" is about, as it was kept:
  * the entry is what stands behind its code there, or lacks a "the". Undefined where
- * it is none or of several. A name by itself does not say what was wrong with it.
+ * it is none or of several. Names by themselves do not say what was wrong with whom
+ * they are of, be it somebody in the piece or whoever such a complaint is on.
  */
-export function meantBy(entry: string, open: readonly Lesson[]): string | undefined {
+export function meantBy(
+  entry: string,
+  open: readonly Lesson[],
+  { parts, sections }: Pick<Subject, 'parts' | 'sections'>,
+): string | undefined {
+  const whom = open.flatMap(heardIn).flatMap((its) => its.whom ?? [])
+  if (isNames(itemsIn(entry, [...whom, ...sections, ...parts]))) return undefined
   const said = waysOf(entry)
-  const those = open.flatMap(({ words, parts }) => {
+  const those = open.flatMap(({ words }) => {
     if (words === undefined) return []
-    const names = parts.map(compared)
     const all = [words, words.slice(words.indexOf(':') + 1)].flatMap(waysOf)
-    return all.some((its) => said.includes(its) && !names.includes(its)) ? [words] : []
+    return all.some((its) => said.includes(its)) ? [words] : []
   })
   const [one, ...others] = once(those)
   return others.length === 0 ? one : undefined

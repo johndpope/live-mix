@@ -15,7 +15,7 @@ import { callTool } from '../tools/tool'
 import { readWorkName } from '../tools/works'
 import { asideOf, drawsOf, randomTalk, saidIn } from './talks-support'
 import { markedWorks } from './tools-support'
-import { HARBOUR, NAME, report, studio } from './verdicts-support'
+import { HARBOUR, NAME, PIECE, report, studio } from './verdicts-support'
 import { soundOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 120_000 })
@@ -363,6 +363,36 @@ describe('the words of one complaint', () => {
     expect(await open(host)).toHaveLength(3)
   })
 
+  it.each([
+    ['the name of a section', ['timing: the bridge', 'the bridge: too long'], 'bridge'],
+    ['two names', ['timing: the claps and the bass', 'claps: too soft'], 'claps and the bass'],
+    [
+      'one in another',
+      ['timing: the claps in the bridge', 'claps: too soft'],
+      'claps in the bridge',
+    ],
+    ['a name behind words of no code', ['boring: the claps', 'claps: too soft'], 'claps'],
+  ])('are none either where they are %s', async (_, wrong, fine) => {
+    const { host, hears } = await harbour()
+    await hears({ of: of(2), wrong })
+    const lines = await hears({ of: of(3), fine: [fine] })
+    expect(offeredIn(lines)).toEqual(wrong.map((words) => ({ of: of(3), fine: [words] })))
+    expect(await open(host)).toEqual(wrong)
+  })
+
+  it('are none where whoever has that name is gone from the newest version', async () => {
+    const { host, hears, made } = await harbour()
+    const wrong = ['timing: the bridge', 'timing: the claps', 'boring: it goes on and on']
+    await hears({ of: of(2), wrong })
+    const parts = PIECE.parts.filter(({ name }) => name !== 'claps')
+    await made(HARBOUR.title, { ...HARBOUR, piece: { ...PIECE, parts, sections: [] } })
+    for (const [n, fine] of ['bridge', 'claps'].entries()) {
+      const lines = await hears({ of: of(4), fine: [fine] })
+      expect(offeredIn(lines)).toEqual([{ of: of(4), fine: [wrong[n]] }])
+    }
+    expect(await open(host)).toEqual(wrong)
+  })
+
   it('are a code where that is one, whatever else it stands behind', async () => {
     const { host, hears, labels } = await harbour()
     await hears({ of: of(2), wrong: ['claps in the middle: narrow'] })
@@ -382,9 +412,11 @@ describe('what can be meant, in any talk', () => {
   /** The same without the code in front of it. */
   const behindOf = (lesson: Lesson): string | undefined => entryOf(lesson).split(': ').at(-1)
 
+  /** The number of a version by its name. */
+  const numberOf = (name = ''): number => Number(readWorkName(name).version)
+
   /** The number of the version that one was last said of. */
-  const versionOf = ({ versions }: Lesson): number =>
-    readWorkName(versions.at(-1) ?? '').version ?? 0
+  const versionOf = ({ versions }: Lesson): number => numberOf(versions.at(-1))
 
   /** Whether a word on one is on the other as well: the same with a code in front, or under one code and of nobody else. */
   function goWith({ words = '', code, parts }: Lesson, that: Lesson): boolean {
@@ -427,8 +459,8 @@ describe('what can be meant, in any talk', () => {
         expect(came).toMatchObject({ failed: undefined })
         if (!that) throw new Error(`Nothing stands that ${JSON.stringify(call)} is on, in ${talk}.`)
         const isApart = later.includes(JSON.stringify(call))
-        const { version = 0 } = readWorkName(heard)
-        expect({ ...idle, call, isApart }).toMatchObject({ isApart: versionOf(that) > version })
+        const isLater = versionOf(that) > numberOf(heard)
+        expect({ ...idle, call, isApart }).toMatchObject({ isApart: isLater })
         expect({ ...came, isOff: !came.left.includes(said(that)) }).toMatchObject({ isOff: true })
         // The code alone is on all that was said under it.
         const isOnBoth = (lesson: Lesson): boolean =>
