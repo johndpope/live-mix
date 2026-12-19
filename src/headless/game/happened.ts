@@ -5,8 +5,10 @@
 
 import { loudnessFromMeanSquare } from '../../core/analysis/loudness'
 import { MUSIC } from '../../game/director'
+import { swellOf } from '../../game/layers'
+import { isBaked } from '../../game/pieces'
 import { type Dropped, type GameBank, type GameEvent } from '../../game/types'
-import { HOP_SEC, loudnessOf } from '../piece/series'
+import { hear, HOP_SEC, loudnessOf } from '../piece/series'
 import {
   type CueReport,
   type GameReport,
@@ -18,9 +20,13 @@ import {
 } from '../report/game'
 import { rounded, roundedOr } from '../report/say'
 import { type Asked, unaskedIn } from './asked'
+import { heldDownIn } from './held-down'
+import { loudestIn } from './loudest'
 import { longestOf, passagesIn } from './passages'
-import { HEARD, type Heard, type Played, type ToldEvent } from './play-script'
+import { HEARD, type Heard, type Played, type ToldEvent, type ToPlay } from './play-script'
+import { roundsIn } from './rounds'
 import { type Call, type Script } from './script'
+import { type Stretch } from './stretch'
 
 /** Softer than this nothing is heard, in LUFS. */
 const SILENT = -70
@@ -29,32 +35,44 @@ const HAIR = 1e-6
 
 const inSec = (seconds: number): number => rounded(seconds, 2)
 
-/** `made` is the bank with what was made of its things. */
+/**
+ * `made` is the bank with what was made of its things, and `files` that. Of a
+ * stretch of a script only that is told which is heard in it.
+ */
 export function happened(
-  { events, heard, missing }: Played,
+  { audio, events, heard, peaks, missing }: Played,
   { calls, seconds }: Script,
   bank: GameBank,
   asked: Asked,
-  made: GameBank,
+  { bank: made, files }: Pick<ToPlay, 'bank' | 'files'>,
+  stretch?: Stretch,
 ): Omit<GameReport, 'silent'> {
+  const { from = 0 } = stretch ?? {}
   // Music is told of before its time, and what was to come after the end never came.
   const told = events.filter(({ at }) => at < seconds)
   const moments = inTime(calls, told)
-  const music = musicIn(moments, seconds, missing, bank)
-  const lines = linesIn(moments, seconds)
+  const music = musicIn(moments, seconds, missing, made)
+  const lines = linesIn(moments, seconds).filter(({ toSec }) => toSec > from)
+  const counts = countsOf(stretch ? soundingFrom(from, told, made) : told, bank, asked)
+  const rounds = roundsIn({ told, calls, made, seconds })
+  const sounding = { told, calls, layers: music.layers, lines, rounds, made, files, seconds }
   return {
-    ...music,
-    passages: passagesIn(heard.music, { told, layers: music.layers, lines, made, seconds }),
-    sounds: countsOf(told, bank, asked),
+    ...(stretch ? { ...musicFrom(from, music), stretch: [from, stretch.to] } : music),
+    passages: passagesIn(heard.music, { told, layers: music.layers, lines, made, seconds, from }),
+    // What is asked for in the script and not in the stretch is no matter of it.
+    sounds: stretch ? counts.filter((each) => each.played > 0 || hasDropped(each)) : counts,
     lines: lines.flatMap((line) => {
       const passing = passingIn(line, calls, told, made)
-      return measured(line, heard).map((each) => ({ ...each, ...passing }))
+      return measured(line, heard, from).map((each) => ({ ...each, ...passing }))
     }),
     groups: Object.fromEntries(
       HEARD.map((name) => [name, roundedOr(loudnessOf(heard[name]))]),
     ) as GameReport['groups'],
+    heldDown: heldDownIn(peaks, sounding),
+    loudest: loudestIn(hear(audio).power, heard, sounding, from),
+    rounds: rounds.filter(({ toSec }) => toSec > from),
     missing,
-    unasked: unaskedIn(asked, bank),
+    unasked: stretch ? [] : unaskedIn(asked, bank),
   }
 }
 
@@ -81,7 +99,7 @@ function musicIn(
   moments: readonly Moment[],
   seconds: number,
   missing: readonly string[],
-  bank: GameBank,
+  { music: made = {} }: GameBank,
 ): Pick<GameReport, 'music' | 'layers' | 'neverIn'> {
   const music: MusicReport[] = []
   let layers: LayerReport[] = []
@@ -89,6 +107,7 @@ function musicIn(
   /** What was asked for last, and what plays or is fixed to begin. */
   let wished: string | null = null
   let plays: string | null = null
+  let began = 0
   /** When the last one that played ends, and why then. */
   let last: Pick<MusicReport, 'endedSec' | 'why'> = { endedSec: null, why: 'free' }
   /** A change that has not come about yet. */
@@ -120,6 +139,7 @@ function musicIn(
     const { what, name, at, toldSec } = moment.event
     if (what === 'music') {
       plays = name
+      began = at
       played.add(name)
       if (open?.to === name) close(inSec(at), open.why)
     } else if (what === 'music over') {
@@ -134,7 +154,11 @@ function musicIn(
       if (open) open = { ...open, ...last }
       if (open?.to === null) close(null, why)
     } else if (what === 'layer in' && plays !== null) {
-      layers.push({ music: plays, layer: name, fromSec: at, toSec: Infinity })
+      const { [plays]: its } = made
+      // With the first phrase of its music it is there at once, and so it is where that is played from notes.
+      const swellSec = at > began + HAIR && isBaked(its) ? swellOf(its.layers?.[name]) : 0
+      const swells = swellSec > 0 && { swellSec }
+      layers.push({ music: plays, layer: name, fromSec: at, toSec: Infinity, ...swells })
     } else if (what === 'layer out') {
       const its = layers.findIndex((each) => each.layer === name && each.toSec === Infinity)
       if (its >= 0) layers[its] = { ...layers[its], toSec: at }
@@ -147,10 +171,24 @@ function musicIn(
       ...{ ...its, fromSec: inSec(fromSec), toSec: inSec(Math.min(toSec, seconds)) },
     })),
     neverIn: [...played].flatMap((name) =>
-      Object.keys(bank.music?.[name].layers ?? {})
+      Object.keys(made[name].layers ?? {})
         .filter((layer) => !layers.some((each) => each.music === name && each.layer === layer))
         .map((layer) => `music.${name}.layers.${layer}`),
     ),
+  }
+}
+
+/** What there is to say of music from a time on: what plays then, and what comes after it. */
+function musicFrom(
+  from: number,
+  { music, layers }: ReturnType<typeof musicIn>,
+): ReturnType<typeof musicIn> {
+  const plays = music.filter(({ beganSec, endedSec }) => (beganSec ?? endedSec ?? from) < from)
+  return {
+    music: music.slice(plays.length > 0 ? music.indexOf(plays[plays.length - 1]) : 0),
+    layers: layers.filter(({ toSec }) => toSec > from),
+    // It can come in at any other time of the script.
+    neverIn: [],
   }
 }
 
@@ -167,6 +205,10 @@ function countsOf(events: readonly ToldEvent[], bank: GameBank, asked: Asked): C
   /** What was dropped is told by its name alone, which is nearly always in one list. Only a line is ever late. */
   const kindOf = (name: string, why: Dropped | undefined): CueReport['kind'] | undefined =>
     why === 'late' ? 'line' : CUES.find(({ list }) => asked[list].has(name))?.kind
+  /** What an ambience plays by itself, at times that nobody wrote. */
+  const byItself = Object.values(bank.ambience ?? {}).flatMap(({ now_and_then = {} }) =>
+    Object.keys(now_and_then),
+  )
   return CUES.flatMap(({ list, kind, told }) =>
     Object.keys(bank[list] ?? {})
       .filter((name) => asked[list].has(name))
@@ -177,9 +219,30 @@ function countsOf(events: readonly ToldEvent[], bank: GameBank, asked: Asked): C
           if (what !== 'dropped' || why === undefined || kindOf(name, why) !== kind) continue
           dropped[why] = (dropped[why] ?? 0) + 1
         }
-        return { name, kind, played: its.filter(({ what }) => what === told).length, dropped }
+        const times = its.flatMap(({ what, at }) => (what === told ? [inSec(at)] : []))
+        const isCalled = kind === 'sound' && byItself.includes(name)
+        return { name, kind, played: times.length, dropped, ...(isCalled && { atSec: times }) }
       }),
   )
+}
+
+const hasDropped = ({ dropped }: CueReport): boolean => Object.keys(dropped).length > 0
+
+/** What was told from a time on, and before it what still sounds then. */
+function soundingFrom(
+  from: number,
+  told: readonly ToldEvent[],
+  { sounds = {}, stings = {} }: GameBank,
+): ToldEvent[] {
+  return told.filter(({ what, name, at }, index) => {
+    if (at >= from) return true
+    const isOverBy = (end: GameEvent['what']): boolean =>
+      told.slice(index).some((each) => each.what === end && each.name === name && each.at <= from)
+    if (what === 'line') return !isOverBy('line over')
+    if (what === 'played' && sounds[name]?.held) return !isOverBy('let go')
+    const its = { played: sounds[name], sting: stings[name] }[what as string]
+    return its !== undefined && at + longestOf(its) > from
+  })
 }
 
 // --- The lines ----------------------------------------------------------------------------
@@ -240,15 +303,17 @@ function passingIn(
   }
 }
 
-/** How far everything else lies under a line while it is spoken. Nothing lies under one that is silent. */
+/** How far everything else lies under a line while it is spoken and heard. Nothing lies under one that is silent. */
 function measured(
   { name, askedSec, fromSec, toSec, placed }: Said,
   heard: Readonly<Record<Heard, Float32Array>>,
+  heardFrom: number,
 ): Omit<LineReport, Passing>[] {
+  const startSec = Math.max(fromSec, heardFrom)
   // The tenths of a second that it fills. One that fills none is taken by those it is in.
-  const [first, last] = [Math.ceil(fromSec / HOP_SEC), Math.floor(toSec / HOP_SEC)]
+  const [first, last] = [Math.ceil(startSec / HOP_SEC), Math.floor(toSec / HOP_SEC)]
   const [from, to] =
-    last > first ? [first, last] : [Math.floor(fromSec / HOP_SEC), Math.ceil(toSec / HOP_SEC)]
+    last > first ? [first, last] : [Math.floor(startSec / HOP_SEC), Math.ceil(toSec / HOP_SEC)]
   const voice = loudnessOf(heard.voice, from, to)
   if (voice === -Infinity) return []
   const mean = (group: Heard): number =>

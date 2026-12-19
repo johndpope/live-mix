@@ -26,6 +26,8 @@ interface Pair extends Fault {
  * that rings has that in every step.
  */
 const PASSES = 0.5
+/** One that goes over into the next chord dies away under it for so long at the most, in seconds, however short the beat is. */
+const GOES_OVER = 1
 
 /** Every two notes of one part that rub, and those that are only close. */
 export function rubsInHands(scene: Scene): Fault[] {
@@ -122,7 +124,8 @@ function reasonOf(
     if (new Set(chord.map(({ pitchClass }) => pitchClass)).size >= VOICED.notes) return 'chord'
   }
   const beat = scene.beatFrom(from) * TONE_FRAME
-  const most = rungIn(pair) === undefined ? PASSES : Math.max(PASSES, beat)
+  const rung = rungIn(pair)
+  const most = rung === undefined ? PASSES : Math.max(rung.isCarried ? GOES_OVER : PASSES, beat)
   if ((to - from) * TONE_FRAME > most) return undefined
   if ([one, other].some((tone) => passes(tone, hand))) return 'passing'
   const isOver = other.from > one.from + TOGETHER && one.to <= other.to

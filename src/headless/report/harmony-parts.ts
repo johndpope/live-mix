@@ -9,7 +9,7 @@ import { type JobRun, type Workers } from '../jobs'
 import { MIX, type PiecePart } from '../piece/format'
 import { duckingOf, strokesFor, valueOver } from '../piece/lanes'
 import { type SoundingPart } from '../piece/mix'
-import { type PlayedPart } from '../piece/perform'
+import { ownSec, type PlayedNote, type PlayedPart } from '../piece/perform'
 import { type PreparedPiece } from '../piece/prepare'
 import { type RenderedPiece } from '../piece/render'
 import { type Key, ringsIn } from '../piece/ringing'
@@ -77,7 +77,11 @@ export async function partsHeard(
     held.delete(key)
     held.set(key, tones)
     const its = { ...tones, tones: lessCymbals(part, tones.tones) }
-    heard[index] = { name: part.part.name, struck: isStruck(part), ...turned(its, gain) }
+    heard[index] = {
+      ...{ name: part.part.name, struck: isStruck(part) },
+      ...(goesOver(part) && { goesOver: true }),
+      ...turned(its, gain),
+    }
   }
 
   await inTurn(parts, { width: workers.width, secondsOf: soundingOf }, hear)
@@ -181,6 +185,10 @@ const soundingOf = ({ sounds }: SoundingPart): number =>
 export const isStruck = ({ part: { sound, role } }: Pick<SoundingPart, 'part'>): boolean =>
   sound.drums !== undefined || groupOf(role) === 'drums'
 
+/** Whether the chords of a part go over into each other. */
+export const goesOver = ({ notes }: Pick<PlayedPart, 'notes'>): boolean =>
+  notes.some(({ carried }) => carried)
+
 /** The notes that a part is known to play. Undefined for a recording of which only an ear can tell. */
 function knownOf(
   { prepared: { timeline, piece } }: RenderedPiece,
@@ -200,13 +208,19 @@ function knownOf(
     .sort((a, b) => a.atSec - b.atSec || a.note - b.note)
 }
 
-/** Some keys of a part, each with how long it sounds where the pedal of the part holds it on after it was let go. */
-export function soundingIn<T extends Key & { readonly ringsSec?: number }>(
+/**
+ * Some keys of a part, each with how long it sounds after it was let go: where it goes
+ * over into the next chord, and where the pedal of the part holds it on.
+ */
+export function soundingIn<T extends Key & Pick<PlayedNote, 'ringsSec' | 'carried' | 'writtenSec'>>(
   played: PlayedPart,
-  keys: readonly T[],
+  all: readonly T[],
   timeline: Timeline,
 ): T[] {
-  if (!played.pedal) return [...keys]
+  const keys = all.map((key) =>
+    key.carried ? { ...key, durSec: ownSec(key), ringsSec: key.durSec } : key,
+  )
+  if (!played.pedal) return keys
   const rings = ringsIn(played, keys, timeline)
   // A pedal that never comes up holds until the piece is over.
   const lasts = (atSec: number): number => timeline.seconds - (timeline.loop ? 0 : atSec)

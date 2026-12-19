@@ -131,7 +131,7 @@ describe('a rehearsal', () => {
     const { layers } = first.game
     expect(layers).toHaveLength(1)
     const [{ fromSec, toSec, ...its }] = layers
-    expect(its).toEqual({ music: 'village', layer: 'tune' })
+    expect(its).toEqual({ music: 'village', layer: 'tune', swellSec: 1.5 })
     expect(fromSec).toBeGreaterThan(8.7)
     expect(fromSec).toBeLessThan(10.8)
     expect(toSec).toBeCloseTo(21.15, 1)
@@ -316,6 +316,13 @@ describe('a change of music that is on its way', () => {
   it('is to be asked for earlier where no rehearsal is long enough for it', () => {
     expect(inTime(590)).toBe('With "seconds": 600 beside the script')
     expect(inTime(591)).toBe('Earlier in the script, which lasts 600 s at the most,')
+    const stretch = { from: 580, to: 585 }
+    expect(inTime(590, { seconds: 590, stretch })).toBe(
+      'With "seconds": 600 and "stretch": [580, 600]',
+    )
+    expect(inTime(591, { seconds: 600, stretch })).toBe(
+      'Earlier in the script, which lasts 600 s at the most,',
+    )
   })
 
   it('is waited for by what is asked for then', async () => {
@@ -414,12 +421,46 @@ describe('a layer that no dial brings in', () => {
     ]
     const toTheEnd = await rehearsed(bank, { script, seconds: 5 }, FILES)
     expect(toTheEnd.game.layers).toEqual([
-      { music: 'village', layer: 'tune', fromSec: expect.closeTo(3.15, 1) as number, toSec: 5 },
+      expect.objectContaining({ layer: 'tune', fromSec: expect.closeTo(3.15, 1), toSec: 5 }),
     ])
     // Here the music is over by then. Who comes in at the next phrase is told before that is known.
     const over = [...script, { at: 2, music: null }]
     const { game } = await rehearsed(bank, { script: over, seconds: 5 }, FILES)
     expect([game.layers, game.neverIn]).toEqual([[], ['music.village.layers.tune']])
+  })
+})
+
+describe('how long a layer takes to come in', () => {
+  it('is told of one that comes later than its music, where that is played from files', async () => {
+    const { params = {} } = SINE
+    const piece = {
+      ...{ feel: STRICT, tempo: 240, form: 'a', loop: true, spaces: {} },
+      parts: { low: { sound: 'fm-bass', params }, high: { sound: 'fm-bass', params } },
+      sections: { a: { bars: 1, play: { low: 'C3:4', high: 'C5:4' } } },
+    }
+    const layers = {
+      ground: { parts: ['low'], swell: 3 },
+      tune: { parts: ['high'], when: { danger: 0.5 }, swell: 3 },
+    }
+    const script: JsonObject[] = [
+      { at: 0, music: 'village' },
+      { at: 1, dial: { danger: 1 } },
+    ]
+    const [files, notes] = await Promise.all(
+      [false, true].map(async (live) => {
+        const bank = { dials: { danger: 0 }, music: { village: { piece, layers, live } } }
+        const { game } = await rehearsed(bank, { script, seconds: 5 })
+        return game.layers.map(({ layer, swellSec }) => [layer, swellSec])
+      }),
+    )
+    expect(files).toEqual([
+      ['ground', undefined],
+      ['tune', 3],
+    ])
+    expect(notes).toEqual([
+      ['ground', undefined],
+      ['tune', undefined],
+    ])
   })
 })
 
@@ -492,6 +533,26 @@ describe('what is asked for in a rehearsal', () => {
     expect(game.unasked).toEqual(['sounds.owl', 'ambience.night'])
     // The owl of a night that nobody asked for is not missed.
     expect([game.missing, report.problems]).toEqual([[], []])
+  })
+
+  it('is told with when it was heard, where an ambience calls it by itself', async () => {
+    const bank = {
+      sounds: { step: { sound: toned(LOW) }, owl: { sound: toned(2400) } },
+      ambience: { day: { now_and_then: { owl: { every: [1, 2] } } } },
+    }
+    const script: JsonObject[] = [{ at: 0, play: 'step', ambience: 'day' }]
+    const { audio, game } = await rehearsed(bank, { script, seconds: 7 })
+    const [step, owl] = game.sounds
+    // When a step comes is in the script.
+    expect(step).toEqual({ name: 'step', kind: 'sound', played: 1, dropped: {} })
+    expect(owl.played).toBeGreaterThanOrEqual(3)
+    expect(owl.atSec).toHaveLength(owl.played)
+    for (const at of owl.atSec ?? []) {
+      const [before, then] = [at - 0.12, at].map((from) =>
+        toneDb(audio.channels[0], 2400, from, from + 0.1),
+      )
+      expect(then).toBeGreaterThan(before + 20)
+    }
   })
 
   it('is its own sound, also where its name is like that of a variation of another', async () => {
@@ -571,6 +632,14 @@ describe('what is only said of a rehearsal', () => {
       { bank: { music: music(1), lines }, script: [village, { at: 1, say: 'ada' }], seconds: 4 },
       { bank: { music: music(1), lines, mix: { music: -12 } } },
     ],
+    // Each is brought to its own peak by the bank, and the end leaves none over -1 dBTP.
+    held_down: [
+      {
+        bank: { sounds: { boom: { sound: toned(200), level: 12 } } },
+        ...{ script: [{ at: 0.5, play: 'boom' }], seconds: 2 },
+      },
+      { bank: { sounds: { boom: { sound: toned(200), level: 3 } } } },
+    ],
     // What is asked for after 3 s waits for 22 s.
     cut_music: [
       { bank: { music: music(30) }, script: [village, { at: 3, music: 'chase' }], seconds: 28 },
@@ -598,6 +667,62 @@ describe('what is only said of a rehearsal', () => {
     }
     expect(before.wrong).toEqual(code === 'as_made' ? [] : [code])
     expect(after.wrong).toEqual([])
+  })
+})
+
+describe('the end of a game', () => {
+  const boom = (level: number): JsonObject => ({ sound: toned(200), level })
+
+  it('says how far it held the peaks down, when, and what was loud then', async () => {
+    const script: JsonObject[] = [
+      { at: 0, hold: 'hum', until: 6 },
+      { at: 1, play: 'boom' },
+      // One that is a second behind a stronger one is told with it, and not by itself.
+      { at: 2, play: 'thud' },
+      { at: 4, play: 'thud' },
+    ]
+    const bank = (over: number): JsonObject => ({
+      sounds: {
+        ...{ boom: boom(over), thud: boom(over - 3) },
+        hum: { ...boom(-50), sound: toned(90, { loop: true }), held: true },
+      },
+    })
+    // What is far under the ceiling comes out as high as it is.
+    const free = await rehearsed(bank(-9), { script, seconds: 6 })
+    expect(free.game.heldDown).toEqual({ ceiling: -1, seconds: 0, moments: [] })
+    const over = Number(free.report.whole.peak) + 9 + 10 + 1
+
+    const { game, report } = await rehearsed(bank(10), { script, seconds: 6 })
+    expect(report.whole.peak).toBeCloseTo(-1, 1)
+    const { moments = [], seconds } = game.heldDown ?? {}
+    expect(moments).toEqual([
+      { sec: 1, db: expect.closeTo(over, 0), loud: [{ group: 'effects', names: ['boom', 'hum'] }] },
+      {
+        sec: 4,
+        db: expect.closeTo(over - 3, 0),
+        loud: [{ group: 'effects', names: ['thud', 'hum'] }],
+      },
+    ])
+    // Three of a tenth of a second each, and no two of them in one.
+    expect(seconds).toBeGreaterThanOrEqual(0.3)
+    expect(seconds).toBeLessThanOrEqual(0.6)
+  })
+
+  it('names the ambience that a sound came with by itself, and the music with its layers', async () => {
+    const loud = async (bank: JsonObject, cue: JsonObject) => {
+      const { game } = await rehearsed(bank, { script: [{ at: 0, ...cue }], seconds: 3 }, FILES)
+      return game.heldDown?.moments[0]?.loud
+    }
+    const quay = { beds: {}, now_and_then: { gull: { every: [0.5, 0.5] } } }
+    const bank = { sounds: { gull: boom(8) }, ambience: { quay } }
+    expect(await loud(bank, { ambience: 'quay' })).toEqual([
+      { group: 'ambience', names: ['gull', 'quay'] },
+    ])
+    const piece = pieceOf({ low: './low.wav', high: './high.wav' })
+    const village = { piece, level: 16, layers: { bright: { parts: ['high'] } } }
+    expect(await loud({ music: { village } }, { music: 'village' })).toEqual([
+      { group: 'music', names: expect.arrayContaining(['village', 'bright of village']) },
+    ])
   })
 })
 

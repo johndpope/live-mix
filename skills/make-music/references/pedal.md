@@ -46,7 +46,7 @@ Send it with `"check": true` first, and read the line under each part: `pedal: u
 - It strikes a new bass on another beat: the old one rings on under it, such as `F2 under Ebmaj7 (A, bar 3, beat 1)`.
 - It still holds a low key 0.15 s after the change: that rings through the next bar. So no `hold` over 1.
 
-Under "worth a look" the report calls the last two a muddy pedal and names the beat. This is no taste. Mend it.
+Under "worth a look" the report calls the last two a muddy pedal and names the beat. Mend it.
 
 ## What the fingers write
 
@@ -94,11 +94,11 @@ Decide it with the form. Pianists have it down for about 70 % of a piece. Dry is
 | A chord that rings on into this section  | `[[0, 1], 4]`                        |
 | Repeated notes, a rhythm, a game's sting | `"off"`                              |
 
-A list does not come again: write it for the whole section. Each value holds until the next, and the last to the end. `[4, 0.3], [4.3, 1]` is half a change: what lies above E flat 3 is cleared, the rest rings on, so strike only the bass down there. With both hands in one part, set one where the tune moves on. Never `"beats"` under a broken chord: it damps the bass, and no remark tells you.
+Two sections `"down"` ring into each other: `[0]` clears that. A list does not come again: write it for the whole section. Each value holds until the next, and the last to the end. `[4, 0.3], [4.3, 1]` is half a change: what lies above E flat 3 is cleared, the rest rings on, so strike only the bass down there. With both hands in one part, set one where the tune moves on. Never `"beats"` under a broken chord: it damps the bass.
 
 ## The last chord
 
-It rings in a section of its own of 12 s or more, the tune with all of the pedal too, the rests written out (a short row comes again), and `"mix.level": [0, 0, -20]`. Without that move a grand is cut off where the section ends, while it still rings. With `performing` the piece slows before this chord by itself, and not in its ring.
+It rings in a section of its own of 12 s or more, the tune with all of the pedal too, the rests written out, and `"mix.level": [0, 0, -20]`. Without that move a grand is cut off where the section ends, while it still rings. With `performing` the piece slows before this chord by itself, and not in its ring.
 
 ## Instruments
 

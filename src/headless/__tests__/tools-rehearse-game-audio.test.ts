@@ -114,6 +114,38 @@ describe('a rehearsal', () => {
     })
   })
 
+  it('has a stretch of its script heard, which holds until the whole is asked for', async () => {
+    const { host, said, kept } = rehearsing()
+    await said({ bank: BANK, script: SCRIPT, seconds: 4 })
+    const stretch = [0.35, 0.9]
+    const asked = { from: 'harbour@1', stretch }
+    // Of the five knocks one comes in it, and one before it may still sound.
+    expect(lineOf(await said({ ...asked, check: true }), 'asks for')).toBe(
+      'Of its 4 s those from 0.35 to 0.9 are heard, and in them it asks for sounds.knock.',
+    )
+    const part = await said(asked)
+    expect(firstLine(part)).toBe('harbour@2 is made.')
+    expect(part).toContain('heard is the script from 0.35 to 0.9 s')
+    // What is louder in it than in all of the script is so for what it leaves out.
+    expect(part).not.toContain('since harbour@1')
+    const beside = (name: string, what: string): string =>
+      `\nIt is not set beside ${name}, which is ${what} of the script: a change shows beside a version of the same seconds.\n`
+    expect(part).toContain(beside('harbour@1', 'all'))
+    expect((await kept('harbour@2')).document).toMatchObject({ seconds: 4, stretch })
+    const [audio] = await host.works.audio('harbour@2')
+    expect(audio.channels[0].length / audio.sampleRate).toBeCloseTo(0.55, 4)
+
+    const softer = { from: 'harbour@2', change: { sounds: { knock: { level: -6 } } } }
+    const same = await said(softer)
+    expect(same).toContain('since harbour@2')
+    expect(same).not.toContain('It is not set beside')
+    expect((await kept('harbour@3')).document).toMatchObject({ seconds: 4, stretch })
+    const whole = await said({ from: 'harbour@2', stretch: [0] })
+    expect(firstLine(whole)).toBe('harbour@4 is made.')
+    expect(whole).toContain(beside('harbour@2', 'the seconds 0.35 to 0.9'))
+    expect((await kept('harbour@4')).document).toEqual((await kept('harbour@1')).document)
+  })
+
   it('is told with a change that can be sent as it is', async () => {
     const files = withFiles({ './wind.wav': toneOf(1, 0.3), './hello.wav': toneOf(1, 0.1) })
     const { call } = rehearsing(files)
@@ -281,6 +313,10 @@ describe('a rehearsal with mistakes', () => {
     // One that stands in the bank goes from there with a change alone.
     expect(await next({ bank: { ...BANK, script: SCRIPT } })).toBe(
       `${orNull}{"from": "harbour@draft", "change": {…}, "script": […]}`,
+    )
+    // A stretch that begins where the script is over.
+    expect(await next({ bank: BANK, script: SCRIPT, seconds: 1, stretch: [9] })).toBe(
+      'it right: {"from": "harbour@draft", "stretch": […]}',
     )
   })
 

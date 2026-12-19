@@ -5651,7 +5651,7 @@ ui-tick|-23 3200 0 .095 .095
 ui-hover|-23 870 0 .07 .07
 ui-confirm|-9 870 0 .53 .64
 ui-cancel|-7 520 0 .82 .94 33 81
-ui-error|-12 1100 0 .38 .4 36 84
+ui-error|-12 1100 0 .38 .4
 ui-open|-11 1700 .04 .17 .27
 ui-close|-13 1400 .03 .1 .28
 notification|-6 1300 0 1.1 1.4 36 84
@@ -5659,7 +5659,7 @@ message-sent|-10 3200 .24 .21 .48
 typing-key|-21 3200 0 .16 .17
 coin|-6 1900 0 .68 .77 67 115
 pickup|-9 820 0 .075 .23
-power-up|-6 1000 .005 .65 1.2
+power-up|-6 1000 .005 .64 1.2
 power-down|-11 1200 0 1.2 1.4
 level-up|-8 1100 0 1.2 1.5 24 72
 game-over|-10 700 0 1.2 2.5 33 81
@@ -5678,11 +5678,12 @@ sonar-ping|-3 940 0 5.4 5.4 58 106
 modem-handshake|-10 1400 0 5 6.4
 door-close|-11 420 0 .29 .29
 door-open|-10 1600 .16 1.2 1.4
-door-creak|-10 2300 .04 1.1 1.5
+door-creak|-9 2400 .04 1.1 1.5
+iron-hinge|-12 2600 .43 .5 2.2
 door-knock|-11 210 0 .47 .72
 drawer|-11 550 .47 .38 .85
 switch-flick|-13 2900 0 .13 .13
-lock-turn|-11 1200 .55 .31 .86
+lock-turn|-11 1100 .55 .3 .86
 keys-jingle|-6 6700 .35 .56 1.5
 zipper|-9 2700 .01 .24 .48
 glass-clink|-7 2400 0 .58 .58 67 115
@@ -5692,7 +5693,7 @@ page-turn|-9 6300 .67 .55 1.3
 paper-rustle|-10 6000 .25 1.4 1.7
 paper-tear|-10 7500 .75 .76 1.5
 cork-pop|-11 760 0 .21 .21 54 102
-can-open|-9 7800 .14 .94 1.2
+can-open|-9 7900 .14 1 1.3
 coin-drop|-8 6400 0 1.6 1.6 20 68
 dice-roll|-17 3800 0 1.7 1.7
 bell-small|-4 2500 0 1.9 2 72 120
@@ -5707,28 +5708,29 @@ saw|-10 5200 .14 1.1 3.1
 hammer-nail|-19 1500 0 1.3 1.3
 sandpaper|-5 6900 .13 1.5 2.5
 ship-timbers|-10 1900 12
-footstep-gravel|-11 1400 0 .51 .52
-footstep-wood|-17 630 0 .18 .18
-footstep-stone|-15 620 0 .21 .21
-footstep-grass|-9 4400 .07 .38 .6
-footstep-snow|-14 3600 .18 .29 .49
-footstep-mud|-9 510 0 .49 .51
-footstep-metal|-8 2600 0 .3 .34
-footstep-leaves|-16 3400 .045 .45 .66
+footstep-gravel|-10 1600 0 .58 .58
+footstep-wood|-13 480 0 .18 .18
+footstep-stone|-12 390 0 .21 .21
+footstep-grass|-9 4600 .07 .43 .65
+footstep-snow|-13 3700 .16 .34 .57
+footstep-mud|-11 560 0 .17 .52
+footstep-metal|-8 2500 0 .33 .36
+footstep-leaves|-16 3500 .045 .48 .69
 footstep-water|-9 2500 .035 .85 .93
 cloth-rustle|-12 5600 .12 1.2 1.5
 hand-clap|-7 3500 0 .29 .29
-applause|-7 3000 1.3 6.3 8
+applause|-6 3000 1.3 6.3 8
 finger-snap|-18 4400 .04 .24 .3
 heartbeat|-14 80 12
 punch|-9 1500 0 .34 .34
 slap|-13 3800 0 .21 .21
 body-fall|-10 200 0 .53 .53
 bone-crack|-18 4800 0 .34 .34
-bite|-12 4800 .06 .36 .57
-chew-crisps|-14 5800 .06 3.4 3.6
+bite|-12 5000 .06 .41 .62
+chew-crisps|-15 5700 .07 3.4 3.6
+breathing|-9 920 1.1 .88 5
 swallow|-13 740 .01 .3 .45
-march|-17 560 12
+march|-13 590 12
 frog|-18 1300 .015 1.1 2.5
 cat-purr|-19 490 12
 dog-bark|-5 1200 .005 .79 .81
@@ -5756,7 +5758,7 @@ ghost|-11 1100 .92 2.2 3.6
 zombie-groan|-11 810 .14 .95 1.5
 dragon-breath|-16 2100 1 1.9 4.3
 wind-soft|-19 290 12
-wind-howling|-15 490 12
+wind-howling|-15 450 12
 wind-leaves|-19 6300 12
 rain-light|-24 3700 12
 rain-steady|-22 3500 12
@@ -5766,7 +5768,7 @@ thunder-close|-7 590 0 8.9 8.9
 thunder-distant|-18 73 .37 8.6 9.8
 hail|-23 2900 12
 snowstorm|-14 400 12
-sandstorm|-13 260 12
+sandstorm|-13 250 12
 ice-lake|-16 2600 .095 8 10
 sea-calm|-17 330 18
 sea-rough|-15 860 14
@@ -5774,7 +5776,7 @@ stream|-18 1400 12
 river|-17 1500 12
 waterfall|-14 1600 12
 drip|-15 1000 0 .29 .3 59 107
-splash-small|-10 2100 .005 .74 .88
+splash-small|-9 2200 0 .74 .88
 splash-big|-9 1500 0 1.3 1.4
 bubbles|-18 950 12
 underwater|-18 590 12
@@ -5785,29 +5787,29 @@ sink-drain|-13 1300 .59 1.2 3.9
 bottle-glug|-16 660 0 2.7 3
 soda-fizz|-15 5100 .03 3 3.7
 tap-running|-18 2300 12
-toilet-flush|-14 2700 .82 5.2 6.4
+toilet-flush|-14 2700 .82 5.3 6.4
 fire-crackle|-20 2100 12
 fire-large|-17 1400 12
 match-strike|-20 5200 .03 .9 1.2
 torch|-17 1600 12
 sizzle|-13 4600 12
 fuse|-18 5700 .17 1.2 3.1
-firework|-8 800 1.4 2.8 4.2
+firework|-8 630 .18 2.8 4.2
 motor-small|-20 2800 12
 fan|-19 200 12
 hum-electric|-22 300 12
 clock-tick|-27 2800 12
 gears|-19 3000 12
-steam-hiss|-10 8900 .02 1.8 1.9
+steam-hiss|-10 8500 .02 1.8 1.9
 server-room|-22 760 12
 spaceship-hum|-16 100 12
 computer-bleeps|-13 2000 0 .85 2.9 59 107
 radio-static|-21 2900 12
 drill|-13 3100 .03 .16 3
-chainsaw|-14 2600 .83 2.4 3.9
+chainsaw|-13 2600 .83 2.4 4
 vacuum-cleaner|-18 1300 12
 sewing-machine|-19 2800 12
-kettle-whistle|-9 2600 2 1.9 5 73 121
+kettle-whistle|-7 2600 2.2 1.1 5
 film-projector|-18 4800 12
 geiger-counter|-30 7800 1 1.3 4.8
 electric-arc|-17 2700 0 3 3
@@ -5815,12 +5817,12 @@ engine-idle|-17 1100 12
 engine-start|-14 1000 1 2.6 4.1
 car-pass|-13 660 2 2.3 4.8
 helicopter|-17 370 12
-train-pass|-14 500 1.3 3.8 7.9
+train-pass|-14 510 1.3 3.8 7.9
 propeller-plane|-17 310 12
 motorbike-pass|-13 580 1.8 2.1 4.2
-train-horn|-10 790 .05 1.9 2.5 39 87
-foghorn|-10 190 .1 7.3 7.7 22 70
-siren|-7 1700 .09 2.8 6
+train-horn|-10 800 .05 1.9 2.5 39 87
+foghorn|-10 190 .1 7.3 7.7 23 71
+siren|-7 1700 .085 1.5 6
 impact-heavy|-9 190 0 .56 .58
 impact-metal|-10 2000 0 .78 .79 50 98
 impact-wood|-14 1300 0 .42 .42
@@ -5831,13 +5833,13 @@ car-crash|-10 1300 1.2 1.5 2.7
 ice-crack|-17 2500 0 .58 .58
 sword-clash|-12 1900 0 .6 .6
 arrow-hit|-9 2800 .19 .29 .55
-whip-crack|-7 3200 .29 .72 1
-whoosh|-8 2600 .39 .47 1
-whoosh-fast|-8 2700 .14 .27 .56
-riser|-8 4600 3.1 .09 4
-downer|-9 2800 .34 1.2 1.7
+whip-crack|-7 3100 .29 .72 1
+whoosh|-7 2600 .39 .46 1
+whoosh-fast|-8 2600 .14 .28 .57
+riser|-8 4300 3.4 .095 4
+downer|-8 2300 .35 1.1 1.7
 swell|-13 290 1.8 2.3 5 33 81
-reverse-swell|-9 2900 1.3 .08 1.6
+reverse-swell|-9 2800 1.3 .08 1.6
 glitch|-11 2900 .12 .4 1
 sub-drop|-8 78 0 2.8 2.8
 boom|-9 93 0 7.1 7.1
@@ -5846,13 +5848,13 @@ explosion-distant|-13 99 .17 8.3 8.8
 gunshot|-8 850 0 1.9 1.9
 cannon|-8 340 0 5.3 5.3
 sparkle|-12 2700 0 2.7 3.1
-magic-cast|-9 1700 .34 2.3 2.7
-teleport|-9 3600 .49 1.5 2.4
+magic-cast|-9 1600 .34 2.3 2.7
+teleport|-8 3200 .5 1.5 2.4
 freeze|-20 4300 .28 1.4 2.2
-shield-up|-11 280 .32 .57 2 21 69
-portal-open|-12 2600 .37 3.8 4.4
+shield-up|-12 270 .32 .6 2 21 69
+portal-open|-12 2600 .43 3.2 4.4
 heal|-12 910 0 2.7 3.1
-time-stop|-18 2800 .005 2.4 3.7
+time-stop|-18 2800 .005 .29 3.7
 curse|-13 870 .17 1.8 3.9
 city-distant|-24 250 14
 crowd-murmur|-17 740 12
@@ -5861,14 +5863,14 @@ stadium|-15 1300 12
 battlefield-distant|-17 290 14
 farm-morning|-16 1400 12
 room-tone|-39 340 12
-cellar|-26 920 14
-haunted-house|-20 760 14
+cellar|-27 910 14
+haunted-house|-18 760 14
 factory|-20 3100 12
 airplane-cabin|-20 420 12
 submarine|-13 1300 15
 forest-day|-13 3200 14
 night|-20 4400 12
-cave-drips|-20 1100 14
+cave-drips|-21 1100 14
 jungle|-18 3300 14
 beach|-18 1200 14
 swamp|-23 1300 12

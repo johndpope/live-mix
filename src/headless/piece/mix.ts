@@ -19,7 +19,7 @@ import { fade, rungOut } from './ends'
 import { type GroupTrial, groupTrialOf, setGroup } from './groups'
 import { joined } from './join'
 import { strokesFor, valueOver } from './lanes'
-import { balance, levelInGroup, powerOver } from './levels'
+import { balance, drumsOf, levelInGroup, peakOver, powerOver } from './levels'
 import { type PlayedPart } from './perform'
 import { type PreparedPiece } from './prepare'
 import { gainOf, hear, HOP_SEC, loudnessOf } from './series'
@@ -85,16 +85,19 @@ export function madeInto(prepared: PreparedPiece, made: Made): MadePart[] {
   }))
   const hops = Math.ceil((lap ?? endOf(prepared, parts)) / sampleRate / HOP_SEC)
   const lapSec = lap === undefined ? undefined : lap / sampleRate
-  const heard = parts.map(({ part, sounds }) => ({
-    role: part.role,
-    level: levelInGroup(part, groups),
-    power: powerOver(
-      hops,
-      sounds.map((each) => ({ atSec: each.at / sampleRate, heard: each.made })),
-      valueOver(courses, { kind: 'pan', of: part.name }, part.pan, lapSec),
-      lap !== undefined,
-    ),
-  }))
+  const heard = parts.map((each) => {
+    const { part, sounds } = each
+    const panAt = valueOver(courses, { kind: 'pan', of: part.name }, part.pan, lapSec)
+    const placed = sounds.map(({ at, made: its }) => ({ atSec: at / sampleRate, heard: its }))
+    return {
+      role: part.role,
+      level: levelInGroup(part, groups),
+      power: powerOver(hops, placed, panAt, lap !== undefined),
+      // What a part repeats is one sound at several places.
+      peak: peakOver(hops, new Set(sounds.map(({ made: { audio } }) => audio)), panAt),
+      drums: drumsOf(each),
+    }
+  })
   const gains = balance(heard)
   return parts.map((each, index) => {
     const trials = spaces.flatMap((space) => {

@@ -7,8 +7,9 @@
 
 import { seededUnit } from '../../core/clips/chance'
 import { mod } from '../../core/makers/key'
-import { momentOf } from './feel'
 import { NEAR } from './bars'
+import { momentOf } from './feel'
+import { goneOver, goOver } from './go-over'
 import { areMud, areMudInHand } from './rubs'
 import { type RhythmHit } from './steps'
 import { type BarShape, type BeatNote, type Chord, type TimedChord, VELOCITY } from './types'
@@ -44,6 +45,12 @@ export interface FollowOptions {
   readonly place: readonly (string | number)[]
   /** The voicing the chords before these ended on, which the first of these is set out from. */
   readonly from?: readonly number[]
+  /**
+   * For chords that go over into each other, as what is bowed, blown or sung does: for how many
+   * beats a note that is left is held on under the chord that begins on a beat, and none where no
+   * chord does. A voice that keeps its note goes on with it.
+   */
+  readonly carried?: (beat: number) => number
   /** The section, whose bars the draws are keyed by as well. */
   readonly shape: BarShape
 }
@@ -423,6 +430,9 @@ export function follow(
   let last = [...(options.from ?? [])].sort((a, b) => a - b)
   if (low > high) return { notes, last }
   const known = new Set(chords.flatMap(({ chord }) => (chord ? pitchesOf(chord) : [])))
+  const carried = goOver(options) ? options.carried : undefined
+  /** Chords that go over into each other, each with its notes. */
+  const over: BeatNote[][] = []
 
   chords.forEach((timed, index) => {
     const { chord } = timed
@@ -462,6 +472,10 @@ export function follow(
       oneEach(inOrder(last, strikes.length, options.order, order))
       return
     }
+    if (carried) {
+      if (last.length > 0) over.push(last.map((note) => ({ ...strikes[0], note })))
+      return
+    }
     strikes.forEach(({ beat, beats, given, velocity }, i) => {
       const strings = style === 'strum' && i % 2 === 1 ? [...last].reverse() : last
       // Half of its time at most, so that the last string is heard as well, and before the next stroke.
@@ -477,5 +491,5 @@ export function follow(
       })
     })
   })
-  return { notes, last }
+  return { notes: carried && over.length > 0 ? goneOver(over, carried) : notes, last }
 }

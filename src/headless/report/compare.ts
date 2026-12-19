@@ -92,6 +92,8 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   hollow: 6,
   bare_tone: 6,
   low_note_stops: 6,
+  // Nobody heard what comes to the ceiling that a game ends with.
+  held_down: 8,
 }
 /** What is only said of a piece whose tones were held against each other. */
 const OF_TONES: readonly (ProblemCode | RemarkCode)[] = [...TONE_CODES, 'close_tones']

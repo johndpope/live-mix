@@ -8,7 +8,8 @@ import { listed } from '../names'
 import { counted } from '../say'
 import { atOnceIn } from './at-once'
 import { type Compared, problemNamed } from './compare'
-import { gameLines } from './game-words'
+import { type GameReport } from './game'
+import { clockOf, gameLines, stretchLine } from './game-words'
 import { toldInFull, twelveLine } from './harmony-words'
 import { leftLines } from './left-words'
 import { whenSaid } from './moments'
@@ -107,7 +108,7 @@ function textOf(
           ...levelLines(piece),
           ...twelveLine(piece),
         ]
-      : stretchLine(report)),
+      : [...(game ? stretchLine(game) : []), ...overTime(report)]),
     ...(game ? gameLines(game) : []),
     ...remarkLines(
       otherRemarks(report),
@@ -118,7 +119,7 @@ function textOf(
   ]
   return [
     `${title}: ${found}${besideThem?.found ?? ''}${first}. ${aboutIt(report)}`,
-    ...problemLines(problems, before),
+    ...problemLines(problems, before, game),
     // One that is silent has none.
     ...(figures.length > 0 ? ['', ...figures] : []),
     ...(since ? ['', againstLine('since', since)] : []),
@@ -192,13 +193,25 @@ function aboutPiece({ bars, tempo: [from, to], key, loop }: PieceOutline): strin
   ].join(', ')
 }
 
+/** When a problem is heard worst. Its times are those of its file, and a stretch of a game is told by its script. */
+function heardAt({ code, at = [] }: Problem, game: GameReport | undefined): string {
+  if (at.length === 0 || !game?.stretch) return whenSaid({ code, at })
+  const [from] = game.stretch
+  const inScript = at.map((each) => ({ ...each, seconds: each.seconds + from }))
+  return `${whenSaid({ code, at: inScript })}${clockOf(game)}`
+}
+
 /** What is wrong, each with what answers it. */
-export function problemLines(problems: readonly Problem[], before: SaidBefore = {}): string[] {
+export function problemLines(
+  problems: readonly Problem[],
+  before: SaidBefore = {},
+  game?: GameReport,
+): string[] {
   const all = fineLast(problems, before)
   const told = fineLast(toldInFull(all, IN_FULL), before)
   const lines = told.flatMap((problem, index) => {
     const { code, said, try: change, how } = problem
-    const when = HAS_TIME.test(said) ? '' : whenSaid(problem)
+    const when = HAS_TIME.test(said) ? '' : heardAt(problem, game)
     const line = `${index + 1}. ${code}: ${said}${when}${fineWhen(problem, before)}`
     // What is fine by them stays as it is, so no change to it is told.
     if (isFine(problem, before)) return [line]
@@ -218,7 +231,7 @@ export function problemLines(problems: readonly Problem[], before: SaidBefore = 
 
 function wholeLines(report: Report, besideThem: string | undefined): string[] {
   const { whole, piece } = report
-  const { loudness, loudest, peak, range, width } = whole
+  const { loudness, loudest, momentary = null, peak, range, width } = whole
   const { balance } = report.profile ?? whole
   const of = (value: number | null, said: (value: string) => string): string[] =>
     value === null ? [] : [said(value.toFixed(1))]
@@ -227,7 +240,8 @@ function wholeLines(report: Report, besideThem: string | undefined): string[] {
   )
   const figures = [
     ...of(loudness, (lufs) => `${lufs} LUFS${piece ? ` (asked ${piece.asked.loudness})` : ''}`),
-    ...(piece ? [] : of(loudest, (lufs) => `loudest moment ${lufs} LUFS`)),
+    ...(piece ? [] : of(loudest, (lufs) => `loudest moment ${lufs} LUFS over 50 ms`)),
+    ...(piece ? [] : of(momentary, (lufs) => `${lufs} over 400 ms`)),
     ...of(peak, (db) => `peak ${db} dBTP`),
     ...(piece && peak !== null ? [heldDownSaid(piece.limited)] : []),
     ...of(range, (lu) => `range ${lu} LU`),
@@ -258,14 +272,14 @@ const liftLine = (lost = 0): string[] =>
         `lift: holding its peaks down took ${lost.toFixed(1)} dB from how far its loudest two seconds stand over the rest: ask for a lower "mix.loudness", or hold them down in the parts they come from`,
       ]
 
-const stretchLine = ({ stretches = [] }: Report): string[] =>
-  stretches.length === 0
-    ? []
-    : [
-        `over time, in LUFS: ${stretches
-          .map(({ startSec, loudness }) => `${clock(startSec)} ${loudness?.toFixed(1) ?? 'silent'}`)
-          .join(', ')}`,
-      ]
+/** How loud it is as it goes on, by its own seconds, or by those of the script that it is a stretch of. */
+const overTime = ({ stretches = [], game }: Report): string[] => {
+  const [from] = game?.stretch ?? [0]
+  const each = stretches.map(
+    ({ startSec, loudness }) => `${clock(from + startSec)} ${loudness?.toFixed(1) ?? 'silent'}`,
+  )
+  return each.length === 0 ? [] : [`over time, in LUFS: ${each.join(', ')}`]
+}
 
 /** Whether a piece was made into sound: the tables of one that was not lack what is measured. */
 const isMeasured = (piece: PieceOutline | PieceReport): piece is PieceReport => 'limited' in piece

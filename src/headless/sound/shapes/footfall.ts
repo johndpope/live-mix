@@ -128,12 +128,32 @@ export function knocks(
   return out
 }
 
+/** What water does when a foot comes down on it. */
+export interface Splash {
+  /** Seconds after the heel until the first drops are back. */
+  readonly after: number
+  /** How many drops a foot of middling weight throws up. */
+  readonly drops: number
+  /** How loud the flat of the sole is on it, and how loud the hole it closes over, in dB against the drops. */
+  readonly slap: number
+  readonly hole: number
+}
+
+/** A puddle that is stepped into. */
+export const PUDDLE: Splash = { after: 0.004, drops: 350, slap: -14, hole: -6 }
+/** A film of water: it is pressed out from under the sole, so the step is heard first and then the water. */
+export const FILM: Splash = { after: 0.024, drops: 120, slap: -12, hole: 0 }
+
 /**
  * Water is thrown up and comes down again as drops, each with a bubble that
- * rings. `much` is from a wet sole, 0, to a puddle, 1, which closes over the
- * hole the foot has made in it.
+ * rings, and closes over the hole the foot has made in it. `much` is how many
+ * of the drops there are, as a share.
  */
-export function splashes({ span, weight, shift, roll, chance }: Foot, much: number): Sides {
+export function splashes(
+  { span, weight, shift, roll, chance }: Foot,
+  { after, drops, slap: flat, hole: closes }: Splash,
+  much = 1,
+): Sides {
   const { rate, frames } = span
   const draw = chance('splash')
   const down = 2 ** (0.5 - weight) * shift
@@ -141,12 +161,11 @@ export function splashes({ span, weight, shift, roll, chance }: Foot, much: numb
 
   const thrown = empty(span)
   const falls: Fall[] = []
-  const soon = 0.025 + 0.075 * much
-  const count = Math.round(350 * much * (0.6 + 0.8 * weight))
+  const count = Math.round(drops * much * (0.6 + 0.8 * weight))
   for (let n = 0; n < count; n += 1) {
     // Two waits after each other, up and down again: hardly any are back at once, and some are late.
-    const wait = -soon * (Math.log(1 - 0.999 * draw()) + Math.log(1 - 0.999 * draw()))
-    const at = Math.round((0.004 + wait) * rate)
+    const wait = -0.1 * (Math.log(1 - 0.999 * draw()) + Math.log(1 - 0.999 * draw()))
+    const at = Math.round((after + wait) * rate)
     const hz = 750 * 9 ** draw() * down
     const level = seldomLarge(draw, 0.12, 1, 1.2)
     const side = between(draw, -0.8, 0.8)
@@ -161,27 +180,24 @@ export function splashes({ span, weight, shift, roll, chance }: Foot, much: numb
   mixed(out, thrown, 0, rate)
 
   // The flat of the sole on it, once for the heel and once for the rest.
-  const hit = (t: number): number =>
-    t < 0 ? 0 : Math.min(1, t / 0.012) * Math.exp(-t / (0.015 + 0.025 * much))
+  const hit = (t: number): number => (t < 0 ? 0 : Math.min(1, t / 0.012) * Math.exp(-t / 0.04))
   const slap = both((side) => {
     const x = noise(span, chance('slap', side), 'pink')
     leveled(x, (share) => hit((share * frames) / rate) + 0.6 * hit((share * frames) / rate - roll))
     return bandPass(x, span, (share) => 1400 * down * 2 ** (-6 * share), 0.5)
   })
-  mixed(out, slap, -3 - 11 * much, rate)
+  mixed(out, slap, flat, rate)
 
-  if (much > 0.7) {
-    const hole = empty(span)
-    for (let n = 0; n < 7; n += 1) {
-      const hz = between(draw, 180, 320) * 2 ** (1.6 * draw()) * down
-      const level = seldomLarge(draw, 0.3, 1, 1)
-      const ring = between(draw, 10, 22) / hz
-      const side = between(draw, -0.4, 0.4)
-      const at = (0.03 + between(draw, 0, 0.16)) * rate
-      ping(hole, span, at, { hz, level, ring, side }, between(draw, 1.1, 1.6))
-    }
-    mixed(out, hole, -6, rate)
+  const hole = empty(span)
+  for (let n = 0; n < 7; n += 1) {
+    const hz = between(draw, 180, 320) * 2 ** (1.6 * draw()) * down
+    const level = seldomLarge(draw, 0.3, 1, 1)
+    const ring = between(draw, 10, 22) / hz
+    const side = between(draw, -0.4, 0.4)
+    const at = (0.03 + between(draw, 0, 0.16)) * rate
+    ping(hole, span, at, { hz, level, ring, side }, between(draw, 1.1, 1.6))
   }
+  mixed(out, hole, closes, rate)
   return out
 }
 

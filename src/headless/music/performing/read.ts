@@ -40,6 +40,11 @@ const WHAT: Readonly<Record<(typeof SHARES)[number], string>> = {
   depth: 'how much louder a note is for how much harder it is struck',
 }
 
+/** What says what a share under none was meant to, where something does. */
+const UNDER: Partial<Record<(typeof SHARES)[number], string>> = {
+  length: 'Notes are made shorter where they are played: {"notes": "C4 E4", "hold": 0.5}',
+}
+
 /**
  * `"piano"`, or `{hand, amount, lead, spread, voice, bend, close, length,
  * contour, depth}`, each as `base` has it where it is left out. `false` is no hand
@@ -66,7 +71,7 @@ export function readPerforming(
   const from = base ?? FULLY
   const read = (share: (typeof SHARES)[number]): number =>
     reader.number(map[share], inside(path, share), {
-      ...{ what: WHAT[share], least: 0, most: 2, bring: true },
+      ...{ what: WHAT[share], least: 0, most: 2, bring: true, under: UNDER[share] },
     }) ?? from[share]
   return {
     ...(hand === undefined ? {} : { hand }),

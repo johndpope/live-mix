@@ -85,6 +85,10 @@ const bellIn = (space: string | JsonObject, send: number): JsonObject => ({
   },
   form: 'A B',
 })
+/** Chords that are struck anew. Strings that hold on under the next one cover the bass a little more, and all the more under a compressor. */
+const STRUCK: JsonObject = {
+  sections: { A: { play: { strings: { follow: 'chords', hold: 1 } } } },
+}
 /** Gives back what it is sent every 1.4 seconds. */
 const ECHO = { device: 'tape-echo', preset: 'Long dark trail' }
 
@@ -116,7 +120,8 @@ describe('how well a part is heard', () => {
     ['holds it together', [{ device: 'compressor' }, { device: 'tape' }]],
   ])('is what it was where an effect over the whole %s', async (_, effects) => {
     // So soft that its limiter has nothing to hold back.
-    const as = await reporter.of({ ...CLEAN_PIECES.waltz, mix: { loudness: -18 } })
+    const soft = { ...STRUCK, mix: { loudness: -18 } }
+    const as = await reporter.changed(CLEAN_PIECES.waltz, soft)
     const behind = await reporter.changed(as.document, { mix: { effects } })
     expect(problemsIn(behind.report)).toEqual([])
     for (const { name, heard, loudness } of as.report.piece?.parts ?? []) {

@@ -123,6 +123,14 @@ export async function planMusic(
   return { piece, timeline, courses, seconds, played, phrases }
 }
 
+/** The phrases that a piece is cut into and how long each is, with nothing of it played. */
+export function phraseLengths(written: Piece): Pick<PlannedPhrase, 'section' | 'seconds'>[] {
+  const { places } = timelineOf({ ...written, form: firstsOf(written.form) }, true)
+  return places.map(({ startSec, endSec }, index) => ({
+    ...{ section: written.form[index].name, seconds: endSec - startSec },
+  }))
+}
+
 /** All that something of a piece says, as text. JSON by itself has nothing of what is in a map or a set. */
 export const inText = (it: object): string =>
   JSON.stringify(it, (_, value: unknown) =>

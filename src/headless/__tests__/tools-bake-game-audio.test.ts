@@ -102,6 +102,10 @@ describe('what is said of a bake', () => {
     expect(lineOf(text, 'Once it is decoded')).toMatch(/that is \d+ KB\. The largest: sounds\.step/)
     const again = await call({ bank })
     expect(again.text.split('\n')[0]).toContain('nothing was changed')
+    // A bank that is sent by itself is the same one.
+    const alone = await call(bank)
+    expect(alone.text.split('\n')[0]).toContain('nothing was changed')
+    expect(lookAt(alone.text, 'bank')).toContain('was sent by itself')
   })
 
   it('has each recording that is somebody else’s, with what its licence asks for', async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { FACTORY_CHAINS } from '../../dsp/factory'
 import { deviceNamed, idsOf } from '../devices'
 import { type Fields } from '../fields'
 import { type Issue, issueLine } from '../issues'
@@ -104,15 +105,15 @@ describe('an effect that only a piece can have', () => {
     }
   })
 
-  it('is each one of a ready chain, which names them', () => {
-    expect(toldOf('Long plate')).toEqual([
-      'layers.one.effects[0].device: "Long plate" is a chain of effects, which a sound effect names one by one: plate-reverb',
-    ])
-  })
-
   it('is no word of what a layer plays, where an instrument belongs', () => {
     const { at } = said(layer({ kind: 'played', sound: 'compressor', notes: 'C4:1' }))
     expect(at('layers.one.sound')[0].message).toContain('there is no instrument "compressor"')
+  })
+
+  it('is not said of an instrument', () => {
+    expect(toldOf('felt-piano')).toEqual([
+      'layers.one.effects[0].device: felt-piano is an instrument and no effect',
+    ])
   })
 })
 
@@ -146,6 +147,40 @@ describe('a number past the end of its range', () => {
       expect(kept).toBe(to)
     },
   )
+})
+
+describe('how much of a sound is its place', () => {
+  const placed = (space: object) => said({ ...layer({}), space })
+
+  it('is a share, and a level in dB, as a room of a bank has it, is read as one', () => {
+    for (const [wet, under, share] of [
+      [-6, 6, 0.296],
+      [-20, 20, 0.063],
+      ['-6', 6, 0.296],
+    ] as const) {
+      const { recipe, issues } = placed({ name: 'hall', wet })
+      expect(recipe?.space).toEqual({ name: 'hall', wet: share })
+      expect(issues.map(({ kind, path, message }) => `${kind} ${path}: ${message}`)).toEqual([
+        `mended space.wet: how much of it is the place goes from 0 to 1: ${wet} was read as the place ${under} dB under the sound itself, which is ${share}`,
+      ])
+    }
+  })
+
+  it('is told where it is nothing, which a bank takes for as much as usual', () => {
+    const { recipe, at } = placed({ name: 'cathedral', wet: 0 })
+    expect(recipe?.space).toEqual({ name: 'cathedral', wet: 0 })
+    expect(at('space.wet').map(({ kind }) => kind)).toEqual(['mended'])
+    expect(placed({ name: 'cathedral', wet: 0.01 }).issues).toEqual([])
+  })
+
+  it('can be said of a room that has only a length', () => {
+    const { recipe, issues } = placed({ decaySec: 0.45, wet: 0.2 })
+    expect(recipe?.space).toEqual({ decaySec: 0.45, wet: 0.2 })
+    expect(issues).toEqual([])
+    expect(placed({ wet: 0.2 }).at('space')[0].message).toBe(
+      'names no place, as in {"name": "hall"}',
+    )
+  })
 })
 
 describe('what could be meant in more ways than one', () => {
@@ -201,6 +236,82 @@ describe('a recipe that is to start from another', () => {
     expect(at('from')).toHaveLength(1)
     expect(at('layers.bell.hardnes')).toHaveLength(1)
     expect(at('layers.latch')).toEqual([])
+  })
+
+  it('takes away with null what it is not to have, whether that recipe was found or not', () => {
+    const change = { space: null, level: null, layers: { bell: { kind: 'struck', ring: null } } }
+    const { issues } = said({ from: 'dor-close', ...change })
+    expect(issues.map(({ path }) => path)).toEqual(['from'])
+    expect(said({ from: 'door-close', ...change }).issues).toEqual([])
+  })
+})
+
+describe('a chain of the bank', () => {
+  const read = (effects: unknown) => said(layer({}, { effects }))
+
+  it('stands for the effects in it, on a layer as on the whole', () => {
+    const chain = FACTORY_CHAINS.find(({ id }) => id === 'empty-stairwell')
+    const its = chain?.effects.map(({ deviceId: device, ...more }) => ({ device, ...more })) ?? []
+    expect(its.length).toBeGreaterThan(1)
+    for (const one of ['empty-stairwell', { device: 'empty-stairwell' }, 'Empty stairwell']) {
+      const { recipe, issues } = read(['tape', one])
+      expect(issues).toEqual([])
+      expect(recipe?.effects).toEqual(['tape', ...its])
+      expect(said(layer({ effects: [one] })).recipe?.layers.one.effects).toEqual(its)
+    }
+  })
+
+  it('is one of any there are, by its id or its name', () => {
+    for (const { id, name, effects } of FACTORY_CHAINS) {
+      for (const one of [id, name]) {
+        const { recipe, issues } = read([one])
+        expect(issues, one).toEqual([])
+        expect(recipe?.effects, one).toHaveLength(effects.length)
+      }
+    }
+  })
+
+  it('takes no settings, and counts as the effects in it', () => {
+    const [set] = read([{ device: 'empty-stairwell', params: { mix: 0.5 } }]).at(
+      'effects[0].device',
+    )
+    expect(set.message).toMatch(/^"empty-stairwell" is a chain of effects \(.+\), and takes no /)
+    const most = FACTORY_CHAINS.find(({ effects }) => effects.length === 5)
+    const { at } = read([most?.id, 'tape', 'vinyl'])
+    expect(at('effects')).toEqual([
+      expect.objectContaining({
+        message: 'comes to 7 effects with those that a chain stands for, and 6 are the most',
+      }),
+    ])
+    expect(read([most?.id, 'tape']).issues).toEqual([])
+  })
+
+  it('is named where a name is nearly one, and is none for the mix of a piece', () => {
+    expect(read(['empty-stairwel']).at('effects[0].device')[0].near).toContain('Empty stairwell')
+    const [mix] = read(['Slow and wide']).at('effects[0].device')
+    expect(mix.message).toContain('is a chain for the whole mix of a piece')
+  })
+})
+
+describe('a fade of the whole sound', () => {
+  it('is two numbers, as that of a layer is', () => {
+    expect(said(layer({}, { fade: [0, 0.5] })).recipe?.fade).toEqual([0, 0.5])
+    const [one] = said(layer({}, { fade: 0.5 })).at('fade')
+    expect(one.message).toBe(
+      'is 0.5, where two numbers are meant: the seconds to come in and to go out',
+    )
+    expect(said(layer({}, { fade: [-1, 2] })).recipe?.fade).toEqual([0, 2])
+  })
+
+  it('is left out of a loop, and that is told', () => {
+    const { recipe, at } = said(layer({}, { seconds: 2, loop: true, fade: [0, 1] }))
+    expect(recipe).not.toHaveProperty('fade')
+    expect(at('fade')).toEqual([
+      expect.objectContaining({
+        kind: 'mended',
+        message: 'was left out: a sound that goes round has no start and no end',
+      }),
+    ])
   })
 })
 
@@ -379,5 +490,60 @@ describe('the notes of a layer', () => {
         expect(issue).not.toHaveProperty('bar')
       }
     }
+  })
+})
+
+describe('a sound of the bank in a layer of notes', () => {
+  const playing = (sound: string, more: object = {}) =>
+    said({ title: 'x', layers: { one: { kind: 'played', sound, notes: 'C4:1', ...more } } })
+  const place = 'layers.one'
+
+  it('is its instrument as that is set, and what it goes through', () => {
+    // By its id or by its name.
+    for (const sound of ['short-wood-marimba', 'Short wood marimba']) {
+      const { recipe, issues } = playing(sound)
+      expect(issues.map(({ kind, path }) => `${kind} ${path}`)).toEqual([`mended ${place}.sound`])
+      expect(recipe?.layers.one).toMatchObject({
+        ...{ sound: 'modal-bells', preset: 'Vibraphone', params: { decay: 1.4, volume: -8 } },
+        effects: [{ device: 'plate-reverb', preset: 'Tight room' }, { device: 'ambient-limiter' }],
+      })
+    }
+  })
+
+  it('has what the layer sets over its settings, and the effects of that after its own', () => {
+    const { recipe, issues } = playing('short-wood-marimba', {
+      ...{ params: { decay: 0.5 }, effects: ['tape'] },
+    })
+    expect(issues).toHaveLength(1)
+    const one = recipe?.layers.one
+    expect(one?.params).toMatchObject({ decay: 0.5, volume: -8 })
+    expect(one?.effects).toHaveLength(3)
+    expect(one?.effects?.at(-1)).toBe('tape')
+  })
+
+  it('is refused with a preset beside it, or with more effects than there can be', () => {
+    const preset = playing('short-wood-marimba', { preset: 'Gong' })
+    expect(preset.recipe).toBeNull()
+    expect(preset.at(`${place}.preset`)[0].message).toBe(
+      '"Short wood marimba" is a preset itself, and has no presets',
+    )
+    const many = playing('short-wood-marimba', { effects: Array<string>(5).fill('tape') })
+    expect(many.recipe).toBeNull()
+    expect(many.at(`${place}.effects`)[0].message).toBe(
+      'come after the 2 effects of "Short wood marimba", and there are 6 at most in one place',
+    )
+  })
+
+  it('is told what it leaves out, and what it cannot play', () => {
+    const [bells] = playing('mirror-on-d-bells-answer').at(`${place}.sound`)
+    expect(bells.kind).toBe('mended')
+    expect(bells.message).toContain(
+      'What its mirror-on-d makes of the notes is left out, so they are played as they are written',
+    )
+    const sampled = playing('low-tape-pad')
+    expect(sampled.recipe).toBeNull()
+    expect(sampled.at(`${place}.sound`)[0].message).toMatch(
+      /^"low-tape-pad" is played by sampler, which plays a sound it is given/,
+    )
   })
 })

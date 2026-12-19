@@ -5,6 +5,7 @@
 // bubble, which is nearly all that tells rain from a pond.
 
 import {
+  along,
   bandPass,
   between,
   type Channels,
@@ -22,11 +23,15 @@ import {
   wander,
 } from '../shape'
 import { bubble, rising } from '../shapes/bubbles'
-import { mostOf } from '../shapes/most'
+import { meanOf, mostOf } from '../shapes/most'
 import { amount, defineKind, moving } from './kind'
 
 /** More than this in a second are not told apart, and the wash stands for them. */
 const COUNTED = 1600
+/** Up to so much water a drop is heard by itself, and from so much on it is one of many. */
+const ALONE = [0.08, 0.25] as const
+/** Seconds after which one drop comes, so that no edge of the sound cuts into it and leaves a push to one side. */
+const LANDS = 0.0015
 /** Over so much water there is a wash under its drops, and over a little more it is felt as well. */
 const WASHES = 0.3
 const SURGES = 0.4
@@ -76,8 +81,10 @@ export const poured = defineKind({
     async function drops(): Promise<void> {
       const when = moments(chance('when'), span, counted, (share) => 0.5 * splash(share))
       const each = chance('each')
+      // As much time as passes from one drop to the next holds one of them.
+      if (!round && (meanOf(counted) * frames) / rate < 1) when.length = 0
       // A drip that is asked for is heard at once, and one that goes round has a drop in it.
-      if (!round) when.unshift(0)
+      if (!round) when.unshift(when.length === 0 ? Math.round(LANDS * rate) : 0)
       else if (when.length === 0) when.push(Math.floor(each() * frames))
       const rings: Sides = [new Float32Array(frames), new Float32Array(frames)]
       let done = 0
@@ -88,11 +95,13 @@ export const poured = defineKind({
         const wet = each() < depth
         // Against something hard it is a tick, no two of one pitch, and gone in a few thousandths.
         const knock = wet ? 0.3 * (1 - depth) + 0.06 : 1
-        const hz = shift * 1100 * 9 ** (each() ** 0.8) * 0.6 ** size(share)
+        // By itself it is heard for what it is, and has to be larger than a needle.
+        const lone = 1 - along(amount(share), ...ALONE)
+        const hz = shift * 1100 * 9 ** (each() ** 0.8 * (1 - 0.5 * lone)) * 0.6 ** size(share)
         ping(rings, span, at, {
           hz,
           level: knock * strong ** 2,
-          ring: between(each, 1.5, 5) / hz,
+          ring: Math.max(between(each, 1.5, 5) / hz, 0.005 * lone),
           side,
         })
         if (wet) {
@@ -121,7 +130,10 @@ export const poured = defineKind({
       const one = Math.max(rmsOf(rings[0]), rmsOf(rings[1])) / Math.sqrt(sum)
       // All of them may lie higher than the sample rate reaches, and then there is nothing to bring to a level.
       if (one === 0) return
+      const lowest = meanOf(amount) < ALONE[1] ? 90 * shift : 0
       for (const [n, x] of rings.entries()) {
+        // A tick of a cycle or two pushes to one side, which is no sound.
+        if (lowest > 0) highPass(x, span, lowest)
         leveled(
           x,
           (share) => (loud(amount(share)) * broken(share)) / (one * Math.sqrt(counted(share))),

@@ -16,6 +16,7 @@ import {
   type MakePlayer,
 } from '../../game/types'
 import { asAudioContext, HeadlessBuffer, HeadlessContext } from '../context'
+import { HOP_SEC } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { Meter } from './meter'
 import { type Call, type Script } from './script'
@@ -24,7 +25,14 @@ import { GAME_RATE } from './thing'
 /** The groups of a game, and what its rooms give back of all of them. */
 export const HEARD = ['music', 'ambience', 'effects', 'voice', 'rooms'] as const
 export type Heard = GameBus | 'rooms'
+/** And all of it together, as it comes to the ceiling that it ends with. */
+const METERS = [...HEARD, 'mix'] as const
+export type Metered = (typeof METERS)[number]
 
+/** What chance draws from here: what it draws from in a game that says nothing of it. */
+export const SEED = 1
+/** What the script asks for comes with the next stretch that is rendered, in seconds. */
+export const AT_ONCE = 0.01
 /** The engine of a game waits so long for its sounds and no longer. This near to it counts as the whole of it, in seconds. */
 const NEAR = 0.1
 /** How often it is asked again for what had not come by then: in all that is half an hour. */
@@ -41,6 +49,10 @@ export interface ToPlay {
   /** What of it is heard, which has to be there before the game begins. */
   readonly names: GameNames
   readonly script: Script
+  /** From when on it is heard, in seconds, where that is not from its start. */
+  readonly from?: number
+  /** From when on it is worked out for that. */
+  readonly workedFrom?: number
 }
 
 /** Something that happened. Music and layers are told of a little before their time. */
@@ -52,8 +64,10 @@ export interface Played {
   readonly audio: PlanarAudio
   /** In the order they were told. */
   readonly events: readonly ToldEvent[]
-  /** How strong each group was in each tenth of a second, as the ear weighs it. */
+  /** How strong each group was in each tenth of a second, as the ear weighs it: not at all before it is heard. */
   readonly heard: Readonly<Record<Heard, Float32Array>>
+  /** How high the peaks of each were there, and those of the mix before its ceiling, as factors. */
+  readonly peaks: Readonly<Record<Metered, Float32Array>>
   /** What the engine could not have, in its own sentences. */
   readonly missing: readonly string[]
 }
@@ -66,26 +80,27 @@ export interface PlayRun {
 
 /** Plays a script to its end. */
 export async function playScript(
-  { bank, files, names, script: { seconds, calls } }: ToPlay,
+  { bank, files, names, script: { seconds, calls }, from = 0, workedFrom = 0 }: ToPlay,
   { signal, onProgress }: PlayRun = {},
 ): Promise<Played> {
   const shelf = shelfOf(files)
   const context = new HeadlessContext({
     ...{ numberOfChannels: 2, length: Math.round(seconds * GAME_RATE), sampleRate: GAME_RATE },
-    ...{ signal, onProgress, decode: shelf.decode },
+    ...{ signal, onProgress, decode: shelf.decode, heardFrom: workedFrom },
   })
   const stage = stageOf(context, shelf.settled)
   const events: ToldEvent[] = []
-  const meters = new Map<Heard, Meter>()
+  const meters = new Map<Metered, Meter>()
   const game = createGameAudio({
-    ...{ bank, load: shelf.load, clock: stage.clock, device: (id) => STOCK_DEVICES.describe(id) },
+    ...{ bank, seed: SEED, load: shelf.load, clock: stage.clock },
+    device: (id) => STOCK_DEVICES.describe(id),
     context: () => asAudioContext(context),
     players: playersOf(bank),
     // Whatever was loaded stays, so that nothing has to be loaded again in the middle.
     budgetBytes: Infinity,
     onEvent: (event) => events.push({ ...event, toldSec: context.currentTime }),
     meters: () => {
-      for (const name of HEARD) meters.set(name, new Meter(context))
+      for (const name of METERS) meters.set(name, new Meter(context))
       return Object.fromEntries(meters)
     },
   })
@@ -93,9 +108,16 @@ export async function playScript(
     await readied(() => game.prepare(names), signal)
     game.wake()
     const audio = await stage.render(calls, game)
-    const powers = [...meters].map(([name, meter]) => [name, meter.power(seconds)])
-    const heard = Object.fromEntries(powers) as Record<Heard, Float32Array>
-    return { audio, events, heard, missing: game.state().missing }
+    const before = Math.round(from / HOP_SEC)
+    const each = (row: (meter: Meter) => Float32Array): Record<Metered, Float32Array> => {
+      const rows = [...meters].map(([name, its]) => [name, row(its).fill(0, 0, before)])
+      return Object.fromEntries(rows) as Record<Metered, Float32Array>
+    }
+    return {
+      ...{ audio, events, missing: game.state().missing },
+      heard: each((meter) => meter.power(seconds)),
+      peaks: each((meter) => meter.peaks(seconds)),
+    }
   } finally {
     await game.dispose()
   }

@@ -34,8 +34,11 @@ export function readEffectOrChain(
     const chain = chainNamed(name)
     const at = map ? inside(path, 'device') : path
     const ofMix = mixPresetNamed(name)
+    const other = known.otherEffect?.(name)
     if (!chain && ofMix) {
       reader.wrong(at, placeOfChain(ofMix))
+    } else if (!chain && other) {
+      reader.wrong(at, other.said, other.near)
     } else if (!chain) {
       const names = () => [...idsOf('effect', known), ...FACTORY_CHAINS.map((each) => each.name)]
       reader.wrong(at, `there is no effect ${quoted(name)}`, () => nearestNames(name, names()))

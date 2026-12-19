@@ -4,7 +4,7 @@
 // they slip, and it begins anew. So what is heard goes up in pitch with the
 // speed and down with the pressure, and a longer hold ends in a harder jerk.
 
-import { type Over, type Span } from './curves'
+import { type Moving, type Over, type Span, valueAt } from './curves'
 import { between, type Chance } from './noise'
 
 /** One time that they let go. */
@@ -18,12 +18,15 @@ export interface Slip {
 /** Frames over which the pull is taken to grow evenly. */
 const STEP = 16
 
+/** Under this no two holds are quite alike, however smooth the two are, unless it says so itself. */
+const HAND = 0.08
+
 /**
  * When they slip. `often` is how many times a second they would if each hold
  * were like the last, and `uneven` how unlike they are, from 0 to 1. Round a
  * loop the last hold ends where the first begins.
  */
-export function slips(often: Over, uneven: number, span: Span, chance: Chance): Slip[] {
+export function slips(often: Over, uneven: Moving, span: Span, chance: Chance): Slip[] {
   const { rate, frames, round } = span
   const steps = Math.ceil(frames / STEP)
   const pulled = new Float64Array(steps + 1)
@@ -34,9 +37,13 @@ export function slips(often: Over, uneven: number, span: Span, chance: Chance): 
   const all = pulled[steps]
   const holds: number[] = []
   let sum = 0
+  let step = 0
   while (sum < all && holds.length < 400_000) {
-    const missed = chance() < 0.12 * uneven ? between(chance, 0.3, 0.9) : 0
-    const hold = Math.max(0.15, 1 + (0.03 + 0.5 * uneven ** 1.5) * (2 * chance() - 1) + missed)
+    while (step < steps && pulled[step + 1] <= sum) step += 1
+    const unlike = valueAt(uneven, step / steps)
+    const missed = chance() < 0.12 * unlike ? between(chance, 0.3, 0.9) : 0
+    const strays = 0.03 * Math.min(1, unlike / HAND) + 0.5 * unlike ** 1.5
+    const hold = Math.max(0.15, 1 + strays * (2 * chance() - 1) + missed)
     holds.push(hold)
     sum += hold
   }

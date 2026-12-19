@@ -52,6 +52,6 @@ Wrong: a whole tune, a bell that never dies away and so becomes an organ, a whoo
 
 ## Let the person choose
 
-Make six to ten, all with the same `mix`. They are heard on a phone in a noisy room: make the copy for a phone of each ([checking](checking.md)), and set those side by side by their loudest moment, which `measure_audio` tells of the file itself.
+Make six to ten, all with the same `mix`. They are heard on a phone in a noisy room: make the copy for a phone of each ([checking](checking.md)), and set those side by side by their loudest moment over 400 ms, which `measure_audio` tells of the file itself.
 
 At the end of a commercial it is the last bar: in the same key and tempo, its stroke where the last hit falls, its notes out of the hook, so that the rest of the piece has taught it ([short-forms](short-forms.md)).

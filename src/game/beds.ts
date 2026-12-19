@@ -13,7 +13,7 @@ const FOLLOW = 0.1
 
 /** The time constant of coming and going: an approach is as good as there after three of them, and gone after seven. */
 const OVER = CROSSING / 3
-const GONE = 7 * OVER
+export const GONE = 7 * OVER
 
 /** The beds of a game. */
 export interface Beds {

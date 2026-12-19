@@ -45,6 +45,12 @@ export interface HeadlessContextOptions {
    * Without it, all of them arrive before the first block.
    */
   clock?: () => number
+  /**
+   * From when on it is heard, in seconds. Until then nothing is worked out, which takes next to
+   * no time: every call, start and end comes when it is due, and what makes sound by itself is
+   * where it would be. Only what rings on in a filter, an echo or a room from before is not there.
+   */
+  heardFrom?: number
   /** The thread is given back this often, in ms. 0 renders in one go. */
   sliceMs?: number
   /** Ends the render, which then rejects with the signal's reason. */
@@ -384,7 +390,13 @@ export class HeadlessContext extends EventTarget implements WorkletHost {
     this.inBlock = true
     this.deliver()
     if (this.changed) this.arrange()
+    const { heardFrom = 0 } = this.options
+    const isHeard = this.currentFrame + BLOCK_FRAMES > heardFrom * this.sampleRate
     for (const node of this.order) {
+      if (!isHeard) {
+        node.pass()
+        continue
+      }
       for (const input of node.inputs) input.mix()
       node.process()
     }

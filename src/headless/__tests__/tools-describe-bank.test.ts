@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { type CatalogueDescription, describeEntry } from '../catalogue'
-import { KINDS } from '../sound'
+import { KINDS, readRecipe } from '../sound'
 import { bankTold } from '../tools/describe-bank'
 import { controlSaid, handleSaid } from '../tools/say-settings'
 
@@ -20,9 +20,10 @@ const linesOf = async (id: string, preset?: string): Promise<string[]> =>
 
 describe('an instrument', () => {
   it('is told with how it is written, its presets and its settings', async () => {
-    const [head, played, presets, settings, ...more] = await linesOf('felt-piano')
+    const [head, played, uneven, presets, settings, ...more] = await linesOf('felt-piano')
     expect(head).toMatch(/^felt-piano: instrument \(keys\), C1 to C8, dark\. Physically modelled /)
     expect(played).toBe('to play it: a part with {"sound":"felt-piano","params":{"felt":0.65}}')
+    expect(uneven).toMatch(/^its keys are not equally loud: struck alike /)
     expect(presets).toMatch(/^presets: "Felt", "Bare", "Intimate", .*, "Blurred wash"$/)
     expect(settings).toMatch(
       /^settings, each with what it is where nothing is said in brackets:\n {2}- felt, 0 to 1 \(0\.65\): Lowers a felt strip between hammers and strings\. More is /,
@@ -31,7 +32,7 @@ describe('an instrument', () => {
   })
 
   it('in a preset has the settings of that', async () => {
-    const [head, played, , settings] = await linesOf('felt-piano', 'Intimate')
+    const [head, played, , , settings] = await linesOf('felt-piano', 'Intimate')
     expect(head).toMatch(/^felt-piano with the preset "Intimate": instrument \(keys\)/)
     expect(played).toBe(
       'to play it: a part with {"sound":"felt-piano","preset":"Intimate","params":{"felt":0.9}}',
@@ -39,6 +40,16 @@ describe('an instrument', () => {
     expect(settings).toMatch(
       /^settings, each with what it is in this preset in brackets:\n {2}- felt, 0 to 1 \(0\.9\): /,
     )
+  })
+
+  it('says that its keys are not equally loud where they are not, and what evens them', async () => {
+    const saysIt = async (id: string, preset?: string): Promise<string[]> =>
+      (await linesOf(id, preset)).filter((line) => line.startsWith('its keys are not equally loud'))
+    const said =
+      'its keys are not equally loud: struck alike and with nothing set of it, D4 is 13 dB softer than E4 and C6 is 24 dB softer than A#3. With "performing": true a hand strikes each for how loud it is meant to be. It does not where the part has a "range"'
+    expect(await saysIt('felt-piano')).toEqual([said])
+    expect(await saysIt('felt-piano', 'Intimate')).toEqual([said])
+    expect(await saysIt('mallets')).toEqual([])
   })
 
   it('that is a kit has its drums, and what a section has for them', async () => {
@@ -93,6 +104,21 @@ describe('an effect', () => {
       /^the same as effects of your own, to change them: \[\{"device":"distance","preset":"Far shore"/,
     )
     expect(more).toEqual([])
+  })
+
+  it('that is several in a row is taken by a sound as it is told, and is those', async () => {
+    const [, used, same] = await linesOf('empty-stairwell')
+    const [one] = /\{.*\}/.exec(used) ?? []
+    const [all] = /\[.*\]/.exec(same) ?? []
+    const [named, written] = [`[${one}]`, `${all}`].map((effects) =>
+      readRecipe({
+        ...{ title: 'Far', layers: { knock: { kind: 'struck' } } },
+        effects: JSON.parse(effects),
+      }),
+    )
+    expect(named.issues).toEqual([])
+    expect(named.value?.effects).toHaveLength(2)
+    expect(named.value).toEqual(written.value)
   })
 })
 

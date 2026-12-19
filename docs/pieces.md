@@ -43,7 +43,8 @@ live-mix make-music piece=two-dusty-bars.json
 ```
 
 `piece=` takes a file that holds the piece alone. A file that is named by itself holds
-the whole call, `{"piece": {…}}` ([how arguments are written](./mcp.md#arguments)).
+the whole call, `{"piece": {…}}` ([how arguments are written](./mcp.md#arguments)). Where it
+holds a piece and no call, that is read as the piece, and the answer says so.
 
 The answer names a WAV file of 5.1 s that goes round, a MIDI file of what plays in it
 and a picture, and reports what was measured
@@ -358,6 +359,16 @@ Each part is measured by itself first, over the whole piece and where it sounds.
 So what a preset puts out, how hard it is played and what its effects do to it
 change nothing about its depth. Only `level` does.
 
+A sound that is all peak has next to no loudness: the tick of a clock, a click, a snap
+of the fingers. By its loudness alone it would be brought up until it stands far over
+everything else. So no part is brought further up than its peaks allow. They come to 12
+dB over the mix at most for `percussion`, `hats` and an `effect`, and to 16 dB for
+everything else, counted from where the depths in the table are counted from. That holds
+wherever the part is panned to. The `level` of such a part counts from where it has come
+to. A groove is left as its kit has it: where two drums of a kit or more are struck, in
+one part or in several, none of them is held back. A tick that is only meant to be in
+the room is still played like a drum there, and takes a lower `level`.
+
 ### Feel
 
 What a hand adds to what is written. A part takes over each field it leaves out
@@ -391,12 +402,45 @@ and the other marks lie in between.
 - It moves the loudness and not the tone: each note plays what it played before.
 - How a phrase grows, and how far notes stray by `touch`, goes as much further. Where 28 dB are
   asked for, half the `touch` leaves notes of one mark about as even as they were.
-- A hand that [performs](#performing) the part goes by it, and its own `depth` is not used.
+- A hand that [performs](#performing) the part goes by it, and its own `depth` is not used. Nor
+  does it make up then for keys that are louder than others, as some of the `felt-piano` are by
+  13 to 24 dB. `describe_sounds` says so of an instrument of which it is true, and the check of a
+  piece says it where a part leads on one and nothing makes up for its keys.
 - A kit has none. How hard each drum is struck is said in its steps.
 - `describe_sounds` tells how far the recordings of an instrument went from soft to hard before
   each was brought to one level, and what to write for that.
 - What other programs call it is understood: a `dynamicRange` in dB, and an `amp_veltrack` or a
   `velocitySensitivity` in percent.
+
+### A stroke of the felt piano
+
+`felt-piano` is worked out and not recorded. By its preset and by the key a note of it comes at
+once or swells up. Thirteen keys from C4 to C6 were struck alone at five strengths from 25 to
+100, and each was timed until 10 ms of it were within 3 dB of its loudest 10 ms:
+
+| Preset                                                 | The key in the middle | The slowest key                 |
+| ------------------------------------------------------ | --------------------- | ------------------------------- |
+| "Close and creaky", "Worn mono", "Old upright", "Lean" | 10 ms                 | 25 ms                           |
+| "Intimate"                                             | 10 ms                 | 40 ms                           |
+| "Felt", "Driven grand", "Hall"                         | 10 to 12 ms           | 196 to 222 ms, E4 played softly |
+| "Half pedal", "Pedal down"                             | 10 to 37 ms           | 91 and 218 ms, E4 played softly |
+| "Bare"                                                 | 20 to 22 ms           | 34 ms                           |
+| "Glass upright"                                        | 18 to 21 ms           | 219 ms, E4 played softly        |
+| "Still strings"                                        | 26 to 36 ms           | 44 ms                           |
+
+Two of its `params` give a stroke where one is meant. They were tried on "Felt" and "Bare":
+
+- **`"thump": 1`** is all of the knock of the hammer. No key of "Felt" took longer than 12 ms
+  with it, and none of "Bare" longer than 20.
+- **`"reverbMix": 0`** takes away the room of the piano itself, which swells under a soft note:
+  E4 of "Felt" took 14 ms with it in place of 199. A `send` to a space of the piece gives the
+  part a room again.
+
+How much lies over the first partial of a note is up to `felt` and `hardness`. In "Bare" with
+0.15 and 0.35 the octave over C5 was 37 dB under it at a strength of 40, which leaves little
+more than a pure tone. With 0.06 and 0.55 it was 14 dB under it, and the note as loud. From key
+to key that octave jumps, whatever is set: in "Bare" at the same strength it was 6 dB over D4
+and 17 dB under E4.
 
 ### The sustain pedal
 
@@ -457,6 +501,9 @@ a loudness written on each note, are added to what the performing does. Both
 hands of one player are one part, as two texts of its list. A left hand in a
 part of its own is another player. Give that one a `late`, which is as late
 under a hand as without one.
+
+No share goes under 0. Notes that are to be shorter than they are written take a `hold`
+under 1 where they are played, with a hand or without one: `{"notes": "C4 E4", "hold": 0.5}`.
 
 A piece whose beat gives and takes comes out longer than it is written, by
 seconds where it is slow. For an exact length, or beside a recorded take that
@@ -877,6 +924,22 @@ if its range has one ([what is low](./report.md#what-has-a-reason)). With fewer 
 the chord has, a plain fifth goes first, then the root, then what lies over the octave, and
 the third stays the longest. With more, the root comes twice, and then the fifth.
 
+`chords` of what is bowed, blown or sung go over into each other: those of
+`chamber-strings`, `bowed-string`, `flute`, `clarinet`, `horns`, `hand-horn` and
+`choir`. A voice that keeps its note goes on for as long as the chords of the section
+have it. What is left is held under the next chord until that has come up, which is
+three quarters of the `attack` of the instrument, and a quarter of that chord at most.
+So little falls away between two chords: `chamber-strings` with a new chord every 3 s
+fell by 1 to 7 dB from one to the next, and by 8 to 14 dB with each of them struck
+anew. What is held on so is no note of the next chord. Nothing is told of it where it rubs
+with one, and `read_notes` and the MIDI file have it end where that chord begins. A hand
+that [performs](#performing) the part still lets go at the end of a phrase. With a
+`rhythm`, an `every` or a `hold` each chord is struck anew, and `"hold": 1` alone has it so.
+Every other instrument strikes each chord anew. Where its notes take long to
+come up, it is softer for a moment at every change: a shorter `attack` or a longer
+`release` in its `params` helps, and so does what stays the same as one long note in a
+list of its own.
+
 <!-- fields: follow -->
 
 | Field      | Takes                                  | Left out                                                     | Out of range | What it is                                                                                                                                                 |
@@ -887,7 +950,7 @@ the third stays the longest. With more, the root comes twice, and then the fifth
 | `rhythm`   | text, up to 4,000 characters           | none                                                         | refused      | A row of [steps](#steps) to play the chords in, such as `"x..x..x."`. A chord under which no stroke falls is not heard, and nothing says so                |
 | `step`     | 1/32 to 4                              | `0.25`                                                       | brought in   | The beats of one sign of `rhythm`                                                                                                                          |
 | `every`    | 1/16 to 64                             | 0.5 for `arp`, 1 for a bass that moves, else once each chord | brought in   | The beats from one stroke to the next, counted from where a chord begins. A `rhythm` is taken before it                                                    |
-| `hold`     | 0.05 to 1.5                            | `1`                                                          | brought in   | The share of the time to the next stroke that a note lasts                                                                                                 |
+| `hold`     | 0.05 to 1.5                            | `1`                                                          | brought in   | The share of the time to the next stroke that a note lasts. Written, it has every chord struck anew                                                        |
 | `order`    | `up`, `down`, `up-down` or `random`    | `"up"`                                                       | refused      | The order of an `arp`                                                                                                                                      |
 | `spread`   | 0 to 1                                 | `0.04`                                                       | brought in   | The beats from one string of a `strum` to the next, and half of its time for all of them at most                                                           |
 | `line`     | `roots`, `octaves`, `fifths` or `walk` | `"roots"`                                                    | refused      | What a `bass` plays: one note, that note and its octave or its fifth in turn, or a walk that arrives at the next chord                                     |
@@ -1543,7 +1606,7 @@ as how far a level is turned up on its way through the mix, were read in the cod
 All four were rendered whole in Node 22 on a Linux container with 4 processors. `two-dusty-bars`
 came to 5.1 s and -14.4 LUFS, with its peaks held down by 3.6 dB, `kettle-on-the-stove` to 47.2 s
 and -18.0 LUFS, its change to 47.4 s and -20.0 LUFS, and `dusty-bars-cut-up` to 21.0 s and -14.4
-LUFS, with 4.7 dB held down. The report found no problem in any of them. The first and the last
+LUFS, with 4.4 dB held down. The report found no problem in any of them. The first and the last
 say nothing of a mix: with the [chain](#a-chain-by-name) `Breaks with strings` on theirs, nothing
 was held down in either. What the engine does with a document is held by the `piece-*` and
 `music-*` tests in `src/headless/__tests__`.

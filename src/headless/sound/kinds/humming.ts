@@ -5,6 +5,7 @@
 // that all of it sits in something that rings.
 
 import {
+  along,
   around,
   atStrength,
   between,
@@ -23,7 +24,7 @@ import {
   wander,
 } from '../shape'
 import { cycles, eased } from '../shapes/cycles'
-import { mostOf } from '../shapes/most'
+import { meanOf, mostOf } from '../shapes/most'
 import { amount, defineKind, glide, moving } from './kind'
 
 /** Strokes after which a machine begins again: its cylinders, or its blades. */
@@ -56,11 +57,16 @@ export const humming = defineKind({
     const unlike: Over = (share) => (1 - strokes(share)) * roughness(share)
     const more: Over = (share) => 8 * Math.max(0, unlike(share) - 0.3)
     const many = 1 + Math.round(mostOf(more))
+    // What is over before it has swayed there and back would only be higher or lower as a whole, and
+    // each take of it another animal. So a brief one sways about its own pitch.
+    const brief = span.round ? 0 : along(frames / rate, 3, 1)
     /** How much there is of one of them. */
     const there = (n: number, share: number): number =>
       Math.min(1, Math.max(0, 4 * (more(share) - n) + 3))
     for (let n = 0; n < many; n += 1) {
-      const sway = wander(chance('sway', n), span, 1.3)
+      const sways = wander(chance('sway', n), span, 1.3)
+      const middle = brief * meanOf(sways)
+      const sway: Over = (share) => sways(share) - middle
       const off = n === 0 ? 0 : between(fixed('off', n), -1.4, 1.4)
       const hz: Over = (share) =>
         2 ** ((off * unlike(share)) / 12) *

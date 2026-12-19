@@ -7,7 +7,7 @@
 
 import { ParamRamper } from '../core/automation/scheduled-param'
 import { MUSIC } from './director'
-import { LINEUP, MAIN } from './layers'
+import { LINEUP, MAIN, swellOf } from './layers'
 import { createPhraseClock, HAIR, type PhraseTime } from './phrase-clock'
 import { type BankFile, type MusicMoment, type MusicPlayer, type MusicStage } from './types'
 import { playVoice, type Voice } from './voices'
@@ -107,7 +107,8 @@ export function createPhrasePlayer(stage: MusicStage, had: FileHad): SectionPlay
     for (const name of wanted) layerOf(name)
     for (const [name, layer] of layers) {
       const comes = wanted.has(name)
-      if (comes !== layer.isIn) layer.ramp.rampTo(comes ? 1 : 0, start, isFirst ? 0 : LINEUP.swell)
+      const swell = comes ? swellOf(stage.music.layers?.[name]) : LINEUP.swell
+      if (comes !== layer.isIn) layer.ramp.rampTo(comes ? 1 : 0, start, isFirst ? 0 : swell)
       layer.isIn = comes
     }
     isFirst = false

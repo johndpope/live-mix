@@ -69,6 +69,11 @@ export interface BankLayer {
   when?: When
   /** How likely it is to come in at a phrase that wants it, from 0 to 1 (default 1). */
   chance?: number
+  /**
+   * How long it takes to come in, in seconds (default 1.5). At 0 it is there with
+   * its first note. Played from notes it always is.
+   */
+  swell?: number
 }
 
 /** A control of an instrument or an effect that a dial turns while the music plays. */
@@ -211,8 +216,11 @@ export interface GameBank {
 /** The four groups a game's sound is mixed in, each with a volume of its own. */
 export type GameBus = 'music' | 'ambience' | 'effects' | 'voice'
 
-/** What hears the groups beside whoever plays, and what the rooms give back of all four of them. */
-export type GameMeters = Partial<Record<GameBus | 'rooms', AudioNode>>
+/**
+ * What hears the groups beside whoever plays, and what the rooms give back of all four of them.
+ * `mix` hears all of it together as it comes to the last ceiling, over which nothing comes out.
+ */
+export type GameMeters = Partial<Record<GameBus | 'rooms' | 'mix', AudioNode>>
 
 /** Where something is, as the game sees it. */
 export interface Spot {

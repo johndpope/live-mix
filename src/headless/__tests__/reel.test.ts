@@ -171,7 +171,15 @@ describe('a question', () => {
     const without = said.filter((each) => questionOf(each, AT, report) === undefined)
     expect(without.map(({ code }) => code)).toEqual([
       // A speaker of its own is no place in it, and what is said of a rehearsal is said of all of it.
-      ...['silent', 'gone_in_mono', 'missing', 'never_heard', 'covered_line', 'cut_music'],
+      ...[
+        'silent',
+        'gone_in_mono',
+        'missing',
+        'never_heard',
+        'covered_line',
+        'held_down',
+        'cut_music',
+      ],
       ...['struck_at_once', 'one_touch', 'no_figure', 'bare'],
       ...['dark', 'dry', 'clean', 'narrow', 'one_loudness', 'all_play', 'as_made'],
     ])
@@ -199,6 +207,7 @@ describe('a question', () => {
     ['missing', 'Do you miss a sound in it that should be there?'],
     ['never_heard', 'Do you miss a sound in it that should be there?'],
     ['covered_line', 'Is anything that is said in it hard to understand?'],
+    ['held_down', 'Does all else in it duck away for a moment when something loud comes?'],
     ['cut_music', 'Does the music in it break off before it has come to an end?'],
     ['as_made', 'Does anything in it sound otherwise than it was meant to?'],
   ] as const)(

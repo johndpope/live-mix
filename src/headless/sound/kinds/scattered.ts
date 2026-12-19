@@ -37,7 +37,10 @@ type Loose = Exclude<Small, Material | 'water'>
 const handles = {
   material: word('what they are made of', 'a material', SMALL_MATERIALS, 'stone'),
   size: amount('from dust to a fist', 0.3, { varies: 0.08 }),
-  density: moving('from one now and then to too many to count', 0.5),
+  density: moving(
+    'from one now and then to too many to count: some 10 a second at 0.3, 45 at 0.5',
+    0.5,
+  ),
   on: word('what they land on', 'something to land on', ['nothing', ...SMALL_MATERIALS], 'nothing'),
   hardness: amount('from a soft landing to a hard one', 0.6, { varies: 0.2 }),
   ring: amount('from held still to free to ring', 0.4),

@@ -36,6 +36,10 @@ export interface Thing {
   readonly uses: readonly UsedSound[]
   /** What there is to say of how it comes out that is known before, in sentences. The making says it as well. */
   readonly foretold?: readonly string[]
+  /** How long it goes on by what is said of it, in seconds. Absent for a recording: that has to be read for it. */
+  readonly lasts?: number
+  /** Of music: its phrases and how long each is, which is known before it is made. */
+  readonly phrases?: () => readonly Pick<BankPhrase, 'section' | 'seconds'>[]
   readonly make: (run?: JobRun) => Promise<MadeThing>
 }
 

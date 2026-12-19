@@ -7,6 +7,7 @@
 // where somebody with headphones on would hear it in one ear only.
 
 import { seededUnit } from '../core/clips/chance'
+import { LEVEL } from './bank-reader'
 import { type Spot } from './types'
 
 /** What distance, walls and the picture do to a sound. */
@@ -90,6 +91,11 @@ export function placeOf(spot: Spot, { id, placed, spoken }: Standing): HeardPlac
 export function strengthDb(strength: number | undefined): number {
   const share = within(said(strength) ?? 1, 0, 1)
   return 20 * Math.log10(SPACE.weakest + (1 - SPACE.weakest) * share)
+}
+
+/** The level that a game gives a sound over its own, in dB: no more and no less than a bank can give it. */
+export function levelDb(level: number | undefined): number {
+  return within(said(level) ?? 0, LEVEL.least, LEVEL.most)
 }
 
 function sideOf(x: number | undefined, id: string | undefined): number {

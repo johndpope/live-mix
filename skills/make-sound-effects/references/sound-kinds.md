@@ -4,16 +4,18 @@ What a layer takes that is struck, rubbed, scattered, burst, blown or poured.
 
 ## Every layer
 
-- `kind`: one of those six, or of the seven in [more-sound-kinds](more-sound-kinds.md). No layer can do without it.
+A sound has 16 layers at most.
+
+- `kind`, needed: one of those six, or of the seven in [more-sound-kinds](more-sound-kinds.md).
 - `at` (0): the second at which it begins.
 - `seconds`: how long it lasts. Left out, a kind that goes on lasts as long as the sound. In a `repeat`, and where the sound has no `seconds` either, it is one or two seconds, for a tone a third of one, and for a recording all of it.
-- `level` (0): in dB. Layers at 0 are equally loud, whatever their kind.
+- `level` (0): in dB. Layers at 0 are equally loud, whatever their kind and their cuts.
 - `pan` (0): from -1, left, to 1, right. `width`: from 0, a point, to 1, all around.
-- `fade`: the seconds it takes to come in and to go out, as in `[0.2, 1]`.
+- `fade`: the seconds it takes to come in and to go out, as in `[0.2, 1]`. At the top of the recipe it is that of the whole, its place with it.
 - `lowCut` and `highCut`: in Hz. Nothing under the one is heard, and nothing over the other.
 - `reverse`: `true` plays it backwards.
-- `effects`: six at most, each its id, or `{"device": "tape", "preset": "Seasick"}`. The EQ here is `ambient-eq`: `parametric-eq`, `compressor`, `filter`, `delay` and `utility` are for pieces alone.
-- `repeat`: again and again, `every` so many seconds. A ball that comes to rest, each bounce sooner and softer:
+- `effects`: six at most, each its id, or `{"device": "tape", "preset": "Seasick"}`. `find_sounds` with `"kind": "effect"` has them, and ready chains, such as `empty-stairwell`, which take no settings. For tone take `ambient-eq`: `parametric-eq`, `eq3`, `filter`, `compressor`, `delay` and `utility` are for a piece alone.
+- `repeat`: again and again, `every` so many seconds, from 0.005 on. A ball that comes to rest, each bounce sooner and softer:
 
 ```json sound
 {
@@ -30,11 +32,11 @@ What a layer takes that is struck, rubbed, scattered, burst, blown or poured.
 }
 ```
 
-Two numbers in `every` are the shortest and the longest wait. Without `times` it goes on until the sound ends. `climb` raises each by so many semitones, `vary` (0.3) says how unlike they are, and `spread` (0) how far apart they stand from left to right.
+Two numbers in `every` are the shortest and the longest wait. Without `times` it goes on until the sound ends. `climb` raises each by so many semitones, `vary` (0.3) says how unlike they are, and `spread` (0) how far apart they stand from left to right. A list runs anew in every stroke, that of `level` and of the cuts too: only `pan` moves once over all of them, and `fall` makes each softer than the last. For any other move over them all make the row by itself, and play it as `recorded`. Two layers that strike together need the same `every`, `quicken`, `vary` and `spread`.
 
 ## How to read a kind
 
-A line is a name, what it takes, in brackets what it is when you leave it out, and what its two ends mean. What moves also takes a list, as in `[0.1, 0.9, 0.3]`, and goes through it while the layer lasts. So do `level`, `pan`, `lowCut` and `highCut`.
+A line is a name, what it takes, in brackets what it is when you leave it out, and what its two ends mean. What moves also takes a list of up to 64 values, as in `[0.1, 0.9, 0.3]`, and goes through it while the layer lasts. So do `level`, `pan`, `lowCut` and `highCut`.
 
 <!-- kinds: struck, rubbed, scattered, burst, blown, poured -->
 
@@ -69,7 +71,7 @@ Many small things: pebbles, coins, shards, drops, crackles, leaves. It goes on f
 
 - material, "wood", "metal", "glass", "stone", "skin", "plastic", "ceramic", "ice", "paper", "cloth", "leaves", "water" or "embers" (stone): what they are made of
 - size, 0 to 1 (0.3): from dust to a fist
-- density, 0 to 1 (0.5), moves: from one now and then to too many to count
+- density, 0 to 1 (0.5), moves: from one now and then to too many to count: some 10 a second at 0.3, 45 at 0.5
 - on, "nothing", "wood", "metal", "glass", "stone", "skin", "plastic", "ceramic", "ice", "paper", "cloth", "leaves", "water" or "embers" (nothing): what they land on
 - hardness, 0 to 1 (0.6): from a soft landing to a hard one
 - ring, 0 to 1 (0.4): from held still to free to ring

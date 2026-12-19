@@ -2,7 +2,8 @@
 // falls. The steps are in a file of their own. A body is soft and damp, so
 // next to nothing here rings, and what tells one from another is how sharp it
 // comes in and how much weight is behind it. The seed of the heart is one with
-// which the join of every variation is as even as the rest.
+// which the join of every variation is as even as the rest. That of the breath
+// is the one of six with which most variations were named breathing.
 
 import { family } from './family'
 import { STEPS } from './steps'
@@ -80,7 +81,7 @@ const BODIES = family('people', {
         hardness: 0.5,
         rumble: 0,
         crackle: 0,
-        level: -6,
+        level: -9.2,
         repeat: { times: 32, every: 0.12, quicken: 0.94, vary: 0.9, spread: 0.6 },
       },
       others: {
@@ -91,7 +92,7 @@ const BODIES = family('people', {
         crackle: 0,
         distance: 0.2,
         at: 0.3,
-        level: -5,
+        level: -8.6,
         repeat: { times: 30, every: 0.09, quicken: 0.95, vary: 0.9, spread: 0.9 },
       },
       near: {
@@ -344,6 +345,75 @@ const BODIES = family('people', {
       },
     },
     space: { name: 'closet', wet: 0.1 },
+  },
+
+  breathing: {
+    title: 'Breathing',
+    about: 'Somebody close by breathes in and out twice, with nothing of a voice in it.',
+    tags: ['breath', 'breathe', 'breathing', 'inhale', 'exhale', 'sigh', 'sleep', 'tired'],
+    seed: 4,
+    layers: {
+      drawn: {
+        kind: 'voiced',
+        pitch: [170, 200],
+        size: 0.42,
+        vowel: 'e',
+        breath: 1,
+        roughness: 0,
+        wobble: 0,
+        seconds: 0.8,
+        level: [-24, -14, -10, -16],
+        fade: [0.32, 0.07],
+        lowCut: 500,
+        highCut: 3500,
+      },
+      let: {
+        kind: 'voiced',
+        pitch: [130, 100],
+        size: 0.52,
+        vowel: ['a', 'o'],
+        breath: 1,
+        roughness: 0,
+        wobble: 0,
+        at: 1,
+        seconds: 1.3,
+        level: [-3, 0, -5, -11, -20],
+        fade: [0.2, 0.65],
+        lowCut: 220,
+        highCut: 3000,
+      },
+      drawnAgain: {
+        kind: 'voiced',
+        pitch: [170, 200],
+        size: 0.42,
+        vowel: 'e',
+        breath: 1,
+        roughness: 0,
+        wobble: 0,
+        at: 2.7,
+        seconds: 0.85,
+        level: [-25, -15, -11, -17],
+        fade: [0.34, 0.07],
+        lowCut: 500,
+        highCut: 3500,
+      },
+      letAgain: {
+        kind: 'voiced',
+        pitch: [130, 100],
+        size: 0.52,
+        vowel: ['a', 'o'],
+        breath: 1,
+        roughness: 0,
+        wobble: 0,
+        at: 3.7,
+        seconds: 1.4,
+        level: [-4, -1, -6, -12, -21],
+        fade: [0.2, 0.7],
+        lowCut: 220,
+        highCut: 3000,
+      },
+    },
+    space: { name: 'living room', wet: 0.06 },
   },
 
   swallow: {

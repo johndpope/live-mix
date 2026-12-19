@@ -19,14 +19,14 @@ import {
   wander,
 } from '../shape'
 import { gusts } from '../shapes/gusts'
-import { mostOf } from '../shapes/most'
+import { meanOf, mostOf } from '../shapes/most'
 import { defineKind, glide, moving } from './kind'
 
-/** The gaps it can sing in: their pitch against the first, and how strong they are. */
+/** The gaps it can sing in: their pitch against the first, which leads, and how strong they are. */
 const GAPS = [
   [1, 1],
-  [1.41, 0.7],
-  [2.17, 0.4],
+  [1.41, 0.55],
+  [2.17, 0.35],
 ]
 /** The least of a speed there is: at nothing there would be no air to hear, and a breath of it is the least that is meant. */
 const BREATH = 0.03
@@ -55,6 +55,8 @@ export const blown = defineKind({
     // How many times as fast as it is said to be, at a share of the way.
     const blows: Over = (share) => 2 ** (0.9 * gust(share) * weather(share))
     const reach = (share: number, now: number): number => 0.3 + 1.4 * speed(share) * now
+    // `pitch` is what it sings in the wind that is asked for: higher in a gust, and lower as that falls off.
+    const usual = 0.3 + 1.4 * meanOf(speed)
     const strength: Over = (share) => speed(share) ** 3 * blows(share) ** 2
     const centre: Over = (share) => pitch(share) * reach(share, blows(share))
     const out: Sides = [new Float32Array(frames), new Float32Array(frames)]
@@ -95,14 +97,14 @@ export const blown = defineKind({
         return blows(span.round ? at - Math.floor(at) : Math.max(0, at))
       }
       const hz: Over = (share) =>
-        pitch(share) * ratio * reach(share, felt(share)) ** 0.8 * 2 ** (0.16 * off(share))
+        pitch(share) * ratio * (reach(share, felt(share)) / usual) ** 0.8 * 2 ** (0.16 * off(share))
       const q: Over = (share) => 2.5 * 40 ** whistle(share)
       // Pink, as all air is: a gap that sang in white noise would hiss over what it sings.
       const howl = bandPass(noise(span, chance('howl', n), 'pink'), span, hz, q)
       leveled(howl, (share) => {
-        // As strong however narrow it is, and each gap sings only for a while.
         const even = 2.2 * Math.sqrt(q(share))
-        const sung = Math.min(1, Math.max(0, 0.45 + 1.1 * own(share))) ** 1.5
+        // As strong however narrow it is. The first sings all along, and each of the others only for a while.
+        const sung = Math.min(1, Math.max(n === 0 ? 0.85 : 0, 0.45 + 1.1 * own(share))) ** 1.5
         const wind = speed(share) ** 3 * felt(share) ** 2.5
         return 1.5 * whistle(share) ** 1.2 * strong * even * wind * (0.08 + sung)
       })

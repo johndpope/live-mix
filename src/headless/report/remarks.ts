@@ -220,11 +220,11 @@ function knownByHeart(parts: readonly PlayedPart[], timeline: Timeline): Spot[] 
   )
 }
 
-/** What to look at in a sound from anywhere, which was cut out of a longer one from this second of it on. */
+/** What to look at in a sound from anywhere, which was cut out of a longer one `from` a second of it on. */
 export function soundRemarks(
   measures: SoundMeasures,
   whole: WholeReport,
-  from: number,
+  { from, clockAt }: { readonly from: number; readonly clockAt: number },
 ): Found<Remark>[] {
   const gaps = gapsIn(measures)
   return [
@@ -241,7 +241,7 @@ export function soundRemarks(
         remark(
           true,
           'silence_inside',
-          `it is silent for ${counted(rounded(weight), 'second')} from ${clock(startSec)}`,
+          `it is silent for ${counted(rounded(weight), 'second')} from ${clock(clockAt + startSec)}`,
           gaps,
         ),
       ),

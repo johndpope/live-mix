@@ -130,6 +130,49 @@ describe('a render', () => {
   })
 })
 
+describe('a render that is heard from later on', () => {
+  /** What moves in it, and what comes to an end before it is heard. */
+  const make = async (heardFrom?: number) => {
+    const context = contextOf(48_000, { heardFrom })
+    const [gain, filter] = [context.createGain(), context.createBiquadFilter()]
+    gain.gain.value = 0
+    gain.gain.setTargetAtTime(1, 0.05, 0.2)
+    gain.gain.setTargetAtTime(0.3, 0.4, 0.3)
+    filter.frequency.setValueAtTime(300, 0)
+    filter.frequency.linearRampToValueAtTime(8000, 0.9)
+    const held = playing(context, [noise(1, 9000), noise(2, 9000)])
+    held.loop = true
+    held.playbackRate.value = 0.8
+    held.start(0.013)
+    const wave = context.createOscillator()
+    wave.frequency.exponentialRampToValueAtTime(900, 0.8)
+    wave.start(0.1)
+    for (const source of [held, wave]) source.connect(filter)
+    filter.connect(gain).connect(context.destination)
+    const ends: number[] = []
+    const short = playing(context, [ones(4000)])
+    short.onended = () => ends.push(context.currentFrame)
+    short.connect(context.destination)
+    short.start(0.2)
+    return { channels: await rendered(context), ends }
+  }
+
+  it('is the same from then on, with everything in its place, and silent before', async () => {
+    const [whole, late] = [await make(), await make(0.6)]
+    const from = 0.6 * RATE
+    // A block is worked out whole, and the filter has a little to forget.
+    const settled = from + 0.05 * RATE
+    for (const side of [0, 1]) {
+      const [was, is] = [whole.channels[side], late.channels[side]]
+      expect(apart(is.subarray(settled), was.subarray(settled))).toBeLessThan(1e-6)
+      expect(is.subarray(0, from - 128).some((sample) => sample !== 0)).toBe(false)
+      expect(was.subarray(settled).some((sample) => Math.abs(sample) > 0.1)).toBe(true)
+    }
+    expect(late.ends).toEqual(whole.ends)
+    expect(late.ends).toHaveLength(1)
+  })
+})
+
 describe('a render that is called off', () => {
   afterEach(() => {
     vi.useRealTimers()

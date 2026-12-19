@@ -2,7 +2,7 @@
 
 Steps, weather, machines, magic, risers and buttons, with a recipe for each.
 
-How a door is made is in [make-sound-effects](../SKILL.md).
+How a door is made is in [make-sound-effects](../SKILL.md), and what worked for animals, wings and locks in [sound-craft](sound-craft.md).
 
 ## Steps
 
@@ -15,7 +15,7 @@ A layer that is `walking` draws every step anew. For a game make one step many t
 }
 ```
 
-For a film make the walk, with its `seconds` and a `pace`: 70 steps a minute for somebody careful, 96 to 110 for a walk, 165 for a run.
+For a film make the walk, with its `seconds` and a `pace`: 70 steps a minute for somebody careful, 96 to 110 for a walk, 180 to 220 for a run, in which the foot lands flatter.
 
 ```json make_sound
 {
@@ -28,7 +28,7 @@ For a film make the walk, with its `seconds` and a `pace`: 70 steps a minute for
 }
 ```
 
-Each ground has its own, such as `footstep-snow`. `shoe` and `weight` say who walks. Cloth or keys are a soft layer beside it.
+Each ground has its own, such as `footstep-snow`. `shoe` and `weight` say who walks.
 
 ## Rain, wind and other beds
 
@@ -106,7 +106,7 @@ What turns is `humming`, and its `pitch` is how fast it turns. A list of eight o
 }
 ```
 
-A `repeat` with `quicken` is no motor, for it gets faster without end. What runs on and on begins from `motor-small`, `fan` or `engine-idle`.
+What runs on and on begins from `motor-small`, `fan` or `engine-idle`.
 
 ## Magic, and what nobody has ever heard
 

@@ -22,6 +22,8 @@ section and are loud enough to be heard, a report and a check have a remark that
 A report no longer takes the wash of a cymbal that rings on for a noise that came with a recording.
 Nor does a report, a check or `read_notes` take a line that a cymbal rings on for a note, whether it is
 one of these seven, a row of a kit, or a recording that is called a cymbal or only rings as one does.
+`read_notes` tells each stroke of one that is known for a cymbal as `cymbal`, where the sound alone
+would make some of them a snare.
 
 In a part of a piece the words crash and splash lead to these cymbals, and so does a soft crash. A
 search for either still brings a car and water first, as a sound effect does that takes a layer by
@@ -37,4 +39,4 @@ In code a recording that a finder hands over can say how hard each of its takes 
 `isCymbal`. `find` of a `SoundFinder` is told that a part of a piece asks, and the role that the piece
 gives it, in a second argument.
 
-No recipe and no instrument that was there sounds different.
+None of this changes how a recipe or an instrument that was there comes out.
