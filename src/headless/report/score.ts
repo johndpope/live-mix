@@ -28,18 +28,28 @@ export const isSeldom = (answers: Answers | undefined): answers is Answers => {
   return all >= ENOUGH && answers.heard <= SELDOM * all
 }
 
-/** One of the bands that something is said of, where it is fine by them: all of that, or at one of its times. */
-export interface FineBand {
-  readonly band: string
-  /** The version they said it of. */
+/**
+ * What they said of something, of the version that is named here: of all of it, or
+ * of one of its times or of its bands alone. Of a section that it is in and has no
+ * time in, the time is no number.
+ */
+export interface SaidOf {
   readonly of: string
   readonly at?: Moment
+  readonly band?: string
+}
+
+/** One of the bands that something is said of, where it is fine by them: all of that, or at one of its times. */
+export interface FineBand extends SaidOf {
+  readonly band: string
 }
 
 /** What they said before that a report goes by. */
 export interface SaidBefore {
   /** How often the one who listens heard what reports before it said. */
   readonly score?: Score
+  /** What they heard of something that is there as it was then. Nothing of all else. */
+  readonly saidYes?: (its: Problem | Remark) => readonly SaidOf[]
   /**
    * Of which version they said that something is fine which is as it was then: at
    * one of its times, or without one at all of them. Undefined for all else.
@@ -50,6 +60,8 @@ export interface SaidBefore {
    * is asked about one of them alone.
    */
   readonly fineBands?: readonly FineBand[]
+  /** Whether a text has no room for the places of what they heard, and names one version of each. */
+  readonly isWithoutPlaces?: boolean
 }
 
 /**
@@ -74,6 +86,13 @@ export function seldomSaid(code: RemarkCode, score: Score = {}): string {
   return ` (heard ${counted(heard, 'time')} in ${heard + not})`
 }
 
+const yesesTo = (its: Problem | Remark, { saidYes }: SaidBefore): readonly SaidOf[] =>
+  saidYes?.(its) ?? []
+
+/** Whether they heard something, or some of it, and it is there as it was. */
+export const isConfirmed = (its: Problem | Remark, before: SaidBefore): boolean =>
+  yesesTo(its, before).length > 0
+
 /** Whether all of something is fine by them. */
 export const isFine = (its: Problem | Remark, { saidNo }: SaidBefore): boolean =>
   saidNo?.(its) !== undefined
@@ -81,35 +100,69 @@ export const isFine = (its: Problem | Remark, { saidNo }: SaidBefore): boolean =
 const fineIn = (of: string, where = ''): string =>
   ` (the person said of ${of} that this is fine${where})`
 
-/** What is said behind the name of something that is fine by them, and nothing behind any other. */
-export function fineSaid(its: Problem | Remark, { saidNo }: SaidBefore): string {
-  const of = saidNo?.(its)
+/** What they said of each version by itself. */
+const byVersion = (all: readonly SaidOf[]): readonly (readonly [string, readonly SaidOf[]])[] =>
+  [...new Set(all.map(({ of }) => of))].map(
+    (version) => [version, all.filter(({ of }) => of === version)] as const,
+  )
+
+/** Where that is: in which bands, at which times, and in which sections that have none. Nothing for all of it. */
+function whereSaid(code: (Problem | Remark)['code'], all: readonly SaidOf[]): string {
+  const bands = [...new Set(all.map(({ band }) => band))]
+  const where = bands.map((band) => {
+    const places = all.flatMap((each) => (each.band === band && each.at ? [each.at] : []))
+    const timed = places.filter(({ seconds }) => !Number.isNaN(seconds))
+    const times = timed.map((at) => timeOf(code, at))
+    const sections = places.flatMap((at) => (timed.includes(at) ? [] : (at.section ?? [])))
+    const there = [
+      ...(times.length === 0 ? [] : [`at ${listed(times)}`]),
+      ...(sections.length === 0 ? [] : [`in ${listed(sections)}`]),
+    ]
+    return [
+      ...(band === undefined ? [] : [`in ${band}`]),
+      ...(there.length === 0 ? [] : [listed(there)]),
+    ].join(' ')
+  })
+  return listed(where.filter((each) => each !== ''))
+}
+
+const heardSaid = (all: readonly string[]): string =>
+  ` (the person heard this ${all.join(', and ')})`
+
+/** What is said behind the name of something that they heard or that is fine by them, and nothing behind any other. */
+export function saidShort(its: Problem | Remark, before: SaidBefore): string {
+  const [heard] = yesesTo(its, before)
+  if (heard) return heardSaid([`in ${heard.of}`])
+  const of = before.saidNo?.(its)
   return of === undefined ? '' : fineIn(of)
 }
 
-/** What is said behind something that is told in full: the same, or at which of its times and in which of its bands it is fine by them. */
-export function fineWhen(its: Problem | Remark, before: SaidBefore): string {
-  if (isFine(its, before)) return fineSaid(its, before)
-  const inBands = its.code === 'lopsided' ? before.fineBands : undefined
-  const noes: readonly Partial<FineBand>[] =
-    inBands ??
-    (its.at ?? []).flatMap((at) => {
-      const of = before.saidNo?.(its, at)
-      return of === undefined ? [] : [{ of, at }]
-    })
-  return [...new Set(noes.map(({ of = '' }) => of))]
-    .map((version) => {
-      const those = noes.filter(({ of }) => of === version)
-      const where = [...new Set(those.map(({ band }) => band))].map((band) => {
-        const times = those.flatMap((each) =>
-          each.band === band && each.at ? [timeOf(its.code, each.at)] : [],
-        )
-        return [
-          ...(band === undefined ? [] : [`in ${band}`]),
-          ...(times.length === 0 ? [] : [`at ${listed(times)}`]),
-        ].join(' ')
-      })
-      return fineIn(version, ` ${listed(where)}`)
-    })
-    .join('')
+/** What they said no to of something that is not fine as a whole: at which of its times, or in which of its bands. */
+function noesTo(its: Problem | Remark, before: SaidBefore): readonly SaidOf[] {
+  if (its.code === 'lopsided' && before.fineBands) return before.fineBands
+  return (its.at ?? []).flatMap((at) => {
+    const of = before.saidNo?.(its, at)
+    return of === undefined ? [] : [{ of, at }]
+  })
+}
+
+/**
+ * What is said behind something that is told in full: where they heard it and
+ * where it is fine by them, each with the version they said it of, and with no
+ * place where that is all of it.
+ */
+export function saidWhen(its: Problem | Remark, before: SaidBefore): string {
+  if (isFine(its, before)) return saidShort(its, before)
+  const [yeses, noes] = [yesesTo(its, before), noesTo(its, before)]
+  if (yeses.length > 0 && before.isWithoutPlaces) {
+    return heardSaid([`in ${yeses[0].of}`, ...(noes.length > 0 ? ['some of it is fine'] : [])])
+  }
+  const told = (all: readonly SaidOf[]) =>
+    byVersion(all).map(([of, those]) => ({ of, where: whereSaid(its.code, those) }))
+  const [heard, fine] = [told(yeses), told(noes)]
+  if (heard.length === 0) return fine.map(({ of, where }) => fineIn(of, ` ${where}`)).join('')
+  return heardSaid([
+    ...heard.map(({ of, where }) => `in ${of}${where === '' ? '' : `, ${where}`}`),
+    ...fine.map(({ of, where }) => `said of ${of} that it is fine ${where}`),
+  ])
 }

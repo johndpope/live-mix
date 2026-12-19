@@ -250,10 +250,12 @@ describe('the way to a version', () => {
     const liked = await openedBy(12)
     await hears({ of: at(11), wrong: [DULL] })
     const added = await openedBy(12)
-    // What they liked is told with nothing opened for it but the version that they spoke of.
-    expect(liked).toHaveLength(plain.length + 1)
+    // What they liked is told with nothing opened for it but the version that they spoke of. What
+    // stands behind the outline is looked up by itself, as of the one that is made next.
+    const behind = [at(16), at(12)]
+    expect(liked.slice(plain.length).sort()).toEqual([at(12), ...behind].sort())
     const way = [12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((version) => at(version))
-    expect(added.slice(plain.length).sort()).toEqual([...way, at(11)].sort())
+    expect(added.slice(plain.length).sort()).toEqual([...way, at(11), ...behind, at(11)].sort())
   })
 
   it('ends where one names a later one that was made from it', async () => {

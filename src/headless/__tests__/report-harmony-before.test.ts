@@ -95,6 +95,7 @@ describe('what is written', () => {
         ...{ measured: 1, wanted: 0 },
         // A flute speaks a moment after its key, and what is told is in tenths of a second.
         at: [{ section: 'A', bar: 3, beat: 1, seconds: 4.1, lasts: 1.4 }],
+        sections: ['A'],
         how: 'Write D4 or F4 for Eb4 in A, bar 3, beat 1',
       },
     ])

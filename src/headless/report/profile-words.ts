@@ -24,7 +24,7 @@ import {
   withoutCodes,
 } from './profile'
 import { signed } from './say'
-import { fineWhen, isFine, type SaidBefore, seldomSaid } from './score'
+import { isFine, type SaidBefore, saidWhen, seldomSaid } from './score'
 import { type Report } from './types'
 
 /** What the balance of a sound is told beside. */
@@ -94,7 +94,7 @@ export const leftBeside = (
 /**
  * What there is to say of the recordings a report is read beside: the codes that
  * an answer names this by, with how often one was heard that mostly is not and
- * what is fine by them, how many the recordings are, what lies outside and how
+ * what they said of it before, how many the recordings are, what lies outside and how
  * far, and what brings the piece nearer. The first has all of it, and each of the
  * others less than the one before it, for a text that has no room for that.
  */
@@ -111,7 +111,7 @@ export function profileTold(report: Report, before: SaidBefore = {}): readonly B
   const dealt = dealtWith(report, left)
   const codes = listed(
     BESIDE.flatMap((each) => remarks.filter(({ code }) => code === each)).map(
-      (its) => `${its.code}${seldomSaid(its.code, before.score)}${fineWhen(its, before)}`,
+      (its) => `${its.code}${seldomSaid(its.code, before.score)}${saidWhen(its, before)}`,
     ),
   )
   const all: Extent = {

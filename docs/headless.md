@@ -597,6 +597,10 @@ draft is gone on with that was begun from an older one, and in `rehearse_game_au
 whole new document is only set against the version in `from`, and nothing of the kind is
 said of it.
 
+A check says behind each thing that it finds in the notes what the person said of that in
+[a version before](./report.md#what-is-told-of-it-afterwards), as the report does once the
+piece is made.
+
 A document with mistakes is not made. All of them are told at once, and it is
 kept as a draft, so that the next call sends only what puts it right:
 

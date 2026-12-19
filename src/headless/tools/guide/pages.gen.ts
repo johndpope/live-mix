@@ -162,6 +162,8 @@ On a new day ask first what they said of a piece: \`keep_verdict\` with nothing 
 - **What they did not like in a trial,** where a part plays that very sound as what it was heard as: \`They did not like "Felt Piano", as pad, in trial-of-pads@1: "a funeral"\`. That is no rejection. Take another one, or let them hear it in the piece and ask.
 - **What they liked,** under the same three as what they called wrong. A change that mends a complaint and loses what they liked is no better.
 
+Behind what a check or a report finds by itself stands what they said of that very thing in an earlier version. \`(the person heard this in back-porch@1, at 0:27 (bar 9))\` is a yes: mend it there, also where you had meant it. Where it goes on \`and said of back-porch@2 that it is fine at 0:13 (bar 5)\`, leave that place as it is. Once it is over 3 dB better, or its notes are other ones, nothing stands behind it any more: ask them anew.
+
 A matter marked \`not said again of\` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
 
 One that another version has right by their word says so, \`in back-porch@1 they called it fine\`: see what that one did there.
@@ -2141,13 +2143,13 @@ What the report says, and the list before the last render.
 3. **Each part in each section.** The highest number leads there, by 2 at least. If you meant another, this is the round. \`behind\` under \`heard\` says that the others cover most of a part.
 4. **The last column of the parts.** If all have \`20, 4 different\`, the piece only went round (topic "variation"). Over a drum machine chords want \`figure\` there (topic "grooves").
 5. **\`pedal:\` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings on (topic "pedal").
-6. **Worth a look.** What the first line names, a listener minds at once: mend it too, unless you meant it. Low thirds, notes beside the chord and how a hand strikes (topic "performing") are more than taste: look at each. Of the rest answer one line, or none.
+6. **Worth a look.** Mend all that \`the person heard\`. What else the first line names is minded at once: mend it, unless you meant it. Low thirds, notes beside the chord and how a hand strikes (topic "performing") are more than taste. Of the rest, one line or none.
 
 In the picture look for a lane that never rests, and a straight right edge: a sound cut off.
 
 ## Where notes rub
 
-\`"check": true\` tells most of it before a sound is made (topic "lining-up"): send it before each render. These are faults and not taste: mend each, by its change or its words:
+\`"check": true\` tells most of it before a sound is made (topic "lining-up"): send it before each render. These are faults, not taste: mend each, by its change or words:
 
 - \`clash\`, \`clash_in_part\`: notes a half step apart, in whichever octave, of two parts or, low down, of one.
 - \`chord_rings_on\`: a low note of the chord before lies over the new one. \`overtone_clash\`: an overtone rubs.
@@ -2408,7 +2410,7 @@ It has a question for each place. Give the person the file with the questions, a
 { "of": "reel-of-back-porch@1", "yes": [2], "no": [1], "unsure": [3] }
 \`\`\`
 
-- Mend what they hear. No reel asks about that again until it is better by over 3 dB. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, or in which band, and no reel asks about that, unless it got worse by as much. An answer is on what the question named and on nothing else: the same thing in another section is asked about in its turn.
+- Mend what they hear. No reel asks about that again until it is better by over 3 dB, and until then every report says behind it where they heard it. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, or in which band, and no reel asks about that, unless it got worse by as much. An answer is on what the question named and on nothing else: the same thing in another section is asked about in its turn.
 - \`only\` asks about one thing: \`"only": ["hidden_part"]\`. With a section it asks in there alone, also where they have answered it: \`"only": ["low_thirds A"]\`. Use that once you changed what has no figure in dB, such as \`low_thirds\` or \`one_bar\`.
 - Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was. A no at a place that the report speaks of counts only where they heard the spoilt one. Where they did not, or can have meant something else there, the report goes on asking for a change, and the next reel asks about it by its name.
 

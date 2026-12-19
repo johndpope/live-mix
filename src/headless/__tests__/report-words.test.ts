@@ -17,7 +17,7 @@ import {
 import { soundAsItComes } from '../piece/sounds'
 import { type ProfileReport } from '../report/profile'
 import { clock } from '../report/say'
-import { type FineBand, type Score } from '../report/score'
+import { type FineBand, type SaidOf, type Score } from '../report/score'
 import { type RemarkCode, type SectionReport } from '../report/types'
 import { fileText } from './docs-pages'
 
@@ -120,6 +120,15 @@ describe('a report as text', () => {
       text.match(/ that this is fine at 0:43 \(bar 40\) and 2:03 \(bar 40\)\)$/gm),
     ).toHaveLength(6)
     expect(text.length).toBeLessThan(3800)
+    // Also where they heard each at that one time. With the others beside it there is no room for a place.
+    const saidYes = () => [{ of: 'harbour-at-six@12', at: at[0] }]
+    const heard = ' \\(the person heard this in harbour-at-six@12'
+    const worst = reportText(timed, { ...made, saidYes })
+    expect(worst.match(new RegExp(`${heard}, at 1:23 \\(bar 40\\)\\)$`, 'gm'))).toHaveLength(6)
+    expect(worst.length).toBeLessThan(3800)
+    const both = reportText(timed, { ...made, saidYes, saidNo: saidThere })
+    expect(both.match(new RegExp(`${heard}, and some of it is fine\\)$`, 'gm'))).toHaveLength(6)
+    expect(both.length).toBeLessThan(3800)
   })
 
   it('begins with what was found, and with the change that answers it', () => {
@@ -669,5 +678,201 @@ describe('what the person said is fine', () => {
     const told = linesOf(its, { saidNo: fine('narrow', 'limited') })
     expect(told).toContain(`- this is limited${FINE}`)
     expect(told.at(-1)).toMatch(/\. Ask the person to listen before you change more\.$/)
+  })
+})
+
+describe('what the person heard before', () => {
+  const OF = 'slow-lamp@7'
+  const HEARD = ` (the person heard this in ${OF})`
+  const FINE = ` (the person said of ${OF} that this is fine)`
+  const isOf = ({ code, parts = [] }: Problem | Remark, those: readonly string[]): boolean =>
+    those.includes(parts.at(0) ?? code)
+  /** What they said of what these are of, by a code or by the part that comes first: that they heard it, and that it is fine. */
+  const said = (heard: readonly string[], fine: readonly string[] = []) => ({
+    saidYes: (its: Problem | Remark): readonly SaidOf[] => (isOf(its, heard) ? [{ of: OF }] : []),
+    saidNo: (its: Problem | Remark): string | undefined => (isOf(its, fine) ? OF : undefined),
+  })
+  const remarks = (['one_bar', 'narrow', 'limited', 'dark', 'all_play'] as const).map((code) => ({
+    ...{ code, said: `this is ${code}` },
+  }))
+  const BARE: Remark = { code: 'bare', said: 'there is nothing between them' }
+  const linesOf = (more: Partial<Report>, options: Parameters<typeof reportText>[1]): string[] =>
+    reportText({ ...FULL, ...more }, options).split('\n')
+  /** The lines on what is worth a look, with the one over them. */
+  const worth = (lines: readonly string[]): string[] => {
+    const from = lines.findIndex((line) => line.startsWith('worth a look'))
+    return lines.slice(from).filter((line) => /^(?:worth|- )/.test(line))
+  }
+  /** What the first line has behind the title, and the last one behind what it always says. */
+  const ends = (more: Partial<Report>, options: Parameters<typeof reportText>[1]): string[] => {
+    const lines = linesOf(more, options)
+    return [
+      lines[0].slice('Harbour at six: '.length, lines[0].indexOf('. ')),
+      lines[lines.length - 1].slice('This was measured, and nobody has heard it. '.length),
+    ]
+  }
+  const thenAsk = ', in three rounds at most, then ask the person to listen.'
+
+  it('is said behind a remark, which comes before all that they said nothing of', () => {
+    const score: Score = { limited: { heard: 1, not: 4 }, one_bar: { heard: 1, not: 4 } }
+    expect(worth(linesOf({ remarks }, { score, ...said(['limited'], ['narrow']) }))).toEqual([
+      'worth a look (limited, dark and all_play):',
+      `- this is limited (heard 1 time in 5)${HEARD}`,
+      ...['- this is dark', '- this is all_play'],
+      `- and 2 more in the report: one_bar (heard 1 time in 5) and narrow${FINE}`,
+    ])
+    // Of so many that not all of them are told in full it is said behind the name as well.
+    expect(
+      worth(linesOf({ remarks }, said(['all_play', 'dark', 'limited', 'narrow']))).slice(-1),
+    ).toEqual([`- and 2 more in the report: all_play${HEARD} and one_bar`])
+    // Where nobody said so it is as it was.
+    expect(linesOf({ remarks }, said([]))).toEqual(linesOf({ remarks }, {}))
+  })
+
+  it('is said of a piece that was only checked as well', () => {
+    const { title, whole, piece } = FULL
+    if (!piece) throw new Error('there is no piece in the report')
+    const outline = { title, seconds: whole.seconds, piece, remarks }
+    expect(worth(outlineText(outline, said(['limited'], ['one_bar'])).split('\n'))).toEqual([
+      ...['worth a look:', `- this is limited${HEARD}`, '- this is narrow', '- this is dark'],
+      `- and 2 more: all_play and one_bar${FINE}`,
+    ])
+    expect(outlineText(outline, said([]))).toBe(outlineText(outline))
+  })
+
+  it('is said behind a problem, which keeps its place and its change', () => {
+    const problems = [0, 1, 2, 4].map(problem)
+    const lines = linesOf({ problems }, said(['bass', 'lead'], ['keys']))
+    expect(lines.slice(1, 8)).toEqual([
+      `1. hidden_part: ${problem(1).said}${HEARD}`,
+      `   change: ${JSON.stringify(problem(1).try)}`,
+      `2. hidden_part: ${problem(2).said}`,
+      `   change: ${JSON.stringify(problem(2).try)}`,
+      `3. hidden_part: ${problem(4).said}${HEARD}`,
+      `   change: ${JSON.stringify(problem(4).try)}`,
+      `and: hidden_part "keys"${FINE}`,
+    ])
+    const five = linesOf({ problems: [0, 1, 2, 4, 5].map(problem) }, said(['counter line']))
+    expect(five).toContain(`and: hidden_part "lead" and hidden_part "counter line"${HEARD}`)
+  })
+
+  it('is named in the first line and is to be answered, whether that is meant or not', () => {
+    expect(ends({ remarks }, said(['limited', 'dark']))).toEqual([
+      'no problem found, but look at limited and dark first',
+      `Answer limited and dark${thenAsk}`,
+    ])
+    // It is named once, however many there are of it.
+    const twice = [...remarks, { ...remarks[2], said: 'so is this' }]
+    expect(ends({ remarks: twice }, said(['limited']))).toEqual([
+      'no problem found, but look at limited first',
+      `Answer limited${thenAsk}`,
+    ])
+    // What a listener minds at once can be meant for as long as nobody heard it.
+    expect(ends({ remarks: [...remarks, BARE] }, said(['limited']))).toEqual([
+      'no problem found, but look at limited and bare first',
+      `Answer limited, and bare unless that is meant${thenAsk}`,
+    ])
+    expect(ends({ remarks: [...remarks, BARE] }, said(['bare']))).toEqual([
+      'no problem found, but look at bare first',
+      `Answer bare${thenAsk}`,
+    ])
+    expect(ends({ remarks: [BARE] }, said([]))).toEqual([
+      'no problem found, but look at bare first',
+      `Answer bare unless that is meant${thenAsk}`,
+    ])
+  })
+
+  it('is to be answered beside the problems that are left, which come first', () => {
+    const problems = [problem(0), problem(1)]
+    expect(ends({ problems, remarks }, said(['limited', 'dark']))).toEqual([
+      '2 problems',
+      `Answer the problems, limited and dark${thenAsk}`,
+    ])
+    expect(ends({ problems, remarks }, said(['limited'], ['keys']))).toEqual([
+      '2 problems',
+      `Answer the problems, but for those the person said are fine, and limited${thenAsk}`,
+    ])
+    expect(ends({ problems, remarks }, said(['limited'], ['keys', 'bass']))).toEqual([
+      '2 problems, but look at limited first',
+      `Answer limited${thenAsk}`,
+    ])
+    // A problem that they heard is one of the problems.
+    expect(ends({ problems, remarks }, said(['bass']))).toEqual([
+      '2 problems',
+      `Answer the problems${thenAsk}`,
+    ])
+  })
+
+  it('has its places where it is not all of it, and behind them those that are fine', () => {
+    const at = [43.2, 83.1, 122.8].map((seconds, n): Moment => ({ seconds, bar: 17 + n * 16 }))
+    const [first, second, third] = at
+    const thirds: Remark = { code: 'low_thirds', said: 'it is low', at }
+    const lineOf = (
+      yes: readonly SaidOf[],
+      no: readonly (string | undefined)[] = [],
+      its = thirds,
+    ): string | undefined =>
+      linesOf(
+        { remarks: [its] },
+        {
+          saidYes: (each) => (each === its ? yes : []),
+          saidNo: (each, moment) => (each === its && moment ? no[at.indexOf(moment)] : undefined),
+        },
+      ).find((line) => line.startsWith('- it is'))
+    const heard = '- it is low (the person heard this in'
+    expect(lineOf([{ of: OF, at: second }])).toBe(`${heard} ${OF}, at 1:23 (bar 33))`)
+    expect(lineOf([{ of: OF, at: second }], ['slow-lamp@9', undefined, 'slow-lamp@9'])).toBe(
+      `${heard} ${OF}, at 1:23 (bar 33), and said of slow-lamp@9 that it is fine at 0:43 (bar 17) and 2:03 (bar 49))`,
+    )
+    expect(
+      lineOf(
+        [
+          { of: OF, at: first },
+          { of: 'slow-lamp@6', at: third },
+        ],
+        [undefined, OF],
+      ),
+    ).toBe(
+      `${heard} ${OF}, at 0:43 (bar 17), and in slow-lamp@6, at 2:03 (bar 49), and said of ${OF} that it is fine at 1:23 (bar 33))`,
+    )
+    // A section that it names and has no time in is told by its name.
+    expect(lineOf([{ of: OF, at: { seconds: NaN, section: 'bridge' } }])).toBe(
+      `${heard} ${OF}, in bridge)`,
+    )
+    expect(
+      lineOf([
+        { of: OF, at: second },
+        { of: OF, at: { seconds: NaN, section: 'bridge' } },
+      ]),
+    ).toBe(`${heard} ${OF}, at 1:23 (bar 33) and in bridge)`)
+    // A band is told of alone.
+    const lopsided: Remark = { code: 'lopsided', said: 'it is loud down there', at }
+    const [yes, fineBands] = [
+      [{ of: OF, band: 'sub', at: first }],
+      [{ of: 'slow-lamp@6', band: 'air' }],
+    ]
+    const banded = linesOf({ remarks: [lopsided] }, { saidYes: () => yes, fineBands })
+    expect(banded).toContain(
+      `- it is loud down there (the person heard this in ${OF}, in sub at 0:43 (bar 17), and said of slow-lamp@6 that it is fine in air)`,
+    )
+  })
+
+  it('is said behind the code of what is told in the line on recordings', () => {
+    const profile: ProfileReport = {
+      ...{ title: 'ours', of: 1, balance: [0, 0, 0, 0, 0, 0, 0], near: [] },
+      outside: [{ figure: 'sides', by: -9 }],
+    }
+    const its = { profile, remarks: [1, 2, 4, 0].map((n) => remarks[n]) }
+    const lines = linesOf(its, said(['narrow', 'one_bar', 'all_play']))
+    expect(lines[0]).toContain(' in sides, and look at narrow, all_play and one_bar first. ')
+    expect(lines.find((line) => line.includes('beside "ours", '))).toBe(
+      `narrow${HEARD} beside "ours", one recording alone: outside in sides -9.0 dB from it; "pan" moves parts aside, and a space opens it`,
+    )
+    expect(worth(lines).slice(1, 3)).toEqual([
+      ...[`- this is all_play${HEARD}`, `- this is one_bar${HEARD}`],
+    ])
+    expect(lines.at(-1)).toContain(
+      ' Answer narrow, all_play and one_bar, and bring it nearer, in three rounds at most, ',
+    )
   })
 })

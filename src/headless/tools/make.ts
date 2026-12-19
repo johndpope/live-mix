@@ -103,8 +103,17 @@ export interface Craft<T> {
   outline(thing: T): string
   /** All that a document plays, and all that this goes through. */
   plays(document: JsonObject): readonly PlayedAt[]
-  /** What else can be told of it by then, for one that is only checked. Absent where nothing is. */
-  before?(thing: T, document: JsonObject, host: ToolHost, run: ToolRun): Promise<Foretold>
+  /**
+   * What else can be told of it by then, for one that is only checked. `looked` is
+   * the version that it is, where one is looked at as it stands. Absent where nothing is.
+   */
+  before?(
+    thing: T,
+    document: JsonObject,
+    host: ToolHost,
+    run: ToolRun,
+    looked?: string,
+  ): Promise<Foretold>
   make(thing: T, document: JsonObject, host: ToolHost, run: Required<ToolRun>): Promise<Product>
 }
 
@@ -284,7 +293,8 @@ export async function makeWith<T>(
       : []
     const anew = looked && `${looked.name} was checked anew, by what live-mix knows today.`
     if (thing === null) return notMade(craft, issues, { older, anew, anyway, unkept }, draft, amiss)
-    const foretold = await craft.before?.(thing, document ?? start.document, host, run)
+    const its = document ?? start.document
+    const foretold = await craft.before?.(thing, its, host, run, looked?.name)
     const next = looked
       ? [
           ...olderReport(looked, liveMix),

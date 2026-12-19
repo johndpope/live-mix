@@ -21,7 +21,8 @@ import { faultsIn } from './harmony-rules'
 import { Scene } from './harmony-scene'
 import { instrumentsHeard } from './harmony-struck'
 import { harmonyTold, type HarmonyTold } from './harmony-told'
-import { withTimes } from './moments'
+import { withSections } from './moments'
+import { isFine, type SaidBefore, saidWhen } from './score'
 import { type Problem, type Remark } from './types'
 import { problemLines } from './words'
 
@@ -71,8 +72,8 @@ export async function harmonyBefore(
   const known = new Set(parts.filter(({ tones }) => tones.length > 0).map(({ name }) => name))
   const sounding = sheet.parts.filter(({ name }) => known.has(name))
   return {
-    problems: problems.map((each) => withTimes(each, timeline)),
-    remarks: remarks.map((each) => withTimes(each, timeline)),
+    problems: problems.map((each) => withSections(each, timeline)),
+    remarks: remarks.map((each) => withSections(each, timeline)),
     told,
     written: sounding.filter(({ reading }) => !reading).map(({ name }) => name),
     read: sounding.filter(({ reading }) => reading).map(({ name, sure }) => ({ part: name, sure })),
@@ -110,8 +111,11 @@ async function asGiven(
   }
 }
 
-/** What was found before anything is rendered, in lines, with how sure that is. */
-export function beforeLines({ problems, written, read, free, hasDrums }: HarmonyBefore): string[] {
+/** What was found before anything is rendered, in lines, with how sure that is and with what they said of it before. */
+export function beforeLines(
+  { problems, written, read, free, hasDrums }: HarmonyBefore,
+  said: SaidBefore = {},
+): string[] {
   if (written.length + read.length === 0) return []
   const parts = read.map(({ part, sure }) => `${quoted(part)} (${Math.round(100 * sure)}% sure)`)
   const known =
@@ -132,19 +136,23 @@ export function beforeLines({ problems, written, read, free, hasDrums }: Harmony
     ]
   }
   return [
-    ...problemLines(problems),
+    ...problemLines(problems, said),
     '',
     `That is what its notes say before it is rendered: ${known}. ${later}`,
   ]
 }
 
-/** The worst that was found, in a line for whoever waits for the render and can still end it. Undefined where nothing was. */
-export function worstBefore({ problems }: HarmonyBefore): string | undefined {
-  if (problems.length === 0) return undefined
-  const [{ said, how }, { length: more }] = [problems[0], problems.slice(1)]
+/** The worst that was found and is not fine by them, in a line for whoever waits for the render and can still end it. Undefined where nothing is left. */
+export function worstBefore(
+  { problems }: Pick<HarmonyBefore, 'problems'>,
+  before: SaidBefore = {},
+): string | undefined {
+  const [worst, ...others] = problems.filter((its) => !isFine(its, before))
+  if (!worst) return undefined
+  const more = others.length
   return [
-    `Not all of its notes go together: ${said}`,
-    ...(how === undefined ? [] : [how]),
+    `Not all of its notes go together: ${worst.said}${saidWhen(worst, before)}`,
+    ...(worst.how === undefined ? [] : [worst.how]),
     ...(more === 0
       ? []
       : [`${more} more ${more === 1 ? 'thing is' : 'things are'} wrong with them`]),
