@@ -1897,7 +1897,7 @@ describe('a blind reel', () => {
     expect(begin.size).toBeGreaterThan(3)
   })
 
-  it('is spoilt by what is done to a drum as well, that is heard from one stroke to the next', async () => {
+  it('is spoilt by what is done to a drum as well, of which each stroke counts for a second after it', async () => {
     /** What was done to a bell that is struck for a moment, on the first beat of each so many bars. */
     const doneEach = async (often: number): Promise<string | undefined> => {
       const its = await withBell(bars((bar) => (bar % often === 0 ? 'C4:.5 r:3.5' : 'r:4')))
