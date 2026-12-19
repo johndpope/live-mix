@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { knownIn, type Lesson } from '../listening/lessons'
+import { digestIn } from '../listening/verdicts'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { callTool } from '../tools/tool'
@@ -381,11 +382,16 @@ describe('a word that something is fine in an older version', () => {
   const LAST = 'harbour-at-six@3'
   const BASS = 'hidden_part: bass'
   const NOT_HEARD = 'They did not hear hidden_part of "bass", which the report said.'
-  const turned = (how: string, fine: string, first: JsonObject): string =>
-    `They had ${how}, and by this they did not hear it ${first.of === FIRST ? 'there' : `in ${FIRST}`}. If they mean that it is gone by now, send ${JSON.stringify({ of: LAST, fine: [fine] })}, and ${JSON.stringify(first)} to put their first word right again.`
+  const turned = (
+    how: string,
+    fine: string,
+    first: JsonObject,
+    where = first.of === FIRST ? 'there' : `in ${FIRST}`,
+  ): string =>
+    `They had ${how}, and by this they did not hear it ${where}. If they mean that it is gone by now, send ${JSON.stringify({ of: LAST, fine: [fine] })}, and ${JSON.stringify(first)} to put their first word right again.`
 
-  async function harbour(versions = 3) {
-    const its = studio()
+  async function harbour(versions = 3, host?: ToolHost) {
+    const its = studio(host)
     for (let version = 1; version <= versions; version += 1) {
       await its.made(HARBOUR.title, HARBOUR)
     }
@@ -474,6 +480,74 @@ describe('a word that something is fine in an older version', () => {
     expect(lines).toContain(
       `They had called hidden_part of "bass" (place 1) and hidden_part of "strings" wrong in ${NAME} and ${FIRST}, and by this they did not hear them in ${FIRST}. If they mean that they are gone by now, send {"of":"${LAST}","fine":["hidden_part: bass and strings"]}, and ${calls.join(' and ')} to put their first words right again.`,
     )
+  })
+
+  it('says once what they said twice, and sends it once', async () => {
+    const { hears, reel } = await harbour()
+    await reel()
+    const yes = { of: NAME, yes: [1] }
+    for (const said of [yes, { ...yes, wrong: ['it drags'] }]) await hears(said)
+    for (const wrong of [[BASS], ['narrow', BASS]]) await hears({ of: FIRST, wrong })
+    const lines = await hears({ of: FIRST, fine: ['hidden_part', 'it drags', 'narrow'] })
+    const calls = [
+      { ...yes, wrong: ['it drags'] },
+      { of: FIRST, wrong: [BASS, 'narrow'] },
+    ].map((each) => JSON.stringify(each))
+    expect(lines.at(-1)).toContain(` wrong in ${NAME} and ${FIRST}, and by this they did`)
+    expect(lines.at(-1)).toContain(`, and ${calls.join(' and ')} to put their first words right`)
+  })
+
+  it('sends a yes again as a word on that version once the reel was thrown away, whatever has its name since', async () => {
+    const { host, hears, reel } = await harbour()
+    await reel()
+    const right = await rightIn(host)
+    await hears({ of: NAME, yes: [1], wrong: ['it drags'] })
+    // The same folder without that reel, and then with another one of its name.
+    const later = await harbour(3, { ...host, works: markedWorks() })
+    const said = 'said yes to hidden_part of "bass" (place 1)'
+    const again = { of: FIRST, wrong: [BASS] }
+    expect((await later.hears({ of: FIRST, fine: [BASS] })).at(-1)).toBe(
+      turned(`${said} in ${NAME}`, BASS, again, `in ${FIRST}`),
+    )
+    await later.hears(again)
+    expect(await rightIn(host)).toBe(right + 1)
+    await later.reel({ ...REEL, places: REEL.places.slice(1) })
+    expect((await later.hears({ of: FIRST, fine: [BASS, 'it drags'] })).at(-1)).toContain(
+      `, and ${JSON.stringify({ of: FIRST, wrong: [BASS, 'it drags'] })} to put their first words right`,
+    )
+  })
+
+  it('sends it as a word on the reel that they speak of where that version is gone as well', async () => {
+    const { host, hears, reel } = await harbour()
+    await reel()
+    await hears({ of: NAME, yes: [1] })
+    const found = await host.works.open(FIRST)
+    if (!('work' in found)) throw new Error('It is not here.')
+    // Nothing is left of all that but another reel of it, beside two that were made since.
+    const later = studio({ ...host, works: markedWorks() })
+    for (const is of ['new', 'newer'])
+      await later.made(HARBOUR.title, HARBOUR, { document: { is } })
+    const cutFrom = { kind: 'piece', digest: digestIn(found.work) } as const
+    await later.reel({ ...REEL, cutFrom, places: REEL.places.slice(0, 2) })
+    expect((await later.hears({ of: NAME, fine: ['hidden_part'] })).at(-1)).toContain(
+      `, and ${JSON.stringify({ of: NAME, wrong: [BASS] })} to put their first word right`,
+    )
+  })
+
+  it('sends what counted of a blind reel as a word on that version, since no answer to it does once it was told', async () => {
+    const { host, hears, blindReel } = await harbour()
+    await blindReel()
+    const strings = 'hidden_part: strings'
+    await hears({ of: NAME, yes: [3], no: [1, 2], wrong: [strings] })
+    const right = await rightIn(host)
+    const how = `said yes to hidden_part of "strings" (place 3) in ${NAME}`
+    const again = { of: FIRST, wrong: [strings] }
+    expect((await hears({ of: FIRST, fine: [strings] })).at(-1)).toBe(
+      turned(how, strings, again, `in ${FIRST}`),
+    )
+    expect(await rightIn(host)).toBe(right - 1)
+    await hears(again)
+    expect(await rightIn(host)).toBe(right)
   })
 
   it('says nothing of it where that is the newest one, or it turns nothing round', async () => {

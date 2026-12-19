@@ -69,6 +69,7 @@ import {
   takenBackBy,
   type Word,
 } from '../listening/standing'
+import { together } from '../listening/together'
 import {
   byWork,
   digestIn,
@@ -78,7 +79,7 @@ import {
   type Verdict,
   wordsIn,
 } from '../listening/verdicts'
-import { type Here, whose } from '../listening/whose'
+import { areHere, type Here, whose } from '../listening/whose'
 import { type Report, reportOn } from '../report'
 import { BESIDE } from '../report/profile'
 import { type ToolHost } from './host'
@@ -374,30 +375,63 @@ async function backOf(
         }),
       )
       const words = once(fines.flatMap((its) => its.words))
-      return { of, words, first: sentIn(words, all), now: { of: now, fine: once(fine) } }
+      return {
+        ...{ of, words, first: once(words.map(({ turn }) => all[turn].of)) },
+        again: await againIn(words, all, verdict.of, here),
+        now: { of: now, fine: once(fine) },
+      }
     },
   }
 }
 
-/** The calls in which some words were sent, with nothing else in them, for them to be sent again. */
-function sentIn(words: readonly Word[], all: readonly Verdict[]): Turned['first'] {
-  const calls = new Map<Verdict, Word[]>()
-  for (const word of words) {
-    const its = all[word.turn]
-    calls.set(its, [...(calls.get(its) ?? []), word])
-  }
-  return [...calls].map(([{ of, said }, sent]) => {
-    const yes = once(sent.flatMap(({ label }) => label.number ?? []))
+/**
+ * The calls in which they say some words once more, each of them once and with
+ * nothing else in them. An answer to a reel goes to that one, and as a word to what
+ * it was cut from where the reel is not here any more or was blind: once it was
+ * told what the places of one are, no answer to it counts. `now` is what they speak
+ * of just now, for where the version that both are of is gone as well.
+ */
+async function againIn(
+  words: readonly Word[],
+  all: readonly Verdict[],
+  now: string,
+  here: Here,
+): Promise<Turned['again']> {
+  const those = once(words.map(({ turn }) => all[turn]))
+  const asReel = ({ of, reel }: Verdict): HeardVersion => ({ of, digest: reel?.digest })
+  const asWork = ({ work, digest }: Verdict): HeardVersion => ({ of: work, digest })
+  const isHere = await areHere(
+    those.flatMap((its) => [asReel(its), asWork(its)]),
+    here,
+  )
+  const each = those.map((its) => {
+    const { kind, of, work, blind, said } = its
+    const isAsked = kind === 'reel' && !blind && isHere(of, asReel(its))
+    const sent = words.filter(({ turn }) => all[turn] === its)
+    const places = isAsked ? sent.flatMap(({ label }) => label.number ?? []) : []
     // All that they said can be kept behind a code that was sent alone.
-    const isAllSaid = ({ code, words: its }: Label): boolean =>
-      said !== undefined && its === `${code}: ${said}`
-    const texts = sent.flatMap(({ label }) => (label.number === undefined ? [label] : []))
-    const wrong = once(texts.map((its) => (isAllSaid(its) ? (its.code ?? '') : its.words)))
+    const isAllSaid = ({ label: { code, words } }: Word): boolean =>
+      said !== undefined && words === `${code}: ${said}`
+    const entries = sent.flatMap((word) => {
+      const { number, code = '', words } = word.label
+      if (number === undefined) return isAllSaid(word) ? code : words
+      const part = partNamed(word)
+      return isAsked ? [] : part === undefined ? code : `${code}: ${part}`
+    })
+    return {
+      ...{ of: isAsked ? of : isHere(work, asWork(its)) ? nameHeard(its) : now, places, entries },
+      ...(sent.some(isAllSaid) && { said }),
+    }
+  })
+  return together(each, ({ of, said }) => [JSON.stringify([of, said])]).map((same) => {
+    const [{ of, said }] = same
+    const yes = once(same.flatMap((its) => its.places))
+    const wrong = once(same.flatMap((its) => its.entries))
     return {
       of,
       ...(yes.length > 0 && { yes }),
       ...(wrong.length > 0 && { wrong }),
-      ...(texts.some(isAllSaid) && { said }),
+      ...(said !== undefined && { said }),
     }
   })
 }

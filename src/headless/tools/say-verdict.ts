@@ -259,11 +259,14 @@ export interface Turned {
   readonly of: string
   /** What they had called wrong in it. */
   readonly words: readonly Word[]
-  /** The calls in which they had said so, with nothing else in them. */
-  readonly first: readonly {
+  /** What they had said that of: this version, or a reel of it. */
+  readonly first: readonly string[]
+  /** The calls in which they say so once more, with nothing else in them. */
+  readonly again: readonly {
     readonly of: string
     readonly yes?: readonly number[]
     readonly wrong?: readonly string[]
+    readonly said?: string
   }[]
   /** The same said of the newest version that is here. */
   readonly now: { readonly of: string; readonly fine: readonly string[] }
@@ -274,19 +277,15 @@ export interface Turned {
  * round what they had said of that. It is kept: it is theirs. But "it is fine
  * now" is a word on the newest one.
  */
-export function turnedLines({ of, words, first, now }: Turned): string[] {
+export function turnedLines({ of, words, first, again, now }: Turned): string[] {
   const what = once(words.map(wordSaid))
   const [it, is, word] = what.length === 1 ? ['it', 'is', 'word'] : ['them', 'are', 'words']
-  const where = listedShort(
-    first.map((its) => its.of),
-    MOST_WORDS,
-  )
-  const named = listedShort(what, MOST_WORDS)
-  const had = first.every(({ wrong }) => wrong === undefined)
+  const [named, where] = [what, first].map((all) => listedShort(all, MOST_WORDS))
+  const had = words.every(({ label }) => label.number !== undefined)
     ? `said yes to ${named} in ${where}`
     : `called ${named} wrong in ${where}`
-  const there = first.every((its) => its.of === of) ? 'there' : `in ${of}`
-  const calls = first.slice(0, MOST_WORDS).map((its) => JSON.stringify(its))
+  const there = first.every((its) => its === of) ? 'there' : `in ${of}`
+  const calls = again.slice(0, MOST_WORDS).map((its) => JSON.stringify(its))
   return [
     `They had ${had}, and by this they did not hear ${it} ${there}. If they mean that ${it === 'it' ? it : 'they'} ${is} gone by now, send ${JSON.stringify(now)}, and ${listed(calls)} to put their first ${word} right again.`,
   ]
