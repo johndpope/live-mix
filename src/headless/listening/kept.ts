@@ -11,6 +11,7 @@ import { type Moment, type ProblemCode, type RemarkCode } from '../report'
 import { messageOf } from '../say'
 import { recordOf, type Records } from '../tools/records'
 import { type KeptWork } from '../tools/works'
+import { type Instead } from './passages'
 import { type HeardKind, kindNamed } from './spoken-of'
 
 // --- A reel ------------------------------------------------------------------------------------
@@ -153,6 +154,8 @@ export interface TrialDocument {
   readonly tempo?: number
   readonly key?: string
   readonly sounds: readonly TrialSound[]
+  /** Who played along in place of what was rejected. Absent where that was nothing. */
+  readonly instead?: Instead
   readonly heard?: TrialHeard
 }
 

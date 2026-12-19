@@ -23,12 +23,12 @@ import {
 } from '../../library/__tests__/fixtures/made-audio'
 import { inline, type Workers } from '../jobs'
 import { readTrial } from '../listening/kept'
-import { passageFor } from '../listening/passages'
+import { type IsOut, passageFor } from '../listening/passages'
 import { HeldRenders, type PartSound, type Role } from '../piece'
 import { checkPiece } from '../piece/check'
 import { renderPiece } from '../piece/render'
 import { shelfSound } from '../piece/shelf'
-import { asItComes } from '../piece/sounds'
+import { asItComes, bankSound } from '../piece/sounds'
 import { clock } from '../report/say'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
@@ -193,8 +193,8 @@ const highestOf = ({ channels }: PlanarAudio): number =>
   )
 
 /** The passage of a sound as a piece makes it, so soft that nothing in it could be held down. */
-async function passageOf(sound: PartSound, as: Role): Promise<PlanarAudio> {
-  const passage = passageFor({ sound }, as)
+async function passageOf(sound: PartSound, as: Role, isOut?: IsOut): Promise<PlanarAudio> {
+  const passage = passageFor({ sound }, as, {}, isOut)
   if ('wrong' in passage) throw new Error(passage.wrong)
   const { piece } = await checkPiece(passage.document, { finder: finderOf(sound) })
   if (!piece) throw new Error('its passage is no piece')
@@ -1318,6 +1318,70 @@ describe('a sound that was rejected', () => {
     expect(rejectedIn((await trialOf(args, other)).text)).toHaveLength(1)
     const bare = { ...other, library: libraryOf(DISK) }
     expect((await trialOf(args, bare)).text).not.toContain('was rejected')
+  })
+})
+
+describe('what plays along and was rejected', () => {
+  const LEAD = { sounds: ['flute'], as: 'lead' }
+  const ALONG = 'From the middle of its place the bass and the piano play along.'
+  /** What is said right after how loud it is, up to the sounds. */
+  const besideIn = (text: string): string[] =>
+    text.split('\n').filter((line) => / plays? along|was rejected/.test(line))
+
+  it('is not heard: another of its kind plays in its place, and the answer says so', async () => {
+    const host = hostWith({ library: undefined })
+    expect(besideIn((await trialOf(LEAD, host)).text)).toEqual([ALONG])
+    await say(host, { reject: ['felt-piano'], said: 'it clacks' })
+    const { name, text, sounds, audio } = await trialOf(LEAD, host)
+    expect(name).toBe('trial-of-leads@2')
+    expect(besideIn(text)).toEqual([
+      ALONG,
+      'The piano is "prepared-piano: Plain piano" here, since "felt-piano" was rejected.',
+    ])
+    // Nothing that was rejected is heard, so nothing is to be told before all else.
+    expect(text).not.toContain('never to hear this again')
+    const flute = bankSound('flute')
+    if (!flute) throw new Error('there is no flute')
+    const [{ from, to }] = sounds
+    const isOut: IsOut = ({ id }) => id === 'felt-piano'
+    const [without, usual] = [await passageOf(flute, 'lead', isOut), await passageOf(flute, 'lead')]
+    expect(apartFrom(between(audio, from, to), without)).toBeLessThan(-100)
+    expect(apartFrom(between(audio, from, to), usual)).toBeGreaterThan(-40)
+  })
+
+  it.each([
+    ['one preset of it', { reject: ['felt-piano: Felt'] }, 1],
+    ['another preset of it', { reject: ['felt-piano: Bare'] }, 0],
+    ['the one that would stand in', { reject: ['prepared-piano'] }, 0],
+  ])('goes by what was rejected: %s', async (_, no, count) => {
+    const host = hostWith({ library: undefined })
+    await say(host, { ...no, said: 'no' })
+    const { text } = await trialOf(LEAD, host)
+    expect(besideIn(text)).toHaveLength(1 + count)
+  })
+
+  it('is heard again once it may come back, and no trial is made twice', async () => {
+    const host = hostWith({ library: undefined })
+    const args = { sounds: ['organ: Harmonium', 'choir'], as: 'pad' }
+    const first = await trialOf(args, host)
+    await say(host, { reject: ['string-bass'], said: 'it booms' })
+    const second = await trialOf(args, host)
+    expect(second.name).toBe('trial-of-pads@2')
+    const again = await trialOf(args, host)
+    expect(again.text).toContain('the same as trial-of-pads@2, so nothing was made')
+    expect(besideIn(again.text)).toEqual(besideIn(second.text))
+    expect(besideIn(again.text)[1]).toMatch(/^The bass is "[^"]+" here, since "string-bass" was/)
+    // Nobody plays the bass, and that is another trial once more.
+    await say(host, { reject: ['fm-bass'], said: 'that one as well' })
+    const third = await trialOf(args, host)
+    expect(third.name).toBe('trial-of-pads@3')
+    expect(besideIn(third.text)).toEqual([
+      'From the middle of each place the drums play along, the same each time.',
+    ])
+    await say(host, { allow: ['string-bass', 'fm-bass'] })
+    const back = await trialOf(args, host)
+    expect(back.text).toContain('the same as trial-of-pads@1, so nothing was made')
+    expect(besideIn(back.text)).toEqual(besideIn(first.text))
   })
 })
 

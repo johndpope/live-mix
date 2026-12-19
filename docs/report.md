@@ -1837,6 +1837,31 @@ names them by their numbers. Nobody plays along with a loop that is played as it
 is. Loops that keep a tempo or a key of their own can have the same others under
 them that do not play the same. Then it is not said that they do.
 
+What was [rejected](#left-out-of-every-search) does not play along either.
+Another one of its kind has the same notes in its place:
+
+<!-- table: in their place -->
+
+| Plays along         | In its place                  |
+| ------------------- | ----------------------------- |
+| `string-bass`       | `fm-bass`                     |
+| `felt-piano`        | `prepared-piano: Plain piano` |
+| `organ`             | `rose-window: Night organ`    |
+| `drum-kit: Brushed` | `club-kit: Warm and soft`     |
+
+The answer names that one, since it can be rejected as well:
+
+```
+The piano is "prepared-piano: Plain piano" here, since "felt-piano" was rejected.
+```
+
+Where both are out nobody plays that part, and the other one goes on alone, as
+loud as it was. Three of those in the second column are 1 to 3 dB softer than the
+first ones, so that they cover no more of what is tried. How much of its loudness
+is left beside them was measured for each of the 42 sounds in the table below. It
+was as much as beside the first ones or more, but for `footstep-gravel`: 58% with
+the other bass, and 59% with the first. Nobody has listened to them.
+
 ### As loud as each other
 
 A louder sound is taken for a better one, so all of a trial are equally loud.
@@ -1893,9 +1918,10 @@ and what was said against it.
 
 The file `trial-of-chords@1.json` beside the sound has what was done and found
 of each too, and when each number begins and ends, in seconds, under `heard` in
-its `document`. The same call again is answered from there, and nothing is
-rendered for it, unless a sound that was made here is
-[another one by now](#where-a-rejection-is-kept) than the one that was heard.
+its `document`, and under `instead` who took the place of one that was rejected.
+The same call again is answered from there, and nothing is rendered for it,
+unless another one plays along by now, or a sound that was made here is
+[another one](#where-a-rejection-is-kept) than the one that was heard.
 
 ### Left out of every search
 
