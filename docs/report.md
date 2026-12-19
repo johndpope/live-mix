@@ -1165,7 +1165,9 @@ not numbers.
 A piece in another folder can have the same title, and a no counts for [the one
 that they said it of](#which-one-it-is-of) alone, also once the version that they heard
 was thrown away. Of a sound in several variations a reel is cut from one, and a no at a
-place of it is on that one alone.
+place of it is on that one alone. A file has no versions: what they answered to a reel of
+it counts for the same file, wherever that lies by now, and not for another one in its
+place.
 
 The answer names what it leaves out, with what they said and the version they said it
 of: `Not asked about again, because they said yes to it in harbour-at-six@1: hidden_part

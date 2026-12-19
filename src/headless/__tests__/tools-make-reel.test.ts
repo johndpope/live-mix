@@ -1911,6 +1911,81 @@ describe('what they said yes to', () => {
   })
 })
 
+describe('what they answered to a reel of a file', () => {
+  const HERE = '~/Takes/Holes.wav'
+  /** Half a minute that is silent for four seconds from each of these moments on. */
+  const holesAt = (...moments: readonly number[]): PlanarAudio => {
+    const audio = noiseOf(30)
+    for (const channel of audio.channels) {
+      for (const at of moments) channel.fill(0, at * RATE, (at + 4) * RATE)
+    }
+    return audio
+  }
+  /** Puts this in every place where a file is looked for. */
+  const lies = (audio: PlanarAudio): void => {
+    const { found } = filed('', audio)
+    host = hostOf({
+      ...{ records: host.records, works: host.works },
+      hearFile: () => Promise.resolve(found),
+      openFile: () => Promise.resolve(audio),
+    })
+  }
+  /** What is asked, without the numbers. */
+  const placesIn = (answer: ToolAnswer): string[] => asksIn(answer).map((line) => line.slice(3))
+  const NOT_AGAIN = (answer: string, at: string, where = HERE): string =>
+    `Not asked about again, because they said ${answer} to it in ${where}: silence_inside at ${at}.`
+
+  let early: string
+  let late: string
+  beforeEach(async () => {
+    lies(holesAt(6, 20))
+    const asked = placesIn(await done({ of: HERE, blind: false }))
+    expect(asked).toHaveLength(2)
+    ;[early, late] = asked
+  })
+
+  it('is a no to that place of that very file, wherever it lies by now', async () => {
+    await says({ of: 'reel-of-holes@1', no: [1], unsure: [2] })
+    const again = await done({ of: HERE, blind: false })
+    expect(placesIn(again)).toEqual([late])
+    expect(linesOf(again)).toContain(NOT_AGAIN('no', '6.1 s'))
+    const elsewhere = '~/Music/Rain at night.wav'
+    const moved = await done({ of: elsewhere, blind: false })
+    expect(placesIn(moved)).toEqual([late])
+    expect(linesOf(moved)).toContain(NOT_AGAIN('no', '6.1 s', elsewhere))
+    // Another one in its place is asked about all that it has.
+    lies(holesAt(6.5, 20))
+    expect(placesIn(await done({ of: HERE, blind: false }))).toHaveLength(2)
+  })
+
+  it('leaves no reel of it where that is all there is, and the call that is offered makes one', async () => {
+    await says({ of: 'reel-of-holes@1', no: [1, 2] })
+    const refused = await refusal({ of: HERE })
+    expect(refused.split('\n').slice(0, 1)).toEqual([
+      `The person said no to all that a reel of ${HERE} can ask about, so there is nothing left for one. Let the person hear the whole of it.`,
+    ])
+    expect(placesIn(await done(offeredIn(refused)))).toEqual([early, late])
+  })
+
+  it('is a yes to that place, which waits to be mended as in a piece', async () => {
+    await says({ of: 'reel-of-holes@1', yes: [2] })
+    const again = await done({ of: HERE, blind: false })
+    expect(placesIn(again)).toEqual([early])
+    expect(linesOf(again)).toContain(`${NOT_AGAIN('yes', '20.1 s')} Mend it first.`)
+  })
+
+  it('is none to a file of which nobody knows what is in it', async () => {
+    await says({ of: 'reel-of-holes@1', no: [1] })
+    const audio = holesAt(6, 20)
+    host = hostOf({
+      ...{ records: host.records, works: host.works },
+      openFile: () => Promise.resolve(audio),
+    })
+    const { text } = await call({ of: HERE, blind: false })
+    expect(text).not.toContain('Not asked about again')
+  })
+})
+
 describe('a reel of which nothing can be written down', () => {
   /** Records that can be read and not written. */
   const readOnly = (): Records => ({

@@ -31,6 +31,7 @@ import {
   SHORT_SEC,
 } from '../listening/reel'
 import { saidToIn } from '../listening/said-no'
+import { spokenOf } from '../listening/spoken-of'
 import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
 import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
@@ -161,8 +162,10 @@ async function makeOne(
   if (lacks !== undefined) return refused([`The report of ${id} ${lacks}`, ...about].join('\n'))
   run.onProgress(KNOWN, 'cutting')
 
-  const said = await verdictsRead({ records: isMade ? host.records : undefined })
-  const verdicts = await saidOfVersions(id, said.its, host.works)
+  const said = await verdictsRead(host)
+  const verdicts = isMade
+    ? await saidOfVersions(id, said.its, host.works)
+    : saidOfFile(id, cutFrom, said.its)
   const wanted = { ...wish, noTo: saidToIn(id, report, verdicts) }
   const choice = choose(report, { seconds, timeline }, wanted)
   const aside = [
@@ -183,7 +186,7 @@ async function makeOne(
   }
   const { asked: places } = choice
   if (places.length === 0) {
-    return refused([nothingToAsk(id, choice, report, isMade), ...about].join('\n'))
+    return refused([nothingToAsk(id, choice, report, isMade), ...said.unread, ...about].join('\n'))
   }
   const document: ReelDocument = {
     ...{ title: titleOf(named), of: id, cutFrom },
@@ -209,6 +212,20 @@ const cutFromOf = ({ content }: NamedAudio, own: KeptWork | undefined): CutFrom 
   own
     ? { kind: own.kind, digest: digestIn(own) }
     : { kind: 'file', ...(content !== undefined && { digest: content }) }
+
+/**
+ * What they answered to the reels of this very file. It goes by what is in it,
+ * since a file can lie elsewhere by now or be another one in the same place, and
+ * is told of by the name that it has in this call.
+ */
+const saidOfFile = (
+  id: string,
+  { digest }: CutFrom,
+  verdicts: readonly Verdict[],
+): readonly Verdict[] =>
+  verdicts
+    .filter((its) => digest !== undefined && its.digest === digest && spokenOf(its).kind === 'file')
+    .map((its) => ({ ...its, work: id, reel: its.reel && { ...its.reel, of: id } }))
 
 /** Why something is so, to be followed by more: what it says of a file can be a sentence of its own. */
 const clauseOf = (why: string): string => why.replace(/\.$/, '')
