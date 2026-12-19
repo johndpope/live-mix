@@ -7,27 +7,31 @@
 
 import { isJsonObject } from '../../core/json'
 import { cutFromIn, readReel, readTrial } from '../listening/kept'
+import { plainName } from '../names'
 import { drumNamed, kitDrums } from '../piece/drums'
 import { drumsOf } from '../piece/shelf-kit'
-import { asItComes } from '../piece/sounds'
-import { writtenOf } from './bank-names'
+import { BETWEEN, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
-import { JUST_SO, likenessTo, surest } from './likeness'
-import { saidIn } from './names-meant'
+import { JUST_SO, likenessTo, stepsIn, surest } from './likeness'
+import { isFileName, liesIn, withNoEnding } from './named'
+import { saidIn, saysDrums, wordsIn } from './names-meant'
 import { type MadeThere, madeInBank, madeInPiece, madeInSound, type PlayedAt } from './played'
-import { heardInBank, heardInPiece, heardInSound, playedInside } from './played-inside'
+import { heardInBank, heardInPiece, heardInSound, nowOf, playedInside } from './played-inside'
 import { digestOfDocument } from './records'
 import { isPartOf, lazily, rejectedBy } from './rejected'
 import { type WhatIsOut } from './rejections'
 import { bankNamed, type Meant, ofWork, soundOf } from './sound-names'
-import { type KeptWork, readWorkName, type Works } from './works'
+import { type KeptWork, nameOfTitle, readWorkName, type Works } from './works'
 
 /** Something that they heard, and where that stands. */
 export interface HeardThere {
   readonly its: Meant
   readonly at: PlayedAt
 }
+
+/** The same of what only plays inside of something as well, which has no place of its own. */
+export type FoundThere = Pick<HeardThere, 'its'> & Partial<HeardThere>
 
 /** All that they heard in something. */
 export interface Heard {
@@ -85,15 +89,6 @@ function madeIn({ kind, document }: KeptWork): readonly MadeThere[] {
     case 'reel':
       return []
   }
-}
-
-/** What a document has by what finds it again: an effect with no preset as it comes, and of what was made here that very version. */
-async function nowOf(at: PlayedAt, host: ToolHost): Promise<Meant> {
-  const isAsItComes = at.isEffect && at.preset === undefined
-  const its = await soundOf(isAsItComes ? { ...at, preset: asItComes(at.id) } : at, host)
-  if (its.entry || readWorkName(its.id).version === undefined) return its
-  const found = await host.works.open(its.id).catch(() => undefined)
-  return found && 'work' in found ? ofWork(found.work, its.id) : its
 }
 
 /** All that plays inside of some things, however deep. */
@@ -177,16 +172,72 @@ export function calledThere(asked: string, { work, all }: Heard): readonly Heard
   )
 }
 
-/** What is called so and only plays inside of what has a place there, a sound before an effect. */
-export async function calledInside(asked: string, { inside }: Heard): Promise<readonly Meant[]> {
-  const sureOf = likenessTo([asked], JUST_SO)
-  const its = await inside()
-  const byName = (isEffect: boolean) => (): readonly Meant[] =>
+/** Those of some things that are meant the most surely, a sound before an effect. */
+function soundsFirst(
+  all: readonly FoundThere[],
+  sureOf: (each: FoundThere) => number,
+): readonly FoundThere[] {
+  const surestOf = (isEffect: boolean) => (): readonly FoundThere[] =>
     surest(
-      its.filter(({ kind }) => (kind === 'effect') === isEffect),
-      (each) => Math.max(...namesOf(each).map((name) => sureOf([name]))),
+      all.filter(({ its }) => (its.kind === 'effect') === isEffect),
+      sureOf,
     )
-  return firstOf(byName(false), byName(true))
+  return firstOf(surestOf(false), surestOf(true))
+}
+
+const insideIt = async ({ inside }: Heard): Promise<readonly FoundThere[]> =>
+  (await inside()).map((its) => ({ its }))
+
+/** What is called so and only plays inside of what has a place there. */
+export async function calledInside(asked: string, heard: Heard): Promise<readonly FoundThere[]> {
+  const sureOf = likenessTo([asked], JUST_SO)
+  return soundsFirst(await insideIt(heard), ({ its }) =>
+    Math.max(...namesOf(its).map((name) => sureOf([name]))),
+  )
+}
+
+/** What the files of a sound are called. What no library has goes by the place of its file. */
+function filesOf({ its: { id, name, entry }, at }: FoundThere): readonly string[] {
+  const places = entry
+    ? liesIn(entry.places).flatMap(({ path, stretch }) => (stretch ? [] : [path]))
+    : [id, name, at?.id ?? '']
+  return places.flatMap((place) => stepsIn(place).at(-1) ?? [])
+}
+
+/**
+ * How surely something is meant by a name as that finds it where nobody said
+ * what they heard: a recording by the name of its file, what comes with the
+ * package by the letters and digits of its own, and what was made here by the
+ * words of its title, or else of the name that it has here.
+ */
+function asElsewhere(asked: string): (each: FoundThere) => number {
+  if (isFileName(asked)) {
+    const [byFile, byName] = [asked, withNoEnding(asked)].map((name) => likenessTo([name], JUST_SO))
+    // A library knows a sound by its name alone, whichever kind of file it is in.
+    return (each) =>
+      Math.max(
+        ...filesOf(each).map((file) => 10 * byFile([file])),
+        each.its.entry ? byName([each.its.entry.name]) : 0,
+      )
+  }
+  const letters = plainName(asked.replace(BETWEEN, ' '))
+  const { name, version } = readWorkName(asked, 'sound')
+  return ({ its }) => {
+    if (its.entry) return 0
+    if (its.kind) return namesOf(its).some((each) => plainName(each) === letters) ? 1 : 0
+    const here = readWorkName(its.id)
+    // A version says itself which one is meant.
+    if (version !== undefined || here.version === undefined) return 0
+    return nameOfTitle(its.name, 'sound') === name ? 2 : here.name === name ? 1 : 0
+  }
+}
+
+/** What is meant there by a name that nothing has just so, what has a place there first. */
+export async function spelledThere(asked: string, heard: Heard): Promise<readonly FoundThere[]> {
+  const sureOf = asElsewhere(asked)
+  const placed = heard.all.map(({ its, at }) => ({ its, at: { ...at, part: undefined } }))
+  const found = soundsFirst(placed, sureOf)
+  return found.length > 0 ? found : soundsFirst(await insideIt(heard), sureOf)
 }
 
 /** What has this name there and is no sound that can be named, since it is made right there. */
@@ -196,20 +247,38 @@ export function madeThere(asked: string, { work }: Heard): MadeThere | undefined
 }
 
 /**
- * What has a place there and has in its names every word that says something in a
- * text. The id of a sound of a library is no name: "2nd" would be near to each
- * that has a 2 in it.
+ * What can be meant there by a text that is nobody's name, what has a place there
+ * first. It has every word of the text that says something, or one of the others
+ * where none does: "the stereo one". Where drums are spoken of, it is also the
+ * kit that plays them, whatever that is called.
  */
-export function nearThere(asked: string, { all }: Heard): readonly HeardThere[] {
-  const words = saidIn(asked)
-  const hasAll = (names: readonly string[]): boolean => {
-    const its = saidIn(names.join(' '))
-    return words.length > 0 && words.every((word) => its.includes(word))
-  }
-  return all.filter(({ its, at }) => {
+export async function nearThere(
+  asked: string,
+  heard: Heard,
+  library: ToolLibrary | undefined,
+): Promise<readonly FoundThere[]> {
+  const said = saidIn(asked)
+  const words = said.length > 0 ? said : wordsIn(asked)
+  const least = Math.max(1, said.length)
+  const isOfDrums = saysDrums(asked)
+  const isNear = ({ its, at }: FoundThere): boolean => {
+    // The id of a sound of a library is no name: "2nd" would be near to each that has a 2 in it.
     const names = its.entry ? [its.name] : namesOf(its)
-    return hasAll([at.part ?? '', at.name === its.id ? '' : at.name, ...names])
-  })
+    const place = [at?.part, at?.name === its.id ? undefined : at?.name]
+    const has = wordsIn([...place, ...names].join(' '))
+    return (
+      (isOfDrums && isKit(its, library)) ||
+      words.filter((word) => has.includes(word)).length >= least
+    )
+  }
+  const placed = heard.all.filter(isNear)
+  return placed.length > 0 ? placed : (await insideIt(heard)).filter(isNear)
+}
+
+/** Whether something is a kit: one of the package, or one of a person's own. */
+function isKit({ id, instrument = id, entry }: Meant, library: ToolLibrary | undefined): boolean {
+  if (!entry) return kitDrums(instrument) !== undefined
+  return library !== undefined && entry.type === 'instrument' && !!drumsOf(library, entry)
 }
 
 /** Those of them that are a kit of the package with a drum of this name. */

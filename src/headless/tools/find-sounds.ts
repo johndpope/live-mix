@@ -43,6 +43,7 @@ import { entryLine, pieceNamed } from './say-entry'
 import { noFolders, olderSaid, scanSaid } from './say-folders'
 import { behindMark, insideMark, recordingsMark } from './say-inside'
 import { leftOutSaid } from './say-rejected'
+import { withoutItsName } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type ListedWork } from './works'
 
@@ -164,7 +165,7 @@ async function namedIn(
   const place = asked.in === undefined ? undefined : await placeNamed(library, asked.in)
   if (place && 'near' in place) return noPlace(asked.in ?? '', place.near)
   if (asked.like === undefined) return { piece, within: place?.within }
-  const like = await entryNamed(library, asked.like)
+  const like = await entryNamed(library, await withoutItsName(asked.like))
   if (like && 'entry' in like) return { piece, within: place?.within, like: like.entry }
   const { hits } = await library.search({ text: asked.like, limit: Infinity })
   const near = hits

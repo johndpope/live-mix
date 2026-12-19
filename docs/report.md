@@ -1857,19 +1857,24 @@ rendered for it, unless a sound that was made here is
 
 What a person never wants to hear again goes to `keep_verdict` in `reject`: by
 its number in a trial, by its id, or by its whole name. A name that is only like
-one is not taken, and the near ones are told, because what is rejected is not
-seen again. Case makes no difference, nor the space, `_` or `-` between two
-words. Any other sign does, the minus before a number too, in a name and in each
-folder of a path: `808 C#` is not `808 C`, and `Bass C-1` is not `Bass C1`. What
-is written just as it was sent is meant before all else. All of this goes for a
-library. What comes with the package is known by the letters and digits of its
-name alone, so `Owl!` is `owl` and `FeltPiano` is `felt-piano`. What was made here
-is known by the words of its title, whatever signs stand in or between them:
-`Bell C#` is `bell-c`, and `BellC` is not. With such a sign it is a sound of the
-library that is called just so, where there is one. Where one is only as like it,
-nothing is rejected and the answer tells both. After a number can stand what was
-said of that one alone: `"3: sounds like a toy"`. The reason of all the others is
-`said`. A number that is written in another way, such as `"3) like a toy"`, is not
+one is not taken, because what is rejected is not seen again. The near ones are
+told, and one of them can be sent as it is written there:
+`lib:abcdefghijkl ("Piano")`. Case makes no difference, nor the space, `_` or
+`-` between two words. Any other sign does, the minus before a number too, in a
+name and in each folder of a path: `808 C#` is not `808 C`, and `Bass C-1` is
+not `Bass C1`. What is written just as it was sent is meant before all else. All
+of this goes for a library. What comes with the package is known by the letters
+and digits of its name alone, so `Owl!` is `owl` and `FeltPiano` is
+`felt-piano`. What was made here is known by the words of its title, whatever
+signs stand in or between them: `Bell C#` is `bell-c`, and `BellC` is not. With
+such a sign it is a sound of the library that is called just so, where there is
+one. Where one is only as like it, nothing is rejected and the answer tells
+both. Where a piece has the same title, the sound is meant: `Foggy pier` is
+`foggy-pier-2` where the piece was made first. After a number can stand what was
+said of that one alone: `"3: sounds like a toy"`. The reason of all the others
+is `said`. Many files are called by a number with a zero before it, and `01` is
+the sound of the trial that has just this name. Where none has, it is number 1.
+A number that is written in another way, such as `"3) like a toy"`, is not
 taken, and the answer shows how it is.
 
 | What is sent                                                 | What is rejected                                                                                                              |
@@ -1887,19 +1892,23 @@ With `of`, a name is looked for first in what they heard: among the sounds of a
 trial, in a piece by the names of its parts and spaces and then among what plays
 there, in a sound effect by its layers and in a game by its places. Of a reel
 that is the piece it was cut from. "the kick" is `kick` there. The name means
-what was heard, as a number does: an instrument with the preset that plays there,
-also inside of a sound effect, and with `"whole": "instrument"` all of it. The
+what was heard, as a number does, also where that only plays inside of a sound
+effect or in the piece that a game names: an instrument or an effect with the
+preset that plays there, and with `"whole": "instrument"` all of it. A sign too
+many makes no difference there, nor does the name of a file: `Slow drip!` is the
+version that plays there, and `Kick 1.wav` the file of that name that does. The
 answer to a part says what it plays:
 `"wide" plays dusk with the preset "Wide pulse" there, and that is not offered again`.
 Where two sounds of a trial have the name, nothing is rejected, and the answer
 has their numbers. `allow` reads a name in the same way.
 
-What is called so and was not in there is rejected as it is without `of`, and the
-answer says that it is not in there. By the name of what is made right there
+What is called so and was not in there is rejected as it is without `of`, and
+the answer says that it is not in there. By the name of what is made right there
 nothing is rejected, since no search offers that: a layer that makes its own
-sound, a group of parts or a section. The answer says where their words go. Where
-nothing is called so at all, it tells the nearest, and what they heard comes
-before all else. Where `of` itself is the name of nothing, it is about that alone.
+sound, a group of parts or a section. The answer says where their words go.
+Where nothing is called so at all, it tells the nearest, and what they heard
+comes before all else: "the kit" and "the drums" are answered with the kit that
+plays there. Where `of` itself is the name of nothing, it is about that alone.
 
 A name that something made here shares with something of the package means both,
 and with a version, as in `owl@1`, only what was made here. One drum of a kit of
@@ -1920,6 +1929,9 @@ heard:
 { "of": "night-walk@1", "reject": ["dusk"], "whole": "instrument", "allow": ["dusk"] }
 ```
 
+Sent by itself later, `"allow": ["dusk"]` brings back all of dusk, also where the
+part that they heard has that name.
+
 What comes into a rejected folder or series later is rejected too. `allow`
 offers again what it names, and no more. A sound that was rejected with its
 folder comes back alone, and the rest of the folder stays out until the folder
@@ -1935,10 +1947,12 @@ a call that does not allow it: the folder once more, one over it, or an
 instrument that plays the sound. The answer says then what that ends and what to
 send to keep it, and no answer goes on telling it as offered. The answer to
 `allow` says what is offered again, and what still keeps some of it out where
-more than one rejection is of it. Where a name in `allow` is that of nothing
-that was rejected, it tells the nearest that are, and those too that went with a
-folder, a series or an instrument. `keep_verdict` with nothing in it
-[lists all that was rejected](#what-comes-of-it).
+more than one rejection is of it. A file can be called just as the id of what
+comes with the package, such as `owl`. By that name the one of the package comes
+back, and the answer gives the ids of those in the library that stay out. Where a
+name in `allow` is that of nothing that was rejected, it tells the nearest that
+are, and those too that went with a folder, a series or an instrument.
+`keep_verdict` with nothing in it [lists all that was rejected](#what-comes-of-it).
 
 What they said against a sound in a trial, with its number in `wrong`, is no
 rejection and is not lifted with one. Where it stands, the answer to `allow` says
@@ -1997,13 +2011,17 @@ preset.
 An instrument of a person's own is left out as well where every recording in it
 is, whatever those went with: another instrument that plays them, a folder, or
 each by itself. The answer counts it by its own name, and `allow` brings it back
-alone. One that `make_instrument` made is offered from then on with each change to
-it, until they turn that down, and what it was made of before is not told as
+alone. One that `make_instrument` made is offered from then on with each change
+to it, until they turn that down, and what it was made of before is not told as
 rejected again. Where only some of its recordings are out it is offered, and a
-search says how many. The same goes for a sound effect of the package that plays
-an instrument: with all of `mallets` out, `ui-cancel` is out as well, since
-nothing else plays in it, and `ui-confirm` is offered and says what it has of
-that.
+search says how many. `allow` offers those again too, whatever was allowed of
+them before, and the rest of what they went with stays out. Only a recording
+that was rejected by itself does not come back with it, nor a series that has
+nothing but some of its recordings: the answer says what brings these back. The
+same goes for what comes with the package and has an instrument in it. With all
+of `mallets` out, `ui-cancel` is out as well, since nothing else plays in it,
+and `ui-confirm` is offered and says what it has of that, until `allow` names
+it.
 
 What is named by its id or its whole name is played, whatever was said of it: as
 the sound of a part, in a trial, as a layer of a sound effect, as a recording of
@@ -2043,7 +2061,8 @@ folder and of a sound that it was rejected and why, of a folder how many of its
 sounds were, and of a sound which of its takes, its recordings or its presets.
 No search names what went with a folder, a series or an instrument. Asked for one
 folder with `in`, `sound_folders` does, so that one of these can be had back by
-its name, also where something of the package has that too:
+its name, also where something of the package has that too. The call that it gives
+has the id of one whose name is that of another that is out as well:
 
 ```
 Rejected, by name. keep_verdict {"allow":["Piano C2"]} offers one of them alone:

@@ -1637,6 +1637,25 @@ describe('a choice in a trial', () => {
     expect(chosen?.sounds.map((its) => [its.number, its.words])).toEqual([[number, words]])
   })
 
+  it.each<[text: string, number: number, words: string | undefined]>([
+    ['01', 3, undefined],
+    ['03: too thin', 1, 'too thin'],
+    // None is called so.
+    ['02', 2, undefined],
+    // It has no seventh.
+    ['07', 4, undefined],
+    // Without a zero it is a number, also where one is called so.
+    ['1', 1, undefined],
+  ])('is of the sound that has a name of digits like that: %s', async (text, number, words) => {
+    const names = ['03', 'Low bells', '01', '07', '1']
+    const sounds = names.map((name, i) => ({ number: i + 1, id: name, name }))
+    const document = asDocument({ ...TRIAL, sounds })
+    await made(TRIAL.title, report(TRIAL.title, { piece: undefined }), 'trial', document)
+    await call({ of: 'trial-of-chords@1', liked: [text] })
+    const [{ chosen }] = await kept()
+    expect(chosen?.sounds.map((its) => [its.number, its.words])).toEqual([[number, words]])
+  })
+
   describe('of an instrument with its presets', () => {
     const [HARMONIUM, PIPES] = ['Harmonium', 'Church pipes'].map((preset, index) => ({
       ...{ number: index + 1, id: 'organ', preset, name: `Reed Organ: ${preset}` },

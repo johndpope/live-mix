@@ -432,9 +432,17 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
     if (!entry) return insideBank(thing).its
     return entry.type === 'instrument' ? playedBy(entry).flatMap(recordingOf) : []
   }
+  /** What something is allowed as in which others play. */
+  function wholeOf(thing: Offered | LibraryEntry): Unit {
+    const { id } = thing
+    const instrument = isEntry(thing) ? undefined : thing.instrument
+    return instrument === undefined
+      ? { what: isId(id) ? 'instrument' : 'sound', id }
+      : { what: 'preset', id: instrument, preset: id }
+  }
   /** What keeps a part of something out of it: nothing that leaves the whole in. */
-  const outIn = ({ id }: Offered | LibraryEntry, { entry, ...its }: Meant): readonly Rejection[] =>
-    without(ofIt(entry ?? its), { what: isId(id) ? 'instrument' : 'sound', id })
+  const outIn = (thing: Offered | LibraryEntry, { entry, ...its }: Meant): readonly Rejection[] =>
+    without(ofIt(entry ?? its), wholeOf(thing))
   const partsOut = (thing: Offered | LibraryEntry): readonly PartOut[] =>
     insideOf(thing)
       .map((its) => ({ its, by: outIn(thing, its) }))

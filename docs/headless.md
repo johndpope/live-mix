@@ -630,7 +630,8 @@ What `sound` in a part names is looked for in this order:
 1. An instrument or a preset that ships, by its name: `felt-piano`.
 2. A file by its place: `~/…`, `/…`, `./…` or `C:\…`.
 3. A piece or a sound effect that was made here. A piece needs its version, as in
-   `first-light@1`, since a piece is often called after what is in it.
+   `first-light@1`, since a piece is often called after what is in it. The title alone,
+   `First light`, is that of the newest sound effect that has it.
 4. A recipe that ships, by its id: `door-creak`.
 5. An instrument that was made with `make_instrument`, by its name, or by that of a
    version: `attic machine@1`. One drum of such a kit is no sound of its own but a row

@@ -21,6 +21,25 @@ const sayingIn = (text: string): string[] =>
 /** The same as they are compared: "windows" is "window". */
 export const saidIn = (text: string): string[] => sayingIn(text).map(stem)
 
+/** What only points at something. */
+const POINTING = new Set(['the', 'this', 'that', 'these', 'those', 'one'])
+
+/** All other words of a text, compared in the same way. "Stereo" says nothing of a sound, and can stand in its name. */
+export const wordsIn = (text: string): string[] =>
+  wordsOf(text)
+    .filter((word) => !POINTING.has(word))
+    .map(stem)
+
+/** Whether a text speaks of drums and not of which: "the kit", "those drums", "the drum machine". */
+export function saysDrums(text: string): boolean {
+  const isKit = (word: string): boolean => stem(word) === 'kit'
+  const said = wordsOf(text)
+    .filter((word) => isKit(word) || !meaningOf(word)?.nothing)
+    .join(' ')
+  const { family, group } = meaningOf(said) ?? {}
+  return isKit(said) || family === 'kit' || group === 'drums'
+}
+
 /** A reel and a trial have the words of what they were made of, and come behind that. */
 export const answeredLast = (one: ListedWork, other: ListedWork): number =>
   Number(isAnswered(one.kind)) - Number(isAnswered(other.kind))

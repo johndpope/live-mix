@@ -16,7 +16,7 @@ import { entriesNamed, entryNamed, placesOf } from './named'
 import { awaySaid } from './say-entry'
 import { instrumentLines, ownRangeSaid, sizeSaid } from './say-instrument'
 import { type Lasting, lastingSaid } from './say-lasting'
-import { type Works } from './works'
+import { soundMade, type Works } from './works'
 
 /** A version of one, with all that its file says. */
 export interface OwnNamed {
@@ -33,7 +33,7 @@ export interface OwnNamed {
 }
 
 /** What was made besides, which a part takes by its name before it takes an instrument. */
-export type MadeWorks = Pick<Works, 'open'>
+export type MadeWorks = Pick<Works, 'open' | 'newest'>
 
 /** What tells of an entry: what was made besides, and which others may be told of where that one is away. */
 export interface Telling {
@@ -130,9 +130,8 @@ async function notMadeHere(
 export async function takenBy(name: string, works?: MadeWorks): Promise<string | undefined> {
   if (bankSound(name)) return 'a sound that comes with Live Mix'
   if (recipeNamed(name)) return 'a sound effect that comes with Live Mix'
-  const found = await works?.open(name)
-  const isSound = found && 'work' in found && found.work.kind === 'sound'
-  return isSound ? 'a sound that was made here' : undefined
+  const made = works && (await soundMade(name, works))
+  return made && 'a sound that was made here'
 }
 
 /** What a part plays one by: its name, or its id where something that was made since has that name as well. */

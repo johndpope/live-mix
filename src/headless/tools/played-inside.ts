@@ -3,11 +3,12 @@
 // the parts of a piece do that a game has as its music.
 
 import { type JsonObject } from '../../core/json'
+import { asItComes } from '../piece/sounds'
 import { insideBank } from './bank-inside'
 import { type ToolHost } from './host'
 import { type PlayedAt, playedInBank, playedInPiece, playedInSound } from './played'
 import { playedBy } from './rejected'
-import { type Meant, soundOf } from './sound-names'
+import { type Meant, ofWork, soundOf } from './sound-names'
 import { readWorkName, type Works } from './works'
 
 /** What a document plays, but for what it only begins from: that is changed, and is not heard as it is. */
@@ -19,6 +20,18 @@ export const heardInPiece = (document: JsonObject): readonly PlayedAt[] =>
 export const heardInSound = (document: JsonObject): readonly PlayedAt[] =>
   heardOf(playedInSound(document))
 export const heardInBank = (bank: JsonObject): readonly PlayedAt[] => heardOf(playedInBank(bank))
+
+/** What tells what a document names. */
+type Looks = Pick<ToolHost, 'works' | 'library' | 'hearFile'>
+
+/** What a document has by what finds it again: an effect with no preset as it comes, and of what was made here that very version. */
+export async function nowOf(at: PlayedAt, host: Looks): Promise<Meant> {
+  const isAsItComes = at.isEffect && at.preset === undefined
+  const its = await soundOf(isAsItComes ? { ...at, preset: asItComes(at.id) } : at, host)
+  if (its.entry || readWorkName(its.id).version === undefined) return its
+  const found = await host.works.open(its.id).catch(() => undefined)
+  return found && 'work' in found ? ofWork(found.work, its.id) : its
+}
 
 /** What something plays that was made here. */
 async function ofMade(id: string, works: Pick<Works, 'open'>): Promise<readonly PlayedAt[]> {
@@ -32,7 +45,7 @@ async function ofMade(id: string, works: Pick<Works, 'open'>): Promise<readonly 
 /** All that plays in something, each by itself. Nothing for what is one recording or one instrument of the package. */
 export async function playedInside(
   { entry, ...its }: Meant,
-  host: Pick<ToolHost, 'works' | 'library' | 'hearFile'>,
+  host: Looks,
 ): Promise<readonly Meant[]> {
   const { works, library } = host
   const { id, kind } = its
@@ -45,5 +58,5 @@ export async function playedInside(
   }
   if (kind === 'sound' || kind === 'recipe') return insideBank(its).its
   const played = await ofMade(id, works)
-  return Promise.all(played.map((each) => soundOf(each, host)))
+  return Promise.all(played.map((each) => nowOf(each, host)))
 }

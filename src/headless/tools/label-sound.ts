@@ -43,6 +43,7 @@ import { type WhatIsOut } from './rejections'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
 import { backSaid, inARow, rejectCall, stillOutSaid } from './say-rejected'
+import { withoutItsName } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
 import { untilReadSaid } from './unread'
 import { MAKERS } from './works'
@@ -76,11 +77,12 @@ function whoRejects(
 
 /** The entry that a call names, or why there is none to say something of. */
 async function entryMeant(
-  asked: string,
+  written: string,
   said: Omit<Asked, 'sound'>,
   library: ToolLibrary,
   { works }: ToolHost,
 ): Promise<LibraryEntry | string> {
+  const asked = await withoutItsName(written)
   if (asked === '')
     return '"sound" is empty. It is the id or the name of one, as find_sounds gives it.'
   const own = await entryNamed(library, asked)
