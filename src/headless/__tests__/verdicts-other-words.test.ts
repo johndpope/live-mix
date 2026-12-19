@@ -258,6 +258,7 @@ describe('something that they call fine in other words than they called it wrong
     ['everything but the bass is fine now', [CLAPS]],
     ['all fine, apart from the bass', [CLAPS]],
     ['not the bass, all else is fine', [CLAPS]],
+    ['all fine but the bass. The claps are tight now', [CLAPS]],
     ['fine everywhere except in the bridge', [BASS]],
     ['timing: everything but the bass is tight now', [CLAPS]],
     // Of the claps nothing stands but what they leave out, and no other one is meant.
@@ -271,6 +272,16 @@ describe('something that they call fine in other words than they called it wrong
     const lines = await hears({ of: of(3), fine: [words] })
     expect(offeredIn(lines)).toEqual(meant.map((each) => ({ of: of(3), fine: [each] })))
     expect(await open(host)).toEqual([BASS, CLAPS])
+  })
+
+  it('is not meant for their yes to a place that is of one whom they leave out', async () => {
+    const { hears, reel } = await harbour()
+    await reel()
+    await hears({ of: NAME, yes: [1] })
+    await hears({ of: of(2), wrong: [CLAPS] })
+    expect(offeredIn(await hears({ of: of(3), fine: ['all fine but the bass'] }))).toEqual([
+      { of: of(3), fine: [CLAPS] },
+    ])
   })
 
   it('is told the same of words on a reel of it, and of a sound', async () => {

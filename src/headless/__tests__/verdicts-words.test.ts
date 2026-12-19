@@ -1268,7 +1268,7 @@ describe('an entry that names several', () => {
     ['the claps, but not the bass in the verse', 'claps', 'claps'],
     // Behind "nobody" it is the only one that it is of, and the only one that is not fine.
     ['nobody but the bass is late', 'bass', ''],
-    ['no one but the bass', 'bass', ''],
+    ['no one except the bass is late', 'bass', ''],
     ['none of them but the bass', 'bass', ''],
     ['nothing but the bass', 'bass', ''],
     ['nobody apart from the bass is late', 'bass', ''],
