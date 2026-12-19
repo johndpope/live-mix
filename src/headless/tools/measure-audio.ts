@@ -121,8 +121,11 @@ async function measureNamed(
   const setBeside = set && (await toldBeside(set.report, report.profile?.title, host, isCut)).report
   // How one of them ends is no word on the other where that stops short.
   const ended = side.stopsShort || beside?.stopsShort ? withoutItsEnd : (its: Report) => its
-  // What each was made from tells what no figure does.
-  const works = beside?.work && side.work && ([beside.work, side.work] as const)
+  // What each was made from tells what no figure does, but between two kinds every field is another.
+  const works =
+    beside?.work && side.work?.kind === beside.work.kind
+      ? ([beside.work, side.work] as const)
+      : undefined
   const { unread = [], ...told } = await toldBefore(
     side.id,
     host,

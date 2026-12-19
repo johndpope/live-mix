@@ -8,8 +8,8 @@ from the two reports. It says of a part whether it plays something else, or the 
 softer, and in which sections. Every other field that is another is named by whose it is and by its
 key, as in `also changed: "keys" (params, effects), section B (chords) and the mix (fadeIn)`, and
 more than six are counted. Where the two say the same it reads `nothing in it is different`. The
-line `beside` of `measure_audio` does so of any two that were made here, and `compareReports` where
-it is given the `documents`.
+line `beside` of `measure_audio` does so of any two of one kind that were made here, and
+`compareReports` where it is given the `documents`.
 
 A file that was replaced under its name is told as `another recording for "take"`, or as a sound
 that is another one where nobody knows which part plays it. `compareReports` takes that after the

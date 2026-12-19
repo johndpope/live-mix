@@ -2800,7 +2800,8 @@ Neither is said of two that play something else under the same names. Two that
 part: `a sound in it is another one under the same name, or is taken for something else`.
 Where another live-mix made one of the two, nothing is said of that, since it can hear the
 same file otherwise. A file, one variation of a sound and a stretch of something longer
-have no document here, so of those only the figures are told.
+have no document here, and those of two kinds, such as a sound and a trial, have nothing
+in common: of all these only the figures are told.
 
 Each problem and each remark that came or went is named by its code and the part
 it is of, so of two parts with wrong notes the one that was mended is told. Where the

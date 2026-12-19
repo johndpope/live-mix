@@ -862,6 +862,22 @@ describe('a sound beside another', () => {
     expect(jobs).toEqual(['measure'])
   })
 
+  it('is not held against what something of another kind was made from', async () => {
+    await made('Thud', [hit(0.4)])
+    const { report } = await given({ of: 'thud' })
+    for (const kind of ['reel', 'trial'] as const) {
+      const document = { format: 1, as: 'chords', sounds: ['organ', 'felt-piano'] }
+      const work = { ...workOf(`Doubts ${kind}`, 1, kind), document, report, recordings: ['a'] }
+      const { name } = await host.works.keep(work, [hit(0.4)])
+      for (const [of, against] of [
+        [name, 'thud'],
+        ['thud', name],
+      ]) {
+        expect(await done({ of, against }), of).toContain(': no figure is much different\n')
+      }
+    }
+  })
+
   it('is told that it plays something else where both name the same file', async () => {
     const parts = { take: { sound: './take.wav' } }
     const { document, ...open } = pieceOf('Night')
