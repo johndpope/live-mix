@@ -482,6 +482,13 @@ describe('a document with something wrong', () => {
     })
     await done({ from: 'rain@draft', change: { number: 5 } })
     expect(await keptAs('rain@3')).toMatchObject({ from: 'hail@3' })
+    // One that was begun from one variation is made from the version which that is of.
+    await host.works.draft({
+      ...{ kind: 'piece', title: 'Rain', document: { ...RAIN, number: 'six' } },
+      ...{ from: 'hail@3-2', against: 'hail@3' },
+    })
+    await done({ from: 'rain@draft', change: { number: 6 } })
+    expect(await keptAs('rain@4')).toMatchObject({ from: 'hail@3' })
   })
 
   it('is not made where a change to it meant nothing, though what is left of it could be', async () => {
@@ -796,8 +803,11 @@ describe('a craft that has something to start from', () => {
     expect(changed).toMatch(/^light-rain@2 is made\./)
     expect(changed).toContain('since light-rain@1: ')
     expect((await keptAs('light-rain@2')).document).toEqual({ title: 'Light rain', number: 4 })
-    // It is no version of anything that was made.
+    // It is no version of anything that was made, and is none where it was a draft first.
     expect(await keptAs('light-rain@2')).not.toHaveProperty('from')
+    await ask({ from: 'drizzle', change: { number: 5 }, check: true })
+    expect(await ask({ from: 'light-rain@draft' })).toMatch(/^light-rain@3 is made\./)
+    expect(await keptAs('light-rain@3')).not.toHaveProperty('from')
     expect(BANK.drizzle).toEqual({ title: 'Light rain', number: 2 })
   })
 
