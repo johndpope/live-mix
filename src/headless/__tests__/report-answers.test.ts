@@ -54,6 +54,16 @@ const reporter = new Reporter(
     { role: 'pad' },
   ),
   recording(
+    'high, and then a rumble',
+    {
+      seconds: 8,
+      // 43 dB under it, and so low that nobody hears it. A file is cut from 60 dB under its loudest on.
+      takes: () =>
+        Promise.resolve([take(8, (sec) => (sec < 1 ? tone(6300, 0.2) : tone(30, 0.0014))(sec))]),
+    },
+    { role: 'pad' },
+  ),
+  recording(
     'deep and high',
     { seconds: 4, takes: () => Promise.resolve([take(4, (sec) => low(sec) + high(sec))]) },
     { role: 'pad' },
@@ -884,6 +894,13 @@ describe('a section that is silent for most of its time', () => {
     ...{ bars: 2, pickup: 4 },
     play: { pad: { notes: [-4, 0, 7].map((beat) => [beat, 1, 'C4']) } },
   }
+  /** Twelve seconds under a recording of sixteen: over in the second time, and struck anew in the third. */
+  const held: JsonObject = { bars: 6, play: { pad: { hold: true } } }
+  /** One second that is heard, and then what is in the file and is not. */
+  const rumbling: JsonObject = {
+    parts: { ...parts, pad: { sound: 'high, and then a rumble' } },
+    sections: { A: { bars: 4, play: { pad: 'C4:16' } }, B: other() },
+  }
   /** Four bars, and one that leads into them. */
   const leading: JsonObject = {
     ...{ bars: 4, pickup: 4 },
@@ -922,6 +939,13 @@ describe('a section that is silent for most of its time', () => {
     ['B A A', ['B', 'A'], THERE, { sections: { A: struck(2), B: other() } }],
     ['B A A A', ['B', 'A'], THERE, { sections: { A: struck(4), B: other() } }],
     ['A A', ['A'], THERE, { sections: { A: struck(4) } }],
+    ['A A B', ['A', 'B'], THERE, { sections: { A: struck(4), B: { bars: 4 } } }],
+    // So it is where a recording that is held goes on into it from the time before, which is not the last.
+    ['A A A', ['A', 'A'], THERE, { sections: { A: held } }],
+    ['B A A A', ['B', 'A', 'A'], THERE, { sections: { A: held, B: other() } }],
+    ['A A A B', ['A', 'B'], BESIDE, { sections: { A: held, B: other() } }],
+    // It has one where the file goes on with what nobody hears.
+    ['B A A', ['B'], WHOLE, rumbling],
     // One that fades out goes on for as long as it is written, and so does one that goes round.
     ['B A A', ['B'], WHOLE, { sections: { A: struck(4), B: other() }, mix: { fadeOut: 2 } }],
     ['B A A', ['B'], WHOLE, { sections: { A: struck(4), B: other() }, loop: true }],

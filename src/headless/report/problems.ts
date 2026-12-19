@@ -478,7 +478,7 @@ function silentThen(
  * longer for the last of them.
  */
 function isSilentThen(heard: HeardPiece, one: HeardPlace, other: HeardPlace): boolean {
-  const { timeline } = heard.rendered.prepared
+  const { piece, timeline } = heard.rendered.prepared
   const { places, loop } = timeline
   const { index, section, beat, beats, startSec, endSec } = other.place
   const next = places[index + 1] ?? (loop ? places[0] : undefined)
@@ -490,14 +490,20 @@ function isSilentThen(heard: HeardPiece, one: HeardPlace, other: HeardPlace): bo
   // Until it is silent for the first time, all that is heard may be what rings on into it.
   const quiet = ends.indexOf(true)
   const until = quiet < 0 ? to - from : Math.max(quiet, lead - from)
-  const silence = ends.map((isSilent, row) => {
-    if (row >= until) return isSilent
+  const rows = ends.map((_, row) => {
+    if (row >= until) return from + row
     const at = timeline.beatAt((from + row + 0.5) * HOP_SEC) - beat
-    return isSilentAt(heard, Math.floor(timeline.secondsAt(one.place.beat + at) / HOP_SEC))
+    return Math.floor(timeline.secondsAt(one.place.beat + at) / HOP_SEC)
   })
-  // It goes on for as long as the file does there, or until a sound of its own that comes later.
-  const end = Math.max(other.to - from, silence.lastIndexOf(false) + 1)
-  return holeIn(silence.slice(0, end)) !== undefined
+  const silence = rows.map((row) => isSilentAt(heard, row))
+  const isOver = piece.mix.fadeOut === 0 && (next === undefined || other.to < to)
+  if (!isOver) return holeIn(silence) !== undefined
+  // With nothing heard behind it the file is over with what is heard last, or as long after that as it
+  // is there. Where that is only what rings on into it, nothing it plays is heard.
+  const its = heard.masking.parts.filter(({ part: { part } }) => section.lines.has(part.name))
+  if (rows.every((row) => its.every(({ power }) => isSilence(power[row] ?? 0)))) return true
+  const after = Math.max(0, other.to - from - (ends.lastIndexOf(false) + 1))
+  return holeIn(silence.slice(0, silence.lastIndexOf(false) + 1 + after)) !== undefined
 }
 
 /** What answers it otherwise: the piece without it at the times when it is silent, or something to play. */
