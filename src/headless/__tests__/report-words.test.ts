@@ -129,6 +129,18 @@ describe('a report as text', () => {
     const both = reportText(timed, { ...made, saidYes, saidNo: saidThere })
     expect(both.match(new RegExp(`${heard}, and some of it is fine\\)$`, 'gm'))).toHaveLength(6)
     expect(both.length).toBeLessThan(3800)
+    // Nothing is behind what they said nothing of then, and what is fine at some of its times has those.
+    const [none, fine] = timed.problems
+    const some = reportText(timed, {
+      ...made,
+      saidYes: (its) => (its === none || its === fine ? [] : saidYes()),
+      saidNo: (its, moment) => (its === none ? undefined : saidThere(its, moment)),
+    })
+    const [ofNone, ofFine] = some.split('\n').filter((line) => /^\d\. /.test(line))
+    expect(ofNone).toMatch(/, worst at 1:23 \(bar 40\)$/)
+    expect(ofFine).toMatch(/ that this is fine at 0:43 \(bar 40\) and 2:03 \(bar 40\)\)$/)
+    expect(some.match(new RegExp(`${heard}, and some of it is fine\\)$`, 'gm'))).toHaveLength(4)
+    expect(some.length).toBeLessThan(3800)
   })
 
   it('begins with what was found, and with the change that answers it', () => {

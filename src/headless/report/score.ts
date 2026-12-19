@@ -123,7 +123,7 @@ function whereSaid(code: (Problem | Remark)['code'], all: readonly SaidOf[]): st
       ...(there.length === 0 ? [] : [listed(there)]),
     ].join(' ')
   })
-  return listed(where.filter((each) => each !== ''))
+  return listed(where)
 }
 
 const heardSaid = (all: readonly string[]): string =>

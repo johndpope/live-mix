@@ -1414,10 +1414,10 @@ there is no room for all of it, what is near enough goes first where
 something else lies outside, and then the words get fewer. What lies least far
 outside is counted then and not named, but how loud the piece is and what the line says
 what to do about are named before the rest. Of what else is worth a look one thing is
-told in full, and then no more than the codes. What to do about three of the figures
-stays longer than that, and the codes of the line itself go at the very end.
-`measure_audio` names each figure that lies outside, however many there are, and what
-it says can get longer for that.
+told in full, and then no more than the codes, but what the person heard keeps its
+words. What to do about three of the figures stays longer than that, and the codes of
+the line itself go at the very end. `measure_audio` names each figure that lies outside,
+however many there are, and what it says can get longer for that.
 
 Three things that are said beside an even mix are said beside the recordings
 alone: `lopsided` is a band over what they span, `dark` is highs under it, and
