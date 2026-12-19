@@ -64,7 +64,10 @@ export interface PartRows {
   /** What its moves and those of its group make of its loudness over the whole piece, in dB, and what is left when it steps back for another. */
   readonly moved: number
   readonly ducked: number
-  /** How much of it both of them take from one tenth of a second to another, in dB. */
+  /**
+   * How much of it both of them take from one tenth of a second to another, in
+   * dB. Where they do so in turns that is far more than what each of them takes.
+   */
   readonly takenIn: (from: number, to: number) => number
   /** What the effects of its group make of that, in dB. 0 for a part that goes through none. */
   readonly behindGroup: number
@@ -179,8 +182,9 @@ function rowsIn(
     const sounds = Math.max(...power) > NEXT_TO_NOTHING
     const made = power.slice()
     const gains = new Float64Array(length)
-    // What its moves and its stepping back each leave of what it has by itself.
+    // What its moves and its stepping back each leave of what it has by itself, and what they do together.
     const [afterMoves, afterDucking] = [new Float64Array(length), new Float64Array(length)]
+    const afterBoth = new Float64Array(length)
     const byMix = new Float64Array(length)
     for (let row = 0; row < length; row += 1) {
       for (let look = 0; look < LOOKS; look += 1) {
@@ -193,14 +197,15 @@ function rowsIn(
         byMix[row] += inMix ** 2 / LOOKS
         afterMoves[row] += (made[row] * set ** 2) / LOOKS
         afterDucking[row] += (made[row] * back ** 2) / LOOKS
+        afterBoth[row] += (made[row] * (set * back) ** 2) / LOOKS
       }
       power[row] *= gains[row]
       for (let band = 0; band < BANDS; band += 1) bands[row * BANDS + band] *= gains[row]
     }
     const still = levelInGroup(part.part, prepared.groups)
-    const movedIn = (from: number, to: number): number =>
-      leftOf(made, afterMoves, from, to) - (sumOf(made, from, to) > 0 ? still : 0)
-    const duckedIn = (from: number, to: number): number => leftOf(made, afterDucking, from, to)
+    /** What is left of it beside what its level alone leaves. */
+    const besideLevel = (after: Float64Array, from: number, to: number): number =>
+      leftOf(made, after, from, to) - (sumOf(made, from, to) > 0 ? still : 0)
     const makes = part.within?.bands
     const heard = makes
       ? behind({ power, bands }, (row, band) => valueAt(makes[band], (row + 0.5) * HOP_SEC))
@@ -209,8 +214,8 @@ function rowsIn(
       ...{ part, ...heard, made, sounds },
       // What it sends to its spaces goes there past the effects of its group.
       wet: givenBack(part, bands, byMix),
-      ...{ moved: movedIn(0, length), ducked: duckedIn(0, length) },
-      takenIn: (from, to) => -movedIn(from, to) - duckedIn(from, to),
+      ...{ moved: besideLevel(afterMoves, 0, length), ducked: leftOf(made, afterDucking) },
+      takenIn: (from, to) => -besideLevel(afterBoth, from, to),
       behindGroup: leftOf(power, heard.power, 0, length),
       levelAt: (row) => own((row + 0.5) * HOP_SEC),
       groupAt: (row) => ofGroup((row + 0.5) * HOP_SEC),

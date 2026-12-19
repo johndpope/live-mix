@@ -375,6 +375,48 @@ describe('a part that steps back too far', () => {
       },
     })
   })
+
+  /** Moved down where no drum is struck, and stepping back for one where nothing moves it. */
+  const inTurns = (move: number, down: number, more: JsonObject = {}): JsonObject =>
+    tones(
+      {
+        ...{ ...LEAD, drums: { sound: 'drum-kit' } },
+        air: { sound: 'high', duck: { by: 'drums', down, back: 4 } },
+      },
+      {
+        sections: {
+          A: { bars: 2, play: { lead: 'C4:8', air: 'C4:8' }, moves: { 'air.level': move } },
+          B: {
+            ...{ bars: 2, ...more },
+            play: { lead: 'C4:8', air: 'C4:8', drums: { steps: { kick: 'x...x...x...x...' } } },
+          },
+        },
+        form: 'A B',
+      },
+    )
+
+  it('is as far away where it does so at some times and is moved down at the others', async () => {
+    const problem = await answered(inTurns(-24, 30))
+    expect(problem).toMatchObject({ code: 'far_part', parts: ['air'] })
+    // By itself either of the two takes 3 dB, since it is untouched for the other half.
+    expect(problem.measured).toBeLessThan(-20)
+    expect(problem.said).toMatch(
+      /^"air" is far away most of the time: its moves and stepping back for "drums" take 2\d dB from it over the whole piece$/,
+    )
+  })
+
+  it('is told of with what takes the most of it alone where that is enough', async () => {
+    const { report } = await reporter.of(inTurns(-20, 6, { moves: { 'air.level': -16 } }))
+    expect(problemsIn(report)).toEqual(['far_part air'])
+    expect(report.problems[0].said).toContain(': its moves take 18 dB from it over the whole piece')
+    expect(report.problems[0].measured).toBeCloseTo(-17.5, 1)
+  })
+
+  it('can be heard again after one of the two where both take it out of hearing', async () => {
+    const problem = await answered(inTurns(-50, 60))
+    expect(problem).toMatchObject({ code: 'silent_part', parts: ['air'] })
+    expect(problem).toHaveProperty('try')
+  })
 })
 
 describe('a part that is not heard', () => {
@@ -466,6 +508,76 @@ describe('a part that is not heard', () => {
       expect(report.problems[0].how).toContain(`What is done to ${by} takes it away`)
     }
     expect(problemsIn((await reporter.of(grouped(0, ['utility']))).report)).toEqual([])
+  })
+
+  // What each of these does hides the pad by itself: a filter two octaves under it, over the whole
+  // or over a group, a level of -40, and as much taken by what moves it or by stepping back.
+  const filter = { device: 'filter', params: { type: 'Low pass', frequency: 1500 } }
+  const over = { effects: [filter, filter] }
+  const quiet = { level: -40 }
+  const moving = { sections: { A: { moves: { 'pad.level': -40 } } } }
+  const stepping = { parts: { pad: { duck: { by: 'lead', down: 40, back: 8 } } } }
+  const lasting = { mix: { moves: { level: [-40, -40] } } }
+  const TOO = 'as well, since it would not be heard without them either'
+  const OF_THE_MIX = 'the effects of the mix or the moves of its level'
+  it.each<[string, JsonObject[], string]>([
+    ['the whole', [{ mix: over }], `the whole takes it away: change ${OF_THE_MIX}, and not the part`],
+    [
+      'the whole and its level',
+      [{ mix: over }, { parts: { pad: quiet } }],
+      `the whole takes it away: change ${OF_THE_MIX}, and turn it up ${TOO}`,
+    ],
+    [
+      'the whole and the level of its group',
+      [{ mix: over }, { groups: { air: quiet } }],
+      `the whole takes it away: change ${OF_THE_MIX}, and turn up "air" ${TOO}`,
+    ],
+    [
+      'the whole and its moves',
+      [{ mix: over }, moving],
+      `the whole takes it away: change ${OF_THE_MIX}, and let its moves take less from it ${TOO}`,
+    ],
+    [
+      'the whole and stepping back',
+      [{ mix: over }, stepping],
+      `the whole takes it away: change ${OF_THE_MIX}, and let it step back less ${TOO}`,
+    ],
+    [
+      'its group',
+      [{ groups: { air: over } }],
+      '"air" takes it away: change the effects of that group, and not the part',
+    ],
+    [
+      'its group and its level',
+      [{ groups: { air: over } }, { parts: { pad: quiet } }],
+      `"air" takes it away: change the effects of that group, and turn it up ${TOO}`,
+    ],
+    [
+      'its group and the whole',
+      [{ groups: { air: over } }, { mix: over }],
+      '"air" and to the whole takes it away: change the effects of both, and not the part',
+    ],
+    [
+      'its group, the whole and its level',
+      [{ groups: { air: over } }, { mix: over }, { parts: { pad: quiet } }],
+      `"air" and to the whole takes it away: change the effects of both, and turn it up ${TOO}`,
+    ],
+  ])('is told all that takes it away: what is done to %s', async (_, takers, how) => {
+    const piece = tones(
+      { ...LEAD, pad: { sound: 'high', group: 'air' } },
+      { groups: { air: { effects: ['utility'] } } },
+    )
+    const after = (those: readonly JsonObject[]): Promise<string[]> =>
+      reporter.of(those.reduce((all, one) => changePiece(all, one).document, piece)).then(
+        (made) => {
+          if (those === takers) expect(made.report.problems[0]?.how).toBe(`What is done to ${how}`)
+          return problemsIn(made.report)
+        },
+      )
+    expect(await after([])).toEqual([])
+    expect(await after(takers)).toEqual(['silent_part pad'])
+    // Each of them alone takes it out of hearing, so all of them have to change.
+    for (const one of takers) expect(await after([one])).toEqual(['silent_part pad'])
   })
 
   it('is told of from the level on at which the table of the parts has it so', async () => {
@@ -948,6 +1060,7 @@ describe('a section that is silent for most of its time', () => {
     ['B A A', ['B'], WHOLE, rumbling],
     // One that fades out goes on for as long as it is written, and so does one that goes round.
     ['B A A', ['B'], WHOLE, { sections: { A: struck(4), B: other() }, mix: { fadeOut: 2 } }],
+    ['A A A', ['A'], BESIDE, { sections: { A: held }, mix: { fadeOut: 2 } }],
     ['B A A', ['B'], WHOLE, { sections: { A: struck(4), B: other() }, loop: true }],
     // The filter is shut from the second time on, so the file is over long before the last, and what is
     // left would lie where it is silent. Or it is shut the first time, and nothing would be heard there.

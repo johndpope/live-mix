@@ -145,7 +145,7 @@ function softParts(heard: HeardPiece): Wrong[] {
           : { code: 'silent_part', said, parts, how: 'Give it another sound, or other notes' }
       return [{ its: problem, where: joined(bars) }]
     }
-    const taken = -rows.moved - rows.ducked
+    const taken = rows.takenIn(0, rows.made.length)
     const underAt = (from = 0, to = rows.power.length): number =>
       Math.min(MEASURED_UNDER, rendered.loudness - loudnessOf(rows.power, from, to))
     const under = underAt()
@@ -177,32 +177,44 @@ function softParts(heard: HeardPiece): Wrong[] {
           ]
         : []
     if (taken < FAR * NEARLY) return hardly
-    const by =
-      rows.moved < rows.ducked
-        ? 'its moves take'
-        : `stepping back for ${part.duck ? leadersOf(part.duck) : ''} takes`
     const far = (limit: number): Spot[] => {
       const all = bars.map((bar) => ({ ...bar, weight: rows.takenIn(bar.from, bar.to) }))
       return joined(holding(all, ({ weight }) => weight - limit))
     }
     if (taken < FAR) {
-      const said = `${by} ${rounded(taken)} dB from ${named} over the whole piece, and from ${FAR} on it is far away`
+      const { by, db } = takenBy(rows, FAR * NEARLY)
+      const said = `${by} ${rounded(db)} dB from ${named} over the whole piece, and from ${FAR} on it is far away`
       const its = { code: 'far_part', said, parts } as const
       return [...hardly, { its, where: far(FAR * NEARLY), near: true }]
     }
+    const { by, db } = takenBy(rows, FAR)
     return [
       ...hardly,
       {
         its: {
           ...{ code: 'far_part', parts },
-          said: `${named} is far away most of the time: ${by} ${Math.round(taken)} dB from it over the whole piece`,
-          ...{ measured: rounded(-taken), wanted: -FAR },
+          said: `${named} is far away most of the time: ${by} ${Math.round(db)} dB from it over the whole piece`,
+          ...{ measured: rounded(-db), wanted: -FAR },
           ...nearer(heard, rows),
         },
         where: far(FAR),
       },
     ]
   })
+}
+
+/**
+ * What takes so much of a part over the whole piece, and how much that is: its
+ * moves or stepping back for another, or both where neither does so by itself.
+ */
+function takenBy(rows: PartRows, enough: number): { by: string; db: number } {
+  const { duck } = rows.part.part
+  const back = `stepping back for ${duck ? leadersOf(duck) : ''}`
+  const [most, both] = [Math.max(-rows.moved, -rows.ducked), rows.takenIn(0, rows.made.length)]
+  if (most < enough && rounded(most) < rounded(both)) {
+    return { by: `its moves and ${back} take`, db: both }
+  }
+  return { by: rows.moved < rows.ducked ? 'its moves take' : `${back} takes`, db: most }
 }
 
 /** What comes before the first bar. A part that is at work in none leads into that one, and does nothing else. */

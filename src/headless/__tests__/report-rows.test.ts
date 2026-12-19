@@ -216,6 +216,31 @@ describe('a part in the finished piece', () => {
     expect(wind.levelAt(60)).toBeCloseTo(gainOf(-28), 3)
   })
 
+  it('knows what its moves and stepping back take of it together, also where each does so in turn', async () => {
+    const rendered = await made({
+      parts: {
+        wind: { sound: 'hiss', level: -4, duck: { by: 'clacks', down: 30, back: 4 } },
+        clacks: 'clack',
+      },
+      sections: {
+        A: { bars: 2, play: { wind: { hold: true } }, moves: { 'wind.level': -24 } },
+        B: { bars: 2, play: { wind: { hold: true }, clacks: { steps: 'x...x...x...x...' } } },
+      },
+      form: 'A B',
+    })
+    const { rows, power } = await beside(rendered, 'wind')
+    expect(apart(all(rows.power), all(power))).toBeLessThan(0.3)
+    // By itself each takes half its power, since it leaves it alone for the other half.
+    expect(rows.moved).toBeCloseTo(-3, 0)
+    expect(rows.ducked).toBeCloseTo(-3, 0)
+    const half = rows.made.length / 2
+    const [ofMoves, ofDucking] = [rows.takenIn(0, half), rows.takenIn(half, 2 * half)]
+    expect(ofMoves).toBeCloseTo(24, 0)
+    expect(ofDucking).toBeGreaterThan(20)
+    const left = (10 ** (-ofMoves / 10) + 10 ** (-ofDucking / 10)) / 2
+    expect(rows.takenIn(0, 2 * half)).toBeCloseTo(-10 * Math.log10(left), 0)
+  })
+
   it('goes up and down with its group, which is counted among its moves and not in its level', async () => {
     const rendered = await made({
       parts: {
