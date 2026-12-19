@@ -43,7 +43,8 @@ Beside recordings a piece that has to stay as loud is no longer told in the line
 a lower `mix.loudness`. Highs that lie inside are looked after as well: where an EQ with `presence`
 would take them outside on the far side, the line tells the `parametric-eq` that keeps them.
 
-A `stop` that comes once the making or the bake has failed says so, with the reason. One that comes
-while a version is being written waits for that, and answers that it is made.
+A `stop` that comes once the making or the bake has failed says so, with the reason, and so does one
+for a download, without it. One that comes while a version is being written waits for that, and
+answers that it is made.
 
 No sample of a piece changes, and reports that were kept before are read as they are.

@@ -379,8 +379,9 @@ asks for the same call again: where the server was ended in between, the call as
 makes the rest. Of a bank that was sent whole the name alone only tells then that its bake was
 ended before it was done. What a bake had made when it was ended stays. What is done by the
 time that `"stop"` comes is not ended: the answer says so, and `from` alone has what came of
-it. What had failed by then is told as failed, with the reason. What `make_profile` did for a
-call, and what was undone since, it does once more when that call is sent again.
+it. What had failed by then is told as failed, with the reason, but for a download, whose link
+can be in that. What `make_profile` did for a call, and what was undone since, it does once more
+when that call is sent again.
 
 Other tools can be called meanwhile, and so can the same tool for something else.
 When the client closes the server, what is being made ends with it. The draft of a

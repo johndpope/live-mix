@@ -147,13 +147,16 @@ async function bring(
 /** What one is called while it is on its way. */
 const whileFetched = (name: string): string => `fetching ${name}`
 
-/** Ends what is on its way under a name, from whatever link. */
-const stopped = (name: string, making: Making): ToolAnswer =>
-  making.stop(whileFetched(name))
-    ? {
-        text: `The fetching of ${quoted(name)} was ended, and nothing of it is kept unless all of it had come.`,
-      }
+/** Ends what is on its way under a name, from whatever link. Why one had failed can have its link in it, so that is not told. */
+function stopped(name: string, making: Making): ToolAnswer {
+  const its = whileFetched(name)
+  const how = making.failedAs(its)
+    ? 'had failed already, and nothing of it is kept.'
+    : 'was ended, and nothing of it is kept unless all of it had come.'
+  return making.stop(its)
+    ? { text: `The fetching of ${quoted(name)} ${how}` }
     : refused(`Nothing is being fetched under the name ${quoted(name)}.`)
+}
 
 async function fetchIt(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolAnswer> {
   const { library, fetchSounds: fetching, making } = host
