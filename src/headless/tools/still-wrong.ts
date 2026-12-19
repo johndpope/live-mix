@@ -207,7 +207,7 @@ async function stillWrongOf(
     (lesson) => !isInReport(lesson),
   )
   const its: StillWrong = { lessons, blind: heardBlind(verdicts, inHand) }
-  const lines = await stillWrongLines(its, inHand, here, work.name)
+  const lines = await stillWrongLines(its, inHand, here, asked.isTitle ? undefined : work.name)
   const isBlind = its.blind.length > 0
   const beside: Beside = reported
     ? { isInWords: lessons.length > 0, isBlind, name: nameOfAll(its, work.name) }

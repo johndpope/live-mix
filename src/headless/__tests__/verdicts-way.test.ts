@@ -158,6 +158,30 @@ describe('the renders since they said something of a version', () => {
     )
   })
 
+  it('are those made later to whoever asks by the title alone, which starts from none of them', async () => {
+    const { hears, told, made } = await versionsFrom([0, 1, 1])
+    await hears({ of: at(1), wrong: ['the bass is boring'] })
+    await hears({ of: at(2), wrong: ['the kick is soft'] })
+    const [said, silent] = ['of harbour-at-six, last said of harbour-at-six', 'not said again of']
+    const ofTitle = await told({ of: 'harbour-at-six' })
+    expect(ofTitle.slice(0, 4)).toEqual([
+      ...['Nothing was said of harbour-at-six@3 yet.', OWN],
+      `- "the kick is soft" ${said}@2, 1 render since`,
+      `- "the bass is boring" ${said}@1, ${silent} harbour-at-six@2, 2 renders since`,
+    ])
+    expect(ofTitle.join(' ')).not.toMatch(/made from/)
+    // By the name of the third it is on none that this one is made from.
+    expect((await told({ of: at(3) })).join(' ')).toContain(`${said}@2, ${APART}`)
+    // One of a set of numbered titles is in the same list, whichever of them is asked for.
+    for (const title of ['Slow tide', 'Slow tide 2']) {
+      await made(title, report(title), { document: pieceOf(90, title) })
+    }
+    await hears({ of: 'slow-tide-2@1', wrong: ['the end is silly'] })
+    const line = '- "the end is silly" of slow-tide, last said of slow-tide-2@1'
+    expect(await told({ of: 'slow-tide' })).toContain(line)
+    expect(await told({ of: 'slow-tide@1' })).toContain(`${line}, ${APART}`)
+  })
+
   it('are told of a place in a blind reel as well, behind the version that it was cut from', async () => {
     const { nextFrom, hears, blindReel } = await versionsFrom([0, 1, 1])
     await blindReel({ ...TRUTH, of: at(2) }, { ...BLIND, of: at(2) })
