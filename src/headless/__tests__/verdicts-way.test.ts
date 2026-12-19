@@ -34,9 +34,9 @@ const MAY_NOT = 'A render since may not have it any more: '
 const TITLE = 'Harbour at six'
 const at = (version: number, name = 'harbour-at-six'): string => `${name}@${version}`
 
-/** A piece that can be read. Its tempo tells it from any other. */
+/** A piece as it is kept once it was read. Its tempo tells it from any other. */
 const pieceOf = (tempo: number, title = TITLE): JsonObject => ({
-  ...{ title, tempo, parts: { keys: 'felt-piano' } },
+  ...{ format: 1, seed: 1, title, tempo, parts: { keys: { sound: 'felt-piano' } } },
   sections: { A: { bars: 1, play: { keys: 'C4:4' } } },
 })
 
@@ -270,6 +270,60 @@ describe('what they said both of a version on the way and of a later one', () =>
     expect((await whole(TITLE)).split('\n')).toContain(both)
     await hears({ of: at(1), fine: [LATE] })
     expect((await nextFrom(at(1))).own[0]).not.toContain('before that')
+  })
+})
+
+describe('what a change comes to that was made already', () => {
+  const [DULL, LATE] = ['it is dull', 'the claps are late']
+  /** The change that made the second version of the first, sent once more. */
+  const AGAIN = { from: at(1), change: { tempo: 61 } }
+  const SAME = `It is the same as ${at(2)}, so nothing was made.`
+  const lineOf = (words: string, version: number): string =>
+    `- "${words}" of harbour-at-six, last said of ${at(version)}`
+
+  it('is told with what stands of that, and not as of what it was made from', async () => {
+    const { answer, hears } = await versionsFrom([0, 1])
+    await hears({ of: at(1), wrong: [DULL], liked: ['the start'] })
+    await hears({ of: at(2), fine: [DULL], wrong: [LATE] })
+    await answer(makeMusic, { ...AGAIN, check: true })
+    const looked = await answer(makeMusic, { from: at(2) })
+    // The draft that a check has kept is that same change.
+    for (const args of [AGAIN, { from: 'harbour-at-six@draft' }]) {
+      const lines = await answer(makeMusic, args)
+      expect(lines[0]).toBe(SAME)
+      expect(lines.at(-1)).toContain(`Wrong: "${LATE}".`)
+      expect(lines.slice(1)).toEqual(looked.slice(1))
+    }
+  })
+
+  it('has what they said of the one before with the render since', async () => {
+    const { answer, hears } = await versionsFrom([0, 1])
+    await hears({ of: at(1), wrong: [DULL] })
+    const lines = await answer(makeMusic, AGAIN)
+    expect(lines).toContain(`${lineOf(DULL, 1)}, 1 render since`)
+    expect(lines).toEqual([SAME, ...(await answer(makeMusic, { from: at(2) })).slice(1)])
+  })
+
+  it('has what they said of other pieces as before', async () => {
+    const { answer, hears, made } = await versionsFrom([0, 1])
+    await made('Rain')
+    await hears({ of: 'rain@1', wrong: ['it drags'], liked: ['the drops'] })
+    await hears({ of: at(1), wrong: [DULL], liked: ['the start'] })
+    const lines = await answer(makeMusic, AGAIN)
+    const from = lines.indexOf(OWN)
+    expect(lines.slice(from, from + 6)).toEqual([
+      OWN,
+      `${lineOf(DULL, 1)}, 1 render since`,
+      'What they called wrong in others, the nearest to this one first:',
+      '- "it drags" of rain, last said of rain@1',
+      'What they liked in others:',
+      '- rain@1: "the drops"',
+    ])
+    expect(lines[from + 6]).toContain(MAY_NOT)
+    // How all of that is to be taken is said once.
+    expect(lines.join(' ').split('Only their own word takes one off.')).toHaveLength(2)
+    // They called the start of the first fine, and nothing is to be kept of what is not changed.
+    expect(lines.join(' ')).not.toContain('to be kept')
   })
 })
 

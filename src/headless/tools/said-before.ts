@@ -31,6 +31,7 @@ import { stillOffered } from './say-rejected'
 import { soundOf } from './sound-names'
 import {
   howToTake,
+  isInReport,
   LETTERS,
   listedUp,
   nameOfAll,
@@ -38,7 +39,7 @@ import {
   tailOf,
   under,
 } from './still-wrong'
-import { inSeries, nameOfTitle } from './works'
+import { inSeries, type KeptWork, nameOfTitle } from './works'
 
 /** How many are told of what they said of a piece of this title elsewhere, and how many of what they said of others. */
 const MOST_THERE = 8
@@ -122,15 +123,24 @@ const isIn = (one: Lesson, lesson: Lesson): boolean => {
   )
 }
 
+/** Which version is told of what they said before. */
+interface ToldOf {
+  /** The one that the piece is made from, or the one that is shown. */
+  readonly from?: string
+  /** The piece itself, where it is there already and is shown with its report. */
+  readonly shown?: KeptWork
+}
+
 /**
  * All of it in lines, with what cannot be read of it before all else, and none
- * where they said nothing yet. `from` is the version that the piece is made from.
+ * where they said nothing yet. Of one that is shown its report tells what they
+ * said of that very version, and nothing is to be kept of what is not changed.
  */
 export async function saidBefore(
   piece: Piece,
   document: JsonObject,
   host: Pick<ToolHost, 'records' | 'works' | 'library' | 'hearFile'>,
-  from?: string,
+  { from, shown }: ToldOf,
 ): Promise<string[]> {
   const { its, unread } = await verdictsRead(host)
   if (its.length === 0) return [...unread]
@@ -158,14 +168,15 @@ export async function saidBefore(
   }
   // What was said of a sound or of a rehearsal is of those alone.
   const lessons = lessonsOf(verdicts).filter(({ kind = 'piece' }) => kind === 'piece')
-  const own = wrongIn(titles, verdicts, inHand.from)
+  const all = wrongIn(titles, verdicts, inHand.from)
+  const own = shown ? all.filter((lesson) => !isInReport(lesson, shown)) : all
   const elsewhere = wrongElsewhere(inHand.elsewhere, verdicts)
   // What they said of this very piece stands by itself, whatever they said of others since, and so
   // does what they said of each of its title elsewhere. A lesson of one of them alone is that same
   // one. One of several is told with each, unless a part that is here is left out by that: they can
   // have said the same words of another part since.
   const isMeasured = (lesson: Lesson): boolean => isHeld(lesson, piece)
-  const ofThese = [...own, ...elsewhere].filter(isMeasured)
+  const ofThese = [...all, ...elsewhere].filter(isMeasured)
   const isOfTitle = (lesson: Lesson): boolean => {
     const works = knownIn(lesson)
     const told = ofThese.filter(({ matter }) => matter === lesson.matter)
@@ -181,7 +192,10 @@ export async function saidBefore(
   const ofOthers = lessons
     .filter(isMeasured)
     .filter((lesson) => !isOfTitle(lesson) && !ofThese.some((one) => isIn(lesson, one)))
-  const broken = holdsBroken(piece, [...ofThese, ...ofOthers]).map(issueLine)
+  const broken = holdsBroken(piece, [
+    ...[...own, ...elsewhere].filter(isMeasured),
+    ...ofOthers,
+  ]).map(issueLine)
   // One that can be measured is told where the piece breaks it, and has been kept where it does not.
   const left = (all: readonly Lesson[]): Lesson[] => all.filter((lesson) => !isMeasured(lesson))
   const said = lessonsFor(
@@ -213,7 +227,7 @@ export async function saidBefore(
     ...wrong,
     ...toldUnder(
       'What they liked in this piece, to be kept:',
-      liked.own.map(likedLine),
+      shown ? [] : liked.own.map(likedLine),
       MOST_LIKED_OWN,
     ),
     ...toldUnder(

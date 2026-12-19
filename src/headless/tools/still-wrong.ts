@@ -203,6 +203,12 @@ const inHandOf = async (
   made: (await here.made()) ?? [],
 })
 
+/** Whether the last line of the report on a version tells a lesson. What came with the answers to a reel of it is not in that. */
+export function isInReport(lesson: Lesson, reported: KeptWork): boolean {
+  const { of, digest = digestIn(reported) } = heardIn(lesson).at(-1) ?? { of: '' }
+  return !lesson.isInReel && of === reported.name && digest === digestIn(reported)
+}
+
 /**
  * What stands of the piece that a version is of, as whoever makes the next one
  * from that is told it. `all` is all that they ever said, and a version whose
@@ -220,14 +226,8 @@ async function stillWrongOf(
   const verdicts = await whose(all, here, work.name)
   const inHand = await inHandOf(work, here, asked)
   const own = wrongIn(inHand.own, verdicts, inHand.from)
-  // What came with the answers to a reel of it is not in the last line of its report.
-  const isInReport = (lesson: Lesson): boolean => {
-    if (!reported || lesson.isInReel) return false
-    const { of, digest = digestIn(reported) } = heardIn(lesson).at(-1) ?? { of: '' }
-    return of === reported.name && digest === digestIn(reported)
-  }
   const lessons = lessonsFor({ own, elsewhere: [], others: [] }, inHand).own.filter(
-    (lesson) => !isInReport(lesson),
+    (lesson) => !reported || !isInReport(lesson, reported),
   )
   const its: StillWrong = { lessons, blind: heardBlind(verdicts, inHand) }
   const lines = await stillWrongLines(its, inHand, here, asked.isTitle ? undefined : work.name)

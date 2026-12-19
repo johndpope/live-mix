@@ -61,9 +61,11 @@ export interface Read<T> {
   /**
    * What is known from before that bears on it, such as what a person said, in
    * lines. It has a place of its own ahead of what was mended, which is a list
-   * that is cut. Absent where the craft knows of nothing.
+   * that is cut. `shown` is what it turns out to be, where that is there already
+   * and nothing is made: then what was said of it is told as of that one. Absent
+   * where the craft knows of nothing.
    */
-  readonly before?: readonly string[]
+  before?(shown?: KeptWork): Promise<readonly string[]>
   /** What tells the recordings in it from any others. Absent where nothing in it could be one. */
   readonly recordings?: readonly string[]
   /** The same of each part or layer that plays any, by its name. Absent where nobody can say which does. */
@@ -261,7 +263,8 @@ export async function makeWith<T>(
   const { document: sent } = start
   const read = await craft.read(sent, host, start.against)
   const begins = begunFrom(start.begins, craft.plays(sent))
-  const { document, before: earlier = [] } = read
+  const { document } = read
+  const earlierOf = async (shown?: KeptWork) => (await read.before?.(shown)) ?? []
   // What a change could not mean stops it as well, though what is left of it can be made.
   const thing = amiss || stops(start.issues) ? null : read.thing
   const told = onceEach([
@@ -307,6 +310,7 @@ export async function makeWith<T>(
         ]
       : draft && [`It is kept as ${draft.name}, and ${asCall({ from: draft.name })} makes it.`]
     const outline = foretold?.outline ?? craft.outline(thing)
+    const earlier = await earlierOf()
     return checked(outline, issues, { older, anew, anyway, earlier, foretold, next, unkept })
   }
 
@@ -317,9 +321,15 @@ export async function makeWith<T>(
     [isThere ? newest : undefined, base, start.before ?? newest],
     host,
   )
-  const order: Order<Made> = {
+  const what: Pick<Order<Made>, 'name' | 'content'> = {
     name: whileMade(nameOfTitle(title, kind), kind),
     content: JSON.stringify(canonicalJson({ document, recordings: recordings ?? null })),
+  }
+  // What was made since the last call waited for it is answered as made, and not as there already.
+  const isAgain = isThere && !host.making.hasOrder(what)
+  const earlier = await earlierOf(isAgain ? newest : undefined)
+  const order: Order<Made> = {
+    ...what,
     make: async (making) => {
       const product = await craft.make(thing, document, host, making)
       making.signal.throwIfAborted()
@@ -337,8 +347,7 @@ export async function makeWith<T>(
       return { ...its, before, picture: drawn, beside, sent, begins }
     },
   }
-  // What was made since the last call waited for it is answered as made, and not as there already.
-  if (isThere && !host.making.hasOrder(order)) {
+  if (isAgain) {
     const { name: same } = newest
     const said = `It is the same as ${same}, so nothing was made.`
     // It can have been rejected though nothing that was sent has its name.
