@@ -121,8 +121,10 @@ describe('a sound of a bank', () => {
       // A version is no title, also where one is written like it.
       version: 'Hatch 2@1',
     }
-    const sounds = Object.entries(meant).map(([name, sound]) => [name, { sound }])
-    const its = await found({ sounds: Object.fromEntries(sounds) as JsonObject }, host)
+    const sounds = Object.fromEntries(
+      Object.entries(meant).map(([name, sound]) => [name, { sound }]),
+    )
+    const its = await found({ sounds }, host)
     expect(Object.values(its).map(({ kept }) => kept)).toEqual([
       ...['hatch-2@1', 'hatch-2-2@1', 'hatch-2@1', 'hatch-2@1'],
     ])
