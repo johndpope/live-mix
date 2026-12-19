@@ -48,6 +48,25 @@ describe('a change put into a piece', () => {
     ])
   })
 
+  it('lets a preset that is the sound itself go in the same way, and all that was of it', () => {
+    const moves = { 'tremolo.rate': 3, level: [-3, 0] }
+    const its = { preset: 'Ember tine keys', params: { cutoff: 800 }, level: -3, moves }
+    for (const keys of ['felt-piano', { sound: 'felt-piano' }]) {
+      const { document, issues } = changePiece({ parts: { keys: its } }, { parts: { keys } })
+      expect(document).toEqual({
+        parts: { keys: { sound: 'felt-piano', level: -3, moves: { level: [-3, 0] } } },
+      })
+      expect(issues.map(issueLine)).toEqual([
+        'parts.keys.sound: has another sound now, so "preset", "params" and the move of "tremolo.rate" of the one before went',
+      ])
+    }
+    // The same one spelled in another way takes nothing with it.
+    for (const sound of ['Ember tine keys', 'ember-tine-keys']) {
+      const { document, issues } = changePiece({ parts: { keys: its } }, { parts: { keys: sound } })
+      expect([document, issues]).toEqual([{ parts: { keys: { ...its, sound } } }, []])
+    }
+  })
+
   it('keeps them where it puts a name right that is of nothing, since they were meant for what is', async () => {
     const written = {
       ...BASE,

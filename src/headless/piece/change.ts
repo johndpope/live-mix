@@ -242,17 +242,19 @@ export function changePiece(
   }
 
   for (const [field, names] of Object.entries({ parts: 'sound', spaces: 'device' })) {
-    for (const [name, was, becomes] of pairs(document, change, field, names)) {
+    for (const [name, stood, becomes] of pairs(document, change, field, names)) {
       const other = becomes[names]
       if (other === undefined) continue
       const path = inside(inside(field, name), names)
+      // A preset with no sound beside it is the sound.
+      const was = { [names]: stood.preset, ...stood }
       const own = itsOwn(names, was, other)
       // A chain that is a space has no settings, and its devices can move all the same.
       const isOther = field === 'spaces' || own.length > 0
       // Its effects can be others as well, and have what the one before had.
       const now = [{ ...was, [names]: other }, applyChange(was, becomes) as JsonObject] as const
       const lost = isOther ? movesLost(document, change, [field, name], was, now) : []
-      drop(was, own, path, `has another ${names} now`, lost)
+      drop(stood, own, path, `has another ${names} now`, lost)
     }
   }
   for (const [name, was, becomes] of pairs(document, change, 'parts')) {

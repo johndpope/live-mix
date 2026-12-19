@@ -187,6 +187,29 @@ describe('a name in a change that is written a little otherwise', () => {
     ])
   })
 
+  it('is no field of what a part plays or makes room for, which can be called as a name is', () => {
+    const base = applyChange(BASE, { motifs: { Up: 'D4:1' }, parts: { Down: 'harp' } })
+    const change = {
+      motifs: { up: 'A4:2' },
+      parts: {
+        ...{ down: { level: -3 }, KICK: { level: 1 } },
+        bass: { duck: { by: 'down', down: 6 } },
+        // A drum of a kit has its own name, whatever a part is called.
+        wide: { duck: { by: 'KICK', voice: 'KICK' } },
+      },
+      sections: { Verse: { play: { piano: { motif: 'up', up: 2 }, bass: { hold: 0.5, up: 1 } } } },
+    }
+    const { document } = changed(change, base as JsonObject)
+    expect(document).toMatchObject({
+      motifs: { Up: 'A4:2' },
+      parts: {
+        bass: { duck: { by: 'Down', down: 6 } },
+        wide: { duck: { by: 'kick', voice: 'KICK' } },
+      },
+      sections: { Verse: { play: { piano: { motif: 'Up', up: 2 }, bass: { hold: 0.5, up: 1 } } } },
+    })
+  })
+
   it('is read there by the parts that the piece has with the change in it', () => {
     const flute = { sound: 'flute' }
     const { document, said } = changed({

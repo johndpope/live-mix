@@ -29,15 +29,20 @@ const NAMED_AT: Readonly<Record<string, string>> = {
   'parts.*.group': 'groups',
   'parts.*.send': 'spaces',
   'parts.*.duck': 'parts',
-  'parts.*.duck.*': 'parts',
+  'parts.*.duck.by': 'parts',
   'sections.*.like': 'sections',
   'sections.*.play.*': 'motifs',
   'sections.*.play.*.motif': 'motifs',
 }
 
-/** A place in a piece whatever the names on the way are: `parts.*.duck`. Every second key is a name, as in `sections.A.play.keys`. */
-const patternOf = (keys: readonly string[]): string =>
-  keys.map((key, depth) => (depth % 2 === 1 ? '*' : key)).join('.')
+/** The one of these places where a map is known by such names. The keys of any other map there are its fields. */
+const KEYED_AT = 'parts.*.send'
+
+/** A place in a piece whatever the names on the way are: `parts.*.duck`. In a section the fourth key is one as well, as in `sections.A.play.keys`. */
+const patternOf = (keys: readonly string[]): string => {
+  const isName = (depth: number): boolean => depth === 1 || (depth === 3 && keys[0] === 'sections')
+  return keys.map((key, depth) => (isName(depth) ? '*' : key)).join('.')
+}
 
 /** A name, and what it is the name of. */
 interface Named {
@@ -241,7 +246,8 @@ function inPlaces(
     const names = all[NAMED_AT[patternOf(at)]] ?? new Map<string, string>()
     if (typeof each === 'string') return names.get(each) ?? each
     if (Array.isArray(each)) return each.map((one) => read(one, at))
-    return isMap(each) ? inPlaces(withNames(each, names), all, at) : each
+    if (!isMap(each)) return each
+    return inPlaces(patternOf(at) === KEYED_AT ? withNames(each, names) : each, all, at)
   }
   return Object.fromEntries(
     Object.entries(value).map(([key, each]) => [key, read(each, [...place, key])]),
