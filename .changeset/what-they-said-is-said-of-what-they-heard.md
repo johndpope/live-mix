@@ -11,3 +11,13 @@ it goes by the notes, in whichever bar of the section they come: other ones are 
 stand in a report with nothing said of them. Each time of such a problem has its notes in `data`
 for that, as `notes`, and a note that is wrong by itself has its chord there, as `over`. What was
 answered before this version goes by the bar.
+
+What a person said of one section is held against what was measured in that section. A problem that
+is heard in several has one figure: that of the worst of them for a `hidden_part`, and the places
+of all for notes that do not go together. So a no to the milder section still stood as "this is
+fine" once that section was as far off as the worst had been, and no reel asked about it. A yes to
+a section that nobody had touched was gone once the other one was mended. A problem of several
+sections has what was measured in each in `data` now, as `bySection`, and `hollow` goes by the hole
+of the section they heard. `crowded_low_end` and `loudness_missed` have one figure for the whole
+piece, as before. A report from before this version has no such figures: a no to another section
+than the first one that it tells of is asked for once more, and a yes holds.

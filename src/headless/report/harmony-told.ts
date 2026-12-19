@@ -23,6 +23,7 @@ import { type Mending, partOf, playerOf, type Telling } from './harmony-recut'
 import { type Fault, type Meant, OVER } from './harmony-rubs'
 import {
   apartSaid,
+  beatOf,
   centsSaid,
   chordSaid,
   keySaid,
@@ -35,7 +36,7 @@ import {
 } from './harmony-said'
 import { type PartHeard, type PlacedTone, type Scene } from './harmony-scene'
 import { mapIn } from './heard'
-import { type Found, type Spot } from './moments'
+import { type Found, placeOf, type Spot } from './moments'
 import { listedShort, rounded } from './say'
 import { type NoteOfPart, type ToldNote, type ToldOfTones, type ToldPedal } from './told'
 import { TONE_FRAME } from './tones'
@@ -100,6 +101,7 @@ export function harmonyTold(telling: Telling): HarmonyTold {
     const its: Problem = {
       ...{ code, said: saidOf(scene, trouble), parts: [part, ...beside] },
       ...figureOf(trouble),
+      ...figuresIn(scene, trouble),
       ...mendOf(wrong, trouble, troubles),
     }
     return { its, where: spotsOf(scene, trouble) }
@@ -227,6 +229,26 @@ function figureOf({ code, places, lean, adds = [], lost = 0 }: Trouble): {
       return { measured: rounded(lost), wanted: 6 }
     default:
       return { measured: places.length, wanted: 0 }
+  }
+}
+
+/** What is measured of a part as a whole, whichever sections it is heard in. */
+const OF_ALL = new Set<ToneCode>(['unwritten_notes', 'gone_in_mono'])
+
+/** The same in each section that it is heard in, where those are several. */
+function figuresIn(scene: Scene, trouble: Trouble): Pick<Problem, 'bySection'> {
+  const { timeline } = scene
+  const nameAt = ({ from }: Stretch): string | undefined =>
+    placeOf(beatOf(scene, from), timeline)?.section.name
+  const sections = [
+    ...new Set([...trouble.at].sort((a, b) => a.from - b.from).flatMap((its) => nameAt(its) ?? [])),
+  ]
+  if (sections.length < 2 || OF_ALL.has(trouble.code)) return {}
+  return {
+    bySection: sections.map((section) => {
+      const places = trouble.places.filter((its) => nameAt(its) === section)
+      return { section, measured: figureOf({ ...trouble, places }).measured }
+    }),
   }
 }
 

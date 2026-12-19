@@ -314,11 +314,12 @@ const isAnswer = ({ number, heard, truth }: JsonObject): boolean =>
       isListOfTexts(truth.saidThere)))
 
 /** Whether something is what a report says, with whom it is of and when that is. */
-const isSaid = ({ code, said, parts, sections, at }: JsonObject): boolean =>
+const isSaid = ({ code, said, parts, sections, at, bySection }: JsonObject): boolean =>
   typeof code === 'string' &&
   typeof said === 'string' &&
   [parts, sections].every(isListOfTexts) &&
-  canBeListOf(at, isTimed)
+  canBeListOf(at, isTimed) &&
+  canBeListOf(bySection, ({ section }) => typeof section === 'string')
 
 const isNote = ({ part, section }: JsonObject): boolean =>
   typeof part === 'string' && typeof section === 'string'

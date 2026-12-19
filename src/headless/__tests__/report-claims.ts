@@ -1391,6 +1391,24 @@ export const CLAIMS = {
       moves: -3.9,
     },
   ],
+  'problem.bySection': [
+    {
+      ...piece(
+        tones(
+          { ...LEAD, pad: { sound: 'high', level: -30 } },
+          {
+            sections: { A: { bars: 2, play: allPlay(TWO, 'C4:8') }, B: { like: 'A' } },
+            form: 'A B',
+          },
+        ),
+        moves('B', { 'pad.level': -4 }),
+      ),
+      when: 'a part that is heard in none of two sections is turned down 4 dB more in one of them',
+      read: ({ problems }) =>
+        problems[0].bySection?.find(({ section }) => section === 'B')?.measured,
+      moves: -3.9,
+    },
+  ],
 
   // What is told of a piece.
   'piece.limited': [

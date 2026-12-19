@@ -85,6 +85,16 @@ export interface Problem {
   readonly sections?: readonly string[]
   readonly measured?: number
   readonly wanted?: number
+  /**
+   * What was measured in each of its sections, where `measured` is that of the worst one, counts the
+   * places of all or is over the whole piece. `wanted` is there where it is not the same in that one.
+   * Absent in a report from before this was kept.
+   */
+  readonly bySection?: readonly {
+    readonly section: string
+    readonly measured: number
+    readonly wanted?: number
+  }[]
   /** A change to the piece that answers it, as `changePiece` takes one. */
   readonly try?: JsonObject
   /** What else would, in words. */

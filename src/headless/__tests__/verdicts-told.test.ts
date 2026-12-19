@@ -391,9 +391,10 @@ describe('the last line of a report', () => {
       { seconds: 12, section: 'bridge', bar: 5 },
       { seconds: 52, section: 'chorus', bar: 21 },
     ]
+    const bySection = at.map(({ section }) => ({ section, measured: 0.05 }))
     const its = report(HARBOUR.title, {
       piece: { ...PIECE, bars: 32, sections },
-      problems: [{ ...hidden('bass', 12), at }],
+      problems: [{ ...hidden('bass', 12), at, bySection }],
     })
     await made(HARBOUR.title, its)
     await told({ of: OF, fine: ['hidden_part: the bass in the chorus'] })
@@ -475,9 +476,10 @@ describe('the last line of a report', () => {
     const at = sections
       .slice(0, 3)
       .map(({ name: section, bar, startSec }) => ({ seconds: startSec, section, bar }))
+    const bySection = names.map((section) => ({ section, measured: 0.05 }))
     const its = report(HARBOUR.title, {
       piece: { ...PIECE, bars: 64, sections },
-      problems: [{ ...hidden('bass', 0), sections: names, at }],
+      problems: [{ ...hidden('bass', 0), sections: names, at, bySection }],
     })
     const fine = (name: string) => told({ of: OF, fine: [`hidden_part: the bass in the ${name}`] })
     await made(HARBOUR.title, its)

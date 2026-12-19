@@ -155,7 +155,7 @@ describe('what they said in words of all that a report tells of such a thing', (
   }
   const FINE = { fine: ['clash: voice'] }
   const WRONG = { wrong: ['clash: voice'] }
-  const now = told('clash', [notes(6, 'Eb4 D4'), notes(7, 'C#5 D4')], 2)
+  const now = told('clash', [notes(5, 'Eb4 D4'), notes(6, 'Eb4 D4'), notes(7, 'C#5 D4')])
 
   it.each<[what: string, was: Report]>([
     ['two', told('clash', [notes(2, 'Eb4 D4'), notes(4, 'Eb4 D4')])],
@@ -169,8 +169,8 @@ describe('what they said in words of all that a report tells of such a thing', (
     // Of those that begin in one bar it has the worst alone.
     ['two of three', told('clash', [notes(2, 'Eb4 D4'), notes(4, 'Eb4 D4')], 3)],
   ])('is said of the notes at each of its places where it has all of them: %s', async (_, was) => {
-    expect(await after(FINE, was, now)).toEqual(['no@1', 'ask'])
-    expect(await after(WRONG, was, now)).toEqual(['yes@1', 'ask'])
+    expect(await after(FINE, was, now)).toEqual(['no@1', 'no@1', 'ask'])
+    expect(await after(WRONG, was, now)).toEqual(['yes@1', 'yes@1', 'ask'])
   })
 
   it('goes by how many there are where it had more than it keeps, since nobody knows them all', async () => {
@@ -200,7 +200,9 @@ describe('what they said in words of all that a report tells of such a thing', (
   })
 
   it('goes by the bar where the report is from before and names no notes', async () => {
-    expect(await after(FINE, told('clash', [notes(6), notes(4)]), now)).toEqual(['no@1', 'else@1'])
+    expect(await after(FINE, told('clash', [notes(6), notes(4)]), now)).toEqual([
+      ...['else@1', 'no@1', 'else@1'],
+    ])
     // What has no figure and as many places as are kept can have had more.
     const close = (...bars: readonly number[]): Report =>
       told(
