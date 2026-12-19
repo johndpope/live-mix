@@ -513,7 +513,7 @@ said here. What `keep_verdict` was told is always the word of a person, so here
 turned down, or its instrument, `"rejected": null` does not bring the sound back. The answer
 says that it is still left out, with what, and how it is offered again. Where the person
 asked for one sound out of such a folder with `allow`, it stays on offer whatever a model
-says against it, until they turn it down themselves.
+says against it or against an instrument that plays it, until they turn it down themselves.
 
 - **What is said belongs to the sound** and not to its file: it holds after the file was
   moved or renamed, and in every copy.
