@@ -15,7 +15,7 @@ import { type Workers } from '../../headless/jobs'
 import { type OwnInstruments } from '../../headless/tools/library'
 import { isId } from '../../library/entry'
 import { type SearchResult, type SoundQuery } from '../../library/search'
-import { type Correction, type LibraryEntry } from '../../library/types'
+import { type Correction, type LibraryEntry, type SoundPlace } from '../../library/types'
 import { cleaned } from '../../library/words'
 import { Pool } from '../pool'
 import { creditOf, readCredits } from './credits'
@@ -282,6 +282,11 @@ export class DiskLibrary {
   /** What can be used, as a person said. */
   allowed(): readonly LibraryEntry[] {
     return this.open.library.allowed()
+  }
+
+  /** The id of the sound at a place, where its file was read and has not changed since. */
+  known(place: SoundPlace): string | undefined {
+    return this.open.library.known(place)
   }
 
   /** Why an entry cannot be played now, in a sentence, with others like it that can. Null when it can. */

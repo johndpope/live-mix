@@ -37,7 +37,7 @@ export async function partsOut(
   const { id } = its
   const instrument = entry ?? (isId(id) ? library?.get(id) : undefined)
   if (library && instrument?.type === 'instrument') {
-    return { out: rejected.partsOut(await withRecordings(instrument, library)) }
+    return { out: recordingsOut(rejected.partsOut(await withRecordings(instrument, library))) }
   }
   const out = rejected.partsOut(entry ?? its)
   if (out.length > 0) return { out }
@@ -118,6 +118,12 @@ async function withRecordings(
   const { zones } = instrument
   const named = (await recordingsNamed(instrument, library)) ?? []
   return { ...instrument, zones: [...zones, ...named.map((sound) => ({ ...zones[0], sound }))] }
+}
+
+/** What of an instrument is out, by the recordings that a person knows: each once, however many stretches of it are played. */
+function recordingsOut(out: readonly PartOut[]): readonly PartOut[] {
+  const its = out.map(({ recording, ...part }) => recording ?? part)
+  return [...new Map(its.map((each) => [each.its.id, each])).values()]
 }
 
 /** A recording that an instrument plays, for whoever named that where a recording is meant. One that was rejected is offered to nobody. */

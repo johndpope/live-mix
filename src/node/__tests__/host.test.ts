@@ -341,6 +341,23 @@ describe('the library', () => {
     expect(left.own.map((id) => other.library.get(id)?.name)).toEqual(['Piano C3'])
   })
 
+  it('offers no instrument that is cut out of a recording which was rejected', async () => {
+    await put('sounds/Quellbrunn.wav')
+    const regions = [0, 5000].map(
+      (from, i) => `<region> sample=Quellbrunn.wav key=${60 + i} offset=${from} end=${from + 3999}`,
+    )
+    await put('sounds/Cut.sfz', regions.join('\n'))
+    const one = await hostIn()
+    await one.library.add(join(base, 'sounds'))
+    const offered = async (host: Required<NodeHost>) =>
+      (await searched(host, { from: 'library' })).own.map((id) => host.library.get(id)?.name).sort()
+    expect(await offered(one)).toEqual(['Cut', 'Quellbrunn'])
+    await say(one, { reject: [ID], said: 'it hums' })
+    expect(await offered(await hostIn())).toEqual([])
+    await say(one, { allow: [ID] })
+    expect(await offered(await hostIn())).toEqual(['Cut', 'Quellbrunn'])
+  })
+
   it('tells what is not to be used, and what a person said can be', async () => {
     await put('sounds/Quellbrunn.wav')
     const { library } = await hostIn()

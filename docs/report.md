@@ -2055,6 +2055,14 @@ what comes with the package and has an instrument in it. With all of `mallets`
 out, `ui-cancel` is out as well, since nothing else plays in it, and
 `ui-confirm` is offered and says what it has of that, until `allow` names it.
 
+An instrument can be cut out of a longer recording. To the library each stretch
+that it plays is a sound of its own, and these go with the recording, whether
+that was rejected by itself or with its folder, its series or an instrument. An
+answer names the recording then, and not each of them. A stretch that is
+rejected by itself leaves the recording and its other stretches on offer. So
+does an instrument that is rejected: it takes along what it plays, and not all
+of the recording.
+
 What is named by its id or its whole name is played, whatever was said of it: as
 the sound of a part, in a trial, as a layer of a sound effect, as a recording of
 an instrument that is made, in the bank of a game, as the recipe or the version
@@ -2170,7 +2178,7 @@ So one of `Kick #` stays out under any other name that it is given, and nothing
 goes with the series for a name that a label gave it. An instrument, and a sound
 that is a stretch of a longer file, have no name of a file and go by what they are
 called. So does all of a series that an earlier live-mix kept, where no file in
-the folder has its name.
+the folder has its name. A stretch goes with the series of its file besides.
 
 What was made here goes by what it was made from, and not by its name alone. Each
 folder numbers for itself what is made in it, and the next sound of a title gets the

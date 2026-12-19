@@ -516,8 +516,10 @@ and kept again.
 
 A `library` of your own is of the type `ToolLibrary`. It can do without `roots`, which
 gives its folders with no count of what is in them, without `rejected`, which tells what
-it keeps as turned down, and without `allowed`, which tells what a person said can be
-used and keeps that from going with an instrument that a model turns down.
+it keeps as turned down, without `allowed`, which tells what a person said can be used
+and keeps that from going with an instrument that a model turns down, and without
+`known`, which gives the id of the sound at a place, so that what is cut out of a
+recording goes with it where that is turned down.
 `bake_game_audio` writes files, so it needs `games`, of the type `Games`: a folder for
 each game, and what packs sound. Without it that tool answers that nothing is written to
 a disk there. A rehearsal goes without.

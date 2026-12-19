@@ -8,6 +8,7 @@ import {
   type LibraryEntry,
   type LibraryInstrument,
   type SoundFamily,
+  type SoundPlace,
 } from '../../library/types'
 import { type Shelf } from '../piece'
 
@@ -113,6 +114,12 @@ export interface ToolLibrary extends Shelf {
    * No model turns that down with what plays it. Absent for one that does not tell.
    */
   allowed?(): readonly LibraryEntry[]
+  /**
+   * The id of the sound at a place, where its file was read and has not changed
+   * since. By that a stretch of a recording is known to be of it. Absent for one
+   * that does not tell, and then a stretch goes by itself alone.
+   */
+  known?(place: SoundPlace): string | undefined
   /** Says what an entry is, from then on and wherever its file goes. Answers with it as it is now. */
   correct(id: string, correction: Correction): Promise<LibraryEntry | undefined>
   /** Names a folder and reads what is in it. One that is named already is looked through again. */
