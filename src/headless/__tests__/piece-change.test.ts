@@ -490,7 +490,7 @@ describe('a change put into a piece', () => {
     })
   })
 
-  it('takes a text whole where it says all there is, or that a part plays in another way', () => {
+  it('takes a text whole where it says all there is', () => {
     const play = (was: JsonValue, now: JsonValue) => {
       const base = { ...BASE, sections: { A: { bars: 4, play: { keys: was } } } }
       const { document, issues } = changePiece(base, { sections: { A: { play: { keys: now } } } })
@@ -499,7 +499,7 @@ describe('a change put into a piece', () => {
     }
     expect(play({ notes: 'D4', velocity: 0.4 }, 'off')).toBe('off')
     expect(play({ hold: 'D3' }, 'hold')).toBe('hold')
-    expect(play({ follow: 'chords', voices: 3 }, 'E4 F4')).toBe('E4 F4')
+    expect(play({ notes: 'D4' }, 'chords')).toBe('chords')
     // Rows of steps with nothing around them are a way to play as well.
     const rows = { kick: 'x...', snare: '..x.' }
     expect(play('C2:4', rows)).toEqual(rows)
@@ -545,6 +545,28 @@ describe('a change put into a piece', () => {
     expect(said).toEqual([
       'sections.A.play.bass.steps: is another way to play, so "follow" and "line" of the one before went',
     ])
+  })
+
+  it('tells what goes with the way before for a text as well, where that said more than how it plays', () => {
+    const play = (was: JsonValue, now: JsonValue): string[] => {
+      const base = { ...BASE, sections: { A: { bars: 4, play: { keys: was } } } }
+      const { document, issues } = changePiece(base, { sections: { A: { play: { keys: now } } } })
+      expect(document.sections).toEqual({ A: { bars: 4, play: { keys: now } } })
+      return issues.map(issueLine)
+    }
+    const told = (what: string): string[] => [
+      `sections.A.play.keys: is another way to play, so ${what} of the one before went`,
+    ]
+    const notes = { notes: 'D4', velocity: 60, hold: 0.8 }
+    for (const now of ['chords', ['chords'], 'hold']) {
+      for (const was of [notes, [notes]]) {
+        expect(play(was, now)).toEqual(told('"notes", "velocity" and "hold"'))
+      }
+    }
+    expect(play({ follow: 'chords', voices: 3 }, 'E4 F4')).toEqual(told('"follow" and "voices"'))
+    expect(play({ hold: 'D3', velocity: 60 }, 'hold')).toEqual(told('"hold" and "velocity"'))
+    // One that rests plays in no way, and a list is known to be all that is played.
+    for (const now of ['off', ['D4', 'F4']]) expect(play(notes, now)).toEqual([])
   })
 
   it('adds to the way there is when it names it, or names none', () => {

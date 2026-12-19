@@ -289,6 +289,23 @@ describe('what is written short', () => {
     }
   })
 
+  it('is the one thing in a list of one, and all of that stays as it does outside of one', () => {
+    const notes = { notes: 'C4:4', velocity: 80 }
+    const rows = { C4: 'x...', E4: '..x.' }
+    const cases: [was: JsonObject, now: JsonValue, is: JsonObject][] = [
+      [notes, 'E4:4', { notes: 'E4:4', velocity: 80 }],
+      [notes, ['E4:4'], { notes: 'E4:4', velocity: 80 }],
+      [notes, { velocity: 60 }, { notes: 'C4:4', velocity: 60 }],
+      [rows, { hold: 0.5 }, { steps: rows, hold: 0.5 }],
+      [rows, { steps: { C4: 'x.x.' } }, { steps: { C4: 'x.x.', E4: '..x.' } }],
+      [rows, { C4: 'x.x.' }, { C4: 'x.x.', E4: '..x.' }],
+    ]
+    for (const [was, now, is] of cases) {
+      expect(after(play, was, now)).toEqual({ is, said: [] })
+      expect(after(play, [was], now)).toEqual({ is, said: [] })
+    }
+  })
+
   it('goes with the way it was, where that is rows of steps with nothing around them', () => {
     expect(after(play, { C4: 'x...', E4: '..x.' }, { notes: 'G4:4' })).toEqual({
       is: { notes: 'G4:4' },
@@ -414,7 +431,6 @@ describe('what a change writes short', () => {
       [['sections', 'A', 'moves', 'tune.level'], { values: [-20, 0], curve: 'ease-in' }, [-12, 0]],
       [play, { notes: 'C4:4', velocity: 80 }, ['C4:4', 'E4:4']],
       [play, { notes: 'C4:4', velocity: 80 }, 'off'],
-      [play, { notes: 'C4:4', velocity: 80 }, 'hold'],
     ]
     for (const [place, value, now] of cases) {
       expect(after(place, value, now)).toEqual({ is: now, said: [] })

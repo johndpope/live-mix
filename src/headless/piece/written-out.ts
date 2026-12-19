@@ -121,7 +121,6 @@ const played: WriteOut = (value, more, within) => {
     const isRows = waysIn(value).length === 0 && areRows(value)
     return isOfSteps && isRows ? { steps: value } : undefined
   }
-  if (Array.isArray(value) && value.length === 1 && isMap(value[0])) return value[0]
   if (saysWhat(more)) return undefined
   return Array.isArray(value) && value.length > 1 && !isOfNotes(value)
     ? amongSeveral(value, 'things that sound together', more)
@@ -135,6 +134,10 @@ const playedNow: WriteOut = (value, was, within) => {
   const [before = way] = waysIn(was)
   return way === before && way !== 'hold' && !areRows(was) ? written : undefined
 }
+
+/** One thing in a list of what a part plays is that thing, with all that is said beside it there. */
+const alone = (value: JsonValue): JsonValue =>
+  Array.isArray(value) && value.length === 1 && isMap(value[0]) ? value[0] : value
 
 /** One that a change writes short is the same as one that stands so in the document. */
 const both = (place: string, full: WriteOut) => [place, full, full] as const
@@ -175,8 +178,10 @@ export function writeOut(document: JsonObject, change: JsonObject): Issue[] {
     [path, trail]: readonly [string, readonly string[]],
   ): void => {
     for (const name of key === '*' ? Object.keys(more) : [key]) {
-      const [value, says] = [ownOf(was, name), ownOf(more, name) ?? null]
-      if (value === undefined || says === null) continue
+      const [stood, says] = [ownOf(was, name), ownOf(more, name) ?? null]
+      if (stood === undefined || says === null) continue
+      const value = stands === played ? alone(stood) : stood
+      was[name] = value
       const at = inside(path, name)
       const here = [...trail, name]
       if (rest.length > 0) {

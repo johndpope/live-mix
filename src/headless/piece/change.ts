@@ -289,6 +289,16 @@ export function changePiece(
       const path = inside(inside(inside(inside('sections', name), 'play'), part), way)
       drop(was, Object.keys(was), path, 'is another way to play')
     }
+    for (const [part, now] of Object.entries(ownMap(changes, 'play'))) {
+      const [text, ...others] = [now].flat()
+      // A text of the way there is has been written out by now, so this one is of another.
+      if (typeof text !== 'string' || others.length > 0 || isOff(text)) continue
+      const was = ownMap(ownMap(section, 'play'), part)
+      const ways: readonly string[] = areRows(was) ? Object.keys(was) : waysIn(was)
+      if (Object.keys(was).every((key) => ways.includes(key))) continue
+      const path = inside(inside(inside('sections', name), 'play'), part)
+      drop(was, Object.keys(was), path, 'is another way to play')
+    }
   }
   const changed = applyChange(document, change) as JsonObject
   for (const [[name, field, key], from] of leftIn(document, change, changed)) {
