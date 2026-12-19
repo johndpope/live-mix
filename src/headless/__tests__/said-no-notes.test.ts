@@ -14,7 +14,7 @@ import { makeReel } from '../tools/make-reel'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool, type HeadlessTool } from '../tools/tool'
 import { partKnown, section, timeOf, toldOf } from './harmony-support'
-import { inBar, listener, remarkAt, says, wrongAt, wrongIn } from './said-no-support'
+import { inBar, listener, remarkAt, says, SECTIONS, wrongAt, wrongIn } from './said-no-support'
 import { readAssetsFromSource } from './support'
 import { hostOf } from './tools-support'
 import { verdictsOrNone } from './verdicts-support'
@@ -112,6 +112,32 @@ describe('what they said of a place where single notes are wrong', () => {
     ])
   })
 
+  it('is said of the wrong one in that bar in whichever octave, and by itself as well', async () => {
+    // How loud each of them is decides which is told, and a piece that is not made yet has only a guess at that.
+    const octaves = [notes(2, 'Bb2 A4'), notes(2, 'A#1 A3'), notes(6, 'Bb2 A4')]
+    expect(await afterwards('clash', notes(2, 'Bb2 A3'), ...octaves)).toEqual([
+      ['no@1', 'no@1', 'ask'],
+      ['yes@1', 'yes@1', 'ask'],
+    ])
+    const alone = [notes(2, 'F#3', 'G'), notes(6, 'F#3', 'G'), notes(2, 'G3', 'F#m')]
+    expect(await afterwards('clash', notes(2, 'F#3 G3'), ...alone)).toEqual([
+      ['no@1', 'ask', 'ask'],
+      ['yes@1', 'ask', 'ask'],
+    ])
+  })
+
+  it('is said of none that is beside it now and was not told then', async () => {
+    const others = [notes(2, 'C#4 C4'), notes(2, 'C#4 D#4')]
+    expect(await afterwards('clash', notes(2, 'C#4 D4'), ...others)).toEqual([
+      ['ask', 'ask'],
+      ['ask', 'ask'],
+    ])
+    expect(await afterwards('clash', notes(2, 'F#3', 'G'), notes(2, 'F#3 G3'))).toEqual([
+      ['ask'],
+      ['ask'],
+    ])
+  })
+
   it('goes by the bar of the section where one of the two reports is from before and names none', async () => {
     const [before, since] = [notes(2), notes(2, 'Eb4 D4')]
     const bars = (names?: string): readonly Moment[] => [2, 6, 10].map((bar) => notes(bar, names))
@@ -142,6 +168,77 @@ describe('what they said of a place where single notes are wrong', () => {
       ['no@1', 'else@1'],
       ['yes@1', 'ask'],
     ])
+  })
+})
+
+describe('what they said of a part that gives way to others', () => {
+  /** A report in which it does so to these, at these places. */
+  const givesWayTo = (others: readonly string[], ...at: readonly Moment[]): Report =>
+    wrongBeside('clash', others, at)
+  const wrongBeside = (
+    code: Problem['code'],
+    others: readonly string[],
+    at: readonly Moment[],
+  ): Report => says({ problems: [wrongAt(code, at, { parts: ['voice', ...others], measured: 1 })] })
+  /** What stands of it after a no and after a yes, each of them to the place in a reel and in words. */
+  const stands = async (was: Report, now: Report): Promise<readonly string[]> => {
+    const { hears, left } = listener()
+    const each: string[] = []
+    for (const said of ['no', 'yes'] as const) {
+      const asked = listener()
+      await asked.hears(was, { [said]: [1] })
+      const told = listener()
+      await told.hears(was)
+      await told.tell({ [said === 'no' ? 'fine' : 'wrong']: [`${was.problems[0].code}: voice`] })
+      each.push(...(await asked.left(now)), ...(await told.left(now)))
+    }
+    await hears(now)
+    expect(await left(now)).toEqual(['ask'])
+    return each
+  }
+  const HOLDS = ['no@1', 'no@1', 'yes@1', 'yes@1']
+  const ASKED = ['ask', 'ask', 'ask', 'ask']
+  const [two, more] = [['keys'], ['keys', 'pad']]
+
+  it('is said of the same notes in that section, whichever parts it gives way to', async () => {
+    const [here, there] = [2, 6].map((bar) => notes(bar, 'F#3 G3'))
+    const [toKeys, toPad] = [
+      { ...here, parts: ['voice', 'keys'] },
+      { ...there, parts: ['voice', 'pad'] },
+    ]
+    for (const [was, now] of [
+      [givesWayTo(two, here), givesWayTo(more, toKeys)],
+      [givesWayTo(more, toKeys), givesWayTo(two, there)],
+      [givesWayTo(more, toKeys), givesWayTo(['pad', 'keys'], toPad)],
+    ] as const) {
+      expect(await stands(was, now)).toEqual(HOLDS)
+    }
+    const others = { ...here, notes: ['C#4', 'D4'], parts: ['voice', 'keys'] }
+    expect(await stands(givesWayTo(two, here), givesWayTo(more, others))).toEqual(ASKED)
+  })
+
+  it('is said of it alone where the question names no other part', async () => {
+    const [was, now] = [['keys'], ['pad']].map((others) =>
+      wrongBeside('chord_rings_on', others, [notes(2, 'F#3 G3')]),
+    )
+    expect(await stands(was, now)).toEqual(HOLDS)
+  })
+
+  it('is said of two of them at least where one of the two reports names no notes', async () => {
+    const [at, since] = [notes(2), notes(2, 'F#3 G3')]
+    expect(await stands(givesWayTo(two, at), givesWayTo(more, at))).toEqual(HOLDS)
+    expect(await stands(givesWayTo(['pad', 'keys'], at), givesWayTo(two, since))).toEqual(HOLDS)
+    expect(await stands(givesWayTo(two, at), givesWayTo(['pad'], at))).toEqual(ASKED)
+    expect(await stands(givesWayTo(two, at), givesWayTo(['pad'], since))).toEqual(ASKED)
+    expect(await stands(givesWayTo(more, at), givesWayTo(['pad', 'bass'], at))).toEqual(ASKED)
+    expect(await stands(givesWayTo([], at), givesWayTo(two, at))).toEqual(ASKED)
+    // One that names no time either.
+    const untimed = (other: string): Report =>
+      says({ problems: [{ code: 'clash', said: 'as it was measured', parts: ['voice', other] }] })
+    const { hears, tell, left } = listener()
+    await hears(untimed('keys'))
+    await tell({ fine: ['clash: voice'] })
+    expect([await left(untimed('keys')), await left(untimed('pad'))]).toEqual([['no@1'], ['ask']])
   })
 })
 
@@ -183,6 +280,11 @@ describe('what they said in words of all that a report tells of such a thing', (
       ...['no@1', 'no@1', 'no@1'],
     ])
     expect(await after(FINE, heardIn(2), heardIn(2, 12))).toEqual(['ask', 'ask'])
+    // In the same bar of a section that is played twice it is another octave of them as well.
+    const twice = [1, 9].map((bar, index) => ({ ...SECTIONS[index], name: 'A', bar }))
+    const at = [notes(2, 'Bb2 A3'), { ...notes(10, 'Bb2 A4'), section: 'A' }]
+    const both = says({ problems: [wrongAt('clash', at, { measured: 2, wanted: 0 })] }, twice)
+    expect(await after(FINE, told('clash', [at[0]]), both)).toEqual(['ask', 'ask'])
   })
 
   it('goes by how many there are where it had more than it keeps, since nobody knows them all', async () => {

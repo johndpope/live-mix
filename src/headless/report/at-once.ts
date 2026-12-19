@@ -18,21 +18,20 @@ export const AT_ONCE: readonly RemarkCode[] = [
 ]
 
 /**
- * The codes of what a report has of it, without those that the one who listens
- * has mostly not heard, or said of this very one that it is fine or that they hear
- * it. None while there are problems left to answer, which come first.
+ * The codes of what a report has of it, each of them once, without those that the
+ * one who listens has mostly not heard, or said of this very one that it is fine.
+ * What they heard is named by itself, whatever else has that code. None while
+ * there are problems left to answer, which come first.
  */
-export function atOnceIn(
-  { problems, remarks }: Report,
-  before: SaidBefore = {},
-): readonly RemarkCode[] {
+export function atOnceIn(report: Report, before: SaidBefore = {}): readonly RemarkCode[] {
+  const { problems, remarks } = report
   if (problems.some((its) => !isFine(its, before))) return []
-  return remarks
-    .filter(
-      (its) => AT_ONCE.includes(its.code) && !isFine(its, before) && !isConfirmed(its, before),
-    )
+  const heard = heardBeforeIn(report, before)
+  const codes = remarks
+    .filter((its) => AT_ONCE.includes(its.code) && !isFine(its, before))
     .map(({ code }) => code)
-    .filter((code) => !isSeldom(before.score?.[code]))
+    .filter((code) => !heard.includes(code) && !isSeldom(before.score?.[code]))
+  return [...new Set(codes)]
 }
 
 /** The codes of the remarks that they heard before and that are there as they were, each of them once. */

@@ -49,6 +49,7 @@ import {
   lastOf,
   type MadeFrom,
   type MadeVersion,
+  nameHeard,
   spokenOf,
   versionMade,
 } from './spoken-of'
@@ -67,7 +68,7 @@ import {
 
 /** A no to something that a report says. */
 export interface SaidNo {
-  /** The version they said it of. */
+  /** The version they said it of, or the one variation of it that they spoke of. */
   readonly of: string
   /** Whether it is of that very place. Else it is of another one in the piece. */
   readonly isHere: boolean
@@ -170,11 +171,11 @@ export function saidToIn(name: string, report: Report, verdicts: readonly Verdic
   })
   const now = reportSaid(report, undefined)
   const { close = [] } = now
-  /** The version that they said something of, by its name. One that was thrown away can have had the name of this one. */
+  /** The version or the variation that they said something of, by its name. One that was thrown away can have had the name of this one. */
   const nameOf = (turn: number): string => {
-    const { work } = own[turn]
-    const isOther = spokenOf(own[turn]).isThrownAway && readWorkName(work).version === its.version
-    return `${work}${isOther ? GONE : ''}`
+    const of = nameHeard(own[turn])
+    const isOther = spokenOf(own[turn]).isThrownAway && readWorkName(of).version === its.version
+    return `${of}${isOther ? GONE : ''}`
   }
 
   /** Whether a no is one to what is there now, of this one alone: another part can have a note there that it had not. */
@@ -647,14 +648,14 @@ function isAnswerTo(
  * can be in the way of two others, and each of those is a thing of its own.
  */
 const problemsAsked = (
-  { words, told }: Label,
+  { words, told, at: place }: Label,
   { claim, at }: Asked,
   then: ReportSaid | undefined,
   report: AskedOf,
 ): readonly Claim[] =>
   isProblem(claim) && at
     ? ((told ? then?.problems : then?.close) ?? []).filter((its) =>
-        [its.said, questionOf(its, at, report)].includes(words),
+        [its.said, questionOf(its, place ?? at, report)].includes(words),
       )
     : []
 
@@ -708,19 +709,21 @@ type Placed = readonly [at: Moment, laid: Laid | undefined]
 /**
  * Whether a place they were asked about is this one: in the same section, wherever that is
  * played by now, or at the same seconds where a sound has none. What is heard in its notes is
- * in the same ones as well, or in the same bar where nobody knows that. In other ones it is
- * something else, which is undefined.
+ * in the same ones as well. Where nobody knows that, or where they are told in another octave or
+ * as the one alone that gives way, it is in the same bar. In other ones it is something else,
+ * which is undefined.
  */
 function isOnePlace({ code }: Claim, then: Placed, now: Placed): boolean | undefined {
   const [[was], [is]] = [then, now]
   const goesByNotes = HEARD_IN[code] === 'its notes'
   const areSame = goesByNotes ? areSameNotes(was, is) : undefined
-  if (areSame === false) return undefined
-  if (was.section === undefined && is.section === undefined) {
-    return was.seconds === is.seconds || (was.seconds < endOf(is) && is.seconds < endOf(was))
-  }
   const isByBar = isOfNotes(code) || (goesByNotes && !areSame)
-  return was.section === is.section && (!isByBar || isOneBar(then, now))
+  const isThere =
+    was.section === undefined && is.section === undefined
+      ? was.seconds === is.seconds || (was.seconds < endOf(is) && is.seconds < endOf(was))
+      : was.section === is.section && (!isByBar || isOneBar(then, now))
+  if (areSame !== false) return isThere
+  return isThere && wereTold(was, is) ? true : undefined
 }
 
 /**
@@ -733,6 +736,19 @@ function areSameNotes(was: Moment, is: Moment): boolean | undefined {
   const [then, now] = [was.notes, is.notes].map((names) => String(names.map(readPitch).sort()))
   if (then !== now) return false
   return is.notes.length > 1 || (is.over !== undefined && is.over === was.over) || undefined
+}
+
+/**
+ * Whether each note that is told of a place by now was told of it then, in whichever octave: the
+ * one that gives way, beside the same one or by itself. An instrument sounds more than one octave
+ * with its keys, and a report has the worst alone of what is wrong with a note at one time. That
+ * goes by how loud each is, which nobody knows of a piece that is not made yet.
+ */
+function wereTold(was: Moment, is: Moment): boolean {
+  const [then, now] = [was, is].map(({ notes = [] }) =>
+    notes.map((name) => Number(readPitch(name)) % 12),
+  )
+  return now.every((note, index) => note === then[index])
 }
 
 /** Whether two places of one section are in the same bar of it. Where nobody knows any more where that began, it goes by the bar of the piece. */
@@ -755,13 +771,34 @@ const wasThere = ({ code }: Claim, note: NoteReport, then: ReportSaid | undefine
       its.over === note.over,
   )
 
+/** What a report says of some parts, at some places. */
+type OfParts = Pick<Problem, 'parts' | 'sections' | 'at'> & { readonly code: string }
+
 /** Whether it is the same problem: of a part that is covered whatever covers it, and of two in each other's way of both of them. */
 const isSame =
-  ({ claim: { code, parts = [] }, who }: Asked) =>
-  (its: Pick<Problem, 'parts' | 'sections'> & { readonly code: string }): boolean =>
-    its.code === code &&
+  ({ claim, who }: Asked) =>
+  (its: OfParts): boolean =>
+    its.code === claim.code &&
     (who === undefined || ofWhom(its).includes(who)) &&
-    (code === 'hidden_part' || String(its.parts ?? []) === String(parts))
+    (its.code === 'hidden_part' || areOfSameParts(claim, its))
+
+/**
+ * Whether two problems are of the same parts. Of tones the first of them gives way, and which others
+ * are named beside it goes by how loud each is. So where both have the notes of each place those say
+ * what is heard there. Where one of them has none, all the parts that the one names are among those
+ * of the other, and there are two at least.
+ */
+function areOfSameParts(claim: Claim, its: OfParts): boolean {
+  const [few, many] = [claim, its]
+    .map(({ parts = [] }) => parts)
+    .sort((a, b) => a.length - b.length)
+  const areAmong = few.length > 1 && few.every((part) => many.includes(part))
+  const haveNotes = [claim, its].every(
+    ({ at = [] }) => at.length > 0 && at.every(({ notes }) => notes),
+  )
+  const isOfTones = HEARD_IN[claim.code] !== undefined
+  return String(few) === String(many) || (isOfTones && (haveNotes || areAmong))
+}
 
 /** All that a report said of the same. Of one part it can have several remarks by one code. */
 const saidOf = (

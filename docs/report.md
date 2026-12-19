@@ -1219,16 +1219,21 @@ What the person said no to is not asked about again, in any version of it: a pla
 reel that they answered with no, and a code in `fine`. A no counts for what they were
 asked and for nothing else. At a place that is each part that the question names, in
 that section, wherever the section is played by now. Of `crowded_low_end` it is those
-two parts together, and neither of them beside a third, and so it is of a `clash`. Of a
-wrong or a rubbing note it is that bar of the section alone, and of `lopsided` the one
-band that the question is about. Of a `clash`, a `clash_in_part`, an `overtone_clash`, a
-`tone_outside` and of `close_tones` it is the notes that they heard there, in whichever
-bar of that section: other ones are asked about, in the very same bar as well. One that
-is wrong by itself is the same over the same chord, or in the same bar. Where a report
-is from before the notes were kept with their time, it goes by the bar. A code in `fine`
-is a no to all that the report said under it then: of every part, in every section and
-in every band, and of those notes where the report had the time of each. In another
-section the same thing is asked about once there is nothing else left to ask.
+two parts together, and neither of them beside a third. Of a wrong or a rubbing note it
+is that bar of the section alone, and of `lopsided` the one band that the question is
+about. Of a `clash`, a `clash_in_part`, an `overtone_clash`, a `tone_outside` and of
+`close_tones` it is the notes that they heard there, in whichever bar of that section
+and whichever parts are named beside the one that gives way: other ones are asked about,
+in the very same bar as well. In that bar they are the same in another octave, and so is
+the one that gives way where it is told by itself now: a report has the worst alone of
+what is wrong with a note at one time, and a check can take another for that than the
+piece that is made of it. One that is wrong by itself is the same over the same chord,
+or in the same bar. Where a report is from before the notes were kept with their time,
+it goes by the bar, and a `clash` is the same where all the parts that the one report
+names are in the other as well. A code in `fine` is a no to all that the report said
+under it then: of every part, in every section and in every band, and of those notes
+where the report had the time of each. In another section the same thing is asked about
+once there is nothing else left to ask.
 
 Of several words on one place the one on this very version counts, or else the one on
 the version that was made last. Of two on one version it is the later one. So a yes to
@@ -2688,37 +2693,41 @@ the one before.
 
 What they said no to is told all the same, and as long as [that no
 holds](#the-seconds-in-doubt) the report says so behind it: `(the person said of
-slow-lamp@7 that this is fine)`. Where the one they heard was thrown away and this one
-has its number by now, the name is `slow-lamp@7 (thrown away since)`. That comes after
-all else of its kind. A problem that is fine by them needs no answer, so no change is
-told for it.
+slow-lamp@7 that this is fine)`. Of one variation of a sound that has the name of that one,
+`ember@2-3`. Where the one they heard was thrown away and this one has its number by now, the
+name is `slow-lamp@7 (thrown away since)`. That comes after all else of its kind. A problem
+that is fine by them needs no answer, so no change is told for it.
 
 A thing is fine by them where they said no to all that it is of: to each of its times,
 to each section and each part that it names, and to each note and each band. Until then
-the report says of which of these they did, `that this is fine at 0:43 (bar 17)` or
-`that this is fine in sub`, and the thing keeps its place and what to do about it. A
-report keeps three times of a thing and no two in one bar, and no reel asks about more.
-So what is heard in four sections stays open in one of them until its code comes in
-`fine`, and so does a second wrong note in one bar where another part plays it, or
-`one_bar` where a part comes in after its three times. `loudness_missed` is of the whole
-piece and names no section, so there a no to each of its times is enough.
+the report says of which of these they did, `that this is fine, here at 0:43 (bar 17)` or
+`that this is fine in sub`, and the thing keeps its place and what to do about it. The
+time behind `here` is that of the piece in hand: in the version they spoke of the same can
+have come at another. A report keeps three times of a thing and no two in one bar, and no
+reel asks about more. So what is heard in four sections stays open in one of them until its
+code comes in `fine`, and so does a second wrong note in one bar where another part plays
+it, or `one_bar` where a part comes in after its three times. `loudness_missed` is of the
+whole piece and names no section, so there a no to each of its times is enough.
 
 What they heard is told first, as long as [their yes holds](#the-seconds-in-doubt). The
-report says behind it where they heard it, `(the person heard this in slow-lamp@7, at 0:27
-(bar 9))`, and names no place where they called all of it wrong. That is a yes to a place
-of a reel that is not blind, or a word in `wrong` that begins with its code. A yes to one
-place and a no to another stand there together: `(the person heard this in slow-lamp@7, at
-0:27 (bar 9), and said of slow-lamp@10 that it is fine at 0:13 (bar 5))`. A remark that they
-heard comes before the others, however seldom they hear what is said by that code. The
-first line names it ahead of what is [heard at once](#what-is-heard-at-once), and the last
-one asks for an answer to it, whether that was meant or not. Problems keep their order.
-What is told by its name alone has one version behind it and no place. So has all that they
-heard in a report that would pass 3,800 characters with every place in it, where `and some of
-it is fine` stands for the noes.
+report says behind it where they heard it, `(the person heard this in slow-lamp@7, here at
+0:27 (bar 9))`, and names no place where they called all of it wrong. That is a yes to a
+place of a reel that is not blind, or a word in `wrong` that begins with its code. A yes to
+one place and a no to another stand there together: `(the person heard this in slow-lamp@7,
+here at 0:27 (bar 9), and said of slow-lamp@10 that it is fine, here at 0:13 (bar 5))`. A
+remark that they heard comes before the others, however seldom they hear what is said by
+that code. The first line names it ahead of what is [heard at once](#what-is-heard-at-once),
+and the last one asks for an answer to it, whether that was meant or not. Problems keep their
+order. What is told by its name alone has one version behind it and no place. So has all that
+they heard in a report that would pass 3,800 characters with every place in it and stays
+under that without them. There `and some of it is fine` stands for the noes, and what is only
+fine at some of its times has those without their bars. A report that is longer than that
+without the places as well has every one.
 
 A piece that is only checked is told the same of what its notes show by then, as the
-version that is made of it will be, and so is whoever waits while it is made. The report on
-a stretch says nothing of all this.
+version that is made of it will be, and so is whoever waits while it is made. The two can
+differ where a render finds something in more places or in fewer than the notes show, or
+beside another note. The report on a stretch says nothing of all this.
 
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and
@@ -3181,10 +3190,10 @@ sine](#whether-a-tune-has-overtones). The rest of this part is about the other t
 tone that ticks, a noise that never stops, and a take that stumbles over the beat or over
 another part. Each of the seven is said once, however often it happens, and in a report before
 all other remarks. In a check, which knows only the two of the notes, wrong notes and a drum
-outside the key come before them. Only `off_the_beat` is said once of each kind that it knows.
-What is in the sound is looked for in what each part plays by itself and never guessed from the
-mix. Only the hole is one of the whole mix. The remark names the part, and says what to do in
-words that can be copied into the document:
+outside the key come before them. Only `off_the_beat` is said once of each kind that it knows,
+and `bare_tone` once of each tune. What is in the sound is looked for in what each part plays by
+itself and never guessed from the mix. Only the hole is one of the whole mix. The remark names
+the part, and says what to do in words that can be copied into the document:
 
 ```
 "drums" strikes one short tone of 8500 Hz 16 times, up to 4.1 dB over the whole mix around it, which is heard as a tick: {"device":"parametric-eq","params":{"band4Freq":8500,"band4Gain":-10,"band4Q":8}} at the end of its "effects" takes it out
@@ -3197,8 +3206,8 @@ that has one does not end as if nothing were left to do. Its first line reads
 `no problem found, but look at ringing_stroke first`, and its last one asks for an
 answer to it before anybody listens. One that the person has mostly
 [not heard](#what-comes-of-it) when they were asked is not named there, and any remark that
-[they heard](#what-is-told-of-it-afterwards) in a version before is named ahead of them. And
-`clean` is not said of a piece that has `held_noise`.
+[they heard](#what-is-told-of-it-afterwards) in a version before is named ahead of them. No
+code is named twice there. And `clean` is not said of a piece that has `held_noise`.
 
 ### A tick at one pitch
 

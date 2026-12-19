@@ -406,7 +406,7 @@ describe('the last line of a report', () => {
     ])
     const { text } = await callTool(measureAudio, { of: name }, host)
     expect(text).toContain(
-      `worst at 0:12 (bar 5) (the person said of ${OF} that this is fine at 0:52 (bar 21))\n`,
+      `worst at 0:12 (bar 5) (the person said of ${OF} that this is fine, here at 0:52 (bar 21))\n`,
     )
   })
 
@@ -457,7 +457,7 @@ describe('the last line of a report', () => {
     const from = after.findIndex((line) => line.startsWith('worth a look'))
     expect(after.slice(from, from + 3)).toEqual([
       'worth a look (low_thirds and narrow):',
-      `- thirds this low blur (the person heard this in ${OF}, at 0:12 (bar 5), and said of ${OF} that it is fine at 0:52 (bar 21))`,
+      `- thirds this low blur (the person heard this in ${OF}, here at 0:12 (bar 5), and said of ${OF} that it is fine, here at 0:52 (bar 21))`,
       `- ${NARROW.said}`,
     ])
     expect(after.at(-1)).toMatch(
@@ -492,7 +492,7 @@ describe('the last line of a report', () => {
     const change = `   change: ${JSON.stringify(its.problems[0].try)}`
     expect(await problem()).toEqual([
       expect.stringMatching(
-        / \(the person said of harbour-at-six@1 that this is fine at 0:00 \(bar 1\), 0:40 \(bar 17\) and 1:20 \(bar 33\)\)$/,
+        / \(the person said of harbour-at-six@1 that this is fine, here at 0:00 \(bar 1\), 0:40 \(bar 17\) and 1:20 \(bar 33\)\)$/,
       ),
       expect.stringContaining(change),
     ])
@@ -595,6 +595,19 @@ describe('the last line of a report', () => {
     const third = await lines('harbour-at-six@3')
     expect(third).toContain(' (the person heard this in harbour-at-six@2)')
     expect(third).toContain(' (the person said of harbour-at-six@2 that this is fine)')
+  })
+
+  it('says so of one of its variations by the name of that one', async () => {
+    const { made, told, host } = talk(hostOf({ works: markedWorks() }))
+    const its = report('Steps', { piece: undefined, remarks: [NARROW] })
+    const two = { title: 'Steps', variations: 2 }
+    await made('Steps', its, { kind: 'sound', document: two, audio: [soundOf(1), soundOf(2)] })
+    await told({ of: 'steps@1-1', wrong: ['narrow'] })
+    const later = talk({ ...host, works: markedWorks() })
+    await later.made('Steps', its, { kind: 'sound', document: { title: 'Steps' } })
+    expect((await callTool(measureAudio, { of: 'steps@1' }, later.host)).text).toContain(
+      ' (the person heard this in steps@1-1 (thrown away since))',
+    )
   })
 
   it('is of no other piece that has its title, such as one that was made in another folder', async () => {
