@@ -107,6 +107,37 @@ describe('a pedal in the file of a sheet', () => {
     ])
   })
 
+  test.each([
+    ['three parts have one', [2, 16, 19], [1, 1, 1]],
+    // One channel is left for the three that are too many and for the parts without one.
+    [
+      'more parts have one than can be alone',
+      Array.from({ length: 17 }, (_, i) => i + 1),
+      [...Array<number>(14).fill(1), 6, 6, 6],
+    ],
+  ])(
+    'has a channel for its part alone, where there are more parts than channels and %s',
+    (_, footed: readonly number[], onIt: readonly number[]) => {
+      const parts = Array.from({ length: 20 }, (_, i) =>
+        part({
+          ...{ name: `p${i}`, notes: [note(0, 1, 60)] },
+          ...(footed.includes(i) && { pedal: { up: [], foot: footOf([0, 1], [4, 0]) } }),
+        }),
+      )
+      const [, ...tracks] = readMidi(midiOf(sheet({ parts }))).tracks
+      const channels = tracks.map((track) => notesIn(track)[0][4])
+      const feet = footed.map((at) => pedalIn(tracks[at])[0][2])
+      expect(feet).toEqual(footed.map((at) => channels[at]))
+      expect(feet.map((foot) => channels.filter((channel) => channel === foot).length)).toEqual(
+        onIt,
+      )
+      // None is left empty, and the drums have the tenth.
+      expect([...new Set(channels)].sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 16 }, (_, i) => i + 1).filter((channel) => channel !== 10),
+      )
+    },
+  )
+
   test('comes up before what ends and begins on its tick', () => {
     const [track] = [
       trackOf(under(footOf([0, 1], [4, 0], [4.2, 1]), note(0, 4, 48), note(4, 4, 50))),

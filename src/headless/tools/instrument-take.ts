@@ -5,8 +5,9 @@
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { noteName } from '../../library/entry'
+import { dieAway } from '../../library/instruments/dies-away'
 import { type MeasuredKey } from '../../library/instruments/even'
-import { leftOutSaid } from '../../library/instruments/left-out'
+import { farOffSaid, leftOutSaid } from '../../library/instruments/left-out'
 import { LEAST_HELD_SEC } from '../../library/instruments/let-go'
 import { partName } from '../../library/instruments/own'
 import { inWords } from '../../library/instruments/sentences'
@@ -23,6 +24,8 @@ import { type ToolRun } from './tool'
 
 /** The keys that were found in a recording, with how they end, what was done to them, and what there is to say of the rest of it. */
 export interface TakenKeys extends Ending {
+  /** They are the best that were found for each key, and one that is worse than another can still go. */
+  readonly isChosen: true
   readonly keys: readonly MeasuredKey[]
   readonly right: readonly string[]
   readonly weak: readonly string[]
@@ -32,6 +35,8 @@ export interface TakenKeys extends Ending {
 const READ = 0.1
 /** So many recordings are named that belong in another field. */
 const NAMED = 4
+/** What an instrument is called says how its notes end, on whatever key they are. */
+const ANY_KEY = 60
 /** Over so many seconds an end is faded that is cut here. */
 const FADE_SEC = 0.02
 
@@ -79,12 +84,18 @@ export async function strokesTaken(
   onProgress(0, `reading ${quoted(sound.name)}`)
   const audio = await library.audio(sound.id)
   onProgress(READ, `looking for the strokes in ${quoted(sound.name)}`)
-  const job = { audio, heard: sound.heard }
+  const one = { key: ANY_KEY, takes: [{ take: { sound: sound.id, name: sound.name } }] }
+  // As it would be if all of it was one note that is as loud all along.
+  const even = { ...sound, heard: { ...sound.heard, loudestDb: sound.heard.lufs } }
+  const goesOn = !dieAway(sound.heard, audio) && endingOf(name, [one], () => even).goesOn
+  const heardAs = goesOn ? even : sound
+  const { isStruck } = endingOf(name, [one], () => heardAs)
+  const job = { audio, heard: sound.heard, ending: { isStruck, isHeld: goesOn } }
   const found = await workers.run('strokes', job, { signal })
   const none = noneSaid({ asked, name, sound }, found)
   if (none !== undefined) {
     reader.wrong('of', none)
-    return { keys: [], right: [], weak: [] }
+    return { isChosen: true, keys: [], right: [], weak: [] }
   }
   const { strokes } = found
   const measuredIn = { frames: audio.channels[0].length, sampleRate: audio.sampleRate }
@@ -96,33 +107,37 @@ export async function strokesTaken(
   const ending = endingOf(
     name,
     kept.map((one) => ({ key: one.key, takes: [{ take: takeIn(one) }] })),
-    () => sound,
+    () => heardAs,
   )
   const keys = new Map<number, MeasuredKey['takes'][number][]>()
   const letGo = new Set<string>()
   for (const one of kept) {
-    const { key, stroke } = one
+    const { key, stroke, rest, startsOff, isRolled } = one
     const at = letGoAt(stroke, audio.sampleRate, ending)
     if (at !== undefined) letGo.add(noteName(key))
-    const whole = ending.isHeld ? untilGone(stroke, audio.sampleRate) : stroke
+    const isOver = ending.isHeld === true || isLetGoSoon(stroke, audio.sampleRate)
+    const whole = isOver ? untilGone(stroke, audio.sampleRate) : stroke
     const its = at === undefined ? whole : await upTo(at, stroke, audio, { workers, signal })
     const take = takeIn({ ...one, stroke: its })
-    keys.set(key, [...(keys.get(key) ?? []), { take, stroke: its, ...measuredIn }])
+    const heardIn = { restDb: rest.all, startsOff, isRolled }
+    keys.set(key, [...(keys.get(key) ?? []), { take, stroke: its, ...measuredIn, ...heardIn }])
   }
   const played = strokes.filter(({ stray }) => stray === undefined)
   const weak = [
     besideSaid(sound, found),
     leftOutSaid(sound.name, played),
+    farOffSaid(sound.name, played, [...keys.keys()]),
     ...noisesSaid({ asked, name, sound }, found, audio.sampleRate),
   ]
   return {
     ...ending,
+    isChosen: true,
     keys: [...keys].map(([key, takes]) => ({ key, takes })),
     right:
       letGo.size === 0
         ? []
         : [
-            `On ${inWords([...letGo])} a note was let go while it rang, so it is played up to there and rings on from there.`,
+            `On ${inWords([...letGo])} a note was stopped while it rang, so it is played up to there and rings on from there.`,
           ],
     weak: weak.filter((said) => said !== undefined),
   }
@@ -140,7 +155,11 @@ function letGoAt(
   return letGo.at - from < LEAST_HELD_SEC * sampleRate ? undefined : letGo.at
 }
 
-/** What a bow or a breath kept going is over soon after it was let go: what is heard from there to the next stroke is the room. */
+/** Whether a stroke was let go so soon that nobody can tell how it would have rung on. */
+const isLetGoSoon = ({ from, letGo }: Stroke, sampleRate: number): boolean =>
+  letGo !== undefined && letGo.at - from < LEAST_HELD_SEC * sampleRate
+
+/** What a bow or a breath kept going is over soon after it was let go, and so is what was let go at once: what is heard from there to the next stroke is the room, or what rang before. */
 function untilGone(stroke: Stroke, sampleRate: number): Stroke {
   const { from, letGo, ringsSec } = stroke
   if (!letGo) return stroke

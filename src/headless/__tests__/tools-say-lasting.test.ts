@@ -108,9 +108,9 @@ describe('how long the notes of an instrument last', () => {
     ])
   })
 
-  it('goes by the shortest recording of a key, and by the first few keys of many', () => {
+  it('goes by the shortest and the longest recording of a key, and by the first few keys of many', () => {
     expect(said([[[5, 3, 4]], [6]], { isLookedAt: true })).toEqual([
-      'a note lasts no longer than its recording: A3 3 s and Bb3 6 s. A recording of each that is held steadily for 4 s or longer can go round',
+      'a note lasts no longer than its recording: A3 3 s to 5 s and Bb3 6 s. A recording of each that is held steadily for 4 s or longer can go round',
     ])
     const many = said(Array.from({ length: 12 }, (_, i): Key => [2 + i / 4]))
     expect(many).toEqual([
@@ -124,6 +124,17 @@ describe('how long the notes of an instrument last', () => {
     expect(said([[2.5], [3]], { family: named('guitar') })).toEqual([
       'a note lasts as long as its recording: A3 2.5 s and Bb3 3 s. One that stops while it sounds rings on from there',
     ])
+  })
+
+  it('is that of each of its recordings where they are not as long as each other', () => {
+    // The first of them is played first, and it is not the shortest.
+    expect(said([[[5, 1.4]]], { family: named('guitar') })[0]).toMatch(
+      /^a note lasts as long as its recording: 1\.4 s to 5 s\. /,
+    )
+    expect(said([[4, ROUND], [[5, 1.4]]])[0]).toContain('. Bb3 is over after 1.4 s to 5 s: ')
+    // Which of many keys is over last goes by the longest as well.
+    const many = said(Array.from({ length: 6 }, (_, i): Key => [i === 0 ? [2, 9] : 3 + i]))
+    expect(many[0]).toContain('A3 2 s to 9 s, Bb3 4 s, B3 5 s, C4 6 s and 2 more up to 9 s')
   })
 
   it('says what has it go round where nobody can tell what it is', () => {

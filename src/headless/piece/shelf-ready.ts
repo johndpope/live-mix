@@ -184,7 +184,11 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
       }
     },
   }
-  return { ...sound, plays: ready }
+  // How its notes end and how they die away goes by what it is taken for, which somebody can say anew at
+  // any time. Where nobody did it is known by its recordings alone, as it is in all that was made of it.
+  const { from } = entry.family
+  const isSaid = from === 'person' || from === 'model'
+  return { ...sound, plays: ready, ...(isSaid && { content: [entry.id, ends, dies].join(' ') }) }
 }
 
 /** How the notes of an instrument come and go by what its own file says. */

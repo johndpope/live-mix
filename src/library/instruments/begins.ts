@@ -150,11 +150,49 @@ export function comesUp(
   atSec: number,
   other?: number,
 ): boolean {
+  return risesBy(mix, sampleRate, note, atSec, other) > COMES_UP
+}
+
+/** How much louder a note is after a moment than before it, as a power. */
+export function risesBy(
+  mix: Float32Array,
+  sampleRate: number,
+  note: number,
+  atSec: number,
+  other?: number,
+): number {
+  return (
+    loudAfter(mix, sampleRate, note, atSec, other) / loudBefore(mix, sampleRate, note, atSec, other)
+  )
+}
+
+/** How loud a note is right after a moment, as a power. */
+export function loudAfter(
+  mix: Float32Array,
+  sampleRate: number,
+  note: number,
+  atSec: number,
+  other?: number,
+): number {
+  return tonesFrom(mix, sampleRate, partialsBeside(note, other), atSec + AFTER_SEC)
+}
+
+/** How loud a note is right before a moment, as a power. */
+export function loudBefore(
+  mix: Float32Array,
+  sampleRate: number,
+  note: number,
+  atSec: number,
+  other?: number,
+): number {
+  return tonesFrom(mix, sampleRate, partialsBeside(note, other), atSec - AFTER_SEC - TONE_SEC)
+}
+
+/** The lowest partials of a note without those of another one, where it has some that are its own. */
+function partialsBeside(note: number, other: number | undefined): readonly number[] {
   const all = partialsOf(note)
   const alone = all.filter((hz) => other === undefined || !isPartialOf(hz, hertz(other)))
-  const partials = alone.length > 0 ? alone : all
-  const loudFrom = (sec: number): number => tonesFrom(mix, sampleRate, partials, atSec + sec)
-  return loudFrom(AFTER_SEC) > COMES_UP * loudFrom(-AFTER_SEC - TONE_SEC)
+  return alone.length > 0 ? alone : all
 }
 
 /** The lowest partials of a note, in Hz. */

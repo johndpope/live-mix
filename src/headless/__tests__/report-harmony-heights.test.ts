@@ -68,6 +68,37 @@ describe('a recording that is out of tune', () => {
   })
 })
 
+describe('a loop whose section holds a text that is none of its pieces', () => {
+  const heard = [...sung(0, 0.4), ...sung(8, 0.4)]
+  const [code, how] = ['out_of_tune', 'Moved by -0.4 semitones it lies where the others do']
+  const riff = { motifs: { riff: 'D4:8 D4:8' } }
+
+  it.each(['x...............', '(x...............)*2', 'riff', 'bass'])(
+    'is given no change that a document refuses where it is started by %s',
+    async (play) => {
+      const none = 'It needs -0.4 semitones, which nothing of it sets: give it another sound'
+      expect(await mended({ ...riff, ...under(play) }, heard)).toEqual([
+        { code, how: none, change: undefined },
+      ])
+      // The pieces that are laid beside that stay where they are as well.
+      expect(await mended({ ...riff, ...under(['0-8 0-8', play]) }, heard)).toEqual([
+        { code, how: none, change: undefined },
+      ])
+    },
+  )
+
+  it.each(['off', ['off']])('is left at rest where that says %j', async (rest) => {
+    const change = { sections: { A: { play: { hum: { cut: '0-8 0-8', semitones: -0.4 } } } } }
+    expect(await mended(under('0-8 0-8', rest), heard)).toEqual([{ code, how, change }])
+  })
+
+  it('is cut where that lets it run, however the word is written', async () => {
+    const change = { sections: { A: { play: { hum: { cut: '0-8', semitones: -0.4 } } } } }
+    expect(await mended(under('hold'), heard)).toEqual([{ code, how, change }])
+    expect(await mended(under('Hold'), heard)).toEqual([{ code, how, change }])
+  })
+})
+
 describe('a recording that rubs', () => {
   it('in one of the cuts of a section is moved in that one', async () => {
     const heard = [...sung(0, 1), ...sung(8)]

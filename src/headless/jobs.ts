@@ -17,6 +17,7 @@ import { type Loop } from '../library/instruments/own'
 import { type HeldPart, roundIn } from '../library/instruments/round'
 import { type Part, type Stroke, strokeIn } from '../library/instruments/stroke'
 import { type FoundStrokes, strokesIn } from '../library/instruments/strokes'
+import { type Ending } from '../library/instruments/struck'
 import { type Flaws, flawsIn, type RingJob, rung } from '../library/ringing/ring'
 import { type HeardSound } from '../library/types'
 import { type RenderedStretch, renderStretch, type StretchJob } from './piece/stretch-job'
@@ -44,10 +45,11 @@ export interface SoundJob extends Pick<RenderSoundOptions, 'variation' | 'first'
   recorded?: Readonly<Record<string, PlanarAudio>>
 }
 
-/** A recording that somebody played, and what was heard of the whole of it. */
+/** A recording that somebody played, what was heard of the whole of it, and what is known of how its notes end. */
 export interface TakeJob {
   audio: PlanarAudio
   heard: HeardSound
+  ending?: Ending
 }
 
 export const JOBS = {
@@ -77,8 +79,8 @@ export const JOBS = {
   round: ({ channels, sampleRate, ...held }: PlanarAudio & HeldPart): Promise<Loop | undefined> =>
     Promise.resolve(roundIn(channels, sampleRate, held)),
   /** Finds the strokes of a recording that an instrument can be made of. */
-  strokes: ({ audio, heard }: TakeJob): Promise<FoundStrokes> =>
-    Promise.resolve(strokesIn(audio, heard)),
+  strokes: ({ audio, heard, ending }: TakeJob): Promise<FoundStrokes> =>
+    Promise.resolve(strokesIn(audio, heard, ending)),
   /** Reads what a take of a recording plays. */
   read: (job: ReadJob): Promise<TakeRead> => Promise.resolve(readTake(job)),
   /** Strikes a key of an instrument and hears what it sounds. */

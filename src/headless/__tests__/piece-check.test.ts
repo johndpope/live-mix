@@ -34,6 +34,8 @@ const HARBOUR: JsonObject = {
   form: 'A A B A',
 }
 
+const HARBOUR_A = (HARBOUR.sections as Record<string, JsonObject>).A
+
 const changed = (change: JsonObject): JsonValue => applyChange(HARBOUR, change)
 
 /** What a document is told, each as one line. */
@@ -298,6 +300,13 @@ describe('a way to play that is called something else', () => {
     ])
     const [line] = (await read(document)).form[0].lines.get('bass') ?? []
     expect(line).toMatchObject({ kind: 'follow', options: { style } })
+  })
+
+  it('is nothing else where a space stands beside it', async () => {
+    const document = changed({ sections: { A: { play: { bass: { follow: 'bass ' } } } } })
+    expect(await told(document)).toEqual([])
+    const [line] = (await read(document)).form[0].lines.get('bass') ?? []
+    expect(line).toMatchObject({ kind: 'follow', options: { style: 'bass' } })
   })
 
   it('is read where it stands alone', async () => {
@@ -694,6 +703,23 @@ describe('a key no document can use', () => {
   })
 })
 
+describe('a document that goes thousands of lists or objects deep', () => {
+  it('is refused in words, wherever that is', async () => {
+    const lists = JSON.parse('['.repeat(20_000) + ']'.repeat(20_000)) as JsonValue
+    const objects = JSON.parse('{"a":'.repeat(20_000) + '1' + '}'.repeat(20_000)) as JsonValue
+    const why = 'holds more than 100 lists and objects in one another: no piece does'
+    for (const [deep, path] of [
+      [lists, '[0][0][0][0][0]'],
+      [{ ...HARBOUR, title: lists }, 'title[0][0][0][0]'],
+      [{ ...HARBOUR, parts: objects }, 'parts.a.a.a.a'],
+    ] as const) {
+      const { piece, document, issues } = await checkPiece(deep)
+      expect({ piece, document }).toEqual({ piece: null, document: null })
+      expect(issues.map(issueLine)).toEqual([`${path}: ${why}`])
+    }
+  })
+})
+
 describe('a section like another', () => {
   it('plays the parts of the other over its own chords', async () => {
     const { form } = await read(HARBOUR)
@@ -758,6 +784,23 @@ describe('the whole of it', () => {
     expect(await told(changed({ form: 'A*100' }))).toEqual([
       'wrong: form: comes to 1143 seconds, and 600 is the longest a piece can be',
     ])
+  })
+
+  it('says by how little it is too long, and which sections have nothing to play', async () => {
+    const sections = { A: { bars: 150, tempo: 59.97, play: { bass: 'D2:4' } } }
+    expect(await told(changed({ sections: null, form: 'A' }))).toContain(
+      'wrong: sections: are missing, and a piece has one at least: "A": {"bars": 4, "play": {…}}',
+    )
+    const document = { ...HARBOUR, sections, form: 'A' }
+    const [line] = (await told(document)).filter((each) => each.startsWith('wrong'))
+    expect(line).toMatch(/^wrong: form: comes to 600\.3\d* seconds, and 600 is the longest/)
+    const empty = { ...HARBOUR, sections: { A: { bars: 1 }, B: HARBOUR_A } }
+    expect(await told({ ...empty, form: 'A' })).toContain(
+      'wrong: sections: have nothing to play in any that the form names',
+    )
+    expect(await told({ ...empty, sections: { A: { bars: 1 } }, form: 'A' })).toContain(
+      'wrong: sections: have nothing to play in any of them',
+    )
   })
 
   it('says what of it will not be heard', async () => {
@@ -866,6 +909,64 @@ describe('the whole of it', () => {
   it('keeps a space that is written short as one a change can be made to', async () => {
     const { document } = await checkPiece(changed({ spaces: { hall: 'plate-reverb' } }))
     expect(document).toMatchObject({ spaces: { hall: { device: 'plate-reverb' } } })
+  })
+
+  it('lets a room or an echo give back nothing else, but where the document says how much', async () => {
+    const mixesOf = async (space: JsonValue) => {
+      const { spaces } = await read(
+        changed({ spaces: { hall: null, room: space }, parts: { keys: { send: 'room' } } }),
+      )
+      return spaces[0].devices.map(({ deviceId, params }) => [deviceId, params?.mix])
+    }
+    const hall = (params?: JsonObject): JsonObject => ({
+      ...{ device: 'hall-reverb', ...(params && { params }) },
+    })
+    const echo = (params?: JsonObject): JsonObject => ({
+      ...{ device: 'tape-echo', ...(params && { params }) },
+    })
+    expect(await mixesOf('hall-reverb')).toEqual([['hall-reverb', 1]])
+    expect(await mixesOf(echo())).toEqual([['tape-echo', 1]])
+    // The last of them, and what is written of the space itself holds for all of it.
+    expect(await mixesOf({ ...echo(), effects: [hall()] })).toEqual([
+      ['tape-echo', undefined],
+      ['hall-reverb', 1],
+    ])
+    expect(await mixesOf({ ...echo({ mix: 0.5 }), effects: [hall()] })).toEqual([
+      ['tape-echo', 0.5],
+      ['hall-reverb', undefined],
+    ])
+    // However it is spelled, and on whichever of them it stands.
+    expect(await mixesOf(hall({ Mix: 0.3 }))).toEqual([['hall-reverb', 0.3]])
+    expect(await mixesOf({ ...echo(), effects: [hall({ mix: 0.3 })] })).toEqual([
+      ['tape-echo', 1],
+      ['hall-reverb', 0.3],
+    ])
+    expect(await mixesOf({ ...hall(), effects: [echo({ mix: 0.3 })] })).toEqual([
+      ['hall-reverb', 1],
+      ['tape-echo', 0.3],
+    ])
+    expect(await mixesOf({ device: 'chorus', effects: [hall({ mix: 0.3 })] })).toEqual([
+      ['chorus', undefined],
+      ['hall-reverb', 0.3],
+    ])
+  })
+
+  it('tells a section with a count for a name from a section that is played so often', async () => {
+    const formOf = async (form: JsonValue, ...names: readonly string[]) => {
+      const sections = Object.fromEntries(names.map((name) => [name, HARBOUR_A]))
+      const { piece, issues } = await checkPiece({ ...HARBOUR, sections, form })
+      const said = issues.map(issueLine)
+      return said.length > 0 ? said : piece?.form.map(({ name }) => name).join(' ')
+    }
+    expect(await formOf('A X2 A', 'A', 'X2')).toBe('A X2 A')
+    expect(await formOf('X2 A x2', 'A', 'X2')).toBe('X2 A A')
+    expect(await formOf('A x2 B', 'A', 'B')).toBe('A A B')
+    expect(await formOf('A X2 B', 'A', 'B')).toBe('A A B')
+    expect(await formOf('AX2 B', 'A', 'B')).toBe('A A B')
+    expect(await formOf('A X20 X2', 'A', 'X2')).toBe(`${'A '.repeat(20)}X2`)
+    expect(await formOf('A x 2', 'A', 'x')).toEqual([
+      'form: does not name "x", so that is not heard',
+    ])
   })
 
   it('reads a form in the ways one is written', async () => {

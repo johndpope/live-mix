@@ -1,0 +1,273 @@
+// What a document writes short, once a change says more of it: it stays, and
+// what the change adds stands beside it.
+
+import { describe, expect, it } from 'vitest'
+
+import { type JsonObject, type JsonValue } from '../../core/json'
+import { issueLine } from '../issues'
+import { changePiece } from '../piece/change'
+import { checkPiece } from '../piece/check'
+import { finderOf, recording } from './piece-support'
+
+const TAPE = recording('my tape', { seconds: 4 })
+const LOOP = recording('my loop', {
+  seconds: 4,
+  loop: { seconds: 4, tempo: 120, beats: 8, key: null, hits: true },
+})
+
+/** A piece in which nothing else is of note. */
+const BASE: JsonObject = {
+  ...{ title: 'A test', tempo: 120, key: 'C major' },
+  parts: { tune: { sound: 'felt-piano' }, drums: { sound: 'drum-kit' } },
+  spaces: { room: 'plate-reverb', echo: 'tape-echo' },
+  motifs: { theme: 'E4:1 G4:1 C5:2' },
+  sections: {
+    A: {
+      ...{ bars: 1, chords: 'C' },
+      play: { tune: 'C4:4', drums: { steps: { kick: 'x...', snare: '..x.' }, step: 1 } },
+    },
+  },
+}
+
+/** `BASE` with something at a place in it, by the names that lead there. */
+const having = (place: readonly string[], value: JsonValue): JsonObject => {
+  const whole = structuredClone(BASE)
+  place.slice(0, -1).reduce((within, name) => (within[name] ??= {}) as JsonObject, whole)[
+    place[place.length - 1]
+  ] = value
+  return whole
+}
+
+const at = (document: JsonObject, place: readonly string[]): JsonValue | undefined =>
+  place.reduce<JsonValue | undefined>((within, name) => (within as JsonObject)?.[name], document)
+
+/** What stands at `place` once a change says `more` of it, and what is said of that. */
+function after(
+  place: readonly string[],
+  value: JsonValue,
+  more: JsonObject,
+): { is: JsonValue | undefined; said: string[] } {
+  const change = place.reduceRight<JsonValue>((within, name) => ({ [name]: within }), more)
+  const { document, issues } = changePiece(having(place, value), change as JsonObject)
+  return { is: at(document, place), said: issues.map((each) => `${each.kind}: ${issueLine(each)}`) }
+}
+
+const play = ['sections', 'A', 'play', 'tune']
+
+describe('what is written short', () => {
+  it.each<[string, readonly string[], JsonValue, JsonObject, JsonObject]>([
+    ...([
+      [
+        'a space by its name',
+        ['parts', 'tune', 'send'],
+        ...['room', { echo: -18 }, { room: -12, echo: -18 }],
+      ],
+      [
+        'spaces by their names',
+        ['parts', 'tune', 'send'],
+        ...[['room', 'echo'], { echo: -18 }, { room: -12, echo: -18 }],
+      ],
+      ['a hand', ['performing'], 'guitar', { amount: 0.5 }, { hand: 'guitar', amount: 0.5 }],
+      [
+        'the hand of a part',
+        ['parts', 'tune', 'performing'],
+        ...['guitar', { lead: 0 }, { hand: 'guitar', lead: 0 }],
+      ],
+      ['a leader', ['parts', 'tune', 'duck'], 'kick', { down: 10 }, { by: 'kick', down: 10 }],
+      [
+        'several leaders',
+        ['parts', 'tune', 'duck'],
+        ...[['kick', 'drums.snare'], { back: 1 }, { by: ['kick', 'drums.snare'], back: 1 }],
+      ],
+      [
+        'a pedal',
+        ['parts', 'tune', 'pedal'],
+        'bars',
+        { depth: 0.5 },
+        { change: 'bars', depth: 0.5 },
+      ],
+      [
+        'the pedal of a section',
+        ['sections', 'A', 'pedal', 'tune'],
+        ...[2, { depth: 0.5 }, { change: 2, depth: 0.5 }],
+      ],
+      [
+        'a move',
+        ['sections', 'A', 'moves', 'tune.level'],
+        ...[[-20, 0], { curve: 'ease-in' }, { values: [-20, 0], curve: 'ease-in' }],
+      ],
+      ...(
+        [
+          ['parts', 'tune', 'moves', 'level'],
+          ['groups', 'soft', 'moves', 'level'],
+          ['spaces', 'wide', 'moves', 'level'],
+          ['mix', 'moves', 'level'],
+        ] as const
+      ).map(
+        (place) =>
+          [
+            `a move of ${place[0]}`,
+            place,
+            ...[[-20, 0], { curve: 'ease' }, { values: [-20, 0], curve: 'ease' }],
+          ] as const,
+      ),
+      [
+        'one effect',
+        ['parts', 'tune', 'effects'],
+        ...['tape', { params: { drive: 0.4 } }, { device: 'tape', params: { drive: 0.4 } }],
+      ],
+      [
+        'one effect in a list',
+        ['mix', 'effects'],
+        ...[
+          [{ device: 'tape', params: { drive: 0.2, hiss: 0 } }],
+          { params: { drive: 0.4 } },
+          { device: 'tape', params: { drive: 0.4, hiss: 0 } },
+        ],
+      ],
+      [
+        'a part by its sound',
+        ['parts', 'tune'],
+        'harp',
+        { level: -3 },
+        { sound: 'harp', level: -3 },
+      ],
+      [
+        'a space by its device',
+        ['spaces', 'room'],
+        ...['hall-reverb', { level: -3 }, { device: 'hall-reverb', level: -3 }],
+      ],
+      [
+        'a text of notes',
+        play,
+        'E4:1 G4:1 C5:2',
+        { hold: 0.5 },
+        { notes: 'E4:1 G4:1 C5:2', hold: 0.5 },
+      ],
+      [
+        'a list of notes',
+        play,
+        ...[
+          [
+            ['E4', 1],
+            ['G4', 1],
+          ],
+          { hold: 0.5 },
+          {
+            notes: [
+              ['E4', 1],
+              ['G4', 1],
+            ],
+            hold: 0.5,
+          },
+        ],
+      ],
+      ['a motif by its name', play, 'theme', { up: 2 }, { motif: 'theme', up: 2 }],
+      ['a way to follow the chords', play, 'arp', { every: 0.5 }, { follow: 'arp', every: 0.5 }],
+      [
+        'one thing in a list',
+        play,
+        ...[
+          [{ notes: 'E4:1 G4:1', velocity: 80 }],
+          { hold: 0.5 },
+          { notes: 'E4:1 G4:1', velocity: 80, hold: 0.5 },
+        ],
+      ],
+      [
+        'rows of steps with nothing around them',
+        play,
+        ...[
+          { kick: 'x...' },
+          { steps: { snare: '..x.' } },
+          { steps: { kick: 'x...', snare: '..x.' } },
+        ],
+      ],
+    ] as unknown as [string, readonly string[], JsonValue, JsonObject, JsonObject][]),
+  ])('keeps %s, and has what is said of it beside that', (_, place, value, more, is) => {
+    expect(after(place, value, more)).toEqual({ is, said: [] })
+  })
+
+  it('is what a piece plays and is sent to from then on', async () => {
+    const base = having(['parts', 'tune', 'send'], 'room')
+    const { document } = changePiece(base, {
+      parts: { tune: { send: { echo: -18 } } },
+      sections: { A: { play: { tune: { hold: 0.5 } } } },
+    })
+    const { piece } = await checkPiece(document)
+    expect([...(piece?.parts[0].sends ?? [])]).toEqual([
+      ['room', -12],
+      ['echo', -18],
+    ])
+    const [line] = piece?.form[0].lines.get('tune') ?? []
+    expect(line).toMatchObject({ kind: 'notes', notes: [{ note: 60, beats: 2 }] })
+  })
+
+  it('is read for what it is where a recording plays', async () => {
+    const cases: [string, JsonValue, JsonObject, JsonObject][] = [
+      ['my loop', '0-2 6-8', { velocity: 80 }, { cut: '0-2 6-8', velocity: 80 }],
+      ['my tape', '0s-.5s', { speed: 0.5 }, { cut: '0s-.5s', speed: 0.5 }],
+      ['my tape', 'x..x', { step: 0.5 }, { steps: 'x..x', step: 0.5 }],
+      ['my tape', 'C4:1 C4:1', { hold: 0.5 }, { notes: 'C4:1 C4:1', hold: 0.5 }],
+    ]
+    for (const [sound, value, more, is] of cases) {
+      const base = having(play, value)
+      base.parts = { tune: { sound }, drums: { sound: 'drum-kit' } }
+      const { document } = changePiece(base, { sections: { A: { play: { tune: more } } } })
+      expect(at(document, play)).toEqual(is)
+      const { piece, issues } = await checkPiece(document, { finder: finderOf(TAPE, LOOP) })
+      expect([piece === null, issues.filter(({ kind }) => kind === 'wrong')]).toEqual([false, []])
+    }
+  })
+
+  it('gives way to what is all of such a thing by itself', () => {
+    const lfo = { lfo: 'sine', every: 2, from: -9, to: 0 }
+    const move = ['sections', 'A', 'moves', 'tune.level']
+    for (const [place, value, more] of [
+      [play, 'C4:4', { steps: { C4: 'x...' } }],
+      [play, ['C4:4', 'E4:4'], { notes: 'G4:4' }],
+      // Rows of steps with nothing around them say what is played as well.
+      [play, 'C4:4', { C4: 'x...' }],
+      [play, [['C4', 0, 4]], { C4: 'x...', E4: '..x.' }],
+      [move, [-20, 0], lfo],
+      [move, -6, { values: [-12, 0] }],
+      [['parts', 'tune', 'effects'], ['tape', 'chorus'], { device: 'tape-echo' }],
+      // Nothing of one that rests or is off could stay.
+      [play, 'off', { hold: 0.5 }],
+      [['parts', 'tune', 'pedal'], 'off', { depth: 0.5 }],
+      [['parts', 'tune', 'performing'], false, { amount: 0.5 }],
+    ] as [readonly string[], JsonValue, JsonObject][]) {
+      expect(after(place, value, more)).toEqual({ is: more, said: [] })
+    }
+  })
+
+  it('gives way to rows of steps of which one is taken out', () => {
+    const { is, said } = after(play, 'C4:4', { C4: 'x...', E4: null })
+    expect(is).toEqual({ C4: 'x...' })
+    expect(said.join()).not.toContain('wrong')
+  })
+
+  it('stays as it was where several stand in a list, and it is told how that is changed', () => {
+    const both = ['C4:4', { notes: 'E4:4' }]
+    expect(after(play, both, { hold: 0.5 })).toEqual({
+      is: both,
+      said: [
+        'wrong: sections.A.play.tune: is a list of 2 things that sound together, and "hold" says of none of them which: a list is written whole, with each of them in it',
+      ],
+    })
+    const effects = ['tape', { device: 'chorus' }]
+    expect(after(['mix', 'effects'], effects, { params: { drive: 0.4 } })).toEqual({
+      is: effects,
+      said: [
+        'wrong: mix.effects: is a list of 2 effects, and "params" says of none of them which: a list is written whole, with each of them in it',
+      ],
+    })
+  })
+
+  it('leaves what it was handed as it was', () => {
+    const base = having(play, ['C4:4', 'E4:4'])
+    const change = { sections: { A: { play: { tune: { hold: 0.5 } } } } }
+    const before = structuredClone([base, change])
+    changePiece(base, change)
+    expect([base, change]).toEqual(before)
+  })
+})

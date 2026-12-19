@@ -197,11 +197,16 @@ function figureIn(
   const isCell = RUNNING.includes(bars)
   const whole = stretches.filter((each) => each.bars === bars && (!isCell || runsOn(each.row)))
   if (whole.length === 0) return undefined
-  const [{ row, same, near }] = whole
-    .map((each) => ({
-      row: each.row,
-      same: stretches.filter((stretch) => isLike(stretch, each)).length,
-      near: stretches.filter((stretch) => isNear(stretch, each)).length,
+  // Most stretches have the row of another, so each row is looked at once and counted as often as it comes.
+  const often = new Map<string, number>()
+  for (const { row } of stretches) often.set(row, (often.get(row) ?? 0) + 1)
+  const count = (is: (stretch: Rowed) => boolean): number =>
+    [...often].reduce((sum, [row, times]) => sum + (is({ row }) ? times : 0), 0)
+  const [{ row, same, near }] = [...new Set(whole.map((each) => each.row))]
+    .map((row) => ({
+      row,
+      same: count((stretch) => isLike(stretch, { row })),
+      near: count((stretch) => isNear(stretch, { row })),
     }))
     .sort((one, other) => other.same - one.same || other.near - one.near)
   const again = stretches.filter((stretch, at) =>

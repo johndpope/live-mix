@@ -51,19 +51,26 @@ function readText(
   const starts = (rest: string, name: string): boolean =>
     rest.slice(0, name.length).toLowerCase() === name.toLowerCase() &&
     ENDS.test(rest.slice(name.length))
+  /** The section whose name a text begins with, in the same capitals. */
+  const spelled = (text: string): string | undefined =>
+    longest.find((each) => text.startsWith(each) && starts(text, each))
+  /** Whether what could be a count is a name behind a space: with a section `X2`, `A X2` is two of them. */
+  const isName = (count: string): boolean => {
+    const word = count.trimStart()
+    return word !== count && (spelled(rest.trimStart())?.length ?? 0) >= word.length
+  }
   const form: string[] = []
   const unknown = new Set<string>()
   let rest = text.replace(BETWEEN, '')
   while (rest !== '') {
     // As it is spelled, and only then in other capitals: `a` and `A` can both be sections.
-    const name =
-      longest.find((each) => rest.startsWith(each) && starts(rest, each)) ??
-      longest.find((each) => starts(rest, each))
+    const name = spelled(rest) ?? longest.find((each) => starts(rest, each))
     const word = name ?? /^[^\s,;|>→]+/.exec(rest)?.[0] ?? rest
     rest = rest.slice(word.length)
-    const times = TIMES.exec(rest)
+    const count = TIMES.exec(rest)
+    const times = count && !isName(count[0]) ? count : null
     if (times) rest = rest.slice(times[0].length)
-    const count = times ? Number(times[1]) : 1
+    const often = times ? Number(times[1]) : 1
     const names = name === undefined ? lettersOf(word, sections) : [name]
     if (names.length === 0) {
       if (!unknown.has(word)) {
@@ -71,12 +78,12 @@ function readText(
         reader.wrong(path, `there is no section ${quoted(word)}`, near)
       }
       unknown.add(word)
-    } else if (form.length + count * names.length > MOST_PLACES) {
+    } else if (form.length + often * names.length > MOST_PLACES) {
       reader.wrong(path, `comes to more than ${MOST_PLACES} sections, the most there can be`)
       return []
     } else {
       if (names.length > 1) reader.mended(path, `${quoted(word)} was read as ${names.join(' ')}`)
-      for (let time = 0; time < count; time += 1) form.push(...names)
+      for (let time = 0; time < often; time += 1) form.push(...names)
     }
     rest = rest.replace(BETWEEN, '')
   }

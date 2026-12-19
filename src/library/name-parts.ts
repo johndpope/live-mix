@@ -13,6 +13,7 @@ import {
   letterAt,
   type Piece,
   piecesOf,
+  sayChord,
   SECTIONS,
   use,
 } from './name-pieces'
@@ -176,8 +177,9 @@ function isCode(all: readonly Piece[], folders: readonly Part[]): boolean {
 
 function readLetters(part: Part, folders: readonly Part[]): void {
   const all = part.pieces
+  const isAmongChords = folders.some(({ pieces }) => sayChord(pieces))
   for (let i = 0; i < all.length; i += 1) {
-    const letter = letterAt(all, i)
+    const letter = letterAt(all, i, isAmongChords)
     const coded = codedNoteAt(all, i)
     if (coded) part.loose.push(coded)
     if (!letter || (i === 0 && letter.midi !== null && isCode(all, folders))) continue

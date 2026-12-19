@@ -165,6 +165,20 @@ describe('what was not looked at in a piece', () => {
     }
   })
 
+  it('is no note of one that goes round, or is cut into pieces, either', async () => {
+    const hats = recorded('hats', 'hats', 4, hiss(0.2), { loop: { ...LOOP, key: null } })
+    const its = new Reporter(
+      { ...hats, name: 'Hat Loop' },
+      { ...recorded('ride', 'hats', 4, hiss(0.2)), name: 'Ride 3' },
+    )
+    const unread = async (sound: string, line: unknown) => {
+      const { report } = await its.of(piece({ keys: ['felt-piano', 'C4:4'], it: [sound, line] }))
+      return partsOf('recorded_notes', report.unseen ?? [])
+    }
+    expect(await unread('hats', HELD)).toBeUndefined()
+    expect(await unread('ride', { cut: '0s-2s 2s-4s' })).toBeUndefined()
+  })
+
   it('has no notes and no recordings in it where all of it is written for instruments', async () => {
     const { report } = await reporter.of(CLEAN_PIECES.waltz)
     const codes = (report.unseen ?? []).map(({ code }) => code)

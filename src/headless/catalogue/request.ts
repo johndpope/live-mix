@@ -3,6 +3,7 @@
 // it stands. A word before it says what it is like, and words that only hold
 // the sentence together say nothing.
 
+import { refusalsIn } from '../../library/without'
 import { changeIn } from './changes'
 import { mended } from './complaints'
 import { type Listing } from './listing'
@@ -91,7 +92,8 @@ const SOUND_EFFECT = /\b(?:sound (?:effects?|fx)|sfx|foley)\b/i
 const PART = /[.;:!?()[\]\n]+|\s[-–—]+\s/
 
 /** Reads a request against a list, which says which words there are. */
-export function readRequest(text: string, listing: Listing, kind?: CatalogueKind): Request {
+export function readRequest(asIs: string, listing: Listing, kind?: CatalogueKind): Request {
+  const text = refusalsIn(asIs)
   const spelt = (said: string): Spelt => {
     if (isWord(said) || listing.has(stemOf(said))) return { said, word: said }
     return { said, word: said, ...setRight(said, listing) }

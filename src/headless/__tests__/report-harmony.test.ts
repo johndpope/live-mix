@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
 import { prepare } from '../piece/prepare'
 import { type Timeline } from '../piece/timeline'
 import { partsGivenBack, ringsInRooms } from '../report/harmony-rooms'
@@ -438,7 +439,11 @@ describe('the chord before', () => {
 })
 
 describe('a room', () => {
-  /** What is told where a room gives `old` back for two seconds, so many dB over the `fresh` one that a bass plays after the change. */
+  /**
+   * What is told where a room gives `old` back for two seconds, so many dB over
+   * the `fresh` one that a bass plays after the change. `own` is by how many dB
+   * the pad itself has it over that one, where it does not end with its key.
+   */
   const told = (
     chords: string,
     [old, fresh]: readonly [number, number],
@@ -446,18 +451,28 @@ describe('a room', () => {
     others: (timeline: Timeline) => readonly PartHeard[] = () => [],
     under: readonly MadeTone[] = [],
     back: readonly string[] = ['pad'],
+    own?: number,
   ): string[] => {
     const change = timeOf(chords)
     const pad: MadeTone[] = [[old, 0, 4]]
     const bass: MadeTone[] = [[fresh, 4, 4], ...under]
-    const gain = 0.1 * 10 ** ((db + 3) / 20)
-    const rings: MadeTone = [old, 4, 4, { gain, dies: 15, partials: 1 }]
-    const channels = soundOf([...pad, ...bass, rings], { rate: 12_000 })
+    const ringing = (over: number): MadeTone => {
+      const gain = 0.1 * 10 ** ((over + 3) / 20)
+      return [old, 4, 4, { gain, dies: 15, partials: 1 }]
+    }
     const parts = [partHeard('pad', pad), partHeard('bass', bass), ...others(change)]
     const scene = new Scene(parts, change)
-    return ringsInRooms(scene, { channels, sampleRate: 12_000 }, new Set(back)).map(
-      ({ one, other, over = 0, from }) =>
-        `${one.part} ${one.note.toFixed(0)} over ${other?.part} ${other?.note.toFixed(0)} from ${from} by ${over.toFixed(0)} dB`,
+    const alone = (tones: readonly MadeTone[]): PlanarAudio => ({
+      channels: soundOf(tones, { rate: 12_000 }),
+      sampleRate: 12_000,
+    })
+    const held: MadeTone[] = own === undefined ? [] : [ringing(own)]
+    return ringsInRooms(scene, alone([...pad, ...bass, ringing(db)]), {
+      back: new Set(back),
+      soundOf: (part) => alone(part === 'pad' ? [...pad, ...held] : bass),
+    }).map(
+      ({ one, other, over = 0, from, isInRoom = false }) =>
+        `${one.part} ${one.note.toFixed(0)} over ${other?.part} ${other?.note.toFixed(0)} from ${from} by ${over.toFixed(0)} dB${isInRoom ? '' : ', by itself'}`,
     )
   }
   const RINGS = 'Eb Dm Eb Dm'
@@ -471,6 +486,13 @@ describe('a room', () => {
     expect(told('D C D C', [50, 48], 5)).toEqual([`pad 50 over bass 48 from ${at} by 5 dB`])
     expect(told('D C D C', [50, 48], 2)).toEqual([])
     expect(told(RINGS, [63, 62], 5)).toEqual([])
+  })
+
+  it('is not what gives it back where the part itself holds it as long', () => {
+    const over = (own: number): string[] => told(RINGS, [51, 50], 5, () => [], [], ['pad'], own)
+    expect(over(4)).toEqual([`pad 51 over bass 50 from ${at} by 5 dB, by itself`])
+    // What it holds itself is under the new tone, and only with the room over it.
+    expect(over(-4)).toEqual([`pad 51 over bass 50 from ${at} by 5 dB`])
   })
 
   it('is not told of where something else sounds there', () => {
@@ -657,6 +679,16 @@ describe('an overtone of a low tone', () => {
       'clash 37.0 55.0 at 0 overtone of a low tone',
     )
     expect(faultsOf([bass, held(56)], chord)).toEqual([])
+  })
+
+  it('is as loud beside its tone as it is while it is there, however long that dies away', () => {
+    // A third as loud as the first partial, it is gone long before that is.
+    const low = (gain: number): PartHeard =>
+      partHeard('bass', [[37, 0, 15, { gain, dies: 12, partials: 3 }]])
+    const tune = partHeard('tune', [[55, 0, 15, { gain: 0.05 }]])
+    const RUBS = 'clash 37.0 55.0 at 0 overtone of a low tone'
+    expect(faultsOf([low(0.1), tune], timeOf('C#m'))).not.toContain(RUBS)
+    expect(faultsOf([low(0.4), tune], timeOf('C#m'))).toContain(RUBS)
   })
 
   it('is meant where the low tone and the other are both of the chord', () => {

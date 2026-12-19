@@ -29,6 +29,7 @@ import {
   isLikeness,
   isOf,
   listedIn,
+  MOVES,
   PLACE_SURE,
   PLACE_WEIGHT,
   type Reading,
@@ -130,6 +131,14 @@ const TOPS: readonly SoundFamily[] = ['hat', 'cymbal', 'shaker', 'percussion']
 /** Something that plays chords, which would be named if it were a piano or a guitar. */
 const CHORDS = { family: { value: 'synth', sure: 0.4 }, group: 'tuned', among: [] } as const
 
+/** Packs of music whose chords are struck, however long the loop of them is. */
+const STRUCK_THERE = new Set(['house', 'techno'])
+
+/** Whether what goes round is chords by its path and nothing says what plays them, in a pack of such music. */
+export const areStabs = (going: NamedKind, parts: readonly Part[]): boolean =>
+  going.family === CHORDS.family &&
+  parts.some(({ pieces }) => pieces.some(({ low }) => STRUCK_THERE.has(low)))
+
 /** How sure a path is of a family by one of its words. */
 const sureOf = ({ strength, part }: Said): number =>
   Math.round(92 * Math.pow(strength, 0.7) * PLACE_SURE[part]) / 100
@@ -137,6 +146,7 @@ const sureOf = ({ strength, part }: Said): number =>
 const kind = (value: SoundFamily, sure: number): NamedKind => ({
   ...{ family: { value, sure }, group: null, among: [] },
 })
+const kindFrom = (one: Said): NamedKind => kind(one.family, sureOf(one))
 
 /** What the families of a path say that the sound is, and what it is where the sound does not bear that out. */
 export function kindOf(families: Families, about: About): NamedKind {
@@ -144,12 +154,30 @@ export function kindOf(families: Families, about: About): NamedKind {
   const best = (about.isRound ? families.round : families.once).at(0)
   if (!best) return found
   const other = playerOf(best, families) ?? riseOf(best, families) ?? placeOf(best, families)
-  if (other) return { ...found, otherwise: kind(other.family, sureOf(other)) }
+  if (other) return { ...found, otherwise: kindFrom(other) }
   if (best.word !== 'top') return found
   const without = (some: readonly Said[]) => some.filter((one) => one !== best)
   const { once, round } = families
   const others = { ...families, once: without(once), round: without(round) }
   return { ...found, otherwise: kindBy(others, about) }
+}
+
+/** What is over within a few seconds each time that it is struck, the room it rings in with it. */
+export const STROKES: readonly SoundFamily[] = ['kick', 'snare', 'clap', 'hat', 'stab']
+
+/**
+ * What a path says beside the stroke that it calls a sound, for one that lasts longer than any
+ * of them does: the build of a "Clap Build", also in a folder of claps. Null where it calls it none.
+ */
+export function lastingOf(families: Families, kind: NamedKind): NamedKind | null {
+  const named = kind.family?.value
+  if (named === undefined || !STROKES.includes(named)) return null
+  const others = families.once.filter((one) => !isOf(STROKES, one))
+  const does = families.own.filter((one) => isOf(MOVES, one) && !isHit(one))
+  const [best] = others.length > 0 ? others : inOrder(does)
+  if (best) return kindFrom(best)
+  // Something that plays notes, and nobody says which.
+  return named === 'stab' ? CHORDS : { family: null, group: 'drums', among: [] }
 }
 
 function kindBy(families: Families, about: About): NamedKind {

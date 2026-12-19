@@ -16,7 +16,7 @@ import { type Key, ringsIn } from '../piece/ringing'
 import { groupOf } from '../piece/roles'
 import { gainOf } from '../piece/series'
 import { type Timeline } from '../piece/timeline'
-import { cymbalsIn, playsCymbal } from '../sheet/cymbals'
+import { cymbalsIn, playsCymbal, surelyPlays } from '../sheet/cymbals'
 import { voicesOf } from '../sheet/voices'
 import { type PartHeard } from './harmony-scene'
 import {
@@ -41,8 +41,10 @@ const SIDE_BY_SIDE = { parts: 3, sec: 700 } as const
 const STEP = TONES_RATE / 200
 /** Two gains are the same one to so many parts of one: what is reckoned in another way differs in its last digits. */
 const SAME = 2 ** 20
-/** The most parts of which it is held what was heard in them: those of some ten pieces. */
-const MOST = 300
+/** So many bytes are held at the most of what was heard in parts, but for those of the piece at hand: a hundred parts of three minutes or so. */
+const MOST = 1e8
+/** About what a tone takes beside its levels, in bytes. Its arrays are short, and each is held by itself. */
+const A_TONE = 1100
 
 /** What was heard before, by who heard it and by what it was heard in. */
 const beside = new WeakMap<Workers, Map<string, PartTones>>()
@@ -59,23 +61,27 @@ export async function partsHeard(
 ): Promise<PartHeard[]> {
   const held = beside.get(workers) ?? new Map<string, PartTones>()
   beside.set(workers, held)
+  const own = new Set<string>()
   const { parts } = rendered
+  const called = parts.filter(isCalledCymbal)
+  const tunes = called.length > 0 ? await tunesIn(called, workers, run) : new Set<SoundingPart>()
   const heard: PartHeard[] = []
   /** The part that comes next, which is made ready while those before it are heard: no thread waits for it. */
   let ahead: { readonly part: SoundingPart; readonly asked: AskedPart } | undefined
   const hear = async (part: SoundingPart, index: number): Promise<void> => {
-    const { key, gain, job } = ahead?.part === part ? ahead.asked : askedOf(rendered, part)
+    const { key, gain, job } = ahead?.part === part ? ahead.asked : askedOf(rendered, part, tunes)
     const hearing = Promise.resolve(
       held.get(key) ?? workers.run('tones', job, { ...run, gives: job.sides }),
     )
     // Where the next one cannot be made ready, nobody asks for this one any more.
     hearing.catch(() => undefined)
     const next = parts.at(index + 1)
-    ahead = next && { part: next, asked: askedOf(rendered, next) }
+    ahead = next && { part: next, asked: askedOf(rendered, next, tunes) }
     const tones = await hearing
     run.signal?.throwIfAborted()
     held.delete(key)
     held.set(key, tones)
+    own.add(key)
     const its = { ...tones, tones: lessCymbals(part, tones.tones) }
     heard[index] = {
       ...{ name: part.part.name, struck: isStruck(part) },
@@ -85,11 +91,43 @@ export async function partsHeard(
   }
 
   await inTurn(parts, { width: workers.width, secondsOf: soundingOf }, hear)
-  for (const key of held.keys()) {
-    if (held.size <= MOST) break
-    held.delete(key)
-  }
+  letGo(held, own)
   return heard
+}
+
+/** Lets go of what was asked for longest ago, until no more is held than may be, and never of what the piece at hand has. */
+function letGo(held: Map<string, PartTones>, own: ReadonlySet<string>): void {
+  let bytes = [...held.values()].reduce((sum, heard) => sum + bytesOf(heard), 0)
+  for (const [key, heard] of held) {
+    if (bytes <= MOST) return
+    if (own.has(key)) continue
+    held.delete(key)
+    bytes -= bytesOf(heard)
+  }
+}
+
+const bytesOf = ({ power, tones }: PartTones): number =>
+  tones.reduce((sum, { level }) => sum + level.byteLength + A_TONE, power.byteLength)
+
+/** Whether nothing but its name says that a part strikes a cymbal. */
+const isCalledCymbal = ({ part }: SoundingPart): boolean =>
+  part.sound.plays.kind === 'recording' && !part.sound.plays.isCymbal && playsCymbal(part)
+
+/** Those of some parts that are called a cymbal which surely play notes all the same, as a loop that is called a joy ride can. */
+async function tunesIn(
+  called: readonly SoundingPart[],
+  workers: Workers,
+  { signal }: JobRun,
+): Promise<ReadonlySet<SoundingPart>> {
+  const lengthOf = ({ made }: SoundingPart['sounds'][number]): number =>
+    made.audio.channels[0].length
+  const tunes = called.map(async (part) => {
+    const [longest] = [...part.sounds].sort((a, b) => lengthOf(b) - lengthOf(a))
+    if (!longest) return []
+    const { playing } = await workers.run('read', { audio: longest.made.audio }, { signal })
+    return surelyPlays(playing) ? [part] : []
+  })
+  return new Set((await Promise.all(tunes)).flat())
 }
 
 /** What a thread is asked of a part, what the answer is known by, and how far the part is turned up in the file. */
@@ -99,10 +137,14 @@ interface AskedPart {
   readonly gain: number
 }
 
-function askedOf(rendered: RenderedPiece, part: SoundingPart): AskedPart {
+function askedOf(
+  rendered: RenderedPiece,
+  part: SoundingPart,
+  tunes: ReadonlySet<SoundingPart>,
+): AskedPart {
   const struck = isStruck(part)
   const notes = struck ? undefined : knownOf(rendered, part)
-  const cymbal = playsCymbal(part.part)
+  const cymbal = playsCymbal(part.part) && !tunes.has(part)
   const { sides, gain } = sidesOf(rendered, part)
   const how = JSON.stringify([struck, notes ?? null, cymbal])
   const key = soundId(sides, TONES_RATE) + idOfText(how)

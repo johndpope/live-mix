@@ -4,8 +4,9 @@
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type LoopFacts } from '../../library/fit'
+import { plainName } from '../names'
 import { cutInstead, MOST_MOVED, planCut } from '../piece/cut-plan'
-import { type Piece, type PiecePart } from '../piece/format'
+import { type Piece, type PiecePart, type Section } from '../piece/format'
 import { type HeldNote, type PlayedNote, type PlayedPart } from '../piece/perform'
 import { waysIn } from '../piece/plays'
 import { holdsSpan } from '../piece/spans'
@@ -46,7 +47,7 @@ export interface Said {
   readonly places: readonly PlacedSection[]
 }
 
-/** Each section that says what a part plays. One that is like another plays what is said there. */
+/** Each section that says what a part plays, but for those it is to rest in. One that is like another plays what is said there. */
 export function saidOf({ document, scene }: Mending, part: string): Said[] {
   const sections = mapIn(document, 'sections')
   const sayer = (section: string): string | undefined => {
@@ -60,7 +61,8 @@ export function saidOf({ document, scene }: Mending, part: string): Said[] {
     const play = mapIn(mapIn(sections, section), 'play')
     if (!Object.hasOwn(play, part)) return []
     const places = scene.timeline.places.filter((place) => sayer(place.section.name) === section)
-    return places.length > 0 ? [{ section, value: play[part], places }] : []
+    const isPlayed = places.length > 0 && places[0].section.lines.has(part)
+    return isPlayed ? [{ section, value: play[part], places }] : []
   })
 }
 
@@ -79,15 +81,16 @@ const loopIn = ({ sound: { plays } }: PiecePart): LoopFacts | undefined =>
 
 /** What is said of a recording, with all of it so many semitones higher. Nothing where it cannot be moved so far, or at all. */
 export function moved(part: PiecePart, { value, places }: Said, by: number): JsonValue | undefined {
+  const { section } = places[0]
   if (Array.isArray(value)) {
     const all = value.map((each) => moved(part, { section: '', value: each, places }, by))
-    return all.includes(undefined) ? undefined : (all as JsonValue[])
+    const isEach = section.lines.get(part.name)?.length === value.length && !all.includes(undefined)
+    return isEach ? (all as JsonValue[]) : undefined
   }
-  const { section } = places[0]
   const loop = loopIn(part)
   const into = { bpm: section.tempo[0], key: section.key }
   const whole = isHeld(value) && loop ? cutInstead(loop, into, section) : undefined
-  const map = whole === undefined ? cutIn(value, loop) : (JSON.parse(whole) as JsonObject)
+  const map = whole === undefined ? cutIn(value, part, section) : (JSON.parse(whole) as JsonObject)
   if (!map) return undefined
   const [speed, own] = [Number(map.speed ?? 1), Number(map.semitones ?? 0)]
   const semitones = rounded(own + by, 2)
@@ -98,14 +101,20 @@ export function moved(part: PiecePart, { value, places }: Said, by: number): Jso
 
 /** Whether a recording is let run from the start of a section to its end. */
 const isHeld = (value: JsonValue): boolean =>
-  isMap(value) ? waysIn(value).at(0) === 'hold' : value === 'hold'
+  isMap(value)
+    ? waysIn(value).at(0) === 'hold'
+    : typeof value === 'string' && plainName(value) === 'hold'
 
-/** The pieces that a recording is cut into, as a map says them. */
-function cutIn(value: JsonValue, loop: LoopFacts | undefined): JsonObject | undefined {
+/**
+ * The pieces that a recording is cut into, as a map says them. A text that was
+ * read as steps, as a motif or as a style starts it as a note does, and has no
+ * pieces to move.
+ */
+function cutIn(value: JsonValue, part: PiecePart, { lines }: Section): JsonObject | undefined {
   if (isMap(value)) return waysIn(value).at(0) === 'cut' ? value : undefined
-  return typeof value === 'string' && holdsSpan(value, loop !== undefined)
-    ? { cut: value }
-    : undefined
+  const isCut = lines.get(part.name)?.every(({ kind }) => kind === 'cut' || kind === 'hold')
+  if (!isCut || typeof value !== 'string') return undefined
+  return holdsSpan(value, loopIn(part) !== undefined) ? { cut: value } : undefined
 }
 
 /** A change to what a part plays in some sections. */

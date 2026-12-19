@@ -1680,7 +1680,7 @@ A pad or a chord that you write yourself never holds the note a half step beside
 - A rub that lay just under what the check tells of. Make the piece and read its report, even after \`Nothing is wrong with it.\`
 - What rings over a change of the chord once its key is up, and what the room gives back: \`chord_rings_on\`. End those notes sooner, or send less to the room.
 - The overtones of a recorded bass, and what a drive adds to them: C#2 rings a G#3 along, which rubs with a held G3 (\`overtone_clash\`).
-- What a drum rings on, in a kit or by itself. \`read_notes\` says \`It rings on G2\` of a hit, a knock or a chair: strike it at another note, move it with \`semitones\`, or keep its first 150 ms: \`{"cut": "0s-0.15s", "at": [2, 6]}\`.
+- What a drum rings on, in a kit or alone. Of a hit, knock or chair in a piece \`read_notes\` says \`It rings on G2\`: strike it at another note, move it with \`semitones\`, or keep its first 150 ms: \`{"cut": "0s-0.15s", "at": [2, 6]}\`.
 - **A hand drum is a voice.** Write it a line in tones of the chords: a recorded stroke takes notes. In \`club-kit\` the congas ring on G3 and D4, the kick on G1, in the kit "Deep" on F1. A move of its \`kit\` or \`tune\`, a tenth of a beat before the stroke, takes them elsewhere: \`kick rings on\` says where by section.
 
 ## What stays
@@ -3292,7 +3292,7 @@ The note of each is heard. Where you know it better, or have several of one note
 { "name": "evening piano", "of": "Evening take" }
 \`\`\`
 
-It answers with the keys: "C3 (soft and hard), Eb3 (soft and hard), F#3 (soft and hard). It is played from C2 to F#4". It takes the strokes that stand alone and long enough, and tells which it left out, with their times and why. So a stroke of 0.3 s that was cut in the middle of its sound is on no key.
+It answers with the keys: "C3 (soft and hard) … It is played from C2 to F#4". It takes the best strokes of each key, and tells what it left out, where and why. A key with no whole one is played by one near it that has. Else it stays, and \`weak\` says what is wrong: write around it, or have it played again.
 
 No name says how many keys a recording has: many give one, and some none. So find several with \`find_sounds\`, by the instrument and what it plays, as in "guitar melody": what it calls "slow" is slow to start. Send each with \`"check": true\`, which makes nothing, and take the one with the most keys. A drum loop is refused with the call for a kit of it, and chords as several notes at once.
 
@@ -3503,7 +3503,7 @@ All rounds of an instrument go into one file, for soft and hard are told apart b
 \`\`\`
 
 1. Add the folder, and send this. A take of 15 notes in three rounds came out as 15 keys. Eleven of them had a recording of each round, and the four highest had one softer and one harder.
-2. Compare the keys with what was played. What was left out stands under \`weak\`, with its time and the reason. Most often a note was let go too soon, or the one before it still rang. A step or a chair after the last note is told as a noise, with the call that takes it in all the same. One that rang for half a second before a finger came off it is no loss: it is played up to there, and rings on from there.
+2. Compare the keys with what was played. What was left out stands under \`weak\`, with its time and the reason, and so does a key that stays with something wrong: another note that still sounds in it, a slide into its note, an end that comes too soon. Most often a note was let go too soon, or the one before it still rang. A note that was struck more than once, and that no key is near to, is named. A step or a chair after the last note is told as a noise, with the call that takes it in all the same. One that rang for half a second before a finger came off it is no loss: it is played up to there, and rings on from there.
 3. The person plays such a note once more into a file of its own, and a change puts it on its key: \`{"notes": {"F#3": "F sharp once more"}}\`. Or \`null\` takes the key out, and the notes beside it play it as well.
 4. Play every key as it is said in topic "make-instruments-from-samples", and have the person listen.
 
@@ -3518,6 +3518,7 @@ A voice, a bow or a breath begins softly, and is found all the same: 26 notes of
 - A piece says it when a note is held for too long: "E5 at 16 s is over 4.6 s too soon". Write that one shorter, or have it recorded once more. One that swells, fades or slides all the way comes nowhere back to what it was.
 - \`{"from": "evening flute", "change": {"loop": false}}\` has none of them go round, and \`null\` in its place takes that back. On a key it does so for that one: \`{"sound": "Flute low", "loop": false}\`.
 - \`"loop": true\` in a change looks at an instrument that was made before notes went round, and at one whose name does not say whether it was held, such as "hundred pipes".
+- In a piece a long note of a bow, a breath or a voice grows to its middle and falls again by itself: one of twelve seconds by 7 dB and by 9. With \`"feel": {"shape": 0}\` on its part it stays level.
 - No number says how it is heard where a note goes round. Let the person hear the first long one.
 
 ## Drums and an old piano
@@ -4656,9 +4657,9 @@ Their own sounds come first in whatever you make. Look at what is known of them:
 {}
 \`\`\`
 
-It tells what the library holds. On a Mac and on Windows it also names the folders of Splice and Ableton Live that nobody added yet, and on a Mac those of Logic and GarageBand. Packs that lie elsewhere are in no such list. So ask the person which of these you may read, and where else they keep sounds: another disk, old projects, recordings of their own.
+It tells what the library holds. On a Mac and on Windows it also names the folders of Splice and Ableton Live that nobody added yet, and on a Mac those of Logic and GarageBand. So ask the person which of these you may read, and where else they keep sounds: another disk, old projects, their own recordings.
 
-If they do not know where, ask whether you may look for sound files by their names alone. Count the \`.wav\` and \`.aif\` files in Music, Downloads and Documents, on the desktop and on every connected disk, show the person where the most are, and add what they choose.
+If they do not know where, ask whether you may look for sound files by their names alone. Count the \`.wav\` and \`.aif\` files in Music, Downloads and Documents, on the desktop and on every disk, show where the most are, and add what they choose.
 
 If they have none, say that most of what comes with Live Mix is computed and not recorded, and offer to use what they record with a phone.
 
@@ -4667,16 +4668,16 @@ If they have none, say that most of what comes with Live Mix is computed and not
 \`\`\`
 
 - The folder is only read, and nothing leaves the computer. Say so when you ask.
-- Name the folder that all the packs lie in. Every pack in it can still be looked at by its name.
+- Name the folder all packs lie in. Each can still be looked at by its name.
 - Every file is listened to once: what it is, whether it goes round, its tempo, key or note, how loud and bright it is. 20,000 sounds take about five minutes. A call answers within a minute and the reading goes on: the same call again waits for the rest, and you can search meanwhile. The command \`live-mix\` waits for all. Where it is cut off, send it again.
-- For what is new or changed send the same call: only that is read. After an update \`sound_folders\` tells what to read again.
+- When something new is in the folder, send the same call: only that is read. After an update \`sound_folders\` tells what to read again.
 
 ## What it cannot open
 
 The answer tells what it passed over, why, and what to do about it. Tell the person.
 
-- Only Kontakt opens its own instruments (\`.nki\`, \`.nkx\`, \`.ncw\`). REX loops (\`.rx2\`) and SoundFonts (\`.sf2\`) are not read here either. Have them exported as WAV files from a program that opens them, and add their folder.
-- A pack that was bought and not installed, and a file that lies only in a cloud, has to be fetched to the disk first.
+- Only Kontakt opens its own instruments (\`.nki\`, \`.nkx\`, \`.ncw\`). REX loops (\`.rx2\`) and SoundFonts (\`.sf2\`) are not read here either. Have them exported as WAV files into a folder of their own, and add that.
+- A pack that was bought and not installed, and a file that lies only in a cloud, has to be fetched first.
 - MP3, M4A and OGG are unpacked by \`ffmpeg\`, which has to be installed. A Mac unpacks MP3 and M4A without it.
 
 ## Find the right one
@@ -4685,8 +4686,9 @@ The answer tells what it passed over, why, and what to do about it. Tell the per
 { "text": "felt chords", "kind": "loop", "tempo": 86, "key": "E minor" }
 \`\`\`
 
-- Say what it is, and how it sounds. "Warm", "dark", "bright", "deep", "dusty", "punchy", "dry", "soft" and "gritty" are measured against others of its kind. "Slow" is what takes long to begin: the pace is the \`tempo\`. A mood is only found where somebody wrote it into a name.
-- With the \`tempo\` and the \`key\` of your piece, each loop comes with what has to be done to it: "fits the piece 2% faster and 2 semitones up". Take the one that needs the least. Its length is changed by a quarter at most, and a piano or a voice bears less than drums do.
+- Say the thing, how it is played and how it sounds. Other words for it are found too. "Warm", "dark", "bright", "deep", "dusty", "punchy", "dry", "soft" and "gritty" are measured against others of its kind. "Slow" is what begins late, or a slow loop. A mood is only found where somebody wrote it into a name.
+- The first line says what is not there: \`No "piano" in the library is called "felt" or anything like it\`. Then take the nearest, or what comes with Live Mix, and say so. Where \`"kind" leaves out 4 more that fit\`, ask without it.
+- With the \`tempo\` and the \`key\` of your piece, each loop comes with what has to be done to it: "fits the piece 2% faster and 2 semitones up". Take the one that needs the least. Its length is changed by a quarter at most, and a piano or a voice bears less than drums.
 - \`like\` finds more of one that you have, \`in\` stays within one pack, and \`"seconds": [0, 1]\` leaves out what is longer.
 
 Then look the whole pack through before you choose. What was recorded together goes together, with one player, one room and one tuning:
@@ -4695,7 +4697,7 @@ Then look the whole pack through before you choose. What was recorded together g
 { "in": "Felt piano" }
 \`\`\`
 
-Files that share a name and a number are often parts of one take. Take the parts of a piece from one pack or two, and not from ten.
+Files that share a name and a number are often parts of one take. Take the parts of a piece from one pack or two.
 
 You hear none of them. Let the person hear three to five in one file, with \`try_sounds\`, and say which one the music is to be about.
 
@@ -4705,7 +4707,7 @@ You hear none of them. Let the person hear three to five in one file, with \`try
 { "sounds": ["Felt chords 84bpm Dm"], "tempo": 86, "key": "E minor" }
 \`\`\`
 
-Behind every fact stands who says so: by its name, by its sound, as its file says, as a person said. "Perhaps" is a guess. Where the name and the sound do not agree, both are told, and you ask the person if it matters.
+Behind every fact stands who says so: by its name, by its sound, as its file says, as a person said. "Perhaps" is a guess. Where name and sound do not agree, both are told: ask the person if it matters.
 
 Put right what is wrong. This glass is "perhaps pluck, by its sound", so nobody who looks for a bell finds it:
 
@@ -4713,11 +4715,11 @@ Put right what is wrong. This glass is "perhaps pluck, by its sound", so nobody 
 { "sound": "Wine glass", "family": "bell" }
 \`\`\`
 
-A \`note\`, a \`key\`, a \`tempo\` and whether it is a \`loop\` are put right in the same way. Say only what you know from the person, from the page of its makers or from a measurement. \`"person": true\` is for their own words alone, for nothing that you say later changes those. No file is renamed.
+A \`note\`, a \`key\`, a \`tempo\` and whether it is a \`loop\` are put right in the same way. Say only what you know from the person, the page of its makers or a measurement. \`"person": true\` is for their own words alone: nothing that you say later changes those. No file is renamed.
 
-\`read_notes\` tells its notes and how it is tuned, and writes a MIDI file: topic "lining-up".
+\`read_notes\` tells its notes and its tuning and writes a MIDI file: topic "lining-up".
 
-Several sounds can have one name, and something that comes with Live Mix can have it too. So write the id into what you make, such as \`lib:cmvz2k5dq7xa\`.
+Several sounds can have one name. So write the id into what you make, such as \`lib:cmvz2k5dq7xa\`.
 
 ## What may be done with them
 
@@ -4741,7 +4743,7 @@ Ask first, each time. Tell what it is, how large it is, what it costs and what i
 }
 \`\`\`
 
-\`credit\` is what its makers ask to be said, and every report repeats it. Without \`library\` the link leads to one sound. At the command line add \`--out ~/live-mix\`, or it is kept in the folder you are in, which can be somebody's repository.
+\`credit\` is what its makers ask to be said, and every report repeats it. Without \`library\` the link leads to one sound. At the command line add \`--out ~/live-mix\`, or it is kept in the folder you are in.
 
 A member of Splice finds more there: topic "sounds-from-splice". One call makes an instrument or a kit of recordings: topic "make-instruments-from-samples".`,
   },

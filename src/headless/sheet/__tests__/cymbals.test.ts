@@ -7,7 +7,7 @@ import { type DrumHeard, type Playing } from '../../../library/playing'
 import { cymbalOf } from '../../__tests__/cymbal-support'
 import { pieceOf, recording, STRICT, take } from '../../__tests__/piece-support'
 import { readAssetsFromSource } from '../../__tests__/support'
-import { type PartSound, type PiecePart } from '../../piece'
+import { type PartSound, type PiecePart, renderPiece } from '../../piece'
 import { kitDrums } from '../../piece/drums'
 import { cymbalsIn, playsCymbal, strokesOfCymbal } from '../cymbals'
 import { sheetOf } from '../piece'
@@ -50,6 +50,16 @@ describe('what is known to be a cymbal', () => {
 
   test('is what was made as one, whatever it is called', () => {
     expect(playsCymbal(called('Take 14', { isCymbal: true }))).toBe(true)
+  })
+
+  test('is nothing that was computed as something else, and by its name what was made of recordings', () => {
+    const { role, sound } = called('Small splash')
+    const made = (ofRecordings: boolean): Played => ({
+      role,
+      sound: { ...sound, made: { as: 'sound effect', ofRecordings } },
+    })
+    expect(playsCymbal(made(false))).toBe(false)
+    expect(playsCymbal(made(true))).toBe(true)
   })
 
   test('is no ride on a bus, and nothing that plays notes', () => {
@@ -118,6 +128,55 @@ describe('the sheet of a cymbal', () => {
     expect(said).toBe(
       'top (Ride 3): written, 4 strokes: 4 of ride. It is a cymbal and has no note.',
     )
+  })
+
+  test('is no tune that is only called one, and what is made as one is one whatever is read in it', async () => {
+    // Two bars at 120 BPM, which only the name says a word of a cymbal of.
+    const tune = [57, 60, 64, 60, 57, 60, 64, 59]
+    const loop = take(4, (sec) => {
+      const since = sec % 0.5
+      const hz = 440 * 2 ** ((tune[Math.floor(sec / 0.5)] - 69) / 12)
+      const wave = [1, 2, 3, 4].reduce(
+        (sum, n) => sum + Math.sin(2 * Math.PI * n * hz * sec) / n,
+        0,
+      )
+      return 0.2 * wave * Math.min(1, since / 0.005, (0.5 - since) / 0.02) * Math.exp(-2 * since)
+    })
+    const facts = { seconds: 4, tempo: 120, beats: 8, key: null, hits: true }
+    const whole = async (plays: JsonObject = {}): Promise<SheetPart> => {
+      const seconds = 4
+      const takes = () => Promise.resolve([loop])
+      const sheet = await sheetOf(
+        await pieceOf(
+          {
+            ...{ tempo: 120, feel: STRICT, parts: { top: { sound: 'Joy Ride' } } },
+            sections: { A: { bars: 2, play: { top: { hold: true } } } },
+          },
+          recording('Joy Ride', { seconds, loop: facts, takes, ...plays }, { role: 'lead' }),
+        ),
+      )
+      return sheet.parts[0]
+    }
+    const called = await whole()
+    expect(called).not.toHaveProperty('cymbal')
+    expect(called.notes.map(({ note }) => Math.round(note))).toEqual(tune)
+    expect(await whole({ isCymbal: true })).toMatchObject({ cymbal: 'known', notes: [] })
+    const asked = { id: 'joy-ride', title: 'Joy Ride', audio: loop, loop: facts, isCymbal: true }
+    const { sheet, playing } = await sheetOfRecording(asked)
+    expect(sheet.parts[0]).not.toHaveProperty('cymbal')
+    expect(playing.notes).toHaveLength(tune.length)
+  })
+
+  test('is no chord that is surely read, though its lows are cut away and as many lines ring over it', async () => {
+    const piece = await pieceOf({
+      ...{ tempo: 60, parts: { pad: { sound: 'high-pass-saw-veil' } } },
+      sections: { A: { bars: 1, play: { pad: '[C4 E4 G4]:4' } } },
+    })
+    const { audio } = await renderPiece(piece)
+    const { playing, isCymbal } = readTake({ audio })
+    expect(isCymbal).toBeUndefined()
+    expect(playing.chords.map(({ symbol }) => symbol)).toEqual(['C'])
+    expect(playing.notes).not.toEqual([])
   })
 
   test('is known by the ear where no name says what it is', async () => {
@@ -231,6 +290,15 @@ describe('a stroke of a cymbal', () => {
         ['cymbal', 49],
       ],
     })
+  })
+
+  test('is as sure as it is by itself, since that nothing has a note under it is known', async () => {
+    const { playing } = await sheetOfRecording({ id: 'one', title: 'One', audio: full })
+    const doubted: Playing = { ...playing, sure: 0 }
+    const [{ sure }] = doubted.strokes
+    expect(sure).toBeGreaterThan(0.5)
+    expect(strokesOfCymbal({ ...doubted, strokes: [doubted.strokes[0]] }, 'Splash').sure).toBe(sure)
+    expect(strokesOfCymbal({ ...doubted, strokes: [] }, 'Splash').sure).toBe(0)
   })
 
   test('of a hat is open or closed, as it is heard', async () => {

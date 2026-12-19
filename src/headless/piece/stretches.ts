@@ -1,7 +1,9 @@
 // A part is rendered in stretches: what it plays until it has rested long
 // enough for all of it to have rung out. A part that comes in twice in ten
 // minutes is rendered and held for as long as it sounds, and a change in one
-// place leaves the other as it is.
+// place leaves the other as it is. The takes of a recording are played in turn
+// all through a part, so there one stroke more or less gives others to all that
+// comes after it.
 //
 // Everything in a stretch is counted in frames from its own start, so one that
 // is moved in the piece is still the same stretch.

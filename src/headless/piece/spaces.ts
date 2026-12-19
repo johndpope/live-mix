@@ -12,7 +12,7 @@ import { type PatchDevice } from '../../core/devices/patch'
 import { type PlanarAudio } from '../../core/render/encode'
 import { fade } from './ends'
 import { type PieceSpace } from './format'
-import { gainOf, type Heard, HOP_SEC, loudnessOf } from './series'
+import { gainOf, type Heard, HOP_SEC, ownLoudness } from './series'
 import { type RenderedStretch, type StretchJob } from './stretch-job'
 import { type Asked, seedFor } from './work'
 
@@ -54,7 +54,7 @@ export function trialOf(
   if (!most) return undefined
   const { key: of, made, from, to } = most
   const power = made.power.subarray(from, to)
-  const gain = gainOf(TRIED_AT - loudnessOf(power))
+  const gain = gainOf(TRIED_AT - ownLoudness(power))
   const sent = sumOf(power) * gain * gain
   if (!Number.isFinite(sent)) return undefined
   const into = power.map((each) => each * gain * gain)

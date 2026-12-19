@@ -718,10 +718,15 @@ describe('a send', () => {
         /^wrong: sections\.A\.moves\.band\.hall: band has nothing that moves called "hall"\. /,
       ),
     ])
-    // Where no space is named, none is made up.
-    expect(await told(whole('send', [-40, -6]))).toEqual([
-      `wrong: parts.keys.moves.send: ${instead} "level" in the moves of that space`,
+    expect(await told(moving('band.send.hall', [-40, -6]))).toEqual([
+      `wrong: ${AT}.band.send.hall: ${instead} "hall.level" in a section or as "level" in the moves of hall`,
     ])
+    // Where no space is named, none is made up, and one that is not there has no level to move.
+    for (const send of ['send', 'send.echo', 'sends.echo']) {
+      expect(await told(whole(send, [-40, -6]))).toEqual([
+        `wrong: parts.keys.moves.${send}: ${instead} "level" in the moves of that space`,
+      ])
+    }
   })
 })
 
@@ -828,6 +833,17 @@ describe('a move over the whole piece', () => {
     expect(await told(whole('hall.level', [-12, 0]))).toEqual([
       'wrong: parts.keys.moves.hall.level: is of hall, and stands there, as in "spaces": {"hall": {"moves": {"level": …}}}, or in a section',
     ])
+  })
+
+  it('is told with the space that keeps its name from being one that is there', async () => {
+    for (const [move, said] of [
+      ['keys .level', '"keys " is no part, no space and no group, '],
+      [' keys.level', '" keys" is no part, no space and no group, '],
+      ['keys.level ', 'keys has nothing that moves called "level ". It has level, '],
+    ] as const) {
+      const [issue] = await told(moving(move, [-12, 0]))
+      expect(issue, move).toContain(`wrong: ${AT}.${move}: ${said}`)
+    }
   })
 
   it('is told where one control is named twice', async () => {

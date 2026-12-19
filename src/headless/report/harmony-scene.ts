@@ -33,6 +33,16 @@ const CLEAR = 4
 /** What sounds at a time is looked up by blocks of so many frames. */
 const BLOCK = 64
 
+/**
+ * For how many beats something is there that is heard in so many frames, `beat`
+ * of them to a beat. Where it is there for just as long as `least` it is heard in
+ * one less, by where it begins between two of them, and is there as long all the same.
+ */
+export function beatsIn(count: number, beat: number, least: number): number {
+  const beats = count / beat
+  return beats < least && count + 1 >= least * beat ? least : beats
+}
+
 /** Stretches of a row of yes and no: from, to, and how many are yes. Those with a hole of `gap` frames at the most are one. */
 export function stretchesIn(
   on: Uint8Array,
@@ -191,6 +201,13 @@ function staysOn(
   return [line[first].from, line[last].to]
 }
 
+/** For each tone of a row, in the order they begin, the last frame that it or any before it is there: whoever looks back from a tone is done where that is too early. */
+function reachOf(tones: readonly PlacedTone[], endOf: (tone: PlacedTone) => number): Float64Array {
+  const reach = new Float64Array(tones.length)
+  tones.forEach((tone, i) => (reach[i] = Math.max(endOf(tone), reach[i - 1] ?? -Infinity)))
+  return reach
+}
+
 /** Marks the tones of every part that is a bass: one that lies low, or a line that no other part lies under. */
 function markBasses(byPart: readonly (readonly PlacedTone[])[]): void {
   const middles = byPart.map((tones) => middle(tones.map(({ note }) => note)))
@@ -300,17 +317,17 @@ export class Scene {
   /** What each tone of a part is among the others of it: whether they come one at a time, how long each goes on when it is struck again, and its neighbours. */
   private besideEachOther(tones: PlacedTone[]): void {
     tones.sort((a, b) => a.from - b.from || a.note - b.note)
+    const reach = reachOf(tones, ({ to }) => to)
     const isSame = (a: PlacedTone, b: PlacedTone): boolean => Math.abs(a.note - b.note) <= 0.5
-    for (const one of tones) {
+    for (const [i, one] of tones.entries()) {
       one.begins = Math.min(one.from, one.heard.born)
       one.ends = one.to
-      for (const other of tones) {
-        if (other.from > one.from && other.from <= one.ends + 4 && isSame(other, one)) {
-          one.ends = Math.max(one.ends, other.to)
-        }
+      for (let n = i + 1; n < tones.length && tones[n].from <= one.ends + 4; n += 1) {
+        const other = tones[n]
+        if (other.from > one.from && isSame(other, one)) one.ends = Math.max(one.ends, other.to)
       }
-      for (let i = tones.length - 1; i >= 0; i -= 1) {
-        const other = tones[i]
+      for (let n = i - 1; n >= 0 && reach[n] >= one.begins - 4; n -= 1) {
+        const other = tones[n]
         if (other.from < one.from && other.to >= one.begins - 4 && isSame(other, one)) {
           one.begins = Math.min(one.begins, other.from)
         }
@@ -318,8 +335,11 @@ export class Scene {
     }
     const end = Math.trunc(this.timeline.seconds / TONE_FRAME)
     const lastBeat = end - this.beatFrom(end - 1)
-    for (const one of tones) {
-      for (const other of tones) {
+    for (const [i, one] of tones.entries()) {
+      let first = i
+      while (first > 0 && reach[first - 1] > one.begins - NEIGHBOUR) first -= 1
+      for (let n = first; n < tones.length && tones[n].from < one.ends + NEIGHBOUR; n += 1) {
+        const other = tones[n]
         if (isSame(other, one) || other.loudest <= one.loudest - 15) continue
         // Of those that are struck together the nearest is its neighbour, as where an instrument doubles its keys.
         const isNearer = (than: PlacedTone): boolean =>
@@ -333,7 +353,7 @@ export class Scene {
         if (other.from < one.begins - 3 && other.to > one.begins - NEIGHBOUR) {
           if (!one.before || isLater(one.before)) one.before = other
         }
-        if (other.from > one.begins + 3 && other.from < one.ends + NEIGHBOUR) {
+        if (other.from > one.begins + 3) {
           if (!one.after || isSooner(one.after)) one.after = other
         }
       }
@@ -345,10 +365,12 @@ export class Scene {
     }
     // What an instrument adds to its keys makes no chord of a line.
     const isAlone = this.playsAlone(tones.filter(({ heard }) => !heard.isAdded))
-    for (const one of tones) {
+    for (const [i, one] of tones.entries()) {
       one.isAlone = isAlone
       one.stays = [one.from, one.to]
-      one.goesOn = tones.find(({ from }) => from > one.from + TOGETHER)?.from ?? Infinity
+      let next = i
+      while (next < tones.length && tones[next].from <= one.from + TOGETHER) next += 1
+      one.goesOn = tones[next]?.from ?? Infinity
     }
     const line = isAlone ? tones.filter(({ heard }) => !heard.isAdded) : []
     line.forEach((one, i) => (one.stays = staysOn(line, i, this.beatFrom(one.from))))
@@ -360,28 +382,28 @@ export class Scene {
     }
   }
 
-  /** Whether a part plays one tone at a time: seven in ten begin alone, and for less than half of the time two are held together. */
+  /** Whether a part plays one tone at a time: seven in ten begin alone, and for less than half of the time two are held together. Its tones come in the order they begin. */
   private playsAlone(tones: readonly PlacedTone[]): boolean {
     const isOther = (a: PlacedTone, b: PlacedTone): boolean => {
       const apart = around(a.note - b.note)
       return Math.min(apart, 12 - apart) > 0.5
     }
-    const alone = tones.filter(
-      (one) =>
-        !tones.some(
-          (other) =>
-            other !== one &&
-            Math.abs(other.from - one.from) <= 3 &&
-            isOther(other, one) &&
-            other.loudest > one.loudest - 12,
-        ),
-    )
+    const alone = tones.filter((one, i) => {
+      let first = i
+      while (first > 0 && one.from - tones[first - 1].from <= 3) first -= 1
+      for (let n = first; n < tones.length && tones[n].from - one.from <= 3; n += 1) {
+        if (isOther(tones[n], one) && tones[n].loudest > one.loudest - 12) return false
+      }
+      return true
+    })
     if (alone.length < 0.7 * tones.length) return false
     const plays = new Uint8Array(this.frames)
     const playsMore = new Uint8Array(this.frames)
     for (const one of tones) plays.fill(1, one.from, one.letGo)
+    const reach = reachOf(tones, ({ letGo }) => letGo)
     tones.forEach((one, i) => {
-      for (const other of tones.slice(0, i)) {
+      for (let n = i - 1; n >= 0 && reach[n] > one.from + 8; n -= 1) {
+        const other = tones[n]
         if (!isOther(other, one)) continue
         const until = Math.min(one.letGo, other.letGo)
         for (let frame = one.from + 8; frame < until; frame += 1) {

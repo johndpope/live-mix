@@ -12,7 +12,7 @@ import { groupOf } from '../piece/roles'
 import { planLoop } from '../piece/takes'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { type Bar, barsOf, type InBar, placeOf, type Spot } from './moments'
-import { type IsTold, isUntold, type Told, type TunedBy, UNTOLD } from './told'
+import { type Told, type TunedBy, UNTOLD } from './told'
 import { type NoteReport, type PartOutline } from './types'
 
 /** Two notes of a bar that lie this near are in one place: a beat has so many. */
@@ -293,18 +293,20 @@ const chordAt = (chords: readonly TimedChord[], at: number): TimedChord['chord']
 export function thirdsIn(
   { part, notes }: PlayedPart,
   timeline: Timeline,
-  isTold: IsTold = isUntold,
+  { isTold, tunedBy }: Pick<Told, 'isTold' | 'tunedBy'> = UNTOLD,
 ): ReadonlyMap<number, InBar> {
   const bars = new Map<number, InBar>()
   if (!isPitched(part.sound)) return bars
-  const low = notes.filter((each) => !isPiece(each) && each.note < LOW + THIRD)
+  // Whether a third is clear goes by what is heard of its keys, and not by where they lie.
+  const under = LOW - tunedBy(part.name)
+  const low = notes.filter((each) => !isPiece(each) && each.note < under + THIRD)
   low.forEach((one, index) => {
     const end = one.atSec + lasting(one)
     for (const other of low.slice(index + 1)) {
       const together = Math.min(end, other.atSec + lasting(other)) - other.atSec
       if (together <= 0) break
       const apart = Math.abs(one.note - other.note)
-      if (apart === 0 || apart > THIRD || Math.min(one.note, other.note) >= LOW) continue
+      if (apart === 0 || apart > THIRD || Math.min(one.note, other.note) >= under) continue
       if (together < Math.min(lasting(one), lasting(other)) / 2) continue
       const { atSec: startSec, beat } = other
       const both = { startSec, endSec: startSec + together }

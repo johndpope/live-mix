@@ -3,7 +3,7 @@
 // kinds of a thing the one that few are called by says more than the one that most are.
 
 import { type AskedFamily } from './names'
-import { calling, cardOf, type Searchable } from './search-card'
+import { calling, cardsOf, type Searchable } from './search-card'
 import { WEIGHT, type Wish } from './search-wish'
 import { oppositeOf, saysSo } from './search-words'
 import { type SoundFamily } from './types'
@@ -25,10 +25,25 @@ export const isStruckOnce = ({ family, kind = '' }: AskedFamily, words: readonly
   (STRUCK.includes(family) || STRUCK_KINDS.includes(kind)) &&
   !words.some((word) => ROLLS.includes(stem(word)))
 
-/** That it is no loop, as far as it is the thing that was asked for. */
-export const onceWish = (thing: Wish['grade']): Wish => ({
+/**
+ * One stroke of these is over sooner than this, in seconds, and no drum is struck so often in one.
+ * What lasts longer or has more of them is a loop that nobody called one.
+ */
+const SOON_OVER: readonly SoundFamily[] = ['kick', 'snare', 'rim', 'clap', 'tom', 'hat']
+const [LONGEST, STROKES] = [3, 4]
+
+/**
+ * That it is one stroke, as far as it is the thing that was asked for: no loop, and one recording
+ * before an instrument that is played with it.
+ */
+export const onceWish = ({ family }: AskedFamily, thing: Wish['grade']): Wish => ({
   ...{ weight: WEIGHT.unsaid, of: 'order' },
-  grade: (card) => (card.goes === 'round' ? 0 : thing(card)),
+  grade: (card) => {
+    if (card.goes === 'round' || card.entry.type === 'instrument') return 0
+    const { seconds = 0, onsetsSec = [] } = card.heard ?? {}
+    const isLong = SOON_OVER.includes(family) && seconds > LONGEST
+    return isLong || (seconds > 1 && onsetsSec.length >= STROKES) ? 0 : thing(card)
+  },
   why: () => '',
 })
 
@@ -46,9 +61,9 @@ export function kindWeights(
   const called = words.map((word) => calling(word))
   const counts = words.map(() => 0)
   let all = 0
-  for (const entry of [library.instruments(), library.sounds()].flat()) {
-    if (entry.family.value !== family) continue
-    const card = cardOf(library, entry)
+  const cards = [library.instruments(), library.sounds()].flatMap((its) => cardsOf(library, its))
+  for (const card of cards) {
+    if (card.entry.family.value !== family) continue
     all += 1
     for (const [i, how] of called.entries()) if (how(card) !== null) counts[i] += 1
   }

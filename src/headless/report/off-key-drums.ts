@@ -29,7 +29,7 @@ const [AFTER_SEC, LOOK_SEC] = [0.03, 0.085]
 /** The lines to each side of a tone that are its own. */
 const OWN = 3
 
-/** A stroke that rings outside the key, and the notes that do. */
+/** A stroke that rings outside the key, and those of its strongest notes that do. */
 interface Stray {
   readonly note: PlayedNote
   readonly key: MusicKey
@@ -57,7 +57,9 @@ function offKeyDrums(
       const every = Math.ceil(strays.length / LOOKED_AT)
       const some = strays.filter((_, n) => n % every === 0)
       if (2 * some.filter((each) => isHeard(played, each)).length <= some.length) return []
-      const [{ key, outside }] = strays
+      const [{ key }] = strays
+      // Whether it is told goes by the strongest of them. Told, the weakest is not left to be taken for a note of the key.
+      const outside = rings.filter((each) => !inKey(key, Math.round(each)))
       const named = (notes: readonly number[]): string =>
         listed([...notes].sort((a, b) => a - b).map((note) => pitchName(note, usesFlats(key))))
       const said = `the ${drum} of ${quoted(name)} rings at ${named(rings)} in every key, and ${named(outside)} ${outside.length === 1 ? 'lies' : 'lie'} outside ${keyName(key)}: a part of its own with "sound": "ride-cymbal" has no note`

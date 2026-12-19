@@ -274,8 +274,9 @@ describe('an instrument out of one recording', () => {
   it('has a note that was only struck over others, which is told of', async () => {
     const said = await attic.said({ name: 'ringing guitar', of: 'ringing take', check: true })
     expect(said).toContain('- keys: A2, E3, A3. It is played from A1 to A4')
+    // The first partial of the A is 7 dB down when the E is struck, the second 10 dB and the third 12.
     expect(said).toContain(
-      '- weak: On E3 the notes before still sound, softer: it was never struck alone.',
+      '- weak: On E3 (9 dB under it) another note still sounds: it was never struck alone, so what is played on it has notes in it that nobody wrote. Struck by itself in another recording, it would be clean.',
     )
   })
 

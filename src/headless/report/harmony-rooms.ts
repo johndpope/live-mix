@@ -1,8 +1,10 @@
-// The chord before that a room gives back over the new one. No part holds it
-// any more, so it is looked for in the finished mix: at every change of the
+// The chord before that a room gives back over the new one. It is heard in no
+// part any more, so it is looked for in the finished mix: at every change of the
 // chord, at the pitch of what was just let go and at that of what came. What
 // another part plays there can look the same where no tone was heard in it, so
-// it is asked only of the parts that something can give back.
+// it is asked only of the parts that something can give back. A tone that is let
+// go is not heard any longer once another begins beside it, though it may well
+// sound on without any room, so what is found is asked of the part itself too.
 
 import { type PatchDevice } from '../../core/devices/patch'
 import { type DeviceCategory } from '../../core/devices/registry'
@@ -63,12 +65,14 @@ export function partsGivenBack({ piece, groups, parts }: PreparedPiece): Readonl
  * Every low tone of a chord that is heard after the change where no part plays
  * it, a step from one of the next chord and louder. `over` is by how many dB
  * it stands over that one 0.2 s after the change, which is what a mend of it is
- * measured by. `back` holds the parts it is asked of.
+ * measured by. `back` holds the parts it is asked of, and `soundOf` gives a part
+ * as it sounds without a room: what would be told of that as well is not the
+ * room's, and stays however little of it a room is given.
  */
 export function ringsInRooms(
   scene: Scene,
-  { channels, sampleRate }: PlanarAudio,
-  back: ReadonlySet<string>,
+  audio: PlanarAudio,
+  { back, soundOf }: { back: ReadonlySet<string>; soundOf: (part: string) => PlanarAudio },
 ): Fault[] {
   return scene.chords.flatMap(({ from: change, has }, i): Fault[] => {
     const at = change + OVER.looks
@@ -87,27 +91,30 @@ export function ringsInRooms(
         return isCovered ? [] : fresh.flatMap((other) => rubOf(one, other) ?? [])
       })
     if (pairs.length === 0) return []
-    const since = Math.max(0, Math.round((change * TONE_FRAME - AROUND.before) * sampleRate))
-    const until = Math.round((change * TONE_FRAME + AROUND.after) * sampleRate)
-    const here = channels.map((side) => side.subarray(since, until))
-    const levels = levelsIn(thinnedTo({ channels: here, sampleRate }))
-    const frameOf = (frame: number): number => Math.round(frame - since / sampleRate / TONE_FRAME)
+    const levels = levelsAround(audio, change)
     const drums = dbOf(
       sounding.reduce((sum, tone) => sum + (tone.isStruck ? 10 ** (tone.levelAt(at) / 10) : 0), 0),
     )
     return pairs.flatMap(({ one, other, least }): Fault[] => {
-      const levelOf = ({ note }: PlacedTone): number => levels(note, frameOf(at))
-      const [old, fresh] = [one, other].map(levelOf)
-      const loudest = Math.max(...sameNote(sounding, other).map(levelOf))
-      const stays = levels(one.note, frameOf(change + OVER.sec / TONE_FRAME))
-      const over = old - fresh
-      const isHeard = Math.min(fresh, stays) > scene.whole[at] - UNDER && old > drums + DRUM
-      if (old - loudest < least || stays < loudest - LEAVES || !isHeard) return []
+      const same = sameNote(sounding, other)
+      /** Whether the one is over the other, stays there and is heard, where each is as loud as `levelOf` says. */
+      const rings = (levelOf: (tone: PlacedTone, frame: number) => number): boolean => {
+        const [old, fresh] = [one, other].map((tone) => levelOf(tone, at))
+        const loudest = Math.max(...same.map((tone) => levelOf(tone, at)))
+        const stays = levelOf(one, change + OVER.sec / TONE_FRAME)
+        const isHeard = Math.min(fresh, stays) > scene.whole[at] - UNDER && old > drums + DRUM
+        return isHeard && old - loudest >= least && stays >= loudest - LEAVES
+      }
+      if (!rings(({ note }, frame) => levels(note, frame))) return []
+      const over = levels(one.note, at) - levels(other.note, at)
+      const isInRoom = !rings(({ part, note }, frame) =>
+        levelsAround(soundOf(part), change)(note, frame),
+      )
       const beats = AROUND.after / TONE_FRAME / scene.beatFrom(change)
       const half = Math.abs(one.note - other.note)
       const place = { from: change, to: change + Math.round(AROUND.after / TONE_FRAME) }
       const told = { kind: 'clash', one, other, ...place, beats, half, over } as const
-      return [{ ...told, because: 'chord before', isInRoom: true }]
+      return [{ ...told, because: 'chord before', ...(isInRoom && { isInRoom }) }]
     })
   })
 }
@@ -151,13 +158,20 @@ const isIn = ({ note }: PlacedTone, tone: PlacedTone): boolean =>
 const LENS = { size: 4096, pad: 8192, bins: 256 } as const
 
 /**
- * How loud the pitch of a note is in a frame of some sides, in dB as an ear
+ * How loud the pitch of a note is in a frame around a change, in dB as an ear
  * weighs it: the middle of five looks. It has to stand out of each, or it is
  * the foot of the line beside it.
  */
-function levelsIn(sides: readonly Float32Array[]): (note: number, frame: number) => number {
+function levelsAround(
+  { channels, sampleRate }: PlanarAudio,
+  change: number,
+): (note: number, frame: number) => number {
+  const since = Math.max(0, Math.round((change * TONE_FRAME - AROUND.before) * sampleRate))
+  const until = Math.round((change * TONE_FRAME + AROUND.after) * sampleRate)
+  const here = channels.map((side) => side.subarray(since, until))
   const looks: Float64Array[] = []
-  eachLook(sides, LENS, (_, power) => looks.push(power.slice()))
+  eachLook(thinnedTo({ channels: here, sampleRate }), LENS, (_, power) => looks.push(power.slice()))
+  const first = since / sampleRate / TONE_FRAME
   const levelIn = (look: Float64Array, note: number): number => {
     const [first, last] = [-NEAR, NEAR].map((by) =>
       Math.round((hzOf(note + by) * LENS.pad) / TONES_RATE),
@@ -172,7 +186,7 @@ function levelsIn(sides: readonly Float32Array[]): (note: number, frame: number)
   return (note, frame) =>
     middle(
       [-2, -1, 0, 1, 2]
-        .map((x) => looks[frame + x])
+        .map((x) => looks[Math.round(frame - first) + x])
         .filter((look) => look !== undefined)
         .map((look) => levelIn(look, note)),
     )

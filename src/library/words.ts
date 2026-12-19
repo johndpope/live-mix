@@ -402,6 +402,7 @@ const GROUPS: readonly (readonly [group: SoundGroup, weight: number, words: stri
   // The numbers of machines that everybody knows, with the letters before them. By itself such a
   // number is any other one.
   ['drums', 1, 'tr 505>505, tr 606>606, tr 626>626, tr 707>707, tr 727>727'],
+  ['drums', 1, 'tr 808>808, tr 909>909'],
   ['tuned', 1, 'melody, melo>melody, riff, motif, instrument>'],
   // Congas play licks as well.
   ['tuned', 0.8, 'lick'],

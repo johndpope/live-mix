@@ -104,6 +104,36 @@ describe('what plays a part', () => {
     expect(beside.said).toEqual([expect.stringContaining('is in the bank')])
   })
 
+  it('is kept without the preset that it was read from, and a kept one that says it twice is read again', async () => {
+    const id = 'warm-chorus-pad'
+    const device = 'ladder-pad'
+    const preset = 'Warm chorus pad'
+    const keptOf = async (pad: JsonObject) => {
+      const { piece, document, issues } = await checkPiece({
+        ...{ title: 'A test', tempo: 100, parts: { pad } },
+        sections: { A: { bars: 1, play: { pad: 'C4:4' } } },
+      })
+      const kept = (document?.parts as JsonObject).pad
+      return { sound: piece?.parts[0].sound.id, kept, said: issues.map(issueLine) }
+    }
+    const instrument = FACTORY_PRESETS.find((each) => each.id === id)?.instrument.deviceId ?? device
+    const ways: readonly JsonObject[] = [{ preset }, { sound: instrument, preset }]
+    for (const written of ways) {
+      const { sound, kept, said } = await keptOf({ ...written, level: -3 })
+      expect([sound, kept, said.length]).toEqual([id, { sound: id, level: -3 }, 1])
+      expect(await keptOf(kept as JsonObject)).toEqual({ sound: id, kept, said: [] })
+    }
+    // Pieces were kept with both.
+    const both = { sound: id, preset, level: -3 }
+    expect(await keptOf(both)).toEqual({ sound: id, kept: { sound: id, level: -3 }, said: [] })
+    // Another preset beside it is none that it has, and stays to be put right.
+    const other = { sound: id, preset: 'Lean' }
+    expect(await keptOf(other)).toEqual({
+      ...{ sound: undefined, kept: other },
+      said: ['parts.pad.preset: "Warm chorus pad" is a preset itself, and has no presets'],
+    })
+  })
+
   it('can be found with a preset of its instrument, which stands beside it from then on', async () => {
     const felt = bankSound('felt-piano')
     if (!felt) throw new Error('the bank has no such piano')
@@ -261,6 +291,60 @@ describe('where a part goes', () => {
     expect(await duck('one')).toEqual([expect.stringContaining('cannot make room for itself')])
     expect(await duck('beat.gong')).toEqual([expect.stringContaining('no part and no drum')])
     expect(await duck({ down: 3 })).toEqual([expect.stringContaining('says no part')])
+  })
+
+  it('is told which drum counts where two are named', async () => {
+    const more = { parts: { beat: 'drum-kit' } }
+    const both = async (by: string, voice: string) => {
+      const { part, said } = await read(piano({ duck: { by, voice } }), 'one', more)
+      return [part?.duck?.by, said]
+    }
+    const kick = [{ part: 'beat', note: 60 }]
+    for (const by of ['kick', 'beat.kick']) {
+      // A piece that was made with both keeps its sound.
+      expect(await both(by, 'snare')).toEqual([
+        kick,
+        [
+          'parts.one.duck.voice: is left out, since "by" is one drum already: "by": "beat.snare" makes room for that one',
+        ],
+      ])
+      expect(await both(by, 'gong')).toEqual([
+        kick,
+        ['parts.one.duck.voice: is left out, since "by" is one drum already'],
+      ])
+      expect(await both(by, 'bd')).toEqual([kick, []])
+    }
+  })
+
+  it('is told of all the kits that have a drum, and of the longest name that a dot ends', async () => {
+    const duckOf = async (value: string, ...kits: readonly string[]) => {
+      const parts = Object.fromEntries(kits.map((name) => [name, 'drum-kit']))
+      const { part, said } = await read(piano({ duck: value }), 'one', { parts })
+      return part?.duck?.by ?? said
+    }
+    expect(await duckOf('kick', 'beat', 'more')).toEqual([
+      'parts.one.duck: "kick" is a drum of "beat" and "more": say which, as in "beat.kick"',
+    ])
+    expect(await duckOf('beat.kick', 'beat', 'more')).toEqual([{ part: 'beat', note: 60 }])
+    for (const kits of [
+      ['beat', 'beat.low'],
+      ['beat.low', 'beat'],
+    ]) {
+      expect(await duckOf('beat.low.kick', ...kits)).toEqual([{ part: 'beat.low', note: 60 }])
+      expect(await duckOf('beat.low tom', ...kits)).toEqual([{ part: 'beat', note: 69 }])
+    }
+  })
+
+  it('names a group and a space as they are written, with a space at an end', async () => {
+    const { issues } = await checkPiece({
+      ...{ title: 'A test', tempo: 100, groups: { soft: {} }, spaces: { hall: 'hall-reverb' } },
+      parts: { pad: { sound: 'felt-piano', group: 'soft ', send: { 'hall ': -12 } } },
+      sections: { A: { bars: 1, play: { pad: 'C4:4' } } },
+    })
+    expect(issues.map(issueLine)).toEqual([
+      'parts.pad.group: there is no group "soft ". Nearest: soft.',
+      'parts.pad.send.hall : there is no space "hall ". Nearest: hall.',
+    ])
   })
 
   it('makes room for several, and for each of them once', async () => {

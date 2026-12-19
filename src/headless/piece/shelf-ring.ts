@@ -18,7 +18,7 @@ import { type Workers } from '../jobs'
 import { type StruckNote } from './format'
 import { type Shelf } from './shelf'
 import { picksOf } from './shelf-picks'
-import { framesHeard, resolvedZones, type ZoneShelf } from './shelf-zones'
+import { framesHeard, recordingOf, resolvedZones, type ZoneShelf } from './shelf-zones'
 
 /** How much of what was made is kept for a library: forty notes of ten seconds and more. */
 const MOST_BYTES = 256 * 2 ** 20
@@ -176,7 +176,8 @@ export function mendingOf(
     const changes = Math.min(rings?.at ?? Infinity, hole ? hole.from - hole.fade : Infinity)
     if (to - first <= changes) return undefined
     const hz = rings && tunedTo(zone)
-    const id = keyOf({ ...region, hz, longer })
+    const evenly = rings && dies === 'evenly'
+    const id = keyOf({ ...region, hz, evenly, longer })
     // What is made of it begins with what is played of it.
     const then = (frame: number): number => (hole ? afterHole(hole, frame - first) : frame - first)
     const goesRound = loop && {
@@ -200,7 +201,7 @@ export function mendingOf(
             other && shelf.audio(other.region.sound),
           ])
           const job: RingJob = {
-            ...{ audio: cutTo(audio, region), frames, hz, evenly: dies === 'evenly' },
+            ...{ audio: cutTo(audio, region), frames, hz, evenly },
             longer: other && its && { audio: cutTo(its, other.region), pace: other.pace },
           }
           return workers.run('ring', job)
@@ -307,12 +308,6 @@ function keptOr(
     all -= one.bytes
   }
   return now.audio
-}
-
-function recordingOf(shelf: Pick<Shelf, 'get'>, id: string): LibrarySound {
-  const entry = shelf.get(id)
-  if (entry?.type !== 'sound') throw new Error(`live-mix: the library has no recording "${id}"`)
-  return entry
 }
 
 /** The pitch that a recording has, in Hz. */

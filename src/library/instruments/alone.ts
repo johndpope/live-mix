@@ -40,11 +40,16 @@ const EAR_HZ = 200
 const NONE = -90
 /** What goes on beside a note is there in all but this share of the places. */
 const FEW = 0.25
+/** A tone whose uneven partials are so far under the even ones, as a power, is heard as the note an octave higher: 16 dB. */
+const HARDLY_THERE = 10 ** -1.6
 
 const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12)
 
+/** How much of the power of a tone counts for the ear. */
+export const heardAt = (hz: number): number => (hz * hz) / (hz * hz + EAR_HZ * EAR_HZ)
+
 /** The power of a peak as the ear weighs it. */
-const eared = ({ hz, power }: Peak): number => (power * hz * hz) / (hz * hz + EAR_HZ * EAR_HZ)
+const eared = ({ hz, power }: Peak): number => power * heardAt(hz)
 
 /** Which partial of a tone a peak is, or 0 for none. */
 function partialOf(hz: number, tone: number, most: number, cents: number): number {
@@ -123,6 +128,17 @@ export function shareOf(
     note: note + (weight > 0 ? (12 * tuned) / weight : 0),
     ...{ before: inDb(rung), beside: inDb(other) },
   }
+}
+
+/** Whether a note was read an octave too low: of its partials, those that its octave has none of are hardly there. */
+export function isOctaveLow(places: readonly Place[], note: number): boolean {
+  let [uneven, even] = [0, 0]
+  for (const peak of places.flatMap(({ peaks }) => peaks)) {
+    const partial = partialOf(peak.hz, hertz(note), OWN_PARTIALS, OWN_CENTS)
+    if (partial % 2 === 1) uneven += eared(peak)
+    else if (partial > 0) even += eared(peak)
+  }
+  return uneven < HARDLY_THERE * even
 }
 
 /**

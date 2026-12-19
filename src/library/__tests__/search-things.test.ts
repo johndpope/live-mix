@@ -103,7 +103,7 @@ describe('a thing of the world that no family is named for', () => {
       // Of a pad it is what that is like, in either word.
       for (const word of ['glassy', 'glass']) {
         const { why } = hit(things, { text: `${word} pad` }, 'Copper Pad 3')
-        expect(why).toContain(`${word}: brighter than most of its kind`)
+        expect(why).toContain('brighter than most of its kind')
       }
     },
   )

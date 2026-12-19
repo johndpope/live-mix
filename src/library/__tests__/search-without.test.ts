@@ -163,3 +163,18 @@ describe('what is not wanted', () => {
     expect(first.why).toEqual(['beat', 'named no hats'])
   })
 })
+
+describe('what is called zero', () => {
+  const library = libraryOf(once('Drums/Zero Kick 01'), once('Drums/Kick Alder'), once('Zero/Pad'))
+
+  it('is found by its name, where nothing else is asked for', () => {
+    expect(good(library, { text: 'zero kick' })[0]).toBe('Zero Kick 01')
+    expect(good(library, { text: 'zero' })).toEqual(['Pad', 'Zero Kick 01'])
+  })
+
+  it('is meant only where something is called so', () => {
+    const without = good(library, { text: 'no pad' })
+    expect(without).not.toContain('Pad')
+    expect(good(library, { text: 'zero pads' })).toEqual(without)
+  })
+})

@@ -24,13 +24,14 @@ import {
 } from '../music'
 import { NEAR } from '../music/bars'
 import { listed, nearestNames, plainName } from '../names'
-import { quoted, quotedName, shown } from '../say'
+import { amount, quoted, quotedName, shown } from '../say'
 import { cutInstead } from './cut-plan'
 import { meansTight } from './cut-ways'
 import { drumNamed, kitsWith } from './drums'
-import { type Line, loopIn } from './format'
+import { type Line, loopIn, type RecordedSound } from './format'
 import { meansPedal } from './pedal'
 import {
+  inReach,
   keepsTempo,
   leftEmpty,
   pastItsEnd,
@@ -40,7 +41,7 @@ import {
 } from './play-fields'
 import { readCut } from './read-cut'
 import { recordingSaid } from './sounds'
-import { holdsSpan, isOnePiece, namesNote } from './spans'
+import { holdsSpan, isOnePiece, namesNote, saysSeconds } from './spans'
 import { loopSaid, planLoop } from './takes'
 
 /** A part that rests. */
@@ -52,6 +53,8 @@ export const MOST_TOGETHER = 8
 
 /** The most of its time a note can last: over 1 it runs into the next, as bowed and blown notes do. */
 const LONGEST_SHARE = 1.5
+/** How many notes one part holds at once. */
+const MOST_HELD = 12
 /** The lowest number that is held as a note. No note below it is heard, so what is less is a share. */
 const LOWEST_HELD = 12
 
@@ -67,6 +70,12 @@ export function waysIn(map: Fields): (typeof WAYS)[number][] {
 /** Whether it is a row of steps and nothing else, with groups or without: no note is written with these signs alone. */
 export const isSteps = (text: string): boolean =>
   /[xXo]/.test(text) && /^(?:[xXo.\-|\s(]|\)(?:\s*[*xX×]\s*\d+)?)*$/.test(text)
+
+/** Whether it is rows of steps with nothing around them, which say no way and are read as one. */
+export const areRows = (map: Fields): boolean => {
+  const rows = Object.values(map)
+  return rows.length > 0 && rows.every((row) => typeof row === 'string' && isSteps(row))
+}
 
 /** What each way of following the chords plays between, when nothing is said. */
 const RANGES: Readonly<Record<FollowOptions['style'], readonly [number, number]>> = {
@@ -100,6 +109,34 @@ function styleNamed(word: string): FollowOptions['style'] | undefined {
     STYLES.find((style) => style === plain) ??
     (Object.hasOwn(ALSO, plain) ? ALSO[plain] : undefined)
   )
+}
+
+/**
+ * The way a text that stands alone is read, the first of these that it can be.
+ * `isCut` says whether it is meant as pieces of what plays the part.
+ */
+export function wayOfText(
+  text: string,
+  motifs: { has(name: string): boolean },
+  isCut: (text: string) => boolean,
+): (typeof WAYS)[number] | typeof OFF {
+  if (text.trim().toLowerCase() === OFF) return OFF
+  if (motifs.has(text)) return 'motif'
+  if (styleNamed(text)) return 'follow'
+  if (plainName(text) === 'hold') return 'hold'
+  if (isSteps(text)) return 'steps'
+  return isCut(text) ? 'cut' : 'notes'
+}
+
+const HOW_STRUCK = 'the note, as in {"steps": {"C3": '
+
+/** Pieces that a recording has, for an example of how they are written. */
+function cutOf({ seconds, loop }: RecordedSound): string {
+  if (loop === undefined || loop === 'bed') {
+    return `0s-${amount(Math.min(2, Math.floor(seconds * 100) / 100))}s`
+  }
+  const { beats = 4 } = loop
+  return beats < 4 ? `0-${amount(beats)}` : '0-4 2-4'
 }
 
 /** Everything one part does in a section. Nothing for a part that rests. */
@@ -170,44 +207,51 @@ class PlayReader {
 
   /** What a text means by itself. `also` is what was written beside it, and holds for the way it is read. */
   private text(text: string, path: string, also: Fields = {}): Line[] {
-    const { sound, motifs } = this.context
-    if (text.trim().toLowerCase() === OFF) return []
-    if (motifs.has(text)) return this.motif({ motif: text, ...also }, path, path)
-    const style = styleNamed(text)
-    if (style) {
-      this.reader.mended(path, `${quoted(text)} was read as {"follow": ${quoted(style)}}`)
-      return this.follow({ follow: style, ...also }, path)
-    }
-    if (plainName(text) === 'hold') {
-      this.reader.mended(path, `${quoted(text)} was read as {"hold": true}`)
-      return this.hold({ hold: true }, path)
-    }
-    if (isSteps(text)) {
-      if (!sound.drums && sound.plays.kind === 'recording') {
-        return this.steps({ steps: text }, path, path)
+    const { sound, motifs, unreadMotifs } = this.context
+    if (unreadMotifs?.has(text)) return []
+    const isCut = (its: string): boolean =>
+      sound.plays.kind === 'recording' && holdsSpan(its, loopIn(sound) !== undefined)
+    switch (wayOfText(text, motifs, isCut)) {
+      case OFF:
+        return []
+      case 'motif':
+        return this.motif({ motif: text, ...also }, path, path)
+      case 'follow': {
+        const style = styleNamed(text)
+        this.reader.mended(path, `${quoted(text)} was read as {"follow": "${style}"}`)
+        return this.follow({ follow: style, ...also }, path)
       }
-      const how = sound.drums
-        ? `each drum, as in {"steps": {"kick": `
-        : 'the note, as in {"steps": {"C3": '
-      this.reader.wrong(path, `${quoted(text)} says when and not what: name ${how}"x..x"}}`)
-      return []
+      case 'hold':
+        this.reader.mended(path, `${quoted(text)} was read as {"hold": true}`)
+        return this.hold({ hold: true }, path)
+      case 'steps': {
+        if (!sound.drums && sound.plays.kind === 'recording') {
+          return this.steps({ steps: text }, path, path)
+        }
+        const drums = Object.keys(sound.drums ?? {})
+        const drum = drums.includes('kick') ? 'kick' : drums[0]
+        const how = sound.drums
+          ? `each drum, as in {"steps": {"${drum}": `
+          : inReach(HOW_STRUCK, sound)
+        this.reader.wrong(path, `${quoted(text)} says when and not what: name ${how}"x..x"}}`)
+        return []
+      }
+      case 'cut':
+        return readCut({ cut: text }, path, this.context, this.reader, path)
+      case 'notes':
+        return this.notes({ notes: text, ...also }, path, path)
     }
-    if (sound.plays.kind === 'recording' && holdsSpan(text, loopIn(sound) !== undefined)) {
-      return readCut({ cut: text }, path, this.context, this.reader, path)
-    }
-    return this.notes({ notes: text, ...also }, path, path)
   }
 
   /** A map that does not say which way it is: rows of steps, or nothing that can be read. */
   private unnamed(map: Fields, path: string): Line[] {
-    const rows = Object.values(map)
-    if (rows.length > 0 && rows.every((row) => typeof row === 'string' && isSteps(row))) {
+    if (areRows(map)) {
       this.reader.mended(path, 'rows of steps with nothing around them were read as "steps"')
       return this.steps({ steps: map }, path, path)
     }
     const { sound } = this.context
     if (map.speed !== undefined && sound.plays.kind === 'recording') {
-      const cut = loopIn(sound) ? '0-4 2-4' : '0s-2s'
+      const cut = cutOf(sound.plays)
       const runs = `how fast ${quoted(sound.name)} runs and not which pieces of it are played`
       this.reader.wrong(path, `says ${runs}, as in {"cut": "${cut}", "speed": 0.5}`)
       return []
@@ -217,12 +261,12 @@ class PlayReader {
       const held =
         sound.plays.kind === 'recording'
           ? `true lets ${quoted(sound.name)} run`
-          : 'a note that is held is written as in "D3"'
+          : `a note that is held is written as in ${inReach('"D3"', sound)}`
       this.reader.wrong(
         inside(path, 'hold'),
         `is ${shown(map.hold)}, which says how long notes last, and there are none here: ${held}`,
       )
-    } else if (rows.length === 0) {
+    } else if (Object.keys(map).length === 0) {
       this.reader.wrong(path, `is empty, where ${listed(WAYS, 'or')} is meant, or "${OFF}"`)
     }
     return []
@@ -237,14 +281,17 @@ class PlayReader {
     const velocity = readVelocity(map, path, reader)
     const share = this.share(map, path)
     const written = map.notes
+    const { shape, sound } = this.context
     if (typeof written !== 'string' && !Array.isArray(written)) {
-      reader.wrong(at, `is ${shown(written)}, where notes are meant, as in "D4:1 F4:0.5"`)
+      const notes = inReach('"D4:1 F4:0.5"', sound)
+      reader.wrong(at, `is ${shown(written)}, where notes are meant, as in ${notes}`)
       return []
     }
-    const { shape, sound } = this.context
     const text = typeof written === 'string' ? written : undefined
     if (sound.plays.kind === 'recording' && text && holdsSpan(text) && !namesNote(text)) {
-      const cut = `and they are written as in {"cut": ${quoted(text)}}`
+      // One with no beat has none of the pieces that are counted in beats.
+      const its = loopIn(sound) || saysSeconds(text) ? text : cutOf(sound.plays)
+      const cut = `and they are written as in {"cut": ${quoted(its)}}`
       reader.wrong(at, `holds pieces of a ${recordingSaid(sound)} and no notes, ${cut}`)
       return []
     }
@@ -337,7 +384,7 @@ class PlayReader {
       const how =
         plays.kind === 'recording'
           ? 'is one sound and no drum kit, so its steps are one text, as in "steps": "x..."'
-          : 'is no drum kit, so each row is named by the note it plays, as in "C3"'
+          : `is no drum kit, so each row is named by the note it plays, as in ${inReach('"C3"', this.context.sound)}`
       this.reader.wrong(path, `${quoted(name)} ${how}`)
       return undefined
     }
@@ -367,7 +414,8 @@ class PlayReader {
       return []
     }
     if (!chords.some(({ chord }) => chord)) {
-      reader.wrong(path, 'follows the chords, and the section has none: "chords": "Dm9 | G7"')
+      const some = shape.bars === 1 ? 'Dm9' : 'Dm9 | G7'
+      reader.wrong(path, `follows the chords, and the section has none: "chords": "${some}"`)
     }
     const [low, high] = this.range(map.range, inside(path, 'range'), style)
     const silent = chords.flatMap(({ chord }) =>
@@ -415,7 +463,9 @@ class PlayReader {
     if (meant === undefined) {
       return this.reader.word(value, path, 'a way to follow chords', STYLES)
     }
-    if (meant !== value) this.reader.mended(path, `${shown(value)} was read as ${quoted(meant)}`)
+    if (meant !== String(value).trim()) {
+      this.reader.mended(path, `${shown(value)} was read as ${quoted(meant)}`)
+    }
     return meant
   }
 
@@ -438,9 +488,11 @@ class PlayReader {
       if (notes.length === 2 && low !== undefined && high !== undefined && low < high) {
         return this.within([low, high], has, path)
       }
+      const usual = [48, 72].some((note) => note >= has[0] && note <= has[1]) ? [48, 72] : has
+      const such = usual.map((note) => quoted(pitchName(note))).join(', ')
       this.reader.wrong(
         path,
-        `is ${shown(value)}, where the lowest and the highest note are meant, as in ["C3", "C5"]`,
+        `is ${shown(value)}, where the lowest and the highest note are meant, as in [${such}]`,
       )
     }
     const [low, high] = RANGES[style]
@@ -475,17 +527,20 @@ class PlayReader {
 
   private motif(map: Fields, path: string, at = inside(path, 'motif')): Line[] {
     const { reader } = this
-    const { motifs, key, shape } = this.context
+    const { motifs, unreadMotifs, key, shape } = this.context
     reader.only(map, path, ['motif', 'up', 'semitones', 'flip', 'back', 'stretch', 'at', 'hold'])
     const share = this.share(map, path)
     const name = reader.text(map.motif, at, 'the name of a motif')
     if (name === undefined) return []
+    if (unreadMotifs?.has(name)) return []
     const motif = motifs.get(name)
     if (!motif) {
       const names = [...motifs.keys()]
+      const such = inReach('{"theme": "D4:1 F4:1 A4:2"}', this.context.sound)
+      const how = `: they are written at the top, as in "motifs": ${such}`
       reader.wrong(
         at,
-        `there is no motif ${quotedName(name)}${names.length === 0 ? ': they are written at the top, as in "motifs": {"theme": "D4:1 F4:1 A4:2"}' : ''}`,
+        `there is no motif ${quotedName(name)}${names.length === 0 ? how : ''}`,
         nearestNames(name, names, 3, true),
       )
       return []
@@ -507,7 +562,7 @@ class PlayReader {
       stretch: number('stretch', 'how many times as long it is', 1 / 16, 16, false),
     }
     const turned = turnMotif(motif, turn, key ?? null)
-    const empty = this.alone && map.at == null && leftEmpty(name, turned.beats, shape, at === path)
+    const empty = this.alone && map.at == null && leftEmpty(name, turned, shape, at === path)
     if (empty) reader.mended(path, empty)
     const places = readPlaces(map, path, shape, reader, turned.notes.length)
     const notes = places.flatMap((from) =>
@@ -542,7 +597,7 @@ class PlayReader {
       if (!key) {
         reader.wrong(
           where,
-          'holds no note that is known: say which, as in "D3", or give the piece a key',
+          `holds no note that is known: say which, as in ${inReach('"D3"', sound)}, or give the piece a key`,
         )
         return []
       }
@@ -553,11 +608,14 @@ class PlayReader {
       )
       return [{ kind: 'hold', notes: [tonic] }]
     }
-    const list = reader.list(map.hold, where, 'notes', 12) ?? []
+    const list = reader.list(map.hold, where, 'notes', MOST_HELD)
+    if (!list) return []
     const notes = list.flatMap((note) => pitchOf(note) ?? [])
     if (notes.length < list.length || notes.length === 0) {
       const odd = list.find((note) => pitchOf(note) === undefined)
-      reader.wrong(where, `is ${shown(odd)}, where a note is meant, as in "D3", or true`)
+      const such = `where a note is meant, as in ${inReach('"D3"', sound)}`
+      const isKnown = key !== undefined || sound.plays.kind === 'recording'
+      reader.wrong(where, `is ${shown(odd)}, ${such}${isKnown ? ', or true' : ''}`)
       return []
     }
     this.checkRange(notes, where)

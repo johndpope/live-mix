@@ -114,15 +114,16 @@ interface Mud {
 function mudIn(
   played: PlayedPart,
   timeline: Timeline,
-  { isTold, isLetUp }: Told,
+  { isTold, isLetUp, tunedBy }: Told,
 ): Record<Why, Mud> {
   const none = (): Mud => ({ places: new Map(), sections: new Set(), where: [] })
   const found = { over: none(), held: none() }
   const keys = keysOf(played, timeline)
   const rung = rungNotesOf(played, keys, timeline)
-  const low = rung.filter(({ pitch }) => pitch < LOW)
+  const higher = Math.round(tunedBy(played.part.name))
+  const low = rung.filter(({ pitch }) => pitch + higher < LOW)
   if (low.length === 0) return found
-  const harmonies = harmoniesOf(keys, timeline)
+  const harmonies = harmoniesOf(keys, timeline, higher)
   const foot = [0, ...(timeline.loop ? [timeline.seconds] : [])].flatMap((lapSec) =>
     (played.pedal ?? []).map(({ atSec, depth }) => ({ atSec: lapSec + atSec, depth })),
   )
@@ -224,8 +225,12 @@ function rungNotesOf(played: PlayedPart, keys: readonly Key[], timeline: Timelin
   }))
 }
 
-/** The harmonies of a piece, one after the other. Those of a loop come round once more, for what rings on over its end. */
-function harmoniesOf(keys: readonly Key[], timeline: Timeline): Placed[] {
+/**
+ * The harmonies of a piece, one after the other, by the keys that sound them on
+ * an instrument that is heard so many half steps higher. Those of a loop come
+ * round once more, for what rings on over its end.
+ */
+function harmoniesOf(keys: readonly Key[], timeline: Timeline, higher: number): Placed[] {
   const inOrder = [...keys].sort((a, b) => a.beat - b.beat)
   let from = 0
   const once = timeline.places.flatMap((place) =>
@@ -237,7 +242,12 @@ function harmoniesOf(keys: readonly Key[], timeline: Timeline): Placed[] {
         struck.push(Math.round(inOrder[i].note))
       }
       struck.sort((a, b) => a - b)
-      return { ...turn, atSec: timeline.secondsAt(turn.beat), place, struck }
+      return {
+        ...byItsKeys(turn, place, higher),
+        atSec: timeline.secondsAt(turn.beat),
+        place,
+        struck,
+      }
     }),
   )
   const again = once.map((each) => ({
@@ -249,6 +259,15 @@ function harmoniesOf(keys: readonly Key[], timeline: Timeline): Placed[] {
   return [...once, ...(timeline.loop ? again : [])].filter(
     ({ symbol }, i, all) => symbol === undefined || symbol !== all[i - 1]?.symbol,
   )
+}
+
+/** A harmony by the keys that sound it. One that is told by what a part strikes is so already. */
+function byItsKeys(turn: Turn, { section }: PlacedSection, higher: number): Turn {
+  if (section.chords.length === 0) return turn
+  const keyOf = (tone: number): number => mod(tone - higher, 12)
+  const { tones, bass } = turn
+  const keyed = { ...turn, tones: new Set([...tones].map(keyOf)) }
+  return bass === undefined ? keyed : { ...keyed, bass: keyOf(bass) }
 }
 
 /** Where a harmony begins, as somebody finds it in the document. */

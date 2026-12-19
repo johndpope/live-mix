@@ -87,13 +87,13 @@ const isStruck = ({ notes, part: { sound } }: PlayedPart): boolean =>
  * Whether notes can sound in a part that the document does not have. They do in
  * a loop, in a piece that is cut out of a recording, and in a recording whose
  * note nobody knows. A drum that is struck is as it is written, and a cymbal has
- * no note, whatever it is in the mix.
+ * no note, whatever it is in the mix and however it is played.
  */
 function hasUnread(its: PlayedPart): boolean {
   const { plays } = its.part.sound
-  if (plays.kind !== 'recording') return false
+  if (plays.kind !== 'recording' || playsCymbal(its.part)) return false
   if (plays.loop !== undefined || its.notes.some(isPiece)) return true
-  return plays.note === null && !isDrum(its) && !playsCymbal(its.part)
+  return plays.note === null && !isDrum(its)
 }
 
 /** What those parts are that play something that was made here, by their names. */

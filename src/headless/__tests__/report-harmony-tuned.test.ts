@@ -8,6 +8,7 @@ import { type JsonObject } from '../../core/json'
 import { pitchName } from '../music'
 import { type PartHeard } from '../report/harmony-scene'
 import { BEAT, partKnown, sampled, timeOf, type Told, toldOf } from './harmony-support'
+import { CHORDS, LOW } from './pedal-support'
 
 describe('an instrument that the piece itself tunes', () => {
   /** Plucked strings under a chord, on a key as it is written and a half step under it as it is heard. */
@@ -69,6 +70,60 @@ describe('an instrument that the piece itself tunes', () => {
     // The key of E3 sounds an E flat here, and that of G flat 3 an F.
     expect(await toldWith('F7 | F7', '[Eb4 F4]:8', { tune: -1 })).toEqual([
       'clash: "strings" rubs with "keys": E3 beside Eb4, a major seventh apart, for 8 beats in A, bar 1, beat 1 (0:00). Write E3 or Gb3 for F3 in A, bar 1, beat 1',
+    ])
+  })
+})
+
+describe('the low notes of an instrument that the piece tunes', () => {
+  /** What the notes alone are told of, where an ear says so much of how far they are moved. */
+  const slipsOf = async (
+    strings: string,
+    part: JsonObject,
+    { chords = CHORDS, moved }: { chords?: string; moved?: number } = {},
+  ): Promise<string[]> => {
+    const heard: PartHeard = {
+      ...partKnown('strings', [], timeOf(chords)),
+      adds: moved === undefined ? [] : [{ what: 'moved', by: moved, beside: 0, share: 1 }],
+    }
+    const { slips } = await toldOf(
+      {
+        parts: { strings: { sound: 'my-strings', ...part } },
+        sections: { A: { bars: 4, chords, play: { strings } } },
+      },
+      { strings: heard },
+      sampled(),
+    )
+    return slips.map(({ code, said }) => `${code}: ${/: (.*\))\. /.exec(said)?.[1] ?? ''}`)
+  }
+  const octaveUp = (notes: string): string =>
+    notes.replace(/([A-G])(\d)/g, (_, tone, octave) => `${tone}${Number(octave) + 1}`)
+  const THIRDS = '[C2 E2]:4 | [F2 A2]:4 | [G2 B2]:4 | [C2 E2]:4'
+
+  // An octave of a key is all partials of that key, so that no ear can tell of it.
+  it('are where an octave puts them, for the chord that they ring on into', async () => {
+    const pedal = 'down'
+    const under = (octave: number): string =>
+      `muddy_pedal: C${octave} and F${octave} under G (A, bar 3, beat 1) and F${octave} under C (A, bar 4, beat 1)`
+    expect(await slipsOf(LOW, { pedal })).toEqual([under(2)])
+    expect(await slipsOf(LOW, { pedal, params: { tune: 12 } })).toEqual([])
+    expect(await slipsOf(octaveUp(LOW), { pedal })).toEqual([])
+    expect(await slipsOf(octaveUp(LOW), { pedal, params: { tune: -12 } })).toEqual([under(3)])
+  })
+
+  it('are where an octave puts them, for a third between two of them', async () => {
+    const low = ['low_thirds: ']
+    expect(await slipsOf(THIRDS, {})).toEqual(low)
+    expect(await slipsOf(THIRDS, { params: { tune: 12 } })).toEqual([])
+    expect(await slipsOf(octaveUp(THIRDS), {})).toEqual([])
+    expect(await slipsOf(octaveUp(THIRDS), { params: { tune: -12 } })).toEqual(low)
+  })
+
+  it('ring on into the chord that is heard, and are called by the keys that are written', async () => {
+    // A fourth up the key of C2 sounds an F and that of F2 a B flat, and neither is in the chord of C.
+    const chords = '| F | Bb | C | F |'
+    const tuned = { pedal: 'down', params: { tune: 5 } }
+    expect(await slipsOf(LOW, tuned, { chords, moved: 5 })).toEqual([
+      'muddy_pedal: C2 and F2 under C (A, bar 3, beat 1) and F2 under F (A, bar 4, beat 1)',
     ])
   })
 })

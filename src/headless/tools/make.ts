@@ -59,9 +59,9 @@ export interface Read<T> {
   readonly document: JsonObject | null
   readonly issues: readonly Issue[]
   /**
-   * What a person said before that bears on it, in lines. It has a place of its
-   * own ahead of what was mended, which is a list that is cut. Absent where the
-   * craft knows of nothing.
+   * What is known from before that bears on it, such as what a person said, in
+   * lines. It has a place of its own ahead of what was mended, which is a list
+   * that is cut. Absent where the craft knows of nothing.
    */
   readonly before?: readonly string[]
   /** What tells the recordings in it from any others. Absent where nothing in it could be one. */

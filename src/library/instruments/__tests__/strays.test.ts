@@ -81,6 +81,12 @@ describe('what lies far under all else in a take', () => {
     expect(isOut(low)).toEqual([])
   })
 
+  it('is a noise where it is one bare tone among notes that somebody holds, however long it is heard', () => {
+    const steps = [played(31, -26, { isBare: true }), played(33, -31, { isBare: true })]
+    expect([...farUnder([...steps, ...HIGH], true).keys()]).toEqual(steps)
+    expect(farUnder([played(31, -26), ...HIGH], true).size).toBe(0)
+  })
+
   it('is a note where another lies there that is one', () => {
     const noises = [played(31, -30, soon(-30)), played(38, -33, soon(-33))]
     expect(isOut(...noises)).toEqual([31, 38])

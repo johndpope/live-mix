@@ -4,7 +4,8 @@
 // speaks against them only where nothing but drums can be meant.
 
 import { NOISY } from './hear/family'
-import { type Claim, type Evidence, groupOf, settle, surer, told } from './judge-claims'
+import { type Claim, type Evidence, groupOf, isTold, settle, surer, told } from './judge-claims'
+import { STROKES } from './name-family'
 import { type NamedKind, readWords } from './names'
 import { type Fact, type FileFacts, type HeardSound, type SoundFamily } from './types'
 
@@ -150,10 +151,49 @@ export function kindNamed(evidence: Evidence, isRound: boolean): NamedKind {
   return isStroke ? { family: { value: 'beat', sure: LIKELY }, group: 'drums', among: [] } : kind
 }
 
+/** No single stroke of a drum lasts longer than this, in seconds, nor does a stab, the room it rings in with it. */
+const LONGEST_STROKE = 10
+/** So many strokes in a row are a beat, and fewer that ring so long are a blow. */
+const ROW = 4
+
+/**
+ * The stroke that a sound would be taken for which lasts longer than any does and does not go
+ * round, or null. What a person or a model said of it stands.
+ */
+export function strokeOf(evidence: Evidence, isRound: boolean): Fact<SoundFamily> | null {
+  if (isRound || evidence.heard.seconds <= LONGEST_STROKE) return null
+  const found = believedOf(evidence, kindNamed(evidence, false), false)
+  return STROKES.includes(found.value) && !isTold(found.from) ? found : null
+}
+
+/** What such a sound is by the other words of its path, or else by how often it is struck. */
+function lastingOf(evidence: Evidence, stroke: Fact<SoundFamily>): Fact<SoundFamily> {
+  const { named, heard } = evidence
+  const kind = named.lasting ?? { family: null, group: null, among: [] }
+  // The ear says no more than that it is struck.
+  const isStroke = STROKES.includes(heard.family.value)
+  const unheard = { ...heard, family: { value: 'unknown', sure: 0 } } as const
+  const found = believedOf(isStroke ? { ...evidence, heard: unheard } : evidence, kind, false)
+  const { value, from, sure } = stroke
+  const struck = heard.onsetsSec.length >= ROW ? 'beat' : 'impact'
+  const isKnown = found.value !== 'unknown' && !STROKES.includes(found.value)
+  const isDrum = kind.group === 'drums'
+  return {
+    ...(isKnown || !isDrum ? found : { value: struck, from: 'name', sure: LIKELY }),
+    ...(!isKnown && !isDrum && { value: 'unknown', from: 'sound', sure: 0 }),
+    also: { value, from, sure },
+  }
+}
+
 /** The family that is believed of a sound that goes round, or of one that does not. */
 export function familyOf(evidence: Evidence, isRound: boolean): Fact<SoundFamily> {
+  const stroke = strokeOf(evidence, isRound)
+  if (stroke) return lastingOf(evidence, stroke)
+  return believedOf(evidence, kindNamed(evidence, isRound), isRound)
+}
+
+function believedOf(evidence: Evidence, kind: NamedKind, isRound: boolean): Fact<SoundFamily> {
   const { header, corrections } = evidence
-  const kind = kindNamed(evidence, isRound)
   // A title or a comment is written once and copied along, so it is a guess. Beside a kind
   // there are other words: an ensemble can be of drums, and a style be called after them.
   const texts = header.facts.kinds ? [] : (header.facts.texts ?? [])

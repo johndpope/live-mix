@@ -1,8 +1,9 @@
 // Where everything of a piece lies in time. Its sections are laid end to end,
 // first in beats and then in seconds, by the tempo of each. A pickup is played
 // over the end of the section before. At the very start there is none, so a
-// piece that begins with one begins that much earlier, and one that loops plays
-// it over its own end. Such a piece goes round: a beat past its end is one past
+// piece that begins with one begins that much earlier, as it does for one that
+// is longer than all there is before it, and one that loops plays it over its
+// own end. Such a piece goes round: a beat past its end is one past
 // its start, a round later. A player may give and take beside all that: a bend
 // says how many times as fast as it is written the beat goes.
 
@@ -98,11 +99,24 @@ function lastBy<T>(all: readonly T[], at: number, startOf: (each: T) => number):
   return all[low]
 }
 
+/**
+ * How many beats some sections need before the first of them: those of its own
+ * pickup, or of a later one that is longer than all that comes before it.
+ */
+function beatsBefore(form: readonly Section[]): number {
+  let [beat, most] = [0, 0]
+  for (const { bars, beatsPerBar, pickup } of form) {
+    most = Math.max(most, pickup - beat)
+    beat += bars * beatsPerBar
+  }
+  return most
+}
+
 export class Timeline {
   readonly places: readonly PlacedSection[]
   /** The places in the ramps that their tempo goes in: one each, and more where they are bent. */
   private readonly ramps: readonly Ramp[]
-  /** Beats before the first section, for its pickup. A piece that loops plays it at its end. */
+  /** Beats before the first section, for a pickup that needs them. A piece that loops plays it at its end. */
   readonly pickup: number
   readonly beats: number
   readonly seconds: number
@@ -119,7 +133,7 @@ export class Timeline {
     private readonly alike = false,
     readonly isAnew = false,
   ) {
-    this.pickup = loop || form.length === 0 ? 0 : form[0].pickup
+    this.pickup = loop ? 0 : beatsBefore(form)
     const rounds = new Map<string, number>()
     const places: PlacedSection[] = []
     const ramps: Ramp[] = []

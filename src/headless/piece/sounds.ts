@@ -142,6 +142,10 @@ export function bankPreset(asked: string): PartSound | undefined {
   return preset && presetSound(preset)
 }
 
+/** Whether a preset is, by its name, the preset of the bank that has the id `sound`: a part can say both. */
+export const saysTwice = (preset: unknown, sound: string | undefined): boolean =>
+  sound !== undefined && typeof preset === 'string' && bankPreset(preset)?.id === sound
+
 /** The instrument or the preset of the bank with this id or this name. */
 export function bankSound(asked: string): PartSound | undefined {
   return instrumentSound(asked) ?? bankPreset(asked)

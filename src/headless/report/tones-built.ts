@@ -44,6 +44,8 @@ export interface Tone {
   /** In what share of its frames each partial it is judged by is its own, and how loud that is. */
   readonly share: Float64Array
   readonly partials: Float64Array
+  /** How loud each of those is beside all of the tone for as long as it is there. */
+  readonly partialsBeside: Float64Array
   /** How far its partials disagree about its pitch, in half steps, and how many of its overtones bear it out. */
   readonly disagrees: number
   readonly borneOut: number
@@ -177,9 +179,9 @@ const notes = new Row()
 const levels = new Row()
 const apart = new Row()
 
-/** What each partial says of a tone between two of its frames: the note, what that counts for, and how loud and how often it is its own. */
+/** What each partial says of a tone between two of its frames: the note, what that counts for, how loud it is, also beside the tone, and how often it is its own. */
 function askedOf(
-  { reading, partials }: Taken,
+  { reading, partials, course }: Taken,
   { from, to, held }: { readonly from: number; readonly to: number; readonly held: number },
   isGiven: boolean,
 ) {
@@ -188,13 +190,20 @@ function askedOf(
   const said = new Float64Array(JUDGED)
   const weight = new Float64Array(JUDGED)
   const loud = new Float64Array(JUDGED).fill(NaN)
+  const beside = new Float64Array(JUDGED).fill(NaN)
   const share = new Float64Array(JUDGED)
   for (let h = 0; h < JUDGED; h += 1) {
     const at = h * row + from
     share[h] = shareOf(own, at, at + held)
     levels.clear()
-    for (let x = 0; x < to - from; x += 1) if (there[at + x]) levels.push(level[at + x])
+    apart.clear()
+    for (let x = 0; x < to - from; x += 1) {
+      if (!there[at + x]) continue
+      levels.push(level[at + x])
+      apart.push(level[at + x] - course[from + x])
+    }
     loud[h] = levels.middle()
+    beside[h] = apart.middle()
     const onlyOwn = isGiven && shareOf(own, at + skip, at + held) >= 0.5
     levels.clear()
     notes.clear()
@@ -211,7 +220,7 @@ function askedOf(
     const spread = apart.middle()
     weight[h] = (10 ** (levels.middle() / 40) * Math.sqrt(h + 1)) / (1 + spread * 20)
   }
-  return { said, weight, loud, share }
+  return { said, weight, loud, beside, share }
 }
 
 /** The mean of what a partial says, each frame counting by its amplitude. */
@@ -240,7 +249,7 @@ function toneOf(taken: Taken, from: number, to: number, whole: Whole): Tone {
   const frames = to - from
   const begins = reading.frames[from]
   const held = isGiven ? soundsFor(course, (reading.down ?? 0) - begins) : frames
-  const { said, weight, loud, share } = askedOf(taken, { from, to, held }, isGiven)
+  const { said, weight, loud, beside, share } = askedOf(taken, { from, to, held }, isGiven)
   const found = pitchOf(said, weight)
   let note = found?.note ?? reading.note
   let borneOut = 0
@@ -270,7 +279,7 @@ function toneOf(taken: Taken, from: number, to: number, whole: Whole): Tone {
   const own = mine.slice(from, to)
   return {
     ...{ from: begins, to: begins + frames, note, pitch, level: course.slice(from, to), own },
-    ...{ loudest: quantile(own, 90, 0, held), share, partials: loud },
+    ...{ loudest: quantile(own, 90, 0, held), share, partials: loud, partialsBeside: beside },
     ...{ disagrees: found?.disagrees ?? NaN, borneOut },
     wide: isGiven
       ? reading.wide

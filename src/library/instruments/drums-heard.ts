@@ -4,14 +4,22 @@
 // struck while one sounds has that note in it too.
 
 import { type NoteHeard, type Playing, type StrokeHeard } from '../playing'
+import {
+  BEFORE_SEC,
+  isByItself,
+  isDrum,
+  KIT_DRUMS,
+  type KitDrum,
+  type OneSound,
+  partOf,
+  worthOf,
+} from './drum-parts'
 
 /** A drum that is struck by itself: from right before that until it is over, in hundredths of a second, as a call has them. */
 export interface FoundDrum {
-  readonly drum: string
+  readonly drum: KitDrum
   readonly fromSec: number
   readonly toSec: number
-  /** Set where a note is heard while it sounds. */
-  readonly overNote?: true
 }
 
 /** A drum that is heard in a recording, and how often. */
@@ -19,11 +27,6 @@ export interface DrumCount {
   readonly drum: string
   readonly times: number
 }
-
-/** A stroke begins so long before it is heard, in seconds. */
-const BEFORE_SEC = 0.004
-/** A drum is heard for as long as this, in seconds, and is no better where it rings on past this. */
-const [LEAST_DRUM_SEC, LONG_DRUM_SEC] = [0.05, 0.3]
 
 /** Whoever plays the drums strikes one that no note begins with at least once in so many seconds. */
 const LEAST_OFTEN_SEC = 2
@@ -72,23 +75,41 @@ export function drumsCounted(playing: Playing): readonly DrumCount[] {
 }
 
 /**
- * Of each drum that is struck by itself, the stroke that is told the surest, and
- * of several the one that rings the longest. One with a note under it is only
- * taken where there is no other.
+ * What is played no surer than this by a recording that has drums are the tones
+ * of its drums: the ring of a kick can be read as a note, and that of a few as chords.
  */
-export function drumsAlone({ strokes, notes, chords }: Playing): readonly FoundDrum[] {
-  const best = new Map<string, { readonly worth: number; readonly found: FoundDrum }>()
-  const hundredths = (sec: number): number => Math.max(0, Math.floor(100 * sec) / 100)
-  for (const { atSec, endSec, drums, sure } of strokes) {
-    const [drum, ...others] = drums
-    const rings = Math.min(LONG_DRUM_SEC, endSec - atSec)
-    if (others.length > 0 || rings < LEAST_DRUM_SEC) continue
-    const isOver = [...notes, ...chords].some((its) => its.atSec < endSec && its.endSec > atSec)
-    // How sure it is comes before how long it rings, which is less than one of a hundred.
-    const worth = (isOver ? 0 : 100) + Math.round(100 * sure) + rings
-    if (worth <= (best.get(drum)?.worth ?? 0)) continue
-    const [fromSec, toSec] = [hundredths(atSec - BEFORE_SEC), hundredths(endSec)]
-    best.set(drum, { worth, found: { drum, fromSec, toSec, ...(isOver && { overNote: true }) } })
+const [LEAST_LINE, LEAST_CHORDS] = [0.5, 0.25]
+
+/** Whether the notes that are heard in a recording are played, and are not the tones of its drums. */
+export const hasNotes = ({ kind, sure }: Pick<Playing, 'kind' | 'sure'>): boolean =>
+  (kind === 'line' && sure >= LEAST_LINE) || (kind === 'chords' && sure >= LEAST_CHORDS)
+
+/**
+ * Of each drum the best stroke that is that drum by itself, asked of what is cut
+ * out there and not of what the stroke is told as. A drum that has none is left
+ * out, and so is every stroke while a note sounds or in which something else
+ * begins. No stroke is two of them.
+ */
+export function drumsAlone(playing: Playing, sound: OneSound): readonly FoundDrum[] {
+  const notes = hasNotes(playing) ? [...playing.notes, ...playing.chords] : []
+  let left = playing.strokes
+    .filter(({ atSec, endSec }) => !notes.some((its) => its.atSec < endSec && its.endSec > atSec))
+    .map((stroke) => ({ ...stroke, part: partOf(sound, stroke) }))
+  const kit: FoundDrum[] = []
+  for (const drum of KIT_DRUMS) {
+    const best = left
+      .map((stroke) => ({ stroke, worth: worthOf(drum, stroke.part) }))
+      .sort((a, b) => b.worth - a.worth)
+      .find(({ stroke }) => isDrum(drum, stroke.part) && isByItself(sound, stroke))?.stroke
+    if (best === undefined) continue
+    left = left.filter((stroke) => stroke !== best)
+    kit.push({
+      drum,
+      fromSec: hundredths(best.atSec - BEFORE_SEC),
+      toSec: hundredths(best.endSec),
+    })
   }
-  return [...best.values()].map(({ found }) => found)
+  return kit
 }
+
+const hundredths = (sec: number): number => Math.max(0, Math.floor(100 * sec) / 100)

@@ -48,11 +48,8 @@ interface Event {
 /** The file, byte for byte. */
 export function midiOf(sheet: Sheet): Uint8Array {
   const tickOf = (beat: number): number => Math.max(0, Math.round((beat + sheet.pickup) * BEAT))
-  // A part that has nothing but drums takes none of the others' channels.
-  const pitched = sheet.parts.filter(({ notes }) => notes.length > 0)
-  const parts = sheet.parts.flatMap((part) =>
-    tracksOf(part, channelOf(Math.max(0, pitched.indexOf(part))), tickOf),
-  )
+  const channelOf = channelsOf(sheet.parts)
+  const parts = sheet.parts.flatMap((part) => tracksOf(part, channelOf.get(part) ?? 0, tickOf))
   const heard = parts.flatMap(({ keys, foot }) => [
     ...keys.map(({ until }) => until),
     ...foot.map(({ at }) => at),
@@ -165,10 +162,25 @@ interface Track {
   readonly foot: readonly Event[]
 }
 
-/** Every part with notes has a channel of its own for as long as there are any, and none has that of the drums. */
-function channelOf(index: number): number {
-  const channel = index % (CHANNELS - 1)
-  return channel < DRUMS ? channel : channel + 1
+/**
+ * The channel of each part with notes. Every one has its own for as long as
+ * there are any, and none has that of the drums. Where there are more parts
+ * than channels, those with a pedal keep one of their own, since that holds
+ * whatever else is on its channel, and the others share the rest.
+ */
+function channelsOf(parts: readonly SheetPart[]): ReadonlyMap<SheetPart, number> {
+  const all = CHANNELS - 1
+  // A part that has nothing but drums takes none of the others' channels.
+  const pitched = parts.filter(({ notes }) => notes.length > 0)
+  const footed = pitched.length > all ? pitched.filter(({ pedal }) => pedal) : []
+  const alone = Math.min(footed.length, all - 1)
+  const row = [...footed, ...pitched.filter((part) => !footed.includes(part))]
+  return new Map(
+    row.map((part, i) => {
+      const channel = i < alone ? i : alone + ((i - alone) % (all - alone))
+      return [part, channel < DRUMS ? channel : channel + 1]
+    }),
+  )
 }
 
 /** A part as one track, or as two where it has notes and drums: a recording with drums over its notes, or a drum that rings on one. */
