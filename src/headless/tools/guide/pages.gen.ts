@@ -2067,7 +2067,7 @@ That sound is a clean electric piano that opens up where it is struck harder, ov
 
 Both hands of one player are one part, as two texts of its list: so the tune is known. A left hand in a part of its own is another player. Give that one a lower \`level\` and \`"feel": { "late": 18 }\`. A sound in unison is a second part with the same text and hand, at a lower \`level\`, and with \`loose\` and \`touch\` at 0 in both.
 
-Whose hand it is comes from the sound: its instrument, or for a recording what it was heard to be, its name and its tags. \`"performing": "piano"\` names one for all but the drums (\`keys\`, \`strings\`, \`winds\`, \`guitar\`, \`plucked\`, \`drums\`), and \`false\` leaves a part to its \`feel\`, which still strays and lets a phrase grow. A machine needs \`loose\`, \`touch\` and \`shape\` at 0 there as well.
+Whose hand it is comes from the sound: its instrument, or what a recording was heard to be, its name and its tags. \`"performing": "piano"\` names one for all but the drums (\`keys\`, \`strings\`, \`winds\`, \`guitar\`, \`plucked\`, \`drums\`), and \`false\` leaves a part to its \`feel\`: a machine needs \`loose\`, \`touch\` and \`shape\` at 0 there as well.
 
 ## How hard it strikes
 
@@ -2075,13 +2075,13 @@ Whose hand it is comes from the sound: its instrument, or for a recording what i
 - **What is under it** is struck 14 softer, and a little more the lower it lies.
 - **Each step is heard**: one of 127 is a third of a dB on a piano and a quarter on most others, about twice what they give by themselves.
 
-So a tune that climbs to its goal, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others and 2 to 3 in a bass. One that stays where it is goes about two thirds as far.
+So a tune that climbs to its goal, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others, 2 to 3 in a bass. One that stays put goes about two thirds as far.
 
-What you do write is where the hand sets out from. A phrase that you write to grow by 50 of 127 stays as it is. One that grows by less can be levelled by what the hand adds: write more, or set \`contour\` to 0.
+What you do write is where the hand sets out from. A phrase you write to grow by 50 of 127 stays as it is. One that grows less can be levelled by what the hand adds: write more, or set \`contour\` to 0.
 
 ## When it strikes
 
-The line comes first, by 1.12 ms for each unit it is struck harder. The rest follows within 18 to 35 ms, rolled low to high. A note is held into the next, unless held keys slide or its \`hold\` is under 1, and the last of a phrase is let go up to half a second early (by a bow 0.7): after three quarters by a bow, four fifths by a hand, and 0.55 with a full \`pedal\`. \`"length": 0\` holds both as written.
+The line comes first, by 1.12 ms for each unit it is struck harder. The rest follows within 18 to 35 ms, rolled low to high. A note is held into the next, unless held keys slide, its \`hold\` is under 1 or one player is recorded (a wind, strings with \`"solo": true\`), and the last of a phrase is let go up to half a second early (by a bow 0.7): after three quarters by a bow, four fifths by a hand, 0.55 with a full \`pedal\`. \`"length": 0\` holds both as written.
 
 One clock is bent for all parts. The tune leads, and where it rests for more than a bar whoever plays on. The tempo pulls forward to the fullest note, the last beat of a phrase takes a fifth longer, and the next phrase is in tempo at once. Over the last six beats the piece slows to 0.43 of its tempo, unless its own \`tempo\` falls there. A chord held all through hides it.
 

@@ -202,10 +202,12 @@ async function withRecordings(
     }),
   )
   const rejected = await rejectedIn(host)
-  const found = heard.map(({ its, ...each }) => ({
-    ...each,
-    its: recordingIn(each.sound, its, host, rejected),
-  }))
+  const found = await Promise.all(
+    heard.map(async ({ its, ...each }) => ({
+      ...each,
+      its: await recordingIn(each.sound, its, host, rejected),
+    })),
+  )
   const reader = new FieldReader()
   const recordings = new Map<string, Recording>()
   const named: JsonObject = { ...layers }
@@ -433,8 +435,7 @@ export const makeSound: HeadlessTool = {
     `The kinds are ${listed(KIND_NAMES)}. A list of numbers is a move: those shards get fewer. A layer of the kind "recorded" plays what its "sound" names: a sound of the library, a file by its place, or something that was made.`,
     `Most sounds are best begun from one of the ${RECIPES.length} recipes of the package. A change names only what is different:`,
     '{"from":"footstep-gravel","change":{"title":"Heavy step","layers":{"step":{"weight":1},"pebbles":{"kind":"scattered","material":"stone","size":0.1,"at":0.1,"seconds":0.4,"level":-12}}}}',
-    'find_sounds with "kind": "recipe" finds one by words, and music_guide has all that can be said of each kind.',
-    'What is made stays, as versions of its title: heavy-step@1, and heavy-step@1-3 is its third variation. A layer that is null or "off" is taken out. "loop": true with "seconds" goes round with no seam. A recipe with mistakes is not made: all are told at once, and it is kept as a draft, which a change puts right.',
+    'What is made stays, as versions of its title: heavy-step@1, and heavy-step@1-3 is its third variation. A layer that is null or "off" is taken out. "loop": true with "seconds" goes round with no seam.',
   ].join('\n'),
   input: {
     type: 'object',

@@ -82,6 +82,11 @@ export class BakeRecord {
   /** The save that has not begun, and the one that comes by itself. */
   private next?: Promise<void>
   private soon?: ReturnType<typeof setTimeout>
+  /** The bank that was written while this bake went on. */
+  private since?: string
+  /** The writing of one that comes by itself, and the last that did. */
+  private following?: ReturnType<typeof setTimeout>
+  private followed: Promise<void> = Promise.resolve()
 
   private constructor(
     private readonly folder: GameFolder,
@@ -194,6 +199,19 @@ export class BakeRecord {
   }
 
   /**
+   * Has the bank follow what lies there, a little later, where a file was written
+   * over that the one before it names. A bake whose program is killed leaves
+   * nothing in order, and it can have minutes before it until it is done.
+   */
+  follow(bank: () => GameBank, paths: readonly string[]): void {
+    if (this.over.size === 0 || this.bank === undefined) return
+    this.following ??= setTimeout(() => {
+      this.following = undefined
+      this.followed = this.leave(bank(), paths).catch(() => undefined)
+    }, SOON_MS)
+  }
+
+  /**
    * Leaves a folder whose bake was ended. Where that wrote over a file which the
    * bank there names, a game would take the wrong stretch out of it. So `bank` is
    * written in its place, which has what lies there by now. A folder that has no
@@ -213,9 +231,13 @@ export class BakeRecord {
     bank: GameBank,
     paths: readonly string[],
   ): Promise<{ readonly isNewBank: boolean; readonly unused: readonly string[] }> {
+    clearTimeout(this.following)
+    this.following = undefined
+    await this.followed
     const text = `${JSON.stringify(bank, null, 2)}\n`
     const now = hashOf(JSON.parse(text) as JsonValue)
-    const before = this.bank === undefined ? undefined : hashIn(this.bank)
+    const known = (its: string | undefined) => (its === undefined ? undefined : hashIn(its))
+    const before = known(this.since ?? this.bank)
     const named = new Set(paths)
     const others = [...this.things].filter(([path, { sizes }]) => {
       const files = Object.keys(sizes)
@@ -226,13 +248,18 @@ export class BakeRecord {
       return kept ? [[path, kept] as const] : []
     })
     this.things = new Map([...its, ...others])
-    const isNewBank = now !== before
     // Both, since a bake can end between the one file and the other.
-    if (isNewBank) this.banks = [now, ...(before === undefined ? [] : [before])]
+    if (now !== before) this.banks = [now, ...(before === undefined ? [] : [before])]
     await this.save()
-    if (isNewBank) await this.folder.write(BANK_FILE, text)
+    if (now !== before) {
+      await this.folder.write(BANK_FILE, text)
+      this.since = text
+    }
     const used = new Set(its.flatMap(([, { sizes }]) => Object.keys(sizes)))
-    return { isNewBank, unused: [...this.ours].filter((file) => !used.has(file)).sort() }
+    return {
+      isNewBank: now !== known(this.bank),
+      unused: [...this.ours].filter((file) => !used.has(file)).sort(),
+    }
   }
 
   /**

@@ -15,6 +15,7 @@ import { readDuck } from './duck'
 import { readEffects } from './effects'
 import { type PartFeel, type PartSound, type PiecePart } from './format'
 import { meansMoves } from './long-moves'
+import { hasOneVoice } from './one-voice'
 import { meansPedal, readPedal } from './pedal'
 import { rangeOn, rangeWords, readRange } from './range'
 import { DRUM_ROLES, groupOf, insideOf, type Role, roleNamed, ROLES } from './roles'
@@ -143,11 +144,11 @@ async function readPart(
   }
   const found = await readSound(fields, path, { role: role ?? roleNamed(name) }, context)
   if (!found) return undefined
-  const { sound, kept } = found
+  const { sound, kept, setsRelease } = found
   const is = role ?? roleByName(name, sound)
   // Whose hand a piece names plays all of it but the drums. They have hands of their own.
   const isDrum = sound.drums !== undefined || groupOf(is) === groupOf('drums')
-  const part = {
+  const part: PiecePart = {
     ...{ name, sound, role: is, group },
     ...{ level, pan, effects, sends, feel, ...(pedal && { pedal }) },
     performing: isDrum ? performing : handedOn(performing, context.performing?.hand),
@@ -156,7 +157,10 @@ async function readPart(
   // A preset that is the sound itself is kept as that alone, whether it was read as the sound or stood beside it.
   const { preset, ...others } = fields
   return {
-    part: { ...part, ...rangeOn(range, sound, fields, path, reader) },
+    part: {
+      ...{ ...part, ...rangeOn(range, sound, fields, path, reader) },
+      ...(setsRelease && hasOneVoice({ part }) && { ringsAsSaid: true }),
+    },
     duck: fields.duck,
     document: { ...((saysTwice(preset, sound.id) ? others : fields) as JsonObject), ...kept },
   }
@@ -194,12 +198,20 @@ function tellDrum({ name, sound }: PiecePart, path: string, reader: FieldReader)
 // --- What plays it ------------------------------------------------------------------
 
 /** The sound of a part with its settings, and what of it is written into the kept document. */
+interface Playing {
+  readonly sound: PartSound
+  readonly kept: JsonObject
+  /** Whether those settings say how long its notes ring on. */
+  readonly setsRelease?: boolean
+}
+
+/** What plays a part. */
 async function readSound(
   fields: Fields,
   path: string,
   part: AskingPart,
   { finder, devices, reader }: PartsContext,
-): Promise<{ sound: PartSound; kept: JsonObject } | undefined> {
+): Promise<Playing | undefined> {
   const asked = reader.text(fields.sound, inside(path, 'sound'), 'the name of a sound', 400)
   const preset = reader.text(fields.preset, inside(path, 'preset'), 'the name of a preset')
   if (asked === undefined) {
@@ -234,7 +246,7 @@ function withSettings(
   path: string,
   devices: KnownDevices,
   reader: FieldReader,
-): { sound: PartSound; kept: JsonObject } | undefined {
+): Playing | undefined {
   const { plays } = sound
   const device =
     plays.kind === 'instrument' ? devices.describe(plays.patch.instrument.deviceId) : undefined
@@ -271,7 +283,10 @@ function withSettings(
   }
   const kept: JsonObject = { sound: sound.id }
   if (instrument.preset !== undefined && sound.id === device.id) kept.preset = instrument.preset
-  return { sound: { ...sound, plays: { ...plays, patch: { ...plays.patch, instrument } } }, kept }
+  return {
+    ...{ sound: { ...sound, plays: { ...plays, patch: { ...plays.patch, instrument } } }, kept },
+    setsRelease: Object.hasOwn(controls, 'release'),
+  }
 }
 
 // --- Where it goes ------------------------------------------------------------------

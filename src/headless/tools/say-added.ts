@@ -7,7 +7,9 @@ import { listed } from '../names'
 import { listedShort } from '../report/say'
 import { counted } from '../say'
 import { type LibraryFound, type LibraryScan, type ToolLibrary } from './library'
+import { type Rejected } from './rejected'
 import { pathSaid } from './say-folders'
+import { folderMark } from './say-rejected'
 
 /** How many kinds of sound are named with their number. */
 const KINDS = 5
@@ -40,12 +42,12 @@ export function farSaid(said: string, library: ToolLibrary): string {
 export const hasSounds = ({ sounds, instruments }: LibraryFound): boolean =>
   sounds + instruments > 0
 
-/** What a folder came to, a line for each thing. */
-export function foundSaid(found: LibraryFound): string[] {
+/** What a folder came to, a line for each thing. One that they turned down is told to be, right after what it is. */
+export function foundSaid(found: LibraryFound, rejected: Rejected): string[] {
   const { folder } = found
   return [
     hasSounds(found)
-      ? `${pathSaid(folder)} is in the library, with ${howMuch(found)}`
+      ? `${pathSaid(folder)} is in the library, with ${howMuch(found)}${folderMark(folder, rejected)}`
       : `There is nothing in ${pathSaid(folder)} that can be played here.`,
     [...newSaid(found), `It took ${timeSaid(found.seconds)}.`].join(' '),
     ...awaySaid(found),
@@ -76,7 +78,7 @@ function howMuch({ sounds, loops, instruments, families }: LibraryFound): string
  * How many of its files were read now, and how many were known before. One that a folder above or below it has as well
  * is known from there. A copy that lies elsewhere is read again.
  */
-function newSaid({ read, known, again = 0, changed = 0 }: LibraryFound): string[] {
+function newSaid({ read, known, again = 0, changed = 0, anew = 0 }: LibraryFound): string[] {
   if (read === 0) {
     if (known === 0) return []
     const all = known === 1 ? 'the one file in it was' : `all ${known} files were`
@@ -84,7 +86,7 @@ function newSaid({ read, known, again = 0, changed = 0 }: LibraryFound): string[
   }
   const files = (count: number, one: string, more: string): string[] =>
     count === 0 ? [] : [`${counted(count, 'file')} ${count === 1 ? one : more}`]
-  if (known + again + changed === 0) {
+  if (known + again + changed + anew === 0) {
     return files(
       read,
       'was read now, and it was not known in this folder before.',
@@ -92,12 +94,21 @@ function newSaid({ read, known, again = 0, changed = 0 }: LibraryFound): string[
     )
   }
   return [
-    ...files(read - again - changed, 'is new, and was read now.', 'are new, and were read now.'),
+    ...files(
+      read - again - changed - anew,
+      'is new, and was read now.',
+      'are new, and were read now.',
+    ),
     ...files(
       changed,
       'was changed since it was read last, and was read now as it is.',
       'were changed since they were read last, and were read now as they are.',
     ),
+    ...(anew === 0
+      ? []
+      : [
+          `${counted(anew, 'instrument')} ${anew === 1 ? 'was' : 'were'} read again, since a file that ${anew === 1 ? 'it is' : 'each is'} made of is another one now, is gone or was not there before.`,
+        ]),
     ...files(
       again,
       'has not changed and was read again, since an older live-mix had read it in another way.',
@@ -123,16 +134,25 @@ function timeSaid(seconds: number): string {
 
 /** What was passed over, for each reason how much of it, an example or two, and what is wrong with it. */
 export function passedSaid({ passed }: Pick<LibraryFound, 'passed'>): string[] {
-  if (passed.length === 0) return []
+  const told = (heading: string, some: LibraryFound['passed']): string[] =>
+    some.length === 0 ? [] : [heading, ...some.map(groupSaid)]
   return [
-    'Passed over, so they are not in the library:',
-    ...passed.map(({ count, said, examples }) => {
-      const named = examples.slice(0, EXAMPLES).map(exampleSaid)
-      const such = named.length < count ? 'such as ' : ''
-      const files = [counted(count, 'file'), ...(named.length > 0 ? [such + listed(named)] : [])]
-      return `- ${files.join(', ')}. ${said}`
-    }),
+    ...told(
+      'Passed over, so they are not in the library:',
+      passed.filter(({ isIn }) => !isIn),
+    ),
+    ...told(
+      'In the library, but without what lies outside of the folder:',
+      passed.filter(({ isIn }) => isIn),
+    ),
   ]
+}
+
+function groupSaid({ count, said, examples }: LibraryFound['passed'][number]): string {
+  const named = examples.slice(0, EXAMPLES).map(exampleSaid)
+  const such = named.length < count ? 'such as ' : ''
+  const files = [counted(count, 'file'), ...(named.length > 0 ? [such + listed(named)] : [])]
+  return `- ${files.join(', ')}. ${said}`
 }
 
 function exampleSaid({

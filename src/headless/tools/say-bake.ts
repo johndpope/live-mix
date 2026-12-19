@@ -7,7 +7,7 @@ import { type JsonObject } from '../../core/json'
 import { BUDGET } from '../../game/loader'
 import { type GameBank, type When } from '../../game/types'
 import { type Bake, type BakedThing } from '../game/bake'
-import { type Packing } from '../game/pack'
+import { SHORT_SEC } from '../game/pack'
 import { BANK_FILE } from '../game/record'
 import { type Thing, type ThingKind } from '../game/thing'
 import { type Issue } from '../issues'
@@ -40,19 +40,22 @@ export interface Found {
   readonly issues: readonly Issue[]
   /** The lines that there is no recording of, with why. */
   readonly missing: ReadonlyMap<string, string>
+  /** What the bank was in, where it was baked by a name, and the change to that which is not made yet. */
+  readonly source?: { readonly name: string; readonly unmade?: string }
 }
 
 /** All of it as a text. `name` is that of the folder. */
-export function bakeText(name: string, its: Bake, { issues, missing }: Found): string {
-  const { folder, packing, things, unused, bank } = its
+export function bakeText(name: string, its: Bake, { issues, missing, source }: Found): string {
+  const { folder, things, unused, bank } = its
   return [
     `${name} is baked: ${doneSaid(its, missing)}`,
     `folder: ${folder}`,
     `bank: ${folder}/${BANK_FILE}`,
+    ...(source ? [sourceLine(source)] : []),
     ...namedLine('made', madeOf(its)),
     '',
     ...mendedLines(issues),
-    ...(filesOf(things).length === 0 ? [] : [...costLines(things), ...plainSaid(packing), '']),
+    ...(filesOf(things).length === 0 ? [] : [...costLines(things), ...plainSaid(its), '']),
     ...lookLines(its, missing),
     ...recordingLines(things),
     ...unusedLines(unused),
@@ -62,16 +65,21 @@ export function bakeText(name: string, its: Bake, { issues, missing }: Found): s
 }
 
 /** The same for a program. */
-export function bakeData(name: string, its: Bake, { missing }: Found): JsonObject {
+export function bakeData(name: string, its: Bake, { missing, source }: Found): JsonObject {
   const { folder, things, unused } = its
   const made = madeOf(its)
   const [bytes, decoded] = sizeOf(things)
   return {
     ...{ name, folder, bank: `${folder}/${BANK_FILE}`, made },
+    ...(source && { from: source.name }),
     stood: things.map(({ thing }) => thing.path).filter((path) => !made.includes(path)),
     ...{ bytes, decoded, unused: [...unused], missing: [...missing.keys()] },
   }
 }
+
+/** Which one it was baked from: whoever sent a name alone may have meant one that came after it. */
+const sourceLine = ({ name, unmade }: Required<Found>['source']): string =>
+  `from: ${name}${unmade === undefined ? '' : `. A change to it that is not made yet is kept as ${unmade}, and is not in there.`}`
 
 // --- What was made, and what it costs --------------------------------------------------------
 
@@ -153,9 +161,15 @@ function costLines(things: readonly BakedThing[]): string[] {
   ]
 }
 
-/** Why all of it is WAV, where something else was asked for. */
-const plainSaid = ({ why }: Packing): string[] =>
-  why === undefined
+/** Whether something would be packed, where anything here packs sound. */
+const isPacked = ({ thing: { kind }, kept: { baked, sizes } }: BakedThing): boolean =>
+  kind === 'sound'
+    ? (baked.files ?? []).some(({ frames, sampleRate }) => frames > SHORT_SEC * sampleRate)
+    : Object.keys(sizes).length > 0
+
+/** Why all of it is WAV, where something else was asked for and some of it would have been that. */
+const plainSaid = ({ packing: { why }, things }: Bake): string[] =>
+  why === undefined || !things.some(isPacked)
     ? []
     : [
         `All of it is WAV. Music, beds, stings, lines and long effects take at least eight times as many bytes so as they would packed. ${why}`,

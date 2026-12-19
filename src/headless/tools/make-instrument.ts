@@ -26,7 +26,7 @@ import { assembledInRounds, halvesOf, type Said } from './instrument-round'
 import { strokesTaken, takeNamed, takeWord } from './instrument-take'
 import { mendedLines, wrongLines } from './issue-lines'
 import { type KeptVersion, namedFolders, type OwnInstruments, type ToolLibrary } from './library'
-import { type HowFar } from './making'
+import { type HowFar, type MakeRun } from './making'
 import {
   changeOf,
   fileOf,
@@ -147,7 +147,7 @@ async function make(sent: Asked, host: ToolHost, run: ToolRun): Promise<ToolAnsw
  * changed meanwhile, as another call can that was sent with it, is made to what
  * came of that.
  */
-async function worked(work: Work, place: Place, run: Required<ToolRun>): Promise<Made> {
+async function worked(work: Work, place: Place, run: MakeRun): Promise<Made> {
   const { asked, name, base } = work
   const { library, own } = place
   const reader = new FieldReader()
@@ -164,6 +164,7 @@ async function worked(work: Work, place: Place, run: Required<ToolRun>): Promise
   const made = { ...{ name, base, issues, instrument }, changed: plan?.changed ?? [], ...looks }
   if (asked.check) return made
   const after = base && isNewestMeant(asked, base) ? base.version : undefined
+  await run.turn()
   const kept = await own.keep(name, (called) => ownFile(called, instrument), after)
   if (!kept.isOvertaken) return { ...made, kept }
   const newest = await ownCalled(name, library, own)

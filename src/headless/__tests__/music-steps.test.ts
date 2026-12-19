@@ -104,6 +104,14 @@ describe('steps', () => {
     expect(said(two)[0]).toMatch(/kick has 22 steps.*2 bars have 32.*10 rests were added/)
   })
 
+  it('are told of by the name of their row as it is, in any writing', () => {
+    for (const name of ['kick 2', 'ढोल', 'cl\u00e9'.normalize('NFD')]) {
+      const [line] = said(readSteps({ [name]: 'x...'.repeat(9) }, section(2)))
+      expect(line.startsWith(`${name} has 36 steps`), line).toBe(true)
+    }
+    expect(said(readSteps({ 'a/b': 'x...'.repeat(9) }, section(2)))[0]).toMatch(/^"a\/b" has 36/)
+  })
+
   it('may not be more than the section has', () => {
     const { issues } = readSteps({ kick: 'x...'.repeat(9), hat: 'x...'.repeat(8) }, section(2))
     expect(issues.map(({ kind }) => kind)).toEqual(['wrong'])

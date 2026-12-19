@@ -6,6 +6,7 @@ import { keyName, noteName, rootName } from '../../library/entry'
 import {
   type FitPlan,
   keyToLeave,
+  leavesSaid,
   type LoopFacts,
   planFit,
   semitonesBetween,
@@ -16,10 +17,10 @@ import {
   type LibraryEntry,
   type LibraryInstrument,
   type LibrarySound,
+  type PieceKey,
   SOUND_FAMILIES,
-  type SoundKey,
 } from '../../library/types'
-import { plainKey, readKey } from '../music'
+import { keyToMeet, readKey } from '../music'
 import { listed } from '../names'
 import { entriesSaid, tuneOf } from '../piece/shelf'
 import { drumsOf } from '../piece/shelf-kit'
@@ -42,7 +43,7 @@ export function pieceNamed({
   if (key === undefined) return { bpm: tempo }
   const read = readKey(key)
   return read
-    ? { bpm: tempo, key: plainKey(read) }
+    ? { bpm: tempo, key: keyToMeet(read) }
     : `${quoted(key)} is no key. One is written as "D minor", "Bb" or "F# dorian".`
 }
 
@@ -210,17 +211,34 @@ export function orKind({ family: { value, sure }, tags }: LibraryInstrument): st
   return other === undefined ? '' : ` or ${other}`
 }
 
+/**
+ * Out of how much an instrument is made: `4 recordings`, or `6 strokes of one recording`
+ * where a longer one has several of its notes.
+ */
+function outOf(library: ToolLibrary, { zones }: LibraryInstrument): string {
+  const sounds = [...new Set(zones.map(({ sound }) => sound))]
+  // Each stroke is a sound of its own to the library, and lies in a stretch of the file it was cut from.
+  const recordings = new Set(
+    sounds.map((id) => {
+      const cut = library.get(id)?.places.find(({ stretch }) => stretch)
+      return cut ? `${cut.folder}\n${cut.path}` : id
+    }),
+  ).size
+  if (recordings === sounds.length) return counted(recordings, 'recording')
+  const whose = recordings === 1 ? 'one recording' : counted(recordings, 'recording')
+  return `${counted(sounds.length, 'stroke')} of ${whose}`
+}
+
 function instrumentSaid(library: ToolLibrary, instrument: LibraryInstrument): string[] {
-  const { zones, lowNote, highNote } = instrument
+  const { lowNote, highNote } = instrument
   const drums = drumsOf(library, instrument)
   if (drums) {
     const names = Object.keys(drums)
     return [`a kit of ${counted(names.length, 'drum')}: ${listedShort(names, DRUMS_NAMED)}`]
   }
-  const recordings = new Set(zones.map(({ sound }) => sound)).size
   return [
     `${familySaid(instrument)}${orKind(instrument)}`,
-    `an instrument of ${counted(recordings, 'recording')}`,
+    `an instrument of ${outOf(library, instrument)}`,
     notesSaid([lowNote, highNote]),
   ]
 }
@@ -250,10 +268,10 @@ export function fitSaid(sound: LibrarySound, { bpm, key }: ForPiece): string | u
 }
 
 /** What is not known of the key of a loop: any of it, or whether it is in the mode that it was taken in. */
-function ifSaid(loop: LoopFacts, wanted: SoundKey): string[] {
+function ifSaid(loop: LoopFacts, wanted: PieceKey): string[] {
   if (loop.key !== undefined) return []
   const taken = keyToLeave(loop, wanted)
-  return [taken ? `if it is in ${keyName(taken)}` : 'its key is not known for sure']
+  return [taken ? `if it is in ${leavesSaid(loop, wanted)}` : 'its key is not known for sure']
 }
 
 /** What is changed of a loop: `4% faster and 2 semitones up`. */
@@ -271,7 +289,7 @@ function changesSaid({ ratio, semitones }: FitPlan): string {
 const moveSaid = (semitones: number): string =>
   `${counted(Math.abs(semitones), 'semitone')} ${semitones > 0 ? 'up' : 'down'}`
 
-function keyFit(loop: LoopFacts, wanted: SoundKey): string | undefined {
+function keyFit(loop: LoopFacts, wanted: PieceKey): string | undefined {
   const key = keyToLeave(loop, wanted)
   if (key === null) return undefined
   const semitones = key && semitonesBetween(key, wanted)

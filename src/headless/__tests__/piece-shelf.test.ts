@@ -355,9 +355,11 @@ describe('a loop of the library', () => {
     )
     expect(Math.abs(centsFrom(60, between(left, 0.2, 1.8)))).toBeLessThan(5)
     // Where nothing has to be done to it the mode is taken for granted all the same.
-    const there = await played(riff, { hold: true }, { key: 'A major' })
-    expect(there.said).toHaveLength(1)
-    expect(there.said[0]).toContain('is played as it is; it is in A, major or minor not heard')
+    for (const key of ['A major', 'A dorian', 'A phrygian']) {
+      const there = await played(riff, { hold: true }, { key })
+      expect(there.said).toHaveLength(1)
+      expect(there.said[0]).toContain('is played as it is; it is in A, major or minor not heard')
+    }
     expect((await played(riff, { hold: true }, {})).said).toEqual([])
   })
 

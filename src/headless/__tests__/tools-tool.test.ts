@@ -1,7 +1,7 @@
 // How a tool is called: what a client sent is held to what the tool takes, and
 // whatever goes wrong is an answer that a model can act on.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { type JsonSchema } from '../../agent/jsonSchema'
 import { type JsonObject } from '../../core/json'
@@ -76,6 +76,11 @@ describe('what is sent to a tool', () => {
     expect(text).toContain(`- "xylophone" ${all}`)
     expect(text).toContain(`- "constructor" ${all}`)
     expect(text).toContain(`- "color" ${all}`)
+  })
+
+  it('with a space at an end of a name is shown that it is there', async () => {
+    const { text } = await call({ from: 'rain', 'count ': 2 })
+    expect(text).toContain('- "count " is not a known property. Was "count" meant?')
   })
 
   it('with a word that one argument alone takes is told of that one, whatever it was sent as', async () => {
@@ -301,6 +306,30 @@ describe('what is sent to a tool', () => {
     expect(await said('1')).toBe(
       'echo: its arguments are one JSON object, such as {"change": {…}, "cut": {…}, "bare": {…}, …}, and "1" was sent',
     )
+  })
+})
+
+describe('the time that a call waits', () => {
+  it('goes from when the call came, so what the tool does before is a part of it', async () => {
+    vi.useFakeTimers()
+    try {
+      const host: ToolHost = { ...HOST, making: new Making(1000) }
+      const never = () => new Promise<never>(() => undefined)
+      const slow = echo(async (_, { making }, run) => {
+        await new Promise((resolve) => setTimeout(resolve, 700))
+        const outcome = await making.order({ name: 'rain', content: '', make: never }, run)
+        return { text: 'howFar' in outcome ? 'is being made' : 'is made' }
+      })
+      const answers: string[] = []
+      const answer = callTool(slow, { from: 'rain' }, host).then(({ text }) => answers.push(text))
+      await vi.advanceTimersByTimeAsync(999)
+      expect(answers).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(answers).toEqual(['is being made'])
+      await answer
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

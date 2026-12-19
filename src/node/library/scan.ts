@@ -36,7 +36,7 @@ import {
   type ListedFolder,
   mayLieIn,
   type OtherFolder,
-  thatPlayOthers,
+  thatPlay,
 } from './scan-again'
 import { byName, nearest } from './scan-answers'
 import { heardElsewhere } from './scan-elsewhere'
@@ -107,6 +107,8 @@ export class Scan {
   private readonly instruments = new Set<string>()
   /** Those of them that have not changed, and that an older version has made instruments of. */
   private readonly madeByOlder = new Set<string>()
+  /** Those of them that have not changed either, and that are made of a file that has, or that came or went. */
+  private readonly madeOfOthers = new Set<string>()
   /** How many sounds wait in each directory. */
   private readonly directories = new Map<string, number>()
   /** The instruments of other folders that may be other ones when this has ended. */
@@ -116,7 +118,12 @@ export class Scan {
   /** Those of other kinds. An instrument's file can name one of them even so. */
   private readonly others: string[] = []
   /** The files of instruments that make none, with the reason, and those that name something outside. */
-  private readonly odd: { readonly file: InstrumentFile; readonly refused?: string }[] = []
+  private readonly odd: {
+    readonly file: InstrumentFile
+    readonly refused?: string
+    /** It is in the library, with what of it lies in the folder. */
+    readonly isIn?: true
+  }[] = []
   /** The names of all files that are listed, as names are compared. */
   private readonly names: ReadonlySet<string>
   /** For what instruments ask to have heard. Whoever wants a sound meanwhile does not wait for all of it. */
@@ -125,6 +132,7 @@ export class Scan {
   private read = 0
   private again = 0
   private changed = 0
+  private anew = 0
   private done = 0
   private total = 0
   /** The first file that nobody has begun to read, and the first that is not taken in. */
@@ -194,11 +202,12 @@ export class Scan {
       this.takeInAll()
       await keep()
     }
-    const { known, read, again, changed } = this
+    const { known, read, again, changed, anew } = this
     return {
       ...{ folder: root, ...countsIn(library, folder), known, read },
       ...(again > 0 && { again }),
       ...(changed > 0 && { changed }),
+      ...(anew > 0 && { anew }),
       passed: tally.report(),
     }
   }
@@ -226,6 +235,8 @@ export class Scan {
     const heard = new Set(
       index.sounds.filter(({ heard }) => heard.version >= HEARING_VERSION).map(({ id }) => id),
     )
+    /** Those that were heard by one before it, and are heard again. */
+    const older = new Set(index.sounds.map(({ id }) => id).filter((id) => !heard.has(id)))
     const reasons = new Map(
       index.unreadable
         .filter(({ place }) => place.folder === folder && !place.stretch)
@@ -258,12 +269,13 @@ export class Scan {
     // is not away. What is hidden is in no listing, and is taken to be there still.
     const hidden = [...filesOf(index, folder).keys()].filter(isHidden)
     library.looked(folder, [...files.keys(), ...hidden])
-    const madeByOlder = [...instrumentFiles.values()].filter(isOfOlder)
-    const old = new Set([
-      ...thatPlayOthers(heard, index),
-      ...madeByOlder.map(({ path }) => keyOf(folder, path)),
+    // This version hears or reads them in another way, though no file of theirs is another one.
+    const byOlder = new Set([
+      ...thatPlay((id) => older.has(id), index),
+      ...[...instrumentFiles.values()].filter(isOfOlder).map(({ path }) => keyOf(folder, path)),
     ])
-    await this.compareInstruments(instruments, reasons, old)
+    const old = new Set([...byOlder, ...thatPlay((id) => !heard.has(id), index)])
+    await this.compareInstruments(instruments, reasons, { old, byOlder })
     // What was written again and is not read yet is away: nobody knows what it is now.
     library.looked(folder, this.seen)
     this.total = this.waiting.filter(({ isKnown }) => !isKnown).length + this.instruments.size
@@ -273,9 +285,9 @@ export class Scan {
   private async compareInstruments(
     instruments: readonly SoundPlace[],
     reasons: ReadonlyMap<string, string>,
-    old: ReadonlySet<string>,
+    { old, byOlder }: Readonly<Record<'old' | 'byOlder', ReadonlySet<string>>>,
   ): Promise<void> {
-    const { library, files, instrumentFiles, others = () => [] } = this.given
+    const { library, folder, files, instrumentFiles, others = () => [] } = this.given
     // One that is gone is read again when it is back. All that is kept of it would
     // add up with every folder that gets another name.
     for (const path of instrumentFiles.keys()) if (!files.has(path)) instrumentFiles.delete(path)
@@ -290,14 +302,16 @@ export class Scan {
       const file = instrumentFiles.get(path)
       if (known === undefined || !file || !(await isAsItWas(listed, file))) {
         this.instruments.add(path)
-        if (isRead(known) && file && isOfOlder(file)) this.madeByOlder.add(path)
+        if (known === undefined || !file) continue
+        if (!byOlder.has(keyOf(folder, path))) this.madeOfOthers.add(path)
+        else if (isRead(known)) this.madeByOlder.add(path)
         continue
       }
       this.hasSeen(file)
       if (known === UNREADABLE) this.odd.push({ file, refused: reasons.get(path) })
       else {
         this.known += 1
-        if (file.outside !== undefined) this.odd.push({ file })
+        if (file.outside !== undefined) this.odd.push({ file, isIn: true })
       }
     }
     const { concerned, given } = await concernedBy(listed)
@@ -389,10 +403,15 @@ export class Scan {
     else this.countRead({ isAgain, isChanged })
   }
 
-  private countRead(file: { readonly isAgain: boolean; readonly isChanged: boolean }): void {
+  private countRead(file: {
+    readonly isAgain: boolean
+    readonly isChanged: boolean
+    readonly isAnew?: boolean
+  }): void {
     this.read += 1
     if (file.isAgain) this.again += 1
     if (file.isChanged) this.changed += 1
+    if (file.isAnew) this.anew += 1
   }
 
   private step(): void {
@@ -426,12 +445,13 @@ export class Scan {
     const { file } = read
     const isAgain = this.madeByOlder.has(path)
     // It can be as it was, and play a recording that is another one now.
-    const isChanged = !isAgain && instrumentFiles.has(path)
+    const isAnew = this.madeOfOthers.has(path)
+    const isChanged = !isAgain && !isAnew && instrumentFiles.has(path)
     const refused = this.putInstrument(read)
     if (refused !== undefined) this.odd.push({ file, refused })
     else {
-      this.countRead({ isAgain, isChanged })
-      if (file.outside !== undefined) this.odd.push({ file })
+      this.countRead({ isAgain, isChanged, isAnew })
+      if (file.outside !== undefined) this.odd.push({ file, isIn: true })
     }
     instrumentFiles.set(path, file)
     this.hasSeen(file)
@@ -558,12 +578,12 @@ export class Scan {
         given.flatMap((each) => (each.path === path || each.folder !== undefined ? [] : each.path)),
       ),
     )
-    for (const { file, refused } of this.odd) {
+    for (const { file, refused, isIn } of this.odd) {
       const { path, outside } = file
       if (parts.has(path)) continue
       if (outside !== undefined) {
         const said = 'It names a file outside the folder, or by its whole path.'
-        tally.add('outside', path, { said, names: outside })
+        tally.add(isIn ? 'partly' : 'outside', path, { said, names: outside })
       } else this.tell(path, refused ?? '')
     }
     for (const path of this.others) if (!this.seen.has(path)) tally.add('other', path)

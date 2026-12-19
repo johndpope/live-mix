@@ -4,10 +4,14 @@
 // Whoever plays the whole hears that part of it. And what of something that was
 // rejected is offered all the same.
 
+import { isId } from '../../library/entry'
+import { type LibraryEntry, type LibraryInstrument } from '../../library/types'
 import { catalogueEntries } from '../catalogue'
 import { type ToolHost } from './host'
+import { type ToolLibrary } from './library'
+import { ownOf } from './own-named'
 import { digestOfDocument } from './records'
-import { type PartOut, type Rejected } from './rejected'
+import { type PartOut, playedBy, type Rejected } from './rejected'
 import { type Rejection, type WhatIsOut } from './rejections'
 import { type Meant, type Offered } from './sound-names'
 
@@ -27,10 +31,14 @@ const NOTHING: PartsOut = { out: [] }
 export async function partsOut(
   { entry, ...its }: Omit<Meant, 'name'>,
   rejected: Rejected,
-  works: ToolHost['works'],
+  { works, library }: Pick<ToolHost, 'works' | 'library'>,
   heard = Infinity,
 ): Promise<PartsOut> {
   const { id } = its
+  const instrument = entry ?? (isId(id) ? library?.get(id) : undefined)
+  if (library && instrument?.type === 'instrument') {
+    return { out: rejected.partsOut(await withRecordings(instrument, library)) }
+  }
   const out = rejected.partsOut(entry ?? its)
   if (out.length > 0) return { out }
   if (!rejected.hasTakeOut(id)) return NOTHING
@@ -61,7 +69,7 @@ export async function allOut(
   works: ToolHost['works'],
 ): Promise<readonly Rejection[]> {
   const own = rejected.all(its)
-  const { out, left } = await partsOut(its, rejected, works)
+  const { out, left } = await partsOut(its, rejected, { works })
   if (left === undefined) return own
   if (left.length > 0) return []
   return own.length > 0 ? own : out.flatMap(({ by }) => by.slice(0, 1))
@@ -85,3 +93,39 @@ export const leftIn = (
   { except = [] }: Pick<Rejection, 'except'>,
   rejected: Rejected,
 ): readonly WhatIsOut[] => except.filter((unit) => keptOutAgain(unit, rejected).length === 0)
+
+// --- What an instrument plays ---------------------------------------------------------------------
+
+/**
+ * The recordings that the file of an instrument names which was made here, each
+ * once. To the library a stretch of one is a sound of its own. Undefined for any
+ * other instrument, of which the library alone knows what it plays.
+ */
+async function recordingsNamed(
+  instrument: LibraryInstrument,
+  library: ToolLibrary,
+): Promise<readonly string[] | undefined> {
+  const own = await ownOf(library, instrument).catch(() => undefined)
+  const takes = own?.instrument.keys.flatMap((key) => key.takes)
+  return takes && [...new Set(takes.map(({ sound }) => sound))]
+}
+
+/** An instrument with the whole of each recording beside the stretch of it that is played, since either can have been rejected. */
+async function withRecordings(
+  instrument: LibraryInstrument,
+  library: ToolLibrary,
+): Promise<LibraryInstrument> {
+  const { zones } = instrument
+  const named = (await recordingsNamed(instrument, library)) ?? []
+  return { ...instrument, zones: [...zones, ...named.map((sound) => ({ ...zones[0], sound }))] }
+}
+
+/** A recording that an instrument plays, for whoever named that where a recording is meant. One that was rejected is offered to nobody. */
+export async function recordingInside(
+  instrument: LibraryInstrument,
+  library: ToolLibrary,
+  rejected: Rejected,
+): Promise<LibraryEntry | undefined> {
+  const recordings = (await recordingsNamed(instrument, library)) ?? playedBy(instrument)
+  return recordings.flatMap((id) => library.get(id) ?? []).find((each) => !rejected.by(each))
+}

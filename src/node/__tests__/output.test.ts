@@ -27,6 +27,7 @@ import {
 } from '../../headless/__tests__/works-cases'
 import { type KeptWork, type WorkKind } from '../../headless/tools/works'
 import { OutputFolder } from '../output'
+import { DiskShelves } from '../output/shelves'
 
 // Much else can be going on at the machine.
 vi.setConfig({ testTimeout: 30_000 })
@@ -175,6 +176,28 @@ describe('what lies in the folder', () => {
       expect(read).toMatchObject({ name: 'rain@1', document: work.document })
       for (const field of ['from', 'liveMix', 'recordings']) expect(read).not.toHaveProperty(field)
     }
+  })
+
+  it('is looked into as often for one of many versions as for one of a few', async () => {
+    await keep('Few')
+    for (let number = 1; number <= 40; number += 1) await keep('Many', number)
+    const looked = vi.spyOn(DiskShelves.prototype, 'at')
+    const timesFor = async (title: string): Promise<number> => {
+      looked.mockClear()
+      const its = { kind: 'piece', title } as const
+      expect(await folder().newestThat(its, () => false)).toBeUndefined()
+      return looked.mock.calls.length
+    }
+    expect(await timesFor('Many')).toBe(await timesFor('Few'))
+    looked.mockRestore()
+  })
+
+  it('leads past a version that a person broke to the one before it that is asked for', async () => {
+    const kept = await keep('Rain', 1)
+    for (const number of [2, 3])
+      await writeFile((await keep('Rain', number)).files?.document ?? '', '{')
+    const its = { kind: 'piece', title: 'Rain' } as const
+    expect(await folder().newestThat(its, () => true)).toEqual(kept)
   })
 
   it('says nothing of where a draft came from either, or of what it is set against', async () => {

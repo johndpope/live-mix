@@ -843,6 +843,8 @@ describe('a layer that plays a recording', () => {
         `- layers.hit.sound: there is no sound "${asked}" here. One that was made in another folder is named by the place of its file. As words, "${words}" would find horse-gallop. find_sounds finds a recording by words\n`,
       )
     }
+    // That holds here also where each of its words says something of a sound.
+    expect(await refusal(playing('deep-kick'))).toContain('there is no sound "deep-kick" here')
     expect(jobs.filter((job) => job === 'sound')).toEqual([])
     const change = (sound: string): JsonObject => ({
       ...{ from: 'boom@draft', check: true },

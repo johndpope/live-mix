@@ -70,7 +70,7 @@ function nearestSteps(beatsPerBar: number, step: number): string[] {
 
 /** A voice as a message names it: as it is, or quoted and cut off where it is no plain name. */
 const named = (name: string): string =>
-  /^[\p{L}\p{N} _.'&+-]{1,48}$/u.test(name) ? name : quoted(name)
+  /^[\p{L}\p{M}\p{N} _.'&+-]{1,48}$/u.test(name) ? name : quoted(name)
 
 function hitsOf(voice: string, signs: readonly string[], from: number): StepHit[] {
   return signs.flatMap((sign, i) => {

@@ -30,7 +30,7 @@ export async function takesMark(
   rejected: Rejected,
   works: ToolHost['works'],
 ): Promise<string> {
-  const { out, left = [] } = await partsOut(its, rejected, works)
+  const { out, left = [] } = await partsOut(its, rejected, { works })
   return someMark(out.length, counted(out.length + left.length, 'take'))
 }
 

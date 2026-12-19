@@ -12,8 +12,8 @@ import { keyName, rootName } from './entry'
 import { cutLoop, findHits, mendJoin } from './fit-cut'
 import { atLength, atPitch } from './fit-speed'
 import { stretchLoop } from './fit-stretch'
-import { signature } from './keys'
-import { type SoundKey } from './types'
+import { className, classOf, signature, usesFlats } from './keys'
+import { type PieceKey, type SoundKey } from './types'
 
 /** What has to be known of a loop before it is fitted. */
 export interface LoopFacts {
@@ -78,13 +78,24 @@ export function semitonesBetween(from: SoundKey, to: SoundKey): number {
 /**
  * The key that a loop is taken to be in where it goes into a piece in `to`: its own, or its root
  * in the mode of the piece where that is all that is known. `null` for one that has none, and
- * undefined where nothing is known.
+ * undefined where nothing is known. A loop on E in a piece in D dorian is in E dorian, which has the
+ * notes of D major.
  */
 export const keyToLeave = (
   { key, keyRoot }: Pick<LoopFacts, 'key' | 'keyRoot'>,
-  to: SoundKey,
+  to: PieceKey,
 ): LoopFacts['key'] =>
-  key === undefined && keyRoot !== undefined ? { root: keyRoot, mode: to.mode } : key
+  key === undefined && keyRoot !== undefined
+    ? { root: classOf(keyRoot + to.root - (to.own?.root ?? to.root)), mode: to.mode }
+    : key
+
+/** What the key is called that a loop is taken to be in, by its root where no more than that is known. */
+export function leavesSaid(loop: Pick<LoopFacts, 'key' | 'keyRoot'>, to: PieceKey): string {
+  const key = keyToLeave(loop, to)
+  if (!key) return ''
+  if (loop.key !== undefined || loop.keyRoot === undefined || !to.own) return keyName(key)
+  return `${className(loop.keyRoot, usesFlats(key))} ${to.own.scale}`
+}
 
 /** A number as it is said, with no more digits after the point than tell something. */
 const shown = (value: number, digits = 1): string => String(Number(value.toFixed(digits)))
@@ -140,7 +151,7 @@ function tailOf(loop: LoopFacts): string | null {
  */
 export function planFit(
   loop: LoopFacts,
-  to: { readonly bpm: number; readonly key?: SoundKey | null },
+  to: { readonly bpm: number; readonly key?: PieceKey | null },
 ): FitPlan | { readonly refused: string } {
   const tempoOf = (beats: number): number => (beats * 60) / loop.seconds
   const ratioOf = (beats: number): number => tempoOf(beats) / to.bpm
@@ -206,13 +217,18 @@ function planOf(
   }
   if (key && to.key && semitones !== 0) {
     const way = semitones > 0 ? 'up' : 'down'
-    const keys = `from ${keyName(key)} to ${keyName(to.key)}`
+    const { root, own } = to.key
+    const into = leavesSaid(
+      loop.key === undefined ? { keyRoot: own?.root ?? root } : { key: to.key },
+      to.key,
+    )
+    const keys = `from ${leavesSaid(loop, to.key)} to ${into}`
     done.push(`moved ${way} ${counted(Math.abs(semitones), 'semitone')}, ${keys}`)
   }
   const notes = [`${count} and is ${done.join(' and ') || 'played as it is'}`]
   if (key === undefined) notes.push('its key is not known for sure, so its pitch is left')
-  if (key && loop.key === undefined) {
-    notes.push(`it is in ${rootName(key.root)}, and is taken in the mode of the piece`)
+  if (key && loop.key === undefined && loop.keyRoot !== undefined) {
+    notes.push(`it is in ${rootName(loop.keyRoot)}, and is taken in the mode of the piece`)
   }
   return {
     beats,

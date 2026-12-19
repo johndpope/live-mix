@@ -18,6 +18,7 @@ import { cutBy } from '../sound/make-layer'
 import { type FinderHost, soundFinder } from './finder'
 import { inSentences, type Recording, recordingOf } from './named-audio'
 import { type Rejected } from './rejected'
+import { recordingInside } from './rejected-parts'
 import { readWorkName } from './works'
 
 // --- A recording --------------------------------------------------------------------------
@@ -28,12 +29,12 @@ export type FoundRecording =
   | { readonly wrong: string; readonly near?: readonly string[] }
 
 /** What a layer plays of what was found, or why it cannot and what it could. */
-export function recordingIn(
+export async function recordingIn(
   asked: string,
   found: FoundSound,
   host: FinderHost,
   rejected: Rejected,
-): FoundRecording {
+): Promise<FoundRecording> {
   const { library } = host
   if ('wrong' in found) {
     // What is near to it can be an instrument as well, which would be refused in its turn. And
@@ -53,10 +54,8 @@ export function recordingIn(
 
   const what = `${said === undefined ? quoted(asked) : `${said}. That`} is an instrument, and a layer of the kind "recorded" plays a recording`
   const entry = library?.get(sound.id)
-  if (entry?.type === 'instrument') {
-    const one = entry.zones
-      .flatMap((zone) => library?.get(zone.sound) ?? [])
-      .find((each) => !rejected.by(each))
+  if (library && entry?.type === 'instrument') {
+    const one = await recordingInside(entry, library, rejected)
     return {
       wrong: `${what}${one ? `, such as ${idAndName(one)}, which is one of this instrument` : ''}. A part of a piece plays the instrument itself, with make_music`,
     }

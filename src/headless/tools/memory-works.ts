@@ -12,6 +12,7 @@ import { quoted } from '../say'
 import {
   type Draft,
   type FoundWork,
+  type KeptWork,
   type ListedWork,
   nameOfTitle,
   readWorkName,
@@ -234,6 +235,12 @@ const copied = ({ channels, sampleRate }: PlanarAudio): PlanarAudio => ({
   sampleRate,
 })
 
+/** A version under its name. */
+const workIn = ({ text, audio }: Held, name: string): KeptWork => ({
+  ...(JSON.parse(text) as Work),
+  ...{ name, variations: audio.length },
+})
+
 /** Keeps what is made in memory, for as long as this is held. */
 export function memoryWorks(): Works {
   const shelves = new Map<string, HeldShelf>()
@@ -250,6 +257,15 @@ export function memoryWorks(): Works {
       if (!isSameTitle(shelf.its, { kind, title }) || !hasRoom(shelf)) continue
       shelves.set(name, shelf)
       return [name, shelf]
+    }
+  }
+
+  /** The name that a title has, or would get, with what is there. */
+  const ofTitle = (its: Titled): readonly [name: string, works: readonly Held[]] => {
+    for (let turn = 1; ; turn += 1) {
+      const name = nameInTurn(its, turn)
+      const shelf = shelves.get(name)
+      if (!shelf || isSameTitle(shelf.its, its)) return [name, shelf?.works ?? []]
     }
   }
 
@@ -297,21 +313,18 @@ export function memoryWorks(): Works {
         return { draft: { ...(JSON.parse(shelf.draft ?? '') as Omit<Draft, 'name'>), name } }
       }
       const held = shelf.works[version - 1]
-      return (
-        lacking(name, variation, held.audio.length) ?? {
-          work: { ...(JSON.parse(held.text) as Work), name, variations: held.audio.length },
-        }
-      )
+      return lacking(name, variation, held.audio.length) ?? { work: workIn(held, name) }
     },
 
-    async newest(its) {
-      for (let turn = 1; ; turn += 1) {
-        const name = nameInTurn(its, turn)
-        const shelf = shelves.get(name)
-        if (shelf && !isSameTitle(shelf.its, its)) continue
-        const found = await works.open(name)
-        return 'work' in found ? found.work : undefined
+    newest: (its) => works.newestThat(its, () => true),
+
+    newestThat(its, isIt) {
+      const [name, held] = ofTitle(its)
+      for (let version = held.length; version > 0; version -= 1) {
+        const work = workIn(held[version - 1], versionName(name, version))
+        if (isIt(work)) return Promise.resolve(work)
       }
+      return Promise.resolve(undefined)
     },
 
     all: () =>

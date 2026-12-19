@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { ParamLane, SMOOTH_SEGMENT_STEPS, laneEventsInRange, segmentValue } from '../ParamLane'
+import {
+  ParamLane,
+  SMOOTH_SEGMENT_STEPS,
+  laneEventsInRange,
+  segmentEndAfter,
+  segmentValue,
+} from '../ParamLane'
 
 describe('ParamLane', () => {
   it('yields the default with no breakpoints and holds outside the first and last', () => {
@@ -88,6 +94,30 @@ describe('ParamLane', () => {
     const curve = lane.render(0, 1, 4)
     expect(Array.from(curve)).toEqual([0, 0.25, 0.5, 0.75])
     expect(lane.render(0, 0, 44100)).toHaveLength(0)
+  })
+
+  it('finds its way in as many breakpoints as an LFO writes, at one of them and between two', () => {
+    const lane = new ParamLane({
+      breakpoints: Array.from({ length: 1_001 }, (_, i) => ({
+        timeSec: i / 4,
+        value: (i % 5) / 4,
+      })),
+    })
+    for (const i of [0, 1, 2, 499, 500, 998, 999]) {
+      const [now, next] = [i, i + 1].map((index) => (index % 5) / 4)
+      expect(lane.valueAt(i / 4)).toBeCloseTo(now, 12)
+      expect(lane.valueAt(i / 4 + 0.125)).toBeCloseTo((now + next) / 2, 12)
+    }
+    expect(lane.valueAt(250)).toBe(0)
+    expect(laneEventsInRange(lane, 100, 100.5).map(({ timeSec }) => timeSec)).toEqual([100, 100.25])
+    expect(laneEventsInRange(lane, 100.1, 100.2)).toEqual([])
+  })
+
+  it('is no number at a moment that is none, as a page with no width yet asks for, and no error', () => {
+    const lane = new ParamLane({ breakpoints: [1, 2, 3].map((n) => ({ timeSec: n, value: n })) })
+    expect(lane.valueAt(NaN)).toBeNaN()
+    expect(segmentEndAfter(lane, NaN)).toBeNaN()
+    expect(laneEventsInRange(lane, NaN, 2)).toEqual([])
   })
 
   it('keeps breakpoints sorted, replaces one at the same time and clamps to the range', () => {

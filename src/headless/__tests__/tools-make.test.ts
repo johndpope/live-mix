@@ -122,6 +122,10 @@ async function keptAs(name: string): Promise<KeptWork> {
   return found.work
 }
 
+/** Waits until all that was begun under a name is over, without hearing of it. */
+const overWith = (name: string): Promise<void> =>
+  vi.waitFor(() => expect(host.making.isGoingOn(name)).toBe(false))
+
 const RAIN = { title: 'Rain', number: 3 }
 
 beforeEach(() => {
@@ -633,6 +637,15 @@ describe('a change', () => {
     )
   })
 
+  it('is refused where it goes deeper than any document does, however deep that is', async () => {
+    for (const depth of [101, 20_000]) {
+      const change = JSON.parse(`{"deep": ${'['.repeat(depth)}${']'.repeat(depth)}}`) as JsonObject
+      expect(await refusal({ from: 'rain@1', change })).toBe(
+        'change.deep[0][0][0][0]: holds more than 100 lists and objects in one another: no document does',
+      )
+    }
+  })
+
   it('sent in the place of a whole one is taken as what it is', async () => {
     const text = await done({ from: 'rain@1', tune: { about: 'sky' } })
     expect(text).toContain('- tune: has no "number", so it was read as a change to rain@1')
@@ -1075,6 +1088,62 @@ describe('a making that outlasts the call', () => {
     expect(made).toEqual([3, 4, 6])
   })
 
+  it('takes a change once it is there, whether or not anybody has heard of it', async () => {
+    await call({ tune: RAIN })
+    open()
+    await overWith('piece rain')
+    expect(await done({ from: 'rain', change: { number: 5 } })).toMatch(/^rain@2 is made/)
+    expect((await keptAs('rain@2')).document).toMatchObject({ number: 5 })
+    expect(await done({ from: 'rain' })).toMatch(/^This is rain@2/)
+  })
+
+  it('has a change to the draft that it is made from wait as well', async () => {
+    await call({ tune: RAIN })
+    expect(await refusal({ from: 'rain@draft', change: { number: 5 } })).toBe(
+      'rain is being made. Wait for it with {"from":"rain@draft"}, and then send the change.',
+    )
+    open()
+    await overWith('piece rain')
+    expect(await done({ from: 'rain@draft', change: { number: 5 } })).toMatch(/^rain@2 is made/)
+  })
+
+  it('has its number in the order in which it was asked for, whatever is done first', async () => {
+    await call({ tune: RAIN })
+    gate = undefined
+    await call({ tune: { ...RAIN, number: 5 } })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(await host.works.newest({ kind: 'piece', title: 'Rain' })).toBeUndefined()
+    open()
+    await overWith('piece rain')
+    expect((await keptAs('rain@1')).document).toMatchObject({ number: 3 })
+    expect((await keptAs('rain@2')).document).toMatchObject({ number: 5 })
+  })
+
+  it('goes by its own name where something else has that of its title', async () => {
+    await host.works.keep(workOf('Rain', 1, 'sound'), [soundOf(1)])
+    const text = await done({ tune: RAIN })
+    expect(text).toContain('rain-2 is being made: ')
+    expect(text).toContain('{"from":"rain-2","stop":true} ends it.')
+    expect(await done({ from: 'rain-2' })).toContain('rain-2 is being made: ')
+    expect(await refusal({ from: 'rain-2', change: { number: 5 } })).toBe(
+      'rain-2 is being made. Wait for it with {"from":"rain-2@draft"}, and then send the change.',
+    )
+    expect(await done({ from: 'rain-2', stop: true })).toBe(
+      'The making of rain-2 was ended. What was made of it before is as it was, and rain-2@draft is there to go on from.',
+    )
+    expect(await refusal({ from: 'rain-2', stop: true })).toBe(
+      'Nothing is being made under the name rain-2.',
+    )
+    open()
+  })
+
+  it('is asked for with its picture where that was asked for', async () => {
+    const { text } = await call({ tune: RAIN, picture: true })
+    expect(text).toContain('again with {"from":"rain@draft","picture":true} and nothing else')
+    open()
+    expect((await call({ from: 'rain@draft', picture: true })).pictures).toHaveLength(1)
+  })
+
   it('has no version before it to change, where it is the first', async () => {
     await call({ tune: RAIN })
     expect(await refusal({ from: 'rain', change: { number: 5 } })).toBe(
@@ -1208,7 +1277,8 @@ describe('what was written', () => {
     gate = new Promise(() => undefined)
     told = []
     const { text } = await call(args, { onKept: (name) => told.push(name) })
-    expect(text).toContain('rain is being made')
+    // One that goes on from an older version is told so first.
+    expect(text).toMatch(/^(?:This starts from version 1\. .*\n)?rain(-2)? is being made/)
     gate = undefined
     host = hostOf(works)
     return text
@@ -1232,6 +1302,19 @@ describe('what was written', () => {
     // A whole one of its title takes the place of the last one, as one with a mistake does.
     await cutOff({ tune: { ...RAIN, number: 5 } })
     expect(await done({ from: 'rain@draft' })).toMatch(/^rain@3 is made\./)
+  })
+
+  it('is told to be nowhere else where the draft of its title is another one that was never made', async () => {
+    await done({ tune: RAIN })
+    await done({ from: 'rain@1', change: { number: 4 }, check: true })
+    const text = await cutOff({ from: 'rain@1', change: { number: 5 } })
+    expect(text).toMatch(
+      /\nOnly this run of the server has what was sent, so send it again where the server was ended in between\.$/,
+    )
+    expect(told).toEqual([])
+    expect(await host.works.open('rain@draft')).toMatchObject({
+      draft: { document: { number: 4 } },
+    })
   })
 
   it('is named where its title alone leads to the version that it was a change to', async () => {
@@ -1326,6 +1409,23 @@ describe('what was written', () => {
     expect(text).toContain('\nWhat was sent is kept as rain@draft, ')
     expect(await done({ from: 'rain@draft' })).toMatch(/^rain@4 is made\./)
     expect((await keptAs('rain@4')).document).toEqual({ ...RAIN, number: 5 })
+  })
+
+  it('is looked for among all versions of its title at once, with none of them opened for that', async () => {
+    await done({ tune: RAIN })
+    for (const number of [4, 5, 6, 7]) await done({ from: 'rain', change: { number } })
+    await done({ from: 'rain@1', change: { number: 8 }, check: true })
+    const opened: string[] = []
+    const { works } = host
+    host = { ...host, works: { ...works, open: (name) => (opened.push(name), works.open(name)) } }
+    expect(await done({ from: 'rain@1', change: { number: 9 } })).toMatch(
+      /^This starts from version 1\. The newest is version 5, .*\nrain@6 is made\./,
+    )
+    expect(opened).toContain('rain@1')
+    for (const version of [2, 3, 4]) expect(opened).not.toContain(`rain@${version}`)
+    expect(await host.works.open('rain@draft')).toMatchObject({
+      draft: { document: { number: 8 } },
+    })
   })
 
   it('is all that is kept: a call that only names what is there has written nothing', async () => {

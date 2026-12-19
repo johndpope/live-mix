@@ -37,7 +37,7 @@ describe('the notes of a piece', () => {
     }
     const piece: JsonObject = {
       ...{ title: 'Short', tempo: 240 },
-      parts: { keys: { sound: 'felt-piano' }, low: { sound: 'synth-kick' } },
+      parts: { keys: { sound: 'felt-piano' }, low: { sound: 'synth kick' } },
       sections: {
         A: { bars: 1, play: { keys: 'D4:2 [F4 A4]:2', low: { steps: { kick: 'x...' } } } },
       },

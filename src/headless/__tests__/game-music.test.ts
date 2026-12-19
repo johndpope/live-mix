@@ -542,6 +542,21 @@ describe('what is said of music in layers', () => {
     const document = one({ sections: { a: { bars: 1, pickup: 1, play: { bell } } } })
     const said = await saidOf(document, await madeOf(document, layers))
     expect(said).toMatch(/^The pickup of "a" is at the end of the last phrase/)
+    // That of a later section can be longer than all there is before it.
+    const late = [
+      [-3, 1, 'G4'],
+      [0, 1, 'C5'],
+    ]
+    const short = one({
+      form: 'x a',
+      sections: {
+        x: { bars: 1, meter: '1/4', play: { bell: 'E4' } },
+        a: { bars: 1, pickup: 3, play: { bell: late } },
+      },
+    })
+    expect(await saidOf(short, await madeOf(short, layers))).toContain(
+      'The start of the pickup of "a" is at the end of the last phrase',
+    )
     // In one that goes round it was there already.
     const round = { ...document, loop: true }
     expect(await saidOf(round, await madeOf(round, layers))).toBe('')

@@ -21,7 +21,7 @@ import {
   tick,
   tone,
 } from '../../library/__tests__/fixtures/made-audio'
-import { inline, type Workers } from '../jobs'
+import { inline, type Jobs, type Workers } from '../jobs'
 import { readTrial } from '../listening/kept'
 import { passageFor } from '../listening/passages'
 import { HeldRenders, type PartSound, type Role } from '../piece'
@@ -39,6 +39,7 @@ import { measureAudio } from '../tools/measure-audio'
 import { readRejections, type SaidOfSounds } from '../tools/rejections'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
+import { type KeptWork } from '../tools/works'
 import { finderOf } from './piece-support'
 import { readAssetsFromSource } from './support'
 import { type Filed, filed, hostOf, libraryOf, listed } from './tools-support'
@@ -301,9 +302,13 @@ describe('a trial of a snare, a hat and rain', () => {
   })
 
   it('says once who plays along with all of them, since a person hears those too', async () => {
-    expect(alongIn((await made).text)).toEqual([
+    const { text } = await made
+    expect(alongIn(text)).toEqual([
       'From the middle of each place the bass and the piano play along, the same each time.',
     ])
+    expect(text).toContain(
+      'Give the person the file with the names by their numbers, say who else is heard, and ask which they like',
+    )
   })
 
   it('is as loud as it can be with no peak held down', async () => {
@@ -492,6 +497,7 @@ describe('loops in one trial', () => {
     }
     expect(text).not.toContain('BPM is')
     expect(alongIn(text)).toEqual([])
+    expect(text).not.toContain('who else is heard')
   })
 
   /** So many beats at 120 BPM, whose file says how many of them a bar has. */
@@ -947,20 +953,34 @@ describe('what cannot be tried', () => {
 // --- The same again --------------------------------------------------------------------------------
 
 describe('a trial that is asked for again', () => {
-  /** The same host, where the document of one work says something else. */
-  function saying(
-    name: string,
-    host: ToolHost,
-    other: (document: JsonObject) => JsonObject,
-  ): ToolHost {
+  /** Lets everything that waits on nothing be done, as many times. */
+  const turns = async (times: number): Promise<void> => {
+    for (let turn = 0; turn < times; turn += 1) await new Promise((resolve) => setTimeout(resolve))
+  }
+
+  /** The same host, where each work that is found is as this says. */
+  function finding(host: ToolHost, said: (work: KeptWork) => KeptWork): ToolHost {
     const { works } = host
     const open: typeof works.open = async (asked) => {
       const found = await works.open(asked)
-      if (!('work' in found) || found.work.name !== name) return found
-      return { work: { ...found.work, document: other(found.work.document) } }
+      return 'work' in found ? { work: said(found.work) } : found
     }
-    return { ...host, works: { ...works, open } }
+    const newestThat: typeof works.newestThat = async (its, isIt) => {
+      const found = await works.newestThat(its, (work) => isIt(said(work)))
+      return found && said(found)
+    }
+    return { ...host, works: { ...works, open, newestThat } }
   }
+
+  /** The same, where the document of one work says something else. */
+  const saying = (
+    name: string,
+    host: ToolHost,
+    other: (document: JsonObject) => JsonObject,
+  ): ToolHost =>
+    finding(host, (work) =>
+      work.name === name ? { ...work, document: other(work.document) } : work,
+    )
 
   it('is told again with nothing made, and all that was said of its sounds', async () => {
     const { workers, jobs } = counting()
@@ -993,6 +1013,34 @@ describe('a trial that is asked for again', () => {
     )
     expect(made.map(({ sounds }) => sounds.map(({ name }) => name))).toEqual([[both[0]], [both[1]]])
     expect(await keptIn(host)).toEqual(['trial-of-snares@1,2'])
+  })
+
+  it('is the version before one that was asked for after it, whichever is done first', async () => {
+    let [isHeld, isLetGo, going] = [false, false, 0]
+    let letGo = (): void => undefined
+    const held = new Promise<void>((resolve) => (letGo = resolve))
+    // The first one is held where it comes to be measured, until the second has nothing left to do.
+    const run: Workers['run'] = (name, input, its) => {
+      isHeld ||= name === 'measure'
+      const before = isHeld && !isLetGo ? held : Promise.resolve()
+      going += 1
+      const done = before.then((): Promise<unknown> => inline.run(name, input, its))
+      void done.finally(() => (going -= 1)).catch(() => undefined)
+      return done as ReturnType<Jobs[typeof name]>
+    }
+    const host = hostWith({ workers: { width: 1, run } })
+    const first = trialOf({ sounds: ['Snare Crisp', 'Hat Thin'], as: 'snare' }, host)
+    await vi.waitFor(() => expect(isHeld).toBe(true), { timeout: 20_000 })
+    await turns(1)
+    const [waiting, second] = [going, trialOf({ sounds: ['Snare Muted'], as: 'snare' }, host)]
+    isLetGo = true
+    for (let quiet = 0; quiet < 5; quiet += 1) {
+      await turns(10)
+      if (going > waiting) quiet = 0
+    }
+    letGo()
+    const made = await Promise.all([first, second])
+    expect(made.map(({ name }) => name)).toEqual(['trial-of-snares@1', 'trial-of-snares@2'])
   })
 
   it('is waited for by the same call, where it takes longer than a call waits', async () => {
@@ -1136,18 +1184,8 @@ describe('a trial that is asked for again', () => {
   it('is made again where a person deleted its file', async () => {
     const host = hostWith()
     await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, host)
-    const { works } = host
     const files = { audio: [], document: '/made/trial-of-hats@1.json' }
-    const without: ToolHost = {
-      ...host,
-      works: {
-        ...works,
-        open: async (asked) => {
-          const found = await works.open(asked)
-          return 'work' in found ? { work: { ...found.work, files } } : found
-        },
-      },
-    }
+    const without = finding(host, (work) => ({ ...work, files }))
     expect((await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, without)).name).toBe(
       'trial-of-hats@2',
     )
@@ -1397,6 +1435,9 @@ describe('one sound alone', () => {
     const { text, sounds } = await trialOf({ sounds: ['Hat Thin'] })
     expect(sounds).toHaveLength(1)
     expect(text).toContain('1 sound heard as hats')
+    expect(text).toContain(
+      'Give the person the file, say who else is heard, and ask what they think of it.',
+    )
     expect(alongIn(text)).toEqual([
       'From the middle of its place the bass and the piano play along.',
     ])

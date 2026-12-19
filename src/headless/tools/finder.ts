@@ -9,16 +9,16 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId } from '../../library/entry'
 import { type HeardFile } from '../../library/hear-file'
-import { readWords } from '../../library/names'
+import { readWords, wordsOf } from '../../library/names'
 import { type SearchHit } from '../../library/search'
-import { canBeThing } from '../../library/search-words'
+import { canBeThing, saysWhat } from '../../library/search-words'
 import { type LibraryEntry } from '../../library/types'
 import { bankByWords, type CatalogueEntry, catalogueEntries, searchCatalogue } from '../catalogue'
 import { isMisspelt, nearestRecipe } from '../catalogue/finder'
 import { packedPreset } from '../catalogue/packs'
 import { type Unwanted } from '../catalogue/search'
 import { stemOf, stemsOf } from '../catalogue/stems'
-import { nearestNames, plainName } from '../names'
+import { nearestNamed, nearestNames, plainName } from '../names'
 import {
   type AskingPart,
   type FoundSound,
@@ -73,13 +73,14 @@ export interface FinderOptions {
   /**
    * A name that is nobody's leads nowhere: "lab-hooves", which was made in
    * another folder, says of no sound what it is. Without this the nearest to
-   * its words is taken, as it is for a wish.
+   * its words is taken where it has each of them, or where each of them says
+   * something of a sound, as in "warm-pad": that is how a wish is written too.
    */
   readonly namesAreNames?: boolean
 }
 
 /** Written as names are and as no wish is: letters and digits with a dash, a dot or an underscore between them. */
-const AS_NAME = /^[\p{L}\p{N}]+(?:[-_.][\p{L}\p{N}]+)+$/u
+const AS_NAME = /^[\p{L}\p{M}\p{N}]+(?:[-_.][\p{L}\p{M}\p{N}]+)+$/u
 
 /** A finder over all that a host has. */
 export function soundFinder(host: FinderHost, options: FinderOptions = {}): SoundFinder {
@@ -303,10 +304,15 @@ async function byWords(
   const all = library ? await nearestOwn(asked, library, mostOf(rejected)) : []
   // A slip in a name of what comes with the package leads to that, whatever a person has that is
   // like it, but not where they have something with every word as it stands.
-  const hits = isMisspelt(asked, unwanted) ? all.filter(({ entry }) => hasAll(entry, asked)) : all
+  const isSlip = isMisspelt(asked, unwanted)
+  const hits = isSlip ? all.filter(({ entry }) => hasAll(entry, asked)) : all
   const near = leftOf(hits, rejected)
-  const isName = namesAreNames && AS_NAME.test(asked.trim())
-  const leads = (led: Led | Refused): Led | Refused => (isName ? ofThatName(asked, led) : led)
+  const isName = AS_NAME.test(asked.trim()) && (namesAreNames || !isSlip)
+  // What has each of its words can be what a name means, and so can what is nearest to a wish.
+  const isMeant = (led: Led | Refused): boolean =>
+    !namesAreNames && 'id' in led && (saysAll(asked) || hasEach(led, asked, library))
+  const leads = (led: Led | Refused): Led | Refused =>
+    isName && !isMeant(led) ? ofThatName(asked, led) : led
   const bank = (its?: Unwanted): Promise<Led | Refused> => inBank(asked, host, inMusic, its)
   const led = leads((await firstOf(near, asked, host)) ?? (await bank(unwanted)))
   // What they would lead to if nothing was rejected.
@@ -324,10 +330,11 @@ async function byWords(
       ...(namesAreNames ? RECIPES.map(({ id }) => id) : []),
     ]
     const own = await namesLeft(nearestNames(asked, names), works, rejected)
+    const theirs = library ? await spelledLike(asked, library, rejected) : []
     const kept = near.map(({ entry }) => written(entry))
     return {
       wrong: passed === undefined ? led.wrong : `${passed}. Beside it, ${led.wrong}`,
-      near: [...own, ...kept, ...(led.near ?? [])],
+      near: [...new Set([...own, ...theirs, ...kept, ...(led.near ?? [])])],
     }
   }
   const { preset } = led
@@ -340,17 +347,51 @@ async function byWords(
   }
 }
 
-/** Whether every word of a text is in what a sound is called, or in where it lies. */
-function hasAll({ name, places }: LibraryEntry, asked: string): boolean {
-  const own = stemsOf([name, ...places.map(({ path }) => path)].join(' '))
+/** The sounds of a library that are spelled most like a name which is that of none, as they are written. */
+export async function spelledLike(
+  asked: string,
+  library: ToolLibrary,
+  rejected: Rejected,
+): Promise<readonly string[]> {
+  const { hits } = await library.search({ type: 'sound', limit: Infinity })
+  const there = hits.flatMap(({ entry, away }) => (away || rejected.by(entry) ? [] : [entry]))
+  return nearestNamed(asked, there).slice(0, 3).map(idAndName)
+}
+
+/** Whether every word of a text is in one of these. */
+function areIn(texts: readonly string[], asked: string): boolean {
+  const own = stemsOf(texts.join(' '))
   return stemsOf(asked).every((stem) => own.includes(stem))
+}
+
+/** The same of what a sound is called, or of where it lies. */
+const hasAll = ({ name, places }: LibraryEntry, asked: string): boolean =>
+  areIn([name, ...places.map(({ path }) => path)], asked)
+
+/** The same of what some words lead to, in the library or in the package. */
+function hasEach(
+  { id, name, preset = '' }: Played,
+  asked: string,
+  library: ToolLibrary | undefined,
+): boolean {
+  const entry = library?.get(id)
+  return entry ? hasAll(entry, asked) : areIn([id, name, preset], asked)
+}
+
+/**
+ * Whether each word of a name says something of a sound, by itself or with the one beside it, as
+ * in "warm-pad" and "hand-drum". In "own-kick-c2" one of them does.
+ */
+function saysAll(asked: string): boolean {
+  const kinds = new Set(readWords(asked).families.flatMap(({ word }) => wordsOf(word)))
+  return wordsOf(asked).every((word) => kinds.has(word) || saysWhat(word))
 }
 
 /** What a name leads to as words, where that is called so but for its signs, and else why it leads nowhere. */
 function ofThatName(asked: string, led: Led | Refused): Led | Refused {
   const isIt = (name: string): boolean => plainName(name) === plainName(asked)
   if ('wrong' in led || led.said === undefined || isIt(led.id) || isIt(led.name)) return led
-  const words = asked.trim().replace(/[^\p{L}\p{N}]+/gu, ' ')
+  const words = asked.trim().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
   return {
     wrong: `there is no sound ${quoted(asked)} here. One that was made in another folder is named by the place of its file. As words, ${quoted(words)} would find ${written(led)}`,
   }

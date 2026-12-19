@@ -68,6 +68,11 @@ export interface SoundKey {
   readonly mode: 'major' | 'minor'
 }
 
+/** The key of a piece: the major or minor one with its notes, and beside it its own where the piece is in a mode. */
+export interface PieceKey extends SoundKey {
+  readonly own?: { readonly root: number; readonly scale: string }
+}
+
 // --- What a file says of itself ------------------------------------------------------
 
 export type SoundFormat = 'wav' | 'aiff' | 'flac' | 'caf'

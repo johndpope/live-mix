@@ -9,7 +9,7 @@ import { readBank } from '../../game/bank'
 import { given, isMap } from '../../game/bank-reader'
 import { type GameBank } from '../../game/types'
 import { applyChange } from '../change'
-import { isAsked, placesIn, unaskedIn } from '../game/asked'
+import { askedIn, isAsked, placesIn, unaskedIn } from '../game/asked'
 import { withFolderSaid } from '../game/line'
 import { hashOf } from '../game/record'
 import { rehearse, type RehearsalOrder } from '../game/rehearse'
@@ -48,10 +48,13 @@ async function readRehearsal(document: JsonObject, host: ToolHost): Promise<Read
   // A change can give the bank another title, and what is kept goes by that one.
   const { title = '' } = bank
   const kept = { ...document, title }
-  const found = await thingsOf(bank, host, { folder: folder as string | undefined })
   // Where something could not be read of it, what the script names is there all the same.
   const named = stops(issues) ? (document.bank as unknown as GameBank) : bank
   const { value: read, issues: inScript } = readScript({ script, seconds }, named)
+  const spoken = read && !stops(issues) ? askedIn(read.calls, bank).lines : undefined
+  const found = await thingsOf(withLines(bank, spoken), host, {
+    folder: folder as string | undefined,
+  })
   const { value: stretch, issues: ofIt } = readStretch(part, read?.seconds)
   const all = [
     ...(title === '' ? [UNTITLED] : []),
@@ -74,6 +77,23 @@ async function readRehearsal(document: JsonObject, host: ToolHost): Promise<Read
       .map(({ content }) => hashOf(content)),
   }
 }
+
+/**
+ * A bank with only those of its lines that are said. Each line is a file, which
+ * is read whole to be known, and a game has hundreds of them where a script says
+ * three. What is wrong with a line itself is told in any case.
+ */
+const withLines = (bank: GameBank, spoken: ReadonlySet<string> = new Set()): GameBank =>
+  bank.lines === undefined
+    ? bank
+    : {
+        ...bank,
+        lines: Object.fromEntries(
+          Object.entries(bank.lines).filter(
+            ([name, { file }]) => file === undefined || spoken.has(name),
+          ),
+        ),
+      }
 
 const REHEARSALS: Craft<RehearsalOrder> = {
   kind: 'rehearsal',

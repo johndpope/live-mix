@@ -8,6 +8,7 @@
 
 import { type LibraryEntry, type SoundFamily } from '../../library/types'
 import { asItRings, type HandName, handNamed } from '../music/performing'
+import { type PartSound } from './format'
 import { type Role } from './roles'
 
 /** The engine's instruments that are played by one hand whatever they are set to. */
@@ -55,4 +56,30 @@ export function handOfRecording({
   const named = handNamed([name, ...tags].join(' '))
   const hand = OF_FAMILY[family.value]
   return hand === undefined || (hand === 'strings' && named === 'plucked') ? named : hand
+}
+
+/** Words in what a sound is called that say how many play in it. */
+const ONE = /\bsolo(?:ist)?\b/
+const MANY =
+  /\b(?:sections?|ensembles?|ens|tutti|unison|choirs?|duo|trio|quartets?|quintets?|sextets?|octets?)\b/
+/** What more than one player is called. A name says so, and no tag: a folder of flutes has a flute in it. */
+const PLAYERS =
+  /\b(?:(?:violin|viola|cello|horn|trumpet|trombone|tuba|flute|oboe|clarinet|bassoon|saxophone|voice|singer)s|celli|saxes|woodwinds|winds|orchestra)\b/
+
+/**
+ * Whether one plays in a sound of a person's own or many do. Nothing where what it is called
+ * says neither or both: one cello and a section of them can have the same name.
+ */
+export function playersOfRecording({
+  name,
+  tags,
+  family,
+}: Pick<LibraryEntry, 'name' | 'tags' | 'family'>): PartSound['players'] {
+  if (family.value === 'choir') return 'many'
+  const wordsOf = (text: string): string => text.toLowerCase().replace(/[^a-z]+/g, ' ')
+  const all = wordsOf([name, ...tags].join(' '))
+  const isOne = ONE.test(all)
+  const areMany = MANY.test(all) || PLAYERS.test(wordsOf(name))
+  if (isOne === areMany) return undefined
+  return isOne ? 'one' : 'many'
 }

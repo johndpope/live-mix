@@ -13,7 +13,7 @@ import { counted, quoted } from '../say'
 import { type Lying, packsIn } from './folder-tree'
 import { type ToolHost } from './host'
 import { type LibraryFolder, namedFolders, type ToolLibrary } from './library'
-import { type Within } from './named'
+import { entryNamed, type Within } from './named'
 import { lyingIn, type LyingIn, noPlace, placeNamed } from './packs'
 import { type LeftOut, leftOutOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
 import { readRejections } from './rejections'
@@ -283,6 +283,27 @@ async function outNamed(
 const isLeft = ({ entry, place }: LyingIn, rejected: Rejected): boolean =>
   !rejected.by(entry) && rejected.left({ ...entry, places: [place] }).places.length > 0
 
+/** Each of these by where it lies in the folder that was asked for, before any other place that has it as well. */
+function asHere(lying: readonly LyingIn[]): LibraryEntry[] {
+  const here = new Map<LibraryEntry, LibraryEntry>()
+  for (const { entry, place } of lying) {
+    if (here.has(entry)) continue
+    here.set(entry, { ...entry, places: [place, ...entry.places.filter((its) => its !== place)] })
+  }
+  return [...here.values()]
+}
+
+/** What leads a piece to a sound: its name, or its id where something else is called so as well. */
+async function nameOrId(
+  { id, name }: LibraryEntry,
+  library: ToolLibrary,
+  rejected: Rejected,
+): Promise<string> {
+  const its = await entryNamed(library, name, (entry) => rejected.by(entry) !== undefined)
+  const isAlone = its && 'entry' in its && its.entry.id === id && its.said === undefined
+  return isAlone ? name : id
+}
+
 async function onePlace(
   library: ToolLibrary,
   within: Within,
@@ -292,16 +313,19 @@ async function onePlace(
   const rejected = await rejectedIn(host)
   const lying = await lyingIn(library, within)
   const entries = entriesOf(lying)
-  // Two that were named can be called the same, and then it is said of which each thing is so.
-  const named =
-    within.folder === undefined ? [] : library.folders().filter(({ id }) => isAmong(within, id))
+  // Two that were named can be called the same, and a folder can lie in several of them that is asked for by its
+  // name alone. Then it is said of which each thing is so.
+  const around = new Set(lying.map(({ place }) => place.folder))
+  const isNamed = (id: string): boolean => within.folder !== undefined && isAmong(within, id)
+  const named = library.folders().filter(({ id }) => around.has(id) || isNamed(id))
   const state = named.flatMap((folder) =>
     stateSaid(folder).map((said) =>
       named.length === 1 ? said : `Of ${pathSaid(folder.path)}: ${said}`,
     ),
   )
   if (entries.length === 0) {
-    const paths = named.length === 0 ? [asked] : named.map(({ path }) => path)
+    // What was asked for can be a folder in one that was named, which has others.
+    const paths = within.path || named.length === 0 ? [asked] : named.map(({ path }) => path)
     const empty = `${listed(paths.map(pathSaid))} ${paths.length === 1 ? 'has' : 'have'} no sounds.`
     return { text: [empty, ...state].join(' '), data: dataOf([], []) }
   }
@@ -324,12 +348,15 @@ async function onePlace(
   const groups = groupsOf(soundsOf(left))
   const lineOf = (entry: LibraryEntry): string =>
     `${entryLine(library, entry)}${recordingsMark(entry, rejected)}`
+  const lines = asHere(leftLying)
   const told = isFew
-    ? left.map((entry) => `- ${lineOf(entry)}`).join('\n')
-    : hasSaid(lineOf, groups, left.filter(isInstrument), leftLying)
+    ? lines.map((entry) => `- ${lineOf(entry)}`).join('\n')
+    : hasSaid(lineOf, groups, lines.filter(isInstrument), leftLying)
   const [first] = isFew ? [] : [...groups.loops, ...groups.beds, ...groups.hits]
-  const usage = (one: LibraryEntry): string =>
-    `A part plays one with ${JSON.stringify({ sound: first ? first[1][0] : one.id })}. find_sounds with ${JSON.stringify({ in: asked })} looks for a sound among these, and says what has to be changed of a loop for a piece. describe_sounds has all that is known of any.`
+  const one = first && soundsOf(left).find(({ name }) => name === first[1][0])
+  const example = one ? await nameOrId(one, library, rejected) : left.at(0)?.id
+  const usage = (sound: string): string =>
+    `A part plays one with ${JSON.stringify({ sound })}. find_sounds with ${JSON.stringify({ in: asked })} looks for a sound among these, and says what has to be changed of a loop for a piece. describe_sounds has all that is known of any.`
   return {
     text: [
       ...rejected.unread,
@@ -343,7 +370,7 @@ async function onePlace(
         Math.max(LETTERS_OUT, LETTERS - told.length),
         host,
       )),
-      ...left.slice(0, 1).map(usage),
+      ...(example === undefined ? [] : [usage(example)]),
     ].join('\n\n'),
     data: dataOf(entries, places),
   }

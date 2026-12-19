@@ -8,7 +8,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { drumNamed } from '../../headless/piece/drums'
+import { findSoundsTool } from '../../headless/tools/find-sounds'
 import { Making } from '../../headless/tools/making'
+import { callTool } from '../../headless/tools/tool'
 import { laid, noise, shaped, tick, tone } from '../../library/__tests__/fixtures/made-audio'
 import { pluck } from '../../library/instruments/__tests__/made-plucks'
 import { type LibraryInstrument } from '../../library/types'
@@ -269,6 +271,10 @@ describe('an instrument out of one recording', () => {
     expect(answer.data?.notes).toEqual({ A2: 2, E3: 1, A3: 1, C4: 1, E4: 1 })
     const file = await readFile(join(attic.base, 'home/instruments/take guitar@1.sfz'), 'utf8')
     expect(file).toMatch(/\/\/ guitar take 3 at 1\.5 s$/m)
+    // Each stroke is a sound of its own to the library, and still one recording holds them all.
+    const asked = { text: 'take guitar', kind: 'instrument', from: 'library', limit: 3 }
+    const { text } = await callTool(findSoundsTool, asked, attic.host)
+    expect(text).toMatch(/"take guitar": .*an instrument of 6 strokes of one recording, /)
   })
 
   it('has a note that was only struck over others, which is told of', async () => {
@@ -553,6 +559,38 @@ describe('work that takes long', () => {
         '- changed: clap is taken away',
       ])
     } finally {
+      await slow.close()
+    }
+  })
+
+  it('has its number in the order in which it was asked for, whatever is done first', async () => {
+    const slow = await atticOf(RECORDINGS, { making: new Making(0) })
+    let open = (): void => undefined
+    try {
+      const gate = new Promise<void>((resolve) => (open = resolve))
+      const read = slow.library.audio.bind(slow.library)
+      const reading = vi.spyOn(slow.library, 'audio').mockImplementation(async (id) => {
+        await gate
+        return read(id)
+      })
+      const [first, second] = [DRUMS, { kick: 'BD 04' }].map((drums) => ({ name: 'slow', drums }))
+      await slow.call(first)
+      await vi.waitFor(() => expect(reading).toHaveBeenCalled(), 20_000)
+      reading.mockRestore()
+      const isRead = async (): Promise<void> =>
+        expect((await slow.call(second)).text).toContain('1 of 1 recording measured')
+      await vi.waitFor(isRead, 20_000)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      open()
+      const versions: unknown[] = []
+      for (const sent of [first, second]) {
+        let last = await slow.call(sent)
+        while (last.data && 'making' in last.data) last = await slow.call(sent)
+        versions.push(last.data?.version)
+      }
+      expect(versions).toEqual(['slow@1', 'slow@2'])
+    } finally {
+      open()
       await slow.close()
     }
   })

@@ -89,7 +89,10 @@ async function openedBy(work: () => Promise<unknown>): Promise<string[]> {
 }
 
 interface IndexFile {
-  readonly sounds: { readonly places: readonly { readonly path: string }[] }[]
+  sounds: {
+    readonly places: readonly { readonly path: string }[]
+    readonly heard: { readonly version: number }
+  }[]
   instruments: LibraryInstrument[]
   unreadable: { readonly place: { readonly path: string }; reason: string }[]
   instrumentFiles: InstrumentFile[]
@@ -214,6 +217,30 @@ describe('a library that an older version has kept', () => {
     expect(await openedBy(() => library.add(samples))).toEqual([])
     expect(rootsOf(library, idIn(await readIndex()))).toEqual([60, 64, 67])
   })
+
+  it.each([
+    ['says as well that an older one read it', READERS - 1],
+    ['is as this version keeps it', READERS],
+  ])(
+    'has nothing changed where its recordings were heard by an older ear, when the file of an instrument %s',
+    async (_, readers) => {
+      await fill()
+      await (await opening()).add(samples)
+      const now = await readIndex()
+      await leftBy(readers, (kept) => {
+        kept.sounds = kept.sounds.map((each) => ({
+          ...each,
+          heard: { ...each.heard, version: HEARING_VERSION - 1 },
+        }))
+      })
+      const next = await (await opening()).add(samples)
+      // The three recordings, and the instrument that is made of them.
+      expect(next).toMatchObject({ read: 4, again: 4 })
+      expect(next).not.toHaveProperty('changed')
+      expect(next).not.toHaveProperty('anew')
+      expect(await readIndex()).toEqual(now)
+    },
+  )
 
   it('has the drums of a kit end each other once its file was read again, and keeps its name', async () => {
     for (const [i, name] of ['Closed Hat', 'Open Hat'].entries()) {

@@ -49,6 +49,8 @@ export interface InstrumentSound {
    * or a voice kept going was recorded has it: nobody holds what is struck.
    */
   readonly lasts?: (notes: readonly StruckNote[], touch?: number) => readonly (number | undefined)[]
+  /** How many seconds each of these notes takes from where it is heard until its recording is at its full level. */
+  readonly climbs?: (notes: readonly StruckNote[], touch?: number) => readonly number[]
 }
 
 /** Some of the notes that were asked for, by where they stand among them, and the recordings they play. */
@@ -146,6 +148,8 @@ export interface PartSound {
   readonly drums?: Readonly<Record<string, number>>
   /** Whose hand plays it, where that is known of more than its name. */
   readonly hand?: HandName
+  /** Whether one plays in it or many do, where what it is called says so. */
+  readonly players?: 'one' | 'many'
   /** What ends those of its drums that others stop, by their notes. Absent where none does. */
   readonly stops?: ReadonlyMap<number, Stop>
   /** What its recordings are known by: other recordings have another. Absent when it has none. */
@@ -228,6 +232,8 @@ export interface PiecePart {
   readonly performing?: Performing
   /** How it uses the sustain pedal, where its section does not say. Absent: not at all. */
   readonly pedal?: Pedalling
+  /** It sounds one note at a time, and the piece sets its `release`: each note rings on for as long as that says. */
+  readonly ringsAsSaid?: boolean
 }
 
 export interface PieceSpace {

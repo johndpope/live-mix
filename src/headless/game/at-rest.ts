@@ -35,14 +35,14 @@ export interface PlayedSound {
  */
 export function partsBeside(
   plays: readonly ReadonlyMap<string, readonly PlayedSound[]>[],
-  { phrases, piece, seconds, played }: PlannedMusic,
+  { phrases, piece, timeline, seconds, played }: PlannedMusic,
   set: readonly SoundingPart[],
   sampleRate: number,
 ): ReadonlyMap<string, number> {
   const frameOf = (sec: number): number => Math.round(sec * sampleRate)
   const lap = piece.loop ? frameOf(seconds) : undefined
   // What comes before the first beat of a piece that does not go round is at its end in a game.
-  const elsewhere = !piece.loop && piece.form[0].pickup > 0 ? phrases.length - 1 : undefined
+  const elsewhere = timeline.pickup > 0 ? phrases.length - 1 : undefined
   /** How strong some sounds are together in each phrase: in all of it but its end, where the next may have begun. */
   const strengthsOf = (sounds: readonly PlayedSound[]): number[] =>
     phrases.map(({ place: { startSec, endSec } }) => {

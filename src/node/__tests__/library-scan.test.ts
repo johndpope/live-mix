@@ -268,7 +268,7 @@ describe('what a scan says', () => {
       'Parts/alone.sfz',
     ])
     // From where the first lies, the sound that the second part names is outside.
-    expect(passedFor(passed, 'outside')?.examples.map(({ path }) => path)).toEqual(['Keys.sfz'])
+    expect(passedFor(passed, 'partly')?.examples.map(({ path }) => path)).toEqual(['Keys.sfz'])
     expect((await library.add(samples)).passed).toEqual(passed)
     // Once that is gone they are parts of none.
     await rm(at('Keys.sfz'))
@@ -582,7 +582,9 @@ describe('what is read again', () => {
     await put('Kit.sfz', '<region> sample=C4.wav key=60 <region> sample=Drums/Kick.wav key=36')
     const library = await opening()
     const { passed } = await library.add(samples)
-    expect(passedFor(passed, 'outside')?.count).toBe(4)
+    // The two links by themselves, and the two instruments that have a sound inside as well.
+    expect(passedFor(passed, 'outside')?.count).toBe(2)
+    expect(passedFor(passed, 'partly')?.count).toBe(2)
     expect(passedFor(passed, 'unreadable')?.examples).toMatchObject([{ path: 'Keys/Low.sfz' }])
     expect(await openedBy(() => library.add(samples))).toEqual([])
 
@@ -759,11 +761,29 @@ describe('an instrument that names what is outside', () => {
     // Two of them have a sound inside as well, and the two make the same instrument of it.
     expect(instruments).toBe(1)
     // And the link by itself.
-    expect(passedFor(passed, 'outside')?.count).toBe(Object.keys(ways).length + 1)
+    expect(passedFor(passed, 'outside')?.count).toBe(Object.keys(ways).length - 2 + 1)
+    expect(passedFor(passed, 'partly')?.count).toBe(2)
     expect(passedFor(passed, 'unreadable')).toBeUndefined()
-    const again = await library.add(samples)
-    expect(passedFor(again.passed, 'outside')?.count).toBe(Object.keys(ways).length + 1)
+    expect((await library.add(samples)).passed).toEqual(passed)
     expect(library.get(idOf(note(70)))).toBeUndefined()
+  })
+
+  it('is in the library with what of it lies inside, and is told apart from what is not', async () => {
+    await put('C4.wav', wav(note(60)))
+    await put('Harp.sfz', inAttribute('C4.wav') + inAttribute('../Other/secret.wav'))
+    const library = await opening()
+    const { passed, instruments } = await library.add(samples)
+    expect(instruments).toBe(1)
+    const said = 'It names a file outside the folder, or by its whole path.'
+    expect(passed).toEqual([
+      {
+        ...{ why: 'partly', isIn: true, count: 1 },
+        said: expect.stringContaining('none of that is opened'),
+        examples: [{ path: 'Harp.sfz', said, names: '../Other/secret.wav' }],
+      },
+    ])
+    // It is known by now, and is told of in the same way.
+    expect((await library.add(samples)).passed).toEqual(passed)
   })
 
   it('says what it names', async () => {

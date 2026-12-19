@@ -55,7 +55,7 @@ export async function readVersion(path: string): Promise<Version | string> {
   const { liveMix, variations, recordings, report } = fields
   const lacks = lackOf(fields, {
     variations: Number.isInteger(variations) && Number(variations) >= 0,
-    report: isJsonObject(report),
+    report: isReport(report),
   })
   if (lacks !== undefined) return `"${path}" ${lacks}`
   return {
@@ -66,8 +66,36 @@ export async function readVersion(path: string): Promise<Version | string> {
   }
 }
 
+/** The figures of a whole sound that every report has. One that nobody can tell is null. */
+const FIGURES = [
+  'seconds',
+  'sampleRate',
+  'channels',
+  'loudness',
+  'loudest',
+  'peak',
+  'range',
+  'width',
+]
+
+/** Whether something has what every report has, whichever version of live-mix wrote it. */
+function isReport(value: unknown): boolean {
+  if (!isJsonObject(value) || !isJsonObject(value.whole)) return false
+  const { problems, remarks, whole } = value
+  const areSaid = (list: unknown): boolean =>
+    Array.isArray(list) &&
+    list.every((each) => isJsonObject(each) && [each.code, each.said].every(isText))
+  return (
+    [problems, remarks].every(areSaid) &&
+    FIGURES.every((figure) => whole[figure] === null || typeof whole[figure] === 'number') &&
+    [whole.balance, whole.silence].every((each) => Array.isArray(each))
+  )
+}
+
+const isText = (value: unknown): value is string => typeof value === 'string'
+
 const isTexts = (value: unknown): value is readonly string[] =>
-  Array.isArray(value) && value.every((each) => typeof each === 'string')
+  Array.isArray(value) && value.every(isText)
 
 /** Reads the document of a draft, or says what is wrong with it. */
 export async function readDraft(path: string): Promise<DraftFields | string> {

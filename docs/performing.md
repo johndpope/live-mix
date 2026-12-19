@@ -44,8 +44,9 @@ own, and a name or a share can be set:
 ```
 
 `hand` names the hand: `piano`, `keys`, `strings`, `winds`, `guitar`, `plucked`
-or `drums`. Everything else is a share from 0 to 2, where 1 is the figure on
-this page, 0 is off and 2 is twice as far:
+or `drums`. `solo` says whether one player plays the part or several do
+([one voice](#one-voice-pieceone-voicets)). Everything else is a share from 0 to 2, where 1 is the
+figure on this page, 0 is off and 2 is twice as far:
 
 | Share     | Of what                                                                                                                                                 |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -358,7 +359,7 @@ is meant.
 | A chord is spread          | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes, the line among them                                                                                  | Vienna, by the count of notes in the stroke. It is what a stroke aims at: what the line is ahead is taken off it                                                                                                                                                                                                                                                                                                                                                          |
 | No note is moved further   | than four tenths of the way to the next stroke of its part, in whichever section that is                                                      | **Chosen**, so that no stroke reaches into the next one                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | A chord is struck          | within six tenths of what its instrument takes for one, where that has an end: 60 ms on `bent-blade`, 50 on `pedal-steel`, 30 on `chord-harp` | The time is the instrument's own. Six tenths of it is **chosen**                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Held into the next note    | 50 ms, and nothing where its `hold` is under 1, or where the instrument joins a key that is still held to the next one                        | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Held into the next note    | 50 ms, and nothing where its `hold` is under 1, its instrument joins held keys, or there is [one voice](#one-voice-pieceone-voicets)          | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Let go early               | to 0.55 of what was written where a foot holds the note, to 0.82 where none does                                                              | Vienna measured 0.5–0.6 over whole performances, which is the pedal doing it: the hand leaves the key and the string rings on. So 0.55 is that figure. The 0.82 where no foot holds the note is **chosen**: the releases that were counted are of notes played with a pedal in use, and were not told apart by whether the dampers were down, so nothing is measured of this one. Shortening as far with nothing to hold the sound leaves holes, so there it is kept mild |
 | And no sooner              | than half a second before the end that is written                                                                                             | Vienna: the key went up a median 0.42 s before the end of a note written to sound 0.7 to 1.2 s, and 0.46 s before that of one of 1.2 to 2 s and of one of 2 to 3 s alike. In three quarters of them it was 0.53, 0.65 and 0.65 s at most. Longer notes were too few to go by, 236 of 43,083                                                                                                                                                                               |
 | A foot holds a note        | where the pedal is nine tenths of the way down or more, from when the key goes up until 30 ms before the end that is written                  | **Chosen**                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -400,6 +401,113 @@ What comes of the spread, on a felt piano with nothing that strays: two, three,
 four and five notes alone lie over 18, 24, 30 and 34 ms. Under a tune that is
 struck with them they lie over 3, 9, 13 and 14 ms, and the whole stroke with its
 tune over 26, 31, 35 and 35 ms.
+
+### One voice (`piece/one-voice.ts`)
+
+A reed, a horn, a singer and one bow sound one note at a time. Recordings of them do
+not by themselves: each rings on for as long as its instrument takes to let go, and
+the hand holds it a little into the next. So where the hand `winds` or `strings` is
+one player and what it plays was recorded, a note ends where the next one is struck.
+Each takes its own time to go from there, until it is 60 dB down:
+
+- **0.15 seconds**, where the recording that comes next comes up soon.
+- **0.7 seconds**, where that comes up slowly: where it needs more than 0.24 seconds from
+  where it is heard until it is at its full level. A recording that is heard soon after it
+  begins and swells from there on does not come up slowly. It is as long as that also where
+  the instrument itself lets go sooner.
+- **0.15 seconds and five times the gap**, for one that is let go before the next is
+  struck. It is hidden under the next one as soon as one is that ends there.
+- **As long as its instrument has it**, for one that is gone by then anyway, before a
+  rest and at the end.
+
+Where the piece itself says how long the notes of the part ring on, with a `release` in
+its `params` or in `moves`, that stands for all of them. They still end where the next
+one is struck. Where the file of an instrument says that some of its notes end others,
+those go as it says.
+
+One instrument plays all that is struck, so recordings that are taken in turn go round
+there as they do where several play. Its `release` is moved for that: right before a note
+ends it is set to what that note takes, and once that is gone it is set back
+(`piece/letting-go.ts`). Such a move takes along all that rings. So a chord that still
+rings while a note after it is let go is played by an instrument beside that one, as a note
+under a line is, and recordings that are taken in turn are counted by themselves in it. A
+note of it that is tied to the next one goes over into that as it does elsewhere.
+
+They are counted by themselves as well in what plays a note that is tied to the one before
+it, and one that is so short that it is begun where its recording is under way. That is so
+where several play too, but here more notes are that short, since each ends sooner. So
+with two or three recordings in turn, one of them comes twice in a row more often among
+short notes. In a line of 13 with grace notes, on an instrument with two recordings of each
+key, 10 come to a key that was played before. 4 of them have the same recording as that
+time, and 1 with several players.
+
+Who is one player:
+
+- **The hand `winds`** is, a voice among them, but for a choir and for a recording
+  whose name or tags say that several play in it: `section`, `ensemble`, `quartet`. A
+  name that is of several says so too: `Horns`, `Woodwinds`, `Orchestra`.
+- **The hand `strings`** is where they say `solo`. A cello and a section of cellos can
+  have the same name, so where nothing is said they are several.
+- **What the document says comes first**: `"solo": true` or `"solo": false` in the
+  `performing` of the part. With any other hand it does nothing.
+
+A take of a piece can be kept from when several played such a part: an earlier version made
+it, or the recording did not say `solo` yet. The piece is then made again, once. Every
+other piece is still answered with the take that is there (`knownBy` in
+`tools/make-music.ts`). A bank of a game that has such a piece is told it as well
+(`contentOf` in `game/piece-source.ts`).
+
+These are left as they are:
+
+- Notes that are struck on one beat, and the strings of a strum, which are one stroke.
+- A note that is written to be held for more than one and a half times as long as it takes
+  for the next of its line to come.
+- A note of a part that plays two lines at once, for as long as it is written to last,
+  whatever the other line begins meanwhile. A tune over a held note does not end it.
+- A part that a foot has ring on, and one that plays the chords of its section.
+- The instruments of the package, of which each has its own way with keys that come one
+  after another.
+
+This was measured on a line of 17 notes at 84 beats a minute, for each of its joins:
+for how long both notes are heard, each within 12 dB of what it is by itself, how far the
+sound goes over the louder of the two, and how far under the softer. The first figure is
+the middle one of the 16, the second the furthest.
+
+| Recordings of | Several players                                        | One player                                           |
+| ------------- | ------------------------------------------------------ | ---------------------------------------------------- |
+| a clarinet    | 213 and 235 ms, 2.2 and 4.8 dB over, 0.8 and 4.4 under | 35 and 50 ms, 0.5 and 1.7 dB over, 2.6 and 6.3 under |
+| a flute       | 215 and 255 ms, 3.8 and 6.1 dB over, 3.1 and 4.1 under | 53 and 65 ms, 1.3 and 4.5 dB over, 3.4 and 6.1 under |
+| a horn        | 203 and 220 ms, 2.6 and 5.8 dB over, 0.3 and 1.6 under | 35 and 40 ms, 0.9 and 3.2 dB over, 2.5 and 4.3 under |
+| a violin      | 248 and 270 ms, 4.0 and 8.7 dB over, 0.5 and 3.2 under | 40 and 65 ms, 2.3 and 8.0 dB over, 2.8 and 4.5 under |
+
+The 0.15 seconds are **chosen** from that: with less the sound dips further between two
+notes, and with a quarter of a second both are heard for up to 80 ms. The flute and the
+violin were recorded with a vibrato of several dB, which is in their figures. The deepest
+dips are between notes a step or half a step apart, whose tones meet out of phase.
+
+What comes up slowly was measured on tones that were made for it and take half a second to
+come up evenly, on the same line, and on the soft recordings of the violin, on 8 notes at
+60 beats a minute:
+
+| What comes up slowly | Several players                                        | One player                                             |
+| -------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| those tones          | 173 and 200 ms, 1.0 and 4.4 dB over, 4.0 and 8.0 under | 178 and 230 ms, 0.6 and 4.0 dB over, 4.0 and 8.0 under |
+| the soft violin      | 275 and 355 ms, 2.9 and 6.6 dB over, 1.2 and 4.4 under | 200 and 265 ms, 1.4 and 6.6 dB over, 2.0 and 5.0 under |
+
+A shallow dip and a short time together cannot both be had there: a tone that rises evenly
+for half a second is itself between 12 and 3 dB under its level for 0.23 seconds. So the
+0.7 seconds are **chosen** for a dip about as deep as with several players. With 0.15
+seconds the dips of those tones would be 7.2 and 9.5 dB and with half a second 4.9 and
+9.0, and with 0.8 both would be heard for 195 and 250 ms. On the 8 notes the deepest dip
+of those tones is 9.1 dB, and 7.2 with several players.
+
+The 0.24 seconds are **chosen** between the clarinet's slowest recording on that line, with
+0.23, which is within 3 dB of its level 40 ms after it is heard, and the quickest of those
+tones. A library does not know how a recording rises between its start and its full level,
+so this is not always right. Of 81 recordings of a clarinet, a flute, a horn, a violin and
+a section of cellos 13 count as slow. Of these 9 are still more than 3 dB under their level
+75 ms after they are heard, and of the 68 others 6 are. A tone that rises evenly for a
+quarter of a second does not count as slow, and leaves dips of 6.2 and 10.4 dB.
 
 ### The clock (`bend.ts`)
 
@@ -484,7 +592,8 @@ much that no rule here knows.
   `music-performing-bend.test.ts` the clock, `piece-depth.test.ts` the depth and
   `piece-whose-hand.test.ts` whose hand plays. `piece-performing.test.ts` and
   the three beside it, `-timing`, `-touch` and `-clock`, hold them in whole
-  pieces.
+  pieces. `piece-one-voice.test.ts` holds who has one voice and where its notes
+  end, and `piece-one-voice-render.test.ts` how long two of them are heard at once.
 - `piece-performing-heard.test.ts` renders a chord by the hand of each instrument
   of the package that has one, as it comes and with a `spread` of 2, and finds
   every note of it, none more than 12 dB softer than where all are struck at one

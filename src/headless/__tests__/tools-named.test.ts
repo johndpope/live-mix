@@ -16,6 +16,7 @@ import {
   isPlace,
   recordingNamed,
 } from '../tools/named'
+import { withoutItsName } from '../tools/sound-names'
 import { type Disk, libraryOf, listed } from './tools-support'
 
 const DISK: Disk = {
@@ -50,6 +51,24 @@ describe('a sound of the library that a call names', () => {
       near: [],
     })
   })
+
+  it('is known by its id with what it is called behind it, as the answers write it', async () => {
+    for (const written of [
+      `${madeId(3)} "Kick 02"`,
+      ` ${madeId(3)} ("Kick 02") `,
+      `${madeId(3)} ("Other")`,
+    ]) {
+      const asked = await withoutItsName(written)
+      expect(await idFound(asked), written).toBe(madeId(3))
+      expect(await recordingNamed(library, asked), written).toMatchObject({
+        entry: { id: madeId(3) },
+      })
+    }
+    // Behind anything else it is a part of a name.
+    expect(await idFound(await withoutItsName('Kick ("02")'))).toBe(await idFound('Kick 02'))
+    expect(await idFound(await withoutItsName('Kick ("Hard")'))).toBeUndefined()
+    // What stands before the quotes is looked for in the bank first, and that is loaded once.
+  }, 30_000)
 
   it('is known by its name, however that is written, and with the ending of its file', async () => {
     for (const asked of ['Kick 02', 'kick-02', ' KICK_02 ', 'Kick 02.wav']) {

@@ -113,6 +113,26 @@ describe('make_music', () => {
     expect((await call(right)).text).toMatch(/^short@1 is made/)
   })
 
+  it("tells of a name that is nobody's alone, and not of what its words would come to", async () => {
+    const named = async (sound: string, play: unknown): Promise<string> => {
+      const parts = { low: { sound } }
+      const sections = { A: { bars: 1, play: { low: play } } } as JsonObject
+      return (await call({ piece: { title: 'Away', tempo: 240, parts, sections }, check: true }))
+        .text
+    }
+    const steps = { steps: 'x... x... x... x...' }
+    // Made in another folder, say. As words it is nearest to a kit, whose steps name their drums.
+    const nobody = await named('own-kick-c2', steps)
+    expect(nobody).toMatch(
+      /^Nothing was made: one thing is wrong\.\n- parts\.low\.sound: there is no sound "own-kick-c2" here\. One that was made in another folder is named by the place of its file\./,
+    )
+    expect(nobody).not.toContain('sections.A')
+    // Words stay a search, and a slip in a name of what ships is mended.
+    const taken = 'is the name of no sound, and the nearest to it was taken:'
+    expect(await named('own kick c2', steps)).toContain(`"own kick c2" ${taken}`)
+    expect(await named('string-bas', 'C2:4')).toContain(`"string-bas" ${taken} string-bass`)
+  })
+
   it('says what a piece is made of where a text stands in the place of one', async () => {
     const { text } = await call({ piece: 'a song about rain' })
     expect(text).toMatch(/^make_music was not run:\n- "piece": expected object, got string\. /)
@@ -322,6 +342,29 @@ describe('make_music', () => {
     expect(stopped).toContain('\nsince hats@1: the sound of "it" is taken for something else')
     expect(await ask({ group: 1 }, { by: [1] })).toMatch(/^It is the same as hats@2/)
     expect(await ask({ group: 1 }, { by: [1], fadeSec: 0.2 })).toMatch(/^hats@3 is made\./)
+  })
+
+  it('makes it again where one player plays now what several did, and no more than once', async () => {
+    const bow = filed('Strings/Cello C3.wav', {
+      ...{ channels: [shaped(tone(2, hertz(48)), dying(2))], sampleRate: RATE },
+    })
+    const { id } = bow.found
+    const library = libraryOf({ '/home/me/Packs': [bow] })
+    host = { ...host, library }
+    await library.correct(id, { by: 'person', family: 'strings' })
+    const ask = async (performing: JsonObject = {}): Promise<string> => {
+      const parts = { low: { sound: id, performing: { hand: 'strings', ...performing } } }
+      const sections = { A: { bars: 1, play: { low: 'C3:2 D3:2' } } }
+      return (await call({ piece: { title: 'Low', tempo: 240, parts, sections } })).text
+    }
+    expect(await ask()).toMatch(/^low@1 is made\./)
+    expect(await ask()).toMatch(/^It is the same as low@1, so nothing was made\./)
+    // The document says nothing of it. What the recording is called does.
+    await library.correct(id, { by: 'person', name: 'Solo cello' })
+    const alone = await ask()
+    expect(alone).toMatch(/^low@2 is made\./)
+    expect(alone).toContain('\nsince low@1: the sound of "low" is taken for something else')
+    expect(await ask()).toMatch(/^It is the same as low@2, so nothing was made\./)
   })
 
   it('says how far it is, from the first part to the picture', async () => {

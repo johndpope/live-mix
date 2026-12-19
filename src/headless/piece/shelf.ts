@@ -23,7 +23,7 @@ import { readied } from './shelf-ready'
 import { stopsOf } from './shelf-stops'
 import { loadZones } from './shelf-zones'
 import { type FoundSound } from './sounds'
-import { handOfRecording } from './whose-hand'
+import { handOfRecording, playersOfRecording } from './whose-hand'
 
 /** What a piece needs of a library. */
 export interface Shelf {
@@ -63,6 +63,7 @@ export async function shelfSound(
       ...{ id, name: entry.name, content: entry.id, credit: shelf.credit(id) },
       role: FAMILY_ROLES[entry.family.value],
       hand: handOfRecording(entry),
+      players: playersOfRecording(entry),
       ...(entry.type === 'sound' ? ofSound(shelf, entry) : ofInstrument(shelf, entry, workers)),
     },
   }

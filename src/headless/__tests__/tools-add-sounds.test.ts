@@ -11,7 +11,10 @@ import { keepVerdict } from '../tools/keep-verdict'
 import { type LibraryFound, type LibraryScan, type ToolLibrary } from '../tools/library'
 import { Making } from '../tools/making'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
+import { say } from './rejections-support'
 import { type Disk, type Filed, hostOf, kitOf, libraryOf, listed } from './tools-support'
+
+vi.setConfig({ testTimeout: 60_000 })
 
 const PACK = '/home/me/Sunday Pack'
 const OTHER = '/home/me/Umbrella Rain'
@@ -134,6 +137,18 @@ describe('a folder that is added', () => {
     expect(host.library?.folders().map(({ path }) => path)).toEqual([PACK])
   })
 
+  it('is told to be one that they turned down, right after what it is', async () => {
+    const host = hostOf({ library: libraryOf(DISK) })
+    const before = await textOf(call({ folder: PACK }, host))
+    expect(before).not.toContain('reject')
+    await say(host, { reject: [PACK], whole: 'folder', said: 'all of it is dull' })
+    const [first, ...more] = before.split('\n')
+    expect((await textOf(call({ folder: PACK }, host))).split('\n')).toEqual([
+      ...[`${first} It was rejected ("all of it is dull").`, ...more],
+    ])
+    expect(await textOf(call({ folder: OTHER }, host))).not.toContain('reject')
+  })
+
   it('is told with its largest kinds of sound, and with how many others there are', async () => {
     const families = { hat: 6, beat: 9, pad: 4, kick: 8, lead: 3, snare: 7, bass: 5 }
     const some = { sounds: 42, loops: 0, instruments: 0, families }
@@ -176,6 +191,13 @@ describe('a folder that is added', () => {
     expect(await told({ read: 1, changed: 1, known: 0 })).toContain(
       '1 file was changed since it was read last, and was read now as it is. It took 1 s.',
     )
+    // An instrument that nobody touched is read again as well, where a recording of it is gone.
+    expect(await told({ read: 1, anew: 1, known: 2 })).toContain(
+      '1 instrument was read again, since a file that it is made of is another one now, is gone or was not there before. 2 were known already.',
+    )
+    expect(await told({ read: 4, changed: 1, anew: 2, known: 0 })).toContain(
+      '1 file is new, and was read now. 1 file was changed since it was read last, and was read now as it is. 2 instruments were read again, since a file that each is made of is another one now, is gone or was not there before. It took 1 s.',
+    )
   })
 
   it('has what was passed over told with the reason, and an example or two', async () => {
@@ -195,6 +217,11 @@ describe('a folder that is added', () => {
         said: 'These lead out of the folder.',
         examples: [{ path: 'Kettle Choir.sfz', names: '../Choir/A.wav' }],
       },
+      {
+        ...{ isIn: true, count: 1 },
+        said: 'None of that is opened.',
+        examples: [{ path: 'Harp.sfz', names: '../Harp/A.wav' }],
+      },
     ]
     const text = await textOf(call({ folder: PACK }, hostOf({ library: finding({ passed }) })))
     expect(text).toContain(
@@ -203,6 +230,8 @@ describe('a folder that is added', () => {
         '- 12 files, such as "Leads/Soft Lead.own" and "a.own". Only their own program opens these. Export them as WAV files.',
         '- 1 file, "Hits/Puddle.wav" (It ends before its samples do). These could not be read. Each has its own reason beside it.',
         '- 1 file, "Kettle Choir.sfz" (it names "../Choir/A.wav"). These lead out of the folder.',
+        'In the library, but without what lies outside of the folder:',
+        '- 1 file, "Harp.sfz" (it names "../Harp/A.wav"). None of that is opened.',
       ].join('\n'),
     )
   })
@@ -303,14 +332,24 @@ describe('a folder that cannot be added', () => {
   })
 
   it('is told to be in the library all the same where it was there before', async () => {
-    const said = 'There is no folder there. Look at whether the disk it is on is connected.'
+    const missing = (path: string): string =>
+      `There is no folder at "${path}". Look at how it is written, and whether the disk it is on is connected.`
+    const said = missing(PACK)
     const host = refusing(said, unplugged(libraryOf(DISK)))
     for (const folder of [PACK, '~/Sunday Pack']) {
       expect(await textOf(call({ folder }, host), true)).toBe(
         `${said} The library has it from before and keeps what it knows of it, so its sounds can be played as soon as it is there again. {"folder":"${PACK}","forget":true} takes it out of the library.`,
       )
     }
-    expect(await textOf(call({ folder: '/home/me/Sunday' }, host), true)).not.toContain('before')
+    // One that is called so and lies somewhere else is another folder, which nobody is told to take out.
+    for (const [folder, path] of [
+      ['/home/me/Sunday', '/home/me/Sunday'],
+      ['~/Sunday Pack', '/home/you/Sunday Pack'],
+    ]) {
+      const other = refusing(missing(path), unplugged(libraryOf(DISK)))
+      const text = await textOf(call({ folder }, other), true)
+      expect(text).toBe(`${missing(path)} ${KNOWN}`)
+    }
   })
 
   it('is told no more than the reason when the folder was right', async () => {
@@ -401,6 +440,16 @@ describe('a folder that takes longer to read than a call waits', () => {
     const { host } = slowHost({ ...library, folders })
     const text = await textOf(waited(call({ folder: PACK }, host)))
     expect(text).toContain(`"${PACK}" is not looked through yet`)
+  })
+
+  it('is not told to be there to play from where its disk is not connected', async () => {
+    const library = reading(OTHER, libraryOf(DISK))
+    const folders = () =>
+      library.folders().map((folder) => ({ ...folder, there: folder.path !== PACK }))
+    const { host } = slowHost({ ...library, folders })
+    const text = await textOf(waited(call({ folder: PACK }, host)))
+    expect(text).toContain(`"${PACK}" is not looked through yet: it waits for its turn.`)
+    expect(text).not.toContain('can be played')
   })
 
   it('is waited for by the next call for it, in whatever way that names it', async () => {

@@ -20,7 +20,7 @@ import {
   type ToolLibrary,
 } from './library'
 import { type HowFar, type Making } from './making'
-import { rejectedIn } from './rejected'
+import { type Rejected, rejectedIn } from './rejected'
 import { namingFolder } from './rejections-follow'
 import { farSaid, foundSaid, hasSounds, howFar, nextSaid, passedSaid, WAITS } from './say-added'
 import { entryLine } from './say-entry'
@@ -59,8 +59,8 @@ const ADDRESS = /\b[a-z][a-z\d+.-]*:\/\/[^\s"'<>]*[^\s"'<>.,;:!?)]/gi
 const PARTS = /^(?:[a-z][a-z\d+.-]*:\/\/)?(?:([^/?#]*)@)?[^/?#]*([^?#]*)(.*)$/is
 /** What is between the pieces of these. */
 const BETWEEN = /[/?&=#;,:@\s]+/
-/** A word or a year, as anybody writes one. A key does not look like that. */
-const WORD = /^(?:[A-Za-z]?[a-z]{0,14}|[A-Z]{1,5}|\d{1,4})$/
+/** A word, a year or a tempo, as anybody writes one. A key does not look like that. */
+const WORD = /^(?:[A-Za-z]?[a-z]{0,14}|[A-Z]{1,5}|\d{1,4}|\d{2,3}[Bb][Pp][Mm])$/
 /** A shorter piece is in many words by chance. */
 const SHORTEST = 4
 
@@ -150,7 +150,14 @@ const whileFetched = (name: string): string => `fetching ${name}`
 /** Ends what is on its way under a name, from whatever link. Why one had failed can have its link in it, so that is not told. */
 function stopped(name: string, making: Making): ToolAnswer {
   const its = whileFetched(name)
-  const how = making.failedAs(its)
+  const failed = making.failedAs(its) !== undefined
+  // It can have come since the last call waited for it, and then it is there.
+  if (making.has(its) && !making.isGoingOn(its) && !failed) {
+    return {
+      text: `The fetching of ${quoted(name)} is over already, so there is nothing to stop. The same without "stop" answers with what came of it.`,
+    }
+  }
+  const how = failed
     ? 'had failed already, and nothing of it is kept.'
     : 'was ended, and nothing of it is kept unless all of it had come.'
   return making.stop(its)
@@ -217,7 +224,7 @@ const broughtSaid = async (
   const { got } = brought
   if ('why' in brought) return notTaken(got, brought.why)
   return got.file === undefined
-    ? wholeSaid(order, got, brought.found, hidden)
+    ? wholeSaid(order, got, brought.found, await rejectedIn(into.host), hidden)
     : oneSaid({ ...got, file: got.file }, brought.found, into)
 }
 
@@ -289,13 +296,14 @@ function wholeSaid(
   { credit }: FetchOrder,
   { bytes, left }: FetchedSounds,
   found: LibraryFound,
+  rejected: Rejected,
   hidden: (said: string) => string | undefined,
 ): ToolAnswer {
   const told = left.slice(0, LEFT).flatMap((each) => hidden(each) ?? [])
   const more = left.length - told.length
   return {
     text: [
-      ...foundSaid(found),
+      ...foundSaid(found, rejected),
       ...(left.length === 0
         ? []
         : [
@@ -363,7 +371,7 @@ export const fetchSounds: HeadlessTool = {
     '{"link":"https://files.example/download/rain.wav","name":"Umbrella Rain"}',
     '{"link":"https://makers.example/kettle-choir.zip","name":"Kettle Choir","library":true,"page":"https://makers.example/kettle-choir","credit":"Kettle Choir by its makers, CC BY 4.0"}',
     'Ask the person first where it costs money or credits, where it is large, and where it is not clear that the sounds may be used in what is made here. This computer asks the host of the link alone, and the link is kept nowhere. What is fetched stays on this computer.',
-    'A sound is answered with its id and what was heard of it, and a library as add_sounds answers a folder. What takes longer than a call waits goes on by itself, and the same call again waits for the rest.',
+    'A sound is answered with its id and what was heard of it, and a library as add_sounds answers a folder.',
   ].join('\n'),
   input: {
     type: 'object',

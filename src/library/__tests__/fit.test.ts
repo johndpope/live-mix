@@ -6,7 +6,7 @@ import { type PatchDevice } from '../../core/devices/patch'
 import { compileFromDisk, fft } from '../../dsp/__tests__/render-support'
 import { type PhraseNote, renderPatch } from '../../dsp/patch-render'
 import { beatsTake, fitLoop, type FitPlan, type LoopFacts, planFit, semitonesBetween } from '../fit'
-import { type SoundKey } from '../types'
+import { type PieceKey, type SoundKey } from '../types'
 
 // --- What a loop is and what is asked of it ---------------------------------------------
 
@@ -227,6 +227,32 @@ describe('what is done to a loop', () => {
         /; it is in C, major or minor not heard, and is taken in the mode of the piece$/,
       )
     }
+  })
+
+  it('brings such a one to the root of a piece in a mode, and not to that of the key with its notes', () => {
+    const riff = loopOf(8, 120, { beats: 8, hits: true, keyRoot: C })
+    const inMode = (root: number, scale: string): PieceKey => ({
+      ...major(C),
+      own: { root, scale },
+    })
+    for (const [key, semitones, from] of [
+      [inMode(D, 'dorian'), 2, 'from C dorian to D dorian'],
+      [inMode(4, 'phrygian'), 4, 'from C phrygian to E phrygian'],
+      [inMode(A, 'aeolian'), -3, 'from C aeolian to A aeolian'],
+    ] as const) {
+      const plan = planned(riff, { bpm: 120, key })
+      expect(plan.semitones).toBe(semitones)
+      expect(plan.said).toContain(from)
+      expect(plan.said).toContain(
+        '; it is in C, major or minor not heard, and is taken in the mode',
+      )
+    }
+    const its = { bpm: 120, key: inMode(D, 'dorian') }
+    expect(planned({ ...riff, keyRoot: D }, its)).toMatchObject({ how: 'as it is', semitones: 0 })
+    // One whose key is known goes by its notes there too.
+    const known = loopOf(8, 120, { beats: 8, hits: true, key: major(D) })
+    expect(planned(known, its)).toMatchObject({ semitones: -2 })
+    expect(planned(known, its).said).toContain('from D major to C major')
   })
 
   it('says so too where such a loop has the root of the piece, and not where the piece has no key', () => {

@@ -62,8 +62,12 @@ export interface LibraryFound extends LibraryCounts {
   readonly again?: number
   /** How many of them were read before and were changed since. */
   readonly changed?: number
+  /** How many are instruments whose own files were not changed, and a file that they are made of was, or came or went. */
+  readonly anew?: number
   /** What was passed over, with the reason in a sentence and the first few of each kind. */
   readonly passed: readonly {
+    /** These are in the library, and only what they name outside of the folder is not. */
+    readonly isIn?: boolean
     readonly count: number
     readonly said: string
     readonly examples: readonly {

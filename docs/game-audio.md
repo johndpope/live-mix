@@ -1140,15 +1140,18 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
 | `stop`                     | `true` ends the bake in `from`                                                                                                 |
 
 - **The folder** has `bank.json`, which the game reads, `bake.json`, which the next
-  bake reads, and `sounds`, `ambience`, `stings`, `lines` and `music`. It is the
-  same one at each bake of that title, and no other title is baked into it. A file
-  that is made anew keeps its name. A browser that holds on to the one before plays
-  that with the new bank, so give each version of a game an address of its own, in
-  `base`. All of it can go out with the game: what a recording of yours is called, and
-  where it lies, is not in there.
+  bake reads, and `sounds`, `ambience`, `stings`, `lines` and `music`. From the first
+  bake that was done on, it is the same one at each bake of that title, and no other
+  title is baked into it. A file that is made anew keeps its name. A browser that holds
+  on to the one before plays that with the new bank, so give each version of a game an
+  address of its own, in `base`. All of it can go out with the game: what a recording of
+  yours is called, and where it lies, is not in there.
 - **A second bake makes only what changed.** A level, a dial or a room costs
   nothing. Nothing that a bake did not make is written over. Files that are not used
   any more stay, and are named: take them away before the folder goes out.
+- **By the name of a rehearsal** with no version its newest one is baked, and the
+  answer says which that was. While a newer one is being made, wait for that first,
+  or bake the one before it by its version.
 - **A piece** becomes a phrase for each of its sections, 256 at most, and a file for
   each layer. The layers are added up in the game, so a compressor, a drive, a tape or a
   limiter that parts of several layers share is left out, and named. Of a

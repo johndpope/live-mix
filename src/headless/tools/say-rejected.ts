@@ -282,7 +282,7 @@ export async function saidOfRejected(
   host: Pick<ToolHost, 'works' | 'library' | 'hearFile'>,
 ): Promise<SaidRejected | undefined> {
   const its = await asHere(await soundOf(asked, host), rejected, host.works)
-  const { out, left } = await partsOut(its, rejected, host.works)
+  const { out, left } = await partsOut(its, rejected, host)
   if (left && left.length > 0) return undefined
   const [first] = left ? out : []
   return saidOf(its, asked, rejected) ?? (first && saidOf(first.its, asked, rejected))
@@ -382,7 +382,7 @@ export async function playedAnyway(
       // What something only begins from is changed. What is left of that is told of where it plays.
       const isPlayed = each.takes !== 0
       if (!isPlayed && rejected.anywhere(its.entry ?? its).length === 0) return NOT_TOLD
-      const parts = await partsOut(its, rejected, host.works, each.takes)
+      const parts = await partsOut(its, rejected, host, each.takes)
       // What was rejected but for one of its takes is told by those of them that are played.
       const isLeft = parts.left !== undefined && parts.left.length > 0
       const own = isLeft ? undefined : saidOf(its, each, rejected)
@@ -614,7 +614,7 @@ export async function toldOfRejected(
   const ofIt = isDevice
     ? presetsOut(its, rejected)
     : own.length === 0
-      ? eachPart((await partsOut(its, rejected, host.works)).out)
+      ? eachPart((await partsOut(its, rejected, host)).out)
       : []
   const made = await madeOfIt(its, rejected)
   return [

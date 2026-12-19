@@ -87,6 +87,13 @@ describe('an instrument that was made here and is turned down', () => {
     ])
   })
 
+  it('is that version too where its name is written in another way', async () => {
+    await say(attic.host, { reject: ['attic.machine@1'], said: 'the snare is too loud' })
+    const rejected = await rejectedIn(attic.host)
+    expect(rejected.by(version('attic machine@1'))).toMatchObject({ what: 'instrument' })
+    expect(rejected.by(version('attic machine@2'))).toBeUndefined()
+  })
+
   it('goes by itself: it lies in no folder that could be turned down with it', async () => {
     for (const whole of ['folder', 'series'] as const) {
       const wrong = await wrongIn(attic.host, { reject: ['attic machine'], whole, said: 'no' })
@@ -302,6 +309,30 @@ describe('an instrument that was allowed, where what it is made of stays out', (
     expect(await leftIn()).toBeUndefined()
     await changed(-6)
     expect(await offered('attic machine')).not.toContain('attic machine')
+  })
+})
+
+describe('an instrument that is named where one recording is meant', () => {
+  it('has another of its own as the example where the first was turned down', async () => {
+    const drum = (): Promise<string> =>
+      attic.said({ name: 'b', drums: { kick: 'attic machine' }, check: true })
+    expect(await drum()).toContain(', such as lib:… ("BD 04"), which is one of its own')
+    await say(attic.host, { reject: ['BD 04', 'SD 1'], said: 'too thin' })
+    expect(await drum()).toContain(', such as lib:… ("SD 2"), which is one of its own')
+    await say(attic.host, { reject: ['SD 2'], said: 'too thin' })
+    expect(await drum()).toMatch(/"attic machine" is an instrument, and a drum is a recording$/m)
+  })
+
+  it('has the whole of a recording as that where it plays each of them cut', async () => {
+    await attic.call({ name: 'attic guitar', notes: { E2: 'low e', D3: 'open d' } })
+    const { hits } = await attic.library.search({ type: 'sound', limit: Infinity })
+    const example = (name: string): string =>
+      `, such as ${hits.find(({ entry }) => entry.name === name)?.entry.id} ("${name}"), which`
+    const drum = async (): Promise<string> =>
+      (await attic.call({ name: 'b', drums: { kick: 'attic guitar' }, check: true })).text
+    expect(await drum()).toContain(example('low e'))
+    await say(attic.host, { reject: ['low e'], said: 'too thin' })
+    expect(await drum()).toContain(example('open d'))
   })
 })
 

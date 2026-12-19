@@ -124,9 +124,10 @@ than that ends it on its way, so give it more, or let it run in the background.
 When the program ends, so does all it had running. What was written for a piece, a
 sound effect or a rehearsal is not lost with it: it is kept as a draft before anything
 is made of it, the first line on the standard error says so, and
-`live-mix make-music from=first-light@draft` goes on from it. A bake keeps no draft and
-needs none: what it had made by then is in the folder of the game, and the same command
-makes the rest.
+`live-mix make-music from=first-light@draft` goes on from it. A change that is sent while
+another draft of its title was never made is not kept, and no line says that it is. A
+bake keeps no draft and needs none: what it had made by then is in the folder of the
+game, and the same command makes the rest.
 
 ### When a command is wrong
 
@@ -299,8 +300,8 @@ effect takes, and how the sound of a whole game is made.
   The two are `make_profile`, which deletes what was measured, and `bake_game_audio`,
   which writes over what a bake made before under the same title. That a sound is offered
   again, after a no that was kept, is not counted as deleting. All of them as a model is
-  given them, each with its name, its description and its inputs, come to almost 30,000
-  characters of JSON, and a test keeps them under that.
+  given them, each with its name, its description and its inputs, come to about 29,300
+  characters of JSON, and a test keeps them under 30,000.
 - **An answer** has a text first. With `"picture": true` a PNG picture follows it,
   as `image/png` in base64.
 - **`isError`** is true when a tool did not do what was asked. The text says why, and
@@ -351,8 +352,8 @@ aborted, and when their own time for it is up.
 There is one exception. A call that was already told that its work goes on, as in the
 next section, has been answered, and its work goes on whatever becomes of the call. A
 piece, a sound effect, a rehearsal, a bake or a download is then ended with `"stop": true`,
-a folder that is read or a profile that is measured with `"forget": true`. A trial and a
-reel run to their end.
+a folder that is read or a profile that is measured with `"forget": true`. A trial, a reel
+and an instrument run to their end.
 
 ### Calls that take longer than a client waits
 
@@ -392,6 +393,8 @@ once more when that call is sent again.
 Other tools can be called meanwhile, and so can the same tool for something else.
 When the client closes the server, what is being made ends with it. The draft of a
 piece, a sound effect or a rehearsal stays, and the next server makes it by that name.
+A change that is sent while another draft of its title was never made is kept nowhere,
+and its answer says so.
 
 `read_notes`, `measure_audio` and `make_music` with `"check": true` make no sound, and
 answer only when they are done. Reading the notes of a piece and checking them both listen

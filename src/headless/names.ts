@@ -11,7 +11,8 @@ export const REFUSED_KEYS: readonly string[] = ['__proto__', 'constructor', 'pro
 /** The longest name of a part, a section, a layer or a sound of a bank. */
 export const MAX_NAME = 48
 
-const NAME = /^[\p{L}\p{N}](?:[\p{L}\p{N} _.'&+-]*[\p{L}\p{N}_'+])?$/u
+// A sign over or under a letter is part of it: a vowel of Hindi or Tamil is one, and so is a loose accent.
+const NAME = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N} _.'&+-]*[\p{L}\p{M}\p{N}_'+])?$/u
 
 /** Whether `text` can name a part, a section, a layer and so on. */
 export function isName(text: string): boolean {

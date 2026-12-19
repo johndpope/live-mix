@@ -65,11 +65,11 @@ export const DISK: Disk = {
   ],
 }
 
-/** A kit that plays these, each on a key of its own. */
-export function kitWith(path: string, sounds: readonly Filed[]): FiledInstrument {
+/** A kit that plays these, each on a key of its own from the lowest on. */
+export function kitWith(path: string, sounds: readonly Filed[], lowest = 36): FiledInstrument {
   const { instrument, ...its } = kitOf(
     path,
-    sounds.map((_, index) => [36 + index, index]),
+    sounds.map((_, index) => [lowest + index, index]),
   )
   const zones = instrument.zones.map((zone, index) => ({ ...zone, sound: sounds[index].found.id }))
   return { ...its, instrument: { ...instrument, zones } }

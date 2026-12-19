@@ -139,6 +139,15 @@ export interface Works {
    * `rain` is something else. Undefined where there is none that can be read.
    */
   newest(its: Pick<Work, 'kind' | 'title'>): Promise<KeptWork | undefined>
+  /**
+   * The newest version of a title that is as it is asked for, whatever came after
+   * it. What there is of the title is listed once for all of its versions, and what
+   * cannot be read is passed over. Undefined where none of them is so.
+   */
+  newestThat(
+    its: Pick<Work, 'kind' | 'title'>,
+    isIt: (work: KeptWork) => boolean,
+  ): Promise<KeptWork | undefined>
   /** All there is by its names, the one that was kept last first. What cannot be read is left out. */
   all(): Promise<readonly ListedWork[]>
   /** The sound of one that is kept, in its variations. */

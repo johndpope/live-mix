@@ -15,6 +15,7 @@ import { makeMusic } from '../tools/make-music'
 import { makeProfile } from '../tools/make-profile'
 import { Making } from '../tools/making'
 import { measureAudio } from '../tools/measure-audio'
+import { whileMeasured } from '../tools/profiles'
 import { memoryRecords, type Records } from '../tools/records'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { filed, hostOf, libraryOf } from './tools-support'
@@ -1196,6 +1197,42 @@ describe('a call that takes long', () => {
     expect((await whole({ name: NAME, add: true, of: [ICE] })).text).toContain('3 recordings now')
     expect(await tracksOf(NAME)).toHaveLength(3)
     expect((await done({})).match(/^- .*/gm)).toHaveLength(2)
+  })
+
+  it('that came to nothing is told of as that, and leaves its name to the next', async () => {
+    const open = held()
+    await call({ name: NAME, of: [SNOW, HUSH] })
+    open()
+    await vi.waitFor(() => expect(host.making.isGoingOn(whileMeasured(NAME))).toBe(false), {
+      timeout: 20_000,
+    })
+    const lost = `"${NAME}" was to be measured, and nothing of it is kept. make_profile with {"name":"${NAME}"} and nothing else tells why.`
+    expect(await done({})).toBe(`No profile is kept yet.\n- ${lost}`)
+    const none = `There is no profile "${NAME}". None is kept. ${lost}`
+    expect(await refusal({ name: NAME, add: true, of: [ICE] })).toBe(
+      `${none} Without "add" a new one is made.`,
+    )
+    expect(await refusal({ name: NAME, forget: true, of: [ICE] })).toBe(none)
+    const beside = await callTool(measureAudio, { of: ICE, profile: NAME }, host)
+    expect(beside.text).toMatch(/^profile: There is no profile /)
+    expect(beside.text).toContain(lost)
+    // Whoever leaves the wrong one out is not sent to wait for what is over.
+    expect((await whole({ name: NAME, of: [SNOW, THAW] })).text).toContain(
+      `"${NAME}" is kept: what 2 recordings measure`,
+    )
+    expect(await done({ name: NAME })).toMatch(/^"quiet piano records", 2 recordings: /)
+  })
+
+  it('that came to nothing is why, for whoever asks by its name alone', async () => {
+    const open = held()
+    await call({ name: NAME, of: [SNOW, HUSH] })
+    open()
+    const { text, failed } = await whole({ name: NAME })
+    expect(failed, text).toBe(true)
+    expect(text).toContain('Nothing was kept: 1 of the 2 recordings cannot be measured.')
+    expect(await refusal({ name: NAME })).toBe(
+      `There is no profile "${NAME}". None is kept. With "of" one is made.`,
+    )
   })
 
   it('is told as it is now, where more was added before anybody asked what became of it', async () => {

@@ -11,6 +11,7 @@ import {
   realpath,
   rename,
   rm,
+  utimes,
   writeFile,
 } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
@@ -234,6 +235,35 @@ describe('an instrument that is made here', () => {
     expect(await library.missing(id)).toBeNull()
     expect(named(library, 'plucks').id).toBe(id)
     expect((await library.audio(lowId)).channels[0]).toEqual(low)
+  })
+
+  it('plays its part of a recording at every start once the file has come back with another time', async () => {
+    const restarted = async () => {
+      await Promise.all(libraries.splice(0).map((each) => each.close()))
+      return opening()
+    }
+    const library = await opening()
+    await library.add(at('One'))
+    await library.add(at('Two'))
+    await keep(library, 'plucks', plucks({ fade: 4800 }, { fade: 4800 }))
+    const { id } = named(library, 'plucks')
+    // As it comes out of a backup.
+    for (const file of ['One/Low Pluck.wav', 'Two/High Pluck.wav']) {
+      await utimes(at(file), 1_700_000_000, 1_700_000_000)
+    }
+    for (let start = 1; start <= 3; start += 1) {
+      const again = await restarted()
+      expect(named(again, 'plucks').id).toBe(id)
+      expect(await again.missing(id)).toBeNull()
+    }
+    // Another recording that was saved over one of them is not played in its place.
+    await put('Two/High Pluck.wav', wavOf(oneAfterAnother([64, 67])))
+    for (let start = 1; start <= 2; start += 1) {
+      const again = await restarted()
+      const { id: its } = named(again, 'plucks')
+      expect((await again.missing(its))?.said).toContain('lacks a recording')
+      expect((await again.missing(its))?.said).toContain('"High Pluck"')
+    }
   })
 
   it('has a stretch of a recording heard once, by whoever has the library open first', async () => {

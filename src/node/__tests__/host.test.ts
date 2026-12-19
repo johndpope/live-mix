@@ -424,6 +424,32 @@ describe('the library', () => {
     expect(await found(playing)).not.toContain('older')
   })
 
+  it('takes a folder from the place that all else starts from', async () => {
+    const { library } = await hostIn()
+    await put('sounds/Quellbrunn.wav')
+    expect(await library.add('sounds')).toMatchObject({ folder: join(base, 'sounds'), sounds: 1 })
+    await library.forget('sounds')
+    expect(library.folders()).toEqual([])
+  })
+
+  it('has an instrument whose file is named, and that is said with what it is played by', async () => {
+    const { library, openFile } = await hostIn()
+    await put('sounds/Harp/C4.wav')
+    await put('sounds/Harp/Harp.sfz', '<region> sample=C4.wav key=60')
+    const own = await put('home/instruments/reed@1.sfz', '<region> sample=C4.wav key=60')
+    expect(await saidBy(openFile('sounds/Harp/Harp.sfz'))).toContain(
+      'to add_sounds, and then play it',
+    )
+    await library.add('sounds')
+    const [{ entry }] = (await library.search({ type: 'instrument' })).hits
+    const itsFile =
+      'is the file of an instrument, which is made of other files. The library has it: name'
+    expect(await saidBy(openFile('sounds/Harp/Harp.sfz'))).toBe(
+      `"${join(base, 'sounds/Harp/Harp.sfz')}" ${itsFile} ${entry.id} "Harp" in the place of its file.`,
+    )
+    expect(await saidBy(openFile(own))).toContain('is the file of an instrument')
+  })
+
   it.each([
     ['its place leads through a file', () => put('home', 'A file, and no folder.')],
     [

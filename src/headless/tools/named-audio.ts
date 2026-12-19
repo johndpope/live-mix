@@ -5,19 +5,21 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId, noteName } from '../../library/entry'
 import { readName } from '../../library/names'
-import { listed, nearestNamed } from '../names'
+import { type LibraryEntry } from '../../library/types'
+import { listed } from '../names'
 import { type PartSound, shelfSound } from '../piece'
 import { type RecordedSound } from '../piece/format'
 import { bankSound } from '../piece/sounds'
 import { idAndName, messageOf, quoted } from '../say'
 import { recipeNamed } from '../sound'
-import { soundFinder } from './finder'
+import { soundFinder, spelledLike } from './finder'
 import { type FileAudio, type FileRun, type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { noSound, type Nowhere } from './memory-works'
-import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
+import { entryNamed, isFileName, isPlace } from './named'
 import { namesMeant, withMeant } from './names-meant'
 import { openLeft, type Rejected, rejectedIn } from './rejected'
+import { recordingInside } from './rejected-parts'
 import { withoutItsName } from './sound-names'
 import { blindReelIn } from './unmeasured'
 import { type KeptWork, readWorkName, soundMade, type WorkKind, type Works } from './works'
@@ -73,8 +75,9 @@ export async function madeCalled(
   if (!isNewest || !('work' in found)) return undefined
   const sound = await soundMade(asked, works)
   if (sound) return sound
-  const other = recipeNamed(asked.trim()) ?? (library && (await ownNamed(library, asked)))
-  return other ? undefined : found.work
+  if (recipeNamed(asked.trim())) return undefined
+  await library?.refresh()
+  return library && (await entryNamed(library, asked)) ? undefined : found.work
 }
 
 /** A channel that never gets further from nothing than this, 80 dB under full scale, has no sound in it. */
@@ -151,7 +154,7 @@ export async function audioNamed(
     }
   }
   const instrument = bankSound(name)
-  if (instrument) return unplayed(quoted(name), instrument, library)
+  if (instrument) return unplayed(quoted(name), instrument)
   const rejected = await rejectedIn(host)
   return library
     ? nowhere(name, found, library, works, rejected)
@@ -173,19 +176,19 @@ function ofWork(work: KeptWork, variation: number | undefined, { works }: ToolHo
   }
 }
 
-/** What the library has under an id or a whole name, as it is now. */
-async function ownNamed(library: ToolLibrary, asked: string): Promise<NamedEntry | undefined> {
-  await library.refresh()
-  return entryNamed(library, asked)
-}
-
-/** A sound of the library, by its id or by its whole name. Undefined for a text that is neither. */
+/**
+ * A sound of the library as it is now, by its id or by its whole name: of several
+ * with that name the one that a piece plays, which is none that was rejected.
+ * Undefined for a text that is neither.
+ */
 async function ofLibrary(
   asked: string,
   library: ToolLibrary,
   host: ToolHost,
 ): Promise<NamedAudio | Nowhere | undefined> {
-  const named = await ownNamed(library, asked)
+  await library.refresh()
+  const rejected = await rejectedIn(host)
+  const named = await entryNamed(library, asked, (entry) => rejected.by(entry) !== undefined)
   if (!named) return undefined
   if ('wrong' in named) {
     const { wrong, near } = inSentences(named)
@@ -219,15 +222,20 @@ async function ofFile(
 }
 
 /** What was found for a part of a piece, as a sound to be heard by itself. */
-function ofSound(
+async function ofSound(
   asked: string,
   { sound, said }: { readonly sound: PartSound; readonly said?: string },
   host: ToolHost,
-): NamedAudio | Nowhere {
+): Promise<NamedAudio | Nowhere> {
   const { library } = host
   const recording = recordingOf(sound, host)
   if (!recording) {
-    return unplayed(said === undefined ? quoted(asked) : `${said}. That`, sound, library)
+    const entry = library?.get(sound.id)
+    const one =
+      library && entry?.type === 'instrument'
+        ? await recordingInside(entry, library, await rejectedIn(host))
+        : undefined
+    return unplayed(said === undefined ? quoted(asked) : `${said}. That`, sound, one)
   }
   const { id, name: title, plays } = sound
   const { credit, content } = recording
@@ -255,11 +263,11 @@ export const inSentences = ({
   readonly near?: readonly string[]
 }): Nowhere => ({ wrong: /[.?!]$/.test(wrong) ? wrong : `${wrong}.`, near })
 
-/** Why an instrument is not heard by itself, and what makes a sound of it. */
+/** Why an instrument is not heard by itself, and what makes a sound of it. `one` is a recording that it plays. */
 function unplayed(
   asked: string,
   { id, name, range: [low, high] = [60, 60], drums }: PartSound,
-  library: ToolLibrary | undefined,
+  one?: LibraryEntry,
 ): Nowhere {
   const drum = drums && Object.keys(drums).at(0)
   const plays =
@@ -270,8 +278,6 @@ function unplayed(
     ...{ title: name, parts: { it: { sound: id } } },
     sections: { A: { bars: 1, play: { it: plays } } },
   }
-  const entry = library?.get(id)
-  const one = entry?.type === 'instrument' ? library?.get(entry.zones[0].sound) : undefined
   return {
     wrong: [
       `${asked} is an instrument, and has no sound of its own until it is played.`,
@@ -290,10 +296,8 @@ async function nowhere(
   works: Works,
   rejected: Rejected,
 ): Promise<Nowhere> {
-  const { hits } = await library.search({ type: 'sound', limit: Infinity })
-  const there = hits.flatMap(({ entry, away }) => (away || rejected.by(entry) ? [] : [entry]))
-  const own = nearestNamed(asked, there).slice(0, 3)
-  const near = [...(await namesMeant(asked, found.near, works, rejected)), ...own.map(idAndName)]
+  const own = await spelledLike(asked, library, rejected)
+  const near = [...(await namesMeant(asked, found.near, works, rejected)), ...own]
   return {
     wrong: `${found.wrong} No sound of the library is called so either, and find_sounds finds one by words.`,
     // What was made is told of in any case, where nothing is like it.

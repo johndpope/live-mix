@@ -37,6 +37,7 @@ import {
   isFileName,
   isPlace,
   liesIn,
+  type NamedEntry,
   namesIn,
   placesOf,
   upFrom,
@@ -388,9 +389,13 @@ async function calledSo(
   if (isId(name)) return only(await ownNamed(name, host.library))
   if (readWorkName(name).version !== undefined) {
     const made = await madeNamed(name, host.works)
+    if (!('wrong' in made) || !host.library) return only(made)
     // An instrument that was made of recordings has versions too, and comes after what else was made.
-    const isOwn = 'wrong' in made && host.library?.instruments?.named(name) !== undefined
-    return only(isOwn ? await ownNamed(name, host.library) : made)
+    const isOwn = host.library.instruments?.named(name) !== undefined
+    if (isOwn) return only(await ownNamed(name, host.library))
+    // A sound can be called as a version is: "Break@170" says how fast that one is.
+    const own = await entryNamed(host.library, name, isOut, JUST_SO)
+    return only(own ? ofOwn(own) : made)
   }
   const meant = await soundCalled(name, host, isOut, JUST_SO)
   if (meant && 'wrong' in meant) return meant
@@ -437,7 +442,7 @@ async function ownBefore(
   const isTheirs = others.flatMap(namesOf).some((each) => sureOf([each]) > 0)
   if (!library || others.length === 0 || isTheirs) return undefined
   const own = await entryNamed(library, name, known.isOut, JUST_SO)
-  if (own && 'entry' in own) return [{ id: own.entry.id, name: own.entry.name, entry: own.entry }]
+  if (own && 'entry' in own) return [ofEntry(own.entry)]
   const near = await ownLike(name, known)
   return near.length > 0 ? notCalled(name, [...near, ...others.map(writtenOf)]) : undefined
 }
@@ -555,10 +560,12 @@ async function ownNamed(asked: string, library: ToolLibrary | undefined): Promis
       near: [],
     }
   }
-  if ('wrong' in found) return inSentences(found)
-  const { entry } = found
-  return { id: entry.id, name: entry.name, entry }
+  return ofOwn(found)
 }
+
+const ofEntry = (entry: LibraryEntry): Meant => ({ id: entry.id, name: entry.name, entry })
+const ofOwn = (found: NamedEntry): Meant | Nowhere =>
+  'wrong' in found ? inSentences(found) : ofEntry(found.entry)
 
 /** A version of what was made here. A reel and a trial are made of what can be rejected, and are no sound themselves. */
 async function madeNamed(asked: string, works: Works): Promise<Meant | Nowhere> {
@@ -844,8 +851,9 @@ export function wholeOf(
   const instead = '"whole":"folder" rejects all that lies in its folder.'
   if (whole === 'instrument') {
     if (entry.type === 'instrument') return [alone]
+    const isOfIt = lyingWith(entry, host)
     const playing = entries.filter(
-      (each) => each.type === 'instrument' && playedBy(each).includes(entry.id),
+      (each) => each.type === 'instrument' && playedBy(each).some(isOfIt),
     )
     return playing.length > 0
       ? playing.map(unitOf)
@@ -864,6 +872,21 @@ export function wholeOf(
   // A label can have given it one.
   const where = seriesOf(entry.name) === entry.name ? 'its name' : 'the name of its file'
   return { wrong: `${called} has no number in ${where}, so it is of no series.`, instead }
+}
+
+/**
+ * Tells of an id whether it is a recording or a part of it. A part is a sound of
+ * its own to the library, which lies in the same file: an instrument that was made
+ * here has one of each recording whose end it fades.
+ */
+function lyingWith(recording: LibraryEntry, host: ToolHost): (id: string) => boolean {
+  const files = placesIn(recording, host).filter(({ stretch }) => !stretch)
+  const isThere = ({ folder, path }: SoundPlace): boolean =>
+    files.some((file) => file.folder === folder && file.path === path)
+  return (id) => {
+    const other = host.library?.get(id)
+    return id === recording.id || (other !== undefined && placesIn(other, host).some(isThere))
+  }
 }
 
 /** What to send for something that nothing else goes with. */

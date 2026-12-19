@@ -39,6 +39,8 @@ export interface Sounding {
   readonly goesOn?: boolean
   /** How many seconds it takes to go once it ends, where that is not as long as its instrument takes. */
   readonly fadeSec?: number
+  /** It is held beside other notes, and still rings where those are let go sooner. */
+  readonly beside?: boolean
   /** What a thing that is held has to be told beside. */
   readonly hold?: Pick<HeldNote, 'round' | 'bpm' | 'key'>
   /** The piece of a recording that it is. */
@@ -166,7 +168,7 @@ function opened(sounds: readonly Sounding[], lap: number): { row: Sounding[]; qu
   const inside = sounds
     .map((sound) => ({ ...sound, at: sound.at % lap }))
     .sort((a, b) => a.at - b.at)
-  let until = Math.max(...inside.map(({ at, frames }) => at + frames)) - lap
+  let until = inside.reduce((most, { at, frames }) => Math.max(most, at + frames), -Infinity) - lap
   let quiet = -Infinity
   let first = 0
   inside.forEach(({ at, frames }, index) => {
