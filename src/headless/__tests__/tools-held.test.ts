@@ -139,6 +139,16 @@ describe('a piece read against what a person said before', () => {
     expect(under(text, OWN)).toEqual([])
   })
 
+  it('is told it once where it was made already, which is in the last line of its report', async () => {
+    const host = hostOf()
+    await told(host, CUT, { check: false })
+    await studio(host).hears({ of: 'one-bar@1', wrong: [OF_KEYS] })
+    const lines = (await told(host, CUT, { check: false })).split('\n')
+    expect(lines[0]).toBe('It is the same as one-bar@1, so nothing was made.')
+    // That line has not room for all of their words.
+    expect(lines.filter((line) => line.includes('phrases of the keys'))).toEqual(lines.slice(-1))
+  })
+
   it('is told nothing of lessons where they have said nothing', async () => {
     expect(await told(hostOf(), CUT)).not.toContain('keep_verdict')
   })

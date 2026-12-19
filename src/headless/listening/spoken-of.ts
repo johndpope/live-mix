@@ -152,3 +152,6 @@ export const lastOf = <T extends { readonly turn: number; readonly version: Made
 /** What is said behind the name of something, which without that would be read as the name of what is here. */
 export const whereItIs = (its: { readonly isElsewhere?: boolean }): string =>
   its.isElsewhere ? ' in another folder' : ''
+
+/** The same behind the name of what is not here any more, where another one can have that. */
+export const GONE = ' (thrown away since)'

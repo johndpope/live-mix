@@ -221,9 +221,11 @@ describe('the line a maker is told', () => {
   })
 
   it('tells a later version from one of the same name', () => {
-    expect(makerLine(lesson({ unsaidOf: 'harbour@2' }))).toContain(
-      'last said of harbour@2, not said again of a later render',
-    )
+    const gone = ' (thrown away since)'
+    const lineOf = (unsaidOf: string): string =>
+      makerLine(lesson({ unsaidOf }), undefined, { gone })
+    expect(lineOf('harbour@2')).toMatch(/last said of harbour@2, not said again of a later render$/)
+    expect(lineOf('harbour@4')).toMatch(/, not said again of harbour@4 \(thrown away since\)$/)
   })
 
   it('has the code where the words are several, and how it was said last', () => {
@@ -234,6 +236,20 @@ describe('the line a maker is told', () => {
     expect(makerLine(coded({ isAsked: true, unsaidOf: 'harbour@4' }))).toBe(
       'hidden_part of pad, last said of harbour@2 in a reel, not said again of harbour@4',
     )
+  })
+
+  it('sets what is said of the version apart from all that stands behind it', () => {
+    const beside = { aside: ', which this one is not made from', before: 'harbour@1' }
+    const said = 'last said of harbour@2, which this one is not made from'
+    for (const [one, how] of [
+      [coded({ lately: 'hidden_part: the pad' }), ', as "hidden_part: the pad"'],
+      [coded({ isAsked: true }), ', in a reel'],
+      [lesson(), ''],
+    ] as const) {
+      expect(makerLine({ ...one, unsaidOf: 'harbour@4' }, undefined, beside)).toContain(
+        `${said}${how}, and before that of harbour@1, not said again of harbour@4`,
+      )
+    }
   })
 
   it('has as much of their words as there is room for', () => {

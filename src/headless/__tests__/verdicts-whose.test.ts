@@ -287,6 +287,10 @@ describe('the folder that a verdict is of', () => {
     // Where the folder cannot be read nobody knows it.
     const closed = await whatOf([...back, ...later], folder({ isClosed: true }))
     expect(closed).toEqual([isHere, isHere, isHere, isHere])
+    // Nor of one that is there and that cannot be read.
+    const { here } = folder()
+    const unread = { ...folder(), here: { ...here, digests: () => Promise.resolve(new Map()) } }
+    expect(await whatOf(later, unread)).toEqual([isHere, isHere])
   })
 
   it('is asked of what is here once, and of nothing that has its mark', async () => {

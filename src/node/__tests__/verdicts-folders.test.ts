@@ -356,13 +356,13 @@ describe('a piece that stays the one they heard', () => {
     // What was thrown away before that went with it.
     await a.throwAway(3)
     await rename(join(base, 'a'), join(base, 'moved'))
-    const all = [apart('fault 3', 3), silent('fault 2', 2, 3)]
+    const [here, gone] = [silent('fault 2', 2, 3), apart('fault 3', 3)]
     expect(await at('moved').before()).toEqual({
-      [OWN]: [...all, `${silent('fault 1', 1, 3)}, 1 render since`],
+      [OWN]: [here, `${silent('fault 1', 1, 3)}, 1 render since`, gone],
     })
     // What they say from now on is of the folder where it is now.
     await at('moved').hears({ of: 'main-theme@2', fine: ['fault 1'] })
-    expect(await at('moved').before()).toEqual({ [OWN]: all })
+    expect(await at('moved').before()).toEqual({ [OWN]: [here, gone] })
   })
 
   it('is that one in both places where a person made a copy of it', async () => {
@@ -413,7 +413,8 @@ describe('a piece that stays the one they heard', () => {
     await a.throwAway(2)
     const again = await a.make(3)
     expect(again.name).toBe('main-theme@2')
-    expect(await fine(again)).toBe('main-theme@2')
+    // By its number alone it would be read as the one that the report is on.
+    expect(await fine(again)).toBe('main-theme@2 (thrown away since)')
     expect(await fine(await a.make(4))).toBe('main-theme@2')
     expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 2 renders since`] })
     // Another folder comes to that number by itself, with a piece that they never heard.
@@ -487,7 +488,7 @@ describe('one piece, on both sides of a change of its folder', () => {
     const b = at(await copy())
     await b.make(2)
     await b.hears({ of: 'main-theme@2', wrong: [SHORT], fine: [DRAGS] })
-    expect(await a.before()).toEqual({ [OWN]: [apart(SHORT, 2), silent(LONG, 1, 2)] })
+    expect(await a.before()).toEqual({ [OWN]: [silent(LONG, 1, 2), apart(SHORT, 2)] })
   })
 
   it.each<[string, (now: ReturnType<typeof at>) => Promise<unknown>, string]>([
@@ -605,10 +606,10 @@ describe('what was kept before a verdict said of which folder it is', () => {
     // With the mark of this folder all of it is of this piece.
     expect(await a.before()).toEqual({
       [OWN]: [
-        apart('fault 4', 4),
         silent('fault 3', 3, 4),
         `${silent('fault 2', 2, 4)}, 1 render since`,
         `${silent('fault 1', 1, 4)}, 1 render since`,
+        apart('fault 4', 4),
       ],
     })
     await unmarked()

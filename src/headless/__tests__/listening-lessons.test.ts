@@ -955,6 +955,49 @@ describe('what they called wrong in one piece', () => {
     expect(lines(said('harbour', 1, gone('bass')), said('harbour', 2, gone('pad')))).toHaveLength(2)
   })
 
+  it('is told once of three versions in a set, whichever of them they spoke of last', () => {
+    // The second version of a title is later than the first, and between two titles it is the later word.
+    const [first, second, other] = [
+      said('harbour', 1, wrong(SHORT)),
+      said('harbour', 2, wrong(SHORT)),
+      said('harbour-2', 1, wrong(SHORT)),
+    ]
+    for (const [all, last] of [
+      [[first, second, other], 'harbour-2@1'],
+      [[first, other, second], 'harbour@2'],
+      [[second, first, other], 'harbour-2@1'],
+      [[second, other, first], 'harbour-2@1'],
+      [[other, first, second], 'harbour@2'],
+      [[other, second, first], 'harbour@2'],
+    ] as const) {
+      expect(lines(...all)).toEqual([`${SHORT} | ${last}`])
+    }
+  })
+
+  it('keeps where they had said it before, in whichever words it was said again since', () => {
+    const before = (...all: readonly Said[]) =>
+      its(...all).map((lesson) => lesson.before?.map(({ of }) => of))
+    const [first, second] = [said('harbour', 1, wrong(SHORT)), said('harbour', 2, wrong(SHORT))]
+    expect(before(first)).toEqual([undefined])
+    expect(before(first, second)).toEqual([['harbour@1']])
+    expect(before(second, first)).toEqual([['harbour@1']])
+    // A word on the bridge is said again by one on the bass there, and that by one on the bass.
+    const bridge = { ...wrong(`${HIDDEN}: the bridge`, 'bridge', HIDDEN), section: 'bridge' }
+    const inPlace = { ...gone('bass'), words: 'hidden_part: bass in the bridge', section: 'bridge' }
+    const all = [
+      said('harbour', 1, bridge),
+      said('harbour', 2, inPlace),
+      said('harbour', 3, gone('bass')),
+    ]
+    expect(before(...all)).toEqual([['harbour@1', 'harbour@2']])
+    // Of another part it is another thing, and so is what is fine by now.
+    expect(before(said('harbour', 1, gone('pad')), ...all.slice(2))).toEqual([undefined, undefined])
+    expect(before(first, said('harbour', 1, fine(SHORT)), second)).toEqual([undefined])
+    // Words that had two codes in front of them are neither of those with none, and were said since.
+    const coded = said('harbour', 1, under('timing', SHORT), under('rooms', SHORT))
+    expect(before(coded, second)).toEqual([undefined, undefined, undefined])
+  })
+
   it('is told with whom it is of, until they say it of that one again or that it is fine', () => {
     const alone = wrong(HIDDEN, undefined, HIDDEN)
     const inVerse = { ...wrong(`${HIDDEN}: the verse`, 'verse', HIDDEN), section: 'verse' }

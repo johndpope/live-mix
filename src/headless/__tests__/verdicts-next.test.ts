@@ -246,7 +246,7 @@ describe('what they say of a version once they spoke of one that was made later'
     // It is no other where they put it better of a later one, and where they call it wrong in that one.
     await hears({ of: SECOND, wrong: [CODED] })
     expect(await ownFrom(FIRST)).toEqual([
-      `- "${CODED}" of claps, last said of ${SECOND}, which this one is not made from`,
+      `- "${CODED}" of claps, last said of ${SECOND}, which this one is not made from, and before that of ${FIRST}`,
       both[0],
     ])
     await hears({ of: SECOND, fine: [CODED] })

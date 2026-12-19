@@ -290,7 +290,7 @@ interface Back {
   readonly left: readonly Word[]
   /** Whether one of them stands by itself. What another entry says better stands there alone. */
   readonly stands: (label: Label) => boolean
-  /** Whether one of them, that something is fine, takes anything back or would where it is said of more. */
+  /** Whether one of them, that something is fine, takes anything back, or would were it said of more or the first to say so. */
   readonly isOnAny: (label: Label) => boolean
   /** Whether they had called something wrong in the words of one of them, in any version of it, whatever stands of that. */
   readonly isAsSaid: (label: Label) => boolean
@@ -339,6 +339,19 @@ async function backOf(
         its.digest === other.digest &&
         isMadeAfter(versionMade(its), versionMade(verdict)),
     )
+  // What they call fine in one version is off for the piece, and stands for what is made from another
+  // one until they say so of that too. So all counts here that they did not take back of the very
+  // version that they had said it of.
+  const isOnEarlier = (label: Label): boolean => {
+    const there = new Set(
+      byWork(own).flatMap((its) => standingOf(wordsIn(its)).map((word) => word.label)),
+    )
+    const wrong = own.slice(0, -1).map((its) => ({
+      ...{ ...its, liked: [] },
+      labels: its.labels.filter((each) => each.heard && there.has(each)),
+    }))
+    return takenElsewhere([...wrong, { ...verdict, labels: [label], liked: [] }]).length > 0
+  }
   const open = (): readonly Lesson[] => {
     // Of one variation of a sound nothing is open that they said of another one.
     const isOfOther = ({ versions }: Lesson): boolean => {
@@ -366,7 +379,8 @@ async function backOf(
     ...{ takenBy, takenElsewhere: takenOff, later, onAll, open, ofTitle },
     isOnAny: (label) =>
       takenBy(label).length + takenOff(label).length > 0 ||
-      later(label).wrong.length + onAll(label).words.length > 0,
+      later(label).wrong.length + onAll(label).words.length > 0 ||
+      isOnEarlier(label),
     isAsSaid: ({ words }) =>
       own.some(({ labels }) =>
         labels.some((its) => its.heard && compared(its.words) === compared(words)),
