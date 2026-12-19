@@ -163,6 +163,7 @@ describe('what is written short', () => {
           },
         ],
       ],
+      ['a list of one note', play, [['E4', 1]], { hold: 0.5 }, { notes: [['E4', 1]], hold: 0.5 }],
       ['a motif by its name', play, 'theme', { up: 2 }, { motif: 'theme', up: 2 }],
       ['a way to follow the chords', play, 'arp', { every: 0.5 }, { follow: 'arp', every: 0.5 }],
       [
@@ -322,13 +323,18 @@ describe('what is written short', () => {
   })
 
   it('stays as it was where several stand in a list, and it is told how that is changed', () => {
-    const both = ['C4:4', { notes: 'E4:4' }]
-    expect(after(play, both, { hold: 0.5 })).toEqual({
-      is: both,
-      said: [
-        'wrong: sections.A.play.tune: is a list of 2 things that sound together, and "hold" says of none of them which: a list is written whole, with each of them in it',
-      ],
-    })
+    const [one, other] = ['C4:4', { notes: 'E4:4' }]
+    for (const both of [
+      [one, other],
+      [other, one],
+    ]) {
+      expect(after(play, both, { hold: 0.5 })).toEqual({
+        is: both,
+        said: [
+          'wrong: sections.A.play.tune: is a list of 2 things that sound together, and "hold" says of none of them which: a list is written whole, with each of them in it',
+        ],
+      })
+    }
     const effects = ['tape', { device: 'chorus' }]
     expect(after(['mix', 'effects'], effects, { params: { drive: 0.4 } })).toEqual({
       is: effects,
