@@ -25,7 +25,7 @@ const BASE: JsonObject = {
       },
     },
     bass: { sound: 'string-bass', pan: 0.1 },
-    tine: { sound: 'Ember tine keys', params: { cutoff: 700 }, moves: { cutoff: 1200 } },
+    tine: { sound: 'Ember tine keys', params: { cutoff: 700 }, moves: { 'tine.cutoff': 1200 } },
   },
   groups: { all: { effects: ['tape', { device: 'tape' }], moves: { 'tape 2.drive': 0.6 } } },
   spaces: {
@@ -98,7 +98,7 @@ describe('a setting in a change that a move over the whole piece holds', () => {
       ],
       [
         { parts: { tine: { params: { cutoff: 900 } } } },
-        'parts.tine.params: cutoff is 900 here and is not heard, since "moves" holds it at 1200 over the whole piece.',
+        'parts.tine.params: tine.cutoff is 900 here and is not heard, since "moves" holds it at 1200 over the whole piece.',
       ],
       [
         { groups: { all: { effects: ['tape', { device: 'tape', params: { drive: 0.1 } }] } } },
@@ -176,6 +176,25 @@ describe('a setting in a change that a move over the whole piece holds', () => {
     })
     expect(changed(body(0), usual).said).toEqual([])
     expect(changed(body(1), usual).said).toHaveLength(1)
+    // So it is with the middle, and with what a preset or a ready sound sets.
+    const [keys, tine] = [{ sound: 'felt-piano', preset: 'Intimate' }, { sound: 'Ember tine keys' }]
+    const ready = {
+      parts: {
+        keys: { ...keys, moves: { pan: [-1, 1], felt: 0.2 } },
+        tine: { ...tine, moves: { cutoff: 1200 } },
+      },
+    }
+    const sets = (pan: number, felt: number, cutoff: number): JsonObject => ({
+      parts: { keys: { pan, params: { felt } }, tine: { params: { cutoff } } },
+    })
+    expect(changed(sets(0, 0.9, 900), ready).said).toEqual([])
+    expect(changed(sets(0.1, 0.8, 800), ready).said).toHaveLength(3)
+  })
+
+  it('is not told of a setting that only has the name of one that moves in an effect of its sound', () => {
+    const slow = { sound: 'Slowed tape piano', moves: { 'expanse.width': 0.9 } }
+    const { said } = changed({ parts: { slow: { params: { width: 0.2 } } } }, { parts: { slow } })
+    expect(said).toEqual([])
   })
 
   it('is told six times at most, with how to take a move away once, and then counted', () => {
