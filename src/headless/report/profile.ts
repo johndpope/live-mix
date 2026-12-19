@@ -109,6 +109,8 @@ const PEAKS: Figure = {
   ...{ name: OVER_LOUDNESS, room: 3 },
   of: ({ overLoudness }) => overLoudness,
 }
+/** How far a band may lie from one recording alone, in dB. */
+const BAND_ROOM = 6
 /**
  * What is held against them. A band has as much room beside one recording as
  * beside an even mix, and the others about as much as pieces of one kind
@@ -122,7 +124,7 @@ const FIGURES: readonly Figure[] = [
   { name: RANGE, room: 4, of: ({ range }) => range },
   { name: SIDES, room: 6, of: ({ width }) => width, canLack: true },
   ...BALANCE_BANDS.map(([name], band) => ({
-    ...{ name, room: 6, canLack: true },
+    ...{ name, room: BAND_ROOM, canLack: true },
     of: ({ balance }: ProfileTrack) => balance[band],
   })),
 ]
@@ -232,7 +234,10 @@ interface Span {
   readonly canLack: boolean
 }
 
-/** What recordings span of a figure, with a room beside it that is whole around one of them and narrows with each more. */
+/** How far past so many recordings is near enough: the whole room around one of them, and less with each more. */
+const roomBeside = (room: number, recordings: number): number => (room * 2) / (recordings + 1)
+
+/** What recordings span of a figure, with the room there is beside it. */
 function spanOf(
   { room, of, canLack = false }: Figure,
   tracks: Profile['tracks'],
@@ -243,7 +248,7 @@ function spanOf(
   return {
     low: canLack && known.length < tracks.length ? -Infinity : known[0],
     high: known[known.length - 1],
-    room: (room * 2) / (known.length + 1),
+    room: roomBeside(room, known.length),
     middle: (known[Math.floor(half)] + known[Math.ceil(half)]) / 2,
     canLack,
   }
@@ -483,7 +488,7 @@ function remarksBeside(report: Report, profile: ProfileReport): Remark[] {
   const dull = outside.filter(({ figure, by }) => TOP.includes(figure) && (by ?? -1) < 0)
   /** What there is to do about some bands, where there is anything. */
   const toDo = (bands: readonly Past[]): string => {
-    const { said } = tonesOf({ ...profile, outside: bands }, profile, profile)
+    const { said } = tonesOf({ ...profile, outside: bands }, profile, profile, report.piece)
     return said.length > 0 ? `: ${said.join('; ')}` : ''
   }
   const words: readonly (readonly [RemarkCode, string | undefined])[] = [
@@ -573,10 +578,11 @@ export function remediesFor(
   const its = { ...left, outside: left.outside.filter(({ figure }) => figures.includes(figure)) }
   // How loud a piece is and how dense hang together, so what is told of one has the other in view.
   const isLevel = figures.includes(LOUDNESS) || figures.includes(PEAKS.name)
-  const remedies = [isLevel ? levelOf(report, piece, left, all) : undefined, sidesOf(its)].flatMap(
-    (remedy) => remedy ?? [],
-  )
-  const tones = tonesOf(its, left, all)
+  const remedies = [
+    isLevel ? levelOf(report, piece, left, all) : undefined,
+    sidesOf(its, piece),
+  ].flatMap((remedy) => remedy ?? [])
+  const tones = tonesOf(its, left, all, piece)
   return {
     said: [...remedies.map(({ said }) => said), ...tones.said],
     named: [...remedies.map(({ named }) => named), ...tones.named],
@@ -695,8 +701,10 @@ function levelOf(
  * as wide as its sounds and its rooms are: with each "pan" at 0 ten pieces came
  * out 1.3 dB narrower at most, and one of them wider. With a "spread" at 0.5 on
  * the mix each came out 6 dB narrower, so it is told how far that has to go.
+ * One that stands there can be at any place, and a report does not have which.
+ * So of that one it is told how much less it has to be.
  */
-function sidesOf(profile: ProfileReport): Remedy | undefined {
+function sidesOf(profile: ProfileReport, piece?: PieceReport): Remedy | undefined {
   const by = byOf(profile, SIDES)
   if (by === 0) return undefined
   if (by === null || by < 0) {
@@ -704,6 +712,13 @@ function sidesOf(profile: ProfileReport): Remedy | undefined {
   }
   // At 0 there are no sides, and at 1 they stay as they are.
   const width = Math.min(Math.max(10 ** (-by / 20), 0.1), 0.9).toFixed(1)
+  if (piece?.through?.effects.includes('spread')) {
+    const its = 'the "spread" on the mix'
+    return {
+      said: `${its} makes it narrower at ${width} times its "low", "mid" and "high"`,
+      named: `${its} at ${width} times what it is`,
+    }
+  }
   return {
     said: `a "spread" on the mix with "low", "mid" and "high" at ${width} makes it narrower`,
     named: `a "spread" at ${width} on the mix`,
@@ -712,39 +727,112 @@ function sidesOf(profile: ProfileReport): Remedy | undefined {
 
 /** Where a bell moves the highs most and what lies beside them least, in Hz. */
 const HIGHS_AT = 6500
-/** How much sub "low" can make up for, in dB: what lacked more still lay outside with "low" at its end. */
+/** How far that bell goes up and down, in dB. */
+const BELL_END = 18
+/** How far each knob of the EQ goes up and down, in dB. */
+const KNOB_END = 12
+/** How far "presence" can take the highs along for each dB of it: in thirty tries that was 0.26 to 0.68. */
+const HIGHS_ALONG = 0.5
+/** How much sub "low" makes up for or takes away, in dB: of 24 pieces further out one was near enough with "low" at its end. */
 const LOW_REACHES = 10
+/** Where a low cut takes away more than that and the bass mostly stays, in Hz. At half of it it took 2 dB at most from ten of twelve pieces. */
+const CUT_AT = 80
+/** Where a low cut takes nothing, in Hz. */
+const CUT_OFF = 20
+/**
+ * How much sub such a cut gives back for each octave that it goes down, in dB.
+ * From 80 to 40 Hz it was 9 to 22 in 23 pieces, and 13 in the middle one. This
+ * is a little over that: what still lacks is told again, and too much could
+ * lead back to where it was.
+ */
+const CUT_GIVES = 15
 
 /** A knob of an EQ, and which way the band lies outside that it moves. */
 type Knob = readonly [knob: string, way: number]
 
-/** An EQ that brings back what its knobs move, where there is anything to bring back. */
-function eqOf(knobs: readonly Knob[]): readonly string[] {
+/** An EQ that brings back what its knobs move, with its low cut where that has to stand, or none where there is nothing to do. */
+function eqOf(knobs: readonly Knob[], cutAt?: number): readonly string[] {
   const moves = [-1, 1].flatMap((side) => {
     const names = knobs.flatMap(([knob, way]) => (way === side ? [`"${knob}"`] : []))
     return names.length > 0 ? [`${side < 0 ? 'lifts' : 'lowers'} ${listed(names)}`] : []
   })
-  return moves.length > 0 ? [`an EQ that ${moves.join(' and ')}`] : []
+  const all = [
+    ...(cutAt === undefined ? [] : [`with "lowCut" at ${cutAt}`]),
+    ...(moves.length > 0 ? [`that ${moves.join(' and ')}`] : []),
+  ]
+  return all.length > 0 ? [`an EQ ${all.join(' ')}`] : []
+}
+
+/**
+ * How far moves turn a knob of the EQ on the mix over the whole piece the way
+ * that a band lies outside, in dB. It can go back by that, and what is under 0
+ * is on its way there already. How the EQ is written is not in a report.
+ */
+const turned = (piece: PieceReport | undefined, knob: string, way: number): number =>
+  (piece?.through?.turned[`ambient-eq.${knob}`] ?? 0) * way
+
+/** What there is to do about the sub: which way "low" goes, where "lowCut" has to stand, or what plays lower. */
+function subOf(
+  its: ProfileReport,
+  all: ProfileReport,
+  piece?: PieceReport,
+): { readonly low: number; readonly cutAt?: number; readonly lower: readonly string[] } {
+  const by = byOf(its, SUB) ?? -Infinity
+  const way = Math.sign(by)
+  const cut = turned(piece, 'lowCut', 1)
+  // What a cut takes away comes back with nothing but the cut, and all of that can be far too much again.
+  if (way < 0 && cut > CUT_AT / 2) {
+    const cutAt = Math.max(Math.round(cut * 2 ** (by / CUT_GIVES)), CUT_OFF)
+    return { low: 0, cutAt, lower: [] }
+  }
+  // "low" takes the bass along, and nothing brings that back. The cut leaves most of it.
+  const isBassAgainst = wayOf(all, BASS) === -way
+  // What was turned the other way goes back as well.
+  const back = Math.max(turned(piece, 'low', way), 0) / KNOB_END
+  const isFar = Math.abs(by) > LOW_REACHES * (1 + back)
+  const hasBass = piece?.parts.some(({ role }) => role === 'bass')
+  return {
+    low: isBassAgainst || isFar ? 0 : way,
+    ...(way > 0 && isFar && cut < CUT_AT && { cutAt: CUT_AT }),
+    lower:
+      way < 0 && (isBassAgainst || isFar)
+        ? [hasBass ? 'its bass an octave lower' : 'a soft part an octave under the lowest']
+        : [],
+  }
+}
+
+/** How far the highs lie on the other side of upper mids that lie outside by so much, once "presence" brings those back. */
+function highsAcross({ outside, near }: ProfileReport, upperMids: number): number {
+  const by = [...outside, ...near].find(({ figure }) => figure === HIGHS)?.by ?? 0
+  if (by * upperMids >= 0) return 0
+  return Math.abs(by) + HIGHS_ALONG * Math.min(Math.abs(upperMids), KNOB_END)
 }
 
 /**
  * What gives a piece as much of a band as the recordings have, or takes as much
- * from it. Each was tried on 8 to 14 pieces that lay 3 to 9 dB past three
- * recordings in that band, with as much of it as they lay outside by. "low" moved
- * the sub by 0.44 to 0.86 of that, "body" the low mids by 0.38 to 0.63,
- * "presence" the upper mids by 0.72 to 0.87, a bell at 6500 Hz the highs by 0.56
- * to 0.77 and "air" the air by 0.74 to 0.84. All 52 were near enough in it then.
- * One more, a piece of the tests that lacked 6 dB of its sub or of its low mids,
- * still lay 0.2 dB outside. "low" and "body" took another figure past the
- * recordings in 5 of 24, and the others in none.
+ * from it. Each was tried beside three recordings, with as much of it as a piece
+ * lay outside by: 52 times on pieces that lay outside in little else, by 3 to 9
+ * dB, and 43 times on some that chance picked among those 5 to 12 dB out. "low"
+ * moved the sub by 0.43 to 0.86 of that, "body" the low mids by 0.38 to 0.63,
+ * "presence" the upper mids by 0.72 to 0.89, a bell at 6500 Hz the highs by 0.56
+ * to 0.77 and "air" the air by 0.72 to 0.91. All but four were near enough in it
+ * then, and those lay 0.6 dB outside in their highs at most. In 14 another figure
+ * came to lie outside, in eleven of them with "low" or "body".
  *
- * With 6 dB of it, up and down, that bell moved the highs of ten pieces by 3.4
- * to 4.6 dB, their upper mids by 0.7 to 1.3 and their air by 1.0 to 1.7.
- * "presence" moved the highs by 1.6 to 3.9 and the upper mids by 4.0 to 5.5, so
- * it is for the highs only where the upper mids have to go the same way.
+ * "presence" took the highs along by 0.26 to 0.68 dB for each dB of it, in thirty
+ * tries. So it is for the highs only where the upper mids have to go the same way.
+ * Where the highs lie on the other side the bell goes with it, by what they lack
+ * after it. By itself it took the highs outside in eight of ten pieces in which they
+ * were near enough there, and further out in all of ten in which they were not. With
+ * the bell they stayed near enough in the first ten, and came nearer in the others.
  *
- * Of eight pieces that lacked more than 10 dB of sub, "low" brought none near
- * enough. The bass an octave lower brought all six that have one nearer.
+ * Sub that lies more than 10 dB out is too far for "low". A cut at 80 Hz took 10 to
+ * 24 dB of it from twelve pieces with too much, and six were near enough then. Their
+ * bass 12 dB softer brought none of them there. Where it lacks there is next to
+ * nothing to lift. Four pieces came 7 to 9 dB nearer with their bass an octave lower,
+ * two of them near enough. Eight with no bass got a soft part an octave under the
+ * lowest, 12 dB under what it goes along with, and came 8 to 25 dB nearer, four of
+ * them near enough. One as loud as that went too far in 13 of 21 tries.
  *
  * Nothing is told of the bass and the mids. A bell moved the bass of ten pieces
  * by 0.15 to 0.51 of what they lay outside by, and the mids of ten by 0.23 to
@@ -756,46 +844,58 @@ function eqOf(knobs: readonly Knob[]): readonly string[] {
  * in, and `all` has what is fine by a person as well. Nothing is done about that,
  * nor anything that takes it further out by up to half of what it mends.
  */
-function tonesOf(its: ProfileReport, left: ProfileReport, all: ProfileReport): Remedies {
+function tonesOf(
+  its: ProfileReport,
+  left: ProfileReport,
+  all: ProfileReport,
+  piece?: PieceReport,
+): Remedies {
+  const isAtEnd = (knob: string, way: number): boolean => turned(piece, knob, way) <= -KNOB_END
   const highs = wayOf(its, HIGHS)
   // Of what there is nothing at all an EQ finds nothing to lift.
   const [lowMids, upperMids, toEq, air] = [LOW_MIDS, UPPER_MIDS, HIGHS, AIR].map((band) =>
     Math.sign(byOf(its, band) ?? 0),
   )
-  const sub = byOf(its, SUB) ?? -Infinity
-  // "low" takes the bass along, and nothing brings that back.
-  const isBassAgainst = wayOf(all, BASS) === -Math.sign(sub)
-  const isLower = sub < 0 && (isBassAgainst || sub < -LOW_REACHES)
+  const { low, cutAt, lower } = subOf(its, all, piece)
   // "presence" takes the highs along, which are brought back only where they are not fine.
-  const isHighsAgainst = wayOf(left, HIGHS) === 0 && wayOf(all, HIGHS) === -upperMids
-  const knobs: readonly Knob[] = [
-    ['low', isBassAgainst || isLower ? 0 : Math.sign(sub)],
-    ['body', lowMids],
-    ['presence', isHighsAgainst ? 0 : upperMids],
-    ['air', air],
-  ]
-  const isAlong = toEq !== 0 && upperMids === toEq
+  const mids = byOf(left, UPPER_MIDS) ?? 0
+  const isHighsAgainst = wayOf(left, HIGHS) === 0 && wayOf(all, HIGHS) === -Math.sign(mids)
+  const isPresence = !isHighsAgainst && !isAtEnd('presence', Math.sign(mids))
+  const across = isPresence ? highsAcross(all, mids) : 0
+  const knobs = (
+    [
+      ['low', low],
+      ['body', lowMids],
+      ['presence', isPresence ? upperMids : 0],
+      ['air', air],
+    ] as const
+  ).filter(([knob, way]) => !isAtEnd(knob, way))
+  const isAlong = toEq !== 0 && isPresence && upperMids === toEq
   const isTheirs = ([knob, way]: Knob): boolean =>
     isAlong && way === toEq && (knob === 'presence' || knob === 'air')
-  const bell = (where: string): readonly string[] =>
-    toEq === 0 || isAlong
-      ? []
-      : [`a "parametric-eq"${where} that ${toEq < 0 ? 'lifts' : 'lowers'} ${HIGHS_AT} Hz`]
-  const lower = isLower ? ['a part that plays an octave lower'] : []
-  const forHighs = highsSaid(
-    all,
-    highs,
-    isAlong ? eqOf(knobs.filter(isTheirs)) : bell(' on the mix'),
-  )
+  // Highs that are near enough stay so, where going along would leave them no room.
+  const isKept = wayOf(left, HIGHS) === 0 && across > roomBeside(BAND_ROOM, all.of)
+  const bellWay = isKept ? -upperMids : isAlong ? 0 : toEq
+  const bell = (where: string): readonly string[] => {
+    if (bellWay === 0) return []
+    const by = across > 0 ? ` by ${Math.round(Math.min(across, BELL_END))} dB` : ''
+    return [
+      `a "parametric-eq"${where} that ${bellWay < 0 ? 'lifts' : 'lowers'} ${HIGHS_AT} Hz${by}`,
+    ]
+  }
+  const forHighs = isKept
+    ? bell(' on the mix').map((each) => `${each} keeps its highs`)
+    : highsSaid(all, highs, isAlong ? eqOf(knobs.filter(isTheirs)) : bell(' on the mix'))
+  const rest = knobs.filter((each) => !isTheirs(each))
   return {
     said: [
       ...lower.map((each) => `${each} fills its sub`),
-      ...eqOf(knobs.filter((each) => !isTheirs(each))).map((each) => `${each} brings it nearer`),
+      ...eqOf(rest, cutAt).map((each) => `${each} brings it nearer`),
       ...forHighs,
     ],
     named: [
-      ...[...lower, ...eqOf(knobs), ...bell('')],
-      ...(toEq === 0 && forHighs.length > 0 ? ['brighter sounds'] : []),
+      ...[...lower, ...eqOf(knobs, cutAt), ...bell('')],
+      ...(highs !== 0 && toEq === 0 ? ['brighter sounds'] : []),
     ],
   }
 }
