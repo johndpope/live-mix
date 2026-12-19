@@ -21,7 +21,7 @@ import {
   tick,
   tone,
 } from '../../library/__tests__/fixtures/made-audio'
-import { inline, type Workers } from '../jobs'
+import { inline, type Jobs, type Workers } from '../jobs'
 import { readTrial } from '../listening/kept'
 import { passageFor } from '../listening/passages'
 import { HeldRenders, type PartSound, type Role } from '../piece'
@@ -996,19 +996,34 @@ describe('a trial that is asked for again', () => {
   })
 
   it('is waited for by the same call, where it takes longer than a call waits', async () => {
-    const host = hostWith({ making: new Making(1) })
-    const args = { sounds: ['Snare Crisp', 'Hat Thin'], title: 'Two of them' }
-    const first = await call(args, host)
-    expect(first.failed).toBeUndefined()
-    expect(first.text).toMatch(/^two-of-them is being made: \d+% is done/)
-    expect(first.text).toContain('same call again')
-    expect(first.text).not.toContain('"from"')
-    let last = first
-    while (last.text.includes('is being made')) {
-      await new Promise((resolve) => setTimeout(resolve, 50))
-      last = await call(args, host)
+    let letGo = (): void => undefined
+    const held = new Promise<void>((resolve) => {
+      letGo = resolve
+    })
+    const workers: Workers = {
+      width: 1,
+      run: (name, input, run) => {
+        const done = held.then((): Promise<unknown> => inline.run(name, input, run))
+        return done as ReturnType<Jobs[typeof name]>
+      },
     }
-    expect(last.text).toContain('two-of-them@1 is made')
+    const making = new Making(0)
+    const host = hostWith({ workers, making })
+    const args = { sounds: ['Snare Crisp', 'Hat Thin'], title: 'Two of them' }
+    // Nothing of it is made as long as this holds it, so no call has all of it.
+    for (let asked = 0; asked < 2; asked += 1) {
+      const { text, failed } = await call(args, host)
+      expect(failed).toBeUndefined()
+      expect(text).toMatch(/^two-of-them is being made: 0% is done/)
+      expect(text).toContain('same call again')
+      expect(text).not.toContain('"from"')
+    }
+    letGo()
+    const [name] = making.names()
+    const isOver = async () => expect(await making.madeAs(name)).toBeDefined()
+    // This ends before the test does, so one that is never over is told as that.
+    await vi.waitFor(isOver, { timeout: 50_000 })
+    expect((await call(args, host)).text).toContain('two-of-them@1 is made')
     expect(await keptIn(host)).toEqual(['two-of-them@1'])
   })
 
