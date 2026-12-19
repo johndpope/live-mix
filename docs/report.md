@@ -2069,11 +2069,15 @@ takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that
 `keep_verdict` was told: no word of a model stands over theirs. Where they turn
 down without a word what a model had labelled, the reason of the model does not
-become theirs. What they allowed by its own name no model turns down: the answer
-of `label_sound` says that it stays on offer. Nor does it go with an instrument
-that plays it where `label_sound` turns that down, for them or for a model, and
-the answer names it. The library has the first 200 letters of a long reason, and
-here all of it is kept and told.
+become theirs. What they allowed by its own name no model turns down, and no
+recording of an instrument that they allowed so: the answer of `label_sound`
+says that it stays on offer. Nor does it go with an instrument that plays it, or
+the same recordings, where `label_sound` turns that down, for them or for a
+model, and the answer names it. It is the same with what had been turned down by
+itself and can be used since, by whichever of the two calls that was said. What
+was allowed out of a folder is as all else in it once the whole of that is
+offered again. The library has the first 200 letters of a long reason, and here
+all of it is kept and told.
 
 Where the library cannot be written to, since a newer live-mix wrote it, what
 the person said is kept all the same and counts. The answer says then that the

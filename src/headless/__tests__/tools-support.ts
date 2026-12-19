@@ -109,6 +109,7 @@ export function libraryOf(disk: Disk, named: readonly string[] = Object.keys(dis
     search: (query) => Promise.resolve(library.search(query)),
     get: (id) => library.get(id),
     rejected: () => library.rejected(),
+    allowed: () => library.allowed(),
     missing: (id) =>
       Promise.resolve(
         samples.has(id) || library.get(id)?.type === 'instrument'

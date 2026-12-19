@@ -277,6 +277,11 @@ export class DiskLibrary {
     return this.open.library.rejected()
   }
 
+  /** What can be used, as a person said. */
+  allowed(): readonly LibraryEntry[] {
+    return this.open.library.allowed()
+  }
+
   /** Why an entry cannot be played now, in a sentence, with others like it that can. Null when it can. */
   missing(id: string): Promise<Missing | null> {
     return this.looking((at) => missingOf(at, id))

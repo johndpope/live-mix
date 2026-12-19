@@ -301,6 +301,14 @@ export class SoundLibrary {
       .flatMap(([id]) => this.get(id) ?? [])
   }
 
+  /** What can be used, as a person said, in the same order. */
+  allowed(): readonly LibraryEntry[] {
+    const isTheirs = ({ by, rejected }: Correction): boolean => by === 'person' && rejected === null
+    return [...this.said]
+      .filter(([, said]) => said.some(isTheirs))
+      .flatMap(([id]) => this.get(id) ?? [])
+  }
+
   /** The files that are there and could not be read, with the reason of each. */
   unread(): UnreadFile[] {
     return reasonsOf(this.failed).filter(({ place }) => !place.away)

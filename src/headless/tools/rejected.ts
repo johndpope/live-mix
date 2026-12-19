@@ -196,6 +196,16 @@ export const playedBy = ({ zones }: LibraryInstrument): readonly string[] => [
 export const isMadeHere = (entry: LibraryEntry): boolean =>
   entry.type === 'instrument' && entry.own !== undefined
 
+/** The recordings of an instrument of a library: those it has now, and those it had when it was spoken of. */
+export function recordingsOf(
+  { id, plays = [] }: WhatIsOut,
+  library: ToolLibrary | undefined,
+): readonly string[] {
+  const entry = library?.get(id)
+  const isWhole = entry?.type === 'instrument' && !isMadeHere(entry)
+  return [...plays, ...(isWhole ? playedBy(entry) : [])]
+}
+
 /**
  * What something is allowed by. Each change to an instrument that was made here
  * is an entry of its own, and was allowed with it: all of them go by its name.
@@ -224,19 +234,13 @@ export const lazily = <T>(make: () => T): (() => T) => {
 export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibrary): Rejected {
   const its = countingFrom(rejections)
 
-  /** The recordings of an instrument of a library: those it has now, and those it had when it was spoken of. */
-  function recordingsOf({ id, plays = [] }: WhatIsOut): readonly string[] {
-    const entry = library?.get(id)
-    const isWhole = entry?.type === 'instrument' && !isMadeHere(entry)
-    return [...plays, ...(isWhole ? playedBy(entry) : [])]
-  }
   /** What each leaves in, an instrument with all that it plays. */
   const exceptions = new Map(
     rejections.flatMap((each) => {
       const units = (each.except ?? []).flatMap((unit): readonly Unit[] => [
         allowedAs(unit, library),
         ...(unit.what === 'instrument' && isOfLibrary(unit)
-          ? recordingsOf(unit).map((id) => ({ what: 'sound' as const, id }))
+          ? recordingsOf(unit, library).map((id) => ({ what: 'sound' as const, id }))
           : []),
       ])
       return units.length > 0 ? [[each, countingFrom(units)] as const] : []
@@ -390,7 +394,7 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
     const found = new Map<string, Rejection[]>()
     for (const each of rejections) {
       if (each.what !== 'instrument' || !isOfLibrary(each)) continue
-      for (const id of new Set(recordingsOf(each))) {
+      for (const id of new Set(recordingsOf(each, library))) {
         if (without([each], { what: 'sound', id }).length === 0) continue
         found.set(id, [...(found.get(id) ?? []), each])
       }

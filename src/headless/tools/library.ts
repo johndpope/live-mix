@@ -100,6 +100,11 @@ export interface ToolLibrary extends Shelf {
    * beside it counts alone.
    */
   rejected?(): readonly LibraryEntry[]
+  /**
+   * What a person said can be used, mostly of something that had been turned down.
+   * No model turns that down with what plays it. Absent for one that does not tell.
+   */
+  allowed?(): readonly LibraryEntry[]
   /** Says what an entry is, from then on and wherever its file goes. Answers with it as it is now. */
   correct(id: string, correction: Correction): Promise<LibraryEntry | undefined>
   /** Names a folder and reads what is in it. One that is named already is looked through again. */

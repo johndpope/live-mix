@@ -11,11 +11,12 @@ rejected pack stays on offer where only that is kept, and the rest stays out. A 
 names of its files, and not by what a label calls one of them. An instrument that `label_sound`
 turned down stays so under the id that another recording gives it, and a long reason is kept and
 told whole. What a model says against an instrument is not kept where the person has said that it
-can be used. What was made here goes by what it was made from and not by its name alone: the
-`door@1` of another folder is still offered, and so is the next one that gets that name, while the
-same recipe stays out under whatever number it is made again. A number in a trial means the very
-sound that was heard, and a trial of a sound that is another one by now is made anew. Whatever
-takes a no back takes back all that was kept of it.
+can be used, and takes along no recording that they said so of and no other instrument that plays
+the same. What was made here goes by what it was made from and not by its name alone: the `door@1`
+of another folder is still offered, and so is the next one that gets that name, while the same
+recipe stays out under whatever number it is made again. A number in a trial means the very sound
+that was heard, and a trial of a sound that is another one by now is made anew. Whatever takes a no
+back takes back all that was kept of it.
 
 Whatever is played all the same is told. The answer of `bake_game_audio` says it of a bank as that of
 `rehearse_game_audio` does, `fetch_sounds` says it of a sound that goes into a rejected folder, and a
@@ -24,10 +25,10 @@ is left. `describe_sounds` tells which those are. The list of what comes with th
 instrument also where one of its presets was rejected. The path of a sound beside `"whole": "folder"`
 means the folder that it lies in, and no other one that is only written like it.
 
-Two programs that keep a rejection or a profile at the same moment take turns, so nothing is lost of
-either. A search of a library with many folders no longer counts what is in each of them. What was
-kept before counts as it did. Whenever a folder is named to the library or taken out of it, what is
-kept of the rejected ones is written anew by where they lie then. A `Records` of your own can hold
-other programs off with `alone`, and a library of your own can name its folders without a count with
-`roots`, as `DiskLibrary` does. One that has neither goes on as it is, and so does one without
-`rejected`.
+Two programs that keep a rejection or a profile at the same moment take turns, so nothing is lost
+of either. A search of a library with many folders no longer counts what is in each of them. What
+was kept before counts as it did. Whenever a folder is named to the library or taken out of it,
+what is kept of the rejected ones is written anew by where they lie then. A `Records` of your own
+can hold other programs off with `alone`, and a library of your own can name its folders without a
+count with `roots`, as `DiskLibrary` does. One that has neither goes on as it is, and so does one
+without `rejected` or without `allowed`, which tells what a person said can be used.

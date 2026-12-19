@@ -7,11 +7,18 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { liftIn, type Said, say, searched } from '../../headless/__tests__/rejections-support'
+import {
+  answerOf,
+  liftIn,
+  type Said,
+  say,
+  searched,
+} from '../../headless/__tests__/rejections-support'
 import { readAssetsFromSource } from '../../headless/__tests__/support'
 import { hostOf } from '../../headless/__tests__/tools-support'
 import { inline } from '../../headless/jobs'
 import { type ToolHost } from '../../headless/tools/host'
+import { labelSound } from '../../headless/tools/label-sound'
 import { dying, harmonics, hertz, shaped, tone } from '../../library/__tests__/fixtures/made-audio'
 import { DiskLibrary } from '../library/disk-library'
 import { wavOf } from './library-kit'
@@ -80,6 +87,24 @@ describe('a library on a disk', () => {
     expect(await offered('piano')).toEqual(['Upright/Piano warm.wav'])
     const { text } = await searched(host, { text: 'piano', from: 'library' })
     expect(liftIn(text)).toEqual({ allow: [join(base, 'Samples/Keys')] })
+  })
+
+  it('knows what a person said can be used once it is opened anew, and no model takes that away', async () => {
+    const notes = { C3: 48, E3: 52, G3: 55 }
+    await put(
+      Object.fromEntries(
+        Object.entries(notes).map(([note, pitch]) => [`Sounds/Keys/Piano ${note}.wav`, pitch]),
+      ),
+    )
+    await library.add(join(base, 'Sounds'))
+    await say(host, { reject: ['Piano C3'], said: 'it squeaks' })
+    await say(host, { allow: ['Piano C3'] })
+    await library.close()
+    library = await DiskLibrary.open({ home: join(base, 'home'), workers: inline, ffmpeg: null })
+    host = hostOf({ library })
+    const { own } = await searched(host, { text: 'piano', from: 'library', kind: 'instrument' })
+    await answerOf(labelSound, { sound: own[0], rejected: 'it is thin' }, host)
+    expect(await offered('piano')).toEqual(['Keys/Piano C3.wav'])
   })
 
   it('has nothing rejected in a folder that was named after another was taken out', async () => {
