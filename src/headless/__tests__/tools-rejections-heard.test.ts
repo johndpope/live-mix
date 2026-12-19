@@ -819,6 +819,54 @@ describe('a name of what plays inside of a sound that they heard', () => {
     expect(await out()).toEqual([['felt-piano: Hall', of.name]])
   })
 
+  it('means an effect with settings of its own as the preset that it begins from', async () => {
+    const effects = [{ device: 'stereo-widener', params: { width: 1.2 } }]
+    await made('Bell', { layers: { ring: RING }, effects }, 'sound')
+    const piece = await made('Night walk', pieceOf({ ding: 'bell@1' }))
+    const mixed = await made('Night walk', pieceOf({ low: { sound: KICK } }, { mix: { effects } }))
+    const bank = { title: 'Farm', music: { calm: { piece: mixed.name } } }
+    const game = await made('Farm', { title: 'Farm', bank, script: [] }, 'rehearsal')
+    const said = 'stereo-widener with the preset "Normal" is'
+    for (const of of [piece, trialOf([['bell@1', 'Bell']]), game]) {
+      expect(await say(host, { of, reject: ['stereo-widener'], said: 'too wide' })).toBe(
+        `${said} not offered again ("too wide"). ${OTHERS('stereo-widener')}`,
+      )
+      expect(await out()).toEqual([['stereo-widener: Normal', of.name]])
+      const { builtIn } = await searched(host, { text: 'stereo widener', kind: 'effect' })
+      expect(builtIn).not.toContain('stereo-widener')
+      expect(await say(host, { of, allow: ['stereo-widener'] })).toBe(`${said} offered again.`)
+      expect(await out()).toEqual([])
+    }
+  })
+
+  it('means what was made here by the very record that it has where it is a part itself', async () => {
+    const bell = await made('Bell C#', { layers: { ring: RING } }, 'sound')
+    const piece = await made('Night walk', pieceOf({ ding: bell.name }))
+    const door = await made(
+      'Door',
+      { layers: { far: { kind: 'recorded', sound: 'bell-c@1' } } },
+      'sound',
+    )
+    const deep = await made('Night walk', pieceOf({ ding: door.name }))
+    const bank = { title: 'Farm', music: { calm: { piece: piece.name } } }
+    const game = await made('Farm', { title: 'Farm', bank, script: [] }, 'rehearsal')
+    // There is a later one of that title, which they did not hear.
+    await made('Bell C#', { layers: { thud: THUD } }, 'sound')
+    await say(host, { of: piece, reject: [bell.name], said: 'no' })
+    const [its] = await keptIn(host)
+    expect(its).toMatchObject({
+      id: bell.name,
+      name: 'Bell C#',
+      digest: digestOfDocument(bell.document),
+    })
+    for (const of of [deep, trialOf([[door.name, 'Door']]), game]) {
+      for (const asked of [bell.name, 'Bell C#', 'bell-c']) {
+        await say(host, { of, reject: [asked], said: 'no' })
+        expect(await keptIn(host)).toEqual([{ ...its, of: of.name }])
+      }
+    }
+  })
+
   it('comes after all that has the name there, and is told where it is that of several', async () => {
     const low = { ...RING, preset: 'Soft marimba' }
     await made('Bell', { layers: { ring: RING, low } }, 'sound')

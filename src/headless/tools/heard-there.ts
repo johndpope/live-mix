@@ -9,14 +9,13 @@ import { isJsonObject } from '../../core/json'
 import { cutFromIn, readReel, readTrial } from '../listening/kept'
 import { drumNamed, kitDrums } from '../piece/drums'
 import { drumsOf } from '../piece/shelf-kit'
-import { asItComes } from '../piece/sounds'
 import { writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { JUST_SO, likenessTo, surest } from './likeness'
 import { saidIn } from './names-meant'
 import { type MadeThere, madeInBank, madeInPiece, madeInSound, type PlayedAt } from './played'
-import { heardInBank, heardInPiece, heardInSound, playedInside } from './played-inside'
+import { heardInBank, heardInPiece, heardInSound, nowOf, playedInside } from './played-inside'
 import { digestOfDocument } from './records'
 import { isPartOf, lazily, rejectedBy } from './rejected'
 import { type WhatIsOut } from './rejections'
@@ -85,15 +84,6 @@ function madeIn({ kind, document }: KeptWork): readonly MadeThere[] {
     case 'reel':
       return []
   }
-}
-
-/** What a document has by what finds it again: an effect with no preset as it comes, and of what was made here that very version. */
-async function nowOf(at: PlayedAt, host: ToolHost): Promise<Meant> {
-  const isAsItComes = at.isEffect && at.preset === undefined
-  const its = await soundOf(isAsItComes ? { ...at, preset: asItComes(at.id) } : at, host)
-  if (its.entry || readWorkName(its.id).version === undefined) return its
-  const found = await host.works.open(its.id).catch(() => undefined)
-  return found && 'work' in found ? ofWork(found.work, its.id) : its
 }
 
 /** All that plays inside of some things, however deep. */
