@@ -287,26 +287,34 @@ const whereIn = ({ section, bar }: Moment): string[] => [
   ...(bar === undefined ? [] : [`bar ${bar}`]),
 ]
 
-/** The same with the section it is in: `0:43 (B, bar 17)`. On another day that is found sooner than a second is. */
-export const placeAt = (at: Moment): string =>
-  at.section === undefined ? timeSaid(at) : `${clock(at.seconds)} (${whereIn(at).join(', ')})`
+/**
+ * When something that is said of a sound is so, with the section it is in: `0:43 (B,
+ * bar 17)`. On another day that is found sooner than a second is. An end is found by
+ * its time alone.
+ */
+export const placeAt = (at: Moment, code?: string): string =>
+  at.section === undefined || isOfItsEnd(code)
+    ? timeOf(code, at)
+    : `${clock(at.seconds)} (${whereIn(at).join(', ')})`
 
 /** The same as it stands within brackets: `0:43, B, bar 17`. */
-export function placeWithin(at: Moment): string {
-  const where = whereIn(at)
-  return where.length === 0 ? timeSaid(at) : [clock(at.seconds), ...where].join(', ')
+export function placeWithin(at: Moment, code?: string): string {
+  const where = isOfItsEnd(code) ? [] : whereIn(at)
+  return where.length === 0 ? timeOf(code, at) : [clock(at.seconds), ...where].join(', ')
 }
 
 /** What is said of the end of a sound. */
 const OF_ITS_END: readonly (Problem['code'] | Remark['code'])[] = ['cut_ending', 'sudden_end']
+
+export const isOfItsEnd = (code?: string): boolean => OF_ITS_END.some((its) => its === code)
 
 /**
  * When something that is said of a sound is so. What is wrong with its end is
  * so at its end, however long one listens for that. A time has the bar that it
  * begins in, which is not the one that the end is in.
  */
-export function timeOf(code: Problem['code'] | Remark['code'], at: Moment): string {
-  if (!OF_ITS_END.includes(code)) return timeSaid(at)
+export function timeOf(code: string | undefined, at: Moment): string {
+  if (!isOfItsEnd(code)) return timeSaid(at)
   const seconds = at.seconds + (at.lasts ?? 0)
   return at.bar === undefined ? timeSaid({ seconds }) : clock(seconds)
 }

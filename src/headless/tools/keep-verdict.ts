@@ -26,14 +26,17 @@ import {
   verdictsRead,
   writeVerdict,
 } from '../listening/verdicts'
-import { areHere, type Here, hereIn, whose } from '../listening/whose'
+import { areHere, type Here, hereIn, type IsHere, whose } from '../listening/whose'
 import { listed } from '../names'
 import { listedShort } from '../report/say'
 import { quoted } from '../say'
 import {
+  goneLines,
+  goneOfTitle,
   leftLines,
-  ofGoneLines,
+  type OfTitle,
   saidOf,
+  saidOfGone,
   saidOfTitle,
   soFarLines,
   soFarOfAll,
@@ -202,49 +205,97 @@ interface AllSaid {
   readonly unread: readonly string[]
 }
 
+/** What a name leads to of all that they said. */
+interface Read {
+  /** What has its title, one of each kind. */
+  readonly works: readonly OfTitle[]
+  /** Whether that is a title, which means all of its versions alike. */
+  readonly isTitle: boolean
+  /** What they said of those. */
+  readonly said: readonly Verdict[]
+  /** What is here by that name and nothing was said of. */
+  readonly unsaid: readonly string[]
+}
+
+/** What stands of all that has one title, and then what they said of each version of it. */
+async function readTitle(
+  { works, isTitle, said, unsaid }: Read,
+  { kept, unread }: AllSaid,
+  here: Here,
+): Promise<readonly string[]> {
+  const open = await Promise.all(works.map((each) => stillWrongBefore(each, kept, here, isTitle)))
+  const above = [
+    ...unread,
+    ...(unsaid.length > 0 ? [`Nothing was said of ${listed(unsaid)} yet.`] : []),
+    ...open.flat(),
+  ]
+  const title = readWorkName(works[0].name).name
+  return [
+    ...above,
+    ...soFarOfAll(title, said, await workHere(said, here), { before: above, unsaid }),
+  ]
+}
+
+/** Whether what each of some verdicts is on is in this folder. */
+const workHere = (all: readonly Verdict[], here: Here): Promise<IsHere> =>
+  areHere(
+    all.map(({ work: of, digest }) => ({ of, digest })),
+    here,
+  )
+
 /**
  * All that they said of something, for a call that says nothing of it itself, and
- * nothing where they did not. By a title it is what they said of each of its
- * versions, with what is open of a piece above that. By a version of which they
- * said nothing it is the same: whoever asks on another day does not know of which
- * one they did.
+ * nothing where they did not. By a title it is what stands of that, and then what
+ * they said of each of its versions. By a version it is what they said of that
+ * one, and below that of another one that had its number before. By one of which
+ * they said nothing it is what the title tells: whoever asks on another day does
+ * not know of which one they did.
  */
 async function readAgain(
   { work, name, all, several }: Named,
-  { kept, before, unread }: AllSaid,
+  its: AllSaid,
   records: Records,
   here: Here,
 ): Promise<readonly string[]> {
+  const { kept, before, unread } = its
   const own = await saidOf(work, before, records)
   const soFar = soFarLines({ work, name }, own)
   const works = all ?? [work]
   const ofTitle = saidOfTitle(works, before)
+  const gone = all ? [] : saidOfGone(name, before, own)
+  const below = goneLines(name, gone, await workHere(gone, here))
   const isAlone = all
     ? several === undefined && ofTitle.every((its) => own.includes(its))
     : soFar.length > 0
-  if (isAlone || ofTitle.length === 0) {
+  if (isAlone || ofTitle.length + gone.length === 0) {
     if (several !== undefined || soFar.length + unread.length === 0) return []
+    const open = all ? await stillWrongBefore(work, kept, here, true) : []
     const left = work.kind === 'reel' ? await leftLines(work, own, records, here) : [toSend(work)]
-    return [...unread, ...soFar, ...left]
+    return [...unread, ...open, ...soFar, ...left, ...below]
   }
   const newest = await Promise.all(
     works.map(async (each) =>
       (await saidOf(each, before, records)).length > 0 ? [] : [each.name],
     ),
   )
-  const unsaid = all ? newest.flat() : [name]
-  const open = await Promise.all(works.map((each) => stillWrongBefore(each, kept, here)))
-  const above = [
-    ...unread,
-    ...(unsaid.length > 0 ? [`Nothing was said of ${listed(unsaid)} yet.`] : []),
-    ...open.flat(),
-  ]
-  const isHere = await areHere(
-    ofTitle.map(({ work: of, digest }) => ({ of, digest })),
-    here,
-  )
-  const title = readWorkName(work.name).name
-  return [...above, ...soFarOfAll(title, ofTitle, isHere, { before: above, unsaid })]
+  const read: Read = {
+    ...{ works, isTitle: all !== undefined, unsaid: all ? newest.flat() : [name] },
+    said: ofTitle.filter((each) => !gone.includes(each)),
+  }
+  return [...(await readTitle(read, its, here)), ...below]
+}
+
+/** The same of what is not here any more. What they said of it is there still, and it is read by the same names. */
+async function readGone(of: string, its: AllSaid, here: Here): Promise<readonly string[]> {
+  const { before, unread } = its
+  if (readWorkName(of).version !== undefined) {
+    const gone = saidOfGone(of, before)
+    const lines = goneLines(of, gone, await workHere(gone, here))
+    return lines.length > 0 ? [...unread, ...lines] : []
+  }
+  const works = goneOfTitle(of, before)
+  const said = saidOfTitle(works, before)
+  return works.length > 0 ? readTitle({ works, isTitle: true, said, unsaid: [] }, its, here) : []
 }
 
 // --- What is lacking ------------------------------------------------------------------------------
@@ -299,7 +350,7 @@ async function keep(
   if (of !== undefined && found !== undefined && isAsking) {
     const told =
       typeof found === 'string'
-        ? ofGoneLines(of, before)
+        ? await readGone(of, { kept, before, unread }, here)
         : await readAgain(found, { kept, before, unread }, records, here)
     if (told.length > 0) return { text: told.join('\n') }
   }

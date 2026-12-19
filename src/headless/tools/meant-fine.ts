@@ -7,10 +7,10 @@
 import { heardIn, type Lesson } from '../listening/lessons'
 import { behindCode } from '../listening/reading'
 import { type NowFine } from '../listening/say-lesson'
+import { type HeardVersion } from '../listening/spoken-of'
 import { compared, once } from '../listening/standing'
 import { type Label } from '../listening/verdicts'
 import { type Here } from '../listening/whose'
-import { listed } from '../names'
 import { type ToolHost } from './host'
 import { nowFine } from './now-fine'
 
@@ -59,10 +59,16 @@ export function meantBy(entry: string, open: readonly Lesson[]): string | undefi
   return others.length === 0 ? one : undefined
 }
 
+/** The call that takes something off that still stands. */
+export interface Meant extends NowFine {
+  /** What it was last said of, where that was made after the version they speak of now. */
+  readonly later?: HeardVersion
+}
+
 /** What still stands that some entries of "fine" can be meant for. */
 export interface CanMean {
   /** Each as the call that takes it off, the newest first. */
-  readonly calls: readonly NowFine[]
+  readonly calls: readonly Meant[]
   /** How many others stand that can be meant as well. */
   readonly more: number
 }
@@ -71,24 +77,24 @@ export interface CanMean {
 const isUnder = ({ code, words = '' }: Lesson, its: string): boolean =>
   code === its || behindCode(words, its) !== undefined
 
-/**
- * The entry that is on this one alone: their words, or the code with whom it is of
- * where they say no more. A yes to a reel has none of theirs, and a code by itself is
- * on all that was said under it.
- */
-const ownEntry = ({ code = '', words = code, parts }: Lesson): string =>
-  behindCode(words, code) === '' && parts.length > 0 ? `${code}: ${listed(parts)}` : words
+/** The version that they speak of. */
+interface Spoken {
+  readonly of: string
+  /** What stands of it and of all others of its title, the newest first. */
+  readonly open: readonly Lesson[]
+  /** Whether another one was made after it. */
+  readonly isLater: (other: HeardVersion) => boolean
+}
 
 /**
  * What entries of "fine" can be meant for that took nothing back. An entry with a
  * code is meant for what stands under that one, and of the version `of` that it is
  * said of this is told by itself. One without is meant for what has a word in common
- * with it, and can be meant for anything where nothing has. `open` is what stands,
- * the newest first.
+ * with it, and can be meant for anything where nothing has.
  */
 export async function canMean(
   idle: readonly Label[],
-  { of, open }: { readonly of: string; readonly open: readonly Lesson[] },
+  { of, open, isLater }: Spoken,
   host: Pick<ToolHost, 'works' | 'records'>,
   here: Here,
 ): Promise<CanMean> {
@@ -102,13 +108,14 @@ export async function canMean(
   const isCoded = (lesson: Lesson): boolean =>
     heardIn(lesson).at(-1)?.of !== of && codes.some((code) => isUnder(lesson, code))
   const named = open.filter((lesson) => those.includes(lesson) || isCoded(lesson))
-  const calls = new Map<string, NowFine>()
+  const calls = new Map<string, Meant>()
   let told = 0
   for (; told < named.length && calls.size < MOST; told += 1) {
     const lesson = named[told]
-    const its = { ...lesson, heard: heardIn(lesson), words: ownEntry(lesson) }
-    const now = await nowFine(its, host, here)
-    if (now) calls.set(JSON.stringify(now), now)
+    const heard = heardIn(lesson)
+    const now = await nowFine({ ...lesson, heard }, host, here)
+    const later = heard.slice(-1).find(isLater)
+    if (now) calls.set(JSON.stringify(now), { ...now, ...(later && { later }) })
   }
   const all = plain.length > 0 ? open : named
   return { calls: [...calls.values()], more: all.length - told }

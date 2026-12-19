@@ -2321,19 +2321,24 @@ the verse. A complaint on two parts stands until both are fine, and is told in a
 of its words until then. In `fine`, the very words of an entry take it off, with its
 code or without. That is all of its words: "the chorus" is none on
 `hidden_part: the bass in the chorus`. A code alone takes off everything that was
-said under it before, what the report had missed as well. The answer says what
-was taken back. Where an entry in `fine` takes nothing back and is no answer to
-the report either, it says what still stands. A complaint that nothing looks for
-is also taken back by its very words in `liked`. What is said again after that
+said under it before, what the report had missed as well. What they called wrong by a
+code alone goes once each part is fine that they had named under that code another time.
+The answer says what was taken back. Where an entry in `fine` takes nothing back and is
+no answer to the report either, it says what still stands. A complaint that nothing
+looks for is also taken back by its very words in `liked`. What is said again after that
 counts again.
 
 Few people say it in the same words again. "the piano is too loud" takes off
 `loud: the piano is too loud`, whose front is no code of a report, and so does "piano is
-too loud", as long as one complaint alone has these words. Where an entry in `fine` has
-other words and takes nothing back, the answer does not guess. It names what the entry
-can mean, each with the call that takes it off: what was said under the same code, or
-what has a word in common with it, and where nothing has the newest that stand. Three
-are named and the others are counted. Whoever heard the person sends the one they mean.
+too loud", as long as one complaint alone has these words. An entry in the very words of
+something that they had called wrong is on that alone, also where it stands no more.
+Where an entry in `fine` has other words and takes nothing back, the answer does not
+guess. It names what the entry can mean, each with the call that takes it off: what was
+said under the same code, or what has a word in common with it, and where nothing has the
+newest that stand. Three are named and the others are counted. Whoever heard the person
+sends the one they mean.
+What was last said of a version made later than the one they speak of is named apart,
+since the call for that is a word on the piece as a whole.
 
 Of two words on one matter in two versions of a piece the one on the version that was
 made later counts, whichever of them was said first. `fine` takes off what was said of
@@ -2346,10 +2351,22 @@ of one made after it, since that tells them apart. Whoever makes the next versio
 what stands, and with it in which older one they called it fine.
 
 That something is fine by now is a word on what they hear now. So every call that is
-offered for it has the newest version in `of`. Sent of the one that they called wrong,
-it is an answer to the report on that one, and says that they never heard it there. It
-is kept all the same, since it is their word. The answer says then what it turned round,
-with the call for the newest version and the one that puts their first word right again.
+offered for it has the newest version in `of`, and of `Slow tide` and `Slow tide 2` the
+newest of the one that was kept last. It takes off that one complaint and no other, and
+is no answer to what the report on that version says of somebody else: a yes to a place
+that asked about the bass goes with `hidden_part: bass`, and not with the code alone.
+Where some of their words for it name nobody, as `hidden_part: you can't hear it`, it goes
+with the code alone, as long as that report says it of nobody else. Where they named nobody
+at all, the code alone can be all that takes it off. The call says then whom that report
+says it of: `which is a no to its report on "strings" as well`.
+
+Sent of the version that they called wrong, it is an answer to the report on that one,
+and says that they never heard it there. It is kept all the same, since it is their word.
+The answer says then what it turned round, with the call that puts their first word right
+again, and the one for the newest version to be sent after that. A yes to a place is sent
+to that reel again. Where the reel was thrown away, or was a blind one that was told, it
+is a word on the version that it was cut from: `{"of":"tide@1","wrong":["hidden_part:
+bass"]}`.
 
 That something is fine in one piece says nothing of another one that they called it
 wrong in. There it stands until they say so of that one: whoever makes it again is told,
@@ -2493,7 +2510,8 @@ the newest first: each time by itself, with its date and their words whole, and
 then what there still is to send. An answer by number has what the place asked about and
 when that is in the piece: `Yes at: 1 (low_thirds of "keys" at 0:22, B, bar 7)`. A place
 of a blind reel has what it was, once each of them has an answer. A version that was
-thrown away has what they said of it told by its name as well.
+thrown away, or a reel, has what they said of it told by its name as well. Where another
+one has that number by now, it stands below what they said of the one that is here.
 
 With the name of a piece and no version, `{"of":"rainy-window"}`, it tells what they
 said of every version, each time with the one it is of, and what they answered to a
@@ -2503,7 +2521,8 @@ its place there, since the same can be fine in another bar: `low_thirds of keys,
 said of rainy-window@8 in a reel, at 0:22 (B, bar 7)`. Of several places in that version
 two are named and the others are counted. All of it has some 4,000
 characters. Words longer than 200 are cut there, and what has no room is counted with
-the versions it is of, each of which tells its own whole. A version of which they said
+the versions it is of, each of which tells its own whole. That is so with one version
+alone as well, and where every one of them was thrown away. A version of which they said
 nothing yet says so and leads to the same. So do the names of a sound, of a trial and
 of the reels of something. Where they say anything beside such a name it is refused
 as long as it can mean several: it has to be known which one they heard.
@@ -2564,9 +2583,10 @@ the version to ask it of, the newest one they spoke of that has it: `low_thirds 
 versions) and dry in rainy-window@8`. That goes by what the report says of that version
 now, beside the recordings it goes by, and so does a reel of it. So what is named there
 for `make_reel` has a place in that reel, or the answer names it among what there was no
-room for. As long as there is anything that they never said a word on, nothing else is
-named. There are eight at most, and fewer where the names are long, and the others are
-counted.
+room for. Of a sound in several variations each goes by the report on that very one, as it
+was kept with what they said of it. As long as there is anything that they never said a
+word on, nothing else is named. There are eight at most, and fewer where the names are
+long, and the others are counted.
 
 What nothing looks for is listed as long as they stand by it. How much of that they
 called fine since, in whichever version, is told by its number alone.

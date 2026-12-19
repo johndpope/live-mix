@@ -210,6 +210,43 @@ type IsAfter<W extends Word> = (one: W, other: W) => boolean
 
 const isSaidAfter: IsAfter<Word> = (one, other) => one.turn > other.turn
 
+/** The part that a word names. A place alone stands for whom it is of as well, and is no part. */
+export const partNamed = ({ label: { about, section } }: Word): string | undefined =>
+  about === section ? undefined : about
+
+/**
+ * A code alone, once for each part that it is of all the same: said another time
+ * with nobody in it, it is still of those whom they had named and had not called
+ * fine since. With words of its own behind it that is for them to say. `later` is
+ * what it is held against.
+ */
+function onThoseNamed<W extends Word>(
+  word: W,
+  later: readonly W[],
+  all: readonly W[],
+  isAfter: IsAfter<W>,
+): W[] {
+  const { label, turn } = word
+  if (word.behind || partNamed(word) !== undefined) return []
+  const before = all.filter((its) => !its.label.heard && !later.includes(its))
+  const isStanding = (its: W): boolean =>
+    !isTakenBack(
+      its,
+      before.filter((each) => isAfter(each, its)),
+      all,
+      isAfter,
+    )
+  const named = all.filter(
+    (its) =>
+      its.label.heard &&
+      its.label.code === label.code &&
+      its.turn !== turn &&
+      partNamed(its) !== undefined &&
+      isStanding(its),
+  )
+  return once(named.map(partNamed)).map((about) => ({ ...word, label: { ...label, about } }))
+}
+
 /**
  * Whether some words take back that something was heard. They do with the very
  * same words, and with the same code where they are on every place that it is
@@ -261,9 +298,10 @@ export function isTakenBack<W extends Word>(
         about === undefined || label.about === undefined || about === label.about,
     )
   }
-  return (
-    isAll || (same.length > 0 && spotsOf(word).every((spot) => same.some((its) => isOn(its, spot))))
-  )
+  if (same.length === 0) return false
+  if (isAll || spotsOf(word).every((spot) => same.some((its) => isOn(its, spot)))) return true
+  const named = onThoseNamed(word, later, all, isAfter)
+  return named.length > 0 && named.every((its) => isTakenBack(its, later, all, isAfter))
 }
 
 const after = (word: Word, words: readonly Word[]): Word[] =>

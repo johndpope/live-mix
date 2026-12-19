@@ -42,9 +42,10 @@ export interface Here {
    */
   readonly digests: (versions: Iterable<string>) => Promise<ReadonlyMap<string, string>>
   /**
-   * The newest version here of the title that something of this kind has, by the
-   * name to speak of it by. Of one variation of a sound it is the same one of that
-   * version, where that has it. Undefined where nothing of the title is here.
+   * The newest version here of what something of this kind is a version of, by the
+   * name to speak of it by: `Slow tide 2` is a later `Slow tide`, and of two titles
+   * it is of the one that was kept last. Of one variation of a sound it is the same
+   * one of that version, where that has it. Undefined where nothing of it is here.
    */
   readonly newest: (of: string, kind?: HeardKind) => Promise<string | undefined>
 }
@@ -81,11 +82,14 @@ export function hereIn(works: Pick<Works, 'all' | 'open' | 'mark'>): Here {
       return known
     },
     newest: async (of, kind = 'piece') => {
-      const { name, variation } = readWorkName(of)
-      const its = (await listed())?.find((each) => each.name === name && each.kind === kind)
-      const last = its?.versions.at(-1)
-      if (last === undefined) return undefined
-      const whole = versionName(name, last)
+      const { series } = inSeries(of)
+      const its = (await listed())?.find(
+        ({ name, kind: what, versions }) =>
+          what === kind && versions.length > 0 && inSeries(name).series === series,
+      )
+      if (its === undefined) return undefined
+      const { variation } = readWorkName(of)
+      const whole = versionName(its.name, its.versions[its.versions.length - 1])
       if (variation === undefined) return whole
       const one = `${whole}-${variation}`
       const found = await works.open(one).catch(() => undefined)

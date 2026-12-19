@@ -52,8 +52,25 @@ import {
   openIn,
   reelOf,
 } from '../listening/reel-answers'
-import { type HeardKind, knownBy, nameHeard, spokenOf } from '../listening/spoken-of'
-import { isOnSame, once, standingOf, takenBackBy, type Word } from '../listening/standing'
+import {
+  type HeardKind,
+  type HeardVersion,
+  isMadeAfter,
+  knownBy,
+  nameHeard,
+  spokenOf,
+  versionMade,
+} from '../listening/spoken-of'
+import {
+  compared,
+  isOnSame,
+  once,
+  partNamed,
+  standingOf,
+  takenBackBy,
+  type Word,
+} from '../listening/standing'
+import { together } from '../listening/together'
 import {
   byWork,
   digestIn,
@@ -63,7 +80,7 @@ import {
   type Verdict,
   wordsIn,
 } from '../listening/verdicts'
-import { type Here, whose } from '../listening/whose'
+import { areHere, type Here, whose } from '../listening/whose'
 import { type Report, reportOn } from '../report'
 import { BESIDE } from '../report/profile'
 import { type ToolHost } from './host'
@@ -234,7 +251,7 @@ async function asFarAsKnown(
 /**
  * The same with a complaint itself in the place of an entry of "fine" that has its
  * words and no others, but for what stands in front of them there. By itself such
- * an entry is about nothing.
+ * an entry is about nothing, unless they had said something in the very same ones.
  */
 async function asMeant(
   labels: readonly Label[],
@@ -243,10 +260,11 @@ async function asMeant(
 ): Promise<readonly Label[]> {
   const isPlain = ({ heard, code }: Label): boolean => !heard && code === undefined
   if (!labels.some(isPlain)) return labels
-  const { isOnAny, open } = await backWith(labels)
+  const { isOnAny, isAsSaid, open } = await backWith(labels)
   const those = open()
   return labels.flatMap((label) => {
-    const words = isPlain(label) && !isOnAny(label) ? meantBy(label.words, those) : undefined
+    const isOther = isPlain(label) && !isOnAny(label) && !isAsSaid(label)
+    const words = isOther ? meantBy(label.words, those) : undefined
     if (words === undefined) return [label]
     const its = labelsOf({ wrong: [], fine: [words] }, subject, [words])
     return its.wrong.length === 0 ? its.labels : [label]
@@ -269,6 +287,8 @@ interface Back {
   readonly stands: (label: Label) => boolean
   /** Whether one of them, that something is fine, takes anything back or would where it is said of more. */
   readonly isOnAny: (label: Label) => boolean
+  /** Whether they had called something wrong in the words of one of them, in any version of it, whatever stands of that. */
+  readonly isAsSaid: (label: Label) => boolean
   /** What they called wrong before in any version of it and did not take back, the newest first. */
   readonly open: () => readonly Lesson[]
   /** What of that some of them can be meant for, which take nothing back. */
@@ -304,8 +324,15 @@ async function backOf(
     (label?: Label) => leftOnAll(allWith(label)),
   ]
   const [known, { variation }] = [knownBy(verdict), readWorkName(nameHeard(verdict))]
+  const own = all.filter((its) => knownBy(its) === known)
+  const isLater = (other: HeardVersion): boolean =>
+    own.some(
+      (its) =>
+        nameHeard(its) === other.of &&
+        its.digest === other.digest &&
+        isMadeAfter(versionMade(its), versionMade(verdict)),
+    )
   const open = (): readonly Lesson[] => {
-    const own = all.filter((its) => knownBy(its) === known)
     // Of one variation of a sound nothing is open that they said of another one.
     const isOfOther = ({ versions }: Lesson): boolean => {
       const its = readWorkName(versions.at(-1) ?? '').variation
@@ -324,7 +351,11 @@ async function backOf(
     isOnAny: (label) =>
       takenBy(label).length + takenOff(label).length > 0 ||
       later(label).wrong.length + onAll(label).words.length > 0,
-    near: (idle) => canMean(idle, { of: nameHeard(verdict), open: open() }, around, here),
+    isAsSaid: ({ words }) =>
+      own.some(({ labels }) =>
+        labels.some((its) => its.heard && compared(its.words) === compared(words)),
+      ),
+    near: (idle) => canMean(idle, { of: nameHeard(verdict), open: open(), isLater }, around, here),
     left: standing.filter(
       (word) =>
         word.label.heard && word.turn < before.length && now.some((its) => isOnSame(its, word)),
@@ -333,45 +364,82 @@ async function backOf(
     newest,
     turned: async () => {
       const of = nameHeard(verdict)
-      const heard = [{ of: await newest(of) }]
-      if (heard[0].of === of) return undefined
+      const now = await newest(of)
+      if (now === of) return undefined
       const fines = verdict.labels
         .filter(({ heard, number }) => !heard && number === undefined)
         .map((label) => ({ label, words: takenBy(label) }))
         .filter(({ words }) => words.length > 0)
       if (fines.length === 0) return undefined
       const fine = await Promise.all(
-        fines.map(async ({ label }) => {
+        fines.map(async ({ label, words: those }) => {
           const { words, code } = label
+          const parts = those.map(partNamed)
+          const heard = [
+            { of: now, ...(parts.every((its) => its !== undefined) && { whom: once(parts) }) },
+          ]
           const its = { kind: what.kind, heard, words, ...(!isUnseen(label) && { code }) }
           return (await nowFine(its, around, here))?.fine ?? words
         }),
       )
       const words = once(fines.flatMap((its) => its.words))
-      return { of, words, first: sentIn(words, all), now: { ...heard[0], fine: once(fine) } }
+      return {
+        ...{ of, words, first: once(words.map(({ turn }) => all[turn].of)) },
+        again: await againIn(words, all, verdict.of, here),
+        now: { of: now, fine: once(fine) },
+      }
     },
   }
 }
 
-/** The calls in which some words were sent, with nothing else in them, for them to be sent again. */
-function sentIn(words: readonly Word[], all: readonly Verdict[]): Turned['first'] {
-  const calls = new Map<Verdict, Word[]>()
-  for (const word of words) {
-    const its = all[word.turn]
-    calls.set(its, [...(calls.get(its) ?? []), word])
-  }
-  return [...calls].map(([{ of, said }, sent]) => {
-    const yes = once(sent.flatMap(({ label }) => label.number ?? []))
+/**
+ * The calls in which they say some words once more, each of them once and with
+ * nothing else in them. An answer to a reel goes to that one, and as a word to what
+ * it was cut from where the reel is not here any more or was blind: once it was
+ * told what the places of one are, no answer to it counts. `now` is what they speak
+ * of just now, for where the version that both are of is gone as well.
+ */
+async function againIn(
+  words: readonly Word[],
+  all: readonly Verdict[],
+  now: string,
+  here: Here,
+): Promise<Turned['again']> {
+  const those = once(words.map(({ turn }) => all[turn]))
+  const asReel = ({ of, reel }: Verdict): HeardVersion => ({ of, digest: reel?.digest })
+  const asWork = ({ work, digest }: Verdict): HeardVersion => ({ of: work, digest })
+  const isHere = await areHere(
+    those.flatMap((its) => [asReel(its), asWork(its)]),
+    here,
+  )
+  const each = those.map((its) => {
+    const { kind, of, work, blind, said } = its
+    const isAsked = kind === 'reel' && !blind && isHere(of, asReel(its))
+    const sent = words.filter(({ turn }) => all[turn] === its)
+    const places = isAsked ? sent.flatMap(({ label }) => label.number ?? []) : []
     // All that they said can be kept behind a code that was sent alone.
-    const isAllSaid = ({ code, words: its }: Label): boolean =>
-      said !== undefined && its === `${code}: ${said}`
-    const texts = sent.flatMap(({ label }) => (label.number === undefined ? [label] : []))
-    const wrong = once(texts.map((its) => (isAllSaid(its) ? (its.code ?? '') : its.words)))
+    const isAllSaid = ({ label: { code, words } }: Word): boolean =>
+      said !== undefined && words === `${code}: ${said}`
+    const entries = sent.flatMap((word) => {
+      const { number, code = '', words } = word.label
+      if (number === undefined) return isAllSaid(word) ? code : words
+      const part = partNamed(word)
+      return isAsked ? [] : part === undefined ? code : `${code}: ${part}`
+    })
+    return {
+      ...{ of: isAsked ? of : isHere(work, asWork(its)) ? nameHeard(its) : now, places, entries },
+      ...(sent.some(isAllSaid) && { said }),
+    }
+  })
+  return together(each, ({ of, said }) => [JSON.stringify([of, said])]).map((same) => {
+    const [{ of, said }] = same
+    const yes = once(same.flatMap((its) => its.places))
+    const wrong = once(same.flatMap((its) => its.entries))
     return {
       of,
       ...(yes.length > 0 && { yes }),
       ...(wrong.length > 0 && { wrong }),
-      ...(texts.some(isAllSaid) && { said }),
+      ...(said !== undefined && { said }),
     }
   })
 }

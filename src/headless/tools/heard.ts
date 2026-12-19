@@ -43,9 +43,10 @@ import { placeWithin } from '../report/moments'
 import { listedShort } from '../report/say'
 import { counted, lengthQuoted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
+import { KINDS } from './memory-works'
 import { type Records } from './records'
 import { closedLines, leftLine, sendAgainSaid, settledLines, unknownPlaces } from './say-verdict'
-import { inSeries, type KeptWork, readWorkName, type Works } from './works'
+import { inSeries, type KeptWork, readWorkName, type WorkKind, type Works } from './works'
 
 /** The day on which something was said. */
 const dayOf = ({ when }: Verdict): string => when.slice(0, 10)
@@ -95,19 +96,53 @@ export async function saidOfVersions(
   )
 }
 
+/** What was made under one title, by the name of any version of it or by the title alone. */
+export type OfTitle = Pick<KeptWork, 'kind' | 'name' | 'title'>
+
+/** By what name they spoke of something of a kind. Of a reel it is its own, and not that of what it was cut from. */
+const namedAs = (kind: WorkKind, { of, work }: Verdict): string => (kind === 'reel' ? of : work)
+
 /**
  * Of all verdicts those on what was made here under the titles of some works, in
  * all versions of these and in the reels that were cut from them. Of a reel they
  * are on the reels of its name, and not on what those were cut from.
  */
 export function saidOfTitle(
-  works: readonly KeptWork[],
+  works: readonly OfTitle[],
   verdicts: readonly Verdict[],
 ): readonly Verdict[] {
-  const isOf = (its: Verdict, { kind, name }: KeptWork): boolean =>
+  const isOf = (its: Verdict, { kind, name }: OfTitle): boolean =>
     (kind === 'reel' ? its : spokenOf(its)).kind === kind &&
-    inSeries(kind === 'reel' ? its.of : its.work).series === inSeries(name).series
+    inSeries(namedAs(kind, its)).series === inSeries(name).series
   return verdicts.filter((its) => !isElsewhere(its) && works.some((work) => isOf(its, work)))
+}
+
+/** What they spoke of by a title of which nothing is here any more: one of each kind that had it. */
+export const goneOfTitle = (title: string, verdicts: readonly Verdict[]): readonly OfTitle[] =>
+  KINDS.map((kind) => ({ kind, title, name: readWorkName(title, kind).name })).filter((work) =>
+    saidOfTitle([work], verdicts).some(
+      (its) => readWorkName(namedAs(work.kind, its)).name === work.name,
+    ),
+  )
+
+/**
+ * Of all verdicts those on what had the name of a version and was thrown away.
+ * `own` are the ones on what has that name now, where anything has: what is on
+ * neither of the two for certain is not among them.
+ */
+export function saidOfGone(
+  name: string,
+  verdicts: readonly Verdict[],
+  own?: readonly Verdict[],
+): readonly Verdict[] {
+  const isKnown = (its: Verdict): boolean =>
+    (its.of === name && its.reel ? its.reel : its).digest !== undefined
+  return verdicts.filter(
+    (its) =>
+      !isElsewhere(its) &&
+      [its.of, its.work, its.reel?.of].includes(name) &&
+      (!own || (isKnown(its) && !own.includes(its))),
+  )
 }
 
 /** What the places of a blind reel are. Undefined where nobody knows any more. */
@@ -282,10 +317,10 @@ function standingIn(
 // --- All of it --------------------------------------------------------------------------------------
 
 /**
- * Everything that was said of something so far, each time by itself and in their
- * own words. Nothing where nothing was. `all` is what was said of the work, and
- * of one variation of it that is what has the number of that one, or is on a reel
- * that was cut from it.
+ * Everything that was said of something here so far, each time by itself and in
+ * their own words. Nothing where nothing was. `all` is what was said of the work,
+ * and of one variation of it that is what has the number of that one, or is on a
+ * reel that was cut from it.
  */
 export function soFarLines(
   { work, name }: { readonly work: Pick<KeptWork, 'name'>; readonly name: string },
@@ -303,36 +338,46 @@ export function soFarLines(
   return [`What they said of ${name} so far, the newest first:`, ...lines.reverse()]
 }
 
-/** The same of a version that was thrown away, by its name: what they said of it is there still. */
-export function ofGoneLines(name: string, verdicts: readonly Verdict[]): string[] {
-  const isVersion = readWorkName(name).version !== undefined
-  const own = verdicts.filter((its) => !isElsewhere(its) && [its.of, its.work].includes(name))
-  return isVersion && own.length > 0
-    ? [`${name} is not here any more.`, ...soFarLines({ work: { name }, name }, own)]
-    : []
-}
-
 /** How much there is room for where what they said of several versions is told at once, in characters, and of each of their words. */
 const LONGEST_OF_ALL = 4000
 const LETTERS_OF_ALL = 200
+
+/**
+ * Several versions by their names, with none of them only counted: what has no room
+ * is told by its own name alone. Behind one of the same title the number is enough.
+ */
+function eachListed(names: readonly string[]): string {
+  const [titles, numbers] = [0, 1].map((n) => names.map((name) => name.split('@')[n]))
+  return listed(names.map((name, n) => (titles[n] === titles[n - 1] ? `@${numbers[n]}` : name)))
+}
 
 /** Of something by its name that another one can have by now, whether it is here. */
 const orGone = (name: string, isThere: boolean): string =>
   `${name}${isThere ? '' : ' (thrown away since)'}`
 
+/** How what they said of several versions is told at once. */
+interface AtOnce {
+  /**
+   * What stands above it. Behind that there is room for so much: long words are
+   * cut, and what has none is counted with the versions that tell it. Without it
+   * everything is told, and whole.
+   */
+  readonly before?: readonly string[]
+  /** Versions that nothing was said of: what is here by those names is another one than they spoke of. */
+  readonly unsaid: readonly string[]
+}
+
 /**
- * The same of something in all its versions, each time with the one it is of, as
- * far as there is room behind what is told `before` it. Words that are long are cut
- * there, and what has no room is counted, with the versions that tell it. `unsaid`
- * are versions that nothing was said of: what is here by those names is another one
- * than they spoke of.
+ * The same of something in all its versions, or of what is not here any more, each
+ * time with the one it is of where that is not `name` itself.
  */
 export function soFarOfAll(
   name: string,
   all: readonly Verdict[],
   isHere: IsHere,
-  { before, unsaid }: { readonly before: readonly string[]; readonly unsaid: readonly string[] },
+  { before, unsaid }: AtOnce,
 ): string[] {
+  if (all.length === 0) return []
   const head = `What they said of ${name} so far, the newest first:`
   const isTold = isToldIn(all)
   const lines = all
@@ -341,28 +386,34 @@ export function soFarOfAll(
       const version = orGone(nameHeard(each), isOfFile || isHere(each.work, each))
       const its = asSpoken(each, all.slice(0, n))
       const how = { isTold: isTold(each) }
-      const said = wholeOf(its, { ...how, letters: LETTERS_OF_ALL })
-      const reel = orGone(each.of, !unsaid.includes(each.of))
-      const on = each.kind === 'reel' ? `${reel}, cut from ${version}` : version
+      const said = wholeOf(its, { ...how, ...(before && { letters: LETTERS_OF_ALL }) })
+      const isReel = each.kind === 'reel'
+      const heard = isReel ? orGone(each.of, !unsaid.includes(each.of)) : version
+      const on = heard === name ? '' : `, of ${heard}`
       return {
-        ...{ of: isOfFile ? each.of : version, isCut: said !== wholeOf(its, how) },
-        line: `- ${dayOf(each)}, of ${on}: ${said}`,
+        // By that name the one that was thrown away is told as well as the one here.
+        ...{ of: isOfFile ? each.of : nameHeard(each), isCut: said !== wholeOf(its, how) },
+        line: `- ${dayOf(each)}${on}${isReel ? `, cut from ${version}` : ''}: ${said}`,
       }
     })
     .reverse()
-  let room = LONGEST_OF_ALL - [...before, head].join('\n').length
+  let room = before ? LONGEST_OF_ALL - [...before, head].join('\n').length : Infinity
   const told = lines.filter(({ line }, n) => (room -= line.length + 1) >= 0 || n === 0)
   const left = lines.slice(told.length)
   return [
     ...[head, ...told.map(({ line }) => line)],
     ...(left.length > 0
-      ? [`- and ${left.length} more, of ${listedShort(once(left.map(({ of }) => of)))}`]
+      ? [`- and ${left.length} more, of ${eachListed(once(left.map(({ of }) => of)))}`]
       : []),
     ...(left.length > 0 || told.some(({ isCut }) => isCut)
       ? ['One version in "of" tells all they said of that one, with nothing cut short.']
       : []),
   ]
 }
+
+/** The same of what had a name and was thrown away, by that name: what they said of it is there still. */
+export const goneLines = (name: string, all: readonly Verdict[], isHere: IsHere): string[] =>
+  soFarOfAll(orGone(name, false), all, isHere, { unsaid: [name] })
 
 /**
  * A verdict with nothing but what was said in that call. The one with the last
@@ -483,7 +534,7 @@ function wholeOf(
 const placeSaid = ({ number, code, about, at }: Label): string =>
   code === undefined
     ? String(number)
-    : `${number} (${onWhat({ code, about })}${at ? ` at ${placeWithin(at)}` : ''})`
+    : `${number} (${onWhat({ code, about })}${at ? ` at ${placeWithin(at, code)}` : ''})`
 
 /** A place of a blind reel with what it was. Its number alone where nobody knows that any more. */
 function blindSaid({ number, truth }: BlindAnswer): string {
@@ -491,5 +542,5 @@ function blindSaid({ number, truth }: BlindAnswer): string {
   const { what, code = 'something', at } = truth
   return what === 'spoilt'
     ? `${number} (spoilt on purpose)`
-    : `${number} (${what === 'clean' ? what : code} at ${placeWithin(at)})`
+    : `${number} (${what === 'clean' ? what : code} at ${placeWithin(at, code)})`
 }

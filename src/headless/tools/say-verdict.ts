@@ -9,15 +9,17 @@ import { onWhat, type ReadWords } from '../listening/labels'
 import { type Later, type OnAll, type SaidLater, type TakenBack } from '../listening/lessons'
 import { isHeardUntold } from '../listening/questions'
 import { heardBeside, isSpoiltHeard, type OnBlindReel } from '../listening/reel-answers'
+import { alsoSaid } from '../listening/say-lesson'
 import { type HeardVersion, whereItIs } from '../listening/spoken-of'
 import { isBare, once, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
 import { listed } from '../names'
 import { type Role } from '../piece'
 import { canSay, PROBLEMS, REMARKS, type ReportOn, UNSEEN } from '../report'
+import { isOfItsEnd, timeOf } from '../report/moments'
 import { clock, listedShort } from '../report/say'
 import { quoted } from '../say'
-import { type CanMean } from './meant-fine'
+import { type CanMean, type Meant } from './meant-fine'
 import { type SaidRejected, stillOut } from './say-rejected'
 import { type Played } from './sound-names'
 import { readWorkName } from './works'
@@ -169,10 +171,23 @@ function noCodeLines(
   ]
 }
 
-/** What they can mean of what they called wrong before, where they called something fine in other words: each as the call that takes it off. */
+/** Some calls of which they mean one, behind what is said of a single one or of several. */
+function meantLines(calls: readonly Meant[], one: string, several: string): string[] {
+  const all = calls.map(
+    (now) => `${JSON.stringify({ of: now.of, fine: [now.fine] })}${alsoSaid(now)}`,
+  )
+  if (all.length < 2) return all.map((each) => `${one}: ${each}.`)
+  return [`${several}:`, ...all.map((each) => `- ${each}`)]
+}
+
+/**
+ * What they can mean of what they called wrong before, where they called something
+ * fine in other words: each as the call that takes it off. A word on an older
+ * version is none on what they called wrong in one that was made later, so that is
+ * told apart.
+ */
 export function canMeanLines({ calls, more }: CanMean = { calls: [], more: 0 }): string[] {
   if (calls.length === 0) return []
-  const all = calls.map(({ of, fine }) => JSON.stringify({ of, fine: [fine] }))
   const { name: of } = readWorkName(calls[0].of)
   const others =
     more === 0
@@ -180,13 +195,21 @@ export function canMeanLines({ calls, more }: CanMean = { calls: [], more: 0 }):
       : [
           `keep_verdict ${JSON.stringify({ of })} tells ${more === 1 ? 'the other one that stands' : `the ${more} others that stand`}.`,
         ]
-  return all.length === 1
-    ? [[`If this is what they mean, send it: ${all[0]}.`, ...others].join(' ')]
-    : [
-        'If one of these is what they mean, send that:',
-        ...all.map((each) => `- ${each}`),
-        ...others,
-      ]
+  const madeSince = calls.flatMap(({ later }) => later ?? [])
+  const stands = `What they called wrong in ${madeLater(madeSince)}, still stands. If they mean`
+  const lines = [
+    ...meantLines(
+      calls.filter(({ later }) => !later),
+      'If this is what they mean, send it',
+      'If one of these is what they mean, send that',
+    ),
+    ...meantLines(
+      calls.filter(({ later }) => later),
+      `${stands} that, and the piece as a whole, send it as well`,
+      `${stands} one of these, and the piece as a whole, send that as well`,
+    ),
+  ]
+  return calls.length === 1 ? [[...lines, ...others].join(' ')] : [...lines, ...others]
 }
 
 /** A word as it is told: in their own words where those are all there is of it, or by its code. */
@@ -236,11 +259,14 @@ export interface Turned {
   readonly of: string
   /** What they had called wrong in it. */
   readonly words: readonly Word[]
-  /** The calls in which they had said so, with nothing else in them. */
-  readonly first: readonly {
+  /** What they had said that of: this version, or a reel of it. */
+  readonly first: readonly string[]
+  /** The calls in which they say so once more, with nothing else in them. */
+  readonly again: readonly {
     readonly of: string
     readonly yes?: readonly number[]
     readonly wrong?: readonly string[]
+    readonly said?: string
   }[]
   /** The same said of the newest version that is here. */
   readonly now: { readonly of: string; readonly fine: readonly string[] }
@@ -249,23 +275,20 @@ export interface Turned {
 /**
  * That a word on an older version is one on what they heard there, and turns
  * round what they had said of that. It is kept: it is theirs. But "it is fine
- * now" is a word on the newest one.
+ * now" is a word on the newest one. That comes last: of two titles that differ by
+ * a number nobody knows which was made later, and what is said later counts.
  */
-export function turnedLines({ of, words, first, now }: Turned): string[] {
+export function turnedLines({ of, words, first, again, now }: Turned): string[] {
   const what = once(words.map(wordSaid))
   const [it, is, word] = what.length === 1 ? ['it', 'is', 'word'] : ['them', 'are', 'words']
-  const where = listedShort(
-    first.map((its) => its.of),
-    MOST_WORDS,
-  )
-  const named = listedShort(what, MOST_WORDS)
-  const had = first.every(({ wrong }) => wrong === undefined)
+  const [named, where] = [what, first].map((all) => listedShort(all, MOST_WORDS))
+  const had = words.every(({ label }) => label.number !== undefined)
     ? `said yes to ${named} in ${where}`
     : `called ${named} wrong in ${where}`
-  const there = first.every((its) => its.of === of) ? 'there' : `in ${of}`
-  const calls = first.slice(0, MOST_WORDS).map((its) => JSON.stringify(its))
+  const there = first.every((its) => its === of) ? 'there' : `in ${of}`
+  const calls = again.slice(0, MOST_WORDS).map((its) => JSON.stringify(its))
   return [
-    `They had ${had}, and by this they did not hear ${it} ${there}. If they mean that ${it === 'it' ? it : 'they'} ${is} gone by now, send ${JSON.stringify(now)}, and ${listed(calls)} to put their first ${word} right again.`,
+    `They had ${had}, and by this they did not hear ${it} ${there}. If they mean that ${it === 'it' ? it : 'they'} ${is} gone by now, send ${listed(calls)} to put their first ${word} right again, and then ${JSON.stringify(now)}.`,
   ]
 }
 
@@ -606,12 +629,12 @@ function idleLines(idle: readonly ReelTruth[], given: readonly BlindAnswer[]): s
   ]
 }
 
-const whereSaid = ({ number, at: { seconds, section, bar } }: ReelTruth): string =>
-  [
-    `${number}`,
-    `at ${clock(seconds)}${section === undefined ? '' : ` in ${section}`}`,
-    ...(bar === undefined ? [] : [`bar ${bar}`]),
-  ].join(', ')
+function whereSaid({ number, code, at }: ReelTruth): string {
+  if (isOfItsEnd(code)) return `${number}, at ${timeOf(code, at)}`
+  const { seconds, section, bar } = at
+  const where = `at ${clock(seconds)}${section === undefined ? '' : ` in ${section}`}`
+  return [`${number}`, where, ...(bar === undefined ? [] : [`bar ${bar}`])].join(', ')
+}
 
 function wasSaid({ what, said, code, strength, unit }: ReelTruth): string {
   if (what === 'clean') return 'nothing was found in it'
