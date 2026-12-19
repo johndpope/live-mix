@@ -77,6 +77,8 @@ import {
 interface Asked extends Said {
   readonly of?: string
   readonly whole?: SaidOfSounds['whole']
+  /** Whether "of" is all that was sent, with no empty list beside it. */
+  readonly isAlone: boolean
 }
 
 function askedIn(args: JsonObject): Asked {
@@ -85,6 +87,7 @@ function askedIn(args: JsonObject): Asked {
     ...new Set((lists[name] ?? []).map((text) => text.trim()).filter((text) => text !== '')),
   ]
   return {
+    isAlone: Object.keys(args).length === 1,
     ...(of.trim() !== '' && { of: of.trim() }),
     // Their words are kept as they were said, with every space in them.
     ...(said.trim() !== '' && { said }),
@@ -379,7 +382,7 @@ async function keep(
   records: Records,
   { signal }: ToolRun,
 ): Promise<ToolAnswer> {
-  const { of, said, reject, whole, allow } = asked
+  const { of, said, reject, whole, allow, isAlone } = asked
   const when = new Date().toISOString()
   const missed: Unread[] = []
   const kept = await verdictsIn(records, (each) => missed.push(each))
@@ -393,7 +396,9 @@ async function keep(
       typeof found === 'string'
         ? await readGone(of, { kept, before, unread }, here)
         : await readAgain(found, { kept, before, unread }, records, here)
-    return told.length > 0 ? { text: told.join('\n') } : unspoken(of, found, unread)
+    if (told.length > 0) return { text: told.join('\n') }
+    // With empty lists beside it the call was to keep something, and was sent before anything stood in them.
+    if (isAlone) return unspoken(of, found, unread)
   }
   // Why nothing can be kept of what the name leads to.
   const lost = typeof found === 'string' ? found : found?.several

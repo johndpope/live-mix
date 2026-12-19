@@ -1942,6 +1942,22 @@ describe('a call', () => {
       expect.stringMatching(/^Nothing was said of harbour-at-six@1\. Send /),
       '"whole" says how much goes with what is in "reject", and that is empty.',
     ])
+    // Nor is one that was sent as it is shown, before anything was filled in.
+    const unfilled: JsonObject[] = [{ yes: [], no: [], unsure: [] }, { said: '' }]
+    for (const none of unfilled) {
+      expect(await wrong({ of: 'harbour-at-six@1', ...none })).toEqual([
+        expect.stringMatching(/^Nothing was said of harbour-at-six@1\. Send /),
+      ])
+      expect(await wrong({ of: 'rain@1', ...none })).toEqual([
+        'There is nothing named "rain@1". Nearest: harbour-at-six.',
+      ])
+    }
+    // What they said of it before is told all the same.
+    const { text } = await call({ of: 'harbour-at-six@1', said: 'nice' })
+    expect(text).toMatch(/^Kept for harbour-at-six@1/)
+    expect(await told({ of: 'harbour-at-six@1', yes: [], no: [], unsure: [] })).toBe(
+      await told({ of: 'harbour-at-six@1' }),
+    )
   })
 
   it('with a name alone is a question, and is told that nothing was said of that', async () => {
