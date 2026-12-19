@@ -183,7 +183,7 @@ test('a file that no element takes is the page\'s where the page asks for it, an
 const NAMES = [['transcript', 'Transcript'], ['cameras', 'Cameras'], ['notes', 'Notes', 'data-count="3"'], ['graphics', 'Graphics', 'data-count="12"'], ['effects', 'Effects'], ['shorts', 'Shorts', 'data-count="2"'], ['versions', 'Versions', 'data-count="4"'], ['context', 'Context', 'data-dot']];
 const DOCK = (width = 600, more = '') => `<pro-tabs named="chosen" value="transcript" label="Left dock" style="width:${width}px;height:120px" ${more}>${NAMES.map(([v, l, x = '']) => `<div tab="${v}" data-label="${l}" ${v === 'effects' ? '' : 'data-icon="film"'} ${x}>${l}</div>`).join('')}<svg slot="icon-effects" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg></pro-tabs>`;
 // Of each tab: how wide it is, whether all of it and of its drawing is in view, and what of its words is seen.
-const dock = () => t.run(() => { const el = document.querySelector('pro-tabs'), s = el.shadowRoot, bar = s.querySelector('.bar').getBoundingClientRect(); return Object.fromEntries([...s.querySelectorAll('.tab')].map((b) => { const r = b.getBoundingClientRect(), w = b.querySelector('.w'), svg = (b.querySelector('svg') ?? b.querySelector('slot').assignedElements()[0]).getBoundingClientRect(); return [b.value, { wide: r.width, whole: r.left >= bar.left - 0.5 && r.right <= bar.right + 0.5 && !b.classList.contains('cut'), sign: svg.width, text: w.checkVisibility() && w.offsetWidth ? w.textContent : '', cut: w.scrollWidth > w.clientWidth, name: b.getAttribute('aria-label'), tip: b.dataset.proTip }]; })); });
+const dock = () => t.run(() => { const el = document.querySelector('pro-tabs'), s = el.shadowRoot, bar = s.querySelector('.bar').getBoundingClientRect(); return Object.fromEntries([...s.querySelectorAll('.tab')].map((b) => { const r = b.getBoundingClientRect(), w = b.querySelector('.w'), svg = (b.querySelector('svg') ?? b.querySelector('slot').assignedElements()[0]).getBoundingClientRect(); return [b.value, { wide: r.width, whole: r.left >= bar.left - 0.5 && r.right <= bar.right + 0.5 && !b.classList.contains('cut'), sign: svg.width, text: w.checkVisibility() && w.offsetWidth ? w.textContent : '', cut: w.scrollWidth > w.clientWidth, clear: w.getBoundingClientRect().left - svg.right, name: b.getAttribute('aria-label'), tip: b.dataset.proTip }]; })); });
 test('only the chosen tab has its name beside its drawing, and every one keeps its full name', async () => {
   await t.put(DOCK()); let all = await dock(); eq(Object.entries(all).filter(([, b]) => b.text).map(([v, b]) => [v, b.text]), [['transcript', 'Transcript']]); eq(Object.values(all).map((b) => b.name), ['Transcript', 'Cameras', 'Notes, 3', 'Graphics, 12', 'Effects', 'Shorts, 2', 'Versions, 4', 'Context, new']); eq(Object.values(all).map((b) => b.tip.split('|')[0]), NAMES.map(([, l]) => l));
   assert.ok(Object.values(all).every((b) => b.sign === 16 && b.whole), 'a drawing of the page is as large as ours'); assert.equal(await t.run(() => document.querySelector('pro-tabs').shadowRoot.querySelectorAll('.count, .dot').length), 5);
@@ -195,11 +195,23 @@ test('without room the name of the chosen tab gives way before any drawing does'
   await t.put(DOCK()); const seen_ = [];
   for (const v of ['transcript', 'graphics', 'versions']) for (let w = 420; w >= 236; w -= 8) {
     await t.run(([x, y]) => { const el = document.querySelector('pro-tabs'); el.style.width = `${x}px`; el.value = y; }, [w, v]); await t.wait(40); const all = await dock(), at = `${v} at ${w} px`; seen_.push(all[v].text ? (all[v].cut || all[v].text.includes('…') ? 'cut' : 'whole') : 'none');
+    if (all[v].text) assert.ok(all[v].clear >= 4, `its words touch its drawing, ${at}`);
     for (const [k, b] of Object.entries(all)) { assert.ok(b.whole, `${k} is out of view, ${at}`); assert.ok(b.sign === 16 && b.wide >= 24, `${k} is narrow, ${at}`); }
   }
   eq([...new Set(seen_)], ['whole', 'cut', 'none']); assert.equal(await t.run(() => document.querySelector('pro-tabs').shadowRoot.querySelector('.go:not([hidden])')), null, 'and nothing has to be scrolled');
   // Everycut's dock at its narrowest: 280 px, with a count at three of them.
   await t.put(DOCK(280).replace('data-count="12"', '').replace('data-dot', '')); assert.equal((await dock()).transcript.text, 'Transcript'); assert.equal((await dock()).transcript.cut, false); clean();
+});
+test('what may stand at the end of such tabs takes room only while it is there', async () => {
+  const room = () => t.run(() => { const { clientWidth } = document.querySelector('pro-tabs').shadowRoot.querySelector('.bar'); return clientWidth; });
+  await t.put(DOCK(250)); const all = await room(); await t.run(() => { document.querySelector('pro-tabs').insertAdjacentHTML('beforeend', '<pro-button slot="end" id="e" kind="quiet" icon="more" label="More"></pro-button>'); }); await t.wait(60); assert.ok(await room() < all - 28, `${await room()} of ${all}`);
+  await t.run(() => document.querySelector('#e').remove()); await t.wait(60); assert.equal(await room(), all); assert.ok(all > (await t.at('pro-tabs', '.top')).w - 4, `${all}`); clean();
+});
+test('such tabs stand nearer together once the page has a wider face, and as before with the one it had', async () => {
+  await t.put(DOCK(300).replace('data-count="12"', '').replace('data-dot', '')); const near = () => t.run(() => Number(document.querySelector('pro-tabs').shadowRoot.querySelector('.bar').style.getPropertyValue('--near') || 1)), was = await near();
+  await t.run(() => document.querySelector('pro-tabs').style.setProperty('--pro-font', 'monospace')); await t.wait(60); assert.ok(await near() < was, `${await near()} is no nearer than ${was}`);
+  const all = await dock(); assert.equal(all.transcript.cut, false); for (const [k, b] of Object.entries(all)) assert.ok(b.whole, k);
+  await t.run(() => document.querySelector('pro-tabs').style.removeProperty('--pro-font')); await t.wait(60); assert.equal(await near(), was); clean();
 });
 test('such tabs are dragged to another place, stand at a side, and are large under a finger', async () => {
   await t.put(DOCK(600, 'order')); const a = await t.at('pro-tabs', '[value=effects]'), b = await t.at('pro-tabs', '[value=cameras]'); await t.drag(a, { x: b.l + 4, y: a.y }); await t.wait(40); eq((await t.get('pro-tabs', 'values')).slice(0, 3), ['transcript', 'effects', 'cameras']); assert.equal((await t.said('change')).length, 1); assert.equal(await t.get('pro-tabs', 'value'), 'transcript');

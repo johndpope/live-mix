@@ -150,6 +150,11 @@ test('a button that the page says is off keeps the focus, tells that it refused,
   eq(await part('#b', 'button', (b, el) => [b.disabled, b.getAttribute('aria-disabled'), b.tabIndex, el.disabled, getComputedStyle(b).color === getComputedStyle(el.ownerDocument.querySelector('#d').shadowRoot.querySelector('button')).color]), [false, 'true', 0, true, true]);
   await t.run(() => { window.told = []; document.querySelector('#b').setAttribute('aria-disabled', 'false'); }); await t.click('#b'); eq(await t.run(() => window.told), ['press', 'click']); eq(await part('#c', 'button', (b, el) => [b.getAttribute('aria-disabled'), el.disabled]), ['false', false]);
 });
+test('the first button that is off does not light under the pointer', async () => {
+  await t.put('<pro-button id="a" kind="first">Move</pro-button><pro-button id="b" kind="first" aria-disabled="true">Move</pro-button>'); const edge = (id) => t.style(`#${id}`, 'button', 'boxShadow');
+  const lit = async (id) => { await t.page.mouse.move(400, 400); const p = await t.at(`#${id}`), was = await edge(id); await t.page.mouse.move(p.x, p.y); await t.wait(200); return (await edge(id)) !== was; };
+  eq([await lit('a'), await lit('b')], [true, false]);
+});
 test('what else the page says is off is drawn so, reached and refused', async () => {
   await t.put('<pro-switch id="s" label="Snap" aria-disabled="true"></pro-switch><pro-switch id="o" label="Snap" disabled why="No clip"></pro-switch><pro-select id="l" label="Rate" value="a" aria-disabled="true"><option value="a">A</option><option value="b">B</option></pro-select>');
   await t.click('#s', '[role=switch]'); is(await t.get('#s', 'on'), false); is(await t.focused(), 'pro-switch#s'); await t.focus('#l'); await t.key('Enter'); is(await t.run(() => document.querySelector('#l').hasAttribute('open')), false); is((await t.said('refused')).length, 2);
@@ -506,6 +511,11 @@ test('a menu shows as many lines as the window has room for, and scrolls past th
   const many = (n) => listed(`<pro-button id="b" style="position:absolute;left:8px;top:8px">More</pro-button><pro-menu id="m" controlled>${'<pro-item>One</pro-item>'.repeat(n)}</pro-menu>`), hidden = () => part('#m', '.list', (el) => el.scrollHeight - el.clientHeight);
   await many(25); await t.click('#b'); is(await hidden(), 0); ok((await t.at('#m', '.float')).b <= 692);
   await many(40); await t.click('#b'); ok(await hidden() > 0); near((await t.at('#m', '.float')).b, 692);
+});
+test('the sign that a menu goes on is gone once its last line is in sight', async () => {
+  await listed(`<pro-button id="b" style="position:absolute;left:8px;top:8px">More</pro-button><pro-menu id="m" controlled>${'<pro-item>One</pro-item>'.repeat(40)}</pro-menu>`);
+  await t.click('#b'); const sign = () => part('#m', '.cut', (el) => !el.hidden); is(await sign(), true);
+  await t.key('End'); await t.wait(40); is(await sign(), false); await t.key('Home'); await t.wait(40); is(await sign(), true);
 });
 test('what a page says of one choice in words of its own is on the part that is pressed, and keeps up', async () => {
   await t.put('<pro-segment id="s" label="Capture" value="a" controlled><option value="a">Screen</option><option value="b" data-help="area" data-action="capture" data-note="New" data-pro-says="x" disabled data-why="Not here">An area</option></pro-segment>');
