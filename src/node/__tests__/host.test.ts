@@ -40,6 +40,7 @@ import {
   vi,
 } from 'vitest'
 
+import { type JsonObject } from '../../core/json'
 import { encodeWav, type PlanarAudio } from '../../core/render/encode'
 import { readAsset, setAssetReader } from '../../dsp/assets'
 import { answerOf, say, searched } from '../../headless/__tests__/rejections-support'
@@ -353,21 +354,16 @@ describe('the library', () => {
     expect(told()).toEqual([0, 1])
   })
 
-  it('tells a search once which folders an older version has read', async () => {
+  it.each<[string, JsonObject]>([
+    ['anywhere', {}],
+    ['in that folder', { in: 'sounds' }],
+  ])('is searched %s as soon as its first folder was named', async (_, where) => {
     await put('sounds/Quellbrunn.wav')
-    const folder = join(base, 'sounds')
-    const one = await hostIn()
-    await one.library.add(folder)
-    await one.close()
-    const file = join(base, 'home/library/index.json')
-    const index = JSON.parse(await readFile(file, 'utf8')) as LibraryIndex
-    const sounds = index.sounds.map((each) => ({ ...each, heard: { ...each.heard, version: 0 } }))
-    await writeFile(file, JSON.stringify({ ...index, sounds }))
-
-    const other = await hostIn()
-    const found = async () => (await callTool(findSoundsTool, { text: 'quellbrunn' }, other)).text
-    expect(await found()).toContain(`An older live-mix has read "${folder}"`)
-    expect(await found()).not.toContain('older live-mix')
+    const host = await hostIn()
+    const added = host.library.add(join(base, 'sounds'))
+    const { text } = await callTool(findSoundsTool, { text: 'quellbrunn', ...where }, host)
+    await added
+    expect(text).toContain(`- ${ID} "Quellbrunn"`)
   })
 
   it('has nothing in it any more once its own folder was deleted, also where it is open', async () => {

@@ -757,8 +757,9 @@ engine does, but for a strip set before the render, which starts at its value.
 The engine needs `AudioContext`, `AudioWorklet` and WebAssembly — current
 Chrome, Edge, Firefox and Safari, desktop and mobile. More than sixty of its
 devices are built with WASM SIMD (Safari 16.4 or later), and `./headless` needs
-that for every piece, because it listens to the notes of what it renders. The
-engine never needs `SharedArrayBuffer`, so no COOP/COEP headers: `spaceKernel` uses one where the
+that for every piece, because it listens to the notes of what it renders. `./library`
+needs Safari 16.4 as well, for how it reads words. The engine never needs
+`SharedArrayBuffer`, so no COOP/COEP headers: `spaceKernel` uses one where the
 page is cross-origin isolated and leaves rooms to the browser where it is not.
 Where a browser lacks
 `cancelAndHoldAtTime` (Firefox) the lane writers fall back to cancel + set.

@@ -36,6 +36,10 @@ export function playsCymbal({ role, sound }: Pick<PiecePart, 'role' | 'sound'>):
   return isCalled && isStruckIn({ role, plays })
 }
 
+/** Whether nothing but its name says that a part strikes a cymbal. What is read in such a recording can say otherwise. */
+export const isCalledCymbal = (part: Pick<PiecePart, 'role' | 'sound'>): boolean =>
+  part.sound.plays.kind === 'recording' && !part.sound.plays.isCymbal && playsCymbal(part)
+
 /** Chords, or a line of so many different notes, that are read as surely as this are played. A cymbal rings on the same lines each time it is struck. */
 const PLAYED = { sure: 0.85, notes: 3 } as const
 

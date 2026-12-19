@@ -860,6 +860,23 @@ describe('a search in the middle of a scan', () => {
     for (const { entry } of found.hits) expect(there.get(entry.id)).toEqual(entry)
   })
 
+  it('reads those first that lie in the folder that is meant', async () => {
+    for (let i = 10; i < 50; i += 1) await put(`Bells/Bell ${i}.wav`, wav(tone(0.05, 500 + i)))
+    for (let i = 10; i < 20; i += 1) await put(`Old/Bells/Bell ${i}.wav`, wav(tone(0.05, 900 + i)))
+    const { queue, workers } = gate()
+    const library = await opening(workers)
+    const scan = library.add(samples)
+    await until(() => expect(queue).toHaveLength(2))
+    const [{ id: folder }] = library.roots()
+    const asked = library.search({ text: 'bell', within: { folder, path: 'Old' }, limit: 30 })
+    const going = setInterval(() => queue.shift()?.go(), 1)
+    const { hits, scan: progress } = await asked
+    expect(hits).toHaveLength(10)
+    expect(progress?.done).toBeLessThan(50)
+    await scan
+    clearInterval(going)
+  })
+
   it('reads those first that are called what the sound is that others are to be like', async () => {
     await put('Snare.wav', wav(SNARE))
     await (await opening()).add(samples)

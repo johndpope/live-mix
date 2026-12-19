@@ -4,7 +4,10 @@
 
 A change to a piece keeps what it does not name. Where a send, a hand, a tune, a hold or a pedal stands in
 the document as one word, one number or one list, and a change adds a field to it, what stood there is
-written out first, so nothing of it is lost and nothing is refused for being said twice. A sound that is
+written out first, so nothing of it is lost and nothing is refused for being said twice. Where a list of
+several effects, or of several things that sound together, gives way to one object that says what it is,
+the answer says that none of them is left. A send to a space that there is none of is gone once a change
+says where the part goes. A sound that is
 named again in another spelling keeps its preset and its settings. A `null` for something that is not
 there is told, and so is one that takes back the rest an earlier one had made.
 

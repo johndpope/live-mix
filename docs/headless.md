@@ -792,10 +792,10 @@ The first line tells what is not there of what was asked for: `There is no "harp
 library.`, or `No "piano" in the library is called "felt" or anything like it.` Such a word
 was held against the whole library, also against what a `kind` or a `tempo` leaves out.
 [What each of these sentences means](./sound-library.md#search-in-plain-words) is told with
-the search. Where a field leaves out what was asked for, the answer says how many: `"kind"
-leaves out 4 more that fit.` Of takes that differ only in a number two at most stand among
-the first five where something else fits as well, and the line says how many more there are
-and what brings them: a higher `limit`, or the folder as `in`.
+the search. Where a field leaves out what was asked for, and fewer come than `limit` allows, the
+answer says how many: `"kind" leaves out 4 more that fit.` Of takes that differ only in a number
+two at most stand among the first five where something else fits as well, and the line says how
+many more there are and what brings them: a higher `limit`, or the folder as `in`.
 
 With `kind=loop` come also an ambience, a texture and a noise of four seconds or more, which
 go on without a beat. With a `key`, a single note is told as `goes into any key`, since it

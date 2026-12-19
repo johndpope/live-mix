@@ -6,10 +6,17 @@
 // more than a figure, and comes before what only measures so.
 
 import { figuresOf } from './same-words'
-import { type Card, COMPARED, FIGURES, shareUnder, spreadOf } from './search-card'
+import {
+  type Card,
+  COMPARED,
+  FIGURES,
+  shareUnder,
+  sortedByFamily,
+  type Spread,
+  spreadOf,
+} from './search-card'
 import { isPlain } from './search-words'
-import { type LibrarySound, type SoundFamily } from './types'
-import { characterOf } from './words'
+import { type LibrarySound } from './types'
 
 /** What measures most of all as a word says comes after what is called so: the darkest pad after one that is called warm. */
 const MEASURED = 0.8
@@ -45,7 +52,7 @@ export const NOT_MEASURED: Measuring = { grade: () => 0, named: () => 1, why: ()
 /** One thing that is measured, and which way of it a word means. */
 interface Scale {
   readonly way: 1 | -1
-  readonly spread: ReadonlyMap<SoundFamily, readonly number[]>
+  readonly spread: Spread
   readonly valueOf: (card: Card) => number | null
   readonly said: string
 }
@@ -53,21 +60,14 @@ interface Scale {
 const tempoOf = ({ entry, goes }: Card): number | null =>
   goes === 'round' && entry.type === 'sound' && entry.tempo ? entry.tempo.value : null
 
-const tempos = new WeakMap<readonly LibrarySound[], Scale['spread']>()
+const tempos = new WeakMap<readonly LibrarySound[], Spread>()
 
 /** The tempos of all that goes round, in order, for each family. */
-function temposOf(sounds: readonly LibrarySound[]): Scale['spread'] {
+function temposOf(sounds: readonly LibrarySound[]): Spread {
   let spread = tempos.get(sounds)
   if (!spread) {
-    const byFamily = new Map<SoundFamily, number[]>()
-    for (const { family, loop, tempo } of sounds) {
-      if (!loop.value || !tempo) continue
-      const some = byFamily.get(family.value)
-      if (some) some.push(tempo.value)
-      else byFamily.set(family.value, [tempo.value])
-    }
-    for (const values of byFamily.values()) values.sort((a, b) => a - b)
-    tempos.set(sounds, (spread = byFamily))
+    spread = sortedByFamily(sounds, ({ loop, tempo }) => (loop.value && tempo ? tempo.value : null))
+    tempos.set(sounds, spread)
   }
   return spread
 }
@@ -81,8 +81,7 @@ export function measuring(
   sounds: readonly LibrarySound[],
   { isStyled = false, isBeside = false } = {},
 ): Measuring {
-  const said = characterOf(word)
-  const heard = (said.length > 0 ? said : figuresOf(word)).map(([figure, way]): Scale => ({
+  const heard = figuresOf(word).map(([figure, way]): Scale => ({
     ...{ way, spread: spreadOf(sounds, figure), said: COMPARED[figure][way > 0 ? 1 : 0] },
     valueOf: ({ heard: its }) => (its ? FIGURES[figure](its) : null),
   }))

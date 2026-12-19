@@ -149,7 +149,7 @@ async function amongOwn(
   const good = well
     .filter(({ partOf, isNamed }) => isNamed ?? (partOf === undefined || !whole.has(partOf)))
     .map(asLeft)
-  const lying = lyingOf(library, good)
+  const lying = lyingOf(library, good, piece?.bpm)
   const others = hits.filter(isLeft)
   const nearest = nearestOf(others)
   const isNamesake = ({ says }: SearchHit): boolean =>
@@ -169,7 +169,7 @@ async function amongOwn(
     count: good.filter((hit) => isVery(hit) && (shared & ~wordsOf(hit)) === 0).length,
     ...{ nearest: nearest.map(asLeft), isAny: hits.length > 0 },
     namesakes: nearest.length > 0 ? [] : others.slice(0, NEAREST).filter(isNamesake).map(asLeft),
-    isAnyMet: others.some(({ met, goes }) => (met & ~goes) !== 0),
+    isAnyMet: others.some((hit) => wordsOf(hit) !== 0),
     ...{ unused, asked, lacks, scan },
     // Of what is only like another no more is missed than would have been told.
     out: outOf(isAny ? met.slice(0, limit) : met),

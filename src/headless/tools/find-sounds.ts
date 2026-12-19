@@ -13,7 +13,6 @@ import {
   type Asked,
   lengthIn,
   lookOf,
-  type Named,
   namedIn,
   NOT_OF_MADE,
   ofLibrary,
@@ -32,6 +31,7 @@ import {
   newestOf,
 } from './find-made'
 import { type ToolHost } from './host'
+import { namedFolders } from './library'
 import { bankKind, type Found, isOfKind, lookFor, SOUND_KINDS } from './look'
 import { foldersOf } from './named'
 import { playedAs } from './own-named'
@@ -56,23 +56,22 @@ import { type ListedWork } from './works'
 
 // --- What is said ---------------------------------------------------------------------------------
 
+/** One more look for the same call, with something of what it asks left out. */
+type Search = (asked: Asked) => Promise<Found>
+
 /** What can be left out to find more. */
 const CONDITIONS = ['kind', 'in', 'seconds'] as const
 
 /** Says which condition leaves nothing over that is what the words say. */
 async function inTheWay(
   asked: Asked,
-  named: Named,
-  host: ToolHost,
-  run: ToolRun,
-  rejected: Rejected,
+  search: Search,
   conditions: readonly (typeof CONDITIONS)[number][] = CONDITIONS,
 ): Promise<string[]> {
   const names: string[] = []
   for (const name of conditions) {
     if (asked[name] === undefined) continue
-    const look = lookOf({ ...asked, [name]: undefined }, named)
-    const { own, bank } = await lookFor(look, host, run, rejected)
+    const { own, bank } = await search({ ...asked, [name]: undefined })
     if ((own?.good.length ?? 0) + (bank?.good.length ?? 0) > 0) names.push(`"${name}"`)
   }
   return names.length === 0 ? [] : [`There is something without ${listed(names, 'or without')}.`]
@@ -84,18 +83,14 @@ async function inTheWay(
  */
 async function leftByFields(
   asked: Asked,
-  named: Named,
-  host: ToolHost,
-  run: ToolRun,
-  rejected: Rejected,
+  search: Search,
   { good, count }: NonNullable<Found['own']>,
 ): Promise<string[]> {
   const told = new Set(good.map(({ entry }) => entry.id))
   const left: LeftByField[] = []
   for (const field of CONDITIONS) {
     if (asked[field] === undefined || count >= (asked.limit ?? LIMITS.usual)) continue
-    const look = lookOf({ ...asked, [field]: undefined, from: 'library' }, named)
-    const { own } = await lookFor(look, host, run, rejected)
+    const { own } = await search({ ...asked, [field]: undefined, from: 'library' })
     if (!own) continue
     const more = own.good.filter(({ entry }) => !told.has(entry.id)).length
     left.push({ field, more, isAll: own.all === own.good.length })
@@ -104,14 +99,7 @@ async function leftByFields(
 }
 
 /** Says that a person has none of what is to be listed, and what else to ask for where only that was looked through. */
-async function noneSaid(
-  asked: Asked,
-  named: Named,
-  host: ToolHost,
-  run: ToolRun,
-  rejected: Rejected,
-  isElse: boolean,
-): Promise<string> {
+async function noneSaid(asked: Asked, search: Search, isElse: boolean): Promise<string> {
   const { kind, in: folder, seconds } = asked
   const where = folder === undefined ? "The person's own folders hold" : `${quoted(folder)} holds`
   const what =
@@ -119,7 +107,7 @@ async function noneSaid(
   const none = `${where} ${what}${seconds ? ' that lasts that long' : ''}.`
   if (ofLibrary(asked).length === 0) return none
   // A list without its kind is another list.
-  const without = await inTheWay(asked, named, host, run, rejected, ['in', 'seconds'])
+  const without = await inTheWay(asked, search, ['in', 'seconds'])
   return [none, ...(without.length > 0 ? without : [ASK_FOLDERS])].join(' ')
 }
 
@@ -249,7 +237,11 @@ async function findSounds(
   const isElsewhere = asked.from === 'made' || asked.from === 'built-in'
   // A library that cannot be opened stops nobody who looks elsewhere. It is asked
   // before what was rejected is, since it knows some of that.
-  if (!isElsewhere) await library?.refresh()
+  if (library && !isElsewhere) {
+    await library.refresh()
+    // The first folder is known only once its files are listed, which a search waits for.
+    if (namedFolders(library).length === 0) await library.search({ text: asked.text, limit: 0 })
+  }
   const rejected = await rejectedIn(host)
   if (asked.from === 'made') {
     const { works, workers } = host
@@ -260,6 +252,7 @@ async function findSounds(
   if (typeof named === 'string') return refused(named)
   const look = lookOf(asked, named)
   const found = await lookFor(look, host, run, rejected)
+  const search: Search = (its) => lookFor(lookOf(its, named), host, run, rejected)
   const { own, bank } = found
   if (look.where === 'library' && !own) return refused(noFolders(host))
 
@@ -289,12 +282,12 @@ async function findSounds(
   if (own && told.own.length > 0) {
     said.push(headed(ownHeading(told.own, own, look, missing), told.own.map(ownLine)))
   } else if (own && isList) {
-    said.push(await noneSaid(asked, named, host, run, rejected, own.out.size > 0))
+    said.push(await noneSaid(asked, search, own.out.size > 0))
   } else if (own && made.length + told.bank.length > 0) {
     said.push(`Nothing${own.out.size > 0 ? ' else' : ''} in the library is that.`)
   }
   if (own && !isList && said.length > 0) {
-    said.push(...(await leftByFields(asked, named, host, run, rejected, own)))
+    said.push(...(await leftByFields(asked, search, own)))
   }
   if (made.length > 0) {
     said.push(headed('Made here before:', await listedLines(told.made, host, rejected)))
@@ -318,7 +311,7 @@ async function findSounds(
       ...near('The nearest in the library:', own?.nearest.map(ownLine)),
       ...near('The nearest of what comes with Live Mix:', await shippedLines(bank?.nearest)),
     ]
-    without = await inTheWay(asked, named, host, run, rejected)
+    without = await inTheWay(asked, search)
     const next = without.length + nearest.length === 0 ? [...noneNear(found), askNext(found)] : []
     const isElse = outs.some((out) => out.size > 0)
     const ofOwn = look.where === 'library' ? missing.said : []

@@ -622,8 +622,9 @@ piece that a sound is for. What it reads in `text`:
   as a mood does: for a `dusty house clap` one of a house pack comes before the dustiest of all.
 - **A mood** is found only where somebody wrote it, or another word for it, into a name or a
   tag: `sad` brings `Melancholy keys` as well.
-- **What is not to be in it**: `drum loop, no kick`, `without vocals`, `apart from strings` or
-  `noise-free`. What says that it has it is left out, and what says that it has none comes first.
+- **What is not to be in it**: `drum loop, no kick`, `kickless drum loop`, `without vocals`,
+  `apart from strings`, `keys other than a piano` or `noise-free`. What says that it has it is left
+  out, and what says that it has none comes first.
 - **Its own name**: its whole name, or three words of it or more, bring that very sound first. A
   name that has every word that was asked for comes before what is only more surely of that kind.
 - **The thing first**: what stands before `with`, `for`, `of` or `like` is what is asked for. A
@@ -631,7 +632,7 @@ piece that a sound is for. What it reads in `text`:
 - **A single stroke**: a kick, a snare, an 808 or a sub is meant to be struck once, and a loop of
   one comes after that, unless `loop`, `roll`, `build`, `fill` or a tempo is said.
 - **A whole loop** comes before its parts, such as its top, its fill or its hats alone, unless one
-  of those is asked for.
+  of those is asked for, or no kick is wanted, which a top has none of.
 - **What goes on** without a beat is found with `kind=loop` too: an ambience, a texture or a noise
   of four seconds or more.
 - **Of two words for a kind** the one that fewer are called by tells more, unless it is for what any
@@ -660,9 +661,13 @@ stand among the first five where something else fits as well. Nothing takes the 
 fits less: no loop where one stroke was asked for, nothing in another key, and nothing short where
 something long was. The line says how many more there are and what brings them, as in `3 more takes
 with a higher "limit"`, or `6 more takes with a higher "limit", and 21 with this folder as "in" too`
-where not all come with the highest. Where a `kind`, a `tempo` or another field leaves out what is
-asked for, the answer says that too: `"kind" leaves out 4 more that fit.` So many more come when
-the same is asked without that field.
+where not all come with the highest. Where a `kind`, a folder or a length leaves out what is asked
+for, and fewer come than `limit` allows, the answer says that too: `"kind" leaves out 4 more that
+fit.` So many more come when the same is asked without that field.
+
+**How many there are** is told where not all of them are: `In the library, 5 of 16:` tells of five,
+and sixteen have every word that these five have. With a higher `limit` others are told of as well,
+which have fewer of the words, so the second number can grow with it.
 
 **The first line says what is not there.** It names a word only where nothing in the library is
 called by it, nor by another that says the same, whatever a field of the call leaves out:
@@ -1421,8 +1426,8 @@ only what ships, unless it is handed a `finder`.
 
 ### In a page
 
-`@kieranklaassen/live-mix/library` works on bytes, with no disk. A page hands in the files
-that somebody dropped on it:
+`@kieranklaassen/live-mix/library` works on bytes, with no disk. Of Safari it needs 16.4 or later.
+A page hands in the files that somebody dropped on it:
 
 | Function                                                   | What it does                                                                                                                                    |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |

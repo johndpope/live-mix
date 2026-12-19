@@ -13,6 +13,10 @@ describe('what is refused', () => {
     ['nothing with drums', 'without drums'],
     ['pad with zero hiss', 'pad without hiss'],
     ['loop with no bass, zero drums', 'loop with no bass,  without drums'],
+    ['any strings other than violin', 'any strings without violin'],
+    ['something other than a violin', 'something without a violin'],
+    ['strings rather than piano', 'strings without piano'],
+    ['strings instead of piano', 'strings without piano'],
     ["a loop that can't have drums", 'a loop that without drums'],
     ['a loop that must not have drums', 'a loop that without drums'],
   ])('is said by "without": "%s"', (typed, read) => {
@@ -23,6 +27,7 @@ describe('what is refused', () => {
     ['noise-free pad', 'pad'],
     ['zero hiss pad', 'pad'],
     ['noise free pad, warm', 'pad'],
+    ['noisefree pad', 'pad'],
   ])('is said behind what is wanted, where one word says it: "%s"', (typed, wanted) => {
     const read = refusalsIn(typed)
     expect(read).toMatch(/pad without (?:noise|hiss)/)
@@ -39,8 +44,26 @@ describe('what is refused', () => {
     'sub zero bass',
     'warm pad',
     'a pad without strings',
+    // What stands joined to the end of these is no word for a part that is left out.
+    'fretless bass',
+    'seamless loop',
+    'timeless piano',
+    'no kick drum',
+    'more like a cello than a violin',
+    'none other than a piano',
+    'nothing other than a piano',
+    'no instrument other than a piano',
   ])('is nothing in words that say something else: "%s"', (typed) => {
     expect(refusalsIn(typed)).toBe(typed)
+  })
+
+  it.each([
+    ['kickless drum loop', 'drum loop without kick'],
+    ['kickfree drum loop', 'drum loop without kick'],
+    ['no kick drum loop', 'drum loop without kick'],
+    ['a no-snare drum break', 'a drum break without snare'],
+  ])('is one drum of a loop of them, before the word for all of those: "%s"', (typed, read) => {
+    expect(refusalsIn(typed).replace(/\s+/g, ' ').trim()).toBe(read)
   })
 
   it('is nothing in what something is called', () => {

@@ -7,14 +7,17 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
+import { inline, type Workers } from '../jobs'
 import { type PartSound } from '../piece/format'
+import { HeldRenders } from '../piece/held'
 import { type PlayedNote } from '../piece/perform'
-import { lessCymbals } from '../report/harmony-parts'
+import { renderPiece } from '../piece/render'
+import { lessCymbals, partsHeard } from '../report/harmony-parts'
 import { hearTones, thinnedTo } from '../report/tones'
 import { cymbalOf } from './cymbal-support'
 import { BOTH, inShort } from './harmony-both'
 import { heardIn, sampled } from './harmony-support'
-import { recording, take } from './piece-support'
+import { pieceOf, recording, take } from './piece-support'
 import { readAssetsFromSource } from './support'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -93,6 +96,34 @@ describe.each(BOTH)('a cymbal %s', (_, told) => {
   it('is no reason to be silent about a bar that rings beside the key', async () => {
     const its = inShort(await told(inEbMinor('Take 15'), struck('Take 15', bar)))
     expect(its).toContain('clash')
+  })
+})
+
+describe('a part that is only called a cymbal', () => {
+  it('is read once, for as long as a change to the piece leaves its sound as it was', async () => {
+    const names: string[] = []
+    const workers: Workers = {
+      width: 1,
+      run: (name, input, run) => {
+        names.push(name)
+        return inline.run(name, input, run)
+      },
+    }
+    const reads = (): number => names.filter((name) => name === 'read').length
+    const [held, ride] = [new HeldRenders(), struck('Ride 4', bar)]
+    const heardWith = async (level: number, tempo: number): Promise<void> => {
+      const asked = inEbMinor('Ride 4')
+      const parts = { ...(asked.parts as JsonObject), keys: { sound: 'tine-piano', level } }
+      const piece = await pieceOf({ ...asked, tempo, parts }, ride)
+      await partsHeard(await renderPiece(piece, { sliceMs: 0, held }), workers, {})
+    }
+    await heardWith(0, 90)
+    expect(reads()).toBe(1)
+    await heardWith(-6, 90)
+    expect(reads()).toBe(1)
+    // Its strokes lie closer in this one, so that its stretch is another.
+    await heardWith(-6, 120)
+    expect(reads()).toBe(2)
   })
 })
 

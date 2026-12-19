@@ -4,6 +4,7 @@
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type LoopFacts } from '../../library/fit'
+import { isMap } from '../fields'
 import { plainName } from '../names'
 import { cutInstead, MOST_MOVED, planCut } from '../piece/cut-plan'
 import { type Piece, type PiecePart, type Section } from '../piece/format'
@@ -72,9 +73,6 @@ export const isIn = ({ places }: Said, { from }: { readonly from: number }): boo
     return sec >= startSec && sec < endSec
   })
 
-const isMap = (value: JsonValue): value is JsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /** The loop that a part plays, where it is one with a beat. */
 const loopIn = ({ sound: { plays } }: PiecePart): LoopFacts | undefined =>
   plays.kind === 'recording' && plays.loop !== 'bed' ? plays.loop : undefined
@@ -141,6 +139,9 @@ const ON_KEY = 0.5
 /** What sounds over the end of a piece that goes round begins in the first of so many frames of it. */
 const AT_FIRST = 2
 
+/** Whether a note is one that is struck, and not one that is held through a section or several. */
+export const isPlayed = (note: PlayedNote | HeldNote): note is PlayedNote => 'beat' in note
+
 /** What plays a tone of a part: the piece of a recording or the note that sounds there. */
 export function playerOf(
   { played, scene }: Mending,
@@ -155,7 +156,7 @@ export function playerOf(
   const apart = (each: PlayedNote | HeldNote): number => {
     const both = Math.min(to, each.atSec + each.durSec) - Math.max(from, each.atSec)
     if (both < 0.5 * Math.min(to - from, each.durSec)) return Infinity
-    if (isRecorded && !('beat' in each && !each.cut)) return Math.abs(each.atSec - from) / 1e3
+    if (isRecorded && !(isPlayed(each) && !each.cut)) return Math.abs(each.atSec - from) / 1e3
     const half = Math.abs(each.note - key)
     return tone.heard.isAdded
       ? Math.min(half, 0.1 + Math.abs(half - 12 * Math.round(half / 12)))

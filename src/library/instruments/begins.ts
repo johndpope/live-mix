@@ -4,6 +4,7 @@
 // vibrato that somebody holds it with.
 
 import { type PlanarAudio } from '../../core/render/encode'
+import { noteFrequency } from '../../dsp/note-frequency'
 import { type NoteHeard, type StrokeHeard } from '../playing'
 import { type HeardSound } from '../types'
 import { canBeClock } from './drums-heard'
@@ -51,12 +52,16 @@ export interface Recorded extends PlanarAudio {
   readonly mix: Float32Array
 }
 
+/** What the tones of a note are looked for in. */
+type Waves = Pick<Recorded, 'mix' | 'sampleRate'>
+
 /** The moments of a recording at which a note was read or a stroke was heard, each with whether something is struck there. */
 export function momentsOf(
   { notes, strokes }: Begun,
   { onsetsSec }: Pick<HeardSound, 'onsetsSec'>,
-  { channels, mix, sampleRate }: Recorded,
+  recorded: Recorded,
 ): readonly Moment[] {
+  const { channels, mix, sampleRate } = recorded
   const read: { atSec: number; notes: Moment['notes'][number][] }[] = []
   for (const { atSec, note, sure } of [...notes].sort((a, b) => a.atSec - b.atSec)) {
     const last = read.at(-1)
@@ -67,8 +72,7 @@ export function momentsOf(
   const standsOut = standingOut(mix, { channels, sampleRate })
   /** Whether a note is as loud at a place as one is at least that was struck anew, beside how loud it was at a moment before. */
   const isThereIn = (before: Moment, note: number, atSec: number): boolean => {
-    const loudAt = (sec: number): number =>
-      tonesFrom(mix, sampleRate, partialsOf(note), sec + AFTER_SEC)
+    const loudAt = (sec: number): number => tonesFrom(recorded, partialsOf(note), sec + AFTER_SEC)
     return loudAt(atSec) > STRUCK_AGAIN * loudAt(before.atSec)
   }
   /**
@@ -82,7 +86,7 @@ export function momentsOf(
     one: Moment['notes'][number],
     [fromSec, atSec]: readonly [fromSec: number, atSec: number],
   ): boolean => {
-    if (!comesUp(mix, sampleRate, one.note, atSec)) return false
+    if (!comesUp(recorded, one.note, atSec)) return false
     const last = before.filter(({ notes: rang }) => areIn([one], rang)).at(-1)
     if (!last) return true
     return highs.comeUpNear(fromSec, atSec) && isThereIn(last, one.note, atSec)
@@ -121,7 +125,7 @@ export function momentsOf(
   const readLater = (atSec: number): Moment['notes'] => {
     const next = found.find((each) => each.atSec > atSec)
     if (!next || next.isStruck || next.atSec > atSec + LATE_SEC) return []
-    return next.notes.filter(({ note }) => comesUp(mix, sampleRate, note, atSec))
+    return next.notes.filter(({ note }) => comesUp(recorded, note, atSec))
   }
   const others = onsetsSec.flatMap((atSec): Moment[] => {
     // A stroke can be heard a second time a moment after it was struck, and that is none of its own.
@@ -143,73 +147,42 @@ export function momentsOf(
  * loud was struck some other time. What is struck with it can have partials
  * where it has its own, and those say nothing of it while it has others.
  */
-export function comesUp(
-  mix: Float32Array,
-  sampleRate: number,
-  note: number,
-  atSec: number,
-  other?: number,
-): boolean {
-  return risesBy(mix, sampleRate, note, atSec, other) > COMES_UP
+export function comesUp(recorded: Waves, note: number, atSec: number, other?: number): boolean {
+  return risesBy(recorded, note, atSec, other) > COMES_UP
 }
 
 /** How much louder a note is after a moment than before it, as a power. */
-export function risesBy(
-  mix: Float32Array,
-  sampleRate: number,
-  note: number,
-  atSec: number,
-  other?: number,
-): number {
-  return (
-    loudAfter(mix, sampleRate, note, atSec, other) / loudBefore(mix, sampleRate, note, atSec, other)
-  )
+export function risesBy(recorded: Waves, note: number, atSec: number, other?: number): number {
+  return loudAfter(recorded, note, atSec, other) / loudBefore(recorded, note, atSec, other)
 }
 
 /** How loud a note is right after a moment, as a power. */
-export function loudAfter(
-  mix: Float32Array,
-  sampleRate: number,
-  note: number,
-  atSec: number,
-  other?: number,
-): number {
-  return tonesFrom(mix, sampleRate, partialsBeside(note, other), atSec + AFTER_SEC)
+export function loudAfter(recorded: Waves, note: number, atSec: number, other?: number): number {
+  return tonesFrom(recorded, partialsBeside(note, other), atSec + AFTER_SEC)
 }
 
 /** How loud a note is right before a moment, as a power. */
-export function loudBefore(
-  mix: Float32Array,
-  sampleRate: number,
-  note: number,
-  atSec: number,
-  other?: number,
-): number {
-  return tonesFrom(mix, sampleRate, partialsBeside(note, other), atSec - AFTER_SEC - TONE_SEC)
+export function loudBefore(recorded: Waves, note: number, atSec: number, other?: number): number {
+  return tonesFrom(recorded, partialsBeside(note, other), atSec - AFTER_SEC - TONE_SEC)
 }
 
 /** The lowest partials of a note without those of another one, where it has some that are its own. */
 function partialsBeside(note: number, other: number | undefined): readonly number[] {
   const all = partialsOf(note)
-  const alone = all.filter((hz) => other === undefined || !isPartialOf(hz, hertz(other)))
+  const alone = all.filter((hz) => other === undefined || !isPartialOf(hz, noteFrequency(other)))
   return alone.length > 0 ? alone : all
 }
 
 /** The lowest partials of a note, in Hz. */
 const partialsOf = (note: number): number[] =>
-  Array.from({ length: TONE_PARTIALS }, (_, i) => (i + 1) * hertz(note))
+  Array.from({ length: TONE_PARTIALS }, (_, i) => (i + 1) * noteFrequency(note))
 
 /** Whether a tone lies as near to a partial of another as nobody can tell apart in so few waves. */
 const isPartialOf = (hz: number, tone: number): boolean =>
   Math.abs(hz - Math.max(1, Math.round(hz / tone)) * tone) < 2 / TONE_SEC
 
 /** The power of some tones in the few waves from a second on. */
-function tonesFrom(
-  mix: Float32Array,
-  sampleRate: number,
-  tones: readonly number[],
-  sec: number,
-): number {
+function tonesFrom({ mix, sampleRate }: Waves, tones: readonly number[], sec: number): number {
   const from = Math.max(0, Math.round(sec * sampleRate))
   const waves = mix.subarray(from, from + Math.round(TONE_SEC * sampleRate))
   let power = 0
@@ -225,5 +198,3 @@ function tonesFrom(
   }
   return power
 }
-
-const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12)

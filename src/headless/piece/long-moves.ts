@@ -4,13 +4,12 @@
 // of all of them.
 
 import { type KnownDevices } from '../devices'
-import { type FieldReader, type Fields, inside } from '../fields'
+import { type FieldReader, type Fields, inside, isMap } from '../fields'
 import { plainName } from '../names'
 import { quoted } from '../say'
 import { MIX, type Move, type MoveTarget, type Section } from './format'
 import { targetName } from './lanes'
 import { meansSend, type Movable, readMoveOf, readTargetIn } from './moves'
-import { isMap } from './moving-words'
 import { type Over } from './shaped'
 
 /** What the moves over the whole of a piece are read against. */

@@ -3294,9 +3294,9 @@ The note of each is heard. Where you know it better, or have several of one note
 { "name": "evening piano", "of": "Evening take" }
 \`\`\`
 
-It answers with the keys: "C3 (soft and hard) … It is played from C2 to F#4". It takes the best strokes of each key, and tells what it left out, where and why. A key with no whole one is played by one near it that has. Else it stays, and \`weak\` says what is wrong: write around it, or have it played again.
+It answers with the keys: "C3 (soft and hard) … It is played from C2 to F#4". It takes the best strokes of each key and tells what it left out, where and why. A key with no whole one is played by one near it that has. Else it stays, and \`weak\` says what is wrong: write around it, or have it played again.
 
-No name says how many keys a recording has: many give one, and some none. So find several with \`find_sounds\`, by the instrument and what it plays, as in "guitar melody": what it calls "slow" is slow to start. Send each with \`"check": true\`, which makes nothing, and take the one with the most keys. A drum loop is refused with the call for a kit of it, and chords as several notes at once.
+No name says how many keys a recording has: many give one, some none. Find several with \`find_sounds\`, by instrument and what it plays, as in "guitar melody": "slower to start" begins late, "slower" is a slow loop. Send each with \`"check": true\`, which makes nothing, and take the one with most keys. A drum loop is refused with the call for a kit, and most chords as several notes at once.
 
 ## Before you write with it
 

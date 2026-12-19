@@ -6,11 +6,10 @@
 // a change writes by its sound alone.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
-import { FieldReader, inside } from '../fields'
+import { FieldReader, inside, isMap } from '../fields'
 import { type Issue } from '../issues'
 import { listed } from '../names'
 import { quotedName } from '../say'
-import { isMap } from './change-mix'
 import { MIX } from './format'
 import { isWholeMove } from './moving-words'
 import { USUAL_SEND } from './parts'
@@ -22,11 +21,12 @@ import { holdsSpan } from './spans'
 const ownOf = (map: JsonValue | undefined, key: string): JsonValue | undefined =>
   isMap(map) && Object.hasOwn(map, key) ? map[key] : undefined
 
-/** What a change is put into, all of it, and which of its names led to one thing in it. */
+/** What a change is put into, all of it, which of its names led to one thing in it, and where what goes for it is told. */
 interface Within {
   readonly document: JsonObject
   readonly change: JsonObject
   readonly trail: readonly string[]
+  readonly tell: (message: string) => void
 }
 
 /**
@@ -45,14 +45,20 @@ const asField =
   (value) =>
     typeof value === 'string' ? { [field]: value } : undefined
 
-/** Each space that is named, with what goes to it where nothing is said of that. */
-const sends: WriteOut = (value) =>
-  Object.assign(
+/** Each space that is named, with what goes to it where nothing is said of that. A name that no space has was refused, and does not stay. */
+const sends: WriteOut = (value, _, { document, change }) => {
+  const isSpace = (name: string): boolean => {
+    const becomes = ownOf(change.spaces, name)
+    return becomes !== null && (becomes ?? ownOf(document.spaces, name) ?? null) !== null
+  }
+  return Object.assign(
     {},
-    ...(Array.isArray(value) ? value : [value]).map((space) =>
-      typeof space === 'string' ? { [space]: USUAL_SEND } : isMap(space) ? space : {},
-    ),
+    ...(Array.isArray(value) ? value : [value]).map((space) => {
+      if (typeof space === 'string') return isSpace(space) ? { [space]: USUAL_SEND } : {}
+      return isMap(space) ? space : {}
+    }),
   ) as JsonObject
+}
 
 const leaders: WriteOut = (by) => (typeof by === 'string' || Array.isArray(by) ? { by } : undefined)
 
@@ -68,9 +74,16 @@ const values: WriteOut = (value, more) => (isWholeMove(more) ? undefined : { val
 const amongSeveral = (many: readonly JsonValue[], what: string, more: JsonObject): string =>
   `is a list of ${many.length} ${what}, and ${listed(Object.keys(more).map(quotedName))} says of none of them which: a list is written whole, with each of them in it`
 
-const effects: WriteOut = (value, more) => {
-  if (more.device !== undefined) return undefined
+/** All of several give way to one that says what it is, which is told. */
+const insteadOf = (many: readonly JsonValue[], what: string): string =>
+  `takes the place of a list of ${many.length} ${what}, so none of those is left: a list is written whole, with each of them in it`
+
+const effects: WriteOut = (value, more, { tell }) => {
   const list = Array.isArray(value) ? value : [value]
+  if (more.device !== undefined) {
+    if (list.length > 1) tell(insteadOf(list, 'effects'))
+    return undefined
+  }
   if (list.length > 1) return amongSeveral(list, 'effects', more)
   const [one] = list
   return typeof one === 'string' ? { device: one } : isMap(one) ? one : undefined
@@ -115,10 +128,13 @@ const played: WriteOut = (value, more, within) => {
     return isOfSteps && areRows(value) ? { steps: value } : undefined
   }
   if (Array.isArray(value) && value.length === 1 && isMap(value[0])) return value[0]
-  if (saysWhat(more)) return undefined
-  return Array.isArray(value) && value.length > 1 && !isOfNotes(value)
-    ? amongSeveral(value, 'things that sound together', more)
-    : playedAs(value, more, within)
+  const several = Array.isArray(value) && value.length > 1 && !isOfNotes(value) ? value : undefined
+  const together = 'things that sound together'
+  if (saysWhat(more)) {
+    if (several) within.tell(insteadOf(several, together))
+    return undefined
+  }
+  return several ? amongSeveral(several, together, more) : playedAs(value, more, within)
 }
 
 /** What a part is to play in the way it does already. Another way takes the place of all that was said of it, and beside a note that is held nothing stands. */
@@ -176,7 +192,8 @@ export function writeOut(document: JsonObject, change: JsonObject): Issue[] {
         if (isMap(value) && isMap(says)) go([value, says], rest, [stands, becomes], [at, here])
         continue
       }
-      const within = { document, change, trail: here }
+      const tell = (message: string) => void issues.push({ kind: 'mended', path: at, message })
+      const within = { document, change, trail: here, tell }
       if (!isMap(says)) {
         const written = isMap(value) ? becomes?.(says, value, within) : undefined
         if (isMap(written)) more[name] = written

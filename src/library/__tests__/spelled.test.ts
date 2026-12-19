@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { alsoIn, asTyped, partsOf, typedAs, writtenOut } from '../spelled'
+import { meaningsIn } from '../words'
 
 describe('a request, written out', () => {
   it.each([
@@ -15,6 +16,9 @@ describe('a request, written out', () => {
     // Two words that are one, and two that say together what neither says alone.
     ['a thunder storm', 'a thunderstorm'],
     ['kick with low-end', 'kick with low'],
+    // The last letter of a word for a thing, typed twice.
+    ['felt-pianoo', 'felt-piano'],
+    ['soft violinn and banjoo', 'soft violin and banjo'],
   ])('is read for what is meant: "%s"', (typed, meant) => {
     expect(writtenOut(typed)).toBe(meant)
   })
@@ -25,6 +29,8 @@ describe('a request, written out', () => {
     'saw waves',
     'three blind mice',
     'My Last Train Alder',
+    'a bell on glass',
+    'bamboo and kazoo',
   ])('stays as it was typed where that is no slip: "%s"', (typed) => {
     expect(writtenOut(typed)).toBe(typed)
   })
@@ -50,6 +56,14 @@ describe('a word of a request, as it was typed', () => {
 })
 
 describe('two words in one', () => {
+  it('are looked for in no word that is longer than any, as in a file that somebody pasted', () => {
+    const joined = `${'x'.repeat(20_000)}basslick`
+    const began = performance.now()
+    expect(partsOf(joined)).toBeNull()
+    expect(meaningsIn('kick'.repeat(5000))).toEqual([])
+    expect(performance.now() - began).toBeLessThan(250)
+  })
+
   it.each([
     ['basslick', ['bass', 'lick']],
     ['congafill', ['conga', 'fill']],

@@ -194,24 +194,20 @@ describe('the notes that are named as missing of a flute that is played over the
   ]
   const LONG = [0.7, 0.2, 0.9, 0.4]
   const keys = [72, 76, 79, 77, 74, 72, 76]
-  /** The rumble is there more than a second before the first note begins. */
-  const take = (seed: number, gap: number): Float32Array => {
+  /** The rumble is there more than a second before the first note begins, and a quarter of one between the notes. */
+  const take = (seed: number): Float32Array => {
     let at = 1.2
     const notes = keys.map((key, i) => {
       const long = LONG[i % LONG.length]
       const one = [at, blown(key, long, FLUTE, i + 1)] as const
-      at += long + gap
+      at += long + 0.25
       return one
     })
     return laid(at + 0.3, [[0, rumble(at + 0.3, 0.1, seed)], ...notes])
   }
 
-  it.each([
-    [2, 0.25],
-    [3, 0.25],
-    [5, 0.25],
-  ])('have none of that rumble (%i, %f s between the notes)', (seed, gap) => {
-    const audio = take(seed, gap)
+  it.each([2, 3, 5])('have none of that rumble (%i)', (seed) => {
+    const audio = take(seed)
     const { strokes } = strokesIn({ channels: [audio], sampleRate: RATE }, hearSound([audio], RATE))
     const kept = strokes.flatMap((one) => (one.kept ? [one.kept.key] : []))
     expect(farOffSaid('take 3', strokes, kept)).toBeUndefined()

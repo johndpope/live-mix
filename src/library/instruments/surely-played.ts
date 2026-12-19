@@ -29,10 +29,11 @@ const [FROM_SEC, TO_SEC, PLACES] = [0.02, 1.1, 4]
 
 /** The keys of the notes that are surely struck at a moment of a recording, up to when the next one is. */
 export function surelyPlayed(
-  { mix, sampleRate }: Recorded,
+  recorded: Recorded,
   { atSec, notes }: Moment,
   untilSec: number,
 ): readonly number[] {
+  const { mix, sampleRate } = recorded
   const [from, to] = [atSec, Math.min(untilSec, atSec + TO_SEC)].map((sec) =>
     Math.round(sec * sampleRate),
   )
@@ -42,12 +43,12 @@ export function surelyPlayed(
   const all = [...notes, ...(ear ? [{ note: ear.value, sure: ear.sure }] : [])]
   /** Whether a note is a partial of a lower one that is struck then. */
   const isIts = (note: number, low: number): boolean =>
-    isPartialOf(note, low) && comesUp(mix, sampleRate, low, atSec, note)
+    isPartialOf(note, low) && comesUp(recorded, low, atSec, note)
   const played = all.filter(
     ({ note, sure }) =>
       sure >= SURE &&
       !all.some((low) => isIts(note, low.note)) &&
-      risesBy(mix, sampleRate, note, atSec) > STRUCK,
+      risesBy(recorded, note, atSec) > STRUCK,
   )
   return [...new Set(played.map(({ note }) => Math.round(note)))]
 }
@@ -55,16 +56,16 @@ export function surelyPlayed(
 /** The strokes without the keys of what sounds before the first note as it does at a stroke of its own: nobody plays that. */
 export function withoutRumble(
   strokes: readonly FoundStroke[],
-  { mix, sampleRate }: Recorded,
+  recorded: Recorded,
 ): readonly FoundStroke[] {
   const first = strokes.find(({ kept, read }) => kept ?? read)?.atSec ?? 0
   const looks = Math.min(LOOKS, Math.floor(first / LOOK_SEC))
   const keys = new Set(strokes.flatMap(({ read = [] }) => read))
   const rumble = [...keys].filter((key) => {
     const own = strokes.filter(({ read }) => read?.includes(key))
-    const softest = Math.min(...own.map(({ atSec }) => loudAfter(mix, sampleRate, key, atSec)))
+    const softest = Math.min(...own.map(({ atSec }) => loudAfter(recorded, key, atSec)))
     return Array.from({ length: looks }, (_, i) => first - i * LOOK_SEC).some(
-      (atSec) => STRUCK * loudBefore(mix, sampleRate, key, atSec) > softest,
+      (atSec) => STRUCK * loudBefore(recorded, key, atSec) > softest,
     )
   })
   if (rumble.length === 0) return strokes

@@ -9,6 +9,7 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { levelsOf } from '../hear/level'
 import { type HeardSound } from '../types'
+import { median } from './sentences'
 
 /** A note is looked at for so many seconds from where it is heard to begin, and one with less than this before the next says nothing. */
 const [LONGEST_SEC, SHORTEST_SEC] = [1, 0.3]
@@ -35,5 +36,5 @@ export function dieAway(
     if (to + OVER_SEC - atSec < SHORTEST_SEC) return []
     return [(loudAt(from) - loudAt(to)) / (to - from)]
   })
-  return falls.length > 0 && falls.sort((a, b) => a - b)[falls.length >> 1] > FALLS_DB
+  return falls.length > 0 && median(falls) > FALLS_DB
 }

@@ -213,6 +213,21 @@ describe('something that is struck once', () => {
     }
   })
 
+  it('comes before what lasts for seconds and nobody called a loop, where no loop is wanted as well', () => {
+    const hats = libraryOf(
+      ...Array.from({ length: 20 }, (_, i) =>
+        once(`Hats/Hat Alder ${i + 1}`, { tailSec: 0.1 + 0.02 * i }),
+      ),
+      ...['Birch', 'Cedar'].map((name): Made => [
+        `Hats/Hat ${name}.wav`,
+        { seconds: 6, heard: { tailSec: 1, loop: { value: false, sure: 0.6 } } },
+      ]),
+    )
+    const first = (query: SoundQuery) => names(hats, { text: 'open hat', ...query }).slice(0, 4)
+    expect(first({})).toEqual(['Hat Alder 20', 'Hat Alder 19', 'Hat Alder 18', 'Hat Alder 17'])
+    expect(first({ loop: false })).toEqual(first({}))
+  })
+
   it('is not meant where a loop of them is', () => {
     expect(names(library, { text: 'brass stab loop' })[0]).toBe('Brass Alder 110bpm')
   })

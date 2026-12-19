@@ -1512,6 +1512,8 @@ in the change it becomes the first version of a piece of its own.
   where the piece has it as a text, a number or a list: `{"hold": 0.5}` for a part that plays
   `"D4:1 F4:3"` makes `{"notes": "D4:1 F4:3", "hold": 0.5}`. Of several effects in a list, or
   several things that sound together, nobody can tell which is meant, and that is refused.
+  An object that says all of what it is, such as one with a `device`, takes the place of
+  such a list, which is told: a list is written whole, with each of them in it.
 - **A text, a number and a list are replaced whole:** a title, a level, the effects.
 - **A text where an object can stand is one field of it,** and what else was said there
   stays. `"tune": "flute"` is `"tune": {"sound": "flute"}`, and the part keeps its level,

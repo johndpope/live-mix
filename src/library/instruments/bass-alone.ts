@@ -10,6 +10,7 @@
 // stays what it was heard as.
 
 import { type Playing, type StrokeHeard } from '../playing'
+import { copyOf } from './held-notes'
 import { offsIn } from './starts'
 
 /** The wave of a low note is told well enough in a copy with about so many samples in a second. */
@@ -35,16 +36,11 @@ export function bassAloneIn(
   mix: Float32Array,
   sampleRate: number,
 ): Playing | undefined {
-  const size = Math.max(1, Math.floor(sampleRate / COPIED_HZ))
-  const wave = Float32Array.from({ length: Math.floor(mix.length / size) }, (_, i) => {
-    let sum = 0
-    for (let k = i * size; k < (i + 1) * size; k += 1) sum += mix[k]
-    return sum / size
-  })
+  const { samples: wave, rate } = copyOf(mix, sampleRate, COPIED_HZ)
   const loud = playing.strokes.filter(({ levelDb }) => levelDb > SOFT_DB)
   const notes = loud.flatMap((stroke) => {
     const { atSec, endSec, levelDb } = stroke
-    const held = heldIn(wave, sampleRate / size, stroke)
+    const held = heldIn(wave, rate, stroke)
     return held ? [{ atSec, endSec, levelDb, ...held }] : []
   })
   const [first] = notes

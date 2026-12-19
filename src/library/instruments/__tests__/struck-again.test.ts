@@ -176,6 +176,22 @@ describe('a bar that is struck twice', () => {
   })
 })
 
+describe('a note that is struck again and again over another that rings on', () => {
+  it('has that one in it from the first stroke to the last, and none of its own strokes hides it', () => {
+    const audio = laid(7, [
+      [0.4, pluck({ key: 44, rings: 7 }, 6)],
+      ...Array.from({ length: 7 }, (_, i) => {
+        const one = pluck({ key: 69, rings: 2, db: -3, seed: i + 1 }, 2)
+        return [1.2 + 0.125 * i, one] as const
+      }),
+      [2.275, pluck({ key: 53, rings: 4, db: -6 }, 4)],
+    ])
+    const last = found(audio).find(({ atSec }) => Math.abs(atSec - 1.95) < 0.03)
+    expect(last?.kept?.key).toBe(69)
+    expect(last?.kept?.rung).toBe(false)
+  })
+})
+
 const recorded = (mix: Float32Array): Recorded => ({
   ...{ channels: [mix], bare: [mix] },
   ...{ mix, sampleRate: RATE },

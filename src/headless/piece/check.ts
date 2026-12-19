@@ -6,7 +6,7 @@
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { refusedKeys } from '../change'
 import { type KnownDevices } from '../devices'
-import { DEEPEST, FieldReader, inside, tooDeepAt, unreadIn } from '../fields'
+import { DEEPEST, FieldReader, inside, isMap, tooDeepAt, unreadIn } from '../fields'
 import { type Issue } from '../issues'
 import { type Phrase, readPhrase } from '../music'
 import { readPerforming } from '../music/performing'
@@ -217,9 +217,6 @@ function withoutNulls(
   }
   return out
 }
-
-const isMap = (value: JsonValue | undefined): value is JsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function without(document: JsonObject, keys: readonly string[]): JsonObject {
   return Object.fromEntries(Object.entries(document).filter(([key]) => !keys.includes(key)))

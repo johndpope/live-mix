@@ -5,6 +5,7 @@
 // neither. Its own partials also say how far it is out of tune, with whatever
 // else sounds beside them.
 
+import { noteFrequency } from '../../dsp/note-frequency'
 import { type Peak, type Place } from '../hear/places'
 
 /** A stroke beside its own note, which is 0 dB. */
@@ -42,8 +43,6 @@ const NONE = -90
 const FEW = 0.25
 /** A tone whose uneven partials are so far under the even ones, as a power, is heard as the note an octave higher: 16 dB. */
 const HARDLY_THERE = 10 ** -1.6
-
-const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12)
 
 /** How much of the power of a tone counts for the ear. */
 export const heardAt = (hz: number): number => (hz * hz) / (hz * hz + EAR_HZ * EAR_HZ)
@@ -89,9 +88,9 @@ export function shareOf(
   before: readonly number[],
   beside: readonly number[] = [],
 ): Share {
-  const tone = hertz(note)
+  const tone = noteFrequency(note)
   const isOf = (notes: readonly number[], { hz }: Peak, most = THEIR_PARTIALS): boolean =>
-    notes.some((each) => partialOf(hz, hertz(each), most, THEIR_CENTS) > 0)
+    notes.some((each) => partialOf(hz, noteFrequency(each), most, THEIR_CENTS) > 0)
   let [own, rung, other, tuned, weight] = [0, 0, 0, 0, 0]
   for (const { peaks } of places) {
     const bar = ofBar(peaks, tone)
@@ -134,7 +133,7 @@ export function shareOf(
 export function isOctaveLow(places: readonly Place[], note: number): boolean {
   let [uneven, even] = [0, 0]
   for (const peak of places.flatMap(({ peaks }) => peaks)) {
-    const partial = partialOf(peak.hz, hertz(note), OWN_PARTIALS, OWN_CENTS)
+    const partial = partialOf(peak.hz, noteFrequency(note), OWN_PARTIALS, OWN_CENTS)
     if (partial % 2 === 1) uneven += eared(peak)
     else if (partial > 0) even += eared(peak)
   }
@@ -148,9 +147,9 @@ export function isOctaveLow(places: readonly Place[], note: number): boolean {
  * softer is told by how long it goes on.
  */
 export function isAnotherIn({ peaks }: Place, note: number, before: readonly number[]): boolean {
-  const theirs = before.map(hertz)
+  const theirs = before.map(noteFrequency)
   // A voice slides into its note, and all of its partials with it.
-  return [hertz(note), toneAt(peaks, note)].every((tone) => {
+  return [noteFrequency(note), toneAt(peaks, note)].every((tone) => {
     let loudest = 0
     const others: Peak[] = []
     for (const [i, peak] of peaks.entries()) {
@@ -171,9 +170,9 @@ export function isAnotherIn({ peaks }: Place, note: number, before: readonly num
 
 /** Where a note is at one place, in Hz, by the loudest of its lowest partials: another note has none so near to them. */
 function toneAt(peaks: readonly Peak[], note: number): number {
-  let [tone, loudest] = [hertz(note), 0]
+  let [tone, loudest] = [noteFrequency(note), 0]
   for (const { hz, power } of peaks) {
-    const partial = partialOf(hz, hertz(note), LEAST_PARTIAL, MOVES_CENTS)
+    const partial = partialOf(hz, noteFrequency(note), LEAST_PARTIAL, MOVES_CENTS)
     if (partial > 0 && power > loudest) [tone, loudest] = [hz / partial, power]
   }
   return tone
@@ -184,11 +183,19 @@ function toneAt(peaks: readonly Peak[], note: number): number {
  * dB. Another note that is struck with it goes on in most of the places. The
  * noise of a finger and the tones of the body are over after the first.
  */
-export function goesOnBeside(
+export const goesOnBeside = (
   places: readonly Place[],
   note: number,
   before: readonly number[],
-): number {
-  const each = places.map((place) => shareOf([place], note, before).beside).sort((a, b) => a - b)
-  return each.at(Math.floor(FEW * each.length)) ?? NONE
-}
+): number => goesOnIn(besideEach(places, note, before))
+
+/** How loud all else is beside a note at each of some places, in dB. */
+export const besideEach = (
+  places: readonly Place[],
+  note: number,
+  before: readonly number[],
+): readonly number[] => places.map((place) => shareOf([place], note, before).beside)
+
+/** How loud that is in all but a few of them. */
+export const goesOnIn = (each: readonly number[]): number =>
+  [...each].sort((a, b) => a - b).at(Math.floor(FEW * each.length)) ?? NONE

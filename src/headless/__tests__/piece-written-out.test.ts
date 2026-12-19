@@ -232,13 +232,12 @@ describe('what is written short', () => {
     const move = ['sections', 'A', 'moves', 'tune.level']
     for (const [place, value, more] of [
       [play, 'C4:4', { steps: { C4: 'x...' } }],
-      [play, ['C4:4', 'E4:4'], { notes: 'G4:4' }],
       // Rows of steps with nothing around them say what is played as well.
       [play, 'C4:4', { C4: 'x...' }],
       [play, [['C4', 0, 4]], { C4: 'x...', E4: '..x.' }],
       [move, [-20, 0], lfo],
       [move, -6, { values: [-12, 0] }],
-      [['parts', 'tune', 'effects'], ['tape', 'chorus'], { device: 'tape-echo' }],
+      [['parts', 'tune', 'effects'], 'tape', { device: 'tape-echo' }],
       // Nothing of one that rests or is off could stay.
       [play, 'off', { hold: 0.5 }],
       [['parts', 'tune', 'pedal'], 'off', { depth: 0.5 }],
@@ -255,6 +254,43 @@ describe('what is written short', () => {
         'mended: sections.A.play.tune.notes: is another way to play, so "C4" and "E4" of the one before went',
       ],
     })
+  })
+
+  it('is told where it was a list of several, since all of them give way to one', () => {
+    const others: [readonly string[], JsonValue, JsonObject, string][] = [
+      [
+        play,
+        ['C4:4', { follow: 'chords' }],
+        { notes: 'G4:4' },
+        'mended: sections.A.play.tune: takes the place of a list of 2 things that sound together, so none of those is left: a list is written whole, with each of them in it',
+      ],
+      [
+        ['parts', 'tune', 'effects'],
+        ['tape', 'chorus'],
+        { device: 'tape-echo' },
+        'mended: parts.tune.effects: takes the place of a list of 2 effects, so none of those is left: a list is written whole, with each of them in it',
+      ],
+    ]
+    for (const [place, value, more, line] of others) {
+      expect(after(place, value, more)).toEqual({ is: more, said: [line] })
+    }
+  })
+
+  it('keeps no name of a space that there is none of, so that one that was refused is put right', () => {
+    const send = ['parts', 'tune', 'send']
+    for (const [value, more, is] of [
+      ['rom', { room: -14 }, { room: -14 }],
+      [['echo', 'rom'], { room: -14 }, { echo: -12, room: -14 }],
+    ] as [JsonValue, JsonObject, JsonObject][]) {
+      expect(after(send, value, more)).toEqual({ is, said: [] })
+    }
+    // One that the change brings is a space, and one that it takes away is none.
+    const base = having(send, ['hall', 'room'])
+    const { document } = changePiece(base, {
+      spaces: { hall: 'hall-reverb', room: null },
+      parts: { tune: { send: { echo: -18 } } },
+    })
+    expect(at(document, send)).toEqual({ hall: -12, echo: -18 })
   })
 
   it('gives way to rows of steps of which one is taken out', () => {

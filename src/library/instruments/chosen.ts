@@ -58,7 +58,8 @@ export function chosen(
       sorted.set(atSec, kept && left ? { atSec, left } : { atSec, ...one, ...(kept && { kept }) })
     }
   }
-  return strokes.map((one) => sorted.get(one.atSec) ?? one)
+  // Two strokes can be read at one second, and what was left out before stays so.
+  return strokes.map((one) => (one.kept && sorted.get(one.atSec)) ?? one)
 }
 
 /** A stroke of a key, with how long it rings, in seconds. */

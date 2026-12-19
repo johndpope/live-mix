@@ -39,15 +39,15 @@ interface Beside {
   readonly group?: SoundGroup
   /** The stems of all words of the request. What it says by a word of its own is no other word for this one. */
   readonly asked?: ReadonlySet<string>
-  /** What it is worth to say the same, and what is only near to it, where that is less than usual. */
-  readonly same?: number
-  readonly near?: number
+  /** What it is worth to say the same, and what is only near to it. */
+  readonly same: number
+  readonly near: number
 }
 
 /** Reads what else a word of a request is called. */
 export function inOtherWords(
   word: string,
-  { group, asked, same: isSame = SAME, near: isNear = NEAR }: Beside = {},
+  { group, asked, same: isSame, near: isNear }: Beside,
 ): OtherWords {
   const found = sameAs(word, group)
   const isAnother = (phrase: string) => !asked?.has(stems([phrase]).trim())

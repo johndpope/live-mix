@@ -164,6 +164,49 @@ describe('what is not wanted', () => {
   })
 })
 
+describe('a loop without one of its parts', () => {
+  const loops = libraryOf(
+    loop('Loops/Alder Top Loop 120'),
+    loop('Loops/Birch Drum Fill 120'),
+    loop('Loops/Cedar Drum Loop 120'),
+    loop('Loops/Dogwood Drum Loop No Kick 120'),
+  )
+  const first = (text: string): string | undefined => good(loops, { text }).at(0)
+
+  it.each([
+    'drum loop, no vocals',
+    'drum loop without hats',
+    'drum loop, no fill',
+    'drum loop, no top loop',
+  ])('is the whole of it before one of its parts: "%s"', (text) => {
+    expect(first(text)).toBe('Cedar Drum Loop 120')
+  })
+
+  it.each([
+    'drum loop without kick',
+    'no kick drum loop',
+    'no-kick drum loop',
+    'kickless drum loop',
+    'kickfree drum loop',
+    'kick-free drum loop',
+  ])('is one that says that it has no kick, where that is refused: "%s"', (text) => {
+    expect(first(text)).toBe('Dogwood Drum Loop No Kick 120')
+  })
+
+  it('is one that says that it has none of a drum that is refused right before the word for all of them', () => {
+    const snares = libraryOf(
+      loop('Loops/Alder Drum Loop 120'),
+      loop('Loops/Birch Drum Loop No Snare 120'),
+    )
+    expect(good(snares, { text: 'no snare drum loop' })[0]).toBe('Birch Drum Loop No Snare 120')
+  })
+
+  it('is still a part of it where that is asked for', () => {
+    expect(first('top loop')).toBe('Alder Top Loop 120')
+    expect(first('drum fill loop')).toBe('Birch Drum Fill 120')
+  })
+})
+
 describe('what is called zero', () => {
   const library = libraryOf(once('Drums/Zero Kick 01'), once('Drums/Kick Alder'), once('Zero/Pad'))
 

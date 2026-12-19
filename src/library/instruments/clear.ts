@@ -12,7 +12,7 @@
 import { noteFrequency } from '../../dsp/note-frequency'
 import { type Levels, levelsOf } from '../hear/level'
 import { peaksIn, type Place, placesIn } from '../hear/places'
-import { goesOnBeside, heardAt, shareOf } from './alone'
+import { besideEach, goesOnIn, heardAt, shareOf } from './alone'
 
 /** So much of it is looked at, in seconds. Nearly every note that is played on the key has that much of it. */
 const FIRST_SEC = 0.55
@@ -83,13 +83,11 @@ export function restIn(
 
 /** How loud a note that was struck with another one is beside that, in dB. */
 function besideIn(places: readonly Place[], note: number, before: readonly number[]): number {
-  const each = places
-    .map((place) => shareOf([place], note, before).beside)
-    // Where the note itself is gone, nothing is beside it.
-    .filter((one) => one < -NONE)
-  const falls = (each.at(0) ?? 0) - (each.at(-1) ?? 0)
-  if (falls > FALLS_DB) return NONE
-  return goesOnBeside(places, note, before)
+  const each = besideEach(places, note, before)
+  // Where the note itself is gone, nothing is beside it.
+  const there = each.filter((one) => one < -NONE)
+  const falls = (there.at(0) ?? 0) - (there.at(-1) ?? 0)
+  return falls > FALLS_DB ? NONE : goesOnIn(each)
 }
 
 /** How loud what sounded right before a stroke is in its first half second, beside its own note, in dB. */

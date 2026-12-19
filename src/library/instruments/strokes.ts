@@ -215,8 +215,7 @@ function judged(
     .filter((each) => atSec - each.atSec < RINGING_SEC)
     .flatMap((each) => each.notes.map(({ note: its }) => its))
   /** Whether a note of before is struck once more here, with another. */
-  const isAgain = (its: number, other?: number): boolean =>
-    comesUp(mix, sampleRate, its, atSec, other)
+  const isAgain = (its: number, other?: number): boolean => comesUp(recorded, its, atSec, other)
   /** Those of before that only ring on in a note. */
   const rangIn = (own: number): number[] =>
     ringing.filter((its) => Math.abs(its - own) > 0.5 && !isAgain(its, own))

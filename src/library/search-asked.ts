@@ -9,6 +9,7 @@ import { isWayOfPlaying } from './same-words'
 import { type SoundQuery } from './search'
 import { type Card, eachOf, type Searchable, stems } from './search-card'
 import { goingWish, isOneOf } from './search-going'
+import { saidOf } from './search-lacks'
 import { likeWish } from './search-like'
 import { isStruckOnce, kindWeights, onceWish } from './search-order'
 import { inPartOf } from './search-phrase'
@@ -42,7 +43,7 @@ import {
   saysWhen,
 } from './search-words'
 import { SOUND_FAMILIES } from './types'
-import { isMatter, meaningOf, stem } from './words'
+import { isMatter, meaningOf } from './words'
 
 /** Whether a field says what is to be found, or where. */
 const isGiven = (query: SoundQuery): boolean =>
@@ -109,9 +110,7 @@ function thingWishes({ first, general, role, isAlone, itself }: Asked, words: Se
   const wish = role ? playedWish(general, role) : familyWish(general)
   const { family } = first
   // Of a "closed hat" and a "male" it is the hat and the voice that a name can say it is.
-  const its = new Set(first.kind?.split(' ').map(stem))
-  const left = first.word.split(' ').filter((word) => !its.has(stem(word)))
-  const word = left.length > 0 ? left.join(' ') : family
+  const word = saidOf(first, first.kind === undefined ? [] : [first.kind]) ?? family
   // A hit is what any drum is, and nobody can say that there is none.
   const isNamed = itself === undefined && !isForm(word)
   return [
@@ -143,6 +142,7 @@ function wordWishes(
   // The glass that shatters is a thing, and the glass of a pad is what that is like.
   const isLike = (word: string) => isMood(word) && (hasThing || !isMatter(word))
   const isHow = (word: string) => isDoing(word) || asksToGoOn(word) !== undefined
+  const isWay = (word: string) => ROLES.some((family) => family === meaningOf(word)?.family)
   const players = playersAsked(wordsOf(text))
   // What is the thing by its family is counted with that, and that a hit of it is wanted with
   // whether it goes on.
@@ -171,8 +171,7 @@ function wordWishes(
     // The stab of an organ stab is counted with the organ. A drone is more than any pad.
     if (role?.family === word) return 0
     // What an instrument is played like says less of it than that it is one.
-    const isWay = ROLES.some((family) => family === meaningOf(word)?.family)
-    if (isWay || asksToGoOn(word) !== undefined) return WEIGHT.mood
+    if (isWay(word) || asksToGoOn(word) !== undefined) return WEIGHT.mood
     // How a note is played says which of them it is, and more than how it feels.
     if (hasThing && isWayOfPlaying(word)) return WEIGHT.kind
     if ((isNamed && isDoing(word)) || saysWhen(word)) return WEIGHT.mood
@@ -213,7 +212,6 @@ function wordWishes(
     }
   })
   const ofWorld = hasThing ? [] : things.filter(canBeThing).map(worldWish)
-  const isWay = (word: string): boolean => ROLES.some((one) => one === meaningOf(word)?.family)
   const ofNames = whole.map((wish): Wish => {
     const { word = '' } = wish
     if (first && word === itself && !isForm(word))
@@ -295,7 +293,7 @@ export function wishesOf(
   // Nobody says that a kick is to be struck once, and nobody who asks for one means a loop of it,
   // but who says at what tempo.
   const isSaid =
-    words.loop === true || words.tempo !== null || query.loop !== undefined || like !== undefined
+    words.loop === true || words.tempo !== null || query.loop === true || like !== undefined
   if (first && isStruckOnce(first, said) && !isSaid) wishes.push(onceWish(first, wishes[0].grade))
   const whole = goesOn || first?.family === 'beat' ? wholeWish(first, words.words) : undefined
   if (whole) wishes.push(whole)

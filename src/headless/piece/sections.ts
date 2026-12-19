@@ -3,7 +3,15 @@
 // again in its new place, since it may have other chords or more bars there.
 
 import { type KnownDevices } from '../devices'
-import { FieldReader, type Fields, type Finding, inside, MOST_ISSUES, unreadIn } from '../fields'
+import {
+  FieldReader,
+  type Fields,
+  type Finding,
+  inside,
+  isMap,
+  MOST_ISSUES,
+  unreadIn,
+} from '../fields'
 import { at } from '../issues'
 import {
   barsOfChords,
@@ -173,8 +181,7 @@ export function rowsIn(play: unknown): [name: string, signs: unknown][] {
   return Object.entries(asFields(steps))
 }
 
-const asFields = (value: unknown): Fields =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Fields) : {}
+const asFields = (value: unknown): Fields => (isMap(value) ? value : {})
 
 /** A row in which something strikes. */
 const STRIKES = /[xXo1]/

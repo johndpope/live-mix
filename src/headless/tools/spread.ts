@@ -2,6 +2,8 @@
 // wants to see what there is to choose between, so what lies in one folder or is one of a
 // series is set back by each of those that was told of before it.
 
+import { planFit } from '../../library/fit'
+import { loopOf } from '../../library/loop'
 import { type SearchHit } from '../../library/search'
 import { type ToolLibrary } from './library'
 import { foldersOf } from './named'
@@ -17,6 +19,8 @@ const OF_ONE_FOLDER = 0.02
 const OF_ONE_SERIES = 0.05
 /** More than any score and all that a sound can be set back by. */
 const OVER = 10
+/** What sets a loop back that cannot be brought to the piece: it comes after all of its kind that can. */
+const OFF = OVER / 5
 /**
  * What fits as well as another is by no more than this less what was asked for. So much two
  * sounds differ that are only named in another way, or filed with less doubt.
@@ -36,20 +40,29 @@ export function setBack({ folder, series }: Beside): number {
   return Math.min(1, OF_ONE_FOLDER * folder + OF_ONE_SERIES * series)
 }
 
-/** Where a hit lies, and which sound it is a take of. */
+/** Where a hit lies, which sound it is a take of, and whether it is a loop that cannot be brought to the piece. */
 export interface Lies {
   readonly folder: string
   readonly takes: string
+  readonly isOff: boolean
 }
 /** The hits in their order, each with that. It is worked out once, since there can be thousands of them. */
 export type Lying = ReadonlyMap<SearchHit, Lies>
 
-export function lyingOf(library: ToolLibrary, hits: readonly SearchHit[]): Lying {
+/** The same loop is meant at any tempo where it was asked for by its whole name. */
+function isOffAt(bpm: number, { entry, isNamed }: SearchHit): boolean {
+  const loop = entry.type === 'sound' && !isNamed ? loopOf(entry) : undefined
+  return loop !== undefined && loop !== 'bed' && 'refused' in planFit(loop, { bpm })
+}
+
+/** `bpm` is the tempo of the piece that they are for, where one was said. */
+export function lyingOf(library: ToolLibrary, hits: readonly SearchHit[], bpm?: number): Lying {
   const folderIn = foldersOf(library)
   return new Map(
     hits.map((hit) => {
       const folder = folderIn(hit.entry)
-      return [hit, { folder, takes: takesOf(folder, hit.entry.name) }]
+      const isOff = bpm !== undefined && isOffAt(bpm, hit)
+      return [hit, { folder, takes: takesOf(folder, hit.entry.name), isOff }]
     }),
   )
 }
@@ -103,11 +116,11 @@ function inPlaceOf(waiting: Left, left: ReadonlySet<Left>, takes: Takes): Left |
 export function spread(lying: Lying, limit: number, rejected: Rejected): SearchHit[] {
   const told = new Map<string, number>()
   const left = new Set(
-    [...lying].map(([hit, { folder, takes }]): Left => {
+    [...lying].map(([hit, { folder, takes, isOff }]): Left => {
       const { entry, score, meets, away } = hit
       // What is only of the same kind comes after the thing itself, and what is away after all that is here.
       const kind = (away ? 0 : 2 * OVER) + (meets >= VERY ? OVER : 0)
-      const rank = kind + score - setBack(rejected.beside(entry))
+      const rank = kind + score - setBack(rejected.beside(entry)) - (isOff ? OFF : 0)
       const series = seriesOf(entry.name)
       return {
         ...{ hit, rank, takes },

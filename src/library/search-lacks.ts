@@ -224,7 +224,7 @@ function untoldIn(sounds: readonly LibrarySound[]): Pick<Lacks, 'untold'> {
 }
 
 /** What a word is said of: a hat that is closed for a "closed hat", and a bass for a "sub". */
-function saidOf({ word, family }: Naming, missing: readonly string[]): string | undefined {
+export function saidOf({ word, family }: Naming, missing: readonly string[]): string | undefined {
   const without = new Set(missing.flatMap((each) => each.split(' ')).map(stem))
   const left = word.split(' ').filter((each) => !without.has(stem(each)))
   return left.length > 0 ? left.join(' ') : family

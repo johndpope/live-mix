@@ -4,7 +4,7 @@
 // other, for each of those. So only what is wrong there is moved.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
-import { areMud, NEAR_HALF } from '../music/rubs'
+import { areMud } from '../music/rubs'
 import { listed } from '../names'
 import { MOST_MOVED } from '../piece/cut-plan'
 import { type PiecePart } from '../piece/format'
@@ -23,7 +23,7 @@ import {
   saidOf,
 } from './harmony-recut'
 import { LASTS } from './harmony-outside'
-import { TENSE } from './harmony-rubs'
+import { areBeside, TENSE } from './harmony-rubs'
 import { beatsIn, type PlacedTone } from './harmony-scene'
 import { homeOf, offFrom } from './harmony-tuning'
 import { listedShort, rounded } from './say'
@@ -180,7 +180,7 @@ function badAt(tones: readonly Moving[], by: number): number {
     if (beats >= LASTS && isOutside) bad += beats / 2
     for (const { other, both, chord: beside } of near) {
       const half = Math.abs(at - other.note)
-      if (Math.min(Math.abs((half % 12) - 1), Math.abs((half % 12) - 11)) > NEAR_HALF) continue
+      if (!areBeside(half % 12)) continue
       const goesWith = (one: number, two: number): boolean =>
         beside.has.has(one) && (beside.has.has(two) || beside.colours.has(two))
       const isMeant =

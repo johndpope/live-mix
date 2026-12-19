@@ -7,13 +7,13 @@
 import { type PatchDevice, patchDeviceParams } from '../../core/devices/patch'
 import { type DeviceDescriptor } from '../../core/devices/registry'
 import { controlNamed, type KnownDevices, readControl } from '../devices'
-import { type FieldReader, inside } from '../fields'
+import { type FieldReader, inside, isMap } from '../fields'
 import { listed, nearestNames, plainName } from '../names'
 import { DYNAMICS } from '../music'
 import { amount, quoted, quotedName, shown } from '../say'
 import { tellFlips } from './flips'
 import { type Curve, CURVES, type Move, type MoveTarget, MIX, type Way } from './format'
-import { curveMeant, inPairs, isMap, written } from './moving-words'
+import { curveMeant, inPairs, written } from './moving-words'
 import { type Control, isHeardEven, type Over, readShaped, type WrittenWay } from './shaped'
 
 /** Something whose controls can move: a part, a group, a space or the mix, by its name. */

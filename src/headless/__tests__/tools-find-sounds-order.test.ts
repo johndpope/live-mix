@@ -121,6 +121,27 @@ function bar(bpm: number): Making {
   return { seconds: 960 / bpm, heard: { loop: { value: true, sure: 0.9 } } }
 }
 
+describe('a loop that cannot be brought to the tempo of a piece', () => {
+  const files: readonly File[] = [
+    ['Beats/Tape Drum Loop Alder 85bpm', bar(85)],
+    ...[116, 120, 124].map((bpm): File => [`Beats/Drum Loop Fir ${bpm}bpm`, bar(bpm)]),
+  ]
+
+  it('comes after those that can, though it alone is called what was asked for', async () => {
+    const own = await ask(files, 'tape drum loop', { tempo: 120 })
+    expect(own).toHaveLength(4)
+    expect(own[3]).toBe('Tape Drum Loop Alder 85bpm')
+    // At a tempo that it can be brought to it is the first, and so it is where none is asked for.
+    expect((await ask(files, 'tape drum loop', { tempo: 90 }))[0]).toBe(own[3])
+    expect((await ask(files, 'tape drum loop'))[0]).toBe(own[3])
+  })
+
+  it('is the first all the same where it is asked for by its whole name', async () => {
+    const own = await ask(files, 'Tape Drum Loop Alder 85bpm', { tempo: 120 })
+    expect(own[0]).toBe('Tape Drum Loop Alder 85bpm')
+  })
+})
+
 describe('a take that waits for something else to be told', () => {
   const COWBELLS = many('Drum Machines/Cowbell Alder', 5, lasting(0.3))
 

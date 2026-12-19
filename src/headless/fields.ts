@@ -17,6 +17,10 @@ export interface Checked<T> {
 /** A map as JSON gives it. */
 export type Fields = Readonly<Record<string, unknown>>
 
+/** Whether a value is such a map: an object, and no list. */
+export const isMap = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /** What a number may be. */
 export interface NumberRule {
   /** What it is, for a message: `a tempo in beats per minute`. */
@@ -138,7 +142,7 @@ export class FieldReader {
   /** A map. `what` says what stands there: `a part`. */
   map(value: unknown, path: string, what: string): Fields | undefined {
     if (value === undefined) return undefined
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Fields
+    if (isMap(value)) return value
     this.wrong(path, `is ${shown(value)}, where ${what} is meant, written as an object`)
     return undefined
   }
@@ -269,8 +273,7 @@ function range({ least, most }: NumberRule): string {
  * there would be told of it as well, wherever its name is used.
  */
 export function unreadIn(written: unknown, read: Iterable<string>): ReadonlySet<string> {
-  const isMap = typeof written === 'object' && written !== null && !Array.isArray(written)
-  const names = new Set(isMap ? Object.keys(written) : [])
+  const names = new Set(isMap(written) ? Object.keys(written) : [])
   for (const name of read) names.delete(name)
   return names
 }

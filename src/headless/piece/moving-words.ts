@@ -6,7 +6,7 @@
 // here. Where it could mean two things, or says too little, it is told what to
 // write.
 
-import { type FieldReader, type Fields, inside } from '../fields'
+import { type FieldReader, type Fields, inside, isMap } from '../fields'
 import { plainName } from '../names'
 import { amount, counted, quoted, shown } from '../say'
 import { type Curve, CURVES, type Wave, WAVES } from './format'
@@ -37,9 +37,6 @@ export interface InOurWords {
   /** What there is to say about other words, once it is known that the move can be read. */
   readonly said?: string
 }
-
-export const isMap = (value: unknown): value is Fields =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 // --- Words -------------------------------------------------------------------------------
 
