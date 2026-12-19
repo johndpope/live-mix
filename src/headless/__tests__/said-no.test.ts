@@ -1748,11 +1748,24 @@ describe('where they heard what a report says', () => {
     // A place that is fine by them since is no place of that any more, and what is left has its places.
     await tell({ of: 'reel-of-harbour-at-six@1', no: [2] })
     expect(await confirmed(its)).toEqual([['@1 bar 3', '@1 bridge'], ['@1']])
-    // Of what is said of all that plays a word on one section is none, as a no would be none.
-    const dark = person()
-    await dark.hears(its)
-    await dark.tell({ of, wrong: ['dark: in the verse'] })
-    expect(await dark.confirmed(its)).toEqual([[], []])
+    // So it is where that section has all of it.
+    const one = person()
+    const there = said({ remarks: [thirds([inBar(11)])] })
+    await one.hears(there)
+    await one.tell({ of, wrong: ['low_thirds: in the chorus'] })
+    expect(await one.confirmed(there)).toEqual([['@1 bar 11']])
+    // Of what is asked about as a whole a word on one section is none, as a no would be none.
+    const whole = person()
+    const even: Remark = {
+      ...{ code: 'one_touch', said: '"keys" is about as loud all along', parts: ['keys'] },
+      ...{ at: [inBar(3)], sections: ['verse', 'bridge'] },
+    }
+    const all = said({ remarks: [DARK, even] })
+    await whole.hears(all)
+    await whole.tell({ of, wrong: ['dark: in the verse', 'one_touch: the keys in the bridge'] })
+    expect(await whole.confirmed(all)).toEqual([[], []])
+    await whole.tell({ of, wrong: ['one_touch: the keys'] })
+    expect(await whole.confirmed(all)).toEqual([[], ['@1']])
   })
 
   it('is of each version by itself, the newest that they said it of', async () => {
