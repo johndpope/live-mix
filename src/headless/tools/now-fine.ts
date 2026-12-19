@@ -118,11 +118,10 @@ interface Way {
   readonly by?: readonly string[]
 }
 
-/** One of their words by its code, with whom it is of. Where a yes to a place is of nobody it is that alone. */
+/** One of their words by its code, with whom it is of. Of nobody it is that alone. */
 function byName(word: Word): Way {
-  const { code = '', section, number } = word.label
-  const names = [partNamed(word), number === undefined ? section : undefined]
-  const by = names.filter((name) => name !== undefined)
+  const { code = '', section } = word.label
+  const by = [partNamed(word), section].filter((name) => name !== undefined)
   return { fine: by.length > 0 ? `${code}: ${by.join(' in ')}` : code, by }
 }
 

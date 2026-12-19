@@ -581,11 +581,26 @@ describe('one of two complaints on one part under a code that nothing looks for'
     }
   })
 
+  it('goes by words that are of a complaint on another piece as by any on whom it is of', async () => {
+    const { host, hears, made } = await saidOfTwo([], [RUSH])
+    await made('Rain', report('Rain'))
+    await hears({ of: 'rain@1', wrong: [LATE] })
+    expect(await hears({ of: SECOND, fine: [LATE] })).toContain(
+      `That takes back what they said before: "${RUSH}".`,
+    )
+    expect(await left(host)).toEqual([LATE])
+    // So it is in how often each of these came up, which is counted by itself.
+    expect((await hears({})).join()).toContain(' they spoke of timing in 1 version: ')
+  })
+
   it('is told of as what is still there, once the other one is off', async () => {
     const { hears } = await saidOfTwo([LATE], [RUSH])
     await hears({ of: SECOND, fine: [LATE] })
     expect((await hears({ of: SECOND, fine: ['timing: the bass'] })).at(-1)).toBe(
       `Under what nothing looks for there is still "${RUSH}". The very words of one in "fine" take it off.`,
+    )
+    expect(await hears({ of: SECOND, fine: ['timing: the claps'] })).toContain(
+      `That takes back what they said before: "${RUSH}".`,
     )
   })
 
@@ -991,12 +1006,41 @@ describe('what they called wrong in a later version than the one they call fine'
     ])
   })
 
-  it('has no call for one of two whom the newest one has not, since their words are on the other as well', async () => {
+  it.each([
+    ['the verse and the chorus', 'the verse', 'verse', '"chorus"'],
+    [
+      'claps in the verse and chorus',
+      'claps in the verse',
+      'claps in verse',
+      '"claps" in "chorus"',
+    ],
+  ])('names one of the places alone where no more is fine: %s', async (both, fine, now, left) => {
+    const { hears, made } = studio()
+    const sections = ['verse', 'chorus'].map((name) => ({ ...PIECE.sections[0], name }))
+    for (let version = 1; version <= 3; version += 1) {
+      await made(HARBOUR.title, report(HARBOUR.title, { piece: { ...PIECE, sections } }))
+    }
+    await hears({ of: SECOND, wrong: [`timing: ${both}`] })
+    const call = { of: THIRD, fine: [`timing: ${now}`] }
+    expect((await hears({ of: FIRST, fine: [`timing: ${fine}`] })).at(-1)).toContain(
+      ` send this as well: ${JSON.stringify(call)}.`,
+    )
+    const rest = ` The rest of that still stands: timing of ${left}.`
+    expect((await hears(call)).join()).toContain(rest)
+  })
+
+  /** The same three, with no bass in the newest one. */
+  async function withoutBass() {
     const its = studio()
     const without = PIECE.parts.filter(({ name }) => name !== 'bass')
     for (const parts of [PIECE.parts, PIECE.parts, without]) {
       await its.made(HARBOUR.title, report(HARBOUR.title, { piece: { ...PIECE, parts } }))
     }
+    return its
+  }
+
+  it('has no call for one of two whom the newest one has not, since their words are on the other as well', async () => {
+    const its = await withoutBass()
     const both = 'timing: the bass and the claps drag'
     await its.hears({ of: SECOND, wrong: [both] })
     expect((await its.hears({ of: FIRST, fine: ['timing: the bass'] })).at(-1)).toBe(
@@ -1005,6 +1049,16 @@ describe('what they called wrong in a later version than the one they call fine'
     // Said of the one they had called wrong, it says how that stands again and no more.
     expect((await its.hears({ of: SECOND, fine: ['timing: the bass'] })).at(-1)).toMatch(
       / send \{"of":"harbour-at-six@2","wrong":\[".*"\]\} to put their first word right again\.$/,
+    )
+  })
+
+  it('has the very words of what is of that one alone, also beside those', async () => {
+    const { hears } = await withoutBass()
+    const [both, one] = ['timing: the bass and the claps drag', 'timing: bass']
+    await hears({ of: SECOND, wrong: [both, one] })
+    const call = { of: THIRD, fine: [one] }
+    expect((await hears({ of: FIRST, fine: ['timing: the bass'] })).at(-1)).toBe(
+      `${stands(`"${both}" and "${one}"`)} this as well: ${JSON.stringify(call)}.`,
     )
   })
 
@@ -1019,7 +1073,11 @@ describe('what they called wrong in a later version than the one they call fine'
     expect((await hears({ of: FIRST, fine: [LONG, 'too long'] })).at(-1)).toBe(
       `${stands(`${quoted(LONG)} and "too long"`)} their very words in "fine" with "of": "${THIRD}" as well. ${whole}`,
     )
-    await hears({ of: THIRD, fine: [LONG, 'too long'] })
+    // A short one stands here whole, so nothing is said of the version that it is of.
+    await hears({ of: THIRD, wrong: ['too loud'] })
+    const lines = await hears({ of: FIRST, fine: [LONG, 'too loud'] })
+    expect(lines.at(-1)).toContain(` with "of": "${THIRD}" as well. ${whole}`)
+    await hears({ of: THIRD, fine: [LONG, 'too long', 'too loud'] })
     expect(await linesIn(host)).toEqual([])
   })
 
@@ -1048,6 +1106,17 @@ describe('what they called wrong in a later version than the one they call fine'
       }
     }
     expect(sent).toBeGreaterThan(50)
+  })
+
+  it('has no call where it is of a piece of another folder, whatever has its title here', async () => {
+    const { hears, reel, made } = studio(hostOf())
+    for (let version = 1; version <= 3; version += 1) await made(HARBOUR.title, HARBOUR)
+    await reel({ ...REEL, cutFrom: { kind: 'piece', digest: 'aaaabbbbcccc' } })
+    await reel({ ...REEL, of: SECOND, cutFrom: { kind: 'piece', digest: 'ddddeeeeffff' } })
+    await hears({ of: 'reel-of-harbour-at-six@2', wrong: ['it drags'] })
+    expect((await hears({ of: NAME, fine: ['it drags'] })).at(-1)).toBe(
+      `What they called wrong in ${SECOND} in another folder, which was made later, still stands: "it drags".`,
+    )
   })
 
   it('goes for all variations of a sound with a word on the newest version of it', async () => {
