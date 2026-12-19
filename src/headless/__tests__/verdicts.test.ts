@@ -215,6 +215,8 @@ describe('how often a report was right', () => {
     ['with a place that is none', { labels: [{ ...LABEL, at: null }] }],
     ['with a place at no time', { labels: [{ ...LABEL, at: { bar: 5 } }] }],
     ['with parts at a place that are no list', { labels: [{ ...LABEL, at: { ...AT, parts: 5 } }] }],
+    ['with notes at a place that are no list', { labels: [{ ...LABEL, at: { ...AT, notes: 5 } }] }],
+    ['with a chord at a place that is none', { labels: [{ ...LABEL, at: { ...AT, over: 5 } }] }],
     ['with answers that are none', { blind: 5 }],
     ['with an answer to no place', { blind: [{ ...ANSWER, number: undefined }] }],
     ['with an answer that is neither yes nor no', { blind: [{ ...ANSWER, heard: 'maybe' }] }],
@@ -245,6 +247,14 @@ describe('how often a report was right', () => {
     ['with a remark of no code', { report: { ...REPORT, remarks: [{ ...SAID, code: null }] } }],
     ['with a problem of no words', { report: { ...REPORT, problems: [{ ...SAID, said: null }] } }],
     ['with a problem of no parts', { report: { ...REPORT, problems: [{ ...SAID, parts: 5 }] } }],
+    [
+      'with a problem of figures that are no list',
+      { report: { ...REPORT, problems: [{ ...SAID, bySection: 5 }] } },
+    ],
+    [
+      'with a problem of a figure in no section',
+      { report: { ...REPORT, problems: [{ ...SAID, bySection: [{ measured: 5 }] }] } },
+    ],
     [
       'with a remark at no time',
       { report: { ...REPORT, remarks: [{ ...SAID, at: [{ bar: 5 }] }] } },

@@ -6,8 +6,7 @@
 
 import { inSeries, type InSeries, isAsLate, readWorkName, versionName } from '../tools/works'
 import { type InHand, madeSince, saidOfOwn } from './for-piece'
-import { type MadeFrom } from './lessons'
-import { GONE, type HeardVersion } from './spoken-of'
+import { GONE, type HeardVersion, type MadeFrom } from './spoken-of'
 import { type Verdict } from './verdicts'
 import { areHere, type Here } from './whose'
 

@@ -29,14 +29,18 @@ to a tenth of a second. `bar` is counted from 1 over the whole piece, as the
 table of sections counts, and what is struck on a beat has its `beat` too. A
 sound that is no piece has seconds alone. Where a remark names some parts and not
 all of them are meant at one of its times, that time has those that are, as
-`parts`. A remark has every section that it is heard in as `sections`, and so has
-a problem of a part: also those that none of its times is in. `same_again` has
-none, since it is said of a section, and neither has `loudness_missed`, which is
-said of the whole piece. The words of a report say the worst time of each problem
-that they tell in full, `at 0:20 (bar 11)`, or `worst at` where there are more,
-and no time of a remark. What is wrong with [the notes](#whether-the-notes-go-together)
-names its place and its time in what is said of it, so they are not said again
-after that.
+`parts`. A time at which notes do not go together has those as `notes`, as in
+`["Eb4", "D4"]`, first the one that has to give way, and where that is wrong by
+itself the chord it is heard over as `over`. A remark has every section that it is
+heard in as `sections`, and so has a problem of a part: also those that none of its
+times is in. Where the figure of a problem, `measured`, is that of the worst of
+them, counts the places of all or is over the whole piece, `bySection` has what was
+measured in each. `same_again` has none, since it is said of a section, and neither
+has `loudness_missed`, which is said of the whole piece. The words of a report say
+the worst time of each problem that they tell in full, `at 0:20 (bar 11)`, or
+`worst at` where there are more, and no time of a remark. What is wrong with [the
+notes](#whether-the-notes-go-together) names its place and its time in what is said
+of it, so they are not said again after that.
 
 A time is found by what found the problem, from the figures it had already. In a
 piece that is done bar by bar. Bars that follow on each other are told as one
@@ -1217,9 +1221,14 @@ asked and for nothing else. At a place that is each part that the question names
 that section, wherever the section is played by now. Of `crowded_low_end` it is those
 two parts together, and neither of them beside a third, and so it is of a `clash`. Of a
 wrong or a rubbing note it is that bar of the section alone, and of `lopsided` the one
-band that the question is about. A code in `fine` is a no to all that the report said
-under it then: of every part, in every section and in every band. In another section the
-same thing is asked about once there is nothing else left to ask.
+band that the question is about. Of a `clash`, a `clash_in_part`, an `overtone_clash`, a
+`tone_outside` and of `close_tones` it is the notes that they heard there, in whichever
+bar of that section: other ones are asked about, in the very same bar as well. One that
+is wrong by itself is the same over the same chord, or in the same bar. Where a report
+is from before the notes were kept with their time, it goes by the bar. A code in `fine`
+is a no to all that the report said under it then: of every part, in every section and
+in every band, and of those notes where the report had the time of each. In another
+section the same thing is asked about once there is nothing else left to ask.
 
 Of several words on one place the one on this very version counts, or else the one on
 the version that was made last. Of two on one version it is the later one. So a yes to
@@ -1231,26 +1240,31 @@ to another are two answers, and neither takes the other back.
 It is asked about again where it had only come near to being a problem and is one by
 now, where the same part has another wrong note in the same bar, where a band stands out
 that the report did not name then, and where it is over 3 dB further off by now than it
-was then. A silence that lasts twice as long is that, and so are a section that is
-played twice as often, a part that is twice as far out of tune, and notes that do not go
-together in twice as many places. The 3 dB are a choice that nothing was measured for. A
-report has no figure for how far off `low_thirds`, `drum_off_key`, `muddy_pedal`,
-`close_tones`, `one_bar`, `all_play`, `one_loudness`, `struck_at_once`, `one_touch`,
-`no_figure`, `bare`, `dry`, `clean` and `sudden_end` are, so a no to one of these holds
-however much of it there is by now. Of `ringing_stroke`, `held_noise`, `off_the_beat`,
-`bare_tone` and `low_note_stops` it has one in words alone, and a no to those holds in
-the same way. So does one to `unwritten_notes`, whose figure says which other note
-sounds and not how often.
+was then, in the section that they heard. A silence that lasts twice as long is that,
+and so are a section that is played twice as often, a part that is twice as far out of
+tune, and notes that do not go together in twice as many places: the same ones, where
+the report had the time of each. The 3 dB are a choice that nothing was measured for.
+`crowded_low_end`, `loudness_missed`, `clipped` and `gone_in_mono` have one figure for
+the whole, and are held against that. Where a report is from before it kept what was
+measured in each section, its figure counts for the section of its first time alone, and
+a no in another one is asked for once more. A report has no figure for how far off
+`low_thirds`, `drum_off_key`, `muddy_pedal`, `close_tones`, `one_bar`, `all_play`,
+`one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`, `clean` and
+`sudden_end` are, so a no to one of these holds however much of it there is by now. Of
+`ringing_stroke`, `held_noise`, `off_the_beat`, `bare_tone` and `low_note_stops` it has
+one in words alone, and a no to those holds in the same way. So does one to
+`unwritten_notes`, whose figure says which other note sounds and not how often.
 
 What they said yes to is not asked about again either, for as long as it is there as it
 was: they would say yes once more, and it waits to be mended. That is a place of a reel
-that they answered with yes, and a code in `wrong`, of the part and in the section that
-they named. It is asked about once it is over 3 dB nearer by the same measure, and where
-the report only comes near to it by now. So it is once one of the notes in that bar is
-another one, and once one of the parts that the question named is mended, since that can
-be the one they heard. Of what has no figure no report tells that a change has helped,
-so there the reel is asked for it by its name. A yes in a blind reel was to whatever is
-wrong there, and what the report says there is asked about by its name.
+that they answered with yes, and a code in `wrong`, of the part, in the section and of
+the notes that a no there would be of. It is asked about once it is over 3 dB nearer by
+the same measure, and where the report only comes near to it by now. So it is once one
+of the notes in that bar is another one, and once one of the parts that the question
+named is mended, since that can be the one they heard. Of what has no figure no report
+tells that a change has helped, so there the reel is asked for it by its name. A yes in
+a blind reel was to whatever is wrong there, and what the report says there is asked
+about by its name.
 
 The versions of a piece are those with its title, so for a no "Etude 1" and "Etude 2" are
 two pieces. What they called wrong and what they liked goes along such numbers all the
@@ -2883,8 +2897,11 @@ that place was answered in the same way.
 Two things are remembered of the answers themselves, once every place has one. They were
 asked whether anything sounds wrong there, so a no at a place that the report speaks of
 is one to the thing that the place was cut for, and [no later version asks about
-that](#the-seconds-in-doubt). What else the report says of the same seconds is still
-asked about. A yes there takes such a no back.
+that](#the-seconds-in-doubt). It also [takes back what they had called wrong
+there](#what-takes-a-word-back), as a no in any other reel does, and the answer that
+tells what each place was says so. What else the report says of the same seconds is
+still asked about. A yes there since takes such a no back, and then what they had called
+wrong stands again. What is made `from` a version before that yes goes by the no.
 
 A yes at a place that was not spoilt says that something is wrong there, and nobody asked
 what. So it is no lesson and counts for no code, but whoever makes that piece again is
@@ -2894,7 +2911,7 @@ behind what they called wrong in it in words, two such places at most, for as lo
 spoke of no later version [on the way](#what-is-told-of-it-afterwards) to the one that the
 next is made from. What they heard in the last one of all is told behind that where it is
 not on the way, and says so. Where a reel that is not blind asked about the very same
-thing since, what they said to that takes its place.
+thing since, or they called it fine in words, what they said then takes its place.
 
 Both count only where they said yes to what was spoilt in that same reel. The
 spoilt place is there to show whether an ear hears a fault that nobody names to it, and

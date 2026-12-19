@@ -74,6 +74,16 @@ export function elsewhereIn(verdict: Verdict): { readonly isElsewhere?: true } {
   return isThere ? { isElsewhere: true } : {}
 }
 
+/** What was heard, and what tells it from another one of its name. */
+export function heardOf({ verdict }: { readonly verdict: Verdict }): HeardVersion {
+  const { digest } = verdict
+  return {
+    of: nameHeard(verdict),
+    ...(digest !== undefined && { digest }),
+    ...elsewhereIn(verdict),
+  }
+}
+
 /**
  * What everything of one title is known by, in all its versions: a piece of this
  * folder by its name, and all else by its kind and its folder as well. No name
@@ -120,6 +130,14 @@ export const isOneVersion = (one: MadeVersion, other: MadeVersion): boolean =>
   one.number === other.number &&
   one.version === other.version &&
   one.isThrownAway === other.isThrownAway
+
+/** The version of a work that the next one is made from. */
+export interface MadeFrom {
+  /** What all versions of that work are called. */
+  readonly series: string
+  /** Whether that version has in it what another one has. */
+  readonly has: (its: HeardVersion) => boolean
+}
 
 /** Whether one version is what another one is made from, or was made before that. */
 export const isBehind = (one: MadeVersion, from: MadeVersion): boolean =>

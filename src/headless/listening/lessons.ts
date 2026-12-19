@@ -19,15 +19,17 @@ import { type Role, roleNamed } from '../piece/roles'
 import { type Moment } from '../report'
 import { inSeries, isAsLate, readWorkName } from '../tools/works'
 import { isOfBand } from './claims'
+import { blindNoes } from './said-no'
 import {
   asOnAll,
-  elsewhereIn,
   type HeardKind,
+  heardOf,
   type HeardVersion,
   isMadeAfter,
   isOneVersion,
   knownBy,
   lastOf,
+  type MadeFrom,
   type MadeVersion,
   nameHeard,
   spokenOf,
@@ -273,14 +275,16 @@ function tellingOf(
 type InTurn = Pick<Telling, 'turn'>
 const byTurn = (one: InTurn, other: InTurn): number => one.turn - other.turn
 
-/** Everything that was said, by the works it is on. */
-function seriesIn(verdicts: readonly Verdict[]): Map<string, Series> {
+/** Everything that was said, by the works it is on. `from` is the version that the next one is made from. */
+function seriesIn(verdicts: readonly Verdict[], from?: MadeFrom): Map<string, Series> {
   const messages = messagesIn(verdicts)
+  const noesIn = blindNoes(verdicts, from)
   const versions = byWork(verdicts)
     .map((turns) => {
       const [{ verdict }] = turns
       const its = { kind: spokenOf(verdict).kind, work: knownBy(verdict) }
-      return { turns, words: wordsIn(turns), its: { ...its, version: versionMade(verdict) } }
+      const words = [...wordsIn(turns), ...noesIn(turns)]
+      return { turns, words, its: { ...its, version: versionMade(verdict) } }
     })
     // What is said of a trial is about sounds to choose between, and what is said of a finished file
     // or of a sound of the library is about something that nobody makes here.
@@ -380,14 +384,6 @@ const isAfter = (one: Telling, other: Telling): boolean =>
     one.version === other.version ||
     one.message !== other.message ||
     other.isPutRight === true)
-
-/** The version of a work that the next one is made from. */
-export interface MadeFrom {
-  /** What all versions of that work are called. */
-  readonly series: string
-  /** Whether that version has in it what another one has. */
-  readonly has: (its: HeardVersion) => boolean
-}
 
 /** The words on what is made from one version of a work: on that one, and on what that was made from. */
 const wordsBehind = ({ has }: MadeFrom, all: readonly Telling[]): Telling[] =>
@@ -797,16 +793,6 @@ function unsaidOf(told: Telling, { all, whole, wrong }: Series): Verdict | undef
   return [...whole].reverse().find(isSilent)?.verdict
 }
 
-/** What was heard, and what tells it from another one of its name. */
-function heardOf({ verdict }: Telling): HeardVersion {
-  const { digest } = verdict
-  return {
-    of: nameHeard(verdict),
-    ...(digest !== undefined && { digest }),
-    ...elsewhereIn(verdict),
-  }
-}
-
 /** Some words on one work, each of them behind those that it counts as later than. */
 function inMaking(words: readonly Telling[]): Telling[] {
   const left = [...words]
@@ -1103,7 +1089,10 @@ export function wrongIn(
   verdicts: readonly Verdict[],
   from?: MadeFrom,
 ): Lesson[] {
-  const series = seriesIn(verdicts.filter((verdict) => works.has(knownBy(verdict))))
+  const series = seriesIn(
+    verdicts.filter((verdict) => works.has(knownBy(verdict))),
+    from,
+  )
   const wrong = wrongsIn(series)
   const { all = [] } = (from && series.get(from.series)) ?? {}
   const those = from ? wrongFrom(from, { all, wrong }) : wrong

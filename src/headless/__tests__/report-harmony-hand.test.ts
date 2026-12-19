@@ -222,7 +222,7 @@ describe('what is told of a hand', () => {
         said: 'two notes of "piano" rub: C#4 beside D5, a half step and an octave apart, for 4 beats in A, bar 2, beat 1 (0:02), though the chord has both',
         parts: ['piano'],
         ...{ measured: 1, wanted: 0 },
-        at: [{ seconds: 2, lasts: 2, section: 'A', bar: 2, beat: 1 }],
+        at: [{ seconds: 2, lasts: 2, section: 'A', bar: 2, beat: 1, notes: ['C#4', 'D5'] }],
         how: 'Write D4 or B3 for C#4 in A, bar 2, beat 1',
       },
     ])

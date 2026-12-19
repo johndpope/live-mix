@@ -296,8 +296,8 @@ const isListOfTexts = (list: unknown): boolean =>
 const areNumbers = (list: unknown): boolean =>
   Array.isArray(list) && list.every((each) => typeof each === 'number')
 
-const isTimed = ({ seconds, parts }: JsonObject): boolean =>
-  typeof seconds === 'number' && isListOfTexts(parts)
+const isTimed = ({ seconds, parts, notes, over }: JsonObject): boolean =>
+  typeof seconds === 'number' && [parts, notes].every(isListOfTexts) && areTexts(over)
 
 const isLabel = ({ words, heard, told, code, about, section, number, at }: JsonObject): boolean =>
   typeof words === 'string' &&
@@ -317,11 +317,12 @@ const isAnswer = ({ number, heard, truth }: JsonObject): boolean =>
       isListOfTexts(truth.saidThere)))
 
 /** Whether something is what a report says, with whom it is of and when that is. */
-const isSaid = ({ code, said, parts, sections, at }: JsonObject): boolean =>
+const isSaid = ({ code, said, parts, sections, at, bySection }: JsonObject): boolean =>
   typeof code === 'string' &&
   typeof said === 'string' &&
   [parts, sections].every(isListOfTexts) &&
-  canBeListOf(at, isTimed)
+  canBeListOf(at, isTimed) &&
+  canBeListOf(bySection, ({ section }) => typeof section === 'string')
 
 const isNote = ({ part, section }: JsonObject): boolean =>
   typeof part === 'string' && typeof section === 'string'
@@ -462,6 +463,13 @@ export function byWork(verdicts: readonly Verdict[]): Turn[][] {
 const placeIn = ({ of, reel }: Pick<Verdict, 'of' | 'reel'>, number: number): string =>
   JSON.stringify([of, reel?.digest, number])
 
+/** What the words of a verdict were said beside. Of a sound they can have heard one variation alone. */
+export function besideIn({ verdict, turn }: Turn): Pick<Word, 'turn' | 'variation' | 'report'> {
+  const { work, report } = verdict
+  const heard = nameHeard(verdict)
+  return { turn, report, ...(heard !== work && { variation: heard }) }
+}
+
 /** The words on one work that count, each in full and with what it was said beside. */
 export function wordsIn(turns: readonly Turn[]): Word[] {
   // Of a place of a reel they can say later on that they cannot tell.
@@ -473,9 +481,8 @@ export function wordsIn(turns: readonly Turn[]): Word[] {
     ),
   )
   const words = turns.flatMap(({ verdict, turn }): Word[] => {
-    const { work, labels, report, blind, liked = [] } = verdict
-    const heard = nameHeard(verdict)
-    const beside = { turn, report, ...(heard !== work && { variation: heard }) }
+    const { labels, blind, liked = [] } = verdict
+    const beside = besideIn({ verdict, turn })
     const counts = ({ aside, number = 0 }: Label): boolean =>
       !aside && (unsure.get(placeIn(verdict, number)) ?? turn) <= turn
     return [

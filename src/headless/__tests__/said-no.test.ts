@@ -1051,7 +1051,7 @@ describe('what a no is not to', () => {
       readonly overLoudness?: number
       /** How loud its rooms still are half a second later. */
       readonly late?: number
-      /** How deep the hole is in the last of its sections. In the others it is 2 dB. */
+      /** How deep the hole is in the section of that time, which is the first. In the others it is 2 dB. */
       readonly deep?: number
     } = {},
   ): Report =>
@@ -1064,7 +1064,7 @@ describe('what a no is not to', () => {
           sections: SECTIONS.map((section, index) => ({
             ...section,
             ...(deep && {
-              hole: { deep: index === SECTIONS.length - 1 ? deep : 2, bar: 2, beat: 4.5 },
+              hole: { deep: index === 0 ? deep : 2, bar: 2, beat: 4.5 },
             }),
           })),
         },
@@ -1996,9 +1996,11 @@ describe('several of them', () => {
 
   it('leave a thing open that names a section in which they were asked about nothing', async () => {
     // A report keeps three times, and names every section.
-    const its = said({
-      problems: [hidden([inBar(3), inBar(5), inBar(17)], { sections: ['verse', 'bridge'] })],
-    })
+    const of = (...sections: readonly string[]): Report => {
+      const bySection = sections.map((section) => ({ section, measured: 0.05 }))
+      return said({ problems: [hidden([inBar(3), inBar(5), inBar(17)], { sections, bySection })] })
+    }
+    const its = of('verse', 'bridge')
     const { hears, left, denied } = person()
     await hears(its, { no: [1, 2, 3] })
     expect(await left(its)).toEqual(['no@1', 'no@1', 'no@1'])
@@ -2018,8 +2020,7 @@ describe('several of them', () => {
     const last = person()
     await last.hears(its)
     await last.tell({ of: 'harbour-at-six@1', fine: ['hidden_part'] })
-    const [problem] = its.problems
-    const more = said({ problems: [{ ...problem, sections: ['verse', 'bridge', 'chorus'] }] })
+    const more = of('verse', 'bridge', 'chorus')
     expect([await last.denied(its), await last.denied(more)]).toEqual([
       ...[['harbour-at-six@1'], [undefined]],
     ])
