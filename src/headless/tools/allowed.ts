@@ -131,22 +131,17 @@ function allowedOf({ its, alone }: Thing, rejected: Rejected): Allowed {
 
 /**
  * What was rejected whole and is called this, of the instruments that they heard.
- * Whoever took it away by that name has it back so. Where the same call rejects
- * it, what they heard of it is meant.
+ * Whoever took it away by that name has it back so.
  */
 function instrumentsOf(
   name: string,
   heard: readonly Thing[],
   rejected: Rejected,
-  { isOut }: Known,
 ): readonly Rejection[] {
   const isCalled = likenessTo([name], JUST_SO)
   return heard
     .flatMap(({ its }) => rejected.all(its.entry ?? its))
-    .filter(
-      ({ what, id, name: called }) =>
-        what === 'instrument' && isCalled([called]) > 0 && isOut({ id, kind: 'sound' }),
-    )
+    .filter(({ what, name: called }) => what === 'instrument' && isCalled([called]) > 0)
 }
 
 /** What a name brings back, where that is one thing. */
@@ -158,11 +153,12 @@ function theOne(name: string, found: readonly Allowed[]): Lifting | Wrong {
   }
 }
 
-/** Reads a name in `allow` against all that is rejected. */
+/** Reads a name in `allow` against all that is rejected, with what the same call rejects. */
 export async function lifting(
   asked: string,
   rejections: readonly Rejection[],
   known: Known,
+  isFresh: (unit: Unit) => boolean,
 ): Promise<Lifting | Wrong> {
   const { library, works } = known.host
   const rejected = rejectedBy(rejections, library)
@@ -186,12 +182,13 @@ export async function lifting(
   // Whatever tells of a rejection says how it is lifted, and that is taken as it stands. Only what
   // a part is called there says before it what is meant.
   const isPart = out.some((each) => each.there?.part !== undefined)
-  const instruments = there.length > 0 ? instrumentsOf(name, out, rejected, known) : []
+  const instruments = there.length > 0 ? instrumentsOf(name, out, rejected) : []
   const isExact = (each: Rejection): boolean =>
     composed(handleOf(each)) === composed(name) || instruments.includes(each)
   // The very one that they heard is known as well, also where another one has its name by now.
+  // And whoever rejects all of an instrument in the same call keeps what they heard of it so.
   const isHeardOne = (each: Rejection): boolean =>
-    there.length > 0 && out.some(({ alone }) => isSame(each, alone))
+    there.length > 0 && (isFresh(each) || out.some(({ alone }) => isSame(each, alone)))
   const exact = isPart ? [] : rejections.filter((each) => isExact(each) && !isHeardOne(each))
   if (exact.some((each) => !isWide(each))) {
     const { units, others } = await lifted(exact, works)
@@ -213,7 +210,7 @@ export async function lifting(
   if (isHeard) {
     // By this name something else can have been rejected, where nobody said what they heard.
     const other = { ...known, of: undefined, heard: undefined }
-    const lifts = isNumbered ? undefined : await lifting(asked, rejections, other)
+    const lifts = isNumbered ? undefined : await lifting(asked, rejections, other, isFresh)
     return lifts && 'allowed' in lifts ? lifts : { offered: named.map(asOffered) }
   }
 

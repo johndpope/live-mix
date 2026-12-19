@@ -223,6 +223,24 @@ describe('a name beside a trial', () => {
       { what: 'instrument', id: 'dusk', except: [{ what: 'preset', preset: 'Wide pulse' }] },
     ])
   })
+
+  it('keeps what they heard of it where the same call rejects all that has the name', async () => {
+    const said = { of, liked: ['dusk'], reject: ['dusk'], whole: 'instrument' as const }
+    // Said once more it is out already, and what they heard of it is meant all the same.
+    for (const again of [false, true]) {
+      expect(await wrongIn(host, said)).toEqual([
+        '"dusk" is in "liked", and it goes with dusk, which would be rejected. "allow":["dusk"] in the same call keeps it.',
+      ])
+      const text = await say(host, { ...said, said: 'only that one', allow: ['dusk'] })
+      expect(text.includes('That was said already')).toBe(again)
+      expect(await keptIn(host)).toMatchObject([
+        { what: 'instrument', id: 'dusk', except: [{ what: 'preset', preset: 'Wide pulse' }] },
+      ])
+    }
+    // By itself the name brings back all of it, as it was taken away.
+    await say(host, { of, allow: ['dusk'] })
+    expect(await out()).toEqual([])
+  })
 })
 
 // --- A piece --------------------------------------------------------------------------------------
@@ -339,6 +357,43 @@ describe('a name beside a piece', () => {
     // With nothing said of a folder it is the part.
     await say(host, { of, reject: ['Kicks'], said: 'no' })
     expect(await out()).toEqual([[CRASH, of.name]])
+  })
+
+  it.each<readonly [liked: string, reject: string, whole: 'folder' | 'instrument', left: object]>([
+    // Each of these is the word for a kind of sound as well.
+    ['kick', 'Kicks', 'folder', { what: 'sound', id: KICK }],
+    ['pad', 'dusk', 'instrument', { what: 'preset', id: 'dusk', preset: 'Wide pulse' }],
+    ['horns', 'horns', 'instrument', { what: 'preset', id: 'horns', preset: 'Open fifths pad' }],
+    // This one comes with settings that are none of its presets.
+    ['club-kit', 'club-kit', 'instrument', { what: 'preset', id: 'club-kit' }],
+  ])(
+    'is told of where they like it and it would go with more: %s',
+    async (liked, name, whole, left) => {
+      of = await made(
+        'Night walk',
+        pieceOf({
+          kick: { sound: KICK },
+          pad: { sound: 'dusk', preset: 'Wide pulse' },
+          brass: { sound: 'horns', preset: 'Open fifths pad' },
+          beat: { sound: 'club-kit' },
+        }),
+      )
+      const said = { of, liked: [liked], reject: [name], whole, said: 'nothing else of that' }
+      const [wrong, ...others] = await wrongIn(host, said)
+      expect(others).toEqual([])
+      expect(wrong).toContain(`"${liked}" is in "liked", and it goes with `)
+      // What it says to send is taken as it stands.
+      const [, allow] = /("allow":\[.*?\]) in the same call keeps it\.$/.exec(wrong) ?? []
+      await say(host, { ...said, ...(JSON.parse(`{${allow}}`) as JsonObject) })
+      expect(await keptIn(host)).toMatchObject([{ what: whole, except: [left] }])
+    },
+  )
+
+  it('is none of what they like where that is the word for a kind, and nothing there has it', async () => {
+    const said = { of, liked: ['piano', 'bells'], reject: ['Old Piano', 'modal-bells'] }
+    await say(host, { ...said, reject: ['Old Piano'], whole: 'folder' })
+    await say(host, { ...said, reject: ['modal-bells'], whole: 'instrument' })
+    expect((await out()).map(([its]) => its)).toEqual(['Old Piano', 'modal-bells'])
   })
 
   it('takes each preset that it plays of an instrument', async () => {

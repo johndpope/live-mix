@@ -11,7 +11,17 @@ import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { digestHere } from './made-here'
 import { asItLies } from './moved'
-import { isHeardAs, isWrong, type Known, meantBy, numberIn, type Wrong } from './named-units'
+import {
+  isHeardAs,
+  isOfAll,
+  isWrong,
+  type Known,
+  meantBy,
+  numberIn,
+  type Thing,
+  thingsThere,
+  type Wrong,
+} from './named-units'
 import { inTurn, type Records, type Unread } from './records'
 import {
   countsFor,
@@ -230,6 +240,20 @@ function wrongWith(
     : all.map(({ wrong, instead }) => (instead === undefined ? wrong : `${wrong} ${instead}`))
 }
 
+/**
+ * The sound that they liked by this name, or all that it is of. Most of what is
+ * liked is none, and the word for a kind of sound is the name of what has it in
+ * what they heard, and of nothing else.
+ */
+async function likedAs(asked: string, known: Known): Promise<readonly Thing[]> {
+  if (!isKind(asked)) {
+    const things = await meantBy(asked, known)
+    return isWrong(things) ? [] : things
+  }
+  const there = await thingsThere(asked, known)
+  return isOfAll(there, known.of) ? there : []
+}
+
 /** What is wrong where a sound that they liked would go with what they rejected. */
 async function wrongWithLiked(
   { liked = [], of }: SaidOfSounds,
@@ -237,13 +261,9 @@ async function wrongWithLiked(
   { rejected }: Outcome,
   known: Known,
 ): Promise<readonly string[]> {
-  // Most of what is liked is no sound, and the word for a kind of them is the name of none.
-  const names = liked.filter((asked) => !isKind(asked))
   const all = await Promise.all(
-    names.map(async (asked) => {
-      const things = await meantBy(asked, known)
-      if (isWrong(things)) return []
-      const [found] = things.flatMap(({ its, alone }) =>
+    liked.map(async (asked) => {
+      const [found] = (await likedAs(asked, known)).flatMap(({ its, alone }) =>
         // Whoever likes a sound and rejects it by its number is told so by the call itself.
         rejected.all(its.entry ?? its).filter((each) => isFresh(each) && !countsFor(each, alone)),
       )
@@ -283,7 +303,7 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   const { fresh, both } = withNew(things, said, before, isBefore)
   const isFresh = (unit: Unit): boolean => fresh.some((each) => isSame(each, unit))
   // What is allowed is read against what the same call rejects: a folder can be out but for one of its sounds.
-  const lifts = await Promise.all(allow.map((asked) => lifting(asked, both, known)))
+  const lifts = await Promise.all(allow.map((asked) => lifting(asked, both, known, isFresh)))
   const allowed = lifts.flatMap((each) => ('allowed' in each ? each.allowed : []))
   const { all, over } = allowing(allowed, both, library)
   const outcome: Outcome = { all, rejected: rejectedBy(all, library), library, entries, works }
