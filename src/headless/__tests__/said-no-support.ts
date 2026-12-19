@@ -63,9 +63,10 @@ export function listener(host: ToolHost = hostOf(), title = TITLE) {
   const { made, reel, blindReel, told } = talk(host)
   let version = 0
   const nameOf = (its = version): string => `${title.toLowerCase().replaceAll(' ', '-')}@${its}`
-  const next = async (its: Report): Promise<string> => {
+  /** The next version is there, made from the last one or from one before that. */
+  const next = async (its: Report, from = version): Promise<string> => {
     version += 1
-    return (await made(title, its)).name
+    return (await made(title, its, { from: from > 0 ? nameOf(from) : undefined })).name
   }
   /** They answer to a reel of the last version that asks about each time of all that is said of it. */
   const answers = async (its: Report, said: JsonObject): Promise<string[]> => {

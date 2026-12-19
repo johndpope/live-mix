@@ -105,6 +105,23 @@ describe('a no in a blind reel that counts', () => {
     expect(again.join('\n')).not.toMatch(/That takes/)
   })
 
+  it('leaves nothing for a fine that comes later, as one in another reel does', async () => {
+    const [plain, blind] = [listener(), listener()]
+    for (const { next, tell } of [plain, blind]) {
+      await next(VOICE)
+      await tell({ wrong: ['hidden_part: voice'] })
+    }
+    await plain.answers(VOICE, { no: [1] })
+    await blind.hearsBlind(VOICE, { no: [1], yes: [2] })
+    for (const { next, tell } of [plain, blind]) {
+      await next(says({}))
+      expect(await tell({ fine: ['hidden_part: voice'] })).toEqual([
+        'Kept for harbour-at-six@2.',
+        'The report did not say hidden_part of "voice", so there is nothing to answer in that.',
+      ])
+    }
+  })
+
   // Of each thing: the first is the voice in A, the second the voice in B and the third the keys in A.
   it.each<[said: string, no: number[], stands: boolean]>([
     ['hidden_part: voice', [1, 2], false],
@@ -271,6 +288,20 @@ describe('a yes in a blind reel since', () => {
     }
     await next(BOTH)
     expect(aboveIn(await shown()).includes(COMPLAINT)).toBe(stands)
+  })
+
+  it.each([
+    [2, true],
+    [1, false],
+  ])('does so in what is made from there: from version %i, %s', async (from, stands) => {
+    const { next, tell, hearsBlind, shown } = listener()
+    await next(VOICE)
+    await tell({ wrong: ['hidden_part: voice'] })
+    await hearsBlind(VOICE, { no: [1], yes: [2] })
+    await next(VOICE)
+    await hearsBlind(VOICE, { yes: [1, 2] })
+    await next(VOICE, from)
+    expect(aboveIn(await shown()).some((line) => line.includes(' last said of '))).toBe(stands)
   })
 
   it('does so of whom it is and of nobody else at that place', async () => {
