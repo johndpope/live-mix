@@ -311,7 +311,7 @@ function nextSaid({ work: { name }, trial: { sounds } }: Kept): string {
   const call = (its: JsonObject): string => JSON.stringify({ of: name, said: '…', ...its })
   const nobody = 'Nobody has listened to this: what is said here was measured.'
   return sounds.length === 1
-    ? `${nobody} Give the person the file and ask what they think of it. Their words go to keep_verdict, with "1" in "liked", or in "reject" where they never want to hear it again: ${call({ liked: ['1'] })}.`
+    ? `${nobody} Give the person the file and ask what they think of it. Their words go to keep_verdict, with "1" in "liked", or in "reject" where they never want to hear it again: ${call({ liked: ['…'] })}.`
     : `${nobody} Give the person the file with the names by their numbers, and ask which they like and which they never want to hear again. Their words go to keep_verdict, with the numbers: ${call({ liked: ['…'], reject: ['…'] })}.`
 }
 

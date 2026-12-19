@@ -189,7 +189,7 @@ describe('a question', () => {
   })
 
   it.each([
-    ['silent', 'Is there nothing to hear in it, from beginning to end?'],
+    ['silent', 'Do you miss "keys" in it?'],
     ['gone_in_mono', 'Do you miss the keys when you play it on one speaker?'],
     ['struck_at_once', 'Do the chords of the keys sound to you as if a machine strikes them?'],
     ['one_touch', 'Do the notes of the keys sound too even to you, all about as loud?'],
@@ -205,10 +205,10 @@ describe('a question', () => {
     ['one_loudness', 'Does it stay equally loud to you, from beginning to end?'],
     ['all_play', 'Do you miss a stretch of it in which something stays out for a while?'],
     ['missing', 'Do you miss a sound in it that should be there?'],
-    ['never_heard', 'Do you miss a sound in it that should be there?'],
-    ['covered_line', 'Is anything that is said in it hard to understand?'],
+    ['never_heard', 'Do you miss "keys" in it?'],
+    ['covered_line', 'Is "keys" hard to understand in it?'],
     ['held_down', 'Does all else in it duck away for a moment when something loud comes?'],
-    ['cut_music', 'Does the music in it break off before it has come to an end?'],
+    ['cut_music', 'Does the music "keys" break off before it has come to an end?'],
     ['as_made', 'Does anything in it sound otherwise than it was meant to?'],
   ] as const)(
     'about all of a sound of which %s is said agrees with the report as well',
@@ -216,6 +216,14 @@ describe('a question', () => {
       expect(questionOfAll(claim(code, [], 'keys'))).toBe(question)
     },
   )
+
+  it('about something with no sound is of that alone in a game, and of all of it in a piece', () => {
+    const asked = (...of: string[]) => questionOfAll(claim('silent', [], ...of))
+    expect(asked('sounds.door', 'lines.hello')).toBe(
+      'Do you miss "sounds.door" or "lines.hello" in it?',
+    )
+    expect(asked()).toBe('Is there nothing to hear in it, from beginning to end?')
+  })
 
   it('about all of a sound is what a place would be asked, with nothing on where that is', () => {
     const otherwise: Partial<Record<Code, string>> = {

@@ -10,6 +10,7 @@ import {
   type Remark,
   type Report,
 } from '../report'
+import { type GameReport } from '../report/game'
 import { BANDS, bandsTold } from '../report/profile'
 import { quoted } from '../say'
 import { namesIn } from './reading'
@@ -57,11 +58,25 @@ export function subjectOf(report: Report): Subject {
       ...close.map((its) => problemClaim(its, piece, false)),
       ...remarks.map((its) => remarkClaim(its, report)),
     ],
-    parts: (piece?.parts ?? []).map(({ name }) => name),
+    parts: game
+      ? playedIn(game, [...problems, ...remarks])
+      : (piece?.parts ?? []).map(({ name }) => name),
     sections: [...new Set((piece?.sections ?? []).map(({ name }) => name))],
     ...(game && { isGame: true }),
   }
 }
+
+/** What goes by a name in a game: what its report says something of, and all that can have been asked for. */
+const playedIn = (
+  { sounds, music }: GameReport,
+  says: readonly Pick<Remark, 'parts'>[],
+): readonly string[] => [
+  ...new Set([
+    ...says.flatMap(({ parts = [] }) => parts),
+    ...sounds.map(({ name }) => name),
+    ...music.flatMap(({ to }) => to ?? []),
+  ]),
+]
 
 /** The sections that some times of a claim are in, one for each that is in any. */
 export const sectionsAt = (at: readonly Moment[]): string[] =>

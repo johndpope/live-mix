@@ -1230,11 +1230,23 @@ only a report uses. Where something only came near, the answer and the document
 | `low_note_stops`                              | Does the bass stop too early here, before the rest?                                                                                                                                                                                 |
 
 What is true of all of a sound, or of all that a part plays, is heard as much in one
-place as in the next. The answer names it, and has a question about the whole. A yes to
-that goes to `wrong` and a no to `fine`, with the name of that sound and not of the file
-that was cut out of it. Where there is nothing else to ask about no file is made, and
-the answer has those questions alone. Of a sound or a file of which no answer is kept it
-has none.
+place as in the next. The answer names it, and has a question about the whole. In front
+of that stands the name that an answer to it goes by: the code, with the part or the
+section behind it where the report says the same of another one.
+
+```
+gone_in_mono: pad: Do you miss the pad when you play it on one speaker?
+gone_in_mono: bass: Do you miss the bass when you play it on one speaker?
+```
+
+A yes goes to `wrong` and a no to `fine`, by that name, with the name of that sound in
+`of` and not of the file that was cut out of it. What no name tells apart is asked about
+in one question. Of a rehearsal a question names the sound, the line or the piece of
+music that it is about, as in `Do you miss "gull" in it?` The calls that are shown for
+what the person says, at a place or of the whole, have none of it in them yet, and one
+that is sent as it stands is turned down. Where there is nothing else to ask about no
+file is made, and the answer has those questions alone. Of a sound or a file of which no
+answer is kept it has none.
 
 | What is said     | What is asked about the whole                                                      |
 | ---------------- | ---------------------------------------------------------------------------------- |
@@ -2314,6 +2326,8 @@ one for every part and every section that the report said it of. Where a report 
 that a part is covered `with "flute" along`, it says it of the flute too. A person can
 hear something in the verse and not in the chorus: both are kept, and the report was
 right, since one place is enough. If it spoke of the chorus alone, it missed the verse.
+Of a rehearsal the names are those of the sounds, the lines and the music that it was
+asked for, and any other that its report has: `never_heard: night train`.
 
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others and how loud each of them is. What is said of
@@ -2613,7 +2627,7 @@ and 4 more
 10 lessons with no later word at all.
 What they liked, the newest first:
 - mill@1: "the wheel"
-No answer yet to one_bar in arcade@1 and to all_play in mill@1, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".
+No answer yet to one_bar in arcade@1 and to all_play in mill@1, which no place shows by itself. Ask about the whole of it: a yes goes to "wrong" and a no to "fine", by the name in front of the question.
 one_bar: Do you miss a change in the hats?
 all_play: Do you miss a stretch of it in which something stays out for a while?
 ```

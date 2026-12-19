@@ -86,7 +86,7 @@ const openIn = async ({ told }: Pick<ReturnType<typeof studio>, 'told'>): Promis
 
 const PLACES = ': make_reel cuts out the seconds to ask about.'
 const WHOLE =
-  ', which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".'
+  ', which no place shows by itself. Ask about the whole of it: a yes goes to "wrong" and a no to "fine", by the name in front of the question.'
 
 /** The questions of the reel that make_reel cuts out of something, or what it says where it cuts none. */
 async function askedOf(of: string, { host }: ReturnType<typeof studio>): Promise<string[]> {
@@ -239,7 +239,7 @@ describe('what {} says has no answer yet', () => {
     const asks = async (): Promise<string[]> =>
       (await its.told({})).filter((line) => line.startsWith('one_touch: '))
     const about = (who: string) =>
-      `one_touch: Do the notes of the ${who} sound too even to you, all about as loud?`
+      `one_touch: ${who}: Do the notes of the ${who} sound too even to you, all about as loud?`
     await its.hears({ of: await its.makes('Rain', rain), liked: ['the rain'] })
     expect(await asks()).toEqual(['keys', 'lead'].map(about))
     await its.hears({ of: 'rain@1', fine: ['one_touch: the keys'] })

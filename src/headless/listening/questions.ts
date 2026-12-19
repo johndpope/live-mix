@@ -19,7 +19,7 @@ import {
   type WholeReport,
 } from '../report'
 import { bandsTold, strongestIn } from '../report/profile'
-import { counted } from '../say'
+import { counted, quoted } from '../say'
 import { notesOf } from './standing'
 
 /** Something that a report says: a problem, a remark, or what came near to being a problem. */
@@ -66,7 +66,13 @@ const clashHere: Asks = ({ parts = [] }, at) =>
   `Do the notes of ${listed((at.parts ?? parts).slice(0, NAMED).map(the))} clash here?`
 
 const QUESTIONS = {
-  silent: { ofAll: () => 'Is there nothing to hear in it, from beginning to end?' },
+  // Of a game it is a sound of the bank that has nothing in it.
+  silent: {
+    ofAll: ({ parts }) =>
+      parts
+        ? `Do you miss ${oneNamed(parts)} in it?`
+        : 'Is there nothing to hear in it, from beginning to end?',
+  },
   silent_part: ({ parts }) => `Do you find ${oneOf(parts)} too soft to hear here?`,
   // The part that is covered comes first, and after it what covers it.
   hidden_part: ({ parts }) => `Do you find ${oneOf(parts?.slice(0, 1))} hard to hear here?`,
@@ -149,12 +155,15 @@ const QUESTIONS = {
   low_note_stops: ({ parts }) => `Does ${oneOf(parts)} stop too early here, before the rest?`,
   // A rehearsal is one take of what a game does. What is said of it names its seconds in words, and none that a reel could cut out.
   missing: { ofAll: () => 'Do you miss a sound in it that should be there?' },
-  never_heard: { ofAll: () => 'Do you miss a sound in it that should be there?' },
-  covered_line: { ofAll: () => 'Is anything that is said in it hard to understand?' },
+  never_heard: { ofAll: ({ parts }) => `Do you miss ${oneNamed(parts)} in it?` },
+  covered_line: { ofAll: ({ parts }) => `Is ${oneNamed(parts)} hard to understand in it?` },
   held_down: {
     ofAll: () => 'Does all else in it duck away for a moment when something loud comes?',
   },
-  cut_music: { ofAll: () => 'Does the music in it break off before it has come to an end?' },
+  cut_music: {
+    ofAll: ({ parts }) =>
+      `Does the music ${oneNamed(parts)} break off before it has come to an end?`,
+  },
   as_made: { ofAll: () => 'Does anything in it sound otherwise than it was meant to?' },
 } satisfies Record<ProblemCode | RemarkCode, Asks | AsksOfAll>
 
@@ -218,20 +227,30 @@ const withoutHere = (question: string): string => question.replace(' here', '')
 
 /** `Does it sound too sharp, or is there too much hiss?`: a yes means one of these bands at least. */
 function tooMuchIn(bands: readonly string[]): string | undefined {
-  const [first, ...others] = BALANCE_BANDS.flatMap(([band]) =>
-    bands.includes(band) ? [withoutHere(TOO_MUCH[band]).replace('?', '')] : [],
+  const asked = BALANCE_BANDS.flatMap(([band]) =>
+    bands.includes(band) ? [withoutHere(TOO_MUCH[band])] : [],
   )
-  if (first === undefined) return undefined
+  return asked.length > 0 ? eitherOf(asked) : undefined
+}
+
+/** Some questions as one, each of them once: a yes is one to any of them. */
+export function eitherOf(questions: readonly string[]): string {
+  const [first, ...others] = [...new Set(questions)].map((its) => its.replace(/\?$/, ''))
   return `${[first, ...others.map((its) => `or ${its[0].toLowerCase()}${its.slice(1)}`)].join(', ')}?`
 }
 
 const the = (part: string): string => `the ${part}`
 
 /** `the pad`, `the pad or the lead`: a yes means one of them at least. */
-function oneOf(parts: readonly string[] = []): string {
-  const named = parts.slice(0, NAMED).map(the)
-  return listed(parts.length > NAMED ? [...named, 'another part'] : named, 'or') || 'a part'
-}
+const oneOf = (parts: readonly string[] = []): string =>
+  anyOf(parts.map(the), 'another part') || 'a part'
+
+/** The same of what a game plays, which goes by its name in the bank: `"gull"`, `"hello" or "bye"`. */
+const oneNamed = (names: readonly string[] = []): string =>
+  anyOf(names.map(quoted), 'another one') || 'something'
+
+const anyOf = (all: readonly string[], more: string): string =>
+  listed(all.length > NAMED ? [...all.slice(0, NAMED), more] : all, 'or')
 
 /** How long something lasts, as a person would count it. */
 const long = ({ lasts = 0 }: Moment): string => counted(Math.round(lasts), 'second')

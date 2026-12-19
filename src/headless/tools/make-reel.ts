@@ -47,7 +47,14 @@ import { saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio } from './named-audio'
 import { asTold, besideUnread } from './profiles'
 import { digestOf, recordOf, type Records } from './records'
-import { blindAnswer, type BlindOne, nothingToAsk, plainAnswer, WHOLE } from './reel-said'
+import {
+  blindAnswer,
+  type BlindOne,
+  NOT_SAID_YET,
+  nothingToAsk,
+  plainAnswer,
+  WHOLE,
+} from './reel-said'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { fileNamed } from './unmeasured'
 import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionName } from './works'
@@ -139,7 +146,7 @@ async function makeOne(
   const isMade = own !== undefined && 'work' in own
   const cutFrom = cutFromOf(named, isMade ? own.work : undefined)
   if (seconds <= SHORT_SEC) {
-    const send = `, and send what they say to keep_verdict with ${JSON.stringify({ of: id, said: '…' })}`
+    const send = `, and send what they say to keep_verdict with ${JSON.stringify({ of: id, said: '…', wrong: NOT_SAID_YET })}`
     return refused(`${id} is over in ${amount(rounded(seconds))} s. ${WHOLE}${isMade ? send : ''}.`)
   }
   run.onProgress(READ, 'measuring')
