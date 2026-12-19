@@ -1,21 +1,14 @@
 // A report read beside recordings that a person chose: what is kept of them,
 // how far they span, what lies outside of that, and what is said of it.
 
+import { type Profile, type ProfileTrack } from '../report/profile-figures'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { type Role } from '../piece/roles'
 import { type PieceReport, type Remark, type Report, reportText, type Score } from '../report'
-import {
-  BESIDE,
-  besideEvenMix,
-  besideProfile,
-  oddOneOut,
-  type Profile,
-  type ProfileTrack,
-  trackOf,
-} from '../report/profile'
+import { BESIDE, besideEvenMix, besideProfile, oddOneOut, trackOf } from '../report/profile'
 import { roomSaid, spansSaid } from '../report/profile-words'
 import { BALANCE_BANDS, type PartReport, type Problem, type WholeReport } from '../report/types'
 import { CLEAN_PIECES } from './report-pieces'

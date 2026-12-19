@@ -53,7 +53,7 @@ export { type MeasureJob, type SoundMeasures } from './measure'
 export { type Close } from './moments'
 export { canSay, OF_A_SOUND, type ReportOn, reportOn } from './of-sound'
 export { type Outline, outlinePiece } from './outline'
-export { OVER_LOUDNESS, type ProfileReport } from './profile'
+export { OVER_LOUDNESS, type ProfileReport } from './profile-figures'
 export { type Answers, type Score } from './score'
 export {
   BALANCE_BANDS,

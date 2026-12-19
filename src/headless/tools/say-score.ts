@@ -3,8 +3,8 @@
 // are long.
 
 import { whereItIs } from '../listening/spoken-of'
+import { type Complaint, type Liked, type Tally } from '../listening/tally'
 import { together } from '../listening/together'
-import { type Complaint, type Liked, type Tally } from '../listening/verdicts'
 import { listed } from '../names'
 import { type Answers, REMARKS } from '../report'
 import { BESIDE } from '../report/profile'

@@ -10,8 +10,8 @@ import { type ToolHost } from './host'
 import { entriesIn, type LibraryFound, type ToolLibrary } from './library'
 import { asItLies } from './moved'
 import { inTurn, type Records } from './records'
-import { keepRejection, keptRejections, ofWhat } from './rejected'
-import { type Rejection } from './rejections'
+import { ofWhat, type Rejection } from './rejection'
+import { keepRejection, keptRejections } from './rejections-kept'
 import { type Roots, rootsOf } from './roots'
 
 /** What is rejected in a folder, by the names of the records. */

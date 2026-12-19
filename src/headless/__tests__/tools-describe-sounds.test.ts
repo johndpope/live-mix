@@ -3,13 +3,14 @@
 // own, which is told whole, and what else has the name. What is told of each
 // kind of thing has tests of its own.
 
+import { type ProfileTrack } from '../report/profile-figures'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { dying, hertz, RATE, shaped, tone } from '../../library/__tests__/fixtures/made-audio'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { versionIn } from '../../library/instruments/own-file'
-import { type ProfileTrack, trackOf } from '../report/profile'
+import { trackOf } from '../report/profile'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'

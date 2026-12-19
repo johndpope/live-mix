@@ -5,10 +5,11 @@
 
 import { listed } from '../names'
 import { type Report } from '../report'
+import { answeredIn, saidAt, type SaidTo } from './answered'
 import { labelsOf, subjectOf } from './labels'
 import { type Claim, eitherOf, questionOfWhole } from './questions'
 import { claimsIn, meantBy } from './reel'
-import { answeredIn, saidAt, type SaidTo, saidToIn } from './said-no'
+import { saidToIn } from './said-no'
 import { together } from './together'
 import { reportSaid } from './verdicts'
 

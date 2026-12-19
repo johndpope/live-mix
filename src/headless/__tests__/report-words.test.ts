@@ -1,5 +1,6 @@
 // A report as text: what comes first, what is left out, and how long it gets.
 
+import { type ProfileReport } from '../report/profile-figures'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -15,7 +16,6 @@ import {
   type UnseenCode,
 } from '../report'
 import { soundAsItComes } from '../piece/sounds'
-import { type ProfileReport } from '../report/profile'
 import { clock } from '../report/say'
 import { type FineBand, type SaidOf, type Score } from '../report/score'
 import { type RemarkCode, type SectionReport } from '../report/types'

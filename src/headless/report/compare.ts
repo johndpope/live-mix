@@ -15,7 +15,8 @@ import { TONE_CODES } from './harmony-groups'
 import { hasTones, isWorseNow, tonesApart } from './harmony-words'
 import { canSay, type ReportOn, reportOn } from './of-sound'
 import { type OtherField, otherFields, ownersSaid } from './otherwise'
-import { BESIDE, besideEvenMix, figureRemarks, type ProfileReport } from './profile'
+import { BESIDE, besideEvenMix, figureRemarks } from './profile'
+import { type ProfileReport } from './profile-figures'
 import { listedShort, rounded, signed } from './say'
 import {
   BALANCE_BANDS,

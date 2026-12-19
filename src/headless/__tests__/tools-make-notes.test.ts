@@ -1,12 +1,12 @@
 // The notes of a piece as a MIDI file, which is kept beside its sound and told
 // of where the sound is.
 
+import { fileLines } from '../tools/say-work'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { notesIn, readMidi } from '../sheet/__tests__/support'
-import { fileLines } from '../tools/make'
 import { makeMusic } from '../tools/make-music'
 import { memoryWorks } from '../tools/memory-works'
 import { callTool } from '../tools/tool'

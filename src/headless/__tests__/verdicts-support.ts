@@ -2,6 +2,8 @@
 // a reel and a trial, and a talk in which a model passes on what the person says
 // and is told what comes of it.
 
+import { noesOf, type NoTo } from '../listening/answered'
+import { scoreOf } from '../listening/tally'
 import { expect, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
@@ -13,8 +15,8 @@ import {
   type ReelRecord,
   type TrialDocument,
 } from '../listening/kept'
-import { noesOf, type NoTo, saidToIn } from '../listening/said-no'
-import { type Label, scoreOf, type Verdict, verdictsRead } from '../listening/verdicts'
+import { saidToIn } from '../listening/said-no'
+import { type Label, type Verdict, verdictsRead } from '../listening/verdicts'
 import {
   type PartReport,
   type PieceReport,

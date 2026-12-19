@@ -2,13 +2,15 @@
 // it goes to make_reel with it, so it goes by the same as that does: by what is said
 // of a version now, and by what they said of it in every other version.
 
+import { answeredIn } from '../listening/answered'
 import { type NamedQuestion, questionsOfWhole } from '../listening/named-questions'
 import { asksOf, SHORT_SEC } from '../listening/reel'
-import { answeredIn, saidToIn } from '../listening/said-no'
+import { saidToIn } from '../listening/said-no'
 import { knownBy, lastOf, type MadeVersion, nameHeard, versionMade } from '../listening/spoken-of'
 import { once } from '../listening/standing'
+import { type OpenVersion } from '../listening/tally'
 import { together } from '../listening/together'
-import { type OpenVersion, type ReportSaid, type Verdict } from '../listening/verdicts'
+import { type ReportSaid, type Verdict } from '../listening/verdicts'
 import { type Report } from '../report'
 import { REPORT_FORMAT } from '../report/types'
 import { type ToolHost } from './host'

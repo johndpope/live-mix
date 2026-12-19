@@ -4,10 +4,11 @@
 // words of their own.
 
 import { type JsonObject } from '../../core/json'
+import { type Said } from '../listening/answered'
 import { type ReelTruth } from '../listening/kept'
 import { BLIND_QUESTION, type Claim, questionOf } from '../listening/questions'
 import { choose } from '../listening/reel'
-import { type Said, saidToIn } from '../listening/said-no'
+import { saidToIn } from '../listening/said-no'
 import { type Moment, type Problem, type Remark, type Report, type SectionReport } from '../report'
 import { type ToolHost } from '../tools/host'
 import { measureAudio } from '../tools/measure-audio'

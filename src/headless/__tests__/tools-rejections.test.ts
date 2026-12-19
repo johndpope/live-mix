@@ -2,6 +2,8 @@
 // comes to, what goes with it where they mean more than the sound alone, and
 // what takes it back. All that is wrong is told before anything is kept.
 
+import { type Rejection } from '../tools/rejection'
+import { rejectedIn } from '../tools/rejections-kept'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
@@ -11,8 +13,7 @@ import { type ToolHost } from '../tools/host'
 import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
 import { makeMusic } from '../tools/make-music'
-import { rejectedIn } from '../tools/rejected'
-import { readRejections, type Rejection } from '../tools/rejections'
+import { readRejections } from '../tools/rejections'
 import { callTool } from '../tools/tool'
 import { type KeptWork } from '../tools/works'
 import {

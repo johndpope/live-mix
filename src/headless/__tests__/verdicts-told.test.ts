@@ -2,12 +2,12 @@
 // what they heard, everything that was said of one thing, and what {} says of
 // all they said and liked.
 
+import { type Liked, tallyOf } from '../listening/tally'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { questionOf } from '../listening/questions'
-import { type Liked, tallyOf } from '../listening/verdicts'
 import { type GameReport, PROBLEMS, type Remark, REMARKS, type Report, UNSEEN } from '../report'
 import { besideProfile, trackOf } from '../report/profile'
 import { toldBefore } from '../tools/heard'

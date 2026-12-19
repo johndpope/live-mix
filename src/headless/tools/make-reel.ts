@@ -58,7 +58,7 @@ import {
 } from './reel-said'
 import { playedAnyway } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
-import { fileNamed } from './unmeasured'
+import { fileNamed, madeHere } from './unmeasured'
 import { isAnswered, type KeptWork, MAKERS, nameOfTitle, nextName } from './works'
 
 /** How long one is, in seconds, unless a call says it. */
@@ -437,17 +437,6 @@ async function blindOne(
   if ('wrong' in kept) return kept
   const found = truth.filter(({ what }) => what === 'found').length
   return { reel: kept, document, found, noClean }
-}
-
-/** What was made here that a call names, by its name or by the place of its file. Undefined for what comes from elsewhere. */
-export async function madeHere(
-  { id, work }: NamedAudio,
-  { works }: Pick<ToolHost, 'works'>,
-): Promise<KeptWork | undefined> {
-  const file = fileNamed(id)
-  if (file === undefined) return work
-  const found = await works.open(file)
-  return 'work' in found ? found.work : undefined
 }
 
 // --- Kept --------------------------------------------------------------------------------------------

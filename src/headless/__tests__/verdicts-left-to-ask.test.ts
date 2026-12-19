@@ -3,6 +3,7 @@
 // calls open the other one asks about, and what one of them leaves out so does the
 // other.
 
+import { tallyOf } from '../listening/tally'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
@@ -12,7 +13,6 @@ import { type ReelPlace, type ReelTruth } from '../listening/kept'
 import { BLIND_QUESTION } from '../listening/questions'
 import { choose } from '../listening/reel'
 import { saidToIn } from '../listening/said-no'
-import { tallyOf } from '../listening/verdicts'
 import { type Moment, type Problem, type Remark, type Report, reportSound } from '../report'
 import { trackOf } from '../report/profile'
 import { saidOfVersions } from '../tools/heard'

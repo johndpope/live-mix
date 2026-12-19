@@ -25,7 +25,13 @@ import { type Finding, measured } from './instrument-recordings'
 import { assembledInRounds, halvesOf, type Said } from './instrument-round'
 import { strokesTaken, takeNamed, takeWord } from './instrument-take'
 import { mendedLines, wrongLines } from './issue-lines'
-import { type KeptVersion, namedFolders, type OwnInstruments, type ToolLibrary } from './library'
+import {
+  type KeptVersion,
+  namedFolders,
+  type OwnInstruments,
+  playedBy,
+  type ToolLibrary,
+} from './library'
 import { type HowFar, type MakeRun } from './making'
 import {
   changeOf,
@@ -38,7 +44,8 @@ import {
   takenBy,
 } from './own-named'
 import { type PlayedAt } from './played'
-import { playedBy, type Rejected, rejectedIn } from './rejected'
+import { type Rejected } from './rejected'
+import { rejectedIn } from './rejections-kept'
 import { awaySaid } from './say-entry'
 import { noFolders } from './say-folders'
 import { instrumentLines, sizeSaid, staySaid } from './say-instrument'

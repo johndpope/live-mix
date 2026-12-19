@@ -2,19 +2,13 @@
 // talk: a version of a piece with what its report says, what they answer when
 // they are asked about it, and what that comes to for the report of another one.
 
+import { confirmedIn, deniedIn, fineBandsIn, type Said, type SaidTo } from '../listening/answered'
 import { describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { type ReelTruth } from '../listening/kept'
 import { BLIND_QUESTION, type Claim, questionOf } from '../listening/questions'
-import {
-  confirmedIn,
-  deniedIn,
-  fineBandsIn,
-  type Said,
-  type SaidTo,
-  saidToIn,
-} from '../listening/said-no'
+import { saidToIn } from '../listening/said-no'
 import {
   type Close,
   type Moment,

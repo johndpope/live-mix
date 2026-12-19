@@ -2,6 +2,7 @@
 // that. "Yes" has to agree with the report wherever it is asked, or the answers
 // say the opposite of what was heard.
 
+import { type NoTo } from '../listening/answered'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { seededRandom } from '../../core/clips/chance'
@@ -17,7 +18,6 @@ import { type ReelTruth } from '../listening/kept'
 import { besideSounds, excerpt, lineUp } from '../listening/line-up'
 import { type Claim, questionOf, questionOfAll, questionOfWhole } from '../listening/questions'
 import { type Choice, choose, cutOut, momentIn, type Source, type Wanted } from '../listening/reel'
-import { type NoTo } from '../listening/said-no'
 import { readPitch } from '../music'
 import { checkPiece } from '../piece/check'
 import { HeldRenders } from '../piece/held'

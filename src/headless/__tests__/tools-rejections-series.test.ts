@@ -4,6 +4,7 @@
 // whatever it is called by now, and nothing goes with the series for a name that
 // it was given.
 
+import { rejectedIn } from '../tools/rejections-kept'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
@@ -13,7 +14,6 @@ import { type ToolHost } from '../tools/host'
 import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
 import { memoryRecords } from '../tools/records'
-import { rejectedIn } from '../tools/rejected'
 import {
   answerOf,
   instrumentIn,

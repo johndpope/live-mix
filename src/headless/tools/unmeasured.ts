@@ -4,6 +4,7 @@
 
 import { readReel } from '../listening/kept'
 import { type ToolHost } from './host'
+import { type NamedAudio } from './named-audio'
 import { type KeptWork, readWorkName } from './works'
 
 /** Why something that was made here is not measured. Undefined for all that is. */
@@ -24,4 +25,15 @@ export async function blindReelIn(
   if (name === undefined || readWorkName(name).version === undefined) return undefined
   const found = await works.open(name)
   return 'work' in found && whyUnmeasured(found.work) !== undefined ? found.work : undefined
+}
+
+/** What was made here that a call names, by its name or by the place of its file. Undefined for what comes from elsewhere. */
+export async function madeHere(
+  { id, work }: NamedAudio,
+  { works }: Pick<ToolHost, 'works'>,
+): Promise<KeptWork | undefined> {
+  const file = fileNamed(id)
+  if (file === undefined) return work
+  const found = await works.open(file)
+  return 'work' in found ? found.work : undefined
 }

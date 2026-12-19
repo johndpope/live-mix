@@ -3,6 +3,7 @@
 // of one matter widen it to. And apart from that, what they called wrong in one
 // piece and stand by there, whatever they said of others since.
 
+import { matterOfWords } from '../listening/tellings'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -10,7 +11,6 @@ import {
   lessonCounts,
   lessonsOf,
   lessonsOfOne,
-  matterOfWords,
   stillLiked,
   wrongIn,
 } from '../listening/lessons'

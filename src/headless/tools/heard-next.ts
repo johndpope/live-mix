@@ -3,7 +3,8 @@
 // piece do not say two things of one remark.
 
 import { spokenOf } from '../listening/spoken-of'
-import { scoreOf, verdictsRead } from '../listening/verdicts'
+import { scoreOf } from '../listening/tally'
+import { verdictsRead } from '../listening/verdicts'
 import { type Report } from '../report'
 import { type SaidBefore } from '../report/score'
 import { saidOfIts, saidOfVersions } from './heard'

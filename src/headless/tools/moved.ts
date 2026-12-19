@@ -8,7 +8,7 @@ import { type LibraryEntry, type SoundPlace } from '../../library/types'
 import { entriesIn, type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { liesIn, upFrom } from './named'
-import { type Rejection, type WhatIsOut } from './rejections'
+import { type Rejection, type WhatIsOut } from './rejection'
 import { folderAt, isUnder, nameOfFolder, pathOf, type Roots } from './roots'
 import { namedAt, seriesOf } from './series'
 

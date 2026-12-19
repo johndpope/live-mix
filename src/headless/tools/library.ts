@@ -242,3 +242,8 @@ export interface KnownSounds {
   readonly name: string
   readonly path: string
 }
+
+/** What an instrument plays, each once. */
+export const playedBy = ({ zones }: LibraryInstrument): readonly string[] => [
+  ...new Set(zones.map(({ sound }) => sound)),
+]

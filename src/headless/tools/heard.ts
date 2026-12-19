@@ -2,6 +2,7 @@
 // in a line, so that nobody asks them to listen to what they have heard, and
 // whoever asks for it alone is told all of it.
 
+import { confirmedIn, deniedIn, fineBandsIn, noesOf, saidAt } from '../listening/answered'
 import { cutFromIn, readReel, reelKnown, type ReelRecord } from '../listening/kept'
 import { onWhat } from '../listening/labels'
 import {
@@ -14,28 +15,17 @@ import {
   reelOf,
   unheldIn,
 } from '../listening/reel-answers'
-import {
-  blindNoes,
-  confirmedIn,
-  deniedIn,
-  fineBandsIn,
-  noesOf,
-  saidAt,
-  saidToIn,
-} from '../listening/said-no'
+import { blindNoes, saidToIn } from '../listening/said-no'
 import { GONE, isElsewhere, kindSaid, nameHeard, spokenOf } from '../listening/spoken-of'
 import { compared, isOnSame, once, standingOf } from '../listening/standing'
+import { byWork, likedIn, scoreOf, wordsIn } from '../listening/tally'
 import {
   type BlindAnswer,
-  byWork,
   digestIn,
   isUnseen,
   type Label,
-  likedIn,
-  scoreOf,
   type Verdict,
   verdictsRead,
-  wordsIn,
 } from '../listening/verdicts'
 import {
   areHere,
@@ -54,7 +44,13 @@ import { counted, lengthQuoted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { KINDS } from './memory-works'
 import { type Records } from './records'
-import { closedLines, leftLine, sendAgainSaid, settledLines, unknownPlaces } from './say-verdict'
+import {
+  closedLines,
+  leftLine,
+  sendAgainSaid,
+  settledLines,
+  unknownPlaces,
+} from './say-reel-verdict'
 import { inSeries, type KeptWork, readWorkName, type WorkKind, type Works } from './works'
 
 /** The day on which something was said. */
