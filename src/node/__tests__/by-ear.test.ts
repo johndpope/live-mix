@@ -253,7 +253,10 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   const takes = await Promise.all(
     [1, 2, 3].map((nth) => {
       const low = tone(3, 80 + 20 * nth, [[1, 0.2]])
-      const all = noise(3, 0.3, nth).map((value, i) => value + low[i])
+      // Each is driven harder than the one before it into the same end, so it is denser.
+      const all = noise(3, 0.3 * nth, nth).map(
+        (value, i) => Math.max(Math.min(value, 0.3), -0.3) + low[i],
+      )
       return recorded('Takes', `Take ${nth}`, all)
     }),
   )
@@ -264,13 +267,13 @@ it('a piece is read beside recordings that a person names, in what it is asked a
 
   // Only a last limiter that holds it hard makes a piece as dense as recordings of noise.
   const beside = /\ntoo_peaky\b.* beside those 3 recordings: /
-  const first = await call('make_music', { piece: { ...PIECE, mix: { loudness: -9 } }, profile })
+  const first = await call('make_music', { piece: { ...PIECE, mix: { loudness: -8 } }, profile })
   expect(first).toMatch(/ outside "evening takes" in /)
   expect(first).toMatch(beside)
   expect(first).toMatch(
-    /; (?:at -9 LUFS )?its last limiter [^;]*makes it [\d.]+ dB denser[^;]*: leave /,
+    /; (?:at -8 LUFS )?its last limiter [^;]*makes it [\d.]+ dB denser[^;]*: leave /,
   )
-  const next = await call('make_music', { from: 'late-light', ...louder(-8.5) })
+  const next = await call('make_music', { from: 'late-light', ...louder(-7.5) })
   expect(next).toMatch(beside)
   expect(next).toContain('\nsince late-light@1: ')
 

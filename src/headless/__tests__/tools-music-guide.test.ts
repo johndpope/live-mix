@@ -48,7 +48,7 @@ describe('music_guide', () => {
   })
 
   it('asks for recordings of a kind of music only where none are kept', async () => {
-    for (const args of [{}, { topic: 'by-ear' }]) {
+    for (const args of [{}, { topic: 'beside' }]) {
       const { text } = await asked(args)
       const [looks, asks] = [text.indexOf('`make_profile` with `{}`'), text.search(/ask for three/)]
       expect(looks).toBeGreaterThan(0)
