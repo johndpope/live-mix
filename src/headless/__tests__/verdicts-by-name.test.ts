@@ -92,8 +92,8 @@ const music = (to: string, askedSec: number): MusicReport => ({
 })
 const GAME: GameReport = {
   ...{ layers: [], neverIn: [], passages: [], lines: [], missing: [], unasked: [] },
-  music: [music('harbour', 0), music('market', 12), music('harbour', 20)],
-  sounds: [cue('gull', 'sound'), cue('night train', 'line'), cue('hello', 'line')],
+  music: [music('harbour', 0), music('market', 12), music('harbour', 20), music('attic', 30)],
+  sounds: [cue('gull', 'sound'), cue('night train', 'line'), cue('door bell', 'sound')],
   silent: ['sounds.door', 'lines.hello'],
   groups: { music: -16, ambience: null, effects: -20, voice: -18, rooms: null },
 }
@@ -225,6 +225,25 @@ describe('a question about all of a sound', () => {
     expect(lines).toContain('The report was right about clash of "bass" in "verse".')
   })
 
+  it('names the section alone of what is of no part', async () => {
+    const { makes, told, call, labels } = listener()
+    const again = (section: string, seconds: number): Remark => ({
+      ...{ code: 'same_again', said: `"${section}" is played 4 times` },
+      at: [{ seconds, lasts: 1, section }],
+    })
+    const says = saying(8, [again('verse', 1), again('chorus', 5)])
+    const of = await makes(says)
+    await told({ of, liked: ['the rain'] })
+    const question = 'Do you hear the same too often in it?'
+    expect(linesOf(await call({}))).toEqual([`same_again: ${question}`])
+    await told({ of, fine: ['same_again: the verse'] })
+    const next = await makes(says)
+    await told({ of: next, liked: ['the rain'] })
+    expect(linesOf(await call({}))).toEqual([`same_again: chorus: ${question}`])
+    await told({ of: next, wrong: ['same_again: chorus'] })
+    expect(await labels()).toEqual(['+same_again chorus told'])
+  })
+
   it('is one about two things that no name tells apart', async () => {
     const { makes, asked, told } = listener()
     const of = await makes(
@@ -238,6 +257,31 @@ describe('a question about all of a sound', () => {
     expect(linesOf(await asked(of))).toEqual([
       'clash: keys: Do the notes of the keys and the lead clash?',
     ])
+  })
+
+  it('is one about all that has a code where the report knows nobody by a name', async () => {
+    const { makes, asked, told } = listener()
+    const of = await makes(saying(12, [gone('pad'), gone('bass')], { piece: undefined }))
+    const question =
+      'gone_in_mono: Do you miss the pad when you play it on one speaker, or do you miss the bass when you play it on one speaker?'
+    expect(linesOf(await asked(of))).toEqual([question])
+    await told({ of, fine: ['gone_in_mono'] })
+    expect(linesOf(await asked(of))).toEqual([])
+  })
+
+  it('is none about what only a later version of this package says', async () => {
+    const { makes, asked } = listener()
+    const later = { code: 'glow', said: 'it glows' } as unknown as Remark
+    const beside = await asked(await makes(saying(12, [later, DRY])))
+    expect(beside.text.split('\n').slice(1)).toEqual([
+      'dry: Does all of it sound dry to you, as if there were no room around it?',
+      SENT_BY_NAME('rain@1'),
+    ])
+    // Then there is nothing to answer by a name either.
+    const alone = await asked(await makes(saying(12, [later])))
+    expect(alone.text).toBe(
+      'No place of rain@2 is asked about: glow is true of all of it. Let the person hear the whole of it.',
+    )
   })
 
   it('names what a game plays, and each sound, line and piece of music is answered by its name', async () => {
@@ -279,8 +323,8 @@ describe('a question about all of a sound', () => {
       'silent: Do you miss "sounds.door" or "lines.hello" in it?',
     ])
     // What was asked for is a name there also where the report says nothing of it.
-    await told({ of, wrong: ['never_heard: hello', 'rooms: the market is dry'] })
-    expect(await labels()).toEqual(['+never_heard hello', '+rooms market'])
+    await told({ of, wrong: ['never_heard: the door bell', 'rooms: the attic is dry'] })
+    expect(await labels()).toEqual(['+never_heard door bell', '+rooms attic'])
   })
 })
 

@@ -5,7 +5,7 @@
 
 import { listed } from '../names'
 import { type Report } from '../report'
-import { labelsOf, subjectOf, type Words } from './labels'
+import { labelsOf, subjectOf } from './labels'
 import { type Claim, eitherOf, questionOfWhole } from './questions'
 import { claimsIn, meantBy } from './reel'
 import { answeredIn, saidAt, type SaidTo, saidToIn } from './said-no'
@@ -66,37 +66,33 @@ function shortestFor(those: readonly Claim[], all: readonly Claim[], report: Rep
 function namesFor(those: readonly Claim[]): string[] {
   const [{ code }] = those
   const meant = those.map(meantBy)
-  const [parts, sections] = [
-    meant.flatMap((its) => its.parts),
-    meant.flatMap((its) => its.sections),
-  ].map((names) => [...new Set(names)])
-  const whom = parts.length > 1 ? [...parts, listed(parts)] : parts
+  const parts = [...new Set(meant.flatMap((its) => its.parts))]
+  const sections = [...new Set(meant.flatMap((its) => its.sections))]
   const where = sections.length > 0 ? [listed(sections)] : []
-  const both = whom.flatMap((who) => where.map((there) => `${who} in ${there}`))
-  // A section alone is of every part that has it there, of which nobody was asked.
-  return (whom.length > 0 ? [...whom, ...both] : where).map((name) => `${code}: ${name}`)
+  const both = parts.flatMap((who) => where.map((there) => `${who} in ${there}`))
+  return [...parts, ...both, ...where].map((name) => `${code}: ${name}`)
 }
 
-/** All that a word by a name is on, once it is read and counted. Undefined where a yes or a no by it leaves something of those to ask. */
+/**
+ * All that an answer by a name is on, once it is read and counted. It is a no here,
+ * and a yes is on the same. Undefined where it leaves something of those to ask.
+ */
 function leadingTo(
   name: string,
   those: readonly Claim[],
   all: readonly Claim[],
   report: Report,
 ): Leading | undefined {
-  const said = [
-    { wrong: [name], fine: [] },
-    { wrong: [], fine: [name] },
-  ].map((words) => asCounted(words, report))
-  return said.every((to) => those.every((claim) => answeredIn(claim, to) !== undefined))
-    ? { name, to: all.filter((claim) => said.some((to) => saidAt(claim, to).length > 0)) }
+  const noTo = deniedBy(name, report)
+  return those.every((claim) => answeredIn(claim, noTo) !== undefined)
+    ? { name, to: all.filter((claim) => saidAt(claim, noTo).length > 0) }
     : undefined
 }
 
-/** What stands of a report once somebody said nothing but these words of it. */
-function asCounted(words: Words, report: Report): SaidTo {
+/** What stands of a report once somebody said no by this name, and nothing else. */
+function deniedBy(name: string, report: Report): SaidTo {
   const of = 'it@1'
-  const { labels } = labelsOf(words, subjectOf(report))
+  const { labels } = labelsOf({ wrong: [], fine: [name] }, subjectOf(report))
   const its = { form: 1, of, kind: 'piece', title: of, work: of, when: '', turn: 0 } as const
   return saidToIn(of, report, [{ ...its, labels, report: reportSaid(report, undefined) }])
 }
