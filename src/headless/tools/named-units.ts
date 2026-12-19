@@ -286,7 +286,11 @@ export const thingOf = (its: Meant): Thing => ({ its, alone: aloneOf(its) })
 /** An entry of a library, by what it is known again by. */
 const unitOf = (entry: LibraryEntry): WhatIsOut => ({
   ...{ what: entry.type, id: entry.id },
-  ...(entry.type === 'instrument' && entry.made === 'names' && { plays: playedBy(entry) }),
+  ...(entry.type === 'instrument' &&
+    !isMadeHere(entry) && {
+      plays: playedBy(entry),
+      ...(entry.made !== 'names' && { made: entry.made }),
+    }),
   name: entry.name,
 })
 

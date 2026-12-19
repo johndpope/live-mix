@@ -3,6 +3,7 @@
 // here before any of it is kept.
 
 import { type JsonObject } from '../../core/json'
+import { type InstrumentFileKind } from '../../library/instrument-host'
 import { type LibraryEntry } from '../../library/types'
 import { quoted } from '../say'
 import { type Allowed, allowing, isLeftOut, type Lifting, lifting } from './allowed'
@@ -76,8 +77,10 @@ export interface WhatIsOut {
   readonly series?: string
   /** Whether that is the name of its files. A series that was kept before goes by what its sounds are called, where no file in the folder has its name. */
   readonly files?: true
-  /** The recordings of an instrument that names make. Its id changes with them, and it is known again by these. */
+  /** The recordings of an instrument that was not made here. Its id changes with them and with its file, and it is known again by these. */
   readonly plays?: readonly string[]
+  /** The kind of that file. One that has a file is known again by its name as well. */
+  readonly made?: InstrumentFileKind
   /** What it is called, for a person. */
   readonly name: string
 }

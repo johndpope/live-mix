@@ -7,6 +7,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
+import { madeId } from '../../library/__tests__/made-sounds'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { labelSound } from '../tools/label-sound'
@@ -26,7 +27,7 @@ import {
   wrongIn,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { type Disk, filed, type Filed, hostOf, kitOf, libraryOf } from './tools-support'
+import { filed, type Filed, hostOf, kitOf, libraryOf } from './tools-support'
 import { soundOf, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -202,15 +203,22 @@ describe.each(WHO)('an instrument that %s turned down by a label', (_, who, by) 
 })
 
 describe('what else a label turns down', () => {
-  it('is kept in the library alone: a recording, and an instrument with a file of its own', async () => {
-    const disk: Disk = { [PACKS]: [...folder, kitOf('Kits/Dry Kit.sfz', [[36, 1]])] }
-    library = libraryOf(disk)
-    host = hostOf({ library })
-    const kit = await instrumentIn(library, 'Dry Kit')
-    for (const sound of [KICK.found.id, FIRST, kit]) {
+  it('is kept in the library alone where that is a recording', async () => {
+    for (const sound of [KICK.found.id, FIRST]) {
       await label({ sound, rejected: 'it hums', person: true })
     }
-    expect(library.rejected?.()).toHaveLength(3)
+    expect(library.rejected?.()).toHaveLength(2)
+    expect(await keptIn(host)).toEqual([])
+  })
+
+  it('is kept with what it plays where that is an instrument with a file of its own', async () => {
+    const files = [...folder, kitOf('Kits/Dry Kit.sfz', [[36, 1]])]
+    library = libraryOf({ [PACKS]: files })
+    host = hostOf({ library })
+    const kit = await instrumentIn(library, 'Dry Kit')
+    await label({ sound: kit, rejected: 'it hums', person: true })
+    expect(await keptIn(host)).toMatchObject([{ id: kit, plays: [madeId(1)], made: 'sfz' }])
+    await label({ sound: kit, rejected: null, person: true })
     expect(await keptIn(host)).toEqual([])
   })
 

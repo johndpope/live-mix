@@ -1,6 +1,7 @@
 // What a person rejected in a library on a disk, once its folders are renamed,
-// moved or taken out of it, or a recording comes to an instrument. The library
-// finds out by itself what became of its files, and what was rejected stays so.
+// moved or taken out of it, a recording comes to an instrument, or the file of
+// one is changed. The library finds out by itself what became of its files, and
+// what was rejected stays so.
 
 import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -242,5 +243,35 @@ describe('a library on a disk', () => {
     expect(await offered('toy piano')).toEqual([])
     const { text } = await searched(host, search)
     expect(text).toContain(`${hits[0].entry.id} "Toy Piano" ("like a toy")`)
+  })
+
+  it.each<readonly [way: string, said: (kit: string) => Promise<unknown>]>([
+    ['by a verdict', (kit) => say(host, { reject: [kit], said: 'like a toy' })],
+    [
+      'by a label',
+      (sound) => answerOf(labelSound, { sound, rejected: 'like a toy', person: true }, host),
+    ],
+  ])('has one with a file of its own rejected still once that is changed: %s', async (_, no) => {
+    await put({ 'Sounds/Kit/Kick 1.wav': 40, 'Sounds/Kit/Kick 2.wav': 43, 'Sounds/Kick 3.wav': 47 })
+    const search = { kind: 'instrument', from: 'library' }
+    /** Its file as an update of the pack leaves it, and the id that the kit has by it. */
+    async function withLevel(volume: number): Promise<string> {
+      const regions = [1, 2].map(
+        (n) => `<region> sample=Kick ${n}.wav key=${35 + n} volume=${volume}`,
+      )
+      await writeFile(join(base, 'Sounds/Kit/Dusty.sfz'), regions.join('\n'))
+      await library.add(join(base, 'Sounds'))
+      return (await library.search({ type: 'instrument', limit: 5 })).hits[0].entry.id
+    }
+    const was = await withLevel(0)
+    await no(was)
+    expect(await offered('kick')).toEqual(['Kick 3.wav'])
+
+    const is = await withLevel(-3)
+    expect(is).not.toBe(was)
+    expect(await offered('kick')).toEqual(['Kick 3.wav'])
+    const { own, text } = await searched(host, search)
+    expect(own).toEqual([])
+    expect(text).toContain(`${is} "Dusty" ("like a toy")`)
   })
 })

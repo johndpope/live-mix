@@ -1,9 +1,9 @@
 // What is kept beside the library of a sound that a label turns down, or says
-// can be used again. The label goes by the id of the sound. An instrument that
-// names make has another id once a recording comes into its folder, and is known
-// again by what it plays. So a no to one of those is kept with that as well, the
-// way a verdict keeps it. And whoever takes a no back takes it away under every
-// id that it was kept by.
+// can be used again. The label goes by the id of the sound. An instrument has
+// another id once a recording comes into its folder or its file is changed, and
+// is known again by what it plays. So a no to one is kept with that as well, the
+// way a verdict keeps it, unless it was made here: that goes by its name. And
+// whoever takes a no back takes it away under every id that it was kept by.
 
 import { type JsonObject } from '../../core/json'
 import { type Correction, type LibraryEntry } from '../../library/types'
@@ -123,8 +123,8 @@ export async function keepLabelled(
   host: ToolHost,
 ): Promise<void> {
   const { records, library } = host
-  const isByNames = entry.type === 'instrument' && entry.made === 'names'
-  if (!records || (rejected !== null && !isByNames && asked.length === 0)) return
+  const isByPlays = entry.type === 'instrument' && !isMadeHere(entry)
+  if (!records || (rejected !== null && !isByPlays && asked.length === 0)) return
   await inTurn(records, async () => {
     const before = await keptAgainst(entry, host)
     const own = ofWhat({ what: entry.type, id: entry.id })

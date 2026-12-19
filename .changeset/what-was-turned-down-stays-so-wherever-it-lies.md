@@ -8,15 +8,15 @@ place, and where that is moved, gets another name or is put into another one, on
 times. No other folder is taken for one that was forgotten, nor one that has copies of what lay in
 it beside much else. What they allowed in such a folder goes its own way: the one good folder of a
 rejected pack stays on offer where only that is kept, and the rest stays out. A series goes by the
-names of its files, and not by what a label calls one of them. An instrument that `label_sound`
-turned down stays so under the id that another recording gives it, and a long reason is kept and
-told whole. What a model says against an instrument is not kept where the person has said that it
-can be used, and takes along no recording that they said so of and no other instrument that plays
-the same. What was made here goes by what it was made from and not by its name alone: the `door@1`
-of another folder is still offered, and so is the next one that gets that name, while the same
-recipe stays out under whatever number it is made again. A number in a trial means the very sound
-that was heard, and a trial of a sound that is another one by now is made anew. Whatever takes a no
-back takes back all that was kept of it.
+names of its files, and not by what a label calls one of them. An instrument stays turned down
+under the id that another recording or a change in its file gives it, also where `label_sound`
+turned it down, and a long reason is kept and told whole. What a model says against an instrument
+is not kept where the person has said that it can be used, and takes along no recording that they
+said so of and no other instrument that plays the same. What was made here goes by what it was made
+from and not by its name alone: the `door@1` of another folder is still offered, and so is the next
+one that gets that name, while the same recipe stays out under whatever number it is made again. A
+number in a trial means the very sound that was heard, and a trial of a sound that is another one
+by now is made anew. Whatever takes a no back takes back all that was kept of it.
 
 Whatever is played all the same is told. The answer of `bake_game_audio` says it of a bank as that of
 `rehearse_game_audio` does, `fetch_sounds` says it of a sound that goes into a rejected folder, and a

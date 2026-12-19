@@ -557,14 +557,23 @@ export interface KeptRejection {
   readonly was?: string
 }
 
-/** The instrument that plays the most of these recordings, where that is more than half of them. */
-function playing(
-  plays: readonly string[],
+/**
+ * What an instrument is now that had another id: the one that plays the most of
+ * its recordings, where that is more than half of them. One with a file of its
+ * own has that kind of file and that name still. Any other is another one,
+ * whatever it plays.
+ */
+function nowOf(
+  { plays = [], made, name }: WhatIsOut,
   instruments: readonly LibraryInstrument[],
 ): LibraryInstrument | undefined {
   const asked = new Set(plays)
+  const canBe = (each: LibraryInstrument): boolean =>
+    each.made === (made ?? 'names') &&
+    !isMadeHere(each) &&
+    (made === undefined || composed(each.name) === composed(name))
   let [most, best]: [number, LibraryInstrument | undefined] = [asked.size / 2, undefined]
-  for (const each of instruments) {
+  for (const each of instruments.filter(canBe)) {
     const count = playedBy(each).filter((id) => asked.has(id)).length
     if (count > most) [most, best] = [count, each]
   }
@@ -573,9 +582,9 @@ function playing(
 
 /**
  * What was kept of a library, by what is known of it now. A folder that was
- * named to it can lie elsewhere since. An instrument that names make has
- * another id once a recording comes into its folder. And a series was kept once
- * by what its sounds were called, which can be the name of files or of none.
+ * named to it can lie elsewhere since. An instrument has another id once a
+ * recording comes into its folder, or its file is changed. And a series was kept
+ * once by what its sounds were called, which can be the name of files or of none.
  */
 async function asItIsNow(
   kept: readonly Rejection[],
@@ -597,13 +606,10 @@ async function asItIsNow(
         () => [],
       )
     : []
-  // One with a file of its own is another instrument, whatever it plays.
-  const instruments = hits.flatMap(({ entry }) =>
-    entry.type === 'instrument' && entry.made === 'names' ? [entry] : [],
-  )
+  const instruments = hits.flatMap(({ entry }) => (entry.type === 'instrument' ? [entry] : []))
   const renewed = <T extends WhatIsOut>(unit: T): T => ({
     ...unit,
-    ...(isGone(unit) && { id: playing(unit.plays ?? [], instruments)?.id ?? unit.id }),
+    ...(isGone(unit) && { id: nowOf(unit, instruments)?.id ?? unit.id }),
     ...(isOlder(unit) && hasFiles(unit) && { files: true }),
   })
   /** One that was made here, by its newest version. What a person changed in its file has left no more than its name. */

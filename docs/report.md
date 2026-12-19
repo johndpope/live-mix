@@ -2133,12 +2133,14 @@ named to the library or taken out of it, each rejection is brought up to date wi
 where its folder lies then and what is in it. So it is known again after the next
 change as well.
 
-An instrument that the names of recordings make goes by those recordings. It
-stays rejected when one more comes into its folder, for as long as one
-instrument plays more than half of those it had. Its id changes with them. So what
-`label_sound` says against one is kept here as well, as the word of whoever said it.
-And what takes a no back takes away all that was kept of it, also under an id that it
-had before.
+An instrument that was not made here goes by the recordings that it plays, and one
+with a file of its own, such as an `.sfz`, by its name and the kind of that file as
+well. It stays rejected when one more recording comes into its folder, or when its
+file is changed, for as long as one such instrument plays more than half of those it
+had. Its id changes with them. Where none does any more, what it played stays rejected
+all the same. So what `label_sound` says against one is kept here as well, as the word
+of whoever said it. And what takes a no back takes away all that was kept of it, also
+under an id that it had before.
 
 ### What it does not know
 

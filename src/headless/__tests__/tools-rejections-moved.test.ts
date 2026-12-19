@@ -5,6 +5,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { madeId, madePlace } from '../../library/__tests__/made-sounds'
+import { type LibraryInstrument } from '../../library/types'
 import { type ToolHost } from '../tools/host'
 import { memoryRecords } from '../tools/records'
 import { rejectedIn } from '../tools/rejected'
@@ -24,7 +25,16 @@ import {
   toldOfPiece,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { type Disk, type Filed, filed, hostOf, kitOf, libraryOf, listed } from './tools-support'
+import {
+  type Disk,
+  type Filed,
+  filed,
+  type FiledInstrument,
+  hostOf,
+  kitOf,
+  libraryOf,
+  listed,
+} from './tools-support'
 
 vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -316,26 +326,100 @@ describe('a folder that was taken out of the library', () => {
 })
 
 describe('an instrument with a file of its own', () => {
-  it('takes no other one along that plays the same recordings, once that file is another', async () => {
-    const keys = [36, 38, 40].map((key, index) => [key, index + 1] as const)
-    const libraryWith = (name: string) =>
-      libraryOf({
-        [SAMPLES]: [
-          ...kicks('Kicks', ['1', '2', '3'], 1),
-          ...[name, 'Hard'].map((each) => kitOf(`Kits/${each}.sfz`, keys)),
-        ],
-      })
-    const [first, then] = [libraryWith('Soft'), libraryWith('Softer')]
-    const host = hostOf({ library: first })
-    await say(host, { reject: [await instrumentIn(first, 'Soft')], said: 'too soft' })
-    const search = { in: SAMPLES, kind: 'instrument', from: 'library' }
-    // Until then it is out with all that it plays, and with nothing that was said of it.
-    const hard = await instrumentIn(first, 'Hard')
-    expect((await searched(host, search)).own).toEqual([])
-    expect(await turnedDown(host, hard)).toEqual([])
+  const HITS = kicks('Kicks', ['1', '2', '3', '4'], 1)
+  const KEYS = [36, 38, 40].map((key, index) => [key, index + 1] as const)
+  const NOW = madeId(99)
+  const SEARCH = { in: SAMPLES, kind: 'instrument', from: 'library' }
 
-    const later = hostOf({ library: then, records: host.records })
-    expect((await searched(later, search)).own).toContain(hard)
+  /** A kit once something in its file is another: it has another id for that. */
+  const changed = (
+    keys: typeof KEYS = KEYS,
+    now: Partial<LibraryInstrument> = {},
+  ): FiledInstrument => {
+    const { path, instrument } = kitOf('Kits/Soft.sfz', keys)
+    return { path, instrument: { ...instrument, id: NOW, ...now } }
+  }
+
+  /** The host a while after something was said of a kit: these files have come in its place since. */
+  async function later(
+    said: (kit: string) => Said,
+    ...files: readonly (Filed | FiledInstrument)[]
+  ): Promise<ToolHost> {
+    const library = libraryOf({ [SAMPLES]: [...HITS, kitOf('Kits/Soft.sfz', KEYS)] })
+    const host = hostOf({ library })
+    await say(host, said(await instrumentIn(library, 'Soft')))
+    return hostWith({ [SAMPLES]: [...HITS, ...files] }, host)
+  }
+
+  it.each<readonly [how: string, keys: typeof KEYS, left: readonly number[]]>([
+    ['plays the same recordings', KEYS, [4]],
+    ['plays one more', [...KEYS, [42, 4]], []],
+    ['plays most of them', KEYS.slice(1), [4]],
+  ])(
+    'stays rejected with what it plays once its file is changed and %s, and comes back by its name',
+    async (_, keys, left) => {
+      const host = await later((kit) => ({ reject: [kit], said: 'too soft' }), changed(keys))
+      const { text, own } = await searched(host, { text: 'soft', from: 'library' })
+      expect(own).toEqual([])
+      expect(text).toContain(
+        `1 was left out, because it was rejected: ${NOW} "Soft" ("too soft"). keep_verdict {"allow":["${NOW}"]} offers it again.`,
+      )
+      expect(await offered(host, 'kick')).toEqual(left.map(madeId))
+      expect((await rejectedList(host)).join('\n')).toContain(
+        `"${NOW}" ("Soft") with all that it plays: "too soft"`,
+      )
+
+      await say(host, { allow: ['Soft'] })
+      expect(await keptIn(host)).toEqual([])
+      expect(await offered(host, 'soft')).toEqual([NOW])
+      expect(await offered(host, 'kick')).toHaveLength(HITS.length)
+    },
+  )
+
+  it('stays out once its file is changed, but for the recording of it that was allowed', async () => {
+    const host = await later((kit) => ({ reject: [kit], allow: [madeId(2)] }), changed())
+    expect((await searched(host, SEARCH)).own).toEqual([])
+    expect([...(await offered(host, 'kick'))].sort()).toEqual([2, 4].map(madeId).sort())
+  })
+
+  it('stays an exception to its folder with all that it plays once its file is changed', async () => {
+    const host = await later(
+      (kit) => ({ reject: [SAMPLES], whole: 'folder', allow: [kit] }),
+      changed(),
+    )
+    expect((await searched(host, SEARCH)).own).toEqual([NOW])
+    expect([...(await offered(host, 'kick'))].sort()).toEqual([1, 2, 3].map(madeId).sort())
+  })
+
+  it.each([
+    ['another name', kitOf('Kits/Hard.sfz', KEYS)],
+    ['another kind of file', changed(KEYS, { made: 'dspreset' })],
+  ])('is not taken for one of %s, which is out with its recordings alone', async (_, other) => {
+    const { id } = other.instrument
+    const host = await later((kit) => ({ reject: [kit], said: 'too soft' }), other)
+    expect((await searched(host, SEARCH)).own).toEqual([])
+    expect(await offered(host, 'kick')).toEqual([madeId(4)])
+    expect(await turnedDown(host, id)).toEqual([])
+    await say(host, { allow: [id] })
+    expect((await searched(host, SEARCH)).own).toEqual([id])
+    expect(await offered(host, 'kick')).toHaveLength(HITS.length)
+  })
+
+  it('is not taken for one that names make of its recordings and of others', async () => {
+    const notes = pianoNotes('Old Piano', 'Piano', 100)
+    const low = kitOf(
+      'Old Piano/Low.sfz',
+      [36, 40, 44].map((key, at) => [key, 100 + at] as const),
+    )
+    const library = libraryOf({ [SAMPLES]: [...notes, low] })
+    const host = hostOf({ library })
+    await say(host, { reject: [await instrumentIn(library, 'Low')], said: 'muddy' })
+
+    const then = libraryOf({ [SAMPLES]: notes })
+    const now = hostOf({ library: then, records: host.records })
+    expect((await searched(now, SEARCH)).own).toEqual([await instrumentIn(then, 'Piano')])
+    const { own } = await searched(now, { in: SAMPLES, kind: 'one-shot', limit: 40 })
+    expect(own).toHaveLength(NOTES.length - 3)
   })
 })
 

@@ -535,9 +535,10 @@ they turn it down themselves.
 - **Of an instrument** only `name`, `family`, `tags`, `untag` and `rejected` can be said.
   The rest is said of each recording.
 - **Another `note`** for one recording of an instrument that was put together by names makes
-  another instrument of it, with another id. The answer says so. A piece that names the old
-  id does not find it, and what was said of the old one, its name and its family, has to be
-  said again. That it was turned down holds for the new one too.
+  another instrument of it, with another id. The answer says so. A change in the file of one
+  that has its own does the same. A piece that names the old id does not find it, and what was
+  said of the old one, its name and its family, has to be said again. That it was turned down
+  holds for the new one too.
 
 ## Search in plain words
 
