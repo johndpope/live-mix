@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { KINDS } from '../sound'
+import { lowPass } from '../sound/shape'
 import { GROUND_NAMES } from '../sound/shapes/grounds'
 import {
   apart,
@@ -15,6 +16,7 @@ import {
   joins,
   lasting,
   layered,
+  levels,
   loudest,
   octaves,
   onsets,
@@ -58,6 +60,27 @@ function same(a: Float32Array, b: Float32Array): number {
     most = Math.max(most, Math.abs(both) / Math.sqrt(one * two + 1e-20))
   }
   return most
+}
+
+/** The mean of what is measured in so many variations of one step. */
+async function mean(
+  layer: object,
+  measure: (sound: Heard) => number,
+  { takes = 4, sampleRate = 24_000 } = {},
+): Promise<number> {
+  const recipe = { layers: { one: { kind: 'walking', ...layer } } }
+  let sum = 0
+  for (let variation = 0; variation < takes; variation += 1) {
+    sum += measure(await rendered(recipe, { variation, sampleRate })) / takes
+  }
+  return sum
+}
+
+/** How far the highest sample of a sound stands over its loudest 50 ms, in dB. */
+function needle(sound: Heard): number {
+  const most = (x: Float32Array): number =>
+    x.reduce((y, sample) => Math.max(y, Math.abs(sample)), 0)
+  return 20 * Math.log10(Math.max(most(sound.left), most(sound.right))) - loudest(sound)
 }
 
 describe('steps', () => {
@@ -181,6 +204,53 @@ describe('steps', () => {
     expect(strolls).toBeGreaterThan(0.08)
     expect(strolls).toBeLessThan(0.16)
     expect(runs).toBeLessThan(0.75 * strolls)
+  })
+
+  it('are no needle where a hard sole meets a hard ground', async () => {
+    for (const shoe of ['hard', 'heel']) {
+      const step = { ground: 'stone', shoe, scuff: 0 }
+      expect(await mean(step, needle, { sampleRate: 48_000 }), shoe).toBeLessThan(12.2)
+    }
+  })
+
+  it('are down on all of the foot at once where they run, and a toe is softer than its heel', async () => {
+    /** How far the loudest 5 ms from `from` on stay under the loudest of all, in dB. */
+    const under =
+      (from: number, to: number) =>
+      (sound: Heard): number =>
+        Math.max(...levels(sound)) - Math.max(...levels(part(sound, from, to)))
+    const step = { ground: 'stone', shoe: 'hard', scuff: 0 }
+    expect(await mean({ ...step, pace: 110 }, under(0.07, 0.16))).toBeGreaterThan(7)
+    expect(await mean({ ...step, pace: 260 }, under(0.03, 0.16))).toBeGreaterThan(14)
+  })
+
+  it('are duller on a wet ground, and what is thrown up is heard after them', async () => {
+    const step = { ground: 'stone', shoe: 'hard', scuff: 0 }
+    const clicks = (sound: Heard): number =>
+      band(part(sound, 0, 0.01), 2000, 12_000) - loudest(sound)
+    const [dry, wet] = [await mean(step, clicks), await mean({ ...step, wet: 0.8 }, clicks)]
+    expect(wet).toBeLessThan(dry - 8)
+    /** Seconds from the start to the loudest 5 ms of what is high. */
+    const splash = (sound: Heard): number => {
+      const { mid, rate } = sound
+      const high = mid.map((sample, i) => sample - (mid[i - 1] ?? 0))
+      const all = levels({ ...sound, mid: high, rate })
+      return all.indexOf(Math.max(...all)) * 0.005
+    }
+    expect(await mean({ ...step, wet: 0.8 }, splash)).toBeGreaterThan(0.03)
+  })
+
+  it('each have a thump of their own', async () => {
+    // Nothing of a carpet rings: what is low in ten steps on it is the weight of ten steps.
+    const lows: Float32Array[] = []
+    for (let variation = 0; variation < 10; variation += 1) {
+      const layers = { one: { kind: 'walking', ground: 'carpet', shoe: 'soft', scuff: 0 } }
+      const { mid, rate } = await rendered({ vary: 0.6, layers }, { variation })
+      const low = Float32Array.from({ length: 0.3 * rate }, (_, i) => mid[i] ?? 0)
+      lows.push(lowPass(low, { rate, frames: low.length, round: false }, 200))
+    }
+    const alike = lows.flatMap((one, n) => lows.slice(n + 1).map((other) => same(one, other)))
+    expect(alike.reduce((sum, y) => sum + y, 0) / alike.length).toBeLessThan(0.8)
   })
 
   it('are never twice the same', async () => {

@@ -137,6 +137,31 @@ export const DOORS = family('objects', {
     space: 'living room',
   },
 
+  'iron-hinge': {
+    title: 'Iron hinge',
+    about: 'A dry iron hinge creaks slowly as a heavy gate is moved, lets go, and creaks again.',
+    tags: ['hinge', 'iron', 'gate', 'creak', 'squeak', 'metal', 'rusty', 'old', 'open'],
+    layers: {
+      // So slow that each slip is heard, and with a swell and a lull in it.
+      hinge: {
+        kind: 'rubbed',
+        material: 'metal',
+        size: 0.6,
+        speed: [0.02, 0.05, 0.09, 0.14, 0.1, 0.05, 0.03, 0.08, 0.15, 0.2, 0.14, 0.05],
+        pressure: 0.6,
+        stick: 1,
+        roughness: 0.1,
+        ring: 0.4,
+        seconds: 2,
+        level: [-22, -12, -7, -4, -8, -14, -17, -9, -5, -4],
+        fade: [0.08, 0.02],
+        lowCut: 600,
+        highCut: 6000,
+      },
+    },
+    space: { name: 'living room', wet: 0.2 },
+  },
+
   'door-knock': {
     title: 'Knock on a door',
     about: 'Somebody knocks three times on a wooden door.',
@@ -287,7 +312,7 @@ export const DOORS = family('objects', {
         material: 'metal',
         size: 0.2,
         hardness: 0.9,
-        ring: 0,
+        ring: 0.045,
         rattle: 0.3,
         at: 0.3,
         level: -14,
@@ -297,7 +322,7 @@ export const DOORS = family('objects', {
         material: 'metal',
         size: 0.55,
         hardness: 0.5,
-        ring: 0,
+        ring: 0.045,
         rattle: 0.8,
         at: 0.55,
         level: 3,

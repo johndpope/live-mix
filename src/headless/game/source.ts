@@ -12,7 +12,8 @@ import { truePeakOf } from '../piece/finish'
 import { gainOf } from '../piece/series'
 import { read } from '../piece/takes'
 import { recipeNamed, RECIPES } from '../sound'
-import { LONGEST_LOOP } from '../sound/read-layer'
+import { LONGEST, LONGEST_LOOP } from '../sound/read-layer'
+import { type SoundRecipe } from '../sound/types'
 import { type ToolHost } from '../tools/host'
 import { readSound, type Ready, variationsOf } from '../tools/make-sound'
 import { isFileName, isPlace } from '../tools/named'
@@ -39,6 +40,8 @@ export interface Source {
   readonly uses: readonly UsedSound[]
   /** How many different ones there are, where the bank does not say. Absent for one that is always the same. */
   readonly variations?: number
+  /** How long it goes on by its recipe, in seconds. What rings on after that is not counted. Absent for a recording. */
+  readonly lasts?: number
   /** Its end, as its recipe has it. Absent for a recording, which has to be heard for that. */
   readonly end?: Ending
   /** Gets ready what it is made with. */
@@ -154,7 +157,7 @@ function ofRecipe(ready: Ready, host: ToolHost, toLoop: Opened['toLoop'], only?:
       })),
     ),
     ...(only === undefined && { variations }),
-    end,
+    ...{ lasts: lengthSaid(recipe), end },
     open: async () => {
       const render = await variationsOf(ready, host)
       return {
@@ -164,6 +167,16 @@ function ofRecipe(ready: Ready, host: ToolHost, toLoop: Opened['toLoop'], only?:
     },
   }
 }
+
+/** Until when a recipe has something to do, in seconds: its own length, or the end of the last of its layers. */
+const lengthSaid = ({ seconds, layers }: SoundRecipe): number =>
+  seconds ??
+  Math.max(
+    ...Object.values(layers).map(({ at = 0, seconds: its = 0, repeat }) => {
+      const again = repeat ? (repeat.times ?? Infinity) * Math.max(...[repeat.every].flat()) : 0
+      return Math.min(LONGEST, at + again + its)
+    }),
+  )
 
 /** A sound that was recorded: of the library, a file, or a piece that is played as a sound. */
 async function ofRecording(name: string, host: ToolHost): Promise<FoundSource> {

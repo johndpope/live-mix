@@ -71,6 +71,21 @@ export function hear({ channels, sampleRate }: PlanarAudio): Heard {
 export const pannedPower = (power: number, common: number, pan: number): number =>
   Math.max(0, power + 2 * common * Math.sin((Math.abs(pan) * Math.PI) / 2))
 
+/**
+ * The highest sample of a sound in two channels once it is panned. At a side
+ * what both of them have comes out of one.
+ */
+export function pannedPeak({ channels: [left, right] }: PlanarAudio, pan: number): number {
+  const turned = (Math.abs(pan) * Math.PI) / 2
+  const [stays, goes] = [Math.cos(turned), Math.sin(turned)]
+  const [from, to] = pan < 0 ? [right, left] : [left, right]
+  let peak = 0
+  for (let n = 0, count = to.length; n < count; n += 1) {
+    peak = Math.max(peak, Math.abs(from[n] * stays), Math.abs(to[n] + from[n] * goes))
+  }
+  return peak
+}
+
 const loudnessFrom = (meanSquare: number): number =>
   LOUDNESS_OFFSET_LU + 10 * Math.log10(meanSquare)
 const meanSquareAt = (lufs: number): number => 10 ** ((lufs - LOUDNESS_OFFSET_LU) / 10)

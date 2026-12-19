@@ -23,7 +23,7 @@ layers: call (voiced), answer (voiced), air (blown)
 
 Owl: no problem found. 2.3 s, 2 channels, 48 kHz
 
-whole: -14.5 LUFS, loudest moment -9.6 LUFS, peak -6.0 dBTP, sides 16.7 dB under the middle
+whole: -14.5 LUFS, loudest moment -9.6 LUFS over 50 ms, -11.5 over 400 ms, peak -6.0 dBTP, sides 16.7 dB under the middle
 balance, in dB beside an even mix that is as loud: sub -41.1, bass -23.7, low mids +9.2, mids -5.4, upper mids -31.4, highs -41.7, air -58.2
 over time, in LUFS: 0:00 -15.4, 0:01 -16.2
 
@@ -65,7 +65,8 @@ They can be written in four ways, all of which make the same call here:
 | The object over the standard input        | `cat longer.json \| live-mix make-sound -`                    |
 
 The four are not mixed. An object, a file or `-` holds all the arguments, and only
-options can stand beside it.
+options can stand beside it. Where it is a piece, a sound recipe or a bank by itself, that is
+read as the `piece`, the `sound` or the `bank` of the call, and the answer says so.
 
 With `name=value` the tool says what a value is read as:
 

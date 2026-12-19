@@ -259,4 +259,30 @@ describe('something struck', () => {
     expect(Math.max(...lows) - Math.min(...lows)).toBeLessThan(3.5)
     expect(Math.max(...lows) - Math.min(...lows)).toBeGreaterThan(0.2)
   })
+
+  it('is loose in many parts where it is large, and not in one that sings', async () => {
+    const gate = { kind: 'struck', material: 'metal', size: 0.82, hardness: 0.8, ring: 0.2 }
+    for (const variation of [0, 1, 2]) {
+      // Once the gate itself is as good as over, what is heard is what is loose on it.
+      const sound = await layered({ ...gate, rattle: 0.9 }, { variation })
+      const loose = part(sound, 0.08, 0.4)
+      const most = strongest(loose, 300, 8000)
+      const line = band(loose, most * 2 ** -0.12, most * 2 ** 0.12)
+      expect(line - band(loose, 300, 8000), `variation ${variation}`).toBeLessThan(-3)
+    }
+  })
+
+  it('has no tone in what is loose on it where it is held still', async () => {
+    const held = { kind: 'struck', material: 'metal', size: 0.4, hardness: 0.8, rattle: 0.6 }
+    /** Milliseconds in which the last tick has fallen by 25 dB. */
+    const last = async (ring: number): Promise<number> => {
+      const all = levels(await layered({ ...held, ring }))
+      const top = Math.max(...all)
+      const loud = all.reduce((last, level, n) => (level > top - 25 ? n : last), 0)
+      const over = all.findIndex((level, n) => n > loud && level < all[loud] - 25)
+      return 5 * ((over < 0 ? all.length : over) - loud)
+    }
+    expect(await last(0)).toBeLessThan(35)
+    expect(await last(0.3)).toBeGreaterThan(60)
+  })
 })

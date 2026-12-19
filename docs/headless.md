@@ -652,6 +652,11 @@ What `sound` in a part names is looked for in this order:
 What was taken is written into the kept document, and the answer says it wherever
 the name was not that of one thing.
 
+In a layer of a sound effect that is `recorded` a name is a name: `lab-hooves` is refused where
+nothing is called so, with the names that are spelled most like it, and words such as
+`hooves on gravel` find the nearest. The bank of a game takes names alone, and words are
+answered with the nearest names.
+
 ### `measure_audio`
 
 | Input of `measure_audio` | What it is                                                                                                                                                                                                 |
@@ -727,6 +732,11 @@ chords it finds the lowest note (84 of 84) and seldom the highest (14 of 91). In
 with a singer, with several instruments or with noise more of it is wrong, and nobody has
 counted how much.
 
+A recording that is known to be of a cymbal, by how it was made or by what it is called, has no
+notes, and each of its strokes is told as `cymbal`. Those of a hat are told as `hat` or
+`open hat`. By their sound alone the strokes of `crash-cymbal`, `splash-cymbal` and `ride-bell`
+are taken for those of a snare.
+
 The MIDI file has a track for each part, and one with the tempo, the meter, the key and
 the sections. It begins where the sound begins, so the two lie one under the other where
 both are put at the same place. A note lasts for as long as its key is down, and a pedal
@@ -781,7 +791,8 @@ rest.
 | `key`                      | Of the piece they are for                                                                                                                                                  |
 
 Of an instrument or an effect it tells every control with its range, where it stands
-unless it is set and what it does, and every preset:
+unless it is set and what it does, and every preset. Where the keys of an instrument are not
+equally loud, it tells how far apart they are, and which:
 
 ```sh
 live-mix describe-sounds sounds='["felt-piano","delay"]'
@@ -904,7 +915,9 @@ live-mix/
   many. All chance is drawn from the `seed` in the document.
 - **To throw something away**, delete its files. While the JSON file is there the
   version is there, and a change to it makes its sound anew. A piece from before there
-  were MIDI files gets one in `Notes read` when its notes are read.
+  were MIDI files gets one in `Notes read` when its notes are read. A sound effect whose WAV
+  file is gone is made again from its document wherever a sound, a piece or a game plays it,
+  and that is told. A piece is not: what plays one is refused until its file is back.
 
 The instruments that `make_instrument` makes do not lie here but
 [beside the library](./sound-library.md#where-it-is-kept-and-how-to-throw-it-away), so that a
@@ -964,7 +977,7 @@ What it rests on, how far it can be believed and how often it misses something i
 
 | Line                              | What it says                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `whole`                           | Loudness in LUFS, the highest peak between the samples in dBTP, how far peaks were held down to get there or `none`, how far the soft stretches lie under the loud ones (range), and how strong the sides are beside the middle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `whole`                           | Loudness in LUFS, of a sound, a take and a game its loudest moment too, over 50 ms and over 400 ms, the highest peak between the samples in dBTP, how far peaks were held down to get there or `none`, how far the soft stretches lie under the loud ones (range), and how strong the sides are beside the middle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `lift`                            | How much less the loudest two seconds of a piece stand over the rest of it since its peaks were held down, `liftLost` in the report, where that is [1.5 dB and more](./report.md#what-being-loud-takes-from-a-big-section), and what gives it back                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `mix`                             | What the whole goes through: a [ready chain](./pieces.md#a-chain-by-name) by its name, or the effects one by one, and each setting that is turned in them, over the whole or by sections, with an `into` that is not that of the chain. Where that is nothing there is no such line                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `balance`                         | How far each band lies over or under an even mix that is as loud. An even one falls 4.5 dB with each octave. The bands begin at 20, 60, 250, 500, 2,000, 4,000 and 10,000 Hz                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |

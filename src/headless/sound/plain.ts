@@ -58,8 +58,10 @@ export function plain(value: unknown, reader: FieldReader): JsonValue | undefine
     return Array.isArray(from) ? list(from, path, deep) : map(from, path, deep)
   }
 
+  // One with too many points is told of where it is read, and is kept with the rest until it
+  // is put right. One that has more than a whole recipe holds is not gone through.
   const list = (from: readonly unknown[], path: string, deep: number): JsonValue | undefined => {
-    if (from.length > MOST_POINTS) {
+    if (from.length > MOST_VALUES) {
       reader.wrong(
         path,
         `is a list of ${from.length}, and ${MOST_POINTS} is the most any list here can hold`,

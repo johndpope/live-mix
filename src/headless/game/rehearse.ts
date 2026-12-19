@@ -10,6 +10,7 @@ import { MUSIC } from '../../game/director'
 import { type GameAudio } from '../../game/game-audio'
 import { type BankFile, type GameBank } from '../../game/types'
 import { inside } from '../fields'
+import { eased } from '../listening/line-up'
 import {
   creditsOf,
   gameProblems,
@@ -22,12 +23,13 @@ import {
 import { amount, quoted } from '../say'
 import { type ToolHost } from '../tools/host'
 import { type ToolRun } from '../tools/tool'
-import { askedIn, isAsked } from './asked'
+import { isAsked } from './asked'
 import { bankOf } from './baked'
 import { happened } from './happened'
 import { makeThings } from './make-things'
 import { type Loaded, playScript } from './play-script'
 import { type Call, MOST_SECONDS, type Script } from './script'
+import { atRest, partOf, type Stretch } from './stretch'
 import { type FoundThings } from './things'
 import { type Baked, GAME_RATE } from './thing'
 
@@ -38,11 +40,17 @@ const PLAYED = 0.95
 const TO_HEAR = 10
 /** After this long a dial that glides is where it was set. */
 const GLIDED = 5 * GLIDE
+/** How long a stretch is let in and out where it is cut, in seconds. A wave that is cut off is a click. */
+const EASE_SEC = 0.005
+
+const SILENCE: PlanarAudio = { channels: [new Float32Array(1)], sampleRate: GAME_RATE }
 
 /** What is to be rehearsed. */
 export interface RehearsalOrder extends Pick<FoundThings, 'things' | 'missing'> {
   readonly bank: GameBank
   readonly script: Script
+  /** Where only a stretch of it is asked for. */
+  readonly stretch?: Stretch
 }
 
 export interface Rehearsal {
@@ -54,11 +62,11 @@ export interface Rehearsal {
 
 /** Makes what the script asks for, and plays it. */
 export async function rehearse(
-  { bank, things, missing, script }: RehearsalOrder,
+  { bank, things, missing, script, stretch }: RehearsalOrder,
   { workers }: Pick<ToolHost, 'workers'>,
   { signal, onProgress }: ToolRun = {},
 ): Promise<Rehearsal> {
-  const asked = askedIn(script.calls, bank)
+  const { asked, over, ambience, workedFrom, ...part } = partOf(script, stretch, bank, things)
   const heard = things.filter((thing) => isAsked(asked, thing))
   const files = new Map<string, Loaded>()
   const baked = new Map<string, Baked>()
@@ -82,34 +90,51 @@ export async function rehearse(
       else said.set(path, made.said)
     },
   )
+  for (const thing of things) {
+    if (thing.kind !== 'music' || !over.has(thing.names[0])) continue
+    baked.set(thing.path, atRest(thing, file(`${thing.path} at rest`, SILENCE)))
+  }
   // A line that nobody has recorded yet stays in the bank, so that the engine says what it says in a game.
   for (const [name, line] of Object.entries(bank.lines ?? {})) {
     const path = inside('lines', name)
     const why = missing.get(path)
     if (why !== undefined) baked.set(path, { files: [file(line.file ?? name, { missing: why })] })
   }
-  // One that nobody asks for may call for sounds that were not made, and none of them is missed.
-  const ambience = Object.entries(bank.ambience ?? {}).filter(([name]) => asked.ambience.has(name))
-  const shipped = bankOf({ ...bank, ambience: Object.fromEntries(ambience) }, baked)
-  const names = Object.fromEntries(Object.entries(asked).map(([list, its]) => [list, [...its]]))
+  // An ambience that nobody asks for may call for sounds that were not made, and none of them is missed.
+  const shipped = bankOf({ ...bank, ambience }, baked)
+  const names = {
+    ...Object.fromEntries(Object.entries(asked).map(([list, its]) => [list, [...its]])),
+    music: [...asked.music, ...over],
+  }
+  const its = { bank: shipped.bank, files }
   const played = await playScript(
-    { bank: shipped.bank, files, names, script },
+    { ...its, names, script: part, from: stretch?.from, workedFrom },
     {
       signal,
       onProgress: (done) => onProgress?.(MADE + done * (PLAYED - MADE), 'playing the script'),
     },
   )
-  const { audio } = played
+  const audio = stretch ? cutTo(stretch, script, played.audio) : played.audio
   onProgress?.(PLAYED, 'measuring')
   const title = bank.title ?? 'Rehearsal'
-  const { report: measured, picture } = await reportSound(title, { audio }, { workers, signal })
+  const how = { workers, signal, clockAt: stretch?.from }
+  const { report: measured, picture } = await reportSound(title, { audio }, how)
   // Where the script ends nothing has to have come to an end.
   const report = withoutItsEnd(measured)
+  const told = happened(played, part, bank, asked, its, stretch)
+  // More is made for a stretch than is heard in it, and there is nothing to say of the rest.
+  const inIt = heard.filter(
+    ({ kind, names: [name] }) =>
+      !stretch ||
+      kind === 'bed' ||
+      kind === 'music' ||
+      told.sounds.some((each) => each.kind === kind && each.name === name && each.played > 0),
+  )
   const game = {
-    ...happened(played, script, bank, asked, shipped.bank),
-    silent: heard.map(({ path }) => path).filter((path) => isSilent.has(path)),
+    ...told,
+    silent: inIt.map(({ path }) => path).filter((path) => isSilent.has(path)),
   }
-  const remarks = heard.flatMap(({ path }): Remark[] => {
+  const remarks = inIt.flatMap(({ path }): Remark[] => {
     const more = shipped.said.get(path)
     return [...(said.get(path) ?? []), ...(more === undefined ? [] : [more])].map((each) => ({
       code: 'as_made',
@@ -122,8 +147,8 @@ export async function rehearse(
       ...report,
       problems: [...gameProblems(game, bank.mix), ...report.problems],
       remarks: [
-        ...neverCame(game),
-        ...neverLeft(game, script, bank),
+        ...neverCame(game, { seconds: script.seconds, stretch }),
+        ...neverLeft(game, part, bank, { seconds: script.seconds, stretch }),
         ...remarks,
         ...report.remarks,
       ],
@@ -134,12 +159,29 @@ export async function rehearse(
   }
 }
 
+/** What is heard of a stretch, out of all that was played up to its end. */
+function cutTo({ from, to }: Stretch, { seconds }: Script, audio: PlanarAudio): PlanarAudio {
+  const channels = audio.channels.map((each) => each.subarray(Math.round(from * audio.sampleRate)))
+  return eased({ ...audio, channels }, EASE_SEC, { start: from > 0, end: to < seconds })
+}
+
+// --- What would come later ------------------------------------------------------------------
+
+/** How much of a script was heard: all of its seconds, or a stretch of them. */
+interface Extent {
+  readonly seconds: number
+  readonly stretch?: Stretch
+}
+
 /** Music that was asked for too late to come. Where no problem is found, whoever reads that thinks that all of it was played. */
-function neverCame({ music, passages }: Pick<GameReport, 'music' | 'passages'>): Remark[] {
+function neverCame(
+  { music, passages }: Pick<GameReport, 'music' | 'passages'>,
+  its: Extent,
+): Remark[] {
   const takes = MUSIC.dwell + Math.min(longestIn(passages), MUSIC.wait) + MUSIC.gap
   return music.flatMap(({ askedSec, to, why }): Remark[] => {
     if (to === null || why !== 'over') return []
-    const said = `${inside('music', to)}: It was asked for at ${amount(askedSec)} s and never came, since the rehearsal was over first. ${inTime(askedSec + takes)} it is heard.`
+    const said = `${inside('music', to)}: It was asked for at ${amount(askedSec)} s and never came, since ${whatIs(its)} over first. ${inTime(askedSec + takes, its)} it is heard.`
     return [{ code: 'as_made', said }]
   })
 }
@@ -147,12 +189,13 @@ function neverCame({ music, passages }: Pick<GameReport, 'music' | 'passages'>):
 /** Layers that a dial let go too late to leave. The times alone have them in to the end, as if nothing was to come. */
 function neverLeft(
   { layers, passages }: Pick<GameReport, 'layers' | 'passages'>,
-  { calls, seconds }: Script,
+  { calls, seconds: end }: Script,
   { dials, music = {} }: GameBank,
+  its: Extent,
 ): Remark[] {
   return layers.flatMap(({ music: name, layer, toSec }): Remark[] => {
     // The times of a report are to the hundredth.
-    if (toSec < seconds - 0.01) return []
+    if (toSec < end - 0.01) return []
     const set = { ...dials }
     let lets: Call | undefined
     for (const call of calls) {
@@ -163,7 +206,7 @@ function neverLeft(
     }
     if (!lets) return []
     const { name: dial, at } = lets
-    const said = `${inside(inside(inside('music', name), 'layers'), layer)}: The dial ${quoted(dial ?? '')} let it go at ${amount(at)} s, and it was still in when the rehearsal was over. ${inTime(at + GLIDED + longestIn(passages))} it is heard to leave.`
+    const said = `${inside(inside(inside('music', name), 'layers'), layer)}: The dial ${quoted(dial ?? '')} let it go at ${amount(at)} s, and it was still in when ${whatIs(its)} over. ${inTime(at + GLIDED + longestIn(passages), its)} it is heard to leave.`
     return [{ code: 'as_made', said }]
   })
 }
@@ -172,10 +215,19 @@ function neverLeft(
 const longestIn = (passages: GameReport['passages']): number =>
   Math.max(0, ...passages.map(({ sectionSec }) => sectionSec?.[1] ?? 0))
 
-/** What to send to hear something that comes about at a time: a longer rehearsal, or the same earlier where none is as long. */
-export const inTime = (at: number): string => {
-  const seconds = Math.ceil(at + TO_HEAR)
-  return seconds > MOST_SECONDS
-    ? `Earlier in the script, which lasts ${MOST_SECONDS} s at the most,`
-    : `With "seconds": ${seconds} beside the script`
+const whatIs = ({ stretch }: Extent): string => `the ${stretch ? 'stretch' : 'rehearsal'} was`
+
+/**
+ * What to send to hear something that comes about at a time: a longer rehearsal, a
+ * stretch that ends later, or the same earlier where no rehearsal is as long.
+ */
+export const inTime = (at: number, { seconds, stretch }: Partial<Extent> = {}): string => {
+  const end = Math.ceil(at + TO_HEAR)
+  if (end > MOST_SECONDS) {
+    return `Earlier in the script, which lasts ${MOST_SECONDS} s at the most,`
+  }
+  const longer = `"seconds": ${end}`
+  if (!stretch) return `With ${longer} beside the script`
+  const later = `"stretch": [${amount(stretch.from)}, ${end}]`
+  return `With ${seconds !== undefined && end > seconds ? `${longer} and ${later}` : later}`
 }

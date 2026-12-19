@@ -8,15 +8,21 @@ import { amount, quoted } from '../say'
 import {
   type CueReport,
   type GameReport,
+  type HeldDown,
+  type HeldMoment,
   type LineReport,
+  type Loud,
   type MusicReport,
   type PassageReport,
+  type RoundReport,
 } from './game'
+import { HELD_HARD } from './heard'
 import { listedShort, rounded, signed } from './say'
 
-/** How many rows of a table are told, and how many things in one line. */
+/** How many rows of a table are told, how many things in one line, and how many of what is loud at once. */
 const ROWS = 24
 const IN_A_LINE = 12
+const AT_ONCE = 3
 /** Two levels of a group or under a line that an ear tells apart, in dB, and two times that are not the same. */
 const MOVED = 0.5
 const FURTHER = 1
@@ -61,6 +67,86 @@ export const howOften = (count: number): string =>
 const row = (...cells: readonly string[]): string => cells.join(' | ')
 const timeOf = (seconds: number | null): string => (seconds === null ? '-' : inSeconds(seconds))
 
+/** Which stretch of a script it is, where it is not all of it, and how the times under it are to be read. */
+export const stretchLine = ({ stretch }: GameReport): string[] => {
+  if (!stretch) return []
+  const [from, to] = stretch.map(amount)
+  return [
+    `heard is the script from ${from} to ${to} s, and the file begins at ${from}. Everything from here on goes by the seconds of the script. What began before and still sounded is counted with the rest.`,
+  ]
+}
+
+/** By which clock a time is told above that line, in a problem: a file that begins later than its script has another one. */
+export const clockOf = ({ stretch }: GameReport): string => (stretch ? ' of the script' : '')
+
+/** A bed by its name and by that of its ambience, since two of these can have one of a name. */
+export const bedName = (name: string, ambience: string | undefined): string =>
+  ambience === undefined ? name : `${name} of ${ambience}`
+
+/** What goes round by its name, and which of its variations it is where it has more than one. */
+const roundName = ({ name, ambience, variation }: RoundReport): string =>
+  `${bedName(name, ambience)}${variation === undefined ? '' : ` (variation ${variation})`}`
+
+/** At which second of its file what goes round is at a time. */
+export const standsAt = ({ startSec, roundSec }: RoundReport, sec: number): number =>
+  (((sec - startSec) % roundSec) + roundSec) % roundSec
+
+/** What was loud at a time, group by group. What goes round is told with where in its round it was. */
+function loudSaid(loud: Loud, sec: number, rounds: readonly RoundReport[] = []): string {
+  const said = (name: string): string => {
+    const its = rounds.filter(
+      (each) =>
+        bedName(each.name, each.ambience) === name && each.fromSec <= sec && sec < each.toSec,
+    )
+    if (its.length === 0) return name
+    const each = [...new Set(its.map(roundName))].map((one) => {
+      const same = its.filter((round) => roundName(round) === one)
+      const at = same.map((round) => inSeconds(standsAt(round, sec)))
+      return `${one} at ${listed(at)} of its ${inSeconds(same[0].roundSec)} s`
+    })
+    return listed(each)
+  }
+  return loud
+    .map(({ group, names }) =>
+      names.length === 0 ? group : `${group}: ${listedShort(names.map(said), AT_ONCE)}`,
+    )
+    .join('; ')
+}
+
+/** The loudest moments, and who made them. */
+function loudestLine({ loudest = [], rounds }: GameReport): string[] {
+  const said = loudest.map(
+    ({ sec, lufs, loud }) =>
+      `${lufs.toFixed(1)} LUFS at ${inSeconds(sec)} s (${loudSaid(loud, sec, rounds)})`,
+  )
+  return said.length === 0 ? [] : [`loudest, each time over 400 ms: ${said.join(', ')}`]
+}
+
+/** When the end held peaks down, by how much, what was loud then, and for how long there were such peaks in all. */
+export function heldSaid(
+  { seconds, moments }: HeldDown,
+  { rounds }: Pick<GameReport, 'rounds'>,
+  clock = '',
+): string {
+  const said = moments.map(
+    ({ sec, db, loud }, index) =>
+      `${db.toFixed(1)} dB at ${inSeconds(sec)} s${index === 0 ? clock : ''} (${loudSaid(loud, sec, rounds)})`,
+  )
+  return `${said.join(', ')}. In all there were such peaks for ${inSeconds(seconds)} s`
+}
+
+/** What the end held down of a game, where that is something and no problem: one tells it by itself. */
+function heldLine({ heldDown, rounds }: GameReport): string[] {
+  const [worst] = heldDown?.moments ?? []
+  if (!heldDown || !worst || isHeldHard(worst)) return []
+  return [
+    `held down at the end, since no peak comes out over ${heldDown.ceiling} dBTP: ${heldSaid(heldDown, { rounds })}`,
+  ]
+}
+
+/** Whether a peak was held so far down that it is heard on all that sounds beside it. */
+export const isHeldHard = ({ db }: HeldMoment): boolean => db > HELD_HARD
+
 /** The rows of a table under its head, as many as can be read. Nothing where there are none. */
 function table(head: string, rows: readonly string[]): string[] {
   if (rows.length === 0) return []
@@ -68,18 +154,21 @@ function table(head: string, rows: readonly string[]): string[] {
   return ['', head, ...rows.slice(0, ROWS), ...(more > 0 ? [`and ${more} more in the report`] : [])]
 }
 
-/** All that a game did, under the figures of the whole. */
+/** All that a game did, under the figures of the whole and the line on its stretch. */
 export function gameLines(game: GameReport): string[] {
-  const { groups, music, layers, neverIn, passages, sounds, lines, missing, unasked } = game
+  const { groups, music, layers, neverIn, passages, sounds, rounds = [] } = game
+  const { lines, missing, unasked } = game
   const loudness = Object.entries(groups).map(
     ([group, lufs]) => `${group} ${lufs?.toFixed(1) ?? 'silent'}`,
   )
   const spans = layers.map(
-    ({ music: name, layer, fromSec, toSec }) =>
-      `${layer} of ${name} from ${inSeconds(fromSec)} to ${inSeconds(toSec)}`,
+    ({ music: name, layer, fromSec, toSec, swellSec }) =>
+      `${layer} of ${name} from ${inSeconds(fromSec)} to ${inSeconds(toSec)}${swellSec === undefined ? '' : ` (swells in over ${amount(swellSec)} s)`}`,
   )
   return [
     `each group while it is heard, in LUFS: ${loudness.join(', ')}`,
+    ...loudestLine(game),
+    ...heldLine(game),
     ...table(
       row('music', 'asked at', 'the one before ended', 'began', 'why then'),
       music.map(({ to, askedSec, endedSec, beganSec, why }) =>
@@ -99,6 +188,10 @@ export function gameLines(game: GameReport): string[] {
     ),
     ...table(row('sound', 'played', 'dropped'), droppedFirst(sounds).map(cueRow)),
     ...notCalled(sounds),
+    ...table(
+      row('goes round', 'from', 'to', 'a round lasts, in s', 'the first whole one begins at'),
+      rounds.map(roundRow),
+    ),
     ...table(row('line', 'asked at', 'spoken', 'the rest under it, in dB'), lines.map(lineRow)),
     ...(missing.length > 1
       ? ['', ...missing.slice(0, ROWS).map((said) => `missing: ${said}`)]
@@ -137,13 +230,19 @@ const isWhole = ({ dropped }: Pick<CueReport, 'dropped'>): boolean =>
 const droppedFirst = (sounds: readonly CueReport[]): CueReport[] =>
   [...sounds].sort((a, b) => Number(isWhole(a)) - Number(isWhole(b)))
 
-const cueRow = ({ name, kind, played, dropped }: CueReport): string =>
+const cueRow = ({ name, kind, played, dropped, atSec = [] }: CueReport): string =>
   row(
     kind === 'sound' ? name : `${name} (${kind})`,
-    String(played),
+    `${played}${atSec.length > 0 ? `, at ${listedShort(atSec.map(inSeconds), IN_A_LINE)}` : ''}`,
     Object.entries(dropped)
       .map(([why, count]) => `${count}: ${droppedSaid(kind, why as Dropped)}`)
       .join('; ') || '-',
+  )
+
+const roundRow = (round: RoundReport): string =>
+  row(
+    ...[roundName(round), inSeconds(round.fromSec), inSeconds(round.toSec)],
+    ...[amount(round.roundSec), inSeconds(round.startSec)],
   )
 
 const lineRow = ({ name, askedSec, fromSec, toSec, underDb, under }: LineReport): string =>
@@ -182,8 +281,17 @@ export function gamesApart(was: GameReport, is: GameReport): string[] {
     if (!old || old.played === played) return []
     return [`${name} ${howOften(played)} where it was ${howOften(old.played)}`]
   })
+  const [before, now] = [was, is].map(({ heldDown }) =>
+    heldDown ? (heldDown.moments[0]?.db ?? 0) : null,
+  )
+  const held = apart(before, now)
   return [
     ...(groups.length > 0 ? [listedShort(groups, 5)] : []),
+    ...(Math.abs(held) >= FURTHER
+      ? [
+          `its peaks are held down ${rounded(Math.abs(held))} dB ${held > 0 ? 'further' : 'less far'} at the end`,
+        ]
+      : []),
     ...(clearer.length > 0 ? [listedShort(clearer)] : []),
     ...(moved.length > 0 ? [`the music ${listedShort(moved)}`] : []),
     ...(counts.length > 0 ? [`heard: ${listedShort(counts)}`] : []),

@@ -18,6 +18,7 @@ import { layerOf, MAIN } from './layers'
 import { liveMusic, patchOf, whyNotLive } from './live'
 import { renderMusic } from './music'
 import { saidOfLive, saidOfMusic } from './music-said'
+import { phraseLengths } from './phrases'
 import { contentOf, pieceOf, usedIn } from './piece-source'
 import { type FoundThing, inDb, type MadeSound, type MadeThing } from './thing'
 
@@ -54,6 +55,7 @@ export async function musicThing(
         ...{ piece: contentOf(piece), layers: inLayers, live },
         parts: live ? ((parts ?? null) as unknown as JsonValue) : null,
       },
+      phrases: () => phraseLengths(piece),
       make: (run) => (live ? madeLive : madeToFiles)(piece, music, host, run),
     },
   }

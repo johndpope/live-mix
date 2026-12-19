@@ -24,6 +24,12 @@ export function edges(
   return x
 }
 
+/** Comes in and goes out over so many seconds at both sides, or as much less as the sound is shorter. */
+export function faded(sound: Sides, into: number, out: number, rate: number): void {
+  const over = Math.max(1, ((into + out) * rate) / sound[0].length)
+  for (const x of sound) edges(x, rate, into / over, out / over)
+}
+
 /** Dies away by 60 dB in so many seconds, in place. */
 export function dying(x: Float32Array, rate: number, seconds: number): Float32Array {
   const fall = Math.exp(-Math.log(1000) / Math.max(1, seconds * rate))
@@ -58,26 +64,35 @@ export function soften(x: Float32Array, push: number): Float32Array {
   return x
 }
 
-/** The first frame after which a sound stays so many dB under its loudest. 0 for silence. */
-export function goneAt(channels: Channels, rate: number, db: number): number {
+/** The stretches that a sound is measured in where it is asked when it is over, in seconds. */
+export const LOOK_SEC = 0.005
+
+const lookFrames = (rate: number): number => Math.max(1, Math.round(rate * LOOK_SEC))
+
+/** What is in each stretch of a sound, one after another: the power of its channels together. */
+export function powersOf(channels: Channels, rate: number): Float64Array {
   const frames = channels[0].length
-  const size = Math.max(1, Math.round(rate * 0.005))
-  const count = Math.ceil(frames / size)
-  const power = new Float64Array(count)
-  let most = 0
+  const size = lookFrames(rate)
+  const power = new Float64Array(Math.ceil(frames / size))
   for (const x of channels) {
-    for (let n = 0; n < count; n += 1) {
+    for (let n = 0; n < power.length; n += 1) {
       let sum = 0
       for (let i = n * size, end = Math.min(frames, i + size); i < end; i += 1) sum += x[i] * x[i]
       power[n] += sum
     }
   }
-  for (let n = 0; n < count; n += 1) if (power[n] > most) most = power[n]
+  return power
+}
+
+/** The first frame after which a sound stays so many dB under its loudest. 0 for silence. */
+export function goneAt(channels: Channels, rate: number, db: number): number {
+  const power = powersOf(channels, rate)
+  const most = power.reduce((loudest, each) => Math.max(loudest, each), 0)
   if (most === 0) return 0
   const floor = most * 10 ** (-db / 10)
-  let last = count - 1
+  let last = power.length - 1
   while (last > 0 && power[last] < floor) last -= 1
-  return Math.min(frames, (last + 1) * size)
+  return Math.min(channels[0].length, (last + 1) * lookFrames(rate))
 }
 
 /**

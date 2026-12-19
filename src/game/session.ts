@@ -29,7 +29,7 @@ import {
 } from './types'
 
 /** How often everything is asked what comes next, in seconds. */
-const TURN = 0.1
+export const TURN = 0.1
 
 /** What a game has asked for that holds until it asks for something else. */
 export interface Wishes {

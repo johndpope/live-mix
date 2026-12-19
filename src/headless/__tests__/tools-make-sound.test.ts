@@ -135,7 +135,7 @@ describe('what a model is told of make_sound', () => {
     expect(examples).toHaveLength(2)
     const [sound, change] = examples
     for (const [args, name, title] of [
-      [{ sound }, 'garden-gate@1', 'Garden gate'],
+      [{ sound }, 'dropped-glass@1', 'Dropped glass'],
       [change, 'heavy-step@1', 'Heavy step'],
     ] as const) {
       const text = await done(args)
@@ -821,6 +821,44 @@ describe('a layer that plays a recording', () => {
     const both = await refusal(playing('Kick 09', { kind: 'Recorded', level: 'loud' }))
     expect(both).toContain('- layers.hit.level: ')
     expect(both).toContain('- layers.hit.sound: "Kick 09" is not where it was')
+  })
+
+  it('takes words for what they say, and a name that is not there for no words', async () => {
+    host = { ...host, library, ...withFiles({}) }
+    // Made in another folder, say. As words it is nearest to a horse.
+    for (const asked of ['lab-hooves', 'lab_hooves', 'Lab.Hooves']) {
+      const words = asked.replace(/[_.-]/, ' ')
+      expect(await refusal(playing(asked))).toContain(
+        `- layers.hit.sound: there is no sound "${asked}" here. One that was made in another folder is named by the place of its file. As words, "${words}" would find horse-gallop. find_sounds finds a recording by words\n`,
+      )
+    }
+    expect(jobs.filter((job) => job === 'sound')).toEqual([])
+    const change = (sound: string): JsonObject => ({
+      ...{ from: 'boom@draft', check: true },
+      change: { layers: { hit: { sound } } },
+    })
+    // It is kept, and words put it right, as what is called so but for its signs does.
+    for (const asked of ['lab hooves', 'horse_gallop']) {
+      expect(await done(change(asked))).toContain(
+        `"${asked}" is the name of no sound, and the nearest to it was taken: horse-gallop`,
+      )
+    }
+  })
+
+  it('is told of the name that is spelled most like it, whatever its words would find', async () => {
+    host = { ...host, library, ...withFiles({}) }
+    for (const [asked, meant] of [
+      ['leves-up', 'level-up'],
+      ['ui-cofirm', 'ui-confirm'],
+      ['picrup', 'pickup'],
+    ]) {
+      expect(await refusal(playing(asked))).toMatch(
+        new RegExp(
+          `^- layers\\.hit\\.sound: there is no sound "${asked}" here.* Nearest: ${meant}[,.]`,
+          'm',
+        ),
+      )
+    }
   })
 
   it('is refused with those like it, and how they are called, where its file is gone', async () => {

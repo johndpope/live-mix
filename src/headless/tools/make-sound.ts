@@ -5,15 +5,12 @@
 
 import { type JsonObject, type JsonValue, sameJson } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
-import { isId } from '../../library/entry'
 import { FieldReader, inside } from '../fields'
 import { type Issue, stops } from '../issues'
 import { type JobRun } from '../jobs'
 import { listed, nearestNames } from '../names'
-import { type FoundSound } from '../piece'
-import { bankSound } from '../piece/sounds'
-import { creditsOf, type Problem, type ProblemCode, type Report, reportSound } from '../report'
-import { amount, counted, idAndName, quoted } from '../say'
+import { creditsOf, reportSound } from '../report'
+import { amount, counted, quoted } from '../say'
 import {
   KIND_NAMES,
   kindOf,
@@ -24,19 +21,19 @@ import {
   type SoundLayer,
   type SoundRecipe,
 } from '../sound'
-import { RENDERED_DEVICES } from '../sound/devices'
 import { KINDS } from '../sound/kinds'
 import { meets } from '../sound/kinds/recorded'
 import { goesRound } from '../sound/read-layer'
-import { soundFinder } from './finder'
+import { type FinderHost, soundFinder } from './finder'
 import { type ToolHost } from './host'
+import { recordingIn, toldOfInstruments, toldOfParts } from './layer-sounds'
 import { changeTo, type Craft, makeWith, type Product, type Read } from './make'
 import { type Nowhere } from './memory-works'
-import { inSentences, madeCalled, type Recording, recordingOf } from './named-audio'
+import { madeCalled, type Recording } from './named-audio'
 import { playedInSound } from './played'
-import { type Rejected, rejectedIn } from './rejected'
+import { rejectedIn } from './rejected'
 import { type HeadlessTool, type ToolRun } from './tool'
-import { readWorkName } from './works'
+import { reportOnTakes } from './variations-report'
 
 /** How much of the way it is when all are rendered and measured. The rest goes by while the first is drawn. */
 const MEASURED = 0.97
@@ -112,11 +109,12 @@ function lacks(document: JsonObject): string | undefined {
   return bare && `"kind" for its layer ${quoted(bare[0])}`
 }
 
-export async function readSound(document: JsonObject, host: ToolHost): Promise<Read<Ready>> {
+export async function readSound(document: JsonObject, host: FinderHost): Promise<Read<Ready>> {
   const { value, document: recipe, issues } = readRecipe(document)
   // Nothing comes of one that has a mistake in it, and its recordings are looked for all the same.
   const played = await withRecordings(recipe ?? {}, host)
-  const told = [...(await toldOfBeginning(document, issues, host)), ...played.issues]
+  const its = await toldOfInstruments(recipe ?? {}, issues, host)
+  const told = [...(await toldOfBeginning(document, its, host)), ...played.issues]
   // It is kept with what was asked for, so that what was taken for it is told when it is made.
   if (value === null || stops(played.issues)) return { thing: null, document: recipe, issues: told }
   const whole = { ...recipe, layers: played.layers }
@@ -133,7 +131,7 @@ export async function readSound(document: JsonObject, host: ToolHost): Promise<R
 async function toldOfBeginning(
   { from }: JsonObject,
   issues: readonly Issue[],
-  { works }: ToolHost,
+  { works }: FinderHost,
 ): Promise<readonly Issue[]> {
   const found = typeof from === 'string' && !recipeNamed(from) && (await works.open(from))
   if (!found || !('work' in found) || found.work.kind !== 'sound') return issues
@@ -174,7 +172,7 @@ function inTurn(first: JsonObject, second: JsonObject): JsonObject {
 /** The layers with the recordings they play found, each called by what finds it again. */
 async function withRecordings(
   recipe: JsonObject,
-  host: ToolHost,
+  host: FinderHost,
 ): Promise<{
   layers: JsonObject
   recordings: ReadonlyMap<string, Recording>
@@ -186,7 +184,7 @@ async function withRecordings(
       ? [{ name, layer, sound: layer.sound }]
       : [],
   )
-  const finder = soundFinder(host)
+  const finder = soundFinder(host, { namesAreNames: true })
   // Looked up side by side, since a library may have to be asked, and told of in the order of the layers.
   const heard = await Promise.all(
     asked.map(async (each) => {
@@ -222,7 +220,10 @@ async function withRecordings(
     if (over !== undefined) reader.mended(inside(path, 'sound'), over)
     named[name] = { ...layer, sound: id }
   }
-  return { layers: named, recordings, issues: reader.issues }
+  return {
+    ...{ layers: named, recordings },
+    issues: [...reader.issues, ...(await toldOfParts(named, recordings))],
+  }
 }
 
 /**
@@ -283,59 +284,6 @@ async function overInRound(
   return `is over after ${amount(lasts)} s in a loop of ${amount(seconds)} s, so it is heard once in each round, with a gap before the next${longest}`
 }
 
-type FoundRecording =
-  | { readonly id: string; readonly recording: Recording; readonly said?: string }
-  | { readonly wrong: string; readonly near?: readonly string[] }
-
-/** What a layer plays of what was found, or why it cannot and what it could. */
-function recordingIn(
-  asked: string,
-  found: FoundSound,
-  host: ToolHost,
-  rejected: Rejected,
-): FoundRecording {
-  const { library } = host
-  if ('wrong' in found) {
-    // What is near to it can be an instrument as well, which would be refused in its turn. And
-    // what was made is told of where nothing is like the name too, which is no help here.
-    const near = found.near?.filter((each) => {
-      const [name] = each.split(' ')
-      if (isId(name)) return library?.get(name)?.type === 'sound'
-      return !bankSound(name) && nearestNames(readWorkName(asked).name, [name]).length > 0
-    })
-    return near?.length === 0
-      ? { wrong: `${inSentences(found).wrong} find_sounds finds a recording by words` }
-      : { wrong: found.wrong, near }
-  }
-  const { sound, said } = found
-  const recording = recordingOf(sound, host)
-  if (recording) return { id: sound.id, recording, said }
-
-  const what = `${said === undefined ? quoted(asked) : `${said}. That`} is an instrument, and a layer of the kind "recorded" plays a recording`
-  const entry = library?.get(sound.id)
-  if (entry?.type === 'instrument') {
-    const one = entry.zones
-      .flatMap((zone) => library?.get(zone.sound) ?? [])
-      .find((each) => !rejected.by(each))
-    return {
-      wrong: `${what}${one ? `, such as ${idAndName(one)}, which is one of this instrument` : ''}. A part of a piece plays the instrument itself, with make_music`,
-    }
-  }
-  const {
-    deviceId = '',
-    preset,
-    params,
-  } = sound.plays.kind === 'instrument' ? sound.plays.patch.instrument : {}
-  if (!RENDERED_DEVICES.ids.includes(deviceId)) {
-    return { wrong: `${what}. A part of a piece plays it, with make_music` }
-  }
-  const layer = {
-    ...{ kind: 'played', sound: deviceId, preset: found.preset ?? preset, params },
-    notes: 'C4:1',
-  }
-  return { wrong: `${what}. One that plays notes on it is ${JSON.stringify(layer)}` }
-}
-
 // --- What it comes to -------------------------------------------------------------------------
 
 function outlineOf(recipe: SoundRecipe): string {
@@ -345,9 +293,7 @@ function outlineOf(recipe: SoundRecipe): string {
       ? 'as long as it rings'
       : `${loop ? 'goes round every ' : ''}${amount(seconds)} s`,
     counted(variations, 'variation'),
-    ...(space === undefined
-      ? []
-      : [`in the space ${quoted(typeof space === 'string' ? space : space.name)}`]),
+    ...(space === undefined ? [] : [spaceSaid(space)]),
     ...(effects.length === 0
       ? []
       : [
@@ -358,6 +304,13 @@ function outlineOf(recipe: SoundRecipe): string {
     `${title}: ${about.join(', ')}`,
     ...Object.entries(layers).map(([name, layer]) => `- ${name}: ${comes(layer)}`),
   ].join('\n')
+}
+
+/** Where a sound is heard. */
+function spaceSaid(space: NonNullable<SoundRecipe['space']>): string {
+  const { name, decaySec } = typeof space === 'string' ? { name: space } : { ...space }
+  const its = name === undefined ? 'a space' : `the space ${quoted(name)}`
+  return `in ${its}${decaySec === undefined ? '' : ` that rings ${amount(decaySec)} s`}`
 }
 
 /** What a layer is and when it comes. */
@@ -424,9 +377,12 @@ async function makeReady(
     tell()
     return { audio, ...reported }
   })
+  const report = await reportOnTakes(recipe, made, async (other) =>
+    (await variationsOf({ ...ready, recipe: other }, host))(0, { signal }),
+  )
   return {
     audio: made.map(({ audio }) => audio),
-    report: { ...reportOnAll(made.map(({ report }) => report)), ...creditsOf(recordings.values()) },
+    report: { ...report, ...creditsOf(recordings.values()) },
     picture: await made[0].picture(),
   }
 }
@@ -459,26 +415,6 @@ export async function sideBySide<Made>(
   return made
 }
 
-/** The report on the first of them, and what is wrong with others alone. */
-function reportOnAll([first, ...others]: readonly Report[]): Report {
-  const known = new Set(first.problems.map(({ code }) => code))
-  /** The first problem of each kind, with the variations that have one. */
-  const found = new Map<ProblemCode, { readonly problem: Problem; readonly numbers: number[] }>()
-  for (const [index, { problems }] of others.entries()) {
-    for (const problem of problems.filter(({ code }) => !known.has(code))) {
-      const same = found.get(problem.code) ?? { problem, numbers: [] }
-      same.numbers.push(index + 2)
-      found.set(problem.code, same)
-    }
-  }
-  const theirs = [...found.values()].map(({ problem, numbers: [one, ...more] }) => {
-    const which = `variation${more.length === 1 ? '' : 's'} ${listed(more.map(String))}`
-    const same = more.length === 0 ? '' : `. The same is wrong with ${which}`
-    return { ...problem, said: `in variation ${one}: ${problem.said}${same}` }
-  })
-  return { ...first, problems: [...first.problems, ...theirs] }
-}
-
 // --- The tool --------------------------------------------------------------------------------------
 
 export const makeSound: HeadlessTool = {
@@ -486,8 +422,8 @@ export const makeSound: HeadlessTool = {
   title: 'Make a sound effect',
   description: [
     'Makes a sound effect from a recipe, and answers with a WAV file for each variation and what was measured of it. A recipe has layers, and each says what happens: what is struck, how large it is and when. One that is whole:',
-    '{"title":"Garden gate","layers":{"hinge":{"kind":"rubbed","material":"metal","speed":[0.1,0.4,0.2],"stick":0.8,"seconds":1.2,"level":-6},"latch":{"kind":"struck","material":"metal","size":0.3,"at":1.2}},"space":"outdoors","variations":2}',
-    `The kinds are ${listed(KIND_NAMES)}. A list of numbers is a move, like the speed of that hinge. A layer of the kind "recorded" plays what its "sound" names: a sound of the library, a file by its place, or something that was made.`,
+    '{"title":"Dropped glass","layers":{"hit":{"kind":"struck","material":"glass","size":0.3},"shards":{"kind":"scattered","material":"glass","size":0.2,"density":[1,0.3,0.1],"at":0.05,"seconds":0.8,"level":-4}},"space":"tiled room","variations":2}',
+    `The kinds are ${listed(KIND_NAMES)}. A list of numbers is a move: those shards get fewer. A layer of the kind "recorded" plays what its "sound" names: a sound of the library, a file by its place, or something that was made.`,
     `Most sounds are best begun from one of the ${RECIPES.length} recipes of the package. A change names only what is different:`,
     '{"from":"footstep-gravel","change":{"title":"Heavy step","layers":{"step":{"weight":1},"pebbles":{"kind":"scattered","material":"stone","size":0.1,"at":0.1,"seconds":0.4,"level":-12}}}}',
     'find_sounds with "kind": "recipe" finds one by words, and music_guide has all that can be said of each kind.',
@@ -503,7 +439,7 @@ export const makeSound: HeadlessTool = {
       from: {
         type: 'string',
         description:
-          'What to start from: one that was made, as garden-gate@2, or garden-gate for the newest, or garden-gate@draft for one that was not made, or else the id of a recipe that comes with the package.',
+          'What to start from: dropped-glass@2, dropped-glass for the newest, dropped-glass@draft for one that was not made, or the id of a recipe of the package.',
       },
       change: {
         type: 'object',

@@ -17,7 +17,7 @@ import {
   type Chance,
   type Channels,
   curve,
-  edges,
+  faded,
   gains,
   goneAt,
   highPass,
@@ -55,6 +55,8 @@ const LOWEST_HZ = 14
  * is cut shorter then, under the many that came after it.
  */
 const MOST_MADE = 300
+/** A layer that comes again hurries from where it waits no longer than this share of its first wait. */
+const HURRIES = 0.8
 /** What is this far under its loudest is not worth mixing. */
 const GONE_DB = 74
 /** Twice as strong, in decibels. */
@@ -166,11 +168,28 @@ export async function makeLayer(name: string, layer: SoundLayer, job: Job): Prom
     sides = ring.sides
   }
   // The first may not be the loudest, one rings into the next, and a wide sound loses some of itself at a side.
-  const is = loudestPower(sides, rate, loop)
+  const calm = Math.min(times.length, calmTimes(layer.repeat))
+  const until = Math.round((times[calm] ?? Infinity) * rate)
+  // One that grows is at its level when it comes for the last time.
+  const grows = factor(Math.max(0, -(layer.repeat?.fall ?? 0)) * (times.length - calm))
+  const is =
+    until < sides[0].length && down === 0
+      ? grows ** 2 * loudestPower([sides[0].subarray(0, until), sides[1].subarray(0, until)], rate)
+      : loudestPower(sides, rate, loop)
   if (is > 0) scaled(sides, Math.sqrt(goal / is))
   const { sliceMs, signal } = job
   const options = { rate, round: loop, most, sliceMs, signal }
   return { sound: await throughEffects(sides, layer.effects ?? [], options), at }
+}
+
+/**
+ * How many times a layer comes before it has begun to hurry. What hurries ends
+ * as a crowd that is louder than any one of it. Measured there, every time
+ * would be the softer the more of them there are, so it is measured before.
+ */
+function calmTimes(repeat: Repeat | undefined): number {
+  const { quicken = 1 } = repeat ?? {}
+  return quicken < 1 ? 1 + Math.ceil(Math.log(HURRIES) / Math.log(quicken)) : Infinity
 }
 
 /** What one time of a layer is to fill. */
@@ -335,10 +354,16 @@ function filtered(sound: Sides, { lowCut, highCut }: SoundLayer, span: Span): vo
   }
 }
 
-/** Comes in and goes out over so many seconds, or as much less as the sound is shorter. */
-function faded(sound: Sides, into: number, out: number, rate: number): void {
-  const over = Math.max(1, ((into + out) * rate) / sound[0].length)
-  for (const x of sound) edges(x, rate, into / over, out / over)
+/**
+ * How much louder the loudest moment of a sound is with the cuts of a layer
+ * than without them, in dB, so mostly less than nothing. A layer is brought to
+ * its loudness after them, so whoever cuts one sound in two has to know.
+ */
+export function cutBy(layer: SoundLayer, { channels, sampleRate }: PlanarAudio): number {
+  const [left, right = left] = channels
+  const sound: Sides = [left.slice(), right.slice()]
+  filtered(sound, layer, { rate: sampleRate, frames: left.length, round: false })
+  return 10 * Math.log10(loudestPower(sound, sampleRate) / loudestPower([left, right], sampleRate))
 }
 
 /**

@@ -41,6 +41,26 @@ describe('the room of a sound', () => {
     expect(Math.abs(other.seconds / first.seconds - 1)).toBeLessThan(0.2)
   })
 
+  it('is one that rings for so long where it has a length, with all else that its place has', async () => {
+    const roomOf = () => vi.mocked(spaceImpulseChannel).mock.calls[0][1]
+    // No other test asks for these. They are put together anew each time, and made once.
+    for (const [space, room] of [
+      [{ decaySec: 0.45 }, { decaySec: 0.45 }],
+      [
+        { name: 'hall', decaySec: 0.9 },
+        { ...SPACES.hall, decaySec: 0.9 },
+      ],
+    ] as const) {
+      const within = (variation: number) => rendered({ layers, space }, { variation })
+      expect(await roomsFor(() => within(0))).toBe(1)
+      expect(roomOf()).toEqual(room)
+      expect(await roomsFor(() => within(1))).toBe(0)
+    }
+    const lasts = async (decaySec: number) =>
+      (await rendered({ layers, space: { decaySec, wet: 0.5 } })).seconds
+    expect(await lasts(2)).toBeGreaterThan(1.8 * (await lasts(1)))
+  })
+
   it('is kept beside the few metres around a thing, for all the variations of it', async () => {
     // What is struck has air around it, which is a room too. No other test renders at this rate.
     const knock = (variation: number) =>

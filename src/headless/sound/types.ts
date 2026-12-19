@@ -59,6 +59,9 @@ export interface Repeat {
   spread?: number
 }
 
+/** Effects in one place, at most. */
+export const MOST_EFFECTS = 6
+
 /** An effect of the package on a layer or on the whole sound. */
 export interface SoundEffectDevice {
   device: string
@@ -97,9 +100,11 @@ export interface LayerFields {
 /** A layer as it is kept: its fields, and the handles of its kind by name. */
 export type SoundLayer = LayerFields & Readonly<Record<string, unknown>>
 
-/** Where a sound is heard. */
+/** Where a sound is heard: in a place by its name, in one that rings so long, or both. */
 export interface SoundSpace {
-  name: SpaceName
+  name?: SpaceName
+  /** Seconds in which its ring falls by 60 dB. Left out, as many as the place has. */
+  decaySec?: number
   /** How much of it is the place, 0 to 1. */
   wet?: number
 }
@@ -118,6 +123,8 @@ export interface SoundRecipe {
   layers: Readonly<Record<string, SoundLayer>>
   effects?: readonly (string | SoundEffectDevice)[]
   space?: SpaceName | SoundSpace
+  /** Seconds in which the whole comes in and goes out, with its effects and its place. A loop has none. */
+  fade?: readonly [number, number]
   /** The peak of the file in dBTP (-1). */
   level?: number
   /** How many different ones are wanted (1). */

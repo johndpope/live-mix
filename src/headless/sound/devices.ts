@@ -3,12 +3,12 @@
 // sound handed to them before they can play.
 
 import { NODE_DEVICES } from '../../core/devices'
+import { type PatchDevice } from '../../core/devices/patch'
 import { isWasmDescriptor } from '../../dsp/descriptor'
 import { describeStockWasmDevice, SAMPLE_DEVICE_IDS, STOCK_WASM_DEVICES } from '../../dsp/registry'
 import { type KnownDevices } from '../devices'
-import { listed, sameName } from '../names'
-import { chainNamed } from '../piece/effects'
-import { quoted } from '../say'
+import { sameName } from '../names'
+import { type SoundEffectDevice } from './types'
 
 /** The effects that only a piece can have, since they do not render without an audio context. */
 const OF_A_PIECE = [...STOCK_WASM_DEVICES, ...NODE_DEVICES]
@@ -38,16 +38,21 @@ export const RENDERED_DEVICES: KnownDevices = {
     .filter((id) => !SAMPLE_DEVICE_IDS.has(id)),
   otherEffect: (asked) => {
     const id = sameName(asked, OF_A_PIECE)
-    if (id !== undefined) {
-      const said = `${id} is an effect that a piece can have and a sound effect cannot`
-      return { said, near: INSTEAD[id] ?? [] }
-    }
-    const devices = chainNamed(asked)?.map(({ deviceId }) => deviceId)
-    if (!devices) return undefined
-    const said = `${quoted(asked)} is a chain of effects, which a sound effect names one by one: ${listed(devices)}`
-    return { said, near: [] }
+    if (id === undefined) return undefined
+    const said = `${id} is an effect that a piece can have and a sound effect cannot`
+    return { said, near: INSTEAD[id] ?? [] }
   },
 }
 
 /** Whether an instrument plays a sound it is given, which a recipe has no way to give it. */
 export const needsSound = (id: string): boolean => SAMPLE_DEVICE_IDS.has(id)
+
+/** An effect as a recipe has it: by its name alone where nothing on it is set. */
+export function effectOf({
+  deviceId: device,
+  preset,
+  params,
+}: PatchDevice): string | SoundEffectDevice {
+  if (preset === undefined && params === undefined) return device
+  return { device, ...(preset ? { preset } : {}), ...(params ? { params } : {}) }
+}

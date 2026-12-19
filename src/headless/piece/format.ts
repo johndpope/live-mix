@@ -258,7 +258,7 @@ export type Line =
     }
   | {
       readonly kind: 'follow'
-      readonly options: Omit<FollowOptions, 'seed' | 'place' | 'from' | 'shape'>
+      readonly options: Omit<FollowOptions, 'seed' | 'place' | 'from' | 'shape' | 'carried'>
     }
   /** Sounds from the start of the section to its end: these notes, or the recording itself. */
   | { readonly kind: 'hold'; readonly notes: readonly number[] }

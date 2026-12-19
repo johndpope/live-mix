@@ -120,6 +120,15 @@ describe('a phrase', () => {
     expect(at(3.5, 1)).toEqual([])
     expect(at(4.5, 1)).toEqual(['drums'])
   })
+
+  it('leaves a layer alone that has a longer swell of its own, until that is over', () => {
+    const drums = { ...DRUMS.drums, swell: 4 }
+    const lineup = createLineup('cave', { drums }, 1)
+    const at = (seconds: number, danger: number) => [...lineup.phrase(seconds, { danger }).layers]
+    expect([at(0, 1), at(3, 0), at(5, 0)]).toEqual([['drums'], ['drums'], []])
+    // It goes as fast as any other.
+    expect(at(7, 1)).toEqual(['drums'])
+  })
 })
 
 describe('a layer that is left to chance', () => {

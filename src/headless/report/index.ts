@@ -36,10 +36,14 @@ export { type Compared, compareReports } from './compare'
 export {
   type CueReport,
   type GameReport,
+  type HeldDown,
+  type HeldMoment,
   type LayerReport,
   type LineReport,
+  type LoudMoment,
   type MusicReport,
   type PassageReport,
+  type RoundReport,
 } from './game'
 export { gameProblems } from './game-problems'
 export { type MeasureJob, type SoundMeasures } from './measure'
@@ -174,13 +178,15 @@ const saidOf = (
 export interface SoundOptions extends ReportOptions {
   /** Where it begins in the one it was cut out of, in seconds. Default: 0, for one that is whole. */
   readonly from?: number
+  /** What a clock shows where it begins, for a time that is told in words. Default: 0, its own seconds. */
+  readonly clockAt?: number
 }
 
 /** The report on any other sound: an effect, a file, a piece that was made elsewhere. */
 export async function reportSound(
   title: string,
   sound: MeasureJob,
-  { workers = inline, from = 0, ...run }: SoundOptions = {},
+  { workers = inline, from = 0, clockAt = 0, ...run }: SoundOptions = {},
 ): Promise<Reported> {
   const measures = await workers.run('measure', sound, run)
   const whole = wholeOf(measures)
@@ -188,7 +194,7 @@ export async function reportSound(
   const claims = claimsOf(
     measures,
     soundProblems(measures),
-    isSilent(measures) ? [] : soundRemarks(measures, whole, from),
+    isSilent(measures) ? [] : soundRemarks(measures, whole, { from, clockAt }),
   )
   return {
     report: {

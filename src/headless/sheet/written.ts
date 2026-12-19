@@ -4,7 +4,7 @@
 // named for. One that sounds another, or a second one over it, is written with
 // that, and says which key it was.
 
-import { HELD_GAIN, type PlayedPart } from '../piece/perform'
+import { HELD_GAIN, ownSec, type PlayedPart } from '../piece/perform'
 import { type Timeline } from '../piece/timeline'
 import { drumsByKey, type MappedDrum } from './drum-map'
 import { placeIn } from './place'
@@ -73,10 +73,13 @@ const strokesOf = (
   [
     ...notes
       .filter(({ cut }) => !cut)
-      .map(({ atSec, durSec, note, gain, beat, written }) => ({
-        ...{ atSec, durSec, key: note, gain },
-        from: { is: written ? 'written' : 'made', key: note, beat } as const,
-      })),
+      .map((one) => {
+        const { atSec, note, gain, beat, written } = one
+        return {
+          ...{ atSec, durSec: ownSec(one), key: note, gain },
+          from: { is: written ? 'written' : 'made', key: note, beat } as const,
+        }
+      }),
     ...held.map(({ atSec, durSec, note, gain = HELD_GAIN }) => ({
       ...{ atSec, durSec, key: note, gain },
       from: { is: 'written', key: note, beat: timeline.beatAt(atSec) } as const,

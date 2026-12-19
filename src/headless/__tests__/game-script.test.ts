@@ -118,6 +118,21 @@ describe('a script', () => {
     expect(held[0][3]).toBe('boat')
   })
 
+  it('draws what is held louder and softer, one cue after the other for one thing', () => {
+    const played = playedBy([
+      { at: 1, hold: 'engine', id: 'boat', level: [-30, 0], until: 3 },
+      { at: 3, hold: 'engine', id: 'boat', until: 5 },
+      { at: 5, hold: 'engine', id: 'boat', level: [0, -20], until: 9 },
+    ])
+    const levels = played.map(([at, call, , , spot]) => [at, call === 'hold' ? spot : call])
+    expect(levels[0]).toEqual([1, { level: -30 }])
+    expect(levels[10]).toEqual([near(2), { level: near(-15) }])
+    expect(levels[20]).toEqual([3, {}])
+    expect(levels[60]).toEqual([near(7), { level: near(-10) }])
+    expect(levels.slice(-1)).toEqual([[9, 'letGo']])
+    expect(played.filter(([, call]) => call === 'letGo')).toHaveLength(1)
+  })
+
   it('goes on with what is held when a game begins again, and does not take it for over', () => {
     const played = playedBy(
       [
@@ -226,6 +241,7 @@ describe('what is wrong in a script', () => {
       /^script\[0\]\.strength: /,
     )
     expect(saidOf([{ at: 1, play: 'step', x: 'left' }])[0]).toContain('"left"')
+    expect(saidOf([{ at: 1, music: 'village', level: -6 }])[0]).toMatch(/^script\[0\]\.level: /)
   })
 
   it('is a cue that does nothing, and a word that no cue has', () => {

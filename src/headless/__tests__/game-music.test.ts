@@ -374,8 +374,9 @@ describe('what is said of music in layers', () => {
   })
 
   it('is each section that stands otherwise to most of the others than it did, and why where that is known', async () => {
-    const bar = { bars: 1, play: { bell: 'C5:4' } }
-    const document = one({ form: 'a b c', sections: { a: bar, b: bar, c: bar } })
+    const bar = (note: string): JsonObject => ({ bars: 1, play: { bell: `${note}:4` } })
+    const sections = { a: bar('C5'), b: bar('D5'), c: bar('E5') }
+    const document = one({ form: 'a b c', sections })
     const made = await madeOf(document)
     /** The same with its sections so much louder than they were, and so far under the strongest of them. */
     const saidAt = (louder: readonly number[], under: readonly number[], held: number) => {
@@ -386,7 +387,7 @@ describe('what is said of music in layers', () => {
     }
     // Two of them are as they were beside each other, so it is the third that stands out.
     expect(await saidAt([-1.4, 0.1, -1.4], [3, 0, 3], 2)).toBe(
-      'Beside the rest of the music, "b" is 1.5 dB louder than in the piece as it was written: nothing holds the mix any more.',
+      'Beside the rest of the music, "b" is 1.5 dB louder than in the piece as it was written: nothing holds the mix any more. At "loudness" -22 in its "mix" the piece is not held down either, and is as the game has it.',
     )
     expect(await saidAt([-1.4, 0.1, -1.4], [3, 0, 3], 0)).toMatch(
       / than in the piece as it was written\.$/,
@@ -394,6 +395,45 @@ describe('what is said of music in layers', () => {
     expect(await saidAt([-0.9, 0, 0.9], [0, 0, 0], 2)).toBe('')
     // Nobody hears how loud something is that is hardly heard.
     expect(await saidAt([0, 9, 0], [0, 50, 0], 2)).toBe('')
+  })
+
+  it('names how loud a piece can be asked that its limiter has nothing to do in, as a game has none', async () => {
+    const saidAt = async (loudness: number): Promise<string> => {
+      const document = one({
+        ...{ form: 'calm wild', loop: true, mix: { loudness } },
+        sections: {
+          calm: { bars: 2, play: { bell: 'C4:8' } },
+          wild: { bars: 2, play: { bell: 'C4:8', thud: 'xxxxxxxxxxxxxxxx' } },
+        },
+      })
+      return saidOf(document, await madeOf(document, layers))
+    }
+    const said = await saidAt(-6)
+    expect(said).toContain('nothing holds the mix any more. At "loudness" -')
+    expect(await saidAt(Number(/At "loudness" (-\d+) in/.exec(said)?.[1]))).toBe('')
+  })
+
+  it('is nothing of a section that comes again and is as loud as one of its times was', async () => {
+    const document = one({
+      form: 'a a a b',
+      sections: {
+        a: { bars: 1, play: { bell: 'C5:4' } },
+        b: { bars: 4, play: { bell: 'E5:16' } },
+      },
+    })
+    const made = await madeOf(document)
+    const [first, second, third] = made.phrases.map(({ layers }) => layers.get('main'))
+    expect([second, third]).toEqual([first, first])
+    const saidAt = (...louder: readonly number[]) => {
+      const phrases = made.phrases.map((each, i) => ({ ...each, louderDb: louder[i], underDb: 0 }))
+      return saidOf(document, { ...made, phrases, heldDb: 0 })
+    }
+    // As the piece plays it, it was 3 dB softer the third time, and a game has the first for all of them.
+    expect(await saidAt(0.1, 1.1, 3.1, 0)).toBe('')
+    // It lies between two of them, and both are far from it.
+    expect(await saidAt(-2, 2, 2, 0)).toBe('')
+    // None of them was as this one is, and the nearest says how far that is.
+    expect(await saidAt(-2.4, -3, -5, 0)).toContain('"a" is 2.4 dB softer than')
   })
 
   it('is each part that an instrument plays another way in the piece, for what it has in it there', async () => {

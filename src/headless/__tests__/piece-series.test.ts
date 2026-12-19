@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { LoudnessAnalyzer } from '../../core/analysis/loudness'
 import { seededRandom } from '../../core/clips/chance'
-import { addTo, dbOf, gainOf, hear, liftOf, loudnessOf, pannedPower } from '../piece/series'
+import { peakOf } from '../../dsp/patch-render'
+import {
+  addTo,
+  dbOf,
+  gainOf,
+  hear,
+  liftOf,
+  loudnessOf,
+  pannedPeak,
+  pannedPower,
+} from '../piece/series'
 import { contextOf, playing, rendered } from './context-support'
 
 const RATE = 48000
@@ -58,7 +68,7 @@ describe('loudness over time', () => {
   })
 
   it.each([-1, -0.4, 0, 0.25, 1])(
-    'knows how strong a sound is once it is panned to %f',
+    'knows how strong a sound is once it is panned to %f, and how high its peaks are',
     async (pan) => {
       const left = steps([-20], 1)
       // The other side has some of the same and some of its own.
@@ -71,10 +81,13 @@ describe('loudness over time', () => {
       panner.pan.value = pan
       source.connect(panner).connect(context.destination)
       source.start()
-      const panned = hear({ channels: await rendered(context), sampleRate: RATE })
+      const channels = await rendered(context)
+      const panned = hear({ channels, sampleRate: RATE })
       panned.power.forEach((each, n) => {
         expect(pannedPower(power[n], common[n], pan) / each).toBeCloseTo(1, 4)
       })
+      const peak = pannedPeak({ channels: [left, right], sampleRate: RATE }, pan)
+      expect(peak / peakOf(channels)).toBeCloseTo(1, 4)
     },
   )
 

@@ -24,7 +24,12 @@ export function meets(x: Float32Array, rate: number): boolean {
 export const recorded = defineKind({
   about: "A sound of the person's library, or a file.",
   handles: {
-    sound: text('its reference', 'the reference of a sound', true, 500),
+    sound: text(
+      'its name in the library, the path of a file, a recipe that ships, or what you made, as in bell@1-2',
+      'the reference of a sound',
+      true,
+      500,
+    ),
     pitch: moving('how far it is moved, its speed with it', 0, {
       least: -48,
       most: 48,

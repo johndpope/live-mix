@@ -2,17 +2,18 @@
 // handles of its kind by what the kind says of them, so a new kind needs
 // nothing said about it in this file.
 
-import { readEffect } from '../devices'
 import { type FieldReader, inside, type NumberRule } from '../fields'
 import { listed, nearestNames } from '../names'
+import { readEffectOrChain } from '../piece/effects'
 import { amount, counted, shown } from '../say'
-import { RENDERED_DEVICES } from './devices'
+import { effectOf, RENDERED_DEVICES } from './devices'
 import { readAmount, readHandle } from './handles'
 import { KINDS } from './kinds'
 import { type Kind } from './kinds/kind'
 import {
   KIND_NAMES,
   type LayerFields,
+  MOST_EFFECTS,
   type Repeat,
   type SoundEffectDevice,
   type SoundLayer,
@@ -21,8 +22,6 @@ import {
 /** The longest sound that ends, and the longest that goes round, in seconds. */
 export const LONGEST = 60
 export const LONGEST_LOOP = 120
-/** Effects in one place. */
-export const MOST_EFFECTS = 6
 /** Times in one repeat. */
 export const MOST_TIMES = 200
 
@@ -74,20 +73,7 @@ const FIELDS: Reads = {
   pan: (value, path, reader) => readAmount(value, path, SIDE, reader),
   width: (value, path, reader) =>
     reader.number(value, path, { what: 'a width', least: 0, most: 1, bring: true }),
-  fade: (value, path, reader) => {
-    if (value === undefined) return undefined
-    const two = Array.isArray(value) && value.length === 2 ? (value as unknown[]) : undefined
-    if (!two) {
-      reader.wrong(
-        path,
-        `is ${shown(value)}, where two numbers are meant: the seconds to come in and to go out`,
-      )
-      return undefined
-    }
-    const rule = { what: 'a fade in seconds', least: 0, most: LONGEST_LOOP, bring: true }
-    const [into, out] = two.map((one, index) => reader.number(one, inside(path, index), rule))
-    return into === undefined || out === undefined ? undefined : [into, out]
-  },
+  fade: readFade,
   lowCut: (value, path, reader) => readAmount(value, path, CUT, reader),
   highCut: (value, path, reader) => readAmount(value, path, CUT, reader),
   reverse: (value, path, reader) => reader.flag(value, path),
@@ -268,7 +254,30 @@ function readEvery(value: unknown, path: string, reader: FieldReader): Repeat['e
   return a === undefined || b === undefined ? undefined : [Math.min(a, b), Math.max(a, b)]
 }
 
-/** The effects in one place, each kept by its name alone where nothing on it is set. */
+/** How a layer, or the whole of a sound, comes in and goes out. */
+export function readFade(
+  value: unknown,
+  path: string,
+  reader: FieldReader,
+): readonly [number, number] | undefined {
+  if (value === undefined) return undefined
+  const two = Array.isArray(value) && value.length === 2 ? (value as unknown[]) : undefined
+  if (!two) {
+    reader.wrong(
+      path,
+      `is ${shown(value)}, where two numbers are meant: the seconds to come in and to go out`,
+    )
+    return undefined
+  }
+  const rule = { what: 'a fade in seconds', least: 0, most: LONGEST_LOOP, bring: true }
+  const [into, out] = two.map((one, index) => reader.number(one, inside(path, index), rule))
+  return into === undefined || out === undefined ? undefined : [into, out]
+}
+
+/**
+ * The effects in one place, each kept by its name alone where nothing on it is
+ * set. A chain of the bank is written out as the effects in it, as in a piece.
+ */
 export function readEffects(
   value: unknown,
   path: string,
@@ -279,11 +288,12 @@ export function readEffects(
   list?.forEach((one, index) => {
     // One that stands in no list is told of at the place where it stands.
     const at = Array.isArray(value) ? inside(path, index) : path
-    const read = readEffect(one, at, RENDERED_DEVICES, reader)
-    if (!read) return
-    const { deviceId: device, preset, params } = read
-    if (preset === undefined && params === undefined) kept.push(device)
-    else kept.push({ device, ...(preset ? { preset } : {}), ...(params ? { params } : {}) })
+    const its = typeof one === 'string' ? { device: one } : one
+    kept.push(...readEffectOrChain(its, at, RENDERED_DEVICES, reader).map(effectOf))
   })
+  if (kept.length > MOST_EFFECTS) {
+    const message = `comes to ${kept.length} effects with those that a chain stands for, and ${MOST_EFFECTS} are the most`
+    reader.wrong(path, message)
+  }
   return list && kept
 }

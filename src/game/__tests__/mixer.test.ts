@@ -323,7 +323,8 @@ describe('a mixer that cannot have its worklets', () => {
     const mixer = createMixer(engine, BANK, (sentence) => said.push(sentence))
     await mixer.whole
     expect(said).toHaveLength(1)
-    expect(said[0]).toMatch(/worklet/)
+    // It has a problem of its own in a rehearsal, and whoever reads that would change the bank.
+    expect(said[0]).toMatch(/worklets: .+, and no change to the bank brings them back\.$/)
   })
 
   it('puts plain nodes where the files of its worklets cannot be read, also in the middle of a line', async () => {

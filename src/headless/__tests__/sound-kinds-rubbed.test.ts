@@ -132,10 +132,46 @@ describe('two things that rub', () => {
     const squeal = { kind: 'rubbed', material: 'glass', size: 0.3, stick: 1, roughness: 0 }
     const pitch = async (speed: number): Promise<number> => {
       const sound = await layered({ ...squeal, ring: 0.3, speed, seconds: 1 })
-      return octaves(strongest(part(sound, 0.4, 0.65), 500, 1400))
+      return octaves(strongest(part(sound, 0.4, 0.65), 1200, 6000))
     }
     // A quarter of an octave more of speed: the slips alone would come a third of an octave more often.
     expect(Math.abs((await pitch(0.9)) - (await pitch(0.75)))).toBeLessThan(0.1)
+  })
+
+  it('squeal as a hinge does: a tone that is pulled up a little by the speed, and then leaps', async () => {
+    const hinge = { kind: 'rubbed', material: 'metal', size: 0.5, stick: 1, roughness: 0.05 }
+    const pitch = async (more: object): Promise<number> => {
+      const sound = await layered({ ...hinge, seconds: 1, speed: 0.35, ...more })
+      return octaves(strongest(part(sound, 0.3, 0.6), 300, 4000))
+    }
+    const [slow, fast, fastest] = [
+      await pitch({}),
+      await pitch({ speed: 0.45 }),
+      await pitch({ speed: 0.9 }),
+    ]
+    expect(fast - slow).toBeGreaterThan(0.04)
+    expect(fast - slow).toBeLessThan(0.25)
+    expect(fastest - fast).toBeGreaterThan(0.5)
+    // Pressed harder it holds on for longer, and sings a little lower.
+    expect((await pitch({ pressure: 0.7 })) - slow).toBeLessThan(-0.02)
+  })
+
+  it('creak, where they are of wood, as slowly as what they are fastened to, and a peg does not', async () => {
+    const creak = { kind: 'rubbed', speed: 0.04, stick: 1, roughness: 0.1, seconds: 6 }
+    const [board, floor, peg] = await Promise.all(
+      [0.5, 0.72, 0.2].map(async (size) => onsets(await layered({ ...creak, size })).length),
+    )
+    // By itself a board of this size lets go twice as often as the floor: a buzzer, once it is moved.
+    expect(board / floor).toBeLessThan(1.5)
+    expect(peg / floor).toBeGreaterThan(2)
+  })
+
+  it('squeal only while they are moved', async () => {
+    const hinge = { kind: 'rubbed', material: 'metal', stick: 1, roughness: 0, ring: 0 }
+    const sound = await layered({ ...hinge, speed: [0.4, 0.4, 0, 0, 0, 0, 0], seconds: 3 })
+    expect(decibels(part(sound, 1.6, 2.9).mid)).toBeLessThan(
+      decibels(part(sound, 0.1, 0.4).mid) - 60,
+    )
   })
 
   it('are moved by a hand, which is never even', async () => {
@@ -172,9 +208,13 @@ describe('two things that rub', () => {
     expect(decibels(part(sound, 1.8, 1.9).mid)).toBeGreaterThan(-40)
   })
 
-  it('go round with no seam, whether they slide or stick', async () => {
-    for (const stick of [0, 1]) {
-      const rub = { kind: 'rubbed', material: 'metal', stick, ring: 0.9 }
+  it('go round with no seam, whether they slide, stick or squeal', async () => {
+    for (const handles of [
+      { stick: 0 },
+      { stick: 1 },
+      { stick: 1, roughness: 0.05, speed: [0.2, 0.9] },
+    ]) {
+      const rub = { kind: 'rubbed', material: 'metal', ring: 0.9, ...handles }
       joins(await rendered({ loop: true, seconds: 2, layers: { rub } }))
     }
   })

@@ -23,6 +23,7 @@ export function wholeOf(measures: SoundMeasures): WholeReport {
     channels: whole.channels,
     loudness: roundedOr(whole.integratedLufs),
     loudest: roundedOr(loudest),
+    momentary: roundedOr(whole.maxMomentaryLufs),
     peak: roundedOr(whole.truePeakDbtp),
     range: roundedOr(whole.loudnessRangeLu),
     width: widthOf(whole),

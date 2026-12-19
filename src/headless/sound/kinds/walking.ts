@@ -15,17 +15,20 @@ import {
   noise,
   ringing,
   type Sides,
+  soften,
   type Span,
   touch,
 } from '../shape'
 import {
   drags,
+  FILM,
   first,
   type Foot,
   givesWay,
   knocks,
   loudestOf,
   mixed,
+  PUDDLE,
   splashes,
   squelches,
 } from '../shapes/footfall'
@@ -56,7 +59,7 @@ const handles = {
   ground: word('what is walked on', 'a ground', GROUND_NAMES, 'stone'),
   weight: amount('from a child on its toes to a giant', 0.5, { varies: 0.15 }),
   shoe: word('what is on the foot', 'a shoe', SHOE_NAMES, 'hard'),
-  pace: amount('how many steps there are in a minute', 110, {
+  pace: amount('how many steps there are in a minute, and how fast a foot rolls', 110, {
     least: 20,
     most: 300,
     unit: 'steps a minute',
@@ -72,6 +75,10 @@ const STEP_SEC = 1.1
 const LATE = 0.03
 /** How many places there are where a foot comes down on a floor, each with tones of its own. */
 const PLACES = 5
+/** A sole is never down all at once: its edge touches first, and the rest of it in so many touches. */
+const TOUCHES = 5
+/** What the weight does is another in every step: by so many octaves, times and dB at most. */
+const THUDS = { octaves: 0.45, times: 2, db: 3 }
 /** Seconds that a sheet and what it lies on touch: metal on metal, whatever is on the foot. */
 const RATTLES = 0.0003
 
@@ -118,12 +125,13 @@ function step(ask: Asked, n: number): Sides {
   const span: Span = { rate, frames: Math.min(longest, STEP_SEC * rate) | 0, round: false }
   const chance = (...purpose: (string | number)[]): Chance => ask.chance(...purpose, n)
   const draw = chance('step')
+  // Whoever runs comes down on all of the foot nearly at once. Two strokes apart, that would be hoofs.
+  const flat = Math.min(1, 180 / pace) ** 4
   const foot: Foot = {
     span,
     weight,
     shift,
-    // Whoever runs comes down on all of the foot nearly at once.
-    roll: Math.min(0.12, 12 / pace) * between(draw, 0.85, 1.15),
+    roll: Math.min(0.12, 12 / pace) * flat * between(draw, 0.75, 1.3),
     toe: between(draw, 0.4, 0.75) * (pace > 150 ? 0.6 : 1),
     chance,
   }
@@ -131,12 +139,13 @@ function step(ask: Asked, n: number): Sides {
   const shoe = SHOES[take.shoe]
   const out: Sides = [new Float32Array(span.frames), new Float32Array(span.frames)]
   const low = ground.thudHz * 2 ** (0.8 - 1.6 * weight) * shift
-  mixed(out, thud(foot, low), ground.thud + shoe.weight + 12 * (weight - 0.5), rate)
+  const heavy = ground.thud + shoe.weight + 12 * (weight - 0.5)
+  mixed(out, thud(foot, low), heavy + between(draw, -THUDS.db, THUDS.db), rate)
 
-  const contact = shoe.contact * (0.6 + 0.8 * weight)
-  const lands = new Float32Array(span.frames)
-  touch(lands, span, 0, contact, 1, { amount: 0.4, chance: chance('grit') })
-  touch(lands, span, foot.roll * rate, 1.5 * contact, foot.toe)
+  // Water lies between the sole and the ground, so a wet step is a duller and a softer one.
+  const dry = shoe.contact * (0.6 + 0.8 * weight)
+  const contact = dry * (1 + 4 * wet * begun(wet))
+  const lands = landing(foot, contact, 0.006 + 1.4 * dry)
   // What is soft gives way to what is rough: a touch is no rougher than it is short.
   lowPass(lands, span, 5 / contact)
   if (ground.sole !== undefined) {
@@ -146,17 +155,23 @@ function step(ask: Asked, n: number): Sides {
       ring: 0.25,
     } as const
     const modes = bodyModes({ ...block, shift }, fixed('shoe', n % 2), chance('sole'))
-    mixed(out, soled(foot, lands, modes.slice(0, 12), contact), ground.sole + shoe.level, rate)
+    mixed(
+      out,
+      soled(foot, lands, modes.slice(0, 12), contact),
+      ground.sole + shoe.level - 6 * wet,
+      rate,
+    )
   }
   if (ground.floor) {
-    const thing = fixed('floor', n % PLACES)
+    const place = (n + Math.floor(PLACES * ask.chance('where')())) % PLACES
+    const thing = fixed('floor', place)
     mixed(out, floored(foot, lands, ground.floor, thing), ground.floor.level, rate)
   }
   if (ground.loose) mixed(out, givesWay(foot, ground.loose, wet), ground.loose.level, rate)
   if (ground.knocks) mixed(out, knocks(foot, ground.knocks), ground.knocks.level, rate)
   if (ground.runs === 'mud') mixed(out, squelches(foot), 0, rate)
-  if (ground.runs === 'water') mixed(out, splashes(foot, 1), 0, rate)
-  else if (wet > 0) mixed(out, splashes(foot, 0.6 * wet), 16 * wet - 16, rate, begun(wet))
+  if (ground.runs === 'water') mixed(out, splashes(foot, PUDDLE), 0, rate)
+  else if (wet > 0) mixed(out, splashes(foot, FILM, wet), 16 * wet - 22, rate, begun(wet))
   if (scuff > 0) {
     const drag = drags(foot, ground.loose ? 2600 : 1900, scuff)
     mixed(out, drag, 20 * scuff - 24, rate, begun(scuff))
@@ -166,19 +181,51 @@ function step(ask: Asked, n: number): Sides {
   return out
 }
 
-/** The weight that comes down, which every ground has to bear. */
+/**
+ * The sole as it is stopped: the heel, and the toe under it, each in a few
+ * touches that take `settles` seconds. They come at no even pace, for that
+ * would be one tone, and the same on every floor.
+ */
+function landing(
+  { span, roll, toe, chance }: Foot,
+  contact: number,
+  settles: number,
+): Float32Array {
+  const lands = new Float32Array(span.frames)
+  const grit = { amount: 0.4, chance: chance('grit') }
+  const draw = chance('lands')
+  const strokes = [
+    { from: 0, hard: 1, wide: 1 },
+    { from: roll, hard: 0.6 * toe, wide: 1.5 },
+  ]
+  for (const { from, hard, wide } of strokes) {
+    for (let n = 0; n < TOUCHES; n += 1) {
+      const late = n === 0 ? 0 : (n / (TOUCHES - 1) + between(draw, -0.2, 0.2)) * settles * wide
+      const strength = hard * 0.8 ** n * between(draw, 0.6, 1)
+      touch(lands, span, (from + late) * span.rate, wide * contact, strength, grit)
+    }
+  }
+  return lands
+}
+
+/** The weight that comes down, which every ground has to bear: no two steps set the same going in it. */
 function thud({ span, weight, roll, toe, chance }: Foot, hz: number): readonly [Float32Array] {
+  const draw = chance('thud')
+  const times = (): number => between(draw, 1 / THUDS.times, THUDS.times)
   const heavy = new Float32Array(span.frames)
-  touch(heavy, span, 0, 0.004 + 0.008 * weight, 1)
-  touch(heavy, span, roll * span.rate, 0.01, 0.6 * toe)
-  const low = hz * between(chance('thud'), 0.92, 1.08)
+  touch(heavy, span, 0, (0.004 + 0.008 * weight) * times(), 1)
+  touch(heavy, span, roll * span.rate, 0.01 * times(), 0.6 * toe)
+  const low = hz * 2 ** between(draw, -THUDS.octaves, THUDS.octaves)
   // Under a giant it goes on for a moment, under anyone else it is over at once.
-  const ring = (1.4 + 2.4 * weight) / low
+  const ring = ((1.4 + 2.4 * weight) / low) * times()
+  const second = { hz: between(draw, 1.35, 1.8) * low, level: between(draw, -1.5, 1.5) }
+  const third = { hz: between(draw, 1.85, 2.2) * low, level: between(draw, -1.4, 0.4) }
   const [x] = ringing(
     heavy,
     [
       { hz: low, level: 1, ring },
-      { hz: 1.9 * low, level: -0.5, ring: 0.9 * ring },
+      { ...second, ring: 1.2 * ring },
+      { ...third, ring: 0.9 * ring },
       { hz: 3.1 * low, level: 0.25, ring: 0.8 * ring },
     ],
     span,
@@ -186,7 +233,11 @@ function thud({ span, weight, roll, toe, chance }: Foot, hz: number): readonly [
   return [x]
 }
 
-/** The sole itself: a block that is stopped short, and the click of it. */
+/**
+ * The sole itself: a block that is stopped short, and the click of it. It
+ * gives way where it is stopped hardest, or all that rings in it would begin
+ * at once and be one needle, with little after it.
+ */
 function soled(
   { span, chance }: Foot,
   lands: Float32Array,
@@ -203,7 +254,11 @@ function soled(
   dying(click, rate, long)
   lowPass(click, brief, Math.min(0.45 * rate, 0.8 / contact))
   highPass(click, brief, 300)
+  const up = 0.001 * rate
+  for (let i = 0; i < up; i += 1) click[i] *= i / up
   mixed(block, [click], -4, rate, loudestOf(block, rate))
+  const most = loudestOf(block, rate)
+  if (most > 0) for (const x of block) soften(x, 0.7 / most)
   return block
 }
 
@@ -215,7 +270,9 @@ function floored(
   thing: Chance,
 ): Sides {
   const { rate } = span
-  const body: BodyOptions = { ...rest, size: size + 0.12 * (weight - 0.5), shift }
+  // Each board, slab and sheet has a lowest tone of its own.
+  const own = shift * 2 ** between(thing, -0.3, 0.3)
+  const body: BodyOptions = { ...rest, size: size + 0.12 * (weight - 0.5), shift: own }
   const modes = bodyModes(body, thing, chance('place')).map((mode) => ({
     ...mode,
     level: mode.level * Math.min(1, mode.hz / 2400) ** thin,

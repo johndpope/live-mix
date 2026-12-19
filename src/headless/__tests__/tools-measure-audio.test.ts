@@ -11,7 +11,7 @@ import { dying, noise, RATE, shaped, tone } from '../../library/__tests__/fixtur
 import { type SearchHit } from '../../library/search'
 import { inline, type Workers } from '../jobs'
 import { eased } from '../listening/line-up'
-import { type PieceReport, type Report, reportSound, reportText } from '../report'
+import { type GameReport, type PieceReport, type Report, reportSound, reportText } from '../report'
 import { trackOf } from '../report/profile'
 import { type FileRun, type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
@@ -619,6 +619,29 @@ describe('a stretch of a sound', () => {
     }
     const { name } = await host.works.keep(workOf('Cut off', 1, 'trial'), [steady(13)])
     expect(await problemsIn({ of: name, from: 1 })).toEqual([])
+  })
+
+  it('of a rehearsal says nothing of how that ends either, which is where its script does', async () => {
+    const heard = alone(shaped(tone(13, 330), (sec) => 0.5 * Math.min(1, (13 - sec) / 0.02)))
+    const { name } = await host.works.keep(workOf('Harbour', 1, 'rehearsal'), [heard])
+    const { report } = await given({ of: name, from: 9 })
+    expect([...report.problems, ...report.remarks]).toEqual([])
+  })
+
+  it('of what is a stretch of a script itself is told by the file, and by the script what it is', async () => {
+    const work = workOf('Harbour', 1, 'rehearsal')
+    const game = { stretch: [30, 33] } as unknown as GameReport
+    await host.works.keep({ ...work, report: { ...work.report, game } }, [steady(3)])
+    const its =
+      'It is the script from 30 to 33 s, and here the seconds of its file count, from 0 on'
+    expect(await refusal({ of: 'harbour', from: 31, to: 35 })).toContain(
+      `${its}: {"from":1,"to":3} has what the script has there.`,
+    )
+    // Seconds that it has by neither clock are none that could be meant.
+    expect(await refusal({ of: 'harbour', from: 12, to: 14 })).toContain(
+      `more than "from". ${its}.`,
+    )
+    expect(await done({ of: 'harbour', from: 1, to: 3 })).toContain(`from 1 s to 3 s.\n${its}.\n`)
   })
 
   it('of what was made here is told as something that a person is still to hear', async () => {

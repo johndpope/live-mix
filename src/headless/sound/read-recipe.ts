@@ -5,7 +5,7 @@
 import { SPACES, type SpaceName } from '../../game/spaces'
 import { type JsonValue } from '../../core/json'
 import { type FieldReader, type Fields, inside } from '../fields'
-import { shown } from '../say'
+import { amount, shown } from '../say'
 import { KINDS } from './kinds'
 import {
   type AroundLayer,
@@ -13,6 +13,7 @@ import {
   LONGEST,
   LONGEST_LOOP,
   readEffects,
+  readFade,
   readLayer,
 } from './read-layer'
 import { type SoundLayer, type SoundRecipe, type SoundSpace } from './types'
@@ -35,6 +36,7 @@ const FIELDS = [
   'layers',
   'effects',
   'space',
+  'fade',
   'level',
   'variations',
   'vary',
@@ -107,6 +109,10 @@ export function readWhole(
   const layers = readLayers(map.layers, reader, around)
   const effects = readEffects(map.effects, 'effects', reader)
   const space = readSpace(map.space, reader)
+  const fade = readFade(map.fade, 'fade', reader)
+  if (fade && loop) {
+    reader.mended('fade', 'was left out: a sound that goes round has no start and no end')
+  }
   const level = reader.number(map.level, 'level', {
     what: 'the peak in dBTP',
     least: -60,
@@ -133,7 +139,11 @@ export function readWhole(
     whole: true,
   })
   if (title === undefined || layers === undefined || reader.stopped) return undefined
-  const said = { about, tags, seconds, loop, layers, effects, space, level, variations, vary, seed }
+  const said = {
+    ...{ about, tags, seconds, loop, layers, effects, space },
+    ...(!loop && { fade }),
+    ...{ level, variations, vary, seed },
+  }
   const recipe: Record<string, unknown> = { format: 1, title }
   for (const [key, one] of Object.entries(said)) if (one !== undefined) recipe[key] = one
   return recipe as unknown as SoundRecipe
@@ -167,14 +177,45 @@ function readSpace(value: unknown, reader: FieldReader): SpaceName | SoundSpace 
   if (typeof value === 'string') return reader.word(value, 'space', 'a place', SPACE_NAMES)
   const map = reader.map(value, 'space', 'a place')
   if (!map) return undefined
-  reader.only(map, 'space', ['name', 'wet'])
+  reader.only(map, 'space', ['name', 'decaySec', 'wet'])
   const name = reader.word(map.name, 'space.name', 'a place', SPACE_NAMES)
-  if (map.name === undefined) reader.wrong('space', 'names no place, as in {"name": "hall"}')
-  const wet = reader.number(map.wet, 'space.wet', {
-    what: 'how much of it is the place',
-    least: 0,
-    most: 1,
-    bring: true,
+  const decaySec = reader.number(map.decaySec, 'space.decaySec', {
+    what: 'how long it rings in seconds',
+    ...{ least: 0.1, most: 30, bring: true },
   })
-  return name === undefined ? undefined : { name, ...(wet === undefined ? {} : { wet }) }
+  if (map.name === undefined && map.decaySec === undefined) {
+    reader.wrong('space', 'names no place, as in {"name": "hall"}')
+  }
+  const wet = readWet(map.wet, reader)
+  return {
+    ...(name === undefined ? {} : { name }),
+    ...(decaySec === undefined ? {} : { decaySec }),
+    ...(wet === undefined ? {} : { wet }),
+  }
+}
+
+/**
+ * How much of a sound is its place. That is a share here, and a level in dB in
+ * a room of a bank, so a number under nothing is taken for the other one, and
+ * nothing at all is told: to a bank it is as much as there usually is.
+ */
+function readWet(value: unknown, reader: FieldReader): number | undefined {
+  const what = 'how much of it is the place'
+  const level = typeof value === 'string' ? Number(value) : value
+  if (typeof level === 'number' && level < 0) {
+    const share = Math.round((2000 / Math.PI) * Math.atan(10 ** (level / 20))) / 1000
+    reader.mended(
+      'space.wet',
+      `${what} goes from 0 to 1: ${amount(level)} was read as the place ${amount(-level)} dB under the sound itself, which is ${amount(share)}`,
+    )
+    return share
+  }
+  const wet = reader.number(value, 'space.wet', { what, least: 0, most: 1, bring: true })
+  if (wet === 0) {
+    reader.mended(
+      'space.wet',
+      'is 0, so nothing is heard of the place: it is a share here, and left out it is as much as usual',
+    )
+  }
+  return wet
 }

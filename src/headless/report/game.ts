@@ -39,6 +39,8 @@ export interface LayerReport {
   readonly layer: string
   readonly fromSec: number
   readonly toSec: number
+  /** How long it took to come in. Absent where it was there at once. */
+  readonly swellSec?: number
 }
 
 /** A piece of music for as long as the same layers of it were in. */
@@ -60,6 +62,8 @@ export interface CueReport {
   readonly kind: 'sound' | 'sting' | 'line'
   readonly played: number
   readonly dropped: Readonly<Partial<Record<Dropped, number>>>
+  /** When it played, of a sound that an ambience calls by itself: nobody wrote those times. */
+  readonly atSec?: readonly number[]
 }
 
 /** The groups that can cover a line. What the rooms give back is with the effects that stand in them. */
@@ -79,8 +83,65 @@ export interface LineReport {
   readonly stings: readonly string[]
 }
 
-/** What a game did in a rehearsal. */
+/**
+ * The groups that came near to the strongest of them at a time, that one first, and what was
+ * heard in each by its names in the bank: what began last comes first.
+ */
+export type Loud = readonly {
+  readonly group: GameBus | 'rooms'
+  readonly names: readonly string[]
+}[]
+
+/** A moment in which the end of a game held its peaks down. */
+export interface HeldMoment {
+  readonly sec: number
+  /** How far its highest peak came over the ceiling, which is how far it was held down, in dB. */
+  readonly db: number
+  /** By how high the peaks of each group were. */
+  readonly loud: Loud
+}
+
+/** One of the loudest moments, which are 400 ms long: a meter calls that momentary. */
+export interface LoudMoment {
+  /** When it begins. */
+  readonly sec: number
+  readonly lufs: number
+  /** By how loud each group was. */
+  readonly loud: Loud
+}
+
+/** A bed of an ambience, or a sound that was held, for as long as it went round. */
+export interface RoundReport {
+  readonly name: string
+  /** The ambience that it is a bed of. Absent for a sound that was held. */
+  readonly ambience?: string
+  /** Which of its variations it was, from 1. Absent where there is only one. */
+  readonly variation?: number
+  readonly fromSec: number
+  readonly toSec: number
+  /** How long its file is, which is one round. */
+  readonly roundSec: number
+  /** When the first round began that was heard from the start of its file: one that is held begins somewhere inside. */
+  readonly startSec: number
+}
+
+/**
+ * What the end of a game held down. It has a ceiling there and no gain, so what
+ * comes to it lower goes through as it is.
+ */
+export interface HeldDown {
+  /** No peak comes out over this, in dBTP. */
+  readonly ceiling: number
+  /** For how long there were peaks over it, all in all. */
+  readonly seconds: number
+  /** The strongest moments, the strongest first. None where nothing was held down. */
+  readonly moments: readonly HeldMoment[]
+}
+
+/** What a game did in a rehearsal. Every time in it is one of the script, in seconds from its start. */
 export interface GameReport {
+  /** From when to when it is told of, where that is a stretch and not all of the script. Its sound begins there. */
+  readonly stretch?: readonly [from: number, to: number]
   readonly music: readonly MusicReport[]
   readonly layers: readonly LayerReport[]
   /** The layers of the music that played which never came in, by their places in the bank. */
@@ -92,6 +153,12 @@ export interface GameReport {
   readonly lines: readonly LineReport[]
   /** How loud each group is while it is heard, in LUFS, and what the rooms give back of all of them. */
   readonly groups: Readonly<Record<GameBus | 'rooms', number | null>>
+  /** Absent in a report from before this was measured. */
+  readonly heldDown?: HeldDown
+  /** The loudest first, no two of them within two seconds. Absent in a report from before this was kept. */
+  readonly loudest?: readonly LoudMoment[]
+  /** What went round. Absent in a report from before this was kept. */
+  readonly rounds?: readonly RoundReport[]
   /** What could not be had, in sentences. */
   readonly missing: readonly string[]
   /** What was asked for and is silent from its start to its end, by its places in the bank. */

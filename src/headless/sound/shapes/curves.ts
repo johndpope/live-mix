@@ -59,6 +59,10 @@ export function curve(
   }
 }
 
+/** How far `x` is on the way from one value to another: 0 up to the first, 1 from the second on. */
+export const along = (x: number, from: number, to: number): number =>
+  Math.min(1, Math.max(0, (x - from) / (to - from)))
+
 /**
  * A slow wandering between -1 and 1 that swings about `hz` times a second and
  * never twice alike: the weather of a wind, the hand of somebody who pours.

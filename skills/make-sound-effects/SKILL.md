@@ -41,7 +41,7 @@ If npm says that a script of it was blocked, leave that so: it has run by then. 
 ## How to work
 
 1. Ask where it will be heard, how often, and how long it may be. A sound heard all day is short, soft and plain.
-2. Begin from a recipe or a recording. What each family is made of, with a recipe to begin from, is in [sound-families](references/sound-families.md). Every kind of layer, with all that it takes, is in [sound-kinds](references/sound-kinds.md) and [more-sound-kinds](references/more-sound-kinds.md).
+2. Begin from a recipe or a recording. What each family is made of, with a recipe to begin from, is in [sound-families](references/sound-families.md), and which settings worked, from rain to a bee, in [sound-craft](references/sound-craft.md). All that a layer takes is in [sound-kinds](references/sound-kinds.md) and [more-sound-kinds](references/more-sound-kinds.md).
 3. Change one or two things at a time. Every version stays.
 4. After three rounds stop and ask. Nobody has heard it: give the person the paths of the files, say what was measured, and ask what is wrong with it.
 
@@ -70,7 +70,7 @@ The thing alone finds all that it does. Where nothing fits, search for what make
 }
 ```
 
-- All that you do not name stays as it is in the recipe. The slab was 0.68 and is larger now, so it is heavier. At 0.95 much of it lies under 60 Hz, where a phone plays nothing.
+- All that you do not name stays as it is in the recipe. The slab was 0.68 and is heavier now.
 - First the few metres around the door, as an effect, and then a little of the hall behind them. In a hall alone a short sound drowns.
 - A recipe that "goes round" stays a loop, however short you make it. For something that happens once send `"loop": false` with your `seconds`, and a `fade` such as `[0.05, 0.3]` for each layer that goes on.
 
@@ -102,14 +102,14 @@ A layer with a new name is added. A list of numbers is a move: the hinge begins 
 ## What makes it real
 
 - **Tell what happens, in its order.** Give each thing a layer: what is struck, with what, what it shakes, where it stands. Three to six layers do.
-- **Small, late sounds.** The latch after the door, the gravel that settles after the boot: 20 to 100 ms later and 10 to 20 dB softer. They tell the ear what it was.
+- **Small, late sounds.** The latch after the door, the gravel that settles after the boot: 20 to 100 ms later and 10 to 20 dB softer.
 - **No two alike.** Whatever is heard again needs `variations`: 4 for a door, 6 to 12 for a step, a hit or a click. Tell whoever plays them to take them in a random order and none twice in a row.
-- **A place.** A short sound takes a `wet` of 0.05 to 0.15 in a large one, and what goes on takes more. What is far away has more of it, and is duller: give its layers a `highCut`. Leave the place out for a button, and for a game that puts its own rooms around sounds.
+- **A place.** A short sound takes a `wet` of 0.05 to 0.15 in a large one, and what goes on takes more. What is far away has more of it, and is duller: give its layers a `highCut`. Leave the place out for a button, and for a game that puts its own rooms around sounds. All 21 are in [more-sound-kinds](references/more-sound-kinds.md).
 - **Size.** What is large is low, begins a little later, lasts longer and has nothing else around it. A small sound that is turned up is only nearer.
 
 ## When a recording is better
 
-A voice, an animal, cloth, food, a crowd or an engine that somebody knows is mostly better recorded, and you say so. Look with `find_sounds` among the person's own sounds first. If there is none, a phone held close records one in a minute. Then it is a layer like any other:
+Words, food and an engine that somebody knows are better recorded, and you say so. Look with `find_sounds` among the person's own sounds first. If there is none, a phone held close records one in a minute. It is a layer like any other:
 
 ```json sound
 {
@@ -136,6 +136,6 @@ For [a game](../make-game-audio/SKILL.md) or a program write the list first: wha
 
 Where a recipe says nothing of it, the highest peak of its file is at -1 dB. That is far too loud for a button: `"level": -10` at the top of the recipe brings it to -10 dB.
 
-The ear goes by the loudest moment, which each report tells, and `level` moves that by as many dB. In a set, sounds that are equally large and near lie within 3 dB of each other, and what is small, such as a click, is at least 6 dB softer. For a bed read the LUFS of the whole, since its peak is only one drop of the rain: it lies about 15 dB under the others, and about 20 dB under a voice.
+The ear goes by the loudest moment, over 50 ms, which each answer tells, and this `level` moves that by as many dB. Turn the layer with the highest peak down, and the others come up: the peak of the file stays. In a set, sounds that are equally large and near lie within 3 dB of each other, and what is small, such as a click, is at least 6 dB softer. For a bed read the LUFS of the whole, since its peak is only one drop of the rain: it lies about 15 dB under the others, and about 20 dB under a voice.
 
-In a piece a part plays what you made by its name, such as `heavy-door-in-a-hall@1`, with steps, or with `"hold": true` where it goes round. There it gets the level of its role, so a piece with all of them in a row says nothing of how loud the files are.
+In a piece a part plays what you made by its name, such as `heavy-door-in-a-hall@1`, with steps, or with `"hold": true` where it goes round. There its role sets how loud it is, and not the file.

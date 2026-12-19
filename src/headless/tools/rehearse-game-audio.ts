@@ -4,16 +4,17 @@
 // version of the title of the bank. So the next call sends only what is
 // different, and the bank is baked by its name.
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, sameJson } from '../../core/json'
 import { readBank } from '../../game/bank'
 import { given, isMap } from '../../game/bank-reader'
 import { type GameBank } from '../../game/types'
 import { applyChange } from '../change'
-import { askedIn, isAsked, placesIn, unaskedIn } from '../game/asked'
+import { isAsked, placesIn, unaskedIn } from '../game/asked'
 import { withFolderSaid } from '../game/line'
 import { hashOf } from '../game/record'
 import { rehearse, type RehearsalOrder } from '../game/rehearse'
 import { readScript } from '../game/script'
+import { partOf, readStretch } from '../game/stretch'
 import { thingsOf } from '../game/things'
 import { pinned } from '../game/versions'
 import { type Issue, stops } from '../issues'
@@ -22,7 +23,7 @@ import { amount, counted, quoted } from '../say'
 import { type ToolHost } from './host'
 import { type Craft, makeWith, type Read } from './make'
 import { playedInBank } from './played'
-import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { type CallRun, type HeadlessTool, refused, type ToolAnswer } from './tool'
 
 /** How much of the way it is when it was played and measured. The rest goes by while it is drawn. */
 const MEASURED = 0.97
@@ -38,7 +39,7 @@ const UNTITLED: Issue = {
 
 /** Reads what is kept: a bank with the script that is played on it. */
 async function readRehearsal(document: JsonObject, host: ToolHost): Promise<Read<RehearsalOrder>> {
-  const { script, seconds, folder } = document
+  const { script, seconds, folder, stretch: part, ...others } = document
   const { value: bank, issues: inBank } = readBank(document.bank)
   const issues = withFolderSaid(inBank)
   // Not even a change could be made to what is none.
@@ -51,14 +52,21 @@ async function readRehearsal(document: JsonObject, host: ToolHost): Promise<Read
   // Where something could not be read of it, what the script names is there all the same.
   const named = stops(issues) ? (document.bank as unknown as GameBank) : bank
   const { value: read, issues: inScript } = readScript({ script, seconds }, named)
-  const all = [...(title === '' ? [UNTITLED] : []), ...issues, ...found.issues, ...inScript]
+  const { value: stretch, issues: ofIt } = readStretch(part, read?.seconds)
+  const all = [
+    ...(title === '' ? [UNTITLED] : []),
+    ...[issues, found.issues, inScript, ofIt].flat(),
+  ]
   if (!read || stops(all)) return { thing: null, document: kept, issues: all }
 
   const { things, missing } = found
-  const asked = askedIn(read.calls, bank)
+  const { asked } = partOf(read, stretch, bank, things)
   return {
-    thing: { bank, things, missing, script: read },
-    document: { ...kept, bank: pinned(bank, things) },
+    thing: { bank, things, missing, script: read, stretch },
+    document: {
+      ...{ ...others, ...given({ script, seconds, folder }), title, bank: pinned(bank, things) },
+      ...(stretch && { stretch: [stretch.from, stretch.to] }),
+    },
     issues: all,
     // A file can be another one tomorrow under the same name, and only what is played is heard.
     recordings: things
@@ -86,19 +94,30 @@ const REHEARSALS: Craft<RehearsalOrder> = {
   lacks({ bank }) {
     return isMap(bank) && bank.title !== undefined ? undefined : quoted('title')
   },
-  /** What a change can name of the bank is in the report. A script is a list, and nothing in a list has a name. */
-  holds({ script }) {
-    const cues = Array.isArray(script) ? counted(script.length, 'cue') : 'none'
-    return `script: ${cues}. To change it, send all of it in "script" beside "from".`
+  /** One moment of a script is not meant to be as loud as another, or as all of it. */
+  unlike({ stretch = null }, { stretch: its = null }) {
+    if (sameJson(stretch, its)) return undefined
+    const [from, to] = Array.isArray(stretch) ? stretch.map(Number) : []
+    const heard = to === undefined ? 'all' : `the seconds ${amount(from)} to ${amount(to)}`
+    return `is ${heard} of the script: a change shows beside a version of the same seconds`
   },
-  beside: { script: '[…]', seconds: '…', folder: '"…"' },
-  outline({ bank, script, missing, things }) {
-    const asked = askedIn(script.calls, bank)
+  /** What a change can name of the bank is in the report. A script is a list, and nothing in a list has a name. */
+  holds({ script, stretch }) {
+    const cues = Array.isArray(script) ? counted(script.length, 'cue') : 'none'
+    const whole = stretch === undefined ? '' : ' "stretch": [0] has all of it heard again.'
+    return `script: ${cues}. To change it, send all of it in "script" beside "from".${whole}`
+  },
+  beside: { script: '[…]', seconds: '…', stretch: '[…]', folder: '"…"' },
+  outline({ bank, script, stretch, missing, things }) {
+    const { asked } = partOf(script, stretch, bank, things)
     const places = placesIn(asked)
-    const others = unaskedIn(asked, bank)
+    const others = stretch ? [] : unaskedIn(asked, bank)
     const what = places.length === 0 ? 'nothing that is in the bank' : listedShort(places, NAMED)
+    const heard = stretch
+      ? `Of its ${amount(script.seconds)} s those from ${amount(stretch.from)} to ${amount(stretch.to)} are heard, and in them it`
+      : `It lasts ${amount(script.seconds)} s, and`
     return [
-      `It lasts ${amount(script.seconds)} s, and asks for ${what}.`,
+      `${heard} asks for ${what}.`,
       ...places.flatMap((place) => {
         const why = missing.get(place)
         return why === undefined ? [] : [`- ${place}: It would not be heard. ${why}`]
@@ -119,11 +138,11 @@ const REHEARSALS: Craft<RehearsalOrder> = {
 
 /** A change is one to the bank, and what stands beside it takes the place of what stood there. */
 async function rehearseNamed(
-  { bank, change, script, seconds, folder, ...how }: JsonObject,
+  { bank, change, script, seconds, folder, stretch, ...how }: JsonObject,
   host: ToolHost,
-  run: ToolRun,
+  run: CallRun,
 ): Promise<ToolAnswer> {
-  const beside = given({ script, seconds, folder })
+  const beside = given({ script, seconds, folder, stretch })
   const isBeside = Object.keys(beside).length > 0
   if (isBeside && [bank, change, how.from].every((each) => each === undefined)) {
     return refused(
@@ -149,7 +168,7 @@ export const rehearseGameAudio: HeadlessTool = {
     '{"bank":{"title":"Harbour town","sounds":{"step":{"sound":"footstep-gravel"}}},"script":[{"at":0,"play":"step","every":0.5,"until":6}]}',
     'The answer is a WAV file and what happened in it: when music and layers changed, what played and what was dropped, and why, how far the rest was under each spoken line, and what is missing. Each is kept as a version of the title, and the next call is a change to the bank, another script, or both:',
     '{"from":"harbour-town@1","change":{"sounds":{"step":{"level":-3}}}}',
-    'What a bank can say is in the guide under "game-bank" and "game-music", and a script and how to read its report under "game-script".',
+    'The guide has a bank under "game-bank" and "game-music", and a script and its report under "game-script".',
   ].join('\n'),
   input: {
     type: 'object',
@@ -167,6 +186,12 @@ export const rehearseGameAudio: HeadlessTool = {
         type: 'number',
         description: 'How long it lasts. A little longer than its last cue unless given.',
       },
+      stretch: {
+        type: 'array',
+        items: { type: 'number' },
+        description:
+          'Only these seconds of the script are heard, as they are in the whole: [14, 18], or [14] for all after that. Changes keep to them until [0] has all of it heard again.',
+      },
       folder: {
         type: 'string',
         description: 'Where the files of the lines are counted from, as /home/ada/voices.',
@@ -174,7 +199,7 @@ export const rehearseGameAudio: HeadlessTool = {
       from: {
         type: 'string',
         description:
-          'One that was made before: harbour-town@2, harbour-town for the newest, or harbour-town@draft for one that was not made.',
+          'harbour-town@2, harbour-town for the newest, or harbour-town@draft for one that was not made.',
       },
       change: {
         type: 'object',

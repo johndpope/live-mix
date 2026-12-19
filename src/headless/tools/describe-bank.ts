@@ -20,6 +20,7 @@ import { ringsOn, type SoundRecipe, strokesOf } from '../sound'
 import { bankHead, bankName, rangeOf } from './say-bank'
 import { playedOnce, RUN, stepsOf, STRUCK, tunePlayed } from './say-entry'
 import { controlSaid, handleSaid } from './say-settings'
+import { unevenSaid } from './say-uneven'
 
 /**
  * A thing that comes with the package with all that is known of it. Where its
@@ -78,6 +79,7 @@ function ofDevice({ entry, controls, presets, drums }: DescribedDevice, letters:
     kind === 'effect'
       ? `to use it: ${written({ device: id, ...named, ...first })} in "effects"`
       : `to play it: a part with ${written({ sound: id, ...named, ...first })}${inSection(drums)}`,
+    ...unevenSaid(id),
     ...drumsSaid(drums, id),
     ...(presets.length === 0
       ? []
@@ -98,6 +100,7 @@ function ofPreset({ entry, instrument, effects, maker, drums }: DescribedPreset)
   const whole = { sound: device, ...set, ...(effects.length > 0 && { effects }) }
   return [
     `to play it: a part with ${written({ sound: entry.id })}${inSection(drums)}. "params" are those of ${device}, and go over what it has`,
+    ...unevenSaid(device),
     ...drumsSaid(drums, device),
     `the same as a part of its own, to change more of it: ${written(whole)}`,
     ...(maker ? [`${makerSaid(maker)}, and only the preset does that`] : []),

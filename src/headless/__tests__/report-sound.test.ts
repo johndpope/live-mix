@@ -42,7 +42,7 @@ describe('the report on a sound', () => {
     expect(short.whole.loudest).not.toBeNull()
     const text = reportText(short)
     expect(text).toMatch(/^a sound: [^\n]*\. 0\.2 s, /)
-    expect(text).toMatch(/whole: loudest moment -\d+\.\d LUFS, peak -6\.\d dBTP/)
+    expect(text).toMatch(/whole: loudest moment -\d+\.\d LUFS over 50 ms, peak -6\.\d dBTP/)
     expect(text).not.toMatch(/null|NaN|undefined|Infinity/)
   })
 

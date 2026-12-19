@@ -12,7 +12,7 @@
 // number of times when the loop has.
 
 import { Fft } from '../../../core/devices/native/cleanup/fft'
-import { type Channels, gains, lowPass, noise, type Over, type Span } from '../shape'
+import { along, type Channels, gains, lowPass, noise, type Over, type Span, wander } from '../shape'
 import { mostOf } from '../shapes/most'
 import { amount, type Ask, defineKind, flag, glide, moving, type PitchOver, word } from './kind'
 
@@ -24,7 +24,10 @@ const handles = {
   pitch: glide('its pitch, or several it glides through', 'A4', { least: 10, most: 16_000 }),
   steps: flag('several pitches are jumped to one by one, and not glided through', false),
   brightness: moving('from dull to bright; a sine is plain up to 0.6 and richer above', 0.6),
-  wobble: moving('how far its pitch sways, from not at all to an octave each way', 0),
+  wobble: moving(
+    'how far its pitch sways, from not at all to an octave each way, and a semitone at 0.3',
+    0,
+  ),
   wobbleRate: moving('how fast it sways', 6, { least: 0.05, most: 200, unit: 'Hz' }),
   flutter: moving('how far its level sways, from not at all to silence', 0),
   flutterRate: moving('how fast its level sways', 8, { least: 0.05, most: 200, unit: 'Hz' }),
@@ -63,18 +66,20 @@ export const tone = defineKind({
     else {
       const many = 1 + Math.round(6 * voices)
       const draw = chance('voices')
+      const cents = 5 + 25 * voices
       for (let n = 0; n < many; n += 1) {
         const off = many === 1 ? 0 : (2 * n) / (many - 1) - 1
         // One of each two stands on either side, and every second two the other way about.
         const pair = Math.min(n, many - 1 - n)
-        add(out, span, moves, {
+        const voice: Voice = {
           wave,
-          ratio: 2 ** ((off * (5 + 25 * voices)) / 1200),
+          ratio: 2 ** ((off * cents) / 1200),
           level: 1 / Math.sqrt(many),
           // One alone begins its cycle at zero. Many begin anywhere, or they would start as a click.
           phase: many === 1 ? 0 : draw(),
           side: pair % 2 === 0 ? off : -off,
-        })
+        }
+        add(out, span, ...wavering(ask, moves, voice, { n, many }))
         await breathe()
       }
     }
@@ -182,6 +187,55 @@ function plucked({ points }: PitchOver, steps: boolean, pluck: number, span: Spa
   }
 }
 
+/** How often two voices beat at which a few of them begin to be heard as a tremble, and are one, in hertz. */
+const TREMBLES = [3, 5] as const
+/** At how many voices, as `voices` says it, they begin to be more than a few, and are many. */
+const FEW = [0.45, 0.65] as const
+/** How strong the others are beside the one that leads, where all would tremble. */
+const BESIDE = 0.12
+
+/**
+ * One voice of several. As far out of tune as it is said, two voices that are
+ * high beat many times a second, and as evenly as a machine. Where there are
+ * only a few, one of them leads then, and the others stay so near to it that
+ * they are heard as a slow waver that is never twice alike.
+ */
+function wavering(
+  { take, span, chance }: ToneAsk,
+  moves: Moves,
+  voice: Voice,
+  { n, many }: { n: number; many: number },
+): readonly [Moves, Voice] {
+  const { voices, pitch } = take
+  if (many === 1 || voices >= FEW[1]) return [moves, voice]
+  const next = 2 ** ((2 * (5 + 25 * voices)) / (many - 1) / 1200) - 1
+  const few = 1 - along(voices, ...FEW)
+  const near: Over = (share) => few * along(pitch(share) * next, ...TREMBLES)
+  if (mostOf(near) === 0) return [moves, voice]
+  // The others step back first and come nearer to its pitch then. The other way about they would
+  // beat more slowly than they did while they are as loud as it, which is a deeper tremble yet.
+  const back: Over = (share) => along(near(share), 0, 0.5)
+  const nearer: Over = (share) => along(near(share), 0.5, 1)
+  const leads = n === (many - 1) >> 1
+  const drifts = wander(chance('drifts', n), span, 0.7)
+  // On either side of it, and each at a pace of its own.
+  const beats: Over = (share) =>
+    leads ? 0 : (n % 2 === 0 ? 1 : -1) * (1.2 + 0.5 * n + 0.9 * drifts(share))
+  const last = moves.hz.length - 1
+  const hz = moves.hz.map((of, at) => {
+    const share = span.round && at === last ? 0 : at / last
+    const by = nearer(share)
+    return of * voice.ratio ** (1 - by) + by * beats(share)
+  })
+  const beside: Over = (share) => 1 - back(share) * (1 - BESIDE)
+  // As far as the other half of a pair is gone, the one that leads has nothing against it and goes to the middle.
+  const aside: Over = (share) => 1 - (2 / Math.PI) * Math.acos(beside(share) ** 2)
+  return [
+    { ...moves, hz },
+    { ...voice, ratio: 1, ...(leads ? { aside } : { own: beside }) },
+  ]
+}
+
 interface Voice {
   readonly wave: Exclude<Wave, 'noise'>
   /** What its pitch is of the pitch of all. */
@@ -192,6 +246,8 @@ interface Voice {
   readonly side: number
   /** A level of its own besides, at a share of the way. */
   readonly own?: Over
+  /** How far it is at its side, at a share of the way, where it does not stay there. */
+  readonly aside?: Over
 }
 
 /** Frames in one cycle of a table. */
@@ -205,7 +261,7 @@ function add(out: Channels, span: Span, moves: Moves, voice: Voice): void {
   const { hz, gain, lean } = moves
   const steps = hz.length - 1
   const [left, right] = out
-  const [l, r] = right ? gains(voice.side) : [1, 0]
+  const sides = right ? gains(voice.side) : ([1, 0] as const)
   const tables = new Map<number, Float32Array>()
   const tableFor = (pitch: number): Float32Array | undefined => {
     const most = (0.49 * rate) / pitch
@@ -238,6 +294,7 @@ function add(out: Channels, span: Span, moves: Moves, voice: Voice): void {
     let turn = hz[n] * fit
     const faster = ((hz[n + 1] - hz[n]) * fit) / count
     const own = voice.own?.(start / frames) ?? 1
+    const [l, r] = right && voice.aside ? gains(voice.side * voice.aside(start / frames)) : sides
     let level = gain[n] * voice.level * own
     const louder = (gain[n + 1] * voice.level * own - level) / count
     const leans = lean[n] / (2 * Math.PI)

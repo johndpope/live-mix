@@ -11,6 +11,7 @@ import { chatter } from '../sound/shapes/chatter'
 import { cycles } from '../sound/shapes/cycles'
 import { gusts } from '../sound/shapes/gusts'
 import { mostOf } from '../sound/shapes/most'
+import { squealing } from '../sound/shapes/squeal'
 import { bandOf, puff, smallness } from '../sound/shapes/throat'
 import { apart, decibels, loudest, part, RATE, rendered } from './sound-support'
 
@@ -79,6 +80,31 @@ describe('gusts', () => {
     expect(wind(1)).toBeCloseTo(wind(0), 5)
     // Beside the join as anywhere: it moves by less than a tenth in a hundredth of a second.
     expect(Math.abs(wind(1 - 1 / 1200) - wind(1 / 1200))).toBeLessThan(0.2)
+  })
+})
+
+describe('a squeal', () => {
+  const TONES = [600, 1000, 1700]
+
+  it('keeps near a tone of the thing, and leaps to the next when it is pulled too far', () => {
+    const at = squealing((share) => 600 * 2 ** (1.5 * share), TONES, span(1))
+    // Near the middle of the way to the next it is still on the first, and only a little higher.
+    expect(at(0.24) / 600).toBeGreaterThan(1.03)
+    expect(at(0.24) / 600).toBeLessThan(1.12)
+    expect(at(0.5) / 1000).toBeCloseTo(1, 1)
+    expect(at(1) / 1700).toBeCloseTo(1, 1)
+    // On its way down it holds on to the second there, which it has just sung.
+    const down = squealing((share) => 600 * 2 ** (1.5 - 1.5 * share), TONES, span(1))
+    expect(down(1 - 0.24) / at(0.24)).toBeGreaterThan(1.3)
+  })
+
+  it('is on the tone at the end of a loop that it begins on', () => {
+    // Pulled to between two tones it stands on the one it came from.
+    const pulled = (share: number): number => (share > 0.5 && share < 0.8 ? 1000 : 770)
+    const loop = squealing(pulled, TONES, span(1, true))
+    expect(loop(0) / loop(1)).toBeCloseTo(1, 1)
+    const once = squealing(pulled, TONES, span(1))
+    expect(once(0) / once(1)).toBeLessThan(0.75)
   })
 })
 

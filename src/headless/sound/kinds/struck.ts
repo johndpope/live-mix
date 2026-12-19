@@ -5,6 +5,7 @@
 
 import { bodyModes, type BodyOptions, MATERIALS } from '../materials'
 import {
+  along,
   between,
   type Chance,
   type Channels,
@@ -69,15 +70,20 @@ export const struck = defineKind({
     contactNoise(out, own, strength, contact, take, chance('click'))
 
     const loudest = peakOf(out[0])
+    // On a thing that is held still they are held stiller yet: a tick each, and no tone.
+    const held = Math.min(0.1 + 0.5 * take.ring, 7.5 * take.ring - 0.25)
     loose.forEach(({ hits }, part) => {
-      const held = 0.1 + 0.5 * take.ring
-      const small = { ...body, size: 0.45 * size, hollow: 0, pitch: undefined, ring: held }
+      // On a large thing no two of them are of one size, or they would all sing one tone.
+      const unlike = SIZES[part % SIZES.length] ** along(size, ...LARGE)
+      const small = { ...body, size: 0.45 * unlike * size, hollow: 0, pitch: undefined, ring: held }
       const tones = bodyModes(small, fixed('part', part), chance('part', part))
       const knocks = new Float32Array(own.frames)
       const short = contactOf(0.4 * size, Math.max(0.5, hardness))
       for (const hit of hits) touch(knocks, own, hit.at * rate, short, hit.strength)
       const [left, right = left] = ringing(knocks, tones.slice(0, 12), own)
-      const gain = (loudest * begun(rattle) * (0.08 + 0.55 * rattle ** 1.4)) / peakOf(left)
+      const together = Math.min(1, Math.sqrt(3 / loose.length))
+      const gain =
+        (together * loudest * begun(rattle) * (0.08 + 0.55 * rattle ** 1.4)) / peakOf(left)
       lay(out[0], left, 0, gain)
       if (out[1]) lay(out[1], right, 0, gain)
     })
@@ -147,13 +153,19 @@ function contactNoise(
   }
 }
 
+/** How large each of the loose parts of a large thing is, as a share of what those of a small one are. */
+const SIZES = [1, 0.45, 1.35, 0.7, 1.7, 0.25, 1.15]
+/** From which size a thing begins to be large, and where it is. */
+const LARGE = [0.6, 0.8] as const
+
 interface Loose {
   readonly hits: readonly { readonly at: number; readonly strength: number }[]
 }
 
 /** When each loose part hits after the thing was hit: it bounces, sooner and weaker each time, and sooner where all of it is small. */
 function looseParts(rattle: number, size: number, chance: Chance): Loose[] {
-  const parts = 1 + Math.round(2 * rattle)
+  // A large thing has more of them.
+  const parts = 1 + Math.round((2 + 3 * along(size, ...LARGE)) * rattle)
   const times = 2 + Math.round((14 * rattle) / parts)
   const pace = 0.1 * 8 ** size
   return Array.from({ length: parts }, () => {

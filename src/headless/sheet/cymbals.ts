@@ -5,7 +5,7 @@
 // the notes that were read in it are told, and none are held against a chord.
 
 import { type AskedFamily, readWords } from '../../library/names'
-import { type Playing } from '../../library/playing'
+import { type DrumHeard, type Playing, type StrokeHeard } from '../../library/playing'
 import { type PartSound, type PiecePart } from '../piece'
 import { generalKey, isStruckIn } from './drum-map'
 import { type SheetPart, type SheetReading } from './types'
@@ -40,6 +40,24 @@ export const cymbalsIn = (drums: NonNullable<PartSound['drums']>): ReadonlySet<n
       CYMBALS.has(generalKey(name) ?? 0) ? [note] : [],
     ),
   )
+
+/** What a stroke of a hat is heard as. */
+const HATS: readonly DrumHeard[] = ['hat', 'open hat']
+
+/**
+ * What was read in a recording that is known to be of a cymbal, with each of
+ * its strokes one of that. A crash is as full as a snare is, so it is taken for
+ * one by whoever knows no more of it than how it sounds.
+ */
+export function strokesOfCymbal<P extends Playing>(playing: P, name: string): P {
+  const isHat = readWords(name).families.some(({ family }) => family === 'hat')
+  const strokes = playing.strokes.map((stroke): StrokeHeard => {
+    const { drums, levelDb } = stroke
+    if (isHat && drums.every((drum) => HATS.includes(drum))) return stroke
+    return { ...stroke, drums: [isHat ? 'hat' : 'cymbal'], drumsDb: [levelDb] }
+  })
+  return { ...playing, strokes }
+}
 
 /** What a recording plays, without the notes that were read in it, or with no more than some of them. Its strokes are left. */
 export function withoutNotes<P extends Playing>(playing: P, notes: P['notes'] = []): P {
