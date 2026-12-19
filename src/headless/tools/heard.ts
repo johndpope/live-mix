@@ -127,23 +127,19 @@ export const goneOfTitle = (title: string, verdicts: readonly Verdict[]): readon
 
 /**
  * Of all verdicts those on what had the name of a version and was thrown away.
- * `own` are the ones on what has that name now, where anything has: what is on
- * neither of the two for certain is not among them.
+ * `own` are the ones on what has that name now, where anything has. One that does
+ * not say which of the two it is on is an answer to a reel, given once what that
+ * was cut from was not there any more.
  */
-export function saidOfGone(
+export const saidOfGone = (
   name: string,
   verdicts: readonly Verdict[],
-  own?: readonly Verdict[],
-): readonly Verdict[] {
-  const isKnown = (its: Verdict): boolean =>
-    (its.of === name && its.reel ? its.reel : its).digest !== undefined
-  return verdicts.filter(
+  own: readonly Verdict[] = [],
+): readonly Verdict[] =>
+  verdicts.filter(
     (its) =>
-      !isElsewhere(its) &&
-      [its.of, its.work, its.reel?.of].includes(name) &&
-      (!own || (isKnown(its) && !own.includes(its))),
+      !isElsewhere(its) && [its.of, its.work, its.reel?.of].includes(name) && !own.includes(its),
   )
-}
 
 /** What the places of a blind reel are. Undefined where nobody knows any more. */
 const truthOf = async (work: KeptWork, records: Records) =>
@@ -413,7 +409,9 @@ export function soFarOfAll(
 
 /** The same of what had a name and was thrown away, by that name: what they said of it is there still. */
 export const goneLines = (name: string, all: readonly Verdict[], isHere: IsHere): string[] =>
-  soFarOfAll(orGone(name, false), all, isHere, { unsaid: [name] })
+  soFarOfAll(orGone(name, false), all, (of, its) => of !== name && isHere(of, its), {
+    unsaid: [name],
+  })
 
 /**
  * A verdict with nothing but what was said in that call. The one with the last

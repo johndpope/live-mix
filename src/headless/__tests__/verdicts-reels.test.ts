@@ -572,7 +572,7 @@ describe('a blind reel', () => {
     const counted = 'In blind reels they said yes to what was spoilt 1 time in 1.'
     expect(await told({})).toEqual([counted])
     // Whoever reads it again is told what each place was, though nothing says of which reel it is.
-    const from = `- 2026-12-14, of ${NAME}, cut from ${OF}: `
+    const from = `- 2026-12-14, of ${NAME}, cut from ${OF} (thrown away since): `
     expect((await told({ of: OF })).slice(-4, -1)).toEqual([
       `${from}Yes at: 1 (clean at 0:08, bridge, bar 3).`,
       ...['No', 'Yes'].map((said) => `${from}${said} at: 2 (spoilt on purpose).`),
