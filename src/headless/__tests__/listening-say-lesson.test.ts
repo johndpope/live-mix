@@ -244,7 +244,9 @@ describe('the line a maker is told', () => {
       [coded({ isAsked: true }), ', in a reel'],
       [lesson(), ''],
     ] as const) {
-      expect(makerLine(one, undefined, beside)).toContain(`${said}${how}, and before that of`)
+      expect(makerLine({ ...one, unsaidOf: 'harbour@4' }, undefined, beside)).toContain(
+        `${said}${how}, and before that of harbour@1, not said again of harbour@4`,
+      )
     }
   })
 

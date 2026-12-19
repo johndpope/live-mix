@@ -985,6 +985,9 @@ describe('what they called wrong in one piece', () => {
     // Of another part it is another thing, and so is what is fine by now.
     expect(before(said('harbour', 1, gone('pad')), ...all.slice(2))).toEqual([undefined, undefined])
     expect(before(first, said('harbour', 1, fine(SHORT)), second)).toEqual([undefined])
+    // Words that had two codes in front of them are neither of those with none, and were said since.
+    const coded = said('harbour', 1, under('timing', SHORT), under('rooms', SHORT))
+    expect(before(coded, second)).toEqual([undefined, undefined, undefined])
   })
 
   it('is told with whom it is of, until they say it of that one again or that it is fine', () => {
