@@ -227,17 +227,19 @@ describe('what they heard in a blind reel where nothing was spoilt', () => {
     ])
   })
 
-  it('names two places at most, the newest first, and counts the others', async () => {
+  it.each([
+    [[], '1 more such place'],
+    [[40], '2 more such places'],
+  ])('names two places at most, the newest first, and counts the others', async (more, others) => {
     const at = (seconds: number): ReelTruth => ({ number: 0, what: 'clean', at: { seconds } })
+    const all = [at(8), SPOILT, FOUND, at(75), ...more.map(at)]
     const its = await evening({
       ...TRUTH,
-      truth: [at(8), SPOILT, FOUND, at(75)].map((place, n) => ({ ...place, number: n + 1 })),
+      truth: all.map((place, n) => ({ ...place, number: n + 1 })),
     })
     await its.hears({ of: NAME, yes: [2, 4] })
-    await its.hears({ of: NAME, yes: [1, 3] })
-    expect(await own(its)).toEqual([
-      ...[heard('8.0 s', 'nothing'), AT_FOUND, '- and 1 more such place'],
-    ])
+    await its.hears({ of: NAME, yes: [1, 3, ...more.map(() => all.length)] })
+    expect(await own(its)).toEqual([heard('8.0 s', 'nothing'), AT_FOUND, `- and ${others}`])
   })
 
   it('is of the piece in this folder, and of no other one that has its title', async () => {

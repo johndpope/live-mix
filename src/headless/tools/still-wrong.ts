@@ -30,9 +30,11 @@ export const LETTERS = 160
 
 // --- Lists -----------------------------------------------------------------------------------------
 
-/** How many more there are than were told. */
-export const tailOf = (more: number, what = ''): string[] =>
-  more > 0 ? [`- and ${more} more${what}`] : []
+/** How many more there are than were told. `what` is one of them, where that has to be said. */
+export const tailOf = (more: number, what?: string): string[] => {
+  const which = what === undefined ? '' : ` ${what}${more === 1 ? '' : 's'}`
+  return more > 0 ? [`- and ${more} more${which}`] : []
+}
 
 /** Each line is told once: of two pieces in two other folders nothing in it says which of them it is of. */
 export const listedUp = (lines: readonly string[], most: number, what?: string): string[] => {
@@ -78,7 +80,7 @@ export async function stillWrongLines(
     ...listedUp(
       blind.map((its) => `${blindLine(its)}${madeAfter(its)}`),
       MOST_BLIND,
-      ' such place',
+      'such place',
     ),
   ])
 }
