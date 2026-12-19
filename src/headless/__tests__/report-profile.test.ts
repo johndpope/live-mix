@@ -1277,6 +1277,12 @@ describe('the text of a report beside recordings', () => {
     const three = [dense(13, EVEN), dense(13, EVEN), none]
     expect(next(its, ...three)).toBe(PRESENCE('lowers'))
     expect(besideProfile(its, profile(...three)).profile).not.toHaveProperty('highsInside')
+    // Highs past all of theirs lie outside, however far they are from the end that they would come down towards.
+    const bright = piece({}, -14, { balance: [0, 0, 0, 0, 12, 4, 0] })
+    const even = Array.from({ length: 3 }, () => dense(13, EVEN))
+    const { profile: told } = besideProfile(bright, profile(...even))
+    expect(told?.outside).toContainEqual({ figure: 'highs', by: 4 })
+    expect(told).not.toHaveProperty('highsInside')
   })
 
   it('has its bass play lower where it has one, and else asks for one more part', () => {

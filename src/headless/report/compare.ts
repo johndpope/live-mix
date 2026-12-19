@@ -649,7 +649,8 @@ const isBesideOne = (was?: ProfileReport, is?: ProfileReport): boolean =>
 
 /**
  * The names of what each of two says, but for what one says alone and the other
- * could not: it was made too early to, or nothing is known of its tones.
+ * could not: it was made too early to, nothing is known of its tones, or it is of
+ * a kind in which nobody looks for that.
  */
 function knownToBoth(
   said: readonly ReadonlyMap<string, ProblemCode | RemarkCode>[],
