@@ -31,7 +31,6 @@ import {
   SHORT_SEC,
 } from '../listening/reel'
 import { saidToIn } from '../listening/said-no'
-import { spokenOf } from '../listening/spoken-of'
 import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
 import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
@@ -148,7 +147,7 @@ async function makeOne(
   const own = named.kind && (await host.works.open(id))
   const isMade = own !== undefined && 'work' in own
   const cutFrom = cutFromOf(named, isMade ? own.work : undefined)
-  // What they turned down is told before all else, and they are sent to hear the whole of it as well.
+  // What was rejected is told before all else, also where they are sent to hear the whole of it.
   const anyway = await playedAnyway(
     [{ id, name: id, path: 'of' }, ...(isMade ? (playedIn(own.work) ?? []) : [])],
     host,
@@ -235,9 +234,9 @@ const saidOfFile = (
   { digest }: CutFrom,
   verdicts: readonly Verdict[],
 ): readonly Verdict[] =>
-  verdicts
-    .filter((its) => digest !== undefined && its.digest === digest && spokenOf(its).kind === 'file')
-    .map((its) => ({ ...its, work: id, reel: its.reel && { ...its.reel, of: id } }))
+  verdicts.flatMap((its) =>
+    digest !== undefined && its.digest === digest ? [{ ...its, work: id }] : [],
+  )
 
 /** Why something is so, to be followed by more: what it says of a file can be a sentence of its own. */
 const clauseOf = (why: string): string => why.replace(/\.$/, '')

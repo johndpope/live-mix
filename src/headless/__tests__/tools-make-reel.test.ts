@@ -1989,15 +1989,13 @@ describe('what they answered to a reel of a file', () => {
     expect(linesOf(again)).toContain(`${NOT_AGAIN('yes', '20.1 s')} Mend it first.`)
   })
 
-  it('is none to a file of which nobody knows what is in it', async () => {
+  it('is one to the sound that the library has of that file as well', async () => {
     await says({ of: 'reel-of-holes@1', no: [1] })
-    const audio = holesAt(6, 20)
-    host = hostOf({
-      ...{ records: host.records, works: host.works },
-      openFile: () => Promise.resolve(audio),
-    })
-    const { text } = await call({ of: HERE, blind: false })
-    expect(text).not.toContain('Not asked about again')
+    const own = filed('Rain/Holes.wav', holesAt(6, 20))
+    host = { ...host, library: libraryOf({ '/music': [own] }) }
+    const again = await done({ of: 'holes', blind: false })
+    expect(placesIn(again)).toEqual([late])
+    expect(linesOf(again)).toContain(NOT_AGAIN('no', '6.1 s', own.found.id))
   })
 })
 
