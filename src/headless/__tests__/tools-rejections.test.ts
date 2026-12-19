@@ -1164,6 +1164,7 @@ describe('a record that cannot be read', () => {
     ['has no name', without('name')],
     ['has nothing that was said', without('why')],
     ['has a preset that is no text', { ...WHOLE, what: 'preset', preset: ['Felt'] }],
+    ['says what it was made from in no text', { ...WHOLE, what: 'sound', digest: 7 }],
     ['is of a folder in none', { ...WHOLE, what: 'folder' }],
     ['is of a series that is not said', { ...WHOLE, what: 'series', within: PACKS }],
     ['says what it plays in no list', { ...WHOLE, plays: 12 }],

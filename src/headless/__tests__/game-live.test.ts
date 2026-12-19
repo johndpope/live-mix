@@ -275,7 +275,8 @@ describe('how loud a game plays a part that has less there than in its piece', (
       },
     }
     const piece = await pieceOf({ ...EVENING, ...how, form: 'a b a' })
-    await renderPiece(piece, { ...RUN, workers })
+    // What its effects over the whole give back is asked about by a report alone.
+    await renderPiece(piece, { ...RUN, workers, onlySound: true })
     const once = made
     await liveMusic(piece, { ...RUN, workers })
     expect(made).toBe(2 * once)

@@ -17,7 +17,7 @@ import { HeldRenders } from '../piece/held'
 import { mixOf } from '../piece/mix'
 import { renderPiece } from '../piece/render'
 import { dbOf, gainOf, hear, loudnessOf } from '../piece/series'
-import { apart, around, inARow, RATE, SOUNDS, summed } from './game-support'
+import { apart, around, inARow, RATE, SOUNDS, summed, watched } from './game-support'
 import { barOf, kitOf, pieceWith } from './kit-support'
 import { pieceOf, STRICT } from './piece-support'
 import { readAssetsFromSource } from './support'
@@ -315,6 +315,19 @@ describe('the phrases of a piece', () => {
     expect(rest?.channels.map((each) => each.length > 0 && each.every((x) => x === 0))).toEqual([
       ...[true, true],
     ])
+  })
+})
+
+describe('music for a game', () => {
+  it('asks for nothing that only a report would', async () => {
+    const { workers, jobs } = watched()
+    const run = { ...RUN, held: new HeldRenders(), workers }
+    const piece = await pieceOf({ ...EVENING, mix: { effects: ['compressor'] } }, ...SOUNDS)
+    await renderMusic(piece, run)
+    const made = jobs.length
+    await renderPiece(piece, run)
+    // What the compressor gives back is tried only now.
+    expect(jobs.slice(made)).toEqual(['stretch'])
   })
 })
 

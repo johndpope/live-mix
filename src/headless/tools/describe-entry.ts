@@ -27,6 +27,7 @@ import { besideBeat } from './beside-beat'
 import { type ToolLibrary } from './library'
 import { placesOf } from './named'
 import { ownOf, ownTold, type Telling } from './own-named'
+import { rootsOf } from './roots'
 import {
   awaySaid,
   fitSaid,
@@ -337,7 +338,7 @@ function madeSaid({ made, zones }: LibraryInstrument): string {
 
 /** The whole path of each file it is in, once: a folder can be in the library, and one over it too. */
 function liesIn(library: ToolLibrary, entry: LibraryEntry): string[] {
-  const folders = new Map(library.folders().map(({ id, path }) => [id, path]))
+  const folders = rootsOf(library)
   const places = placesOf(library, entry).map(({ folder, path, stretch, away }) => {
     const over = folders.get(folder)
     const whole = over === undefined ? path : `${over}/${path}`

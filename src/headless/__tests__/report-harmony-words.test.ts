@@ -108,17 +108,17 @@ describe('the tones of two versions', () => {
   it('say of a report from before they were heard neither that what is wrong is new nor that it went', () => {
     const wrong = [
       problem('clash', 'voice', { measured: 1 }),
-      problem('hidden_part', 'pad', { measured: 0.05 }),
+      problem('far_part', 'pad', { measured: -30 }),
     ]
     const close = { code: 'close_tones', said: 'close', parts: ['pad'] } as const
     const old = { ...report({}), format: 3, unseen: [] }
     const now = { ...report({ twelve: HEARD }, wrong), unseen: [], remarks: [close] }
-    expect(since(old, now)).toEqual(['new: hidden_part "pad"'])
-    expect(since(now, old)).toEqual(['answered: hidden_part "pad"'])
+    expect(since(old, now)).toEqual(['new: far_part "pad"'])
+    expect(since(now, old)).toEqual(['answered: far_part "pad"'])
     // Of two in which they were heard all of it is said.
     const clean = { ...report({ twelve: HEARD }), unseen: [] }
     expect(since(clean, now)).toEqual([
-      'new: clash "voice" and hidden_part "pad"',
+      'new: clash "voice" and far_part "pad"',
       'worth a look now: close_tones "pad"',
     ])
   })

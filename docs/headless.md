@@ -278,6 +278,7 @@ The options of `renderPiece`:
 | `onProgress` | none                | Hears `{ done, parts, of }`: 0 to 1, and how many of the parts are made                                                                                                                                                               |
 | `signal`     | none                | An `AbortSignal` that ends it                                                                                                                                                                                                         |
 | `sliceMs`    | 12                  | How often a thread that renders is given back, in ms. 0 renders in one go                                                                                                                                                             |
+| `onlySound`  | `false`             | Set for a piece of which nobody asks a report. What its effects over the whole give back is not tried then, which can take longer than those effects do. `reportPiece` raises an error for one made so that has such effects          |
 
 `new Pool({ threads, idleMs, script })` starts a thread when there is work for
 one, up to one for each core (`threads`), and ends one that had nothing to do for
@@ -508,9 +509,15 @@ where a later live-mix wrote it, `broken` where it was cut off or is no record, 
 where the program may not open it. `where` can be left out. It gives the path of a record by
 its kind and its name. With it an answer knows which record it is that cannot be read, and
 says nothing of one that counts all the same, such as a rejection that the library has too.
-`bake_game_audio` writes files, so it needs `games`, of the type `Games`: a folder for each
-game, and what packs sound. Without it that tool answers that nothing is written to a disk
-there. A rehearsal goes without.
+Where other programs keep theirs there too, give it `alone`: it does what it is handed while
+no other program is at the same, so that nothing is lost of a record that is read, changed
+and kept again.
+
+A `library` of your own is of the type `ToolLibrary`. It can do without `roots`, which
+gives its folders with no count of what is in them, and without `rejected`, which tells
+what it keeps as turned down. `bake_game_audio` writes files, so it needs `games`, of the
+type `Games`: a folder for each game, and what packs sound. Without it that tool answers
+that nothing is written to a disk there. A rehearsal goes without.
 
 ## Three ways in, one list of tools
 
@@ -532,7 +539,7 @@ underscores in code and over the protocol. In a terminal dashes do as well.
 | `try_sounds`          | Plays up to six sounds through one passage, in one file   | Reads files that the call names. Writes to the output folder                                                                     |
 | `add_sounds`          | Takes a folder of sounds into the library                 | Reads the folder that the call names. Writes the library's own files                                                             |
 | `fetch_sounds`        | Gets a sound or a library from a link                     | Goes to the network. Writes what it fetched under the output folder, and the library's own files                                 |
-| `label_sound`         | Says what a sound is, where the library has it wrong      | Writes the library's own files. Where a sound is offered again, takes its rejection out of the records                           |
+| `label_sound`         | Says what a sound is, where the library has it wrong      | Writes the library's own files, and to the records where an instrument is turned down or something is offered again              |
 | `make_instrument`     | Makes an instrument or a kit of recordings                | Reads recordings of the library. Writes files of the library's own                                                               |
 | `make_music`          | Makes a piece                                             | Reads files that the piece names. Writes to the output folder, and to the records which recordings it goes by                    |
 | `make_sound`          | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                                                   |
@@ -901,7 +908,11 @@ not in the output folder, since that can be one that others read:
 | `reels`      | What each place of a reel is, which a blind one does not tell                                                       |
 
 Each record is a JSON file of its own, which can be read, carried to another computer or
-deleted. A folder is there from the first record in it on.
+deleted. What was said is carried to a home that has none of it yet: two homes are not put
+together, since each counts for itself which word came after which. A folder is there from
+the first record in it on. Several programs can keep something there at once. While one of
+them changes a profile or a rejection it holds the file `records.lock` beside these
+folders, and the others wait. One that was ended meanwhile keeps nobody waiting.
 
 A record that cannot be read does not count, and nothing stops for it. A piece is made, a
 sound is found and a report is told all the same. The answer says in one line how much of

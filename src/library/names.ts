@@ -183,6 +183,16 @@ function otherNumbers(parts: readonly Part[]): Named<number>[] {
   })
 }
 
+const withNoEnding = (name: string): string =>
+  cleaned(name, LONGEST_PART).replace(ENDING, '').trim()
+
+/** A name as it is shown. */
+const shown = (name: string): string => cleaned(name, LONGEST_NAME) || 'unnamed'
+
+/** What a sound is called by its file alone: the name of that, without its ending. */
+export const nameOfFile = (path: string): string =>
+  shown(withNoEnding(path.slice(path.lastIndexOf('/') + 1)))
+
 /**
  * What the path of a sound says of it. `path` is relative to the folder the
  * person named, with `/` between its parts. The file's own name counts for
@@ -190,9 +200,7 @@ function otherNumbers(parts: readonly Part[]): Named<number>[] {
  */
 export function readName(path: string): NamedFacts {
   const texts = path.split('/').filter((text) => text.trim() !== '')
-  const own = cleaned(texts.pop() ?? '', LONGEST_PART)
-    .replace(ENDING, '')
-    .trim()
+  const own = withNoEnding(texts.pop() ?? '')
   const near = texts.slice(1 - PLACE_WEIGHT.length).reverse()
   const folders = near.map((text) => readPart(cleaned(text, LONGEST_PART)))
   const file = readPart(own, folders)
@@ -254,7 +262,7 @@ export function readName(path: string): NamedFacts {
     SOUND_FAMILIES[single] === 'drums' &&
     (tempo?.sure ?? 0) < WRITTEN
   return {
-    name: cleaned(own, LONGEST_NAME) || 'unnamed',
+    name: shown(own),
     ...kind,
     once,
     round: going,

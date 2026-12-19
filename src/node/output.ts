@@ -26,6 +26,7 @@ import {
   type Titled,
   versionsLike,
 } from '../headless/tools/memory-works'
+import { digestOf } from '../headless/tools/records'
 import {
   type Draft,
   type FoundWork,
@@ -48,6 +49,7 @@ import {
   make,
   namesIn,
   notRead,
+  realPlace,
   Stage,
   unlessTaken,
   writingInto,
@@ -311,6 +313,11 @@ export class OutputFolder implements Works {
     const path = 'work' in found ? found.work.files?.picture : undefined
     const content = path === undefined ? undefined : await contentOf(path)
     return typeof content === 'string' ? undefined : content
+  }
+
+  async mark(): Promise<string> {
+    // Some disks hand a name back with its accents taken off their letters.
+    return digestOf((await realPlace(this.folder)).normalize('NFC'))
   }
 
   /** Does what reads the folder. Where the system does not let it, the folder is named with what to do. */

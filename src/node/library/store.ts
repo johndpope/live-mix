@@ -104,6 +104,8 @@ export interface KeptIndex {
 export interface Kept extends Omit<KeptIndex, 'index'> {
   readonly library: SoundLibrary
   readonly folders: readonly KeptFolder[]
+  /** The number of the last id that was given to a folder. Absent where an older live-mix wrote the folders. */
+  readonly given?: number
 }
 
 /** What was said of one entry. */
@@ -167,6 +169,7 @@ export class Store {
     return {
       library,
       folders,
+      ...(isOurs(named) && has(named, { given: 'number' }) && { given: Number(named.given) }),
       instrumentFiles: listOf(kept.instrumentFiles, isInstrumentFile),
       waiting: listOf(kept.waiting, isWaiting),
     }
@@ -176,8 +179,8 @@ export class Store {
     await this.write(INDEX, { ...index, instrumentFiles, waiting, readers: READERS })
   }
 
-  async saveFolders(folders: readonly KeptFolder[]): Promise<void> {
-    await this.write(FOLDERS, { version: 1, folders })
+  async saveFolders(folders: readonly KeptFolder[], given?: number): Promise<void> {
+    await this.write(FOLDERS, { version: 1, given, folders })
   }
 
   /** What was said since the corrections were last read here, when another program has written them. */

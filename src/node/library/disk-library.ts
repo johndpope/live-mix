@@ -111,6 +111,9 @@ class Asked {
   }
 }
 
+/** What a folder is called. The top of a disk has no name but its path. */
+const nameOf = (path: string): string => basename(path) || path
+
 /** A person's sounds on disk. `DiskLibrary.open` gives them. */
 export class DiskLibrary {
   /** The scans that were asked for, in that order. It is the turn of the first. */
@@ -169,8 +172,9 @@ export class DiskLibrary {
 
   /**
    * Takes in what other programs have written since. `search`, `missing` and
-   * `audio` do it by themselves. `folders`, `get` and `credit` answer at once,
-   * by what was known the last time: a program that is open for long asks this first.
+   * `audio` do it by themselves. `folders`, `roots`, `get` and `credit` answer at
+   * once, by what was known the last time: a program that is open for long asks
+   * this first.
    */
   refresh(): Promise<void> {
     return this.open.refresh()
@@ -192,7 +196,7 @@ export class DiskLibrary {
       ? undefined
       : olderIn(library, { id, instrumentFiles }, this.workers.width)
     return {
-      ...{ id, path, name: basename(path) || path, there, lookedMs },
+      ...{ id, path, name: nameOf(path), there, lookedMs },
       ...{ scanning: isScanned, waiting: total - done },
       ...countsIn(library, id),
       ...(older && { older }),
@@ -219,6 +223,11 @@ export class DiskLibrary {
     // Where another program is writing, or the disk is full, the next one tells of it once more.
     if (those.length > 0) await open.asWriter(() => open.saveFolders()).catch(() => undefined)
     return those
+  }
+
+  /** The same folders by where they are alone, which takes no look at them or at what is in them. */
+  roots(): readonly Pick<FolderState, 'id' | 'path' | 'name'>[] {
+    return this.open.folders.map(({ kept: { id, path } }) => ({ id, path, name: nameOf(path) }))
   }
 
   /** Takes a folder out with all that is in it alone. Its files stay, and so does what was said of them. */

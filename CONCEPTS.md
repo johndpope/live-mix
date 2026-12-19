@@ -308,6 +308,8 @@ A rejection keeps its reason and what the sound was heard in, and holds until it
 
 What a person said of one Version, in their own words, kept beside what the report said of that very render.
 
+It is of what they heard and of nothing else that has its name: another folder can have a piece of the same title, and a sound can have the title of a piece. What they answer to a Reel is of what that was cut from.
+
 Each thing they spoke of is a code of the report that they heard or did not hear, or a complaint that no code looks for. How often the report was right is counted from them. That moves the order in which remarks are told and never a threshold.
 
 ### Lesson
@@ -315,4 +317,4 @@ Each thing they spoke of is a code of the report that they heard or did not hear
 A matter a person called wrong and has not since called fine, read off their Verdicts and held against the next piece.
 _Avoid:_ rule, which would hold of all music rather than of what they said it of
 
-A lesson is worked out afresh from the verdicts and is kept nowhere. It begins at the parts it was said of, widens to their role and then to the whole piece as other pieces bear it out, and goes on a later word of theirs that it is fine. That word takes back what they said of the piece it is on, and what they said of others only where it is plainly meant of those as well. Nothing a model says raises, widens or lifts one. A piece that breaks a lesson is told so while it is read, and the figure it was held to is this package's own: a lesson moves no threshold of a report, as a verdict moves none.
+A lesson is worked out afresh from the verdicts and is kept nowhere. What was said of pieces, of sounds and of rehearsals comes to lessons of their own. A lesson begins at the parts it was said of, widens to their role and then to the whole piece as other pieces bear it out, and goes on a word of theirs that it is fine. That word takes back what they said of that version of a piece and of those before it. What they said of one that was made later stands, and what they said of other pieces goes only where the word is plainly meant of those as well. What is made from an older version is held to all that they called wrong in that one, whatever they said of a later one. Nothing a model says raises, widens or lifts one. A piece that breaks a lesson is told so while it is read, and the figure it was held to is this package's own: a lesson moves no threshold of a report, as a verdict moves none.

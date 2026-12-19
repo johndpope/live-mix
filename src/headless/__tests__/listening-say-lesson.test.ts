@@ -38,6 +38,17 @@ describe('what is said of one lesson', () => {
     )
   })
 
+  it('says which version before that one had it right, for whoever makes the next', () => {
+    const said = `"${SHORT}" of pad, last said of harbour@2`
+    expect(makerLine(lesson({ fineIn: 'harbour@1' }))).toBe(
+      `${said}, in harbour@1 they called it fine`,
+    )
+    const elsewhere = { fineIn: 'harbour@1', heard: [{ of: 'harbour@2', isElsewhere: true }] }
+    expect(makerLine(lesson({ ...elsewhere, unsaidOf: 'harbour@3' } as Partial<Lesson>))).toBe(
+      `${said} in another folder, not said again of harbour@3 there, in harbour@1 there they called it fine`,
+    )
+  })
+
   it('counts the material it stands on, and says how wide it has grown', () => {
     const wide = lesson({ ...TWO, scope: { of: 'role', role: 'pad' } })
     expect(lessonLine(wide)).toContain('of any pad, said of 2 pieces')
@@ -127,6 +138,10 @@ describe('what is said of one lesson', () => {
     )
     expect(gone(coded({ words: 'hidden_part: the pad' }))).toBe(
       `"hidden_part: the pad" of pad, said once. ${call('hidden_part: the pad')} ${byItsCode}`,
+    )
+    // A word on a thing of another kind takes nothing off.
+    expect(gone(lesson({ kind: 'sound' }))).toContain(
+      ' the same words in "fine" of another sound take it off.',
     )
     // Of several versions it is the one that they said it of last, and not one variation of that.
     expect(gone(lesson({ versions: ['footstep@1-3', 'footstep@2-3'] }))).toContain(

@@ -3,7 +3,7 @@
 // version for each that is made, and a call that does not wait for ever. What
 // is made here is a tune of one number, so that nothing is rendered.
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { applyChange } from '../change'
@@ -982,6 +982,38 @@ describe('a making that outlasts the call', () => {
     await gate
     expect(await host.works.newest({ kind: 'piece', title: 'Rain' })).toBeUndefined()
     expect(await host.works.open('rain')).toMatchObject({ draft: { document: RAIN } })
+  })
+
+  it('is not ended by "stop" once it is there, which says what it is called', async () => {
+    await call({ tune: RAIN })
+    open()
+    await vi.waitFor(async () => expect(await host.making.madeAs('piece rain')).toBeDefined())
+    const isThere =
+      'rain@1 is made already, so there is nothing to stop. {"from":"rain"} answers with its report.'
+    expect(await done({ from: 'rain', stop: true })).toBe(isThere)
+    // Nobody has had its report by that.
+    expect(await done({ from: 'rain', stop: true })).toBe(isThere)
+    expect(await done({ from: 'rain' })).toMatch(/^rain@1 is made/)
+    expect(await refusal({ from: 'rain', stop: true })).toBe(
+      'Nothing is being made under the name rain.',
+    )
+  })
+
+  it('is ended by "stop" also where another one of its name is there by then', async () => {
+    await call({ tune: RAIN })
+    open()
+    await vi.waitFor(async () => expect(await host.making.madeAs('piece rain')).toBeDefined())
+    gate = new Promise((resolve) => {
+      open = resolve
+    })
+    await call({ tune: { ...RAIN, number: 5 } })
+    expect(await done({ from: 'rain', stop: true })).toBe(
+      'The making of rain was ended. What was made of it before is as it was, and rain@draft is there to go on from.',
+    )
+    open()
+    await gate
+    const [{ versions }] = await host.works.all()
+    expect(versions).toEqual([1])
   })
 
   it('tells the next call why it failed, and is begun anew after that', async () => {

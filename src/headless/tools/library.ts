@@ -49,6 +49,9 @@ export interface LibraryFolder extends LibraryCounts {
   readonly older?: { readonly files: number; readonly seconds: number }
 }
 
+/** A folder that was named, by where it is alone. */
+export type LibraryRoot = Pick<LibraryFolder, 'id' | 'path' | 'name'>
+
 /** What looking through a folder came to. */
 export interface LibraryFound extends LibraryCounts {
   readonly folder: string
@@ -74,19 +77,29 @@ export interface LibraryFound extends LibraryCounts {
 
 export interface ToolLibrary extends Shelf {
   /**
-   * Takes in what other programs have written since. `folders`, `get`,
+   * Takes in what other programs have written since. `folders`, `roots`, `get`,
    * `rejected` and `credit` answer by what was known the last time, so a call
    * asks this first.
    */
   refresh(): Promise<void>
   /** The folders that were named, in that order. */
   folders(): readonly LibraryFolder[]
+  /**
+   * The same folders with no word of what is in them. That takes a look at every
+   * sound there is, and most calls only want to know where one lies. Absent
+   * where the other takes no time.
+   */
+  roots?(): readonly LibraryRoot[]
   /** Those of them that an older version has read, each only once: whoever asks again is told of none. */
   newlyOlder?(): Promise<readonly LibraryFolder[]>
   /** The entries that come nearest to what is asked for, the best first, and how far it is with what was not read yet. */
   search(query: SoundQuery): Promise<SearchResult & { readonly scan?: LibraryScan }>
-  /** The entries that are not to be used again, as somebody said. A search has them too. */
-  rejected(): readonly LibraryEntry[]
+  /**
+   * The entries that are not to be used again, as somebody said. A search has
+   * them too. Absent for one that does not tell of them, and then what is kept
+   * beside it counts alone.
+   */
+  rejected?(): readonly LibraryEntry[]
   /** Says what an entry is, from then on and wherever its file goes. Answers with it as it is now. */
   correct(id: string, correction: Correction): Promise<LibraryEntry | undefined>
   /** Names a folder and reads what is in it. One that is named already is looked through again. */
@@ -151,6 +164,10 @@ export interface OwnInstruments {
    */
   keep(name: string, text: (called: string) => string, after?: number): Promise<KeptVersion>
 }
+
+/** The folders that were named to a library, for whoever does not ask how much is in them. */
+export const namedFolders = (library: ToolLibrary | undefined): readonly LibraryRoot[] =>
+  library?.roots?.() ?? library?.folders() ?? []
 
 /** What a link leads to, and what was read of it where the link was found. */
 export interface FetchOrder {

@@ -475,15 +475,32 @@ describe('a part that is hidden by what the piece is about', () => {
     expect(moves['cover.level']).toBeLessThan(-5)
   })
 
+  it.each<[string, JsonObject, string]>([
+    ['leads', { role: 'lead', level: 6 }, HELD],
+    ['keeps the figure', { role: 'chords', level: 9 }, FIGURE],
+  ])(
+    'comes up in its other section as well where a move alone does not bring it far enough beside what %s',
+    async (_, cover, bar) => {
+      // A move takes the pad no further than to its place.
+      const move = { over: { cover: STRAIGHT } }
+      const made = await reporter.of(under(cover, bar, { level: -12 }, move))
+      const moves = named({ pad: 12, cover: expect.anything() as JsonValue })
+      expect(await answer(made, [1, 2, ...PLACES])).toEqual({
+        try: { parts: { pad: { level: some } }, sections: { B: { moves } } },
+        how: ends('B', '"cover.level" does'),
+      })
+    },
+  )
+
   it.each<[string, JsonObject, string, string]>([
     ['leads', { role: 'lead', level: 6 }, HELD, 'leads'],
     ['keeps the figure', { role: 'chords', level: 9 }, FIGURE, 'keeps the figure'],
   ])(
     'is to be moved where no level of its own is enough beside what %s',
     async (_, cover, bar, why) => {
-      // A move takes the pad no further than to its place, and what goes over the whole piece goes on.
-      const pad = { sound: 'even', level: -12 }
-      const made = await reporter.of(under(cover, bar, pad, { over: { cover: STRAIGHT } }))
+      // With its group so far down, all that a part is turned up brings the pad no further than to its place.
+      const piece = under(cover, bar, { sound: 'even', group: 'back' })
+      const made = await reporter.of({ ...piece, groups: { back: { level: -12 } } })
       const problem = hiddenIn(made)
       expect([problem.try, problem.how]).toEqual([
         undefined,

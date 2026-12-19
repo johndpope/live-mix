@@ -10,7 +10,7 @@ import { type Problem, reportSound } from '../report'
 import { memoryWorks } from '../tools/memory-works'
 import { outlineOf } from './pedal-support'
 import { hiss, take } from './piece-support'
-import { hostOf } from './tools-support'
+import { hostOf, markedWorks } from './tools-support'
 import { HARBOUR, NAME, NARROW, part, PIECE, REEL, report, talk } from './verdicts-support'
 
 afterEach(() => {
@@ -352,14 +352,14 @@ describe('what takes off a lesson from another version, or from another piece', 
   const off = (what: string, of = OF, lesson = 'lesson'): string =>
     `That takes off the ${lesson} from what they said of ${of}: ${what}.`
 
-  /** Two versions of one piece and another one, and a talk with a minute between two messages. */
-  const three = async () => {
+  /** Two versions of one piece and another one, and a talk with a minute between two messages. The reel is of the first. */
+  const three = async (reelOf = OF) => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const { made, reel, told } = talk()
     await made(HARBOUR.title, HARBOUR)
     await made(HARBOUR.title, HARBOUR)
     await made('Low tide')
-    await reel()
+    await reel({ ...REEL, of: reelOf })
     const say = (said: JsonObject): Promise<string[]> => {
       vi.advanceTimersByTime(60_000)
       return told(said)
@@ -406,9 +406,9 @@ describe('what takes off a lesson from another version, or from another piece', 
   })
 
   it('says so of a no at a place of a reel, by the version that was heard and not by the reel', async () => {
-    const { say } = await three()
-    await say({ of: LATER, wrong: ['hidden_part: bass'] })
-    expect(await say({ of: NAME, no: [1] })).toContain(off('hidden_part of "bass"', LATER))
+    const [{ say: ofLater }, { say }] = [await three(LATER), await three()]
+    await ofLater({ of: OF, wrong: ['hidden_part: bass'] })
+    expect(await ofLater({ of: NAME, no: [1] })).toContain(off('hidden_part of "bass"'))
     await say({ of: NAME, yes: [2] })
     expect(await say({ of: LATER, fine: ['narrow'] })).toContain(off('narrow (place 2)'))
   })
@@ -586,10 +586,10 @@ it('the line under what nothing looks for says how one is taken off, and that wa
 })
 
 it('one on what was thrown away stays, as that line says', async () => {
-  const { made, told, host } = talk()
+  const { made, told, host } = talk(hostOf({ works: markedWorks() }))
   await made(HARBOUR.title, HARBOUR)
   await told({ of: OF, wrong: ['late claps'] })
-  const later = talk({ ...host, works: memoryWorks() })
+  const later = talk({ ...host, works: markedWorks() })
   expect(await later.turnedDown({ of: OF, fine: ['late claps'] })).toEqual([
     `There is nothing named "${OF}": nothing has been made yet.`,
   ])
@@ -712,6 +712,49 @@ describe('a word on one variation of a sound', () => {
     await its.told({ of: 'steps@1', fine: ['cut_ending', 'it clicks'] })
     expect(await its.score()).toEqual({ cut_ending: { heard: 0, not: 1 } })
     expect(complaintsIn(await its.told({}))).toEqual([])
+  })
+
+  it('leaves what they said of all of them as it is, which is told with the call that takes that off', async () => {
+    const its = talk()
+    await steps(its)
+    const stands = 'What they called wrong in every variation still stands: '
+    const how = (it: string): string =>
+      `. If they mean all of them by now, send ${it} in "fine" with "of": "steps@1" as well.`
+    await its.told({ of: 'steps@1', wrong: ['cut_ending', 'it clicks', 'it hums'] })
+    const one = await its.told({ of: 'steps@1-3', fine: ['it clicks'] })
+    expect(one).toContain(`${stands}"it clicks"${how('it')}`)
+    expect(one.join('\n')).not.toContain('answers nothing')
+    const both = await its.told({ of: 'steps@1-2', fine: ['cut_ending'], liked: ['it clicks'] })
+    expect(both).toContain(`${stands}cut_ending and "it clicks"${how('them')}`)
+    // What it is no word on is not told, nor what was said of another one of them.
+    await its.told({ of: 'steps@1-1', wrong: ['it rings'] })
+    const other = await its.told({ of: 'steps@1-3', fine: ['it rings'] })
+    expect(other.join('\n')).not.toContain(stands)
+    expect(complaintsIn(await its.told({}))).toHaveLength(3)
+    // And that call does it.
+    await its.told({ of: 'steps@1', fine: ['cut_ending', 'it clicks'] })
+    const none = await its.told({ of: 'steps@1-3', fine: ['it clicks', 'cut_ending'] })
+    expect(none.join('\n')).not.toContain(stands)
+    expect(complaintsIn(await its.told({}))).toEqual([
+      ...['- steps@1-1: "it rings"', '- steps@1: "it hums"'],
+    ])
+  })
+
+  it('stands in a version that was made later, and the call that is told then takes all of it off', async () => {
+    const fine = ['it clicks']
+    const after = async (...heard: readonly string[]): Promise<readonly string[]> => {
+      const its = talk()
+      for (let version = 1; version <= 2; version += 1) await steps(its)
+      for (const of of heard) await its.told({ of, wrong: fine, said: `it clicks in ${of}` })
+      const lines = await its.told({ of: 'steps@1', fine, said: 'this one does not' })
+      const [, of = ''] =
+        /as a whole, send it in "fine" with "of": "(.*?)"/.exec(lines.join()) ?? []
+      await its.told({ of, fine, said: 'none of them does' })
+      return [of, ...complaintsIn(await its.told({}))]
+    }
+    expect(await after('steps@2-3')).toEqual(['steps@2-3'])
+    expect(await after('steps@2-1', 'steps@2-3')).toEqual(['steps@2'])
+    expect(await after('steps@2', 'steps@2-3')).toEqual(['steps@2'])
   })
 
   it('stands beside the same one on another, also where that has a code in front', async () => {

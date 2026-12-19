@@ -176,7 +176,7 @@ async function stingThing(name: string, sting: BankSting, host: ToolHost): Promi
   const piece = { ...found.piece, loop: false }
   const make = async (run?: JobRun): Promise<MadeThing> => {
     const { workers, held } = host
-    const rendered = await renderPiece(piece, { workers, held, ...run })
+    const rendered = await renderPiece(piece, { workers, held, onlySound: true, ...run })
     return {
       sounds: [{ audio: rendered.audio, round: false, end: '' }],
       baked: (files) => ({ files: [...files] }),

@@ -11,7 +11,7 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 
 ## How to work
 
-1. **Ask** what it is for, how long, how it should feel and where their sounds are. Then see what \`make_profile\` with \`{}\` lists: the recordings they gave for earlier pieces. If some are of the kind they want, send their name as \`profile\` with the piece. If none are, ask for three or more of that kind (topic "by-ear"). What they said of earlier pieces \`keep_verdict\` with \`{}\` tells (topic "learned"), and a \`taste.md\` beside their music, which no tool finds. If it should tell a story or go somewhere, follow the steps of topic "make-music-from-a-story" in place of these: it names those here that it needs. Other kinds: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
+1. **Ask** what it is for, how long, how it should feel and where their sounds are. See what \`make_profile\` with \`{}\` lists: the recordings they gave before. If some are of the kind they want, send their name as \`profile\` with the piece. If none are, ask for three or more of that kind (topic "by-ear"). What they said of earlier pieces \`keep_verdict\` with \`{}\` tells (topic "learned", topic "said-before"), and a \`taste.md\` beside their music, which no tool finds. If it should tell a story or go somewhere, follow the steps of topic "make-music-from-a-story" in place of these: it names those here that it needs. Other kinds: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
 2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: topic "composing". If a recording is to have the tune, do step 3 first, and the film comes out of what it plays. The tune comes back, told differently each time: topic "variation", which has the glitches too. Where a drum machine goes round, chords and bass stay one figure each to the end, without the \`performing\` of step 5: topic "grooves". That alone is bare, and what fills it is in topic "layers". Where a chord is held or a synth plays, each scene says what opens and what stops: topic "movement".
 3. **Find what leads**: a recording in which somebody plays, first of all one that they made themselves, or one instrument of theirs, whichever is more alive. How to ask for their folders and search them: topic "use-sound-libraries". Then others from beside it: topic "recordings". Single notes they recorded become an instrument: topic "make-instruments-from-samples". What comes with Live Mix is computed: it is for a deep bass or a pad behind them. In music for synths the one with the tune leads. With no recordings, or none in which somebody plays, say so and begin, with an instrument that was recorded key by key if they have one. If a computed one must have the tune: over C5 \`tine-piano\` has hardly an overtone, and whistles (topic "notation").
 4. **Know what each of them plays** before two sound together. \`read_notes\` says it of a recording: topic "lining-up". Of an instrument you learn it key by key: topic "notation". Whether a take fits a machine or a loop, and how it is laid on the beat: topic "glue".
@@ -23,7 +23,7 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 
 ## Small whole pieces
 
-Two are written out in topic "a-piece": one of loops, and one of written notes that begins at its top.
+Two are written out in topic "a-piece": one of loops, one of written notes that begins at its top.
 
 In these pages a block \`piece\` or \`change\` goes to \`make_music\`, any other to the tool it names. Their recordings stand for those you find. A door, rain or a click has a guide of its own (topic "make-sound-effects"), and so has the sound of a game (topic "make-game-audio").
 
@@ -100,7 +100,7 @@ Give them the file and the names by number. Ask which they like, and which they 
 
 - \`as\` says what they are heard as. Without it that is what the first one is.
 - What is rejected is offered by no search again. A piece that names it still plays it, and its answer says so.
-- "Not this one" rejects nothing. Only "never again" does, and \`whole\` only where they said it of the whole folder, series or instrument. \`allow\` takes it back.
+- "Not this one" rejects nothing: it goes to \`wrong\`, as \`"2: a funeral"\`, and a piece that plays it as the same is told so. Only "never again" rejects, and \`whole\` only where they said it of the whole folder, series or instrument. \`allow\` takes it back.
 
 ## The seconds in doubt
 
@@ -152,7 +152,7 @@ It has a question for each place. Give the person the file with the questions, a
 
 - Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, or in which band, and no reel of a later version asks about that, unless it got worse by over 3 dB. A no is on what the question named and on nothing else: the same thing in another section is asked about in its turn.
 - \`only\` asks about one thing: \`"only": ["hidden_part"]\`. With a section it asks in there alone, and again where they said no to it there: \`"only": ["low_thirds A"]\`. Use that where a change of yours made more of what has no figure in dB, such as \`low_thirds\` or \`one_bar\`: the report still calls that fine.
-- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was. A no at a place that the report speaks of counts only where they heard the spoilt one. Where they did not, the report goes on asking for a change, and the next reel asks about it by its name.
+- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was. A no at a place that the report speaks of counts only where they heard the spoilt one. Where they did not, or can have meant something else there, the report goes on asking for a change, and the next reel asks about it by its name.
 
 ## What they say of a piece
 
@@ -182,24 +182,13 @@ A lesson is their own complaint, read again as something a piece can be held to.
 - It begins at the part they said it of, or at each where they named several. A pad that is cut too short in one piece is no word on the bass.
 - It widens as other material bears it out: said of another piece, it holds of every part of that role; said of a third, it holds anywhere in a piece. Two verdicts of one piece are one telling, not two, and so is one message about seven pieces. One message is known by their words in \`said\`: the same ones within eight hours. Of two calls less than 20 seconds apart, one of which has none of them, both are taken for one message.
 - What a report looks for is one matter, in whatever words they put it. What nothing looks for, such as the timing, is as many matters as they said different things of it.
-- Their later word that it is fine takes it off, whichever version of that piece they said it of. Where one message is on two versions, what they said of the later one counts. What they said of other pieces goes with it only where the word is plainly meant of those as well: it is in the very same words, is the code alone, or is the code of what a report looks for with a part of the same kind and no place. That the report is wrong about one piece is no word on another, and neither is a no to a place of a reel.
+- Their word that it is fine takes it off that version of the piece and those before it. Of two versions what they said of the one made later counts, whichever they spoke of first: that the bass was fine in the first is no word on the second. What they said of other pieces goes with it only where the word is plainly meant of those as well: it is in the very same words, is the code alone, or is the code of what a report looks for with a part of the same kind and no place. That the report is wrong about one piece is no word on another, and neither is a no to a place of a reel.
 - What they said of the very piece you make stays until they say of that piece that it is fine.
 - A matter they call wrong again after that begins at its part once more, and stands on nothing until other pieces bear it out again.
 
 ## What you are told, and when
 
-\`make_music\` tells you what they said before in a place of its own, ahead of what was filled in or mended, whether you sent \`"check": true\` or made the piece:
-
-- **What this piece does again that they called wrong.** What the piece does and what it was held to, with their words. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. Mend it before they hear it.
-- **What they called wrong in this piece before.** That is every earlier version of its title, also where the title has a number at its end: \`Slow tide 3\` is a later \`Slow tide\`. Go through all of them before you change anything else. Under another title it is a new piece, and what was said of it is told as said of others.
-- **What they called wrong in others.** First what is of the kinds of parts this piece has, last what is of parts it has none of.
-- **What they liked,** in this piece and in others. A change that mends a complaint and loses what they liked is no better.
-
-A matter marked \`not said again of\` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
-
-One with \`renders since\` was said before the newest versions here were made, which nobody may have heard. They may have been made to answer it: read what they changed before you make the same again.
-
-Nothing here measures what has no figure beside it, such as a sound they did not believe. It is theirs to say and yours to act on. Only their own word takes any of it off, in \`fine\`. Never send that for them: you are not the person who heard the piece.
+\`make_music\` tells you what they said before, whether you check a piece or make it: what it does again that they called wrong first, then what they called wrong in it and in others, what they did not like in a trial, and what they liked. What each of these asks of you: topic "said-before".
 
 ## How to see the loop working
 
@@ -223,6 +212,29 @@ Where a lesson and a \`taste.md\` beside their music say different things, follo
 - **Not big enough**: the bars before it. **Empty, thin**: who fills a groove (topic "layers").
 - **The tune is lost, muddy, too busy**: who leads, and what lies in its place (topic "mixing").
 - **A wrong note, out of tune**: what rubs there, and the change that takes it off (topic "lining-up").`,
+  },
+  {
+    topic: 'said-before',
+    text: `# What they said before
+
+What \`make_music\` tells you of what the person said of earlier pieces, each time that you send it one.
+
+It stands in a place of its own, ahead of what was filled in or mended, whether you sent \`"check": true\` or made the piece. How it came about is in topic "learned".
+
+- **What this piece does again that they called wrong.** What the piece does and what it was held to, with their words. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. A complaint that names a part is held against that part alone: \`timing: the pad is cut too short\`. \`too short\` with no more can be said of the whole piece, so it is measured only behind \`timing\`. Mend it before they hear it.
+- **What they called wrong in this piece before.** That is every earlier version of its title in this folder, also where the title has a number at its end: \`Slow tide 3\` is a later \`Slow tide\`. Go through all of them before you change anything else. Make it \`from\` an older one, and you are told what they called wrong there too, also where they called it fine in a later one. Under another title it is a new piece, and what was said of it is told as said of others. Their words go along such a number, since a line too many costs little. A no of theirs does not, since the report would then be silent on a piece they never heard. So give two pieces that are no versions of one another names and not numbers.
+- **What they called wrong in a piece of this title that was made in another folder.** It can be the same piece, begun again or moved to another place, and it can be another piece. Ask which, where they did not say it. If it is the same one, all of it counts as if it were said of this one.
+- **What they called wrong in others.** First what is of the kinds of parts this piece has, last what is of parts it has none of.
+- **What they did not like in a trial,** where a part plays that very sound as what it was heard as: \`They did not like "Felt Piano", as pad, in trial-of-pads@1: "a funeral"\`. That is no rejection. Take another one, or let them hear it in the piece and ask.
+- **What they liked,** under the same three as what they called wrong. A change that mends a complaint and loses what they liked is no better.
+
+A matter marked \`not said again of\` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
+
+One that another version has right by their word says so, \`in back-porch@1 they called it fine\`: see what that one did there.
+
+One with \`renders since\` is on a version that newer ones were made after here, which nobody may have heard. They may not have it any more: look at what is different there before you change anything for it.
+
+Nothing here measures what has no figure beside it, such as a sound they did not believe. It is theirs to say and yours to act on. Only their own word takes any of it off, in \`fine\`. Never send that for them: you are not the person who heard the piece.`,
   },
   {
     topic: 'short-forms',

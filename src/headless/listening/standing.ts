@@ -5,6 +5,7 @@
 
 import { plainName } from '../names'
 import { type Moment, type NoteReport, UNSEEN } from '../report'
+import { BANDS, strongestIn } from '../report/profile'
 import { quoted } from '../say'
 import { behindCode } from './reading'
 import { type Label, type ReportSaid } from './verdicts'
@@ -22,7 +23,8 @@ export interface Word {
   /** The variation of a sound that they heard, where that is one of several. */
   readonly variation?: string
   /** What the report said of what they heard. Absent where nobody knows any more. */
-  readonly report?: Pick<ReportSaid, 'problems' | 'remarks' | 'outside' | 'rubbing'>
+  readonly report?: Pick<ReportSaid, 'problems' | 'remarks' | 'outside' | 'rubbing' | 'bands'> &
+    Partial<Pick<ReportSaid, 'whole'>>
 }
 
 /** Whether nothing here looks for what was said: it has no code, or that of something no report looks at. */
@@ -46,7 +48,8 @@ function areOnePlace(a: Moment, b: Moment): boolean {
   return next.seconds === first.seconds || next.seconds < first.seconds + (first.lasts ?? 0)
 }
 
-const once = <T>(all: Iterable<T>): T[] => [...new Set(all)]
+/** Each of them once, in the order in which they first come. */
+export const once = <T>(all: Iterable<T>): T[] => [...new Set(all)]
 
 /** The notes that a remark by this code is of, in a report or in a copy of one. */
 export const notesOf = (
@@ -58,8 +61,19 @@ export const notesOf = (
 ): readonly NoteReport[] | undefined =>
   code === 'wrong_notes' ? outside : code === 'rubbing_notes' ? rubbing : undefined
 
+/** The bands that a word on the balance is of where it names none. A place of a reel asks about the strongest alone. */
+function bandsOf(
+  { code, at }: Label,
+  { bands = [], whole }: NonNullable<Word['report']>,
+): readonly string[] {
+  if (code !== 'lopsided') return []
+  const strongest = BANDS[strongestIn(whole?.balance ?? [])]
+  return at ? bands.filter((band) => band === strongest) : bands
+}
+
 /** Everywhere that a report says a thing, of whoever is named or else of each that it says it of. */
-function spotsIn(report: NonNullable<Word['report']>, { code = '', about }: Label): Spot[] {
+function spotsIn(report: NonNullable<Word['report']>, label: Label): Spot[] {
+  const { code = '', about } = label
   const problems = report.problems.filter((its) => its.code === code)
   const remarks = report.remarks.filter((its) => its.code === code)
   // A remark is of each of its parts. Its words can have more in quotes: `"pedal": "chords"`.
@@ -77,7 +91,14 @@ function spotsIn(report: NonNullable<Word['report']>, { code = '', about }: Labe
   return its.flatMap(({ said, owners, at = [], parts = [], sections = [] }) => {
     const names = owners ?? [...said.matchAll(/"([^"]+)"/g)].map(([, name]) => name)
     const theirNotes = notes.map(({ part }) => part)
-    const of = [parts.slice(0, 1), theirNotes, owners ?? [], sections, names]
+    const of = [
+      parts.slice(0, 1),
+      theirNotes,
+      owners ?? [],
+      bandsOf(label, report),
+      sections,
+      names,
+    ]
     const whom = about === undefined ? once(of.find((list) => list.length > 0) ?? []) : [about]
     return (whom.length > 0 ? whom : [undefined]).flatMap((who): Spot[] => {
       const theirs = notes.filter(({ part }) => part === who).map(({ section }) => section)
@@ -184,6 +205,11 @@ function isOnOther(later: Word, word: Word): boolean {
   return !later.report && !one.includes(other) && !other.includes(one)
 }
 
+/** Whether one of two words counts as the later one, which between two versions of a work is not the one said later. */
+type IsAfter<W extends Word> = (one: W, other: W) => boolean
+
+const isSaidAfter: IsAfter<Word> = (one, other) => one.turn > other.turn
+
 /**
  * Whether some words take back that something was heard. They do with the very
  * same words, and with the same code where they are on every place that it is
@@ -191,10 +217,11 @@ function isOnOther(later: Word, word: Word): boolean {
  * there are: of what nothing looks for, one that has its own words said again is
  * meant alone.
  */
-export function isTakenBack(
-  word: Word,
-  later: readonly Word[],
-  all: readonly Word[] = [],
+export function isTakenBack<W extends Word>(
+  word: W,
+  later: readonly W[],
+  all: readonly W[] = [],
+  isAfter: IsAfter<W> = isSaidAfter,
 ): boolean {
   const { label } = word
   const those = later.filter((its) => isOnSame(its, word))
@@ -207,14 +234,15 @@ export function isTakenBack(
         hasCodeFor(its, word) &&
         isTakenBack(
           its,
-          those.filter(({ turn }) => turn > its.turn),
+          those.filter((each) => isAfter(each, its)),
           all,
+          isAfter,
         ),
     )
   }
   const same = those.filter((its) => its.label.code === label.code && !isOnOther(its, word))
   // In one breath with what they do hear, a code alone is on what the report says and on nothing else.
-  const isAll = same.some((its) => its.behind === '' && (label.told || its.turn > word.turn))
+  const isAll = same.some((its) => its.behind === '' && (label.told || its.turn !== word.turn))
   if (isUnseen(label)) {
     const { about, section } = label
     return (
@@ -256,10 +284,14 @@ export const isBetter = (one: Word, other: Word): boolean =>
       one.behind !== ''))
 
 /** Whether it was put better in the same breath or since. Then it is no more than that, also once that is taken back. */
-export const isPutBetter = (word: Word, words: readonly Word[]): boolean =>
+export const isPutBetter = <W extends Word>(
+  word: W,
+  words: readonly W[],
+  isAfter: IsAfter<W> = isSaidAfter,
+): boolean =>
   // With a code and words behind it, it is said as well as it can be.
   (word.label.code === undefined || word.behind === '') &&
-  words.some((other) => other.turn >= word.turn && isBetter(other, word))
+  words.some((other) => !isAfter(word, other) && isBetter(other, word))
 
 /**
  * The words on one version, with the better ones in the place of a later word

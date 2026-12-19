@@ -9,7 +9,7 @@ import { type LibraryEntry, type LibrarySound } from '../../library/types'
 import { amount, counted } from '../say'
 import { listedShort } from '../report/say'
 import { type ToolHost } from './host'
-import { type LibraryFolder, type LibraryScan } from './library'
+import { type LibraryFolder, type LibraryScan, namedFolders } from './library'
 
 /** How many kinds of sound are named with their number. */
 const KINDS = 5
@@ -157,7 +157,7 @@ const ALL_OF_IT = /^(?:[\\/](?:audio|library|loops|packs|samples|sounds))*[\\/]?
 
 /** The folders with sounds that this computer has and nobody named, in a sentence of their own. */
 export function knownSaid({ knownFolders, library }: ToolHost): string[] {
-  const named = library?.folders().map(({ path }) => path) ?? []
+  const named = namedFolders(library).map(({ path }) => path)
   const isAdded = (path: string): boolean =>
     named.some((each) => {
       const inside = wayFrom(path, each)

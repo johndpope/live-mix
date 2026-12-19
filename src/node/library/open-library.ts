@@ -117,6 +117,8 @@ export class OpenLibrary {
   folders: readonly HeldFolder[]
   /** The instruments that are made here, which lie beside the library. */
   readonly own: InstrumentsFolder
+  /** The number of the last id that was given to a folder, also to one that was taken out since. */
+  private given: number
   private readonly writer: Writer
 
   private constructor(
@@ -128,6 +130,7 @@ export class OpenLibrary {
   ) {
     this.library = kept.library
     this.folders = foldersOf(kept)
+    this.given = lastGiven(kept)
     this.writer = new Writer(store, () => this.catchUp())
     const folder = join(dirname(store.folder), 'instruments')
     this.own = new InstrumentsFolder(folder, reader, closing, () => this.refresh())
@@ -163,9 +166,10 @@ export class OpenLibrary {
 
   /** Gives a folder a place in the library. */
   name(path: string): HeldFolder {
-    const numbers = this.folders.map(({ kept }) => Number(kept.id.slice(1)) || 0)
+    // None gets the id of another that was taken out: what was said of that one is kept by it.
+    this.given += 1
     // A short one, since every place of a sound carries it.
-    const id = `f${Math.max(0, ...numbers) + 1}`
+    const id = `f${this.given}`
     const folder = new HeldFolder({ id, path, lookedMs: null, credits: [] })
     this.folders = [...this.folders, folder]
     return folder
@@ -175,11 +179,14 @@ export class OpenLibrary {
   forget(id: string): Promise<void> {
     const others = () => this.folders.filter(({ kept }) => kept.id !== id)
     return this.writer.write(async () => {
-      // On disk first. The next folder can get this id, and with it whatever is left there under it.
+      // On disk first. An older live-mix can give the next folder this id, and with it whatever is left there under it.
       const rest = SoundLibrary.from(this.library.index(), undefined)
       rest.forget(id)
       await this.store.saveIndex(asKept(rest, others()))
-      await this.store.saveFolders(others().map(({ kept }) => kept))
+      await this.store.saveFolders(
+        others().map(({ kept }) => kept),
+        this.given,
+      )
       this.library.forget(id)
       // Another can have been named meanwhile.
       this.folders = others()
@@ -212,7 +219,7 @@ export class OpenLibrary {
   }
 
   saveFolders(): Promise<void> {
-    return this.writer.write(() => this.store.saveFolders(this.named))
+    return this.writer.write(() => this.store.saveFolders(this.named, this.given))
   }
 
   /** Keeps what was said of an entry, whoever is writing the rest. */
@@ -234,6 +241,7 @@ export class OpenLibrary {
       const kept = await this.store.load()
       this.library = kept.library
       this.folders = foldersOf(kept)
+      this.given = Math.max(this.given, lastGiven(kept))
     } else this.hear(await this.store.newlySaid())
     const { library, folders } = this
     const there = await Promise.all(folders.map(({ kept }) => isFolder(kept.path)))
@@ -257,6 +265,10 @@ function foldersOf({ folders, instrumentFiles, waiting }: Kept): HeldFolder[] {
     return new HeldFolder(kept, instrumentFiles.filter(isIn), waiting.find(isIn))
   })
 }
+
+/** The number of the last id that was given. By what an older live-mix wrote it is the highest there is. */
+const lastGiven = ({ folders, given = 0 }: Kept): number =>
+  Math.max(given, ...folders.map(({ id }) => Number(id.slice(1)) || 0))
 
 const waitingIn = (folders: readonly HeldFolder[]): Waiting[] =>
   folders.flatMap(({ waiting }) => waiting ?? [])

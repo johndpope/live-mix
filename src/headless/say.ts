@@ -50,6 +50,10 @@ export function quotedName(name: string): string {
   return name === name.trim() || name.length > 48 ? quoted(name) : JSON.stringify(name)
 }
 
+/** What is told apart by its id, with what it is called beside that. */
+export const idAndName = ({ id, name }: { readonly id: string; readonly name: string }): string =>
+  `${id} (${quoted(name)})`
+
 /** A value that stands where another should, as a message names it. */
 export function shown(value: unknown): string {
   if (typeof value === 'string') return quoted(value)

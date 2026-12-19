@@ -11,12 +11,13 @@ import {
   open,
   readdir,
   readFile,
+  realpath,
   rename,
   rm,
   writeFile,
   type FileHandle,
 } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { codeOf } from '../library/lock'
 
@@ -73,6 +74,20 @@ export async function writingInto<T>(folder: string, write: () => Promise<T>): P
 /** What is said of a link that stands where something of ours should. */
 export const IS_A_LINK =
   'is a link to another place, and only what lies in the output folder itself is read.'
+
+/**
+ * Where a path really is: without links, and written as the disk has it, which on
+ * some is one in every case. What is not there yet will be in the nearest folder
+ * above it that is.
+ */
+export async function realPlace(path: string): Promise<string> {
+  try {
+    return await realpath(path)
+  } catch {
+    const above = dirname(path)
+    return above === path ? path : join(await realPlace(above), basename(path))
+  }
+}
 
 /** What stands at a path. A link is taken for the link it is, and not for what it leads to. */
 export async function look(path: string): Promise<Stats | undefined> {

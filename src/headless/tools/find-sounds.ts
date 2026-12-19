@@ -9,7 +9,7 @@ import { type SearchHit } from '../../library/search'
 import { isRefusal } from '../../library/search-wish'
 import { type CatalogueEntry, catalogueEntries } from '../catalogue'
 import { listed } from '../names'
-import { quoted } from '../say'
+import { idAndName, quoted } from '../say'
 import {
   dataOfMade,
   findMade,
@@ -167,7 +167,7 @@ async function namedIn(
   const near = hits
     .filter(({ entry, meets }) => meets >= WELL && !rejected.by(entry))
     .slice(0, NEAREST)
-    .map(({ entry }) => `${entry.id} (${quoted(entry.name)})`)
+    .map(({ entry }) => idAndName(entry))
   const what =
     near.length > 0
       ? `Was ${listed(near, 'or')} meant?`
@@ -236,11 +236,14 @@ const bankOf = ({ kind, seconds }: Asked): readonly CatalogueEntry[] =>
     return !(seconds && facts && (facts.seconds < seconds[0] || facts.seconds > seconds[1]))
   })
 
-/** The same by its family, without what was rejected. */
+/**
+ * The same by its family, without what was rejected. As it comes an instrument
+ * is one of its presets, and with that one alone rejected it still has others.
+ */
 function bankListed(all: readonly CatalogueEntry[], { kind }: Asked, rejected: Rejected): string {
   const families = new Map<string, string[]>()
   for (const entry of all) {
-    if (rejected.by(entry)) continue
+    if (rejected.all(entry).some(({ what }) => what !== 'preset')) continue
     families.set(entry.family, [...(families.get(entry.family) ?? []), entry.id])
   }
   if (families.size === 0) {
@@ -322,7 +325,8 @@ async function madeHere(asked: Asked, { works }: ToolHost, rejected: Rejected) {
   const { left, out } = await leftOfMade(works, rejected)
   const among = (its: readonly ListedWork[], most?: number): Promise<ListedWork[]> =>
     madeSounds({ all: () => Promise.resolve(its) }, asked, most)
-  return { made: await among(left), out: madeLeftOut(await among(out, Infinity), rejected) }
+  const its = await among(out, Infinity)
+  return { made: await among(left), out: await madeLeftOut(its, rejected, works) }
 }
 
 /** What is told of: no more of any than was asked for. */

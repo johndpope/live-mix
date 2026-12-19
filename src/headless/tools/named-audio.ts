@@ -9,7 +9,7 @@ import { listed, nearestNamed, nearestNames } from '../names'
 import { type PartSound, shelfSound } from '../piece'
 import { type RecordedSound } from '../piece/format'
 import { bankSound } from '../piece/sounds'
-import { messageOf, quoted } from '../say'
+import { idAndName, messageOf, quoted } from '../say'
 import { recipeNamed } from '../sound'
 import { soundFinder } from './finder'
 import { type FileAudio, type FileRun, type ToolHost } from './host'
@@ -269,7 +269,7 @@ function unplayed(
     wrong: [
       `${asked} is an instrument, and has no sound of its own until it is played.`,
       `make_music plays it, and answers with what that measures: ${JSON.stringify({ piece })}.`,
-      ...(one ? [`One of its recordings is ${one.id} (${quoted(one.name)}).`] : []),
+      ...(one ? [`One of its recordings is ${idAndName(one)}.`] : []),
     ].join(' '),
     near: [],
   }
@@ -285,10 +285,7 @@ async function nowhere(
   const { hits } = await library.search({ type: 'sound', limit: Infinity })
   const there = hits.flatMap(({ entry, away }) => (away || rejected.by(entry) ? [] : [entry]))
   const own = nearestNamed(asked, there).slice(0, 3)
-  const near = [
-    ...nearestNames(asked, found.near),
-    ...own.map(({ id, name }) => `${id} (${quoted(name)})`),
-  ]
+  const near = [...nearestNames(asked, found.near), ...own.map(idAndName)]
   return {
     wrong: `${found.wrong} No sound of the library is called so either, and find_sounds finds one by words.`,
     // What was made is told of in any case, where nothing is like it.

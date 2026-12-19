@@ -48,6 +48,12 @@ export interface Records {
   drop(kind: RecordKind, name: string): Promise<boolean>
   /** Where the one of that name lies, for whoever has to look at it. Absent where nobody can. */
   where?(kind: RecordKind, name: string): string
+  /**
+   * Does something while nobody else does anything alone here, in this program
+   * or in another. So nothing is lost of what is read, changed and kept again.
+   * Absent where no other program can have them open.
+   */
+  alone?<T>(work: () => Promise<T>): Promise<T>
 }
 
 /** A name in the one spelling it is kept in: a letter with its accent can be written in two ways. */
@@ -55,6 +61,10 @@ export const recordName = (name: string): string => name.normalize('NFC')
 
 /** A text as twelve letters and digits, which another text does not have. */
 export const digestOf = (text: string): string => idOfText(text).replace(/^lib:/, '')
+
+/** What something was made from in twelve letters and digits. Another one that has its name has others. */
+export const digestOfDocument = (document: JsonObject): string =>
+  digestOf(JSON.stringify(canonicalJson(document)))
 
 /**
  * What the record beside a work is called. One name can stand for two works:
@@ -65,7 +75,21 @@ export const recordOf = ({
   name,
   document,
 }: Pick<Work, 'document'> & { readonly name: string }): string =>
-  `${name} ${digestOf(JSON.stringify(canonicalJson(document)))}`
+  `${name} ${digestOfDocument(document)}`
+
+/** The last of what is being kept in each place. */
+const keeping = new WeakMap<Records, Promise<unknown>>()
+
+/**
+ * Does this once all that was begun there before is kept, also by another
+ * program that has them open. Several calls can be sent at once.
+ */
+export function inTurn<T>(records: Records, work: () => Promise<T>): Promise<T> {
+  const alone = (): Promise<T> => (records.alone ? records.alone(work) : work())
+  const its = (keeping.get(records) ?? Promise.resolve()).then(alone, alone)
+  keeping.set(records, its)
+  return its
+}
 
 /** Records in the order in which they are told. */
 export const inOrder = (records: readonly KeptRecord[]): KeptRecord[] =>

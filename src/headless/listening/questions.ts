@@ -11,10 +11,11 @@ import {
   OVER_LOUDNESS,
   type Problem,
   type ProblemCode,
+  type ProfileReport,
   type Remark,
   type RemarkCode,
-  type Report,
   type SectionOutline,
+  type WholeReport,
 } from '../report'
 import { strongestIn } from '../report/profile'
 import { counted } from '../say'
@@ -23,8 +24,15 @@ import { notesOf } from './standing'
 /** Something that a report says: a problem, a remark, or what came near to being a problem. */
 export type Claim = Problem | Remark | Close
 
+/** What a question goes by beside what it is about: a report has it, and most of it so does what is kept of one. */
+export interface AskedOf {
+  readonly whole: Pick<WholeReport, 'balance'>
+  readonly profile?: Pick<ProfileReport, 'outside'>
+  readonly piece?: Laid
+}
+
 /** What is asked about a claim at one of its times. */
-type Asks = (claim: Claim, at: Moment, report: Report) => string
+type Asks = (claim: Claim, at: Moment, report: AskedOf) => string
 
 /** What is asked about all of a sound, or about all that some of its parts play: what is true of all of it is heard as much in one place as in the next. */
 interface AsksOfAll {
@@ -161,15 +169,19 @@ export const isHeardUntold = ({ code }: { readonly code?: Claim['code'] }): bool
   code === undefined || !ONLY_TOLD.includes(code)
 
 /** What to ask about a claim at one of its times. Undefined for one that is true of all of a sound. */
-export function questionOf(claim: Claim, at: Moment, report: Report): string | undefined {
+export function questionOf(claim: Claim, at: Moment, report: AskedOf): string | undefined {
   const asks: Asks | AsksOfAll = QUESTIONS[claim.code]
   return typeof asks === 'function' ? asks(claim, at, report) : undefined
 }
 
-/** What to ask about all of a sound, for what is true of all of it. Undefined for what is heard somewhere. */
+/**
+ * What to ask about all of a sound, for what is true of all of it. Undefined for
+ * what is heard somewhere, and for a code of a later version of this package: a
+ * report that was kept can have one.
+ */
 export function questionOfAll(claim: Claim): string | undefined {
   const asks: Asks | AsksOfAll = QUESTIONS[claim.code]
-  return typeof asks === 'function' ? undefined : asks.ofAll(claim)
+  return typeof asks === 'object' ? asks.ofAll(claim) : undefined
 }
 
 const the = (part: string): string => `the ${part}`

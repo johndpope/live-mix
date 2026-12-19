@@ -16,6 +16,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as after } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
@@ -28,9 +29,11 @@ import { describeSoundsTool } from '../../headless/tools/describe-sounds'
 import { makeMusic } from '../../headless/tools/make-music'
 import { makeProfile } from '../../headless/tools/make-profile'
 import { measureAudio } from '../../headless/tools/measure-audio'
-import { callTool, type HeadlessTool } from '../../headless/tools/tool'
+import { type ToolHost } from '../../headless/tools/host'
+import { callTool, type HeadlessTool, type ToolAnswer } from '../../headless/tools/tool'
 import { noise, RATE, tone } from '../../library/__tests__/fixtures/made-audio'
 import { type NodeHost, nodeHost } from '../host'
+import { diskRecords } from '../records'
 
 // Much else can be going on at the machine.
 vi.setConfig({ testTimeout: 60_000 })
@@ -158,6 +161,28 @@ it('are made of what lies in a folder, and one of them is taken out again by its
   expect(left).toMatch(/^"late pianos" is made of one recording now\.\n- .*, which was taken out\n/)
   await done(makeProfile, { name: NAME, add: true, of: ['./Another name.wav'] })
   expect(await done(makeProfile, {})).toBe(both)
+})
+
+it('lose nothing where another program adds to one at the same moment', async () => {
+  await rename(join(base, THAW), join(base, 'Slow thaw.wav'))
+  await done(makeProfile, { name: NAME, of: [`./${SNOW}`] })
+  await writeFile(
+    join(base, 'Hail.wav'),
+    new Uint8Array(encodeWav({ channels: [noise(3, 0.1, 9)], sampleRate: RATE })),
+  )
+  const add = (of: string, its: ToolHost) =>
+    callTool(makeProfile, { name: NAME, add: true, of: [of] }, its)
+  const records = diskRecords(join(base, 'home'))
+  let theirs: Promise<ToolAnswer> | undefined
+  // The other one is asked between what this one has read and what it writes.
+  const keep: typeof records.keep = async (...its) => {
+    theirs = add('./Hail.wav', host)
+    await Promise.race([theirs, after(1500)])
+    await records.keep(...its)
+  }
+  const ours = await add('./Slow thaw.wav', { ...host, records: { ...records, keep } })
+  expect([ours.failed, (await theirs)?.failed]).toEqual([undefined, undefined])
+  expect(await done(makeProfile, {})).toContain('\n- "late pianos", 3 recordings: ')
 })
 
 it('leave nothing in the folder that what is made goes to', async () => {

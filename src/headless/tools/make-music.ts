@@ -22,12 +22,12 @@ const MEASURED = 0.97
 const PIECES: Craft<Piece> = {
   kind: 'piece',
   field: 'piece',
-  async read(written, host) {
+  async read(written, host, from) {
     const { piece, document, issues } = await checkPiece(written, { finder: soundFinder(host) })
     return {
       ...{ thing: piece, document, recordings: piece?.parts.flatMap(knownBy) },
       issues,
-      before: piece ? await saidBefore(piece, host) : [],
+      before: piece && document ? await saidBefore(piece, document, host, from) : [],
     }
   },
   change: changePiece,

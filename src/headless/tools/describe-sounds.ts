@@ -12,13 +12,14 @@ import { entryOfPreset } from '../catalogue/entries'
 import { packedPreset } from '../catalogue/packs'
 import { editDistance, nearestNames, plainName } from '../names'
 import { mixPresetNamed, placeOfChain } from '../piece/mix-presets'
-import { quoted } from '../say'
+import { idAndName, quoted } from '../say'
 import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
 import { bankTold } from './describe-bank'
 import { entryTold } from './describe-entry'
 import { draftTold, madeLine, madeTold } from './describe-made'
 import { notesOfMade } from './finder'
 import { type ToolHost } from './host'
+import { WELL } from './look'
 import { saidWhole } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
 import { sentenceOf } from './own-named'
@@ -48,7 +49,6 @@ const NEAREST = 3
 /** A name is misspelled with one letter wrong in so many, and is another one with more. */
 const WRONG_IN = 5
 /** From here on a sound is what some words say. */
-const WELL = 0.5
 
 /** Something that a name means. */
 interface Meant {
@@ -222,9 +222,7 @@ async function whyNothing(
     ...nearestNames(asked, [...spelled.keys(), ...nowhere.near])
       .filter((name) => isMisspelled(asked, name))
       .map((name) => spelled.get(name) ?? name),
-    ...own.flatMap(({ entry: { id, name }, meets }) =>
-      meets < WELL ? [] : [`${id} (${quoted(name)})`],
-    ),
+    ...own.flatMap(({ entry, meets }) => (meets < WELL ? [] : [idAndName(entry)])),
     ...searchCatalogue(catalogueEntries(), query, rejected.ofBank).hits.flatMap(
       ({ entry, meets }) => (meets < WELL ? [] : [writtenOf(entry)]),
     ),
@@ -253,9 +251,9 @@ function parted(meant: readonly Meant[]): { whole: Meant[]; others: Meant[] } {
 }
 
 /** All that is known of something. That it was rejected comes right after what it is. */
-async function wholeSaid(meant: Meant, rejected: Rejected): Promise<string> {
+async function wholeSaid(meant: Meant, { rejected, host }: Call): Promise<string> {
   const [head, ...lines] = (await meant.tell()).split('\n')
-  const out = meant.its ? toldOfRejected(meant.its, rejected) : []
+  const out = meant.its ? await toldOfRejected(meant.its, rejected, host) : []
   return [head, ...out.map((each) => `- ${each}`), ...lines].join('\n')
 }
 
@@ -308,7 +306,7 @@ async function describeSounds(
     }
     const { whole, others } = parted(meant)
     for (const each of whole) {
-      texts.push(await wholeSaid(each, call.rejected))
+      texts.push(await wholeSaid(each, call))
       found.push(dataOf(asked, each))
     }
     texts.push(...othersSaid(whole, others, call.rejected))

@@ -11,10 +11,12 @@ import { type Games } from '../game/games'
 import { type GameFormat } from '../game/pack'
 import { BakeRecord, BANK_FILE, RECORD_FILE } from '../game/record'
 import { thingsOf } from '../game/things'
+import { pinned } from '../game/versions'
 import { type Issue, stops } from '../issues'
 import { plainName } from '../names'
 import { type ToolHost } from './host'
 import { mendedLines, onceEach, wrongLines } from './issue-lines'
+import { asCall } from './make'
 import { type HowFar, type Order } from './making'
 import { nameInTurn, saidWhole } from './memory-works'
 import { playedInBank } from './played'
@@ -60,11 +62,7 @@ async function bakeNamed(
     if (!bank) return refused('Send "bank", or in "from" the name of a rehearsal that has one.')
   }
   const asked = from === undefined ? undefined : readWorkName(from, KIND)
-  if (asked && stop) {
-    return making.stop(whileBaked(asked.name))
-      ? { text: `The baking of ${asked.name} was ended. The next one goes on from there.` }
-      : refused(`Nothing is being baked under the name ${asked.name}.`)
-  }
+  if (asked && stop) return stopped(asked.name, making)
   // A name with no version is the newest one, and that is the one being baked. With
   // more than the name it is asked for in another way than it may be made in.
   if (asked && asked.version === undefined && format === undefined && lines === undefined) {
@@ -93,7 +91,8 @@ async function bakeNamed(
   ])
   if (!value || !found || stops(all)) return notBaked(all)
 
-  const anyway = await playedAnyway(playedInBank(named.bank ?? {}), host)
+  // What was rejected goes by what finds it again, and a bank can have that by its name alone.
+  const anyway = await playedAnyway(playedInBank(pinned(value, found.things)), host)
   const name = await nameFor(title, games)
   const its = { bank: named.bank ?? {}, format: format ?? null, folder: folder ?? null }
   const order: Order<Baked> = {
@@ -112,7 +111,18 @@ async function bakeNamed(
 /** What a game is called while it is baked. Its rehearsal is something else. */
 const whileBaked = (name: string): string => `game ${name}`
 
-const asCall = (value: JsonObject): string => JSON.stringify(value)
+async function stopped(name: string, making: ToolHost['making']): Promise<ToolAnswer> {
+  const its = whileBaked(name)
+  // It can have come to its end since the last call waited for it.
+  if (await making.madeAs<Baked>(its)) {
+    return {
+      text: `The baking of ${name} is over already, so there is nothing to stop. ${asCall({ from: name })} answers with what came of it.`,
+    }
+  }
+  return making.stop(its)
+    ? { text: `The baking of ${name} was ended. The next one goes on from there.` }
+    : refused(`Nothing is being baked under the name ${name}.`)
+}
 
 const beingBaked = (name: string): string =>
   `${name} is being baked. Wait for it with ${asCall({ from: name })}, and then bake again: both would write into one folder.`

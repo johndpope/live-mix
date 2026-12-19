@@ -180,6 +180,24 @@ describe('a piece that is changed', () => {
   })
 })
 
+describe('a piece of which only the sound is wanted', () => {
+  it('sounds the same, and nothing is tried of what its effects over the whole give back', async () => {
+    const opening = changed({
+      mix: { effects: ['filter'] },
+      sections: { A: { moves: { 'mix.frequency': [400, 8000] } } },
+    })
+    const [held, workers] = [new HeldRenders(), counting()]
+    const run = { held, workers, sliceMs: 0 }
+    const sound = await renderPiece(await pieceOf(opening), { ...run, onlySound: true })
+    // Its three parts are all that it is made of.
+    expect(workers.asked).toBe(3)
+    // Else the filter is heard as well, in more than one of the places that it comes by.
+    const whole = await renderPiece(await pieceOf(opening), run)
+    expect(workers.asked).toBeGreaterThan(4)
+    expect(sound.audio.channels).toEqual(whole.audio.channels)
+  })
+})
+
 describe('what is said of a render on the way', () => {
   it('goes from nothing to all of it, with the parts that are done', async () => {
     const told: PieceProgress[] = []
@@ -196,6 +214,18 @@ describe('what is said of a render on the way', () => {
     const told: number[] = []
     const onProgress = ({ done }: PieceProgress): number => told.push(done)
     await renderPiece(await pieceOf(SPACIOUS), { sliceMs: 1, onProgress })
+    expect(told).toEqual([...told].sort((a, b) => a - b))
+    expect(told.at(-1)).toBeCloseTo(1, 6)
+  })
+
+  it('comes to all of it as well where the effects over the whole are tried in all that they come to', async () => {
+    const told: number[] = []
+    const onProgress = ({ done }: PieceProgress): number => told.push(done)
+    const opening = changed({
+      mix: { effects: ['filter'] },
+      sections: { A: { moves: { 'mix.frequency': [400, 8000] } } },
+    })
+    await renderPiece(await pieceOf(opening), { sliceMs: 1, onProgress })
     expect(told).toEqual([...told].sort((a, b) => a - b))
     expect(told.at(-1)).toBeCloseTo(1, 6)
   })

@@ -7,12 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { madeId } from '../../library/__tests__/made-sounds'
+import { describeSoundsTool } from '../tools/describe-sounds'
 import { fetchSounds } from '../tools/fetch-sounds'
 import { type ToolHost } from '../tools/host'
 import { type FetchedSounds, type FetchSounds, type ToolLibrary } from '../tools/library'
 import { Making } from '../tools/making'
+import { memoryRecords } from '../tools/records'
 import { entryLine } from '../tools/say-entry'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
+import { answerOf, type Said, say } from './rejections-support'
 import { type Disk, hostOf, libraryOf, listed } from './tools-support'
 
 const LINK =
@@ -135,6 +138,35 @@ describe('a sound that was fetched', () => {
       const host = bringing(rain({ file }), { library: libraryOf({ [SOUNDS]: there }, []) })
       expect(await textOf(call(ONE, host))).toContain(`library:\n${madeId(4)} `)
     }
+  })
+
+  it.each<readonly [how: string, said: Said]>([
+    ['with its folder', { reject: [SOUNDS], whole: 'folder' }],
+    ['with a folder over that', { reject: ['/home/me/Live Mix'], whole: 'folder' }],
+    ['by itself, when it came before', { reject: [madeId(1)] }],
+  ])('that was rejected %s is told to be, right after what it is', async (_, said) => {
+    const library = libraryOf({ ...DISK, '/home/me/Live Mix': [] }, ['/home/me/Live Mix', SOUNDS])
+    const host = bringing(rain(), { library })
+    const before = await textOf(call(ONE, host))
+    expect(before).not.toContain('reject')
+    await say(host, { ...said, said: 'all of it hisses' })
+    // In the words of whoever asks for all that is known of it.
+    const all = await answerOf(describeSoundsTool, { sounds: [madeId(1)] }, host)
+    const [no] = all.split('\n').filter((line) => line.includes('all of it hisses'))
+    expect(no).toMatch(/^- they asked never to hear it again: it was rejected /)
+    const [came, , ...more] = before.split('\n')
+    const entry = library.get(madeId(1))
+    expect((await textOf(call(ONE, host))).split('\n')).toEqual([
+      ...[came, entry && entryLine(library, entry), no, ...more],
+    ])
+  })
+
+  it('is told with what cannot be read of what was rejected, which it can be among', async () => {
+    const all = () => Promise.reject(new Error('"rejections" cannot be read.'))
+    const text = await textOf(call(ONE, bringing(rain(), { records: { ...memoryRecords(), all } })))
+    expect(text).toBe(
+      `The rejections that were kept do not count here, so what was turned down may come up again: "rejections" cannot be read.\n\n${await textOf(call(ONE, bringing(rain())))}`,
+    )
   })
 
   it('that the library passed over is told with its place and the reason', async () => {

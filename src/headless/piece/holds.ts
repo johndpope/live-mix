@@ -7,12 +7,14 @@
 // comes from nobody's recordings.
 
 import { type Issue } from '../issues'
-import { type Lesson, matterOfWords, type Scope } from '../listening/lessons'
+import { type Lesson, matterOfWords, type Scope, scopeOfParts } from '../listening/lessons'
+import { behindCode, itemsIn, namesIn } from '../listening/reading'
 import { brokenLine } from '../listening/say-lesson'
+import { compared } from '../listening/standing'
 import { type UnseenCode } from '../report/unseen'
 import { roleNamed } from './roles'
 import { timelineOf } from './clock'
-import { type Piece } from './format'
+import { type Piece, type PiecePart } from './format'
 import { perform, type PlayedPart } from './perform'
 import { ringsIn } from './ringing'
 import { type Timeline } from './timeline'
@@ -95,6 +97,11 @@ type Found = (its: PlayedPart, timeline: Timeline) => string | undefined
  */
 interface Matter {
   readonly words: readonly string[]
+  /**
+   * What it is called behind that code alone. By themselves these can be meant of
+   * something else: a piece that is over too soon is too short as well.
+   */
+  readonly behind: readonly string[]
   readonly fits: UnseenCode
   readonly found: Found
 }
@@ -122,46 +129,52 @@ const MATTERS: readonly Matter[] = [
       'the phrases are too short',
       'phrases cut too short',
       'cut too short',
-      'too short',
       'chopped up',
     ],
+    behind: ['too short'],
     fits: 'timing',
     found: isCutShort,
   },
 ]
 
-/** The matter of the table a lesson is of, where it is in it at all. */
-const matterOf = ({ matter }: Lesson): Matter | undefined =>
-  MATTERS.find(({ words, fits }) =>
-    words.flatMap((its) => [its, `${fits} ${its}`]).some((its) => matter === matterOfWords(its)),
-  )
+/** What stands in front of a name and goes with it. */
+const WITH_A_NAME = ['the', 'of', 'in', 'and']
+
+/**
+ * Some words without the names in them. "the phrases of the pad are cut too short"
+ * says of the pad that the phrases are cut too short.
+ */
+function withoutNames(words: string, names: readonly string[]): string {
+  const left: string[] = []
+  for (const { text, name } of itemsIn(words, names)) {
+    if (name === undefined) left.push(text)
+    else while (WITH_A_NAME.includes((left.at(-1) ?? '').toLowerCase())) left.pop()
+  }
+  return left.join(' ')
+}
+
+/** The matter of the table that a lesson is of, where it is in it at all. `names` are those of whom it is said in it. */
+function matterOf({ matter, words = '' }: Lesson, names: readonly string[]): Matter | undefined {
+  const left = withoutNames(words, names)
+  return MATTERS.find((its) => {
+    const isCoded = matter.startsWith(matterOfWords(its.fits))
+    // What they said behind another code in another piece is of that code, also where it had none here.
+    if (!isCoded && matter !== matterOfWords(words)) return false
+    // Of "the pad is cut too short" the "is" is left in front.
+    const letters = (behindCode(left, its.fits) ?? compared(left)).replace(/^(?:is|are)/, '')
+    return [...its.words, ...(isCoded ? its.behind : [])].some((each) => compared(each) === letters)
+  })
+}
 
 // --- Where a lesson reaches ------------------------------------------------------------------------
 
-/**
- * Whether a lesson of this scope can be looked for in the piece being written
- * at all. One said of a section by name, or of one finished piece, cannot:
- * neither has a name here yet. Such a lesson is handed over as their own words
- * instead, so that a matter this package can measure is never quietly dropped
- * for want of somewhere to measure it.
- */
-const reaches = (scope: Scope): boolean => scope.of !== 'sections' && scope.of !== 'work'
-
-/**
- * Whether a piece being written can be measured against a lesson at all. The
- * others are the matters this package cannot measure, and those it can whose
- * scope names a section or a finished piece.
- */
-export const isHeld = (lesson: Lesson): boolean =>
-  matterOf(lesson) !== undefined && reaches(lesson.scope)
-
 /** Whether a lesson of this scope is on a part of the piece being made. */
-function covers(scope: Scope, its: PlayedPart): boolean {
+function covers(scope: Scope, { name, role }: Pick<PiecePart, 'name' | 'role'>): boolean {
   switch (scope.of) {
     case 'parts':
-      return scope.parts.includes(its.part.name)
+      return scope.parts.includes(name)
     case 'role':
-      return roleNamed(its.part.name) === scope.role || its.part.role === scope.role
+      return roleNamed(name) === scope.role || role === scope.role
     case 'piece':
       return true
     // A lesson said of a section or of one piece by name reaches no piece that
@@ -172,14 +185,45 @@ function covers(scope: Scope, its: PlayedPart): boolean {
   }
 }
 
+/** What a piece is measured for, and in which of its parts. */
+interface Measured {
+  readonly matter: Matter
+  readonly scope: Scope
+}
+
+/**
+ * What a piece can be held to of a lesson. Nothing where this package cannot
+ * measure the matter, and where the piece has nobody that it is of. Such a lesson
+ * is handed over as their own words instead, so that a matter this package can
+ * measure is never quietly dropped for want of somewhere to measure it.
+ */
+function measuredIn(lesson: Lesson, { parts, form }: Piece): Measured | undefined {
+  const { words = '', standing } = lesson
+  const names = [...lesson.parts, ...parts.map(({ name }) => name)]
+  const sections = form.map(({ name }) => name)
+  const named = namesIn(words, sections, names).filter((name) => names.includes(name))
+  const matter = matterOf(lesson, named)
+  // Words with no code in front were kept as those of no part, and are of the one that they name all the same.
+  const isOfThose = ['parts', 'role'].includes(lesson.scope.of) || named.length === 0
+  const scope = isOfThose ? lesson.scope : scopeOfParts(named, standing)
+  return matter && parts.some((its) => covers(scope, its)) ? { matter, scope } : undefined
+}
+
+/** Whether a piece is measured against a lesson. */
+export const isHeld = (lesson: Lesson, piece: Piece): boolean =>
+  measuredIn(lesson, piece) !== undefined
+
 // --- The hold ----------------------------------------------------------------------------------
 
 /** What one lesson finds in a piece, as a line that names the parts it is broken in. */
-function brokenIn(lesson: Lesson, played: readonly PlayedPart[], timeline: Timeline): Issue[] {
-  const matter = matterOf(lesson)
-  if (matter === undefined) return []
+function brokenIn(
+  lesson: Lesson,
+  { matter, scope }: Measured,
+  played: readonly PlayedPart[],
+  timeline: Timeline,
+): Issue[] {
   const found = played
-    .filter((its) => covers(lesson.scope, its))
+    .filter(({ part }) => covers(scope, part))
     .flatMap((its) => {
       const said = matter.found(its, timeline)
       return said === undefined ? [] : [{ part: its.part.name, said }]
@@ -192,7 +236,7 @@ function brokenIn(lesson: Lesson, played: readonly PlayedPart[], timeline: Timel
     {
       kind: 'mended',
       path: found.length === 1 ? `parts.${found[0].part}` : '',
-      message: brokenLine(lesson, says.join('; ')),
+      message: brokenLine({ ...lesson, scope }, says.join('; ')),
     },
   ]
 }
@@ -205,11 +249,14 @@ export function holdsBroken(
 ): Issue[] {
   // A document that did not compile has its own issues, and nothing to perform.
   if (piece === null) return []
-  const held = lessons.filter(isHeld)
+  const held = lessons.flatMap((lesson) => {
+    const its = measuredIn(lesson, piece)
+    return its ? [{ lesson, its }] : []
+  })
   if (held.length === 0) return []
   const timeline = timelineOf(piece)
   const played = perform(piece, timeline)
-  const broken = held.flatMap((lesson) => brokenIn(lesson, played, timeline))
+  const broken = held.flatMap(({ lesson, its }) => brokenIn(lesson, its, played, timeline))
   const named = broken.slice(0, most)
   const left = broken.length - named.length
   return left > 0

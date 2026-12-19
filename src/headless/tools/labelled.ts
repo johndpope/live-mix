@@ -1,0 +1,96 @@
+// What is kept beside the library of a sound that a label turns down, or says
+// can be used again. The label goes by the id of the sound. An instrument that
+// names make has another id once a recording comes into its folder, and is known
+// again by what it plays. So a no to one of those is kept with that as well, the
+// way a verdict keeps it. And whoever takes a no back takes it away under every
+// id that it was kept by.
+
+import { type JsonObject } from '../../core/json'
+import { type Correction, type LibraryEntry } from '../../library/types'
+import { type ToolHost } from './host'
+import { type ToolLibrary } from './library'
+import { thingOf } from './named-units'
+import { inTurn } from './records'
+import { isSame, type KeptRejection, keptRejections, ofWhat } from './rejected'
+import { type Rejection, type WhatIsOut } from './rejections'
+
+/** What a label says of whether a sound can be used: why it cannot, or null where it can. */
+export interface SaidOfUse extends Pick<Correction, 'by'> {
+  readonly rejected: string | null
+}
+
+/** What is kept against an entry, by whatever id and under whatever name that was. */
+async function keptAgainst(
+  { type, id }: LibraryEntry,
+  host: ToolHost,
+): Promise<readonly KeptRejection[]> {
+  const kept = await keptRejections(host)
+  return kept.filter(({ rejection }) => isSame(rejection, { what: type, id }))
+}
+
+/**
+ * The entry as it is once the library has heard what is kept against it. That
+ * can be kept beside a library that could not be told, that was made anew since,
+ * or that has another id for it by now. Whose word stands is read off the entry.
+ */
+export async function withKeptNo(
+  entry: LibraryEntry,
+  library: ToolLibrary,
+  host: ToolHost,
+): Promise<LibraryEntry> {
+  if (entry.rejected?.from === 'person') return entry
+  const kept = (await keptAgainst(entry, host)).map(({ rejection }) => rejection)
+  // What a model says of it by now stands in the place of what one said before.
+  const no = kept.find(({ by }) => by === undefined) ?? (entry.rejected ? undefined : kept.at(0))
+  if (!no) return entry
+  const { why, by = 'person' } = no
+  return (await library.correct(entry.id, { by, rejected: why })) ?? entry
+}
+
+/** The record of a no to an instrument that names make. What of it was allowed before is offered still. */
+function recordOf(
+  entry: LibraryEntry,
+  { rejected: why = '', by }: Correction,
+  except: readonly WhatIsOut[],
+): Rejection {
+  return {
+    ...thingOf({ id: entry.id, name: entry.name, entry }).alone,
+    ...{ why: why ?? '', when: new Date().toISOString() },
+    ...(by === 'model' && { by }),
+    ...(except.length > 0 && { except }),
+  }
+}
+
+/**
+ * Keeps what a label says against an entry beside the library as well, where
+ * the id does not hold it, and takes away what it takes back. It rejects where
+ * that cannot be done. The label itself is written by then. It gives what of it
+ * was allowed by itself before, which is offered still where it is turned down.
+ */
+export async function keepLabelled(
+  entry: LibraryEntry,
+  { by, rejected }: SaidOfUse,
+  host: ToolHost,
+): Promise<readonly WhatIsOut[]> {
+  const { records, library } = host
+  const isByNames = entry.type === 'instrument' && entry.made === 'names'
+  if (!records || (rejected !== null && !isByNames)) return []
+  return await inTurn(records, async () => {
+    const before = await keptAgainst(entry, host)
+    const own = ofWhat({ what: entry.type, id: entry.id })
+    const { except = [] } = before.at(-1)?.rejection ?? {}
+    if (rejected !== null) {
+      const record = recordOf(entry, { by, rejected }, except)
+      await records.keep('rejections', own, record as unknown as JsonObject)
+    }
+    const others = before.flatMap(({ name }) => (name === undefined || name === own ? [] : [name]))
+    // One that nobody can read is under the name that it has now.
+    for (const name of [...others, ...(rejected === null ? [own] : [])]) {
+      await records.drop('rejections', name)
+    }
+    for (const { was } of before) {
+      if (was !== undefined) await library?.correct(was, { by, rejected: null })
+    }
+    return except
+  })
+}

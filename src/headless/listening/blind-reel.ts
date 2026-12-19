@@ -164,12 +164,16 @@ export async function blindReel(
     random,
   )
   const taken = clean ? [spoilt.cut, clean] : [spoilt.cut]
+  const there = codesIn(piece, spoilt.cut)
   const found = placesFor(asks, source, { ...size, count: size.count - taken.length }, taken)
   const asItIs = ({ startSec, endSec }: Stretch): PlanarAudio => excerpt(audio, startSec, endSec)
   const its: readonly BlindPlace[] = [
     {
       sound: spoilt.sound,
-      truth: { at: momentIn(spoilt.cut, source), what: 'spoilt', ...spoilt.truth },
+      truth: {
+        ...{ at: momentIn(spoilt.cut, source), what: 'spoilt' as const, ...spoilt.truth },
+        ...(there.length > 0 && { saidThere: there }),
+      },
     },
     ...(clean ? [clean] : []).map((cut) => ({
       sound: asItIs(cut),
@@ -218,6 +222,18 @@ function placesOf(
     return { size, asked: placesFor(asks, source, { ...size, count: size.count - OWN }), all, free }
   })
 }
+
+/** What a report says of the seconds of one place, by its codes. What is true of all of a piece is said of no place. */
+const codesIn = (
+  { claims: { problems, remarks } }: Unspoilt,
+  cut: Stretch,
+): NonNullable<ReelTruth['saidThere']> => [
+  ...new Set(
+    [...problems, ...remarks]
+      .filter(({ where }) => where.some((stretch) => overlaps(cut, stretch)))
+      .map(({ its }) => its.code),
+  ),
+]
 
 /** Whether a place has nothing of any of some stretches. */
 const isBeside =
@@ -326,7 +342,7 @@ async function spoil(
     const spoilt: Spoilt = {
       cut,
       sound: excerpt(rendered.audio, cut.startSec, cut.endSec),
-      truth: { said: planted.said, ...namesOf(fault), strength },
+      truth: { said: planted.said, ...faultOf(fault), strength },
     }
     if (isNew.length > 0) return spoilt
     asBefore ??= spoilt
@@ -408,7 +424,7 @@ function inOneOnly(was: RenderedPiece, now: RenderedPiece): PlayedNote[] {
   })
 }
 
-const namesOf = ({ name, unit }: Fault): Pick<ReelTruth, 'fault' | 'unit'> => ({
+const faultOf = ({ name, unit }: Fault): Pick<ReelTruth, 'fault' | 'unit'> => ({
   fault: name,
   unit,
 })

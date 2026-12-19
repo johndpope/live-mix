@@ -98,11 +98,11 @@ export class Masking {
   }
 
   /**
-   * A part with what its spaces give back of it, louder or softer than it is.
-   * What they still hold from before that is as it was sent.
+   * A part with what is given back of it later, louder or softer than it is.
+   * What its spaces still hold from before that is as it was sent.
    */
   private turned(part: number, gain: GainAt): Float32Array {
-    const { bands } = this.parts[part]
+    const { bands, inAll = bands } = this.parts[part]
     const own = new Float32Array(bands.length)
     /** What the spaces were sent of it, and what they would be. */
     const [held, holds] = [new Float64Array(BANDS), new Float64Array(BANDS)]
@@ -110,8 +110,8 @@ export class Masking {
       const louder = gain(row) ** 2
       for (let band = 0; band < BANDS; band += 1) {
         const at = row * BANDS + band
-        held[band] = held[band] * LINGERS_LONG + bands[at]
-        holds[band] = holds[band] * LINGERS_LONG + bands[at] * louder
+        held[band] = held[band] * LINGERS_LONG + inAll[at]
+        holds[band] = holds[band] * LINGERS_LONG + inAll[at] * louder
         const share = held[band] > 0 ? holds[band] / held[band] : 1
         own[at] = bands[at] * louder + (this.own[part][at] - bands[at]) * share
       }

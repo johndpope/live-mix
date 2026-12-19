@@ -21,7 +21,7 @@ import { begunFrom, type PlayedAt, playedAsSent } from './played'
 import { besideFor, type GoesBy, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
 import { namesLeft, openLeft, rejectedIn } from './rejected'
 import { nearLeft, playedAnyway } from './say-rejected'
-import { ofWork } from './sound-names'
+import { nameAsked } from './sound-names'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
 import {
   type Draft,
@@ -86,7 +86,8 @@ export interface Craft<T> {
   base?(name: string): { readonly name: string; readonly document: JsonObject } | Nowhere
   /** The name of what comes with the package and is this document as it stands. Absent where there is no such thing. */
   comesAs?(document: JsonObject): string | undefined
-  read(document: JsonObject, host: ToolHost): Promise<Read<T>>
+  /** `from` is the version that it is made from, where it is made from one. */
+  read(document: JsonObject, host: ToolHost, from?: string): Promise<Read<T>>
   change(base: JsonObject, change: JsonObject): { document: JsonObject; issues: readonly Issue[] }
   /** Whether a document has what a whole one cannot do without, or else what it lacks, in words. */
   lacks(document: JsonObject): string | undefined
@@ -234,7 +235,7 @@ export async function makeWith<T>(
   const start = await startOf(craft, { whole, from, change, check, picture, profile }, host)
   if ('text' in start) return start
   const { document: sent } = start
-  const read = await craft.read(sent, host)
+  const read = await craft.read(sent, host, start.against)
   const begins = begunFrom(start.begins, craft.plays(sent))
   const { document, before: earlier = [] } = read
   // What a change could not mean stops it as well, though what is left of it can be made.
@@ -453,7 +454,7 @@ async function baseOf<T>(
   const { works } = host
   function namesOf(work: KeptWork, asked: string): readonly string[] {
     const same = craft.comesAs?.(work.document)
-    return [ofWork(work, asked).id, ...(same === undefined ? [] : [same])]
+    return [nameAsked(work, asked), ...(same === undefined ? [] : [same])]
   }
   const { name, version } = readWorkName(from, kind)
   const found = await openLeft(from, host)
@@ -561,7 +562,8 @@ function earlierLines(lines: readonly string[], unread: readonly string[] = []):
   return all.length === 0 ? [] : [...all, '']
 }
 
-const asCall = (value: JsonObject): string => JSON.stringify(value)
+/** What a call is sent with, as an answer writes it. */
+export const asCall = (args: JsonObject): string => JSON.stringify(args)
 
 /** The next call for something, with what is to be sent beside its name. */
 const nextOf = (name: string, ...fields: readonly string[]): string =>
@@ -591,15 +593,21 @@ function notMade<T>(
   amiss: Issue | undefined,
 ): ToolAnswer {
   const wrong = issues.filter((issue) => issue.kind === 'wrong')
-  const its = wrong.filter((issue) => issue !== amiss).map(({ path }) => stepIn(path))
+  // Which copy of an issue this is says nothing: it can have been read again on the way here.
+  const others = wrong.filter(
+    ({ path, message }) => path !== amiss?.path || message !== amiss.message,
+  )
+  const its = others.map(({ path }) => stepIn(path))
   const beside = Object.entries(craft.beside ?? {}).filter(([field]) => its.includes(field))
   // What belongs beside it can stand in it as well, and only a change takes it out there.
   const held = draft?.document[craft.field]
   const isWrong = its.some(
     (name) => craft.beside?.[name] === undefined || Object.hasOwn(Object(held) as object, name),
   )
+  // Another sound in the place of one that was rejected is a change as well.
+  const isToChange = isWrong || anyway.some((line) => line.startsWith('Take '))
   const right = [
-    ...(isWrong ? [CHANGE] : []),
+    ...(isToChange ? [CHANGE] : []),
     ...beside.map(([field, written]) => `"${field}": ${written}`),
     ...(amiss ? ['"profile": "…"'] : []),
   ]
@@ -831,11 +839,21 @@ const goesToAll = ({ name, variations }: KeptWork, variation: number): string =>
 /** What a work is called while it is made. A piece and a sound of one title are two. */
 const whileMade = (name: string, kind: WorkKind): string => `${kind} ${name}`
 
-function stopped(name: string, kind: WorkKind, { making }: ToolHost): ToolAnswer {
-  const kept = making.keptOf(whileMade(name, kind))
-  if (!making.stop(whileMade(name, kind))) {
-    return refused(`Nothing is being made under the name ${name}.`)
+async function stopped(
+  name: string,
+  kind: WorkKind,
+  { making }: Pick<ToolHost, 'making'>,
+): Promise<ToolAnswer> {
+  const its = whileMade(name, kind)
+  // It can have come to its end since the last call waited for it, and then it is there.
+  const made = await making.madeAs<Made>(its)
+  if (made) {
+    return {
+      text: `${made.work.name} is made already, so there is nothing to stop. ${asCall({ from: name })} answers with its report.`,
+    }
   }
+  const kept = making.keptOf(its)
+  if (!making.stop(its)) return refused(`Nothing is being made under the name ${name}.`)
   const left = kept === undefined ? '' : `, and ${kept} is there to go on from`
   return {
     text: `The making of ${name} was ended. What was made of it before is as it was${left}.`,

@@ -145,6 +145,13 @@ export interface Works {
   audio(name: string): Promise<readonly PlanarAudio[]>
   /** Its picture, as a PNG file. Undefined where it has none, or none any more. */
   picture(name: string): Promise<Uint8Array | undefined>
+  /**
+   * What tells the folder it is all kept in from any other, in a few signs that
+   * do not say where that is. What a person says is kept apart from what is
+   * made, and two folders can each have a piece of one title. Absent where there
+   * is no folder.
+   */
+  mark?(): Promise<string>
 }
 
 // --- Names ------------------------------------------------------------------------
@@ -228,3 +235,9 @@ export const isAsLate = (one: InSeries, other: InSeries): boolean =>
 
 /** A name as it is written: `harbour-at-six@2`. */
 export const versionName = (name: string, version: number | 'draft'): string => `${name}@${version}`
+
+/** The version that one variation of a sound is in: all of them are in one document. */
+export const wholeOf = (of: string): string => {
+  const { name, version } = readWorkName(of)
+  return version === undefined ? of : versionName(name, version)
+}

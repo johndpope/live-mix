@@ -6,8 +6,9 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { type Timeline } from '../piece/timeline'
 import { type Moment, type ProblemCode, type RemarkCode, type Report } from '../report'
-import { barAt, barsOf, type Stretch } from '../report/moments'
+import { barAt, barsOf, beatOfBar, type Stretch } from '../report/moments'
 import { rounded } from '../report/say'
+import { sectionsAt } from './claims'
 import { besideSounds, excerpt, lineUp } from './line-up'
 import { type Claim, questionOf } from './questions'
 import { answeredIn, deniedAt, type NoTo, timesOf } from './said-no'
@@ -187,7 +188,7 @@ export function meantBy(claim: Claim): {
   const named = 'sections' in claim ? (claim.sections ?? []) : []
   return {
     parts: code === 'hidden_part' ? parts.slice(0, 1) : parts,
-    sections: [...new Set([...named, ...at.flatMap(({ section }) => section ?? [])])],
+    sections: [...new Set([...named, ...sectionsAt(at)])],
   }
 }
 
@@ -338,10 +339,9 @@ export function placesFor(
 export const beginningsIn = ({ timeline }: Source): Beginning[] =>
   timeline === undefined
     ? []
-    : barsOf(timeline).flatMap(({ number, place }) => {
-        const { beatsPerBar } = place.section
-        const line = place.beat + (number - place.bar) * beatsPerBar
-        return Array.from({ length: Math.ceil(beatsPerBar) }, (_, beat) => ({
+    : barsOf(timeline).flatMap((bar) => {
+        const line = beatOfBar(bar)
+        return Array.from({ length: Math.ceil(bar.place.section.beatsPerBar) }, (_, beat) => ({
           sec: downToATenth(timeline.secondsAt(line + beat) - LET_IN_SEC),
           isBar: beat === 0,
         }))

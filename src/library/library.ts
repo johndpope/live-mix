@@ -565,6 +565,9 @@ function turnedDown(said: readonly Correction[]): Pick<LibraryEntry, 'rejected'>
   return { rejected: { value: rejected, from: by, sure: by === 'person' ? 1 : 0.9 } }
 }
 
+/** What is kept of a reason that somebody gives: no more than its beginning, where it is long. */
+export const reasonKept = (said: string): string => cleaned(said, LONGEST_REASON)
+
 /** What somebody said before, with what they say now. */
 function added(before: Correction | undefined, now: Correction): Correction {
   const tidy = (tags: readonly string[] = []) =>
@@ -577,7 +580,7 @@ function added(before: Correction | undefined, now: Correction): Correction {
     ...before,
     ...now,
     name: cleaned(now.name ?? '', LONGEST_NAME) || before?.name,
-    ...(typeof now.rejected === 'string' && { rejected: cleaned(now.rejected, LONGEST_REASON) }),
+    ...(typeof now.rejected === 'string' && { rejected: reasonKept(now.rejected) }),
     tag: [...new Set(tag)],
     untag: [...new Set(untag)],
   }

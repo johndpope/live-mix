@@ -1590,6 +1590,22 @@ describe('a blind reel', () => {
     expect(those(await blind({ ...doubted, report }, 'one'), 'found')).toHaveLength(4)
   })
 
+  it('keeps what the report says of the very seconds that were spoilt', async () => {
+    const doubted = await unspoilt(twice(1, 8))
+    const saidIn = async (its: Unspoilt, draw: string): Promise<ReelTruth['saidThere']> =>
+      those(await blind(its, draw), 'spoilt')[0].saidThere
+    // One bar is played over and over from the eleventh on, which the first of these reaches into. The third lies at the end.
+    expect(await saidIn(doubted, 'one')).toEqual(['hidden_part', 'one_bar'])
+    expect(await saidIn(doubted, 'two')).toEqual(['hidden_part'])
+    expect(await saidIn(doubted, 'three')).toEqual(['hidden_part', 'sudden_end', 'one_bar'])
+    // What it only came near to it does not say.
+    const { problems, remarks } = doubted.claims
+    const near = { ...doubted, claims: { problems: [], remarks, close: problems } }
+    expect(await saidIn(near, 'one')).toEqual(['one_bar'])
+    // Where there is room for it the place lies where nothing is said.
+    expect(reels.filter((reel) => 'saidThere' in those(reel, 'spoilt')[0])).toEqual([])
+  })
+
   /** Something is said of the first eight bars and of the last one, in which it stops, and nothing of so many between them. */
   const freeFor = (between: number): Promise<Unspoilt> => {
     const bars = between + 1

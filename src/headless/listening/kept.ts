@@ -8,8 +8,10 @@ import { isJsonObject, type JsonObject } from '../../core/json'
 import { type Role } from '../piece'
 import { soundAsItComes } from '../piece/sounds'
 import { type Moment, type ProblemCode, type RemarkCode } from '../report'
+import { messageOf } from '../say'
 import { recordOf, type Records } from '../tools/records'
 import { type KeptWork } from '../tools/works'
+import { type HeardKind, kindNamed } from './spoken-of'
 
 // --- A reel ------------------------------------------------------------------------------------
 
@@ -28,10 +30,22 @@ export interface ReelPlace {
   readonly near?: true
 }
 
+/** What a reel was cut from, as that was when the reel was made. Another one can have its name later on. */
+export interface CutFrom {
+  readonly kind: HeardKind
+  /**
+   * What tells it from another one of its name: the digest of its document, and
+   * for what was not made here what it is known by wherever it lies.
+   */
+  readonly digest?: string
+}
+
 export interface ReelDocument {
   readonly title: string
   /** What it was cut from: `harbour-at-six@2`. */
   readonly of: string
+  /** Which one of that name it was. Absent for a reel from before it said that. */
+  readonly cutFrom?: CutFrom
   readonly blind?: true
   /** Of the piece, of what was asked for and of what was drawn, which tells a blind one from another that has its name. */
   readonly digest?: string
@@ -55,6 +69,12 @@ export interface ReelTruth {
   readonly fault?: string
   readonly strength?: number
   readonly unit?: string
+  /**
+   * What the report says of the very seconds that were spoilt, by its codes, so
+   * that a yes can be about that. Absent where that is nothing, and for a reel
+   * from before this was kept.
+   */
+  readonly saidThere?: readonly (ProblemCode | RemarkCode)[]
 }
 
 /** What is kept of every reel, by which the blind ones are counted, and the truth of a blind one. */
@@ -80,6 +100,8 @@ export interface TrialSound {
   readonly preset?: string
   /** For a file, whose id is its place, what it is known by wherever it lies: the id that a library gives it. */
   readonly content?: string
+  /** For something that was made here, what it was made from. Another one can have its name by now. */
+  readonly digest?: string
   readonly name: string
 }
 
@@ -148,6 +170,19 @@ export const readReel = ({ kind, document }: Its): ReelDocument | undefined =>
     ? (document as unknown as ReelDocument)
     : undefined
 
+/**
+ * What is known of what a reel was cut from. One from before it said that says
+ * no more of it than the name does, and neither does one in which it was changed.
+ */
+export function cutFromIn({ of, cutFrom }: ReelDocument): Partial<CutFrom> {
+  const its: unknown = cutFrom
+  const isSaid =
+    isJsonObject(its) &&
+    typeof its.kind === 'string' &&
+    ['string', 'undefined'].includes(typeof its.digest)
+  return cutFrom && isSaid ? cutFrom : { kind: kindNamed(of) }
+}
+
 /** What was tried in a trial. Undefined for what is none, or does not say it any more. */
 export const readTrial = ({ kind, document }: Its): TrialDocument | undefined =>
   kind === 'trial' && areAll(document.sounds, 'id', 'name')
@@ -206,7 +241,7 @@ export async function reelKnown(records: Records, reel: Named): Promise<ReelKnow
   try {
     return { record: await reelRecord(records, reel) }
   } catch (error) {
-    return { unread: error instanceof Error ? error.message : String(error) }
+    return { unread: messageOf(error) }
   }
 }
 

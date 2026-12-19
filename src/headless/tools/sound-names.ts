@@ -15,11 +15,12 @@ import { FieldReader } from '../fields'
 import { type TrialSound } from '../listening/kept'
 import { plainName } from '../names'
 import { soundAsItComes, STOCK_DEVICES } from '../piece/sounds'
-import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
+import { bankNames, BETWEEN, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type Writing } from './likeness'
 import { type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace } from './named'
+import { digestOfDocument } from './records'
 import { type KeptWork, readWorkName } from './works'
 
 /** What tells a sound from all others. An entry of the catalogue has it as it stands. */
@@ -32,6 +33,8 @@ export interface Offered {
   readonly instrument?: string
   /** The preset of that instrument, where it is played with nothing changed. */
   readonly plays?: CatalogueEntry['plays']
+  /** What it was made from, for what was made here. Absent where nobody knows. */
+  readonly digest?: string
 }
 
 /** What a name means. */
@@ -49,11 +52,6 @@ const LISTED = /^(\S+)\s+"((?:[^"\\]|\\.)*)"$/
 /** What can be heard comes before what others go through, where both have a name. */
 const HEARD_FIRST: Readonly<Record<CatalogueKind, number>> = { sound: 0, recipe: 1, effect: 2 }
 
-let all: BankNames | undefined
-
-/** The names of everything that comes with the package, which never change. */
-const names = (): BankNames => (all ??= bankNames())
-
 /**
  * All that has a name in what comes with the package but for its packs, what is
  * meant by it first: its id, what it is called, or a device with its preset. A
@@ -61,7 +59,7 @@ const names = (): BankNames => (all ??= bankNames())
  */
 export function bankNamed(asked: string): readonly CatalogueEntry[] {
   const name = plainName(asked.replace(BETWEEN, ' '))
-  const { written, called } = names()
+  const { written, called } = bankNames()
   const titled = (called.get(name) ?? []).filter(({ preset }) => preset === undefined)
   // One that is played by an instrument can be called what a preset of that is called after its name.
   const saysPreset = withPreset(asked) !== undefined
@@ -71,12 +69,17 @@ export function bankNamed(asked: string): readonly CatalogueEntry[] {
   return its.length > 0 ? its : playedBy(asked)
 }
 
-/** What was made here, as it was asked for: a version, or one of the sounds that it is. */
-export function ofWork({ name, title, variations }: KeptWork, asked: string): Meant {
+/** The name of what was made here, as it was asked for: a version, or one of the sounds that it is. */
+export function nameAsked({ name, variations }: KeptWork, asked: string): string {
   const { variation } = readWorkName(asked)
-  const isAll = variation === undefined || variations === 1
-  return { id: isAll ? name : `${name}-${variation}`, name: title }
+  return variation === undefined || variations === 1 ? name : `${name}-${variation}`
 }
+
+/** What was made here, as it was asked for. */
+export const ofWork = (work: KeptWork, asked: string): Meant => ({
+  ...{ id: nameAsked(work, asked), name: work.title },
+  digest: digestOfDocument(work.document),
+})
 
 /** Whether a text is the word for a kind of sound and no more, as "piano" is. Whoever writes that means any of them, and no sound that is called so. */
 export const isKind = (asked: string): boolean =>
@@ -114,7 +117,7 @@ export async function soundCalled(
 }
 
 /** A sound as a trial keeps it, and a part of a piece: by its id, with the preset that was asked for. */
-export interface Played extends Pick<TrialSound, 'id' | 'preset' | 'content' | 'name'> {
+export interface Played extends Pick<TrialSound, 'id' | 'preset' | 'content' | 'digest' | 'name'> {
   /** Whether it is an effect, which others go through. A sound can have the same id. */
   readonly isEffect?: true
 }
@@ -125,7 +128,7 @@ export interface Played extends Pick<TrialSound, 'id' | 'preset' | 'content' | '
  * goes by the id that a library gives it.
  */
 export async function soundOf(
-  { id: asked, preset, content, name, isEffect }: Played,
+  { id: asked, preset, content, digest, name, isEffect }: Played,
   { library, hearFile }: Pick<ToolHost, 'library' | 'hearFile'>,
 ): Promise<Meant> {
   if (isEffect) {
@@ -140,7 +143,8 @@ export async function soundOf(
   if (entry) return { id, name: entry.name, entry }
   // What was made here, what the library has not and a file that cannot be read are known by their id alone.
   const isOwn = isId(id) || isFile || readWorkName(id).version !== undefined
-  return (isOwn ? undefined : await ofPackage(id, preset ?? soundAsItComes(id))) ?? { id, name }
+  const shipped = isOwn ? undefined : await ofPackage(id, preset ?? soundAsItComes(id))
+  return shipped ?? { id, name, digest }
 }
 
 /** What comes with the package under an id and can be heard. An effect can have the same id. */
@@ -154,7 +158,7 @@ async function ofPackage(id: string, preset: string | undefined): Promise<Meant 
 
 /** The devices that have a preset of this name. */
 export const presetsCalled = (asked: string): readonly CatalogueEntry[] =>
-  (names().called.get(plainName(asked)) ?? []).filter(({ preset }) => preset !== undefined)
+  (bankNames().called.get(plainName(asked)) ?? []).filter(({ preset }) => preset !== undefined)
 
 /** A device, and what is written after it as one of its presets. */
 interface WithPreset {
@@ -177,7 +181,7 @@ function playedBy(asked: string): readonly CatalogueEntry[] {
   const { device, preset } = withPreset(asked) ?? {}
   if (device === undefined || preset === undefined) return []
   const id = STOCK_DEVICES.ids.find((each) => plainName(each) === plainName(device))
-  const its = names().written.get(plainName(preset)) ?? []
+  const its = bankNames().written.get(plainName(preset)) ?? []
   return its.filter(({ instrument }) => id !== undefined && instrument === id)
 }
 

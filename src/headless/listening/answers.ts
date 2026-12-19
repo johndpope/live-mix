@@ -2,7 +2,7 @@
 
 import { listed, plainName } from '../names'
 import { type Moment, PROBLEMS } from '../report'
-import { type Claim, claimAt } from './claims'
+import { type Claim, claimAt, isOtherBand } from './claims'
 import { type ReelPlace, type ReelTruth, type TrialDocument, type TrialSound } from './kept'
 import { namesIn } from './reading'
 import { type BlindAnswer, type Choice, type Label } from './verdicts'
@@ -154,15 +154,23 @@ export function blindLabels(
   const found = answers.flatMap(({ number, heard, truth, aside }) => {
     const claim = truth && claimAt(claims, truth.code, truth.at, truth.said)
     return truth?.what === 'found' && claim && !aside
-      ? [{ number, heard, truth, ...aboutOf(claim), along: claim.along ?? [], told: claim.told }]
+      ? [
+          {
+            ...{ claim, number, heard, truth },
+            ...aboutOf(claim),
+            along: claim.along ?? [],
+            told: claim.told,
+          },
+        ]
       : []
   })
   const read = labels.map((label) => ({
     label,
     there: found.filter(
-      ({ heard, about, along, truth: { code, at } }) =>
+      ({ claim, heard, about, along, truth: { code, at } }) =>
         label.code === code &&
         label.heard === heard &&
+        !isOtherBand(claim, label.about) &&
         [undefined, at.section ?? label.section].includes(label.section) &&
         // Where the report says it of nobody, or of several, it is in the place whoever they name.
         (about === undefined || [about, ...along].some((name) => name === label.about)),
@@ -245,9 +253,11 @@ export function choicesIn(
     all.flatMap(({ its }) => (its.length === 1 ? [its[0].number] : []))
   const chosen = (all: ReturnType<typeof read>, isLiked: boolean): Choice[] =>
     all.flatMap(({ its, words }) =>
-      its.map(({ number, id, preset, name: called }) => ({
-        ...{ number, id, ...(preset !== undefined && { preset }), name: called, liked: isLiked },
-        ...(words !== undefined && { words }),
+      its.map(({ number, id, preset, content, digest, name: called }) => ({
+        ...{ number, id, ...(preset !== undefined && { preset }) },
+        ...(content !== undefined && { content }),
+        ...(digest !== undefined && { digest }),
+        ...{ name: called, liked: isLiked, ...(words !== undefined && { words }) },
       })),
     )
   const others = (all: ReturnType<typeof read>): string[] =>

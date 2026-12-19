@@ -15,7 +15,7 @@ import { type Unseen } from './unseen'
  * What form a report is in. It goes up by one when a report can say something that
  * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
  */
-export const REPORT_FORMAT = 6
+export const REPORT_FORMAT = 7
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -336,7 +336,7 @@ export interface PedalOutline {
 }
 
 export interface PartReport extends PartOutline {
-  /** How loud it is in the finished piece. */
+  /** How loud it is in the finished piece, but for what its last limiter holds down. */
   readonly loudness: number | null
   /**
    * How clear it is beside everything else, together with the parts that go

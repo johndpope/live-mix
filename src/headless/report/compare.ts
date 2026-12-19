@@ -46,11 +46,13 @@ const TOGETHER = 0.25
 export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number>>> = {
   // It took nothing at all for silence, and not what is next to nothing.
   silent: 1,
-  // It did not know what the effects of a group and of the mix leave of a part.
-  silent_part: 1,
+  // It did not know what the effects of a group and of the mix leave of a part. Until 6 it took
+  // what still rang in those of the mix for whatever part had a trace there.
+  silent_part: 7,
   // It went by whole sections, then by one bar or two and by what comes in or dies away. Until 2
-  // a part was not told of in bars in which one that it goes along with elsewhere did nothing.
-  hidden_part: 2,
+  // a part was not told of in bars in which one that it goes along with elsewhere did nothing,
+  // and until 6 it had what still rang of others in the effects of the mix.
+  hidden_part: 7,
   // It went by whole sections, and not by the bars in which the bass is heard.
   crowded_low_end: 2,
   too_peaky: 1,
@@ -104,6 +106,17 @@ const formatOf = ({ format, close }: Report): number => (close ? format : 0)
 const couldSay = (report: Report, code: ProblemCode | RemarkCode, other: Report): boolean =>
   formatOf(report) >= Math.min(SAID_FROM[code] ?? 0, formatOf(other)) &&
   (hasTones(report) || !OF_TONES.includes(code))
+
+/**
+ * From this format on each part is measured by itself behind the effects over the
+ * whole. Until then it was read off the finished file there, with what still rang
+ * of the others and without what the last limiter holds down.
+ */
+const PARTS_BY_THEMSELVES = 7
+
+/** Whether how loud its parts are was read off the finished file. */
+const isOffTheFile = (report: Report): boolean =>
+  formatOf(report) < PARTS_BY_THEMSELVES && report.piece?.through !== undefined
 
 /** Whether one of them was changed into the other, or is another sound that it is set beside. */
 export type Compared = 'since' | 'beside'
@@ -161,13 +174,14 @@ export function compareReports(
 ): string[] {
   const words = WORDS[how]
   const louder = change(loudnessIn(before), loudnessIn(after)) ?? 0
+  const areAlike = isOffTheFile(before) === isOffTheFile(after)
   const problems = [before, after].map(
     (report) => new Map(report.problems.map((each) => [problemNamed(each), each.code])),
   )
   return [
     ...told(isFar(louder, LOUDER), `the whole ${signed(louder)} dB`),
     ...(before.piece && after.piece
-      ? piecesApart(before.piece, after.piece, louder, words, documents)
+      ? piecesApart(before.piece, after.piece, louder, areAlike, words, documents)
       : []),
     ...(before.game && after.game ? gamesApart(before.game, after.game) : []),
     ...figuresApart(before, after, louder, words),
@@ -282,14 +296,16 @@ const heldApart = (
 
 // --- The parts and the sections -------------------------------------------------------
 
+/** What is different in two pieces. How far each part moved is told where all of them are measured in one way. */
 const piecesApart = (
   was: PieceReport,
   is: PieceReport,
   louder: number,
+  areAlike: boolean,
   words: Words,
   documents?: Documents,
 ): string[] => [
-  ...partsApart(was, is, louder, words, documents),
+  ...partsApart(was, is, areAlike ? louder : null, words, documents),
   ...groundApart(was, is, words),
   ...sectionsApart(was, is, louder, words),
 ]
@@ -304,10 +320,11 @@ function groundApart(was: PieceReport, is: PieceReport, { there }: Words): strin
   ]
 }
 
+/** What is different in their parts. `louder` is null where how loud those are is not to be compared. */
 function partsApart(
   was: PieceReport,
   is: PieceReport,
-  louder: number,
+  louder: number | null,
   words: Words,
   documents?: Documents,
 ): string[] {
@@ -344,8 +361,11 @@ function partsApart(
   )
   const all = usual((untouched.length > 0 ? untouched : both).flatMap(({ by }) => by ?? []))
   const moved = both.flatMap(({ part, by }) =>
-    by !== null && isFar(by - all, MOVED) ? [`${quoted(part.name)} ${signed(by - all)} dB`] : [],
+    louder !== null && by !== null && isFar(by - all, MOVED)
+      ? [`${quoted(part.name)} ${signed(by - all)} dB`]
+      : [],
   )
+  const against = change(louder, all)
   const named = (names: readonly string[]): string => listedShort(names.map(quoted), 6)
   const namesOf = (some: typeof both): string => named(some.map(({ part }) => part.name))
   const fresh = is.parts.flatMap(({ name }) => (before.has(name) ? [] : [name]))
@@ -362,11 +382,14 @@ function partsApart(
       `${namesOf(rewritten)} ${rewritten.length === 1 ? 'plays' : 'play'} something else`,
     ),
     ...(written?.said ?? []),
-    ...told(moved.length > 0, `${listedShort(moved, 8)} against the rest`),
     ...told(
-      areMoved && isFar(all - louder, MOVED),
-      `the rest ${signed(all - louder)} dB against the whole`,
+      louder === null,
+      `how loud each part is was measured in another way ${words.there}, and is not compared`,
     ),
+    ...told(moved.length > 0, `${listedShort(moved, 8)} against the rest`),
+    ...(areMoved && isFar(against, MOVED)
+      ? [`the rest ${signed(against)} dB against the whole`]
+      : []),
   ]
 }
 

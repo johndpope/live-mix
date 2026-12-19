@@ -2,18 +2,20 @@
 // in a line, so that nobody asks them to listen to what they have heard, and
 // whoever asks for it alone is told all of it.
 
-import { readReel, reelKnown, type ReelRecord } from '../listening/kept'
+import { cutFromIn, readReel, reelKnown, type ReelRecord } from '../listening/kept'
 import { onWhat } from '../listening/labels'
 import {
   blindSoFar,
   onBlindReels,
   onReel,
   openIn,
+  reelIn,
   reelOf,
   unheldIn,
 } from '../listening/reel-answers'
 import { deniedAt, deniedIn, fineBandsIn, noToIn } from '../listening/said-no'
-import { isOnSame, standingOf } from '../listening/standing'
+import { isElsewhere, kindSaid, spokenOf } from '../listening/spoken-of'
+import { isOnSame, once, standingOf } from '../listening/standing'
 import {
   byWork,
   digestIn,
@@ -25,6 +27,7 @@ import {
   verdictsRead,
   wordsIn,
 } from '../listening/verdicts'
+import { areHere, type Here, hereIn, whose, withTheirFolders } from '../listening/whose'
 import { listed } from '../names'
 import { type WordsOptions } from '../report'
 import { listedShort } from '../report/say'
@@ -34,8 +37,6 @@ import { type Records } from './records'
 import { closedLines, leftLine, sendAgainSaid, toldLine, unknownPlaces } from './say-verdict'
 import { type Heard } from './take-verdict'
 import { type KeptWork, readWorkName, type Works } from './works'
-
-const once = <T>(all: readonly T[]): T[] => [...new Set(all)]
 
 /** The day on which something was said. */
 const dayOf = ({ when }: Verdict): string => when.slice(0, 10)
@@ -56,46 +57,34 @@ export async function saidOf(
     const digest = digestIn(work)
     return verdicts.filter((its) => its.work === work.name && its.digest === digest)
   }
-  const { blind, places } = readReel(work) ?? {}
-  const truth = blind || !places ? await truthOf(work, records) : places
+  const plain = reelIn(work)
+  if (plain) return onReel(work.name, plain, verdicts)
+  const truth = await truthOf(work, records)
   return onReel(work.name, truth && reelOf(truth), verdicts)
 }
 
 /**
- * Of all verdicts those that are on a version of something. What they say is kept
- * by the person and what is made by a folder, so another piece in another folder
- * can have its title. What is here by the name that they spoke of tells the two
- * apart. One that is not here was thrown away, but for a number that nothing has
- * come to here: that is of a piece which has gone on further elsewhere.
+ * Of all verdicts those that are on a version of something here. What they say is
+ * kept by the person and what is made by a folder, so another piece in another
+ * folder can have its title, and a sound can have had its name here before it.
  */
 export async function saidOfVersions(
   name: string,
   verdicts: readonly Verdict[],
-  works: Pick<Works, 'open'>,
+  works: Pick<Works, 'all' | 'open' | 'mark'>,
 ): Promise<readonly Verdict[]> {
   const title = readWorkName(name).name
-  const own = verdicts.filter(({ work }) => readWorkName(work).name === title)
+  const isOwn = (its: Verdict): boolean =>
+    kindSaid(its) !== 'file' && readWorkName(its.work).name === title
+  const own = verdicts.filter(isOwn)
   if (own.length === 0) return own
-  const open = async (its: string): Promise<KeptWork | undefined> => {
-    const found = await works.open(its).catch(() => undefined)
-    return found && 'work' in found ? found.work : undefined
-  }
-  const newest = await open(title)
-  const last = newest ? numberOf(newest.name) : Infinity
-  const left = await Promise.all(
-    byWork(own).map(async (turns) => {
-      const those = turns.map(({ verdict }) => verdict)
-      const [{ work, digest }] = those
-      const here = await open(work)
-      return (here ? digestIn(here) === digest : numberOf(work) <= last) ? those : []
-    }),
+  const found = await works.open(name).catch(() => undefined)
+  // Of what cannot be opened nobody knows the kind, and it is taken for what they spoke of.
+  const kind = found && 'work' in found ? found.work.kind : undefined
+  return (await whose(withTheirFolders(own, verdicts), hereIn(works), name)).filter(
+    (its) => isOwn(its) && !isElsewhere(its) && [undefined, spokenOf(its).kind].includes(kind),
   )
-  const those = new Set(left.flat())
-  return own.filter((each) => those.has(each))
 }
-
-/** Which version of its title something is. */
-const numberOf = (name: string): number => Number(readWorkName(name).version)
 
 /** What the places of a blind reel are. Undefined where nobody knows any more. */
 const truthOf = async (work: KeptWork, records: Records) =>
@@ -134,7 +123,7 @@ export async function toldBefore(
     ...(its && fineBefore(name, its, await saidOfVersions(name, all, works))),
   }
   const isSpokenOf = all.some(
-    ({ of, work }) => of === name || work === name || name.startsWith(`${of}-`),
+    ({ of, work, reel }) => [of, work, reel?.of].includes(name) || name.startsWith(`${of}-`),
   )
   if (!records || !isSpokenOf) return before
   const found = await works.open(name).catch(() => undefined)
@@ -181,7 +170,9 @@ function fineBefore(
 function heardLine(name: string, work: KeptWork, all: readonly Verdict[]): string | undefined {
   const own = all.filter(({ of }) => of === name)
   if (own.length > 0) return ownLine(name, own, all)
-  const last = all.filter(({ of }) => name === work.name || of === work.name).at(-1)
+  const last = all
+    .filter(({ of, reel }) => name === work.name || of === work.name || reel?.of === name)
+    .at(-1)
   if (!last) return undefined
   const what = `${last.kind === 'reel' ? 'places of this, last in ' : ''}${last.of}`
   return `The person heard ${what} on ${dayOf(last)}, and said nothing of ${name} itself yet. ${askFor(work.name)}`
@@ -264,10 +255,11 @@ function standingIn(
 /**
  * Everything that was said of something so far, each time by itself and in their
  * own words. Nothing where nothing was. `all` is what was said of the work, and
- * of one variation of it that is what has the number of that one.
+ * of one variation of it that is what has the number of that one, or is on a reel
+ * that was cut from it.
  */
 export function soFarLines({ work, name }: Heard, all: readonly Verdict[]): string[] {
-  const its = name === work.name ? all : all.filter(({ of }) => of === name)
+  const its = name === work.name ? all : all.filter(({ of, reel }) => [of, reel?.of].includes(name))
   if (its.length === 0) return []
   const lines = its.map((each, n) => {
     const on = each.of === name ? '' : `, of ${each.of}`
@@ -296,17 +288,23 @@ export async function leftLines(
   work: KeptWork,
   before: readonly Verdict[],
   records: Records,
+  here: Here,
 ): Promise<string[]> {
-  const { of, blind, places } = readReel(work) ?? { places: [] }
-  if (of === undefined) return []
+  const its = readReel(work)
+  if (!its) return []
+  const { of, blind, places } = its
   if (!blind) return [leftLine(openIn(places, before))]
   const { record, unread } = await reelKnown(records, work)
   if (!record?.truth) return [unknownPlaces(unread)]
   const { reel, earlier, isTold } = blindSoFar(work.name, record.truth, before)
-  if (isTold) return [toldLine(of)]
-  const [its] = onBlindReels([...earlier, { of: work.name, reel, blind: [] }])
+  if (isTold) {
+    const { digest } = cutFromIn(its)
+    const isHere = await areHere([{ of, digest }], here)
+    return [toldLine(isHere(of, { digest }) ? of : undefined)]
+  }
+  const [now] = onBlindReels([...earlier, { of: work.name, reel, blind: [] }])
   const again = toSendAgain(work.name, record, before)
-  return [...again.map((why) => `Not all of that counts yet: ${why}`), ...closedLines(its, false)]
+  return [...again.map((why) => `Not all of that counts yet: ${why}`), ...closedLines(now, false)]
 }
 
 /**

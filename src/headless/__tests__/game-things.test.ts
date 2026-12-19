@@ -17,12 +17,13 @@ import { pinned } from '../game/versions'
 import { issueLine, stops } from '../issues'
 import { checkPiece, renderPiece } from '../piece'
 import { truePeakOf } from '../piece/finish'
+import { HeldRenders } from '../piece/held'
 import { dbOf } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { readRecipe, recipeNamed, renderSound } from '../sound'
 import { soundFinder } from '../tools/finder'
 import { type ToolHost } from '../tools/host'
-import { KNOCK, toneOf, withFiles } from './game-support'
+import { KNOCK, toneOf, watched, withFiles } from './game-support'
 import { STRICT } from './piece-support'
 import { readAssetsFromSource } from './support'
 import { filed, hostOf, libraryOf } from './tools-support'
@@ -311,6 +312,23 @@ describe('a sting', () => {
         each.every((x, i) => x === once.channels[side][i]),
     )
     expect(same).toEqual([true, true])
+  })
+
+  it('asks for nothing that only a report would', async () => {
+    const { workers, jobs } = watched()
+    const held = new HeldRenders()
+    const host = hostOf({ workers, held })
+    const piece = {
+      ...{ title: 'Won', tempo: 240, parts: { bell: 'fm-glass' }, form: 'a' },
+      ...{ sections: { a: { bars: 1, play: { bell: 'C5' } } }, mix: { effects: ['tape'] } },
+    }
+    const its = await found({ stings: { won: { piece } } }, host)
+    await its['stings.won'].make()
+    const made = jobs.length
+    const checked = await checkPiece(piece, { finder: soundFinder(host) })
+    if (checked.piece) await renderPiece(checked.piece, { workers, held })
+    // What the tape gives back is tried only now.
+    expect(jobs.slice(made)).toEqual(['stretch'])
   })
 })
 

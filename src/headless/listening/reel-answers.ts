@@ -4,7 +4,8 @@
 // another can be.
 
 import { digestOf } from '../tools/records'
-import { type ReelTruth } from './kept'
+import { type KeptWork } from '../tools/works'
+import { cutFromIn, readReel, type ReelTruth } from './kept'
 import { isHeardUntold } from './questions'
 import { type BlindAnswer, type Verdict } from './verdicts'
 
@@ -12,11 +13,24 @@ interface Numbered {
   readonly number: number
 }
 
-/** Which reel of its name it is, by what its places are: one that was thrown away can have had that name before. */
-export const reelOf = (places: readonly Numbered[]): NonNullable<Verdict['reel']> => ({
-  digest: digestOf(JSON.stringify(places)),
+/**
+ * Which reel of its name it is, by what its places are, and by what it was cut
+ * from where it says so: one that was thrown away can have had that name before,
+ * and one in another folder can have it. Both can ask the same.
+ */
+export const reelOf = (
+  places: readonly Numbered[],
+  cutFrom?: string,
+): NonNullable<Verdict['reel']> => ({
+  digest: digestOf(JSON.stringify(cutFrom === undefined ? places : [cutFrom, places])),
   places: places.map(({ number }) => number),
 })
+
+/** The same of what is kept as one. A blind one does not say what its places are, and all else is no reel. */
+export function reelIn(work: Pick<KeptWork, 'kind' | 'document'>): Verdict['reel'] {
+  const reel = readReel(work)
+  return reel && !reel.blind ? reelOf(reel.places, cutFromIn(reel).digest) : undefined
+}
 
 /**
  * Of all verdicts those on one reel, and not on another that had its name
@@ -124,15 +138,28 @@ export function countedReels(verdicts: readonly Verdict[]): CountedReel[] {
   return [...first.values(), ...told.map((each) => each.answers)].map((all) => {
     const answers = [...all.values()].flatMap((answer) => answer ?? [])
     return {
-      answers: answers.filter(({ truth }) => truth?.what !== 'found' || isHeardUntold(truth)),
+      answers: answers.filter(
+        ({ heard, truth }) =>
+          (truth?.what !== 'found' || isHeardUntold(truth)) &&
+          !(heard && heardBeside(truth).length > 0),
+      ),
       isSpoiltHeard: isSpoiltHeard(answers),
     }
   })
 }
 
-/** Whether they said yes to what was spoilt. Who did not has shown nothing of the other places by a no to those. */
+/** What the report says of the seconds that were spoilt and is heard there untold, so that a yes can be about that as well. */
+export const heardBeside = ({ saidThere = [] }: Partial<ReelTruth> = {}): readonly string[] =>
+  saidThere.filter((code) => isHeardUntold({ code }))
+
+/**
+ * Whether they said yes to what was spoilt, and to nothing that it can have been
+ * instead. Who did not has shown nothing of the other places by a no to those.
+ */
 export const isSpoiltHeard = (answers: readonly BlindAnswer[]): boolean =>
-  answers.some(({ heard, truth }) => heard && truth?.what === 'spoilt')
+  answers.some(
+    ({ heard, truth }) => heard && truth?.what === 'spoilt' && heardBeside(truth).length === 0,
+  )
 
 /**
  * What was answered of one blind reel while nobody could read what its places

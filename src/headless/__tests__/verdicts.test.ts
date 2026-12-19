@@ -32,7 +32,11 @@ const AT = { seconds: 4, parts: ['bass'] }
 const LABEL = said('dry', true, { about: 'bass', section: 'A', number: 1, at: AT })
 const TRUTH = { number: 1, what: 'found', at: AT }
 const ANSWER = { number: 1, heard: true, truth: TRUTH }
-const CHOICE = { number: 1, id: 'organ', preset: 'Soft', name: 'Soft organ', liked: true }
+const CHOICE = {
+  ...{ number: 1, id: 'organ', preset: 'Soft', name: 'Soft organ', liked: true },
+  content: 'lib:aaaabbbbcccc',
+}
+const REEL = { digest: 'aaaabbbbcccc', places: [1, 2], of: 'rain@1', kind: 'piece' }
 const SAID = { code: 'dry', said: 'it is dry', parts: ['bass'], sections: ['A'] }
 const NOTE = { part: 'bass', section: 'A' }
 const SECTION = { name: 'A', bar: 1, bars: 8 }
@@ -43,8 +47,8 @@ const REPORT = {
 /** A record with all there can be in one, though none has all of it: a trial has no report, and a piece no places. */
 const WHOLE = {
   ...{ ...verdict('rain@1', [LABEL]), said: 'so dry', liked: ['the end'] },
-  ...{ blind: [ANSWER], unsure: [2] },
-  reel: { digest: 'aaaabbbbcccc', places: [1, 2], of: 'rain@1' },
+  ...{ blind: [ANSWER], unsure: [2], reel: REEL },
+  ...{ folder: 'aaaabbbbcccc', was: ['ddddeeeeffff'] },
   ...{ chosen: { as: 'pad', sounds: [CHOICE] }, report: REPORT },
 }
 
@@ -191,6 +195,8 @@ describe('how often a report was right', () => {
     ['of a later form', { form: 2 }],
     ['of nothing', { of: null }],
     ['of no work', { work: 5 }],
+    ['of a folder that is none', { folder: 5 }],
+    ['of one that had a mark that is none', { was: ['aaaabbbbcccc', 5] }],
     ['with no date', { when: 5 }],
     ['with no turn', { turn: null }],
     ['with words of theirs that are no text', { said: 5 }],
@@ -217,7 +223,8 @@ describe('how often a report was right', () => {
     ['with one of those that is none', { unsure: [2, null] }],
     ['with a reel that is none', { reel: 5 }],
     ['with a reel of no places', { reel: { digest: 'aaaabbbbcccc' } }],
-    ['with a reel of no name', { reel: { ...WHOLE.reel, of: 5 } }],
+    ['with a reel of no name', { reel: { ...REEL, of: 5 } }],
+    ['with a reel of no kind of thing', { reel: { ...REEL, kind: 5 } }],
     ['with choices that are none', { chosen: { as: 'pad', sounds: 5 } }],
     ['with choices for nothing', { chosen: { sounds: [CHOICE] } }],
     ...(['number', 'id', 'name', 'liked'] as const).map((has): [string, JsonObject] => [
@@ -225,6 +232,10 @@ describe('how often a report was right', () => {
       { chosen: { as: 'pad', sounds: [{ ...CHOICE, [has]: null }] } },
     ]),
     ['with a preset that is none', { chosen: { as: 'pad', sounds: [{ ...CHOICE, preset: 5 }] } }],
+    [
+      'with a file in which there is nothing',
+      { chosen: { as: 'pad', sounds: [{ ...CHOICE, content: 5 }] } },
+    ],
     ['with a report that is none', { report: null }],
     ['with a report of no problems', { report: { ...REPORT, problems: undefined } }],
     ['with a report of no remarks', { report: { ...REPORT, remarks: undefined } }],

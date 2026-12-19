@@ -10,8 +10,13 @@ import {
   type Remark,
   type Report,
 } from '../report'
+import { BANDS, bandsTold } from '../report/profile'
 import { quoted } from '../say'
 import { namesIn } from './reading'
+import { type Label } from './verdicts'
+
+/** What a report says of the balance of a sound, which is of some bands of it. */
+const OF_BANDS: Remark['code'] = 'lopsided'
 
 /** Something that a report says, or came near to saying. */
 export interface Claim {
@@ -28,6 +33,8 @@ export interface Claim {
   readonly within: readonly string[]
   /** The notes it is of. Each is one part's, and in one section. */
   readonly notes?: readonly Pick<NoteReport, 'part' | 'section'>[]
+  /** The bands it is of, where it is of the balance. */
+  readonly bands?: readonly string[]
   readonly at: readonly Moment[]
   /** Whether the report says it. It does not where it only came near to it. */
   readonly told: boolean
@@ -42,12 +49,13 @@ export interface Subject {
   readonly isGame?: boolean
 }
 
-export function subjectOf({ problems, remarks, close = [], piece, game }: Report): Subject {
+export function subjectOf(report: Report): Subject {
+  const { problems, remarks, close = [], piece, game } = report
   return {
     claims: [
       ...problems.map((its) => problemClaim(its, piece, true)),
       ...close.map((its) => problemClaim(its, piece, false)),
-      ...remarks.map((its) => remarkClaim(its, piece)),
+      ...remarks.map((its) => remarkClaim(its, report)),
     ],
     parts: (piece?.parts ?? []).map(({ name }) => name),
     sections: [...new Set((piece?.sections ?? []).map(({ name }) => name))],
@@ -55,7 +63,9 @@ export function subjectOf({ problems, remarks, close = [], piece, game }: Report
   }
 }
 
-const sectionsAt = (at: readonly Moment[]): string[] => at.flatMap(({ section }) => section ?? [])
+/** The sections that some times of a claim are in, one for each that is in any. */
+export const sectionsAt = (at: readonly Moment[]): string[] =>
+  at.flatMap(({ section }) => section ?? [])
 
 /** Names in a row, each in quotes, and how many more there are: `"hats", "claps" and 2 more`. */
 const NAMES = '((?:"[^"]+"(?:, | and )?)+)(\\d+ more)?'
@@ -95,7 +105,8 @@ function problemClaim(
 }
 
 /** A remark has nobody in a field of its own. Its words begin with their names, or it is of notes that the report lists. */
-function remarkClaim({ code, said, at = [], sections = [] }: Remark, piece?: PieceReport): Claim {
+function remarkClaim({ code, said, at = [], sections = [] }: Remark, report: Report): Claim {
+  const { piece } = report
   const lists = { wrong_notes: piece?.outside, rubbing_notes: piece?.rubbing }
   const notes = Object.hasOwn(lists, code) ? lists[code as keyof typeof lists] : undefined
   if (notes) {
@@ -109,8 +120,17 @@ function remarkClaim({ code, said, at = [], sections = [] }: Remark, piece?: Pie
     ...{ code, of, at, told: true },
     ...(more !== undefined && { more: { but: [] } }),
     within: [...of.filter((name) => !isPart(name)), ...sections, ...sectionsAt(at)],
+    ...(code === OF_BANDS && { bands: bandsTold(report) }),
   }
 }
+
+/** Whether what is said of the balance names a band of it. A part that is called like one is not meant. */
+export const isOfBand = ({ code, about = '' }: Pick<Label, 'code' | 'about'>): boolean =>
+  code === OF_BANDS && BANDS.includes(about)
+
+/** Whether a name is that of a band, and of none of those that a report tells of. */
+export const isOtherBand = ({ bands }: Pick<Claim, 'bands'>, name = ''): boolean =>
+  bands !== undefined && BANDS.includes(name) && !bands.includes(name)
 
 /** Whether a report says it of a section, or of somebody there. Where it names no section it can be in any. */
 const isThere = ({ within, notes }: Claim, section: string, part?: string): boolean =>
@@ -129,6 +149,7 @@ export function meantOf(
 ): readonly (string | undefined)[] {
   const { of, more, beside = [], along = [] } = claim
   if (section !== undefined && !isThere(claim, section, part)) return []
+  if (isOtherBand(claim, part)) return []
   // What is said of all of a piece is said of whatever they name in it.
   if (of.length === 0) return [part]
   // What is said of a section is said of it whoever they name there.

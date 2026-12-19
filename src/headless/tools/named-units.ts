@@ -12,7 +12,7 @@ import { packedPreset } from '../catalogue/packs'
 import { readTrial, type TrialSound } from '../listening/kept'
 import { apartFrom, listed, nearestNamed, plainName } from '../names'
 import { drumNamed, kitDrums, kitsWith } from '../piece/drums'
-import { counted, quoted } from '../say'
+import { counted, idAndName, quoted } from '../say'
 import { writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
@@ -30,18 +30,11 @@ import {
   upFrom,
 } from './named'
 import { inSentences } from './named-audio'
-import {
-  folderAt,
-  isMadeHere,
-  lazily,
-  nameOfFolder,
-  pathOf,
-  playedBy,
-  rootsOf,
-  seriesOf,
-} from './rejected'
+import { isMadeHere, lazily, playedBy } from './rejected'
 import { type SaidOfSounds, type WhatIsOut } from './rejections'
+import { folderAt, nameOfFolder, pathOf, rootsOf } from './roots'
 import { calledBy } from './say-bank'
+import { namedAt, seriesOf } from './series'
 import {
   bankNamed,
   hasPresets,
@@ -160,9 +153,11 @@ const unitOf = (entry: LibraryEntry): WhatIsOut => ({
   name: entry.name,
 })
 
-function aloneOf({ id, kind, preset, instrument, name, entry }: Meant): WhatIsOut {
+function aloneOf({ id, kind, preset, instrument, digest, name, entry }: Meant): WhatIsOut {
   if (entry) return unitOf(entry)
-  if (kind !== 'sound' && kind !== 'effect') return { what: 'sound', id, name }
+  if (kind !== 'sound' && kind !== 'effect') {
+    return { what: 'sound', id, ...(digest !== undefined && { digest }), name }
+  }
   if (instrument !== undefined) return { what: 'preset', id: instrument, preset: id, name }
   return {
     ...(preset === undefined ? { what: 'instrument' } : { what: 'preset', preset }),
@@ -359,10 +354,6 @@ async function madeNamed(asked: string, works: Works): Promise<Meant | Nowhere> 
   return ofWork(found.work, asked)
 }
 
-/** A sound of the library, as it is told where another name was sent. */
-const nearSaid = ({ id, name }: Pick<LibraryEntry, 'id' | 'name'>): string =>
-  `${id} (${quoted(name)})`
-
 /** A name that is that of no sound, and what is called much like it. */
 const notCalled = (name: string, near: readonly string[]): Nowhere => ({
   wrong: `${quoted(name)} is the name of no sound.`,
@@ -372,7 +363,7 @@ const notCalled = (name: string, near: readonly string[]): Nowhere => ({
 /** What a piece takes for a sound of the library by this name. */
 async function ownLike(name: string, { host: { library } }: Known): Promise<readonly string[]> {
   const all = library ? await entriesNamed(library, name) : []
-  return all.slice(0, NEAREST).map(nearSaid)
+  return all.slice(0, NEAREST).map(idAndName)
 }
 
 /** Why a text is the name of no sound, with what is called much like it. */
@@ -415,7 +406,7 @@ async function nearTo(asked: string, { host, entries }: Known): Promise<string[]
   const own = [...written, ...hits.filter(({ meets }) => meets >= WELL).map(({ entry }) => entry)]
   const { hits: shipped } = searchCatalogue(catalogueEntries(), query)
   return [
-    ...own.map(nearSaid),
+    ...own.map(idAndName),
     ...shipped.filter(({ meets }) => meets >= WELL).map(({ entry }) => writtenOf(entry)),
   ]
 }
@@ -424,13 +415,10 @@ async function nearTo(asked: string, { host, entries }: Known): Promise<string[]
 
 type Whole = NonNullable<SaidOfSounds['whole']>
 
-/** How many of the sounds in a folder are kept with it. Some of them can be taken out of it later. */
-const HELD = 8
-
-/** A folder of a library: the one that was named to it, by its id and its path, the way from there, and some of what lies in it. */
-const folderUnit = (folder: string, within: string, way: string, holds: string[]) =>
+/** A folder of a library: the one that was named to it, by its id and its path, and the way from there. */
+const folderUnit = (folder: string, within: string, way: string) =>
   ({
-    ...{ what: 'folder', id: way, within, folder, holds },
+    ...{ what: 'folder', id: way, within, folder },
     name: nameOfFolder(pathOf(within, way)),
   }) satisfies WhatIsOut
 
@@ -449,22 +437,20 @@ function foldersIn(known: Known): ReadonlyMap<string, WhatIsOut> {
 
 function findFolders({ host: { library }, entries }: Known): ReadonlyMap<string, WhatIsOut> {
   const roots = rootsOf(library)
-  const folders = new Map<string, ReturnType<typeof folderUnit>>()
-  /** Takes in a folder by the way from the one that was named, with those over it, and a sound that lies there. */
-  function add(folder: string, way: string, ...sounds: readonly string[]): void {
+  const folders = new Map<string, WhatIsOut>()
+  /** Takes in a folder by the way from the one that was named, with those over it. */
+  function add(folder: string, way: string): void {
     const within = roots.get(folder) ?? folder
     const path = pathOf(within, way)
-    const known = folders.get(path)
-    if (known && known.holds.length >= HELD) return
-    if (known) known.holds.push(...sounds)
-    else folders.set(path, folderUnit(folder, within, way, [...sounds]))
-    if (way !== '') add(folder, upFrom(way), ...sounds)
+    if (folders.has(path)) return
+    folders.set(path, folderUnit(folder, within, way))
+    if (way !== '') add(folder, upFrom(way))
   }
   for (const folder of roots.keys()) add(folder, '')
   for (const entry of entries) {
     // The files of those that are made here lie in a folder of the library's own.
     if (isMadeHere(entry)) continue
-    for (const { folder, path } of liesIn(entry.places)) add(folder, upFrom(path), entry.id)
+    for (const { folder, path } of liesIn(entry.places)) add(folder, upFrom(path))
   }
   return folders
 }
@@ -496,10 +482,10 @@ export const foldersCalled = (asked: string, known: Known): readonly WhatIsOut[]
 const placesIn = (entry: LibraryEntry, { library }: ToolHost): readonly SoundPlace[] =>
   liesIn(library ? placesOf(library, entry) : entry.places)
 
-/** The series in this folder. */
+/** The series of the files in this folder that have this name. */
 const seriesAt = (lies: WhatIsOut, series: string): WhatIsOut => ({
   ...lies,
-  ...{ what: 'series', series, name: series },
+  ...{ what: 'series', series, files: true, name: series },
 })
 
 /** Whether something is called what a path ends with, whatever stands before that. */
@@ -517,9 +503,9 @@ function seriesIn(asked: string, known: Known): readonly WhatIsOut[] {
   const isIt = isItsName(asked)
   const lying = new Map<string, Set<string>>()
   for (const entry of entries) {
-    const series = seriesOf(entry.name)
-    if (!isIt(series)) continue
     for (const place of placesIn(entry, host)) {
+      const series = seriesOf(namedAt(entry, place))
+      if (!isIt(series)) continue
       const path = folderAt(roots, place)
       lying.set(path, new Set([...(lying.get(path) ?? []), series]))
     }
@@ -645,15 +631,17 @@ export function wholeOf(
   }
   if (isMadeHere(entry))
     return { wrong: `${called} was made here and lies in no folder.`, ...ALONE }
-  const [{ folder, path }] = placesIn(entry, host)
-  const [within, way] = [rootsOf(host.library).get(folder) ?? folder, upFrom(path)]
-  const lies =
-    foldersIn(known).get(pathOf(within, way)) ?? folderUnit(folder, within, way, [entry.id])
+  const [place] = placesIn(entry, host)
+  const { folder } = place
+  const [within, way] = [rootsOf(host.library).get(folder) ?? folder, upFrom(place.path)]
+  const lies = folderUnit(folder, within, way)
   if (whole === 'folder') return [lies]
-  const series = seriesOf(entry.name)
-  return series === entry.name
-    ? { wrong: `${called} has no number in its name, so it is of no series.`, instead }
-    : [seriesAt(lies, series)]
+  const name = namedAt(entry, place)
+  const series = seriesOf(name)
+  if (series !== name) return [seriesAt(lies, series)]
+  // A label can have given it one.
+  const where = seriesOf(entry.name) === entry.name ? 'its name' : 'the name of its file'
+  return { wrong: `${called} has no number in ${where}, so it is of no series.`, instead }
 }
 
 /** What to send for something that nothing else goes with. */

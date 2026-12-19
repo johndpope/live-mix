@@ -156,6 +156,7 @@ const reporter = new Reporter(
   held('fast hats', 'hats', () => struck(0.4, 10)),
   held('keys', 'chords', () => keys(0.2)),
   held('noisy keys', 'chords', () => together(keys(0.2), hiss(0.12))),
+  held('hardly noisy keys', 'chords', () => together(keys(0.2), hiss(0.0008))),
   held('noisy drums', 'drums', () => together(keys(0.2), hiss(0.12))),
   held('brushes', 'drums', () => stirred(0.2)),
   {
@@ -305,6 +306,15 @@ describe('a piece with a noise that never moves', () => {
     const spaces = { hall: { device: 'hall-reverb', effects: radio(1) } }
     expect(await saidOf(over(sent, 'A A', { spaces }))).toMatch(
       /^a noise that is in no part .* "radio" of the space "hall" takes it out$/,
+    )
+  })
+
+  it('is of no part that has next to nothing of it, where what is behind the parts makes a noise of that', async () => {
+    const params = { type: 'High shelf', frequency: 1500, gain: 15 }
+    const mix = { effects: [1, 2, 3].map(() => ({ device: 'filter', params })) }
+    const keyed = over({ keys: { sound: 'hardly noisy keys', level: 6 } }, 'A A', { mix })
+    expect(await saidOf(keyed)).toMatch(
+      /^a noise that is in no part .*: an effect of a group, a space or the mix makes it$/,
     )
   })
 
