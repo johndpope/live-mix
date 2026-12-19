@@ -42,6 +42,8 @@ const ARTICLE = new RegExp(
   `^\\s+(?!${behindName('series')}|(?:in|at|on|(?:can|could|should|would|will|might|must|had|did)(?:n['’]t)?)\\b)[\\p{L}\\p{N}]`,
   'iu',
 )
+/** In front of a name and of no article: "the A part", "in section A". */
+const NAMED = /\b(?:the|part|section)\s+$/i
 /** Behind the one who speaks: "I lose it", "I'm", "I was". */
 const SPEAKER = new RegExp(
   `^(?:['’](?!s\\b)|\\s+(?!${behindName('was|always|sometimes')}))[\\p{L}\\p{N}]`,
@@ -64,9 +66,10 @@ export function isOwnWord(text: string, from: number, to: number): boolean {
     return isSome || COUNTS.test(behind) || COUNTED.test(before)
   }
   if (/^i$/i.test(word)) return SPEAKER.test(behind) && !PLACE.test(before)
-  // A capital "A" inside a sentence is the name, whatever stands behind it.
-  const isInside = /[\p{L}\p{N}]\s+$/u.test(before)
-  return /^a$/i.test(word) && ARTICLE.test(behind) && !(word === 'A' && isInside)
+  // A capital "A" inside a sentence is the name, whatever stands behind it. Where every word begins with
+  // a capital, that tells nothing.
+  const front = /\s\p{Ll}/u.test(before + behind) ? /[\p{L}\p{N}]\s+$/u : NAMED
+  return /^a$/i.test(word) && ARTICLE.test(behind) && !(word === 'A' && front.test(before))
 }
 
 /** The same of the last word of a name, where something else has that name without it. */
