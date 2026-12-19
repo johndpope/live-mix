@@ -199,6 +199,8 @@ A lesson is their own complaint, read again as something a piece can be held to.
 - **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back. The three they had said last are named.
 - **Lessons nobody has spoken of since**, which is silence and is no repair. Ask about one of those before you count it mended.
 
+It ends with what the reports said and they never answered, each with the version to ask it of, as in \`low_thirds in back-porch@3\`. Send that version to \`make_reel\`, or ask them of the whole piece where it says that no place shows it.
+
 ## A lesson and a \`taste.md\`
 
 Where a lesson and a \`taste.md\` beside their music say different things, follow the lesson: it is what they said of pieces you made, and the file may be older than any of them. Say which one you followed and why, and ask. Their answer, in \`keep_verdict\`, settles it for the next piece.
