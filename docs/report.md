@@ -1219,16 +1219,21 @@ What the person said no to is not asked about again, in any version of it: a pla
 reel that they answered with no, and a code in `fine`. A no counts for what they were
 asked and for nothing else. At a place that is each part that the question names, in
 that section, wherever the section is played by now. Of `crowded_low_end` it is those
-two parts together, and neither of them beside a third, and so it is of a `clash`. Of a
-wrong or a rubbing note it is that bar of the section alone, and of `lopsided` the one
-band that the question is about. Of a `clash`, a `clash_in_part`, an `overtone_clash`, a
-`tone_outside` and of `close_tones` it is the notes that they heard there, in whichever
-bar of that section: other ones are asked about, in the very same bar as well. One that
-is wrong by itself is the same over the same chord, or in the same bar. Where a report
-is from before the notes were kept with their time, it goes by the bar. A code in `fine`
-is a no to all that the report said under it then: of every part, in every section and
-in every band, and of those notes where the report had the time of each. In another
-section the same thing is asked about once there is nothing else left to ask.
+two parts together, and neither of them beside a third. Of a wrong or a rubbing note it
+is that bar of the section alone, and of `lopsided` the one band that the question is
+about. Of a `clash`, a `clash_in_part`, an `overtone_clash`, a `tone_outside` and of
+`close_tones` it is the notes that they heard there, in whichever bar of that section
+and whichever parts are named beside the one that gives way: other ones are asked about,
+in the very same bar as well. In that bar another octave of them is the same, and so is
+the one that gives way by itself: a report has the worst alone of what is wrong with a
+note at one time, and a check can take another for that than the piece that is made of
+it. One that is wrong by itself is the same over the same chord, or in the same bar.
+Where a report is from before the notes were kept with their time, it goes by the bar,
+and a `clash` is the same where all the parts that the one report names are in the other
+as well. A code in `fine` is a no to all that the report said under it then: of every
+part, in every section and in every band, and of those notes where the report had the
+time of each. In another section the same thing is asked about once there is nothing
+else left to ask.
 
 Of several words on one place the one on this very version counts, or else the one on
 the version that was made last. Of two on one version it is the later one. So a yes to
