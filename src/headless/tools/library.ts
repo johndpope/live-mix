@@ -78,8 +78,8 @@ export interface LibraryFound extends LibraryCounts {
 export interface ToolLibrary extends Shelf {
   /**
    * Takes in what other programs have written since. `folders`, `roots`, `get`,
-   * `rejected` and `credit` answer by what was known the last time, so a call
-   * asks this first.
+   * `rejected`, `allowed` and `credit` answer by what was known the last time,
+   * so a call asks this first.
    */
   refresh(): Promise<void>
   /** The folders that were named, in that order. */
@@ -124,6 +124,19 @@ export interface ToolLibrary extends Shelf {
   /** The instruments that are made here. A library that keeps none has no such thing. */
   readonly instruments?: OwnInstruments
 }
+
+/**
+ * All that a library has, or all of one kind. One that cannot be opened is in the
+ * way of nothing: that is said where something is looked for in it.
+ */
+export const entriesIn = (
+  library: ToolLibrary,
+  type?: LibraryEntry['type'],
+): Promise<readonly LibraryEntry[]> =>
+  library.search({ ...(type && { type }), limit: Infinity }).then(
+    ({ hits }) => hits.map(({ entry }) => entry),
+    () => [],
+  )
 
 /** A version of an instrument that was made here, or why nothing of it can be played. */
 export type OwnVersion = {

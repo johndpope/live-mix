@@ -257,6 +257,16 @@ export const isAsLate = (one: InSeries, other: InSeries): boolean =>
 /** A name as it is written: `harbour-at-six@2`. */
 export const versionName = (name: string, version: number | 'draft'): string => `${name}@${version}`
 
+/** The name that the next version of a title gets. */
+export async function nextName(
+  { kind, title }: Pick<Work, 'kind' | 'title'>,
+  works: Pick<Works, 'newest'>,
+): Promise<string> {
+  const last = await works.newest({ kind, title })
+  const { name, version } = readWorkName(last?.name ?? nameOfTitle(title, kind), kind)
+  return versionName(name, typeof version === 'number' ? version + 1 : 1)
+}
+
 /** The version that one variation of a sound is in: all of them are in one document. */
 export const wholeOf = (of: string): string => {
   const { name, version } = readWorkName(of)

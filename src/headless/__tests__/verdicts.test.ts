@@ -4,9 +4,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
-import { type Label, scoreIn, type Verdict } from '../listening/verdicts'
+import { type Label, type Verdict } from '../listening/verdicts'
 import { type ProblemCode, type RemarkCode, type Report, reportText, type Score } from '../report'
 import { memoryRecords, type Records } from '../tools/records'
+import { scoreIn } from './verdicts-support'
 
 let records: Records
 beforeEach(() => {

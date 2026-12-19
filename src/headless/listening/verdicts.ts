@@ -699,16 +699,7 @@ export const verdictsRead = ({
     () => [],
   )
 
-/** The same for whoever tells nobody of them. */
-export const verdictsOrNone = async (
-  host: Pick<ToolHost, 'records'>,
-): Promise<readonly Verdict[]> => (await verdictsRead(host)).its
-
 /** How often the one who listens heard what the reports here said. Undefined where nobody answered yet. */
-export const scoreIn = async (host: Pick<ToolHost, 'records'>): Promise<Score | undefined> =>
-  scoreOf(await verdictsOrNone(host))
-
-/** The same of verdicts that were read. */
 export function scoreOf(verdicts: readonly Verdict[]): Score | undefined {
   if (verdicts.length === 0) return undefined
   const { codes } = tallyOf(verdicts)

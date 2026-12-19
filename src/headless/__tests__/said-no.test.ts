@@ -11,12 +11,10 @@ import {
   confirmedIn,
   deniedIn,
   fineBandsIn,
-  noToIn,
   type Said,
   type SaidTo,
   saidToIn,
 } from '../listening/said-no'
-import { verdictsOrNone } from '../listening/verdicts'
 import {
   type Close,
   type Moment,
@@ -31,7 +29,7 @@ import { besideProfile, trackOf } from '../report/profile'
 import { type FineBand } from '../report/score'
 import { type ToolHost } from '../tools/host'
 import { hostOf, markedWorks } from './tools-support'
-import { part, PIECE, report, talk } from './verdicts-support'
+import { noToIn, part, PIECE, report, talk, verdictsOrNone } from './verdicts-support'
 import { soundOf } from './works-cases'
 
 // --- A piece of four sections, a bar of which lasts two seconds -----------------------------------

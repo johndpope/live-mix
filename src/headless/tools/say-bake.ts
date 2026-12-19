@@ -13,7 +13,7 @@ import { type Thing, type ThingKind } from '../game/thing'
 import { type Issue } from '../issues'
 import { listed } from '../names'
 import { listedShort } from '../report/say'
-import { counted, quoted, sizeSaid } from '../say'
+import { counted, quoted, sizeSaid, tailOf } from '../say'
 import { mendedLines } from './issue-lines'
 
 /** How many things are named in a row, and how many get a line of their own. */
@@ -172,15 +172,9 @@ function lookLines({ things, bank }: Bake, missing: Found['missing']): string[] 
     }),
     ...[...missing].map(([path, why]) => `- ${path}: It is not in there. ${why}`),
   ]
-  const more = lines.length - MOST_LINES
   return lines.length === 0
     ? []
-    : [
-        'worth a look:',
-        ...lines.slice(0, MOST_LINES),
-        ...(more > 0 ? [`- and ${more} more`] : []),
-        '',
-      ]
+    : ['worth a look:', ...lines.slice(0, MOST_LINES), ...tailOf(lines.length - MOST_LINES), '']
 }
 
 /** What is far louder in the game than most of its kind, by its place in the bank. */

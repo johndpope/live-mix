@@ -489,10 +489,13 @@ export const withoutCodes = (
   ...(tooHigh && !codes.includes('too_peaky') && { tooHigh }),
 })
 
-/** Which of `BALANCE_BANDS` stands out most beside an even mix. A person is asked about that one alone. */
-export function strongestIn(balance: WholeReport['balance']): number {
+/** The band that stands out most beside an even mix. A person is asked about that one alone. */
+export function strongestIn(
+  balance: WholeReport['balance'],
+): (typeof BALANCE_BANDS)[number][0] | undefined {
   const over = balance.map((each) => each ?? -Infinity)
-  return over.indexOf(Math.max(...over))
+  const most = over.indexOf(Math.max(...over))
+  return BALANCE_BANDS.find((_, band) => band === most)?.[0]
 }
 
 /** The bands that `lopsided` tells of: those that lie past the recordings, or far over an even mix. */
@@ -501,7 +504,8 @@ export function bandsTold({ whole: { balance }, profile }: Report): readonly str
     ? profile.outside.filter((past) => codeOf(past) === 'lopsided').map(({ figure }) => figure)
     : BANDS.filter((_, band) => (balance[band] ?? -Infinity) > LOPSIDED)
   // A report that was made by another limit can say it where none is past the one of now.
-  return told.length > 0 ? told : BANDS.filter((_, band) => band === strongestIn(balance))
+  const strongest = strongestIn(balance)
+  return told.length > 0 || strongest === undefined ? told : [strongest]
 }
 
 function remarksBeside(report: Report, profile: ProfileReport): Remark[] {
@@ -540,7 +544,7 @@ function remarksBeside(report: Report, profile: ProfileReport): Remark[] {
     ],
   ]
   // A time that was found for another band says nothing of the one that is told of here.
-  const isOther = BANDS[strongestIn(whole.balance)] !== over[0]?.figure
+  const isOther = strongestIn(whole.balance) !== over[0]?.figure
   return words.flatMap(([code, said]) => {
     // Peaks that are too high are heard where they are held down.
     const timed = code === 'too_peaky' ? 'limited' : code

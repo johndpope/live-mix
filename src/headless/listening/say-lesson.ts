@@ -7,7 +7,7 @@ import { listed } from '../names'
 import { placeAt } from '../report/moments'
 import { listedShort } from '../report/say'
 import { counted, quoted, quotedUpTo } from '../say'
-import { readWorkName, versionName } from '../tools/works'
+import { wholeOf } from '../tools/works'
 import { heardIn, type Lesson, type LessonCounts, type Scope } from './lessons'
 import { type HeardKind, whereItIs } from './spoken-of'
 import { type IsHere } from './whose'
@@ -77,14 +77,6 @@ function lastIn({ isAsked, lately, code, places = [] }: Lesson, letters = MOST_L
   if (!isAsked) return lately === undefined ? '' : ` as ${quotedUpTo(lately, letters)}`
   const at = places.map((each) => placeAt(each, code))
   return ` in a reel${at.length === 0 ? '' : `, at ${firstOf(at, MOST_PLACES)}`}`
-}
-
-/** A version with no number of a variation behind it. */
-const wholeOf = (version: string): string => {
-  const its = readWorkName(version)
-  return its.variation === undefined || its.version === undefined
-    ? version
-    : versionName(its.name, its.version)
 }
 
 /** How often it was said and of how many works. Undefined where it was of one. */
@@ -247,7 +239,6 @@ export function lessonStanding(
   counts: Standing,
   isHere: IsHere = allAreHere,
   now?: HowOff,
-  most = MOST_SAID,
 ): string[] {
   const { stopped, unspoken } = counts
   const head =
@@ -258,5 +249,5 @@ export function lessonStanding(
     stopped === 0 ? undefined : settledLine(counts),
     unspoken === 0 ? undefined : `${counted(unspoken, 'lesson')} with no later word at all.`,
   ].filter((line) => line !== undefined)
-  return [...head, ...named(lessons, isHere, now, most), ...after]
+  return [...head, ...named(lessons, isHere, now, MOST_SAID), ...after]
 }

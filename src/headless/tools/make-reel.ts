@@ -50,7 +50,7 @@ import { digestOf, recordOf, type Records } from './records'
 import { blindAnswer, type BlindOne, nothingToAsk, plainAnswer, WHOLE } from './reel-said'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { fileNamed } from './unmeasured'
-import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionName } from './works'
+import { isAnswered, type KeptWork, MAKERS, nameOfTitle, nextName } from './works'
 
 /** How long one is, in seconds, unless a call says it. */
 const USUAL_SEC = 25
@@ -472,12 +472,10 @@ async function keptBlind(
   run: Required<ToolRun>,
 ): Promise<KeptWork | Wrong> {
   const { document } = cut
-  const { title } = document
-  const newest = await host.works.newest({ kind: 'reel', title })
-  const { name, version } = newest
-    ? readWorkName(newest.name, 'reel')
-    : { name: nameOfTitle(title, 'reel'), version: 0 }
-  const next = { name: versionName(name, Number(version) + 1), document: asDocument(document) }
+  const next = {
+    name: await nextName({ kind: 'reel', title: document.title }, host.works),
+    document: asDocument(document),
+  }
   try {
     await keepReel(records, next, recordOfReel(next.name, document, hidden))
   } catch (error) {

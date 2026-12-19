@@ -9,7 +9,7 @@
 
 import { canonicalJson, type JsonObject } from '../../core/json'
 import { type LibraryEntry } from '../../library/types'
-import { messageOf, quoted, sizeSaid } from '../say'
+import { messageOf, quoted, sizeSaid, tailOf } from '../say'
 import { type ToolHost } from './host'
 import {
   type FetchedSounds,
@@ -292,7 +292,6 @@ function wholeSaid(
   hidden: (said: string) => string | undefined,
 ): ToolAnswer {
   const told = left.slice(0, LEFT).flatMap((each) => hidden(each) ?? [])
-  const more = left.length - told.length
   return {
     text: [
       ...foundSaid(found),
@@ -301,7 +300,7 @@ function wholeSaid(
         : [
             `Left out of the archive, ${left.length} in all:`,
             ...told.map((each) => `- ${each}`),
-            ...(more === 0 ? [] : [`- and ${more} more`]),
+            ...tailOf(left.length - told.length),
           ]),
       `The archive was ${sizeSaid(bytes)}, and what was in it stays on this computer.`,
       ...creditSaid(credit),

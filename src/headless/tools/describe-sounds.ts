@@ -12,7 +12,7 @@ import { entryOfPreset } from '../catalogue/entries'
 import { packedPreset } from '../catalogue/packs'
 import { editDistance, nearestNames, plainName } from '../names'
 import { mixPresetNamed, placeOfChain } from '../piece/mix-presets'
-import { idAndName, quoted } from '../say'
+import { idAndName, quoted, tailOf } from '../say'
 import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
 import { bankTold } from './describe-bank'
 import { entryTold } from './describe-entry'
@@ -49,7 +49,6 @@ const OTHERS = 4
 const NEAREST = 3
 /** A name is misspelled with one letter wrong in so many, and is another one with more. */
 const WRONG_IN = 5
-/** From here on a sound is what some words say. */
 
 /** Something that a name means. */
 interface Meant {
@@ -279,7 +278,7 @@ function othersSaid(
         const mark = its && !its.entry?.rejected ? rejectedMark(its, rejected) : ''
         return `- ${mark === '' ? line : `${line.replace(/\.$/, '')}.${mark}`}`
       }),
-      ...(others.length > OTHERS ? [`- and ${others.length - OTHERS} more`] : []),
+      ...tailOf(others.length - OTHERS),
       ...(played ? [`A part that has this name for its "sound" plays ${played.id}.`] : []),
     ].join('\n'),
   ]

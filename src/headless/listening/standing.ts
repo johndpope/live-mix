@@ -5,7 +5,7 @@
 
 import { plainName } from '../names'
 import { type Moment, type NoteReport, UNSEEN } from '../report'
-import { BANDS, strongestIn } from '../report/profile'
+import { strongestIn } from '../report/profile'
 import { quoted } from '../say'
 import { behindCode } from './reading'
 import { type Label, type ReportSaid } from './verdicts'
@@ -51,15 +51,18 @@ function areOnePlace(a: Moment, b: Moment): boolean {
 /** Each of them once, in the order in which they first come. */
 export const once = <T>(all: Iterable<T>): T[] => [...new Set(all)]
 
+/** Where a report lists what is said of one note after the other, each of which is heard in its own bar alone. */
+const NOTES_OF = { wrong_notes: 'outside', rubbing_notes: 'rubbing' } as const
+
+/** Whether a remark by this code is of notes that the report lists. */
+export const isOfNotes = (code: string): code is keyof typeof NOTES_OF =>
+  Object.hasOwn(NOTES_OF, code)
+
 /** The notes that a remark by this code is of, in a report or in a copy of one. */
 export const notesOf = (
   code: string,
-  {
-    outside,
-    rubbing,
-  }: { readonly outside?: readonly NoteReport[]; readonly rubbing?: readonly NoteReport[] },
-): readonly NoteReport[] | undefined =>
-  code === 'wrong_notes' ? outside : code === 'rubbing_notes' ? rubbing : undefined
+  its: { readonly outside?: readonly NoteReport[]; readonly rubbing?: readonly NoteReport[] },
+): readonly NoteReport[] | undefined => (isOfNotes(code) ? its[NOTES_OF[code]] : undefined)
 
 /** The bands that a word on the balance is of where it names none. A place of a reel asks about the strongest alone. */
 function bandsOf(
@@ -67,7 +70,7 @@ function bandsOf(
   { bands = [], whole }: NonNullable<Word['report']>,
 ): readonly string[] {
   if (code !== 'lopsided') return []
-  const strongest = BANDS[strongestIn(whole?.balance ?? [])]
+  const strongest = strongestIn(whole?.balance ?? [])
   return at ? bands.filter((band) => band === strongest) : bands
 }
 

@@ -8,7 +8,7 @@ import { partName, type Take } from '../../library/instruments/own'
 import { movedOn } from '../../library/instruments/stroke'
 import { type LibrarySound } from '../../library/types'
 import { type FieldReader } from '../fields'
-import { counted, quoted } from '../say'
+import { counted, idAndName, quoted } from '../say'
 import { type ToolHost } from './host'
 import { type AskedTake } from './instrument-fields'
 import { type ToolLibrary } from './library'
@@ -165,7 +165,7 @@ const folderOf = (file: string): string => file.replace(/[\\/][^\\/]*$/, '')
 const asWritten = (library: ToolLibrary, ids: readonly string[]): string[] =>
   ids.flatMap((id) => {
     const entry = library.get(id)
-    return entry ? [`${id} (${quoted(entry.name)})`] : []
+    return entry ? [idAndName({ id, name: entry.name })] : []
   })
 
 // --- One stroke --------------------------------------------------------------------------------

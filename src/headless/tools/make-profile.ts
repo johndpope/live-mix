@@ -18,7 +18,7 @@ import {
 } from '../report/profile'
 import { roomSaid, spansSaid } from '../report/profile-words'
 import { clock, listedShort } from '../report/say'
-import { amount, counted, messageOf, quoted } from '../say'
+import { amount, counted, idAndName, messageOf, quoted } from '../say'
 import { type InFolder, type ToolHost } from './host'
 import { asCall } from './make'
 import { type HowFar, type Making, type Order, type Outcome } from './making'
@@ -80,7 +80,7 @@ interface Done {
 }
 
 /** What finds a recording again, and what it is called. */
-const called = ({ id, title }: NamedAudio): string => `${id} (${quoted(title)})`
+const called = ({ id, title }: NamedAudio): string => idAndName({ id, name: title })
 
 /** What is said of a recording, and after that what nobody could know of it. */
 const withAbout = (said: string, about: readonly string[]): string =>

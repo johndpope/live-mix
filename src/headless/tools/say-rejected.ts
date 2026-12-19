@@ -10,7 +10,7 @@ import { packedPreset } from '../catalogue/packs'
 import { type Issue } from '../issues'
 import { listed } from '../names'
 import { listedShort } from '../report/say'
-import { amount, cutAt, quoted } from '../say'
+import { amount, cutAt, quoted, tailOf } from '../say'
 import { isByName, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { asCalledHere, asHere, digestHere, isOfOne } from './made-here'
@@ -472,7 +472,7 @@ function playedSaid(all: readonly SaidThere[], isPerson: boolean, most?: number)
   return [
     `${no}, and ${played} played all the same:`,
     ...named.map(({ path, called, was }) => `- ${path}: ${called} ${was}`),
-    ...(all.length > named.length ? [`- and ${all.length - named.length} more`] : []),
+    ...tailOf(all.length - named.length),
     `Take ${others}. ${back}`,
   ]
 }
@@ -492,7 +492,7 @@ function insideSaid(
   return [
     'Something that was rejected is in what is played here:',
     ...lines,
-    ...(all.length > PLACES ? [`- and ${all.length - PLACES} more`] : []),
+    ...tailOf(all.length - PLACES),
     left === undefined
       ? `Take another sound in ${all.length === 1 ? 'its' : 'their'} place.`
       : `Take one that is left by its name, such as ${quoted(left)}, or another sound.`,

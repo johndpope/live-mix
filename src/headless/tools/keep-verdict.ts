@@ -49,7 +49,7 @@ import { isFileName, isPlace } from './named'
 import { withMeant } from './names-meant'
 import { nowFine } from './now-fine'
 import { type Records, type Unread } from './records'
-import { rejectedBy, type Unit } from './rejected'
+import { outByAlone, rejectedBy, type Unit } from './rejected'
 import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
 import { allRejected, isTheirs, rejectedList, stillOffered } from './say-rejected'
 import { scoreText } from './say-score'
@@ -433,8 +433,7 @@ async function stillAgainst(
 ): Promise<readonly string[]> {
   if (again.length === 0) return []
   const { works, library } = host
-  const units = again.map((unit) => ({ ...unit, why: '', when: '' }))
-  const offered = rejectedBy(units, library)
+  const offered = outByAlone(again, library)
   const all = await whose(await verdictsIn(records), hereIn(works))
   const trials = await Promise.all(
     notLikedIn(all).map(async ({ sounds, digest, ...its }) => {
