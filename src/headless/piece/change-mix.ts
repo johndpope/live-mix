@@ -37,6 +37,14 @@ export const mapIn = (map: JsonObject, key: string): JsonObject => {
   return isMap(value) ? value : {}
 }
 
+/** All that can have effects and moves of its own, each by the names on the way to it. */
+export const movingIn = (document: JsonObject): string[][] => [
+  ...['parts', 'groups', 'spaces'].flatMap((field) =>
+    Object.keys(mapIn(document, field)).map((name) => [field, name]),
+  ),
+  [MIX],
+]
+
 /** Whether a change says itself what becomes of this place, or of all that it stands in. */
 export function says(change: JsonObject, [key, ...rest]: readonly string[]): boolean {
   if (!Object.hasOwn(change, key)) return false

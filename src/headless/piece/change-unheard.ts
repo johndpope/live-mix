@@ -11,9 +11,9 @@ import { readControls, readSettings } from '../devices'
 import { FieldReader, inside } from '../fields'
 import { type Issue } from '../issues'
 import { amount } from '../say'
-import { isMap, mapIn, says } from './change-mix'
+import { isMap, mapIn, movingIn, says } from './change-mix'
 import { readEffectOrChain, readEffects } from './effects'
-import { MIX, type MoveTarget } from './format'
+import { type MoveTarget } from './format'
 import { controlOf, type Movable, readMoveOf, readTargetIn } from './moves'
 import { readPan } from './parts'
 import { type Over } from './shaped'
@@ -42,10 +42,7 @@ export function settingsUnheard(
   change: JsonObject,
   changed: JsonObject,
 ): Issue[] {
-  const named = ['parts', 'groups', 'spaces'].flatMap((place) =>
-    Object.keys(mapIn(changed, place)).map((name) => [place, name]),
-  )
-  const all = [...named, [MIX]].flatMap((place) => unheardIn(place, base, change, changed))
+  const all = movingIn(changed).flatMap((place) => unheardIn(place, base, change, changed))
   const told = all.slice(0, MOST_TOLD).map(({ path, said, move }, index): Issue => {
     const none = move.reduceRight<JsonValue>((within, key) => ({ [key]: within }), null)
     const how = `. null there takes the move away, as in ${JSON.stringify(none)}`
@@ -140,8 +137,14 @@ function valuesOf(target: MoveTarget, written: JsonValue, thing: Movable): numbe
   return move && [...new Set([...move.values, ...(move.lfo?.to.values ?? [])])]
 }
 
+/** Whether a move of this thing can be read: something of it is called so, and can have these values. */
+export function canMove(thing: Movable, name: string, written: JsonValue): boolean {
+  const target = targetIn(thing, name)
+  return target !== undefined && valuesOf(target, written, thing) !== undefined
+}
+
 /** Something of a document that can move, as far as that is known without a look into a library. */
-function movableOf([place, name = place]: readonly string[], thing: JsonObject): Movable {
+export function movableOf([place, name = place]: readonly string[], thing: JsonObject): Movable {
   const reader = new FieldReader()
   const { device, preset, params } = thing
   const first =

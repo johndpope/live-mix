@@ -13,8 +13,9 @@ import { deviceNamed } from '../devices'
 import { inside } from '../fields'
 import { type Issue } from '../issues'
 import { listed } from '../names'
-import { shown } from '../say'
-import { chainStays, isMap, mixGivesWay, peakStays } from './change-mix'
+import { quotedName, shown } from '../say'
+import { chainStays, isMap, mixGivesWay, movingIn, peakStays } from './change-mix'
+import { type LostMove, movesLost } from './change-moves'
 import { namesMeant } from './change-names'
 import { settingsUnheard } from './change-unheard'
 import { MIX } from './format'
@@ -26,17 +27,25 @@ import { writeOut } from './written-out'
 /** What a piece has several of, each by a name of its own. */
 export const BY_NAME = ['parts', 'groups', 'spaces', 'motifs', 'sections']
 
-/** The maps that stand under `key` in both, by name: what a change can make into something else. */
+/**
+ * The maps that stand under `key` in both, by name: what a change can make into
+ * something else. A text on both sides is as good as one, with that in the
+ * field `short`.
+ */
 function pairs(
   base: JsonObject,
   change: JsonObject,
   key: string,
+  short?: string,
 ): [name: string, was: JsonObject, becomes: JsonObject][] {
   const [was, becomes] = [base[key], change[key]]
   if (!isMap(was) || !isMap(becomes)) return []
   return Object.entries(becomes).flatMap(([name, value]) => {
-    const before = Object.hasOwn(was, name) ? was[name] : undefined
-    return isMap(before) && isMap(value) ? [[name, before, value] as const] : []
+    const both = [Object.hasOwn(was, name) ? was[name] : undefined, value]
+    const [before, after] = both.map((each) =>
+      short !== undefined && typeof each === 'string' ? { [short]: each } : each,
+    )
+    return isMap(before) && isMap(after) ? [[name, before, after] as const] : []
   })
 }
 
@@ -70,6 +79,19 @@ function itsOwn(names: string, was: JsonObject, other: JsonValue): readonly stri
   }
   const isPacked = FACTORY_PACKS.some((pack) => name.startsWith(`${pack.id}-`))
   return isPacked || isId(name) ? ['params'] : []
+}
+
+/** So many moves that went are named in a line, and the rest is counted. */
+const MOVES_NAMED = 4
+
+/** The moves that went, each once: a section can have the same as another. */
+function movesSaid(lost: readonly LostMove[]): string[] {
+  const names = [...new Set(lost.map(({ its }) => its))]
+  if (names.length === 0) return []
+  const named = names.slice(0, MOVES_NAMED).map(quotedName)
+  const more = names.length - named.length
+  const all = listed(more > 0 ? [...named, `${more} more`] : named)
+  return [`the ${names.length > 1 ? 'moves' : 'move'} of ${all}`]
 }
 
 /** What a change is told that has something else in the place of a map, which would take all of it away. */
@@ -204,20 +226,33 @@ export function changePiece(
   }
   const { change, issues: said } = namesMeant(document, given)
   issues.push(...said, ...writeOut(document, change))
-  const drop = (from: JsonObject, keys: readonly string[], path: string, why: string): void => {
+  const drop = (
+    from: JsonObject,
+    keys: readonly string[],
+    path: string,
+    why: string,
+    lost: readonly LostMove[] = [],
+  ): void => {
     const gone = keys.filter((key) => Object.hasOwn(from, key))
     for (const key of gone) delete from[key]
-    if (gone.length > 0) {
-      const what = listed(gone.map((key) => JSON.stringify(key)))
-      issues.push({ kind: 'mended', path, message: `${why}, so ${what} of the one before went` })
-    }
+    for (const { from: moves, key } of lost) delete moves[key]
+    const what = listed([...gone.map((key) => JSON.stringify(key)), ...movesSaid(lost)])
+    if (what === '') return
+    issues.push({ kind: 'mended', path, message: `${why}, so ${what} of the one before went` })
   }
 
   for (const [field, names] of Object.entries({ parts: 'sound', spaces: 'device' })) {
-    for (const [name, was, becomes] of pairs(document, change, field)) {
-      if (becomes[names] === undefined) continue
+    for (const [name, was, becomes] of pairs(document, change, field, names)) {
+      const other = becomes[names]
+      if (other === undefined) continue
       const path = inside(inside(field, name), names)
-      drop(was, itsOwn(names, was, becomes[names]), path, `has another ${names} now`)
+      const own = itsOwn(names, was, other)
+      // A chain that is a space has no settings, and its devices can move all the same.
+      const isOther = field === 'spaces' || own.length > 0
+      // Its effects can be others as well, and have what the one before had.
+      const now = [{ ...was, [names]: other }, applyChange(was, becomes) as JsonObject] as const
+      const lost = isOther ? movesLost(document, change, [field, name], was, now) : []
+      drop(was, own, path, `has another ${names} now`, lost)
     }
   }
   for (const [name, was, becomes] of pairs(document, change, 'parts')) {
@@ -230,6 +265,21 @@ export function changePiece(
     drop(from, keys, path, why)
   }
   issues.push(...chainStays(document, change), ...peakStays(document, change))
+  for (const place of movingIn(change)) {
+    const [was, becomes] = [document, change].map((each) => place.reduce(ownMap, each))
+    if (becomes.effects === undefined) continue
+    const now = applyChange(was, becomes) as JsonObject
+    const before = { ...now, effects: was.effects }
+    // The moves of a mix have gone already, by the rules above.
+    const lost = place.length === 1 ? [] : movesLost(document, change, place, before, [now])
+    // The one effect of an object can be another one now, as a space can.
+    const [one, { device }] = [was, becomes].map((each) => ownMap(each, 'effects'))
+    const own = device === undefined ? [] : itsOwn('device', one, device)
+    const path = [...place, 'effects'].reduce(inside)
+    const isNone = [now.effects ?? []].flat().length === 0
+    if (own.length > 0) drop(one, own, inside(path, 'device'), 'has another device now', lost)
+    else drop(one, [], path, `has ${isNone ? 'no' : 'other'} effects now`, lost)
+  }
   for (const [name, section, changes] of pairs(document, change, 'sections')) {
     for (const [part, was, becomes] of pairs(section, changes, 'play')) {
       const [[way], before] = [waysIn(becomes), waysIn(was)]
