@@ -131,6 +131,25 @@ describe('a setting in a change that a move over the whole piece holds', () => {
     }
   })
 
+  it('is told of a knob that is sent alone, of the one effect there is', () => {
+    const held = { effects: ['auto-filter'], moves: { 'auto-filter.cutoffHz': 2000 } }
+    const base = {
+      // The sound of this one has effects itself, and they come first.
+      parts: { slow: { sound: 'Slowed tape piano', ...held } },
+      groups: { all: { ...held, effects: 'auto-filter' } },
+      spaces: { hall: { device: 'hall-reverb', ...held } },
+      mix: { ...held, effects: [{ device: 'auto-filter', params: { q: 2 } }] },
+    }
+    for (const place of [['parts', 'slow'], ['groups', 'all'], ['spaces', 'hall'], ['mix']]) {
+      const knobs = { effects: { params: { cutoffHz: 500, q: 3 } } }
+      const change = place.reduceRight<JsonObject>((within, name) => ({ [name]: within }), knobs)
+      const what = `mended: ${place.join('.')}.effects: auto-filter.cutoffHz is 500 here`
+      expect(changed(change, base).said).toEqual([
+        expect.stringContaining(`${what} and is not heard, since "moves" holds it at 2000`),
+      ])
+    }
+  })
+
   it('is told by its name where it is a setting of names', () => {
     const wah = (type: string): JsonObject => ({
       device: 'auto-filter',

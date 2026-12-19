@@ -11,7 +11,7 @@ import { readControls, readSettings } from '../devices'
 import { FieldReader, inside } from '../fields'
 import { type Issue } from '../issues'
 import { amount } from '../say'
-import { mapIn, says } from './change-mix'
+import { isMap, mapIn, says } from './change-mix'
 import { readEffectOrChain, readEffects } from './effects'
 import { MIX, type MoveTarget } from './format'
 import { controlOf, type Movable, readMoveOf, readTargetIn } from './moves'
@@ -75,7 +75,7 @@ function unheardIn(
     const target = targetIn(is, name)
     // Whoever sends the move as well knows of it.
     if (!target || says(change, move)) return []
-    const { value, field = [] } = setIn(own, target, is)
+    const { value, field = [] } = setIn(own, now, target, is)
     const goes = valuesOf(target, written, is)
     if (value === undefined || !goes || value === standsAt(targetIn(was, name), was, before))
       return []
@@ -93,12 +93,13 @@ function targetIn(thing: Movable, name: string): MoveTarget | undefined {
 }
 
 /**
- * What a change to a thing sets this to, if it does, and in which field. The
- * effects of the thing are the last of its devices, and its `params` are of the
- * first.
+ * What a change to a thing sets this to, if it does, and in which field. `now`
+ * is the thing with that in it. Its effects are the last of its devices, and
+ * its `params` are of the first.
  */
 function setIn(
   own: JsonObject,
+  now: JsonObject,
   target: MoveTarget,
   { devices }: Movable,
 ): { readonly value?: number; readonly field?: readonly string[] } {
@@ -106,7 +107,9 @@ function setIn(
   if (target.kind === 'pan') return { value: readPan(own.pan, '', reader) }
   if (target.kind !== 'control') return {}
   const { device, control } = target
-  const effects = readEffects(own.effects, '', STOCK_DEVICES, reader)
+  // The knobs of one effect can be sent with no word of which it is, so it is read as it stands now.
+  const sent = isMap(own.effects) ? now.effects : own.effects
+  const effects = readEffects(sent, '', STOCK_DEVICES, reader)
   const index = device - (devices.length - effects.length)
   if (index >= 0) return { value: effects[index].params?.[control], field: ['effects'] }
   const first = device === 0 && devices[0] && STOCK_DEVICES.describe(devices[0].deviceId)
