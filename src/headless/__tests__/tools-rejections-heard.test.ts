@@ -551,6 +551,81 @@ describe('a name beside a piece', () => {
   })
 })
 
+// --- Other signs than it has there -------------------------------------------------------------------
+
+describe('a name that has other signs than what is called so in what they heard', () => {
+  const TAKEN = '/home/me/Takes/door 2.wav'
+  let piece: KeptWork
+  let game: KeptWork
+  beforeEach(async () => {
+    for (const seed of [1, 2]) {
+      await host.works.keep(workOf('Slow drip', seed, 'sound'), [soundOf(seed)])
+    }
+    const effects = [{ device: 'tape', preset: 'Mastering deck' }]
+    piece = await made(
+      'Night walk',
+      pieceOf({
+        keys: { sound: 'felt-piano', preset: 'Bare', effects },
+        drip: 'slow-drip@1',
+        thud: { sound: TICK },
+        door: { sound: TAKEN },
+        'steps.wav': { sound: STEP },
+      }),
+    )
+    game = await made('Farm', { bank: { music: { walk: { piece: piece.name } } } }, 'rehearsal')
+  })
+
+  it.each([
+    // What comes with the package is known by the letters and digits of its name.
+    ['Felt Piano!', 'felt-piano: Bare'],
+    ['felt piano.', 'felt-piano: Bare'],
+    ['the felt piano?', 'felt-piano: Bare'],
+    ['Bare!', 'felt-piano: Bare'],
+    ['Tape!', 'tape: Mastering deck'],
+    // What was made here is, by the words of its title. The later one of it they did not hear.
+    ['Slow drip!', 'slow-drip@1'],
+    ['Slow, drip', 'slow-drip@1'],
+    // A recording is, by the name of its file. Another folder has a file of that name.
+    ['Kick 1.wav', TICK],
+    ['kick 1.WAV', TICK],
+    ['Kick 1.aif', TICK],
+    ['door 2.wav', TAKEN],
+  ])('means that, also where it only plays inside of something: %s', async (asked, meant) => {
+    for (const of of [piece, game]) {
+      await say(host, { of, reject: [asked], said: 'no' })
+      expect(await out()).toEqual([[meant, of.name]])
+      await say(host, { of, allow: [asked] })
+      expect(await out()).toEqual([])
+    }
+  })
+
+  it('means a part first, also where that is called like a file', async () => {
+    await say(host, { of: piece, reject: ['steps.wav'], said: 'no' })
+    expect(await out()).toEqual([[STEP, piece.name]])
+  })
+
+  it('means the folder that the file of that name lies in there', async () => {
+    await say(host, { of: piece, reject: ['Kick 1.wav'], whole: 'folder', said: 'no' })
+    expect(await out()).toEqual([['Others', piece.name]])
+  })
+
+  it('gives back all of an instrument that was turned down by it', async () => {
+    await say(host, { of: piece, reject: ['Felt Piano!'], whole: 'instrument', said: 'no' })
+    expect(await out()).toEqual([['felt-piano', piece.name]])
+    expect(await say(host, { of: piece, allow: ['Felt Piano!'] })).toBe(
+      'felt-piano is offered again.',
+    )
+  })
+
+  it('means a sound of the library where that is called just so', async () => {
+    const own = listed('Loose/Felt Piano!.wav', { number: 50, seconds: 2 })
+    host = { ...host, library: libraryOf({ [SAMPLES]: [own] }) }
+    const said = await say(host, { of: piece, reject: ['Felt Piano!'], said: 'no' })
+    expect(await out()).toEqual([[madeId(50), undefined]])
+    expect(said).toContain('It is not in night-walk@1.')
+  })
+})
+
 // --- What is not in there ---------------------------------------------------------------------------
 
 describe('a sound that is not in what they heard', () => {

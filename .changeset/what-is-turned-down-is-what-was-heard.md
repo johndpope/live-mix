@@ -4,13 +4,13 @@
 
 What a person turns down is what they heard, and no more goes out than that. With `of`, a name in
 `reject` and `allow` is looked for first in the trial, the piece, the sound effect or the game that
-they heard: by the name of a part, and by what plays there, however deep. An instrument or an effect
-goes with the preset that played and keeps its others. All of it goes with `"whole": "instrument"`,
-and comes back by the same name. The answer to a part says what that plays, and of something that
-was not in there it says so. What is made right there, such as a layer that makes its own sound or a
-group of parts, is no sound to turn down, and the answer says where their words go. Where something
-wider is turned down later, the answer says which sounds it takes that were allowed by themselves,
-and what to send to keep them.
+they heard: by the name of a part, and by what plays there, however deep, also with a sign too many
+in the name or by the name of a file. An instrument or an effect goes with the preset that played
+and keeps its others. All of it goes with `"whole": "instrument"`, and comes back by the same name.
+The answer to a part says what that plays, and of something that was not in there it says so. What
+is made right there, such as a layer that makes its own sound or a group of parts, is no sound to
+turn down, and the answer says where their words go. Where something wider is turned down later, the
+answer says which sounds it takes that were allowed by themselves, and what to send to keep them.
 
 What plays something that was turned down says so, whatever it is called. An instrument of a
 person's own is offered by no search once every recording in it is out, and where some are it is

@@ -40,7 +40,8 @@ const PLACE = /^(?:~|\.{0,2}[\\/]|[a-z]:[\\/])/i
 /** How many others of one name are told of. */
 const OTHERS = 3
 
-const withNoEnding = (text: string): string => text.replace(ENDING, '')
+/** The name of a file without what says which kind of file it is. */
+export const withNoEnding = (text: string): string => text.replace(ENDING, '')
 
 /** A folder that was named to a library. */
 type Root = Pick<LibraryRoot, 'id' | 'path'>

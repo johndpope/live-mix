@@ -3,7 +3,7 @@
 // allowed is an exception to it until one of the two is rejected again.
 
 import { type LibraryEntry, type LibraryInstrument } from '../../library/types'
-import { listed } from '../names'
+import { listed, plainName } from '../names'
 import { idAndName, quoted } from '../say'
 import { type ToolLibrary } from './library'
 import { composed, JUST_SO, likenessTo } from './likeness'
@@ -147,12 +147,14 @@ function instrumentsOf(
   rejected: Rejected,
 ): readonly Rejection[] {
   const sureOf = likenessTo([name], JUST_SO)
+  // What comes with the package is known by the letters and digits of its name.
+  const isCalledSo = (each: Rejection): boolean =>
+    [each.id, each.name].some(
+      (its) => sureOf([its]) > 0 || (!isOfLibrary(each) && plainName(its) === plainName(name)),
+    )
   return heard
     .flatMap(({ its }) => rejected.all(its.entry ?? its))
-    .filter(
-      ({ what, id, name: called }) =>
-        what === 'instrument' && [id, called].some((each) => sureOf([each]) > 0),
-    )
+    .filter((each) => each.what === 'instrument' && isCalledSo(each))
 }
 
 /** What a name brings back, where that is one thing. */

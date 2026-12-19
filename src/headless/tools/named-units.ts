@@ -18,11 +18,13 @@ import {
   calledInside,
   calledThere,
   drumsThere,
+  type FoundThere,
   type Heard,
   type HeardThere,
   kitsThere,
   madeThere,
   nearThere,
+  spelledThere,
 } from './heard-there'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
@@ -156,7 +158,7 @@ export function otherwiseNumbered(asked: string, of: KeptWork | undefined): Wron
 }
 
 /** What was heard. An instrument that was heard as it comes is no more than one of its presets. */
-function asHeard({ its, at }: Pick<HeardThere, 'its'> & Partial<HeardThere>): Thing {
+function asHeard({ its, at }: FoundThere): Thing {
   const { alone } = thingOf(its)
   const isAsItComes = !its.entry && alone.what === 'instrument'
   return { its, alone: isAsItComes ? { ...alone, what: 'preset' } : alone, there: at }
@@ -167,12 +169,14 @@ function asHeard({ its, at }: Pick<HeardThere, 'its'> & Partial<HeardThere>): Th
 /**
  * What is called so in what they heard, each once: what has a place there, a
  * drum that a kit of their own has a recording for, and then what only plays
- * inside of one of those. None where the name is that of what is made there, or
- * of a drum of a kit of the package. What is of one thing whatever they heard is
- * looked for elsewhere: a path, a file and an id.
+ * inside of one of those. Where nothing has just that name, it is what the name
+ * finds there as it does elsewhere: that would lead to something wider, or to
+ * another of its title or of the name of its file. None where the name is that
+ * of what is made there, or of a drum of a kit of the package. A path and an id
+ * are of one thing, whatever they heard.
  */
 export async function thingsThere(name: string, known: Known): Promise<readonly Thing[]> {
-  const heard = isPath(name) || isFileName(name) || isId(name) ? undefined : await known.heard?.()
+  const heard = isPath(name) || isId(name) ? undefined : await known.heard?.()
   if (!heard) return []
   const called = calledThere(name, heard)
   if (called.length > 0) return onceEach(called.map(asHeard))
@@ -180,7 +184,20 @@ export async function thingsThere(name: string, known: Known): Promise<readonly 
   if (madeThere(name, heard) || kitsThere(drum, kits).length > 0) return []
   const drums = drumsThere(drum, kits, known.host.library)
   if (drums.length > 0) return onceEach(drums.map(asHeard))
-  return onceEach((await calledInside(name, heard)).map((its) => asHeard({ its })))
+  const within = await calledInside(name, heard)
+  if (within.length > 0) return onceEach(within.map(asHeard))
+  const spelled = await spelledThere(name, heard)
+  return (await isOwnName(name, spelled, known)) ? [] : onceEach(spelled.map(asHeard))
+}
+
+/** Whether a sound of the library is called just so, sign for sign, and nothing that is only spelled like that is meant. */
+async function isOwnName(
+  name: string,
+  spelled: readonly FoundThere[],
+  { host: { library } }: Known,
+): Promise<boolean> {
+  if (spelled.length === 0 || isFileName(name) || !library) return false
+  return (await entriesNamed(library, name, JUST_SO)).length > 0
 }
 
 const onceEach = (things: readonly Thing[]): readonly Thing[] => [

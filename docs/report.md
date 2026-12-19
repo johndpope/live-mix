@@ -1868,8 +1868,10 @@ there, in a sound effect by its layers and in a game by its places. Of a reel
 that is the piece it was cut from. "the kick" is `kick` there. The name means
 what was heard, as a number does, also where that only plays inside of a sound
 effect or in the piece that a game names: an instrument or an effect with the
-preset that plays there, and with `"whole": "instrument"` all of it. The answer to
-a part says what it plays:
+preset that plays there, and with `"whole": "instrument"` all of it. A sign too
+many makes no difference there, nor does the name of a file: `Slow drip!` is the
+version that plays there, and `Kick 1.wav` the file of that name that does. The
+answer to a part says what it plays:
 `"wide" plays dusk with the preset "Wide pulse" there, and that is not offered again`.
 Where two sounds of a trial have the name, nothing is rejected, and the answer
 has their numbers. `allow` reads a name in the same way.
