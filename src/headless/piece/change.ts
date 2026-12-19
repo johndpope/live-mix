@@ -272,9 +272,8 @@ export function changePiece(
     const [was, becomes] = [document, change].map((each) => place.reduce(ownMap, each))
     if (becomes.effects === undefined) continue
     const now = applyChange(was, becomes) as JsonObject
-    const before = { ...now, effects: was.effects }
     // The moves of a mix have gone already, by the rules above.
-    const lost = place.length === 1 ? [] : movesLost(document, change, place, before, [now])
+    const lost = place.length === 1 ? [] : movesLost(document, change, place, was, [now])
     // The one effect of an object can be another one now, as a space can.
     const [one, { device }] = [was, becomes].map((each) => ownMap(each, 'effects'))
     const own = device === undefined ? [] : itsOwn('device', one, device)

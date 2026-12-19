@@ -300,6 +300,14 @@ describe('a change put into a piece', () => {
       return [Object.keys(moves as JsonObject), issues.map(({ message }) => message)]
     }
 
+    it('lets one go that both sounds have, where it goes through what the one before had alone', () => {
+      const moves = { type: ['Concert', 'Pan pipes'], release: [0.5, 8] }
+      expect(left({ sound: 'flute', moves }, 'string-bass')).toEqual([
+        ['release'],
+        ['has another sound now, so the move of "type" of the one before went'],
+      ])
+    })
+
     it('lets all go that may have been of a sound that nobody knows here, and that such a one may lack', () => {
       const said = (what: string): string[] => [
         `has another sound now, so ${what} of the one before went`,
@@ -335,6 +343,14 @@ describe('a change put into a piece', () => {
         Object.keys(moves),
         [],
       ])
+      // Where the sound is another one as well, the effects before are known all the same.
+      const packed = { sound: 'soft-pedal-first-snow', ...more }
+      expect(left({ sound: 'felt-piano', effects, moves: { ...both, felt: 0.5 } }, packed)).toEqual(
+        [
+          ['level', 'pan'],
+          [...said('the move of "felt"'), ...filter],
+        ],
+      )
     })
 
     it('leaves what the change writes, what was of nothing and what is of another part', () => {
