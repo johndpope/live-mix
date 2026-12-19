@@ -297,8 +297,8 @@ interface Back {
   readonly isAsSaid: (label: Label) => boolean
   /** What they called wrong before in any version of it and did not take back, the newest first. */
   readonly open: () => readonly Lesson[]
-  /** What of that some of them can be meant for, which take nothing back. */
-  readonly near: (idle: readonly Label[]) => Promise<CanMean>
+  /** What of that some of them can be meant for, which take nothing back. It is of none of those they leave out. */
+  readonly near: (idle: readonly Label[], out: readonly string[]) => Promise<CanMean>
   /** What they turn round of what was said of this very version, where a newer one is here. */
   readonly turned: () => Promise<Turned | undefined>
   /** The newest version here of what another one is of, or that one itself where there is none. */
@@ -367,7 +367,8 @@ async function backOf(
       own.some(({ labels }) =>
         labels.some((its) => its.heard && compared(its.words) === compared(words)),
       ),
-    near: (idle) => canMean(idle, { of: nameHeard(verdict), open: open(), isLater }, around, here),
+    near: (idle, out) =>
+      canMean(idle, { of: nameHeard(verdict), open: open(), isLater, out }, around, here),
     left: standing.filter(
       (word) =>
         word.label.heard && word.turn < before.length && now.some((its) => isOnSame(its, word)),
@@ -468,7 +469,7 @@ async function wordLines(
   )
   const takes = fine.filter(isOnAny)
   const idle = fine.filter((label) => !takes.includes(label))
-  const canBe = idle.length > 0 ? await near(idle) : undefined
+  const canBe = idle.length > 0 ? await near(idle, read.out) : undefined
   const [round, { wrong }] = [await turned(), later()]
   const last = wrong.at(-1)?.of
   // A word on one variation of a sound takes nothing off of another one.

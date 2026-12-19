@@ -14,11 +14,13 @@ import { meantOf, type Subject } from './claims'
 import {
   apartIn,
   eachIn,
+  entryIn,
   isNames,
   type Item,
   itemsIn,
   leavesOut,
   namesOf,
+  outOf,
   placesOf,
   rowsIn,
   splitAt,
@@ -112,6 +114,8 @@ export interface ReadWords {
   readonly more: readonly string[]
   /** The texts that begin with the name of a part or a section that is also a code. */
   readonly named: readonly string[]
+  /** Those whom an entry of "fine" leaves out: the bass, in "all fine but the bass". */
+  readonly out: readonly string[]
 }
 
 /** What one text comes to. */
@@ -153,6 +157,7 @@ export function labelsOf(
     wrong: [...numbers, ...read.flatMap(({ wrong: its = [] }) => its)],
     more: those(({ saysMore }) => saysMore),
     named: those(({ isNamed }) => isNamed),
+    out: fine.flatMap((text) => outOf(entryIn(text, subject.sections, subject.parts)).flat()),
   }
 }
 
@@ -232,7 +237,7 @@ function readOne(
   }
   const { code, written, behind, isAlone } = found
   // "As well" is no more than "too".
-  const named = itemsIn(behind.replace(/(?<!\bnot\s+)\bas\s+well\b/gi, 'too'), sections, parts)
+  const named = entryIn(behind.replace(/(?<!\bnot\s+)\bas\s+well\b/gi, 'too'), sections, parts)
   const items = isOnBands ? ofBands(named, subject) : named
   // With an underscore in it, it can be nothing but the code, whatever is called so.
   const canBeName = isAlone && items.length > 0 && !written.includes('_')
@@ -258,7 +263,10 @@ function readOne(
     const each = eachPlaced(items, subject, heard).flatMap((its) =>
       unseenLabels(label, its, subject),
     )
-    return { labels: eachOnce(each) }
+    // Whoever is left out of a "fine" is not fine, so it is of nobody rather than of that one too.
+    const out = heard ? [] : outOf(items, true)
+    const sure = eachOnce(each).filter((its) => !out.some((names) => isIn(its, names, subject)))
+    return { labels: sure.length > 0 ? sure : [label] }
   }
   return codeLabels({ words: text, code, heard, told: false }, items, subject, list)
 }
@@ -349,6 +357,22 @@ const labelOn = (
   ...(section !== undefined && { section }),
   ...{ heard, told },
 })
+
+/**
+ * Whether those who are named together are in a label as well: the bass is in one
+ * that is of nobody, and the verse in one that is of the claps. The bass in the verse
+ * is in neither of these: the claps, and the chorus.
+ */
+const isIn = (
+  { about, section }: Pick<Label, 'about' | 'section'>,
+  names: readonly string[],
+  subject: Subject,
+): boolean => {
+  const own = [about === section ? undefined : about, section]
+  return sorted(names, subject).every(
+    (all, n) => all.length === 0 || all.includes(own[n] ?? all[0]),
+  )
+}
 
 /** The labels of one entry, without those that are there twice. */
 const eachOnce = (labels: readonly Label[]): Label[] => [
@@ -509,6 +533,19 @@ function codeLabels(
     return {
       wrong: [
         `The report says ${onWhat({ code, about, section })}, and not of what is named first in ${list}. Send the one they mean, "${code}: ${first}" or "${code}: ${other}". ${ELSE}`,
+      ],
+    }
+  }
+  // Whoever is left out of a "fine" is not fine, and the code would be on that one too.
+  const out = (label.heard ? [] : outOf(items, true)).filter((names) =>
+    eachOf(parts, sections).some((its) =>
+      isIn(labelOn(label, its.part, its.section), names, subject),
+    ),
+  )
+  if (out.length > 0) {
+    return {
+      wrong: [
+        `${code} in ${list} would take in ${listed([...new Set(out.flat())].map(quoted))}, of which it says the contrary. Send an entry for each part or section that is fine, by its name.`,
       ],
     }
   }

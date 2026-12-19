@@ -393,7 +393,6 @@ describe('a blind reel', () => {
       'hidden_part: too much',
       'hidden_part, and the claps come late',
       'hidden_part: the claps are fine but the bass is gone',
-      'hidden_part: everything except the strings',
     ])('asks nothing about them, since that would tell what it says: %s', async (words) => {
       for (const its of REPORTS) {
         const { told, score } = await begin(its)
@@ -404,6 +403,19 @@ describe('a blind reel', () => {
         const last = await told({ of: NAME, yes: [1, 2], fine: [words] })
         expect(last.at(-1)).toContain('" does not count for harbour-at-six@1, because a place of ')
         expect(await score()).toEqual({})
+      }
+    })
+
+    it('asks about those that they leave out only where something is fine, by itself alone', async () => {
+      const words = ['hidden_part: everything except the strings']
+      for (const its of REPORTS) {
+        const { told, turnedDown } = await begin(its)
+        expect((await told({ of: NAME, wrong: words })).slice(2)).toEqual([
+          'What they say of it in words is held against its places then as well.',
+        ])
+        expect(await turnedDown({ of: NAME, fine: words })).toEqual([
+          'hidden_part in "fine" would take in "strings", of which it says the contrary. Send an entry for each part or section that is fine, by its name.',
+        ])
       }
     })
 

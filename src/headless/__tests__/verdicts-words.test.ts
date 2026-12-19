@@ -1153,6 +1153,89 @@ describe('an entry that names several', () => {
     }
   })
 
+  it.each<[string, string, string?]>([
+    // Behind a word for all of them, and behind what says "except" wherever it stands.
+    ['everything but the bass is late', ''],
+    ['all but bass', ''],
+    ['everybody but the bass drags', ''],
+    ['everyone but the bass and the keys', ''],
+    ['anything but the bass', ''],
+    ['anyone but the bass', ''],
+    ['everywhere but in the verse', ''],
+    ['everything else but the bass is late', ''],
+    ['all of them, but for the bass', ''],
+    ['everything drags, but the bass', ''],
+    ['it all drags but the bass, I think', ''],
+    ['all late apart from the bass', ''],
+    ['aside from the bass it drags', ''],
+    ['every one of them other than the bass', ''],
+    ['late, besides the bass', ''],
+    ['late in the chorus except for the bass', 'chorus', ''],
+    // What is left out of somebody who is named is not fine either.
+    ['the claps drag everywhere but in the verse', 'claps', ''],
+    ['the claps, except in the verse', 'claps', ''],
+    ['the claps, but not in the verse', 'claps', ''],
+    ['the claps, except in the verse. In the chorus too', 'claps', ''],
+    ['the claps but not the bass', 'claps', 'claps'],
+    ['the claps in the chorus, except in the verse', 'claps in chorus', 'claps in chorus'],
+    ['the claps, but not the bass in the verse', 'claps', 'claps'],
+    // Behind "nobody" it is the only one that it is of, and the only one that is not fine.
+    ['nobody but the bass is late', 'bass', ''],
+    ['no one but the bass', 'bass', ''],
+    ['none of them but the bass', 'bass', ''],
+    ['nothing but the bass', 'bass', ''],
+    ['nobody apart from the bass is late', 'bass', ''],
+    ['nothing except the bass drags', 'bass', ''],
+    ['all fine, nobody but the bass is late', 'bass', ''],
+    // More is said of the bass here, and nothing tells which of the two is fine.
+    ['everything is tight now but the bass drags', 'bass', ''],
+    ['it was late, but the bass is tight now', 'bass', ''],
+    ['the claps are tight now, but in the verse they drag', 'claps in verse', ''],
+    // None of these leaves out whoever comes behind it.
+    ['besides, the bass drags', 'bass', 'bass'],
+    ['apart from that the bass drags', 'bass', 'bass'],
+    ['all but gone in the verse', 'verse', 'verse'],
+    ['it all drags. But the bass', 'bass', ''],
+  ])(
+    'is of nobody whom it leaves out, where nothing looks for it: %s',
+    async (words, wrong, fine = wrong) => {
+      const { made, told, labels } = talk()
+      await made('Song', song())
+      const read = (sign: string, whom: string): string => `${sign}timing ${whom}`.trim()
+      await told({ of: OF, wrong: [`timing: ${words}`] })
+      expect(await labels()).toEqual([read('+', wrong)])
+      await told({ of: OF, fine: [`timing: ${words}`] })
+      expect(await labels()).toEqual([read('-', fine)])
+    },
+  )
+
+  it.each<[string, readonly string[]]>([
+    ['everything but the bass is clear now', ['bass']],
+    ['all clear now, except the bass and the keys', ['bass', 'keys']],
+    ['clear, apart from how the bass is buried', ['bass']],
+    ['nobody but the bass is buried', ['bass']],
+    ['it is all clear now but the bass is gone', ['bass']],
+    ['clear now, but the bass is gone', ['bass']],
+    ['in the chorus, except for the bass', ['bass']],
+    ['the claps, except in the verse', ['verse']],
+    ['the claps are clear now, but not in the verse', ['verse']],
+  ])(
+    'is no "fine" by a code of a report where it leaves out who that would be on: %s',
+    async (words, out) => {
+      const fine = [`hidden_part: ${words}`]
+      for (const its of [{}, { problems: [covered('bass', ['verse'])] }]) {
+        const { made, told, labels, turnedDown } = talk()
+        await made('Song', song(its))
+        expect(await turnedDown({ of: OF, fine })).toEqual([
+          `hidden_part in "fine" would take in ${listed(out.map(quoted))}, of which it says the contrary. Send an entry for each part or section that is fine, by its name.`,
+        ])
+        // Whoever is named in it alone is, and what they say of the others is none of that.
+        await told({ of: OF, fine: ['hidden_part: the claps, but not the pad in the verse'] })
+        expect(await labels()).toEqual(['-hidden_part claps'])
+      }
+    },
+  )
+
   it.each<[string, readonly [string, string], string?]>([
     ['hidden_part: the claps are buried under the bass', ['claps', 'bass']],
     ['hidden_part: claps under bass', ['claps', 'bass']],
@@ -2172,6 +2255,15 @@ describe('an entry with more in it than a code', () => {
     ['narrow: everything except the keys', 'narrow'],
     ['narrow: except for the keys all of it', 'narrow'],
     ['narrow: everywhere except in the verse', 'narrow'],
+    ['narrow: everybody but the keys', 'narrow'],
+    ['narrow: all of it but the keys and the claps', 'narrow'],
+    ['narrow: everything is so but the keys', 'narrow'],
+    ['narrow: all but for the keys', 'narrow'],
+    ['narrow: apart from the keys all of it', 'narrow'],
+    ['narrow: all of it, aside from the keys', 'narrow'],
+    ['narrow: everything other than the keys', 'narrow'],
+    ['narrow: it is so besides the keys', 'narrow'],
+    ['narrow: nobody but the keys', 'narrow'],
     ['hidden_part: the bass, except in the verse', 'hidden_part bass'],
     ['hidden_part: the bass except in the verse', 'hidden_part bass'],
     ['hidden_part: neither the bass nor the claps can be heard', 'hidden_part bass'],

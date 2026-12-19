@@ -120,6 +120,7 @@ const JOINING = ['and', 'but', 'or', 'nor', 'also', 'plus', 'except']
 const isInNumber = ({ gap, text }: Item): boolean => /[.,/]$/.test(gap) && /^\p{N}/u.test(text)
 
 const isAfterBreak = (item: Item): boolean => BREAK.test(item.gap) && !isInNumber(item)
+const isAfterEnd = (item: Item): boolean => ENDS.test(item.gap) && !isInNumber(item)
 const isJoined = (item: Item): boolean => JOINS.test(item.gap) && !isInNumber(item)
 
 /** The things that are said in a text one after the other, whatever joins them. */
@@ -141,21 +142,91 @@ const SMALL = [
 export const isNames = (items: readonly Item[]): boolean =>
   items.every((item) => item.name !== undefined || isWord(item, SMALL))
 
+/** What leaves out who is named behind it, as "except" does. In "apart from that, the bass drags" it is nobody. */
+const APART =
+  /\b(?:(?:apart|aside)\s+from|other\s+than|(?:but|except)\s+for|besides)\b(?!\s*[,;:.!?]|\s+(?:that|this)\b)/gi
+/** Behind one of these a "but" does so too: "everything but the bass". */
+const ALL = [
+  ...['all', 'every', 'everybody', 'everyone', 'everything', 'everywhere'],
+  ...['anybody', 'anyone', 'anything', 'anywhere'],
+]
+/** Behind one of these whoever is named is the only one: "nobody but the bass is late". */
+const NOBODY = ['nobody', 'none', 'nothing']
+/** What can stand between one of them and that, beside names. */
+const BETWEEN = [
+  ...[...SMALL, 'it', 'them', 'else', 'other', 'others', 'rest', 'instrument', 'instruments'],
+]
+
+const isExcept = (item: Item): boolean => isWord(item, ['except'])
+const isBut = (item: Item): boolean => isWord(item, ['but'])
+const isNot = ([first]: readonly Item[]): boolean => first !== undefined && isWord(first, ['not'])
+
+/** Whether the first word in it that tells something is a name. */
+const isOfName = (items: readonly Item[]): boolean =>
+  items.find((item) => !isWord(item, SMALL))?.name !== undefined
+
 /**
- * The names that stand in a row, with nothing but small words between them, for
- * each row. "from 1 to 2" is one as well. Behind a "not" are none that anything
- * is said of, and nor are there behind an "except".
+ * The words of an entry as `itemsIn` gives them, with an "except" for whatever
+ * leaves out who is named behind it: "everything but the bass is late", "all late
+ * but the bass", "late, apart from the bass". In "all good but the bass drags" more
+ * is said of that one, so there it is a "but".
  */
-export function rowsIn(items: readonly Item[]): string[][] {
-  const [said] = splitAt(items, (item) => isWord(item, ['except']))
+export function entryIn(text: string, ...kinds: readonly (readonly string[])[]): Item[] {
+  const words = text.replace(APART, 'except').replace(/\bno[\s-]+one\b/gi, 'nobody')
+  return splitAt(itemsIn(words, ...kinds), isAfterEnd).flatMap((sentence) => {
+    const stretches = splitAt(sentence, (item) => isBut(item) || isExcept(item))
+    let isOfAll = false
+    return stretches.flatMap((its, n) => {
+      if (n === 0) return its
+      const [before, [first, ...behind]] = [stretches[n - 1], its]
+      isOfAll ||= before.some((item) => isWord(item, ALL))
+      if (!isOfName(behind)) return its
+      const isTelling = (item: Item): boolean => item.name === undefined && !isWord(item, BETWEEN)
+      const [last = first] = before.filter(isTelling).slice(-1)
+      const [next] = splitAt(behind, isAfterBreak)
+      const isOut = isWord(last, ALL) || (isOfAll && isNames(next))
+      const word = isWord(last, NOBODY) ? 'but' : isOut ? 'except' : first.text
+      return [{ ...first, text: word }, ...behind]
+    })
+  })
+}
+
+/** The rows of names in it, each with the word that it begins with. "from 1 to 2" is one as well. */
+function eachRow(items: readonly Item[]): Item[][] {
   const isUpTo = (item: Item, first: Item | undefined): boolean =>
     isWord(item, ['to']) && first !== undefined && isWord(first, ['from'])
-  const rows = splitAt(
-    said,
+  return splitAt(
+    items,
     (item, first) => item.name === undefined && !isWord(item, SMALL) && !isUpTo(item, first),
   )
-  return rows
-    .filter(([first]) => first === undefined || !isWord(first, ['not']))
+}
+
+/**
+ * The names that stand in a row, with nothing but small words between them, for
+ * each row. Behind a "not" are none that anything is said of, and nor are there
+ * behind an "except".
+ */
+export function rowsIn(items: readonly Item[]): string[][] {
+  const [said] = splitAt(items, isExcept)
+  return eachRow(said)
+    .filter((row) => !isNot(row))
+    .map(namesOf)
+    .filter((names) => names.length > 0)
+}
+
+/**
+ * Those that are left out, each as they are named together: behind a "not", or
+ * behind an "except" up to where the sentence ends. With `orBut` whoever a "but" goes
+ * on with is one of them, for what is said of that one can be the contrary: "tight
+ * now, but the bass drags".
+ */
+export function outOf(items: readonly Item[], orBut = false): string[][] {
+  const stretches = splitAt(items, (item) => isBut(item) || isExcept(item) || isAfterEnd(item))
+  const behind = stretches.filter(
+    ([first, ...its]) =>
+      first !== undefined && (isExcept(first) || (orBut && isBut(first) && isOfName(its))),
+  )
+  return [...behind, ...splitAt(items, isAfterBreak).flatMap(eachRow).filter(isNot)]
     .map(namesOf)
     .filter((names) => names.length > 0)
 }

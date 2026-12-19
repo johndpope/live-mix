@@ -5,7 +5,7 @@
 // tell which of it they mean.
 
 import { heardIn, type Lesson } from '../listening/lessons'
-import { behindCode } from '../listening/reading'
+import { behindCode, namesIn } from '../listening/reading'
 import { type NowFine } from '../listening/say-lesson'
 import { type HeardVersion } from '../listening/spoken-of'
 import { compared, once } from '../listening/standing'
@@ -84,30 +84,38 @@ interface Spoken {
   readonly open: readonly Lesson[]
   /** Whether another one was made after it. */
   readonly isLater: (other: HeardVersion) => boolean
+  /** Whom they leave out of what they call fine: the bass, in "all fine but the bass". */
+  readonly out: readonly string[]
 }
 
 /**
  * What entries of "fine" can be meant for that took nothing back. An entry with a
  * code is meant for what stands under that one, and of the version `of` that it is
  * said of this is told by itself. One without is meant for what has a word in common
- * with it, and can be meant for anything where nothing has.
+ * with it, and can be meant for anything where nothing has. None is meant for what is
+ * of somebody whom they leave out.
  */
 export async function canMean(
   idle: readonly Label[],
-  { of, open, isLater }: Spoken,
+  { of, open, isLater, out }: Spoken,
   host: Pick<ToolHost, 'works' | 'records'>,
   here: Here,
 ): Promise<CanMean> {
   const codes = idle.flatMap(({ code }) => code ?? [])
   const plain = idle.filter(({ code }) => code === undefined)
-  const said = plain.flatMap(({ words }) => wordsOf(words))
+  const names = out.flatMap(wordsOf)
+  const said = plain.flatMap(({ words }) => wordsOf(words)).filter((its) => !names.includes(its))
   const near = open.filter(({ code = '', words = '', parts }) =>
     [code, words, ...parts].flatMap(wordsOf).some((one) => said.some((its) => isOneWord(one, its))),
   )
   const those = near.length > 0 || plain.length === 0 ? near : open
   const isCoded = (lesson: Lesson): boolean =>
     heardIn(lesson).at(-1)?.of !== of && codes.some((code) => isUnder(lesson, code))
-  const named = open.filter((lesson) => those.includes(lesson) || isCoded(lesson))
+  const isOut = ({ words = '', parts }: Lesson): boolean =>
+    parts.some((name) => out.includes(name)) || namesIn(words, out).length > 0
+  const named = open.filter(
+    (lesson) => !isOut(lesson) && (those.includes(lesson) || isCoded(lesson)),
+  )
   const calls = new Map<string, Meant>()
   let told = 0
   for (; told < named.length && calls.size < MOST; told += 1) {
