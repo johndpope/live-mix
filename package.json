@@ -30,13 +30,16 @@
   ],
   "sideEffects": [
     "*.css",
-    "./dist/node/*.js"
+    "./dist/node/*.js",
+    "./dist/pro-ui/**/*.js"
   ],
   "files": [
     "dist",
     "!dist/.made-of",
     "cpp",
     "native",
+    "pro-ui/README.md",
+    "pro-ui/docs",
     "skills",
     "README.md"
   ],
@@ -64,6 +67,43 @@
     "./visuals": {
       "types": "./dist/visuals/index.d.ts",
       "default": "./dist/visuals/index.js"
+    },
+    "./pro-ui": {
+      "types": "./dist/pro-ui/pro-ui.d.ts",
+      "default": "./dist/pro-ui/pro-ui.js"
+    },
+    "./pro-ui/react": {
+      "types": "./dist/pro-ui/react.d.ts",
+      "default": "./dist/pro-ui/pro-ui.js"
+    },
+    "./pro-ui/pro-ui.css": "./dist/pro-ui/pro-ui.css",
+    "./pro-ui/core": {
+      "types": "./dist/pro-ui/parts/core.d.ts",
+      "default": "./dist/pro-ui/parts/core.js"
+    },
+    "./pro-ui/numbers": {
+      "types": "./dist/pro-ui/parts/numbers.d.ts",
+      "default": "./dist/pro-ui/parts/numbers.js"
+    },
+    "./pro-ui/press": {
+      "types": "./dist/pro-ui/parts/press.d.ts",
+      "default": "./dist/pro-ui/parts/press.js"
+    },
+    "./pro-ui/time": {
+      "types": "./dist/pro-ui/parts/time.d.ts",
+      "default": "./dist/pro-ui/parts/time.js"
+    },
+    "./pro-ui/music": {
+      "types": "./dist/pro-ui/parts/music.d.ts",
+      "default": "./dist/pro-ui/parts/music.js"
+    },
+    "./pro-ui/picture": {
+      "types": "./dist/pro-ui/parts/picture.d.ts",
+      "default": "./dist/pro-ui/parts/picture.js"
+    },
+    "./pro-ui/frame": {
+      "types": "./dist/pro-ui/parts/frame.d.ts",
+      "default": "./dist/pro-ui/parts/frame.js"
     },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
@@ -129,6 +169,7 @@
     "playground": "vite --config playground/vite.config.ts",
     "playground:build": "vite build --config playground/vite.config.ts",
     "test:browser": "node browser-tests/build-harness.mjs && playwright test -c browser-tests/playwright.config.ts",
+    "test:pro-ui": "cd pro-ui && node build.mjs && node --test test/*.test.mjs",
     "playground:smoke": "pnpm playground:build && playwright test -c browser-tests/playwright.config.ts playground.smoke",
     "docs:api": "typedoc",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm pack:check",
@@ -180,9 +221,11 @@
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.12.0",
     "jsdom": "^30.0.1",
+    "playwright": "1.63.0",
     "prettier": "^3.9.6",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "rolldown": "1.3.4",
     "typedoc": "0.28.20",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.70.0",

@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="en" data-pro-scheme="graphite"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Test</title><body style="margin:0"><div id="at"></div>
+<script type="module">
+// `?lib=tmp/mine/pro-ui.js` tries another build.
+const ui = await import(new URL(`../${new URLSearchParams(location.search).get('lib') ?? 'dist/pro-ui.js'}`, import.meta.url));
+Object.assign(window, { ui, ProUndoStack: ui.ProUndoStack, said: [] });
+const own = 'input change grab release refused seek choose pick remove place edit range loop zoom open close fold use press step keyframe note page lapse'.split(' ');
+for (const type of own) document.addEventListener(type, (e) => { const d = e.detail; window.said.push({ type, detail: d && typeof d === 'object' && 'from' in d && (d.from === null || typeof d.from !== 'object') ? { from: d.from, to: d.to } : { value: typeof d?.value === 'object' ? null : d?.value }, full: (() => { try { return JSON.parse(JSON.stringify(d)); } catch { return null; } })() }); });
+window.ready = true;
+</script></body></html>

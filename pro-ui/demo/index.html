@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" data-pro-scheme="graphite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pro UI</title>
+<link rel="stylesheet" href="../dist/pro-ui.css">
+<link rel="stylesheet" href="demo.css">
+<script type="module" src="demo.js"></script>
+</head>
+<body>
+<pro-bar kind="title" id="top" label="Pro UI">
+  <pro-segment slot="start" gives="never" id="scene" data-pro-help="view" bare label="View" value="editor"><option value="editor">Video</option><option value="sound">Sound</option><option value="ambient">Ambient</option><option value="controls">Controls</option></pro-segment>
+  <pro-undo slot="end" id="undo" data-pro-help="undo" gives="1"></pro-undo>
+  <pro-button slot="end" id="find" data-pro-help="find" kind="quiet" icon="search" label="Find a command" keys="mod+k" data-pro-keys="shown"></pro-button>
+  <pro-button slot="end" id="how" data-pro-help="ask" data-pro-ask kind="quiet" icon="help" label="How do I…?" keys="mod+shift+/" data-pro-keys="shown"></pro-button>
+  <pro-switch slot="end" id="help" data-pro-help="help-mode" gives="always" label="Help mode"></pro-switch>
+  <pro-select slot="end" id="scale" data-pro-help="size" gives="always" bare label="Size" value="1"><option value="0.9">90%</option><option value="1">100%</option><option value="1.15">115%</option><option value="1.3">130%</option></pro-select>
+  <pro-segment slot="end" id="scheme" data-pro-help="colours" gives="always" bare label="Colours" value="graphite"><option value="graphite">Dark</option><option value="paper">Light</option></pro-segment>
+</pro-bar>
+
+<!-- A video editor: layers and media, the picture, what is chosen, and the timeline. -->
+<main id="editor">
+  <pro-split class="fill" down size="56" min="160" label="Timeline height">
+    <pro-split slot="a" size="236" unit="px" min="180" fold-under="900" label="Layers width">
+      <pro-drawer slot="a" id="app-left" class="side" label="Media" label-page="{page}" side="left"><pro-tabs id="app-lists" data-pro-help="project" label="Media" value="layers">
+        <section tab="layers" data-label="Layers">
+          <pro-list id="layers" data-pro-help="layers" label="Layers" value="camera" show-names>
+            <pro-line value="title" icon="type" label="Title"></pro-line>
+            <pro-line value="camera" icon="camera" label="Camera"></pro-line>
+            <pro-line value="logo" icon="picture" label="Logo" shown="false"></pro-line>
+            <pro-line value="screen" icon="screen" label="Screen recording"></pro-line>
+          </pro-list>
+        </section>
+        <section tab="media" data-label="Media" data-count="5">
+          <div class="pad"><pro-search for="app-media" data-pro-help="find-media" placeholder="Search the media"></pro-search></div>
+          <pro-list id="app-media" data-pro-help="media" label="Media" value="cam" eyes="false" order="false" kind="media">
+            <pro-line value="cam" label="Camera take 2" detail="0:52, 4K" data-still="face"></pro-line>
+            <pro-line value="scr" label="Screen recording" detail="1:04, 1440p" data-still="page"></pro-line>
+            <pro-line value="end" label="Harbour at dusk" detail="0:18, 4K" data-still="dusk" state="busy" progress="0.6"></pro-line>
+            <pro-line value="voi" icon="mic" label="Voice" detail="1:01, 48 kHz"></pro-line>
+            <pro-line value="old" icon="music" label="Slow morning" detail="Its drive is not connected" state="missing"></pro-line>
+          </pro-list>
+        </section>
+        <section tab="words" data-label="Words"><pro-words id="app-words" data-pro-help="words" for="time" label="What is said" follows></pro-words></section>
+      </pro-tabs></pro-drawer>
+      <pro-split slot="b" size="288" unit="px" min="220" from-end fold-under="900" label="Inspector width">
+        <pro-stage slot="a" id="stage" data-pro-help="picture" aspect="16/9" for="layers">
+          <pro-box data-id="screen" data-pro-help="box" label="Screen recording" x="4" y="7" w="92" h="86"><canvas width="960" height="540" data-scene="page"></canvas></pro-box>
+          <pro-box data-id="logo" data-pro-help="box" label="Logo" x="80" y="12" w="10" h="18" ratio="1/1" hidden><canvas width="160" height="160" data-scene="logo"></canvas></pro-box>
+          <pro-box data-id="camera" data-pro-help="box" label="Camera" x="66" y="50" w="27" h="40" radius="8" selected><canvas width="480" height="400" data-scene="face"></canvas></pro-box>
+          <pro-box data-id="title" data-pro-help="title" label="Title" is-text words="Drag anything" letters="9" x="8" y="74" w="44" h="14"></pro-box>
+        </pro-stage>
+        <pro-drawer slot="b" id="app-right" class="side" for="time stage" label="Project settings" label-page="{page} settings"><pro-tabs data-pro-help="adjust" label="Settings" value="camera">
+          <section tab="camera" data-label="Camera">
+            <pro-panel heading="Place" data-pro-help="place">
+              <pro-row label="Position" data-pro-help="position"><pro-field id="fx" short="X" bare label="X" value="66" unit="%" step="0.1" default="66"></pro-field><pro-field id="fy" short="Y" bare label="Y" value="50" unit="%" step="0.1" default="50"></pro-field></pro-row>
+              <pro-row label="Size" data-pro-help="measure"><pro-field id="fw" short="W" bare label="Width" value="27" unit="%" step="0.1" min="1" max="400"></pro-field><pro-field id="fh" short="H" bare label="Height" value="40" unit="%" step="0.1" min="1" max="400"></pro-field></pro-row>
+              <pro-field id="ft" data-pro-help="turn" label="Turn" value="0" unit="°" step="0.1" speed="1" min="-180" max="180" default="0"></pro-field>
+              <pro-segment label="Shape" data-pro-help="shape" value="card"><option value="full">Full</option><option value="card">Card</option><option value="round">Round</option></pro-segment>
+            </pro-panel>
+            <pro-panel heading="Look" data-pro-help="look" switch>
+              <pro-slider label="Opacity" data-pro-help="opacity" value="100" unit="%" default="100"></pro-slider>
+              <pro-slider label="Exposure" data-pro-help="exposure" value="0.4" min="-3" max="3" step="0.1" signed default="0"></pro-slider>
+              <pro-slider label="Warmth" data-pro-help="warmth" value="0" min="-100" max="100" signed default="0"></pro-slider>
+              <pro-switch label="Mirror" data-pro-help="mirror" on></pro-switch>
+              <pro-select label="Blend" data-pro-help="blend" value="normal"><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="overlay">Overlay</option></pro-select>
+            </pro-panel>
+            <pro-panel heading="Timing" data-pro-help="timing" summary="1×" open="false"><pro-field label="Speed" data-pro-help="speed" value="1" min="0.1" max="8" step="0.01" unit="×" taper="log" default="1"></pro-field></pro-panel>
+          </section>
+          <section tab="project" data-label="Project"><pro-panel heading="Picture" fixed><pro-select label="Shape" data-pro-help="video-shape" value="16"><option value="16">16:9 wide</option><option value="9">9:16 tall</option><option value="1">1:1 square</option></pro-select><pro-select label="Frame rate" data-pro-help="frame-rate" value="30"><option value="24">24</option><option value="25">25</option><option value="30">30</option><option value="60">60</option></pro-select></pro-panel></section>
+        </pro-tabs></pro-drawer>
+      </pro-split>
+    </pro-split>
+    <div slot="b" class="below">
+      <pro-bar label="Editing" class="tools">
+        <pro-button slot="start" class="narrow" gives="never" data-pro-opens="app-left" data-pro-help="open-project" kind="quiet" label="Media" show-label></pro-button>
+        <pro-group slot="start" id="app-tools" class="wide" joined one needs-one label="Tool"><pro-button toggle value="select" on data-pro-help="select" icon="pointer" label="Select" show-label keys="v"></pro-button><pro-button toggle value="razor" data-pro-help="razor" icon="razor" label="Razor" show-label keys="c"></pro-button><pro-button toggle value="slip" data-pro-help="slip" icon="hand" label="Slip" show-label keys="y"></pro-button></pro-group>
+        <pro-button slot="start" id="cut" data-pro-help="split" kind="quiet" icon="cut" label="Split at the playhead" show-label="Split" keys="s"></pro-button>
+        <pro-button slot="start" id="snap" data-pro-help="snap" kind="quiet" icon="magnet" label="Snap" show-label keys="n" toggle on></pro-button>
+        <pro-transport id="app-play" data-pro-help="transport" gives="never" for="time" parts="start play loop time length" hears-keys></pro-transport>
+        <pro-group slot="end" class="wide" label="Zoom"><pro-button id="out" data-pro-help="zoom-out" kind="quiet" icon="zoom-out" label="Zoom out" keys="mod+-"></pro-button><pro-button id="fit" data-pro-help="fit" kind="quiet" icon="fit" label="Fit in view" keys="shift+z"></pro-button><pro-button id="in" data-pro-help="zoom-in" kind="quiet" icon="zoom-in" label="Zoom in" keys="mod+="></pro-button></pro-group>
+        <pro-button slot="end" class="narrow" gives="never" data-pro-opens="app-right" data-pro-help="open-adjust" kind="quiet" label="Camera settings" show-label></pro-button>
+      </pro-bar>
+      <pro-timeline id="time" data-pro-help="timeline" label="Launch video" length="64" zoom="16" time="21.4" edits="split mute duplicate mark">
+        <pro-mark slot="marks" data-pro-help="mark" time="12" label="Intro ends"></pro-mark><pro-mark slot="marks" data-pro-help="mark" time="40" label="Demo" color="3"></pro-mark>
+        <pro-lane data-pro-help="lane" label="Titles" kind="title" icon="type" controls="eye" color="3" height="32"><pro-clip data-pro-help="clip" label="Drag anything" start="2" end="11"></pro-clip><pro-clip data-pro-help="clip" label="Try it yourself" start="52" end="60"></pro-clip></pro-lane>
+        <pro-lane data-pro-help="lane" label="Camera" kind="picture" icon="camera" controls="eye" color="2"><pro-clip data-pro-help="clip" label="Camera take 1" start="0" end="18" data-film="face"></pro-clip><pro-clip data-pro-help="clip" label="Camera take 2" start="18" end="37.5" selected data-film="face"></pro-clip><pro-clip data-pro-help="clip" label="Camera take 4" start="41" end="60" data-film="face"></pro-clip></pro-lane>
+        <pro-lane data-pro-help="lane" label="Screen" kind="picture" icon="screen" controls="eye" color="1"><pro-clip data-pro-help="clip" label="Screen recording" start="12" end="40" data-film="page"></pro-clip><pro-clip data-pro-help="clip" label="Product demo" start="40" end="60" data-film="page"></pro-clip></pro-lane>
+        <pro-lane data-pro-help="lane" label="Voice" kind="sound" icon="mic" controls="mute solo" color="4"><pro-clip data-pro-help="clip" label="Voice" start="0" end="37.5" data-wave="voice 7" fade-in="0.5"></pro-clip><pro-clip data-pro-help="clip" label="Voice" start="41" end="60" data-wave="voice 3"></pro-clip></pro-lane>
+        <pro-lane data-pro-help="lane" label="Music" kind="sound" icon="music" controls="mute solo" color="5"><pro-clip data-pro-help="clip" label="Slow morning" start="0" end="62" data-wave="music 11" gain="-9" level-line fade-out="4"></pro-clip></pro-lane>
+      </pro-timeline>
+    </div>
+  </pro-split>
+</main>
+
+<!-- Sound: what the voice passes, and the mixer. -->
+<main id="sound" hidden><template>
+  <pro-split class="fill" down size="248" unit="px" min="160" label="Mixer height">
+    <div slot="a" class="racks">
+      <pro-bar kind="head" label="Effects"><b slot="start">Voice</b><pro-state slot="start" is="on" label="4 effects"></pro-state><pro-select slot="end" bare label="Preset" data-pro-help="preset" value="close" steps><option value="even">Vocal, even</option><option value="close">Vocal, close</option><option value="whisper">Whisper</option></pro-select></pro-bar>
+      <pro-chain id="app-chain" data-pro-help="chain" label="Effects of the voice">
+        <pro-device value="eq" kind="EQ" style="width:380px" data-pro-help="eq"><pro-eq slot="display" id="app-eq" label="EQ"><pro-band type="low-cut" freq="80" q="0.71"></pro-band><pro-band type="bell" freq="320" gain="-3.5" q="1.4" selected></pro-band><pro-band type="bell" freq="3200" gain="2.5" q="0.9"></pro-band><pro-band type="high-shelf" freq="9000" gain="2"></pro-band></pro-eq></pro-device>
+        <pro-device value="comp" kind="Compressor" style="width:440px" data-pro-help="compressor"><pro-dynamics slot="display" id="app-comp" label="Compressor" threshold="-24" ratio="3" knee="8" makeup="4.5"></pro-dynamics>
+          <pro-knob name="attack" data-pro-help="attack" label="Attack" value="12" min="0.1" max="250" step="0.1" unit="ms" taper="log" default="10"></pro-knob><pro-knob name="release" data-pro-help="release" label="Release" value="180" min="10" max="2000" step="1" unit="ms" taper="log" default="120"></pro-knob><pro-knob name="mix" data-pro-help="compressor-mix" label="Mix" value="100" unit="%" default="100"></pro-knob></pro-device>
+        <pro-device value="tape" data-pro-help="tape" kind="Tape" look="upright" ground="#5b3a2e" accent="#e8b04a" style="width:248px"><pro-knob name="drive" data-pro-help="drive" label="Drive" value="24" unit="%" default="20"></pro-knob><pro-knob name="wow" data-pro-help="wow" label="Wow" value="12" unit="%" default="10"></pro-knob><pro-knob name="age" data-pro-help="tape-age" label="Age" value="40" unit="%" default="30"></pro-knob></pro-device>
+        <pro-device value="room" data-pro-help="space" kind="Room" on="false" style="width:220px"><pro-pad name="space" label="Space" x="-20" y="35" label-x="Wide" label-y="Deep" unit="%"></pro-pad></pro-device>
+      </pro-chain>
+    </div>
+    <pro-split slot="b" from-end size="272" unit="px" min="220" fold-under="900" label="Info width"><pro-mixer slot="a" id="app-mixer" data-pro-help="mixer">
+      <pro-strip id="voice" data-pro-help="strip" wide label="Voice" number="1" icon="mic" color="4" value="-3" group="Speech" selected><pro-chain slot="inserts" data-pro-help="inserts" down><pro-device value="eq" kind="EQ"></pro-device><pro-device value="comp" kind="Compressor"></pro-device></pro-chain><pro-slider slot="sends" inside data-pro-help="send" label="Room" value="12" unit="%"></pro-slider></pro-strip>
+      <pro-strip id="guest" data-pro-help="strip" wide label="Guest" number="2" icon="mic" color="4" value="-6.5" pan="-18" group="Speech"><pro-chain slot="inserts" data-pro-help="inserts" down><pro-device value="eq" kind="EQ"></pro-device></pro-chain><pro-slider slot="sends" inside data-pro-help="send" label="Room" value="8" unit="%"></pro-slider></pro-strip>
+      <pro-strip id="screen" data-pro-help="strip" wide label="Screen" number="3" icon="screen" color="1" value="-14"><pro-slider slot="sends" inside data-pro-help="send" label="Room" value="0" unit="%"></pro-slider></pro-strip>
+      <pro-strip id="music" data-pro-help="strip" wide label="Music" number="4" icon="music" color="5" value="-18"><pro-chain slot="inserts" data-pro-help="inserts" down><pro-device value="duck" kind="Duck under Voice"></pro-device></pro-chain><pro-slider slot="sends" inside data-pro-help="send" label="Room" value="0" unit="%"></pro-slider></pro-strip>
+      <pro-strip id="effects" data-pro-help="strip" wide label="Effects" number="5" icon="sound" color="6" value="-10" pan="22"><pro-slider slot="sends" inside data-pro-help="send" label="Room" value="35" unit="%"></pro-slider></pro-strip>
+      <pro-strip id="room" data-pro-help="room-strip" wide label="Room" kind="return" icon="sound" color="8" value="-10" solo-safe></pro-strip>
+      <pro-strip id="main" data-pro-help="main" wide label="Main" kind="master" icon="speaker" value="0"></pro-strip>
+    </pro-mixer>
+    <pro-panel slot="b" heading="Info" data-pro-help="info" fixed class="side"><pro-info for="sound"><p>Point at anything, or press it, to read what it is and how it is worked.</p></pro-info></pro-panel></pro-split>
+  </pro-split>
+</template></main>
+
+<!-- Ambient Live: sounds are laid in a room, near at the top and far below. -->
+<main id="ambient" hidden><template>
+  <pro-split class="fill" size="272" unit="px" min="220" fold-under="900" label="Browser width">
+    <pro-drawer slot="a" id="app-browse" class="side" label="Sounds" side="left" stops="64 92"><div class="stack">
+      <pro-tabs label="Browse" data-pro-help="browse" value="samples" class="grow">
+        <section tab="samples" data-label="Samples" class="stack">
+          <div class="pad">
+            <pro-segment id="app-from" data-pro-help="origin" bare fill label="Where from" value="factory"><option value="factory">Factory</option><option value="made">Made</option><option value="takes">Takes</option></pro-segment>
+            <pro-search id="app-find" data-pro-help="find-sound" placeholder="Search 2600 sounds" keys="mod+f"></pro-search>
+            <pro-group id="app-kinds" data-pro-help="kinds" wrap label="Kinds"></pro-group>
+          </div>
+          <pro-list id="app-sounds" data-pro-help="sounds" class="grow" label="Sounds" kind="sound" stars eyes="false" order="false"></pro-list>
+        </section>
+        <section tab="chains" data-label="Chains"><pro-list label="Chains" data-pro-help="chains" value="shore" eyes="false" order="false" stars><pro-line value="shore" icon="link" label="Slow shore" detail="Tape echo, Shimmer, EQ"></pro-line><pro-line value="attic" icon="link" label="Attic" detail="Vinyl, Low-pass, Room"></pro-line><pro-line value="glass" icon="link" label="Glass house" detail="Shimmer, Shimmer, Limit" star></pro-line></pro-list></section>
+        <section tab="effects" data-label="Effects"><pro-list label="Effects" data-pro-help="effects" value="echo" eyes="false" order="false" kind="device"><pro-line value="echo" label="Tape echo"></pro-line><pro-line value="shimmer" label="Shimmer"></pro-line><pro-line value="vinyl" label="Vinyl"></pro-line><pro-line value="drift" label="Drift"></pro-line></pro-list></section>
+      </pro-tabs>
+      <pro-panel heading="Info" data-pro-help="info" class="info" keep="info"><pro-info for="ambient"><p>Point at anything, or press it, to read what it is and how it is worked.</p></pro-info></pro-panel>
+    </div></pro-drawer>
+    <pro-split slot="b" down from-end size="352" finger-size="265" unit="px" min="160" folds="b" id="app-floor" label="Mixer height">
+      <div slot="a" class="below">
+        <div>
+          <pro-bar label="Playing" class="tools">
+            <pro-button slot="start" class="narrow" gives="never" data-pro-opens="app-browse" data-pro-help="open-sounds" kind="quiet">Sounds</pro-button>
+            <pro-transport slot="start" id="app-room-play" data-pro-help="transport" gives="never" for="app-room" parts="play stop record loop time length" hears-keys units="clock"></pro-transport>
+            <pro-select class="wide" id="app-key" data-pro-help="key" label="Key" value="a"><option value="a">A minor</option><option value="c">C major</option><option value="d">D dorian</option><option value="f">F lydian</option></pro-select>
+            <pro-button slot="end" kind="quiet" icon="agent" data-pro-help="agent">Agent</pro-button>
+            <pro-button slot="end" kind="first" icon="upload" data-pro-help="export">Export</pro-button>
+          </pro-bar>
+          <pro-bar label="Tools" class="tools second wide">
+            <pro-group slot="start" id="app-brushes" joined one needs-one label="Tool" gives="never"><pro-button toggle value="select" on data-pro-help="select" keys="v">Select</pro-button><pro-button toggle value="paint" data-pro-help="paint" keys="b">Paint</pro-button><pro-button toggle value="erase" data-pro-help="erase" keys="e">Erase</pro-button><pro-button toggle value="automate" data-pro-help="automate" keys="a">Automate</pro-button></pro-group>
+            <pro-field label="Length" data-pro-help="length" id="app-length" value="32" min="4" max="600" step="1" unit="s" default="32"></pro-field>
+            <pro-slider label="Depth" data-pro-help="depth" value="100" unit="%" default="100"></pro-slider>
+            <pro-slider label="Vibe" data-pro-help="vibe" value="70" unit="%" default="50"></pro-slider>
+            <pro-segment label="Age" data-pro-help="age" value="keep"><option value="keep">Keep</option><option value="1">1</option><option value="2">2</option><option value="4">4</option></pro-segment>
+            <pro-field label="Seed" data-pro-help="seed" id="app-seed" value="8604" min="1" max="9999" step="1"><pro-button slot="action" kind="quiet" icon="die" label="Another seed"></pro-button></pro-field>
+          </pro-bar>
+        </div>
+        <pro-timeline id="app-room" data-pro-help="room" label="The room" length="32" zoom="34" time="6.4" units="clock" loop loop-start="0" loop-end="32" double="erase" overlap="allow">
+          <span slot="corner" class="depth">Depth</span>
+          <pro-lane data-pro-help="row" data-pro-strip="bell" label="Near" note="0 dB" color="4" height="52" rows="auto"><pro-clip data-pro-help="clip" label="Next town bell D" start="11" end="23" gain="-6" data-wave="bell 2" color="7"></pro-clip><pro-clip data-pro-help="clip" label="Lid nearly closed D" start="26" end="32" gain="-6" fade-out="1.6" data-wave="bell 5" color="2"></pro-clip></pro-lane>
+          <pro-lane data-pro-help="row" data-pro-strip="lid" label="Close" note="−3 dB" color="3" height="52"><pro-clip data-pro-help="clip" label="Lid closed round D" start="4" end="16" data-wave="notes 4"></pro-clip><pro-clip data-pro-help="clip" data-pro-strip="four" label="Four slow notes A" start="18" end="30" data-wave="notes 9" color="1"></pro-clip></pro-lane>
+          <pro-lane data-pro-help="row" data-pro-strip="pad" label="Room" note="−6 dB" color="2" height="60"><pro-clip data-pro-help="clip" label="Closed lid pad F" start="2" end="30" source="8" loops fade-in="4" fade-out="5" data-wave="pad 3" selected></pro-clip></pro-lane>
+          <pro-lane data-pro-help="row" data-pro-strip="drone" label="Far" note="−9 dB" color="1" height="60"><pro-clip data-pro-help="clip" label="Hall floor drone C" start="0" end="32" source="8" loops gain="-5" data-wave="drone 6"><pro-automation data-pro-help="line" label="Level" min="0" max="100" unit="%" default="100"><pro-keyframe time="3" value="90"></pro-keyframe><pro-keyframe time="14" value="50"></pro-keyframe><pro-keyframe time="25" value="90"></pro-keyframe></pro-automation></pro-clip></pro-lane>
+          <pro-lane data-pro-help="row" data-pro-strip="rain" label="Outside" note="−12 dB" color="5" height="44"><pro-clip data-pro-help="clip" label="Practice room rain" start="0" end="32" source="8" loops gain="-9" data-wave="rain 8"></pro-clip></pro-lane>
+        </pro-timeline>
+      </div>
+      <pro-tabs slot="b" id="app-foot" data-pro-help="under" label="Below the room" value="mix">
+        <section tab="mix" data-label="Mix"><pro-mixer id="app-room-mixer" data-pro-help="mixer" label="Mix">
+          <pro-strip wide id="bell" data-pro-help="strip" label="Next town bell" color="7" value="-6" pan="40"></pro-strip><pro-strip wide id="lid" data-pro-help="strip" label="Lid closed round" color="3" value="0" pan="-32"></pro-strip><pro-strip wide id="four" data-pro-help="strip" label="Four slow notes" color="1" value="0" pan="12"></pro-strip><pro-strip wide id="pad" data-pro-help="strip" label="Closed lid pad" color="2" value="0" selected></pro-strip><pro-strip wide id="drone" data-pro-help="strip" label="Hall floor drone" color="1" value="-5" pan="-10"></pro-strip><pro-strip wide id="rain" data-pro-help="strip" label="Practice room rain" color="5" value="-9" pan="24"></pro-strip><pro-strip wide id="keys" data-pro-help="strip" label="Keys" icon="keys" color="8" value="0"></pro-strip><pro-strip wide id="mic" data-pro-help="mic" label="Mic" icon="mic" color="8" value="0" disabled why="Not connected"></pro-strip>
+          <pro-strip wide id="master" data-pro-help="main" label="Master" kind="master" icon="speaker" value="-1.9"></pro-strip>
+        </pro-mixer></section>
+        <section tab="chain" data-label="Chain" data-count="4"><pro-chain id="app-shore" data-pro-help="chain" label="Closed lid pad">
+          <pro-device value="echo" data-pro-help="echo" kind="Tape echo" look="upright" ground="#24413a" accent="#8fd3bd"><pro-knob name="time" data-pro-help="echo-time" label="Time" value="620" min="20" max="2000" unit="ms" taper="log" default="400"></pro-knob><pro-knob name="again" data-pro-help="repeats" label="Repeats" value="46" unit="%" default="35"></pro-knob><pro-knob name="wobble" data-pro-help="wobble" label="Wobble" value="18" unit="%" default="10"></pro-knob><pro-knob name="echo-mix" data-pro-help="echo-mix" label="Mix" value="34" unit="%" default="30"></pro-knob></pro-device>
+          <pro-device value="shimmer" data-pro-help="shimmer" kind="Shimmer" look="upright" ground="#2c3350" accent="#a9b8ff"><pro-knob name="up" data-pro-help="up" label="Up" value="12" min="-24" max="24" step="1" unit="st" signed default="12"></pro-knob><pro-knob name="tail" data-pro-help="tail" label="Tail" value="9" min="0.2" max="30" step="0.1" unit="s" taper="log" default="6"></pro-knob><pro-knob name="glow" data-pro-help="glow" label="Glow" value="55" unit="%" default="40"></pro-knob></pro-device>
+          <pro-device value="drift" data-pro-help="drift" kind="Drift" style="width:240px"><pro-lfo name="slow" label="Drift" rate="0.12" depth="60" runs></pro-lfo></pro-device>
+          <pro-device value="vinyl" data-pro-help="vinyl" kind="Vinyl" look="upright" ground="#4a3a22" accent="#e0b465"><pro-knob name="dust" data-pro-help="dust" label="Dust" value="22" unit="%" default="15"></pro-knob><pro-knob name="wear" data-pro-help="wear" label="Wear" value="35" unit="%" default="20"></pro-knob><pro-knob name="hum" data-pro-help="hum" label="Hum" value="6" unit="%" default="0"></pro-knob></pro-device>
+        </pro-chain></section>
+        <section tab="play" data-label="Keys"><div class="keys"><pro-keyboard id="app-keys" data-pro-help="keyboard" label="Keys, A minor" low="45" high="81" scale="minor" root="9" typing></pro-keyboard></div></section>
+      </pro-tabs>
+    </pro-split>
+  </pro-split>
+</template></main>
+
+<!-- Every control: a list of names, and one part of the library at a time. -->
+<main id="controls" hidden><template>
+  <pro-split class="fill" size="236" unit="px" min="180" fold-under="900" label="List width">
+    <pro-drawer slot="a" id="app-names" class="side" label="Controls" side="left"><div class="stack"><div class="pad"><pro-search for="app-list" data-pro-help="find-control" placeholder="Find a control"></pro-search></div><pro-list id="app-list" data-pro-help="controls" class="grow" label="Controls" eyes="false" order="false"></pro-list></div></pro-drawer>
+    <div slot="b" class="below"><pro-bar kind="head" label="Part"><pro-button slot="start" class="narrow" gives="never" data-pro-opens="app-names" data-pro-help="open-controls" kind="quiet">Controls</pro-button><b slot="start" id="app-part"></b></pro-bar><div id="app-sheet" class="sheet" tabindex="-1"></div></div>
+  </pro-split>
+</template></main>
+
+<pro-hints id="foot" rest="⇧ while dragging: fine|Esc: put it back|Double-click: usual value|⌘K: every command|?: every key" finger="Two fingers on the timeline: zoom|On the picture: size and turn|Hold: the menu"></pro-hints>
+
+<pro-menu opens-on="#time pro-clip, #app-room pro-clip" id="clipmenu" label="Clip"><pro-item icon="cut" keys="s" value="split">Split at the playhead</pro-item><pro-item icon="duplicate" keys="mod+d" value="duplicate">Duplicate</pro-item><hr><pro-item icon="trash" keys="backspace" danger value="remove">Delete</pro-item></pro-menu>
+<pro-palette id="palette" keys-from="page" keep="pro-ui">
+  <pro-item icon="picture" value="light">Use light colours</pro-item><pro-item icon="picture" value="dark">Use dark colours</pro-item><pro-item icon="film" value="editor">Go to Video</pro-item><pro-item icon="sound" value="sound">Go to Sound</pro-item><pro-item icon="music" value="ambient">Go to Ambient</pro-item><pro-item icon="grid" value="controls">Go to All controls</pro-item>
+</pro-palette>
+<pro-keys-sheet></pro-keys-sheet>
+<pro-help keep="pro-ui" agent></pro-help>
+<pro-toasts></pro-toasts>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!-- The frame around the work, its lists, and what tells. `frame.js` beside it brings the data. -->
+<figure><figcaption>pro-panel</figcaption><div style="width:280px">
+  <pro-panel heading="Colour" icon="picture" switch changed summary="+0.3 EV">
+    <pro-button slot="tools" kind="quiet" icon="copy" label="Copy the grade"></pro-button>
+    <pro-row label="Exposure" changed><pro-slider value="0.3" min="-2" max="2" unit="EV"></pro-slider></pro-row>
+    <pro-row label="Look" note="LUT"><pro-select value="warm"><option value="warm">Warm evening</option><option value="none">None</option></pro-select></pro-row>
+    <pro-panel light heading="Masks" count="2/3" open="false" summary="Face, Sky"><pro-row label="Edge"><pro-slider value="12" unit="%"></pro-slider></pro-row></pro-panel>
+  </pro-panel>
+  <pro-panel heading="Peaks" failed="The file could not be read"><pro-button slot="action">Try again</pro-button></pro-panel>
+  <pro-panel heading="Markers" empty="No markers yet" fixed><pro-button slot="action" icon="plus">Add one</pro-button></pro-panel>
+</div></figure>
+
+<figure><figcaption>pro-row</figcaption><div style="width:280px">
+  <pro-row label="Speed"><pro-slider value="40" unit="Hz"></pro-slider></pro-row>
+  <pro-row label="Ripple" hint="Later clips move along"><pro-button toggle on>On</pro-button></pro-row>
+  <pro-row label="Codec" value="ProRes 422 HQ, 10 bit"></pro-row>
+  <pro-row label="File" value="/Volumes/Tour/2026-11/Interview, camera A, take 12.mov"></pro-row>
+</div></figure>
+
+<figure><figcaption>pro-pages</figcaption><pro-pages style="width:280px;height:170px">
+  <section page="main" heading="Settings"><pro-list label="Settings" eyes="false" order="false"><pro-line value="keys" label="Keys" icon="keys" note="Usual" data-pro-page="keys"></pro-line><pro-line value="sound" label="Sound" icon="speaker" note="48 kHz" data-pro-page="sound"></pro-line></pro-list></section>
+  <section page="keys" heading="Keys" style="padding:8px 10px"><pro-row label="Set" value="As in most editors"></pro-row></section>
+  <section page="sound" heading="Sound" style="padding:8px 10px"><pro-row label="Rate" value="48 kHz"></pro-row></section>
+</pro-pages></figure>
+
+<figure><figcaption>pro-split</figcaption><pro-split id="panes" label="Media and preview" folds="a" size="38" min="20" style="width:360px;height:160px;border:1px solid var(--pro-line)">
+  <pro-panel slot="a" heading="Media" fixed></pro-panel><pro-split slot="b" down label="Preview and notes" size="60" min="20"><pro-panel slot="a" heading="Preview" fixed><pro-button id="alone" slot="tools" kind="quiet" icon="fit" toggle label="Only the preview"></pro-button></pro-panel><pro-panel slot="b" heading="Notes" fixed></pro-panel></pro-split>
+</pro-split></figure>
+
+<figure><figcaption>pro-tabs</figcaption><pro-tabs label="Views" value="mix" order adds style="width:360px;height:140px">
+  <section tab="mix" data-label="Mixer" data-level="0.6"><p style="margin:12px">Eight channels, one is muted.</p></section>
+  <section tab="fx" data-label="Effects" data-count="3"><p style="margin:12px">Three effects on this clip.</p></section>
+  <section tab="cap" data-label="Captions" data-closes data-rename data-busy><p style="margin:12px">Being written.</p></section>
+  <section tab="notes" data-label="Notes"><pro-empty icon="comment" heading="No notes yet"></pro-empty></section>
+  <section tab="light" data-label="Lights" disabled data-why="No lights on this network">x</section>
+</pro-tabs></figure>
+
+<figure><figcaption>pro-drawer</figcaption><pro-button data-pro-opens="part-mixer">Mixer</pro-button><pro-drawer id="part-mixer" label="Mixer" below="99999"><pro-panel heading="Voice" fixed><pro-row label="Level"><pro-slider value="-6" min="-60" max="6" unit="dB"></pro-slider></pro-row></pro-panel></pro-drawer></figure>
+
+<figure><figcaption>pro-list</figcaption><pro-list id="media" label="Media" value="int" many show-names eyes="false" style="width:280px;height:260px"></pro-list></figure>
+
+<figure><figcaption>pro-line</figcaption><pro-list label="Layers" value="title" many stars show-names style="width:280px">
+  <pro-line value="title" label="Title" icon="type" note="0:04"></pro-line>
+  <pro-line value="logo" label="Company logo" color="#d2543f" star></pro-line>
+  <pro-line value="cam" label="Camera, wide shot from the balcony" icon="camera" note="4K" middle><pro-button slot="tools" icon="lock" label="Lock"></pro-button></pro-line>
+  <pro-line value="fx" label="Effects" parent><pro-line value="eq" label="Equaliser" level="0.5"></pro-line><pro-line value="cp" label="Compressor" shown="false"></pro-line></pro-line>
+  <pro-line value="up" label="Interview 2" detail="Camera B, 1:12:04" state="busy" progress="0.4"></pro-line>
+  <pro-line value="old" label="Old take" disabled why="Its file is offline" state="missing"></pro-line>
+</pro-list>
+<pro-list label="Effects of this clip" eyes="false" style="width:280px;margin-top:12px;border-top:1px solid var(--pro-line)">
+  <pro-line value="bal" label="Colour balance" switch count="2/3"></pro-line><pro-line value="noise" label="Noise reduction" switch on="false"></pro-line>
+</pro-list><pro-button kind="quiet" icon="plus">Add effect</pro-button>
+<pro-list label="Who is it" eyes="false" order="false" style="width:280px;margin-top:12px;border-top:1px solid var(--pro-line)">
+  <pro-line value="kate" label="Kate" level="0.92" note="92%"></pro-line><pro-line value="ada" label="Ada" level=""></pro-line><pro-line value="room" label="Room" level="Not allowed"></pro-line>
+</pro-list></figure>
+
+<figure><figcaption>pro-list-head</figcaption><div style="width:280px"><pro-search for="sounds" placeholder="Find a sound"></pro-search></div><pro-list id="sounds" label="Sounds" value="rain" eyes="false" order="false" style="width:280px;margin-top:4px">
+  <pro-list-head label="Weather" icon="folder" count="2"><pro-button slot="tools" kind="quiet" icon="plus" label="Add to Weather"></pro-button></pro-list-head><pro-line value="rain" label="Rain on the roof" note="2:10"></pro-line><pro-line value="wind" label="Wind" note="0:42"></pro-line>
+  <pro-list-head label="Rooms" icon="folder" count="3" open="false"></pro-list-head><pro-line value="hall" label="Hall"></pro-line><pro-line value="house" label="At home" parent open="false"><pro-line value="kitchen" label="Kitchen, morning"></pro-line><pro-line value="stairs" label="Stairs"></pro-line></pro-line>
+</pro-list></figure>
+
+<figure><figcaption>pro-bar</figcaption><div style="display:grid;gap:12px;width:min(560px,100%)">
+  <pro-bar kind="title" label="Window"><pro-button slot="start" kind="quiet" icon="panel" label="Side bar" toggle on></pro-button><b>Goodnight, take 3</b><pro-state slot="end" is="done" label="Saved"></pro-state><pro-button slot="end">Share…</pro-button></pro-bar>
+  <pro-bar label="Editing"><pro-undo slot="start"></pro-undo><pro-button icon="cut">Split</pro-button><pro-button icon="magnet" toggle on>Snap</pro-button><pro-button icon="loop" toggle>Loop</pro-button><pro-button slot="end" gives="never" kind="first">Export</pro-button></pro-bar>
+  <pro-bar label="Playing"><pro-button slot="start" gives="never" kind="quiet">Project</pro-button><pro-button slot="start" icon="magnet" toggle on label="Snap"></pro-button><pro-transport gives="never" parts="start play loop metronome time" time="74"></pro-transport><pro-button slot="end" gives="never" kind="quiet">Adjust</pro-button></pro-bar>
+  <pro-bar kind="status" label="State" down><span slot="start">48 kHz, 24 bit</span><span slot="end">CPU 34%</span><pro-meter slot="end" flat thin unit="%" level="34" label="CPU" style="width:80px"></pro-meter></pro-bar>
+</div></figure>
+
+<figure><figcaption>pro-trail</figcaption><div style="display:grid;gap:8px;max-width:360px">
+  <pro-trail id="trail" label="Open sequence"><option value="cut">Main cut</option><option value="act">Act one</option><option value="int">Interview</option><option value="titles">Titles, second version</option></pro-trail>
+  <pro-trail label="Folder" style="width:220px"><option value="tour" data-icon="folder">Tour</option><option value="day">Day two</option><option value="cam">Camera A, wide</option></pro-trail>
+</div></figure>
+
+<figure><figcaption>pro-dialog</figcaption><div class="line"><pro-button id="export">Export…</pro-button> <pro-button id="delete" kind="danger">Delete the project…</pro-button> <pro-button id="leave">Close the project…</pro-button> <pro-button id="comments">Comments</pro-button></div>
+  <pro-dialog id="export-dialog" heading="Export" note="Goodnight, take 3"><pro-state slot="state" is="done" label="Picture"></pro-state><pro-state slot="state" is="busy" label="Sound"></pro-state><pro-row label="Format"><pro-select value="wav"><option value="wav">WAV, 24 bit</option><option value="mp3">MP3, 320 kb/s</option></pro-select></pro-row><pro-row label="Tail"><pro-slider value="2.5" min="0" max="20" unit="s"></pro-slider></pro-row><pro-button slot="foot" data-pro-close="no">Cancel</pro-button><pro-button slot="foot" kind="first" data-pro-close="yes">Export</pro-button></pro-dialog>
+  <pro-dialog id="side" kind="side" size="small" heading="Comments"><pro-notice kind="info">Two comments are open.</pro-notice></pro-dialog>
+</figure>
+
+<figure><figcaption>pro-popover</figcaption><pro-popover heading="Quantise" arrow pin><pro-button slot="open">Quantise…</pro-button><pro-row label="Grid"><pro-select value="16"><option value="16">1/16</option><option value="8">1/8</option></pro-select></pro-row><pro-row label="Strength"><pro-slider value="80" unit="%"></pro-slider></pro-row></pro-popover></figure>
+
+<figure><figcaption>pro-ask</figcaption><div class="line"><pro-ask text="Delete 3 takes?" danger><pro-button kind="danger">Delete the takes…</pro-button></pro-ask> <pro-ask id="save-as" field="Name of the version" yes="Save"><pro-button icon="plus">Save a version…</pro-button></pro-ask></div></figure>
+
+<figure><figcaption>pro-meter</figcaption><div class="meters">
+  <pro-meter id="voice" label="Voice" readout marks="6 0 -6 -12 -24 -40" right="-60"></pro-meter><pro-meter label="Music" level="-9" rms="-18" look="segments" readout></pro-meter>
+  <pro-meter label="Gain reduction" from="top" reduction="-4.2" readout marks="0 -5 -10 -20"></pro-meter><pro-meter label="Loudness" unit="LUFS" loudness="-12.5" integrated="-15.2" level="-1.4" marks="0 -6 -14 -24 -36"></pro-meter>
+  <div style="display:grid;gap:12px;width:180px"><pro-meter flat label="Guest" level="-10" right="-13"></pro-meter><pro-meter flat label="Disk" unit="%" level="82" readout></pro-meter><pro-meter flat label="Microphone" rest="Microphone not allowed"></pro-meter></div>
+</div></figure>
+
+<figure><figcaption>pro-progress</figcaption><div style="display:grid;gap:12px;width:280px">
+  <pro-progress id="job" label="Exporting talk.mp4" value="42" left="75"></pro-progress><pro-progress id="reads" label="Making proxies" value="0" left="auto"></pro-progress><pro-progress label="Finding faces" note="Camera take 2, frame 1204" stop=""></pro-progress>
+  <pro-progress label="Upload" value="61" state="failed" why="The connection was lost"><pro-button slot="action">Try again</pro-button></pro-progress><pro-progress label="Saving" value="60" state="done" done="Saved"></pro-progress>
+</div></figure>
+
+<figure><figcaption>pro-jobs</figcaption><pro-jobs label="Jobs" linger="600000"><pro-progress label="Proxies, 14 of 20" value="70"></pro-progress><pro-progress label="Transcript" value="30"></pro-progress><pro-progress label="Upload" value="10" state="failed" why="No connection"></pro-progress></pro-jobs>
+  <pro-bar kind="status" label="State" down style="margin-top:12px;max-width:400px"><pro-jobs slot="start" gives="never" as-bar linger="600000"><pro-progress label="Export of Interview, camera A, take 12.mov" value="42" left="130"></pro-progress><pro-progress label="Transcript" value="30"></pro-progress><pro-progress label="Upload" state="waiting"></pro-progress></pro-jobs><span slot="end">24 fps</span></pro-bar></figure>
+
+<figure><figcaption>pro-notice</figcaption><div style="display:grid;gap:8px;width:320px">
+  <pro-notice>The project is open in another window.</pro-notice><pro-notice kind="done" removable>Saved to the cloud.</pro-notice><pro-notice kind="warning" heading="Two files are missing">Their clips show a slate.<pro-button slot="action">Find them…</pro-button></pro-notice>
+  <pro-notice kind="error" quiet>The microphone went away.</pro-notice><pro-notice kind="offer" removable slim>Hold ⇧ for fine steps.</pro-notice>
+</div></figure>
+
+<figure><figcaption>pro-toasts</figcaption><div class="line"><pro-button id="toast">Delete a clip</pro-button> <pro-button id="toast-error">Fail to save</pro-button> <pro-button id="toast-many">Five at once</pro-button></div><pro-toasts></pro-toasts></figure>
+
+<figure><figcaption>pro-state</figcaption><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;max-width:360px">
+  <pro-state is="off" label="Off"></pro-state><pro-state is="on" label="Connected"></pro-state><pro-state is="busy" label="Rendering" by="agent"></pro-state><pro-state is="waiting" label="Waiting"></pro-state><pro-state is="paused" label="Paused"></pro-state><pro-state is="unknown"></pro-state>
+  <pro-state is="done" look="pill"></pro-state><pro-state is="failed" look="pill"></pro-state><pro-state is="warning" look="pill" label="Low light"></pro-state><pro-state is="live" look="pill"></pro-state>
+</div></figure>
+
+<figure><figcaption>pro-badge</figcaption><div style="display:flex;gap:20px;align-items:center"><pro-badge count="3" label="{n} new"></pro-badge><pro-badge count="120" tone="neutral"></pro-badge><pro-badge count="2/3" tone="neutral" label="{n} are on"></pro-badge><pro-badge count="2" tone="alert" at="corner"><pro-button icon="comment" label="Notes"></pro-button></pro-badge><pro-badge count="1" dot at="corner"><pro-button icon="agent" label="Agent"></pro-button></pro-badge></div></figure>
+
+<figure><figcaption>pro-keycap</figcaption><div style="display:flex;gap:16px;align-items:center"><pro-keycap always lights keys="mod+shift+d"></pro-keycap><pro-keycap always lights apart keys="mod+k"></pro-keycap><pro-keycap always lights keys="space"></pro-keycap></div></figure>
+
+<figure><figcaption>pro-empty</figcaption><div style="display:grid;gap:12px;width:320px"><div style="height:150px"><pro-empty kind="offer" heading="No sounds yet" accepts="audio/*">Drop a file here, or choose one.<pro-button slot="action">Choose…</pro-button></pro-empty></div><div style="height:44px"><pro-empty icon="search" heading="Nothing by that name"></pro-empty></div></div></figure>
+
+<figure><figcaption>pro-value</figcaption><div style="display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-start"><pro-value label="Clips" value="18" of="24"></pro-value><pro-value label="Loudness" value="-14.2" unit="LUFS" tone="good" copy></pro-value><pro-value label="Peak" value="-1.0" unit="dB" busy></pro-value><pro-value label="Range" busy></pro-value><div style="width:180px"><pro-value flat label="Rate" value="23.976" unit="fps"></pro-value><pro-value flat label="Length" value="92.5" unit="s"></pro-value><pro-value flat label="Disk" value="410" unit="GB" level="0.8"></pro-value></div></div></figure>
+
+<figure><figcaption>pro-info</figcaption><pro-panel heading="Help" fixed style="width:280px;height:190px;overflow:auto"><pro-button slot="tools" kind="quiet" id="ask" icon="pointer" label="Explain what I point at"></pro-button><pro-info><p style="margin:0;color:var(--pro-muted)">Point at a control, or press it.</p></pro-info></pro-panel><pro-slider id="exposure" label="Exposure" value="0" min="-2" max="2" step="0.1" unit="EV" style="width:280px;margin-top:8px" data-pro-info="Brings the whole picture up or down."></pro-slider></figure>
+
+<figure><figcaption>pro-hints</figcaption><pro-hints rest="⌘K: every command|?: every key" finger="Hold: more" style="width:400px;max-width:100%;background:var(--pro-panel)"><pro-state slot="start" is="done" label="Saved"></pro-state><span slot="end">24 fps</span></pro-hints></figure>
+
+<figure><figcaption>pro-palette</figcaption><pro-button id="commands">Every command</pro-button><pro-palette keys="" free="Ask the agent: {words}" keep="demo">
+  <pro-item value="split" icon="cut" keys="s" keywords="cut razor">Split at the playhead</pro-item><pro-item value="tempo" takes="number" min="20" max="300" unit="BPM">Tempo</pro-item><pro-item value="snap" icon="magnet" on>Snap</pro-item><pro-item value="publish" disabled why="Export it first">Publish</pro-item>
+</pro-palette></figure>
+
+<figure><figcaption>pro-undo</figcaption><pro-undo id="undo"></pro-undo></figure>
+<figure><figcaption>pro-history</figcaption><pro-history id="steps" style="width:280px;height:200px"></pro-history></figure>
+<figure><figcaption>pro-keys-sheet</figcaption><pro-button id="keys">Every key</pro-button><pro-keys-sheet keys="" editable></pro-keys-sheet></figure>
+
+<figure><figcaption>pro-log</figcaption><pro-log id="talk" label="Agent" noun="messages" style="width:320px;height:260px"></pro-log><pro-log id="closed" open="false" label="Notes" style="width:320px;height:180px;margin-top:12px;border:1px solid var(--pro-line)"><pro-entry by="them" label="Kate">The first minute is good now.</pro-entry><pro-entry by="them" label="Ada">Could the music come in a little later, after the door?</pro-entry></pro-log></figure>
+<figure><figcaption>pro-entry</figcaption><div style="width:320px"><pro-entry by="agent" label="Agent" foldable heading="Looked through the transcript" took="12" state="sent">It read 14 minutes and found three long pauses.</pro-entry><pro-entry by="them" label="Kate">That is much better.<pro-button slot="reactions" kind="quiet" toggle on label="You and Ada like it">👍 2</pro-button></pro-entry><pro-entry id="waits" by="me" state="waiting">Make the end shorter too</pro-entry><pro-entry by="me" state="failed">Thanks. And the end?<pro-button slot="action">Try again</pro-button></pro-entry></div></figure>
+
+<figure><figcaption>pro-drop</figcaption><pro-drop label="Drop sounds here" accepts="audio/* .wav" many style="width:280px;height:130px"></pro-drop></figure>
+<figure><figcaption>pro-file</figcaption><div style="display:grid;gap:12px;width:280px"><pro-file label="Cover" accepts="image/*" name="cover"></pro-file><pro-file id="sound" kind="field" label="Sound" accepts="audio/*"></pro-file><pro-file kind="field" label="Music" accepts="audio/*" value="Rain on the roof, the long one.wav" missing="It was on the drive Tour"></pro-file></div></figure>

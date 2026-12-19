@@ -1,0 +1,58 @@
+{
+  "name": "pro-ui",
+  "version": "0.1.0",
+  "description": "Controls for professional software, as web components: drag, turn, trim, reorder, zoom, type and undo, the same way in every control.",
+  "type": "module",
+  "main": "dist/pro-ui.js",
+  "types": "dist/pro-ui.d.ts",
+  "style": "dist/pro-ui.css",
+  "sideEffects": true,
+  "files": [
+    "dist",
+    "docs",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/pro-ui.d.ts",
+      "default": "./dist/pro-ui.js"
+    },
+    "./pro-ui.css": "./dist/pro-ui.css",
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/pro-ui.js"
+    },
+    "./core": {
+      "types": "./dist/parts/core.d.ts",
+      "default": "./dist/parts/core.js"
+    },
+    "./numbers": {
+      "types": "./dist/parts/numbers.d.ts",
+      "default": "./dist/parts/numbers.js"
+    },
+    "./press": {
+      "types": "./dist/parts/press.d.ts",
+      "default": "./dist/parts/press.js"
+    },
+    "./time": {
+      "types": "./dist/parts/time.d.ts",
+      "default": "./dist/parts/time.js"
+    },
+    "./music": {
+      "types": "./dist/parts/music.d.ts",
+      "default": "./dist/parts/music.js"
+    },
+    "./picture": {
+      "types": "./dist/parts/picture.d.ts",
+      "default": "./dist/parts/picture.js"
+    },
+    "./frame": {
+      "types": "./dist/parts/frame.d.ts",
+      "default": "./dist/parts/frame.js"
+    }
+  }
+}

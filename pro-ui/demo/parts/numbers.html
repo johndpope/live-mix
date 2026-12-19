@@ -1,0 +1,76 @@
+<figure><figcaption>pro-knob</figcaption>
+  <div style="display:flex;flex-wrap:wrap;gap:16px 8px;align-items:flex-start">
+    <pro-knob label="Threshold" min="-60" max="0" step="0.5" value="-18" default="-12" unit="dB"></pro-knob>
+    <pro-knob label="Ratio" choices="2:1,4:1,8:1,12:1,20:1,All" value="1"></pro-knob>
+    <pro-knob label="Attack" min="0.1" max="100" step="0.1" taper="log" value="12" default="10" unit="ms"></pro-knob>
+    <pro-knob label="Release" min="10" max="2000" taper="log" value="240" default="100" unit="ms" state="automated"></pro-knob>
+    <pro-knob label="Phase" choices="Normal,Inverted" value="0"></pro-knob>
+    <pro-knob id="cutoff" label="Cutoff" min="20" max="20000" taper="log" value="1240" default="20000" unit="Hz" state="modulated" mod-below="700" mod-above="1800" size="56"></pro-knob>
+    <pro-knob label="Width" cap="pointer" min="0" max="200" value="120" default="100" unit="%"></pro-knob>
+    <pro-knob label="Output" cap="skirt" min="-24" max="24" step="0.1" value="0" default="0" unit="dB" signed></pro-knob>
+    <pro-knob label="Drive" value="35" unit="%" disabled why="The compressor is bypassed"></pro-knob>
+    <pro-knob label="Pan" min="-100" max="100" unit="pan" default="0" value="0" mixed></pro-knob>
+  </div>
+  <div style="display:flex;gap:4px;margin-top:16px">
+    <pro-knob compact size="28" label="Reverb" value="40" unit="%"></pro-knob>
+    <pro-knob compact size="28" label="Delay" value="15" unit="%"></pro-knob>
+    <pro-knob compact size="28" label="Chorus" value="0" unit="%"></pro-knob>
+    <pro-knob compact size="28" label="Parallel" short="Par." value="62" unit="%" state="mapped"></pro-knob>
+  </div>
+</figure>
+<figure><figcaption>pro-fader</figcaption>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+    <pro-fader label="Drums" value="-3"><pro-meter slot="meter" level="-9"></pro-meter><pro-meter slot="meter" level="-11"></pro-meter></pro-fader>
+    <pro-fader label="Bass" value="-6.5" state="automated"><pro-meter slot="meter" level="-14"></pro-meter></pro-fader>
+    <pro-fader label="Voice" value="0" limit="0" limit-why="The guest hears this one"></pro-fader>
+    <pro-fader label="Send" look="bar" value="-12"></pro-fader>
+    <pro-fader label="Keys" narrow value="-18"></pro-fader>
+    <pro-fader label="Strings" value="-10" disabled why="This track is frozen"></pro-fader>
+  </div>
+  <div style="display:grid;gap:8px;max-width:360px;margin-top:16px">
+    <pro-fader flat label="Master" value="-1.5"></pro-fader>
+    <pro-fader flat label="Decks" ends="A,B" min="-1" max="1" step="0.01" default="0" value="0.3" taper="linear" unit="pan" pan-range="1" floor="" marks=""></pro-fader>
+  </div>
+</figure>
+<figure><figcaption>pro-slider</figcaption>
+  <div style="display:grid;gap:8px;max-width:400px">
+    <pro-slider label="Opacity" value="80" default="100" unit="%"></pro-slider>
+    <pro-slider label="Speed" stops="Half:.5 Normal:1 Double:2" min="0.25" max="4" step="0.01" taper="log" default="1" value="1" unit="×"></pro-slider>
+    <pro-slider label="Quality" ticks="5" ends="Smaller,Sharper" value="75" unit="%"></pro-slider>
+    <pro-slider label="Part" low="12" high="48" max="90" step="0.04" unit="time" fps="25"></pro-slider>
+    <pro-slider label="Monitor" icon="headphones" thin value="60" unit="%"></pro-slider>
+    <pro-slider label="Reverb" thin value="35" unit="%" state="automated"></pro-slider>
+    <pro-slider label="Blur" value="20" unit="px" disabled why="A title has nothing to blur"></pro-slider>
+  </div>
+  <div style="display:grid;gap:4px;max-width:280px;margin-top:16px">
+    <pro-slider inside label="Exposure" min="-4" max="4" step="0.01" default="0" value="0.65" unit="EV" signed></pro-slider>
+    <pro-slider inside label="Contrast" min="-100" max="100" default="0" value="-18"></pro-slider>
+    <pro-slider inside label="Saturation" min="0" max="200" default="100" value="100" unit="%"></pro-slider>
+  </div>
+</figure>
+<figure><figcaption>pro-field</figcaption>
+  <div style="display:grid;gap:8px;max-width:340px">
+    <pro-field label="Position" short="X" value="640" default="0" unit="px" keyframe="here"></pro-field>
+    <pro-field label="Scale" min="0" max="400" value="112" default="100" unit="%" keyframe="between"></pro-field>
+    <pro-field label="Rotation" step="0.1" value="-4.5" default="0" unit="deg" keyframe="none"></pro-field>
+    <pro-field label="Starts at" min="0" value="62.52" unit="time" fps="25"></pro-field>
+    <pro-field label="Frame rate" allowed="24 25 30 50 60" value="25" unit="fps"></pro-field>
+    <pro-field label="Copies" steps min="1" max="16" whole value="3"></pro-field>
+    <pro-field label="Tempo" inherited="From the project" min="20" max="300" step="0.1" value="96" unit="BPM"></pro-field>
+    <pro-field label="Seed" value="48213" min="0" max="99999" whole><pro-button slot="action" kind="quiet" icon="die" label="Another one"></pro-button></pro-field>
+    <pro-field label="Sample rate" readonly value="48000" unit="Hz"></pro-field>
+    <pro-field label="Fade out" value="6" min="0" step="0.1" unit="s" wrong="The clip is only 4 seconds long."></pro-field>
+  </div>
+</figure>
+<figure><figcaption>pro-pad</figcaption>
+  <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+    <pro-pad style="width:240px" label="Filter" label-x="Cutoff" label-y="Drive" ends="Dark,Bright,Clean,Hot" default-x="0" default-y="-60" x="30" y="-20" unit="%" trail></pro-pad>
+    <pro-pad style="width:240px" label="Title" min-x="0" max-x="1920" min-y="0" max-y="1080" default-x="960" default-y="540" x="640" y="300" unit="px"></pro-pad>
+    <pro-pad style="width:240px" label="Light" round angle="45" distance="0.7"></pro-pad>
+  </div>
+</figure>
+<figure><figcaption>pro-icon</figcaption>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+    <pro-icon name="mic" label="Microphone"></pro-icon><pro-icon name="mic-off" label="Microphone off"></pro-icon><pro-icon name="metronome"></pro-icon><pro-icon name="razor"></pro-icon><pro-icon name="star"></pro-icon><pro-icon name="star" filled></pro-icon><pro-icon name="freeze"></pro-icon><pro-icon name="freeze-off"></pro-icon><pro-icon name="headphones" size="24"></pro-icon><pro-icon name="headphones" size="40"></pro-icon>
+  </div>
+</figure>
