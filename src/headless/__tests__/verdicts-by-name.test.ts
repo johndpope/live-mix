@@ -282,6 +282,9 @@ describe('a question about all of a sound', () => {
     expect(alone.text).toBe(
       'No place of rain@2 is asked about: glow is true of all of it. Let the person hear the whole of it.',
     )
+    const at: Moment[] = [{ seconds: 9, lasts: 1, section: 'chorus', bar: 7 }]
+    const { text } = await asked(await makes(saying(12, [later, low('pad', at)])))
+    expect(text.split('\n').at(-1)).toBe('True of all of it, so asked about at no place: glow.')
   })
 
   it('names what a game plays, and each sound, line and piece of music is answered by its name', async () => {

@@ -447,7 +447,7 @@ function alongIn({ parts, form: [alone, together] }: Piece): Along | undefined {
  * they say of a bass can be of that one, and is then no word on the sound. It is
  * said once of all that have the same ones, and of a loop that is heard as it is
  * nothing is said. Who plays in place of one that was rejected is named after
- * that, since they can turn that one down as well.
+ * that, since they can reject that one as well.
  */
 export function alongSaid(passages: readonly Piece[], instead: Instead = {}): string[] {
   const all = passages.map(alongIn)
