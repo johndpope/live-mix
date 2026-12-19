@@ -48,6 +48,7 @@ const WHY: Readonly<Record<MusicReport['why'], string>> = {
   free: 'nothing else played',
   phrase: 'what played went on to the end of its phrase',
   cut: 'what played was left in the middle of a phrase',
+  given: 'it was given a time of its own',
   same: 'it played already',
   replaced: 'something else was asked for before it came',
   missing: 'it could not be had',

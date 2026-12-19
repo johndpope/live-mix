@@ -12,7 +12,7 @@ import { dbToGain } from '../core/devices/native/units'
 import { type Engine } from '../core/Engine'
 import { canHoldRender, holdRenderAt, RENDER_QUANTUM_FRAMES } from '../core/render/hold'
 import { type Readings } from './dials'
-import { createDirector, MUSIC } from './director'
+import { createDirector, FADED, MUSIC } from './director'
 import { createLineup, type Lineup } from './layers'
 import { fileOf, type Wanted } from './loader'
 import { HAIR } from './phrase-clock'
@@ -56,7 +56,8 @@ export interface PiecesState {
 
 /** The music of a game. Every name it is given is one of the bank's. */
 export interface Pieces {
-  wish(name: string | null): void
+  /** With `over` the change waits for nothing but the next one to be there, and takes so many seconds. */
+  wish(name: string | null, over?: number): void
   sting(name: string, now: number): void
   /** Asked often, with where the dials stand. */
   step(now: number, dials: Readings): void
@@ -92,8 +93,12 @@ interface Piece {
   next: number
   /** The layers of each phrase that was told, the newest last. */
   phrases: { readonly from: number; readonly layers: ReadonlySet<string> }[]
-  /** Where it begins to fade. */
+  /** Where it begins to fade, or where it is gone when it goes in a time of its own. */
   end: number
+  /** Until when it is heard. */
+  gone: number
+  /** How loud it is at a time, by what was put on the timeline of its gains. */
+  levelAt: (time: number) => number
 }
 
 /** The files of a piece, in the order they are played. */
@@ -126,6 +131,8 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
   let current: Piece | null = null
   let leaving: Piece[] = []
   let wished: string | null = null
+  /** In how many seconds the change to that is to come about, where it has a time of its own. */
+  let over: number | undefined
   let keepWished = (): void => {}
 
   // ---------------------------------------------------------------- making one
@@ -173,7 +180,8 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
     const piece: Piece = {
       ...{ name, music, out, room, lineup },
       ...{ player: null, coming: Promise.resolve(), release: () => {} },
-      ...{ reach: Infinity, next: Infinity, phrases: [], end: Infinity },
+      ...{ reach: Infinity, next: Infinity, phrases: [], end: Infinity, gone: Infinity },
+      levelAt: () => 0,
     }
     if (isBaked(music)) {
       const had: FileHad = (file, when) => fileHad(name, file, when)
@@ -261,15 +269,19 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
 
   // ---------------------------------------------------------------- what plays
 
-  const begin = (name: string, at: number): void => {
+  const begin = (name: string, at: number, isWhole = false): void => {
     const piece = spareOf(name)
     spares.delete(name)
     piece.release = loader.keep(filesOf(name, piece.music))
     piece.reach = at
     piece.next = at
+    const level = dbToGain(piece.music.level ?? 0)
     for (const { gain } of [piece.out, piece.room]) {
-      gain.setTargetAtTime(dbToGain(piece.music.level ?? 0), at, MUSIC.fadeIn)
+      if (isWhole) gain.setValueAtTime(level, at)
+      else gain.setTargetAtTime(level, at, MUSIC.fadeIn)
     }
+    piece.levelAt = (time) =>
+      time < at ? 0 : isWhole ? level : level * (1 - Math.exp((at - time) / MUSIC.fadeIn))
     current = piece
     report.tell(`music ${name}`, null)
     tried(piece, (player) => player.begin(at))
@@ -278,14 +290,46 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
 
   const end = (piece: Piece, at: number): void => {
     for (const { gain } of [piece.out, piece.room]) gain.setTargetAtTime(0, at, MUSIC.fadeOut)
-    piece.lineup.clear()
-    // The layers that are in stay until then.
-    piece.next = Infinity
-    piece.end = at
-    leaving.push(piece)
-    current = null
+    const { levelAt } = piece
+    piece.levelAt = (time) =>
+      time < at ? levelAt(time) : levelAt(at) * Math.exp((at - time) / MUSIC.fadeOut)
+    piece.gone = at + FADED
+    leave(piece, at, at)
+  }
+
+  /** The piece goes from `at` on, and of it nothing begins after `until`. */
+  const leave = (piece: Piece, at: number, until: number): void => {
+    if (piece === current) {
+      piece.lineup.clear()
+      // The layers that are in stay until then.
+      piece.next = Infinity
+      leaving.push(piece)
+      current = null
+    }
+    piece.end = until
     report.event('music over', piece.name, at)
-    tried(piece, (player) => player.end(at))
+    tried(piece, (player) => player.end(until))
+  }
+
+  /**
+   * All that plays goes to nothing in a straight line, and plays on until then: what only came near
+   * nothing would still be heard under what begins there. What was to go later goes now.
+   */
+  const letGo = (at: number, seconds: number): void => {
+    const until = at + seconds
+    for (const piece of [...leaving, ...(current ? [current] : [])]) {
+      if (piece.gone <= until + HAIR) continue
+      const level = piece.levelAt(at)
+      for (const { gain } of [piece.out, piece.room]) {
+        gain.cancelScheduledValues(at)
+        gain.setValueAtTime(level, at)
+        gain.linearRampToValueAtTime(0, until)
+      }
+      piece.levelAt = (time) => level * Math.min(1, Math.max(0, (until - time) / seconds))
+      piece.gone = until
+      // One whose end is behind it was told of then, and only what still rings of it goes sooner.
+      if (piece.end > at) leave(piece, at, Math.min(piece.end, until))
+    }
   }
 
   /** Tells the player everything up to `TIMES.ahead` from now, and nothing after the end of its piece. */
@@ -329,7 +373,8 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
     )
 
   return {
-    wish(name) {
+    wish(name, seconds) {
+      over = seconds
       if (name === wished) return
       wished = name
       const before = keepWished
@@ -339,11 +384,12 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
     },
     sting: (name, now) => stings.ask(name, now),
     step(now, dials) {
-      director.wish(goal(), now)
+      director.wish(goal(), now, over)
       const phraseEnd = current && tried(current, (player) => player.phraseEnd(now))
       for (const step of director.step(now, phraseEnd ?? null)) {
-        if (step.do === 'begin') begin(step.name, step.at)
+        if (step.do === 'begin') begin(step.name, step.at, step.isWhole)
         else if (step.do === 'step back') stings.play(step.at, step.until)
+        else if (step.do === 'let go') letGo(step.at, step.over)
         else if (current) end(current, step.at)
       }
       // The end of a piece can be fixed long before its player was told everything up to there.

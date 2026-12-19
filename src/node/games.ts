@@ -6,7 +6,7 @@
 // What is in such a folder can have come with somebody's game. So no link is
 // followed out of it, and no name in it leads anywhere else.
 
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 
 import { type Encode, type GameFolder, type Games } from '../headless/game/games'
@@ -77,6 +77,14 @@ function folderAt(path: string, out: string): GameFolder {
           await stage.leave()
         }
       }),
+    async remove(file) {
+      const place = placeOf(file)
+      await followNoLink(dirname(place), out)
+      const there = await look(place)
+      if (!there?.isFile()) return undefined
+      await unlink(place)
+      return there.size
+    },
   }
 }
 

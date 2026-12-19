@@ -6,6 +6,7 @@
 // others to be said, and to have it is only to read a file.
 
 import { resolveSpace } from '../../core/tracks/space'
+import { goneAfter } from '../../game/beds'
 import { type SpaceName, SPACES } from '../../game/spaces'
 import { type BankPhrase, type GameBank } from '../../game/types'
 import { type Checked, FieldReader, inside, type NumberRule } from '../fields'
@@ -93,12 +94,13 @@ export function partOf(
   const { from, to } = stretch
   const before = script.calls.filter(({ at }) => at < to)
   const workedFrom = Math.max(0, from - Math.max(RINGS_ON, ...ringsIn(before, bank)))
-  const isLate = ({ at }: Call): boolean => at >= workedFrom - IS_OVER
-  /** Of what holds until it is asked for otherwise, all that held at some time from then on. */
+  // An ambience that is left in a long time is heard for longer than that.
+  const isLate = ({ at, what, over }: Call): boolean =>
+    at >= workedFrom - Math.max(IS_OVER, what === 'ambience' ? goneAfter(over) : 0)
+  /** Of what holds until it is asked for otherwise, all that was heard at some time from then on. */
   const holding = (what: Call['what']): ReadonlySet<string> => {
     const its = before.filter((call) => call.what === what)
-    const early = its.filter((call) => !isLate(call))
-    return namesOf([...early.slice(-1), ...its.filter(isLate)])
+    return namesOf(its.filter((_, index) => index === its.length - 1 || isLate(its[index + 1])))
   }
   const holds = { ambience: holding('ambience'), music: holding('music') }
   // How long a recording goes on shows once it is read, and then there is no more to be made of it.

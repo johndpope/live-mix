@@ -106,6 +106,8 @@ describe('a number in a bank', () => {
     ['rooms.passage.muffle', 0, 1, 0.01, 'wrong'],
     ['lines.hello.level', -60, 40, 0.1, 'brought'],
     ['mix.music', -60, 24, 0.1, 'brought'],
+    // Whoever needs a lower one than there is would ship what is too loud, so it is not brought to the end.
+    ['mix.ceiling', -6, -0.5, 0.1, 'wrong'],
   ])('at %s goes from %d to %d', (path, least, most, past, outside) => {
     for (const end of [least, most]) expect(readWith(path, end).issues).toEqual([])
     for (const [number, end] of [

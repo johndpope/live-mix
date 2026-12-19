@@ -51,6 +51,8 @@ export interface Product {
   readonly picture?: Uint8Array
   /** What it plays, as a MIDI file. */
   readonly midi?: Uint8Array
+  /** What the making of it took, in a sentence. Absent where there is nothing to say of that. */
+  readonly took?: string
 }
 
 /** A document that was read. */
@@ -178,6 +180,7 @@ interface Made {
   /** What tells the recordings of each of its parts from any others. */
   readonly plays?: ReadonlyMap<string, string>
   readonly picture?: Uint8Array
+  readonly took?: string
   /** What it was made to be read beside, for where that could not be kept with it. */
   readonly beside?: GoesBy
   /** What it was made of, with each thing named as whoever sent it did. */
@@ -329,7 +332,7 @@ export async function makeWith<T>(
     make: async (making) => {
       const product = await craft.make(thing, document, host, making)
       await making.turn()
-      const { audio, report, picture: drawn, midi } = product
+      const { audio, report, picture: drawn, midi, took } = product
       const work = await host.works.keep(
         { ...{ kind, title, document, report }, ...origin, liveMix, recordings },
         audio,
@@ -339,7 +342,7 @@ export async function makeWith<T>(
       await keepBeside(work, beside.name, host)
       const its = { work, older, issues, said: earlier, plays: read.plays }
       const before = start.before ?? newest
-      return { ...its, before, picture: drawn, beside, sent, begins }
+      return { ...its, before, picture: drawn, took, beside, sent, begins }
     },
   }
   // What was made since the last call waited for it is answered as made, and not as there already.
@@ -749,7 +752,7 @@ export const olderReport = (
 
 async function madeAnswer<T>(
   craft: Craft<T>,
-  { work, older, issues, said = [], before, plays, picture, beside, sent, begins }: Made,
+  { work, older, issues, said = [], before, plays, picture, took, beside, sent, begins }: Made,
   host: ToolHost,
   asked: Pick<Asked, 'picture' | 'profile'>,
 ): Promise<ToolAnswer> {
@@ -774,6 +777,7 @@ async function madeAnswer<T>(
     text: [
       ...older,
       `${work.name} is made.`,
+      ...(took === undefined ? [] : [took]),
       ...workLines(craft, work),
       ...lines,
       '',

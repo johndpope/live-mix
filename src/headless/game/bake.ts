@@ -8,9 +8,9 @@ import { type ToolHost } from '../tools/host'
 import { type ToolRun } from '../tools/tool'
 import { bankOf } from './baked'
 import { type GameFolder } from './games'
-import { type HeardThing, makeThings } from './make-things'
+import { type HeardThing, isHeld, makeThings } from './make-things'
 import { type GameFormat, packed, type Packing, packingOf } from './pack'
-import { BakeRecord, hashOf, type KeptThing } from './record'
+import { BakeRecord, hashOf, type KeptThing, type Tidied } from './record'
 import { type Thing } from './thing'
 
 const BYTES_IN_A_SAMPLE = Float32Array.BYTES_PER_ELEMENT
@@ -22,6 +22,8 @@ export interface BakeOrder {
   readonly things: readonly Thing[]
   /** What the longer sounds are written as (default `opus`). */
   readonly format?: GameFormat
+  /** Whether the files of earlier bakes that the bank does not name are taken away once all is done. */
+  readonly tidy?: boolean
 }
 
 /** A thing of the bank, as it lies in the folder. */
@@ -45,9 +47,24 @@ export interface Bake {
   readonly things: readonly BakedThing[]
   /** The files of earlier bakes that this bank does not name. */
   readonly unused: readonly string[]
+  /** How many of what is new in the folder were there from a rehearsal or an earlier bake, and only packed and written. */
+  readonly there: number
+  /** What was taken away, where that was asked for. */
+  readonly tidied?: Tidied
 }
 
-type Host = Pick<ToolHost, 'workers' | 'liveMix' | 'games'>
+/** What a bake would do, by the places of the things in the bank. */
+export interface Foreseen {
+  readonly folder: string
+  /** What it would make. */
+  readonly make: readonly string[]
+  /** How many of those are there from a rehearsal or an earlier bake, and would only be packed and written. */
+  readonly there: number
+  /** What stands in the folder as the bank asks for it. */
+  readonly stands: readonly string[]
+}
+
+type Host = Pick<ToolHost, 'workers' | 'held' | 'liveMix' | 'games'>
 
 /**
  * What the record has in the place of the name of what a thing is made from. That
@@ -76,15 +93,33 @@ export async function bake(
   }
 }
 
-async function bakeInto(
+/** Looks at what a bake into the folder of a game would do. Nothing is made for it, and nothing written. */
+export async function foresee(
   folder: GameFolder,
-  { bank, things, format = 'opus' }: BakeOrder,
-  { workers, liveMix, games }: Host,
-  { signal = new AbortController().signal, onProgress }: ToolRun = {},
-): Promise<Bake | { readonly wrong: string }> {
+  order: Omit<BakeOrder, 'bank'>,
+  host: Pick<Host, 'held' | 'liveMix' | 'games'>,
+  signal?: AbortSignal,
+): Promise<Foreseen | { readonly wrong: string }> {
   const record = await BakeRecord.open(folder)
   if ('wrong' in record) return record
+  const { asked } = await standingIn(record, order, host, signal)
+  const make = asked.map(({ path }) => path)
+  return {
+    ...{ folder: folder.path, make },
+    there: asked.filter((thing) => isHeld(thing, host.held)).length,
+    stands: order.things.map(({ path }) => path).filter((path) => !make.includes(path)),
+  }
+}
+
+/** What of some things stands in a folder as it is asked for, and what is to be made. */
+async function standingIn(
+  record: BakeRecord,
+  { things, format = 'opus' }: Omit<BakeOrder, 'bank'>,
+  { liveMix, games }: Pick<Host, 'liveMix' | 'games'>,
+  signal?: AbortSignal,
+) {
   const packing = await packingOf(format, games?.encode, signal)
+  /** What each is known by: all that it is made from, and by whom. */
   const hashes = new Map(
     things.map(({ path, kind, content }) => {
       return [path, hashOf([liveMix ?? null, packing.format, kind, content])]
@@ -94,6 +129,20 @@ async function bakeInto(
     things.map(({ path }) => [path, record.standing(path, hashes.get(path) ?? '')]),
   )
   const asked = things.filter(({ path }) => standing.get(path) === undefined)
+  return { packing, hashes, standing, asked }
+}
+
+async function bakeInto(
+  folder: GameFolder,
+  order: BakeOrder,
+  host: Host,
+  { signal = new AbortController().signal, onProgress }: ToolRun = {},
+): Promise<Bake | { readonly wrong: string }> {
+  const { bank, things, tidy = false } = order
+  const { workers, held } = host
+  const record = await BakeRecord.open(folder)
+  if ('wrong' in record) return record
+  const { packing, hashes, standing, asked } = await standingIn(record, order, host, signal)
   const places = record.placesFor(asked)
 
   const keep = async (
@@ -145,16 +194,18 @@ async function bakeInto(
 
   const keeping: Promise<void>[] = []
   try {
-    await makeThings(asked, { workers, signal, onProgress }, (thing, made, ended) => {
+    const its = { workers, held, signal, onProgress }
+    const { there } = await makeThings(asked, its, (thing, made, ended) => {
       ended.throwIfAborted()
       const kept = keep(thing, made, ended)
       keeping.push(kept)
       return kept
     })
     const { lie, shipped } = byNow(bank)
-    const closed = await record.close(shipped.bank, paths)
+    const { isNewBank, unused } = await record.close(shipped.bank, paths)
     return {
-      ...{ folder: folder.path, bank: shipped.bank, packing, ...closed },
+      ...{ folder: folder.path, bank: shipped.bank, isNewBank, packing, there },
+      ...(tidy ? await record.tidy(unused) : { unused }),
       things: lie.map((its) => {
         const { thing, kept } = its
         const more = shipped.said.get(thing.path)

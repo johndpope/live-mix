@@ -15,6 +15,7 @@ import { inTime } from '../game/rehearse'
 import { GAME_RATE, type Thing, type ThingKind } from '../game/thing'
 import { inline } from '../jobs'
 import { hear, loudnessOf } from '../piece/series'
+import { reportText } from '../report'
 import { STRICT } from './piece-support'
 import {
   CHASE,
@@ -332,6 +333,75 @@ describe('a change of music that is on its way', () => {
     expect(high).toMatchObject({ to: 'high', endedSec: near(3.15), why: 'phrase' })
     expect(high.beganSec).toBeGreaterThan(4.34)
     expect(high.beganSec).toBeLessThan(4.46)
+  })
+})
+
+describe('a change with a time of its own', () => {
+  // A bar is a phrase and a second long, and four of them are one.
+  const long = {
+    ...pieceOf({ low: './low.wav' }),
+    sections: {
+      a: {
+        bars: 4,
+        play: { low: 'x...............x...............x...............x...............' },
+      },
+    },
+  }
+  const bank = {
+    music: { low: { piece: long }, high: { piece: pieceOf({ high: './high.wav' }) } },
+  }
+  const near = (sec: number) => expect.closeTo(sec, 2) as number
+  const played = (seconds: number, ...asked: JsonObject[]) =>
+    rehearsed(bank, { script: [{ at: 0, music: 'low' }, ...asked], seconds }, FILES)
+
+  it('is told with when what played began to go, and is nothing to put right', async () => {
+    const { audio, game, report } = await played(
+      9,
+      { at: 2.5, music: 'high', over: 1 },
+      { at: 6.25, music: null, over: 0 },
+    )
+    expect(game.music.slice(1)).toEqual([
+      { askedSec: 2.5, to: 'high', endedSec: 2.5, beganSec: 3.5, why: 'given' },
+      { askedSec: 6.25, to: null, endedSec: 6.25, beganSec: null, why: 'given' },
+    ])
+    const heard = (hz: number, from: number) => toneDb(audio.channels[0], hz, from, from + 0.2)
+    expect(heard(LOW, 3.2)).toBeLessThan(heard(LOW, 2.2) - 6)
+    expect(heard(LOW, 3.6)).toBeLessThan(-80)
+    expect(heard(HIGH, 3.2)).toBeLessThan(-80)
+    expect(heard(HIGH, 3.6)).toBeGreaterThan(-30)
+    expect(rmsDb(audio.channels[0], 6.27, 9)).toBeLessThan(-80)
+    expect(report.problems.map(({ code }) => code)).not.toContain('cut_music')
+    expect(reportText(report)).toContain('it was given a time of its own')
+  })
+
+  it('is one with a time of its own also where the same is said again without, in the same moment', async () => {
+    const again = { at: 2.5, music: 'high' }
+    const { game } = await played(5, { at: 2.5, music: 'high', over: 1 }, again)
+    expect(game.music.slice(1)).toEqual([
+      { askedSec: 2.5, to: 'high', endedSec: 2.5, beganSec: 3.5, why: 'given' },
+    ])
+  })
+
+  it('of the ambience is there before the next turn of the engine', async () => {
+    const night = { beds: { wind: { sound: toned(WIND, { loop: true }) } } }
+    // The engine looks at what is wished for at 2.5 s and at 2.6 s.
+    const script = [{ at: 2.53, ambience: 'night', over: 0 }]
+    const { audio } = await rehearsed({ ambience: { night } }, { script, seconds: 4 }, FILES)
+    const heard = (from: number, to: number) => toneDb(audio.channels[0], WIND, from, to)
+    expect(heard(2.55, 2.59)).toBeGreaterThan(heard(3, 3.5) - 1)
+  })
+
+  it('that comes sooner than the one that was fixed already is told as it came', async () => {
+    // The phrase ends at 4.15, and the next one would begin at 5.35. That is told from 3.3 on.
+    const { game } = await played(8, { at: 2.5, music: 'high' }, { at: 4, music: 'high', over: 0 })
+    expect(game.music.slice(1)).toEqual([
+      { askedSec: 2.5, to: 'high', endedSec: 4, beganSec: near(4.05), why: 'given' },
+    ])
+    // Counted in tenths of a second.
+    expect(game.passages.map(({ music, seconds }) => [music, seconds])).toEqual([
+      ['low', 3.8],
+      ['high', 4],
+    ])
   })
 })
 
@@ -706,6 +776,12 @@ describe('the end of a game', () => {
     // Three of a tenth of a second each, and no two of them in one.
     expect(seconds).toBeGreaterThanOrEqual(0.3)
     expect(seconds).toBeLessThanOrEqual(0.6)
+
+    const lower = await rehearsed({ ...bank(10), mix: { ceiling: -3 } }, { script, seconds: 6 })
+    expect(lower.report.whole.peak).toBeCloseTo(-3, 1)
+    expect(lower.game.heldDown?.ceiling).toBe(-3)
+    expect(lower.game.heldDown?.moments[0].db).toBeCloseTo(over + 2, 0)
+    expect(reportText(lower.report)).toContain('none comes out over -3 dBTP')
   })
 
   it('names the ambience that a sound came with by itself, and the music with its layers', async () => {

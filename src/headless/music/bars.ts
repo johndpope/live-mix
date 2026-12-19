@@ -14,6 +14,12 @@ export const MOST_NOTES = 20_000
 /** How near two times have to be to be one: thirds of a beat add up to that, and not to the beat. */
 export const NEAR = 1e-6
 
+/**
+ * What begins less than this before a section begins with it, in beats: what counts for itself, or
+ * was played by hand, is never that exact, and nobody hears it.
+ */
+export const JUST_BEFORE = 0.01
+
 interface Finding {
   readonly message: string
   readonly bar?: number

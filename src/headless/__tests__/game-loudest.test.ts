@@ -95,6 +95,28 @@ describe('what goes round in a rehearsal', () => {
     }
   })
 
+  it('begins anew where a change at once left nothing of it, also of one from before the last', async () => {
+    const mill = { beds: { wheel: { sound: './mill.wav' } } }
+    const script: JsonObject[] = [
+      { at: 0, ambience: 'quay' },
+      { at: 3, ambience: 'mill' },
+      { at: 4, ambience: null, over: 0 },
+      // With a time of its own it begins with the call, and not with the next turn of the engine.
+      { at: 5.03, ambience: 'quay', over: 0 },
+    ]
+    const bank = { ambience: { quay, mill } }
+    const { audio, game } = await rehearsed(bank, { script, seconds: 12 }, STRUCK)
+    const { rounds = [] } = game
+    expect(rounds).toMatchObject([
+      { ambience: 'quay', fromSec: 0.1, toSec: 3 },
+      { ambience: 'mill', fromSec: 3, toSec: 4 },
+      { ambience: 'quay', fromSec: 5.03, toSec: 12, startSec: 5.03 },
+    ])
+    const strokes = strokesIn(audio).filter((sec) => sec > 6)
+    expect(strokes.length).toBeGreaterThanOrEqual(3)
+    for (const sec of strokes) expect(offBy(rounds[2], sec, SEA_AT), String(sec)).toBeLessThan(0.02)
+  })
+
   it('is each thing that is held by itself, which begins somewhere in its file', async () => {
     const script: JsonObject[] = [
       { at: 1.23, hold: 'mill', until: 7 },

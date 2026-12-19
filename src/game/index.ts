@@ -6,6 +6,7 @@
 
 export { readBank } from './bank'
 export {
+  type ChangeTime,
   createGameAudio,
   type GameAudio,
   type GameAudioOptions,

@@ -78,3 +78,98 @@ describe('the renders that are held', () => {
     expect(held.bytes).toBe(4 * 55 + 2 * 3)
   })
 })
+
+describe('what else is held beside them', () => {
+  const bytesOf = ({ byteLength }: Float32Array): number => byteLength
+  /** Something of so many bytes, and how many times it was made. */
+  const making = (bytes: number) => {
+    const its = { times: 0 }
+    const make = (): Promise<Float32Array> => {
+      its.times += 1
+      return Promise.resolve(new Float32Array(bytes / 4))
+    }
+    return { its, make }
+  }
+
+  it('is made once, and is there from then on', async () => {
+    const held = new HeldRenders()
+    const { its, make } = making(400)
+    expect(held.has('a')).toBe(false)
+    const first = await held.once('a', make, bytesOf)
+    expect(first.isNew).toBe(true)
+    expect(held.has('a')).toBe(true)
+    expect(await held.once('a', make, bytesOf)).toEqual({ made: first.made, isNew: false })
+    expect(its.times).toBe(1)
+    // A render of a stretch that goes by the same key is something else.
+    expect(held.open().take('a')).toBeUndefined()
+  })
+
+  it('has one limit with them, and what was used longest ago goes first', async () => {
+    const held = new HeldRenders(1000)
+    const piece = held.open()
+    piece.keep('stretch', render(400))
+    piece.close()
+    await held.once('a', making(400).make, bytesOf)
+    const again = held.open()
+    expect(again.take('stretch')).toBeDefined()
+    again.close()
+    await held.once('b', making(400).make, bytesOf)
+    expect([held.has('a'), held.has('b')]).toEqual([false, true])
+    expect(held.open().take('stretch')).toBeDefined()
+    expect(held.bytes).toBeLessThanOrEqual(1000)
+
+    // To ask for one that is there is to use it.
+    const two = new HeldRenders(1000)
+    for (const key of ['a', 'b', 'a', 'c']) await two.once(key, making(400).make, bytesOf)
+    expect(['a', 'b', 'c'].map((key) => two.has(key))).toEqual([true, false, true])
+  })
+
+  it('is not held where it is larger than all that may be, and nothing is let go for it', async () => {
+    const held = new HeldRenders(1000)
+    await held.once('a', making(400).make, bytesOf)
+    const large = making(4000)
+    expect((await held.once('large', large.make, bytesOf)).made).toHaveLength(1000)
+    expect([held.has('a'), held.has('large')]).toEqual([true, false])
+    expect((await held.once('large', large.make, bytesOf)).isNew).toBe(true)
+    expect(large.its.times).toBe(2)
+  })
+
+  it('is made a single time for all that ask for it at once', async () => {
+    const held = new HeldRenders()
+    const { its, make } = making(400)
+    const all = await Promise.all([1, 2, 3].map(() => held.once('a', make, bytesOf)))
+    expect(all.map(({ isNew }) => isNew)).toEqual([true, false, false])
+    expect(its.times).toBe(1)
+  })
+
+  it('is not held where its making failed, and whoever waited for that makes it', async () => {
+    const held = new HeldRenders()
+    const failing = held.once<Float32Array>(
+      'a',
+      () => Promise.reject(new Error('It was ended.')),
+      bytesOf,
+    )
+    const { its, make } = making(400)
+    const waiting = held.once('a', make, bytesOf)
+    await expect(failing).rejects.toThrow('It was ended.')
+    expect((await waiting).isNew).toBe(true)
+    expect(its.times).toBe(1)
+  })
+
+  it('is not waited for by who was ended, and is there for the others', async () => {
+    const held = new HeldRenders()
+    let finish = (_: Float32Array): void => undefined
+    const slow = held.once(
+      'a',
+      () => new Promise<Float32Array>((resolve) => (finish = resolve)),
+      bytesOf,
+    )
+    const ending = new AbortController()
+    const left = held.once('a', making(400).make, bytesOf, ending.signal)
+    ending.abort(new Error('Nobody waits for it.'))
+    await expect(left).rejects.toThrow('Nobody waits for it.')
+    finish(new Float32Array(100))
+    expect((await slow).isNew).toBe(true)
+    expect(held.has('a')).toBe(true)
+  })
+})

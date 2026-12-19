@@ -468,6 +468,52 @@ describe('the music of a bank', () => {
   })
 })
 
+describe('a piece that was not written for a game', () => {
+  const piece = {
+    ...{ feel: STRICT, tempo: 120, parts: { bass: 'fm-bass' }, form: 'a' },
+    motifs: { walk: 'C2:1 D2:1' },
+    sections: { a: { bars: 1, play: { bass: { motif: 'walk', at: [0, 2] } } } },
+  }
+  const saidOf = async (more: JsonObject): Promise<string[]> => {
+    const bank: GameBank = { format: 1, music: { chase: { piece: { ...piece, ...more } } } }
+    return (await thingsOf(bank, hostOf())).issues.map(issueLine)
+  }
+
+  it('goes round all the same where it says that it does not, which is told', async () => {
+    expect(await saidOf({ loop: false })).toEqual([
+      'music.chase.piece.loop: is false, and a game plays its music round and round: after the last section comes the first. For one that is to end, write a section with nothing in it at its end, as long as the last notes ring, and ask for no music there',
+    ])
+    expect(await saidOf({ loop: true })).toEqual([])
+    expect(await saidOf({})).toEqual([])
+  })
+
+  it('is played where a motif of it begins less than a hundredth of a beat too soon', async () => {
+    const early = (at: number): JsonObject => ({
+      sections: { a: { bars: 1, play: { bass: { motif: 'walk', at: [at, 2] } } } },
+    })
+    expect(await saidOf(early(-0.003))).toEqual([
+      'music.chase.piece.sections.a.play.bass.at[0]: is -0.003, less than 0.01 beats before the section, and was taken to begin with it',
+    ])
+    expect((await saidOf(early(-0.02)))[0]).toMatch(/at\[0\]: is -0\.02, and /)
+  })
+
+  it('begins with its pickup where a motif of it begins a hair before that', async () => {
+    const sections = (at: number): JsonObject => ({
+      a: { bars: 1, pickup: 1, play: { bass: { motif: 'walk', at: [at, 2] } } },
+    })
+    /** The beats of its notes, as they are written down for a game that plays them live. */
+    const beatsOf = async (at: number): Promise<unknown> => {
+      const its = await found({
+        music: { chase: { piece: { ...piece, sections: sections(at) }, live: true } },
+      })
+      const { baked } = await its['music.chase'].make()
+      return baked([]).phrases?.[0].notes?.bass
+    }
+    expect(await beatsOf(-1.003)).toEqual(await beatsOf(-1))
+    expect(await beatsOf(-1)).not.toEqual(await beatsOf(0))
+  })
+})
+
 describe('a name in a bank', () => {
   const BAR: JsonObject = {
     ...{ feel: STRICT, tempo: 240, form: 'a' },

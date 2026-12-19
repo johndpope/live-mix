@@ -13,6 +13,8 @@ export type MusicWhy =
   | 'phrase'
   /** What played before was left in the middle of a phrase that was too long to wait for. */
   | 'cut'
+  /** It was given a time of its own, and what played before went in that. */
+  | 'given'
   /** It played already. */
   | 'same'
   /** Something else was asked for before it came. */

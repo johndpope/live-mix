@@ -2,8 +2,8 @@
 // something that counts for itself.
 
 import { nearestNames } from '../names'
-import { amount, quoted, shown } from '../say'
-import { Findings, MOST_NOTES, NEAR } from './bars'
+import { amount, counted, quoted, shown } from '../say'
+import { Findings, JUST_BEFORE, MOST_NOTES, NEAR } from './bars'
 import { noNote, readLevel } from './note-text'
 import { nearestPitches, readPitch } from './pitch'
 import { type BarShape, type BeatNote, type Reading, VELOCITY } from './types'
@@ -44,7 +44,9 @@ export function readNoteList(list: unknown, shape: BarShape): Reading<BeatNote[]
   } else if (entries.some((entry) => entry?.velocity === 1)) {
     found.mended('a velocity of 1 was read as the softest there is, 1 of 127: for full write 127')
   }
+  const first = 0 - (shape.pickup ?? 0)
   const end = shape.bars * shape.beatsPerBar
+  let brought = 0
 
   entries.forEach((entry, index) => {
     let right = true
@@ -64,7 +66,7 @@ export function readNoteList(list: unknown, shape: BarShape): Reading<BeatNote[]
     }
     if (typeof at !== 'number' || !Number.isFinite(at)) {
       wrong(`begins at ${shown(at)}, where the beats from the start of the section should be`)
-    } else if (at < -(shape.pickup ?? 0) - NEAR) {
+    } else if (at < first - NEAR && at <= first - JUST_BEFORE) {
       wrong(`begins at beat ${amount(at)}, before the section and its pickup`)
     } else if (at >= end - NEAR) {
       wrong(`begins at beat ${amount(at)}, and the section ends at ${amount(end)}, counted from 0`)
@@ -86,7 +88,14 @@ export function readNoteList(list: unknown, shape: BarShape): Reading<BeatNote[]
       wrong(`has a velocity of ${shown(velocity)}, where a whole number from 1 to 127 should be`)
     }
     if (!right || pitch === undefined || level === undefined) return
-    value.push({ beat: Number(at), beats: Number(beats), note: pitch, velocity: level })
+    const isBefore = Number(at) < first - NEAR
+    if (isBefore) brought += 1
+    const beat = isBefore ? first : Number(at)
+    value.push({ beat, beats: Number(beats), note: pitch, velocity: level })
   })
+  if (brought > 0) {
+    const what = `what begins less than ${JUST_BEFORE} beats before the section`
+    found.mended(`${what} was taken to begin with it: ${counted(brought, 'note')}`)
+  }
   return { value: value.sort((a, b) => a.beat - b.beat), issues: found.list() }
 }

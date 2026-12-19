@@ -9,6 +9,9 @@ const unknown = (): null => null
 /** What was said to do, and when. */
 type Said = MusicStep & { said: number }
 
+/** Which piece a step is of. What is let go is all that plays. */
+const nameOf = (step: MusicStep): string => (step.do === 'let go' ? 'all' : step.name)
+
 /**
  * Moves time on in steps of a tenth of a second, as a game does, and gathers
  * what is said to do. `game` is what the game does at each of them first.
@@ -118,7 +121,7 @@ describe('music that is wished for', () => {
         if (now === 1) director.wish('shore', now)
         if (now === back) director.wish('cave', now)
       })
-      return said.map((step) => `${step.do} ${step.name}`)
+      return said.map((step) => `${step.do} ${nameOf(step)}`)
     }
     expect(there(5.4)).toEqual([])
     expect(there(5.6)).toEqual(['end cave', 'begin shore'])
@@ -253,7 +256,7 @@ describe('a change that is fixed', () => {
       if (now === 3) director.wish('shore', now)
       if (now === 5.6) director.wish('mill', now)
     })
-    expect(said.map(({ do: what, name, at }) => [what, name, Number(at.toFixed(3))])).toEqual([
+    expect(said.map((step) => [step.do, nameOf(step), Number(step.at.toFixed(3))])).toEqual([
       ['end', 'cave', 8],
       ['begin', 'shore', 9.2],
       ['end', 'shore', 17.2],
@@ -403,5 +406,63 @@ describe('a sting', () => {
     director.sting('found', 2)
     expect(director.step(0, null)).toMatchObject([{ do: 'step back', name: 'found', at: 0.05 }])
     expect(director.state(1)).toMatchObject({ phase: 'silent', sting: 'found' })
+  })
+})
+
+describe('a wish with a time of its own', () => {
+  it('waits for no phrase, no moment and no gap', () => {
+    const director = inTheCave()
+    director.wish('shore', 3, 2)
+    expect(director.step(3, 8)).toEqual([
+      { do: 'let go', at: 3, over: 2 },
+      { do: 'begin', name: 'shore', at: 5, isWhole: true },
+    ])
+    // Said again with every picture it is the same wish.
+    const said = run(director, 3.1, 12, eights, (now) => director.wish('shore', now, 2))
+    expect(said).toEqual([])
+  })
+
+  it('has what comes after it begin no sooner than it can be put on a timeline', () => {
+    const director = inTheCave()
+    director.wish('shore', 3, 0.01)
+    expect(director.step(3, 8).at(-1)).toEqual({
+      ...{ do: 'begin', name: 'shore', isWhole: true },
+      at: expect.closeTo(3.05, 9) as number,
+    })
+  })
+
+  it('takes back a change that is fixed and is to come later', () => {
+    const director = inTheCave()
+    director.wish('shore', 3)
+    // From half past five on it ends at eight, and the next one begins at a quarter past nine.
+    expect(run(director, 3.1, 6, eights).map((each) => each.do)).toEqual(['end', 'begin'])
+    director.wish('shore', 6, 0.5)
+    expect(director.step(6, 8)).toEqual([
+      { do: 'let go', at: 6, over: 0.5 },
+      { do: 'begin', name: 'shore', at: 6.5, isWhole: true },
+    ])
+    expect(director.state(6.2)).toMatchObject({ phase: 'ending', playing: 'cave' })
+    expect(director.state(6.6)).toMatchObject({ phase: 'playing', playing: 'shore' })
+    expect(director.step(6.6, 14.5)).toEqual([])
+  })
+
+  it('does nothing where what plays ends sooner by itself', () => {
+    const director = inTheCave()
+    director.wish(null, 3)
+    expect(run(director, 3.1, 6, eights)).toMatchObject([{ do: 'end', at: 8 }])
+    director.wish(null, 6, 5)
+    expect(run(director, 6, 12, eights)).toEqual([])
+  })
+
+  it('is over with the next one, which waits as it always does', () => {
+    const director = inTheCave()
+    director.wish('shore', 3, 0.5)
+    expect(director.step(3, 8)).toHaveLength(2)
+    director.wish('cave', 5)
+    const said = run(director, 5, 13, (now) => (Math.floor((now - 3.5) / 8) + 1) * 8 + 3.5)
+    expect(said).toMatchObject([
+      { said: 9, do: 'end', name: 'shore', at: 11.5 },
+      { do: 'begin', name: 'cave', at: 12.7 },
+    ])
   })
 })

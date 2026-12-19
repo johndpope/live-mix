@@ -4,6 +4,7 @@
 // call for the same thing waits for the same work. Its result is held until
 // somebody has had it.
 
+import { unlessEnded } from '../ended'
 import { type CallRun, type ToolRun } from './tool'
 import { type WorkKind } from './works'
 
@@ -263,20 +264,5 @@ export class Making {
 
   private forget(work: Running): void {
     this.running = this.running.filter((each) => each !== work)
-  }
-}
-
-/** Waits for something, unless what waits is ended first. */
-async function unlessEnded(what: Promise<unknown>, signal: AbortSignal): Promise<void> {
-  let leave = (): void => undefined
-  const ended = new Promise<never>((_, reject) => {
-    leave = () => reject(signal.reason as Error)
-    signal.addEventListener('abort', leave)
-  })
-  try {
-    signal.throwIfAborted()
-    await Promise.race([what, ended])
-  } finally {
-    signal.removeEventListener('abort', leave)
   }
 }

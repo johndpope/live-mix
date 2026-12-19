@@ -13,7 +13,7 @@ import { type Issue } from '../issues'
 import { type ToolHost } from '../tools/host'
 import { blindReelIn, whyUnmeasured } from '../tools/unmeasured'
 import { forGame } from './source'
-import { inDb, type Thing } from './thing'
+import { asFiles, inDb, type MadeThing, type Thing } from './thing'
 
 /** How much silence stays at each end, in seconds. */
 const SILENCE_SEC = 0.03
@@ -55,13 +55,18 @@ export async function lineThing(
         const levelDb = inDb(gainOf(heardAs(audio)))
         return {
           sounds: [{ audio, round: false, end: '' }],
-          baked: (files) => ({ files: [...files], levelDb }),
+          baked: turnedUp(levelDb),
           said: [],
         }
       },
     },
   }
 }
+
+/** What a bank has of a line. Made here, it holds on to no more than the level. */
+const turnedUp =
+  (levelDb: number): MadeThing['baked'] =>
+  (files) => ({ ...asFiles(files), levelDb })
 
 /**
  * The issues of a bank, with how a line is sent whose place it cannot have in

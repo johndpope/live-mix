@@ -10,7 +10,7 @@ import {
   readPitch,
   type TimedChord,
 } from '../music'
-import { MOST_NOTES, NEAR } from '../music/bars'
+import { JUST_BEFORE, MOST_NOTES, NEAR } from '../music/bars'
 import { amount, counted, quoted } from '../say'
 import { type PartFeel, type PartSound } from './format'
 
@@ -72,6 +72,11 @@ export function readPlaces(
   if (list?.length === 0) reader.mended(at, 'holds no places, so nothing is played')
   const places = (list ?? []).flatMap((place, index) => {
     const here = Array.isArray(map.at) ? inside(at, index) : at
+    if (typeof place === 'number' && place < -pickup && place > -pickup - JUST_BEFORE) {
+      const said = `is ${amount(place)}, less than ${JUST_BEFORE} beats before the section`
+      reader.mended(here, `${said}, and was taken to begin with it`)
+      return 0 - pickup
+    }
     const beat = reader.number(place, here, rule)
     if (beat !== end) return beat ?? []
     const nothing = 'where the section ends, so nothing is played there: its first beat is 0'

@@ -217,6 +217,19 @@ describe('what goes on for longer than most, or was counted long before a stretc
   }, 240_000)
 })
 
+describe('an ambience that is left in a long time', () => {
+  it('is in a stretch for as long as it is heard', async () => {
+    const bank = { ambience: { day: { beds: { wind: { sound: round(3100), level: -14 } } } } }
+    const script: JsonObject[] = [
+      { at: 0, ambience: 'day' },
+      { at: 5, ambience: null, over: 30 },
+    ]
+    const whole = await rehearsed(bank, { script, seconds: 48 }, FILES)
+    const stretch = await rehearsed(bank, { script, seconds: 48, stretch: [43, 46] }, FILES)
+    expect(apart(whole, stretch, 43, 46)).toBeLessThan(-80)
+  })
+})
+
 describe('what comes about once a stretch is over', () => {
   const layers = {
     calm: { parts: ['low'], when: { danger: [0, 0.5] } },

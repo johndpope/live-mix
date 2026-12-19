@@ -49,7 +49,7 @@ export function happened(
 ): Omit<GameReport, 'silent'> {
   const { from = 0 } = stretch ?? {}
   // Music is told of before its time, and what was to come after the end never came.
-  const told = events.filter(({ at }) => at < seconds)
+  const told = cameAbout(events.filter(({ at }) => at < seconds))
   const moments = inTime(calls, told)
   const music = musicIn(moments, seconds, missing, made)
   const lines = linesIn(moments, seconds).filter(({ toSec }) => toSec > from)
@@ -68,7 +68,7 @@ export function happened(
     groups: Object.fromEntries(
       HEARD.map((name) => [name, roundedOr(loudnessOf(heard[name]))]),
     ) as GameReport['groups'],
-    heldDown: heldDownIn(peaks, sounding),
+    heldDown: heldDownIn(peaks, sounding, bank),
     loudest: loudestIn(hear(audio).power, heard, sounding, from),
     rounds: rounds.filter(({ toSec }) => toSec > from),
     missing,
@@ -95,6 +95,21 @@ function inTime(calls: readonly Call[], events: readonly ToldEvent[]): Moment[] 
 
 // --- The music ---------------------------------------------------------------------------
 
+const OF_MUSIC: readonly GameEvent['what'][] = ['music', 'music over', 'layer in', 'layer out']
+
+/** What was told, without what the music was still to do when a change with a time of its own came first. */
+function cameAbout(told: readonly ToldEvent[]): ToldEvent[] {
+  const its: ToldEvent[] = []
+  let over = Infinity
+  for (let index = told.length - 1; index >= 0; index -= 1) {
+    const event = told[index]
+    if (OF_MUSIC.includes(event.what) && event.at > over + HAIR) continue
+    if (event.what === 'music over') over = event.at
+    its.push(event)
+  }
+  return its.reverse()
+}
+
 function musicIn(
   moments: readonly Moment[],
   seconds: number,
@@ -108,6 +123,8 @@ function musicIn(
   let wished: string | null = null
   let plays: string | null = null
   let began = 0
+  /** Whether what was asked for last has a time of its own. */
+  let isGiven = false
   /** When the last one that played ends, and why then. */
   let last: Pick<MusicReport, 'endedSec' | 'why'> = { endedSec: null, why: 'free' }
   /** A change that has not come about yet. */
@@ -124,9 +141,11 @@ function musicIn(
 
   for (const moment of moments) {
     if ('call' in moment) {
-      const { what, name = null, at } = moment.call
-      // A game may say again what it said before, and means nothing by it.
-      if (what !== 'music' || name === wished) continue
+      const { what, name = null, at, over } = moment.call
+      if (what !== 'music') continue
+      // A game may say again what it said before, and means nothing by it but a time that it gives now.
+      isGiven = over !== undefined || (isGiven && name === wished)
+      if (name === wished) continue
       giveUp('replaced')
       wished = name
       // With nothing after it, what was to end in any case is still heard, and is waited for.
@@ -149,7 +168,8 @@ function musicIn(
       )
       plays = null
       // Where it goes to the end of a phrase, that was further away than this.
-      const why = at - toldSec <= MUSIC.lead + HAIR ? 'cut' : 'phrase'
+      const isCut = at - toldSec <= MUSIC.lead + HAIR
+      const why = isGiven ? 'given' : isCut ? 'cut' : 'phrase'
       last = { endedSec: inSec(at), why }
       if (open) open = { ...open, ...last }
       if (open?.to === null) close(null, why)

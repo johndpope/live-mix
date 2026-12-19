@@ -174,6 +174,22 @@ describe('a script', () => {
     expect(where).toEqual([-1, -1, -1, -1, 1, 1, -1, -1, -1, -1, 'letGo'])
   })
 
+  it('gives a change of music, ambience or room the time that it says, and no other one', () => {
+    const played = playedBy([
+      { at: 1, room: 'hall', ambience: 'night', music: null, over: 0.5 },
+      { at: 2, room: null, over: 0 },
+      { at: 3, music: 'village', ambience: null },
+    ])
+    expect(played).toEqual([
+      [1, 'room', 'hall', { over: 0.5 }],
+      [1, 'ambience', 'night', { over: 0.5 }],
+      [1, 'music', null, { over: 0.5 }],
+      [2, 'room', null, { over: 0 }],
+      [3, 'ambience', null],
+      [3, 'music', 'village'],
+    ])
+  })
+
   it('has a length of its own where none is given', () => {
     const { value, issues } = readScript({ script: [{ at: 7, play: 'door' }] }, BANK)
     expect(value?.seconds).toBe(12)
@@ -242,6 +258,16 @@ describe('what is wrong in a script', () => {
     )
     expect(saidOf([{ at: 1, play: 'step', x: 'left' }])[0]).toContain('"left"')
     expect(saidOf([{ at: 1, music: 'village', level: -6 }])[0]).toMatch(/^script\[0\]\.level: /)
+  })
+
+  it('is a time for a change that nothing changes in, or that is longer than one takes', () => {
+    expect(saidOf([{ at: 1, sting: 'won', over: 2 }])).toEqual([
+      'script[0].over: goes with "room", "ambience" or "music", and this cue has none',
+    ])
+    expect(saidOf([{ at: 1, room: 'hall', over: 31 }])).toEqual([
+      'script[0].over: is 31, and how long a change takes, in seconds, goes from 0 to 30',
+    ])
+    expect(saidOf([{ at: 1, room: 'hall', over: 'slowly' }])[0]).toMatch(/^script\[0\]\.over: /)
   })
 
   it('is a cue that does nothing, and a word that no cue has', () => {

@@ -19,7 +19,14 @@ import { SPACES } from './spaces'
 import { type BankRoom } from './types'
 
 /** How long it takes to come from one room into the next, in seconds. */
-export const CROSSING = 4
+const CROSSING = 4
+
+/** As soon as a change can be over without a click, in seconds. */
+export const SOONEST = 0.01
+
+/** How long a change of the room or of the ambience takes that is to take `over` seconds, or what it always does. */
+export const crossingOf = (over: number | undefined): number =>
+  over === undefined ? CROSSING : Math.max(SOONEST, over)
 
 /** The same where there was no room before, or nobody heard it: there is nothing to cross over from. */
 const AT_ONCE = 0.005
@@ -31,8 +38,11 @@ const MARGIN = 0.5
 export interface Rooms {
   /** What goes in here is heard in the room. */
   readonly input: AudioNode
-  /** From `at` on the room called `name` is near, or none. The way there takes its time, or none at all. */
-  enter(name: string | null, at: number, atOnce?: boolean): void
+  /**
+   * From `at` on the room called `name` is near, or none. The way there takes its time, or none at
+   * all, or `over` seconds where that is said.
+   */
+  enter(name: string | null, at: number, atOnce?: boolean, over?: number): void
   /** Makes what a room answers with ahead: for a big one that is a good part of a second's work. */
   prepare(name: string): void
   /** Takes down the rooms that have rung out. Asked now and then. */
@@ -105,17 +115,21 @@ export function createRooms(
 
   return {
     input,
-    enter(name, at, atOnce = false) {
+    enter(name, at, atOnce = false, over) {
       if (name === near) return
-      const crossing = atOnce || near === null ? AT_ONCE : CROSSING
+      const isAtOnce = over === undefined && (atOnce || near === null)
+      const crossing = isAtOnce ? AT_ONCE : crossingOf(over)
       /** How long it takes to get there: somebody who turns round in the door is back at once. */
       const wayTo = (goal: number, { ramp }: Standing): number =>
         crossing * Math.abs(goal - (ramp.valueAt(at) ?? 0))
-      const left = near === null ? undefined : standing.get(near)
-      if (left) {
-        const over = wayTo(0, left)
-        left.ramp.rampTo(0, at, over)
-        left.until = at + over + left.room.tailSec + MARGIN
+      for (const [each, its] of standing) {
+        const way = wayTo(0, its)
+        const gone = at + way + its.room.tailSec + MARGIN
+        // A time that is said is for all that is left: a room from before, left in a longer one, is so in this.
+        const goesNow = over !== undefined && each !== name && its.until > gone
+        if (each !== near && !goesNow) continue
+        its.ramp.rampTo(0, at, way)
+        its.until = gone
       }
       near = name
       if (name === null) return
@@ -171,8 +185,8 @@ export interface Walls {
   /** What is outside goes in here, and here what of it is to be heard in the room. */
   readonly out: AudioNode
   readonly room: AudioNode
-  /** Shuts them by `shut`, from 0 to 1, while the room changes, or at once. */
-  close(shut: number, at: number, atOnce: boolean): void
+  /** Shuts them by `shut`, from 0 to 1, while the room changes, or at once, or in `over` seconds where that is said. */
+  close(shut: number, at: number, atOnce: boolean, over?: number): void
   dispose(): void
 }
 
@@ -192,15 +206,15 @@ export function createWalls(context: BaseAudioContext, out: AudioNode, room: Aud
   return {
     out: first,
     room: forRoom,
-    close(shut, at, atOnce) {
+    close(shut, at, atOnce, over) {
       const left = wallsOf(shut)
       // An approach: after three of its time constants, when the rooms have crossed, it is as good as there.
-      const over = atOnce ? AT_ONCE : CROSSING / 3
+      const constant = over === undefined && atOnce ? AT_ONCE : crossingOf(over) / 3
       for (const { frequency } of [first, second, forRoom]) {
-        frequency.setTargetAtTime(left.hz, at, over)
+        frequency.setTargetAtTime(left.hz, at, constant)
       }
-      gain.gain.setTargetAtTime(left.gain, at, over)
-      roomGain.gain.setTargetAtTime(left.room, at, over)
+      gain.gain.setTargetAtTime(left.gain, at, constant)
+      roomGain.gain.setTargetAtTime(left.room, at, constant)
     },
     dispose() {
       for (const node of [first, second, forRoom, gain, roomGain]) node.disconnect()
