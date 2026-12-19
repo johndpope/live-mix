@@ -275,6 +275,17 @@ describe('an instrument of which some recordings were turned down', () => {
     expect(await line()).toMatch(/, in "Kits", 2 of its 3 recordings were rejected$/)
   })
 
+  it('stands under what they liked with what is left of it', async () => {
+    const { id } = MIXED.instrument
+    const { text } = await tried(host, [id], 'drums')
+    await say(host, { reject: [KICK.found.id, CLAP.found.id], said: 'thin' })
+    const of = /[\w-]+@\d+/.exec(text)?.[0]
+    const like = await answerOf(keepVerdict, { of, liked: ['1'], said: 'lovely' }, host)
+    expect(like).toContain(`A part plays it with {"sound":"${id}"}.`)
+    expect(like).not.toContain('left out')
+    expect(await answerOf(keepVerdict, {}, host)).toContain(`"Mixed Kit", as drums, in ${of}`)
+  })
+
   it('comes back without a series of its recordings that was turned down by itself', async () => {
     const piano = await instrumentIn(library, 'Piano')
     const [C2, E2] = [100, 101].map(madeId)
