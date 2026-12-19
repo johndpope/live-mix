@@ -100,6 +100,24 @@ describe('an instrument that is brought to a range', () => {
       expect(Math.abs(level - asked)).toBeLessThan(0.55)
     })
 
+  it('is tried no more on a key that it was tried on as it is set, for the stretches that come after', async () => {
+    const notes = [note(60, PP), note(64, FF)]
+    const triedBy = async (known: string | undefined, sampleRate = RATE, power = 1) => {
+      const one = madeUp(() => power)
+      const turned = await broughtTo(ASKED, notes, { ...ENGINE, sampleRate, known }, one.play)
+      return { count: one.goes.length, turned }
+    }
+    const first = await triedBy('one that is told')
+    expect(first.count).toBe(4)
+    expect(await triedBy('one that is told')).toEqual({ ...first, count: 0 })
+    // Another, or the same at another rate, does something else of itself.
+    expect((await triedBy('one that is told', 2 * RATE)).count).toBe(4)
+    const other = await triedBy('another', RATE, 2)
+    expect(other.count).toBe(4)
+    expect(other.turned).not.toEqual(first.turned)
+    for (let time = 0; time < 2; time += 1) expect((await triedBy(undefined)).count).toBe(4)
+  })
+
   it('plays what is over before the next is struck as one of its kind, each note within half a dB', async () => {
     const one = madeUp(() => 1, 0.4)
     const turned = await broughtTo(ASKED, growing(200), ENGINE, one.play)

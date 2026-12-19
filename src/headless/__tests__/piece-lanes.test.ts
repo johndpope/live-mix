@@ -282,6 +282,13 @@ describe('a stretch of what moves', () => {
     // Before its start it is what it comes to at its end.
     expect(at(lap, 1)).toBeCloseTo(at(points, 4), 6)
   })
+
+  it('goes round with as many points as the LFOs of a piece can have', () => {
+    const many = Array.from({ length: 500_000 }, (_, i) => ({ timeSec: i / 1000, value: i % 2 }))
+    const lap = between({ base: 0, points: many }, -1, 1, 500)
+    const values = [0.5, 0.501, 1.5, 1.501].map((sec) => Number(at(lap, sec).toFixed(6)))
+    expect(values).toEqual([0, 1, 0, 1])
+  })
 })
 
 describe('a level that is moved in time', () => {

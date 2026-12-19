@@ -63,6 +63,26 @@ describe('where a piece is at each beat', () => {
     expect([loop.pickup, loop.secondsAt(0), loop.seconds]).toEqual([0, 0, 8])
   })
 
+  it('begins with a later pickup, where that is longer than all that comes before it', () => {
+    const short = section('X', { bars: 1, beatsPerBar: 1 })
+    const led = section('A', { bars: 1, pickup: 3 })
+    const line = new Timeline([short, led], false)
+    expect(line.pickup).toBe(2)
+    // The first of its beats falls on the very start, and each of the others on one of its own.
+    expect([-2, -1, 0, 1].map((beat) => line.secondsAt(beat))).toEqual([0, 0.5, 1, 1.5])
+    expect(line.places.map(({ beat, startSec }) => [beat, startSec])).toEqual([
+      [0, 1],
+      [1, 1.5],
+    ])
+    // Behind as much as it needs it begins nothing earlier, and one that goes round has room at its end.
+    expect(new Timeline([section('X', {}), led], false).pickup).toBe(0)
+    expect(new Timeline([short, short, short, led], false).pickup).toBe(0)
+    expect(
+      new Timeline([section('X', { bars: 1, beatsPerBar: 1, pickup: 1 }), led], false).pickup,
+    ).toBe(2)
+    expect(new Timeline([short, led], true).pickup).toBe(0)
+  })
+
   it('goes round where it loops', () => {
     const line = new Timeline([section('A', {}), SLOW], true)
     expect(line.secondsAt(22)).toBeCloseTo(14, 9)

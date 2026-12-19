@@ -20,6 +20,7 @@ import { between, type Course } from './lanes'
 import { type PlayedPart, semitonesFor } from './perform'
 import { powerOf } from './range'
 import { type RecordedHold, type Recordings } from './recordings'
+import { AFTER_RELEASE } from './shelf-zones'
 import { type Hand, type JobNote, type StretchJob } from './stretch-job'
 import { isPiece, type Sounding, type Stretch, stretchesOf, TAIL_SEC } from './stretches'
 import { type FittedLoop, planLoop } from './takes'
@@ -44,8 +45,8 @@ export interface Work extends Asked {
 const SAME_SEC = 1e-6
 /** A control is set anew within this long. */
 const SETS_SEC = 0.006
-/** A note that is let go is read on for so many times its release: that is the time to 60 dB down, and it goes to 100. */
-const RELEASED = 1.7
+/** A note that is let go is read on for so many times its release where a move makes that longer: the time it takes itself, and what the sampler reads after that. */
+const RELEASED = 1 + AFTER_RELEASE
 
 /** The work of one part. `lapSec` is how long a piece that loops is. */
 export function workOf(

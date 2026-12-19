@@ -55,6 +55,13 @@ describe('a part that is tried in a space', () => {
     expect((await soft.job()).onlyHeard).toBe(true)
   })
 
+  it('is tried at that level too where it is so soft that loudness counts all of it as silence', async () => {
+    const [soft, loud] = [trial(['a', 4, () => 1e-4]), trial(['b', 4, () => 0.5])]
+    expect(soft.sent).toBeCloseTo(loud.sent, 5)
+    const gainOf = async ({ job }: Trial) => (await job()).recordings?.hits[0].gain ?? 0
+    expect((await gainOf(soft)) / (await gainOf(loud)) / 5000).toBeCloseTo(1, 3)
+  })
+
   it('is another trial for other sound and for another space, and the same for the same', () => {
     const sounds = [made('a', 2, () => 0.1)]
     const keyOf = (space: PieceSpace, of = sounds): string | undefined =>

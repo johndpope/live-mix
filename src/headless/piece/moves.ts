@@ -10,7 +10,7 @@ import { controlNamed, type KnownDevices, readControl } from '../devices'
 import { type FieldReader, inside } from '../fields'
 import { listed, nearestNames, plainName } from '../names'
 import { DYNAMICS } from '../music'
-import { amount, quoted, shown } from '../say'
+import { amount, quoted, quotedName, shown } from '../say'
 import { tellFlips } from './flips'
 import { type Curve, CURVES, type Move, type MoveTarget, MIX, type Way } from './format'
 import { curveMeant, inPairs, isMap, written } from './moving-words'
@@ -218,7 +218,7 @@ export function controlOf(
 }
 
 /** The thing of the longest name that `target` begins with, and what comes after its dot. */
-function splitAt<T extends { readonly name: string }>(
+export function splitAt<T extends { readonly name: string }>(
   target: string,
   things: readonly T[],
 ): [thing: T, rest: string] | undefined {
@@ -242,7 +242,7 @@ function readTarget(
     const names = movables.map(({ name }) => name)
     reader.wrong(
       path,
-      `${quoted(asked)} is no part, no space and no group, and a move is named by one and what moves, as in "${names[0] ?? MIX}.level"`,
+      `${quotedName(asked)} is no part, no space and no group, and a move is named by one and what moves, as in "${names[0] ?? MIX}.level"`,
       () => nearestNames(asked, names),
     )
     return undefined
@@ -277,7 +277,7 @@ export function readTargetIn(
     if (control !== undefined) return { kind: 'control', of, device: index, control }
     const keys = Object.keys(descriptor.params)
     const what =
-      word === '' ? `names no control of ${name}` : `${name} has no control ${quoted(word)}`
+      word === '' ? `names no control of ${name}` : `${name} has no control ${quotedName(word)}`
     reader.wrong(path, `${what}. It has ${listed(keys)}`, () => nearestNames(word, keys))
     return undefined
   }
@@ -289,10 +289,11 @@ export function readTargetIn(
   if (meant && control !== undefined) return { kind: 'control', of, device: meant.index, control }
 
   const send = /^sends?(?:\.(.+))?$/i.exec(rest)
-  const spaces = pans ? all.filter(({ isSpace }) => isSpace) : []
-  const space = spaces.find(({ name }) => plainName(name) === plainName(rest))?.name
+  // The name of a space alone is a send of a part: a group sends nothing anywhere.
+  const sentTo = plainName((send ? send[1] : pans && rest) || '')
+  const space = all.find(({ name, isSpace }) => isSpace && plainName(name) === sentTo)?.name
   if (send || space !== undefined) {
-    reader.wrong(path, `a send does not move. ${movesFor(space ?? send?.[1])}`)
+    reader.wrong(path, `a send does not move. ${movesFor(space)}`)
     return undefined
   }
   const own = ['level', ...(pans ? ['pan', 'dynamics'] : [])]
@@ -306,7 +307,7 @@ export function readTargetIn(
   const message =
     having.length > 1
       ? `${quoted(rest)} is a control of ${listed(having.map(({ name }) => name))}: say which, as in "${before}${having[0].name}.${rest}"`
-      : `${of} has nothing that moves called ${quoted(rest)}. It has ${listed(can)}`
+      : `${of} has nothing that moves called ${quotedName(rest)}. It has ${listed(can)}`
   reader.wrong(path, message, having.length > 1 ? [] : near)
   return undefined
 }

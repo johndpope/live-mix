@@ -15,7 +15,7 @@ import { pedalled } from './ringing'
 import { onEachBeat, SHORTEST_SEC, slurred, slursOf } from './slurs'
 import { stopped } from './stopping'
 import { linesOf, type Strike, strikesOf, type StruckIn } from './strikes'
-import { type Stroke, swellOf } from './swell'
+import { secondsIn, type Stroke, swellOf } from './swell'
 import { type PlacedSection, type Timeline } from './timeline'
 
 /** How much harder than its notes say a phrase is played where it is fullest at most, and the first beat of a bar. */
@@ -25,6 +25,8 @@ const HEAVIER = 0.16
 const SOFTEST = 1 / 127
 /** How long a drum is given to ring out, in seconds. */
 const DRUM_RINGS = 8
+/** More than two times that are the same come to lie apart where one of them was worked out from another. */
+const HAIR_SEC = 1e-6
 
 export interface PlayedNote {
   /** When it is struck, in seconds from the start of the piece. */
@@ -148,11 +150,12 @@ function stillOf(
   lapSec = Infinity,
 ): Stroke[] {
   const marked = { base: 1, points: dynamics }
-  const turns = dynamics.flatMap(({ timeSec }) => [timeSec, timeSec + lapSec])
+  const turns = dynamics.flatMap(({ timeSec }) => [timeSec, timeSec + lapSec]).sort((a, b) => a - b)
+  const turnsIn: Stroke['turnsIn'] = (from, to) => secondsIn(turns, from, to)
   return all.map(({ atSec, durSec }) => {
     const endSec = atSec + durSec
     return {
-      ...{ atSec, endSec, turns, still: true },
+      ...{ atSec, endSec, turnsIn, still: true },
       // What comes after its end is nothing to it. Over the end of a piece that loops it is at its start.
       fullAt: (sec) => valueAt(marked, Math.min(sec, endSec - JUMP_SEC) % lapSec),
     }
@@ -260,7 +263,7 @@ function notesOf(
         if (swells === undefined) return fullAt(own)
         if (swells === 'whole') return 1
         if (isOver) return middle
-        const inside = turns.filter((sec) => sec > own && sec < ends - off)
+        const inside = secondsIn(turns, own, ends - off).filter((sec) => sec > own)
         return Math.max(fullAt(own), mostOf([...inside, ends - off].map(fullAt)) / FURTHEST)
       }
       const full = strike()
@@ -274,10 +277,11 @@ function notesOf(
       }
       strokes.push({
         ...{ atSec, endSec: ends, fullAt: goes },
-        // Worked out for one after the other: a part can have thousands of strokes and of turns.
-        get turns() {
-          return turns.map((sec) => sec + off)
-        },
+        // A part can have thousands of strokes and of turns, so each is asked only for those that it is under way at.
+        turnsIn: (from, to) =>
+          secondsIn(turns, from - off - HAIR_SEC, to - off + HAIR_SEC)
+            .map((sec) => sec + off)
+            .filter((sec) => sec >= from && sec < to),
         still: beside !== undefined || isOver || !swells,
       })
       const weight = 1 + shape * HEAVIER * weightOf(beat, section.beatsPerBar)

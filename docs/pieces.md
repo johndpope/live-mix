@@ -229,7 +229,7 @@ brought in stays there as you wrote it, so each later version tells it again.
 | `spaces`     | names, up to 8                                                   | none                                             | refused      | Rooms and echoes that parts are sent to ([spaces](#spaces))                                                                                           |
 | `motifs`     | names, up to 64                                                  | none                                             | refused      | Short tunes that sections play by name ([motifs](#motifs))                                                                                            |
 | `sections`   | names, up to 64                                                  | needed                                           | refused      | What is played ([sections](#sections))                                                                                                                |
-| `form`       | text, or a list, up to 400                                       | each section once, in the order they are written | refused      | The order of the sections ([form](#form))                                                                                                             |
+| `form`       | text, or a list, up to 400                                       | each once: numbers first, then others as written | refused      | The order of the sections ([form](#form))                                                                                                             |
 | `loop`       | `true` or `false`                                                | `false`                                          | refused      | Whether it goes round. What still rings at its end is then heard over its start, a pickup before its start over its end, and fades are left out       |
 | `mix`        | fields of its own ([the mix](#the-mix))                          | the values there                                 |              | How loud the whole is, what it goes through and how it fades                                                                                          |
 | `seed`       | a whole number, 0 to 4,294,967,295                               | `1`                                              | refused      | Where chance is drawn from: the small shifts of `feel`, an arpeggio in random order, the walk of a bass. The same document sounds the same every time |
@@ -1247,6 +1247,9 @@ piece](#over-the-whole-piece). In a section it is named by whose it is and what 
 | `tune.breath`    | 0 to 1                      | as it is set     | brought in   | A control of the instrument, by its key, in its own unit and range                                                           |
 | `mix.tape.drive` | 0 to 1                      | as it is set     | brought in   | A control of an effect of a part, a group, a space or `mix`                                                                  |
 
+Twice as hard makes a recording 6 dB louder where notes strike it. Where it is held or cut it is
+9 dB, and 13 in the highs.
+
 A second effect of one kind has a number after its id: `"keys.auto-filter 2.cutoffHz"`.
 The effect can be left out, as in `mix.drive`. What is meant is then the first device that is
 there, which for a part is its instrument, and where that has no such control, the only effect
@@ -1501,8 +1504,8 @@ in the change it becomes the first version of a piece of its own.
   had. The answer says what went, and what keeps it: `"tune": {"sound": "flute"}`.
 - **`null` takes away** what is under that name. For a part in a section it takes back
   what the section said of it. Where the section said nothing itself, and only the one it
-  is `like` does, the part rests. A move that only that one has goes on, and that is told:
-  write where it is to stand, as one value.
+  is `like` does, the part rests. All else that only that one says goes on, such as a move, a
+  pedal or a tempo, and that is told: write what is meant, for a move one value.
 - **Another `sound`, another `device` or another way to play** drops what belonged to the
   one before: the `preset` and the `params`, or the fields of the way before. That is told.
 - **Another chain on the mix** drops what the one before stood for

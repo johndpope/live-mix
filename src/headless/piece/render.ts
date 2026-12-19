@@ -102,11 +102,10 @@ async function renderOn(
     }
     const parts = await soundingParts(prepared, { make, made }, run, whole?.ways)
     const { up, ...mix } = await mixOf(prepared, parts, { ...run, onProgress: told.mixed })
-    return {
-      ...(await finish(mix, piece.mix, piece.loop, run)),
-      ...{ prepared, parts, up },
-      ...(whole && { rings: ringsOf(whole, made, sampleRate) }),
-    }
+    const finished = await finish(mix, piece.mix, piece.loop, run)
+    const rings = whole && ringsOf(whole, made, sampleRate)
+    told.finished()
+    return { ...finished, prepared, parts, up, ...(rings && { rings }) }
   } finally {
     open.close()
   }
@@ -136,7 +135,7 @@ export async function soundingParts(
   return setInMix(prepared, sounding, groups, made)
 }
 
-/** Tells how far a render is, by the frames that are made of those it needs: the parts, then their trials, then the mix. */
+/** Tells how far a render is, by the frames that are made of those it needs: the parts, then their trials, then the mix, which is finished at last. */
 function progressOf(
   { parts, groups, courses, timeline, sampleRate }: PreparedPiece,
   whole: WholeTrial | undefined,
@@ -146,9 +145,10 @@ function progressOf(
   missing: (asked: readonly Asked[]) => void
   made: (one: Asked) => void
   mixed: (done: number) => void
+  finished: () => void
 } {
   const left = new Map<string, number>()
-  // The mix takes about as long as a part of its length does.
+  // The mix takes about as long as a part of its length does, and to finish it can take as long again.
   const mixing = timeline.seconds * sampleRate
   // What is tried is known once the parts are made. Until then it is the most it can be.
   const sends = parts.reduce((sum, { played }) => sum + played.part.sends.size, 0)
@@ -160,7 +160,7 @@ function progressOf(
   let all: number | undefined
   const toGo = (mixed: number): number =>
     ([...left.values()].reduce((sum, frames) => sum + frames, 0) + trials) / width +
-    mixing * (1 - mixed)
+    mixing * (2 - mixed)
   const tell = (mixed: number): void =>
     onProgress?.({
       done: 1 - toGo(mixed) / (all ?? toGo(0)),
@@ -178,5 +178,6 @@ function progressOf(
       tell(0)
     },
     mixed: tell,
+    finished: () => tell(2),
   }
 }

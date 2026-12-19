@@ -39,7 +39,7 @@ const SIDE_BY_SIDE = 4
  * 60 dB down, and it goes on to 100. In its steps of 32 bits that is a little
  * more than two thirds.
  */
-const AFTER_RELEASE = 0.7
+export const AFTER_RELEASE = 0.7
 /**
  * How slow a key far under a recording can make it go by, in frames a second: a
  * frame for every 64 that are rendered, at the highest rate there is.
@@ -165,7 +165,8 @@ function needsOf(
   return { map: { zones: needed.map(compactZone) }, sizes, picks }
 }
 
-function recordingOf(shelf: Pick<Shelf, 'get'>, id: string): LibrarySound {
+/** A recording of the library, which is there: what plays it was read there too. */
+export function recordingOf(shelf: Pick<Shelf, 'get'>, id: string): LibrarySound {
   const entry = shelf.get(id)
   if (entry?.type !== 'sound') throw new Error(`live-mix: the library has no recording "${id}"`)
   return entry

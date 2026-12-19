@@ -19,13 +19,13 @@ const inQuotes = (keys: readonly string[]): string => listed(keys.map((key) => J
 
 /**
  * One line for each part and each space of `document` that `change` makes a
- * single word. `itsOwn` gives what belongs to the sound or the device it was,
- * and would go with it in any case.
+ * single word. `itsOwn` gives what goes in any case with the sound or the
+ * device it was, where it is another one now.
  */
 export function madeAWord(
   document: JsonObject,
   change: JsonObject,
-  itsOwn: (names: string, name: JsonValue | undefined) => readonly string[],
+  itsOwn: (names: string, was: JsonObject, other: JsonValue) => readonly string[],
 ): Issue[] {
   return Object.entries(IN_A_WORD).flatMap(([field, names]) => {
     const [before, words] = [document[field], change[field]]
@@ -35,7 +35,7 @@ export function madeAWord(
       if (typeof word !== 'string' || !isMap(was)) return []
       const gone = Object.keys(was).filter((key) => key !== names)
       if (gone.length === 0) return []
-      const own = word === was[names] ? [] : itsOwn(names, was[names])
+      const own = itsOwn(names, was, word)
       const kept = gone.filter((key) => !own.includes(key))
       const went = `so ${inQuotes(gone)} of the one before went`
       const [is, called] = [JSON.stringify(word), JSON.stringify(name)]

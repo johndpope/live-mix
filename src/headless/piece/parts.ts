@@ -5,19 +5,27 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PatchDevice } from '../../core/devices/patch'
 import { hasPreset } from '../../core/devices/presets'
 import { type KnownDevices, namedPreset, readControls } from '../devices'
-import { FieldReader, type Fields, inside, shareOver } from '../fields'
+import { FieldReader, type Fields, inside, shareOver, unreadIn } from '../fields'
 import { type HandName, type Performing, readPerforming } from '../music/performing'
-import { nearestNames } from '../names'
-import { amount, quoted, shown } from '../say'
+import { isName, nearestNames } from '../names'
+import { amount, quoted, quotedName, shown } from '../say'
 import { meansTight } from './cut-ways'
-import { drumCalled, drumNamed } from './drums'
+import { drumCalled } from './drums'
+import { readDuck } from './duck'
 import { readEffects } from './effects'
-import { type Duck, type Leader, type PartFeel, type PartSound, type PiecePart } from './format'
+import { type PartFeel, type PartSound, type PiecePart } from './format'
 import { meansMoves } from './long-moves'
 import { meansPedal, readPedal } from './pedal'
 import { rangeOn, rangeWords, readRange } from './range'
 import { DRUM_ROLES, groupOf, insideOf, type Role, roleNamed, ROLES } from './roles'
-import { type AskingPart, bankPreset, bankSound, recordingSaid, type SoundFinder } from './sounds'
+import {
+  type AskingPart,
+  bankPreset,
+  bankSound,
+  recordingSaid,
+  saysTwice,
+  type SoundFinder,
+} from './sounds'
 
 export const MOST_PARTS = 32
 const FIELDS = [
@@ -26,9 +34,7 @@ const FIELDS = [
 ]
 const LEVEL = { what: 'a level in dB', least: -40, most: 12, bring: true } as const
 /** How much goes to a space that is named with nothing said about it, in dB. */
-const USUAL_SEND = -12
-/** How many others a part makes room for at most. */
-const MOST_LEADERS = 8
+export const USUAL_SEND = -12
 /** Enough of a hand that nothing sounds typed in, and too little to be heard as loose. */
 const USUAL_FEEL: PartFeel = {
   ...{ swing: 0.5, grid: 0.5, loose: 0.2, touch: 0.2, shape: 0.5, late: 0, roll: 0 },
@@ -41,6 +47,8 @@ export interface PartsContext {
   readonly performing?: Performing
   readonly groups: readonly string[]
   readonly spaces: readonly string[]
+  /** The groups and the spaces that are written and could not be read. */
+  readonly unread: ReadonlySet<string>
   readonly reader: FieldReader
 }
 
@@ -65,20 +73,26 @@ export async function readParts(
     entries.map(async ([name, written]) => {
       const found = new FieldReader()
       const part = await readPart(name, written, { ...context, reader: found })
-      return { name, written, part, findings: found.findings }
+      return { part, findings: found.findings }
     }),
   )
   for (const { findings } of all) reader.add(...findings)
-  const read = all.flatMap(({ part }) => part ?? [])
+  const found = all.flatMap(({ part }) => part ?? [])
+  const read = found.map(({ part }) => part)
+  const unread = unreadIn(
+    map,
+    read.map(({ name }) => name),
+  )
+  const kept = found.map(({ part, document }) => [part.name, document])
   return {
-    read: read.map(({ part, duck }) => {
-      const by = readDuck(duck, inside(inside('parts', part.name), 'duck'), part.name, read, reader)
+    read: found.map(({ part, duck }) => {
+      const path = inside(inside('parts', part.name), 'duck')
+      const by = readDuck(duck, path, part.name, { read, unread }, reader)
       return by ? { ...part, duck: by } : part
     }),
-    unread: new Set(all.flatMap(({ name, part }) => (part ? [] : [name]))),
-    document: Object.fromEntries(
-      all.map(({ name, written, part }) => [name, part?.document ?? (written as JsonValue)]),
-    ),
+    unread,
+    // Those that could not be read stay as they were written: a change puts them right.
+    document: { ...(map as JsonObject), ...(Object.fromEntries(kept) as JsonObject) },
   }
 }
 
@@ -94,7 +108,7 @@ async function readPart(
   written: unknown,
   context: PartsContext,
 ): Promise<Read | undefined> {
-  const { reader, devices, groups, spaces } = context
+  const { reader, devices } = context
   const path = inside('parts', name)
   // Its sound alone is enough to say what it is.
   const fields =
@@ -107,7 +121,7 @@ async function readPart(
     (field) => meansMoves(field, 'level') ?? meansPedal(field, 'part') ?? meansTight(field),
   )
   const range = readRange(fields, path, reader)
-  const group = readGroup(fields.group, inside(path, 'group'), groups, reader)
+  const group = readGroup(fields.group, inside(path, 'group'), context)
   const feel = readFeel(fields.feel, inside(path, 'feel'), reader, context.feel)
   const performing = readPerforming(
     fields.performing,
@@ -118,7 +132,7 @@ async function readPart(
   )
   const pedal = readPedal(fields.pedal, inside(path, 'pedal'), undefined, reader)
   const effects = readEffects(fields.effects, inside(path, 'effects'), devices, reader)
-  const sends = readSends(fields.send, inside(path, 'send'), spaces, reader)
+  const sends = readSends(fields.send, inside(path, 'send'), context)
   const level = reader.number(fields.level, inside(path, 'level'), LEVEL) ?? 0
   const pan = readPan(fields.pan, inside(path, 'pan'), reader) ?? 0
   const asked = reader.text(fields.role, inside(path, 'role'), 'what it is in the mix')
@@ -139,10 +153,12 @@ async function readPart(
     performing: isDrum ? performing : handedOn(performing, context.performing?.hand),
   }
   if (asked === undefined && fields.level === undefined) tellDrum(part, path, reader)
+  // A preset that is the sound itself is kept as that alone, whether it was read as the sound or stood beside it.
+  const { preset, ...others } = fields
   return {
     part: { ...part, ...rangeOn(range, sound, fields, path, reader) },
     duck: fields.duck,
-    document: { ...(fields as JsonObject), ...kept },
+    document: { ...((saysTwice(preset, sound.id) ? others : fields) as JsonObject), ...kept },
   }
 }
 
@@ -233,7 +249,9 @@ function withSettings(
   const at = inside(path, 'preset')
   let instrument: PatchDevice = plays.patch.instrument
   if (preset !== undefined && sound.id !== device.id) {
-    reader.wrong(at, `${quoted(sound.name)} is a preset itself, and has no presets`)
+    if (!saysTwice(preset, sound.id)) {
+      reader.wrong(at, `${quoted(sound.name)} is a preset itself, and has no presets`)
+    }
   } else if (preset !== undefined) {
     // One of the bank's that is played by this instrument was as likely meant as one of its own.
     const other = hasPreset(device, preset) ? undefined : bankPreset(preset)
@@ -276,14 +294,15 @@ function readPan(value: unknown, path: string, reader: FieldReader): number | un
 function readGroup(
   value: unknown,
   path: string,
-  groups: readonly string[],
-  reader: FieldReader,
+  { groups, unread, reader }: PartsContext,
 ): string | undefined {
   const name = reader.text(value, path, 'the name of one group')
   if (name === undefined || groups.includes(name)) return name
+  if (unread.has(name)) return undefined
   const how = `: groups are written at the top, as in "groups": {${quoted(name)}: {"effects": ["tape"]}}`
   const near = nearestNames(name, groups, 3, true)
-  reader.wrong(path, `there is no group ${quoted(name)}${groups.length === 0 ? how : ''}`, near)
+  const isFirst = groups.length === 0 && isName(name)
+  reader.wrong(path, `there is no group ${quotedName(name)}${isFirst ? how : ''}`, near)
   return undefined
 }
 
@@ -291,8 +310,7 @@ function readGroup(
 function readSends(
   value: unknown,
   path: string,
-  spaces: readonly string[],
-  reader: FieldReader,
+  { spaces, unread, reader }: PartsContext,
 ): Map<string, number> {
   const sends = new Map<string, number>()
   if (value === undefined) return sends
@@ -309,121 +327,16 @@ function readSends(
   const how = ': spaces are written at the top, as in "spaces": {"hall": {"device": "hall-reverb"}}'
   for (const [space, level] of Object.entries(map)) {
     const at = inside(path, space)
+    if (unread.has(space)) continue
     if (!spaces.includes(space)) {
       const near = () => nearestNames(space, spaces, 3, true)
-      reader.wrong(at, `there is no space ${quoted(space)}`, near, how)
+      reader.wrong(at, `there is no space ${quotedName(space)}`, near, how)
       continue
     }
     const read = reader.number(level, at, { ...LEVEL, least: -80 })
     if (read !== undefined) sends.set(space, read)
   }
   return sends
-}
-
-/** `"kick"`, `["keys", "drums.snare"]` or `{by, voice, down, back}`: what it makes room for, and how. */
-function readDuck(
-  value: unknown,
-  path: string,
-  own: string,
-  parts: readonly Read[],
-  reader: FieldReader,
-): Duck | undefined {
-  if (value === undefined) return undefined
-  const isNamed = typeof value === 'string' || Array.isArray(value)
-  const map: Fields | undefined = isNamed
-    ? { by: value }
-    : reader.map(value, path, 'what it makes room for')
-  if (!map) return undefined
-  reader.only(map, path, ['by', 'voice', 'down', 'back'])
-  const down = reader.number(map.down, inside(path, 'down'), {
-    what: 'how far it goes down, in dB,',
-    least: -40,
-    most: 40,
-    bring: true,
-  })
-  const back = reader.number(map.back, inside(path, 'back'), {
-    what: 'the beats it takes to come back',
-    least: 1 / 16,
-    most: 16,
-    bring: true,
-  })
-  const at = isNamed ? path : inside(path, 'by')
-  const names = reader.list(map.by ?? [], at, 'parts to make room for', MOST_LEADERS)
-  const voice = reader.text(map.voice, inside(path, 'voice'), 'the name of a drum')
-  if (names?.length === 0) reader.wrong(path, 'says no part to make room for, as in {"by": "kick"}')
-  if (!names?.length) return undefined
-  if (names.length > 1 && voice !== undefined) {
-    const kit = names.find((name) =>
-      parts.some(({ part }) => part.name === name && part.sound.drums),
-    )
-    reader.wrong(
-      inside(path, 'voice'),
-      `goes with one part alone: among several a drum is named after its part, as in ${quoted(`${typeof kit === 'string' ? kit : 'drums'}.${voice}`)}`,
-    )
-    return undefined
-  }
-  const by = names.flatMap((name, index) => {
-    const place = Array.isArray(map.by) ? `${at}[${index}]` : at
-    return readLeader(name, voice, place, own, parts, reader) ?? []
-  })
-  if (by.length < names.length) return undefined
-  return { by: eachOnce(by), down: Math.abs(down ?? 6), back: back ?? 0.5 }
-}
-
-/** One of those that a part makes room for. */
-function readLeader(
-  value: unknown,
-  voice: string | undefined,
-  path: string,
-  own: string,
-  parts: readonly Read[],
-  reader: FieldReader,
-): Leader | undefined {
-  const name = reader.text(value, path, 'the name of a part')
-  if (name === undefined) return undefined
-  const struck = struckBy(name, voice, parts)
-  if (!struck) {
-    const names = parts.map(({ part }) => part.name).filter((each) => each !== own)
-    const what = voice === undefined ? quoted(name) : `${quoted(voice)} in ${quoted(name)}`
-    reader.wrong(path, `there is no part and no drum ${what}`, nearestNames(name, names, 3, true))
-    return undefined
-  }
-  if (struck.part === own) {
-    reader.wrong(path, 'is the part itself, which cannot make room for itself')
-    return undefined
-  }
-  return struck
-}
-
-const eachOnce = (leaders: readonly Leader[]): Leader[] =>
-  leaders.filter(
-    ({ part, note }, index) =>
-      leaders.findIndex((other) => other.part === part && other.note === note) === index,
-  )
-
-/** The part, and the drum of it, that `by` means. A kit's kick is what others make room for. */
-function struckBy(
-  by: string,
-  voice: string | undefined,
-  parts: readonly Read[],
-): Leader | undefined {
-  const kits = parts.filter(({ part }) => part.sound.drums)
-  const whole = parts.find(({ part }) => part.name === by)
-  if (whole) {
-    const drums = whole.part.sound.drums ?? {}
-    const note = drumNamed(voice ?? 'kick', drums)
-    return note === undefined && voice !== undefined ? undefined : { part: by, note }
-  }
-  const kit = kits.find(({ part }) => by.startsWith(`${part.name}.`))
-  if (kit) {
-    const note = drumNamed(by.slice(kit.part.name.length + 1), kit.part.sound.drums ?? {})
-    return note === undefined ? undefined : { part: kit.part.name, note }
-  }
-  const having = kits.flatMap(({ part }) => {
-    const note = drumNamed(by, part.sound.drums ?? {})
-    return note === undefined ? [] : [{ part: part.name, note }]
-  })
-  return having.length === 1 ? having[0] : undefined
 }
 
 // --- How it is played ---------------------------------------------------------------
