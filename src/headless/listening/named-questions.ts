@@ -27,7 +27,8 @@ export function questionsOfWhole(open: readonly Claim[], report: Report): NamedQ
   const asked = open.filter((claim) => asks(claim) !== undefined)
   const same = together(asked, (claim) => [`${claim.code}: ${asks(claim)}`])
   return apartFrom(same, report).map(({ name, to }) => ({
-    ...{ name, question: eitherOf(to.flatMap((claim) => asks(claim) ?? [])) },
+    name,
+    question: eitherOf(to.flatMap((claim) => asks(claim) ?? [])),
   }))
 }
 
