@@ -783,9 +783,10 @@ const isSame =
     (its.code === 'hidden_part' || areOfSameParts(claim, its))
 
 /**
- * Whether two problems are of the same parts. Where both have the notes of each place those say
- * what is heard there, whichever parts one gives way to. Where one of them has none, all the
- * parts that the one names are among those of the other, and there are two at least.
+ * Whether two problems are of the same parts. Of tones the first of them gives way, and which others
+ * are named beside it goes by how loud each is. So where both have the notes of each place those say
+ * what is heard there. Where one of them has none, all the parts that the one names are among those
+ * of the other, and there are two at least.
  */
 function areOfSameParts(claim: Claim, its: OfParts): boolean {
   const [few, many] = [claim, its]
@@ -795,7 +796,8 @@ function areOfSameParts(claim: Claim, its: OfParts): boolean {
   const haveNotes = [claim, its].every(
     ({ at = [] }) => at.length > 0 && at.every(({ notes }) => notes),
   )
-  return haveNotes || areAmong || String(few) === String(many)
+  const isOfTones = HEARD_IN[claim.code] !== undefined
+  return String(few) === String(many) || (isOfTones && (haveNotes || areAmong))
 }
 
 /** All that a report said of the same. Of one part it can have several remarks by one code. */

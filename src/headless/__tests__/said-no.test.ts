@@ -1502,6 +1502,19 @@ describe('what a no is not to', () => {
     },
   )
 
+  it.each(['covered_line', 'silent'] as const)(
+    'is one more sound or line of a game beside those that they were asked about: %s',
+    async (code) => {
+      const { hears, tell, left } = person()
+      const named = (...parts: readonly string[]): Report =>
+        said({ piece: undefined, problems: [{ code, said: 'as it was measured', parts }] })
+      await hears(named('hello', 'bye'))
+      await tell({ of: 'harbour-at-six@1', fine: [code] })
+      expect(await left(named('hello', 'bye'))).toEqual(['no@1'])
+      expect(await left(named('hello', 'bye', 'watch out'))).toEqual(['ask'])
+    },
+  )
+
   it('is the same part in the way of another one as well, which is a question of its own', async () => {
     const problems = ['lead', 'bass'].map((other) => ({
       ...{ code: 'crowded_low_end', said: `"pad" is as strong as "${other}" under 112 Hz` },
