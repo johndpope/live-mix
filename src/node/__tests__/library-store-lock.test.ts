@@ -335,6 +335,15 @@ describe('a lock that is dated by a clock which is ahead of the one here', () =>
     expect(await lookAfter(2)).toBeInstanceOf(Lock)
   })
 
+  it('is looked at for a minute whatever this computer’s own clock is set to meanwhile', async () => {
+    // Half of what it was ahead is made good, and then more than that is taken back.
+    for (const minutes of [30, -45]) {
+      vi.setSystemTime(Date.now() + minutes * 60_000)
+      expect(await lookAfter(29), `set by ${minutes} minutes`).toMatchObject(THERE)
+    }
+    expect(await lookAfter(3)).toBeInstanceOf(Lock)
+  })
+
   it('is another one where it has the time of the one before and somebody else holds it', async () => {
     const { mtime } = await stat(path)
     vi.advanceTimersByTime(40_000)
