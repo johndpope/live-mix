@@ -698,7 +698,7 @@ describe('what goes on from an older version than the newest of its title', () =
     await plain({ from: 'rain', change: { number: 6 }, check: true })
     await plain({ tune: { ...RAIN, number: 6 }, check: true })
     // Under another title it is one of that, however many that has already.
-    for (const number of [6, 7]) {
+    for (const number of [6, 7, 8]) {
       await plain({ from: 'rain@1', change: { title: 'Hail', number }, check: true })
       await plain({ from: 'hail@draft' })
     }
@@ -709,7 +709,15 @@ describe('what goes on from an older version than the newest of its title', () =
     for (const check of [false, true]) await plain({ from: 'rain@1', check })
     // What comes to the very same as the newest has all in it that this has.
     for (const check of [true, false]) await plain({ from: 'rain@1', change: { number: 5 }, check })
-    expect(made).toEqual([3, 4, 5, 6, 7])
+    expect(made).toEqual([3, 4, 5, 6, 7, 8])
+  })
+
+  it('says it of one that is still to the letter what comes with the package', async () => {
+    // It goes by the name of that as well, which is of no version.
+    const comesAs = ({ number }: JsonObject) => (number === 3 ? 'drizzle' : undefined)
+    const args = { from: 'rain@1', change: { number: 6 } }
+    const { text } = await makeWith({ ...tunes, comesAs }, args, host, {})
+    beginsOlder(text, [1, 3], 'rain@4 is made.')
   })
 
   it('says it to the call that waits for it as well, as it was when that was begun', async () => {
