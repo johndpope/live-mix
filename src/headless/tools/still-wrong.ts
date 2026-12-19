@@ -9,7 +9,7 @@ import { BEFORE, makerLine, type NotFrom } from '../listening/say-lesson'
 import { type HeardVersion } from '../listening/spoken-of'
 import { compared } from '../listening/standing'
 import { type Verdict, verdictsRead } from '../listening/verdicts'
-import { APART, sinceHeard } from '../listening/way'
+import { APART, type SinceHeard, sinceHeard } from '../listening/way'
 import { type Here, hereIn, whose } from '../listening/whose'
 import { placeAt } from '../report/moments'
 import { counted } from '../say'
@@ -49,19 +49,8 @@ export interface StillWrong {
   readonly blind: readonly HeardBlind[]
 }
 
-/**
- * The same in lines, with how many renders there were since. `from` is the
- * version that this one starts from, where there is one. None where nothing stands.
- */
-export async function stillWrongLines(
-  { lessons, blind }: StillWrong,
-  inHand: InHand,
-  here: Here,
-  from?: string,
-): Promise<string[]> {
-  if (lessons.length + blind.length === 0) return []
-  const those = lessons.flatMap((its) => [...heardIn(its).slice(-1), ...(its.before ?? [])])
-  const since = await sinceHeard([...those, ...blind], inHand, here, from)
+/** The same in lines, with how many renders there were since. None where nothing stands. */
+export function stillWrongLines({ lessons, blind }: StillWrong, since: SinceHeard): string[] {
   /** A line on what was last said of a version, or else of one before that which this one is made from, with what was made since. */
   const lineOf = (
     last: HeardVersion,
@@ -216,8 +205,10 @@ async function stillWrongOf(
   const own = wrongIn(inHand.own, verdicts, inHand.from)
   const bearing = lessonsFor({ own, elsewhere: [], others: [] }, inHand)
   const lessons = notNamedBelow(bearing.own, all, reported)
-  const its: StillWrong = { lessons, blind: heardBlind(verdicts, inHand) }
-  const lines = await stillWrongLines(its, inHand, here, asked.isTitle ? undefined : work.name)
+  const from = asked.isTitle ? undefined : work.name
+  const since = await sinceHeard(verdicts, inHand, here, from)
+  const its: StillWrong = { lessons, blind: heardBlind(verdicts, inHand, since) }
+  const lines = stillWrongLines(its, since)
   const isBlind = its.blind.length > 0
   const beside: Beside = reported
     ? { isInWords: lessons.length > 0, isBlind, name: nameOfAll(its, lines, work.name) }

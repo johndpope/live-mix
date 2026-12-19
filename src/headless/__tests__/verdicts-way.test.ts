@@ -274,6 +274,44 @@ describe('what they said both of a version on the way and of a later one', () =>
   })
 })
 
+describe('what they heard in a blind reel of a version', () => {
+  const LATE = `- "the claps are late" of harbour-at-six, last said of ${at(2)}`
+  const place = (version: number, aside = ''): string =>
+    `- In a blind reel of ${at(version)}${aside} they heard something wrong at 30.0 s, where the report says hidden_part`
+
+  it('stands for what is made from that, whatever they said since of one that this has nothing of', async () => {
+    const { nextFrom, hears, blindReel, answer, told } = await versionsFrom([0, 1, 1])
+    await blindReel()
+    await hears({ of: NAME, yes: [2, 3], no: [1] })
+    await hears({ of: at(2), wrong: ['the claps are late'] })
+    expect((await nextFrom(at(1))).own).toEqual([`${LATE}, ${APART}`, place(1)])
+    expect((await nextFrom(at(3))).own).toEqual([
+      ...[`${LATE}, ${APART}`, `${place(1)}, 1 render since`],
+    ])
+    expect(await answer(makeMusic, { from: at(1) })).toContain(place(1))
+    expect(await answer(measureAudio, { of: at(1) })).toContain(place(1))
+    // What they said of one that is made from it says how that is by now.
+    expect((await nextFrom(at(2))).own).toEqual([LATE])
+    expect((await told({ of: 'harbour-at-six' })).join(' ')).not.toContain('blind reel of')
+    await hears({ of: at(3), said: 'Better.' })
+    expect((await nextFrom(at(3))).own.join(' ')).not.toContain('blind reel')
+    expect((await nextFrom(at(1))).own).toContain(place(1))
+  })
+
+  it('stands beside what they said of an older one, for what is made from that', async () => {
+    const { nextFrom, hears, blindReel } = await versionsFrom([0, 1])
+    await blindReel({ ...TRUTH, of: at(2) }, { ...BLIND, of: at(2) })
+    await hears({ of: NAME, yes: [2, 3], no: [1] })
+    await hears({ of: at(1), said: 'Lovely.' })
+    expect((await nextFrom(at(1))).own).toEqual([place(2, `, ${APART},`)])
+    // What they heard in that one itself stands before it.
+    const name = 'reel-of-harbour-at-six@2'
+    await blindReel({ ...TRUTH, name })
+    await hears({ of: name, yes: [2, 3], no: [1] })
+    expect((await nextFrom(at(1))).own).toEqual([place(1), place(2, `, ${APART},`)])
+  })
+})
+
 describe('what a change comes to that was made already', () => {
   const [DULL, LATE] = ['it is dull', 'the claps are late']
   /** The change that made the second version of the first, sent once more. */
@@ -374,10 +412,11 @@ describe('the way to a version', () => {
     `- "${DULL}" of ${series}, last said of ${version}`
 
   /** The same studio, in which some versions were thrown away, and how often each was opened. */
-  const withGone = (...gone: readonly number[]) => {
+  const withGone = (...versions: readonly number[]) => {
     const works = markedWorks()
     const opened: string[] = []
-    const isGone = (name: string): boolean => gone.some((version) => name === at(version))
+    const gone = new Set(versions.map((version) => at(version)))
+    const isGone = (name: string): boolean => gone.has(name)
     const its = {
       ...works,
       all: async () =>
@@ -390,7 +429,7 @@ describe('the way to a version', () => {
         return isGone(name) ? Promise.resolve({ wrong: 'it is gone', near: [] }) : works.open(name)
       },
     }
-    return { opened, its: studio(hostOf({ works: its })) }
+    return { opened, gone, its: studio(hostOf({ works: its })) }
   }
 
   it('goes on by the numbers from where one is not here any more', async () => {

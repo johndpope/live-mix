@@ -5,8 +5,9 @@
 // lies on the way to the version in hand tells anything of that.
 
 import { inSeries, type InSeries, isAsLate, readWorkName, versionName } from '../tools/works'
-import { type InHand, madeSince } from './for-piece'
+import { type InHand, madeSince, saidOfOwn } from './for-piece'
 import { GONE, type HeardVersion } from './spoken-of'
+import { type Verdict } from './verdicts'
 import { type Here } from './whose'
 
 /** The way that leads to one version. */
@@ -66,7 +67,7 @@ export function sinceOnWay(
 /** What is said behind the name of a version that this one is not made from. */
 export const APART = ', which this one is not made from'
 
-/** What came after some versions that they heard, up to the one that this starts from. */
+/** What came after each version of a piece that they spoke of, up to the one that this starts from. */
 export interface SinceHeard {
   /** How many renders there were since one of them. Undefined where this one is not made from it. */
   readonly of: (its: HeardVersion) => number | undefined
@@ -75,20 +76,28 @@ export interface SinceHeard {
 }
 
 /**
- * The same of some versions. `from` is the one that this starts from, and without
- * that all count that were made later.
+ * The same of the piece in hand. `from` is the version that this starts from, and
+ * without that all count that were made later.
  */
 export async function sinceHeard(
-  versions: readonly HeardVersion[],
+  verdicts: readonly Verdict[],
   inHand: InHand,
   here: Here,
   from?: string,
 ): Promise<SinceHeard> {
+  const versions = saidOfOwn(verdicts, inHand).map(({ work: of, digest }) => ({ of, digest }))
   // A number is given again once its version was thrown away. What has it by now was made since.
   const digests = await here.digests(versions.map(({ of }) => of))
   const isAnother = ({ of, digest }: HeardVersion): boolean =>
     digest !== undefined && digests.has(of) && digests.get(of) !== digest
-  const way = from === undefined ? undefined : await wayTo(from, here)
+  // Where they spoke of no other one than that, nothing more has to be looked up.
+  const isAll = versions.every(({ of }) => of === from)
+  const way: Way | undefined =
+    from === undefined
+      ? undefined
+      : isAll
+        ? { versions: [from], end: inSeries(from), isLost: false }
+        : await wayTo(from, here)
   const origins = new Map<string, string | undefined>()
   for (const { of } of way ? versions.filter(isAnother) : []) {
     origins.set(of, (await here.changedFrom(of))?.from)

@@ -19,6 +19,7 @@ import {
 import { makerLine } from '../listening/say-lesson'
 import { isElsewhere, knownBy, spokenOf, whereItIs } from '../listening/spoken-of'
 import { dislikedIn, type Liked, type Verdict, verdictsRead } from '../listening/verdicts'
+import { sinceHeard } from '../listening/way'
 import { hereIn, whose } from '../listening/whose'
 import { type Piece } from '../piece'
 import { holdsBroken, isHeld } from '../piece/holds'
@@ -202,7 +203,8 @@ export async function saidBefore(
     { own: left(own), elsewhere: left(elsewhere), others: left(lessons) },
     inHand,
   )
-  const still = { lessons: said.own, blind: heardBlind(verdicts, inHand) }
+  const since = await sinceHeard(verdicts, inHand, here, from ?? kept?.name)
+  const still = { lessons: said.own, blind: heardBlind(verdicts, inHand, since) }
   const liked = likedFor(verdicts, inHand)
   const [likedOthers, disliked] = await offeredStill(
     [liked.others, await dislikedOf(piece, document, verdicts, host)],
@@ -210,7 +212,7 @@ export async function saidBefore(
   )
   const wrong = [
     ...toldUnder('This piece does again what they called wrong:', broken, broken.length),
-    ...(await stillWrongLines(still, inHand, here, from ?? kept?.name)),
+    ...stillWrongLines(still, since),
     ...toldUnder(
       `What they called wrong in ${OF_ITS_TITLE}:`,
       said.elsewhere.map((lesson) => makerLine(lesson, LETTERS)),
