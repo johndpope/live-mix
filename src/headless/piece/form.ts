@@ -9,9 +9,12 @@ import { quoted, shown } from '../say'
 /** The most sections a form can come to. */
 const MOST_PLACES = 400
 
+/** Where a name can begin in the text of a form, and where it can end. */
+export const NAME_BEGINS = '(?<=^|[\\s,;|>→-])'
+export const NAME_ENDS = '(?=$|[\\s,;|>→*×-]|x\\s*\\d)'
 const BETWEEN = /^[\s,;|>→-]+/
 const TIMES = /^\s*[*x×]\s*(\d+)(?=$|[\s,;|>→-])/i
-const ENDS = /^(?:$|[\s,;|>→*×-]|x\s*\d)/i
+const ENDS = new RegExp(`^${NAME_ENDS}`, 'i')
 
 /** The names of a form in the order they are played, from a text or a list of them. */
 export function readForm(

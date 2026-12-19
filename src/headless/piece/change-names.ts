@@ -8,10 +8,12 @@
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { applyChange } from '../change'
-import { inside } from '../fields'
+import { FieldReader, inside } from '../fields'
 import { type Issue } from '../issues'
 import { listed, nearestNames } from '../names'
+import { quoted } from '../say'
 import { isMap, mapIn } from './change-mix'
+import { NAME_BEGINS, NAME_ENDS, readForm } from './form'
 import { MIX } from './format'
 import { roleByName } from './parts'
 import { type Role, roleNamed } from './roles'
@@ -71,19 +73,81 @@ export function namesMeant(
     named[field] = Object.fromEntries(known)
   }
   const change = Object.values(all).some(({ size }) => size > 0) ? inPlaces(named, all) : named
-  return { change: inSections(document, change, issues), issues }
+  const read = inSections(document, change, issues)
+  return { change: inForm(document, read, all.sections, issues), issues }
+}
+
+/** What a piece has under `field` once a change to it is made. */
+function onceMade(document: JsonObject, change: JsonObject, field: keyof typeof THINGS): Named[] {
+  const before = change[field] === null ? {} : mapIn(document, field)
+  return Object.entries({ ...before, ...mapIn(change, field) }).flatMap(([name, value]) =>
+    value === null ? [] : { name, what: THINGS[field] },
+  )
+}
+
+/** A change with the sections in its form as they are called once it is made. What was `said` of one is not said again. */
+function inForm(
+  document: JsonObject,
+  change: JsonObject,
+  said: ReadonlyMap<string, string> | undefined,
+  issues: Issue[],
+): JsonObject {
+  const { form } = change
+  if (form === undefined) return change
+  const sections = onceMade(document, change, 'sections')
+  const read = new Map<string, string>()
+  const called = (each: JsonValue): JsonValue =>
+    typeof each === 'string' ? textAsCalled(each, sections, read) : each
+  const its = Array.isArray(form) ? form.map(called) : called(form)
+  for (const [asked, name] of read) {
+    if (said?.has(asked)) continue
+    const message = `${quoted(asked)} was read as ${name}, as the section is called`
+    issues.push({ kind: 'mended', path: 'form', message })
+  }
+  return { ...change, form: its }
+}
+
+/** Whether this can be read as a form of these sections. */
+function isForm(text: string, sections: readonly Named[]): boolean {
+  const reader = new FieldReader()
+  const names = sections.map(({ name }) => name)
+  readForm(text, '', names, reader)
+  return !reader.stopped
+}
+
+/**
+ * The text of a form with each name in it that is written otherwise as its
+ * section is called, the longest first, as a form is read. Those are put into
+ * `read`. What can be read as it stands is left so, and what can be other names
+ * one behind the other as well: nobody can tell which are meant.
+ */
+function textAsCalled(text: string, sections: readonly Named[], read: Map<string, string>): string {
+  if (sections.length === 0 || isForm(text, sections)) return text
+  const spelled = sections
+    .map(({ name }) => [...asCalled(name)])
+    .sort((a, b) => b.length - a.length)
+    .map((letters) =>
+      letters.map((one) => `\\u{${one.codePointAt(0)?.toString(16)}}`).join(`${LEFT_OUT.source}*`),
+    )
+  const any = new RegExp(`${NAME_BEGINS}(?:${spelled.join('|')})${NAME_ENDS}`, 'giu')
+  const written = text.normalize('NFD').replace(any, (stretch) => {
+    const asked = stretch.normalize()
+    const its = meantBy(asked, sections)
+    if (!its || isForm(asked, sections)) return asked
+    const within = ({ name }: Named): boolean => asCalled(asked).includes(asCalled(name))
+    const others = sections.filter((each) => each !== its && within(each))
+    if (isForm(textAsCalled(asked, others, new Map()), others)) return asked
+    read.set(asked, its.name)
+    return its.name
+  })
+  return written.normalize()
 }
 
 /** The names of the parts in what a change says of its sections, and of all that moves there, as they are once it is made. */
 function inSections(document: JsonObject, change: JsonObject, issues: Issue[]): JsonObject {
   const { sections } = change
   if (!isMap(sections)) return change
-  const there = (field: 'parts' | 'groups' | 'spaces'): Named[] => {
-    const before = change[field] === null ? {} : mapIn(document, field)
-    return Object.entries({ ...before, ...mapIn(change, field) }).flatMap(([name, value]) =>
-      value === null ? [] : { name, what: THINGS[field] },
-    )
-  }
+  const there = (field: keyof typeof THINGS): Named[] => onceMade(document, change, field)
   const parts = there('parts')
   const moving = [...parts, ...there('groups'), ...there('spaces'), { name: MIX, what: MIX }]
   const read = (name: string, section: JsonObject): JsonObject => {
@@ -121,12 +185,11 @@ function isLike(
   return like === other || isLike(sections, like, other, [...trail, like])
 }
 
-/** A name in lower case, without accents, spaces and hyphens: all that two spellings of one can differ in. The marks of other scripts make another letter there, and stay. */
-const asCalled = (name: string): string =>
-  name
-    .normalize('NFD')
-    .toLowerCase()
-    .replace(/[\u0300-\u036f\s-]+/g, '')
+/** An accent, a space or a hyphen. The marks of other scripts are none: they make another letter there. */
+const LEFT_OUT = /[\u0300-\u036f\s-]/g
+
+/** A name in lower case, without accents, spaces and hyphens: all that two spellings of one can differ in. */
+const asCalled = (name: string): string => name.normalize('NFD').toLowerCase().replace(LEFT_OUT, '')
 
 /** The one of `there` that `asked` is but for how it is spelled. Nothing where it is there as it stands, or more than one could be meant. */
 function meantBy(asked: string, there: readonly Named[]): Named | undefined {

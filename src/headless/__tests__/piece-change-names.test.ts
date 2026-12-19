@@ -212,6 +212,65 @@ describe('a name in a change that is written a little otherwise', () => {
     expect(document.sections).toMatchObject(drive.sections)
     expect(said).toEqual([])
   })
+
+  describe('in the form', () => {
+    /** What the form of a piece with these sections becomes, and what is said of it. */
+    const formed = (names: string, form: JsonValue, sections = {}): [JsonValue, string[]] => {
+      const there = names.split(', ').map((name) => [name, { bars: 1 }] as const)
+      const base = { ...BASE, sections: Object.fromEntries(there), form: ['Out'] }
+      const { document, said } = changed({ form, sections }, base)
+      return [document.form, said]
+    }
+    const said = (asked: string, name: string): string =>
+      `mended: form: "${asked}" was read as ${name}, as the section is called`
+    const two = 'Verse 1, Verse 2, Out'
+
+    it('is read so as one of a list and wherever it stands in a text, and is said once', () => {
+      const [one, other] = [said('Verse-1', 'Verse 1'), said('verse2', 'Verse 2')]
+      expect(formed(two, ['Verse-1', 'Out', 'Verse-1'])).toEqual([
+        ['Verse 1', 'Out', 'Verse 1'],
+        [one],
+      ])
+      expect(formed(two, 'Verse-1 x2, verse2*2 - Out')).toEqual([
+        'Verse 1 x2, Verse 2*2 - Out',
+        [one, other],
+      ])
+      expect(formed(two, ['Verse-1x2-verse2', 'OUT'])).toEqual([
+        ['Verse 1x2-Verse 2', 'OUT'],
+        [one, other],
+      ])
+      // What cannot be read is refused by its own name alone.
+      expect(formed(two, ['Verse-1 Bridge', 7])).toEqual([['Verse 1 Bridge', 7], [one]])
+    })
+
+    it('is that of a section as they are once the change is made', () => {
+      const sections = { 'Verse-2': { tempo: 80 }, 'Big end': { like: 'Out' } }
+      expect(formed(two, 'Verse-2 big-end', sections)).toEqual([
+        'Verse 2 Big end',
+        // What was said of the section is not said of the form as well.
+        ['mended: sections.Verse-2: was read as Verse 2, as the section is called'].concat(
+          said('big-end', 'Big end'),
+        ),
+      ])
+      expect(formed(two, 'Verse-1 Verse-2', { 'Verse 2': null })[0]).toBe('Verse 1 Verse-2')
+    })
+
+    it('is the longest one, and none where it can be read as it stands or by others', () => {
+      expect(formed('Verse, Verse 2, Out', 'Verse Verse-2 Out')).toEqual([
+        'Verse Verse 2 Out',
+        [said('Verse-2', 'Verse 2')],
+      ])
+      const cases: [names: string, form: string][] = [
+        [two, 'verse 2 OUT x2'],
+        ['Verse, A, Verse A', 'Verse-A Bridge'],
+        ['Verse 1, A, Verse 1 A', 'Verse-1 A'],
+        ['A, B, a-ba', 'ABA'],
+        ['pad 1, Pad-1', 'pad1'],
+        ['Out', 'Coda'],
+      ]
+      for (const [names, form] of cases) expect(formed(names, form), form).toEqual([form, []])
+    })
+  })
 })
 
 describe('a name in a change that is not there', () => {

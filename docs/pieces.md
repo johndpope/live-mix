@@ -191,7 +191,8 @@ These hold everywhere:
   `"effects": "tape"`.
 - **The engine's own words**, which are its devices, presets, controls and roles,
   are read whatever their capitals, spaces and signs. The names you give yourself
-  are read as you wrote them, except in `form`, where capitals do not count.
+  are read as you wrote them, except in `form`, where capitals do not count, and in
+  [a change](#changing-a-piece), as is said there.
 - **A name** of a part, a group, a space, a motif or a section holds letters, digits,
   spaces and `- _ . ' & +`. It starts with a letter or a digit, and ends with one of
   them or with `_`, `'` or `+`. Parts, groups and spaces cannot share a name, and none
@@ -1528,9 +1529,9 @@ in the change it becomes the first version of a piece of its own.
 - **A part that is taken out** has to leave every section as well, as the drums do here.
 - **A name that differs from one that is there** in capitals, accents, spaces or hyphens alone is
   that one, and that is told: `Tune` is `tune`. So it is for parts, groups, spaces, motifs and
-  sections, and for the parts and the moves that a section names. Where more than one could be
-  meant, it is taken for none. Any other sign tells two apart, so `A'` and `keys+` are new beside
-  `A` and `keys`. So is a section `a` that is `like` `A`.
+  sections, for the parts and the moves that a section names, and for the sections in the `form`.
+  Where more than one could be meant, it is taken for none. Any other sign tells two apart, so
+  `A'` and `keys+` are new beside `A` and `keys`. So is a section `a` that is `like` `A`.
 - **Any other name is of something new.** Where that lacks what it cannot do without, the
   `sound` of a part, the `device` of a space, the bars of a section or what it is like, it is
   refused with the names that are there, and is not in the draft that is kept.
