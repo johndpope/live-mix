@@ -19,7 +19,7 @@ import { canSay, PROBLEMS, REMARKS, type ReportOn, UNSEEN } from '../report'
 import { isOfItsEnd, timeOf } from '../report/moments'
 import { clock, listedShort } from '../report/say'
 import { quoted } from '../say'
-import { type CanMean } from './meant-fine'
+import { type CanMean, type Meant } from './meant-fine'
 import { type SaidRejected, stillOut } from './say-rejected'
 import { type Played } from './sound-names'
 import { readWorkName } from './works'
@@ -171,12 +171,23 @@ function noCodeLines(
   ]
 }
 
-/** What they can mean of what they called wrong before, where they called something fine in other words: each as the call that takes it off. */
-export function canMeanLines({ calls, more }: CanMean = { calls: [], more: 0 }): string[] {
-  if (calls.length === 0) return []
+/** Some calls of which they mean one, behind what is said of a single one or of several. */
+function meantLines(calls: readonly Meant[], one: string, several: string): string[] {
   const all = calls.map(
     (now) => `${JSON.stringify({ of: now.of, fine: [now.fine] })}${alsoSaid(now)}`,
   )
+  if (all.length < 2) return all.map((each) => `${one}: ${each}.`)
+  return [`${several}:`, ...all.map((each) => `- ${each}`)]
+}
+
+/**
+ * What they can mean of what they called wrong before, where they called something
+ * fine in other words: each as the call that takes it off. A word on an older
+ * version is none on what they called wrong in one that was made later, so that is
+ * told apart.
+ */
+export function canMeanLines({ calls, more }: CanMean = { calls: [], more: 0 }): string[] {
+  if (calls.length === 0) return []
   const { name: of } = readWorkName(calls[0].of)
   const others =
     more === 0
@@ -184,13 +195,21 @@ export function canMeanLines({ calls, more }: CanMean = { calls: [], more: 0 }):
       : [
           `keep_verdict ${JSON.stringify({ of })} tells ${more === 1 ? 'the other one that stands' : `the ${more} others that stand`}.`,
         ]
-  return all.length === 1
-    ? [[`If this is what they mean, send it: ${all[0]}.`, ...others].join(' ')]
-    : [
-        'If one of these is what they mean, send that:',
-        ...all.map((each) => `- ${each}`),
-        ...others,
-      ]
+  const madeSince = calls.flatMap(({ later }) => later ?? [])
+  const stands = `What they called wrong in ${madeLater(madeSince)}, still stands. If they mean`
+  const lines = [
+    ...meantLines(
+      calls.filter(({ later }) => !later),
+      'If this is what they mean, send it',
+      'If one of these is what they mean, send that',
+    ),
+    ...meantLines(
+      calls.filter(({ later }) => later),
+      `${stands} that, and the piece as a whole, send it as well`,
+      `${stands} one of these, and the piece as a whole, send that as well`,
+    ),
+  ]
+  return calls.length === 1 ? [[...lines, ...others].join(' ')] : [...lines, ...others]
 }
 
 /** A word as it is told: in their own words where those are all there is of it, or by its code. */

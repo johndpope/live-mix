@@ -52,7 +52,15 @@ import {
   openIn,
   reelOf,
 } from '../listening/reel-answers'
-import { type HeardKind, knownBy, nameHeard, spokenOf } from '../listening/spoken-of'
+import {
+  type HeardKind,
+  type HeardVersion,
+  isMadeAfter,
+  knownBy,
+  nameHeard,
+  spokenOf,
+  versionMade,
+} from '../listening/spoken-of'
 import {
   isOnSame,
   once,
@@ -311,8 +319,15 @@ async function backOf(
     (label?: Label) => leftOnAll(allWith(label)),
   ]
   const [known, { variation }] = [knownBy(verdict), readWorkName(nameHeard(verdict))]
+  const own = all.filter((its) => knownBy(its) === known)
+  const isLater = (other: HeardVersion): boolean =>
+    own.some(
+      (its) =>
+        nameHeard(its) === other.of &&
+        its.digest === other.digest &&
+        isMadeAfter(versionMade(its), versionMade(verdict)),
+    )
   const open = (): readonly Lesson[] => {
-    const own = all.filter((its) => knownBy(its) === known)
     // Of one variation of a sound nothing is open that they said of another one.
     const isOfOther = ({ versions }: Lesson): boolean => {
       const its = readWorkName(versions.at(-1) ?? '').variation
@@ -331,7 +346,7 @@ async function backOf(
     isOnAny: (label) =>
       takenBy(label).length + takenOff(label).length > 0 ||
       later(label).wrong.length + onAll(label).words.length > 0,
-    near: (idle) => canMean(idle, { of: nameHeard(verdict), open: open() }, around, here),
+    near: (idle) => canMean(idle, { of: nameHeard(verdict), open: open(), isLater }, around, here),
     left: standing.filter(
       (word) =>
         word.label.heard && word.turn < before.length && now.some((its) => isOnSame(its, word)),

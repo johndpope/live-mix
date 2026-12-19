@@ -2270,6 +2270,8 @@ other words and takes nothing back, the answer does not guess. It names what the
 can mean, each with the call that takes it off: what was said under the same code, or
 what has a word in common with it, and where nothing has the newest that stand. Three
 are named and the others are counted. Whoever heard the person sends the one they mean.
+What was last said of a version made later than the one they speak of is named apart,
+since the call for that is a word on the piece as a whole.
 
 Of two words on one matter in two versions of a piece the one on the version that was
 made later counts, whichever of them was said first. `fine` takes off what was said of
