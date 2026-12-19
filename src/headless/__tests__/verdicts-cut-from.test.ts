@@ -207,16 +207,20 @@ describe('a reel that says what it was cut from', () => {
     expect(await its.score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
   })
 
-  it('is told with all of that title where nobody knows which one that was, and as of none that was thrown away', async () => {
+  it('is told below what has the name of that by now, where the reel does not say which one it was', async () => {
     const its = studio()
     await its.reel()
     await its.hears({ of: NAME, yes: [1] })
     expect((await its.kept())[0]).not.toHaveProperty('digest')
     await its.made(HARBOUR.title, HARBOUR)
+    const gone = [
+      `What they said of ${OF} (thrown away since) so far, the newest first:`,
+      `- 2026-12-15, of ${NAME}, cut from ${OF} (thrown away since): Yes at: 1 (hidden_part at 0:12, bridge, bar 5).`,
+    ]
     const told = await its.told({ of: OF })
-    expect(told[0]).toBe(`Nothing was said of ${OF} yet.`)
-    expect(told.join()).toContain(`, cut from ${OF}: Yes at: 1 (hidden_part`)
-    expect(told.join()).not.toContain('thrown away')
+    expect([told[0], ...told.slice(-2)]).toEqual([`Nothing was said of ${OF} yet.`, ...gone])
+    await its.hears({ of: OF, said: 'The new one.' })
+    expect((await its.told({ of: OF })).slice(-2)).toEqual(gone)
   })
 
   it.each<[string, Pick<ReelDocument, 'cutFrom'>]>([
