@@ -36,6 +36,7 @@ import {
   type Later,
   leftOnAll,
   type Lesson,
+  messagesIn,
   type OnAll,
   saidLater,
   type TakenBack,
@@ -57,6 +58,7 @@ import { type NowFine } from '../listening/say-lesson'
 import {
   type HeardKind,
   type HeardVersion,
+  isBehind,
   isMadeAfter,
   knownBy,
   nameHeard,
@@ -340,8 +342,12 @@ async function backOf(
       const its = readWorkName(versions.at(-1) ?? '').variation
       return variation !== undefined && its !== undefined && its !== variation
     }
+    // What they say in one message of another one that was not made before this, they tell apart themselves.
+    const messages = messagesIn(own)
+    const isApart = ({ turn }: Lesson): boolean =>
+      messages[turn] === messages.at(-1) && !isBehind(versionMade(own[turn]), versionMade(verdict))
     return wrongIn(new Set([known]), own).filter(
-      (lesson) => lesson.turn < own.length - 1 && !isOfOther(lesson),
+      (lesson) => lesson.turn < own.length - 1 && !isOfOther(lesson) && !isApart(lesson),
     )
   }
   const what = spokenOf(verdict)

@@ -190,6 +190,38 @@ describe('something that they call fine in other words than they called it wrong
     expect(lines.join()).not.toContain('tells the')
   })
 
+  it('is not meant for what they say of another one in the same message, which they tell apart themselves', async () => {
+    const { host, hears, made } = await harbour(2)
+    for (const words of ['the hats rush', 'the bass drags']) {
+      await hears({ of: of(1), wrong: [words] })
+    }
+    // The number in a title does not tell which of two was made later, so neither takes back what is said of the other.
+    await made('Harbour at six 2', HARBOUR)
+    const second = 'harbour-at-six-2@1'
+    const said = 'The hum is creepy in the second. In the first it is fine.'
+    /** What the second of two calls is offered that are on one message, and follow each other at once. */
+    const offered = async (first: JsonObject, then: JsonObject): Promise<JsonObject[]> => {
+      const aside = await asideOf(host)
+      await callTool(keepVerdict, { ...first, said }, aside)
+      vi.setSystemTime(Date.now() + 5_000)
+      const { text } = await callTool(keepVerdict, { ...then, said }, aside)
+      return offeredIn(text.split('\n'))
+    }
+    const hum = 'the hum is creepy'
+    const before = ['the bass drags', 'the hats rush'].map((words) => ({
+      of: second,
+      fine: [words],
+    }))
+    expect(await offered({ of: second, wrong: [hum] }, { of: of(2), fine: [hum] })).toEqual(before)
+    // So it is with one that was made later, and what was wrong in one before it they can mean all the same.
+    expect(await offered({ of: of(2), wrong: [hum] }, { of: of(1), fine: ['the end'] })).toEqual(
+      before,
+    )
+    expect(await offered({ of: of(1), wrong: [hum] }, { of: of(2), fine: ['the hum'] })).toEqual([
+      { of: second, fine: [hum] },
+    ])
+  })
+
   it('names a yes to a reel by its code and whom it was of, and takes off no other one', async () => {
     const { host, hears, reel } = await harbour()
     await reel()

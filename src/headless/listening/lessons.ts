@@ -147,6 +147,8 @@ interface Telling extends Word {
   readonly verdict: Verdict
   /** Which message of theirs it is from. */
   readonly message: number
+  /** They had called it wrong in that version before and fine since. So it puts their first word right again, and is nothing new. */
+  readonly isPutRight?: true
 }
 
 /** Something they called wrong, and whether they took it back. */
@@ -225,7 +227,7 @@ interface Message {
  * each other at once, one of which has none of their words, both are on one
  * message.
  */
-function messagesIn(verdicts: readonly Verdict[]): number[] {
+export function messagesIn(verdicts: readonly Verdict[]): number[] {
   const sent = new Map<string, Message>()
   let last: Message | undefined
   return verdicts.map((verdict, turn) => {
@@ -304,8 +306,22 @@ const wrongAmong = (all: readonly Telling[]): Wrong[] =>
     )
     .map((word) => ({ word, isGone: isGoneIn(all, word) }))
 
+/**
+ * Whether they say of a version once more what they had called wrong in it and fine
+ * since. That puts their first word right again, and is nothing new.
+ */
+function isPutRight(word: Telling, all: readonly Telling[]): boolean {
+  if (!word.label.heard) return false
+  const before = all.filter(({ version, turn }) => version === word.version && turn < word.turn)
+  const last = before.filter((its) => its.label.heard && isSaidAgain(its, word)).at(-1)
+  return last !== undefined && !isStill(last, before)
+}
+
 function seriesOf(turns: readonly Turn[], words: readonly Telling[]): Series {
-  const all = [...words].sort(byTurn)
+  const said = [...words].sort(byTurn)
+  const all = said.map((word): Telling =>
+    isPutRight(word, said) ? { ...word, isPutRight: true } : word,
+  )
   return {
     all,
     wrong: wrongAmong(all),
@@ -348,11 +364,15 @@ const isLater = (one: Telling, other: Telling): boolean =>
 
 /**
  * Whether one word on a work comes after another one, and can take it back. Of
- * two versions of which nobody knows the order neither does within one message.
+ * two versions of which nobody knows the order neither does within one message,
+ * unless the other only puts right there what they had said before.
  */
 const isAfter = (one: Telling, other: Telling): boolean =>
   isLater(one, other) &&
-  (isOnLater(one, other) || one.version === other.version || one.message !== other.message)
+  (isOnLater(one, other) ||
+    one.version === other.version ||
+    one.message !== other.message ||
+    other.isPutRight === true)
 
 /** The words on what is made from one version of a work: on that one, and on what was made before it. */
 const wordsBehind = (from: MadeVersion, all: readonly Telling[]): Telling[] =>

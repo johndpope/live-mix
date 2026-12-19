@@ -11,6 +11,7 @@ import {
   lessonsOf,
   lessonsOfOne,
   matterOfWords,
+  stillLiked,
   wrongIn,
 } from '../listening/lessons'
 import { type Label, type Verdict } from '../listening/verdicts'
@@ -647,6 +648,26 @@ describe('a later word that something is fine', () => {
     const both = [again(gone('pad')), fourth(there('pad'))].map((its) => ({ ...its, ...message }))
     expect(left(...both)).toEqual([['study 1@2']])
     expect(left(...[...both].reverse())).toEqual([['study 1@2']])
+    // So it is where they had said the first of that before. Had they called it fine there since, that puts
+    // their first word right again, and what comes behind it is the later one.
+    const [isGone, isThere] = [again(gone('pad')), again(there('pad'))]
+    expect(left(isGone, ...both)).toEqual([['study 1@2']])
+    expect(left(isGone, isThere, ...both)).toEqual([])
+    expect(left(isGone, isThere, isGone, ...both)).toEqual([['study 1@2']])
+    expect(left(again(gone('bass')), again(there('bass')), ...both)).toEqual([['study 1@2']])
+    // Fine in the version before that is no word on this one, and nor is one of later on what they say now.
+    expect(left(said('study 1', 1, gone('pad')), first, ...both)).toEqual([['study 1@2']])
+    const [was, is] = [gone('pad'), there('pad')].map((its) =>
+      again({ ...its, words: `${its.words} in the bridge`, section: 'bridge' }),
+    )
+    expect(left(was, ...both, is)).toEqual([['study 1@2']])
+    // Nor does it make a complaint of what they like there again.
+    const likes = { ...again(there('pad')), labels: [], liked: ['the pad'] }
+    const inOne = [likes, fourth(wrong('the pad'))].map((its) => ({ ...its, ...message }))
+    const before = [again(wrong('the pad')), again(fine('the pad'))]
+    expect(stillLiked(history(...before, ...inOne)).flatMap(({ liked = [] }) => liked)).toEqual([
+      'the pad',
+    ])
   })
 
   it('goes by the later word where a version was thrown away, whose number is given again', () => {

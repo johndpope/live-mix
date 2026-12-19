@@ -493,25 +493,31 @@ describe('a word that something is fine in an older version', () => {
   })
 
   it('sends their first word before the one on the newest, since of titles that differ by a number the last word counts', async () => {
-    const { host, hears, made } = studio()
-    for (const title of ['Slow tide', 'Slow tide 3']) await made(title, HARBOUR)
-    await hears({ of: 'slow-tide@1', wrong: [BASS] })
-    const right = await rightIn(host)
-    vi.setSystemTime(Date.now() + DAY)
-    const [line = ''] = (await hears({ of: 'slow-tide@1', fine: [BASS] })).slice(-1)
-    const calls = [...line.matchAll(/\{"of".*?\]\}/g)].map(
-      ([call]) => JSON.parse(call) as JsonObject,
-    )
-    expect(calls).toEqual([
-      { of: 'slow-tide@1', wrong: [BASS] },
-      { of: 'slow-tide-3@1', fine: [BASS] },
-    ])
-    for (const said of calls) {
-      vi.setSystemTime(Date.now() + DAY)
-      await hears(said)
+    // On another day, right behind that answer, or both at once some time after it.
+    for (const waits of [
+      [DAY, DAY],
+      [5_000, 5_000],
+      [60_000, 5_000],
+    ]) {
+      const { host, hears, told, made } = studio()
+      for (const title of ['Slow tide', 'Slow tide 3']) await made(title, HARBOUR)
+      await hears({ of: 'slow-tide@1', wrong: [BASS] })
+      const right = await rightIn(host)
+      const [line = ''] = (await hears({ of: 'slow-tide@1', fine: [BASS] })).slice(-1)
+      const calls = [...line.matchAll(/\{"of".*?\]\}/g)].map(
+        ([call]) => JSON.parse(call) as JsonObject,
+      )
+      expect(calls).toEqual([
+        { of: 'slow-tide@1', wrong: [BASS] },
+        { of: 'slow-tide-3@1', fine: [BASS] },
+      ])
+      for (const [n, said] of calls.entries()) {
+        vi.setSystemTime(Date.now() + waits[n])
+        await told(said)
+      }
+      expect(await rightIn(host)).toBe(right)
+      expect(await linesIn(host)).toEqual([])
     }
-    expect(await rightIn(host)).toBe(right)
-    expect(await linesIn(host)).toEqual([])
   })
 
   it('says it of the newest one with whom they had named, and else with whom its report says it of', async () => {
