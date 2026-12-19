@@ -111,10 +111,11 @@ const isThere = (path: string): Promise<boolean> =>
 /**
  * The library of this computer, opened when something is asked of it. While no
  * folder was ever named there is none, and a call that searches it begins none.
+ * It has all that the tools can ask one for: what is left out here nobody is told.
  */
 function onDemand(
   options: LibraryOptions & { readonly home: string },
-): ToolLibrary & { close(): Promise<void> } {
+): Required<ToolLibrary> & { close(): Promise<void> } {
   let opening: Promise<DiskLibrary> | undefined
   let opened: DiskLibrary | undefined
   const open = (): Promise<DiskLibrary> => {
@@ -134,6 +135,7 @@ function onDemand(
     refresh: async () => (await begun())?.refresh(),
     folders: () => opened?.folders() ?? [],
     roots: () => opened?.roots() ?? [],
+    newlyOlder: async () => (await begun())?.newlyOlder() ?? [],
     get: (id) => opened?.get(id),
     rejected: () => opened?.rejected() ?? [],
     allowed: () => opened?.allowed() ?? [],

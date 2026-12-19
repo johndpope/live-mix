@@ -280,7 +280,7 @@ describe('an instrument of which some recordings were turned down', () => {
     const { id } = MIXED.instrument
     const { text } = await tried(host, [id], 'drums')
     await say(host, { reject: [KICK.found.id, CLAP.found.id], said: 'thin' })
-    const of = /[\w-]+@\d+/.exec(text)?.[0]
+    const [of = ''] = /[\w-]+@\d+/.exec(text) ?? []
     const like = await answerOf(keepVerdict, { of, liked: ['1'], said: 'lovely' }, host)
     expect(like).toContain(`A part plays it with {"sound":"${id}"}.`)
     expect(like).not.toContain('left out')
