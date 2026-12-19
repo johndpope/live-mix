@@ -62,10 +62,11 @@ export interface Read<T> {
    * What is known from before that bears on it, such as what a person said, in
    * lines. It has a place of its own ahead of what was mended, which is a list
    * that is cut. `shown` is what it turns out to be, where that is there already
-   * and nothing is made: then what was said of it is told as of that one. Absent
-   * where the craft knows of nothing.
+   * and nothing is made: then what was said of it is told as of that one. `isMade`
+   * says that it gets a number of its own now. Absent where the craft knows of
+   * nothing.
    */
-  before?(shown?: KeptWork): Promise<readonly string[]>
+  before?(shown?: KeptWork, isMade?: boolean): Promise<readonly string[]>
   /** What tells the recordings in it from any others. Absent where nothing in it could be one. */
   readonly recordings?: readonly string[]
   /** The same of each part or layer that plays any, by its name. Absent where nobody can say which does. */
@@ -264,7 +265,8 @@ export async function makeWith<T>(
   const read = await craft.read(sent, host, start.against)
   const begins = begunFrom(start.begins, craft.plays(sent))
   const { document } = read
-  const earlierOf = async (shown?: KeptWork) => (await read.before?.(shown)) ?? []
+  const earlierOf = async (shown?: KeptWork, isMade = false) =>
+    (await read.before?.(shown, isMade)) ?? []
   // What a change could not mean stops it as well, though what is left of it can be made.
   const thing = amiss || stops(start.issues) ? null : read.thing
   const told = onceEach([
@@ -328,7 +330,7 @@ export async function makeWith<T>(
   }
   // What was made since the last call waited for it is answered as made, and not as there already.
   const isAgain = isThere && !host.making.hasOrder(what)
-  const earlier = await earlierOf(isAgain ? newest : undefined)
+  const earlier = await earlierOf(isAgain ? newest : undefined, !isAgain)
   const order: Order<Made> = {
     ...what,
     make: async (making) => {

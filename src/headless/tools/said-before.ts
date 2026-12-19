@@ -46,7 +46,7 @@ import {
   tailOf,
   under,
 } from './still-wrong'
-import { inSeries, type KeptWork, nameOfTitle } from './works'
+import { inSeries, type KeptWork, nameOfTitle, readWorkName, versionName } from './works'
 
 /** How many are told of what they said of a piece of this title elsewhere, and how many of what they said of others. */
 const MOST_THERE = 8
@@ -136,6 +136,8 @@ interface ToldOf {
   readonly from?: string
   /** The piece itself, where it is there already and is shown with its report. */
   readonly shown?: KeptWork
+  /** Whether it is made now, and gets the next number. */
+  readonly isMade?: boolean
 }
 
 /**
@@ -147,7 +149,7 @@ export async function saidBefore(
   piece: Piece,
   document: JsonObject,
   host: Pick<ToolHost, 'records' | 'works' | 'library' | 'hearFile'>,
-  { from, shown }: ToldOf,
+  { from, shown, isMade = false }: ToldOf,
 ): Promise<string[]> {
   const { its, unread } = await verdictsRead(host)
   if (its.length === 0) return [...unread]
@@ -158,7 +160,9 @@ export async function saidBefore(
   const { title } = piece
   const kept = await host.works.newest({ kind: 'piece', title }).catch(() => undefined)
   const name = kept?.name ?? nameOfTitle(title, 'piece')
-  const { series } = inSeries(name)
+  const { series, version } = inSeries(name)
+  // One that was thrown away can have had that number before.
+  const next = isMade ? versionName(readWorkName(name).name, version + 1) : undefined
   // Under another title it is another piece, whatever it is made from.
   const begins = from === undefined ? undefined : inSeries(from)
   const titles = new Set([series, inSeries(nameOfTitle(title, 'piece')).series])
@@ -175,7 +179,7 @@ export async function saidBefore(
   }
   // What was said of a sound or of a rehearsal is of those alone.
   const lessons = lessonsOf(verdicts).filter(({ kind = 'piece' }) => kind === 'piece')
-  const since = await sinceHeard(verdicts, inHand, here, from ?? kept?.name)
+  const since = await sinceHeard(verdicts, inHand, here, from ?? kept?.name, next)
   const all = wrongIn(titles, verdicts, since.from)
   const own = notNamedBelow(all, its, shown)
   const elsewhere = wrongElsewhere(inHand.elsewhere, verdicts)

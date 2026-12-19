@@ -221,9 +221,11 @@ describe('the line a maker is told', () => {
   })
 
   it('tells a later version from one of the same name', () => {
-    expect(makerLine(lesson({ unsaidOf: 'harbour@2' }))).toContain(
-      'last said of harbour@2, not said again of a later render',
-    )
+    const gone = ' (thrown away since)'
+    const lineOf = (unsaidOf: string): string =>
+      makerLine(lesson({ unsaidOf }), undefined, { gone })
+    expect(lineOf('harbour@2')).toMatch(/last said of harbour@2, not said again of a later render$/)
+    expect(lineOf('harbour@4')).toMatch(/, not said again of harbour@4 \(thrown away since\)$/)
   })
 
   it('has the code where the words are several, and how it was said last', () => {

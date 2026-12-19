@@ -2584,7 +2584,9 @@ version that is on it, this one has it from there, and both are named: `last sai
 rainy-window@9, which this one is not made from, and before that of rainy-window@8, 2
 renders since`. Where the one that they spoke of was thrown away, another one can have
 its number by now and say what it was made from. If that is not the one they heard, the
-line has `(thrown away since)` behind the name as well, and counts nothing.
+line has `(thrown away since)` behind the name as well, and counts nothing. The same
+stands behind a later one that they were silent on: `not said again of rainy-window@9
+(thrown away since)`. The very answer that gives the number to the next one says so too.
 
 A version that is only looked at, by its name in `make_music` with no change or in
 `measure_audio`, has what they called wrong in that piece and stand by told before

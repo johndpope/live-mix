@@ -111,6 +111,8 @@ export interface Lesson {
    * was last said of. It is silence, and no word that the matter is mended.
    */
   readonly unsaidOf?: string
+  /** What tells that one from another one that has its number by now. Absent where nobody knows. */
+  readonly unsaidDigest?: string
   /**
    * Another version of that work, which they called fine in it: one that was made
    * before the one it was last said of, and that they spoke of since, or one that
@@ -773,7 +775,7 @@ const isAgainSince = (later: Telling, told: Telling): boolean =>
  * earlier, and with no word on it. Two works kept in two places can have one name
  * and one number, and then their documents tell them apart.
  */
-function unsaidOf(told: Telling, { all, whole, wrong }: Series): string | undefined {
+function unsaidOf(told: Telling, { all, whole, wrong }: Series): Verdict | undefined {
   const since = wrong.filter(({ word }) => isAgainSince(word, told)).at(-1)
   const { verdict: last, turn } = since?.word ?? told
   const from = inSeries(last.work)
@@ -783,7 +785,7 @@ function unsaidOf(told: Telling, { all, whole, wrong }: Series): string | undefi
     const fines = all.filter(({ label, version }) => !label.heard && isOneVersion(version, its))
     return !isTakenBackBy(fines, told, all)
   }
-  return [...whole].reverse().find(isSilent)?.verdict.work
+  return [...whole].reverse().find(isSilent)?.verdict
 }
 
 /** What was heard, and what tells it from another one of its name. */
@@ -903,7 +905,7 @@ function lessonOf(said: readonly Telling[], series: ReadonlyMap<string, Series>)
     ...{ versions: heard.map(({ of }) => of), heard },
     parts: once(told.flatMap(({ part }) => part ?? [])),
     turn: said[said.length - 1].turn,
-    ...(unsaid !== undefined && { unsaidOf: unsaid }),
+    ...(unsaid && { unsaidOf: unsaid.work, unsaidDigest: unsaid.digest }),
     ...(right !== undefined && { fineIn: right }),
   }
 }

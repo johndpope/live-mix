@@ -73,7 +73,9 @@ export const APART = ', which this one is not made from'
 export interface SinceHeard {
   /** How many renders there were since one of them. Undefined where this one is not made from it. */
   readonly of: (its: HeardVersion) => number | undefined
-  /** What is said behind the name of one that this is not made from. */
+  /** What is said behind the name of one whose number is another one's by now, which can be this one. */
+  readonly gone: (its: HeardVersion) => string
+  /** The same behind the name of one that this is not made from. */
   readonly aside: (its: HeardVersion) => string
   /** The version of the piece that this starts from, where it starts from one, with what is in that. */
   readonly from?: MadeFrom
@@ -81,13 +83,15 @@ export interface SinceHeard {
 
 /**
  * The same of the piece in hand. `from` is the version that this starts from, and
- * without that all count that were made later.
+ * without that all count that were made later. `next` is the name that this one
+ * gets, where it is made now.
  */
 export async function sinceHeard(
   verdicts: readonly Verdict[],
   inHand: InHand,
   here: Here,
   from?: string,
+  next?: string,
 ): Promise<SinceHeard> {
   const versions = saidOfOwn(verdicts, inHand).map(({ work: of, digest }) => ({ of, digest }))
   const isHere = await areHere(versions, here)
@@ -112,11 +116,13 @@ export async function sinceHeard(
     const origin = origins.get(its.of) ?? its.of
     return origin === its.of ? since + 1 : undefined
   }
+  // One that is not here at all can be in a copy of the folder, and nobody threw it away then.
+  const gone = (its: HeardVersion): string => (isAnother(its) || its.of === next ? GONE : '')
   const { series } = inHand.from ?? {}
   return {
     of: sinceOf,
-    // One that is not here at all can be in a copy of the folder, and nobody threw it away then.
-    aside: (its) => `${isAnother(its) ? GONE : ''}${APART}`,
+    gone,
+    aside: (its) => `${gone(its)}${APART}`,
     ...(series !== undefined && { from: { series, has: (its) => sinceOf(its) !== undefined } }),
   }
 }

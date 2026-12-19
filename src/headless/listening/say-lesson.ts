@@ -122,15 +122,15 @@ const thereIn = (lesson: Lesson): string => (heardIn(lesson).at(-1)?.isElsewhere
 /**
  * That a later version was heard and it was not said of that one, which is
  * silence and no more. `there` is what stands for another folder, where that was
- * named before.
+ * named before, and `gone` behind the version itself.
  */
-const unsaid = (lesson: Lesson, there?: string): string => {
+const unsaid = (lesson: Lesson, there?: string, gone = ''): string => {
   const { unsaidOf } = lesson
   if (unsaidOf === undefined) return ''
   const last = heardIn(lesson).at(-1)
   const where = last?.isElsewhere ? (there ?? whereItIs(last)) : ''
   // Its number can have been given again, once it was thrown away.
-  return `, not said again of ${unsaidOf === last?.of ? 'a later render' : unsaidOf}${where}`
+  return `, not said again of ${unsaidOf === last?.of ? 'a later render' : `${unsaidOf}${gone}`}${where}`
 }
 
 /** That an earlier version had it right, by what they said of that one since. */
@@ -191,6 +191,8 @@ export interface NotFrom {
   readonly aside?: string
   /** One that they had said it of before, and that the next one is made from. */
   readonly before?: string
+  /** What stands behind the one that it was not said again of, wherever the next one is from. */
+  readonly gone?: string
 }
 
 /** What stands in a line before the version that something was said of earlier. */
@@ -200,7 +202,7 @@ export const BEFORE = ', and before that of '
 const lastSaid = (
   lesson: Lesson,
   letters?: number,
-  { aside = '', before }: NotFrom = {},
+  { aside = '', before, gone }: NotFrom = {},
 ): string => {
   const { kind = 'piece' } = lesson
   const last = heardIn(lesson).at(-1)
@@ -209,7 +211,7 @@ const lastSaid = (
   // Where it was said is no part of what is said of the version.
   const its = aside === '' || at === '' ? `${of}${at}` : `${of},${at}`
   const earlier = before === undefined ? '' : `${BEFORE}${before}`
-  return `last said of ${its}${earlier}${unsaid(lesson, ' there')}${wasFine(lesson)}`
+  return `last said of ${its}${earlier}${unsaid(lesson, ' there', gone)}${wasFine(lesson)}`
 }
 
 /** One lesson, as whoever makes a piece is told it. */

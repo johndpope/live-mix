@@ -574,6 +574,54 @@ describe('what they said of a version that was thrown away, whose number was giv
       `- "it is dull" of harbour-at-six, last said of ${at(1)}, 1 render since`,
     ])
   })
+
+  it('is told from the one that has it by now, also in the answer that gives it that number', async () => {
+    const { host, hears } = await versionsFrom([0, 1])
+    await hears({ of: at(1), wrong: ['it is dull'] })
+    await hears({ of: at(2), wrong: ['the claps are late'], liked: ['the bells'] })
+    const { answer } = await versionsFrom([0], studio({ ...host, works: markedWorks() }))
+    /** What is told of both, and of what they liked. `gone` stands behind the name of the second one. */
+    const toldOf = (gone: string, since = ''): string[] => [
+      `- "it is dull" of harbour-at-six, last said of ${at(1)}, not said again of ${at(2)}${gone}${since}`,
+      `${line}${gone}, ${APART}`,
+    ]
+    const liked = (gone: string): string => `- ${at(2)}${gone}, ${APART}: "the bells"`
+    const change = { from: at(1), change: { tempo: 90 } }
+    const said = async (args: JsonObject, tool: HeadlessTool = makeMusic): Promise<string[]> =>
+      (await answer(tool, args)).filter((each) => /^- ("|harbour)/.test(each))
+    // While nothing has the number, that one is meant and no other.
+    expect(await said({ ...change, check: true })).toEqual([...toldOf(''), liked('')])
+    const gone = ' (thrown away since)'
+    expect(await said(change)).toEqual([...toldOf(gone), liked(gone)])
+    for (const [tool, args] of [
+      [makeMusic, { from: at(2) }],
+      [measureAudio, { of: at(2) }],
+    ] as const) {
+      expect(await said(args, tool)).toEqual(toldOf(gone, ', 1 render since'))
+    }
+    expect(await said({ ...change, check: true })).toEqual([...toldOf(gone), liked(gone)])
+  })
+
+  it('is told so in a set of numbered titles, each of which has a first version', async () => {
+    const [first, second] = ['slow-tide@1', 'slow-tide-2@1']
+    const make = (
+      { made }: ReturnType<typeof studio>,
+      title: string,
+      tempo: number,
+      from?: string,
+    ) => made(title, report(title), { document: pieceOf(tempo, title), from })
+    const its = studio()
+    await make(its, 'Slow tide', 60)
+    await make(its, 'Slow tide 2', 61, first)
+    await its.hears({ of: second, wrong: ['the claps are late'] })
+    // The same folder with the second one thrown away.
+    const now = studio({ ...its.host, works: markedWorks() })
+    await make(now, 'Slow tide', 60)
+    const change = { title: 'Slow tide 2', tempo: 90 }
+    const { text } = await callTool(makeMusic, { from: first, change }, now.host)
+    expect(text).toContain(`${second} is made.`)
+    expect(text).toContain(`, last said of ${second} (thrown away since), ${APART}`)
+  })
 })
 
 describe('the way to a version', () => {

@@ -40,9 +40,10 @@ const PIECES: Craft<Piece> = {
     return {
       ...{ thing: piece, document, recordings: [...plays.values()], plays },
       issues,
-      before: async (shown) => {
+      before: async (shown, isMade) => {
         if (!piece || !document) return []
-        const said = await saidBefore(piece, document, host, { from: shown?.name ?? from, shown })
+        const its = { from: shown?.name ?? from, shown, isMade }
+        const said = await saidBefore(piece, document, host, its)
         return [...said, ...olderPlayed(piece, host)]
       },
     }

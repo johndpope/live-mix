@@ -72,13 +72,14 @@ export function stillWrongLines({ lessons, blind }: StillWrong, since: SinceHear
   const inOrder = [...lessons.filter(isOfThis), ...lessons.filter((each) => !isOfThis(each))]
   return under('What they called wrong in this piece before:', [
     ...listedUp(
-      inOrder.map((lesson) =>
-        lineOf(
+      inOrder.map((lesson) => {
+        const { before, unsaidOf: of = '', unsaidDigest: digest } = lesson
+        return lineOf(
           heardIn(lesson).at(-1) ?? { of: '' },
-          (beside) => makerLine(lesson, LETTERS, beside),
-          lesson.before,
-        ),
-      ),
+          (beside) => makerLine(lesson, LETTERS, { ...beside, gone: since.gone({ of, digest }) }),
+          before,
+        )
+      }),
       MOST,
     ),
     ...listedUp(
