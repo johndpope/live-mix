@@ -2725,8 +2725,9 @@ fine at some of its times has those without their bars. A report that is longer 
 without the places as well has every one.
 
 A piece that is only checked is told the same of what its notes show by then, as the
-version that is made of it will be, and so is whoever waits while it is made. The report on
-a stretch says nothing of all this.
+version that is made of it will be, and so is whoever waits while it is made. The two can
+differ where a render finds something in more places or in fewer than the notes show, or
+beside another note. The report on a stretch says nothing of all this.
 
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and

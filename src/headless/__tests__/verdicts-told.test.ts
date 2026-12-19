@@ -597,6 +597,19 @@ describe('the last line of a report', () => {
     expect(third).toContain(' (the person said of harbour-at-six@2 that this is fine)')
   })
 
+  it('says so of one of its variations by the name of that one', async () => {
+    const { made, told, host } = talk(hostOf({ works: markedWorks() }))
+    const its = report('Steps', { piece: undefined, remarks: [NARROW] })
+    const two = { title: 'Steps', variations: 2 }
+    await made('Steps', its, { kind: 'sound', document: two, audio: [soundOf(1), soundOf(2)] })
+    await told({ of: 'steps@1-1', wrong: ['narrow'] })
+    const later = talk({ ...host, works: markedWorks() })
+    await later.made('Steps', its, { kind: 'sound', document: { title: 'Steps' } })
+    expect((await callTool(measureAudio, { of: 'steps@1' }, later.host)).text).toContain(
+      ' (the person heard this in steps@1-1 (thrown away since))',
+    )
+  })
+
   it('is of no other piece that has its title, such as one that was made in another folder', async () => {
     const { made, told, host } = talk()
     const fineIn = async ({ name, report: its }: KeptWork, there: ToolHost) => {

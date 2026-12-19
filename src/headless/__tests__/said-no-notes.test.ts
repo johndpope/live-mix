@@ -174,7 +174,12 @@ describe('what they said of a place where single notes are wrong', () => {
 describe('what they said of a part that gives way to others', () => {
   /** A report in which it does so to these, at these places. */
   const givesWayTo = (others: readonly string[], ...at: readonly Moment[]): Report =>
-    says({ problems: [wrongAt('clash', at, { parts: ['voice', ...others], measured: 1 })] })
+    wrongBeside('clash', others, at)
+  const wrongBeside = (
+    code: Problem['code'],
+    others: readonly string[],
+    at: readonly Moment[],
+  ): Report => says({ problems: [wrongAt(code, at, { parts: ['voice', ...others], measured: 1 })] })
   /** What stands of it after a no and after a yes, each of them to the place in a reel and in words. */
   const stands = async (was: Report, now: Report): Promise<readonly string[]> => {
     const { hears, left } = listener()
@@ -184,7 +189,7 @@ describe('what they said of a part that gives way to others', () => {
       await asked.hears(was, { [said]: [1] })
       const told = listener()
       await told.hears(was)
-      await told.tell({ [said === 'no' ? 'fine' : 'wrong']: ['clash: voice'] })
+      await told.tell({ [said === 'no' ? 'fine' : 'wrong']: [`${was.problems[0].code}: voice`] })
       each.push(...(await asked.left(now)), ...(await told.left(now)))
     }
     await hears(now)
@@ -212,11 +217,19 @@ describe('what they said of a part that gives way to others', () => {
     expect(await stands(givesWayTo(two, here), givesWayTo(more, others))).toEqual(ASKED)
   })
 
-  it('is said of two of them at least where a report names no notes', async () => {
-    const at = notes(2)
+  it('is said of it alone where the question names no other part', async () => {
+    const [was, now] = [['keys'], ['pad']].map((others) =>
+      wrongBeside('chord_rings_on', others, [notes(2, 'F#3 G3')]),
+    )
+    expect(await stands(was, now)).toEqual(HOLDS)
+  })
+
+  it('is said of two of them at least where one of the two reports names no notes', async () => {
+    const [at, since] = [notes(2), notes(2, 'F#3 G3')]
     expect(await stands(givesWayTo(two, at), givesWayTo(more, at))).toEqual(HOLDS)
-    expect(await stands(givesWayTo(['pad', 'keys'], at), givesWayTo(two, at))).toEqual(HOLDS)
+    expect(await stands(givesWayTo(['pad', 'keys'], at), givesWayTo(two, since))).toEqual(HOLDS)
     expect(await stands(givesWayTo(two, at), givesWayTo(['pad'], at))).toEqual(ASKED)
+    expect(await stands(givesWayTo(two, at), givesWayTo(['pad'], since))).toEqual(ASKED)
     expect(await stands(givesWayTo(more, at), givesWayTo(['pad', 'bass'], at))).toEqual(ASKED)
     expect(await stands(givesWayTo([], at), givesWayTo(two, at))).toEqual(ASKED)
     // One that names no time either.

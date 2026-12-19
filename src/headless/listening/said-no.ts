@@ -709,8 +709,9 @@ type Placed = readonly [at: Moment, laid: Laid | undefined]
 /**
  * Whether a place they were asked about is this one: in the same section, wherever that is
  * played by now, or at the same seconds where a sound has none. What is heard in its notes is
- * in the same ones as well, or in the same bar where nobody knows that or another octave of
- * them is told. In other ones it is something else, which is undefined.
+ * in the same ones as well. Where nobody knows that, or where they are told in another octave or
+ * as the one alone that gives way, it is in the same bar. In other ones it is something else,
+ * which is undefined.
  */
 function isOnePlace({ code }: Claim, then: Placed, now: Placed): boolean | undefined {
   const [[was], [is]] = [then, now]
@@ -745,7 +746,7 @@ function areSameNotes(was: Moment, is: Moment): boolean | undefined {
  */
 function wereTold(was: Moment, is: Moment): boolean {
   const [then, now] = [was, is].map(({ notes = [] }) =>
-    notes.map((name) => (readPitch(name) ?? NaN) % 12),
+    notes.map((name) => Number(readPitch(name)) % 12),
   )
   return now.every((note, index) => note === then[index])
 }
@@ -783,8 +784,8 @@ const isSame =
 
 /**
  * Whether two problems are of the same parts. Where both have the notes of each place those say
- * what is heard there, whichever parts one gives way to. Where one of them is from before that,
- * all the parts that the one names are among those of the other, and there are two at least.
+ * what is heard there, whichever parts one gives way to. Where one of them has none, all the
+ * parts that the one names are among those of the other, and there are two at least.
  */
 function areOfSameParts(claim: Claim, its: OfParts): boolean {
   const [few, many] = [claim, its]
@@ -794,8 +795,7 @@ function areOfSameParts(claim: Claim, its: OfParts): boolean {
   const haveNotes = [claim, its].every(
     ({ at = [] }) => at.length > 0 && at.every(({ notes }) => notes),
   )
-  const isInNotes = HEARD_IN[claim.code] === 'its notes'
-  return String(few) === String(many) || (isInNotes && (haveNotes || areAmong))
+  return haveNotes || areAmong || String(few) === String(many)
 }
 
 /** All that a report said of the same. Of one part it can have several remarks by one code. */
