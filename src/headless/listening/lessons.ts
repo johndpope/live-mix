@@ -514,6 +514,8 @@ const standingIn = (all: readonly Wrong[]): Telling[] =>
 /** Something they called wrong that no lesson stands on any more, with what they had said it of. */
 export interface TakenBack extends HeardVersion {
   readonly word: Word
+  /** What else of the same entry still stands: one that is on two parts can be fine for one of them. */
+  readonly rest: readonly Word[]
   /** The one work that it stands of all the same, where this is no word on that: by its title, with the kind of it. */
   readonly left?: { readonly work: string; readonly kind: HeardKind }
 }
@@ -543,10 +545,14 @@ function takenByLast(verdicts: readonly Verdict[]): TakenBack[] {
     ({ word }) => word.turn < last && (now.get(thingIn(word)) ?? 0) < (before.get(word.label) ?? 0),
   )
   const ofOne = new Set(taken.flatMap(({ word, isOfOne }) => (isOfOne ? [word] : [])))
+  const standing = standingIn(all)
   return inOrder(taken.map(({ word }) => word)).map((word) => {
-    const { kind, version } = word
+    const { kind, version, variation, letters } = word
     const left = ofOne.has(word) ? { left: { work: version.series, kind } } : {}
-    return { word, ...heardOf(word), ...left }
+    const rest = standing.filter(
+      (its) => its.version === version && its.variation === variation && its.letters === letters,
+    )
+    return { word, rest, ...heardOf(word), ...left }
   })
 }
 

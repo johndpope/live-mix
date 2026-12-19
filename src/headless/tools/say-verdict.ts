@@ -217,9 +217,26 @@ const wordSaid = ({ label }: Word): string =>
   isUnseen(label) ? quoted(label.words) : onWhat(label)
 
 /**
- * What they said before and took back now, with a call that these labels are of.
- * `left` is what still stands: an entry on two parts can be fine for one of them.
+ * Some words that are taken back, as they are told, and what is told behind them of
+ * those of the same entries that are `left`: one on two parts can be fine for one of
+ * them. Its words name both, so then it is told whom each of the two is of.
  */
+function takenSaid(
+  words: readonly Word[],
+  left: readonly Word[],
+): { readonly what: readonly string[]; readonly stands: string } {
+  const restOf = ({ label, letters }: Word): Word[] =>
+    isUnseen(label) ? left.filter((its) => its.letters === letters) : []
+  const taken = words.map((word) => (restOf(word).length > 0 ? onWhat(word.label) : wordSaid(word)))
+  const rest = once(words.flatMap(restOf).map(({ label }) => onWhat(label)))
+  return {
+    what: once(taken),
+    stands:
+      rest.length === 0 ? '' : ` The rest of that still stands: ${listedShort(rest, MOST_WORDS)}.`,
+  }
+}
+
+/** What they said before and took back now, with a call that these labels are of. `left` is what still stands. */
 export function takenBackLines(
   words: readonly Word[],
   labels: readonly Label[],
@@ -236,21 +253,13 @@ export function takenBackLines(
         [about, undefined].includes(its.about) &&
         [section, undefined].includes(its.section),
     )
-  const restOf = ({ label, letters }: Word): Word[] =>
-    isUnseen(label) ? left.filter((its) => its.letters === letters) : []
-  const all = words.filter((word) => !isToldOf(word))
-  if (all.length === 0) return []
-  // Their words name both parts, so here it is told whom each of the two is of.
-  const taken = all.map((word) => (restOf(word).length > 0 ? onWhat(word.label) : wordSaid(word)))
-  const rest = all.flatMap(restOf).map(({ label }) => onWhat(label))
-  return [
-    [
-      `That takes back what they said before: ${listedShort(once(taken), MOST_WORDS)}.`,
-      ...(rest.length === 0
-        ? []
-        : [`The rest of that still stands: ${listedShort(once(rest), MOST_WORDS)}.`]),
-    ].join(' '),
-  ]
+  const { what, stands } = takenSaid(
+    words.filter((word) => !isToldOf(word)),
+    left,
+  )
+  return what.length === 0
+    ? []
+    : [`That takes back what they said before: ${listedShort(what, MOST_WORDS)}.${stands}`]
 }
 
 /** What they say is fine in a version that is not the newest, and had called wrong in that very one. */
@@ -305,12 +314,15 @@ const versionsSaid = (all: readonly HeardVersion[]): string =>
  */
 export function lessonsOffLines(all: readonly TakenBack[]): string[] {
   const off = all.filter(({ left }) => left === undefined)
-  const what = once(off.map(({ word }) => wordSaid(word)))
+  const { what, stands } = takenSaid(
+    off.map(({ word }) => word),
+    off.flatMap(({ rest }) => rest),
+  )
   return [
     ...(what.length === 0
       ? []
       : [
-          `That takes off the ${what.length === 1 ? 'lesson' : 'lessons'} from what they said of ${versionsSaid(off)}: ${listedShort(what, MOST_WORDS)}.`,
+          `That takes off the ${what.length === 1 ? 'lesson' : 'lessons'} from what they said of ${versionsSaid(off)}: ${listedShort(what, MOST_WORDS)}.${stands}`,
         ]),
     ...leftLines(all),
   ]
