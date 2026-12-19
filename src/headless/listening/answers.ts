@@ -240,6 +240,13 @@ function namedIn(
   return whole.length > 0 || name === '' ? { its: whole } : { its: called(name), words }
 }
 
+/** What they said of a sound that they liked and that something is wrong with, as it stands behind its number in "liked". */
+function likedBut(liked = '', wrong = ''): string {
+  if (liked.includes(wrong)) return liked
+  const but = /\bbut\b/iu.test(`${liked} ${wrong}`) ? wrong : `but ${wrong}`
+  return liked === '' ? but : `${liked}, ${but}`
+}
+
 /** Reads what a person chose in a trial against the sounds that it has. */
 export function choicesIn(
   name: string,
@@ -263,6 +270,16 @@ export function choicesIn(
   const others = (all: ReturnType<typeof read>): string[] =>
     all.flatMap(({ its, text }) => (its.length === 0 ? [text] : []))
   const asked = [...yes, ...no]
+  const both = inBoth(['liked', numbersIn(yes)], ['wrong', numbersIn(no)])
+  const buts = yes.flatMap(({ its: [sound, ...more], words }) => {
+    const bad = no.find(({ its }) => its.length === 1 && more.length === 0 && its[0] === sound)
+    const said = bad ? likedBut(words, bad.words) : ''
+    return said === '' ? [] : [`${sound.number}: ${said}`]
+  })
+  const how =
+    buts.length === 0
+      ? ''
+      : ` One that is fine but for something goes into "liked" with their words behind the number: "liked":${JSON.stringify(buts)}.`
   return {
     sounds: [...chosen(yes, true), ...chosen(no, false)],
     other: { liked: others(yes), wrong: others(no) },
@@ -280,7 +297,7 @@ export function choicesIn(
           ({ its }) =>
             `${listed(its.map(({ number }) => String(number)))} of ${name} go by one name. Send the one they mean by its number.`,
         ),
-      ...inBoth(['liked', numbersIn(yes)], ['wrong', numbersIn(no)]),
+      ...both.map((line, n) => (n < both.length - 1 ? line : `${line}${how}`)),
       ...inBoth(['liked', numbersIn(yes)], ['reject', numbersIn(never)]),
     ],
   }

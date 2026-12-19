@@ -654,8 +654,9 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     expect(lines.join('\n')).not.toMatch(/lesson|tick|run/)
     expect(await before('Snow')).not.toContain(DULL)
     expect(await lessons()).toHaveLength(2)
+    // That of the one sound is fine leaves the other one, and is no word on a rehearsal.
     await hears({ of: 'tock@1', fine: [DULL] })
-    expect(await lessons()).toEqual([saidOnce(DULL, 'run')])
+    expect(await lessons()).toEqual([saidOnce(DULL, 'run'), saidOnce(DULL, 'tick alone')])
   })
 
   it('are told apart also where they were heard in a reel', async () => {

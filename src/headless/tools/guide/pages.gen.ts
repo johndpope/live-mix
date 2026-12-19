@@ -110,7 +110,8 @@ A lesson is their own complaint, read again as something a piece can be held to.
 - It begins at the part they said it of, or at each where they named several. A pad that is cut too short in one piece is no word on the bass.
 - It widens as other material bears it out: said of another piece, it holds of every part of that role; said of a third, it holds anywhere in a piece. Two verdicts of one piece are one telling, not two, and so is one message about seven pieces. One message is known by their words in \`said\`: the same ones within eight hours. Of two calls less than 20 seconds apart, one of which has none of them, both are taken for one message.
 - What a report looks for is one matter, in whatever words they put it. What nothing looks for, such as the timing, is as many matters as they said different things of it.
-- Their word that it is fine takes it off that version of the piece and those before it. Of two versions what they said of the one made later counts, whichever they spoke of first: that the bass was fine in the first is no word on the second. What they said of other pieces goes with it only where the word is plainly meant of those as well: it is in the very same words, is the code alone, or is the code of what a report looks for with a part of the same kind and no place. That the report is wrong about one piece is no word on another, and neither is a no to a place of a reel.
+- Their word that it is fine takes it off that version of the piece and those before it. Of two versions what they said of the one made later counts, whichever they spoke of first: that the bass was fine in the first is no word on the second. Said in other words than the complaint it takes nothing off yet: the answer names those it can mean, each with its call. Send the one they mean, and ask where you cannot tell.
+- It narrows where they called it wrong in another piece and the word is plainly meant of more: it is in the very same words, is the code alone, or is the code of what a report looks for with a part of the same kind and no place. Then it is a lesson of that other piece alone, until they say so of that. That the report is wrong about one piece is no word on another, and neither is a no to a place of a reel.
 - What they said of the very piece you make stays until they say of that piece that it is fine.
 - A matter they call wrong again after that begins at its part once more, and stands on nothing until other pieces bear it out again.
 
@@ -120,10 +121,12 @@ A lesson is their own complaint, read again as something a piece can be held to.
 
 ## How to see the loop working
 
-\`keep_verdict\` with \`{}\` says which lessons hold and where each holds. It says how each one it names is taken off once they say that it is fine, with the call where that fits in the line. It counts two things apart:
+\`keep_verdict\` with \`{}\` says which lessons hold and where each holds. It says how each one it names is taken off once they say that it is fine, with the call where that fits in the line. That names the newest version, since "it is fine now" is a word on what they hear now: of the one they called wrong, it would say that they never heard it there. It counts two things apart:
 
-- **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back.
+- **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back. The three they had said last are named.
 - **Lessons nobody has spoken of since**, which is silence and is no repair. Ask about one of those before you count it mended.
+
+It ends with what the reports said and they never answered, each with the version to ask it of, as in \`low_thirds in back-porch@3\`. Send that version to \`make_reel\`, or ask them of the whole piece where it says that no place shows it.
 
 ## A lesson and a \`taste.md\`
 
@@ -149,8 +152,10 @@ What \`make_music\` tells you of what the person said of earlier pieces, each ti
 
 It stands in a place of its own, ahead of what was filled in or mended, whether you sent \`"check": true\` or made the piece. How it came about is in topic "learned".
 
+On a new day ask first what they said of a piece: \`keep_verdict\` with nothing but its name in \`of\`, and no version behind that, tells what stands of it and then all they said of each version. A version that you only look at, by its name in \`from\` or in \`measure_audio\`, has what stands above its report.
+
 - **What this piece does again that they called wrong.** What the piece does and what it was held to, with their words. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. A complaint that names a part is held against that part alone: \`timing: the pad is cut too short\`. \`too short\` with no more can be said of the whole piece, so it is measured only behind \`timing\`. Mend it before they hear it.
-- **What they called wrong in this piece before.** That is every earlier version of its title in this folder, also where the title has a number at its end: \`Slow tide 3\` is a later \`Slow tide\`. Go through all of them before you change anything else. Make it \`from\` an older one, and you are told what they called wrong there too, also where they called it fine in a later one. Under another title it is a new piece, and what was said of it is told as said of others. Their words go along such a number, since a line too many costs little. A no of theirs does not, since the report would then be silent on a piece they never heard. So give two pieces that are no versions of one another names and not numbers.
+- **What they called wrong in this piece before.** That is every earlier version of its title in this folder, also where the title has a number at its end: \`Slow tide 3\` is a later \`Slow tide\`. Go through all of them before you change anything else. Make it \`from\` an older one, and you are told what they called wrong there too, also where they called it fine in a later one. Under another title it is a new piece, and what was said of it is told as said of others. Their words go along such a number, since a line too many costs little. A no of theirs does not, since the report would then be silent on a piece they never heard. So give two pieces that are no versions of one another names and not numbers. One \`in a reel\` has its place behind it, \`at 0:22 (B, bar 7)\`: mend it there, since the same can be fine by them in another bar. A line that begins \`In a blind reel of\` is a yes of theirs where nothing had been spoilt: they heard something wrong there, and nobody asked what. Ask them before you change anything for it.
 - **What they called wrong in a piece of this title that was made in another folder.** It can be the same piece, begun again or moved to another place, and it can be another piece. Ask which, where they did not say it. If it is the same one, all of it counts as if it were said of this one.
 - **What they called wrong in others.** First what is of the kinds of parts this piece has, last what is of parts it has none of.
 - **What they did not like in a trial,** where a part plays that very sound as what it was heard as: \`They did not like "Felt Piano", as pad, in trial-of-pads@1: "a funeral"\`. That is no rejection. Take another one, or let them hear it in the piece and ask.
@@ -2351,6 +2356,7 @@ Give them the file, the names by number and who plays along. Ask which they like
 
 - \`as\` says what they are heard as. Without it that is what the first one is.
 - What is rejected is offered by no search again. A piece that names it still plays it, and its answer says so.
+- "Okay, but too bright" goes to \`liked\`, as \`"2: but too bright"\`.
 - "Not this one" rejects nothing: it goes to \`wrong\`, as \`"2: a funeral"\`, and a piece that plays it as the same is told so. Only "never again" rejects, and \`whole\` only where they said it of the whole folder, series or instrument. \`allow\` takes it back.
 
 ## The seconds in doubt
@@ -2400,8 +2406,8 @@ It has a question for each place. Give the person the file with the questions, a
 { "of": "reel-of-back-porch@1", "yes": [2], "no": [1], "unsure": [3] }
 \`\`\`
 
-- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, or in which band, and no reel of a later version asks about that, unless it got worse by over 3 dB. A no is on what the question named and on nothing else: the same thing in another section is asked about in its turn.
-- \`only\` asks about one thing: \`"only": ["hidden_part"]\`. With a section it asks in there alone, and again where they said no to it there: \`"only": ["low_thirds A"]\`. Use that where a change of yours made more of what has no figure in dB, such as \`low_thirds\` or \`one_bar\`: the report still calls that fine.
+- Mend what they hear. No reel asks about that again until it is better by over 3 dB. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, or in which band, and no reel asks about that, unless it got worse by as much. An answer is on what the question named and on nothing else: the same thing in another section is asked about in its turn.
+- \`only\` asks about one thing: \`"only": ["hidden_part"]\`. With a section it asks in there alone, also where they have answered it: \`"only": ["low_thirds A"]\`. Use that once you changed what has no figure in dB, such as \`low_thirds\` or \`one_bar\`.
 - Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was. A no at a place that the report speaks of counts only where they heard the spoilt one. Where they did not, or can have meant something else there, the report goes on asking for a change, and the next reel asks about it by its name.
 
 ## What they say of a piece

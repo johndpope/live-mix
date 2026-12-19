@@ -5,10 +5,17 @@
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
 import { readTrial, reelKnown } from '../listening/kept'
-import { heardIn, lessonCounts, lessonsOf } from '../listening/lessons'
+import {
+  heardIn,
+  type Lesson,
+  lessonCounts,
+  lessonsOf,
+  lessonsOfOne,
+  settledIn,
+  unseenFine,
+} from '../listening/lessons'
 import { unheldIn } from '../listening/reel-answers'
-import { isLeftToAsk } from '../listening/said-no'
-import { lessonStanding } from '../listening/say-lesson'
+import { type HowOff, lessonStanding, MOST_SAID } from '../listening/say-lesson'
 import {
   digestIn,
   keptVerdicts,
@@ -19,14 +26,25 @@ import {
   verdictsRead,
   writeVerdict,
 } from '../listening/verdicts'
-import { areHere, hereIn, whose } from '../listening/whose'
+import { areHere, type Here, hereIn, whose } from '../listening/whose'
+import { listed } from '../names'
 import { listedShort } from '../report/say'
 import { quoted } from '../say'
-import { leftLines, saidOf, soFarLines, toSendAgain } from './heard'
+import {
+  leftLines,
+  ofGoneLines,
+  saidOf,
+  saidOfTitle,
+  soFarLines,
+  soFarOfAll,
+  toSendAgain,
+} from './heard'
 import { type ToolHost } from './host'
+import { leftToAsk } from './left-to-ask'
 import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { isNumber } from './named-units'
+import { nowFine } from './now-fine'
 import { type Records, type Unread } from './records'
 import { rejectedBy, type Unit } from './rejected'
 import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
@@ -35,11 +53,19 @@ import { scoreText } from './say-score'
 import { anewLine, stillAgainstLines } from './say-verdict'
 import { sentOnce } from './sent-twice'
 import { soundOf } from './sound-names'
+import { stillWrongBefore } from './still-wrong'
 import { type Heard, isOfSounds, type Said, type Taken } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { fileNamed } from './unmeasured'
 import { reelsUnread, unreadSaid } from './unread'
-import { type KeptWork, readWorkName, versionName, type WorkKind, type Works } from './works'
+import {
+  type KeptWork,
+  readWorkName,
+  versionName,
+  wholeOf,
+  type WorkKind,
+  type Works,
+} from './works'
 
 // --- What is sent -------------------------------------------------------------------------------
 
@@ -86,11 +112,18 @@ async function nameOfIts(asked: string, works: Works): Promise<string> {
   return name !== undefined && isIts ? name : asked
 }
 
-/** What a name means, or a sentence on why nothing can be kept of it. */
-async function heardAs(
-  of: string,
-  works: Works,
-): Promise<(Heard & { readonly isOnly: boolean }) | string> {
+/** What a name leads to. */
+interface Named extends Heard {
+  /** Whether it is a title, of which there is one version. */
+  readonly isOnly: boolean
+  /** Of a title, what there is of it: the newest of each kind that has it. */
+  readonly all?: readonly KeptWork[]
+  /** Why nothing can be kept of it: it can mean more than one thing. */
+  readonly several?: string
+}
+
+/** What a name means, or a sentence on why it means nothing here. */
+async function heardAs(of: string, works: Works): Promise<Named | string> {
   const asked = await nameOfIts(of, works)
   const opened = await works.open(asked)
   // Nobody has heard a draft, so a title that leads to one is that of what was made under it.
@@ -105,12 +138,14 @@ async function heardAs(
   }
   const { work } = found
   const { version, variation } = readWorkName(asked, work.kind)
-  const isOnly = version === undefined
-  const several = isOnly ? await severalOf(asked, work, works) : undefined
-  if (several !== undefined) return `${several}. Say which one they heard.`
+  if (version === undefined) {
+    const { all, said } = await severalOf(asked, work, works)
+    const several = said === undefined ? {} : { several: `${said}. Say which one they heard.` }
+    return { ...{ work, name: work.name, isOnly: true, all }, ...several }
+  }
   return variation !== undefined && work.variations > 1
-    ? { work, name: `${work.name}-${variation}`, variation, isOnly }
-    : { work, name: work.name, isOnly }
+    ? { work, name: `${work.name}-${variation}`, variation, isOnly: false }
+    : { work, name: work.name, isOnly: false }
 }
 
 /** What was made under a title, the newest of each kind. Where two kinds have it, one has a number behind it in its name. */
@@ -119,8 +154,12 @@ const madeAs = async (title: string, works: Works): Promise<KeptWork[]> =>
     (each) => each !== undefined,
   )
 
-/** What a name with no version can mean, where that is more than the one thing it leads to. Undefined where it is not. */
-async function severalOf(asked: string, work: KeptWork, works: Works): Promise<string | undefined> {
+/** What a name with no version can mean, the newest of each kind, and that in words where it is more than the one thing it leads to. */
+async function severalOf(
+  asked: string,
+  work: KeptWork,
+  works: Works,
+): Promise<{ readonly all: readonly KeptWork[]; readonly said?: string }> {
   const all = await works.all()
   const versionsOf = (its: KeptWork): string[] => {
     const { name } = readWorkName(its.name)
@@ -130,12 +169,13 @@ async function severalOf(asked: string, work: KeptWork, works: Works): Promise<s
   const kinds = [work, ...(await madeAs(asked, works)).filter(({ kind }) => kind !== work.kind)]
   if (kinds.length > 1) {
     const each = kinds.map((its) => `a ${its.kind}, ${listedShort(versionsOf(its))}`)
-    return `${quoted(asked)} can be ${each.slice(0, -1).join(', ')}, or ${each.at(-1)}`
+    const said = `${quoted(asked)} can be ${each.slice(0, -1).join(', ')}, or ${each.at(-1)}`
+    return { all: kinds, said }
   }
   const names = versionsOf(work)
-  return names.length > 1
-    ? `"${readWorkName(work.name).name}" has several versions: ${listedShort(names)}`
-    : undefined
+  if (names.length < 2) return { all: kinds }
+  const { name } = readWorkName(work.name)
+  return { all: kinds, said: `"${name}" has several versions: ${listedShort(names)}` }
 }
 
 // --- Kept --------------------------------------------------------------------------------------------
@@ -149,7 +189,63 @@ const TO_SEND: Readonly<Partial<Record<WorkKind, string>>> = {
 const TO_SEND_ELSE =
   'Send their words in "said", what was wrong in "wrong" and what they liked in "liked".'
 
-const toSend = ({ work: { kind } }: Heard): string => TO_SEND[kind] ?? TO_SEND_ELSE
+const toSend = ({ kind }: KeptWork): string => TO_SEND[kind] ?? TO_SEND_ELSE
+
+// --- Read again -------------------------------------------------------------------------------------
+
+/** All that they ever said, as it was kept and beside this folder, and what of it cannot be read. */
+interface AllSaid {
+  readonly kept: readonly Verdict[]
+  readonly before: readonly Verdict[]
+  readonly unread: readonly string[]
+}
+
+/**
+ * All that they said of something, for a call that says nothing of it itself, and
+ * nothing where they did not. By a title it is what they said of each of its
+ * versions, with what is open of a piece above that. By a version of which they
+ * said nothing it is the same: whoever asks on another day does not know of which
+ * one they did.
+ */
+async function readAgain(
+  { work, name, all, several }: Named,
+  { kept, before, unread }: AllSaid,
+  records: Records,
+  here: Here,
+): Promise<readonly string[]> {
+  const own = await saidOf(work, before, records)
+  const soFar = soFarLines({ work, name }, own)
+  const works = all ?? [work]
+  const ofTitle = saidOfTitle(works, before)
+  const isAlone = all
+    ? several === undefined && ofTitle.every((its) => own.includes(its))
+    : soFar.length > 0
+  if (isAlone || ofTitle.length === 0) {
+    if (several !== undefined || soFar.length + unread.length === 0) return []
+    const left = work.kind === 'reel' ? await leftLines(work, own, records, here) : [toSend(work)]
+    return [...unread, ...soFar, ...left]
+  }
+  const newest = await Promise.all(
+    works.map(async (each) =>
+      (await saidOf(each, before, records)).length > 0 ? [] : [each.name],
+    ),
+  )
+  const unsaid = all ? newest.flat() : [name]
+  const open = await Promise.all(works.map((each) => stillWrongBefore(each, kept, here)))
+  const above = [
+    ...unread,
+    ...(unsaid.length > 0 ? [`Nothing was said of ${listed(unsaid)} yet.`] : []),
+    ...open.flat(),
+  ]
+  const isHere = await areHere(
+    ofTitle.map(({ work: of, digest }) => ({ of, digest })),
+    here,
+  )
+  const title = readWorkName(work.name).name
+  return [...above, ...soFarOfAll(title, ofTitle, isHere, { before: above, unsaid })]
+}
+
+// --- What is lacking ------------------------------------------------------------------------------
 
 /** What is said where their words come with nothing that they can be kept with. */
 const NOT_KEPT =
@@ -168,7 +264,7 @@ function lacksIn(asked: Asked, heard: Heard | undefined): string[] {
       ? ['"of" is missing: say what they heard by its name, such as "harbour-at-six@2".']
       : []),
     ...(heard && !isOfWork(asked) && !isOfSounds(asked)
-      ? [`Nothing was said of ${heard.name}. ${toSend(heard)}`]
+      ? [`Nothing was said of ${heard.name}. ${toSend(heard.work)}`]
       : []),
     ...(whole !== undefined && reject.length === 0
       ? ['"whole" says how much goes with what is in "reject", and that is empty.']
@@ -197,16 +293,17 @@ async function keep(
   const here = hereIn(host.works)
   const before = await whose(kept, here)
   const found = of === undefined ? undefined : await heardAs(of, host.works)
-  const heard = typeof found === 'string' ? undefined : found
-  if (heard && !isOfWork(asked) && !isOfSounds(asked) && whole === undefined) {
-    const { work } = heard
-    const own = await saidOf(work, before, records)
-    const soFar = soFarLines(heard, own)
-    const left = work.kind === 'reel' ? await leftLines(work, own, records, here) : [toSend(heard)]
-    if (soFar.length + unread.length > 0) {
-      return { text: [...unread, ...soFar, ...left].join('\n') }
-    }
+  const isAsking = !isOfWork(asked) && !isOfSounds(asked) && whole === undefined
+  if (of !== undefined && found !== undefined && isAsking) {
+    const told =
+      typeof found === 'string'
+        ? ofGoneLines(of, before)
+        : await readAgain(found, { kept, before, unread }, records, here)
+    if (told.length > 0) return { text: told.join('\n') }
   }
+  // Why nothing can be kept of what the name leads to.
+  const lost = typeof found === 'string' ? found : found?.several
+  const heard = typeof found === 'string' || lost !== undefined ? undefined : found
   const { works, workers, library, hearFile } = host
   const around = {
     ...{ works, workers, library, hearFile, signal, records },
@@ -215,7 +312,7 @@ async function keep(
   const sent = heard && isOfWork(asked) ? await sentOnce(heard, asked, around) : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
   const [never, again] = [reject, allow].map((names) =>
-    typeof found === 'string' ? names.filter((each) => !isNumber(each)) : names,
+    lost === undefined ? names : names.filter((each) => !isNumber(each)),
   )
   // What else they said can speak against a rejection, and has to be sent again with it.
   const { liked, wrong: against, fine, yes, no, unsure } = asked
@@ -236,7 +333,7 @@ async function keep(
   )
   const wrong = new Set([
     ...lacksIn(asked, heard),
-    ...(typeof found === 'string' ? [found] : []),
+    ...(lost === undefined ? [] : [lost]),
     ...(sent?.taken.wrong ?? []),
     ...('wrong' in sounds ? sounds.wrong : []),
   ])
@@ -351,6 +448,32 @@ async function whyNotCounted(
   return whys.flat()
 }
 
+/** How each of the lessons that are told is taken off, once they say that it is fine by now. */
+async function howOff(lessons: readonly Lesson[], host: ToolHost, here: Here): Promise<HowOff> {
+  const all = await Promise.all(
+    lessons.slice(0, MOST_SAID).map(async (lesson) => {
+      const now = await nowFine({ ...lesson, heard: heardIn(lesson) }, host, here)
+      return now ? [[lesson, now] as const] : []
+    }),
+  )
+  return new Map(all.flat())
+}
+
+/**
+ * The lessons of one work alone of which a version is here. Of one that is not
+ * nobody can say here that it is fine, and nothing here is held to it.
+ */
+async function ofOneHere(verdicts: readonly Verdict[], here: Here): Promise<readonly Lesson[]> {
+  const all = await Promise.all(
+    lessonsOfOne(verdicts).map(async (lesson) => {
+      const own = heardIn(lesson).filter(({ isElsewhere }) => !isElsewhere)
+      const newest = await Promise.all(own.map(({ of }) => here.newest(wholeOf(of), lesson.kind)))
+      return newest.some((its) => its !== undefined) ? [lesson] : []
+    }),
+  )
+  return all.flat()
+}
+
 async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   const { its, unread } = await verdictsRead(host)
   const here = hereIn(host.works)
@@ -366,18 +489,24 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   )
   const waiting = tally.waiting.filter((_, n) => isThere[n])
   // Nor can what a report said of a version that is not here, and nothing is taken back of one.
-  // What they said no to in another version is asked by no reel, so nobody is sent to one for it.
-  const lessons = lessonsOf(all)
-  const asked = tally.open.map((each) => ({ ...each, of: each.work }))
-  const isHere = await areHere([...asked, ...lessons.flatMap(heardIn)], here)
-  const open = asked.filter((each) => isHere(each.of, each) && isLeftToAsk(each, all))
+  const lessons = [...lessonsOf(all), ...(await ofOneHere(all, here))]
+  const isHere = await areHere([...tally.open, ...lessons.flatMap(heardIn)], here)
+  const left = await leftToAsk(
+    tally.open.filter((each) => isHere(each.of, each)),
+    all,
+    host,
+  )
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
-  const standing = lessonStanding(lessons, lessonCounts(all), isHere)
+  const now = await howOff(lessons, host, here)
+  const fine = unseenFine(all)
+  const complaints = tally.complaints.filter(({ label }) => !label || !fine.labels.has(label))
+  const counts = { ...lessonCounts(all), settled: settledIn(all) }
+  const standing = lessonStanding(lessons, counts, isHere, now)
   const lost = [...unread, ...reelsUnread(await whyNotCounted(all, host, records))]
   const turnedDown = await allRejected(host)
   const never = await rejectedList(host, turnedDown)
@@ -388,7 +517,12 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   )
   const [liked, disliked] = await stillOffered([tally.liked, tally.disliked], rejected, host)
   return {
-    text: scoreText({ ...tally, waiting, open, liked, disliked }, never, standing, lost),
+    text: scoreText(
+      { ...tally, waiting, left, liked, disliked, complaints, fineSince: fine.matters },
+      never,
+      standing,
+      lost,
+    ),
     data: data as unknown as JsonObject,
   }
 }
@@ -405,7 +539,7 @@ export const keepVerdict: HeadlessTool = {
   name: 'keep_verdict',
   title: 'Keep what a person said',
   description: [
-    'Keeps what a person said of something made here. Call it whenever they speak of one:',
+    'Keeps what a person says of something made here. Call it each time:',
     '{"of":"harbour-at-six@2","said":"nice, but late claps","liked":["the bass"],"wrong":["timing: late claps"]}',
     '"of" alone tells what they said of that, {} all they said and what came of it.',
   ].join('\n'),
@@ -418,7 +552,7 @@ export const keepVerdict: HeadlessTool = {
           'What they heard: harbour-at-six@2, reel-of-harbour-at-six@1, trial-of-chords@1.',
       },
       said: { type: 'string', description: 'Their own words.' },
-      liked: { ...names, description: 'Words, or numbers in a trial.' },
+      liked: { ...names, description: 'Words, or in a trial numbers: "5: but dark".' },
       wrong: { ...names, description: 'Report codes, words, or numbers in a trial.' },
       fine: { ...names, description: 'Codes they did not hear, or words taken back.' },
       yes: { ...numbers, description: 'Places of a reel.' },

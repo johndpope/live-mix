@@ -3,6 +3,7 @@
 // are long.
 
 import { whereItIs } from '../listening/spoken-of'
+import { together } from '../listening/together'
 import { type Complaint, type Liked, type Tally } from '../listening/verdicts'
 import { listed } from '../names'
 import { type Answers, REMARKS } from '../report'
@@ -10,6 +11,7 @@ import { BESIDE } from '../report/profile'
 import { listedShort } from '../report/say'
 import { isSeldom } from '../report/score'
 import { counted, quoted, quotedUpTo } from '../say'
+import { type LeftToAsk } from './left-to-ask'
 
 /** How long all of it can be, in characters: about a page. What they liked has the room that the rest leaves of it. */
 const LONGEST = 4000
@@ -23,8 +25,9 @@ const MOST_LIKED = 12
 const LEAST_LIKED = 1
 const MOST_DISLIKED = 3
 const MOST_WAITING = 3
-/** How long what they liked can be there, in characters. */
+/** How long what they liked can be there, in characters, and what has no answer yet with the versions to ask it of. */
 const LONGEST_LIKED = 72
+const LONGEST_ASKED = 200
 
 /** What is said while there is nothing to count. */
 const NOTHING_YET =
@@ -42,6 +45,14 @@ const inVersions = (counts: ReadonlyMap<string, number>): string =>
     MOST_NAMED,
   )
 
+/** What there is to say of it all. */
+interface Score extends Tally {
+  /** How many matters that nothing looks for they called fine since. The complaints have none of them. */
+  readonly fineSince?: number
+  /** What the reports said that is left to ask. Of what was not looked for in this folder nothing is told. */
+  readonly left?: readonly LeftToAsk[]
+}
+
 /**
  * All a person said so far: in counts, and in their words what has no code.
  * `turnedDown` are lines on what they never want again, and `lessons` how what
@@ -49,18 +60,18 @@ const inVersions = (counts: ReadonlyMap<string, number>): string =>
  * `unread` are the lines on what is in none of the counts, since it cannot be read.
  */
 export function scoreText(
-  tally: Tally,
+  tally: Score,
   turnedDown: readonly string[] = [],
   lessons: readonly string[] = [],
   unread: readonly string[] = [],
 ): string {
-  const { codes, missed, unseen, complaints, liked, disliked, blind } = tally
+  const { codes, missed, unseen, liked, disliked, blind } = tally
   const before = [
     ...unread,
     ...spokenLine(tally),
     ...codeLines(codes),
     ...(missed.size > 0 ? [`They heard what the report did not say: ${inVersions(missed)}.`] : []),
-    ...complaintLines(complaints),
+    ...complaintLines(tally),
     ...unseenLine(unseen),
     ...turnedDown,
     ...lessons,
@@ -136,10 +147,11 @@ function codeLine([code, answers]: readonly [string, Answers & { readonly open: 
 
 /**
  * What nothing looks for, and how one of them is taken off again: by its very
- * words, which "of" alone tells whole. Two works in two other folders can have
- * one line, and that is told once.
+ * words, which "of" alone tells whole, of the newest version, which is what they
+ * hear now. Two works in two other folders can have one line, and that is told
+ * once.
  */
-function complaintLines(complaints: readonly Complaint[]): string[] {
+function complaintLines({ complaints, fineSince = 0 }: Score): string[] {
   if (complaints.length === 0) return []
   const lineOf = (its: Complaint) => `- ${its.work}${whereItIs(its)}: ${quoted(its.words)}`
   const all = [...new Map(complaints.map((its) => [lineOf(its), its]))]
@@ -152,7 +164,8 @@ function complaintLines(complaints: readonly Complaint[]): string[] {
     'What nothing looks for, in their words, the newest first:',
     ...told.map(([line]) => line),
     ...(more > 0 ? [`- and ${more} more`] : []),
-    `One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.${there}`,
+    ...(fineSince > 0 ? [`${counted(fineSince, 'other')} they called fine since.`] : []),
+    `One is taken off by its very words in "fine", with the newest version of that title in "of". The name in front of it in "of" alone tells them whole. One with no version here stays.${there}`,
   ]
 }
 
@@ -223,22 +236,44 @@ function waitingLine({ waiting }: Tally): string[] {
 }
 
 /** What the reports said and they never spoke of, or else what they spoke of in some versions alone, and how that gets an answer. */
-function openLines({ codes, open, timed }: Tally): string[] {
-  const count = (code: string): number => open.filter((each) => each.code === code).length
-  const all = [...codes].filter(([code]) => count(code) > 0)
-  const never = all.filter(([, { heard, not }]) => heard + not === 0)
-  const asked = (never.length > 0 ? never : all).map(([code]) => [code, count(code)] as const)
-  const [inPlaces, ofAll] = [true, false].map(
-    (is) => new Map(asked.filter(([code]) => timed.has(code) === is)),
+function openLines({ codes, left = [] }: Score): string[] {
+  const never = left.filter(({ code }) => {
+    const { heard = 0, not = 0 } = codes.get(code) ?? {}
+    return heard + not === 0
+  })
+  const asked = never.length > 0 ? never : left
+  const [inPlaces, ofAll] = [true, false].map((is) =>
+    asked.filter(({ isInPlace }) => isInPlace === is),
   )
   return [
-    ...(inPlaces.size > 0
-      ? [`No answer yet to ${inVersions(inPlaces)}: make_reel cuts out the seconds to ask about.`]
+    ...(inPlaces.length > 0
+      ? [`No answer yet to ${inNewest(inPlaces)}: make_reel cuts out the seconds to ask about.`]
       : []),
-    ...(ofAll.size > 0
+    ...(ofAll.length > 0
       ? [
-          `No answer yet to ${inVersions(ofAll)}, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".`,
+          `No answer yet to ${inNewest(ofAll)}, which no place shows by itself. Ask it of the whole piece: a yes goes to "wrong", and a no to "fine".`,
         ]
       : []),
   ]
+}
+
+/**
+ * `low_thirds (5 versions) and dry in rain@8 and to narrow in snow@1`: each with
+ * the newest version to ask it of. What is in most of them comes first, and what
+ * there is no room for is counted.
+ */
+function inNewest(all: readonly LeftToAsk[]): string {
+  const each = most(all, ({ count }) => count).map(({ code, of, count }, n) => ({
+    of,
+    said: count > 1 ? `${code} (${n === 0 ? counted(count, 'version') : count})` : code,
+  }))
+  const first = (n: number): string => {
+    const named = together(each.slice(0, n), ({ of }) => [of])
+    const those = named.map((its) => `${listed(its.map(({ said }) => said))} in ${its[0].of}`)
+    const more = each.length > n ? [`${each.length - n} more`] : []
+    return listed([...those, ...more].map((its, n) => (n === 0 ? its : `to ${its}`)))
+  }
+  let n = Math.min(each.length, MOST_NAMED)
+  while (n > 1 && first(n).length > LONGEST_ASKED) n -= 1
+  return first(n)
 }

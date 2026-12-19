@@ -28,8 +28,9 @@ import {
   nameBeside,
   namesAt,
   namesOf,
+  SHORT_SEC,
 } from '../listening/reel'
-import { noToIn } from '../listening/said-no'
+import { saidToIn } from '../listening/said-no'
 import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
 import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
@@ -53,8 +54,6 @@ import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionNa
 
 /** How long one is, in seconds, unless a call says it. */
 const USUAL_SEC = 25
-/** A sound that is over by then is heard whole. */
-const SHORT_SEC = 10
 /** One reel in so many is a blind one. */
 const ONE_IN = 4
 /** What a blind one has at the least that comes about by itself: the spoilt place, the clean one, and one to ask about. */
@@ -157,7 +156,7 @@ async function makeOne(
 
   const said = await verdictsRead({ records: isMade ? host.records : undefined })
   const verdicts = await saidOfVersions(id, said.its, host.works)
-  const wanted = { ...wish, noTo: noToIn(id, report, verdicts) }
+  const wanted = { ...wish, noTo: saidToIn(id, report, verdicts) }
   const choice = choose(report, { seconds, timeline }, wanted)
   const aside = [
     ...said.unread,
@@ -386,7 +385,7 @@ async function blindOne(
   const draw = String(Math.random())
   const reel = await blindReel(piece, {
     ...{ draw, before: before?.truth?.find(({ what }) => what === 'spoilt') },
-    ...{ seconds, only, noTo: noToIn(id, piece.report, verdicts) },
+    ...{ seconds, only, noTo: saidToIn(id, piece.report, verdicts) },
     ...{ finder: soundFinder(host), workers, held, signal },
   })
   if ('wrong' in reel) return reel
@@ -531,7 +530,7 @@ export const makeReel: HeadlessTool = {
         type: 'array',
         items: { type: 'string' },
         description:
-          'What of its report to ask about: a code, or one with a part or a section after it. All of it unless given, but for what they said no to before. low_thirds A asks in A alone, also where they said no.',
+          'What of its report to ask about: a code, or one with a part or a section after it. All of it unless given, but for what they have answered. low_thirds A asks in A alone, also where they have.',
       },
       seconds: {
         type: 'number',

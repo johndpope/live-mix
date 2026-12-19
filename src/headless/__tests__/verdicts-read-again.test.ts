@@ -1,0 +1,789 @@
+// What a person said, read again on another day: a blind reel that is settled,
+// what they heard in it, all that they said of a piece by its name alone, and what
+// is open of it where one of its versions is only looked at.
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { type ReelDocument, type ReelRecord, type ReelTruth } from '../listening/kept'
+import { type Label } from '../listening/verdicts'
+import { type Moment, type Remark } from '../report'
+import { makeMusic } from '../tools/make-music'
+import { measureAudio } from '../tools/measure-audio'
+import { callTool } from '../tools/tool'
+import { readAssetsFromSource } from './support'
+import { hostOf, markedWorks } from './tools-support'
+import {
+  BLIND,
+  HARBOUR,
+  NAME,
+  NARROW,
+  PIECE,
+  REEL,
+  report,
+  studio,
+  TRIAL,
+  TRUTH,
+} from './verdicts-support'
+import { soundOf } from './works-cases'
+
+vi.setConfig({ testTimeout: 60_000 })
+beforeAll(readAssetsFromSource)
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:00:00Z') })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const OF = 'harbour-at-six@1'
+const OWN = 'What they called wrong in this piece before:'
+const TOLD = 'What each of its places was has been told, so no answer to them counts any more:'
+
+/** Harbour at six, and a blind reel of it with as many places as it is told of. */
+async function evening({ truth = [], ...record }: ReelRecord = TRUTH) {
+  const its = studio()
+  await its.made(HARBOUR.title, HARBOUR)
+  const places = truth.map(({ number }) => ({ number, question: 'Is something wrong here?' }))
+  await its.blindReel({ ...record, truth }, { ...BLIND, places })
+  return its
+}
+
+// --- What each of its places was ----------------------------------------------------------------------
+
+describe('a blind reel that was told what its places were', () => {
+  const [CLEAN, SPOILT, FOUND] = [
+    '- 1, at 0:08 in bridge, bar 3: nothing was found in it.',
+    '- 2, at 1:12 in bridge, bar 13: it was spoilt on purpose, and is not so in the piece: "lead" is turned down 12 dB.',
+    '- 3, at 0:30: the report says hidden_part there: "strings" is covered in bridge.',
+  ]
+  const REST = [
+    'The report says this of all of the piece, so a yes at any place can be about it: the sides lie 20 dB under the middle.',
+    `What they say of the piece itself goes with "of": "${OF}".`,
+  ]
+  const after = (lines: readonly string[]): readonly string[] => lines.slice(lines.indexOf(TOLD))
+
+  it('tells it again on another day, with what they said of each', async () => {
+    const { hears, told } = await evening()
+    await hears({ of: NAME, yes: [2] })
+    // As long as one of them is open none of it is told.
+    expect((await told({ of: NAME })).join()).not.toMatch(/spoilt|clean|report|0:08/)
+    const settled = await hears({ of: NAME, yes: [3], no: [1] })
+    const again = await told({ of: NAME })
+    expect(again.slice(0, 3)).toEqual([
+      `What they said of ${NAME} so far, the newest first:`,
+      ...['- 2026-12-16: Yes at: 3. No at: 1.', '- 2026-12-15: Yes at: 2.'],
+    ])
+    expect(after(again)).toEqual([
+      ...[TOLD, `${CLEAN} They said no.`, `${SPOILT} They said yes, so they heard it.`],
+      ...[`${FOUND} They said yes, so they heard something there.`, ...REST],
+    ])
+    // Those are the lines in which it was told first.
+    expect(settled).toEqual(expect.arrayContaining(after(again).slice(1, 5)))
+  })
+
+  it('tells it with the answers that count, whatever they say of its places since', async () => {
+    const { hears, told } = await evening()
+    await hears({ of: NAME, yes: [1], no: [2, 3] })
+    const settled = after(await told({ of: NAME }))
+    expect(settled).toEqual([
+      TOLD,
+      `${CLEAN} They said yes: ask what they heard there, and send it with "of": "${OF}".`,
+      `${SPOILT} They said no, so they did not hear it.`,
+      `${FOUND} They said no.`,
+      REST[0],
+      'They did not hear what was spoilt, so their no at 3 is no word on what the report says there. A reel that is not blind asks about that by its name.',
+      REST[1],
+    ])
+    await hears({ of: NAME, yes: [2], unsure: [1, 3] })
+    expect(after(await told({ of: NAME }))).toEqual(settled)
+  })
+
+  it('tells it of one that was answered before it was kept which reel that is', async () => {
+    const its = await evening()
+    const [clean, spoilt] = TRUTH.truth ?? []
+    // The first call told all of it then, so what came after that is none.
+    const old = [
+      { blind: [{ number: 2, heard: true, truth: spoilt }], unsure: [3] },
+      { blind: [{ number: 2, heard: false, truth: spoilt }] },
+      { blind: [{ number: 1, heard: true, truth: clean, aside: true }] },
+    ]
+    for (const [n, said] of old.entries()) {
+      const verdict = {
+        ...{ form: 1, of: NAME, kind: 'reel', title: BLIND.title, work: OF, labels: [], ...said },
+        ...{ when: `2026-12-14T17:0${n}:00.000Z`, turn: n + 1 },
+      }
+      await its.host.records?.keep('verdicts', `old-${n}`, verdict as unknown as JsonObject)
+    }
+    expect(after(await its.told({ of: NAME }))).toEqual([
+      ...[TOLD, CLEAN, `${SPOILT} They said yes, so they heard it.`],
+      ...[`${FOUND} They could not tell.`, ...REST],
+    ])
+  })
+})
+
+// --- What they heard in it --------------------------------------------------------------------------------
+
+describe('what they heard in a blind reel where nothing was spoilt', () => {
+  const [CLEAN, SPOILT, theirs] = TRUTH.truth ?? []
+  const FOUND: ReelTruth = { ...theirs, at: { seconds: 30, section: 'bridge', bar: 12 } }
+  const IN_ALL: ReelRecord = { ...TRUTH, truth: [CLEAN, SPOILT, FOUND] }
+  const heard = (at: string, what: string, since = ''): string =>
+    `- In a blind reel of ${OF} they heard something wrong at ${at}, where the report says ${what}${since}`
+  const AT_FOUND = heard('0:30 (bridge, bar 12)', 'hidden_part')
+  const AT_CLEAN = heard('0:08 (bridge, bar 3)', 'nothing')
+
+  /** The lines under what they called wrong in this very piece, as whoever makes it again is told them. */
+  const own = async ({ before }: Awaited<ReturnType<typeof evening>>): Promise<string[]> => {
+    const lines = (await before(HARBOUR.title)).split('\n')
+    const from = lines.indexOf(OWN) + 1
+    if (from === 0) return []
+    const all = lines.slice(from)
+    return all.slice(
+      0,
+      all.findIndex((line) => !line.startsWith('- ')),
+    )
+  }
+
+  it('is told to whoever makes the piece again, and to nobody who makes another', async () => {
+    const its = await evening(IN_ALL)
+    await its.hears({ of: NAME, yes: [2, 3] })
+    // With one of its places open nothing of it is told.
+    expect(await own(its)).toEqual([])
+    const score = await its.score()
+    await its.hears({ of: NAME, yes: [1] })
+    expect(await own(its)).toEqual([AT_CLEAN, AT_FOUND])
+    expect(await its.before(HARBOUR.title)).toContain(
+      'In a blind reel nobody asks what it is that they hear: ask them.',
+    )
+    expect(await its.before('Rain')).not.toContain('blind reel')
+    // It is no lesson, and says nothing of how often the reports are right.
+    expect(await its.score()).toEqual(score)
+    expect(await its.lessons()).toEqual([])
+    expect((await its.told({})).join()).not.toMatch(/lesson|hidden_part/)
+  })
+
+  it('stands behind their own words, which are told as before', async () => {
+    const its = await evening(IN_ALL)
+    await its.hears({ of: NAME, yes: [2, 3], no: [1] })
+    await its.hears({ of: OF, wrong: ['the claps are late'] })
+    expect(await own(its)).toEqual([
+      `- "the claps are late" of harbour-at-six, last said of ${OF}`,
+      AT_FOUND,
+    ])
+    const text = await its.before(HARBOUR.title)
+    expect(text).toContain('so act on their words. In a blind reel nobody asks what it is')
+  })
+
+  it('counts of an ear alone that heard what was spoilt', async () => {
+    const its = await evening(IN_ALL)
+    await its.hears({ of: NAME, yes: [1, 3], no: [2] })
+    expect(await own(its)).toEqual([])
+    expect(await its.before(HARBOUR.title)).not.toContain('blind reel')
+  })
+
+  it('is told as long as they spoke of no later version, with how many there were', async () => {
+    const its = await evening(IN_ALL)
+    await its.hears({ of: NAME, yes: [2, 3], no: [1] })
+    await its.made(HARBOUR.title, HARBOUR)
+    expect(await own(its)).toEqual([`${AT_FOUND}, 1 render since`])
+    await its.hears({ of: 'harbour-at-six@2', said: 'Better.' })
+    expect(await own(its)).toEqual([])
+  })
+
+  it('is not told where they answer that reel once they spoke of a later version', async () => {
+    const its = await evening(IN_ALL)
+    await its.made(HARBOUR.title, HARBOUR)
+    await its.hears({ of: 'harbour-at-six@2', said: 'Better.' })
+    await its.hears({ of: NAME, yes: [2, 3], no: [1] })
+    expect(await own(its)).toEqual([])
+  })
+
+  it('goes by what they said last of the same place', async () => {
+    const its = await evening(IN_ALL)
+    await its.hears({ of: NAME, yes: [2, 3], no: [1] })
+    // The fourth place of this one asks about what the report says there.
+    await its.reel()
+    await its.hears({ of: 'reel-of-harbour-at-six@2', no: [4] })
+    expect(await own(its)).toEqual([])
+    await its.blindReel({ ...IN_ALL, name: 'reel-of-harbour-at-six@3' })
+    await its.hears({ of: 'reel-of-harbour-at-six@3', yes: [2, 3], no: [1] })
+    expect(await own(its)).toEqual([AT_FOUND])
+    await its.blindReel({ ...IN_ALL, name: 'reel-of-harbour-at-six@4' })
+    await its.hears({ of: 'reel-of-harbour-at-six@4', yes: [2], no: [1, 3] })
+    expect(await own(its)).toEqual([])
+  })
+
+  it('is told once where they said it in their own words as well', async () => {
+    const its = await evening(IN_ALL)
+    await its.hears({
+      of: NAME,
+      yes: [2, 3],
+      no: [1],
+      wrong: ['hidden_part: the strings are gone'],
+    })
+    expect(await own(its)).toEqual([
+      `- hidden_part of strings, last said of ${OF} in a reel, at 0:30 (bridge, bar 12)`,
+    ])
+  })
+
+  it('names two places at most, the newest first, and counts the others', async () => {
+    const at = (seconds: number): ReelTruth => ({ number: 0, what: 'clean', at: { seconds } })
+    const its = await evening({
+      ...TRUTH,
+      truth: [at(8), SPOILT, FOUND, at(75)].map((place, n) => ({ ...place, number: n + 1 })),
+    })
+    await its.hears({ of: NAME, yes: [2, 4] })
+    await its.hears({ of: NAME, yes: [1, 3] })
+    expect(await own(its)).toEqual([
+      ...[heard('8.0 s', 'nothing'), AT_FOUND, '- and 1 more such place'],
+    ])
+  })
+
+  it('is of the piece in this folder, and of no other one that has its title', async () => {
+    const first = await evening(IN_ALL)
+    await first.hears({ of: NAME, yes: [2, 3], no: [1] })
+    const its = studio({ ...first.host, works: markedWorks('another-folder') })
+    await its.made(HARBOUR.title, HARBOUR, { document: { title: HARBOUR.title, is: 'another' } })
+    expect(await its.before(HARBOUR.title)).not.toContain('blind reel')
+  })
+
+  it('says that there is something where nobody knows any more what the report called it', async () => {
+    const its = await evening({ ...TRUTH, truth: [CLEAN, SPOILT, { ...FOUND, code: undefined }] })
+    await its.hears({ of: NAME, yes: [2, 3], no: [1] })
+    expect(await own(its)).toEqual([heard('0:30 (bridge, bar 12)', 'something')])
+  })
+})
+
+// --- Where in the piece it was --------------------------------------------------------------------------
+
+describe('what they answered at a place of a reel', () => {
+  const [VERSE, CHORUS, LATER]: readonly Moment[] = [
+    { seconds: 12, section: 'verse', bar: 5 },
+    { seconds: 22, section: 'chorus', bar: 9 },
+    { seconds: 27, section: 'chorus', bar: 11 },
+  ]
+  const LOW: Remark = {
+    ...{ code: 'low_thirds', said: '"strings" plays thirds or less', parts: ['strings'] },
+    at: [VERSE, CHORUS, LATER],
+  }
+  const [bridge] = PIECE.sections
+  const sections = ['intro', 'verse', 'chorus'].map((name, n) => ({
+    ...{ ...bridge, name, bar: 1 + 4 * n, bars: 4 },
+    ...{ startSec: 10 * n, endSec: 10 * (n + 1) },
+  }))
+  const SONG = report(HARBOUR.title, { remarks: [LOW], piece: { ...PIECE, sections } })
+  const question = 'Do the low notes of the strings sound muddy here?'
+  const reelOf = (of: string, places: readonly Moment[]): ReelDocument => ({
+    ...{ title: REEL.title, of },
+    places: places.map((at, n) => ({ number: n + 1, question, code: 'low_thirds', at })),
+  })
+
+  /** A piece in which one thing is said of three places, and a reel that asks about each. */
+  async function song() {
+    const its = studio()
+    await its.made(HARBOUR.title, SONG)
+    await its.reel(reelOf(OF, [VERSE, CHORUS, LATER]))
+    const own = async (): Promise<string[]> =>
+      (await its.before(HARBOUR.title))
+        .split('\n')
+        .filter((line) => line.startsWith('- low_thirds'))
+    return { ...its, own }
+  }
+
+  const said = (where: string, of = OF): string =>
+    `- low_thirds of strings, last said of ${of} in a reel, at ${where}`
+
+  it('is told with that place, to whoever makes the piece again and to whoever asks', async () => {
+    const { hears, told, own, lessons, made } = await song()
+    await hears({ of: NAME, yes: [1], no: [2] })
+    expect(await own()).toEqual([said('0:12 (verse, bar 5)')])
+    expect(await lessons()).toEqual([
+      'low_thirds of strings, said once in a reel, at 0:12 (verse, bar 5).',
+    ])
+    const answers =
+      'Yes at: 1 (low_thirds of "strings" at 0:12, verse, bar 5). No at: 2 (low_thirds of "strings" at 0:22, chorus, bar 9).'
+    expect(await told({ of: OF })).toContain(`- 2026-12-15, of ${NAME}: ${answers}`)
+    expect(await told({ of: NAME })).toContain(`- 2026-12-15: ${answers}`)
+    await made(HARBOUR.title, SONG)
+    expect(await told({ of: 'harbour-at-six' })).toEqual(
+      expect.arrayContaining([
+        `${said('0:12 (verse, bar 5)')}, 1 render since`,
+        `- 2026-12-15, of ${NAME}, cut from ${OF}: ${answers}`,
+      ]),
+    )
+  })
+
+  it('is one line with two of the places where it was several, and counts the others', async () => {
+    const { hears, own, lessons } = await song()
+    await hears({ of: NAME, yes: [3], no: [1, 2] })
+    await hears({ of: NAME, yes: [1] })
+    expect(await own()).toEqual([said('0:12 (verse, bar 5) and 0:27 (chorus, bar 11)')])
+    await hears({ of: NAME, yes: [2] })
+    const all = '0:12 (verse, bar 5), 0:22 (chorus, bar 9) and 1 more'
+    expect(await own()).toEqual([said(all)])
+    expect(await lessons()).toEqual([
+      `low_thirds of strings, said 3 times, last in a reel, at ${all}.`,
+    ])
+    await hears({ of: NAME, no: [1] })
+    expect(await own()).toEqual([said('0:22 (chorus, bar 9) and 0:27 (chorus, bar 11)')])
+  })
+
+  it('has the places of the version it was last said of, and none where they said it in words', async () => {
+    const { hears, own, lessons, made, reel } = await song()
+    await hears({ of: NAME, yes: [1, 3] })
+    await made(HARBOUR.title, SONG)
+    await reel(reelOf('harbour-at-six@2', [CHORUS]))
+    await hears({ of: 'reel-of-harbour-at-six@2', yes: [1] })
+    expect(await own()).toContain(said('0:22 (chorus, bar 9)', 'harbour-at-six@2'))
+    expect(await lessons()).toEqual([
+      'low_thirds of strings, said of 2 versions, last in a reel, at 0:22 (chorus, bar 9).',
+    ])
+    await hears({ of: 'harbour-at-six@2', wrong: ['low_thirds: the strings growl'] })
+    expect((await own()).join()).not.toContain('0:22')
+  })
+
+  it('is told as before where the record kept no place', async () => {
+    const { host, hears, told, own, lessons } = await song()
+    await hears({ of: NAME, yes: [1], no: [2] })
+    const [{ name, record }] = (await host.records?.all('verdicts')) ?? []
+    const labels = (record.labels as unknown as Label[]).map((its) => ({ ...its, at: undefined }))
+    await host.records?.keep('verdicts', name, { ...record, labels } as unknown as JsonObject)
+    expect(await own()).toEqual([`- low_thirds of strings, last said of ${OF} in a reel`])
+    expect(await lessons()).toEqual(['low_thirds of strings, said once in a reel.'])
+    expect(await told({ of: OF })).toContain(
+      `- 2026-12-15, of ${NAME}: Yes at: 1 (low_thirds of "strings"). No at: 2 (low_thirds of "strings").`,
+    )
+  })
+
+  it('is a time alone in a sound, which has no bars', async () => {
+    const { made, reel, hears, told, lessons } = studio()
+    const at = [{ seconds: 1.3 }]
+    const door = report('Door', { piece: undefined, remarks: [{ ...NARROW, at }] })
+    await made('Door', door, { kind: 'sound' })
+    await reel({
+      ...{ title: 'Reel of Door', of: 'door@1' },
+      places: [{ number: 1, question: 'Is it narrow here?', code: 'narrow', at: at[0] }],
+    })
+    await hears({ of: 'reel-of-door@1', yes: [1] })
+    expect(await lessons()).toEqual(['narrow of door, said once in a reel, at 1.3 s.'])
+    expect((await told({ of: 'door@1' }))[1]).toMatch(/: Yes at: 1 \(narrow at 1\.3 s\)\.$/)
+  })
+
+  it('is told of a blind reel as well once that is settled, and of none before', async () => {
+    const { hears, told, made } = await evening()
+    const linesOf = async (of: string): Promise<string[]> =>
+      (await told({ of })).filter((line) => /^- 2026-12-1[56], /.test(line))
+    await hears({ of: NAME, yes: [2] })
+    expect(await linesOf(OF)).toEqual([`- 2026-12-15, of ${NAME}: Yes at: 2.`])
+    await hears({ of: NAME, yes: [3], no: [1] })
+    const answers = [
+      'Yes at: 3 (hidden_part at 30.0 s). No at: 1 (clean at 0:08, bridge, bar 3).',
+      'Yes at: 2 (spoilt on purpose).',
+    ]
+    expect(await linesOf(OF)).toEqual([
+      `- 2026-12-16, of ${NAME}: ${answers[0]}`,
+      `- 2026-12-15, of ${NAME}: ${answers[1]}`,
+    ])
+    await made(HARBOUR.title, HARBOUR)
+    expect(await linesOf('harbour-at-six')).toEqual([
+      `- 2026-12-16, of ${NAME}, cut from ${OF}: ${answers[0]}`,
+      `- 2026-12-15, of ${NAME}, cut from ${OF}: ${answers[1]}`,
+    ])
+  })
+})
+
+// --- All they said of a piece ---------------------------------------------------------------------------------
+
+const HARBOURS = 'harbour-at-six'
+const SO_FAR = `What they said of ${HARBOURS} so far, the newest first:`
+const ALONE = 'One version in "of" tells all they said of that one, with nothing cut short.'
+
+/** Harbour at six in some versions, of each of which something can be said. */
+async function versions(count: number) {
+  const its = studio()
+  for (let n = 0; n < count; n += 1) await its.made(HARBOUR.title, HARBOUR)
+  return its
+}
+
+describe('the name of a piece with nothing else', () => {
+  it('tells what they said of every version and in every reel, below what is open of it', async () => {
+    const { hears, told, reel } = await versions(3)
+    await hears({ of: OF, said: 'Nice, but late.', wrong: ['the claps are late'], liked: ['it'] })
+    await reel()
+    await hears({ of: NAME, yes: [2] })
+    await hears({ of: 'harbour-at-six@2', said: 'Too dull now.', wrong: ['the lead is dull'] })
+    await hears({ of: 'harbour-at-six@2', fine: ['the claps are late'] })
+    const all = [
+      'Nothing was said of harbour-at-six@3 yet.',
+      OWN,
+      '- "the lead is dull" of harbour-at-six, last said of harbour-at-six@2, 1 render since',
+      '- narrow of harbour-at-six, last said of harbour-at-six@1 in a reel, at 3.0 s, not said again of harbour-at-six@2, 2 renders since',
+      'Not said again means they were silent on it, and not that it is mended. A render since may not have it any more: look at what is different there before you change anything for it. Only their own word takes one off.',
+      SO_FAR,
+      '- 2026-12-18, of harbour-at-six@2: Fine: "the claps are late".',
+      '- 2026-12-17, of harbour-at-six@2: "Too dull now." Wrong: "the lead is dull".',
+      `- 2026-12-16, of ${NAME}, cut from ${OF}: Yes at: 2 (narrow at 3.0 s).`,
+      `- 2026-12-15, of ${OF}: "Nice, but late." They liked: "it". Wrong: "the claps are late".`,
+    ]
+    expect(await told({ of: HARBOURS })).toEqual(all)
+    expect(await told({ of: 'Harbour at six' })).toEqual(all)
+    // A version of which nothing was said yet leads to the same.
+    expect(await told({ of: 'harbour-at-six@3' })).toEqual(all)
+    // One of which something was is told alone.
+    expect((await told({ of: 'harbour-at-six@2' }))[0]).toBe(
+      'What they said of harbour-at-six@2 so far, the newest first:',
+    )
+  })
+
+  it('tells it without more where nothing is open and the newest was spoken of', async () => {
+    const { hears, told } = await versions(2)
+    await hears({ of: OF, said: 'Lovely.' })
+    await hears({ of: 'harbour-at-six@2', said: 'Lovelier.' })
+    expect(await told({ of: HARBOURS })).toEqual([
+      SO_FAR,
+      '- 2026-12-16, of harbour-at-six@2: "Lovelier."',
+      `- 2026-12-15, of ${OF}: "Lovely."`,
+    ])
+  })
+
+  it('has to say which one they heard where something is said with it', async () => {
+    const { hears, turnedDown } = await versions(2)
+    await hears({ of: OF, said: 'Lovely.' })
+    const which = `"${HARBOURS}" has several versions: harbour-at-six@2 and ${OF}. Say which one they heard.`
+    const more: readonly JsonObject[] = [{ said: 'And now?' }, { yes: [1] }, { fine: ['dark'] }]
+    for (const said of more) {
+      expect((await turnedDown({ of: HARBOURS, ...said }))[0]).toBe(which)
+    }
+  })
+
+  it('is refused as before as long as nothing was said of any of them', async () => {
+    const { made, turnedDown } = await versions(2)
+    expect(await turnedDown({ of: HARBOURS })).toEqual([
+      `"${HARBOURS}" has several versions: harbour-at-six@2 and ${OF}. Say which one they heard.`,
+    ])
+    await made('Rain')
+    expect((await turnedDown({ of: 'rain' }))[0]).toMatch(/^Nothing was said of rain@1\. Send /)
+  })
+
+  it('cuts long words, counts what has no room, and says how all of it is told', async () => {
+    const { hears, told } = await versions(9)
+    const LONG = 'and then the claps come in a little after the beat '.repeat(8).trim()
+    for (let n = 1; n <= 9; n += 1) {
+      await hears({ of: `harbour-at-six@${n}`, said: `This is ${n}, ${LONG}` })
+      await hears({ of: `harbour-at-six@${n}`, said: `And of ${n}: ${LONG}` })
+    }
+    const all = await told({ of: HARBOURS })
+    expect(all.join('\n').length).toBeLessThan(4200)
+    expect(all.join('\n').length).toBeGreaterThan(3600)
+    const lines = all.filter((line) => line.startsWith('- 202'))
+    expect(lines[0]).toMatch(/^- 2027-01-01, of harbour-at-six@9: "And of 9: .{170,195}\.\.\."$/)
+    // The newest that there is room for, one after another.
+    const each = [9, 8, 7, 6, 5, 4, 3, 2, 1].flatMap((n) => [`${n}: "And`, `${n}: "This`])
+    expect(lines.map((line) => /@(\d: "\w+)/.exec(line)?.[1])).toEqual(each.slice(0, lines.length))
+    expect(all.slice(-2)).toEqual([`- and ${18 - lines.length} more, of ${OF}`, ALONE])
+    // The one alone has all of it.
+    expect((await told({ of: OF })).join('\n')).toContain(`"This is 1, ${LONG}"`)
+  })
+
+  it('says how all of it is told also where their words alone were cut', async () => {
+    const { hears, told } = await versions(2)
+    await hears({ of: OF, said: 'Lovely.' })
+    await hears({ of: 'harbour-at-six@2', said: 'and on it goes '.repeat(20) })
+    const [, long, ...others] = await told({ of: HARBOURS })
+    expect(long).toMatch(/\.\.\."$/)
+    expect(others).toEqual([`- 2026-12-15, of ${OF}: "Lovely."`, ALONE])
+  })
+
+  it('has no more room with what still stands above it', async () => {
+    const { hears, told } = await versions(9)
+    const LONG = 'and then the claps come in a little after the beat '.repeat(4).trim()
+    for (let n = 1; n <= 9; n += 1) {
+      await hears({ of: `harbour-at-six@${n}`, wrong: [`in take ${n} ${LONG}`] })
+    }
+    const all = await told({ of: HARBOURS })
+    const from = all.indexOf(SO_FAR)
+    expect(all.slice(0, from).join('\n').length).toBeGreaterThan(1500)
+    expect(all.join('\n').length).toBeLessThan(4200)
+    expect(all.slice(from + 1).filter((line) => line.startsWith('- 202')).length).toBeGreaterThan(5)
+  })
+
+  it('tells what they said last also where that alone has no room', async () => {
+    const { hears, told } = await versions(2)
+    await hears({ of: OF, said: 'Lovely.' })
+    const wrong = Array.from({ length: 24 }, (_, n) => `bar ${n} ${'drags on '.repeat(30)}`.trim())
+    await hears({ of: 'harbour-at-six@2', wrong })
+    const all = await told({ of: HARBOURS })
+    const [last] = all.slice(all.indexOf(SO_FAR) + 1)
+    expect(last.match(/"bar \d+ [^"]*\.\.\."/g)).toHaveLength(24)
+    expect(last.length).toBeGreaterThan(4000)
+    expect(all.slice(-2)).toEqual([`- and 1 more, of ${OF}`, ALONE])
+  })
+
+  it('tells what they said of a version that was thrown away, and of no other piece', async () => {
+    const works = markedWorks()
+    const first = studio(hostOf({ works }))
+    await first.made(HARBOUR.title, HARBOUR)
+    await first.hears({ of: OF, said: 'The first.' })
+    // The same folder after all in it was thrown away, and something else was made by that title.
+    const its = studio({ ...first.host, works: markedWorks() })
+    await its.made(HARBOUR.title, HARBOUR, { document: { title: HARBOUR.title, is: 'new' } })
+    await its.made('Rain')
+    await its.hears({ of: 'rain@1', said: 'Wet.' })
+    const gone = [SO_FAR, `- 2026-12-15, of ${OF} (thrown away since): "The first."`]
+    expect(await its.told({ of: HARBOURS })).toEqual([`Nothing was said of ${OF} yet.`, ...gone])
+    await its.hears({ of: OF, said: 'The new one.' })
+    expect(await its.told({ of: HARBOURS })).toEqual([
+      ...[SO_FAR, `- 2026-12-17, of ${OF}: "The new one."`],
+      gone[1],
+    ])
+    // Nor is one in another folder this one.
+    const other = studio({ ...first.host, works: markedWorks('another-folder') })
+    await other.made(HARBOUR.title, HARBOUR, { document: { title: HARBOUR.title, is: 'other' } })
+    await other.made(HARBOUR.title, HARBOUR, { document: { title: HARBOUR.title, is: 'later' } })
+    expect((await other.turnedDown({ of: HARBOURS }))[0]).toContain('has several versions')
+  })
+
+  it('leads to what they said of one version also where that is not here any more', async () => {
+    const first = await versions(2)
+    const later = 'harbour-at-six@2'
+    await first.reel({ ...REEL, of: later })
+    await first.hears({ of: later, wrong: ['the lead is dull'] })
+    await first.hears({ of: NAME, no: [2] })
+    const all = [
+      ...[`${later} is not here any more.`, `What they said of ${later} so far, the newest first:`],
+      `- 2026-12-16, of ${NAME}: No at: 2 (narrow at 3.0 s).`,
+      '- 2026-12-15: Wrong: "the lead is dull".',
+    ]
+    // The same folder with nothing in it any more, and then with one version of something of that title.
+    const its = studio({ ...first.host, works: markedWorks() })
+    expect(await its.told({ of: later })).toEqual(all)
+    await its.made(HARBOUR.title, HARBOUR, { document: { title: HARBOUR.title, is: 'new' } })
+    expect(await its.told({ of: later })).toEqual(all)
+    // Nothing can be kept of it, and what nothing was said of is not there.
+    const missing = `"${HARBOURS}" has no version 2. It has version 1. Nearest: ${OF}.`
+    expect(await its.turnedDown({ of: later, said: 'And now?' })).toEqual([missing])
+    expect((await its.turnedDown({ of: 'harbour-at-six@3' }))[0]).toContain('has no version 3')
+    // Nor is one that they heard in another folder.
+    const other = studio({ ...first.host, works: markedWorks('another-folder') })
+    expect((await other.turnedDown({ of: later }))[0]).toContain('There is nothing named')
+  })
+
+  it('tells what a blind reel was answered, and nothing of what its places are before that is told', async () => {
+    const { hears, told, made } = await evening()
+    await made(HARBOUR.title, HARBOUR)
+    await hears({ of: NAME, yes: [2] })
+    expect(await told({ of: HARBOURS })).toEqual([
+      ...['Nothing was said of harbour-at-six@2 yet.', SO_FAR],
+      `- 2026-12-15, of ${NAME}, cut from ${OF}: Yes at: 2.`,
+    ])
+  })
+})
+
+describe('the name of what is no piece with nothing else', () => {
+  it('tells the same of a sound, a trial and the reels of something', async () => {
+    const { hears, told, made, trial, reel } = await versions(1)
+    const audio = [1, 2].map((number) => soundOf(number))
+    for (let n = 0; n < 2; n += 1) {
+      await made('Steps', report('Steps', { piece: undefined }), { kind: 'sound', audio })
+      await trial(TRIAL)
+      await reel({ ...REEL, places: REEL.places.slice(n) })
+    }
+    await hears({ of: 'steps@1-2', wrong: ['it clicks'] })
+    await hears({ of: 'trial-of-chords@2', liked: ['1'] })
+    await hears({ of: NAME, no: [1] })
+    await hears({ of: 'reel-of-harbour-at-six@2', no: [2] })
+    expect(await told({ of: 'steps' })).toEqual([
+      'Nothing was said of steps@2 yet.',
+      'What they said of steps so far, the newest first:',
+      '- 2026-12-15, of steps@1-2: Wrong: "it clicks".',
+    ])
+    // So does another variation, of which nothing was.
+    expect((await told({ of: 'steps@1-1' })).slice(0, 2)).toEqual([
+      'Nothing was said of steps@1-1 yet.',
+      'What they said of steps so far, the newest first:',
+    ])
+    expect(await told({ of: 'trial-of-chords' })).toEqual([
+      'What they said of trial-of-chords so far, the newest first:',
+      '- 2026-12-16, of trial-of-chords@2: They liked as chords: 1, "Felt Piano".',
+    ])
+    expect(await told({ of: 'reel-of-harbour-at-six' })).toEqual([
+      'What they said of reel-of-harbour-at-six so far, the newest first:',
+      `- 2026-12-18, of reel-of-harbour-at-six@2, cut from ${OF}: No at: 2 (narrow at 3.0 s).`,
+      `- 2026-12-17, of ${NAME}, cut from ${OF}: No at: 1 (hidden_part of "bass" at 0:12, bridge, bar 5).`,
+    ])
+  })
+
+  it('tells of both where a piece and a sound have one title', async () => {
+    const { hears, told, made } = studio()
+    await made('Rain', report('Rain', { piece: undefined }), { kind: 'sound' })
+    await made('Rain')
+    await hears({ of: 'rain@1', said: 'The drops.' })
+    await hears({ of: 'rain-2@1', wrong: ['it drags'] })
+    const all = [
+      OWN,
+      '- "it drags" of rain, last said of rain-2@1',
+      'Only their own word takes one off.',
+      'What they said of rain so far, the newest first:',
+      '- 2026-12-16, of rain-2@1: Wrong: "it drags".',
+      '- 2026-12-15, of rain@1: "The drops."',
+    ]
+    expect(await told({ of: 'Rain' })).toEqual(all)
+  })
+})
+
+it('says of a file and of a sound of the library that a reel of it goes by its own name', async () => {
+  const { hears, told, turnedDown, reel } = studio()
+  const digest = 'lib:aaaabbbbcccc'
+  for (const of of ['/home/ada/Their song.wav', digest]) {
+    const { name } = await reel({ ...REEL, title: 'A reel', of, cutFrom: { kind: 'file', digest } })
+    await hears({ of: name, no: [1] })
+    // It can lie there as it did, so nobody says that it is gone.
+    expect(await turnedDown({ of })).toEqual([
+      expect.stringMatching(/^"of" is something that was made here, by its name/),
+    ])
+    expect((await told({ of: name }))[0]).toBe(
+      `What they said of ${name} so far, the newest first:`,
+    )
+  }
+})
+
+// --- A version that is only looked at ---------------------------------------------------------------------------
+
+describe('a version of a piece that is only looked at', () => {
+  const PLAIN = report('Harbour at six')
+  const ASKS = 'nobody has heard it. Ask the person to listen before you change more.'
+  const FIRST =
+    'nobody has heard it. See that what they called wrong before is mended, then ask the person to listen.'
+
+  async function played(count: number, its = PLAIN) {
+    const all = studio()
+    for (let n = 0; n < count; n += 1) await all.made(HARBOUR.title, its)
+    const look = async (of = HARBOURS): Promise<string[]> => {
+      const { text } = await callTool(makeMusic, { from: of }, all.host)
+      return text.split('\n')
+    }
+    const measured = async (args: JsonObject = { of: HARBOURS }): Promise<string[]> => {
+      const { text } = await callTool(measureAudio, args, all.host)
+      return text.split('\n')
+    }
+    return { ...all, look, measured }
+  }
+  /** What stands before the report. */
+  const above = (lines: readonly string[]): string[] => {
+    const from = lines.findIndex((line) => line.startsWith('What they '))
+    return from < 0
+      ? []
+      : lines.slice(
+          from,
+          lines.findIndex((line) => line.startsWith('Harbour at six: ')),
+        )
+  }
+
+  it('tells what they called wrong in the piece and stand by, and ends with that', async () => {
+    const { hears, look, measured } = await played(2)
+    const plain = [await look(), await measured()]
+    for (const lines of plain) {
+      expect(above(lines)).toEqual([])
+      expect(lines.at(-1)).toContain(ASKS)
+    }
+    await hears({ of: OF, said: 'Hm.', wrong: ['the claps are late'], liked: ['the bass'] })
+    const open = [
+      OWN,
+      `- "the claps are late" of harbour-at-six, last said of ${OF}, 1 render since`,
+      'Nothing here measures what has no figure beside it, so act on their words. A render since may not have it any more: look at what is different there before you change anything for it. Only their own word takes one off. keep_verdict with a name in "of" tells all they said of it.',
+      '',
+    ]
+    for (const [n, lines] of [await look(), await measured()].entries()) {
+      expect(above(lines)).toEqual(open)
+      expect(lines.at(-1)).toContain(FIRST)
+      // All else is as it was.
+      const [from] = [lines.indexOf(OWN)]
+      const rest = [...lines.slice(0, from), ...lines.slice(from + open.length)]
+      expect(rest.slice(0, -1).join('\n').trim().replace(/\n\n+/g, '\n')).toBe(
+        plain[n].slice(0, -1).join('\n').trim().replace(/\n\n+/g, '\n'),
+      )
+    }
+  })
+
+  it('is told what was said of that very version in the last line alone', async () => {
+    const { hears, look, measured } = await played(2)
+    await hears({ of: OF, wrong: ['the claps are late'] })
+    await hears({ of: 'harbour-at-six@2', wrong: ['the lead is dull'] })
+    for (const lines of [await look(), await measured()]) {
+      expect(above(lines).slice(0, 2)).toEqual([
+        OWN,
+        `- "the claps are late" of harbour-at-six, last said of ${OF}, not said again of harbour-at-six@2, 1 render since`,
+      ])
+      expect(lines.join('\n').split('the lead is dull').length).toBe(2)
+      expect(lines.at(-1)).toMatch(
+        /^The person heard this on 2026-12-16\. Wrong: "the lead is dull"\./,
+      )
+    }
+    // Of the one before nothing else is open but what was said of a later one.
+    const [, line] = above(await look(OF))
+    expect(line).toMatch(/^- "the lead is dull" of harbour-at-six, last said of harbour-at-six@2/)
+  })
+
+  it('is told above what was said of another one that had its number, which that line does not say', async () => {
+    const first = await played(1)
+    await first.hears({ of: OF, wrong: ['the claps are late'] })
+    // The same folder, in which that one was thrown away and another one made.
+    const its = studio({ ...first.host, works: markedWorks() })
+    await its.made(HARBOUR.title, PLAIN, { document: { title: HARBOUR.title, is: 'new' } })
+    const { text } = await callTool(makeMusic, { from: HARBOURS }, its.host)
+    expect(above(text.split('\n'))[1]).toBe(
+      `- "the claps are late" of harbour-at-six, last said of ${OF}, 1 render since`,
+    )
+    expect(text).toContain('nobody has heard it.')
+  })
+
+  it('is told what they said yes to in a reel of it, which its last line does not say', async () => {
+    const remarks = [{ ...NARROW, at: [{ seconds: 3 }] }]
+    const { hears, look, reel } = await played(1, report(HARBOUR.title, { remarks }))
+    await reel({ ...REEL, places: [REEL.places[1]] })
+    await hears({ of: NAME, yes: [2] })
+    const lines = await look()
+    expect(above(lines)[1]).toBe(
+      `- narrow of harbour-at-six, last said of ${OF} in a reel, at 3.0 s`,
+    )
+    expect(lines.at(-1)).toMatch(
+      /^The person heard places of this, last in reel-of-harbour-at-six@1 /,
+    )
+  })
+
+  it('names the piece as what to ask for where they said it of several versions', async () => {
+    const { hears, look } = await played(3)
+    await hears({ of: OF, wrong: ['the claps are late'] })
+    await hears({ of: 'harbour-at-six@2', wrong: ['the lead is dull'] })
+    expect(above(await look()).at(-2)).toContain(
+      'keep_verdict with a name in "of", such as "harbour-at-six", tells all they said of it.',
+    )
+  })
+
+  it('still ends with the problems of its report where it has any', async () => {
+    const { hears, look } = await played(2, HARBOUR)
+    await hears({ of: OF, wrong: ['the claps are late'] })
+    const lines = await look()
+    expect(above(lines)[0]).toBe(OWN)
+    expect(lines.at(-1)).toMatch(
+      /nobody has heard it\. Answer the problems, in three rounds at most/,
+    )
+  })
+
+  it('is told nothing of what is of other pieces, of trials or of a stretch', async () => {
+    const { made, hears, look, measured, trial } = await played(2)
+    await made('Rain')
+    await trial()
+    await hears({ of: 'rain@1', wrong: ['it drags'], liked: ['the drops'] })
+    await hears({ of: 'trial-of-chords@1', wrong: ['1'] })
+    await hears({ of: OF, liked: ['the bass'] })
+    for (const lines of [await look(), await measured()]) {
+      expect(above(lines)).toEqual([])
+      expect(lines.at(-1)).toContain(ASKS)
+    }
+    await hears({ of: OF, wrong: ['the claps are late'] })
+    const stretch = await measured({ of: HARBOURS, from: 0, to: 0.05 })
+    expect(stretch.join()).not.toContain('What they called wrong')
+  })
+})

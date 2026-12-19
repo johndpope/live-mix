@@ -48,6 +48,7 @@ import { type Records } from '../tools/records'
 import { type KeptWork, type Work } from '../tools/works'
 import { readAssetsFromSource } from './support'
 import { filed, hostOf, libraryOf } from './tools-support'
+import { part, PIECE } from './verdicts-support'
 import { workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
@@ -172,7 +173,7 @@ beforeAll(async () => {
 
 /** Keeps the piece with what is said of it. */
 async function harbour(
-  its: Partial<Pick<Report, 'problems' | 'remarks' | 'close'>> = {},
+  its: Partial<Pick<Report, 'problems' | 'remarks' | 'close' | 'piece'>> = {},
 ): Promise<void> {
   const { report } = workOf('Harbour at six')
   const work: Work = {
@@ -1569,25 +1570,27 @@ describe('whether a reel is a blind one', () => {
   })
 })
 
-// --- After they said no to something ---------------------------------------------------------------------
+// --- After they answered something -----------------------------------------------------------------------
+
+const says = async (args: JsonObject): Promise<void> => {
+  const { text, failed } = await callTool(keepVerdict, args, host)
+  expect(failed, text).toBeUndefined()
+}
+
+/** The call that an answer offers for what they answered before. */
+const offeredIn = (text: string): JsonObject => {
+  const [, offered = ''] =
+    /^make_reel with (\{.*?\}) asks about .* all the same\.$/m.exec(text) ?? []
+  return JSON.parse(offered) as JsonObject
+}
 
 describe('what they said no to', () => {
-  const says = async (args: JsonObject): Promise<void> => {
-    const { text, failed } = await callTool(keepVerdict, args, host)
-    expect(failed, text).toBeUndefined()
-  }
-  /** The call that an answer offers for what they said no to. */
-  const offeredIn = (text: string): JsonObject => {
-    const [, offered = ''] =
-      /^make_reel with (\{.*?\}) asks about .* all the same\.$/m.exec(text) ?? []
-    return JSON.parse(offered) as JsonObject
-  }
   const AGAIN = 'Not asked about again, because they said no to'
 
   it('is not asked about in the next version, and what is left has its room', async () => {
     await harbour()
     await done({ of: 'harbour-at-six' })
-    await says({ of: 'reel-of-harbour-at-six@1', yes: [1], no: [2, 5], unsure: [3] })
+    await says({ of: 'reel-of-harbour-at-six@1', no: [2, 5], unsure: [1, 3] })
     await harbour()
     const answer = await done({ of: 'harbour-at-six' })
     expect(linesOf(answer).slice(1)).toEqual([
@@ -1770,6 +1773,103 @@ describe('what they said no to', () => {
     expect(await refusal({ of: 'in-doubt' })).toMatch(
       /^The person said no to all that a reel of in-doubt@2 can ask about, /,
     )
+  })
+})
+
+describe('what they said yes to', () => {
+  const AGAIN = 'Not asked about again, because they said'
+  const PAD = 'hidden_part of "pad" at 0:40 (bar 21)'
+  const LOW = 'low_thirds of "pad" at 2:20 (bar 71)'
+
+  it('is not asked about again, and is told as what waits to be mended', async () => {
+    await harbour()
+    await done({ of: 'harbour-at-six' })
+    await says({ of: 'reel-of-harbour-at-six@1', yes: [1, 5], no: [2], unsure: [3] })
+    for (const version of [1, 2]) {
+      const of = `harbour-at-six@${version}`
+      const answer = await done({ of, blind: false })
+      expect(asksIn(answer)).toEqual([
+        '1. at 1:20 (bar 41): Do the hits sound pressed flat here?',
+        '2. at 2:00 (bar 61): By the time the piece gets here, do you miss a change in the bass?',
+      ])
+      expect(linesOf(answer).slice(4, 7)).toEqual([
+        `${AGAIN} yes to them in harbour-at-six@1: ${PAD} and ${LOW}. Mend them first.`,
+        `${AGAIN} no to it in harbour-at-six@1: crowded_low_end of "pad" and "bass" at 1:00 (bar 31).`,
+        `make_reel with {"of":"${of}","only":["hidden_part","low_thirds","crowded_low_end"]} asks about them all the same.`,
+      ])
+      // Which it does as it stands there.
+      expect(asksIn(await done({ ...offeredIn(answer.text), blind: false }))).toHaveLength(4)
+      await harbour()
+    }
+  })
+
+  it('is also what they called wrong by its code, of whom they named or of everybody', async () => {
+    const bass = { ...THIRDS, parts: ['bass'], at: [from(100)] }
+    // Whom their words name is known by the parts of the piece.
+    const piece = { ...PIECE, parts: ['pad', 'bass'].map(part) }
+    await harbour({ problems: [CROWDED], remarks: [THIRDS, bass, DRY], piece })
+    await says({ of: 'harbour-at-six@1', wrong: ['low_thirds: the pad growls', 'dry'] })
+    const answer = await done({ of: 'harbour-at-six' })
+    expect(asksIn(answer)).toEqual([
+      '1. at 1:00 (bar 31): Is it muddy down low here, where the pad and the bass play?',
+      '2. at 1:40 (bar 51): Do the low notes of the bass sound muddy here?',
+    ])
+    expect(linesOf(answer).slice(4)).toEqual([
+      `${AGAIN} yes to them in harbour-at-six@1: ${LOW} and dry. Mend them first.`,
+      'make_reel with {"of":"harbour-at-six@1","only":["low_thirds pad","dry"]} asks about them all the same.',
+    ])
+    await says({ of: 'harbour-at-six@1', wrong: ['low_thirds'] })
+    expect(asksIn(await done({ of: 'harbour-at-six' }))).toHaveLength(1)
+  })
+
+  it('is asked about in the next version once it is nearer by more than most changes make it', async () => {
+    const hidden = (measured: number): Problem => ({ ...HIDDEN, measured, wanted: 0.08 })
+    await harbour({ problems: [hidden(0.02), CROWDED], remarks: [] })
+    await done({ of: 'harbour-at-six' })
+    await says({ of: 'reel-of-harbour-at-six@1', yes: [1] })
+    const isAsked = async (measured: number): Promise<boolean> => {
+      await harbour({ problems: [hidden(measured), CROWDED], remarks: [] })
+      const { text } = await done({ of: 'harbour-at-six', blind: false })
+      expect(text.includes(`${AGAIN} yes`)).toBe(!text.includes('hard to hear'))
+      return text.includes('hard to hear')
+    }
+    // It lies 6 dB under what it takes, then 9, then 3.1, and then 2.9.
+    expect([await isAsked(0.01), await isAsked(0.0392), await isAsked(0.041)]).toEqual([
+      ...[false, false, true],
+    ])
+  })
+
+  it('leaves no reel where that is all there is, which says what they said to each', async () => {
+    await harbour({ problems: [CROWDED], remarks: [THIRDS] })
+    await done({ of: 'harbour-at-six' })
+    await says({ of: 'reel-of-harbour-at-six@1', yes: [1, 2] })
+    const low = 'crowded_low_end of "pad" and "bass" at 1:00 (bar 31)'
+    const all =
+      'The person answered all that a reel of harbour-at-six@1 can ask about, so there is nothing left for one.'
+    const again =
+      'make_reel with {"of":"harbour-at-six@1","only":["crowded_low_end","low_thirds"]} asks about them all the same.'
+    expect((await refusal({ of: 'harbour-at-six' })).split('\n')).toEqual([
+      ...[all, `${AGAIN} yes to them in harbour-at-six@1: ${low} and ${LOW}. Mend them first.`],
+      again,
+    ])
+    await says({ of: 'reel-of-harbour-at-six@1', no: [2] })
+    expect((await refusal({ of: 'harbour-at-six' })).split('\n')).toEqual([
+      ...[all, `${AGAIN} yes to it in harbour-at-six@1: ${low}. Mend it first.`],
+      ...[`${AGAIN} no to it in harbour-at-six@1: ${LOW}.`, again],
+    ])
+  })
+
+  it('is in no blind one either, of which nothing says so', async () => {
+    await inDoubt()
+    const { problems, remarks, close = [] } = doubted.work.report
+    const near = close.map(({ code, parts = [] }) => [code, ...parts.slice(0, 1)].join(': '))
+    const codes = [...problems, ...remarks].map(({ code }) => code)
+    await says({ of: 'in-doubt@1', wrong: [...new Set([...codes, ...near])] })
+    const { text } = await done({ ...BLIND, seconds: 60 })
+    expect(text).toContain(
+      'One place of it was spoilt on purpose, and one is where nothing was found.',
+    )
+    expect(text).not.toMatch(/said yes|again|[Mm]end/)
   })
 })
 

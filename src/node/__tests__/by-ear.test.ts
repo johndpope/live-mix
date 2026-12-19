@@ -140,8 +140,10 @@ async function recorded(folder: string, name: string, samples: Float32Array): Pr
 
 it('what is said of a piece is asked about where it is heard, and one place is spoilt every fourth time', async () => {
   expect(await call('make_music', { piece: PIECE })).toContain('late-light@1 is made.')
+  // Once they have answered it, it is asked about again where a call names it.
+  const again = { of: 'late-light', only: ['clash', 'low_thirds'] }
   for (const nth of [1, 2, 3]) {
-    const reel = await call('make_reel', { of: 'late-light' })
+    const reel = await call('make_reel', nth === 1 ? { of: 'late-light' } : again)
     expect(reel).toContain(`reel-of-late-light@${nth} is made`)
     expect(reel).toMatch(/\n1\. at \d:\d\d \(bar \d\): Do(es)? .*\?\n/)
     const kept = await call('keep_verdict', given(reel, 'keep_verdict'))
@@ -149,7 +151,7 @@ it('what is said of a piece is asked about where it is heard, and one place is s
     expect(kept).toContain('\nThe report was right about ')
   }
 
-  const blind = await call('make_reel', { of: 'late-light' })
+  const blind = await call('make_reel', again)
   expect(blind).toContain('It is a blind one, as every fourth is.')
   // Whoever sends the answers cannot tell which place it is, nor find out.
   expect(blind).not.toMatch(TIME)

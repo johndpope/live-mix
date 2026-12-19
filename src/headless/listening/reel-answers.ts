@@ -120,12 +120,12 @@ export interface CountedReel {
 }
 
 /**
- * The answers to blind reels that count, which are those to a reel of which
- * every place has one. A verdict that does not say which reel it was is from
- * when the first call told all of it, so of those it is the first to a place,
- * and all that have one name are taken for one reel.
+ * All answers to each blind reel that was told what its places were, which is
+ * one of which every place has an answer. A verdict that does not say which reel
+ * it was is from when the first call told all of it, so of those it is the first
+ * to a place, and all that have one name are taken for one reel.
  */
-export function countedReels(verdicts: readonly Verdict[]): CountedReel[] {
+export function settledReels(verdicts: readonly Verdict[]): (readonly BlindAnswer[])[] {
   const first = new Map<string, Map<string, BlindAnswer>>()
   for (const { of, reel, blind = [] } of verdicts) {
     for (const answer of reel ? [] : blind) {
@@ -135,18 +135,33 @@ export function countedReels(verdicts: readonly Verdict[]): CountedReel[] {
     }
   }
   const told = onBlindReels(verdicts).filter(({ open }) => open.length === 0)
-  return [...first.values(), ...told.map((each) => each.answers)].map((all) => {
-    const answers = [...all.values()].flatMap((answer) => answer ?? [])
-    return {
-      answers: answers.filter(
-        ({ heard, truth }) =>
-          (truth?.what !== 'found' || isHeardUntold(truth)) &&
-          !(heard && heardBeside(truth).length > 0),
-      ),
-      isSpoiltHeard: isSpoiltHeard(answers),
-    }
-  })
+  return [...first.values(), ...told.map((each) => each.answers)].map((all) =>
+    [...all.values()].flatMap((answer) => answer ?? []),
+  )
 }
+
+/**
+ * Whether it was told what the places of the blind reel were that a verdict is on.
+ * One that does not say which reel it was is from when the first call told all of it.
+ */
+export function isToldIn(
+  verdicts: readonly Verdict[],
+): (verdict: Pick<Verdict, 'of' | 'reel'>) => boolean {
+  const settled = onBlindReels(verdicts).filter(({ open }) => open.length === 0)
+  return ({ of, reel }) =>
+    !reel || settled.some((its) => its.of === of && its.digest === reel.digest)
+}
+
+/** The answers to those that count for what the reports say. */
+export const countedReels = (verdicts: readonly Verdict[]): CountedReel[] =>
+  settledReels(verdicts).map((answers) => ({
+    answers: answers.filter(
+      ({ heard, truth }) =>
+        (truth?.what !== 'found' || isHeardUntold(truth)) &&
+        !(heard && heardBeside(truth).length > 0),
+    ),
+    isSpoiltHeard: isSpoiltHeard(answers),
+  }))
 
 /** What the report says of the seconds that were spoilt and is heard there untold, so that a yes can be about that as well. */
 export const heardBeside = ({ saidThere = [] }: Partial<ReelTruth> = {}): readonly string[] =>
@@ -186,8 +201,8 @@ export interface BlindSoFar {
   readonly reel: Verdict['reel']
   /** What was said of this very reel since it is kept which one that is. */
   readonly earlier: readonly Verdict[]
-  /** Whether it was told what each of its places was. */
-  readonly isTold: boolean
+  /** The answers with which it was told what each of its places was. Absent where that was not told yet. */
+  readonly told?: OnBlindReel['answers']
 }
 
 export function blindSoFar(
@@ -197,24 +212,33 @@ export function blindSoFar(
 ): BlindSoFar {
   const reel = truth && reelOf(truth)
   const earlier = reel ? onReel(name, reel, before).filter((each) => each.reel) : []
-  const isTold =
-    wasTold(name, truth ?? [], before) ||
-    onBlindReels(earlier).some(({ open }) => open.length === 0)
-  return { reel, earlier, isTold }
+  const told =
+    toldThen(name, truth ?? [], before) ??
+    onBlindReels(earlier).find(({ open }) => open.length === 0)?.answers
+  return { reel, earlier, ...(told && { told }) }
 }
 
 /**
- * Whether that was told by a call from before it was kept which reel it was: the
- * first one with an answer in it did. One that was thrown away can have had its
- * name, and other places.
+ * The answers of a reel that was told by a call from before it was kept which
+ * one that is: the first with an answer in it did, so the first to a place
+ * counts. One that was thrown away can have had its name, and other places.
  */
-function wasTold(name: string, truth: readonly ReelTruth[], before: readonly Verdict[]): boolean {
+function toldThen(
+  name: string,
+  truth: readonly ReelTruth[],
+  before: readonly Verdict[],
+): OnBlindReel['answers'] | undefined {
   const places = new Set(truth.map((place) => JSON.stringify(place)))
-  return before.some(
+  const own = before.filter(
     ({ of, reel, blind = [] }) =>
       of === name &&
       reel === undefined &&
       blind.length > 0 &&
       blind.every(({ truth: its }) => places.has(JSON.stringify(its))),
   )
+  const blind = own.flatMap((its) => its.blind ?? []).filter(({ aside }) => !aside)
+  const unsure = own.flatMap((its) => its.unsure ?? [])
+  return own.length === 0
+    ? undefined
+    : new Map([...answersOf({ unsure }), ...answersOf({ blind: blind.reverse() })])
 }

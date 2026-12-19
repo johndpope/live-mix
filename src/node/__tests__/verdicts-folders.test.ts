@@ -177,11 +177,13 @@ describe('two pieces of one title, in two folders', () => {
       await second.make(2)
       await first.hears({ of: 'main-theme@1', wrong: [LONG] })
       expect(await second.hears({ of: 'main-theme@1', fine: [LONG] })).toContain(
-        `That takes off the lesson from what they said of main-theme@1 in another folder: "${LONG}".`,
+        `By that it is no lesson for other pieces any more: "${LONG}". Of main-theme it stands, last said of main-theme@1 in another folder, until they say so of that one.`,
       )
       // In the very same words it is off for every other piece, as between two titles. The one it was said of has it still.
       expect(await second.before()).toEqual({})
       expect(await first.before()).toEqual({ [OWN]: [said(LONG, 1)] })
+      expect(await second.hears({})).not.toContain('stand by')
+      expect(await first.hears({})).toContain(`\n"${LONG}" of main-theme alone, said once.`)
       await first.hears({ of: 'main-theme@1', fine: [LONG] })
       expect(await first.before()).toEqual({})
     }
@@ -255,7 +257,7 @@ describe('two pieces of one title, in two folders', () => {
 
 describe('what is asked of them, and how a word is taken back', () => {
   /** What there still is to be answered, and how what they said goes. */
-  const asked = 'No answer yet to narrow in 1 version'
+  const asked = 'No answer yet to narrow in main-theme@1'
   const off = `If they say it is fine now: keep_verdict {"of":"main-theme@1","fine":["${LONG}"]}`
   const thrownAway = 'the same words in "fine" of another piece take it off.'
 
@@ -289,11 +291,17 @@ describe('what is asked of them, and how a word is taken back', () => {
     expect((await a.make(3)).name).toBe('main-theme@2')
     const score = await a.hears({})
     expect(score).not.toContain('No answer yet')
-    expect(score).toContain('What is called main-theme@2 here is not the one they heard.')
-    // It is what was made since they said it, as whatever comes after it is.
+    // It is what was made since they said it, as whatever comes after it is, so a word on it counts by now.
+    const isFineNow = { of: 'main-theme@2', fine: [LONG] }
+    expect(score).toContain(
+      `said once. If they say it is fine now: keep_verdict ${JSON.stringify(isFineNow)}.\n`,
+    )
     expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 1 render since`] })
     await a.make(4)
     expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 2 renders since`] })
+    await a.throwAway(3)
+    expect(await a.hears(isFineNow)).toContain('That takes off')
+    expect(await a.before()).toEqual({})
   })
 })
 
@@ -426,7 +434,9 @@ describe('one piece, on both sides of a change of its folder', () => {
     const score = await other.hears({})
     expect(score).toContain('They spoke of 2 versions of 1 work.')
     expect(score).toContain(`"${DRAGS}" of main-theme, said of 2 versions.`)
-    expect(score).toContain('1 matter they spoke of again and no longer call wrong.')
+    expect(score).toContain(
+      '1 matter they spoke of again and no longer call wrong: "narrow" (main-theme@1 in another folder).',
+    )
   })
 
   it('has in the folder it was copied from what they said of it in the copy', async () => {

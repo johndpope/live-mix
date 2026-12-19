@@ -7,10 +7,20 @@
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { groupOf, INSTRUMENT_ROLES, type Role, roleNamed } from '../piece/roles'
 import { inSeries, isAsLate, type ListedWork, readWorkName } from '../tools/works'
+import { type ReelTruth } from './kept'
 import { knownIn, type Lesson, stillLiked } from './lessons'
-import { knownBy, type MadeVersion, spokenOf } from './spoken-of'
+import { isSpoiltHeard, settledReels } from './reel-answers'
+import {
+  type HeardVersion,
+  knownBy,
+  lastOf,
+  type MadeVersion,
+  nameHeard,
+  spokenOf,
+  versionMade,
+} from './spoken-of'
 import { compared } from './standing'
-import { type Liked, likedIn, type Verdict } from './verdicts'
+import { byWork, type Label, type Liked, likedIn, type Verdict } from './verdicts'
 
 /** The piece in hand, as far as it matters to what was said before. */
 export interface InHand {
@@ -166,6 +176,54 @@ export function likedFor(verdicts: readonly Verdict[], inHand: InHand): Bearing<
     .map((its) => ({ its, far: isFar(its), alike: isAlike(its) }))
     .sort((one, other) => one.far - other.far || other.alike - one.alike)
   return { own, elsewhere, others: onceEach(others.map(({ its }) => its)) }
+}
+
+/** A place of a blind reel at which they heard something wrong that nobody had put there. */
+export interface HeardBlind extends HeardVersion {
+  readonly truth: ReelTruth
+}
+
+/**
+ * Where they heard something wrong in blind reels of the piece in hand that was
+ * not spoilt on purpose, the newest first. Nobody asked them what it is, so it is
+ * no lesson. It is of the last version they spoke of alone: what they say of a
+ * later one says how the piece is by now. A yes counts of an ear that heard what
+ * was spoilt, and where they were asked about the same place since it is what
+ * they said then that counts.
+ */
+export function heardBlind(verdicts: readonly Verdict[], { own }: InHand): HeardBlind[] {
+  const versions = byWork(
+    verdicts.filter((its) => spokenOf(its).kind === 'piece' && own.has(knownBy(its))),
+  ).map((turns) => {
+    const [{ verdict }] = turns
+    return { turns, turn: turns[turns.length - 1].turn, version: versionMade(verdict) }
+  })
+  const { turns = [] } = lastOf(versions) ?? {}
+  const counted = new Set(
+    settledReels(turns.map(({ verdict }) => verdict))
+      .filter(isSpoiltHeard)
+      .flat(),
+  )
+  const placeOf = ({ code, at }: Pick<Label, 'code' | 'at'>): string =>
+    JSON.stringify([code, at?.seconds])
+  const all = new Map<string, { readonly truth: ReelTruth; readonly turn: number } | undefined>()
+  for (const { verdict, turn } of turns) {
+    for (const answer of verdict.blind ?? []) {
+      const { heard, truth } = answer
+      if (truth && counted.has(answer)) all.set(placeOf(truth), heard ? { truth, turn } : undefined)
+    }
+    for (const label of verdict.labels) {
+      if (label.number !== undefined && !label.aside) all.set(placeOf(label), undefined)
+    }
+  }
+  return [...all.values()]
+    .flatMap((its) => (its && its.truth.what !== 'spoilt' ? [its] : []))
+    .sort((one, other) => other.turn - one.turn || one.truth.at.seconds - other.truth.at.seconds)
+    .map(({ truth }) => {
+      const [{ verdict }] = turns
+      const { digest } = verdict
+      return { of: nameHeard(verdict), ...(digest !== undefined && { digest }), truth }
+    })
 }
 
 /**

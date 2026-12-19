@@ -133,7 +133,7 @@ describe('words in "fine" that take something back', () => {
     const { made, told } = talk()
     await made(HARBOUR.title, HARBOUR)
     // Where nothing stands there is nothing to say of it.
-    const idle = 'The report did not say timing, so there is nothing to answer in that.'
+    const idle = 'The report no longer names timing as what nobody looked at.'
     expect(await told({ of: OF, fine: ['timing'] })).toEqual([`Kept for ${OF}.`, idle])
     await told({ of: OF, wrong: ['timing: late claps', 'it drags', 'rooms: too many'] })
     const still = (all: string): string =>
@@ -142,11 +142,16 @@ describe('words in "fine" that take something back', () => {
     expect(await told({ of: OF, fine: ['timing: the groove'] })).toEqual([
       ...[`Kept for ${OF}.`, idle, still('"timing: late claps"')],
     ])
-    const [, first, last] = await told({ of: OF, fine: ['the groove'] })
+    const [, first, ...calls] = await told({ of: OF, fine: ['the groove'] })
     expect(first).toMatch(
-      /^"the groove" in "fine" is no code of a report, so it answers nothing\. /,
+      /^"the groove" in "fine" is no code of a report, so it answers nothing, and nothing was taken off by that so far\. /,
     )
-    expect(last).toBe(still('"timing: late claps", "it drags" and "rooms: too many"'))
+    expect(calls).toEqual([
+      'If one of these is what they mean, send that:',
+      ...['timing: late claps', 'it drags', 'rooms: too many'].map(
+        (words) => `- ${JSON.stringify({ of: OF, fine: [words] })}`,
+      ),
+    ])
     expect(complaintsIn(await told({}))).toHaveLength(3)
     // Beside one that takes something back it is told of by itself.
     expect(await told({ of: OF, fine: ['it drags', 'timing: the groove'] })).toEqual([
@@ -288,15 +293,15 @@ describe('words in "fine" that take something back', () => {
       ...[`Kept for ${OF}.`, idle],
       `What they heard before still stands: hidden_part of "claps" and hidden_part of "bass". ${how}`,
     ])
-    // Words with no code can be meant for any of them.
+    // Words with no code are meant for the one that they name, or can be for any of them.
     expect((await told({ of: OF, fine: ['the claps'] })).at(-1)).toBe(
-      `What they heard before still stands: hidden_part of "claps", hidden_part of "bass" and dark. ${how}`,
+      `If this is what they mean, send it: {"of":"${OF}","fine":["hidden_part: claps"]}. keep_verdict {"of":"harbour-at-six"} tells the 2 others that stand.`,
     )
     // The same goes for a report with no code in it.
     await made('Quiet', report('Quiet'))
     await told({ of: 'quiet@1', wrong: ['dark'] })
     expect((await told({ of: 'quiet@1', fine: ['the end'] })).at(-1)).toBe(
-      `What they heard before still stands: dark. ${how}`,
+      'If this is what they mean, send it: {"of":"quiet@1","fine":["dark"]}.',
     )
   })
 
@@ -347,10 +352,17 @@ describe('words in "fine" that take something back', () => {
   })
 })
 
-describe('what takes off a lesson from another version, or from another piece', () => {
+describe('what takes off a lesson from another version, or leaves it to another piece', () => {
   const [LATER, TIDE] = ['harbour-at-six@2', 'low-tide@1']
   const off = (what: string, of = OF, lesson = 'lesson'): string =>
     `That takes off the ${lesson} from what they said of ${of}: ${what}.`
+  /** What is no lesson for the rest any more stands of the piece that they had said it of. */
+  const ofThat = (what: string, of = OF): string => {
+    const [no, it] = what.includes(' and ')
+      ? ['they are no lessons', 'they stand']
+      : ['it is no lesson', 'it stands']
+    return `By that ${no} for other pieces any more: ${what}. Of harbour-at-six ${it}, last said of ${of}, until they say so of that one.`
+  }
 
   /** Two versions of one piece and another one, and a talk with a minute between two messages. The reel is of the first. */
   const three = async (reelOf = OF) => {
@@ -364,7 +376,7 @@ describe('what takes off a lesson from another version, or from another piece', 
       vi.advanceTimersByTime(60_000)
       return told(said)
     }
-    return { say, told }
+    return { say, told, made }
   }
 
   it.each<[string, string, JsonObject & { readonly of: string }, string[]]>([
@@ -378,13 +390,13 @@ describe('what takes off a lesson from another version, or from another piece', 
       'of another piece, in words with no code',
       'the end is odd',
       { of: TIDE, fine: ['the end is odd'] },
-      [off('"the end is odd"')],
+      [ofThat('"the end is odd"')],
     ],
     [
       'of another piece, by a code that its report does not say',
       'hidden_part: bass',
       { of: TIDE, fine: ['hidden_part'] },
-      [off('hidden_part of "bass"')],
+      [ofThat('hidden_part of "bass"')],
     ],
     [
       'of another version, by what the report says of both',
@@ -402,7 +414,10 @@ describe('what takes off a lesson from another version, or from another piece', 
     const { say } = await three()
     await say({ of: OF, wrong: [wrong] })
     expect(await say(said)).toEqual([`Kept for ${said.of}.`, ...lines])
-    expect((await say({})).join()).not.toContain('from what they said and stand by')
+    const stands = (await say({})).filter((line) => line.includes('If they say it is fine now'))
+    expect(stands).toEqual(
+      said.of === TIDE ? [expect.stringContaining('harbour-at-six alone, ')] : [],
+    )
   })
 
   it('says so of a no at a place of a reel, by the version that was heard and not by the reel', async () => {
@@ -414,13 +429,20 @@ describe('what takes off a lesson from another version, or from another piece', 
   })
 
   it('names each version once, and says beside it what comes of each other entry', async () => {
-    const { say } = await three()
+    const { say, made } = await three()
+    await say({ of: OF, wrong: ['it rings', 'the end is odd'] })
+    await say({ of: LATER, wrong: ['it rings'] })
+    const { name: last } = await made(HARBOUR.title, HARBOUR)
+    expect(await say({ of: last, fine: ['it rings', 'the end is odd'] })).toEqual([
+      `Kept for ${last}.`,
+      off('"it rings" and "the end is odd"', `${OF} and ${LATER}`, 'lessons'),
+    ])
     await say({ of: OF, wrong: ['it drags', 'timing: late claps'] })
     await say({ of: LATER, wrong: ['it drags'] })
     expect(await say({ of: TIDE, fine: ['it drags', 'timing: late claps', 'dark'] })).toEqual([
       `Kept for ${TIDE}.`,
       'The report did not say dark, so there is nothing to answer in that.',
-      off('"it drags" and "timing: late claps"', `${OF} and ${LATER}`, 'lessons'),
+      ofThat('"it drags" and "timing: late claps"', LATER),
     ])
   })
 
@@ -454,12 +476,12 @@ describe('what takes off a lesson from another version, or from another piece', 
       ['hidden_part: bass', 'hidden_part of "bass"'],
     ],
   ])(
-    'says of each once that it is off, also where it was said with another: %s',
+    'says of each once that it is no lesson for others, also where it was said with another: %s',
     async (...all) => {
       const { say } = await three()
       await say({ of: OF, wrong: all.map(([words]) => words) })
       for (const [words, what] of all) {
-        expect(await say({ of: TIDE, fine: [words] })).toEqual([`Kept for ${TIDE}.`, off(what)])
+        expect(await say({ of: TIDE, fine: [words] })).toEqual([`Kept for ${TIDE}.`, ofThat(what)])
       }
     },
   )
@@ -476,7 +498,7 @@ describe('what takes off a lesson from another version, or from another piece', 
     const fine = ['timing: late claps', 'hidden_part']
     expect(await say({ of: TIDE, fine, ...message })).toEqual([
       `Kept for ${TIDE}.`,
-      off('"timing: late claps" and hidden_part of "strings"', OF, 'lessons'),
+      ofThat('"timing: late claps" and hidden_part of "strings"'),
     ])
   })
 
@@ -484,7 +506,7 @@ describe('what takes off a lesson from another version, or from another piece', 
     const { say, told } = await three()
     const idle = [
       `Kept for ${TIDE}.`,
-      'The report did not say timing of "claps", so there is nothing to answer in that.',
+      'The report no longer names timing of "claps" as what nobody looked at.',
     ]
     const fine = { of: TIDE, fine: ['timing: late claps'] }
     // In one breath it is said of this one alone, and so it is in one message.
@@ -579,13 +601,13 @@ it('the line under what nothing looks for says how one is taken off, and that wa
   await told({ of: OF, wrong: ['the hi-hat is awful', 'a bit boring at first'] })
   const score = await told({})
   expect(score[score.indexOf(`- ${OF}: "a bit boring at first"`) + 1]).toBe(
-    'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
+    'One is taken off by its very words in "fine", with the newest version of that title in "of". The name in front of it in "of" alone tells them whole. One with no version here stays.',
   )
   await told({ of: OF, fine: ['the hi-hat is awful'] })
   expect(complaintsIn(await told({}))).toEqual([`- ${OF}: "a bit boring at first"`])
 })
 
-it('one on what was thrown away stays, as that line says', async () => {
+it('one of which no version is here stays, as that line says', async () => {
   const { made, told, host } = talk(hostOf({ works: markedWorks() }))
   await made(HARBOUR.title, HARBOUR)
   await told({ of: OF, wrong: ['late claps'] })
@@ -595,7 +617,7 @@ it('one on what was thrown away stays, as that line says', async () => {
   ])
   const score = await later.told({})
   expect(complaintsIn(score)).toEqual([`- ${OF}: "late claps"`])
-  expect(score.join()).toContain('One on what was thrown away stays.')
+  expect(score.join()).toContain('One with no version here stays.')
 })
 
 // --- Said again ------------------------------------------------------------------------------------------
@@ -783,8 +805,8 @@ describe('a word on one variation of a sound', () => {
   })
 
   it.each([
-    ['it clicks', 'Under what nothing looks for there is still "it clicks".'],
-    ['cut_ending', 'What they heard before still stands: cut_ending.'],
+    ['it clicks', '{"of":"steps@1-3","fine":["it clicks"]}'],
+    ['cut_ending', '{"of":"steps@1-3","fine":["cut_ending"]}'],
   ])('is not told as still there for words on another one: %s', async (words, stands) => {
     const its = talk()
     await steps(its)
@@ -862,5 +884,6 @@ it('what they said of one version is on no other', async () => {
   await told({ of: OF, wrong: ['narrow', 'it drags'] })
   await told({ of: 'harbour-at-six@2', fine: ['narrow', 'it drags'] })
   expect(await score()).toEqual({ narrow: { heard: 1, not: 1 } })
-  expect(complaintsIn(await told({}))).toEqual([`- ${OF}: "it drags"`])
+  // What nothing looks for is no answer to a report, and they call it wrong no more.
+  expect(complaintsIn(await told({}))).toEqual([])
 })
