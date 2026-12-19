@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SoundLibrary, UNREADABLE, type FoundSound } from '../library'
 import { readInstrumentFile } from '../instrument-file'
+import { instrumentsIn } from '../sets'
 import { type Correction, type LibrarySound } from '../types'
 import { madeFile, madeId, madePlace, madeSound, manyFiles, type Making } from './made-sounds'
+
+vi.mock('../sets', { spy: true })
 
 /** A library with these files read into it, each another sound. */
 function libraryOf(...paths: string[]): SoundLibrary {
@@ -381,6 +384,15 @@ describe('the instruments of a library', () => {
     expect(library.instruments()).toEqual([])
     library.forget('packs')
     expect(library.instruments()).toEqual([])
+  })
+
+  it('are not worked out for a name that no library gives', () => {
+    const library = libraryOf('Cello/C2.wav', 'Cello/G2.wav', 'Cello/C3.wav')
+    vi.mocked(instrumentsIn).mockClear()
+    expect(library.get('felt-piano')).toBeUndefined()
+    expect(instrumentsIn).not.toHaveBeenCalled()
+    expect(library.get(madeId(500))).toBeUndefined()
+    expect(instrumentsIn).toHaveBeenCalled()
   })
 
   it('are made again when somebody says what a recording is', () => {

@@ -9,6 +9,7 @@
 // of.
 
 import {
+  isId,
   readCorrection,
   readKept,
   type LibraryCorrections,
@@ -295,6 +296,8 @@ export class SoundLibrary {
   get(id: string): LibraryEntry | undefined {
     const sound = this.heldSounds.get(id)
     if (sound) return this.soundOf(sound)
+    // Nothing is worked out for the name of a sound that is of no library.
+    if (!isId(id)) return undefined
     const { byId } = this.workedOut()
     return byId.get(id) ?? byId.get(this.heirs.heirOf(id, (each) => byId.has(each)) ?? '')
   }
