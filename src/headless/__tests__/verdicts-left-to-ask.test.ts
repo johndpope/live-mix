@@ -261,6 +261,43 @@ describe('what {} says has no answer yet', () => {
     ])
   })
 
+  it('holds each variation of a sound against what is said of that one', async () => {
+    const its = listener()
+    /** Noise as loud as this at each of its seconds. */
+    const shaped = (number: number, loud: (sec: number) => number): PlanarAudio => {
+      const { channels, sampleRate } = noiseOf(12, number)
+      const at = (each: number, n: number) => each * loud(n / sampleRate)
+      return { channels: channels.map((all) => all.map(at)), sampleRate }
+    }
+    // The first begins with nothing and dies away, and the second stops all at once.
+    const audio = [
+      shaped(1, (sec) => (sec < 2 ? 0 : Math.max(0, 11 - sec) / 9)),
+      shaped(2, () => 1),
+    ]
+    const { report: measured } = await reportSound('Rain', { audio: audio[0] })
+    const of = await its.makes('Rain', measured, audio)
+    for (const each of [of, `${of}-2`]) await its.hears({ of: each, liked: ['the drops'] })
+    expect(await openIn(its)).toEqual([
+      `No answer yet to silence_before in rain@1 and to cut_ending in rain@1-2${PLACES}`,
+    ])
+    // Of one that nobody knows a report on nothing is said, and it is not held against that on the first.
+    const { records } = its.host
+    const [{ name, record }] = ((await records?.all('verdicts')) ?? []).filter(
+      (each) => each.record.of === `${of}-2`,
+    )
+    await records?.keep('verdicts', name, { ...record, report: undefined } as unknown as JsonObject)
+    const first = `No answer yet to silence_before in rain@1${PLACES}`
+    expect(await openIn(its)).toEqual([first])
+    await records?.keep('verdicts', name, record)
+    // Each of them goes with what they say of that very one.
+    expect(await its.hears({ of: `${of}-2`, fine: ['cut_ending'] })).toContain(
+      'They did not hear cut_ending, which the report said.',
+    )
+    expect(await openIn(its)).toEqual([first])
+    await its.hears({ of, fine: ['silence_before'] })
+    expect(await openIn(its)).toEqual([])
+  })
+
   it('goes by what is said of it beside the recordings that the piece goes by now', async () => {
     const its = listener()
     const { records, works } = its.host

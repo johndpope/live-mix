@@ -2507,9 +2507,10 @@ the version to ask it of, the newest one they spoke of that has it: `low_thirds 
 versions) and dry in rainy-window@8`. That goes by what the report says of that version
 now, beside the recordings it goes by, and so does a reel of it. So what is named there
 for `make_reel` has a place in that reel, or the answer names it among what there was no
-room for. As long as there is anything that they never said a word on, nothing else is
-named. There are eight at most, and fewer where the names are long, and the others are
-counted.
+room for. Of a sound in several variations each goes by the report on that very one, as it
+was kept with what they said of it. As long as there is anything that they never said a
+word on, nothing else is named. There are eight at most, and fewer where the names are
+long, and the others are counted.
 
 What nothing looks for is listed as long as they stand by it. How much of that they
 called fine since, in whichever version, is told by its number alone.
