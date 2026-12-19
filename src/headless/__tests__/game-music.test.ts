@@ -5,7 +5,7 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { BUDGET } from '../../game/loader'
@@ -272,6 +272,40 @@ describe('the phrases of a piece', () => {
     expect(levelDb).toBeGreaterThan(1)
     const loud = loudnessOf(hear(round).power) + levelDb
     expect(Math.abs(loud - -12)).toBeLessThan(1)
+  })
+
+  it('are held to the piece as nobody slows down for its end, since a game goes on there', async () => {
+    const heldTo = async (performing: JsonValue): Promise<JsonObject> => {
+      const { fileDb, levelDb, partsDb, phrases } = await madeOf(
+        {
+          ...{ feel: STRICT, performing, parts: { keys: CLEAN, bell: 'bell' }, form: 'a b' },
+          // Two layers go through it, so what each part is set to is found without it.
+          mix: { effects: ['compressor'] },
+          sections: {
+            a: { bars: 2, play: { keys: 'C5:1 E5 G5 E5 | F5 A5 G5 E5', bell: 'C4:4 | F4:4' } },
+            b: {
+              bars: 2,
+              play: { keys: 'C5:1 E5 G5 E5 | D5 F5 r [C4 C5]@120', bell: 'C4:4 | G4:4' },
+            },
+          },
+        },
+        { tune: { parts: ['bell'] } },
+      )
+      const louderDb = phrases.map((phrase) => phrase.louderDb)
+      return { fileDb, levelDb, louderDb, partsDb: Object.fromEntries(partsDb) }
+    }
+    // `close` is how far a hand slows down there.
+    expect(await heldTo(true)).toEqual(await heldTo({ close: 0 }))
+  })
+
+  it('are held to each time of a section as the piece has it', async () => {
+    const { phrases } = await madeOf({
+      ...{ feel: { loose: 0, touch: 2, shape: 0 }, parts: { bell: 'bell' }, form: 'a a a' },
+      sections: { a: { bars: 1, play: { bell: 'C4:4' } } },
+    })
+    // It is struck otherwise each time there, and a game has one sound for all three.
+    const louder = phrases.map(({ louderDb }) => louderDb)
+    expect(Math.max(...louder) - Math.min(...louder)).toBeGreaterThan(1)
   })
 
   it('tell where they are louder than the piece was, for what held it down is gone', async () => {

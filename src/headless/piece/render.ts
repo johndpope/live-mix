@@ -5,6 +5,7 @@
 // the whole is finished.
 
 import { inline, type JobRun, type Workers } from '../jobs'
+import { timelineOf } from './clock'
 import { finish, type Finished } from './finish'
 import { type Piece } from './format'
 import { GROUP_TRIAL_SEC, waysOf } from './groups'
@@ -14,6 +15,7 @@ import { groupTrials, type Made, madeInto, mixOf, setInMix, type SoundingPart } 
 import { type PreparedPiece } from './prepare'
 import { TRIAL_SEC } from './spaces'
 import { type RenderedStretch } from './stretch-job'
+import { type Timeline } from './timeline'
 import { ringsOf, type Rings, type WholeTrial, wholeTrialOf } from './whole'
 import { type Asked } from './work'
 
@@ -59,6 +61,25 @@ export interface RenderedPiece extends Finished {
 /** Renders a piece. The same one gives the same samples every time. */
 export async function renderPiece(
   piece: Piece,
+  options: RenderPieceOptions = {},
+): Promise<RenderedPiece> {
+  return renderOn(timelineOf(piece), piece, options)
+}
+
+/**
+ * The same with nobody slowing down for its end, whatever it says of a loop. A
+ * game goes on there, so that is what the phrases of one are held to.
+ */
+export async function renderEndless(
+  piece: Piece,
+  options: RenderPieceOptions,
+): Promise<RenderedPiece> {
+  return renderOn(timelineOf(piece, false, true), piece, options)
+}
+
+async function renderOn(
+  timeline: Timeline,
+  piece: Piece,
   {
     workers = inline,
     held = new HeldRenders(),
@@ -66,12 +87,12 @@ export async function renderPiece(
     onlySound = false,
     onProgress,
     ...run
-  }: RenderPieceOptions = {},
+  }: RenderPieceOptions,
 ): Promise<RenderedPiece> {
   const open = held.open()
   const made = (one: Asked): RenderedStretch => madeOf(one, open)
   try {
-    const prepared = await prepareToPlay(piece, sampleRate, { open, workers, run })
+    const prepared = await prepareToPlay(piece, sampleRate, { open, workers, run }, timeline)
     const whole = onlySound ? undefined : wholeTrialOf(prepared)
     const told = progressOf(prepared, whole, workers.width, onProgress)
     const make = async (asked: readonly Asked[]): Promise<void> => {

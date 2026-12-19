@@ -17,7 +17,7 @@ import { type MadePart, madeInto } from '../piece/mix'
 import { pedalControl } from '../piece/pedal'
 import { HELD_GAIN, type PlayedPart } from '../piece/perform'
 import { type PreparedPiece } from '../piece/prepare'
-import { renderPiece } from '../piece/render'
+import { renderEndless } from '../piece/render'
 import { type Key, ringsIn, underFoot } from '../piece/ringing'
 import { dbOf, gainOf, loudnessOf } from '../piece/series'
 import { recordingSaid, STOCK_DEVICES } from '../piece/sounds'
@@ -77,7 +77,7 @@ export async function liveMusic(
     ...run
   }: LiveMusicOptions = {},
 ): Promise<LiveMusic> {
-  const written = await renderPiece(piece, { workers, held, sampleRate, onlySound: true, ...run })
+  const written = await renderEndless(piece, { workers, held, sampleRate, onlySound: true, ...run })
   const open = held.open()
   const { plan, heard } = await inGame(written.prepared, { open, workers, run }).finally(() =>
     open.close(),

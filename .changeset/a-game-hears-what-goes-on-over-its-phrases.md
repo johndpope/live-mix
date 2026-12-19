@@ -13,9 +13,10 @@ go on from the ones before them as they do in the piece, also after a section wi
 plays its phrases round and round, so what does not end where it began jumps back with each round,
 and the answers of `bake_game_audio` and `rehearse_game_audio` name it. They also name each section
 that is over 1 dB louder or softer beside the rest than in the piece, and each part whose instrument
-plays it over 1 dB louder or softer because a phrase begins with it at rest. Live music has its
-notes as long as the pedal has them ring, and the answer says that it is without the `"range"` of a
-part and without what moves over the whole piece. Whatever is left out of a part, it is as loud as
-its role and its `level` have it in the piece. A `felt-piano` with a `"range"` makes the noise of
-its pedal once, also where `pedalNoise` moves. A form of more than 256 sections is refused, since a
-game would play nothing of it.
+plays it over 1 dB louder or softer because a phrase begins with it at rest. A hand that performs
+the piece does not slow down for its end in a game, and what the phrases are held to is the piece
+without that too. Live music has its notes as long as the pedal has them ring, and the answer says
+that it is without the `"range"` of a part and without what moves over the whole piece. Whatever is
+left out of a part, it is as loud as its role and its `level` have it in the piece. A `felt-piano`
+with a `"range"` makes the noise of its pedal once, also where `pedalNoise` moves. A form of more
+than 256 sections is refused, since a game would play nothing of it.

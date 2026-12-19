@@ -48,7 +48,8 @@ export const prepareToPlay = (
   piece: Piece,
   sampleRate: number,
   how: MakingWith,
-): Promise<PreparedPiece> => inDepth(prepare(piece, sampleRate), hearing(how))
+  timeline?: Timeline,
+): Promise<PreparedPiece> => inDepth(prepare(piece, sampleRate, timeline), hearing(how))
 
 /**
  * Says what each part of a piece that plays something does on a timeline, struck

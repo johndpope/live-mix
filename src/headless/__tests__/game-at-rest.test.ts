@@ -142,6 +142,16 @@ describe('a part in the phrases of a game', () => {
       },
     ],
     [
+      'a hand slows down for the end of the piece, and nobody does in a game',
+      {
+        ...{ loop: false, performing: 'piano', parts: { it: 'bell' }, form: 'a b' },
+        sections: {
+          a: { bars: 2, play: { it: 'C4:1 E4 G4 E4 | F4 A4 G4 E4' } },
+          b: { bars: 2, play: { it: 'C4:1@30 E4@30 G4@30 E4@30 | D4@30 F4@30 r C4@120' } },
+        },
+      },
+    ],
+    [
       'a hand plays a section another way each time it comes',
       {
         ...{ feel: { loose: 0, touch: 1, shape: 0 }, parts: { it: 'bell' }, form: 'a a a a a a' },
