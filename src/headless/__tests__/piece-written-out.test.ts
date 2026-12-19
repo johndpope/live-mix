@@ -163,6 +163,7 @@ describe('what is written short', () => {
           },
         ],
       ],
+      ['a list of one note', play, [['E4', 1]], { hold: 0.5 }, { notes: [['E4', 1]], hold: 0.5 }],
       ['a motif by its name', play, 'theme', { up: 2 }, { motif: 'theme', up: 2 }],
       ['a way to follow the chords', play, 'arp', { every: 0.5 }, { follow: 'arp', every: 0.5 }],
       [
@@ -223,6 +224,47 @@ describe('what is written short', () => {
     }
   })
 
+  it('is no rows of steps where it says itself which way it is, though it looks like one', async () => {
+    const shaken = having(['motifs'], { X: 'E4:1 G4:1', xo: 'C5:2' })
+    shaken.parts = { tune: { sound: 'my tape' }, drums: { sound: 'felt-piano' } }
+    const cases: [part: string, value: JsonObject, more: JsonObject, isRead: boolean][] = [
+      ['tune', { steps: 'x..x' }, { hold: 0.5 }, true],
+      ['tune', { steps: 'x..x' }, { step: 0.5 }, true],
+      ['drums', { motif: 'X' }, { hold: 0.5 }, true],
+      ['drums', { motif: 'xo' }, { hold: 0.5 }, true],
+      // A motif has no steps, and that is said where the change writes it.
+      ['drums', { motif: 'X' }, { step: 0.5 }, false],
+    ]
+    for (const [part, value, more, isRead] of cases) {
+      const base = { ...shaken, sections: { A: { bars: 1, play: { [part]: value } } } }
+      const { document } = changePiece(base, { sections: { A: { play: { [part]: more } } } })
+      expect(at(document, ['sections', 'A', 'play', part])).toEqual({ ...value, ...more })
+      const { issues } = await checkPiece(document, { finder: finderOf(TAPE, LOOP) })
+      const wrong = issues.filter(({ kind }) => kind === 'wrong').map(({ path }) => path)
+      expect(wrong).toEqual(isRead ? [] : [`sections.A.play.${part}.step`])
+    }
+  })
+
+  it('has a rhythm for how the chords are followed, which is no row of a kit', async () => {
+    const more = { rhythm: 'x..x..x.' }
+    const hits = [0, 0.75, 1.5, 2, 2.75, 3.5].map((beat) => ({ beat }))
+    for (const follow of ['chords', 'strum', 'arp']) {
+      const base = having(play, follow)
+      const { document, issues } = changePiece(base, {
+        sections: { A: { play: { tune: more } } },
+      })
+      expect([at(document, play), issues]).toEqual([{ follow, ...more }, []])
+      const lines = (await checkPiece(document)).piece?.form[0].lines.get('tune')
+      expect(lines).toMatchObject([{ kind: 'follow', options: { rhythm: hits } }])
+    }
+    expect(after(play, ['chords', 'C2:4'], more).said).toEqual([
+      expect.stringContaining('and "rhythm" says of none of them which'),
+    ])
+    // Beside a row it is as good as one, and is told by the kit that has none.
+    const rows = { ...more, C4: 'x...' }
+    expect(after(play, 'chords', rows)).toEqual({ is: rows, said: [] })
+  })
+
   it('is all that is played where a recording is held, whatever stands beside that', () => {
     expect(after(play, 'hold', { velocity: 80 }).is).toEqual({ hold: true, velocity: 80 })
   })
@@ -244,6 +286,37 @@ describe('what is written short', () => {
       [['parts', 'tune', 'performing'], false, { amount: 0.5 }],
     ] as [readonly string[], JsonValue, JsonObject][]) {
       expect(after(place, value, more)).toEqual({ is: more, said: [] })
+    }
+  })
+
+  it('is the one thing in a list of one, and all of that stays as it does outside of one', () => {
+    const notes = { notes: 'C4:4', velocity: 80 }
+    const rows = { C4: 'x...', E4: '..x.' }
+    const cases: [was: JsonObject, now: JsonValue, is: JsonObject][] = [
+      [notes, 'E4:4', { notes: 'E4:4', velocity: 80 }],
+      [notes, ['E4:4'], { notes: 'E4:4', velocity: 80 }],
+      [notes, { velocity: 60 }, { notes: 'C4:4', velocity: 60 }],
+      [rows, { hold: 0.5 }, { steps: rows, hold: 0.5 }],
+      [rows, { steps: { C4: 'x.x.' } }, { steps: { C4: 'x.x.', E4: '..x.' } }],
+      [rows, { C4: 'x.x.' }, { C4: 'x.x.', E4: '..x.' }],
+    ]
+    for (const [was, now, is] of cases) {
+      expect(after(play, was, now)).toEqual({ is, said: [] })
+      expect(after(play, [was], now)).toEqual({ is, said: [] })
+    }
+    const effects = ['parts', 'tune', 'effects']
+    const tape = { device: 'tape', params: { hiss: 0 } }
+    for (const was of [tape, [tape]]) {
+      expect(after(effects, was, { device: 'tape', params: { drive: 0.4 } })).toEqual({
+        is: { device: 'tape', params: { hiss: 0, drive: 0.4 } },
+        said: [],
+      })
+      expect(after(effects, was, { device: 'chorus' })).toEqual({
+        is: { device: 'chorus' },
+        said: [
+          'mended: parts.tune.effects.device: has another device now, so "params" of the one before went',
+        ],
+      })
     }
   })
 
@@ -300,13 +373,18 @@ describe('what is written short', () => {
   })
 
   it('stays as it was where several stand in a list, and it is told how that is changed', () => {
-    const both = ['C4:4', { notes: 'E4:4' }]
-    expect(after(play, both, { hold: 0.5 })).toEqual({
-      is: both,
-      said: [
-        'wrong: sections.A.play.tune: is a list of 2 things that sound together, and "hold" says of none of them which: a list is written whole, with each of them in it',
-      ],
-    })
+    const [one, other] = ['C4:4', { notes: 'E4:4' }]
+    for (const both of [
+      [one, other],
+      [other, one],
+    ]) {
+      expect(after(play, both, { hold: 0.5 })).toEqual({
+        is: both,
+        said: [
+          'wrong: sections.A.play.tune: is a list of 2 things that sound together, and "hold" says of none of them which: a list is written whole, with each of them in it',
+        ],
+      })
+    }
     const effects = ['tape', { device: 'chorus' }]
     expect(after(['mix', 'effects'], effects, { params: { drive: 0.4 } })).toEqual({
       is: effects,
@@ -409,7 +487,6 @@ describe('what a change writes short', () => {
       [['sections', 'A', 'moves', 'tune.level'], { values: [-20, 0], curve: 'ease-in' }, [-12, 0]],
       [play, { notes: 'C4:4', velocity: 80 }, ['C4:4', 'E4:4']],
       [play, { notes: 'C4:4', velocity: 80 }, 'off'],
-      [play, { notes: 'C4:4', velocity: 80 }, 'hold'],
     ]
     for (const [place, value, now] of cases) {
       expect(after(place, value, now)).toEqual({ is: now, said: [] })

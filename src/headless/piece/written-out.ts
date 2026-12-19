@@ -80,11 +80,11 @@ const insteadOf = (many: readonly JsonValue[], what: string): string =>
 
 const effects: WriteOut = (value, more, { tell }) => {
   const list = Array.isArray(value) ? value : [value]
-  if (more.device !== undefined) {
-    if (list.length > 1) tell(insteadOf(list, 'effects'))
+  if (list.length > 1) {
+    if (more.device === undefined) return amongSeveral(list, 'effects', more)
+    tell(insteadOf(list, 'effects'))
     return undefined
   }
-  if (list.length > 1) return amongSeveral(list, 'effects', more)
   const [one] = list
   return typeof one === 'string' ? { device: one } : isMap(one) ? one : undefined
 }
@@ -117,17 +117,23 @@ function playedAs(
   return way === OFF ? undefined : { [way]: way === 'hold' ? true : one }
 }
 
-/** Whether a change says what is played by itself: in one of the ways, or in rows of steps with nothing around them. */
-const saysWhat = (more: JsonObject): boolean =>
-  waysIn(more).length > 0 ||
-  areRows(Object.fromEntries(Object.entries(more).filter(([, row]) => row !== null)))
+/**
+ * Whether a change says what is played by itself: in one of the ways, or in
+ * rows of steps with nothing around them. A rhythm is a text of steps as well,
+ * and no drum: it is the one field beside a way that holds such a text.
+ */
+const saysWhat = (more: JsonObject): boolean => {
+  const rows = Object.entries(more).filter(([name, row]) => row !== null && name !== 'rhythm')
+  return waysIn(more).length > 0 || areRows(Object.fromEntries(rows))
+}
 
 const played: WriteOut = (value, more, within) => {
   if (isMap(value)) {
     const isOfSteps = ['steps', 'step', 'hold'].some((field) => (more[field] ?? null) !== null)
-    return isOfSteps && areRows(value) ? { steps: value } : undefined
+    // A text of steps can stand in "steps" itself, and a motif can be called `X`.
+    const isRows = waysIn(value).length === 0 && areRows(value)
+    return isOfSteps && isRows ? { steps: value } : undefined
   }
-  if (Array.isArray(value) && value.length === 1 && isMap(value[0])) return value[0]
   const several = Array.isArray(value) && value.length > 1 && !isOfNotes(value) ? value : undefined
   const together = 'things that sound together'
   if (saysWhat(more)) {
@@ -144,6 +150,10 @@ const playedNow: WriteOut = (value, was, within) => {
   const [before = way] = waysIn(was)
   return way === before && way !== 'hold' && !areRows(was) ? written : undefined
 }
+
+/** One thing in a list of what a part plays is that thing, with all that is said beside it there. */
+const alone = (value: JsonValue): JsonValue =>
+  Array.isArray(value) && value.length === 1 && isMap(value[0]) ? value[0] : value
 
 /** One that a change writes short is the same as one that stands so in the document. */
 const both = (place: string, full: WriteOut) => [place, full, full] as const
@@ -184,8 +194,10 @@ export function writeOut(document: JsonObject, change: JsonObject): Issue[] {
     [path, trail]: readonly [string, readonly string[]],
   ): void => {
     for (const name of key === '*' ? Object.keys(more) : [key]) {
-      const [value, says] = [ownOf(was, name), ownOf(more, name) ?? null]
-      if (value === undefined || says === null) continue
+      const [stood, says] = [ownOf(was, name), ownOf(more, name) ?? null]
+      if (stood === undefined || says === null) continue
+      const value = stands === played ? alone(stood) : stood
+      was[name] = value
       const at = inside(path, name)
       const here = [...trail, name]
       if (rest.length > 0) {

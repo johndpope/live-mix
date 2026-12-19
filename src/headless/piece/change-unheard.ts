@@ -11,9 +11,9 @@ import { readControls, readSettings } from '../devices'
 import { FieldReader, inside } from '../fields'
 import { type Issue } from '../issues'
 import { amount } from '../say'
-import { mapIn, says } from './change-mix'
+import { isMap, mapIn, movingIn, says } from './change-mix'
 import { readEffectOrChain, readEffects } from './effects'
-import { MIX, type MoveTarget } from './format'
+import { type MoveTarget } from './format'
 import { controlOf, type Movable, readMoveOf, readTargetIn } from './moves'
 import { readPan } from './parts'
 import { type Over } from './shaped'
@@ -42,10 +42,7 @@ export function settingsUnheard(
   change: JsonObject,
   changed: JsonObject,
 ): Issue[] {
-  const named = ['parts', 'groups', 'spaces'].flatMap((place) =>
-    Object.keys(mapIn(changed, place)).map((name) => [place, name]),
-  )
-  const all = [...named, [MIX]].flatMap((place) => unheardIn(place, base, change, changed))
+  const all = movingIn(changed).flatMap((place) => unheardIn(place, base, change, changed))
   const told = all.slice(0, MOST_TOLD).map(({ path, said, move }, index): Issue => {
     const none = move.reduceRight<JsonValue>((within, key) => ({ [key]: within }), null)
     const how = `. null there takes the move away, as in ${JSON.stringify(none)}`
@@ -75,7 +72,7 @@ function unheardIn(
     const target = targetIn(is, name)
     // Whoever sends the move as well knows of it.
     if (!target || says(change, move)) return []
-    const { value, field = [] } = setIn(own, target, is)
+    const { value, field = [] } = setIn(own, now, target, is)
     const goes = valuesOf(target, written, is)
     if (value === undefined || !goes || value === standsAt(targetIn(was, name), was, before))
       return []
@@ -93,12 +90,13 @@ function targetIn(thing: Movable, name: string): MoveTarget | undefined {
 }
 
 /**
- * What a change to a thing sets this to, if it does, and in which field. The
- * effects of the thing are the last of its devices, and its `params` are of the
- * first.
+ * What a change to a thing sets this to, if it does, and in which field. `now`
+ * is the thing with that in it. Its effects are the last of its devices, and
+ * its `params` are of the first.
  */
 function setIn(
   own: JsonObject,
+  now: JsonObject,
   target: MoveTarget,
   { devices }: Movable,
 ): { readonly value?: number; readonly field?: readonly string[] } {
@@ -106,7 +104,9 @@ function setIn(
   if (target.kind === 'pan') return { value: readPan(own.pan, '', reader) }
   if (target.kind !== 'control') return {}
   const { device, control } = target
-  const effects = readEffects(own.effects, '', STOCK_DEVICES, reader)
+  // The knobs of one effect can be sent with no word of which it is, so it is read as it stands now.
+  const sent = isMap(own.effects) ? now.effects : own.effects
+  const effects = readEffects(sent, '', STOCK_DEVICES, reader)
   const index = device - (devices.length - effects.length)
   if (index >= 0) return { value: effects[index].params?.[control], field: ['effects'] }
   const first = device === 0 && devices[0] && STOCK_DEVICES.describe(devices[0].deviceId)
@@ -137,8 +137,14 @@ function valuesOf(target: MoveTarget, written: JsonValue, thing: Movable): numbe
   return move && [...new Set([...move.values, ...(move.lfo?.to.values ?? [])])]
 }
 
+/** Whether a move of this thing can be read: something of it is called so, and can have these values. */
+export function canMove(thing: Movable, name: string, written: JsonValue): boolean {
+  const target = targetIn(thing, name)
+  return target !== undefined && valuesOf(target, written, thing) !== undefined
+}
+
 /** Something of a document that can move, as far as that is known without a look into a library. */
-function movableOf([place, name = place]: readonly string[], thing: JsonObject): Movable {
+export function movableOf([place, name = place]: readonly string[], thing: JsonObject): Movable {
   const reader = new FieldReader()
   const { device, preset, params } = thing
   const first =
