@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { inline, type Workers } from '../jobs'
+import { type Remark } from '../report'
 import { toldOfNext } from '../tools/heard-next'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
@@ -283,7 +284,7 @@ describe('what the person said before of what a piece has in it', () => {
   })
 
   it('is nothing that they said of a sound of that title', async () => {
-    const thirds = { code: 'low_thirds', said: '"keys" plays thirds low down', parts: ['keys'] }
+    const thirds: Remark = { code: 'low_thirds', said: '"keys" plays thirds low', parts: ['keys'] }
     const its = report('Low lamp', { remarks: [thirds] })
     await host.works.keep({ ...workOf('Low lamp', 1, 'sound'), report: its }, [soundOf(1)])
     await tell({ of: OF, wrong: ['low_thirds'] })
