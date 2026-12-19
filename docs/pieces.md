@@ -1390,6 +1390,13 @@ in the change it becomes the first version of a piece of its own.
   ([a chain by name](#a-chain-by-name)). Other `effects` on it, or `null` for all of it, drop the
   moves of what is no longer there, in the sections too. That is told as well.
 - **A part that is taken out** has to leave every section as well, as the drums do here.
+- **A name that differs from one that is there** in capitals, spaces, signs or accents alone is
+  that one, and that is told: `Tune` is `tune`. So it is for parts, groups, spaces, motifs and
+  sections, and for the parts and the moves that a section names. Where more than one could be
+  meant, it is taken for none.
+- **Any other name is of something new.** Where that lacks what it cannot do without, the
+  `sound` of a part, the `device` of a space, the bars of a section or what it is like, it is
+  refused with the names that are there, and is not in the draft that is kept.
 
 From code `changePiece(document, change)` gives the changed `document`, and in `issues` what
 went because of the change.
@@ -1409,6 +1416,8 @@ it. These are changes to the kettle, and what comes back:
 | `{"loop": "yes"}`                                                                                                   | `loop: is "yes", where true or false is meant`                                                                                                                                                |
 | `{"parts": {"keys": {"level": 40}}}`                                                                                | `parts.keys.level: a level in dB goes from -40 to 12: 40 was brought to 12`                                                                                                                   |
 | `{"parts": {"keys": {"pan": 30}}}`                                                                                  | `parts.keys.pan: a pan goes from -1 to 1: 30 was read as 30 percent`                                                                                                                          |
+| `{"parts": {"Tune": {"level": -3}}}`                                                                                | `parts.Tune: was read as tune, as the part is called`                                                                                                                                         |
+| `{"parts": {"flute": {"level": -3}}}`                                                                               | `parts.flute: is not in it, and names no sound, which a new part needs. It has tune, keys, bass and drums.`                                                                                   |
 | `{"parts": {"keys": {"sound": "felt-pino"}}}`                                                                       | `parts.keys.sound: there is no instrument and no preset "felt-pino". Nearest: felt-piano, Close felt piano, Felt magnet piano.`                                                               |
 | `{"parts": {"keys": {"preset": "Loud"}}}`                                                                           | `parts.keys.preset: felt-piano has no preset "Loud". Nearest: Soft thud, Lean, Pedal down.`                                                                                                   |
 | `{"parts": {"keys": {"send": {"hall": -12}}}}`                                                                      | `parts.keys.send.hall: there is no space "hall". Nearest: room.`                                                                                                                              |

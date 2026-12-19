@@ -28,10 +28,11 @@ export interface GivenWay {
   readonly why: string
 }
 
-const isMap = (value: JsonValue | undefined): value is JsonObject =>
+export const isMap = (value: JsonValue | undefined): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const mapIn = (map: JsonObject, key: string): JsonObject => {
+/** The map that stands under `key`, or an empty one. */
+export const mapIn = (map: JsonObject, key: string): JsonObject => {
   const value = Object.hasOwn(map, key) ? map[key] : undefined
   return isMap(value) ? value : {}
 }

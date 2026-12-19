@@ -15,6 +15,7 @@ import { type Issue } from '../issues'
 import { listed } from '../names'
 import { shown } from '../say'
 import { chainStays, mixGivesWay, peakStays } from './change-mix'
+import { namesMeant } from './change-names'
 import { alikeWritten } from './change-short'
 import { MIX } from './format'
 import { mixPresetNamed, placeOfChain } from './mix-presets'
@@ -150,8 +151,10 @@ export function changePiece(
     delete given[field]
     issues.push({ kind: 'wrong', path: field, message: slipSaid(field, value) })
   }
-  const motifs = [document, given].flatMap((each) => Object.keys(ownMap(each, 'motifs')))
-  const change = alikeWritten(document, given, new Set(motifs))
+  const { change: named, issues: said } = namesMeant(document, given)
+  issues.push(...said)
+  const motifs = [document, named].flatMap((each) => Object.keys(ownMap(each, 'motifs')))
+  const change = alikeWritten(document, named, new Set(motifs))
   const drop = (from: JsonObject, keys: readonly string[], path: string, why: string): void => {
     const gone = keys.filter((key) => Object.hasOwn(from, key))
     for (const key of gone) delete from[key]

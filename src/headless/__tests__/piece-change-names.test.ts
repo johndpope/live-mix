@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest'
+import { type JsonObject, type JsonValue } from '../../core/json'
+import { issueLine } from '../issues'
+import { changePiece } from '../piece/change'
+
+const BASE: JsonObject = {
+  parts: {
+    piano: { sound: 'felt-piano', level: -2 },
+    bass: { sound: 'string-bass' },
+    kick: { sound: 'drum-kit' },
+    wide: { sound: 'dusk', role: 'pad' },
+  },
+  groups: { 'low end': { level: 1 } },
+  spaces: { 'big hall': { device: 'hall-reverb', level: -3 } },
+  motifs: { tune: 'D4:1 F4:1' },
+  sections: {
+    Verse: { bars: 4, play: { piano: 'tune', bass: 'D2:4' }, moves: { 'piano.level': [-6, 0] } },
+    Out: { like: 'Verse' },
+  },
+}
+
+const changed = (change: JsonObject, base = BASE): { document: JsonObject; said: string[] } => {
+  const { document, issues } = changePiece(base, change)
+  return { document, said: issues.map((issue) => `${issue.kind}: ${issueLine(issue)}`) }
+}
+
+describe('a name in a change that is written a little otherwise', () => {
+  it('is the one that is there, and that is said', () => {
+    const cases: [field: string, asked: string, is: string, value: JsonValue][] = [
+      ['parts', 'Piano', 'piano', { level: -4 }],
+      ['groups', 'Low-End', 'low end', { level: 2 }],
+      ['spaces', 'BigHall', 'big hall', { level: -8 }],
+      ['motifs', 'Tüne', 'tune', 'A4:2'],
+      ['sections', 'out', 'Out', { chords: 'Dm | Gm | C | F' }],
+    ]
+    for (const [field, asked, is, value] of cases) {
+      const { document, said } = changed({ [field]: { [asked]: value } })
+      expect(document, field).toEqual(changed({ [field]: { [is]: value } }).document)
+      expect(Object.keys(document[field] as JsonObject)).toEqual(
+        Object.keys(BASE[field] as JsonObject),
+      )
+      const one = field.slice(0, -1)
+      expect(said).toEqual([
+        `mended: ${field}.${asked}: was read as ${is}, as the ${one} is called`,
+      ])
+    }
+  })
+
+  it('is so too where it names a sound of its own, or is to go', () => {
+    const other = changed({ parts: { PIANO: { sound: 'harp', level: 0 } } })
+    expect((other.document.parts as JsonObject).piano).toEqual({ sound: 'harp', level: 0 })
+    const gone = changed({ parts: { Piano: null } })
+    expect(Object.keys(gone.document.parts as JsonObject)).toEqual(['bass', 'kick', 'wide'])
+    expect(gone.said).toEqual(['mended: parts.Piano: was read as piano, as the part is called'])
+  })
+
+  it('is taken for nothing where more than one could be meant', () => {
+    const two = { ...BASE, parts: { 'pad 1': { sound: 'dusk' }, 'Pad-1': { sound: 'harp' } } }
+    const stays = 'wrong: parts.pad1: is not in it, and names no sound, which a new part needs.'
+    const { document, said } = changed({ parts: { pad1: { level: -4 } } }, two)
+    expect(document).toEqual(two)
+    expect(said).toEqual([`${stays} It has pad 1 and Pad-1. Nearest: pad 1, Pad-1.`])
+    // The change says something of the one that is there as well, so the other is none of it.
+    const both = changed({ parts: { piano: { level: -4 }, Piano: { level: -8 } } })
+    expect(both.document.parts).toMatchObject({ piano: { level: -4 } })
+    expect(both.said).toEqual([expect.stringContaining('wrong: parts.Piano: is not in it, and')])
+    const twice = changed({ parts: { PIANO: { level: -4 }, Piano: { level: -8 } } })
+    expect(twice.document).toEqual(BASE)
+    expect(twice.said).toHaveLength(2)
+    // One that is there is that one, whatever else is written like it.
+    expect(changed({ parts: { 'pad 1': { level: -4 } } }, two).said).toEqual([])
+  })
+
+  it('is read so in what a section says of its parts and of what moves', () => {
+    const { document, said } = changed({
+      sections: {
+        verse: {
+          play: { Piano: 'A4:4', WIDE: { hold: 'D3' } },
+          pedal: { Piano: 'bars' },
+          moves: {
+            'Piano.level': 3,
+            'Big Hall.level': -6,
+            'Low end.tape.drive': 1,
+            'Mix.level': 1,
+          },
+        },
+      },
+    })
+    expect(document.sections).toMatchObject({
+      Verse: {
+        play: { piano: 'A4:4', bass: 'D2:4', wide: { hold: 'D3' } },
+        pedal: { piano: 'bars' },
+        moves: { 'piano.level': 3, 'big hall.level': -6, 'low end.tape.drive': 1, 'mix.level': 1 },
+      },
+    })
+    expect(said).toEqual([
+      'mended: sections.verse: was read as Verse, as the section is called',
+      'mended: sections.Verse.play.Piano: was read as piano, as the part is called',
+      'mended: sections.Verse.play.WIDE: was read as wide, as the part is called',
+      'mended: sections.Verse.pedal.Piano: was read as piano, as the part is called',
+      'mended: sections.Verse.moves.Piano.level: was read as piano.level, as the part is called',
+      'mended: sections.Verse.moves.Big Hall.level: was read as big hall.level, as the space is called',
+      'mended: sections.Verse.moves.Low end.tape.drive: was read as low end.tape.drive, as the group is called',
+      'mended: sections.Verse.moves.Mix.level: was read as mix.level, as the mix is called',
+    ])
+  })
+
+  it('is so wherever the same change names that thing', () => {
+    const { document, said } = changed({
+      parts: { bass: { send: { 'Big Hall': -9 }, duck: ['KICK'] }, KICK: { group: 'Low End' } },
+      groups: { 'Low End': { level: 2 } },
+      spaces: { 'Big Hall': { level: -8 } },
+      motifs: { Tune: 'A4:2' },
+      sections: {
+        verse: { play: { piano: ['Tune', { motif: 'Tune', at: 4 }], bass: 'Tune' } },
+        Coda: { like: 'verse' },
+      },
+    })
+    expect(document).toMatchObject({
+      parts: { bass: { send: { 'big hall': -9 }, duck: ['kick'] }, kick: { group: 'low end' } },
+      motifs: { tune: 'A4:2' },
+      sections: {
+        Verse: { play: { piano: ['tune', { motif: 'tune', at: 4 }], bass: 'tune' } },
+        Coda: { like: 'Verse' },
+      },
+    })
+    // It is said once of each, where it stands by its name.
+    expect(said.map((line) => line.replace(/ was read as .*/, ''))).toEqual([
+      ...['mended: parts.KICK:', 'mended: groups.Low End:', 'mended: spaces.Big Hall:'],
+      ...['mended: motifs.Tune:', 'mended: sections.verse:'],
+    ])
+  })
+
+  it('is read there by the parts that the piece has with the change in it', () => {
+    const flute = { sound: 'flute' }
+    const { document, said } = changed({
+      parts: { Flute: flute, piano: null },
+      sections: { Verse: { play: { flute: 'A5:4', Piano: 'A4:4' } } },
+    })
+    expect(document).toMatchObject({
+      parts: { Flute: flute },
+      sections: { Verse: { play: { Flute: 'A5:4', Piano: 'A4:4' } } },
+    })
+    expect(said).toEqual([
+      'mended: sections.Verse.play.flute: was read as Flute, as the part is called',
+    ])
+  })
+})
+
+describe('a name in a change that is not there', () => {
+  it('is refused with what is there, where it lacks what a new one needs, and stays out', () => {
+    const { document, said } = changed({ parts: { pad: { level: -4 }, bass: { level: 1 } } })
+    expect(document).toEqual(changed({ parts: { bass: { level: 1 } } }).document)
+    expect(said).toEqual([
+      'wrong: parts.pad: is not in it, and names no sound, which a new part needs. It has piano, bass, kick and wide, which is its pad.',
+    ])
+    const refused = (change: JsonObject): string[] => {
+      const { document, said } = changed(change)
+      expect(document).toEqual(BASE)
+      return said
+    }
+    expect(refused({ parts: { paino: { sound: null, level: -4 } } })).toEqual([
+      'wrong: parts.paino: is not in it, and names no sound, which a new part needs. It has piano, bass, kick and wide. Nearest: piano.',
+    ])
+    expect(refused({ sections: { Coda: { tempo: 60 } } })).toEqual([
+      'wrong: sections.Coda: is not in it, and says neither its bars nor what it is like, as a new section does. It has Verse and Out.',
+    ])
+    expect(refused({ spaces: { hall: { level: -9 } } })).toEqual([
+      'wrong: spaces.hall: is not in it, and names no device, which a new space needs. It has big hall. Nearest: big hall.',
+    ])
+  })
+
+  it('is told where it was to go, since nothing went', () => {
+    const { document, said } = changed({ parts: { pad: null, bass: null }, spaces: { room: null } })
+    expect(document).toEqual(changed({ parts: { bass: null } }).document)
+    expect(said).toEqual([
+      'mended: parts.pad: is not in it, so null takes nothing away. It has piano, bass, kick and wide, which is its pad.',
+      'mended: spaces.room: is not in it, so null takes nothing away. It has big hall.',
+    ])
+  })
+
+  it('names the part that is what was asked for, where one alone is that', () => {
+    const its = (asked: string, parts: JsonObject): string => {
+      const [said] = changed({ parts: { [asked]: { level: -4 } } }, { ...BASE, parts }).said
+      return said.replace(/^.* It has /, '')
+    }
+    const parts = { left: 'felt-piano', wide: { sound: 'dusk' }, bow: { sound: 'lib:abc' } }
+    // By its sound, by the name it has, and by its role where it says that.
+    expect(its('keys', parts)).toBe('wide, bow and left, which is its chords.')
+    expect(its('Pad 2', parts)).toBe('left, bow and wide, which is its pad.')
+    expect(its('tune', { ...parts, lead: { sound: 'lib:abd' } })).toBe(
+      'left, wide, bow and lead, which is its lead.',
+    )
+    expect(its('tune', parts)).toBe('left, wide and bow.')
+    expect(its('pad', { ...parts, high: { sound: 'lib:abd', role: 'pad' } })).toBe(
+      'left, wide, bow and high.',
+    )
+  })
+
+  it('is a new one where it has what that needs, or where there are none yet', () => {
+    const change = {
+      parts: { harp: 'harp', keys: { preset: 'Ember tine keys' } },
+      spaces: { room: { device: 'plate-reverb' } },
+      groups: { all: { level: -1 } },
+      motifs: { reply: 'A4:2' },
+      sections: { B: { like: 'Verse' }, C: { bars: 2 }, D: { chords: 'Dm' } },
+    }
+    const { document, said } = changed(change)
+    expect(document).toMatchObject(change)
+    expect(said).toEqual([])
+    const none = changed({ spaces: { hall: { level: -9 } } }, { parts: BASE.parts })
+    expect(none.document.spaces).toEqual({ hall: { level: -9 } })
+    expect(none.said).toEqual([])
+  })
+
+  it('changes nothing of what it was handed', () => {
+    const change = {
+      parts: { Piano: { level: -4 }, pad: { level: 1 } },
+      sections: { verse: { play: { Piano: 'D4:4' }, moves: { 'Piano.level': 1 } } },
+    }
+    const before = structuredClone([BASE, change])
+    changed(change)
+    expect([BASE, change]).toEqual(before)
+  })
+})

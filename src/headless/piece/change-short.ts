@@ -6,6 +6,7 @@
 // for.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { isMap } from './change-mix'
 import { USUAL_SEND } from './parts'
 import { pedalInFull } from './pedal'
 import { waysIn, wayOf } from './plays'
@@ -22,8 +23,9 @@ const PEDALS = ['parts.*.pedal', 'sections.*.pedal.*']
 const PLAY = 'sections.*.play.*'
 const SEND = 'parts.*.send'
 
-const isMap = (value: JsonValue | undefined): value is JsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+/** A place in a piece whatever the names on the way are: `parts.*.duck`. Every second key is a name, as in `sections.A.play.keys`. */
+export const patternOf = (keys: readonly string[]): string =>
+  keys.map((key, depth) => (depth % 2 === 1 ? '*' : key)).join('.')
 
 /** What a text means at `at` beside the object that stands there on the other side, written as one too. */
 function inFull(
@@ -59,8 +61,7 @@ export function alikeWritten(
 ): JsonObject {
   const written = (key: string, value: JsonValue): JsonValue => {
     const here = [...place, key]
-    // Every second key is a name: `parts.keys.duck`, `sections.A.play.keys`.
-    const at = here.map((each, depth) => (depth % 2 === 1 ? '*' : each)).join('.')
+    const at = patternOf(here)
     const before = Object.hasOwn(was, key) ? was[key] : undefined
     if (isMap(before) && isMap(value)) return alikeWritten(before, value, motifs, here)
     // The spaces that a change names in a text or a list are all that a part is sent to.
