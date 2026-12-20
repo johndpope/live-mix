@@ -21,10 +21,10 @@ tags: [mutation-testing, vitest, tests, thresholds, headless]
 [Taking each trait out of a device](./mutation-check-a-measuring-harness.md)
 shows what its native harness does not measure. The tests of the headless engine
 were tried in the same way: one line of its TypeScript is changed in a scratch
-copy, the tests run, and the line is put back. That was done some two thousand
-times in about thirty rounds, counted while it was built. Of the changes that
-the writer of a part chose, about four in five were noticed at once. For most of
-the others a row was missing, which is one case of a test.
+copy, the tests run, and the line is put back. That was done some four thousand
+times while it was built. Of the changes that the writer of a part chose, about
+four in five were noticed at once. For most of the others a row was missing,
+which is one case of a test.
 
 ## Guidance
 

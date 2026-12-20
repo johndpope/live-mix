@@ -59,11 +59,11 @@ base=$(git merge-base origin/main HEAD)
 comm -12 <(git diff --name-only $base origin/main | sort) <(git diff --name-only $base HEAD | sort)
 ```
 
-The list is short: 12 to 26 files in five of the merges above, where one side
-had changed up to 652. The last three breaks above were all in files of such a
-list. Read the whole file, also where git has marked a part of it. In `6b316444`
-the mark was in one function of `src/headless/tools/still-wrong.ts`, and the
-false answer came out of another one.
+The list is short: 12 to 26 files in the merges named above, where one side had
+changed up to 652. The last three breaks above were all in files of such a list.
+Read the whole file, also where git has marked a part of it. In `6b316444` the
+mark was in one function of `src/headless/tools/still-wrong.ts`, and the false
+answer came out of another one.
 
 **Of each rule that both sides touched, ask in which case the two would answer
 differently, and write that case as a row of a test.** The rows of the two sides
