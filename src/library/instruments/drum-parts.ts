@@ -52,8 +52,9 @@ type Stretch = readonly [first: number, end: number]
 const UNDER_90: Stretch = [0, 1]
 const UNDER_150: Stretch = [0, 2]
 const UNDER_250: Stretch = [0, 3]
-/** The skin of a snare. */
+/** The skin of a snare, and its lower half. */
 const FROM_150_TO_500: Stretch = [2, 4]
+const FROM_150_TO_250: Stretch = [2, 3]
 const FROM_500_TO_2000: Stretch = [4, 5]
 const FROM_250_TO_2000: Stretch = [3, 5]
 const OVER_250: Stretch = [3, 7]
@@ -182,10 +183,6 @@ const toneIn = (levels: Levels): number =>
 /** How loud the skin of a snare is over the lows, where a kick would be, in dB. */
 const skinOf = ({ begins }: DrumPart): number => toneIn(begins) - dbOf(begins, UNDER_150)
 
-/** By how much its skin or its rattle is softer a tenth of a second later, whichever falls by more, in dB. */
-const isOverBy = ({ begins, later, falls }: DrumPart): number =>
-  Math.max(falls, toneIn(begins) - toneIn(later))
-
 /** Whether a part is told as these drums and as nothing else. */
 const isTold = ({ told }: DrumPart, ...drums: readonly KitDrum[]): boolean =>
   told.size === drums.length && drums.every((drum) => told.has(drum))
@@ -246,6 +243,16 @@ function isKick(part: DrumPart): boolean {
 
 /** The skin of a snare is louder than any lows, with a rattle over it, and neither is over at once, as a knock and the click of a stick or of a hand are. */
 const SNARE = { skin: 7, rattle: -24, falls: 26 } as const
+/**
+ * Where it is struck dry its skin is over sooner, and its wires go on. Such a skin
+ * is louder under 250 Hz than over that by so much, where a stick or a block lies
+ * higher. A hand on a small tom or on a table lies as low, and a shaker over it or
+ * the noise of a room goes on as well. So the wires have to be as loud beside the
+ * skin as this, what is left of them has to be louder by so much than what hissed
+ * before the stroke, and some of it lies under 2 kHz, no softer than this beside its
+ * highs. A tambourine over such a hand can still have all of that.
+ */
+const DRY = { low: 3, rattle: -20, comes: 6, middle: -20 } as const
 /** The tone of a stick on the rim is louder than any skin under it by more than this, and is softer by more than this after a tenth of a second. */
 const RIM = { tone: 5, falls: 12 } as const
 /** Its rattle is louder than its skin by this at most, and hardly at all where it is told as another drum. */
@@ -258,6 +265,21 @@ const CLEAR = 0.92
 const isRim = (part: DrumPart): boolean =>
   over(part, FROM_500_TO_2000, FROM_150_TO_500) > RIM.tone && part.falls > RIM.falls
 
+/**
+ * Whether a part whose skin is over at once is a snare all the same: one that is
+ * struck dry, and whose wires go on. With a hat over it nobody knows whose they are.
+ */
+function isStruckDry(part: DrumPart): boolean {
+  const left = { ...part, begins: part.later }
+  return (
+    isTold(part, 'snare') &&
+    over(part, FROM_150_TO_250, FROM_250_TO_2000) >= DRY.low &&
+    dbOf(part.begins, OVER_2000) - toneIn(part.begins) >= DRY.rattle &&
+    newIn(left, OVER_2000) >= DRY.comes &&
+    over(left, FROM_500_TO_2000, OVER_2000) >= DRY.middle
+  )
+}
+
 function isSnare(part: DrumPart): boolean {
   const skin = skinOf(part)
   const rattle = over(part, OVER_2000, UNDER_150) - skin
@@ -267,7 +289,8 @@ function isSnare(part: DrumPart): boolean {
     !isRim(part) &&
     skin >= SNARE.skin &&
     rattle >= SNARE.rattle &&
-    isOverBy(part) <= SNARE.falls &&
+    part.falls <= SNARE.falls &&
+    (toneIn(part.begins) - toneIn(part.later) <= SNARE.falls || isStruckDry(part)) &&
     rattle <= (part.told.has('snare') ? MOST_RATTLE : MOST_UNTOLD) &&
     hiss <= (isTold(part, 'snare') ? MOST_HISS : MOST_UNDER_HAT) &&
     part.ear().tonal <= CLEAR

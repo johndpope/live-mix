@@ -73,14 +73,16 @@ const SHORT: JsonObject = {
 }
 
 describe('make_music', () => {
-  it('makes what its description shows, with nothing to mend, and then the change it shows', async () => {
+  it('makes what its description shows, saying only whose tune that is, and then the change it shows', async () => {
     const [piece, change] = examples
     expect(examples).toHaveLength(2)
     expect(makeMusic.description.indexOf(JSON.stringify(piece))).toBeLessThan(400)
 
     const first = await call({ piece })
-    expect(first.text).toMatch(/^harbour-at-six@1 is made\.\n/)
-    expect(first.text).not.toContain('mended')
+    // Nothing of it was filled in or mended, or it would stand in the same list.
+    expect(first.text).toMatch(
+      /^harbour-at-six@1 is made\.\n\nfilled in or mended:\n- sections: play the notes of the example in the description of make_music, [^\n]*\n\n/,
+    )
     expect(first.text).toMatch(
       /Harbour at six: no problem found\. 2\d\.\d s, 8 bars, 84 BPM, D minor/,
     )

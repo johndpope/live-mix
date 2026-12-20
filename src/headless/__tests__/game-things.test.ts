@@ -590,7 +590,7 @@ describe('a name in a bank', () => {
     const music = { first: { piece: 'harbour@1' }, second: { piece: 'harbour@2' } }
     const { issues } = await thingsOf({ format: 1, music }, host)
     expect(issues.map(issueLine)).toEqual([
-      'music.first.piece: is harbour@1, and harbour@2 is newer',
+      'music.first.piece: is harbour@1, and harbour@2 is newer: to hear that one, change this to "harbour@2"',
       `music.second.piece.parts.knock.sound: ${was} is ${is} "Old door" now, since its recordings or their notes have changed`,
     ])
   })
@@ -600,7 +600,9 @@ describe('a name in a bank', () => {
     for (const number of [1, 2, 3]) await host.works.keep(knocks(number), [toneOf(0.1, 0.1)])
     const sounds = { knock: { sound: 'knock@1' }, newest: { sound: 'knock@3' } }
     const { issues } = await thingsOf({ format: 1, sounds }, host)
-    expect(issues.map(issueLine)).toEqual(['sounds.knock.sound: is knock@1, and knock@3 is newer'])
+    expect(issues.map(issueLine)).toEqual([
+      'sounds.knock.sound: is knock@1, and knock@3 is newer: to hear that one, change this to "knock@3"',
+    ])
   })
 })
 

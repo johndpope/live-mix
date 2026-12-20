@@ -490,9 +490,10 @@ about a minute.
 
 **The key of real loops** was counted over 2,171 of a person's own, whose names or files give the
 root and the mode. With that hidden a key was heard in 1,386 of them. One that is told without
-`perhaps` had the right seven notes 7 times in 10, and one with `perhaps` 5 times in 10. At a root
-that is known, as from a letter in a name, major or minor was right for 86 in a hundred, and for one
-loop in five the two were too near each other to tell. Nobody listened to them.
+`perhaps` had the right seven notes 72 times in a hundred and the right key 63 times, and one with
+`perhaps` 44 and 36 times. At a root that is known, as from a letter in a name, major or minor was
+right for 86 in a hundred, and for one loop in five the two were too near each other to tell. Nobody
+listened to them.
 
 **Listen before you rely on** these:
 
@@ -712,7 +713,9 @@ Nothing has to do with "church".
 
 How well words find something was counted over what ships with the package. For 81 requests that
 nobody had tuned it for, something of the kind that was meant came first in 79 percent and stood
-among the first three in 93. A test keeps it among the first eight in 90 percent of them.
+among the first three in 93. A test keeps it among the first eight in 90 percent of them. By the
+words of what ships alone, without the lists of what people say for them, it came first in 49
+percent and stood among the first eight in 79.
 
 How well they find a person's own sounds hangs on how those are named. It was counted for sixty
 requests, such as "snare with a short room" or "solo flute", with five answers to each. For every
@@ -850,7 +853,10 @@ notes, most of which had rung out, three were taken for notes that were let go.
 
 #### Out of one recording
 
-`of` finds the strokes in a recording in which somebody plays single notes:
+`of` finds the strokes in a recording in which somebody plays single notes. If you record one for
+this, let each note ring out before the next. Of 25 takes that nobody had played for it 22 gave an
+instrument, with 85 keys: 78 of them sound the note that they are named after, and 39 are also long
+enough and have nothing else in them.
 
 ```sh
 live-mix make-instrument name="evening piano" of="Evening take"
@@ -914,12 +920,13 @@ strikes the drums of a set one by one to have each by itself: each once, each a 
 or all of them and then all of them again in the same order. A drum that no stroke surely is by
 itself is left out of the kit, as a tom always is, and the answer says which. A clap, a hand drum, a
 tom or a stick on the rim that is as loud as the snare would be and comes again can still be taken
-for one, so listen to a kit before you use it. Where none of them is struck by itself, the answer
-says that no kit comes of it. What is called a bass or a guitar is taken for one, though a thumb on
-its strings can be told as a kick. So is a bass that plays alone, whatever it is called, where it
-has two notes or more and they begin on their pitch and stay there. One whose notes last 0.2 s can
-still be taken for drums. Where no stroke is heard the sound is even from its start to its end, or
-silent.
+for one, and so can a low knock with a shaker or a tambourine on top of it. A soft hat that is
+struck with the snare each time can be in it. So listen to a kit before you use it. Where none of
+them is struck by itself, the answer says that no kit comes of it. What is called a bass or a guitar
+is taken for one, though a thumb on its strings can be told as a kick. So is a bass that plays
+alone, whatever it is called, where it has two notes or more and they begin on their pitch and stay
+there. One whose notes last 0.2 s can still be taken for drums. Where no stroke is heard the sound
+is even from its start to its end, or silent.
 
 #### Notes that are held
 
@@ -1498,6 +1505,14 @@ A page hands in the files that somebody dropped on it:
   A take of ten minutes took 55 s of processor time on a Linux container that had much else to do, and
   1.2 GB of memory. The version before took 47 s for the same one. It was not tried on a Mac.
 
+- **Kits out of drum loops.** 44 loops of one person's library were given to `make_instrument` on an
+  Apple M4. For 24 of them the single parts are there as well, so it is known what is struck where. In
+  the other 20 each stroke was judged by how loud it is in each band. The kick was right in 22 kits,
+  wrong in 6, and in 2 it had something else in it. The snare was right in 12 and wrong in none. The
+  hat was right in 18, wrong in 6, and in 9 it had something else in it. In the rest the drum is left
+  out and the answer says so. That is most often the snare: 32 of the 44 loops give none. In 336
+  beats that were played by the kits of this package 166 snares were found, and one drum that is no
+  snare was taken for one.
 - **A real library.** 20,863 sounds were read on an Apple M4 with 32 GB, in about five minutes
   with three threads at low priority and 2,685 MB of memory at most. 129 instruments were made
   of them: 63 from `.exs`, 8 from `.adg`, 8 from `.adv` and 50 from names of notes. What was

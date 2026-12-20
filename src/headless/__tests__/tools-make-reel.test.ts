@@ -181,6 +181,7 @@ beforeAll(async () => {
 /** Keeps the piece with what is said of it. */
 async function harbour(
   its: Partial<Pick<Report, 'problems' | 'remarks' | 'close' | 'piece'>> = {},
+  sound = SOUND,
 ): Promise<void> {
   const { report } = workOf('Harbour at six')
   const work: Work = {
@@ -190,7 +191,7 @@ async function harbour(
       ...{ close: [], ...its, whole: { ...report.whole, seconds: 180 } },
     },
   }
-  await host.works.keep(work, [SOUND])
+  await host.works.keep(work, [sound])
 }
 
 /** What is heard in a sound one thing after another, in frames, where silence parts them. */
@@ -225,6 +226,34 @@ describe('what a model is told of make_reel', () => {
 // --- A plain one -----------------------------------------------------------------------------------
 
 describe('a reel', () => {
+  it('of a piece that lies on one side says that the piece has what answers it', async () => {
+    const [left] = SOUND.channels
+    const sound = { ...SOUND, channels: [left, new Float32Array(left.length)] }
+    const leans = { code: 'one_sided', said, parts: ['pad', 'bass'] } as const
+    await harbour({ problems: [HIDDEN, leans] }, sound)
+    await done({ of: 'harbour-at-six', blind: false })
+    const toldOf = async (args: JsonObject): Promise<readonly Problem[]> => {
+      const { data = {} } = await callTool(measureAudio, args, host)
+      return (data.report as unknown as Report).problems
+    }
+    const stretches: readonly JsonObject[] = [{}, { from: 1, to: 4 }]
+    for (const stretch of stretches) {
+      const [told, ...more] = await toldOf({ of: 'reel-of-harbour-at-six', ...stretch })
+      expect(more).toEqual([])
+      // The ticks before a place are on both sides.
+      expect(told.said).toMatch(
+        /^(its right side lies \S+ dB under its left|nothing is on its right side)$/,
+      )
+      expect(told.how).toBe(
+        'What answers it is in the report of harbour-at-six@1, which it was cut from',
+      )
+    }
+    // Where all of the piece evens out, a reel of a few places of it is told of nothing.
+    await harbour({ problems: [HIDDEN] }, sound)
+    await done({ of: 'harbour-at-six@2', blind: false })
+    expect(await toldOf({ of: 'reel-of-harbour-at-six@2' })).toEqual([])
+  })
+
   it('has a place for each thing that is said, the problems first, and a question for each', async () => {
     await harbour()
     const answer = await done({ of: 'harbour-at-six' })

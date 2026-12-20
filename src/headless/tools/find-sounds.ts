@@ -8,7 +8,7 @@ import { type SearchHit } from '../../library/search'
 import { type CatalogueEntry, catalogueEntries } from '../catalogue'
 import { listed } from '../names'
 import { listedShort } from '../report/say'
-import { quoted } from '../say'
+import { idAndName, quoted } from '../say'
 import {
   type Asked,
   lengthIn,
@@ -38,7 +38,7 @@ import { foldersOf } from './named'
 import { playedAs } from './own-named'
 import { type Rejected } from './rejected'
 import { rejectedIn } from './rejections-kept'
-import { bankLine } from './say-bank'
+import { bankLine, bankName } from './say-bank'
 import { entryLine } from './say-entry'
 import { noFolders, olderSaid, scanSaid } from './say-folders'
 import {
@@ -64,19 +64,26 @@ type Search = (asked: Asked) => Promise<Found>
 /** What can be left out to find more. */
 const CONDITIONS = ['kind', 'in', 'seconds'] as const
 
-/** Says which condition leaves nothing over that is what the words say. */
+/** So many of what a condition leaves out are named. */
+const NAMED = 3
+
+/** Says which condition leaves nothing over that is what the words say, and the first of what there is without it. */
 async function inTheWay(
   asked: Asked,
   search: Search,
   conditions: readonly (typeof CONDITIONS)[number][] = CONDITIONS,
 ): Promise<string[]> {
-  const names: string[] = []
+  const ways: string[] = []
   for (const name of conditions) {
     if (asked[name] === undefined) continue
     const { own, bank } = await search({ ...asked, [name]: undefined })
-    if ((own?.good.length ?? 0) + (bank?.good.length ?? 0) > 0) names.push(`"${name}"`)
+    const there = [
+      ...(own?.good ?? []).map(({ entry }) => idAndName(entry)),
+      ...(bank?.good ?? []).map(bankName),
+    ]
+    if (there.length > 0) ways.push(`"${name}": ${listed(there.slice(0, NAMED))}`)
   }
-  return names.length === 0 ? [] : [`There is something without ${listed(names, 'or without')}.`]
+  return ways.length === 0 ? [] : [`There is something without ${ways.join(', or without ')}.`]
 }
 
 /**

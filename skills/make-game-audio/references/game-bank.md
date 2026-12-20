@@ -2,6 +2,8 @@
 
 What a bank says of sounds, places, rooms, lines and levels.
 
+The `mix` at its end is for the voice in `lines`: leave it out where nobody speaks.
+
 ```json bank
 {
   "title": "Small station",
@@ -56,12 +58,12 @@ What `music` and `stings` can say is in [game-music](game-music.md). A finished 
 ## Sounds
 
 - `sound` is a recipe that comes with Live Mix, a sound that you made or one of the library, by the name that `find_sounds` tells. Or it is a recipe written out, as in [make-sound-effects](../../make-sound-effects/SKILL.md).
-- What is heard often needs `variations`: 6 to 12 for a step, 4 for a door. One is drawn each time, and never one of the last two.
+- What is heard often needs `variations`: 6 to 12 for a step, 4 for a door. One is drawn each time, never one of the last two.
 - Every ground is a sound of its own, such as `step gravel` and `step wood`.
-- `gap` is the least time to the next one, in seconds, and what comes sooner is dropped, never played late. `voices` is how many of it sound at once, and of more than that the softest makes way. Without them it is 0.05 and 4.
-- `priority` goes from 0 to 10, and is 5 if you say nothing. More than 32 sounds at once are too many, and then the lowest goes first. So steps are low, and what the player has to hear is high.
+- `gap` is the least time to the next one, in seconds, and what comes sooner is dropped, never played late. `voices` is how many of it sound at once, and of more the softest makes way. Without them it is 0.05 and 4.
+- `priority` goes from 0 to 10, and is 5 if you say nothing. Of more than 32 sounds at once the lowest goes first. So steps are low, and what the player has to hear is high.
 - `placed` stands in the world, with a side, a distance and a room around it. Leave it out for a button, a message and what the player holds.
-- `held` goes on for as long as the game holds it, such as a fire or a tap, begins somewhere inside its round, and is gone 0.3 seconds after it is let go. So what a hand turns off is held, and never a bed. Nothing changes its pitch: an engine that speeds up is two of them, slow and fast, and the game gives each its `level`.
+- `held` goes on for as long as the game holds it, such as a fire or a tap, begins somewhere inside its round, and is gone 0.3 seconds after it is let go. What a hand turns off is held, never a bed. Nothing changes its pitch: an engine that speeds up is two of them, slow and fast, and the game gives each its `level`.
 
 ## Places
 
@@ -75,7 +77,7 @@ What `music` and `stings` can say is in [game-music](game-music.md). A finished 
 ## Lines
 
 - Ask for one file for each line, spoken near and in a dry room. Its path begins with `~/`, or goes on from the `folder` that you name beside the bank.
-- One that nobody has recorded yet stands there with the file it will have. It is told as missing, and all else plays.
+- One that nobody has recorded yet stands there with the file it will have, is told as missing, and all else plays.
 - All are brought to one loudness, and silence at their ends is left out.
 - One is spoken at a time, and the others wait. Two of one `who` follow closer. `text` is for people only.
 - Under a voice music and stings step back by 9 dB and the ambience by 6. Effects do not.
@@ -84,7 +86,7 @@ What `music` and `stings` can say is in [game-music](game-music.md). A finished 
 
 A `level` is in dB, over or under what the thing was made at, and `mix` moves all of `music`, `ambience`, `effects` or `voice` on top of that: a piece made at -24 LUFS, with a `level` of -6 and -10 in `mix`, came to -41, 10 dB under the effects. The `level` of a layer inside a recipe only shifts its balance. No peak comes out over the `ceiling` in `mix`, -1 dBTP unless given.
 
-Begin with the numbers of this page, and with steps at -12 if people walk while somebody speaks. The -10 for the music is for a voice, which was 12 to 18 dB over it, and only 2 to 8 with nothing in `mix`. Then let a rehearsal decide.
+Begin with the numbers of this page, and with steps at -12 if people walk while somebody speaks. With -10 for the music a voice was 12 to 18 dB over it, and without 2 to 8. Then let a rehearsal decide.
 
 ## Names and dials
 

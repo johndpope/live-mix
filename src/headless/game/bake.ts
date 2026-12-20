@@ -8,6 +8,7 @@ import { type ToolHost } from '../tools/host'
 import { type ToolRun } from '../tools/tool'
 import { bankOf } from './baked'
 import { type GameFolder } from './games'
+import { gapsOfDialsSaid } from './gaps'
 import { type HeardThing, isHeld, makeThings } from './make-things'
 import { type GameFormat, packed, type Packing, packingOf } from './pack'
 import { BakeRecord, hashOf, type KeptThing, type Tidied } from './record'
@@ -24,6 +25,8 @@ export interface BakeOrder {
   readonly format?: GameFormat
   /** Whether the files of earlier bakes that the bank does not name are taken away once all is done. */
   readonly tidy?: boolean
+  /** Writes the code that plays a bank once it is baked, which is put beside it. Left out, none is. */
+  readonly explain?: (bank: GameBank) => string
 }
 
 /** A thing of the bank, as it lies in the folder. */
@@ -51,6 +54,8 @@ export interface Bake {
   readonly there: number
   /** What was taken away, where that was asked for. */
   readonly tidied?: Tidied
+  /** Whether the code that plays it lies beside it. A file of somebody's can have its name. Absent where none was to. */
+  readonly isExplained?: boolean
 }
 
 /** What a bake would do, by the places of the things in the bank. */
@@ -126,7 +131,11 @@ async function standingIn(
     }),
   )
   const standing = new Map(
-    things.map(({ path }) => [path, record.standing(path, hashes.get(path) ?? '')]),
+    things.map(({ path, kind }) => {
+      const kept = record.standing(path, hashes.get(path) ?? '')
+      // Two builds can have one version, and the earlier one kept nothing to read a hole from.
+      return [path, kind === 'music' && !kept?.strength ? undefined : kept]
+    }),
   )
   const asked = things.filter(({ path }) => standing.get(path) === undefined)
   return { packing, hashes, standing, asked }
@@ -138,7 +147,7 @@ async function bakeInto(
   host: Host,
   { signal = new AbortController().signal, onProgress }: ToolRun = {},
 ): Promise<Bake | { readonly wrong: string }> {
-  const { bank, things, tidy = false } = order
+  const { bank, things, tidy = false, explain } = order
   const { workers, held } = host
   const record = await BakeRecord.open(folder)
   if ('wrong' in record) return record
@@ -206,11 +215,13 @@ async function bakeInto(
     return {
       ...{ folder: folder.path, bank: shipped.bank, isNewBank, packing, there },
       ...(tidy ? await record.tidy(unused) : { unused }),
+      ...(explain && { isExplained: await record.explain(explain(shipped.bank)) }),
       things: lie.map((its) => {
         const { thing, kept } = its
         const more = shipped.said.get(thing.path)
         const said = kept.said.map((each) => withName(each, thing))
-        return { ...its, said: [...said, ...(more === undefined ? [] : [more])] }
+        const gaps = thing.kind === 'music' ? gapsOf(thing.names[0], bank, kept) : []
+        return { ...its, said: [...said, ...gaps, ...(more === undefined ? [] : [more])] }
       }),
     }
   } catch (error) {
@@ -221,6 +232,10 @@ async function bakeInto(
     throw error
   }
 }
+
+/** Where a dial leaves next to nothing of music. It goes by the bank as it is now, also for music that stood there. */
+const gapsOf = (name: string, { music, dials }: GameBank, { strength }: KeptThing): string[] =>
+  strength ? gapsOfDialsSaid({ name, layers: music?.[name].layers, dials, strength }) : []
 
 /**
  * A bank with the music that is still to be made as the one before it has it:

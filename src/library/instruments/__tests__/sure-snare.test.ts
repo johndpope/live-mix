@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { laid, RATE } from '../../__tests__/fixtures/made-audio'
+import { dying, laid, RATE, shaped, tick, tone } from '../../__tests__/fixtures/made-audio'
 import { type DrumHeard, type Playing } from '../../playing/types'
 import { drumsAlone, type FoundDrum } from '../drums-heard'
 import { type Beat } from '../sure-snare'
@@ -70,6 +70,16 @@ describe('the snare of a kit that comes of a loop', () => {
     expect(snareOf(1, [...bar, ...snaresOn([4, 12], 14)], AT_120)).toBeUndefined()
     // What sounds like it once in the loop can be anything as well.
     expect(snareOf(1, [...bar, ...snaresOn([4])], AT_120)).toBeUndefined()
+  })
+
+  it('can be struck dry, so that its skin is over while its wires go on, and has to come again all the same', () => {
+    const dry = laid(0.4, [
+      [0, shaped(tone(0.25, 190, [[1, 0.5]]), dying(0.12))],
+      [0, tick(0.4, 0.12, 7)],
+    ])
+    const dryOn = (...steps: readonly number[]): Hit[] => steps.map((step) => [step, 'snare', dry])
+    expect(snareOf(1, [...bar, ...dryOn(4, 12)], AT_120)).toBe(4)
+    expect(snareOf(1, [...bar, ...dryOn(4)], AT_120)).toBeUndefined()
   })
 
   it('is not held to that in a recording that is no loop, where each drum can be struck once', () => {

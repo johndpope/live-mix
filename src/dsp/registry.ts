@@ -371,6 +371,7 @@ export const WORKLET_GATE_DESCRIPTOR: DeviceDescriptor<typeof GATE_PARAMS> = {
 }
 
 /** A voice cleanup device as a registry device; its factory takes the registry's `params` map and hands `processorUrl`/`createNode` through. */
+/* @__NO_SIDE_EFFECTS__ */
 function cleanupDescriptor<K extends CleanupKind>(
   kind: K,
   meta: Pick<DeviceDescriptor<CleanupParams[K]>, 'name' | 'description' | 'presets'>,
@@ -639,7 +640,7 @@ export const FELT_PIANO_DESCRIPTOR = wasmDeviceDescriptor(FELT_PIANO_DEVICE, {
 })
 
 /** Every stock worklet-backed device shipped in `./dsp` (WASM modules, the ducker, the gate and the voice cleanup devices). */
-export const STOCK_WASM_DEVICES: readonly DeviceDescriptor[] = [
+export const STOCK_WASM_DEVICES: readonly DeviceDescriptor[] = /* @__PURE__ */ [
   PLATE_REVERB_DESCRIPTOR,
   FDN_REVERB_DESCRIPTOR,
   STEREO_WIDENER_DESCRIPTOR,
@@ -647,13 +648,13 @@ export const STOCK_WASM_DEVICES: readonly DeviceDescriptor[] = [
   FET_LIMITER_DESCRIPTOR,
   WORKLET_DUCKER_DESCRIPTOR,
   WORKLET_GATE_DESCRIPTOR,
-  ...CLEANUP_DESCRIPTORS,
+  CLEANUP_DESCRIPTORS,
   SPECTRAL_DRIFTER_DESCRIPTOR,
   ETHER_REVERB_DESCRIPTOR,
   FELT_PIANO_DESCRIPTOR,
   // The spec devices (cpp/devices/*/device.json with a params array).
-  ...GENERATED_WASM_DESCRIPTORS,
-]
+  GENERATED_WASM_DESCRIPTORS,
+].flat()
 
 const stockById = new Map<string, DeviceDescriptor>()
 
@@ -674,8 +675,10 @@ export function describeStockWasmDevice(deviceId: string): DeviceDescriptor | un
 }
 
 /** Stock devices that play a sound handed to them through `WasmDevice.loadSample`. */
-export const SAMPLE_DEVICE_IDS: ReadonlySet<string> = new Set(
-  GENERATED_WASM_DEVICES.filter((device) => device.samples).map((device) => device.id),
+export const SAMPLE_DEVICE_IDS: ReadonlySet<string> = /* @__PURE__ */ new Set(
+  /* @__PURE__ */ GENERATED_WASM_DEVICES.filter((device) => device.samples).map(
+    (device) => device.id,
+  ),
 )
 
 /** Register the stock WASM devices (idempotent) in `registry`, the default one unless given. */

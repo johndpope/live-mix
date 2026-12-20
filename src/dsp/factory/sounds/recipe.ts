@@ -15,6 +15,7 @@ export interface Recipe extends Omit<FactorySound, 'patch' | 'kit'> {
   effects: readonly PatchDevice[]
 }
 
+/* @__NO_SIDE_EFFECTS__ */
 export function sound(recipe: Recipe): FactorySound {
   const { instrument, effects, ...rest } = recipe
   const name = transposeWords(recipe.name, 0)
@@ -37,6 +38,7 @@ export type HeldNote = number | readonly [note: number, gain: number]
  * A chord held through everything that is rendered for a loop of `durationSec`:
  * the skipped start, the loop and the stretch that is folded over its start.
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function looped(
   durationSec: number,
   skipSec: number,
@@ -62,6 +64,7 @@ export function looped(
 export type Stroke = readonly [atSec: number, durSec: number, note: number, gain?: number]
 
 /** A phrase that ends inside `durationSec`. */
+/* @__NO_SIDE_EFFECTS__ */
 export function played(
   durationSec: number,
   strokes: readonly Stroke[],
@@ -84,6 +87,7 @@ export function played(
  * sound, and the start of the one after is folded over its start, linearly,
  * since it is the same notes again. Every stroke starts inside `durationSec`.
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function cycled(
   durationSec: number,
   strokes: readonly Stroke[],
@@ -104,7 +108,7 @@ export function cycled(
   }
 }
 
-export const weather = (
+export const weather = /* @__NO_SIDE_EFFECTS__ */ (
   preset: string,
   params: Readonly<Record<string, number>> = {},
 ): PatchDevice => ({
@@ -113,7 +117,7 @@ export const weather = (
   params: { attack: 0.5, width: 0.6, ...params },
 })
 
-export const bells = (
+export const bells = /* @__NO_SIDE_EFFECTS__ */ (
   preset: string,
   params: Readonly<Record<string, number>> = {},
 ): PatchDevice => ({

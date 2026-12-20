@@ -69,8 +69,11 @@ function figuresSaid({ kind, id, words = [], family, facts }: CatalogueEntry): s
   return facts ? ofSound(facts, family !== 'bass') : []
 }
 
-const ringsOn = (tail: number): string =>
-  `rings on for ${secondsSaid(tail)}${tail < LISTENED_SEC ? '' : ' or more'}`
+/** How long an instrument or an effect sounds on. Nobody listened for longer than so many seconds. */
+export const lastingSaid = (tail: number): string =>
+  `${secondsSaid(tail)}${tail < LISTENED_SEC ? '' : ' or more'}`
+
+const ringsOn = (tail: number): string => `rings on for ${lastingSaid(tail)}`
 
 /** From which note to which it goes, where that is known of it. */
 export const rangeOf = ({

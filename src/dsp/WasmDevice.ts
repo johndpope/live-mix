@@ -64,6 +64,7 @@ export interface WasmDeviceDefinition<
   processor?: { name: string; url: () => URL | string }
 }
 
+/* @__NO_SIDE_EFFECTS__ */
 export function defineWasmDevice<P extends Record<string, ParamSpec>>(
   definition: WasmDeviceDefinition<P>,
 ): WasmDeviceDefinition<P> {

@@ -152,6 +152,8 @@ describe('a rehearsal', () => {
     expect(passages.map(({ music, layers: its, sectionSec }) => [music, its, sectionSec])).toEqual(
       alone.map(({ music, layers: its }) => [music, its, [1, 1]]),
     )
+    // All of it comes again once each section of the form was played.
+    expect(passages.map(({ roundSec }) => roundSec)).toEqual([1, 1, 1])
     for (const [index, { from, to }] of alone.entries()) {
       const { loudness } = passages[index]
       expect(Math.abs((loudness ?? 0) - loudnessIn(first.audio, from, to))).toBeLessThan(0.2)
@@ -333,6 +335,39 @@ describe('a change of music that is on its way', () => {
     expect(high).toMatchObject({ to: 'high', endedSec: near(3.15), why: 'phrase' })
     expect(high.beganSec).toBeGreaterThan(4.34)
     expect(high.beganSec).toBeLessThan(4.46)
+  })
+})
+
+describe('music that goes round', () => {
+  it('is told with how long all of it lasts, each section as often and as fast as it is played', async () => {
+    const { sections, ...its } = pieceOf({ low: './low.wav' })
+    // A bar at 240 BPM lasts for a second, and one at 120 for two.
+    const slow = { like: 'a', tempo: 120 }
+    const music = {
+      low: { piece: { ...its, sections: { ...(sections as JsonObject), b: slow }, form: 'a*3 b' } },
+      // All of it was heard once the first of the two is over.
+      high: { piece: { ...pieceOf({ high: './high.wav' }), form: 'a a' } },
+    }
+    const script = [
+      { at: 0, music: 'low' },
+      { at: 3, music: 'high' },
+    ]
+    const { game } = await rehearsed({ music }, { script, seconds: 8 }, FILES)
+    expect(game.passages.map((its) => [its.music, its.sectionSec, its.roundSec])).toEqual([
+      ['low', [1, 2], 5],
+      ['high', [1, 1], 1],
+    ])
+  })
+
+  it('is told of with what is to be put right in the bank, once, and not as a remark', async () => {
+    const music = { low: { piece: pieceOf({ low: './low.wav' }) } }
+    const cues = { script: [{ at: 0, music: 'low' }], seconds: 2 }
+    const { game, report } = await rehearsed({ music, mix: { music: -10 } }, cues, FILES)
+    expect(game.toMend?.map(({ said }) => said.split(/[:.] /).slice(0, 2))).toEqual([
+      ['music.low', 'All of it comes again after 1 s'],
+      ['mix', 'It has the music 10 dB under the rest'],
+    ])
+    expect(report.remarks.filter(({ said }) => /comes again|room for/.test(said))).toEqual([])
   })
 })
 
@@ -677,6 +712,17 @@ describe('what is only said of a rehearsal', () => {
       chase: { piece: pieceOf({ chase: './chase.wav' }) },
     }
   }
+  /** Music that goes round two sections, with one part in the calm and another in the danger. */
+  const watch = (calm: JsonObject, danger: JsonObject): JsonObject => {
+    const piece = { ...pieceOf({ low: './low.wav', high: './high.wav' }), form: 'calm danger' }
+    const sections = { calm: { bars: 4, play: calm }, danger: { bars: 4, play: danger } }
+    const layers = {
+      still: { parts: ['low'], when: { danger: [0, 0.5] } },
+      alarm: { parts: ['high'], when: { danger: 0.5 } },
+    }
+    return { dials: { danger: 0 }, music: { village: { piece: { ...piece, sections }, layers } } }
+  }
+  const [low, high] = [{ low: 'x...............' }, { high: 'x...............' }]
   const drill = (more: JsonObject): JsonObject => ({
     sounds: { drill: { sound: toned(600, more), held: true } },
   })
@@ -714,6 +760,14 @@ describe('what is only said of a rehearsal', () => {
     cut_music: [
       { bank: { music: music(30) }, script: [village, { at: 3, music: 'chase' }], seconds: 28 },
       { bank: { music: music(2) } },
+    ],
+    // A section for the calm and one for the danger go round whatever the dial says.
+    gap_in_music: [
+      {
+        ...{ bank: watch(low, high), seconds: 20 },
+        script: [village, { at: 1, dial: { danger: 1 } }],
+      },
+      { bank: watch({ ...low, ...high }, { ...low, ...high }) },
     ],
     as_made: [
       { bank: drill({}), script: [{ at: 0, hold: 'drill', until: 1 }], seconds: 2 },
@@ -816,6 +870,16 @@ describe('what is held', () => {
     expect(side(3.6)).toBeLessThan(-3)
     expect(rmsDb(left, 5.5, 6)).toBeLessThan(-80)
     expect(game.sounds).toEqual([{ name: 'motor', kind: 'sound', played: 1, dropped: {} }])
+  })
+
+  it('stands on the side where it is, and nothing is said of that', async () => {
+    const bank = {
+      sounds: { motor: { sound: toned(600, { loop: true }), held: true, placed: true } },
+    }
+    const script: JsonObject[] = [{ at: 0, hold: 'motor', until: 2, x: -5 }]
+    const { report } = await rehearsed(bank, { script, seconds: 2 })
+    expect(report.whole.lean).toBeLessThan(-6)
+    expect(report.problems).toEqual([])
   })
 
   it('and does not go round is told of', async () => {

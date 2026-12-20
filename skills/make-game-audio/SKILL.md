@@ -42,7 +42,7 @@ If npm says that a script of it was blocked, leave that so: it has run by then. 
 ## What a bank has
 
 - **Sounds** answer the player: a step, a door, a button. Nothing is heard as often, so they are soft and have variations.
-- **Music** is a piece for each state that lasts, such as waiting or danger, and the game asks for each by its name. A dial never changes the piece: it brings layers of one in and out.
+- **Music** is a piece for each state that lasts, such as waiting or danger, and the game asks for each by its name. All come out equally loud, so beside a danger the calm one gets `"level": -6`. A dial never changes the piece: it brings its layers in and out.
 - **Ambience** is the place: beds that go round under everything, and a sound of its own now and then.
 - **Stings** are a few seconds of music for what matters: found, won, lost.
 - **Lines** are recordings of somebody who speaks.
@@ -52,11 +52,11 @@ If npm says that a script of it was blocked, leave that so: it has run by then. 
 ## How to work
 
 1. **Ask** what the player does most, which states the game has, how long people play at a stretch, what it runs in, how much a player may have to fetch, and where their recordings are. A bank plays in a web page. Any other engine gets the files alone, baked with `"format": "wav"`, and its programmer builds the layers, the rooms and the rules.
-2. **Agree on the names** with whoever writes the game: one for each thing that happens, each place and each dial. The code has only these names in it, so all but a name can change later.
+2. **Agree on the names** with whoever writes the game: one for each thing that happens, each place and each dial. The code has only these names, so all but a name can change later.
 3. **Make each piece of music by itself** until it is right: [game-music](references/game-music.md).
 4. **Write the bank**: [game-bank](references/game-bank.md). Begin with one piece, one place and the three sounds that are heard most.
-5. **Rehearse it** with a script of what a player really does in a minute: [game-script](references/game-script.md). Put right what the report finds, in three rounds at most. Through a server of tools a second round takes seconds.
-6. **Let the person listen** to the rehearsal, and ask about one second of it.
+5. **Rehearse it** with a script of what a player really does in a minute: [game-script](references/game-script.md). Put right what it finds, in three rounds at most. Through a server of tools a second one takes seconds.
+6. **Let the person listen** to it, and ask about one second.
 7. **Bake it**, and put it into the game: [game-code](references/game-code.md).
 
 ## What makes it good
@@ -72,7 +72,7 @@ A report without a problem says only that nothing is broken. Beyond that:
 
 The word behind `json` says where a block goes: a `piece` to `make_music`, a `bank` and a `script` to `rehearse_game_audio`, any other to the tool of its name. The recordings stand for those that you find.
 
-Somebody waits for the last train. The music comes first, in sections of two bars, which take 5.7 seconds each:
+Somebody waits for the last train. The music comes first, in sections of two bars, 5.7 s each and 69 s in all:
 
 ```json piece
 {
@@ -86,13 +86,14 @@ Somebody waits for the last train. The music comes first, in sections of two bar
   },
   "sections": {
     "A": { "bars": 2, "play": { "chords": { "hold": true }, "drums": { "hold": true } } },
-    "B": { "like": "A", "play": { "cello": { "hold": true } } }
+    "B": { "like": "A", "play": { "cello": { "hold": true } } },
+    "C": { "like": "B", "play": { "chords": "off" } }
   },
-  "form": "A A B B"
+  "form": "A A B B C C B B A A C C"
 }
 ```
 
-Then the bank, with half a minute of the game:
+Then the bank, with half a minute of the game. The `mix` at its end makes room for the voice in `lines`: where nobody speaks, leave it out.
 
 ```json rehearse_game_audio
 {
@@ -126,16 +127,16 @@ Then the bank, with half a minute of the game:
 }
 ```
 
-The answer names a WAV file and tells what happened. `late` was turned at 6 s, and the drums came at 11.6, where a section begins. The music was let go at 18, and went on to the end of its section at 23. The voice was 14.5 dB clear of all the rest.
+The answer names a WAV file and tells what happened. `late` was turned at 6 s, and the drums came at 11.6, where a section begins. The music was let go at 18, and ended with its section at 23. The voice was over 14 dB clear of the rest.
 
-What is different goes into the next call: `{"from": "small-station@1", "change": {"sounds": {"step": {"level": -12}}}}`. When the person likes it, bake it by its name:
+A change goes into the next call: `{"from": "small-station@1", "change": {"sounds": {"step": {"level": -12}}}}`. When the person likes it, bake it by its name:
 
 ```json bake_game_audio
 { "from": "small-station" }
 ```
 
-The folder in the answer is all that the game needs. The answer also says how much of it a player fetches and what weighs most, and names the files of earlier bakes that nothing plays any more: with `"tidy": true` they are taken away. `"check": true` says what a bake would make, and makes nothing.
+The folder in the answer is all that the game needs. The answer says how much a player fetches and what weighs most, and names files of earlier bakes that nothing plays: `"tidy": true` takes them away. `"check": true` only says what a bake would make.
 
 ## Whose recordings they are
 
-A game hands its files to all who play it, and a sound or a layer that is one bought recording is that recording. Many licences allow it in music, as in a layer of several parts, and not by itself. The answer of the bake names each recording from elsewhere but the lines: tell the person which, and pass its words of credit on as they stand. Where nobody knows the terms of one, ask, or put a sound of Live Mix in its place.
+A game hands its files to all who play it, and a sound or a layer that is one bought recording is that recording. Many licences allow it in music, as in a layer of several parts, not by itself. The answer of the bake names each recording from elsewhere but the lines: tell the person which, and pass its words of credit on as they stand. Where nobody knows the terms of one, ask, or put a sound of Live Mix in its place.

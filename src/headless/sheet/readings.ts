@@ -30,7 +30,7 @@ export interface ReadJob {
 }
 
 /** A recording that is longer than this and does not go round is read where it is played and nowhere else, in seconds. */
-const LONG_SEC = 60
+export const LONG_SEC = 60
 /** What sounds in a place is told by what is around it: so much before and after it is read too, in seconds. */
 const AROUND_SEC = 2
 /** So many notes of a chord have to be there for it to keep its name. */

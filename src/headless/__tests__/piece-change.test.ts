@@ -21,10 +21,12 @@ const changed = (change: JsonObject): { document: JsonObject; said: string[] } =
 
 describe('a change put into a piece', () => {
   it('changes what it names and nothing else', () => {
-    const { document, said } = changed({ parts: { keys: { level: -4 }, bass: null } })
+    const { document, said } = changed({ parts: { keys: { level: -4 } }, title: 'Lower' })
+    const { keys, bass } = BASE.parts as Record<string, JsonObject>
     expect(document).toEqual({
       ...BASE,
-      parts: { keys: { ...(BASE.parts as Record<string, JsonObject>).keys, level: -4 } },
+      title: 'Lower',
+      parts: { keys: { ...keys, level: -4 }, bass },
     })
     expect(said).toEqual([])
   })
@@ -220,7 +222,7 @@ describe('a change put into a piece', () => {
       const cases: [change: JsonObject, said: string[]][] = [
         [
           { parts: { keys: { effects: 'chorus' } } },
-          [went('parts.keys.effects: has other effects now', filter)],
+          [went('parts.keys.effects.device: has another device now', filter)],
         ],
         [
           { parts: { keys: { effects: null } } },
@@ -257,7 +259,7 @@ describe('a change put into a piece', () => {
       ])
       expect((await moved({ spaces: { hall: { effects: 'chorus' } } }, base))[1]).toEqual([
         went(
-          'spaces.hall.effects: has other effects now',
+          'spaces.hall.effects.device: has another device now',
           'the moves of "tape.drive" and "tape.age"',
         ),
       ])
@@ -672,7 +674,9 @@ describe('a change put into a piece', () => {
       sections: { B: { like: 'A', play: { bass: null } } },
     })
     expect((document.sections as Record<string, JsonObject>).B).toEqual({ like: 'A', play: {} })
-    expect(said).toEqual([])
+    expect(said).toEqual([
+      'parts: "bass" went, with all that the sections play, pedal and move of it',
+    ])
   })
 
   it('says where a part plays again whose rest is taken back', () => {

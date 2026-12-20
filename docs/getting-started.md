@@ -57,7 +57,8 @@ destination.
 
 npm 12 refuses a dependency that comes from a repository until it is told
 otherwise: with `--allow-git=root` on the command, or, for `npm ci` as well, with
-the line `allow-git=root` in the app's `.npmrc`.
+the line `allow-git=root` in the app's `.npmrc`. The same command with another
+commit moves the pin. Without a commit npm 12 refuses it where one is pinned already.
 
 ### Local iteration against an app
 

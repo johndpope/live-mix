@@ -305,9 +305,10 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
       piece.next = Infinity
       leaving.push(piece)
       current = null
+      // One that leaves already and goes sooner was told of then.
+      report.event('music over', piece.name, at)
     }
     piece.end = until
-    report.event('music over', piece.name, at)
     tried(piece, (player) => player.end(until))
   }
 

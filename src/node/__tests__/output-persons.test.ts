@@ -129,7 +129,8 @@ describe('a name that something else has', () => {
       near: [],
     })
     await keep('Rain')
-    expect(await folder().open('samples')).toEqual({ wrong: `${wrong}.`, near: ['rain'] })
+    const others = ['rain']
+    expect(await folder().open('samples')).toEqual({ wrong: `${wrong}.`, near: [], others })
     for (const title of ['Sample', 'Temples']) await keep(title)
     expect(await folder().open('samples')).toMatchObject({ near: ['sample', 'temples'] })
   })

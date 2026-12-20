@@ -235,21 +235,21 @@ const SCENES: readonly Omit<FactoryPack, 'shelf' | 'sounds' | 'chains'>[] = [
   },
 ]
 
-export const FACTORY_PACKS: readonly FactoryPack[] = [
-  ...SCENES.map((pack): FactoryPack => ({
+export const FACTORY_PACKS: readonly FactoryPack[] = /* @__PURE__ */ [
+  SCENES.map((pack): FactoryPack => ({
     ...pack,
     shelf: 'scenes',
     sounds: WITH_SOUNDS.has(pack.id) ? FACTORY_SOUND_PACK_SIZE : 0,
     chains: FACTORY_CHAIN_PACK_SIZE,
   })),
-  ...FOCUSED_PACKS.map((pack): FactoryPack => ({
+  FOCUSED_PACKS.map((pack): FactoryPack => ({
     ...pack,
     count: FACTORY_PACK_SIZE,
     sounds: 0,
     chains: 0,
   })),
-  ...SET_PACKS,
-]
+  SET_PACKS,
+].flat()
 
 export function factoryPack(id: string): FactoryPack | undefined {
   return FACTORY_PACKS.find((pack) => pack.id === id)

@@ -15,13 +15,17 @@ import { MIX_PRESETS, type MixPreset, mixPresetNamed, placeOfChain } from './mix
 const MOST_EFFECTS = 16
 
 /** The effects of a chain of the bank, by its id or its name. */
-function chainNamed(asked: string): readonly PatchDevice[] | undefined {
+export function chainNamed(asked: string): readonly PatchDevice[] | undefined {
   const plain = plainName(asked)
   const chain =
     FACTORY_CHAINS.find(({ id }) => id === asked) ??
     FACTORY_CHAINS.find(({ name }) => plainName(name) === plain)
   return chain?.effects
 }
+
+/** The effects and the chains with the names that are nearest to one that nothing has, the nearest first. */
+export const effectsNear = (name: string, known: KnownDevices): string[] =>
+  nearestNames(name, [...idsOf('effect', known), ...FACTORY_CHAINS.map((each) => each.name)])
 
 /** One entry of a list of effects, as the devices it stands for. */
 export function readEffectOrChain(
@@ -45,8 +49,7 @@ export function readEffectOrChain(
     } else if (!chain && kinds) {
       reader.wrong(at, kinds)
     } else if (!chain) {
-      const names = () => [...idsOf('effect', known), ...FACTORY_CHAINS.map((each) => each.name)]
-      reader.wrong(at, `there is no effect ${quoted(name)}`, () => nearestNames(name, names()))
+      reader.wrong(at, `there is no effect ${quoted(name)}`, () => effectsNear(name, known))
     } else if (map && Object.keys(map).length > 1) {
       const held = chain.map(({ deviceId }) => deviceId).join(', ')
       reader.wrong(at, `${quoted(name)} is a chain of effects (${held}), and takes no settings`)

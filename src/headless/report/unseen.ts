@@ -24,7 +24,7 @@ export const UNSEEN = {
   timing:
     'Whether what is struck comes in time was measured only of a recording beside a drum or beside another part.',
   one_speaker:
-    'What is left of it where both sides come out of one speaker was not measured, but for the tones of its parts.',
+    'What is left of each part where both sides come out of one speaker was not measured, but for its tones.',
   rooms:
     'Whether the rooms its recordings were made in go with each other and with the rest was not measured.',
   hit_pitch:
@@ -39,7 +39,7 @@ export type UnseenCode = keyof typeof UNSEEN
 export const UNSEEN_SHORT: Readonly<Record<UnseenCode, string>> = {
   recorded_notes: 'whether the notes in its recordings fit',
   timing: 'its timing',
-  one_speaker: 'its sound in mono',
+  one_speaker: 'its parts in mono',
   rooms: 'how the rooms of its recordings go together',
   hit_pitch: 'the tuning of its drums and hits',
   material: 'how clean its recordings are',
@@ -159,7 +159,7 @@ export function unseenLines(
   { heard, saidOfNotes = [], codesSaid = [] }: HeardOf = {},
   all = false,
 ): readonly string[] {
-  const { problems, unseen = inSound(report) } = report
+  const { problems, unseen = inGame(report) } = report
   const silent = problems.flatMap((its) => (its.code === 'silent_part' ? (its.parts ?? []) : []))
   const { parts: unread = [], made = {} } =
     unseen.find(({ code }) => code === 'recorded_notes') ?? {}
@@ -180,9 +180,9 @@ export function unseenLines(
   return [`not made out: ${notes}, which ${are} ${recordingsSaid(parts.map(kindOf))}.${ask}`]
 }
 
-/** What can be known of a sound that is no piece: whether its sides are the same. */
-const inSound = ({ piece, whole: { width } }: Report): readonly Unseen[] =>
-  piece || width === null ? [] : [{ code: 'one_speaker' }]
+/** What is known of a game: how far its two sides are apart. Neither them nor what one speaker leaves of it is told. */
+const inGame = ({ game, whole: { width } }: Report): readonly Unseen[] =>
+  game && width !== null ? [{ code: 'one_speaker' }] : []
 
 /** The one sentence that names all of it. The notes come last, since they can be those of several parts. */
 function nobodyLooked(
@@ -190,7 +190,9 @@ function nobodyLooked(
   notes: readonly string[],
   report: Report,
 ): readonly string[] {
-  const all = [...unseen.map(({ code }) => UNSEEN_SHORT[code]), ...notes]
+  const inShort = (code: UnseenCode): string =>
+    report.game && code === 'one_speaker' ? 'its sound in mono' : UNSEEN_SHORT[code]
+  const all = [...unseen.map(({ code }) => inShort(code)), ...notes]
   if (all.length === 0) return []
   const them = all.length === 1 ? 'it' : 'them'
   const but = unseen.some((its) => isSaidOf(its, report))

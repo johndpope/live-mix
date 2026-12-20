@@ -9,6 +9,7 @@ import { setAssetReader } from '../../dsp/assets'
 import { type LoopFacts } from '../../library/fit'
 import { type Made, type PartSound } from '../piece/format'
 import {
+  type GameReport,
   type ProblemCode,
   type RemarkCode,
   type Report,
@@ -20,6 +21,7 @@ import {
   type UnseenCode,
   type WordsOptions,
 } from '../report'
+import { unseenLines } from '../report/unseen'
 import { hiss, recording, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { Reporter } from './report-support'
@@ -40,6 +42,9 @@ const recorded = (
   plays: { note?: number; loop?: LoopFacts | 'bed' } = {},
 ): PartSound =>
   recording(id, { seconds, takes: () => Promise.resolve([take(seconds, at)]), ...plays }, { role })
+
+/** Of a rehearsal nothing counts here but that it is one. */
+const GAME = {} as unknown as GameReport
 
 /** Two bars at 120. */
 const LOOP: LoopFacts = { seconds: 4, tempo: 120, beats: 8, hits: true }
@@ -184,7 +189,7 @@ describe('what was not looked at in a piece', () => {
     const codes = (report.unseen ?? []).map(({ code }) => code)
     expect(codes).toEqual(['timing', 'one_speaker'])
     expect(reportText(report, { since: BEFORE })).not.toMatch(/looked at|not made out/)
-    expect(reportText(report)).toContain('\nNobody looked at its timing or its sound in mono.\n')
+    expect(reportText(report)).toContain('\nNobody looked at its timing or its parts in mono.\n')
   })
 
   it('is the time things come in, where anything is struck', async () => {
@@ -208,7 +213,7 @@ describe('what was not looked at in a piece', () => {
     expect(await codesOf('wash')).toEqual(['material'])
   })
 
-  it('is what one speaker leaves of it, where its sides are not the same', async () => {
+  it('is what one speaker leaves of its parts, where its sides are not the same', async () => {
     const alike = await reporter.of(piece({ singer: ['phrase', 'C4:4 | C4:4'] }))
     expect(alike.report.whole.width).toBeNull()
     expect(alike.report.unseen?.map(({ code }) => code)).not.toContain('one_speaker')
@@ -299,15 +304,15 @@ describe('the line a report has for it', () => {
     const said = (...codes: readonly UnseenCode[]): string | undefined =>
       lineIn(ofPiece(codes.map((code) => ({ code, parts: ['loop'] }))))
     expect(said('timing')).toBe('Nobody looked at its timing.')
-    expect(said('timing', 'one_speaker')).toBe('Nobody looked at its timing or its sound in mono.')
+    expect(said('timing', 'one_speaker')).toBe('Nobody looked at its timing or its parts in mono.')
     expect(said('recorded_notes', 'timing', 'one_speaker')).toBe(
-      'Nobody looked at its timing, its sound in mono or whether the notes in "loop" fit.',
+      'Nobody looked at its timing, its parts in mono or whether the notes in "loop" fit.',
     )
     expect(said('timing', 'one_speaker', 'hit_pitch')).toBe(
-      'Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.',
+      'Nobody looked at its timing, its parts in mono or the tuning of its drums and hits.',
     )
     expect(said(...ALL)).toBe(
-      'Nobody looked at its timing, its sound in mono, how the rooms of its recordings go together, the tuning of its drums and hits, how clean its recordings are or whether the notes in "loop" fit.',
+      'Nobody looked at its timing, its parts in mono, how the rooms of its recordings go together, the tuning of its drums and hits, how clean its recordings are or whether the notes in "loop" fit.',
     )
     // One in which nothing is heard has more to answer, and nothing is known of one from before it.
     for (const none of [ofPiece([]), ofPiece()]) expect(lineIn(none)).toBeUndefined()
@@ -323,14 +328,17 @@ describe('the line a report has for it', () => {
     }
   })
 
-  it('says all of it of what is measured, and of a sound what can be known of one', () => {
-    const sound = report()
-    const mono = { ...sound, whole: { ...WHOLE, width: null } }
-    // One that was only just made is told of as it was.
-    expect(lineIn(sound)).toBeUndefined()
-    const said = 'Nobody looked at its sound in mono.'
-    expect(lineIn(sound, { allUnseen: true })).toBe(said)
-    expect(lineIn(mono, { allUnseen: true })).toBeUndefined()
+  it('says all of it of what is measured, and nothing of a sound, whose two sides are told of', () => {
+    for (const width of [-9, 200, null]) {
+      const sound = { ...report(), whole: { ...WHOLE, width } }
+      expect(lineIn(sound)).toBeUndefined()
+      expect(lineIn(sound, { allUnseen: true })).toBeUndefined()
+    }
+    // Those of a game are told of by nobody. Where both are the same one speaker leaves all of it.
+    const ofGame = (width: number | null): readonly string[] =>
+      unseenLines({ ...report(), game: GAME, whole: { ...WHOLE, width } }, {}, true)
+    expect(ofGame(-9)).toEqual(['Nobody looked at its sound in mono.'])
+    expect(ofGame(null)).toEqual([])
     const its = ofPiece([{ code: 'timing' }, { code: 'one_speaker' }])
     expect(lineIn(its, { since: BEFORE })).toBeUndefined()
     expect(lineIn(its, { since: BEFORE, allUnseen: true })).toBe(lineIn(its))

@@ -259,8 +259,8 @@ function saidOf(scene: Scene, trouble: Trouble): string {
     case 'clash':
       return clashSaid(scene, trouble)
     case 'clash_in_part': {
-      const [worst, ...others] = trouble.places
-      return `two notes of ${named} rub: ${besideSaid(scene, worst, 0)}${inMore(1 + others.length)}${thoughSaid(scene, worst)}${outsideSaid(trouble)}`
+      const [worst] = trouble.places
+      return `two notes of ${named} rub: ${besideSaid(scene, worst, 0)}${thoughSaid(scene, worst)}${andIn(scene, trouble)}${outsideSaid(trouble)}`
     }
     case 'chord_rings_on':
       return ringSaid(scene, trouble)
@@ -292,6 +292,13 @@ const GONE_FROM = 15
 /** `, and in 3 more places`, where the first of them was told. */
 const inMore = (count: number): string =>
   count > 1 ? `, and in ${counted(count - 1, 'more place')}` : ''
+/** The same with the next of them by name. Who is told of one alone mends that one, and hears of the next a round later. */
+const andIn = (scene: Scene, { places }: Pick<Trouble, 'places'>): string => {
+  const others = places.slice(1).map(({ from }) => placeSaid(scene, from))
+  return others.length === 0 ? '' : `${inMore(places.length)}: ${listedShort(others, NAMED)}`
+}
+/** So many places are named behind the first. */
+const NAMED = 2
 const more = (count: number, what: string): string =>
   count > 1 ? `, and ${counted(count - 1, `more ${what}`)}` : ''
 
@@ -321,7 +328,7 @@ function outsideSaid({ places, outside = [] }: Trouble): string {
 function clashSaid(scene: Scene, trouble: Trouble): string {
   const { part, places, beside } = trouble
   const [worst] = places
-  const both = `${besideSaid(scene, worst, beside.length)}${inMore(places.length)}${thoughSaid(scene, worst)}`
+  const both = `${besideSaid(scene, worst, beside.length)}${thoughSaid(scene, worst)}${andIn(scene, trouble)}`
   return `${quoted(part)} rubs with ${listedShort(beside.map(quoted), 2)}: ${both}${outsideSaid(trouble)}`
 }
 
@@ -357,7 +364,7 @@ function tuningSaid(scene: Scene, { part, places, beside, lean }: Trouble): stri
   const [worst] = places
   const { from, fault } = worst
   if (fault.because !== 'this note') {
-    return `${named} is out of tune with ${listedShort(beside.map(quoted), 2)}: ${besideSaid(scene, worst, beside.length)}${inMore(places.length)}`
+    return `${named} is out of tune with ${listedShort(beside.map(quoted), 2)}: ${besideSaid(scene, worst, beside.length)}${andIn(scene, { places })}`
   }
   const keyOf = (place: Place): number => Math.round(place.mine.note + (place.fault.by ?? 0))
   const same = places.filter((place) => keyOf(place) === keyOf(worst))

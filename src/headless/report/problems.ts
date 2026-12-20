@@ -370,7 +370,7 @@ interface Within {
 }
 
 /** The change after which these controls of some parts, groups or the mix do not move any more. */
-function stilled(
+export function stilled(
   document: JsonObject,
   names: readonly string[],
   controls: readonly string[],

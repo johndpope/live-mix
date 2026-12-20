@@ -9,7 +9,8 @@ import { FieldReader, inside } from '../fields'
 import { type Issue, stops } from '../issues'
 import { type JobRun } from '../jobs'
 import { listed, nearestNames } from '../names'
-import { creditsOf, reportSound } from '../report'
+import { effectsReady } from '../piece/change-device'
+import { asMade, creditsOf, reportSound } from '../report'
 import { amount, counted, quoted } from '../say'
 import {
   KIND_NAMES,
@@ -155,7 +156,11 @@ function changeSound(
   change: JsonObject,
 ): { document: JsonObject; issues: readonly Issue[] } {
   // One that was to begin with a recipe there is none of still waits for its name.
-  if (base.from !== undefined) return { document: inTurn(base, change), issues: [] }
+  if (base.from !== undefined) {
+    const [first, second] = [structuredClone(base), structuredClone(change)]
+    const issues = effectsReady(first, second)
+    return { document: inTurn(first, second), issues }
+  }
   const { from = null, ...its } = change
   const read = readRecipe({ ...its, from: 'it' }, { from: () => base as unknown as SoundRecipe })
   // A change with something in it that no document can hold is told of, and changes nothing.
@@ -365,7 +370,7 @@ export async function variationsOf(
 
 async function makeReady(
   ready: Ready,
-  _document: JsonObject,
+  document: JsonObject,
   host: ToolHost,
   { signal, onProgress }: Required<ToolRun>,
 ): Promise<Product> {
@@ -382,10 +387,14 @@ async function makeReady(
   const made = await sideBySide(variations, workers.width, signal, async (variation, ended) => {
     const run = { signal: ended }
     const audio = await render(variation, run)
-    const reported = await reportSound(title, { audio, round: loop }, { workers, ...run })
+    const { report, picture } = await reportSound(
+      title,
+      { audio, round: loop },
+      { workers, ...run },
+    )
     done += 1
     tell()
-    return { audio, ...reported }
+    return { audio, report: asMade(report, document), picture }
   })
   const report = await reportOnTakes(recipe, made, async (other) =>
     (await variationsOf({ ...ready, recipe: other }, host))(0, { signal }),

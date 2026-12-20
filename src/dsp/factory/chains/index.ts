@@ -10,12 +10,12 @@ import { TEXTURE_CHAINS } from './texture'
 import { PITCH_CHAINS } from './pitch'
 import { MASTER_CHAINS } from './master'
 
-export const FACTORY_CHAINS: readonly FactoryChain[] = [
-  ...SPACE_CHAINS,
-  ...ECHO_CHAINS,
-  ...TAPE_CHAINS,
-  ...MOTION_CHAINS,
-  ...TEXTURE_CHAINS,
-  ...PITCH_CHAINS,
-  ...MASTER_CHAINS,
-]
+export const FACTORY_CHAINS: readonly FactoryChain[] = /* @__PURE__ */ [
+  SPACE_CHAINS,
+  ECHO_CHAINS,
+  TAPE_CHAINS,
+  MOTION_CHAINS,
+  TEXTURE_CHAINS,
+  PITCH_CHAINS,
+  MASTER_CHAINS,
+].flat()

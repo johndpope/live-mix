@@ -48,7 +48,7 @@ describe.each(BOTH)('a tone that its pedal holds on, %s', (_, tellOf) => {
         code: 'clash_in_part',
         parts: ['keys'],
         said: expect.stringMatching(
-          /^two notes of "keys" rub: F3 beside E3, a half step apart, for 4\.\d beats in A, bar 2, beat 1 \(0:02\), and in 1 more place$/,
+          /^two notes of "keys" rub: F3 beside E3, a half step apart, for 4\.\d beats in A, bar 2, beat 1 \(0:02\), and in 1 more place: A, bar 4, beat 1 \(0:06\)$/,
         ),
         how: 'Only its pedal holds that on: "chords" lets it up where the harmony changes',
         try: { parts: { keys: { pedal: 'chords' } } },

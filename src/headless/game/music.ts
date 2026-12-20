@@ -31,6 +31,8 @@ export interface PhraseSound {
   /** The section of the piece it is. */
   readonly section: string
   readonly seconds: number
+  /** The parts that play something in it. */
+  readonly parts: readonly string[]
   /** What is heard of each layer in it, by its name. Two phrases with the same sound have one and the same. */
   readonly layers: ReadonlyMap<string, PlanarAudio>
   /** How much louder it is than in the piece as it was written, once all of the music is as loud as that was, in dB. */
@@ -186,11 +188,12 @@ function levelled(
   return {
     ...{ fileDb, levelDb: wanted - fileDb, heldDb: written.heldDb },
     changedDb: isHeard ? own - (loudness - written.gainDb) : 0,
-    phrases: phrases.map(({ section, seconds: lasts }, index) => {
+    phrases: phrases.map(({ section, seconds: lasts, parts }, index) => {
       const was = before[index]
       const now = strengthOf(cutOf(once, starts[index], frameOf(lasts))) + up
       return {
         ...{ section, seconds: lasts, layers: sounds[index] },
+        parts: parts.map(({ part }) => part.name),
         louderDb: Number.isFinite(now - was) ? now - was : 0,
         underDb: was > -Infinity ? strongest - was : Infinity,
       }

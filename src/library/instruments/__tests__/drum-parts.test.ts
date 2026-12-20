@@ -236,6 +236,44 @@ describe('a part of a loop', () => {
     expect(drumsIn(['snare'], [AT, knock(0.3)], [AT, shaker])).toEqual(['snare'])
   })
 
+  it('is a snare where only its skin is over at once, as one that is struck dry, and its wires go on', () => {
+    const skin = (hz: number) => shaped(tone(0.25, hz, [[1, 0.5]]), dying(0.12))
+    const wires = tick(0.4, 0.12, 7)
+    expect(drumsIn(['snare'], [AT, skin(190)], [AT, wires])).toEqual(['snare'])
+    // What lies higher is a knock, and with a hat over it nobody knows whose the rattle is.
+    expect(drumsIn(['snare'], [AT, skin(330)], [AT, wires])).toEqual([])
+    expect(drumsIn(['snare', 'hat'], [AT, skin(190)], [AT, wires])).toEqual([])
+    // It lies under 250 Hz, and what is heard under 150 Hz makes it no lower.
+    expect(drumsIn(['snare'], [AT, skin(245)], [AT, wires])).toEqual(['snare'])
+    expect(drumsIn(['snare'], [AT, skin(250)], [AT, wires])).toEqual([])
+    expect(drumsIn(['snare'], [AT, skin(248)], [AT, skin(120), 0.3], [AT, wires])).toEqual([])
+    // Nor is it one where nothing goes on.
+    expect(drumsIn(['snare'], [AT, skin(190)], [AT, shaped(wires, dying(0.12))])).toEqual([])
+  })
+
+  it('is no snare where so short a skin is a knock, and what goes on over it are no wires', () => {
+    const knock = shaped(tone(0.25, 190, [[1, 0.5]]), dying(0.12))
+    const wires = tick(0.4, 0.12, 7)
+    const goesOn = (...sounds: readonly Laid[]) => drumsIn(['snare'], [AT, knock], ...sounds)
+    // A shaker that is far softer than the knock.
+    expect(goesOn([AT, wires, 0.35])).toEqual(['snare'])
+    expect(goesOn([AT, wires, 0.3])).toEqual([])
+    // The noise of a room, which was there before it. Wires that are hardly louder are not told from that.
+    expect(goesOn([0, noise(1.5, 0.03, 21)])).toEqual([])
+    expect(goesOn([0, noise(1.5, 0.01, 21)], [AT, wires])).toEqual(['snare'])
+    expect(goesOn([0, noise(1.5, 0.02, 21)], [AT, wires])).toEqual([])
+    /** What rattles around 5 kHz: the nearer its share is to 1, the less of it lies under 2 kHz. */
+    const jingles = (share: number): Float32Array => {
+      const high = tone(0.4, 5000, [[1, 1]])
+      const rattle = dullNoise(0.4, share, 0.2, 7).map((value, i) => value * high[i])
+      return shaped(rattle, dying(0.6))
+    }
+    expect(goesOn([AT, jingles(0.98)])).toEqual(['snare'])
+    expect(goesOn([AT, jingles(0.99)])).toEqual([])
+    // With a hat told in it as well nobody knows whose they are.
+    expect(drumsIn(['snare', 'hat'], [AT, knock], [AT, jingles(0.98)])).toEqual([])
+  })
+
   it('is none of them where a tom is told, whatever is struck in it', () => {
     expect(drumsIn(['tom'], [AT, tom()])).toEqual([])
     expect(drumsIn(['tom'], [AT, kick()])).toEqual([])

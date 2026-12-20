@@ -7,7 +7,7 @@
 import { type PatchDevice, patchDeviceParams } from '../../core/devices/patch'
 import { type DeviceDescriptor } from '../../core/devices/registry'
 import { controlNamed, type KnownDevices, readControl } from '../devices'
-import { type FieldReader, inside, isMap } from '../fields'
+import { FieldReader, inside, isMap } from '../fields'
 import { listed, nearestNames, plainName } from '../names'
 import { DYNAMICS } from '../music'
 import { amount, quoted, quotedName, shown } from '../say'
@@ -29,6 +29,8 @@ export interface Movable {
 export const MOST_VALUES = 64
 /** How far a move turns a level up at most, in dB. */
 export const MOST_LOUDER = 12
+/** How many moves that stand in an object are shown in one name each. */
+const SHOWN = 3
 /** It can go further down than one that stands: to where nothing is heard. */
 const LEVEL = { what: 'a level in dB', least: -80, most: MOST_LOUDER, bring: true } as const
 const PAN = { what: 'a place from left to right', least: -1, most: 1, bring: true } as const
@@ -51,9 +53,37 @@ export function readMove(
   over: Over,
   reader: FieldReader,
 ): Move | undefined {
+  const isOne = (each: string): boolean =>
+    readTarget(each, path, movables, known, new FieldReader()) !== undefined
+  if (tellNames(name, value, path, isOne, reader)) return undefined
   const target = readTarget(name, path, movables, known, reader)
   if (!target || meansSend(name, target, value, path, movables, known, reader)) return undefined
   return readMoveOf(target, value, path, movables, known, over, reader)
+}
+
+/**
+ * Whether moves stand here as an object under what they are of, as in `"keys": {"level": [-6, 0]}`,
+ * which is then told with the names that would do. `isOne` says whether something moves by a name.
+ */
+export function tellNames(
+  name: string,
+  value: unknown,
+  path: string,
+  isOne: (name: string) => boolean,
+  reader: FieldReader,
+): boolean {
+  const namesIn = (under: string, its: unknown): string[] =>
+    !isMap(its) || isOne(under)
+      ? []
+      : Object.entries(its).flatMap(([key, each]) => {
+          const whole = `${under}.${key}`
+          return isOne(whole) ? [whole] : namesIn(whole, each)
+        })
+  const names = namesIn(name, value)
+  if (names.length === 0) return false
+  const forms = listed(names.slice(0, SHOWN).map((each) => `${quoted(each)}: …`))
+  reader.wrong(path, `each move is written in one name, as in ${forms}`)
+  return true
 }
 
 /** The same where it is known already what moves. */

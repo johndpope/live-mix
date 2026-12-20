@@ -11,8 +11,9 @@ import { setAssetReader } from '../../dsp/assets'
 import { readBank } from '../../game'
 import { applyChange } from '../change'
 import { type Issue, issueLine } from '../issues'
+import { listed } from '../names'
 import { changePiece, checkPiece } from '../piece'
-import { readRecipe, recipeNamed } from '../sound'
+import { KINDS, readRecipe, recipeNamed } from '../sound'
 import { soundFinder } from '../tools/finder'
 import { makeMusic } from '../tools/make-music'
 import { callTool } from '../tools/tool'
@@ -136,6 +137,22 @@ describe('the documents of the examples', () => {
   it.each(documents)('%s has nothing wrong in it', async (path) => {
     expect(await wrongWith(exampleJson(path))).toEqual([])
   })
+})
+
+it('says of each kind of layer how soon it is there', () => {
+  const page = fileText('docs/sound-recipes.md').replace(/\s+/g, ' ')
+  /** The kinds that take so many milliseconds. */
+  const taking = (ms: number): string => {
+    const kinds = Object.entries(KINDS).filter(([, { attack }]) => attack === ms / 1000)
+    return listed(kinds.map(([kind]) => `\`${kind}\``).sort(), 'or')
+  }
+  for (const said of [
+    `A layer that is ${taking(1)} comes in within a millisecond, and a ${taking(0.5)} takes half of one.`,
+    `One that is ${taking(4)} takes four, and a ${taking(6)} one six, so that nothing clicks.`,
+  ]) {
+    expect(page).toContain(said)
+  }
+  expect(new Set(Object.values(KINDS).map(({ attack }) => attack)).size).toBe(4)
 })
 
 describe.each([

@@ -76,7 +76,9 @@ describe('two written parts that rub', () => {
   it('are told once with all places, and the note once however often its section is played', async () => {
     const told = await toldOf(section('Dm | Dm | Dm | Dm', play, { key: 'D minor', form: 'A A A' }))
     const [{ said, at, measured, how }] = told.problems
-    expect(said).toMatch(/for 4 beats in A, bar 3, beat 1 \(0:04\), and in 2 more places$/)
+    expect(said).toMatch(
+      /for 4 beats in A, bar 3, beat 1 \(0:04\), and in 2 more places: A, bar 3, beat 1 \(0:12\) and A, bar 3, beat 1 \(0:20\)$/,
+    )
     expect(measured).toBe(3)
     expect(at?.map(({ bar, seconds }) => [bar, seconds])).toEqual([
       [3, 4],
@@ -223,7 +225,7 @@ describe('a recording that rubs', () => {
     expect(codes(told)).toEqual(['clash hum', 'out_of_tune hum'])
     const [problem, flat] = told.problems
     expect(problem.said).toMatch(
-      /^"hum" rubs with "keys": Bb4 \(18 cents flat\) beside A4, a half step apart, for 4 beats in A, bar 2, beat 1 \(0:02\), and in 5 more places$/,
+      /^"hum" rubs with "keys": Bb4 \(18 cents flat\) beside A4, a half step apart, for 4 beats in A, bar 2, beat 1 \(0:02\), and in 5 more places: A, bar 4, beat 1 \(0:06\), A, bar 1, beat 1 \(0:00\) and 3 more$/,
     )
     // A half step down, and 18 cents of it back.
     expect(problem.how).toBe('Its tones fit what the others play 0.82 semitones down')
@@ -579,7 +581,7 @@ describe('a part that is out of tune', () => {
     expect(codes(told)).toEqual(['out_of_tune hum'])
     const [{ said, try: change, how }] = told.problems
     expect(said).toMatch(
-      /^"hum" is out of tune with "keys": A4 \(16 cents flat\) beside A4 for 3 beats in A, bar 2, beat 2 \(0:02\), and in 5 more places$/,
+      /^"hum" is out of tune with "keys": A4 \(16 cents flat\) beside A4 for 3 beats in A, bar 2, beat 2 \(0:02\), and in 5 more places: A, bar 4, beat 2 \(0:06\), A, bar 1, beat 1 \(0:00\) and 3 more$/,
     )
     expect(change).toEqual({
       sections: { A: { play: { hum: { cut: '0-8', semitones: 0.16 } } } },

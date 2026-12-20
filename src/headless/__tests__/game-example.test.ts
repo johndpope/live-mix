@@ -1,8 +1,9 @@
 // The banks under `examples/banks`, each with a script of its name under
 // `examples/scripts`. Whoever writes a bank reads one of them first and copies
 // from it, so each has to be right as it stands: nothing in it is mended,
-// nothing of it is worth a look, and a game has all of it. What the script does
-// asks for everything in its bank, and nothing is wrong with how that sounds.
+// nothing is to be put right or worth a look, and a game has all of it. What
+// the script does asks for everything in its bank, and nothing is wrong with
+// how that sounds.
 
 import { readdirSync, readFileSync } from 'node:fs'
 
@@ -57,7 +58,7 @@ describe.each(readdirSync(new URL('banks/', EXAMPLES)))('the example %s', (file)
   it('is baked as it stands, and a game has all that is in it', async () => {
     const { text, failed } = await callTool(bakeGameAudio, { bank }, host)
     if (failed) throw new Error(text)
-    for (const word of ['mended', 'worth a look', 'did not come with']) {
+    for (const word of ['mended', 'did not come with', 'worth a look', 'to put right']) {
       expect(text).not.toContain(word)
     }
 

@@ -499,12 +499,14 @@ describe('a report as text', () => {
       return reportText({ ...FULL, remarks, ...more }, { score }).split('\n')
     }
     expect(told(['dry'])[0]).toMatch(/^Harbour at six: no problem found\. /)
-    expect(told(['dry']).at(-1)).toMatch(/ Ask the person to listen before you change more\.$/)
+    // What it leaves worth a look is told to them, in as many letters as where nothing is.
+    expect(told(['dry']).at(-1)).toMatch(/ Ask the person to listen, and say what is above\.$/)
+    expect(told([]).at(-1)).toMatch(/ Ask the person to listen before you change more\.$/)
     const [one, two] = [told(['off_the_beat', 'dry']), told(['ringing_stroke', 'held_noise'])]
     expect(one[0]).toMatch(/^Harbour at six: no problem found, but look at off_the_beat first\. /)
     expect(two[0]).toMatch(/ found, but look at ringing_stroke and held_noise first\. /)
     expect(one.at(-1)).toBe(
-      'This was measured, and nobody has heard it. Answer off_the_beat unless that is meant, in three rounds at most, then ask the person to listen.',
+      'This was measured, and nobody has heard it. Answer off_the_beat unless that is meant, in three rounds at most, then ask the person to listen, and say what is left.',
     )
     expect(two.at(-1)).toMatch(/ Answer ringing_stroke and held_noise unless that is meant, in /)
     // Whoever has mostly not heard one of them is not sent to it first.
@@ -728,7 +730,7 @@ describe('what the person heard before', () => {
       lines[lines.length - 1].slice('This was measured, and nobody has heard it. '.length),
     ]
   }
-  const thenAsk = ', in three rounds at most, then ask the person to listen.'
+  const thenAsk = ', in three rounds at most, then ask the person to listen, and say what is left.'
 
   it('is said behind a remark, which comes before all that they said nothing of', () => {
     const score: Score = { limited: { heard: 1, not: 4 }, one_bar: { heard: 1, not: 4 } }
@@ -804,9 +806,17 @@ describe('what the person heard before', () => {
     for (const heard of ['bare', 'lead']) {
       expect(ends({ remarks: ofTwo }, said([heard]))).toEqual([
         'no problem found, but look at bare first',
-        `Answer bare${thenAsk}`,
+        'Answer bare, in three rounds at most, then ask the person to listen.',
       ])
     }
+    // Nobody tells them what they said themselves, or what is fine by them.
+    expect(ends({ remarks: [BARE] }, said(['bare']))[1]).toMatch(/ ask the person to listen\.$/)
+    expect(ends({ remarks }, said(['dark'], ['limited', 'narrow', 'one_bar', 'all_play']))).toEqual(
+      [
+        'no problem found, but look at dark first',
+        'Answer dark, in three rounds at most, then ask the person to listen.',
+      ],
+    )
   })
 
   it('is to be answered beside the problems that are left, which come first', () => {

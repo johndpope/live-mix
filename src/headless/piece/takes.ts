@@ -43,7 +43,7 @@ export function settlesKey(root: number): string {
 
 /**
  * What is said of a loop that was brought to a piece, to stand after its name. Nothing where it is
- * played as it is, unless its beats or the mode of its key had to be taken for granted for that.
+ * played as it is, unless its beats or its key are not known, or only the root of that.
  */
 export function loopSaid(
   { beats, tempo, key, keyRoot }: LoopFacts,
@@ -51,7 +51,9 @@ export function loopSaid(
   piece: MusicKey | undefined,
 ): string | undefined {
   const isOpen = piece !== undefined && key === undefined && keyRoot !== undefined
-  if (how === 'as it is' && (beats ?? tempo) !== undefined && !isOpen) return undefined
+  // What has no key, such as a beat, has `null` for one, and nothing is said of it.
+  const isKnown = (beats ?? tempo) !== undefined && (piece === undefined || key !== undefined)
+  if (how === 'as it is' && isKnown) return undefined
   return `is a loop: ${said}${isOpen ? `. ${settlesKey(keyRoot)}` : ''}`
 }
 

@@ -8,14 +8,17 @@ import { changePiece, checkPiece, MIX_PRESETS_SAID, type Piece, renderPiece } fr
 import { hasOneVoice } from '../piece/one-voice'
 import { outlinePiece, outlineText, reportPiece } from '../report'
 import { beforeLines, harmonyBefore, worstBefore } from '../report/harmony-before'
+import { mendLines } from '../report/mend-words'
 import { outlineWithPlaces, unmeasured } from '../report/outline'
 import { type SaidBefore } from '../report/score'
 import { quoted } from '../say'
-import { midiOf, sheetOf } from '../sheet'
+import { midiOf, readPiece } from '../sheet'
 import { soundFinder } from './finder'
+import { LEAST_PIECE, ofTheGuide } from './guide-example'
 import { toldOfNext } from './heard-next'
 import { type ToolHost } from './host'
 import { type Craft, makeWith } from './make'
+import { onlyLetRun } from './only-let-run'
 import { playedInPiece } from './played'
 import { saidBefore } from './said-before'
 import { olderSaid } from './say-folders'
@@ -40,7 +43,7 @@ const PIECES: Craft<Piece> = {
     )
     return {
       ...{ thing: piece, document, recordings: [...plays.values()], plays },
-      issues,
+      issues: document ? [...ofTheGuide(document), ...issues] : issues,
       before: async (shown, isMade) => {
         if (!piece || !document) return []
         const its = { from: shown?.name ?? from, shown, isMade }
@@ -58,20 +61,31 @@ const PIECES: Craft<Piece> = {
   plays: playedInPiece,
   async before(piece, document, host, { signal }, looked) {
     const { workers, held } = host
-    const sheet = await sheetOf(piece, { workers, held, signal })
+    const read = await readPiece(piece, { workers, held, signal })
+    const { sheet } = read
     const before = await harmonyBefore(piece, document, sheet, { workers, held, signal })
     const outline = outlineWithPlaces(piece, before)
     const said = await toldOfNext(unmeasured(outline, before.problems), host, looked)
-    const wrong = 'not all of its notes go together'
+    const runs = onlyLetRun(read, host.library)
+    const wrong = [
+      ...(before.problems.length > 0 ? ['not all of its notes go together'] : []),
+      ...(runs.length > 0 ? ['a take of single notes in it is only let run'] : []),
+    ]
+    const its = beforeLines(before, said)
+    const after = its.filter((line) => /^\d+\. /.test(line)).length
     return {
-      ...{ lines: beforeLines(before, said), outline: outlineSaid(piece, outline, said) },
-      ...(before.problems.length > 0 && { wrong }),
+      ...{
+        lines: [...its, ...mendLines(runs, { after })],
+        outline: outlineSaid(piece, outline, said),
+      },
+      ...(wrong.length > 0 && { wrong: wrong.join(', and ') }),
     }
   },
   async make(piece, document, host, { signal, onProgress }) {
     const { workers, held } = host
     // What it plays is known before anything of it is rendered, and whether that goes together.
-    const sheet = await sheetOf(piece, { workers, held, signal })
+    const read = await readPiece(piece, { workers, held, signal })
+    const { sheet } = read
     const before = await harmonyBefore(piece, document, sheet, { workers, held, signal })
     const { problems } = before
     const its = problems.length > 0 && unmeasured(outlineWithPlaces(piece, before), problems)
@@ -89,6 +103,7 @@ const PIECES: Craft<Piece> = {
     return {
       ...{ audio: [rendered.audio], report, picture: await picture() },
       midi: midiOf(sheet),
+      runs: onlyLetRun(read, host.library),
     }
   },
 }
@@ -125,7 +140,7 @@ export const makeMusic: HeadlessTool = {
   title: 'Make a piece of music',
   description: [
     'Makes a piece of music from a document, and answers with a WAV file, a MIDI file, what was measured of it and what to change. Read music_guide first: it has the whole format, and how to write and mix well. A piece as short as one can be:',
-    '{"title":"Harbour at six","tempo":84,"key":"D minor","parts":{"keys":{"sound":"felt-piano"},"bass":{"sound":"string-bass"}},"sections":{"A":{"bars":4,"chords":"Dm9 | Bbmaj7 | F6 | C6","play":{"keys":"D4:1 F4:.5 A4:.5 C5:2 | D5:1.5 C5:.5 A4:2 | [F4 A4 D5]:4 | r:1 G4:1 A4:2","bass":{"follow":"bass"}}}},"form":"A A"}',
+    LEAST_PIECE,
     'A part can play a recording too, a loop of drums or a phrase that someone played. {"hold":true} lets it run, fitted to the tempo and the key of the piece, and {"cut":"0-4 2-4 6-4"} plays pieces of it by their beats, in any order, the last one backwards.',
     `"mix":{"preset":"…"} finishes the whole with a ready chain for its kind of music: ${MIX_PRESETS_SAID}.`,
     'All that is made stays, as versions of its title. The next version comes of a change to one, which names only what is different, and null takes a thing away:',

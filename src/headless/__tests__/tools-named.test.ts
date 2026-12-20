@@ -47,7 +47,7 @@ describe('a sound of the library that a call names', () => {
   it('is known by its id', async () => {
     expect(await idFound(madeId(3))).toBe(madeId(3))
     expect(await entryNamed(library, madeId(99))).toEqual({
-      wrong: `the library has nothing with the id ${madeId(99)}`,
+      wrong: `the library has nothing with the id ${madeId(99)}. find_sounds finds one by words, and add_sounds with the folder it lay in takes it in again`,
       near: [],
     })
   })

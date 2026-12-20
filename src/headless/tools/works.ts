@@ -88,7 +88,12 @@ export interface Draft {
 export type FoundWork =
   | { readonly work: KeptWork }
   | { readonly draft: Draft }
-  | { readonly wrong: string; readonly near: readonly string[] }
+  | {
+      readonly wrong: string
+      readonly near: readonly string[]
+      /** Where nothing is near: the names of some of what there is. */
+      readonly others?: readonly string[]
+    }
 
 /** What stands under one name, as a list tells of it. */
 export interface ListedWork {

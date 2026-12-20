@@ -6,11 +6,11 @@ Music that follows a game: calm and danger in one piece, and stings.
 
 - **At once**: a sting, a sound, and any change with [`over`](game-script.md): what a player has to know now.
 - **As a dial glides**, in about three seconds: a bed with a `dial`.
-- **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next. A dial has to be past its mark by then.
+- **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next. A dial has to be past its mark then.
 
 ## A calm and a danger in one piece
 
-The piece:
+Its sections go round whatever a dial says, so **every layer has notes in every section**: one for the calm alone is a hole in the danger.
 
 ```json piece
 {
@@ -61,7 +61,7 @@ The piece:
 }
 ```
 
-Its layers, in the bank:
+It goes round in 10 s: write twelve sections or more, four different. Its layers:
 
 ```json bank
 {
@@ -79,36 +79,36 @@ Its layers, in the bank:
 }
 ```
 
-`[0, 0.5]` is from 0 to 0.5, one number the least it has to be. Several all have to agree. A part that no layer names is always there. Two layers at most come in at one section. One swells in over 1.5 s. If it begins with a stroke: `"swell": 0`.
+`[0, 0.5]` is from 0 to 0.5, one number the least it has to be. Several must all agree. A part that no layer names is always there. Two layers at most come in at one section. One swells in over 1.5 s. If it begins with a stroke: `"swell": 0`.
 
 ## When danger comes, something leaves
 
-Two parts that stay under two that come are only 3 dB softer than all four: one still hears the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes a bar, not 5.
+Two parts that stay under two that come are 3 dB softer than all four. Here the piano goes and four parts come: 7 dB louder, with 38 notes a bar, not 5.
 
 - **Little is always there**, or nothing.
 - **The tune stays, in another voice**: an octave lower in the brass.
 - **The danger is denser and brighter**: sixteenths in high bows, and drums, where the calm has long notes.
 - **A step comes before it**: the pulse, alone under the calm.
 
-Rehearse it with the dial at 0, 0.3 and 1, three sections each. If the danger is less than 6 dB over the calm, take something from it or let more come.
+Rehearse it with the dial at 0, 0.3 and 1, three sections each. With less than 6 dB over the calm, take something away or let more come.
 
 ## A piece of its own
 
-What lasts for minutes, and any other place, is a piece of its own. `make_music` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
+What lasts for minutes, and any other place, is a piece of its own, which `make_music` judges as it will be heard. Of one with layers it hears all at once, which never happens: make the danger first, with its parts alone, then the calm beside it.
 
-All pieces come out equally loud, each with all of its layers, however soft its sections are. So give a calm piece a `level` in the bank: `{ "piece": "meadow", "level": -6 }`.
+All pieces come out equally loud, each with all its layers, so give a calm one a `level` in the bank: `{ "piece": "meadow", "level": -6 }`.
 
 ## What each piece needs
 
 - **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts `beats * 60 / tempo` seconds: a bar of 4/4 has four beats, one of 6/8 three.
-- **A long round**, with `"loop": true`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one.
-- **No beginning, no end**: no intro, no last chord. It goes round also with `"loop": false`. One that is to end gets an empty section to ring out in. `performing` bends the time, and sections get longer than written: `{ "bend": 0, "close": 0 }` keeps them even.
+- **A long round**, with `"loop": true`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one where others play.
+- **No beginning, no end**: no intro, no last chord. One that is to end gets an empty section to ring out in. `performing` bends the time, and sections get longer than written: `{ "bend": 0, "close": 0 }` keeps them even.
 - **What moves over the whole piece comes back** with each round: end it where it began ([movement](../../make-music/references/movement.md)).
-- **Room for voices** in the middle: move the parts aside with `pan`, and leave rests in the tune.
+- **Room for voices** in the middle: `pan` the parts aside, and leave rests in the tune.
 - **Effects on the parts.** A compressor, tape, drive or limiter on the `mix` is left out once parts come and go. Of a ready chain its tone and width stay.
-- **Three layers at most**: a minute of one takes 22 MB, and a game holds 96. What rings on after each section counts too: a recorded piano took 6 with the pedal `"chords"`, 16 with `"down"`.
+- **Three layers at most**: a minute of one takes 22 MB, and a game holds 96. What rings on after a section counts too: a recorded piano took 6 with the pedal `"chords"`, 16 with `"down"`.
 
-A layer with `"chance": 0.6` is a visitor in a long wait: it stays for two to four sections, and is away for two or more.
+A layer with `"chance": 0.6` is a visitor in a long wait: it stays for two to four sections, away for two or more.
 
 ## Stings
 
@@ -129,6 +129,6 @@ A layer with `"chance": 0.6` is a visitor in a long wait: it stays for two to fo
 }
 ```
 
-It begins at once, not on the beat, so it has no pulse of its own. It stays in the key of the music, which steps back `under` it, by 9 dB if you say nothing, until it has rung out. So keep it to three seconds, with no pedal or `"pedal": [0, [4, 0]]`: with `"chords"` this one rang for seven. With a `sound` in place of `piece` it is a blow that stands alone.
+It begins at once, not on the beat, so it has no pulse. It stays in the key of the music, which steps back `under` it, by 9 dB unless told, until it has rung out. Keep it to three seconds, with no pedal or `"pedal": [0, [4, 0]]`: with `"chords"` this one rang for seven. With a `sound` for `piece` it is a blow that stands alone.
 
 Where all is lost the music goes too: `{ "sting": "lost", "music": null, "over": 0.5 }` in a script.

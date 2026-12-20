@@ -9,19 +9,20 @@ import { type JsonObject, type JsonValue, sameJson } from '../../core/json'
 import { FACTORY_PACKS } from '../../dsp/factory'
 import { isId } from '../../library/entry'
 import { applyChange } from '../change'
-import { deviceNamed } from '../devices'
 import { inside } from '../fields'
 import { type Issue } from '../issues'
 import { listed } from '../names'
 import { quotedName, shown } from '../say'
+import { BESIDE_DEVICE, ofDevice } from './change-device'
 import { chainStays, isMap, mixGivesWay, movingIn, peakStays } from './change-mix'
 import { type LostMove, movesLost } from './change-moves'
 import { namesMeant } from './change-names'
 import { settingsUnheard } from './change-unheard'
 import { MIX } from './format'
 import { mixPresetNamed, placeOfChain } from './mix-presets'
+import { partsGone } from './parts-gone'
 import { areRows, OFF, waysIn } from './plays'
-import { bankSound, saysTwice, STOCK_DEVICES } from './sounds'
+import { bankSound, saysTwice } from './sounds'
 import { writeOut } from './written-out'
 
 /** What a piece has several of, each by a name of its own. */
@@ -63,19 +64,15 @@ const ownMap = (map: JsonValue | undefined, key: string): JsonObject => {
  */
 function itsOwn(names: string, was: JsonObject, other: JsonValue): readonly string[] {
   const name = was[names]
+  if (names === 'device') return ofDevice(name, other)
   if (typeof name !== 'string' || other === name) return []
   const asked = typeof other === 'string' ? other : ''
-  const both = ['preset', 'params']
-  if (names === 'device') {
-    const device = deviceNamed(name, STOCK_DEVICES)
-    return device && device.id !== deviceNamed(asked, STOCK_DEVICES)?.id ? both : []
-  }
   const { id, plays } = bankSound(name) ?? {}
   if (plays?.kind === 'instrument') {
     if (id === bankSound(asked)?.id) return []
     const isPreset = plays.patch.instrument.deviceId !== id
     // One that says its own name once more as a preset has that of nothing else.
-    return isPreset && !saysTwice(was.preset, id) ? ['params'] : both
+    return isPreset && !saysTwice(was.preset, id) ? ['params'] : BESIDE_DEVICE
   }
   const isPacked = FACTORY_PACKS.some((pack) => name.startsWith(`${pack.id}-`))
   return isPacked || isId(name) ? ['params'] : []
@@ -225,7 +222,7 @@ export function changePiece(
     issues.push({ kind: 'wrong', path: field, message: slipSaid(field, value) })
   }
   const { change, issues: said } = namesMeant(document, given)
-  issues.push(...said, ...writeOut(document, change))
+  issues.push(...said, ...partsGone(document, change), ...writeOut(document, change))
   const drop = (
     from: JsonObject,
     keys: readonly string[],

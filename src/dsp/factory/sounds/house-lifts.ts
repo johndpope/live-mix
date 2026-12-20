@@ -454,10 +454,10 @@ const BOOMS: readonly FactorySound[] = [
   }),
 ]
 
-export const HOUSE_LIFTS: readonly FactorySound[] = [
-  ...NOISE_RISERS,
-  ...CHORD_RISERS,
-  ...SWEEPS_DOWN,
-  ...REVERSE_CRASHES,
-  ...BOOMS,
-]
+export const HOUSE_LIFTS: readonly FactorySound[] = /* @__PURE__ */ [
+  NOISE_RISERS,
+  CHORD_RISERS,
+  SWEEPS_DOWN,
+  REVERSE_CRASHES,
+  BOOMS,
+].flat()

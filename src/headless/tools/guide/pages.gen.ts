@@ -573,24 +573,26 @@ The piece as a short film in words first, then as music.
 
 ## The story
 
-First write ten sentences or a page: who it is, which small thing they want, what stands in the way, the one act by which it turns, the last picture. Build it on one thing that music can do: come nearer, wait, fall out of step over a bass that keeps it, break off, be silent before an answer. Soft, a rise, a stop and then, at two thirds, all at once is what everybody writes.
+First write ten sentences: who it is, which small thing they want, what stands in the way, the one act by which it turns, the last picture. Build it on one thing that music can do: come nearer, wait, fall out of step over a bass that keeps it, break off, be silent before an answer. Soft, a rise, a stop and then, at two thirds, all at once is what everybody writes.
 
-Somebody carries a ladder upstairs at night, alone, and knocks against the wall. A door opens: "Wait, I'll take the other end." Two carry it up. Yours is another.
+Somebody carries a ladder upstairs at night, alone, and knocks against the wall. A door opens: "Wait, I'll take the other end." Two carry it up.
 
 The story gives the arc, not new material for each scene: three or four scenes a minute, which share twelve parts at most. Then the lead sheet, a line for each scene: how long, who plays, how high, how loud, who is silent, how it lets go, what opens in it and what stops once that is open (topic "movement", topic "pedal"). Ask of every stretch: what do I wait for now?
 
 - stairs, 12 s: the tune, low and alone. A knock breaks it off. Does it go on?
 - door, 8 s: a second voice takes up its last notes, higher. It waits.
-- both, 15 s: the two side by side, hands, bass. It opens to the sides. Do they get there?
+- both, 15 s: the two side by side, hands, bass. It opens to the sides.
 - end, 23 s: the first notes again, slower, over a chord they never had, and then at home.
 
 ## One tune
 
-Take a sentence out of the story: its stresses are the long notes, and it rises and falls as the voice does. The first that comes is everybody's: write three, keep the one you would know after four notes. It has one highest note and uneven breaths.
+Take a sentence out of the story: its stresses are the long notes, and it rises and falls as the voice does. The first that comes is everybody's: write three, and keep what you know after four notes. It has one highest note and uneven breaths.
 
-It is heard whole within the first half minute. Then it goes, and comes back at least three more times, each time told differently: topic "variation". What never stops cannot come back, and just before it does, nobody plays its first notes. The best return stands on other ground: the same notes over other chords, as in topic "a-piece".
+It is heard whole within the first half minute. Then it goes, and comes back at least three times, told differently each time: topic "variation". What never stops cannot come back, and just before it does, nobody plays its first notes. The best return stands on other ground: the same notes over other chords, as in topic "a-piece".
 
 **The chords** have thirds, are struck by a hand and change by one habit: on the bar line, half a beat late, as here, or over a drum machine in one figure (topic "grooves"). They lead somewhere: what one asks for comes within eight seconds.
+
+**Do not send this as your piece.** It shows how one is written: yours has a tune, chords and sections of its own.
 
 \`\`\`json piece
 {
@@ -672,14 +674,14 @@ Write the biggest scene first, and keep out of the others what only it may have:
 
 ## While you write
 
-- The bass is a second tune: one held note at first, a walk in the big scene. The beat is heard in it: eight notes half a beat late made a whole band stumble. Under B flat 2 no two notes lie closer than a fourth.
+- The bass is a second tune: one held note at first, a walk in the big scene. Its beat is heard: eight notes half a beat late made a whole band stumble. Under B flat 2 no two notes lie closer than a fourth.
 - Each voice has its own octave, and answers in the gaps of the tune.
 - From one chord to the next a hand keeps the notes that both have and moves the others by a step.
 - Not all enter on beat 1 and play to the end: each rests one bar in four.
 
 ## The end
 
-Somebody plays the end, and it rings: nothing breaks off. Take parts away scene by scene, and slow down, by \`tempo\`, as here, or by \`"performing": true\` on the piece, not by both. Or stop at the top, and let that chord ring. A held tone between 200 Hz and 2 kHz carries the last seconds, for a phone plays no deep note. Two beats before the last player stops it already stands at its full level, at most 4 dB under them, or the piece ends as they stop. Then all goes down together, the lowest voice too, by 3 to 6 dB a second for about ten. Where drums leave, a crash 4 to 6 dB under the mix covers them.`,
+Somebody plays the end, and it rings. Take parts away scene by scene, and slow down, by \`tempo\` or by \`"performing": true\` on the piece, not by both. Or stop at the top, and let that chord ring. A held tone between 200 Hz and 2 kHz carries the last seconds on a phone. Two beats before the last player stops it already stands at its full level, at most 4 dB under them, or the piece ends as they stop. Then all goes down together, the lowest voice too, by 3 to 6 dB a second for about ten. Where drums leave, a crash 4 to 6 dB under the mix covers them.`,
   },
   {
     topic: 'variation',
@@ -1807,7 +1809,7 @@ From scene to scene 3 to 4 dB, over two to four beats, more for an arrival or a 
 
 What a piece is written in, by one example.
 
-Send it as \`piece\` to \`make_music\`, first with \`"check": true\`, which says what is wrong and what could stand there.
+Send it as \`piece\` to \`make_music\`, first with \`"check": true\`: it says what is wrong and what could stand there.
 
 \`\`\`json piece
 {
@@ -1865,7 +1867,7 @@ Send it as \`piece\` to \`make_music\`, first with \`"check": true\`, which says
 
 ## A change
 
-It says only what is different:
+It says what is different:
 
 \`\`\`json change
 {
@@ -1878,18 +1880,18 @@ It says only what is different:
 }
 \`\`\`
 
-- \`null\` takes away what was said, and what is usual holds again.
-- For silence write \`"off"\`. \`"bow": null\` in B would take only the \`"off"\` away, and the bow of A would play.
-- A list is replaced as a whole: the effects, a move.
+- \`null\` takes away what was said: what is usual holds again.
+- For silence write \`"off"\`. \`"bow": null\` in B would only take that away, and the bow of A would play.
+- A list is replaced whole: effects, a move. One knob of a lone effect: \`"effects": {"params": {"drive": 0.4}}\`.
 - Every version stays. To go back, change the older one: \`"from": "slow-ferry@1"\`.
 
 ## Where a part stands
 
-Every part is first brought to one loudness, by all it plays: strengths compare only inside one part. Then its role puts it in its place, so many LU under the mix: \`voice\` 5, \`lead\` 6, all drums together 6 (\`snare\` 2 under the \`kick\`, \`percussion\` 8, \`hats\` 10), \`bass\` 8, \`chords\` 10, \`pluck\` 11, \`bell\` 12, \`pad\` and \`effect\` 13, \`drone\` 14, \`texture\` 20. \`"level": 2\` is 2 dB over that place.
+Every part is first brought to one loudness, by all it plays: strengths compare only in one part. Then its role puts it in its place, so many LU under the mix: \`voice\` 5, \`lead\` 6, all drums together 6 (\`snare\` 2 under the \`kick\`, \`percussion\` 8, \`hats\` 10), \`bass\` 8, \`chords\` 10, \`pluck\` 11, \`bell\` 12, \`pad\` and \`effect\` 13, \`drone\` 14, \`texture\` 20. \`"level": 2\` is 2 dB over that place.
 
-Parts of one role share its place, measured over all they play: a third \`lead\` turned the other two down by 1 dB. What is all peak, as a tick, is brought up only until its peaks are 12 dB over the mix. A shaker with no other drum is 2 to 4 dB under the tune: \`level\` -6.
+Parts of one role share its place, measured over all they play: a third \`lead\` turned the other two down by 1 dB. What is all peak, as a tick, comes up only until its peaks are 12 dB over the mix. A shaker with no other drum is 2 to 4 dB under the tune: \`level\` -6.
 
-A part with the name of a role has it, and so have \`keys\`, \`sub\`, \`clap\` or \`ride\`. For any other the kind of its sound decides, so say it: without \`lead\` this cello would lie far back, and a \`ui-tick\` is taken for a snare.
+A part with the name of a role has it, and so have \`keys\`, \`sub\`, \`clap\` or \`ride\`. For any other its sound decides, so say it: without \`lead\` this cello would lie far back.
 
 ## The way through
 
@@ -1901,15 +1903,15 @@ The effects of the part, then its level and its pan. There a share leaves for th
 ## Moves
 
 - \`[4, 0]\` goes evenly through the section, and \`[0, 0, -45]\` stays for its first half. \`[[15, 0], [15, -80]]\` names the beats: two on one beat are a jump. A setting of names, such as "Stop", needs that jump or \`"curve": "steps"\`, or it changes halfway.
-- 0 is the part's own level, -80 silence, 12 the most. A \`pan\` or a knob stands where you say. \`mix.level\` at -80 silences the room too: for a stop that rings on, end the parts, as in B.
+- A moved \`level\` is added to the part's own: 0 is as it is, -80 silence, 12 the most. A \`pan\` or a knob stands where you say. \`mix.level\` at -80 silences the room too: for a stop that rings on, end the parts, as in B.
 - What moves: \`level\`, \`pan\` and \`dynamics\` of a part, the \`level\` of a group, a room and the \`mix\`, and each control of an instrument or an effect, as \`last.felt\` and \`drums.analog-drive.mix\`. A send does not: move \`room.level\`.
-- A move ends with its section. The next one begins with what the part itself says, and what still rings jumps there: say the level again, even if the part rests in it.
+- A move ends with its section. The next begins with what the part itself says, and what still rings jumps there: say the level again, even if the part rests.
 - Or say it once, in beats of the whole piece: \`"moves": {"level": [[0, 4], [16, 0]]}\` on the part, a group, a room or the \`mix\`. A section's own stands instead. Filters, waves and swells: topic "movement".
 
 ## Sections
 
 - \`like\` takes over what A plays and moves, and its pedals. What B writes for a part replaces all it did. A change in A is one in B. Only another value ends such a move, not \`null\`.
-- \`pickup\` lets A begin early, as the bow does. Notes have it in a short first bar, as in \`C4:1 | D4:4\`.
+- \`pickup\` lets A begin early, as the bow does. Notes have it in a short first bar: \`C4:1 | D4:4\`.
 - In a section whose tempo moves no loop can play, only notes and what has no beat.
 - A beat is a quarter in every meter: a bar of 6/8 holds three.
 - A section can have its own \`tempo\`, \`meter\` and \`key\`. \`A*2\` in the form plays A twice.
@@ -2709,7 +2711,7 @@ All the sound of a game in one document, its bank, which the game plays by name.
 ## What a bank has
 
 - **Sounds** answer the player: a step, a door, a button. Nothing is heard as often, so they are soft and have variations.
-- **Music** is a piece for each state that lasts, such as waiting or danger, and the game asks for each by its name. A dial never changes the piece: it brings layers of one in and out.
+- **Music** is a piece for each state that lasts, such as waiting or danger, and the game asks for each by its name. All come out equally loud, so beside a danger the calm one gets \`"level": -6\`. A dial never changes the piece: it brings its layers in and out.
 - **Ambience** is the place: beds that go round under everything, and a sound of its own now and then.
 - **Stings** are a few seconds of music for what matters: found, won, lost.
 - **Lines** are recordings of somebody who speaks.
@@ -2719,11 +2721,11 @@ All the sound of a game in one document, its bank, which the game plays by name.
 ## How to work
 
 1. **Ask** what the player does most, which states the game has, how long people play at a stretch, what it runs in, how much a player may have to fetch, and where their recordings are. A bank plays in a web page. Any other engine gets the files alone, baked with \`"format": "wav"\`, and its programmer builds the layers, the rooms and the rules.
-2. **Agree on the names** with whoever writes the game: one for each thing that happens, each place and each dial. The code has only these names in it, so all but a name can change later.
+2. **Agree on the names** with whoever writes the game: one for each thing that happens, each place and each dial. The code has only these names, so all but a name can change later.
 3. **Make each piece of music by itself** until it is right: topic "game-music".
 4. **Write the bank**: topic "game-bank". Begin with one piece, one place and the three sounds that are heard most.
-5. **Rehearse it** with a script of what a player really does in a minute: topic "game-script". Put right what the report finds, in three rounds at most. Through a server of tools a second round takes seconds.
-6. **Let the person listen** to the rehearsal, and ask about one second of it.
+5. **Rehearse it** with a script of what a player really does in a minute: topic "game-script". Put right what it finds, in three rounds at most. Through a server of tools a second one takes seconds.
+6. **Let the person listen** to it, and ask about one second.
 7. **Bake it**, and put it into the game: topic "game-code".
 
 ## What makes it good
@@ -2739,7 +2741,7 @@ A report without a problem says only that nothing is broken. Beyond that:
 
 The word behind \`json\` says where a block goes: a \`piece\` to \`make_music\`, a \`bank\` and a \`script\` to \`rehearse_game_audio\`, any other to the tool of its name. The recordings stand for those that you find.
 
-Somebody waits for the last train. The music comes first, in sections of two bars, which take 5.7 seconds each:
+Somebody waits for the last train. The music comes first, in sections of two bars, 5.7 s each and 69 s in all:
 
 \`\`\`json piece
 {
@@ -2753,13 +2755,14 @@ Somebody waits for the last train. The music comes first, in sections of two bar
   },
   "sections": {
     "A": { "bars": 2, "play": { "chords": { "hold": true }, "drums": { "hold": true } } },
-    "B": { "like": "A", "play": { "cello": { "hold": true } } }
+    "B": { "like": "A", "play": { "cello": { "hold": true } } },
+    "C": { "like": "B", "play": { "chords": "off" } }
   },
-  "form": "A A B B"
+  "form": "A A B B C C B B A A C C"
 }
 \`\`\`
 
-Then the bank, with half a minute of the game:
+Then the bank, with half a minute of the game. The \`mix\` at its end makes room for the voice in \`lines\`: where nobody speaks, leave it out.
 
 \`\`\`json rehearse_game_audio
 {
@@ -2793,19 +2796,19 @@ Then the bank, with half a minute of the game:
 }
 \`\`\`
 
-The answer names a WAV file and tells what happened. \`late\` was turned at 6 s, and the drums came at 11.6, where a section begins. The music was let go at 18, and went on to the end of its section at 23. The voice was 14.5 dB clear of all the rest.
+The answer names a WAV file and tells what happened. \`late\` was turned at 6 s, and the drums came at 11.6, where a section begins. The music was let go at 18, and ended with its section at 23. The voice was over 14 dB clear of the rest.
 
-What is different goes into the next call: \`{"from": "small-station@1", "change": {"sounds": {"step": {"level": -12}}}}\`. When the person likes it, bake it by its name:
+A change goes into the next call: \`{"from": "small-station@1", "change": {"sounds": {"step": {"level": -12}}}}\`. When the person likes it, bake it by its name:
 
 \`\`\`json bake_game_audio
 { "from": "small-station" }
 \`\`\`
 
-The folder in the answer is all that the game needs. The answer also says how much of it a player fetches and what weighs most, and names the files of earlier bakes that nothing plays any more: with \`"tidy": true\` they are taken away. \`"check": true\` says what a bake would make, and makes nothing.
+The folder in the answer is all that the game needs. The answer says how much a player fetches and what weighs most, and names files of earlier bakes that nothing plays: \`"tidy": true\` takes them away. \`"check": true\` only says what a bake would make.
 
 ## Whose recordings they are
 
-A game hands its files to all who play it, and a sound or a layer that is one bought recording is that recording. Many licences allow it in music, as in a layer of several parts, and not by itself. The answer of the bake names each recording from elsewhere but the lines: tell the person which, and pass its words of credit on as they stand. Where nobody knows the terms of one, ask, or put a sound of Live Mix in its place.`,
+A game hands its files to all who play it, and a sound or a layer that is one bought recording is that recording. Many licences allow it in music, as in a layer of several parts, not by itself. The answer of the bake names each recording from elsewhere but the lines: tell the person which, and pass its words of credit on as they stand. Where nobody knows the terms of one, ask, or put a sound of Live Mix in its place.`,
   },
   {
     topic: 'game-music',
@@ -2817,11 +2820,11 @@ Music that follows a game: calm and danger in one piece, and stings.
 
 - **At once**: a sting, a sound, and any change with \`over\` (topic "game-script"): what a player has to know now.
 - **As a dial glides**, in about three seconds: a bed with a \`dial\`.
-- **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next. A dial has to be past its mark by then.
+- **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next. A dial has to be past its mark then.
 
 ## A calm and a danger in one piece
 
-The piece:
+Its sections go round whatever a dial says, so **every layer has notes in every section**: one for the calm alone is a hole in the danger.
 
 \`\`\`json piece
 {
@@ -2872,7 +2875,7 @@ The piece:
 }
 \`\`\`
 
-Its layers, in the bank:
+It goes round in 10 s: write twelve sections or more, four different. Its layers:
 
 \`\`\`json bank
 {
@@ -2890,36 +2893,36 @@ Its layers, in the bank:
 }
 \`\`\`
 
-\`[0, 0.5]\` is from 0 to 0.5, one number the least it has to be. Several all have to agree. A part that no layer names is always there. Two layers at most come in at one section. One swells in over 1.5 s. If it begins with a stroke: \`"swell": 0\`.
+\`[0, 0.5]\` is from 0 to 0.5, one number the least it has to be. Several must all agree. A part that no layer names is always there. Two layers at most come in at one section. One swells in over 1.5 s. If it begins with a stroke: \`"swell": 0\`.
 
 ## When danger comes, something leaves
 
-Two parts that stay under two that come are only 3 dB softer than all four: one still hears the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes a bar, not 5.
+Two parts that stay under two that come are 3 dB softer than all four. Here the piano goes and four parts come: 7 dB louder, with 38 notes a bar, not 5.
 
 - **Little is always there**, or nothing.
 - **The tune stays, in another voice**: an octave lower in the brass.
 - **The danger is denser and brighter**: sixteenths in high bows, and drums, where the calm has long notes.
 - **A step comes before it**: the pulse, alone under the calm.
 
-Rehearse it with the dial at 0, 0.3 and 1, three sections each. If the danger is less than 6 dB over the calm, take something from it or let more come.
+Rehearse it with the dial at 0, 0.3 and 1, three sections each. With less than 6 dB over the calm, take something away or let more come.
 
 ## A piece of its own
 
-What lasts for minutes, and any other place, is a piece of its own. \`make_music\` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
+What lasts for minutes, and any other place, is a piece of its own, which \`make_music\` judges as it will be heard. Of one with layers it hears all at once, which never happens: make the danger first, with its parts alone, then the calm beside it.
 
-All pieces come out equally loud, each with all of its layers, however soft its sections are. So give a calm piece a \`level\` in the bank: \`{ "piece": "meadow", "level": -6 }\`.
+All pieces come out equally loud, each with all its layers, so give a calm one a \`level\` in the bank: \`{ "piece": "meadow", "level": -6 }\`.
 
 ## What each piece needs
 
 - **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts \`beats * 60 / tempo\` seconds: a bar of 4/4 has four beats, one of 6/8 three.
-- **A long round**, with \`"loop": true\`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one.
-- **No beginning, no end**: no intro, no last chord. It goes round also with \`"loop": false\`. One that is to end gets an empty section to ring out in. \`performing\` bends the time, and sections get longer than written: \`{ "bend": 0, "close": 0 }\` keeps them even.
+- **A long round**, with \`"loop": true\`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one where others play.
+- **No beginning, no end**: no intro, no last chord. One that is to end gets an empty section to ring out in. \`performing\` bends the time, and sections get longer than written: \`{ "bend": 0, "close": 0 }\` keeps them even.
 - **What moves over the whole piece comes back** with each round: end it where it began (topic "movement").
-- **Room for voices** in the middle: move the parts aside with \`pan\`, and leave rests in the tune.
+- **Room for voices** in the middle: \`pan\` the parts aside, and leave rests in the tune.
 - **Effects on the parts.** A compressor, tape, drive or limiter on the \`mix\` is left out once parts come and go. Of a ready chain its tone and width stay.
-- **Three layers at most**: a minute of one takes 22 MB, and a game holds 96. What rings on after each section counts too: a recorded piano took 6 with the pedal \`"chords"\`, 16 with \`"down"\`.
+- **Three layers at most**: a minute of one takes 22 MB, and a game holds 96. What rings on after a section counts too: a recorded piano took 6 with the pedal \`"chords"\`, 16 with \`"down"\`.
 
-A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to four sections, and is away for two or more.
+A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to four sections, away for two or more.
 
 ## Stings
 
@@ -2940,7 +2943,7 @@ A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to 
 }
 \`\`\`
 
-It begins at once, not on the beat, so it has no pulse of its own. It stays in the key of the music, which steps back \`under\` it, by 9 dB if you say nothing, until it has rung out. So keep it to three seconds, with no pedal or \`"pedal": [0, [4, 0]]\`: with \`"chords"\` this one rang for seven. With a \`sound\` in place of \`piece\` it is a blow that stands alone.
+It begins at once, not on the beat, so it has no pulse. It stays in the key of the music, which steps back \`under\` it, by 9 dB unless told, until it has rung out. Keep it to three seconds, with no pedal or \`"pedal": [0, [4, 0]]\`: with \`"chords"\` this one rang for seven. With a \`sound\` for \`piece\` it is a blow that stands alone.
 
 Where all is lost the music goes too: \`{ "sting": "lost", "music": null, "over": 0.5 }\` in a script.`,
   },
@@ -2949,6 +2952,8 @@ Where all is lost the music goes too: \`{ "sting": "lost", "music": null, "over"
     text: `# The bank of a game
 
 What a bank says of sounds, places, rooms, lines and levels.
+
+The \`mix\` at its end is for the voice in \`lines\`: leave it out where nobody speaks.
 
 \`\`\`json bank
 {
@@ -3004,12 +3009,12 @@ What \`music\` and \`stings\` can say is in topic "game-music". A finished recor
 ## Sounds
 
 - \`sound\` is a recipe that comes with Live Mix, a sound that you made or one of the library, by the name that \`find_sounds\` tells. Or it is a recipe written out, as in topic "make-sound-effects".
-- What is heard often needs \`variations\`: 6 to 12 for a step, 4 for a door. One is drawn each time, and never one of the last two.
+- What is heard often needs \`variations\`: 6 to 12 for a step, 4 for a door. One is drawn each time, never one of the last two.
 - Every ground is a sound of its own, such as \`step gravel\` and \`step wood\`.
-- \`gap\` is the least time to the next one, in seconds, and what comes sooner is dropped, never played late. \`voices\` is how many of it sound at once, and of more than that the softest makes way. Without them it is 0.05 and 4.
-- \`priority\` goes from 0 to 10, and is 5 if you say nothing. More than 32 sounds at once are too many, and then the lowest goes first. So steps are low, and what the player has to hear is high.
+- \`gap\` is the least time to the next one, in seconds, and what comes sooner is dropped, never played late. \`voices\` is how many of it sound at once, and of more the softest makes way. Without them it is 0.05 and 4.
+- \`priority\` goes from 0 to 10, and is 5 if you say nothing. Of more than 32 sounds at once the lowest goes first. So steps are low, and what the player has to hear is high.
 - \`placed\` stands in the world, with a side, a distance and a room around it. Leave it out for a button, a message and what the player holds.
-- \`held\` goes on for as long as the game holds it, such as a fire or a tap, begins somewhere inside its round, and is gone 0.3 seconds after it is let go. So what a hand turns off is held, and never a bed. Nothing changes its pitch: an engine that speeds up is two of them, slow and fast, and the game gives each its \`level\`.
+- \`held\` goes on for as long as the game holds it, such as a fire or a tap, begins somewhere inside its round, and is gone 0.3 seconds after it is let go. What a hand turns off is held, never a bed. Nothing changes its pitch: an engine that speeds up is two of them, slow and fast, and the game gives each its \`level\`.
 
 ## Places
 
@@ -3023,7 +3028,7 @@ What \`music\` and \`stings\` can say is in topic "game-music". A finished recor
 ## Lines
 
 - Ask for one file for each line, spoken near and in a dry room. Its path begins with \`~/\`, or goes on from the \`folder\` that you name beside the bank.
-- One that nobody has recorded yet stands there with the file it will have. It is told as missing, and all else plays.
+- One that nobody has recorded yet stands there with the file it will have, is told as missing, and all else plays.
 - All are brought to one loudness, and silence at their ends is left out.
 - One is spoken at a time, and the others wait. Two of one \`who\` follow closer. \`text\` is for people only.
 - Under a voice music and stings step back by 9 dB and the ambience by 6. Effects do not.
@@ -3032,7 +3037,7 @@ What \`music\` and \`stings\` can say is in topic "game-music". A finished recor
 
 A \`level\` is in dB, over or under what the thing was made at, and \`mix\` moves all of \`music\`, \`ambience\`, \`effects\` or \`voice\` on top of that: a piece made at -24 LUFS, with a \`level\` of -6 and -10 in \`mix\`, came to -41, 10 dB under the effects. The \`level\` of a layer inside a recipe only shifts its balance. No peak comes out over the \`ceiling\` in \`mix\`, -1 dBTP unless given.
 
-Begin with the numbers of this page, and with steps at -12 if people walk while somebody speaks. The -10 for the music is for a voice, which was 12 to 18 dB over it, and only 2 to 8 with nothing in \`mix\`. Then let a rehearsal decide.
+Begin with the numbers of this page, and with steps at -12 if people walk while somebody speaks. With -10 for the music a voice was 12 to 18 dB over it, and without 2 to 8. Then let a rehearsal decide.
 
 ## Names and dials
 
@@ -3043,6 +3048,8 @@ A name has 48 characters at most: letters, digits, spaces and \`- _ . ' & +\`. B
     text: `# A script, and how its report is read
 
 What a cue can say, and how to read the report of a rehearsal.
+
+\`mix\` is for the voice in \`lines\`: leave it out where nobody speaks. The music goes round in 11 s: write sections for a minute.
 
 \`\`\`json rehearse_game_audio
 {
@@ -3105,36 +3112,36 @@ What a cue can say, and how to read the report of a rehearsal.
 }
 \`\`\`
 
-Play what a player really does, and the worst moment of it: somebody speaks while the music is full, it rains and two walk. Leave silence as well.
+Play what a player does, and the worst moment of it: somebody speaks while the music is full, it rains and two walk. Leave silence as well.
 
 - \`at\` is the second, and one cue can ask for several.
 - **How things are** holds until a cue says otherwise: \`music\`, \`ambience\` and \`room\` by name, or \`null\` for none, and each \`dial\` from 0 to 1.
 - **\`over\`**, from 0 to 30, is in how many seconds those three change. A door falls shut: \`{ "at": 9, "room": "hut", "ambience": null, "over": 0 }\`. With \`"music": null\` music stops dead.
-- **What happens** comes once: \`play\`, \`sting\` and \`say\`. With \`every\` and \`until\` a sound is played again and again.
-- **What goes on** is a \`hold\`. It ends at \`until\`. The next one with its \`id\` takes it on from there.
-- **Where**: \`x\` is -1 at the left edge of the picture and 1 at the right, and more is out of sight. \`distance\` is in metres, and twice as far is 3.5 dB softer. \`behind\` is a wall between. Two numbers in a list are a move.
+- **What happens** comes once: \`play\`, \`sting\` and \`say\`. With \`every\` and \`until\` a sound comes again.
+- **What goes on** is a \`hold\`, up to \`until\`. The next one with its \`id\` takes it on from there.
+- **Where**: \`x\` is -1 at the left edge of the picture, 1 at the right, and more is out of sight. \`distance\` is in metres, and twice as far is 3.5 dB softer. \`behind\` is a wall between. Two numbers in a list are a move.
 - **How loud**: \`strength\` goes from 0 to 1. At 0.5 it is 4 dB softer, and near 0 10.5 at most. \`level\` takes a sound from its level in the bank by -60 to 24 dB: with \`[-40, 0]\` a \`hold\` comes up out of nothing.
 - \`id\` says whose it is. Two who walk need one each, or the steps of one count for the \`gap\` of the other.
-- An \`urgent\` line goes before all that wait, and can cut the one that is spoken.
+- An \`urgent\` line goes before all that wait, and can cut the one spoken.
 
-What a player does to the game is a cue too. \`{ "at": 4, "volume": { "music": 0.5 } }\` is 12 dB softer, for a group or for \`all\`. \`pause\`, \`resume\`, \`hush\`, \`reset\` and \`mute\` stand with \`true\`, and \`mute\` with \`false\` when it is over.
+What a player sets is a cue too. \`{ "at": 4, "volume": { "music": 0.5 } }\` is 12 dB softer, for a group or for \`all\`. \`pause\`, \`resume\`, \`hush\`, \`reset\` and \`mute\` stand with \`true\`, and \`mute\` with \`false\` when it is over.
 
 ## What the report says
 
 - **\`asked at\` and \`ended\`** of the music. If they are more than eight seconds apart, write shorter sections.
 - **\`layers that were in\`**, with how loud the music was then: topic "game-music".
-- **\`never came in\`**, of a layer. Its dial was not up when a section began. Leave it up longer, or lower the mark in \`when\`.
+- **\`never came in\`**, of a layer. Its dial was not up when a section began. Leave it up longer, or lower \`when\`.
 - **\`dropped\`**, with why. \`too soon after the one before\`: a \`gap\` that is too long, or two that share an \`id\`. \`as many of it as may sound at once\`: more \`voices\`, or a shorter sound. \`too much sounded that matters more\`: a higher \`priority\`, or fewer sounds.
-- **\`the rest under it\`**, for each line. From 10 dB on a voice is clear. If it is less, the answer says what mends it.
+- **\`the rest under it\`**, for each line. From 10 dB on a voice is clear. Under that the answer says what mends it.
 - **\`each group\`**, in LUFS. Here the voice was at -21, the effects -27, the music -28 and the ambience -44.
 - **\`loudest\`**: three moments with who made them. \`fire at 3.9 of its 12 s\` is the place in that recipe.
-- **\`held_down\`**: so much was loud at once that the end held it down by over 6 dB. Give what is named a lower \`level\`.
-- **\`never asked for\`** and **\`not called by the ambience\`**: nobody has heard that. Let the next script play it.
-- **\`missing\`**: a file or a sound that is not there. In the game that is silence.
+- **\`held_down\`**: by over 6 dB, since so much was loud at once. Give what is named a lower \`level\`.
+- **\`never asked for\`** and **\`not called by the ambience\`**: nobody has heard it. Let the next script play it.
+- **\`missing\`**: a file or a sound that is not there: silence in the game.
 
 ## The next round
 
-Send only what is different: \`{"from": "station-in-the-rain@1", "change": {"sounds": {"step": {"level": -15}}}}\`. Another \`script\` goes beside it, whole. Through a server of tools only what is different is made, which takes seconds. The command makes all of it anew. \`"stretch": [14, 18]\` beside a change has only those seconds heard, as they are in the whole, until \`[0]\` has all again. The answer says what moved \`since\` a round of the same seconds. \`"check": true\` tells what is wrong and makes nothing.`,
+Send only what is different: \`{"from": "station-in-the-rain@1", "change": {"sounds": {"step": {"level": -15}}}}\`. Another \`script\` goes beside it, whole. Through a server of tools only that is made, which takes seconds. The command makes all anew. \`"stretch": [14, 18]\` beside a change has only those seconds heard, as in the whole, until \`[0]\` has all again. The answer says what moved \`since\` a round of the same seconds. \`"check": true\` tells what is wrong and makes nothing.`,
   },
   {
     topic: 'game-code',
@@ -3159,11 +3166,11 @@ const audio = createGameAudio({ bank, base })
 // A browser lets nothing sound before a press.
 for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => audio.wake())
 
-// How things are. Say it as often as you like, with null for none.
+// How things are. Say it as often as you like, with null for none, and a dial from 0 to 1.
 audio.music('waiting')
 audio.ambience('platform')
 audio.room('platform')
-audio.dial('late', 0.7)
+audio.dial('late', 0)
 await audio.prepare()
 // A door falls shut, and all of that turns at once, or in so many seconds.
 audio.ambience(null, { over: 0 })
@@ -3253,7 +3260,7 @@ await audio.prepare()
 }
 \`\`\`
 
-The game plays the notes itself, so a dial can turn a control in the middle of a bar. Every part has to be an instrument of Live Mix. \`describe_sounds\` names its controls, and \`"device": 1\` turns one of its first effect. A part here also takes \`level\`, \`pan\`, a \`layer\`, and \`room\`: how much of it goes into the room, in dB. The page has to hand in the instruments: the answer of the bake says how.
+One bar goes round in 2 s: write sections for a minute. The game plays the notes itself, so a dial can turn a control in the middle of a bar. Every part has to be an instrument of Live Mix. \`describe_sounds\` names its controls, and \`"device": 1\` turns one of its first effect. A part here also takes \`level\`, \`pan\`, a \`layer\`, and \`room\`: how much of it goes into the room, in dB. The page has to hand in the instruments: the answer of the bake says how.
 
 Where the game's code makes the music, \`player\` stands in the place of \`piece\`, with the name it has there. A rehearsal is silent then.`,
   },

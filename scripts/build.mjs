@@ -80,14 +80,14 @@ const script = {
 
 async function main() {
   const from = await sources()
-  await scripts({ anew: true })
+  await scripts({ anew: true, from })
   await inItsOwnProcess('declarations')
   await writeFile(madeOf, from)
   console.log('live-mix: built dist/')
 }
 
-/** Writes all of `dist/` but the declarations: `anew`, or over what is there. */
-async function scripts({ anew }) {
+/** Writes all of `dist/` but the declarations: `anew`, or over what is there. `from` is what it is made of. */
+async function scripts({ anew, from }) {
   // The word goes before the rest, or a part of `dist/` would be taken for the whole.
   await rm(madeOf, { force: true })
   if (anew) await rm(dist, { recursive: true, force: true })
@@ -107,6 +107,8 @@ async function scripts({ anew }) {
     // portal, and a peer that is not named here is bundled whole. Node's own
     // modules are reached by `./node` alone (scripts/check-pack.mjs).
     external: ['react', 'react-dom', '@webaudiomodules/sdk', '@webaudiomodules/api', 'node:*'],
+    // The program says which build it is (src/node/version.ts).
+    define: { LIVE_MIX_BUILD: JSON.stringify(from.slice(0, 8)) },
     splitting: true,
     sourcemap: true,
     outdir: 'dist',
@@ -317,7 +319,7 @@ async function dev() {
     const changed = once(signal, 'abort')
     try {
       await watchFor(change, join(root, 'src'))
-      await scripts({ anew })
+      await scripts({ anew, from: await sources() })
       console.log('live-mix: built the scripts')
       await inItsOwnProcess('declarations', signal)
       console.log('live-mix: wrote the declarations')

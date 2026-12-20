@@ -3,7 +3,7 @@
 // others only what is wrong with them. Whoever heard the third says nothing of
 // the first, so that one is measured before their words are held against it.
 
-import { type Report, reportSound } from '../report'
+import { asMade, type Report, reportSound } from '../report'
 import { type ToolHost } from './host'
 import { type ToolRun } from './tool'
 import { type KeptWork } from './works'
@@ -34,11 +34,12 @@ export async function reportOnOne(
   if (variation === 1) return { ...report, problems: theirs }
   const [audio] = await works.audio(`${name}-${variation}`).catch(() => [])
   if (!audio) return undefined
-  const { report: its } = await reportSound(
+  const { report: plain } = await reportSound(
     title,
     { audio, round: document.loop === true },
     { workers, signal },
   )
+  const its = asMade(plain, document)
   const known = new Set(its.problems.map(({ code }) => code))
   return { ...its, problems: [...its.problems, ...theirs.filter(({ code }) => !known.has(code))] }
 }

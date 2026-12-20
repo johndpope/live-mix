@@ -876,8 +876,10 @@ describe('a craft that has something to start from', () => {
     const asked = { from: 'drizzel', change: { number: 4 } }
     await done({ tune: { title: 'Harbour', number: 1 } })
     expect(await ask(asked)).toBe(`${nothing} Nearest: drizzle.`)
-    // What was made is told of where nothing is like it.
-    expect(await ask({ from: 'blorptang' })).toMatch(/ Nearest: harbour\.$/)
+    // What was made is told of where nothing is like it, and is not called near.
+    expect(await ask({ from: 'blorptang' })).toBe(
+      'There is nothing named "blorptang". No tune that comes with it has that name. There is: harbour.',
+    )
     await done({ tune: { title: 'Drizzling', number: 1 } })
     expect(await ask(asked)).toBe(`${nothing} Nearest: drizzling, drizzle.`)
     // A version is one of something that was made, and what comes with the package has none.

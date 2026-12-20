@@ -1,0 +1,7 @@
+{
+  "bank": {
+    "title": "Mountain hut",
+    "sounds": { "step": { "sound": "footstep-snow", "placed": true } }
+  },
+  "script": [{ "at": 0, "play": "step", "every": 0.4, "until": 6, "x": [-1, 1], "distance": 3 }]
+}

@@ -10,7 +10,7 @@ import { type ToolHost } from '../tools/host'
 import { noSound } from '../tools/memory-works'
 import { type KeptWork, MAKERS, readWorkName } from '../tools/works'
 import { inText } from './phrases'
-import { fromElsewhere, type UsedSound } from './thing'
+import { fromElsewhere, type UsedSound, type WrittenPiece } from './thing'
 import { versionOf, versionSaid } from './versions'
 
 export interface FoundPiece {
@@ -22,6 +22,8 @@ export interface FoundPiece {
   readonly kept?: string | JsonObject
   /** Whether it is written in it that it does not go round. One that says nothing of that is not asked. */
   readonly isToEnd?: boolean
+  /** The same piece with the document it was read from. */
+  readonly written?: WrittenPiece
 }
 
 /** Finds the piece that is `asked` for. `title` is what one is called that has no title of its own. */
@@ -31,10 +33,17 @@ export async function pieceOf(
   host: ToolHost,
 ): Promise<FoundPiece> {
   const finder = soundFinder(host)
+  const written = (document: JsonObject, piece: Piece): Pick<FoundPiece, 'written'> => ({
+    written: {
+      ...{ document, piece },
+      read: async (other) => (await checkPiece(other, { finder })).piece ?? undefined,
+    },
+  })
   if (typeof asked !== 'string') {
     const { piece, document, issues } = await checkPiece({ title, ...asked }, { finder })
     const isToEnd = document?.loop === false
-    return { issues, isToEnd, ...(piece && document && { piece, kept: document }) }
+    if (!piece || !document) return { issues, isToEnd }
+    return { issues, isToEnd, piece, kept: document, ...written(document, piece) }
   }
   const made = await pieceCalled(asked.trim(), host)
   if ('issue' in made) return { issues: [made.issue] }
@@ -43,7 +52,10 @@ export async function pieceOf(
     const said = await versionSaid(asked.trim(), made, host)
     // It is kept as it was mended. What is mended in it now has changed since, such as what an instrument plays.
     const isToEnd = made.document.loop === false
-    return { piece, issues: [...said, ...issues], kept: versionOf(made, undefined), isToEnd }
+    return {
+      ...{ piece, issues: [...said, ...issues], kept: versionOf(made, undefined), isToEnd },
+      ...written(made.document, piece),
+    }
   }
   const wrong = issues.filter(({ kind }) => kind === 'wrong').map(issueLine)
   return { issues: [wrongly(`${made.name} cannot be made again. ${wrong.join('. ')}`)] }

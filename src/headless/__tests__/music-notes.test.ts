@@ -170,6 +170,28 @@ describe('the bars of a text', () => {
     for (const { message } of [reading.issues[0], rest]) expect(message).not.toContain('~')
   })
 
+  it('say what a note without a length lasts, where all of them fit once they are given one', () => {
+    for (const [text, length, beats] of [
+      ['(A4 E5 A5 E5)*4', '0.25', 4],
+      ['A4 r E5 [C4 E4] A5 E5', '0.5', 3],
+      ['(D4 E4 F4)*4', '1/3', 4],
+    ] as const) {
+      const says = `, since a note without a length lasts a beat: with ":${length}" behind the first, which the others take over, all `
+      const [issue] = readNotes(`${text} | r:${beats}`, section(2, beats)).issues
+      expect(issue.message).toContain(`"${text}"${says}`)
+      // So it does of a section of one bar, which has no bar line.
+      expect(readNotes(text, section(1, beats)).issues[0].message).toContain(`has 1${says}`)
+      // It is so.
+      const right = text.replace(/[A-G]\d/, (first) => `${first}:${length}`)
+      expect(readNotes(right, section(1, beats)).issues).toEqual([])
+    }
+    // Five of them fit in no even way, and who wrote a length for each meant that.
+    for (const text of ['A4 E5 A5 E5 A5', '(A4:1 E5:1 A5:1 E5:1)*2']) {
+      const [{ message }] = readNotes(`${text} | r:4`, section(2)).issues
+      expect(message).toMatch(/where 4 fit: "[^"]+"$/)
+    }
+  })
+
   it('may be several, held through by one note, one chord or one rest alone', () => {
     const reading = readNotes('C4:8 | r:8 | [D4 F4]:12 | E4:4', section(8))
     expect(reading.issues).toEqual([])

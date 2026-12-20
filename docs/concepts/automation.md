@@ -121,8 +121,10 @@ Rack macros are targets (`rack.macroTarget(i, { base })`) and sources.
 The matrix writes a device parameter with `setParam` every 40 ms: for a WASM
 device that is a message to its worklet, so the value moves in steps, and in
 an offline render, where the whole clock has run before the first block is
-rendered, it does not move at all. A WASM device on the stock processor moves
-its own parameters instead (`ModulatedDevice`, `isModulatedDevice(device)`):
+rendered, it does not move at all. There the `type` of the built-in filter is
+the last one that was written, from the first block on. A WASM device on the
+stock processor moves its own parameters instead (`ModulatedDevice`,
+`isModulatedDevice(device)`):
 
 ```ts
 import { isModulatedDevice, modulatedParamValue } from '@kieranklaassen/live-mix'
