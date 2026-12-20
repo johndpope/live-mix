@@ -2,6 +2,9 @@
 // more, and it can be left in time. Nothing is made up for it. A section that is too long is
 // cut at its bar lines, and what is new is a section in which one part is out. The change is
 // made here and read before anybody is told of it, so that one which is told can be sent.
+//
+// A piece of a few seconds would be the same few bars all through such a minute, and that
+// would only hide how little there is. It gets places for sections that somebody writes.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { MOST_PHRASES } from '../../game/bank-music'
@@ -9,18 +12,28 @@ import { isMap } from '../../game/bank-reader'
 import { stops } from '../issues'
 import { changePiece, type Piece } from '../piece'
 import { type Section } from '../piece/format'
-import { rowOf } from './comes-again'
+import { comesAgainAfter, firstRound, lastsOnce } from './comes-again'
 import { phraseLengths } from './phrases'
 import { type WrittenPiece } from './thing'
 
 /** How long a round is to be, in seconds. */
 const A_MINUTE = 60
+/** Music in which nothing new comes for longer than this is told of, in seconds: half of that. */
+export const SHORT_ROUND = A_MINUTE / 2
+/**
+ * What is there makes a minute by itself where its sections last this long, each of them once, in
+ * seconds: three times, and the second time not quite the same. Less is little in any form.
+ */
+export const ENOUGH = A_MINUTE / 3
 /** Music can be left where a section ends, and one that lasts longer than this is left late, in seconds. */
 export const LATE = 8
 /** A section is cut into no shorter ones, in seconds: they are phrases, and no single beats. */
 const SHORTEST = 3
-/** The order in which rounds have a part out, and none in every other one. No shorter row of them comes again in so many. */
-const OUT = [0, 1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 2, 0, 1, 0, 4]
+/** Sections that are to be written: so many at the most, and of no fewer seconds. */
+const MOST_NEW = 6
+const LEAST_SECONDS = 5
+/** What stands in a change for a section that is still to be written. */
+export const BLANK = '{…}'
 /** From how long on a change is not told, in characters: it is the piece written out once more. */
 const LONGEST = 1500
 
@@ -39,11 +52,10 @@ export async function longerRound(
   { isShort, isLate }: Wanted,
 ): Promise<JsonObject | undefined> {
   const names = piece.form.map(({ name }) => name)
-  const taken = new Set(Object.keys(mapOf(document.sections)))
-  const cuts = isLate ? cutIn(piece, mapOf(document.sections), taken) : new Map<string, Cut>()
-  if (!cuts) return undefined
-  const cutInto = (name: string): readonly string[] => cuts.get(name)?.names ?? [name]
-  const row = rowOf(phraseLengths(piece))
+  const its = inSections({ document, piece }, isLate)
+  if (!its) return undefined
+  const { cuts, cutInto, taken } = its
+  const row = firstRound(phraseLengths(piece))
   const added = isShort ? roundsOf(piece, row, cutInto, taken) : { sections: {}, form: names }
   if (!added) return undefined
   const change: JsonObject = {
@@ -56,11 +68,73 @@ export async function longerRound(
   if (added.form.length > MOST_PHRASES || JSON.stringify(change).length > LONGEST) return undefined
   const { document: changed, issues } = changePiece(document, change)
   const after = stops(issues) ? undefined : await read(changed)
+  if (!after || (isShort && comesAgainAfter(phraseLengths(after)) < SHORT_ROUND)) return undefined
   const cut = piece.form.slice(0, row.length)
-  const isSame =
-    after &&
-    notesOf(after.form.slice(0, cut.flatMap((each) => cutInto(each.name)).length)) === notesOf(cut)
-  return isSame ? change : undefined
+  const count = cut.flatMap((each) => cutInto(each.name)).length
+  return notesOf(after.form.slice(0, count)) === notesOf(cut) ? change : undefined
+}
+
+/** What somebody has to write so that something new comes for a minute: how many sections, of about how many seconds. */
+export interface Unwritten {
+  readonly count: number
+  readonly seconds: number
+  /** The change with a place for each of them. Absent where what is there has to be cut by hand before that. */
+  readonly change?: JsonObject
+}
+
+/** One new section after what is there, and each further one after something that is known by then. */
+export async function roomForMore(written: WrittenPiece, isLate: boolean): Promise<Unwritten> {
+  const { document, piece } = written
+  const row = firstRound(phraseLengths(piece))
+  const names = row.map(({ section = '' }) => section)
+  const round = comesAgainAfter(row)
+  const each = round / row.length
+  const seconds = Math.min(LATE, Math.max(LEAST_SECONDS, Math.round(each)))
+  // As many as make a minute with what comes between them, and half a minute of their own with what is there.
+  const count = Math.min(
+    MOST_NEW,
+    Math.max(
+      Math.ceil((A_MINUTE - round + each) / (seconds + each)),
+      Math.ceil((SHORT_ROUND - lastsOnce(row)) / seconds),
+    ),
+  )
+  const cut = isLate ? await longerRound(written, { isShort: false, isLate }) : {}
+  const its = cut && inSections({ document, piece }, isLate)
+  if (!its) return { count, seconds }
+  const known = [...new Set(names)]
+  const taken = new Set([...its.taken].map((name) => name.toUpperCase()))
+  const added = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter((name) => !taken.has(name)).slice(0, count)
+  const form = [
+    ...names,
+    ...added.flatMap((name, i) => (i === 0 ? [name] : [known[(i - 1) % known.length], name])),
+  ]
+  return {
+    ...{ count, seconds },
+    change: {
+      sections: {
+        ...mapOf(cut?.sections),
+        ...Object.fromEntries(added.map((name) => [name, BLANK])),
+      },
+      form: formText(form.flatMap(its.cutInto)),
+    },
+  }
+}
+
+/** What the sections of a piece are cut into, and the names that are taken after that. Nothing where one that is too long cannot be cut. */
+function inSections(
+  { document, piece }: Pick<WrittenPiece, 'document' | 'piece'>,
+  isLate: boolean,
+):
+  | {
+      readonly cuts: ReadonlyMap<string, Cut>
+      readonly cutInto: (name: string) => readonly string[]
+      readonly taken: Set<string>
+    }
+  | undefined {
+  const written = mapOf(document.sections)
+  const taken = new Set(Object.keys(written))
+  const cuts = isLate ? cutIn(piece, written, taken) : new Map<string, Cut>()
+  return cuts && { cuts, cutInto: (name) => cuts.get(name)?.names ?? [name], taken }
 }
 
 /**
@@ -99,50 +173,35 @@ const mapOf = (value: JsonValue | undefined): JsonObject => (isMap(value) ? valu
 
 // --- Further rounds --------------------------------------------------------------------------
 
-/** The row as often as it takes, with one part out of one of its sections in every other round. */
+/** What is there three times, with one part out of one of its sections in the second round. */
 function roundsOf(
   { parts, form }: Piece,
-  row: readonly { readonly section?: string; readonly seconds: number }[],
+  row: readonly { readonly section?: string }[],
   cutInto: (name: string) => readonly string[],
   taken: Set<string>,
 ): { readonly sections: JsonObject; readonly form: string[] } | undefined {
-  const whole = row.flatMap(({ section = '' }) => cutInto(section))
-  const seconds = row.reduce((sum, each) => sum + each.seconds, 0)
-  const order = OUT.slice(0, Math.ceil(A_MINUTE / seconds))
-  if (order.length * seconds < A_MINUTE) return undefined
   // The tune is the first to rest: what is under it can stand alone, and it is heard again when it comes back.
   const isTune = (name: string): boolean =>
     parts.some((part) => part.name === name && (part.role === 'lead' || part.role === 'voice'))
-  const resting = row.map((_, index) => {
+  const resting = row.flatMap((_, index) => {
     const names = [...form[index].lines.keys()]
     const some = [...names.filter(isTune), ...names.filter((name) => !isTune(name))]
-    return some
-      .filter((part) => goesOnWithout(part, form[index]))
-      .map((part) => ({ part, section: form[index].name }))
+    const part = some.find((name) => goesOnWithout(name, form[index]))
+    return part === undefined ? [] : [{ part, section: form[index].name }]
   })
-  // From the last section on, so that a round begins as it always did.
-  const ways = [0, 1, 2, 3].flatMap((turn) =>
-    [...resting].reverse().flatMap((its) => its[turn] ?? []),
-  )
-  const outs = ways
-    .filter(({ part, section }, i) =>
-      ways.slice(0, i).every((each) => each.part !== part || each.section !== section),
-    )
-    .slice(0, Math.max(...order))
-  if (outs.length < Math.max(...order)) return undefined
-  const sections: Record<string, JsonObject> = {}
-  const rounds = outs.map(({ part, section }) => {
-    // Every part of a section that was cut has it out, or else it is out for a bar or two.
-    const others = new Map(
-      cutInto(section).map((name) => {
-        const other = nameLike(section, taken)
-        sections[other] = { like: name, play: { [part]: 'off' } }
-        return [name, other] as const
-      }),
-    )
-    return whole.map((name) => others.get(name) ?? name)
-  })
-  return { sections, form: order.flatMap((turn) => [whole, ...rounds][turn]) }
+  // The last section, so that a round begins as it always did.
+  const rest = resting.at(-1)
+  if (!rest) return undefined
+  const { part, section } = rest
+  // Every part of a section that was cut has it out, or else it is out for a bar or two.
+  const others = new Map(cutInto(section).map((name) => [name, nameLike(section, taken)] as const))
+  const whole = row.flatMap(({ section: name = '' }) => cutInto(name))
+  return {
+    sections: Object.fromEntries(
+      [...others].map(([name, other]) => [other, { like: name, play: { [part]: 'off' } }]),
+    ),
+    form: [...whole, ...whole.map((name) => others.get(name) ?? name), ...whole],
+  }
 }
 
 /** Whether something is still played in each bar of a section that had something in it, once one part is out. */
@@ -194,8 +253,12 @@ function cutIn(
     let into = Math.ceil(seconds / LATE)
     while (into < bars && bars % into !== 0) into += 1
     const its = whole(written, name)
-    // A recording that is let run would begin again with each part.
-    const isRun = [...lines.values()].flat().some(({ kind }) => kind === 'hold' || kind === 'cut')
+    // A recording that is let run would begin again with each part. What an instrument holds goes on.
+    const isRun = piece.parts.some(
+      ({ name: part, sound: { plays } }) =>
+        plays.kind === 'recording' &&
+        lines.get(part)?.some(({ kind }) => kind === 'hold' || kind === 'cut'),
+    )
     if (!its || isRun || bars % into !== 0 || seconds / into < SHORTEST) return undefined
     const pieces = cutUp(its, { bars, into, steps: 4 * beatsPerBar })
     if (!pieces) return undefined
@@ -241,12 +304,13 @@ function cutUp(
   }))
 }
 
-/** What a part plays, cut: notes and rows of steps by their bars, and a way to follow the chords as it stands. */
+/** What a part plays, cut: notes and rows of steps by their bars, and what it holds or follows as it stands. */
 function cutPlay(value: JsonValue, how: Into): JsonValue[] | undefined {
   const { into } = how
   const same = (): JsonValue[] => Array.from({ length: into }, () => value)
   if (typeof value === 'string') return /^\w*$/.test(value) ? same() : cutText(value, how)
   if (!isMap(value)) return undefined
+  if (value.hold !== undefined) return same()
   const { notes, steps, follow, ...others } = value
   if (Object.values(others).some((each) => typeof each === 'object')) return undefined
   if (follow !== undefined && notes === undefined && steps === undefined) return same()

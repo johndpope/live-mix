@@ -7,11 +7,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { readAssetsFromSource } from '../../headless/__tests__/support'
+import { checkPiece } from '../../headless/piece'
+import { readPiece } from '../../headless/sheet'
 import { apartSaid, orAsInstrument } from '../../headless/tools/as-instrument'
 import { describeSoundsTool } from '../../headless/tools/describe-sounds'
+import { soundFinder } from '../../headless/tools/finder'
 import { labelSound } from '../../headless/tools/label-sound'
 import { makeInstrument } from '../../headless/tools/make-instrument'
 import { makeMusic } from '../../headless/tools/make-music'
+import { onlyLetRun } from '../../headless/tools/only-let-run'
 import { readNotes } from '../../headless/tools/read-notes'
 import { callTool, type HeadlessTool } from '../../headless/tools/tool'
 import {
@@ -182,7 +186,7 @@ describe('a recording of single notes', () => {
 
 describe('a take of single notes that a piece only lets run', () => {
   const TAKE = 'reed pipe, by the window'
-  const LETS_RUN = 'a take of single notes run: '
+  const LETS_RUN = 'A take of single notes just runs there: '
   const HELD = { hold: true }
 
   /** Three bars in which a recording is let run beside one held note. */
@@ -198,14 +202,14 @@ describe('a take of single notes that a piece only lets run', () => {
     const text = await checked({ piece: piece(TAKE) })
     // Its notes come after 0.3, 2.7, 5.1 and 7.5 s, and the piece lasts for 8.6.
     expect(text).toContain(
-      '"reed" only lets a take of single notes run: its notes come where they came in the recording, and not by the beat of this piece (the first at beats 1.4, 4.8 and 4.2 of their bars), and the last is cut off, after 8.6 of its 10.1 s.\n   change: make_instrument with ',
+      `"reed" has no tune yet. ${LETS_RUN}its notes come where they came in the recording, and not by the beat of this piece (the first at beats 1.4, 4.8 and 4.2 of their bars), and the last is cut off, after 8.6 of its 10.1 s.\n   change: make_instrument with `,
     )
     expect(text).toContain(
-      '\n   That is for a tune of your own on them: give the part {"sound":"my reed pipe"} and notes in place of "hold".\n',
+      '\n   Then write the tune: give the part {"sound":"my reed pipe"} and notes in place of "hold".\n',
     )
     // It is numbered with its change, as a problem is, and nothing above it says that all is well.
-    expect(text).toMatch(/^1\. "reed" only lets /m)
-    expect(text).toContain('It can be made, but a take of single notes in it is only let run.')
+    expect(text).toMatch(/^1\. "reed" has no tune yet\. /m)
+    expect(text).toContain('It can be made, but a take of single notes in it plays no tune yet.')
     expect(callIn(text)).toEqual(callIn(await said(readNotes, { of: TAKE })))
   })
 
@@ -214,7 +218,7 @@ describe('a take of single notes that a piece only lets run', () => {
     expect(made).toContain('told-again@1 is made.')
     expect(made.split(LETS_RUN)).toHaveLength(2)
     const numbered =
-      /^Told again: (\d problems? and )?1 thing to put right\. .*\n(.*\n)*?\d\. "reed" only/m
+      /^Told again: (\d problems? and )?1 thing to put right\. .*\n(.*\n)*?\d\. "reed" has no tune yet/m
     expect(made).toMatch(numbered)
     expect(made).toContain('what is to be put right')
 
@@ -232,7 +236,7 @@ describe('a take of single notes that a piece only lets run', () => {
     // One of the two is as it was, and the other comes in.
     const also = { parts: { pipe: { sound: TAKE } }, sections: { A: { play: { pipe: HELD } } } }
     expect(await checked({ from, change: also })).toContain(
-      `"reed" and "pipe" only let ${LETS_RUN}`,
+      `"reed" and "pipe" have no tune yet. ${LETS_RUN}`,
     )
   })
 
@@ -255,7 +259,7 @@ describe('a take of single notes that a piece only lets run', () => {
     const text = await checked({ piece: piece(TAKE, { parts, sections, form: 'A B' }) })
     // Each of them twice, a bar later than without the first section, and none is cut off.
     expect(text).toContain(
-      '"reed" and "pipe" only let a take of single notes run: its notes come where they came in the recording, and not by the beat of this piece (the first at beats 1.4, 4.8 and 4.2 of their bars).\n',
+      `"reed" and "pipe" have no tune yet. ${LETS_RUN}its notes come where they came in the recording, and not by the beat of this piece (the first at beats 1.4, 4.8 and 4.2 of their bars).\n`,
     )
     expect(text).toContain(': give each part {"sound":"my reed pipe"} and notes')
   })
@@ -320,6 +324,19 @@ describe('a take of single notes that a piece only lets run', () => {
     expect(await checked({ piece: piece(sound, at(1)) })).not.toContain(LETS_RUN)
   })
 
+  it('leaves it to the report that a part comes by no beat, but where it says so itself', async () => {
+    const { host } = attic
+    const offBeat = async (sound: string, its?: JsonObject) => {
+      const { piece: made } = await checkPiece(piece(sound, its), { finder: soundFinder(host) })
+      if (!made) throw new Error(`No piece with ${sound}`)
+      return onlyLetRun(await readPiece(made), host.library).map((run) => run.offBeat)
+    }
+    expect(await offBeat(TAKE)).toEqual([['reed']])
+    // By the beat, and only the last of its notes is cut off.
+    const sections = { A: { bars: 3, play: { reed: { hold: true }, keys: 'A3:4' } } }
+    expect(await offBeat('pipe from the first beat', { tempo: 100, sections })).toEqual([undefined])
+  })
+
   /** The take cut into stretches, one for each section of a bar or more, at a tempo where a bar is 2.5 s. */
   const cutInto = (stretches: readonly string[], bars = 2): JsonObject => ({
     tempo: 96,
@@ -333,7 +350,7 @@ describe('a take of single notes that a piece only lets run', () => {
     // Its notes begin after 0.3, 2.7, 5.1 and 7.5 s and last for 1.6. This goes to 4 s and on from 7 s.
     const text = await checked({ piece: piece(TAKE, cutInto(['0s-4s'])) })
     expect(text).toContain(
-      `1. "reed" only lets ${LETS_RUN}its notes come where they came in the recording, and not by the beat of this piece (the first at beats 1.5 and 1.3 of their bars), and 1 of them is cut off where a stretch ends, and 2 of its 4 are in no stretch.\n   change: make_instrument with {`,
+      `1. "reed" has no tune yet. ${LETS_RUN}its notes come where they came in the recording, and not by the beat of this piece (the first at beats 1.5 and 1.3 of their bars), and 1 of them is cut off where a stretch ends, and 2 of its 4 are in no stretch.\n   change: make_instrument with {`,
     )
     expect(text).toContain(' and notes in place of "cut".\n')
   })
@@ -362,11 +379,87 @@ describe('a take of single notes that a piece only lets run', () => {
   })
 
   it.each([
-    ['one note in each', ['0.3s-1.9s', '2.7s-4.3s', '5.1s-6.7s']],
+    [
+      'go on a hair before the next begins',
+      ['1.7s-4.18s', '4.18s-6.66s', '6.66s-9.14s'],
+      '2.6, 2.5',
+    ],
+    ['come in another order', ['4s-6.5s', '1.9s-4.4s', '6.5s-9s'], '2.8, 2.3'],
+  ])(
+    'is told of stretches of one note each that begin long before it does, where they %s',
+    async (_, stretches, beats) => {
+      const text = await checked({ piece: piece(TAKE, cutInto(stretches, 1)) })
+      expect(text).toContain(`1. "reed" has no tune yet. ${LETS_RUN}its notes come where they came`)
+      expect(text).toContain(`(the first at beats ${beats} and `)
+    },
+  )
+
+  const ONE_BY_ONE =
+    'It plays the notes of a take one by one, in the order in which they were recorded.'
+
+  it('is told of one that is cut into its single notes in the order in which they were recorded', async () => {
+    const its = piece(TAKE, cutInto(['0.3s-1.9s', '2.7s-4.3s', '5.1s-6.7s']))
+    const text = await checked({ piece: its })
+    expect(text).toContain(`1. "reed" has no tune yet. ${ONE_BY_ONE}\n   change: `)
+    expect(text).toContain(
+      '\n   Then write the tune: give the part {"sound":"my reed pipe"} and notes in place of "cut".\n',
+    )
+    // The strokes that are heard inside of long notes are no notes that come late.
+    const { piece: made } = await checkPiece(its, { finder: soundFinder(attic.host) })
+    if (!made) throw new Error('No piece in single notes')
+    const told = onlyLetRun(await readPiece(made), attic.host.library)
+    expect(told.map((run) => run.offBeat)).toEqual([['reed']])
+  })
+
+  it('is told of the same where these come again in rounds', async () => {
+    const inARow = ['0.3s-1.9s:4', '2.7s-4.3s:4', '2.7s-4.3s:4', '5.1s-6.7s:4'].join(' | ')
+    expect(await checked({ piece: piece(TAKE, cutInto([inARow], 8)) })).toContain(ONE_BY_ONE)
+  })
+
+  /** A stretch in each bar, by where they begin. */
+  const inBars = (begins: readonly number[]): JsonObject =>
+    cutInto(
+      [begins.map((from) => `${from}s-${(from + 1.6).toFixed(1)}s:4`).join(' | ')],
+      begins.length,
+    )
+
+  it('is told of the same where only the last of them goes back', async () => {
+    const its = inBars([0.3, 8.3, 16.3, 24.3, 24.3, 32.3, 40.3, 24.3])
+    expect(await checked({ piece: piece('pipe for over a minute', its) })).toContain(ONE_BY_ONE)
+  })
+
+  it.each([
+    ['turns back on its way', [0.3, 2.7, 5.1, 2.7, 5.1, 7.5]],
+    ['climbs in steps', [0.3, 2.7, 5.1, 2.7, 5.1, 7.5, 5.1, 7.5]],
+    ['ends a step under its highest note', [0.3, 2.7, 5.1, 7.5, 5.1]],
+  ])('is not what a tune of single notes that %s is', async (_, begins) => {
+    expect(await checked({ piece: piece(TAKE, inBars(begins)) })).not.toContain('has no tune yet')
+  })
+
+  it('is told in one line of two parts that take turns at it', async () => {
+    const parts = { reed: { sound: TAKE }, pipe: { sound: TAKE }, keys: { sound: 'felt-piano' } }
+    const turns = [
+      ['reed', '0.3s-1.9s'],
+      ['pipe', '2.7s-4.3s'],
+      ['reed', '5.1s-6.7s'],
+    ]
+    const sections = Object.fromEntries(
+      turns.map(([part, cut], i) => ['ABC'[i], { bars: 2, play: { [part]: { cut } } }]),
+    )
+    expect(await checked({ piece: piece(TAKE, { parts, sections, form: 'A B C' }) })).toContain(
+      '"reed" and "pipe" have no tune yet. They play the notes of a take one by one, in the order in which they were recorded.',
+    )
+  })
+
+  it.each([
+    ['one note in each, in an order of its own', ['5.1s-6.7s', '0.3s-1.9s', '2.7s-4.3s']],
+    ['two of its notes', ['0.3s-1.9s', '2.7s-4.3s']],
+    ['the same two, again and again', ['0.3s-1.9s', '2.7s-4.3s', '0.3s-1.9s', '2.7s-4.3s']],
+    ['one with no note in it', ['0.3s-1.9s', '2.7s-4.3s', '4.4s-5s', '5.1s-6.7s']],
     ['a stretch that is played backwards', ['9s-0s']],
   ])('is not what a cut with %s is', async (_, stretches) => {
-    const its = piece(TAKE, cutInto(stretches, 4))
-    expect(await checked({ piece: its })).not.toContain(LETS_RUN)
+    const text = await checked({ piece: piece(TAKE, cutInto(stretches, 4)) })
+    expect(text).not.toContain('has no tune yet')
   })
 
   it.each([

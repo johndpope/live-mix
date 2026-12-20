@@ -8,8 +8,8 @@ import { type JsonObject, sameJson } from '../../core/json'
 import { readBank } from '../../game/bank'
 import { given, isMap } from '../../game/bank-reader'
 import { type GameBank } from '../../game/types'
-import { applyChange } from '../change'
 import { askedIn, isAsked, placesIn, unaskedIn } from '../game/asked'
+import { changedBank } from '../game/change-bank'
 import { withFolderSaid } from '../game/line'
 import { howMadeSaid } from '../game/make-things'
 import { hashOf } from '../game/record'
@@ -61,7 +61,11 @@ async function readRehearsal(document: JsonObject, host: ToolHost): Promise<Read
     ...(title === '' ? [UNTITLED] : []),
     ...[issues, found.issues, inScript, ofIt].flat(),
   ]
-  if (!read || stops(all)) return { thing: null, document: kept, issues: all }
+  if (!read || stops(all)) {
+    // A change to a piece is made in what is kept, and the next one goes on from there, as in make_music.
+    const left = pinned(document.bank as unknown as GameBank, found.changed)
+    return { thing: null, document: { ...kept, bank: left }, issues: all }
+  }
 
   const { things, missing } = found
   const { asked } = partOf(read, stretch, bank, things)
@@ -100,16 +104,16 @@ const REHEARSALS: Craft<RehearsalOrder> = {
   kind: 'rehearsal',
   field: 'bank',
   read: readRehearsal,
-  change({ seconds, ...before }, { bank = {}, ...beside }) {
+  change({ seconds, ...before }, { bank: change = {}, ...beside }) {
+    const { bank, issues } = changedBank(before.bank, change)
     return {
       document: {
         ...before,
         // How long it lasts goes with what is done in it.
         ...(beside.script === undefined && seconds !== undefined && { seconds }),
-        ...beside,
-        bank: applyChange(before.bank ?? {}, bank),
+        ...{ ...beside, bank },
       },
-      issues: [],
+      issues,
     }
   },
   lacks({ bank }) {

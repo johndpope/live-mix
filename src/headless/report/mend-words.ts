@@ -3,8 +3,6 @@
 // is answered. A rehearsal is changed by itself, and what is baked was in a bank somewhere.
 
 import { type JsonObject } from '../../core/json'
-import { listed } from '../names'
-import { quoted } from '../say'
 import { type ToMend } from './game'
 import { listedShort } from './say'
 
@@ -15,74 +13,35 @@ const IN_FULL = 4
 export interface OfBank {
   /** How many problems of the sound stand above them, which are numbered too. */
   readonly after?: number
-  /** A rehearsal that was baked, by its name with no version: a change goes to the newest of them. */
-  readonly rehearsal?: string
-  /** The music of a bank that was sent whole to be baked. */
-  readonly sent?: Readonly<Record<string, { readonly piece?: unknown }>>
+  /** What was baked: a rehearsal by its name with no version, since a change goes to the newest of them, or a bank that was sent whole. */
+  readonly baked?: { readonly rehearsal: string } | 'whole'
 }
 
-/** The lines, with how what was changed comes into the bank after them. */
-export function mendLines(all: readonly ToMend[], its: OfBank = {}): string[] {
-  const { after = 0, rehearsal, sent } = its
-  const told = all.slice(0, IN_FULL)
-  const inFull = (change: JsonObject, { piece, tool }: ToMend): string =>
-    piece ? inPiece(piece.name, change) : tool ? call(tool, change) : inBank(change, its)
-  const lines = told.flatMap((each, index) => {
-    const { said, change, piece, how } = each
-    return [
-      `${after + index + 1}. ${said}`,
-      ...(change ? [`   change: ${inFull(change, each)}`] : []),
-      ...(how
-        ? [
-            `   ${change || !piece ? how : `${how} That is a change to ${piece.name}, with make_music.`}`,
-          ]
-        : []),
-    ]
-  })
+/** The lines, and that it is to be baked again after them. */
+export function mendLines(all: readonly ToMend[], { after = 0, baked }: OfBank = {}): string[] {
   const rest = all.slice(IN_FULL).map(({ said }) => said.slice(0, said.indexOf(': ')))
-  const pieces = told.flatMap(({ piece }) => piece ?? [])
   return [
-    ...lines,
+    ...all
+      .slice(0, IN_FULL)
+      .flatMap(({ said, change, tool, how }, index) => [
+        `${after + index + 1}. ${said}`,
+        ...(change ? [`   change: ${tool ? call(tool, change) : inBank(change, baked)}`] : []),
+        ...(how ? [`   ${how}`] : []),
+      ]),
     ...(rest.length > 0
       ? [`and ${rest.length} more, once these are answered: ${listedShort(rest, 8)}`]
       : []),
-    ...(all.length === 0 || (pieces.length === 0 && !rehearsal && !sent)
-      ? []
-      : [nextSaid(pieces, { rehearsal, sent })]),
+    ...(baked && all.length > 0
+      ? [`Then bake ${baked === 'whole' ? 'the bank' : baked.rehearsal} again.`]
+      : []),
   ]
 }
 
 const call = (tool: string, args: JsonObject): string => `${tool} with ${JSON.stringify(args)}`
 
-const inPiece = (from: string, change: JsonObject): string => call('make_music', { from, change })
-
-const inBank = (change: JsonObject, { rehearsal, sent }: OfBank): string =>
-  rehearsal !== undefined
-    ? call('rehearse_game_audio', { from: rehearsal, change })
-    : `${JSON.stringify(change)}${sent ? ' in the bank' : ''}`
-
-/** The newest version of a piece goes by its name alone. */
-const unpinned = (name: string): string => name.replace(/@[^@]*$/, '')
-
-function nextSaid(
-  pieces: readonly NonNullable<ToMend['piece']>[],
-  { rehearsal, sent }: OfBank,
-): string {
-  if (sent) {
-    const pinned = pieces.filter(({ of }) => String(sent[of]?.piece).includes('@'))
-    const named = pinned.map(({ name }) => `${quoted(unpinned(name))} for ${quoted(name)}`)
-    const newest =
-      named.length === 0 ? '' : ` It says ${listed(named, 'and')} then, which is the newest.`
-    return `Then bake the bank again.${newest}`
-  }
-  const music = Object.fromEntries(pieces.map(({ of, name }) => [of, { piece: unpinned(name) }]))
-  const change = { music }
-  if (rehearsal === undefined) {
-    return `A piece that was changed is heard here once the bank has the new version: ${JSON.stringify(change)}.`
-  }
-  const first =
-    pieces.length === 0
-      ? ''
-      : `The bank has the new versions once this is sent: ${inBank(change, { rehearsal })}. `
-  return `${first}Then bake ${rehearsal} again.`
+function inBank(change: JsonObject, baked: OfBank['baked']): string {
+  if (baked === undefined) return JSON.stringify(change)
+  return baked === 'whole'
+    ? `${JSON.stringify(change)} in the bank`
+    : call('rehearse_game_audio', { from: baked.rehearsal, change })
 }

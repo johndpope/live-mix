@@ -54,9 +54,9 @@ export interface PassageReport {
   /** How long the shortest and the longest of its sections last. Null where it has none. */
   readonly sectionSec: readonly [number, number] | null
   /**
-   * After how long all of it comes again: its sections one after the other, each as often as
-   * it is in the form. A row of them that the form says over and over counts once. Null where
-   * it has none, and absent in a report from before it was told.
+   * After how long nothing new comes: how long it plays until the last section of its form
+   * that was not there before is over. Null where it has none, and absent in a report from
+   * before it was told.
    */
   readonly roundSec?: number | null
   /** How long it was heard like that, all in all. */
@@ -190,11 +190,11 @@ export interface ToMend {
   readonly said: string
   /** What is sent to put it right. Absent where it takes somebody who knows what the piece is to say. */
   readonly change?: JsonObject
-  /** The piece that it is of, by the name it has in the bank and by its own. Absent where what is to be changed stands in the bank. */
-  readonly piece?: { readonly of: string; readonly name: string }
-  /** The tool that takes the change, where it is neither to a piece nor to a bank. */
+  /** The tool that takes the change, where that goes into no bank. */
   readonly tool?: string
   readonly how?: string
+  /** The parts of which it says already that they come by no beat of the piece. */
+  readonly offBeat?: readonly string[]
 }
 
 /** What a game did in a rehearsal. Every time in it is one of the script, in seconds from its start. */

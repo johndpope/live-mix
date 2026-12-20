@@ -75,9 +75,12 @@ const overWith = (name: string, making: Making): Promise<void> =>
 const lineOf = (text: string, what: string): string | undefined =>
   text.split('\n').find((line) => line.includes(what))
 
-/** What is worth a look in one thing of a bank. */
+/** What is worth a look in one thing of a bank: what stands under it is for the person. */
 const lookAt = (text: string, path: string): string | undefined =>
-  text.split('\n').find((line) => line.startsWith(`- ${path}: `))
+  text
+    .split('\nFor the person')[0]
+    .split('\n')
+    .find((line) => line.startsWith(`- ${path}: `))
 
 /** A short tone as loud as this, which is let out at its end. */
 function quieter(gain: number): PlanarAudio {
@@ -553,20 +556,32 @@ describe('what is to be put right in the music of a bank', () => {
     const bank = {
       // It is held and does not go round, which is worth a look.
       sounds: { hum: { sound: './hello.wav', held: true } },
-      ...{ music: { calm: music(15), storm: music(15, 'a b') }, mix: { music: -10 } },
+      ...{ music: { calm: music(20), storm: music(15, 'a b a') }, mix: { music: -10 } },
     }
     const text = await its.said(bank)
     const at = text.indexOf(`${TOLD}\n1. music.storm: It is a danger by its name`)
     expect(at).toBeGreaterThan(0)
     expect(text.indexOf('worth a look:')).toBeGreaterThan(at)
     expect(text.slice(at)).toContain(
-      '\n   change: {"music":{"calm":{"level":-6}}} in the bank\n2. music.calm: All of it comes again after 15 s.',
+      '\n   change: {"music":{"calm":{"level":-6}}} in the bank\n2. music.calm: Nothing new comes in it after 20 s.',
     )
     expect(text.slice(at)).toContain('\n   change: {"music":{"calm":{"piece":{"sections":')
     // It is so of what stood there already as well.
     expect(await its.said(bank)).toContain(
       text.slice(at, text.indexOf('\nThen bake the bank again.', at)),
     )
+    // Whoever gets the folder is told what of it nobody has put right, in a sentence for each.
+    const plays = 'How long the music plays before nothing new comes: "calm" 20 s and "storm" 30 s.'
+    const forThem = text.slice(text.indexOf('For the person, with the folder:'))
+    expect(forThem.split('\n').slice(1, 8)).toEqual([
+      plays,
+      'Not put right yet:',
+      '- music.storm: It is a danger by its name, and no louder than music.calm.',
+      '- music.calm: Nothing new comes in it after 20 s.',
+      '- music.storm: It can only be left where a section ends, and each lasts 15 s: what the game asks for next begins up to 17 s later.',
+      '- mix: It has the music 10 dB under the rest.',
+      '```sh',
+    ])
 
     const changes = [...text.matchAll(/^ {3}change: (\{.*\}) in the bank$/gm)].map(
       ([, change]) => JSON.parse(change) as JsonObject,
@@ -575,8 +590,43 @@ describe('what is to be put right in the music of a bank', () => {
     const obeyed = changes.reduce((done, each) => applyChange(done, each) as JsonObject, bank)
     const after = await its.said(obeyed)
     expect(after).not.toContain(TOLD)
-    expect(after).not.toContain('comes again')
+    expect(after).not.toContain('Nothing new')
+    expect(after).toMatch(/\nHow long the music plays before nothing new comes: .* s\.\n```sh\n/)
   })
+
+  it('is told to the person in whole sentences, also of a name with a full stop in it', async () => {
+    const bank = { music: { 'cave no. 2': music(10, 'a b'), storm: music(6, 'a b c d e') } }
+    const text = await baking(files).said(bank)
+    expect(text.slice(text.indexOf('Not put right yet:')).split('\n').slice(1, 4)).toEqual([
+      '- music.storm: It is a danger by its name, and no louder than music.cave no. 2.',
+      '- music.cave no. 2: Nothing new comes in it after 20 s.',
+      '```sh',
+    ])
+  })
+
+  it.each<[string, JsonObject | string, RegExp]>([
+    ['by its name', 'lake', /^\{"from":"lake@1","change":\{"sections":/],
+    // The bank that was sent still has both, and what was changed there says something of the form as well.
+    [
+      'with a change to it',
+      { from: 'lake', change: { form: 'a', tempo: 230 } },
+      /^\{"sections":\{.*"form":/,
+    ],
+  ])(
+    'is so of a piece %s too, whose change goes into the bank as it was told',
+    async (_, piece, begins) => {
+      const its = baking(files)
+      const document = { title: 'Lake', ...(music(20).piece as JsonObject) }
+      const report = { title: 'Lake' } as never
+      await its.host.works.keep({ kind: 'piece', title: 'Lake', document, report }, [])
+      const bank = { music: { hall: { piece } } }
+      const text = await its.said(bank)
+      const [, told] = /^ {3}change: (\{.*\}) in the bank$/m.exec(text) ?? []
+      const change = JSON.parse(told) as { music: { hall: { piece: JsonObject } } }
+      expect(JSON.stringify(change.music.hall.piece)).toMatch(begins)
+      expect(await its.said(applyChange(bank, change) as JsonObject)).not.toContain(TOLD)
+    },
+  )
 
   it('has its changes sent to the rehearsal where that was baked', async () => {
     const { host, call } = baking(files)
@@ -585,7 +635,7 @@ describe('what is to be put right in the music of a bank', () => {
     const made = await callTool(rehearseGameAudio, { bank, script, seconds: 2 }, host)
     // Nothing above the list says that all is well, and what is asked for is to answer it.
     expect(made.text).toMatch(
-      /^Harbour: 2 things to put right in its bank\. .*\n1\. music\.hall: All/m,
+      /^Harbour: 2 things to put right in its bank\. .*\n1\. music\.hall: Nothing/m,
     )
     expect(made.text).not.toContain('no problem found')
     expect(made.text).toContain('Answer what is to be put right, in three rounds at most')
@@ -594,11 +644,11 @@ describe('what is to be put right in the music of a bank', () => {
       '\n   change: rehearse_game_audio with {"from":"harbour","change":{"mix":{"music":0}}}\n',
     )
     expect(text).toContain('\nThen bake harbour again.\n')
-    // The same music in both answers comes again after the same second.
+    // The same music in both answers has nothing new after the same second.
     const [said, again] = [made.text, text].map(
-      (its) => /comes again after [\d.]+ s/.exec(its)?.[0],
+      (its) => /Nothing new comes in it after [\d.]+ s/.exec(its)?.[0],
     )
-    expect(said).toBe('comes again after 24 s')
+    expect(said).toBe('Nothing new comes in it after 24 s')
     expect(again).toBe(said)
   })
 

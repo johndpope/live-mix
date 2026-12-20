@@ -96,7 +96,7 @@ describe('the sections that a dial leaves next to nothing of', () => {
     expect(atEnds(twice)[0]).toMatchObject({ roundSec: 48, sections: [{ name: 'A', seconds: 32 }] })
   })
 
-  it('are told from about 8 dB under the loudest one on', () => {
+  it('are told from about 7 dB under the loudest one on', () => {
     const told = (storm: number) =>
       atEnds(
         music([
@@ -104,9 +104,8 @@ describe('the sections that a dial leaves next to nothing of', () => {
           ['B', { calm: -30, near: -30, storm }],
         ]),
       ).flatMap(({ sections }) => sections.map(({ underDb }) => underDb))
-    expect(told(-21.6)).toEqual([9])
-    // Here it is 7.
-    expect(told(-24)).toEqual([])
+    expect(told(-23.7)).toEqual([7.2])
+    expect(told(-24.2)).toEqual([])
   })
 
   it('are told where no layer is in, of what is always there', () => {

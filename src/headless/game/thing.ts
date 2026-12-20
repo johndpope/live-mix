@@ -101,7 +101,12 @@ export interface FoundThing {
   readonly thing?: Thing
   /** Each at its place in the bank. */
   readonly issues: readonly Issue[]
+  /** The piece that a change to one comes to, also where something is wrong with that. */
+  readonly changed?: AtPlace
 }
+
+/** Something that is kept in a bank, with what says where. */
+export type AtPlace = Pick<Thing, 'kind' | 'names' | 'kept'>
 
 /** Of the sounds that are heard in something, those that came from elsewhere, each once. */
 export function fromElsewhere(

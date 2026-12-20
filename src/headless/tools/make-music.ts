@@ -2,6 +2,7 @@
 // change to one that was made before, and a sound file, a MIDI file, a picture
 // and a report come out.
 
+import { type JsonObject } from '../../core/json'
 import { idOfText } from '../../library/entry'
 import { listed } from '../names'
 import { changePiece, checkPiece, MIX_PRESETS_SAID, type Piece, renderPiece } from '../piece'
@@ -12,7 +13,8 @@ import { mendLines } from '../report/mend-words'
 import { outlineWithPlaces, unmeasured } from '../report/outline'
 import { type SaidBefore } from '../report/score'
 import { quoted } from '../say'
-import { midiOf, readPiece } from '../sheet'
+import { midiOf, type PieceRead, readPiece } from '../sheet'
+import { drumsThatStop } from './drums-stop'
 import { soundFinder } from './finder'
 import { LEAST_PIECE, ofTheGuide } from './guide-example'
 import { toldOfNext } from './heard-next'
@@ -43,7 +45,7 @@ const PIECES: Craft<Piece> = {
     )
     return {
       ...{ thing: piece, document, recordings: [...plays.values()], plays },
-      issues: document ? [...ofTheGuide(document), ...issues] : issues,
+      issues,
       before: async (shown, isMade) => {
         if (!piece || !document) return []
         const its = { from: shown?.name ?? from, shown, isMade }
@@ -66,16 +68,18 @@ const PIECES: Craft<Piece> = {
     const before = await harmonyBefore(piece, document, sheet, { workers, held, signal })
     const outline = outlineWithPlaces(piece, before)
     const said = await toldOfNext(unmeasured(outline, before.problems), host, looked)
-    const runs = onlyLetRun(read, host.library)
+    const { isOfTheGuide, runs, stop, toMend } = await toMendIn(piece, document, read, host)
     const wrong = [
       ...(before.problems.length > 0 ? ['not all of its notes go together'] : []),
-      ...(runs.length > 0 ? ['a take of single notes in it is only let run'] : []),
+      ...(isOfTheGuide ? ['its notes are those of an example'] : []),
+      ...(runs ? ['a take of single notes in it plays no tune yet'] : []),
+      ...(stop ? ['its drums stop before the half of it'] : []),
     ]
     const its = beforeLines(before, said)
     const after = its.filter((line) => /^\d+\. /.test(line)).length
     return {
       ...{
-        lines: [...its, ...mendLines(runs, { after })],
+        lines: [...its, ...mendLines(toMend, { after })],
         outline: outlineSaid(piece, outline, said),
       },
       ...(wrong.length > 0 && { wrong: wrong.join(', and ') }),
@@ -103,9 +107,21 @@ const PIECES: Craft<Piece> = {
     return {
       ...{ audio: [rendered.audio], report, picture: await picture() },
       midi: midiOf(sheet),
-      runs: onlyLetRun(read, host.library),
+      toMend: (await toMendIn(piece, document, read, host)).toMend,
     }
   },
+}
+
+/** What there is to put right in a piece that nobody measures, and which of it there is. */
+async function toMendIn(piece: Piece, document: JsonObject, read: PieceRead, host: ToolHost) {
+  const example = ofTheGuide(document)
+  const runs = onlyLetRun(read, host.library)
+  const stop = await drumsThatStop(piece, document, soundFinder(host))
+  return {
+    isOfTheGuide: example.length > 0,
+    ...{ runs: runs.length > 0, stop: stop.length > 0 },
+    toMend: [...example, ...runs, ...stop],
+  }
 }
 
 /**

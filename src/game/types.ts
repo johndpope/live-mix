@@ -125,7 +125,7 @@ export interface BankPhrase {
 }
 
 export interface BankMusic {
-  /** What to bake: a piece, or the name of one that was made. */
+  /** What to bake: a piece, the name of one that was made, or that one with a change to it: `{ from, change }`. */
   piece?: string | Record<string, unknown>
   /** Baked to notes, which instruments play while the game runs, and not to files (default false). */
   live?: boolean

@@ -16,6 +16,7 @@ import {
   type UnseenCode,
 } from '../report'
 import { soundAsItComes } from '../piece/sounds'
+import { type ToMend } from '../report/game'
 import { clock } from '../report/say'
 import { type FineBand, type SaidOf, type Score } from '../report/score'
 import { type RemarkCode, type SectionReport } from '../report/types'
@@ -517,6 +518,26 @@ describe('a report as text', () => {
     const both = told(['off_the_beat'], { problems: [problem(0)] })
     expect(both[0]).toMatch(/^Harbour at six: 1 problem\. /)
     expect(both.at(-1)).toMatch(/ Answer the problems, in three rounds at most, /)
+  })
+
+  it('says once that a part comes by no beat, where a numbered line has it with what to do', () => {
+    const off = (...parts: string[]): Remark => ({
+      ...{ code: 'off_the_beat', parts },
+      said: `${parts.join(' and ')} by no beat`,
+    })
+    const remarks = [off('keys'), off('keys', 'pad')]
+    const told = (its: Partial<ToMend>): string[] => {
+      const toMend = [{ said: '"keys" has no tune yet.', ...its }]
+      return reportText({ ...FULL, remarks }, { toMend }).split('\n')
+    }
+    expect(told({})).toContain('- keys by no beat')
+    const text = told({ offBeat: ['keys'] })
+    expect(text).toContain('1. "keys" has no tune yet.')
+    expect(text).not.toContain('- keys by no beat')
+    // Of another part beside it nothing was said.
+    expect(text).toContain('- keys and pad by no beat')
+    // What is kept has all of them.
+    expect(remarks).toHaveLength(2)
   })
 
   it('ends with who has to listen', () => {

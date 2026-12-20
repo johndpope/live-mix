@@ -13,6 +13,7 @@ import { type GameBank } from '../../game/types'
 import { applyChange } from '../change'
 import { readScript } from '../game/script'
 import { type Jobs } from '../jobs'
+import { changePiece } from '../piece'
 import { bakeGameAudio } from '../tools/bake-game-audio'
 import { type ToolHost } from '../tools/host'
 import { makeSound } from '../tools/make-sound'
@@ -23,6 +24,7 @@ import { callTool } from '../tools/tool'
 import { type KeptWork } from '../tools/works'
 import { heldGames, KNOCK, soundIn, toneOf, UNPACKED, watched, withFiles } from './game-support'
 import { untoldIn } from './guide-game'
+import { STRICT } from './piece-support'
 import { pieceOf, say } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { filed, hostOf, libraryOf } from './tools-support'
@@ -134,6 +136,102 @@ describe('a rehearsal', () => {
     expect(firstLine(await said(both))).toBe('harbour-by-night@1 is made.')
     expect((await kept('harbour-by-night')).document).toEqual({
       ...{ title, bank: { format: 1, ...BANK, title }, script: once, seconds: 1 },
+    })
+  })
+
+  describe('of a piece that was made', () => {
+    const THUD = { sound: './thud.wav' }
+    const LAKE = {
+      ...{ title: 'Lake', feel: STRICT, tempo: 240, form: 'a b' },
+      parts: { thud: THUD, tock: THUD },
+      sections: Object.fromEntries(
+        ['a', 'b'].map((name) => [
+          name,
+          { bars: 1, play: { thud: 'x...............', tock: '....x...x...x...' } },
+        ]),
+      ),
+    }
+    /** A game whose hall has the music of that name, and what stands there in a version of it. */
+    async function withLake(piece: string) {
+      const its = rehearsing(withFiles({ [THUD.sound]: toneOf(0.2, 0.1) }))
+      const { host, said, kept } = its
+      await host.works.keep(
+        { kind: 'piece', title: 'Lake', document: LAKE, report: { title: 'Lake' } as never },
+        [],
+      )
+      const script = [{ at: 0, music: 'hall' }]
+      await said({ bank: { title: 'Harbour', music: { hall: { piece } } }, script, seconds: 2 })
+      const inHall = async (name: string): Promise<unknown> => {
+        const { bank } = (await kept(name)).document
+        return (bank as { music: { hall: { piece: unknown } } }).music.hall.piece
+      }
+      const to = (its: JsonObject, from = 'harbour'): JsonObject => ({
+        ...{ from, change: { music: { hall: { piece: its } } } },
+      })
+      return { ...its, inHall, to }
+    }
+    const STANDS =
+      'is lake@1 with this change. A rehearsal keeps all of it in the bank, so the next change there needs no "from"'
+
+    it('takes a change beside its name, and the bank has the piece whole from then on', async () => {
+      const { said, inHall, to } = await withLake('lake')
+      expect(await inHall('harbour@1')).toBe('lake@1')
+      const change = { form: 'b a', parts: { tock: null } }
+      const text = await said(to({ from: 'lake@1', change }))
+      expect(text).toContain(`music.hall.piece: ${STANDS}`)
+      // What is taken away is gone, though the bank had nothing that it could be taken from.
+      expect(await inHall('harbour@2')).toMatchObject({ form: 'b a', parts: { thud: THUD } })
+      expect(await inHall('harbour@2')).not.toHaveProperty('parts.tock')
+
+      const next = await said(to({ form: 'a' }))
+      expect(next).not.toContain('with this change')
+      expect(await inHall('harbour@3')).toMatchObject({ form: 'a', parts: { thud: THUD } })
+      // One that begins at the piece again has nothing of what stood there.
+      await said(to({ from: 'lake@1', change: { form: 'b' } }))
+      expect(await inHall('harbour@4')).toMatchObject({ form: 'b', parts: LAKE.parts })
+    })
+
+    it('takes one laid on its name for one to that piece, and a whole piece for another one', async () => {
+      const { said, inHall, to } = await withLake('lake@1')
+      expect(await said(to({ parts: { tock: null } }))).toContain(`music.hall.piece: ${STANDS}`)
+      expect(await inHall('harbour@2')).toMatchObject({ form: 'a b', parts: { thud: THUD } })
+      expect(await inHall('harbour@2')).not.toHaveProperty('parts.tock')
+      const sections = { a: { bars: 1, play: { drum: 'x...............' } } }
+      const own = { tempo: 120, form: 'a', parts: { drum: THUD }, sections }
+      const text = await said(to(own, 'harbour@1'))
+      expect(text).not.toContain('with this change')
+      expect(await inHall('harbour@3')).toMatchObject({ tempo: 120, parts: { drum: {} } })
+      expect(await inHall('harbour@3')).not.toHaveProperty('parts.thud')
+    })
+
+    it('goes on from one that was refused, with all that stood in it', async () => {
+      const { call, said, inHall, to } = await withLake('lake')
+      const change = { form: 'a c', parts: { tock: null } }
+      const { text, failed } = await call(to({ from: 'lake@1', change }))
+      expect(failed).toBe(true)
+      expect(text).toContain('music.hall.piece.form')
+      await said(to({ form: 'b' }, 'harbour@draft'))
+      expect(await inHall('harbour@2')).toMatchObject({ form: 'b', parts: { thud: THUD } })
+      expect(await inHall('harbour@2')).not.toHaveProperty('parts.tock')
+    })
+
+    it.each<[string, JsonObject, JsonObject]>([
+      // It is not there, and would be refused once more with the change that puts it right.
+      ['a slip in a name', { parts: { tick: { level: -3 } } }, { parts: { tock: { level: -3 } } }],
+      // It has nothing of the one that went, whose notes would be played by it.
+      [
+        'a part that went and comes again',
+        { form: 'a c', parts: { tock: null } },
+        { form: 'a', parts: { tock: THUD } },
+      ],
+    ])('goes on from one that was refused as make_music does: %s', async (_, first, next) => {
+      const { call, said, inHall, to } = await withLake('lake')
+      expect((await call(to({ from: 'lake@1', change: first }))).failed).toBe(true)
+      await said(to(next, 'harbour@draft'))
+      const refused = changePiece(LAKE, first).document
+      const { form, sections } = changePiece(refused, next).document
+      const { form: its, sections: own } = (await inHall('harbour@2')) as JsonObject
+      expect([its, own]).toEqual([form, sections])
     })
   })
 

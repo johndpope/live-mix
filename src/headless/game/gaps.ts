@@ -24,11 +24,11 @@ import { type Call } from './script'
 
 /**
  * A section is a hole where it lies this much further under the loudest one than it does
- * by itself, in dB. In the music of six games that was right it was less than 6, and 12
+ * by itself, in dB. In the music of six games that was right it was less than 6, and 7.7
  * in the smallest hole. How far it lies down alone is no measure: the last bars of a round
  * that dies away lay 14 dB down as well, with each of its layers.
  */
-const HOLE = 8
+const HOLE = 7
 /** A mean square that is no more than this is silence: 70 dB under full scale. */
 const SILENT = 1e-7
 /** What was heard of a section for less than this is not told, in seconds. */

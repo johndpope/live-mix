@@ -159,8 +159,7 @@ function table(head: string, rows: readonly string[]): string[] {
 const BESIDE = ' (a danger wants 6 dB over the calm)'
 
 /** How long a round has to be depends on how long it plays, so the head of the column has the measure. */
-const AGAIN =
-  'all of it comes again after, in s (what plays for ten minutes wants a minute or more)'
+const AGAIN = 'nothing new comes after, in s (what plays for ten minutes wants a minute or more)'
 
 /** All that a game did, under the figures of the whole and the line on its stretch. */
 export function gameLines(game: GameReport): string[] {

@@ -94,10 +94,11 @@ export const baseOf = (folder: string, name: string): string =>
     ? `/game_audio/${name}/`
     : `/${name}/`
 
-/** What the person gets with the folder. */
-export const codeLines = (base: string, bank: GameBank): string[] => [
+/** What the person gets with the folder: what there is to `know` of it, and the code. */
+export const codeLines = (base: string, bank: GameBank, know: readonly string[] = []): string[] => [
   '',
   'For the person, with the folder: pass this on as it stands. The names in it are those of this bank.',
+  ...know,
   ...['```sh', INSTALL, '```', '```js', gameCode(base, bank), '```'],
 ]
 

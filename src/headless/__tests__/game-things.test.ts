@@ -604,6 +604,119 @@ describe('a name in a bank', () => {
       'sounds.knock.sound: is knock@1, and knock@3 is newer: to hear that one, change this to "knock@3"',
     ])
   })
+
+  /** A host on which two versions of a piece were made, the second of them quicker. */
+  const withHarbour = async (): Promise<ToolHost> => {
+    const host = hostOf()
+    await host.works.keep(knocks(1), [toneOf(0.1, 0.1)])
+    const sections = { a: { bars: 1, play: { knock: 'x...............', low: 'C2:4' } } }
+    for (const [index, tempo] of [200, 240].entries()) {
+      const document: JsonObject = {
+        ...{ ...BAR, title: 'Harbour', tempo, sections },
+        parts: { knock: 'knock@1', low: { sound: 'fm-bass', level: -3 } },
+      }
+      await host.works.keep({ ...workOf('Harbour', index + 1), document }, [toneOf(0.1, 0.1)])
+    }
+    return host
+  }
+
+  it('can have a change to its piece beside it, and the bank has that piece whole from then on', async () => {
+    const host = await withHarbour()
+    const change = {
+      tempo: 120,
+      form: 'a a',
+      parts: { low: null },
+      sections: { a: { play: { low: null } } },
+    }
+    const bank = {
+      format: 1,
+      music: {
+        hall: { piece: { from: 'harbour@1', change } },
+        // As a sound of a bank has it: what is different stands beside its name. It is put in
+        // after the change, since what a bake says of such a piece is laid there.
+        yard: {
+          piece: { from: 'harbour', tempo: 120, form: 'a a', change: { form: 'a', tempo: 90 } },
+        },
+      },
+      stings: { won: { piece: { from: 'harbour@2', change: { tempo: 120 } }, level: -3 } },
+    } as unknown as GameBank
+    const { things, issues } = await thingsOf(bank, host)
+    const kept = pinned(bank, things) as unknown as GameBank
+    const { music, stings } = kept
+    const [hall, yard, won] = [music?.hall.piece, music?.yard.piece, stings?.won.piece]
+    const whole = { tempo: 120, form: 'a a', parts: { knock: { sound: 'knock@1' } } }
+    expect(hall).toMatchObject({
+      ...whole,
+      sections: { a: { play: { knock: 'x...............' } } },
+    })
+    expect(JSON.stringify(hall)).not.toMatch(/low|from|change/)
+    const both = { ...whole, parts: { ...whole.parts, low: { sound: 'fm-bass', level: -3 } } }
+    expect(yard).toMatchObject(both)
+    expect(won).toMatchObject({ ...both, form: 'a' })
+    // The next bake has it from there, and what it is made from is no longer asked for.
+    const again = await thingsOf(kept, hostOf({ works: await knocksAlone() }))
+    expect(stops(again.issues)).toBe(false)
+
+    const said = issues.map(issueLine)
+    const isWhole =
+      'with this change. A rehearsal keeps all of it in the bank, so the next change there needs no "from"'
+    expect(said).toContain(`music.hall.piece: is harbour@1 ${isWhole}`)
+    expect(said).toContain(
+      'music.hall.piece.from: is harbour@1, and harbour@2 is newer: to hear that one, change this to "harbour@2"',
+    )
+    expect(said).toContain(`music.yard.piece: is harbour@2 ${isWhole}`)
+    expect(said).toContain(`stings.won.piece: is harbour@2 ${isWhole}`)
+  })
+
+  /** What was made on a host that has the knock, and no piece. */
+  const knocksAlone = async (): Promise<ToolHost['works']> => {
+    const { works } = hostOf()
+    await works.keep(knocks(1), [toneOf(0.1, 0.1)])
+    return works
+  }
+
+  it('that stands alone in a "from" is that piece as it is', async () => {
+    const bank = {
+      format: 1,
+      music: { hall: { piece: { from: 'harbour@2' } } },
+    } as unknown as GameBank
+    const { things, issues } = await thingsOf(bank, await withHarbour())
+    expect(issues.filter(({ path }) => path.startsWith('music.hall.piece'))).toEqual([])
+    expect(pinned(bank, things).music).toEqual({ hall: { piece: 'harbour@2' } })
+  })
+
+  it.each<[string, JsonObject, RegExp]>([
+    [
+      'nobody made',
+      { from: 'harbor@7', change: {} },
+      /^music\.hall\.piece\.from: There is nothing named/,
+    ],
+    [
+      'is of a sound',
+      { from: 'knock@1', change: {} },
+      /^music\.hall\.piece\.from: knock@1 is a sound/,
+    ],
+    [
+      'is missing',
+      { change: { tempo: 120 } },
+      /^music\.hall\.piece\.from: is the name of the piece that is to be changed/,
+    ],
+    [
+      'has a word beside it that is no change',
+      { from: 'harbour', change: 'slower' },
+      /^music\.hall\.piece\.change: names what is to be different in that piece/,
+    ],
+    [
+      'has a change with a slip in it',
+      { from: 'harbour', change: { parts: { low: { sound: 'no-such-bass' } } } },
+      /^music\.hall\.piece\.parts\.low\.sound: /,
+    ],
+  ])('that %s is told at its place', async (_, piece, line) => {
+    const bank = { format: 1, music: { hall: { piece } } } as unknown as GameBank
+    const { issues } = await thingsOf(bank, await withHarbour())
+    const wrong = issues.filter(({ kind }) => kind === 'wrong').map(issueLine)
+    expect(wrong).toEqual([expect.stringMatching(line)])
+  })
 })
 
 describe('what a thing is known by', () => {

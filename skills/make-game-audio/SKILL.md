@@ -52,7 +52,7 @@ If npm says that a script of it was blocked, leave that so: it has run by then. 
 ## How to work
 
 1. **Ask** what the player does most, which states the game has, how long people play at a stretch, what it runs in, how much a player may have to fetch, and where their recordings are. A bank plays in a web page. Any other engine gets the files alone, baked with `"format": "wav"`, and its programmer builds the layers, the rooms and the rules.
-2. **Agree on the names** with whoever writes the game: one for each thing that happens, each place and each dial. The code has only these names, so all but a name can change later.
+2. **Agree on the names** with whoever writes the game: one for each thing that happens, place and dial. The code has only these names, so all but a name can change later.
 3. **Make each piece of music by itself** until it is right: [game-music](references/game-music.md).
 4. **Write the bank**: [game-bank](references/game-bank.md). Begin with one piece, one place and the three sounds that are heard most.
 5. **Rehearse it** with a script of what a player really does in a minute: [game-script](references/game-script.md). Put right what it finds, in three rounds at most. Through a server of tools a second one takes seconds.
@@ -61,18 +61,18 @@ If npm says that a script of it was blocked, leave that so: it has run by then. 
 
 ## What makes it good
 
-A report without a problem says only that nothing is broken. Beyond that:
+No problem found only means that nothing is broken. Beyond that:
 
 - **The music says how things stand.** When danger comes, something leaves it, and something denser and louder takes its place. A drum laid over the calm is not enough.
 - **Most of it is quiet**: steps, beds and calm music. So a horn, a sting and a voice stand out.
-- **One tune comes back** in every piece, slower, lower or in another instrument, so that all the places belong to one game. The sting for what is won can be its first notes.
+- **One tune comes back** in every piece, slower, lower or in another instrument, so that all places belong to one game. The sting for what is won can be its first notes.
 - **What is heard a hundred times has variations**, and music that has played for minutes stops.
 
 ## A small game
 
-The word behind `json` says where a block goes: a `piece` to `make_music`, a `bank` and a `script` to `rehearse_game_audio`, any other to the tool of its name. The recordings stand for those that you find.
+The word behind `json` says where a block goes: a `piece` to `make_music`, a `bank` to `rehearse_game_audio`, any other to the tool of its name. The recordings stand for those you find.
 
-Somebody waits for the last train. The music comes first, in sections of two bars, 5.7 s each and 69 s in all:
+Somebody waits for the last train. The music first, in sections of two bars, 5.7 s each and 69 s in all. Its recordings have four bars, so `B` and `D` play their other half:
 
 ```json piece
 {
@@ -86,10 +86,11 @@ Somebody waits for the last train. The music comes first, in sections of two bar
   },
   "sections": {
     "A": { "bars": 2, "play": { "chords": { "hold": true }, "drums": { "hold": true } } },
-    "B": { "like": "A", "play": { "cello": { "hold": true } } },
-    "C": { "like": "B", "play": { "chords": "off" } }
+    "B": { "bars": 2, "play": { "chords": { "cut": "8-16" }, "drums": { "cut": "8-16" } } },
+    "C": { "like": "A", "play": { "chords": "off", "cello": { "hold": true } } },
+    "D": { "like": "B", "play": { "cello": { "cut": "8-16" } } }
   },
-  "form": "A A B B C C B B A A C C"
+  "form": "A B C B C D A B C D C D"
 }
 ```
 
@@ -127,7 +128,7 @@ Then the bank, with half a minute of the game. The `mix` at its end makes room f
 }
 ```
 
-The answer names a WAV file and tells what happened. `late` was turned at 6 s, and the drums came at 11.6, where a section begins. The music was let go at 18, and ended with its section at 23. The voice was over 14 dB clear of the rest.
+The answer tells what happened: `late` was turned at 6 s, and the drums came at 11.6, where a section begins. The music was let go at 18, and ended with its section at 23.
 
 A change goes into the next call: `{"from": "small-station@1", "change": {"sounds": {"step": {"level": -12}}}}`. When the person likes it, bake it by its name:
 
@@ -135,7 +136,7 @@ A change goes into the next call: `{"from": "small-station@1", "change": {"sound
 { "from": "small-station" }
 ```
 
-The folder in the answer is all that the game needs. The answer says how much a player fetches and what weighs most, and names files of earlier bakes that nothing plays: `"tidy": true` takes them away. `"check": true` only says what a bake would make.
+The folder in the answer is all the game needs. The answer says how much a player fetches, and which files of earlier bakes nothing plays: `"tidy": true` takes them away.
 
 ## Whose recordings they are
 
