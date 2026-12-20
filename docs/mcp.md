@@ -547,7 +547,8 @@ time:
   music was silent or nearly so in every second section once the storm came, one film
   piece was the guide's own example note for note, neither made an instrument of the
   flute, so there was no tune on it, and no report named any of this. The server names
-  each of these now.
+  each of these now but one: of the groove into which three single notes of the flute
+  were cut, with no tune written, it still says nothing.
 - **The small one three times more, with those mends,** in 29, 28 and 45 calls, three
   refused. Something played in every section of each game and no film piece was an
   example. Two of the three grooves still only let the flute run, and each game's music

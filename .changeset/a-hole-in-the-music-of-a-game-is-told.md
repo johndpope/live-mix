@@ -9,8 +9,12 @@ dial has taken the others out, next to nothing is left while the game goes on. T
 for how long in each round, and the parts that need notes there. Where a dial stands between the
 ranges of two layers that do not meet, none of them is in and all of it is silent: that is told
 with the two ends. A bake says the same of each dial, turned by itself to every place where
-layers come in or go, under what is worth a look, and so does a rehearsal of what its script
-never turned. A report that was kept before says nothing of it.
+layers come in or go, and so does a rehearsal of what its script did not come to. There it is the
+first line of what is to be put right in the bank: with the parts to write, the section and
+where in the bank that goes, or with the change after which the ranges of the two layers meet.
+What a bake says for the person names it until that is done. A break in which a part of each layer
+plays on is only worth a look, unless next to nothing is left, and so is a section that is as soft
+with every layer in. A report that was kept before says nothing of any of this.
 
 The answer of a bake ends with what whoever builds the game needs: the line that installs the
 package, and the code that plays the folder, with the press that wakes it and the names of this

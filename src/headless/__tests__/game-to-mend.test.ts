@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type GameBank } from '../../game/types'
 import { applyChange } from '../change'
+import { gapsOfDials, type MusicStrength } from '../game/gaps'
 import { thingsOf } from '../game/things'
-import { toMend } from '../game/to-mend'
+import { type MusicMade, toMend } from '../game/to-mend'
 import { checkPiece } from '../piece'
 import { timelineOf } from '../piece/clock'
 import { perform } from '../piece/perform'
@@ -51,6 +52,161 @@ const told = async (bank: JsonObject): Promise<string[]> =>
 /** The bank with the changes of all lines made to it, each as it is written. */
 const obeyed = (bank: JsonObject, mends: readonly ToMend[]): JsonObject =>
   mends.reduce((its, { change = {} }) => applyChange(its, change) as JsonObject, bank)
+
+describe('music that a dial leaves a hole in', () => {
+  const parts: MusicStrength['parts'] = [
+    { name: 'tune', layer: 'calm', isTune: true },
+    { name: 'bass', layer: 'storm', isTune: false },
+  ]
+  const strong = { calm: 0.01, storm: 0.01 }
+  const layersWith = (from: number, to: number) => ({
+    calm: { parts: ['tune'], when: { danger: [0, to] } },
+    storm: { parts: ['bass'], when: { danger: from } },
+  })
+  const watch = (its: JsonValue, layers = layersWith(0.5, 0.5)): JsonObject => ({
+    ...{ dials: { danger: 0 }, music: { watch: { piece: its, layers } } },
+  })
+  /** What a bake finds of it: which layers are heard in each section of its form. */
+  const made = (
+    ...sections: (readonly [string, readonly (keyof typeof strong)[]])[]
+  ): MusicMade => {
+    const phrases = sections.map(([section, names]) => ({
+      ...{ section, seconds: 6 },
+      layers: Object.fromEntries(names.map((name) => [name, strong[name]])),
+      parts: parts.flatMap(({ name, layer }) => (names.some((its) => its === layer) ? [name] : [])),
+    }))
+    return { strengths: new Map([['watch', { parts, phrases }]]) }
+  }
+  const mended = async (bank: JsonObject, its: MusicMade, host = hostOf()): Promise<ToMend[]> => {
+    const { things, issues } = await thingsOf(bank as unknown as GameBank, host)
+    expect(issues.filter(({ kind }) => kind === 'wrong')).toEqual([])
+    return toMend(bank as unknown as GameBank, things, its)
+  }
+  /** One section for the calm and one for the danger. */
+  const STATES = made(['A', ['calm']], ['B', ['calm', 'storm']])
+  /** The holes of a bank's music, as a rehearsal hears them. */
+  const holesOf = (bank: JsonObject) => {
+    const { layers } = (bank as unknown as GameBank).music?.watch ?? {}
+    return [...(STATES.strengths ?? [])].flatMap(([name, strength]) =>
+      gapsOfDials({ name, layers, dials: { danger: 0 }, strength }),
+    )
+  }
+  const WHY =
+    'Sections go round whatever a dial says, so each layer needs notes in every one. Where a rest is meant, let every layer rest there.'
+
+  it('is told before all else, with what to write there and where it goes', async () => {
+    const mends = await mended({ ...watch(LONG), mix: { music: -8 } }, STATES)
+    expect(mends.map(({ said }) => said.split(':')[0])).toEqual(['music.watch', 'mix'])
+    expect(mends[0]).toEqual({
+      said: 'music.watch: With "danger" at 1 its section "A" is silent, for 6 of every 12 s.',
+      how: `Write notes for "bass" in "A". They go into the bank as {"music":{"watch":{"piece":{"sections":{"A":{"play":{…}}}}}}}. ${WHY}`,
+    })
+  })
+
+  it('is nothing once each layer has notes in every section, and where nobody has made it yet', async () => {
+    const all = made(['A', ['calm', 'storm']], ['B', ['calm', 'storm']])
+    expect(await mended(watch(LONG), all)).toEqual([])
+    expect(await mended(watch(LONG), {})).toEqual([])
+  })
+
+  it('has the place beside the name of the piece where the bank has it by that', async () => {
+    const host = hostOf()
+    const kept = {
+      kind: 'piece',
+      title: 'Night watch',
+      document: { title: 'Night watch', ...LONG },
+    }
+    await host.works.keep({ ...kept, report: { title: 'Night watch' } as never } as never, [])
+    const [mend] = await mended(watch('night-watch'), STATES, host)
+    expect(mend.how).toContain(
+      'They go into the bank as {"music":{"watch":{"piece":{"from":"night-watch@1","change":{"sections":{"A":{"play":{…}}}}}}}}. ',
+    )
+  })
+
+  it('has a change that is ready where the ranges of two layers do not meet, and is gone after that', async () => {
+    const both = made(['A', ['calm', 'storm']], ['B', ['calm', 'storm']])
+    const bank = watch(LONG, layersWith(0.6, 0.4))
+    const mends = await mended(bank, both)
+    expect(mends).toEqual([
+      {
+        said: 'music.watch: With "danger" between 0.4 and 0.6 none of its layers is in, so it is silent.',
+        change: { music: { watch: { layers: { calm: { when: { danger: [0, 0.6] } } } } } },
+        how: 'Let the ranges of "danger" meet in the "when" of its layers: write 0.6 in the place of 0.4, or 0.4 in the place of 0.6.',
+      },
+    ])
+    expect(await mended(obeyed(bank, mends), both)).toEqual([])
+    // A layer that goes by a second dial too has the same one ready, by where that stands at first.
+    const { calm, storm } = layersWith(0.6, 0.4)
+    const layers = { calm: { ...calm, when: { ...calm.when, night: [0, 0.5] } }, storm }
+    const two = { ...watch(LONG, layers), dials: { danger: 0, night: 0 } }
+    expect(await mended(two, both)).toEqual(mends)
+  })
+
+  it('names every section that lacks notes, with the other dials where they begin', async () => {
+    const { calm, storm } = layersWith(0.5, 0.5)
+    const layers = { calm: { ...calm, when: { ...calm.when, night: [0, 0.5] } }, storm }
+    const bank = { ...watch(LONG, layers), dials: { danger: 0, night: 0 } }
+    expect(await mended(bank, made(['A', ['calm']], ['B', ['storm']]))).toEqual([
+      {
+        said: 'music.watch: With "danger" at 1 its section "A" is silent, for 6 of every 12 s, and with "danger" at 0 its section "B" is silent, for 6 of every 12 s.',
+        how: `Write notes for "bass" in "A" and for "tune" in "B". They go into the bank as {"music":{"watch":{"piece":{"sections":{"A":{"play":{…}},"B":{"play":{…}}}}}}}. ${WHY}`,
+      },
+    ])
+  })
+
+  it('is one line for a piece of music, whatever is wrong with it', async () => {
+    const [mend, ...more] = await mended(watch(LONG, layersWith(0.6, 0.4)), STATES)
+    expect(more).toEqual([])
+    expect(mend.said).toBe(
+      'music.watch: With "danger" at 1 its section "A" is silent, for 6 of every 12 s, and with "danger" between 0.4 and 0.6 none of its layers is in, so it is silent.',
+    )
+    expect(mend.change).toEqual({
+      music: { watch: { layers: { calm: { when: { danger: [0, 0.6] } } } } },
+    })
+    expect(mend.how).toMatch(
+      /^Let the ranges .* in the place of 0\.6\. Write notes for "bass" in "A"\. /,
+    )
+  })
+
+  it('is filled once its sections are cut where both are told, since that change has them as they are', async () => {
+    const beside = ({ music, ...its }: JsonObject): JsonObject => ({
+      ...its,
+      music: { ...(music as JsonObject), village: at(undefined) },
+    })
+    const AFTER =
+      'It has each section as it is now: write the notes that are missing after that, into the shorter ones.'
+    const bank = watch(piece('A B', 16))
+    const [hole, late, ...more] = await mended(beside(bank), STATES)
+    expect(more).toEqual([])
+    expect(hole.how).toContain('Write notes for "bass" in "A". ')
+    expect(late.change).toMatchObject({
+      music: { watch: { piece: { sections: { A: { bars: 8 } }, form: 'A A2 B B2' } } },
+    })
+    expect(late.how).toBe(`Its bars are the same there, in shorter sections. ${AFTER}`)
+    // The same where the hole was heard in a rehearsal, and stands above as a problem of that.
+    const heard = holesOf(bank)
+    expect(await mended(beside(bank), { ...STATES, heard })).toEqual([late])
+    // Where sections are to be written for the round too, that change is in the line as well.
+    const [, short] = await mended(beside(watch(piece('A B', 9))), STATES)
+    expect(short.how).toContain(
+      `What is there already is the same in it, in shorter sections. ${AFTER}`,
+    )
+    // Ranges that do not meet lack no notes.
+    const both = made(['A', ['calm', 'storm']], ['B', ['calm', 'storm']])
+    const apart = await mended(beside(watch(piece('A B', 16), layersWith(0.6, 0.4))), both)
+    expect(apart.map(({ how }) => how)[1]).toBe('Its bars are the same there, in shorter sections.')
+  })
+
+  it('is not told again of what was heard in a rehearsal, which is a problem of that', async () => {
+    const bank = watch(LONG, layersWith(0.6, 0.4))
+    const [atOne, between] = holesOf(bank)
+    const left = async (heard: MusicMade['heard']): Promise<string[]> =>
+      (await mended(bank, { ...STATES, heard })).map(({ said }) => said)
+    expect(await left([atOne])).toEqual([expect.stringContaining('With "danger" between 0.4')])
+    expect(await left([between])).toEqual([expect.stringMatching(/every 12 s\.$/)])
+    expect(await left([atOne, between])).toEqual([])
+  })
+})
 
 describe('a danger that is no louder than the calm', () => {
   it('is told with the level that brings the calm 6 dB under it, once', async () => {

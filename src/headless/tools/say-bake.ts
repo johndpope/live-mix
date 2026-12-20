@@ -275,7 +275,7 @@ function toKnow(things: readonly BakedThing[], toMend: readonly ToMend[]): strin
   const first = (said: string): string => {
     const unnamed = things.reduce(
       (its, { thing: { path } }) => its.replaceAll(path, '_'.repeat(path.length)),
-      said,
+      said.replace(/"[^"]*"/g, (name) => '_'.repeat(name.length)),
     )
     return said.slice(0, `${unnamed} `.indexOf('. ') + 1) || said
   }

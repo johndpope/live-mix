@@ -9,6 +9,7 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { SINE } from '../../game/__tests__/music-support'
 import { onset, rmsDb, toneDb } from '../../game/__tests__/support'
+import { applyChange } from '../change'
 import { makeThings } from '../game/make-things'
 import { readied } from '../game/play-script'
 import { inTime } from '../game/rehearse'
@@ -791,6 +792,37 @@ describe('what is only said of a rehearsal', () => {
     }
     expect(before.wrong).toEqual(code === 'as_made' ? [] : [code])
     expect(after.wrong).toEqual([])
+  })
+
+  it('is a break that a dial leaves, and no hole that its script never turned to, which is numbered', async () => {
+    const holed = watch(low, { ...low, ...high })
+    const toldOf = async (bank: JsonObject, ...cues: JsonObject[]) => {
+      const { problems, remarks, game } = (
+        await rehearsed(bank, { script: [village, ...cues], seconds: 20 }, FILES)
+      ).report
+      const holes = (all: readonly { readonly said: string }[] = []): string[] =>
+        all.map(({ said }) => said).filter((said) => /with "danger" at /i.test(said))
+      return [problems, game?.toMend, remarks].map(holes)
+    }
+    const hole = 'with "danger" at 1 its section "calm" is silent, for 4 of every 8 s'
+    expect(await toldOf(holed)).toEqual([[], [`music.village: W${hole.slice(1)}.`], []])
+    expect(await toldOf(holed, { at: 1, dial: { danger: 1 } })).toEqual([
+      [expect.stringContaining(`the music "village" has a hole: ${hole}, from `)],
+      ...[[], []],
+    ])
+    // The horn of the danger rests in the calm, where a tone of its layer plays on, 8 dB softer.
+    const piece = {
+      parts: { high: { sound: './high.wav', level: -8 }, horn: './chase.wav' },
+      sections: { danger: { play: { horn: 'x...............' } } },
+    }
+    const layers = { alarm: { parts: ['high', 'horn'] } }
+    const both = watch({ ...low, ...high }, { ...low, ...high })
+    const broken = applyChange(both, { music: { village: { piece, layers } } }) as JsonObject
+    const look =
+      'music.village: With "danger" at 1 its section "calm" is 9 dB softer than "danger", for 4 of every 8 s: only "alarm" is heard there. That is fine as a break. Else write notes for "horn" in "calm".'
+    for (const cues of [[], [{ at: 1, dial: { danger: 1 } }]]) {
+      expect(await toldOf(broken, ...cues)).toEqual([[], [], [look]])
+    }
   })
 })
 

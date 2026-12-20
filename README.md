@@ -99,13 +99,18 @@ claude mcp add --scope user live-mix -- "$PWD/node_modules/.bin/live-mix" mcp
 
 Claude Code 2.1.352 takes this line, and both official client libraries of the protocol use
 the server. Nobody has tried yet whether Claude Code then starts it, nor any other client,
-nor the lines below for the skills and the plug-in
+nor the lines below for the plug-in
 ([what was checked](./docs/mcp.md#what-was-checked-and-what-was-not)).
 
-The skills are folders that you copy to where your agent looks for them, or that
-`npx skills add kieranklaassen/live-mix` and `gh skill install kieranklaassen/live-mix`
-put there. An agent that has the tools and no skills reads the same pages with
-`music_guide`.
+The skills are folders that you copy to where your agent looks for them. This line puts all
+six there for Claude Code, and run again it brings them up to date. It was run on Linux:
+
+```sh
+npx skills add kieranklaassen/live-mix --global --agent claude-code --skill '*' --yes
+```
+
+`gh skill install kieranklaassen/live-mix` is the same with GitHub's own tool, and was not
+tried. An agent that has the tools and no skills reads the same pages with `music_guide`.
 
 Once the package is on the public npm registry, Claude Code takes the program and the
 skills together, as a plug-in that starts `npx -y @kieranklaassen/live-mix mcp`:

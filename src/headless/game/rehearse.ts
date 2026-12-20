@@ -25,7 +25,7 @@ import { type ToolHost } from '../tools/host'
 import { type ToolRun } from '../tools/tool'
 import { isAsked } from './asked'
 import { bankOf } from './baked'
-import { gapsOfDialsSaid, gapsHeard, type MusicStrength } from './gaps'
+import { gapsHeard, gapsInDoubtSaid, type MusicStrength } from './gaps'
 import { happened } from './happened'
 import { type HowMade, makeThings } from './make-things'
 import { type Loaded, playScript } from './play-script'
@@ -141,7 +141,7 @@ export async function rehearse(
   const gaps = gapsHeard({
     ...{ told: played.events, calls, layers, bank, strengths, seconds, from: stretch?.from },
   })
-  const mends = await toMend(bank, things)
+  const mends = await toMend(bank, things, { strengths, heard: gaps })
   const game = {
     ...{ ...told, ...(gaps.length > 0 && { gaps }), ...(mends.length > 0 && { toMend: mends }) },
     silent: inIt.map(({ path }) => path).filter((path) => isSilent.has(path)),
@@ -152,7 +152,7 @@ export async function rehearse(
     const its = strength && { name, ...bank.music?.[name], dials: bank.dials, strength }
     return [
       ...(said.get(path) ?? []),
-      ...(its ? gapsOfDialsSaid(its, gaps) : []),
+      ...(its ? gapsInDoubtSaid(its) : []),
       ...(more === undefined ? [] : [more]),
     ].map((each) => ({
       code: 'as_made',

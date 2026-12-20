@@ -1327,29 +1327,34 @@ audio.sting('found')
 - **What is worth a look** is named: a held sound or a bed that does not go round,
   one that is far louder than the others, a section that is over 1 dB louder or softer
   beside the rest than in its piece, a part that its instrument plays over 1 dB louder or
-  softer where a phrase begins with it at rest, a layer that is silent, a line that is not
-  there, and every recording that did not come with the package, with the credit it asks for.
+  softer where a phrase begins with it at rest, a break that a dial leaves in music, a layer
+  that is silent, a line that is not there, and every recording that did not come with the
+  package, with the credit it asks for.
 - **What is to be put right** in the music comes before that, numbered, each with the change
-  that does it. That goes into the bank, also where the bank has the piece by its name. Where
-  somebody has to write more for it, the line says how many sections that takes and where in
-  the bank they go. It is a danger, by its name, that is less than 3 dB louder than the calm
-  music: all pieces come out equally loud, so the calm one gets a `level` 6 dB lower. It is
-  music in which nothing new comes after less than half a minute, in whatever order its form
-  has its sections, and music whose sections last for less than 20 s when each is counted
-  once, however long its form is. Beside other music it is a section of more than 8 s too,
-  since a piece is left where one ends. The change writes the same bars in shorter sections,
-  and plays what has 20 s or more of its own three times, the second time with one part at
-  rest, so no note in it is new. Of what has less, has layers or has no part that can rest,
-  the line has the change with an empty place for each section that is still to be written,
+  that does it. That goes into the bank, also where the bank has the piece by its name.
+  Where somebody has to write more for it, the line says how many sections that takes and
+  where in the bank they go. First comes music with a hole in it: a dial can stand so that
+  next to nothing is left of one of its sections (`gap_in_music` below says how little). The
+  line says which parts need notes in that section. Where the ranges of two layers do not
+  meet, it has the change after which the first one stays in until the next one comes. It is
+  also a danger, by its name, that is less than 3 dB louder than the calm music: all pieces
+  come out equally loud, so the calm one gets a `level` 6 dB lower. It is music in which
+  nothing new comes after less than half a minute, in whatever order its form has its
+  sections, and music whose sections last for less than 20 s when each is counted once,
+  however long its form is. Beside other music it is a section of more than 8 s too, since a
+  piece is left where one ends. The change writes the same bars in shorter sections, and
+  plays what has 20 s or more of its own three times, the second time with one part at rest,
+  so no note in it is new. Of what has less, has layers or has no part that can rest, the
+  line has the change with an empty place for each section that is still to be written,
   between those that are there. Music of less than 15 s in a bank with longer music may be a
-  tune that is heard once, where it is no danger by its name: its line says how it is written
-  under `stings` too, and it counts as the calm music only where there is no other. It is as
-  well a `mix` that makes room for a voice in a bank with no line: the change brings the
-  music up to the rest, or the rest back to 0 dB where it was turned up. And it is music with
-  the notes of an example of the guide, which shows only how a piece is written. Four of them
-  are told in full. Nothing is refused for them. What a bake says for the person who gets the
-  folder has a sentence for each that still stands, and how long the music plays before
-  nothing new comes.
+  tune that is heard once, where it is no danger by its name: its line says how it is
+  written under `stings` too, and it counts as the calm music only where there is no other.
+  It is as well a `mix` that makes room for a voice in a bank with no line: the change
+  brings the music up to the rest, or the rest back to 0 dB where it was turned up. And it
+  is music with the notes of an example of the guide, which shows only how a piece is
+  written. Four of them are told in full. Nothing is refused for them. What a bake says for
+  the person who gets the folder has a sentence for each that still stands, and how long the
+  music plays before nothing new comes.
   Some music is short for a reason, and hears nothing of its round: a piece that is written to
   end, with `"loop": false` or with nothing in its last section, and music that is a menu, an
   intro, an alarm or a win by its name. Nor is music that is a race, a party or an escape by
@@ -1416,11 +1421,15 @@ rehearsal alone. The last of them is a remark, and the others are problems:
 | `as_made`      | Something came out otherwise than the bank or the script has it, such as a bed that does not go round      |
 
 A section of music is such a hole where it lies 7 dB further under the loudest one with the
-same layers in than it does by itself. What each dial would leave of it, turned by itself to
-every place where layers come in or go, is told by a bake, and by a rehearsal that never turned
-it there, as worth a look. So is a dial between the ranges of two layers that do not meet, where
-none is in and nothing is always there. What only two dials together leave is told by a
-rehearsal that turns both.
+same layers in than it does by itself. What each dial would leave of the music, turned by itself
+to every place where layers come in or go, comes first in what is to be put right: all of it in
+the answer of a bake, and in that of a rehearsal what its script did not come to. So does a dial
+between the ranges of two layers that do not meet, where none is in and nothing is always there.
+What only two dials together leave is told by a rehearsal that turns both.
+
+Two kinds can be meant, so a bake and a rehearsal only name them as worth a look: a break of less
+than 15 dB, in which each layer that is in still has a part that plays, and a section that would
+be as soft with every layer in. One in which the tune alone rests is not told.
 
 Where a rehearsal is over before music that was asked for has come, or before a layer that a
 dial let go has left, such a remark says with how many `seconds` that is heard. Where that
