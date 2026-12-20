@@ -38,23 +38,36 @@ export function gapSaid(gap: GapReport): string {
   ].join(': ')
 }
 
+/** All of them in one sentence that stands by itself. */
+export function gapsSaid(gaps: readonly GapReport[]): string {
+  const said = gaps.map(gapSaid).join(', and ')
+  return `${said.charAt(0).toUpperCase()}${said.slice(1)}.`
+}
+
+/** One that somebody can have meant, with what to write where nobody did. */
+export const gapInDoubtSaid = (gap: GapReport): string =>
+  `${gapsSaid([gap])} That is fine as a break. Else write notes ${lackedIn([gap])}.`
+
 /** Where no layer is in: from the end of one range to the beginning of the next. */
 const betweenOf = ({ dial, from, to }: NonNullable<GapReport['unmet']>): string =>
   `${quoted(dial)} between ${amount(from)} and ${amount(to)}`
 
-/** What to do about them: first where the ranges of layers do not meet, then what to write. */
-export function gapMended(gaps: readonly GapReport[]): string {
+/**
+ * What to do about them: first where the ranges of layers do not meet, then what to write.
+ * `place` is a sentence on where in the bank that goes.
+ */
+export function gapMended(gaps: readonly GapReport[], place?: string): string {
   const unmet = gaps.flatMap((gap) => gap.unmet ?? [])
   const met = unmet.map(
     ({ dial, from, to }) =>
       `Let the ranges of ${quoted(dial)} meet in the "when" of its layers: write ${amount(to)} in the place of ${amount(from)}, or ${amount(from)} in the place of ${amount(to)}`,
   )
   const holes = gaps.filter((gap) => gap.unmet === undefined)
-  return [...new Set(met), ...(holes.length === 0 ? [] : [toWrite(holes)])].join('. ')
+  return [...new Set(met), ...(holes.length === 0 ? [] : [toWrite(holes, place)])].join('. ')
 }
 
-/** What to write, and why it is not there. */
-function toWrite(gaps: readonly GapReport[]): string {
+/** What has no notes, and where: `for "bows" and "drums" in "calm"`. */
+function lackedIn(gaps: readonly GapReport[]): string {
   const places = new Map<string, Set<string>>()
   for (const { name, rest } of gaps.flatMap(({ sections }) => sections)) {
     places.set(name, new Set([...(places.get(name) ?? []), ...rest]))
@@ -62,8 +75,17 @@ function toWrite(gaps: readonly GapReport[]): string {
   const each = [...places].map(
     ([name, parts]) => `for ${listedShort([...parts].map(quoted), PARTS)} in ${quoted(name)}`,
   )
-  return `Write notes ${listed(each)}. Sections go round whatever a dial says, so each layer needs notes in every one. Where a rest is meant, let every layer rest there`
+  return listed(each)
 }
+
+/** What to write, where it goes, and why it is not there. */
+const toWrite = (gaps: readonly GapReport[], place?: string): string =>
+  [
+    `Write notes ${lackedIn(gaps)}`,
+    ...(place ? [place] : []),
+    'Sections go round whatever a dial says, so each layer needs notes in every one',
+    'Where a rest is meant, let every layer rest there',
+  ].join('. ')
 
 /** The holes that were heard in a rehearsal, all of one piece of music in one. */
 export function gapsInMusic({ gaps = [] }: GameReport): Problem[] {

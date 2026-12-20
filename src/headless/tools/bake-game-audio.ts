@@ -11,6 +11,7 @@ import { type GameBank } from '../../game/types'
 import { bake, type Bake, foresee } from '../game/bake'
 import { withFolderSaid } from '../game/line'
 import { type Games } from '../game/games'
+import { type MusicStrength } from '../game/gaps'
 import { type GameFormat } from '../game/pack'
 import { BakeRecord, BANK_FILE, RECORD_FILE } from '../game/record'
 import { thingsOf } from '../game/things'
@@ -144,7 +145,7 @@ async function bakeNamed(
       const explain = (shipped: GameBank): string => playText(baseOf(its.path, name), shipped)
       const toBake = { bank: value, things, format, tidy, explain }
       const baked = await bake(its, toBake, host, how)
-      const mends = await toMend(value, things)
+      const mends = await toMend(value, things, { strengths: strengthsIn(baked) })
       return { baked, issues: all, missing, anyway, source: named.source, toMend: mends }
     },
   }
@@ -155,6 +156,14 @@ async function bakeNamed(
   }
   return answered(name, await making.order(order, run))
 }
+
+/** How strong the music of a bake is, by its name. Music that stood there already is told of as well. */
+const strengthsIn = (baked: Bake | { readonly wrong: string }): Map<string, MusicStrength> =>
+  new Map(
+    ('wrong' in baked ? [] : baked.things).flatMap(({ thing, kept: { strength } }) =>
+      thing.kind === 'music' && strength ? [[thing.names[0], strength]] : [],
+    ),
+  )
 
 /** What a game is called while it is baked. Its rehearsal is something else. */
 const whileBaked = (name: string): string => `game ${name}`

@@ -5,13 +5,15 @@
 import { type JsonObject } from '../../core/json'
 import { MUSIC } from '../../game/director'
 import { type BankMusic, type GameBank } from '../../game/types'
-import { type ToMend } from '../report/game'
+import { type GapReport, type ToMend } from '../report/game'
+import { gapMended, gapsSaid } from '../report/game-gaps'
 import { rounded } from '../report/say'
 import { listed } from '../names'
 import { mapIn } from '../piece/change-mix'
 import { amount, counted } from '../say'
 import { ofTheGuide } from '../tools/guide-example'
 import { comesAgainAfter, lastsOnce } from './comes-again'
+import { gapsLeft, type MusicStrength, rangesMet } from './gaps'
 import {
   BLANK,
   ENOUGH,
@@ -86,8 +88,20 @@ function tunesIn(all: readonly Its[]): ReadonlySet<Its> {
 export const changesWithin = (longest: number): number =>
   MUSIC.dwell + Math.min(longest, MUSIC.wait) + MUSIC.gap
 
+/** What came of the music once it was made. Without it nothing is known of what a dial leaves of it. */
+export interface MusicMade {
+  /** How strong the music that was made is, by its name. */
+  readonly strengths?: ReadonlyMap<string, MusicStrength>
+  /** The holes that were heard in a rehearsal, which are told as a problem of that. */
+  readonly heard?: readonly GapReport[]
+}
+
 /** All there is to put right, the heaviest first. */
-export async function toMend(bank: GameBank, things: readonly Thing[]): Promise<ToMend[]> {
+export async function toMend(
+  bank: GameBank,
+  things: readonly Thing[],
+  made: MusicMade = {},
+): Promise<ToMend[]> {
   const all = things.flatMap((thing): Its[] => {
     const [name] = thing.names
     const music = thing.kind === 'music' ? bank.music?.[name] : undefined
@@ -98,11 +112,55 @@ export async function toMend(bank: GameBank, things: readonly Thing[]): Promise<
   const rounds = all
     .flatMap((its) => roundOf(its, isLeft, tunes.has(its)))
     .sort((a, b) => b.weight - a.weight)
+  const lacksNotes = (its: Its): boolean =>
+    [...gapsIn(its, bank, made), ...(made.heard ?? [])].some(
+      ({ music, sections }) => music === its.name && sections.length > 0,
+    )
   const told = await Promise.all(
-    rounds.map((its, index) => roundToMend(its, rounds.slice(0, index))),
+    rounds.map((its, index) => roundToMend(its, rounds.slice(0, index), lacksNotes(its))),
   )
-  return [...copiedToMend(all), ...dangerToMend(all, tunes), ...told, ...mixToMend(bank)]
+  return [
+    ...gapsToMend(all, bank, made),
+    ...copiedToMend(all),
+    ...dangerToMend(all, tunes),
+    ...told,
+    ...mixToMend(bank),
+  ]
 }
+
+// --- Music that a dial leaves a hole in ----------------------------------------------------------
+
+/** The holes of a piece of music that nobody was told of yet. */
+function gapsIn(
+  { name, music: { layers } }: Its,
+  { dials }: GameBank,
+  { strengths, heard }: MusicMade,
+): GapReport[] {
+  const strength = strengths?.get(name)
+  return strength ? gapsLeft({ name, layers, dials, strength }, heard) : []
+}
+
+/**
+ * All holes of a piece of music in one line, since the notes for one can be what another lacks.
+ * It is one sentence, since a person is told no more than the first of each line.
+ */
+const gapsToMend = (all: readonly Its[], bank: GameBank, made: MusicMade): ToMend[] =>
+  all.flatMap((its) => {
+    const { name, music, thing } = its
+    const gaps = gapsIn(its, bank, made)
+    if (gaps.length === 0) return []
+    const layers = rangesMet({ layers: music.layers, dials: bank.dials }, gaps)
+    const sections = Object.fromEntries(
+      gaps.flatMap((gap) => gap.sections.map((each) => [each.name, { play: BLANK }])),
+    )
+    return [
+      {
+        said: `${thing.path}: ${gapsSaid(gaps)}`,
+        ...(Object.keys(layers).length > 0 && { change: { music: { [name]: { layers } } } }),
+        how: `${gapMended(gaps, `They go into the bank as ${placeSaid(its, { sections })}`)}.`,
+      },
+    ]
+  })
 
 // --- Music that is an example of the guide -------------------------------------------------------
 
@@ -219,8 +277,15 @@ function roundOf(its: Its, isLeft: boolean, isTune: boolean): Round[] {
 const isToEnd = ({ document, piece: { form } }: WrittenPiece): boolean =>
   document.loop === false || form.at(-1)?.lines.size === 0
 
-/** What is said of one, with all that there is to know of it where none `before` it has said that. */
-async function roundToMend(its: Round, before: readonly Round[]): Promise<ToMend> {
+/**
+ * What is said of one, with all that there is to know of it where none `before` it has said that.
+ * Sections that are cut are written out as they are, and what a hole in them lacks has to come after.
+ */
+async function roundToMend(
+  its: Round,
+  before: readonly Round[],
+  lacksNotes: boolean,
+): Promise<ToMend> {
   const { music, thing, written, round, once, isTune, lasts } = its
   const { longest, isEven, isShort, isLate } = its
   const { path } = thing
@@ -250,9 +315,14 @@ async function roundToMend(its: Round, before: readonly Round[]): Promise<ToMend
         ]
       : []),
   ]
+  const after = lacksNotes
+    ? [
+        'It has each section as it is now: write the notes that are missing after that, into the shorter ones.',
+      ]
+    : []
   const how = change
     ? [
-        ...(isLate ? ['Its bars are the same there, in shorter sections.'] : []),
+        ...(isLate ? ['Its bars are the same there, in shorter sections.', ...after] : []),
         ...(isNews
           ? [
               'What is new has one part out, so nothing is made up. Where you have more to say, give it notes of its own.',
@@ -270,7 +340,7 @@ async function roundToMend(its: Round, before: readonly Round[]): Promise<ToMend
         ...(more ? [moreToWrite(more, isPlain)] : []),
         `They go into the bank as ${placeSaid(its, more?.change)}.`,
         ...(isLate && more?.change
-          ? ['What is there already is the same in it, in shorter sections.']
+          ? ['What is there already is the same in it, in shorter sections.', ...after]
           : []),
         ...(more && isTune && isPlain ? [toStings(its)] : []),
       ]

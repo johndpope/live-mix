@@ -501,30 +501,6 @@ describe('what is worth a look', () => {
     expect(other).not.toContain(stays)
   })
 
-  it('is music that a dial leaves a hole in, by the bank as it is now', async () => {
-    const [low, high] = [{ low: 'x...x...x...x...' }, { high: 'x...x...x...x...' }]
-    const files = withFiles({ './low.wav': toneOf(0.4, 0.1), './high.wav': toneOf(0.4, 0.1) })
-    const its = baking(files)
-    const lookWith = async (calm: JsonObject, when: JsonObject): Promise<string | undefined> => {
-      const piece = {
-        ...{ feel: STRICT, tempo: 240, form: 'calm danger', loop: true },
-        parts: { low: './low.wav', high: './high.wav' },
-        sections: { calm: { bars: 2, play: calm }, danger: { bars: 2, play: { ...low, ...high } } },
-      }
-      const layers = { still: { parts: ['low'], when }, alarm: { parts: ['high'], when: AT_ONCE } }
-      const bank = { dials: { danger: 0 }, music: { watch: { piece, layers } } }
-      return lookAt(await its.said(bank), 'music.watch')
-    }
-    const AT_ONCE = { danger: 0.5 }
-    const hole =
-      '- music.watch: With "danger" at 1 its section "calm" is silent, for 2 of every 4 s. Write notes for "high" in "calm". Sections go round whatever a dial says, so each layer needs notes in every one. Where a rest is meant, let every layer rest there.'
-    expect(await lookWith(low, { danger: [0, 0.5] })).toBe(hole)
-    // It is told again of music that stood there already, and not once the calm stays when the danger comes.
-    expect(await lookWith(low, { danger: [0, 0.5] })).toBe(hole)
-    expect(await lookWith(low, { danger: 0 })).toBeUndefined()
-    expect(await lookWith({ ...low, ...high }, { danger: [0, 0.5] })).toBeUndefined()
-  })
-
   it('is a recording that is cut off at its end, or is silent', async () => {
     const files = withFiles({ './cut.wav': toneOf(0.2, 0.1), './none.wav': quieter(0) })
     const text = await baking(files).said({
@@ -592,6 +568,97 @@ describe('what is to be put right in the music of a bank', () => {
     expect(after).not.toContain(TOLD)
     expect(after).not.toContain('Nothing new')
     expect(after).toMatch(/\nHow long the music plays before nothing new comes: .* s\.\n```sh\n/)
+  })
+
+  describe('where a dial leaves a hole in it', () => {
+    const [low, high] = [{ low: 'x...x...x...x...' }, { high: 'x...x...x...x...' }]
+    const tones = withFiles({
+      ...{ './low.wav': toneOf(0.4, 0.1), './high.wav': toneOf(0.4, 0.1) },
+      './pulse.wav': toneOf(0.4, 0.1),
+    })
+    /** Music of 40 s that goes round, so that nothing else is wrong with it. */
+    const watch = (calm: JsonObject, when: JsonObject, name = 'calm'): JsonObject => {
+      const piece = {
+        ...{ feel: STRICT, tempo: 240, form: [name, 'near', 'far', 'over', 'on'], loop: true },
+        parts: { low: './low.wav', high: './high.wav' },
+        sections: {
+          [name]: { bars: 8, play: calm },
+          ...Object.fromEntries(
+            ['near', 'far', 'over', 'on'].map((each) => [
+              each,
+              { bars: 8, play: { ...low, ...high } },
+            ]),
+          ),
+        },
+      }
+      const layers = {
+        still: { parts: ['low'], when },
+        alarm: { parts: ['high'], when: { danger: 0.5 } },
+      }
+      return { dials: { danger: 0 }, music: { watch: { piece, layers } } }
+    }
+    const listOf = (text: string): string =>
+      text.includes(TOLD) ? text.slice(text.indexOf(TOLD), text.indexOf('\nThen bake')) : ''
+    const forThem = (text: string): string => text.slice(text.indexOf('For the person'))
+
+    it('is told by the bank as it is now, to the assistant and to the person', async () => {
+      const its = baking(tones)
+      const hole = [
+        TOLD,
+        '1. music.watch: With "danger" at 1 its section "calm" is silent, for 8 of every 40 s.',
+        '   Write notes for "high" in "calm". They go into the bank as {"music":{"watch":{"piece":{"sections":{"calm":{"play":{…}}}}}}}. Sections go round whatever a dial says, so each layer needs notes in every one. Where a rest is meant, let every layer rest there.',
+      ].join('\n')
+      const text = await its.said(watch(low, { danger: [0, 0.5] }))
+      expect(listOf(text)).toBe(hole)
+      expect(lookAt(text, 'music.watch')).toBeUndefined()
+      expect(forThem(text)).toContain(
+        'Not put right yet:\n- music.watch: With "danger" at 1 its section "calm" is silent, for 8 of every 40 s.\n',
+      )
+      // It is told again of music that stood there already, and not once the calm stays when the danger comes.
+      expect(listOf(await its.said(watch(low, { danger: [0, 0.5] })))).toBe(hole)
+      expect(listOf(await its.said(watch(low, { danger: 0 })))).toBe('')
+      const both = await its.said(watch({ ...low, ...high }, { danger: [0, 0.5] }))
+      expect(listOf(both)).toBe('')
+      expect(forThem(both)).not.toContain('Not put right yet')
+    })
+
+    it('is only worth a look as a break, in which a part of each layer that is in plays on', async () => {
+      // Both are the same tone, one of them a third as high: with the other it is four times that, 12 dB.
+      const pulse = { play: { pulse: 'x...x...x...x...' } }
+      const piece = {
+        parts: { high: { sound: './high.wav', level: -9.5 }, pulse: './pulse.wav' },
+        sections: { near: pulse, far: pulse, over: pulse, on: pulse },
+      }
+      const layers = { alarm: { parts: ['high', 'pulse'] } }
+      const both = watch({ ...low, ...high }, { danger: [0, 0.5] })
+      const bank = applyChange(both, { music: { watch: { piece, layers } } }) as JsonObject
+      const its = baking(tones)
+      // It is told again of music that stood there already.
+      for (const text of [await its.said(bank), await its.said(bank)]) {
+        expect(lookAt(text, 'music.watch')).toBe(
+          '- music.watch: With "danger" at 1 its section "calm" is 12 dB softer than "near", for 8 of every 40 s: only "alarm" is heard there. That is fine as a break. Else write notes for "pulse" in "calm".',
+        )
+        expect(listOf(text)).toBe('')
+        expect(forThem(text)).not.toContain('Not put right yet')
+      }
+    })
+
+    it('has the change with which the ranges of two layers meet, which can be sent as it is told', async () => {
+      const its = baking(tones)
+      const bank = watch({ ...low, ...high }, { danger: [0, 0.3] })
+      const text = await its.said(bank)
+      const [, told = ''] = /^ {3}change: (\{.*\}) in the bank$/m.exec(text) ?? []
+      expect(told).toBe('{"music":{"watch":{"layers":{"still":{"when":{"danger":[0,0.5]}}}}}}')
+      const obeyed = applyChange(bank, JSON.parse(told) as JsonObject) as JsonObject
+      expect(listOf(await its.said(obeyed))).toBe('')
+    })
+
+    it('is told to the person in a whole sentence with each hole, also of a section with a full stop in its name', async () => {
+      const text = await baking(tones).said(watch(low, { danger: [0, 0.3] }, 'part no. 1'))
+      expect(forThem(text)).toContain(
+        '\n- music.watch: With "danger" at 1 its section "part no. 1" is silent, for 8 of every 40 s, and with "danger" between 0.3 and 0.5 none of its layers is in, so it is silent.\n',
+      )
+    })
   })
 
   it('is told to the person in whole sentences, also of a name with a full stop in it', async () => {

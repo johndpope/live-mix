@@ -1,11 +1,22 @@
 // Where a dial leaves next to nothing of the music of a game. The levels are written
 // down here, so each rule is held by numbers that anybody can read. That it is told of music
-// that was really made is held in `game-rehearse.test.ts` and `tools-bake-game-audio.test.ts`.
+// that was really made is held in `game-rehearse.test.ts` and `tools-bake-game-audio.test.ts`,
+// and what is to be done about it in `game-to-mend.test.ts`.
 
 import { describe, expect, it } from 'vitest'
+import { type JsonObject } from '../../core/json'
 import { type BankLayer, type GameBank } from '../../game/types'
-import { gapsHeard, gapsOfDials, gapsOfDialsSaid, type MusicStrength } from '../game/gaps'
-import { gapSaid } from '../report/game-gaps'
+import { applyChange } from '../change'
+import {
+  gapsHeard,
+  gapsInDoubtSaid,
+  gapsLeft,
+  gapsOfDials,
+  type MusicStrength,
+  rangesMet,
+} from '../game/gaps'
+import { type GapReport } from '../report/game'
+import { gapMended, gapSaid } from '../report/game-gaps'
 
 const LAYERS: Record<string, BankLayer> = {
   calm: { parts: ['pad', 'flute'], when: { danger: [0, 0.5] } },
@@ -50,6 +61,10 @@ const atEnds = (
   dials: GameBank['dials'] = { danger: 0 },
 ) => gapsOfDials({ name: 'watch', layers, dials, strength })
 
+/** What is only worth a look in it, since somebody can have meant it. */
+const inDoubt = (strength: MusicStrength, layers = LAYERS): string[] =>
+  gapsInDoubtSaid({ name: 'watch', layers, dials: { danger: 0 }, strength })
+
 /** Sections taken for states: one for the calm, one for the storm. */
 const STATES = music([
   ['A', { calm: -30, near: -35 }],
@@ -79,12 +94,16 @@ describe('the sections that a dial leaves next to nothing of', () => {
     ])
   })
 
-  it('are told in words that say what to write', () => {
-    expect(
-      gapsOfDialsSaid({ name: 'watch', layers: LAYERS, dials: { danger: 0 }, strength: STATES }),
-    ).toEqual([
-      'With "danger" at 1 its section "A" is 15 dB softer than "B", for 16 of every 32 s: only "near" is heard there. Write notes for "bows" and "drums" in "A". Sections go round whatever a dial says, so each layer needs notes in every one. Where a rest is meant, let every layer rest there.',
-    ])
+  it('are told in words that say what to write, and where that goes once that is known', () => {
+    const [gap] = atEnds(STATES)
+    expect(gapSaid(gap)).toBe(
+      'with "danger" at 1 its section "A" is 15 dB softer than "B", for 16 of every 32 s: only "near" is heard there',
+    )
+    const what = 'Write notes for "bows" and "drums" in "A"'
+    const why =
+      'Sections go round whatever a dial says, so each layer needs notes in every one. Where a rest is meant, let every layer rest there'
+    expect(gapMended([gap])).toBe(`${what}. ${why}`)
+    expect(gapMended([gap], 'They go there')).toBe(`${what}. They go there. ${why}`)
   })
 
   it('count together where a section comes twice in a round', () => {
@@ -195,11 +214,56 @@ describe('a dial between the ranges of its layers', () => {
         ...{ sections: [], unmet: { dial: 'danger', from: 0.4, to: 0.6 } },
       },
     ])
-    expect(
-      gapsOfDialsSaid({ name: 'watch', layers: ranges(0.4, 0.6), dials: {}, strength: both }),
-    ).toEqual([
-      'With "danger" between 0.4 and 0.6 none of its layers is in, so it is silent. Let the ranges of "danger" meet in the "when" of its layers: write 0.6 in the place of 0.4, or 0.4 in the place of 0.6.',
-    ])
+    const [gap] = atEnds(both, ranges(0.4, 0.6))
+    expect(gapSaid(gap)).toBe(
+      'with "danger" between 0.4 and 0.6 none of its layers is in, so it is silent',
+    )
+    expect(gapMended([gap])).toBe(
+      'Let the ranges of "danger" meet in the "when" of its layers: write 0.6 in the place of 0.4, or 0.4 in the place of 0.6',
+    )
+  })
+
+  it.each<[string, Record<string, BankLayer>, GameBank['dials'], object]>([
+    ['the next one comes', ranges(0.4, 0.6), {}, { calm: { when: { danger: [0, 0.6] } } }],
+    [
+      'the next one comes, at each place where none is in',
+      {
+        ...{ ...ranges(0.2, 0.8), near: { parts: ['pulse'], when: { danger: [0.4, 0.6] } } },
+      },
+      {},
+      { calm: { when: { danger: [0, 0.4] } }, near: { when: { danger: [0.4, 0.8] } } },
+    ],
+    [
+      'the next one comes, on each of two dials that take it out',
+      {
+        calm: { parts: ['pad'], when: { danger: [0, 0.4], night: [0, 0.3] } },
+        storm: { parts: ['bows'], when: { danger: 0.6 } },
+        dark: { parts: ['pulse'], when: { night: 0.7 } },
+      },
+      { danger: 0, night: 0 },
+      { calm: { when: { danger: [0, 0.6], night: [0, 0.7] } } },
+    ],
+    [
+      'the next one comes, and not one that another dial has out, nor a visitor',
+      {
+        ...ranges(0.4, 0.6),
+        dusk: { parts: ['flute'], when: { danger: [0, 0.4], night: 0.5 } },
+        gull: { parts: ['pulse'], when: { danger: [0, 0.4] }, chance: 0.5 },
+      },
+      { danger: 0, night: 0 },
+      { calm: { when: { danger: [0, 0.6] } } },
+    ],
+  ])('has what is in before it stay until %s', (_, layers, dials, met) => {
+    const names = Object.fromEntries(Object.keys(layers).map((name) => [name, -20]))
+    const strength = music([['A', names]])
+    const its = { name: 'watch', layers, dials, strength }
+    expect(rangesMet(its, gapsOfDials(its))).toEqual(met)
+    const changed = applyChange(layers as JsonObject, met as JsonObject)
+    expect(atEnds(strength, changed as typeof layers, dials)).toEqual([])
+  })
+
+  it('has no range to change where sections are what has a hole', () => {
+    expect(rangesMet({ layers: LAYERS }, atEnds(STATES))).toEqual({})
   })
 
   it('is not told where they meet, or where one stays in until the other comes', () => {
@@ -276,6 +340,7 @@ describe('what is no hole', () => {
   ]
   it.each(none)('%s', (_, strength) => {
     expect(atEnds(strength)).toEqual([])
+    expect(inDoubt(strength)).toEqual([])
   })
 
   it('a section in which the tune alone rests', () => {
@@ -294,6 +359,7 @@ describe('what is no hole', () => {
       ['B', { calm: -30, near: -36, song: -20 }],
     ] as const
     expect(atEnds(music(phrases, parts(true)), layers)).toEqual([])
+    expect(inDoubt(music(phrases, parts(true)), layers)).toEqual([])
     expect(atEnds(music(phrases, parts(false)), layers)).toHaveLength(1)
   })
 
@@ -304,6 +370,63 @@ describe('what is no hole', () => {
       ['B', { calm: -30, near: -35, storm: -15 }],
     ])
     expect(atEnds(strength, layers)).toEqual([])
+  })
+})
+
+describe('what somebody can have meant', () => {
+  it('is a break in which each layer that is in plays on with a part, unless next to nothing is left', () => {
+    const { calm, near, storm } = LAYERS
+    const layers = { calm, storm, near: { ...near, when: storm.when } }
+    const broken = (db: number, more: Loud = {}): MusicStrength => {
+      const { parts, phrases } = music([
+        ['A', { calm: -30, storm: db }],
+        ['B', { calm: -30, storm: -20, ...more }],
+      ])
+      const [a, b] = phrases
+      return { parts, phrases: [{ ...a, parts: ['pad', 'flute', 'bows'] }, b] }
+    }
+    const said = (db: number) =>
+      `With "danger" at 1 its section "A" is ${db} dB softer than "B", for 16 of every 32 s: only "storm" is heard there. That is fine as a break. Else write notes for "drums" in "A".`
+    for (const db of [-28, -34]) {
+      expect(atEnds(broken(db), layers)).toEqual([])
+      expect(inDoubt(broken(db), layers)).toEqual([said(-20 - db)])
+    }
+    expect(atEnds(broken(-36), layers)).toMatchObject([
+      { sections: [{ name: 'A', underDb: 16, heard: ['storm'], rest: ['drums'] }] },
+    ])
+    expect(inDoubt(broken(-36), layers)).toEqual([])
+    // Another layer has nothing there at all.
+    expect(atEnds(broken(-28, { near: -30 }), layers)).toMatchObject([
+      { sections: [{ name: 'A', underDb: 8.4, heard: ['storm'], rest: ['pulse', 'drums'] }] },
+    ])
+    expect(inDoubt(broken(-28, { near: -30 }), layers)).toEqual([])
+  })
+
+  it('is told of one section beside a hole that is told of another', () => {
+    const { calm, storm } = LAYERS
+    const { parts, phrases } = music([
+      ['A', { calm: -30, storm: -29 }],
+      ['B', { calm: -30, storm: -20 }],
+      ['C', { calm: -30 }],
+    ])
+    const [a, ...others] = phrases
+    const strength = { parts, phrases: [{ ...a, parts: ['pad', 'flute', 'bows'] }, ...others] }
+    const sections = (all: readonly GapReport[]) =>
+      all.flatMap((gap) => gap.sections.map(({ name }) => name))
+    expect(sections(atEnds(strength, { calm, storm }))).toEqual(['C'])
+    expect(inDoubt(strength, { calm, storm })).toEqual([
+      expect.stringContaining('its section "A" is 9 dB softer than "B"'),
+    ])
+  })
+
+  it('is no dial between two ranges that do not meet, which nobody means', () => {
+    const layers: Record<string, BankLayer> = {
+      calm: { parts: ['pad'], when: { danger: [0, 0.4] } },
+      storm: { parts: ['bows'], when: { danger: 0.6 } },
+    }
+    const strength = music([['A', { calm: -30, storm: -20 }]])
+    expect(atEnds(strength, layers)).toHaveLength(1)
+    expect(inDoubt(strength, layers)).toEqual([])
   })
 })
 
@@ -402,15 +525,33 @@ describe('the holes that a rehearsal came through', () => {
         ['B', { calm, near: -36, storm: -20 }],
       ])
     expect(heard(under(-38), 32)).toHaveLength(1)
+    expect(atEnds(under(-38))).toHaveLength(1)
+    expect(inDoubt(under(-38))).toEqual([])
     expect(heard(under(-45), 32)).toEqual([])
+    expect(atEnds(under(-45))).toEqual([])
+    expect(inDoubt(under(-45))).toHaveLength(1)
   })
 
   it('are not told once more of the dial at its end', () => {
     const its = { name: 'watch', layers: LAYERS, dials: { danger: 0 }, strength: STATES }
     const [gap] = heard(STATES, 32)
-    expect(gapsOfDialsSaid(its)).toHaveLength(1)
-    expect(gapsOfDialsSaid(its, [gap])).toEqual([])
-    expect(gapsOfDialsSaid(its, [{ ...gap, music: 'other' }])).toHaveLength(1)
+    expect(gapsLeft(its)).toEqual(atEnds(STATES))
+    expect(gapsLeft(its, [gap])).toEqual([])
+    expect(gapsLeft(its, [{ ...gap, music: 'other' }])).toHaveLength(1)
+  })
+
+  it('leave those of its sections to be told that the script never came to', () => {
+    const strength = music([
+      ['A', { calm: -30, near: -35 }],
+      ['B', { calm: -30, near: -35, storm: -20 }],
+      ['C', { calm: -30, near: -35 }],
+    ])
+    const its = { name: 'watch', layers: LAYERS, dials: { danger: 0 }, strength }
+    const [{ sections, ...gap }] = atEnds(strength)
+    const told = heard(strength, 48)
+    expect(told.map((each) => each.sections)).toEqual([[sections[0]]])
+    expect(gapsLeft(its, told)).toEqual([{ ...gap, sections: [sections[1]] }])
+    expect(sections.map(({ name }) => name)).toEqual(['A', 'C'])
   })
 
   it('are told of a dial that stood between two ranges, with when it was first', () => {
@@ -435,8 +576,8 @@ describe('the holes that a rehearsal came through', () => {
       },
     ])
     const its = { name: 'watch', layers, dials: { danger: 0 }, strength }
-    expect(gapsOfDialsSaid(its)).toHaveLength(1)
-    expect(gapsOfDialsSaid(its, told)).toEqual([])
+    expect(gapsLeft(its)).toHaveLength(1)
+    expect(gapsLeft(its, told)).toEqual([])
   })
 
   it('are none where a whole band rests with everything in', () => {
@@ -445,7 +586,11 @@ describe('the holes that a rehearsal came through', () => {
       ['B', { near: -35 }],
     ])
     expect(heard(breath, 0)).toEqual([])
+    // No dial took anything away there, so turning one to its end finds nothing to put right either.
+    expect(atEnds(breath)).toEqual([])
     // It is worth a look all the same, since nobody can tell from the notes who meant it.
-    expect(atEnds(breath)).toHaveLength(1)
+    expect(inDoubt(breath)).toEqual([
+      'With "danger" at 1 its section "B" is 15 dB softer than "A", for 16 of every 32 s: only "near" is heard there. That is fine as a break. Else write notes for "bows" and "drums" in "B".',
+    ])
   })
 })

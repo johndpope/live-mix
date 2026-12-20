@@ -7,14 +7,16 @@
 // One function works out which sections are holes with some layers in. A bake asks
 // it for each dial wherever its layers change, and a rehearsal for what its script
 // brought about. A second kind of hole needs no section: where the ranges of two layers
-// do not meet, a dial that stands between them has none of them in.
+// do not meet, a dial that stands between them has none of them in. What somebody can
+// have meant is told apart from both, and is only worth a look.
 
+import { type JsonObject } from '../../core/json'
 import { createDials, MARGIN, type Readings, wanted } from '../../game/dials'
 import { type BankLayer, type BankPhrase, type GameBank } from '../../game/types'
 import { type Piece } from '../piece'
 import { hear, HOP_SEC } from '../piece/series'
 import { type GapReport, type GapSection, type LayerReport } from '../report/game'
-import { gapMended, gapSaid } from '../report/game-gaps'
+import { gapInDoubtSaid } from '../report/game-gaps'
 import { rounded } from '../report/say'
 import { layerOf, type Layers, MAIN } from './layers'
 import { type MusicSound } from './music'
@@ -29,6 +31,12 @@ import { type Call } from './script'
  * that dies away lay 14 dB down as well, with each of its layers.
  */
 const HOLE = 7
+/**
+ * Where each layer that is in still has a part that plays, somebody can have written a break,
+ * and it is a hole for certain only from here on, in dB. With the package's instruments a danger
+ * lay 8 dB down where its strings alone went on, and 12 with one stroke of a drum in each bar.
+ */
+const BREAK = 15
 /** A mean square that is no more than this is silence: 70 dB under full scale. */
 const SILENT = 1e-7
 /** What was heard of a section for less than this is not told, in seconds. */
@@ -103,10 +111,10 @@ export function strengthLive(
 interface Hole extends Omit<GapSection, 'name' | 'seconds'> {
   readonly index: number
   /**
-   * Whether a layer that is out would be heard there. Where none would, the section is
-   * as soft with everything in: somebody may have held the breath of a whole band.
+   * Whether somebody can have meant it: a break in which a part of each layer plays on, or a
+   * section that is as soft with everything in, where a whole band may hold its breath.
    */
-  readonly isTaken: boolean
+  readonly isInDoubt: boolean
 }
 
 /** How far one strength lies under another, in dB. */
@@ -116,8 +124,8 @@ const underBy = (power: number, most: number): number =>
 /**
  * The phrases that are holes with some layers in, out of all that come in for certain. A
  * phrase in which each of those is as far down is a rest that somebody wrote. So is one
- * in which the tune alone rests and something is heard, and one in which all the layers
- * that are in have notes is as soft as they were written, whatever is always there does.
+ * in which the tune alone rests and something is heard. One in which all the parts that
+ * are in have notes is as soft as they were written, whatever is always there does.
  */
 export function holesWith(
   isIn: readonly string[],
@@ -149,13 +157,17 @@ export function holesWith(
     )
     const isMeant = under < Infinity && rest.every(({ isTune }) => isTune)
     if (isMeant || rest.length === 0) return []
+    const playsOn = (layer: string): boolean =>
+      parts.some((its) => its.layer === layer && phrase.parts.includes(its.name))
+    const isBreak = under - own < BREAK && rest.every(({ layer }) => playsOn(layer))
+    // Whether a layer that is out would be heard there.
+    const isTaken =
+      strengthIn(phrase, [MAIN, ...certain]) > Math.max(SILENT, strengthIn(phrase, those) * HEARD)
     const heard = those.filter((name) => strengthIn(phrase, [name]) > SILENT)
     return [
       {
         ...{ index, underDb: under === Infinity ? null : rounded(under) },
-        isTaken:
-          strengthIn(phrase, [MAIN, ...certain]) >
-          Math.max(SILENT, strengthIn(phrase, those) * HEARD),
+        isInDoubt: isBreak || !isTaken,
         heard: heard.map((name) => (name === MAIN ? '' : name)),
         rest: rest.map(({ name }) => name),
       },
@@ -234,7 +246,7 @@ const roundOf = (phrases: MusicStrength['phrases']): number =>
   )
 
 /** What there is to know of a piece of music in a bank for this. */
-interface OfMusic {
+export interface OfMusic {
   readonly name: string
   readonly layers?: Readonly<Record<string, BankLayer>>
   /** Where each dial of the bank stands at first. */
@@ -248,8 +260,14 @@ const placesOf = (marks: readonly number[]): readonly number[] => {
   return [1, 0, ...all.slice(1).map((mark, i) => rounded((all[i] + mark) / 2, 3))]
 }
 
-/** The holes there are with each dial turned by itself and the others where they begin, each once. */
-export function gapsOfDials({ name, layers = {}, dials = {}, strength }: OfMusic): GapReport[] {
+/**
+ * The holes there are with each dial turned by itself and the others where they begin, each once:
+ * all that are so for certain, or all that are in doubt.
+ */
+function gapsTurned(
+  { name, layers = {}, dials = {}, strength }: OfMusic,
+  isInDoubt: boolean,
+): GapReport[] {
   const certain = certainOf(layers)
   const known = new Set<string>()
   return dialsOf(layers, certain).flatMap((dial) =>
@@ -261,26 +279,55 @@ export function gapsOfDials({ name, layers = {}, dials = {}, strength }: OfMusic
       const key = JSON.stringify(unmet ?? isIn)
       if (known.has(key)) return []
       known.add(key)
-      if (unmet) return [{ ...its, ...gapOf(strength, '', []), unmet }]
+      if (unmet) return isInDoubt ? [] : [{ ...its, ...gapOf(strength, '', []), unmet }]
       const { loudest, holes } = holesWith(isIn, certain, strength)
-      return holes.length === 0 ? [] : [{ ...its, ...gapOf(strength, loudest, holes) }]
+      const asked = holes.filter((hole) => hole.isInDoubt === isInDoubt)
+      return asked.length === 0 ? [] : [{ ...its, ...gapOf(strength, loudest, asked) }]
     }),
   )
 }
+
+/** The holes that a dial makes for certain. */
+export const gapsOfDials = (its: OfMusic): GapReport[] => gapsTurned(its, false)
+
+/** What a dial leaves that somebody can have meant, a hole or a break, in words. */
+export const gapsInDoubtSaid = (its: OfMusic): string[] => gapsTurned(its, true).map(gapInDoubtSaid)
 
 /** Whether two of them are of the same music with the same layers in, or with none for the same reason. */
 const isSame = (one: GapReport, other: GapReport): boolean =>
   one.music === other.music &&
   JSON.stringify(one.unmet ?? one.layers) === JSON.stringify(other.unmet ?? other.layers)
 
-/** The same in sentences, without those that were `told` of already. */
-export const gapsOfDialsSaid = (its: OfMusic, told: readonly GapReport[] = []): string[] =>
-  gapsOfDials(its)
-    .filter((gap) => !told.some((each) => isSame(each, gap)))
-    .map((gap) => {
-      const said = gapSaid(gap)
-      return `${said.charAt(0).toUpperCase()}${said.slice(1)}. ${gapMended([gap])}.`
+/** The same without what was `told` of already. A script can be over before it comes to each of the sections. */
+export const gapsLeft = (its: OfMusic, told: readonly GapReport[] = []): GapReport[] =>
+  gapsOfDials(its).flatMap((gap) => {
+    const same = told.filter((each) => isSame(each, gap))
+    if (same.length === 0) return [gap]
+    const known = new Set(same.flatMap(({ sections }) => sections.map(({ name }) => name)))
+    const sections = gap.sections.filter(({ name }) => !known.has(name))
+    return sections.length === 0 ? [] : [{ ...gap, sections }]
+  })
+
+/**
+ * The layers that go before the next one comes, each with its range up to where that one
+ * begins: a change to the layers of the bank after which something is in all along.
+ */
+export function rangesMet(
+  { layers = {}, dials = {} }: Pick<OfMusic, 'layers' | 'dials'>,
+  gaps: readonly GapReport[],
+): JsonObject {
+  const unmet = gaps.flatMap((gap) => gap.unmet ?? [])
+  const met = certainOf(layers).flatMap((name) => {
+    const { when = {} } = layers[name]
+    const its = unmet.flatMap(({ dial, from, to }) => {
+      const range = when[dial]
+      const isLast = typeof range === 'object' && range[1] === from
+      return isLast && wanted(when, { ...dials, [dial]: from }) ? [[dial, [range[0], to]]] : []
     })
+    return its.length === 0 ? [] : [[name, { when: Object.fromEntries(its) as JsonObject }]]
+  })
+  return Object.fromEntries(met) as JsonObject
+}
 
 /** What there is to know of a rehearsal for this. */
 export interface Rehearsed {
@@ -328,8 +375,9 @@ export function gapsHeard(rehearsed: Rehearsed): GapReport[] {
         (layer) => !certain.includes(layer) && (phrase.layers[layer] ?? 0) > SILENT,
       )
       const its = isIn.filter((layer) => certain.includes(layer))
-      const { loudest, holes } = holesWith(its, certain, strength)
-      const isHole = holes.some((hole) => hole.index === index && hole.isTaken)
+      const { loudest, holes: all } = holesWith(its, certain, strength)
+      const holes = all.filter(({ isInDoubt }) => !isInDoubt)
+      const isHole = holes.some((hole) => hole.index === index)
       const dialsAt = (sec: number) => standing(dialsOf(known, certain), bank, calls, sec)
       const unmet =
         its.length > 0 || hasMain(strength) ? undefined : unmetWith(known, certain, dialsAt(middle))
