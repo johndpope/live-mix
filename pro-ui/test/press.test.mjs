@@ -336,6 +336,12 @@ test('white reads on every colour of a clip, in both schemes', async () => {
 test('a colour says how it reads on another, offers named ones and keeps the last eight', async () => {
   await t.put('<pro-colour id="c" label="Words" value="#8a9a92" against="#fff" kept names="Ink:#101820, Sky:rgb(90, 160, 220)"></pro-colour>'); is(await part('#c', '.apart'), '2.9 to 1, hard to read'); await t.set('#c', { value: '#1a3a32' }); await t.wait(20); is(await part('#c', '.apart'), '12.3 to 1'); await openColour(); await t.click('#c', '[aria-label=Sky]'); is(await t.get('#c', 'value'), '#5aa0dc'); eq(await changes(), [['#1a3a32', '#5aa0dc']]); for (let i = 1; i < 10; i += 1) await typeColour(`#00000${i}`); await openColour(); eq(await part('#c', '.kept .set', (el) => [...el.children].map((b) => b.dataset.v)), [9, 8, 7, 6, 5, 4, 3, 2].map((i) => `#00000${i}`));
 });
+test('a colour of the app is typed by its name too, and says by which name it was given', async () => {
+  await t.put('<pro-colour id="c" label="Words" value="#8a9a92" names="Ink:#101820, Sky:#5aa0dc"></pro-colour>'); const told = () => t.run(() => window.given), field = () => part('#c', 'pro-text', (el) => el.value);
+  await t.run(() => { window.given = []; document.querySelector('#c').addEventListener('input', (e) => window.given.push([e.detail.value, e.detail.called])); });
+  await typeColour('sky'); eq(await told(), [['#5aa0dc', 'Sky']]); is(await field(), 'Sky'); await typeColour('#5aa0dc'); eq(await told(), [['#5aa0dc', 'Sky'], ['#5aa0dc', '']]); is(await field(), '#5aa0dc');
+  await openColour(); await t.click('#c', '[aria-label=Ink]'); eq((await told()).at(-1), ['#101820', 'Ink']); is(await field(), 'Ink'); await t.key('Escape'); await openColour(); await t.click('#c', '.hue'); eq((await told()).at(-1)[1], '');
+});
 test('of the swatches in a group one is on, and they are one stop', async () => {
   await t.put('<pro-group id="g" one needs-one label="Ink"><pro-swatch id="s1" value="#f00" label="Red" on></pro-swatch><pro-swatch id="s2" value="#0f0" label="Green"></pro-swatch></pro-group><input id="e">'); await t.click('#s2'); eq(await changes(), [['#f00', '#0f0']]); is(await t.get('#s1', 'on'), false); await t.click('#s2'); is(await t.get('#s2', 'on'), true); await t.key('ArrowLeft'); is(await t.focused(), 'pro-swatch#s1'); await t.key('Tab'); is(await t.focused(), 'input#e'); is(await attr('#s2', 'button', 'aria-label'), 'Green');
 });
@@ -557,7 +563,7 @@ for (const [size, least] of [['mouse', 24], ['finger', 44]]) test(`what is drawn
 });
 test('a run of arrows over a segment or a select is one change, with input at each step', async () => {
   await t.put(SEG('value="a"')); await undo(); await t.focus('#s'); await t.key('ArrowRight', 'ArrowDown'); eq((await t.said('input')).map((x) => x.value), ['b', 'c']); eq(await changes(), []); await t.wait(560); eq(await changes(), [['a', 'c']]);
-  await t.run(() => window.h.undo()); is(await t.get('#s', 'value'), 'a'); await t.key('ArrowLeft', 'Tab'); eq((await changes()).at(-1), ['a', 'b']); eq((await t.order()).filter((k) => /grab|release/.test(k)), ['grab', 'release', 'grab', 'release']);
+  await t.run(() => window.h.undo()); is(await t.get('#s', 'value'), 'a'); await t.key('ArrowRight', 'Tab'); eq((await changes()).at(-1), ['a', 'b']); eq((await t.order()).filter((k) => /grab|release/.test(k)), ['grab', 'release', 'grab', 'release']);
   await t.put('<pro-select id="s" label="Voice" value="a"><option value="a">A</option><option value="b">B</option><option value="c">C</option></pro-select>'); await t.focus('#s'); await t.key('Alt+ArrowDown', 'Alt+ArrowDown'); eq((await t.said('input')).map((x) => x.value), ['b', 'c']); await t.wait(560); eq(await changes(), [['a', 'c']]);
 });
 test('Escape on a segment that was mixed gives back what it held, and one that is off leaves it mixed', async () => {

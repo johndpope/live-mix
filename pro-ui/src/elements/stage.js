@@ -1365,7 +1365,10 @@ export class ProCurve extends ProElement {
     const q = all.map((p) => this.xy(p)); this.$('.arms').setAttribute('d', this.ease ? `M${q[0]}L${q[1]}M${q[3]}L${q[2]}` : '');
     this.drawPoints(l); this.drawPresets(); this.goesTo(this.now);
     this.$('.dot').hidden = !this.default || this.default === this.points || this.disabled;
-    this.setAttribute('role', 'group'); this.setAttribute('aria-label', named(this)); this.setAttribute('aria-disabled', this.disabled);
+    // An `aria-label` of the page says more than the name that is drawn, so only what was written here gives way to it.
+    const given = this.getAttribute('aria-label'); if (given !== this._named) this._given = given;
+    this._named = this._given || named(this);
+    this.setAttribute('role', 'group'); this.setAttribute('aria-label', this._named); this.setAttribute('aria-disabled', this.disabled);
   }
   drawPoints(l) {
     const ps = this.$('.ps'), nums = this.$('.nums'); this.at_ = clamp(this.at_ ?? 0, 0, l.length - 1);

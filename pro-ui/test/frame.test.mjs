@@ -512,6 +512,10 @@ test('Tab stays inside a dialog, and the focus comes back, also past an opener t
   await t.run(() => document.querySelector('#o').remove()); await t.key('Escape'); await t.wait(30); assert.equal(await open(), false); assert.equal(await t.focused(), 'button#p'); clean();
 });
 
+test('a dialog that opened while nothing had the focus gives it to nothing, so that no second Enter presses a stranger', async () => {
+  await t.put(dialog()); await t.run(() => document.activeElement?.blur()); await show(); await t.wait(60); assert.notEqual(await t.focused(), 'body'); await t.key('Escape'); await t.wait(60); assert.equal(await open(), false); assert.equal(await t.focused(), 'body'); clean();
+});
+
 test('a dialog opens with a name chosen, to be written over, and with words of several lines gone on with', async () => {
   const at = () => t.run(() => { const f = document.activeElement.shadowRoot.activeElement; return [f.selectionStart, f.selectionEnd]; });
   for (const [lines, chosen] of [[1, [0, 9]], [3, [9, 9]]]) { await t.put(`<pro-dialog id="d" heading="Title"><pro-text id="x" lines="${lines}" value="First cut"></pro-text></pro-dialog>`); await t.run(() => document.querySelector('#d').show()); await t.wait(20); assert.deepEqual(await at(), chosen); }
@@ -522,6 +526,12 @@ test('a dialog that grows as it is written in keeps its head where it was, and g
   for (let i = 0; i < 5; i += 1) await t.key('Enter'); await t.wait(20); near((await box())[0], top, .5); assert.ok((await box())[1] < under - 40);
   for (let i = 0; i < 60; i += 1) await t.key('Enter'); await t.wait(20); near((await box())[0], 16, .5); near((await box())[1], 16, .5);
   await t.run(() => { document.querySelector('#d').close(); document.querySelector('#x').value = 'One'; document.querySelector('#d').show(); }); await t.wait(20); near((await box())[0], top, .5); clean();
+});
+test('a dialog that shows more or less by a press in it keeps its head where it was, and what is pressed stays under the pointer', async () => {
+  await t.put('<pro-dialog id="d" heading="Title"><button id="m">More</button><div id="x" hidden style="height:120px"></div></pro-dialog>'); await t.run(() => { document.querySelector('#m').onclick = () => { document.querySelector('#x').hidden = !document.querySelector('#x').hidden; }; document.querySelector('#d').show(); }); await t.wait(200);
+  const at = () => t.run(() => [document.querySelector('#d').shadowRoot.querySelector('dialog').getBoundingClientRect(), document.querySelector('#m').getBoundingClientRect()].map((r) => [r.top, r.height])), was = await at();
+  await t.click('#m'); await t.wait(20); const more = await at(); near(more[0][0], was[0][0], .5); near(more[1][0], was[1][0], .5); assert.ok(more[0][1] > was[0][1] + 100);
+  await t.key('Enter'); await t.wait(20); near((await at())[0][0], was[0][0], .5); near((await at())[0][1], was[0][1], .5); clean();
 });
 test('Tab shows the whole of what it leads to in a dialog, and a letter written at its end moves nothing in it', async () => {
   const tall = '<div style="height:400px"></div>'; await t.put(`<pro-dialog id="d" heading="Title"><pro-text id="a" value="One"></pro-text>${tall}<pro-text id="b" lines="12" value="Two"></pro-text><pro-text id="c" lines="4" most="12" value="${'Three\n'.repeat(12)}"></pro-text></pro-dialog>`); await t.run(() => document.querySelector('#d').show()); await t.wait(20);
@@ -797,12 +807,12 @@ test('a key that is taken asks first', async () => {
 });
 
 // A log.
-const talk = (n = 40) => `<pro-log label="Talk" id="l" style="height:200px;width:320px">${Array.from({ length: n }, (_, i) => `<pro-entry by="them" label="Kate">Line ${i} of what was said</pro-entry>`).join('')}</pro-log>`;
+const talk = (n = 40) => `<pro-log label="Talk" id="l" style="height:200px;width:320px">${Array.from({ length: n }, (_, i) => `<pro-entry by="them" label="Grace">Line ${i} of what was said</pro-entry>`).join('')}</pro-log>`;
 const scrolled = () => t.run(() => { const b = document.querySelector('pro-log').shadowRoot.querySelector('.in'); return b.scrollHeight - b.scrollTop - b.clientHeight; });
 
 test('what is read in a log stays where it is while ten more come', async () => {
   await t.put(talk()); await t.wait(80); assert.ok(await scrolled() < 2); await over('pro-log'); await t.page.mouse.wheel(0, -500); await t.wait(150); const first = () => t.run(() => { const top = document.querySelector('pro-log').getBoundingClientRect().top, e = [...document.querySelectorAll('pro-entry')].find((x) => x.getBoundingClientRect().bottom > top); return [e.textContent, e.getBoundingClientRect().top]; }); const was = await first();
-  await t.run(() => { for (let i = 0; i < 10; i += 1) { const e = document.createElement('pro-entry'); e.by = 'them'; e.label = 'Kate'; e.textContent = `New ${i}`; document.querySelector('pro-log').append(e); } }); await t.wait(80); assert.deepEqual(await first(), was); assert.equal((await inside('pro-log', '.new')).trim(), '10 new'); await t.click('pro-log', '.new'); await t.wait(80); assert.ok(await scrolled() < 2); assert.equal(await seen('pro-log', '.new'), false); clean();
+  await t.run(() => { for (let i = 0; i < 10; i += 1) { const e = document.createElement('pro-entry'); e.by = 'them'; e.label = 'Grace'; e.textContent = `New ${i}`; document.querySelector('pro-log').append(e); } }); await t.wait(80); assert.deepEqual(await first(), was); assert.equal((await inside('pro-log', '.new')).trim(), '10 new'); await t.click('pro-log', '.new'); await t.wait(80); assert.ok(await scrolled() < 2); assert.equal(await seen('pro-log', '.new'), false); clean();
 });
 
 test('at its foot a log follows what is typed into it, and says it by the sentence', async () => {
@@ -1089,7 +1099,7 @@ test('what waits to be read can be taken back, and reactions stand under it', as
 });
 
 test('a folded log is its last line, counts what came, and opens at its foot', async () => {
-  await t.put(talk(30).replace('<pro-log ', '<pro-log open="false" noun="messages" ')); await t.wait(60); await hear('fold'); assert.ok((await t.at('pro-log')).h < 50); assert.equal(await inside('pro-log', '.last'), 'KateLine 29 of what was said'); assert.equal(await inside('pro-log', '.many'), '');
+  await t.put(talk(30).replace('<pro-log ', '<pro-log open="false" noun="messages" ')); await t.wait(60); await hear('fold'); assert.ok((await t.at('pro-log')).h < 50); assert.equal(await inside('pro-log', '.last'), 'GraceLine 29 of what was said'); assert.equal(await inside('pro-log', '.many'), '');
   await t.run(() => { const e = Object.assign(document.createElement('pro-entry'), { by: 'them', label: 'Ada' }); e.textContent = 'Moved the title'; document.querySelector('pro-log').append(e); }); await t.wait(60); assert.deepEqual([await inside('pro-log', '.last'), await inside('pro-log', '.many')], ['AdaMoved the title', '1 new']);
   await t.focus('pro-log'); await t.click('pro-log', '.fold'); await t.wait(80); assert.equal(Math.round((await t.at('pro-log')).h), 200); assert.ok(await scrolled() < 2); assert.equal(await inside('pro-log', '.last'), 'Talk'); assert.equal(await inside('pro-log', '.many'), '');
   await t.key('Enter'); await t.wait(40); assert.ok((await t.at('pro-log')).h < 50); assert.deepEqual((await heard()).map((h) => h.open), [true, false]); clean();
@@ -1190,7 +1200,8 @@ test('what failed has the cross, a warning the triangle and what waits its ring 
   const has = (is, where) => t.run(([is, where]) => { const m = document.createElement('pro-state'); m.is = is; document.body.append(m); const one = m.shadowRoot.querySelector('svg').innerHTML; m.remove(); return where.filter(([s, p]) => { const el = document.querySelector(s); return ![...(el.shadowRoot ?? el).querySelectorAll(`${p} svg`)].some((x) => x.innerHTML === one); }).map(([s]) => s); }, [is, where]);
   await t.put(`<pro-button id="b" failed="It broke">Send</pro-button><pro-switch id="s" label="A" failed="It broke"></pro-switch><pro-switch id="z" label="A" state="failed"></pro-switch><pro-chip id="c" state="failed">A</pro-chip><pro-device label="A" failed="It broke"></pro-device><pro-text id="x" label="A" wrong="It is taken"></pro-text><pro-field id="f" label="A" wrong="Too much"></pro-field><pro-transport parts="record" record-state="refused"></pro-transport>
     <pro-jobs><pro-progress label="A" state="failed"></pro-progress><pro-progress label="B" value="4"></pro-progress></pro-jobs><pro-tiles style="width:300px"><pro-tile value="a" label="A" state="failed"></pro-tile></pro-tiles><pro-timeline length="20" zoom="20" style="width:500px;height:160px"><pro-lane label="A"><pro-clip label="A" start="2" end="14" failed="It broke"></pro-clip></pro-lane></pro-timeline>`); await t.wait(80);
-  assert.deepEqual(await has('failed', [['#b', '.i'], ['#s', '.word'], ['#z', '.word'], ['#c', '.state_'], ['pro-device', '.says'], ['#x', '.wrong-why'], ['#f', '.under'], ['pro-transport', '[data-part=record]'], ['pro-tile', '.off'], ['pro-clip', '.signs']]), []);
+  assert.deepEqual(await has('failed', [['#b', '.i'], ['#s', '.word'], ['#z', '.word'], ['#c', '.state_'], ['pro-device', '.says'], ['pro-transport', '[data-part=record]'], ['pro-tile', '.off'], ['pro-clip', '.signs']]), []);
+  assert.deepEqual(await has('warning', [['#x', '.wrong-why'], ['#f', '.under']]), [], 'what is wrong with a value did not fail: nothing was done with it');
   assert.deepEqual(await t.run(() => { const b = document.querySelector('pro-jobs').shadowRoot.querySelector('.bad'); return [b.localName, b.is]; }), ['pro-state', 'failed']);
   // It is red wherever it stands alone, or it would be the cross that closes.
   assert.equal(await drawn('#b', '.i', 'color'), await t.run(() => { const p = document.createElement('p'); p.style.color = 'var(--pro-danger)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }));

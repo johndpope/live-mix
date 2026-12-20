@@ -149,6 +149,7 @@ export const elements = {
     attributes: {
       origin: ORIGIN, press: ['jump | take', 'What a press on the line does: the thumb goes there, or it is taken where it stands.'], stops: 'Places that take hold, with a name or without: `Slow:.5 Normal:1 2`.', ticks: 'So many marks along the line.', ends: 'Words at its two ends, such as `Dark,Bright`.',
       inside: 'One row: the label and the number, and the line with its thumb under them. For a send, or many sliders under each other.', thin: 'A line that is thinner.', low: 'The lower end of a range. With `low` and `high`, `value` is `{ low, high }` and a form gets `low,high`.', high: 'The upper end of a range.', gap: 'The least that lies between the two ends.', state: STATE, controlled: `${CONTROLLED} It is for one number, and no range.`,
+      hidesWhy: 'Why it is off is told and not drawn where its number is, for an app whose own help says it.',
     },
     inside: 'ranged told places parts zero keepsAside letters toPosition inner bounded live takeAt goFrom point inHand fit',
   },
@@ -161,7 +162,7 @@ export const elements = {
     properties: { list: ['number[]', 'The numbers in `allowed`.'], read: ['((text: string, value: number) => number | string) | null | undefined', 'The page\'s own way to read what was typed, beside what the field reads in it, `NaN` where that is no number. It answers the number, or in words why it is not taken.'] },
     slots: { action: 'One button at its end.' },
     events: { grab: ['{ value: unknown; typed?: true }', 'A hand takes it. `typed` where a number was written, which is told and let go at once.'], ...KEYFRAME },
-    inside: 'follows lent told stride pace taken empties empty unset leave_ lend presses stepped under tellUnreadable end tellIfElsewhere begin put clean done',
+    inside: 'behind follows lent told stride pace taken empties empty unset leave_ lend presses stepped under tellUnreadable end tellIfElsewhere begin put clean done',
   },
   'pro-pad': {
     example: '<pro-pad label="Tone" label-x="Drive" label-y="Air" x="20" y="-10" default-x="0" default-y="0"></pro-pad>',
@@ -339,8 +340,8 @@ export const elements = {
   },
   'pro-colour': {
     example: '<pro-colour label="Title" value="#e63946" against="#101418"></pro-colour>',
-    attributes: { value: 'The colour as `#rrggbb`, or with `palette` 1 to 8. It also reads `rgb()`, `hsl()` and names.', alpha: 'How much shows through it can be set too.', names: 'Colours of the app by their names: `Accent:#e63946,Ink:#1d3557`.', kept: 'Shows the last eight that were chosen.', palette: 'Only the eight of the scheme, by their number.', none: 'It can be no colour. With `palette` that is the one of the lane.', against: 'Another colour. It says how well the two are read on each other.', ...KEYFRAMES },
-    properties: { shown: ['string', 'The colour as it is drawn now.'] }, methods: { ...back('string | null'), 'reset(): void': 'Puts it back to its `default`.' }, events: { ...hand(), refused: WHY, ...TEXT, ...KEYFRAME },
+    attributes: { value: 'The colour as `#rrggbb`, or with `palette` 1 to 8. It also reads `rgb()`, `hsl()` and names.', alpha: 'How much shows through it can be set too.', names: 'Colours of the app by their names: `Accent:#e63946,Ink:#1d3557`. One can be typed by its name.', called: 'The one of `names` it was given by, for an app that keeps the name. It stands in the field in place of the number.', kept: 'Shows the last eight that were chosen.', palette: 'Only the eight of the scheme, by their number.', none: 'It can be no colour. With `palette` that is the one of the lane.', against: 'Another colour. It says how well the two are read on each other.', ...KEYFRAMES },
+    properties: { shown: ['string', 'The colour as it is drawn now.'] }, methods: { ...back('string | null'), 'reset(): void': 'Puts it back to its `default`.' }, events: { ...hand(), refused: WHY, ...TEXT, input: '{ value: string | null; called: string }', ...KEYFRAME },
     inside: 'lent told rest changed inks named begin puts moves done soon dots opens makes follow renew',
   },
   'pro-picker': {

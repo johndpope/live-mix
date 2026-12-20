@@ -35,8 +35,8 @@ const answer = await ProDialog.ask({ heading: 'Keep the changes?', yes: 'Keep', 
 - It stands in the middle of the window less what `--pro-safe-right` and its three neighbours leave
   free. Set on the dialog itself, as `style="--pro-safe-right: 320px"`, they keep it off a dock that
   stays in sight.
-- Written in, it grows downwards and its head stays where it was. It goes up only once there is no
-  room left under it.
+- From the first key or press in it, it grows downwards and its head stays where it was. It goes up
+  only once there is no room left under it.
 - What Tab leads to is scrolled to whole. With a margin for the scroll on a field, as
   `style="scroll-margin-top: 40px"`, its name over it comes in sight as well.
 - What stands in it hears Escape before it does, also where an app listens at its root. One that has

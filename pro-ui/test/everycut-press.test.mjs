@@ -349,6 +349,11 @@ test('a control that the app sets in its answer tells no change beside that', as
   await t.put(`<pro-segment id="s" label="Fit" value="a" controlled>${PICKS}</pro-segment><pro-select id="l" label="Fit" value="a" controlled>${PICKS}</pro-select>`); await t.run(() => document.addEventListener('beforechange', (e) => { e.target.value = e.detail.to; }));
   await t.click('#s', '.set button:nth-child(2)'); await t.focus('#l'); await t.key('b'); eq([await t.get('#s', 'value'), await t.get('#l', 'value')], ['b', 'b']); eq(await changes(), []);
 });
+test('the focus of a segment goes to what the app chose after a press, so Space does not put back the one before', async () => {
+  await t.put(`<pro-segment id="s" label="Fit" value="a" controlled>${PICKS}</pro-segment>`); await t.run(() => document.querySelector('#s').addEventListener('beforechange', (e) => { const { to } = e.detail, s = e.target; setTimeout(() => { s.value = to; }, 30); }));
+  await t.click('#s', '.set button:nth-child(3)'); await t.wait(80); eq([await t.get('#s', 'value'), await t.run(() => document.querySelector('#s').shadowRoot.activeElement.value)], ['c', 'c']);
+  await t.key('Space'); await t.wait(60); is(await t.get('#s', 'value'), 'c'); await t.key('ArrowLeft'); await t.wait(60); eq([await t.get('#s', 'value'), await t.run(() => document.querySelector('#s').shadowRoot.activeElement.value)], ['b', 'b']);
+});
 test('a switch that the app controls stays as it is while a hand slides it', async () => {
   await asks(); await t.put('<pro-switch id="w" label="Snap" controlled></pro-switch><pro-switch id="f" label="Snap"></pro-switch>'); const on = (id) => part(`#${id}`, '[role=switch]', (el) => el.classList.contains('on'));
   for (const [id, shows] of [['w', false], ['f', true]]) { const s = await t.at(`#${id}`, '.way'); await t.drag({ x: s.l + 4, y: s.y }, { x: s.l + 22, y: s.y }, { hold: true }); is(await on(id), shows, id); await t.page.mouse.up(); await t.wait(20); is(await on(id), shows, id); } eq(await changes('beforechange'), [[false, true], [false, true]]);
@@ -521,4 +526,18 @@ test('what a page says of one choice in words of its own is on the part that is 
   await t.put('<pro-segment id="s" label="Capture" value="a" controlled><option value="a">Screen</option><option value="b" data-help="area" data-action="capture" data-note="New" data-pro-says="x" disabled data-why="Not here">An area</option></pro-segment>');
   const its = (v) => t.run((x) => ({ ...document.querySelector('#s').shadowRoot.querySelector(`[value=${x}]`).dataset }), v); eq(await its('a'), {}); eq(await its('b'), { help: 'area', action: 'capture' });
   await t.run(() => { const [a, b] = document.querySelectorAll('#s option'); a.dataset.help = 'screen'; delete b.dataset.action; b.dataset.says = 'Not here'; }); await t.wait(40); eq(await its('a'), { help: 'screen' }); eq(await its('b'), { help: 'area', says: 'Not here' });
+});
+
+// ---- What it costs to come on a page
+test('lists and choices that come on a page together are measured once they lie there, and a name that is cut is read whole', async () => {
+  await t.put('<div id="in" style="width:150px;--pro-label:40px"></div>');
+  const asked = await t.run(() => {
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth'); let many = 0;
+    Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get() { many += 1; return own.get.call(this); } });
+    document.querySelector('#in').innerHTML = '<pro-select id="l" label="Input transform" value="a"><option value="a">Interview with Anna in the kitchen</option></pro-select><pro-segment id="s" label="Side" value="a"><option value="a">Upper left corner</option><option value="b">Lower right corner</option></pro-segment>'.repeat(3);
+    Object.defineProperty(Element.prototype, 'scrollWidth', own); return many;
+  });
+  is(asked, 0); await t.wait(60);
+  ok((await part('#l', '.shown', (el) => el.dataset.proTip)).startsWith('Interview with Anna')); ok(await part('#s', '.set', (el) => el.matches('.near, .wrap')));
+  const n = await t.at('#l', '.name'); await t.page.mouse.move(n.x, n.y); await t.wait(20); is(await attr('#l', '.name', 'title'), 'Input transform');
 });

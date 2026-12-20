@@ -64,6 +64,26 @@ test('of the name of a slider that has no room no sliver is left', async () => {
   await t.put('<div style="padding:20px"><pro-slider id="a" label="Opacity" value="40" style="width:118px"></pro-slider><pro-slider id="b" label="X" value="40" style="width:240px"></pro-slider></div>'); await t.wait(60); const n = await t.at('#a', '.name'); ok(n.w < 16, String(n.w)); eq([await t.style('#a', '.name', 'visibility'), await t.style('#b', '.name', 'visibility')], ['hidden', 'visible']);
   await t.run(() => { document.querySelector('#a').style.width = '240px'; }); await t.wait(60); eq(await t.style('#a', '.name', 'visibility'), 'visible'); clean();
 });
+const NUMBER = (more = '', id = 'a') => `<div style="padding:120px 20px;width:320px"><pro-slider id="${id}" label="Opacity" value="40" default="100" unit="%" ${more}></pro-slider></div>`;
+test('the number beside a line is dragged up and down, is finer with Shift, is one change, and goes back on Escape', async () => {
+  await t.put(NUMBER()); const at = await t.at('#a', '.typed'), value = () => t.get('#a', 'value'), told = async () => (await t.said('change')).map((c) => [c.from, c.to]);
+  eq(await t.style('#a', '.typed', 'cursor'), 'ns-resize');
+  await t.dragBy(at, 0, -20); eq(await value(), 50, 'two pixels for each step'); eq(await told(), [[40, 50]]); eq(await t.run(() => document.querySelector('#a').shadowRoot.querySelector('.typed input')), null, 'a drag types nothing');
+  await t.dragBy(at, -20, 0); eq(await value(), 40, 'to the left is less');
+  await t.dragBy(at, 0, -40, { keys: ['Shift'] }); eq(await value(), 42);
+  await t.dragBy(at, 0, -40, { hold: true }); ok(await value() > 50); await t.key('Escape'); eq(await value(), 42); await t.page.mouse.up(); await t.wait(40); eq((await told()).length, 3, 'what was put back tells nothing');
+  await t.dragBy(at, 0, 200, { hold: true }); eq(await value(), 0); await t.page.mouse.move(at.x, at.y + 194); eq(await value(), 5, 'the way back from an end answers at once'); await t.page.mouse.up(); clean();
+});
+test('a click on the number beside a line types, and one with the name in it, of a range or that is off is not dragged', async () => {
+  await t.put(NUMBER() + NUMBER('inside', 'b') + '<div style="width:320px"><pro-slider id="c" label="Band" low="20" high="70"></pro-slider></div>' + NUMBER('disabled', 'd'));
+  await t.click('#a', '.typed'); await t.key('7', '5', 'Enter'); eq(await t.get('#a', 'value'), 75); eq((await t.said('change')).length, 1);
+  await t.click('#a', '.typed'); const n = await t.at('#a', '.typed'); await t.dragBy(n, 0, -40); eq(await t.get('#a', 'value'), 75, 'what is typed in is marked and not dragged'); await t.key('Escape');
+  for (const [id, part] of [['b', 'value'], ['c', 'high'], ['d', 'value']]) { const was = await t.get(`#${id}`, part); await t.dragBy(await t.at(`#${id}`, '.typed'), 0, -40); eq(await t.get(`#${id}`, part), was, id); } clean();
+});
+test('the number beside a line has the room its page gives numbers, so every line over another ends where the boxes begin', async () => {
+  await t.put(`<div style="width:300px;--pro-field-room:72px">${FIELD()}<pro-slider id="b" label="Exposure" min="-4" max="4" step="0.01" unit="EV"></pro-slider><pro-slider id="c" label="Tint" min="-100"></pro-slider></div><div style="width:300px"><pro-slider id="d" label="Tint" min="-100"></pro-slider></div>`);
+  const box = await t.at('#a', '.box'), ends = await Promise.all(['b', 'c'].map(async (id) => (await t.at(`#${id}`, '.track')).r)); for (const r of ends) near(r, box.l); near((await t.at('#d', '.typed')).w, 56); clean();
+});
 test('both ends of a range have the name the page gives it', async () => {
   await t.put('<pro-slider id="a" aria-label="Loop" low="20" high="70"></pro-slider>'); eq([await said('#a', '.first', 'aria-label'), await said('#a', '.last', 'aria-label')], ['Loop, from', 'Loop, to']); clean();
 });
@@ -76,6 +96,19 @@ test('a field in the hand has the accent round it, as a knob has', async () => {
 test('a field that is off or only read has the ring of any other when it is reached', async () => {
   await t.put(`<div ${PAD}>${FIELD()}${FIELD('readonly', 'b')}${FIELD('disabled why="Locked by Anna"', 'c')}</div>`); const seen = [];
   for (const id of ['a', 'b', 'c']) { await t.focus(`#${id}`); await t.key('Shift'); seen.push([await t.style(`#${id}`, '.box', 'borderTopColor'), await t.style(`#${id}`, '.box', 'boxShadow')]); } eq(seen[1], seen[0]); eq(seen[2], seen[0]); clean();
+});
+test('a number has the room its page gives numbers, at the end of its row, and what is wrong with it has the whole column', async () => {
+  await t.put(`<div style="width:300px;--pro-field-room:72px">${FIELD()}${FIELD('', 'b')}</div><div style="width:300px">${FIELD('', 'c')}</div>`); const a = await t.at('#a', '.box'), c = await t.at('#c', '.box'); near(a.w, 72); near(a.x + a.w / 2, c.x + c.w / 2); ok(c.w > 150, String(c.w));
+  await t.run(() => { document.querySelector('#b').read = () => 'A width is from 0 to 200 of the picture'; }); await t.focus('#b'); await t.key('7', 'Enter'); const said = await t.at('#b', '.under'); ok(said.w > 150, String(said.w)); clean();
+});
+test('a slider of an app whose own help says why it is off keeps its number, and is told why all the same', async () => {
+  const one = (id, how) => `<div style="width:300px"><pro-slider id="${id}" label="Start" value="40" unit="%" disabled why="Turn it on first" ${how}></pro-slider></div>`; await t.put(one('a', '') + one('b', 'hides-why')); await t.wait(60);
+  const words = (sel) => t.run((s) => document.querySelector(s).shadowRoot.querySelector('.typed .why')?.textContent ?? null, sel); eq([await words('#a'), await words('#b')], ['Turn it on first', null]); eq(await t.page.getByRole('slider', { name: 'Start' }).last().getAttribute('aria-description'), 'Turn it on first'); clean();
+});
+test('a field whose number is written another way keeps its unit behind it, and one that is written with it has it once', async () => {
+  await t.put(FIELD() + FIELD('', 'b')); await t.run(() => { document.querySelector('#a').format = (v) => v.toFixed(1); document.querySelector('#b').format = (v) => `${v} px`; }); await t.wait(40);
+  const seen = (sel) => t.run((s) => { const q = document.querySelector(s).shadowRoot; return [q.querySelector('input').value, q.querySelector('.unit').textContent, document.querySelector(s).text]; }, sel); eq([await seen('#a'), await seen('#b')], [['40.0', 'px', '40.0 px'], ['40 px', '', '40 px']]);
+  await t.focus('#a'); await t.key('7', '5', 'Enter'); eq(await t.get('#a', 'value'), 75); clean();
 });
 test('the box in front of a field that is off is as quiet as the field', async () => {
   await t.put(FIELD('leaves disabled') + FIELD('leaves own disabled', 'b')); const line = await t.colour('line'); eq(await edge('#a', '.sets i'), line); eq(numbers(await t.style('#b', '.sets i', 'backgroundColor')), line); clean();
@@ -123,6 +156,13 @@ test('a run of keys on a pad is taken hold of before it moves, is one change, an
   await t.set('#a', { x: 100 }); await t.run(() => { window.said = []; }); await t.key('ArrowRight'); await t.wait(700); eq(await t.order(), ['grab', 'release']); clean();
 });
 
+test('why a number was not taken goes when another one comes from elsewhere, and not from under what is being typed', async () => {
+  await t.put('<pro-field id="a" label="Start" value="4" min="0" max="9" controlled></pro-field>'); const under = () => said_('#a'), said_ = (sel) => t.run((s) => { const r = document.querySelector(s).shadowRoot; return [r.querySelector('.under').textContent, r.querySelector('input').getAttribute('aria-invalid'), r.querySelector('input').value]; }, sel);
+  await t.focus('#a'); await t.page.keyboard.type('later'); await t.key('Enter'); ok((await under())[0].includes('is not a number')); await t.set('#a', { value: 4 }); await t.wait(30); ok((await under())[0] !== '', 'the same number is no other');
+  await t.set('#a', { value: 6 }); await t.wait(30); eq(await under(), ['', 'false', '6']);
+  await t.page.keyboard.type('later'); await t.set('#a', { value: 7 }); await t.wait(30); eq([(await under())[1], (await under())[2]], ['true', 'later']); await t.key('Tab'); ok((await under())[0].includes('is not a number')); clean();
+});
+
 // An icon.
 test('the i of info and the mark of help have their dots', async () => {
   await sharp(); await t.put(`<div ${PAD}><pro-icon id="a" name="info"></pro-icon><pro-icon id="b" name="help"></pro-icon></div>`); const at = async (id, y) => { const p = await t.at(id); return [p.l + p.w / 2, p.t + p.h * y / 16]; }, ink = await t.colour('text'), ground = await t.colour('ground');
@@ -131,4 +171,15 @@ test('the i of info and the mark of help have their dots', async () => {
 test('an icon is named by its label or by the page, and loses only the name that it wrote itself', async () => {
   await t.put('<pro-icon id="a" name="mic" aria-label="Microphone"></pro-icon><pro-icon id="b" name="mic" label="Voice"></pro-icon>'); const of = () => t.run(() => ['a', 'b'].map((id) => ['role', 'aria-label', 'aria-hidden'].map((n) => document.getElementById(id).getAttribute(n))));
   eq(await of(), [['img', 'Microphone', null], ['img', 'Voice', null]]); await t.set('#a', { name: 'speaker' }); await t.set('#b', { label: '' }); await t.wait(30); eq(await of(), [['img', 'Microphone', null], [null, null, 'true']]); await t.set('#b', { label: 'Voice' }); await t.wait(30); eq((await of())[1], ['img', 'Voice', null]); clean();
+});
+test('a number that is set larger for a page is as large while it is typed', async () => {
+  await t.put('<div style="--pro-number-size:13px;padding:20px"><pro-field id="a" label="Pause" value="0.3"></pro-field></div>'); const size = () => t.style('#a', 'input', 'fontSize'), rest = await size();
+  await t.run(() => document.querySelector('#a').focus()); await t.key('Enter'); ok(await t.run(() => document.querySelector('#a').hasAttribute('editing'))); eq([rest, await size()], ['13px', '13px']); clean();
+});
+test('the room beside a number as wide as its figures is the page’s: a press there is not the number’s, and what is said under it still has the width', async () => {
+  await t.put('<div style="padding:20px;width:400px"><pro-field id="a" bare chars="5" label="Pause" min="0" max="3" step="0.1" value="0.3"></pro-field><pro-field id="b" bare label="Pause" value="0.3"></pro-field></div>'); await t.wait(40);
+  const host = await t.at('#a'), box = await t.at('#a', '.box'), under = (x, y) => t.run(([x, y]) => document.elementFromPoint(x, y).id, [x, y]); ok(box.r < host.r - 200, `${box.r} of ${host.r}`);
+  eq([await under(box.r - 4, box.y), await under(box.r + 40, box.y), await under(host.r - 4, box.y)], ['a', '', '']); await t.page.mouse.click(box.r + 40, box.y); await t.wait(40); eq(await t.run(() => document.activeElement.localName), 'body');
+  await t.click('#a', '.box'); eq(await t.run(() => document.activeElement.id), 'a'); await t.key('ControlOrMeta+a'); await t.page.keyboard.type('nine'); await t.key('Enter'); await t.wait(60); near((await t.at('#a', '.under')).r, host.r); eq(await under(host.r - 4, (await t.at('#a', '.under')).y), 'a');
+  const wide = await t.at('#b', '.box'); eq(await under(wide.r - 4, wide.y), 'b'); clean();
 });

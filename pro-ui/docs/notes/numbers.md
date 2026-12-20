@@ -34,6 +34,10 @@ A form gets `x,y`. Both numbers in its head can be typed, with Tab between them.
   What is dragged does not go by it, so give `min` and `max` too.
 - With a `placeholder` it can be emptied, and is then `mixed` and tells `null`. A drag goes on from the
   `value` it had. With `controlled` it has none of its own, so an empty one is typed into and not dragged.
+- With a `format` that writes the number alone, its `unit` still stands behind it.
+- `--pro-field-room`, set on what stands round several, gives the box of each that room at the end of its row:
+  a column of numbers over each other. What is wrong with one still has the width of the whole column. A
+  `pro-slider` keeps the same room for its number, so its line ends where the boxes begin.
 
 ## pro-icon
 
