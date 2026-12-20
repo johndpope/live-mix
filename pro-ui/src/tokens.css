@@ -132,6 +132,8 @@
     --pro-safe-top: env(safe-area-inset-top, 0px); --pro-safe-right: env(safe-area-inset-right, 0px); --pro-safe-bottom: env(safe-area-inset-bottom, 0px); --pro-safe-left: env(safe-area-inset-left, 0px);
     /* On a picture, in every scheme: light marks with a dark edge. */
     --pro-over: #ffffff; --pro-over-edge: #000000; --pro-over-guide: #ff9ad5; --pro-stage: #0b0d0c; --pro-scrim: #0006;
+    /* Behind a quiet button under the pointer: some of its ink, which is seen on any ground. */
+    --pro-quiet-over: color-mix(in srgb, transparent, currentColor 10%);
   }
   /* Each of these is another token until an app says what it is, and follows that one where a part
      of the page has a scheme or sizes of its own. */
@@ -154,7 +156,9 @@
      on a meter `--pro-average`, `--pro-loudness`, `--pro-true-peak`, `--pro-warm` and `--pro-hot`;
      `--pro-removed` for words that are cut out, `--pro-grid` for the lines of the bars behind
      clips, `--pro-focus` for the ring round what has the focus, `--pro-clip-round` for the
-     corners of a clip and `--pro-column` for the width of a knob with its name. */
+     corners of a clip, `--pro-column` for the width of a knob with its name,
+     `--pro-press-side` for the room at either side of a button's words and `--pro-on-edge` for
+     the edge of a button that is on, under the pointer. */
   :root, [data-pro-scheme="own"], [data-pro-scheme="graphite"] {
     color-scheme: dark;
     --pro-ground: #171b1a;

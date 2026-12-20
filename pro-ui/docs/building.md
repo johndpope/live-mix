@@ -225,8 +225,9 @@ makes the change.
   A small button that stands on one ground and another has `down`, which lies over any of
   them, and `downCss` from `element.js`, first in `static css`, gives it to every button
   that an element draws itself.
-- A quiet button is raised under the pointer. What is raised itself and may hold one says
-  `--pro-quiet-over: var(--pro-sunken)`, as what opens and a notice do.
+- A quiet button has some of its own ink behind it under the pointer, `--pro-quiet-over`, which is
+  seen on any ground. What opens and a notice say `var(--pro-sunken)`, and a plate that a page
+  draws under the pointer itself reads the same token.
 - Text is cut with an ellipsis and has the whole as its tip. A name of a file, a take or
   a lane is cut in its middle by `middleCut(el, text)`, or by `cutName()` where it is
   measured in another way: a third of the room at least is the beginning, and the end

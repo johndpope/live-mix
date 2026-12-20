@@ -24,7 +24,7 @@ const folded = new Set(); // For as long as the page lives.
 export class ProPicker extends ProElement {
   static says = 'Finds one of many by its name.';
   static help = { mouse: [['Type', 'Finds'], ['Click', 'Chooses and closes'], ['⇧ click', 'Chooses and stays'], ['← →', 'Folds a group'], ['Space', 'Listens, before anything is typed', (el) => el.listens], ['*', 'Stars it, before anything is typed', (el) => el.stars], ['Drag a line', 'Carries it out', (el) => el.drag], ['→', 'Into what stands beside the list']], finger: [['Tap', 'Chooses it'], ['Hold, then drag', 'Carries it out', (el) => el.drag]] };
-  static props = { label: '', placeholder: 'Search', value: '', open: false, for: '', verb: 'Use', drag: '', wide: false, inline: false, stars: false, listens: false, keepAll: false, busy: false };
+  static props = { label: '', placeholder: 'Search', value: '', open: false, for: '', verb: 'Use', drag: '', wide: false, inline: false, stars: false, listens: false, keepAll: false, first: false, busy: false };
   static css = [signCss, listCss, sheet(`
     :host { display: inline-flex; } :host([inline]) { display: flex; min-height: 0; min-width: 0; --rule: var(--pro-line); }
     .float.pop { width: 300u; height: 340u; } .float.pop.wide { width: 560u; }
@@ -39,7 +39,7 @@ export class ProPicker extends ProElement {
     .tool.is { color: var(--pro-accent); } .tool.is .icon { fill: currentColor; } .at .tool.is { color: inherit; }
     .groups { flex: none; width: 168u; overflow: auto; padding: 4u; border-right: 1px solid var(--rule); } .groups button { display: flex; align-items: center; gap: 6u; width: 100%; height: var(--pro-head); padding: 0 8u; border-radius: 2px; text-align: left; color: var(--pro-muted); --pro-ring-offset: -2px; } .groups .gn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .groups .now { background: var(--pro-accent-soft); color: var(--pro-text); } @hover { .groups button:hover { color: var(--pro-text); } }
     .say { flex: 1; display: grid; place-content: center; justify-items: center; gap: 6u; padding: 12u; color: var(--pro-muted); text-align: center; } .say.wait { flex: none; display: flex; align-items: center; justify-content: center; padding: 8u; } .say.wait.all { flex: 1; }
-    .about { flex: none; min-height: calc(var(--pro-leading) + 10u); padding: 5u 12u; border-top: 1px solid var(--rule); font-size: var(--pro-label-size); color: var(--pro-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .about { flex: none; box-sizing: border-box; height: calc(2 * var(--pro-leading) + 10u); padding: 5u 12u; border-top: 1px solid var(--rule); font-size: var(--pro-label-size); line-height: var(--pro-leading); color: var(--pro-muted); } .about span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
     .foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8u; height: max(var(--pro-head), var(--pro-least)); padding: 0 4u 0 12u; border-top: 1px solid var(--rule); color: var(--pro-muted); } .foot button { display: flex; align-items: center; gap: 6u; min-width: 0; height: var(--pro-row); padding: 0 8u; border-radius: var(--pro-radius); color: var(--pro-text); --pro-ring-offset: -2px; } .foot .w { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } kbd { display: var(--pro-keys); font: var(--pro-hint-size)/1.2 var(--pro-figures); color: var(--pro-muted); } @hover { .foot button:not(:disabled):hover { background: var(--pro-sunken); } } .foot button:not(:disabled):active { background: ${pressed()}; } .foot button:disabled { color: var(--pro-muted); } .foot button:disabled kbd { display: none; }
     .foot .many { flex: none; font-family: var(--pro-font); } .mid.few { flex: none; } .extra { color: var(--pro-muted); }
     /* What the app shows of the lit one: under the list, or beside it where there is room. */
@@ -61,7 +61,7 @@ export class ProPicker extends ProElement {
     const f = this.pop = float(this, { focus: 'first', role: 'dialog', className: 'pop', escape: () => this.clear(), onclose: (how) => this.closed(how) }), slot = this.$('slot');
     f.el.innerHTML = `<div class="box"><div class="find">${icon('search')}<input type="text" role="combobox" aria-expanded="true" aria-controls="list" aria-autocomplete="list" autocomplete="off" spellcheck="false"><button type="button" class="x" tabindex="-1" aria-label="Clear">${icon('close')}</button></div><slot name="filters"></slot>
       <div class="mid"><div class="groups" role="group" aria-label="Groups"></div><div class="list" id="list" role="listbox" tabindex="-1"></div><div class="beside" role="group" aria-label="Details"><slot name="detail"></slot></div></div><i class="probe"></i><div class="say none"><slot name="none">Nothing by that name</slot></div><div class="say empty"><slot name="empty">Nothing here yet</slot></div><div class="say wait">${TURN}<span></span></div>
-      <div class="about"></div><div class="foot"><span class="many"></span><button type="button" class="go"><span class="w"></span><kbd>${esc(spell('enter'))}</kbd></button></div></div>`;
+      <div class="about"><span></span></div><div class="foot"><span class="many"></span><button type="button" class="go"><span class="w"></span><kbd>${esc(spell('enter'))}</kbd></button></div></div>`;
     this.show__ = f.show; f.show = (at) => this.show(at);
     const box = this.box = f.el.firstChild, list = this.list = box.querySelector('.list'), field = this.field = box.querySelector('input');
     const own = () => slot.assignedElements()[0];
@@ -115,19 +115,28 @@ export class ProPicker extends ProElement {
     // Under a finger the keyboard would cover the list, so it waits for a tap.
     this.field.toggleAttribute('autofocus', !byFinger()); this.list.toggleAttribute('autofocus', byFinger());
     this.pop.el.setAttribute('aria-label', named(this, 'Choose')); this.pop.el.classList.toggle('wide', this.wide);
-    this.show__(el); el.setAttribute('aria-expanded', 'true');
-    this.arrange(); this.start();
+    this.pop.el.style.height = ''; this.show__(el); el.setAttribute('aria-expanded', 'true');
+    this.arrange(); this.start(); this.shorten();
+  }
+  // A short list opens as high as its lines, also those that are folded, and stays so while it is searched.
+  shorten() {
+    const { el } = this.pop, { list, h } = this, spare = list.clientHeight - h * Math.max(3, this.secs.reduce((n, s) => n + s.items.length + (s.name ? 1 : 0), 0));
+    this._many = this.all.length;
+    if (spare <= 0 || !this.flat.length || this.busy || this.beside || this.wide) return;
+    el.style.height = `${el.offsetHeight - spare}px`; this.pop.place();
   }
   close(value = null, how = 'button') { this._picked = value; this.pop.close(how); }
   closed(how) { clearTimeout(this._aim); this.opener?.setAttribute('aria-expanded', 'false'); this.emit('closed', { how, value: this._picked }, { bubbles: false }); }
-  clear() { if (!this.field.value) return false; this.field.value = ''; this.arrange(); this.start(); return true; }
+  // True when a search was cleared. Spaces alone search nothing, so the Escape after them closes the list.
+  clear() { const was = this.field.value; if (!was) return false; this.field.value = ''; this.arrange(); this.start(); return Boolean(was.trim()); }
   // On what is on now, in the middle of the list.
   start() {
     this.walk.fresh(); this.list.scrollTop = 0;
     let i = this.flat.findIndex((o) => !o.head && o.value === this.value && this.value !== '');
     const s = i < 0 && this.value !== '' && this.secs.find((x) => x.shut && x.items.some((o) => o.value === this.value));
     if (s) { this._seen = s.name; this.arrange(); i = this.flat.findIndex((o) => o.value === this.value); }
-    if (i >= 0) { this.list.scrollTop = Math.round((this.placeOf(i) - (this.list.clientHeight - this.h) / 2) / this.h) * this.h; this.fill(); }
+    if (i < 0 && this.first) i = this.flat.findIndex((o) => !o.head && !this.off(o));
+    else if (i >= 0) { this.list.scrollTop = Math.round((this.placeOf(i) - (this.list.clientHeight - this.h) / 2) / this.h) * this.h; this.fill(); }
     this.walk.to(i, !this.beside);
   }
   best() { const o = this.field.value.trim() ? this.flat.find((x) => x === this._best) : null; if (o) { this.list.scrollTop = 0; this.walk.to(this.flat.indexOf(o)); } else if (this.field.value.trim()) this.walk.to(-1); else this.start(); }
@@ -183,7 +192,7 @@ export class ProPicker extends ProElement {
     const o = this.flat[i], go = this.box.querySelector('.go');
     go.hidden = !o || (o.disabled && !o.why); go.disabled = Boolean(o?.disabled);
     if (o) setText(go.firstChild, o.head ? `Unfold ${o.name}` : o.more ? `Show ${o.label}` : o.disabled ? o.why : `${this.verb} ${o.label}`);
-    setText(this.box.querySelector('.about'), o?.detail || '');
+    setText(this.box.querySelector('.about span'), o?.detail || '');
     if (!o) return;
     const y = this.placeOf(i), { h, list } = this, over = o.head || !this.secs.some((s) => s.name) ? 0 : h;
     if (y - over < list.scrollTop) list.scrollTop = y - over; else if (y + h > list.scrollTop + list.clientHeight) list.scrollTop = y + h - list.clientHeight;
@@ -214,7 +223,7 @@ export class ProPicker extends ProElement {
     if (letter && e.target.closest('pro-chip, pro-segment, pro-button')) { e.stopPropagation(); this.field.focus(); return; }
     if (e.isComposing || (e.target !== this.field && e.target !== this.list)) return;
     const o = this.flat[this.walk.at], use = (fn) => { e.preventDefault(); e.stopPropagation(); fn(); };
-    if (e.key === 'Escape') { if (this.field.value) use(() => this.clear()); return; }
+    if (e.key === 'Escape') { if (this.field.value.trim()) use(() => this.clear()); return; }
     if (o && !o.head && toolKey(this, e, o, this.field)) return;
     if (e.metaKey || e.ctrlKey) return;
     const free = !this.field.value && {
@@ -237,7 +246,9 @@ export class ProPicker extends ProElement {
     if (this.open && !this.showing) this.show(); else if (!this.open && this.pop.open) this.pop.close();
     if (!this.showing) return;
     const { at } = this.walk, lit = this.flat?.[at], top = this.list.scrollTop, first = !this.flat;
-    this.arrange(); if (first) { this.start(); return; }
+    const other = this.pop.open && !field.value && this.all.length !== this._many; if (other) this.pop.el.style.height = '';
+    this.arrange(); if (other) this.shorten();
+    if (first) { this.start(); return; }
     this.list.scrollTop = top; const i = this.flat.findIndex((o) => lit && !o.head === !lit.head && (lit.head ? o.name === lit.name : o.value === lit.value));
     // Where a line was removed, the one that took its place is lit.
     const gone = i < 0 && lit && this._gone; if (gone) this._gone = false;

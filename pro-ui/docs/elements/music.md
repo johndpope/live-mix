@@ -725,12 +725,16 @@ One channel of a mixer: its effects, its place, its level.
 | `flat` | yes or no |  | It lies in one row. |
 | `apart` | yes or no |  | A gap stands between its M, its S and its dot. |
 | `parts` | some of `inserts`, `sends`, `pan`, `fader`, `buttons`, `mute`, `solo`, `arm`, `name` | `inserts sends pan fader buttons arm name` | What stands in it. `buttons` is M and S, `mute` or `solo` one of them alone, and `arm` the dot beside them. |
+| `renames` | yes or no | yes | Its name can be typed where it stands. |
+| `by-step` | yes or no |  | An arrow moves its level by a tenth of a decibel, and with Shift by a hundredth. |
+| `wrong` | words |  | What is wrong with the level that was typed, as `wrong` of a `pro-fader`. |
 | `group` | words |  | The strip that it is folded into, by its id. |
 | `disabled` | yes or no |  | It is off. |
 | `why` | words |  | Why it is off. It is then still reached by Tab, and says so. A knob, a fader, a slider and a mixer strip show it in the place of their number where it fits, so keep it to a few words. |
 
 | Property | Type | What it holds |
 | --- | --- | --- |
+| `read` | `((text: string, value: number) => number \| string) \| null \| undefined` | The page's own way to read a level that was typed, as `read` of a `pro-field`. Where it answers words, `refused` tells them. |
 | `figures` | `{ label: string; value: number \| string \| null; unit?: string }[]` | Up to three numbers under its meter, such as how loud a master is now, over the last seconds and on the whole. Without a value one is a dash. They may be set in every frame. |
 | `level` | `number` | How loud it is now, in dB. |
 | `rms` | `number \| undefined` | How loud on the whole, in dB. |
@@ -775,7 +779,7 @@ Parts that [the help](../help.md) of an app can speak of: `level` `pan` `mute` `
 | ⌥ click S | Only this one (not always there) |
 | Drag the top | Puts it in another place (not always there) |
 | Drag the name | Puts it in another place (not always there) |
-| F2 | Gives it a name |
+| F2 | Gives it a name (not always there) |
 | **With a finger** |  |
 | M, S and the dot | Mute, solo, record (not always there) |
 | M and S | Mute, solo (not always there) |
@@ -804,13 +808,19 @@ The channels of a song side by side, each with its level.
   scrolls, and how many more effects there are stands in the head of the strip: a press on that
   emits `open`. In the slot `inserts` stand the effects themselves, a `pro-chain`, or one box of
   yours with either in it, or with rows of your own under each other.
+- If all strips of such a mixer are `wide`, and none has a number, they have no head at any height: the
+  sign stands beside the name, the pan lies, and the loudest stands beside the number of the fader.
+- What your app says of one part of a strip, for its own help or its tests, stands on a child that is
+  not seen, `<i of="level" data-about="fader"></i>`: every `data-` of it is put on that part. The parts
+  are `level`, `pan`, `mute`, `solo`, `record`, `effects` and `peak`.
 - Where a low one has no room beside the faders for the second line under the names, `detail`, that
   goes from all its strips.
 - Sends stand on one line at the foot of the effects of all strips. A `pro-slider` with `inside` in
   the slot `sends` is a row as wide as an effect, with its name and its number in it.
 - The master and the returns are held at its end while the others scroll. Where they would leave
   no room for two other strips that are seen whole, as with wide strips on a phone, they stand last
-  in the row and scroll with it.
+  in the row and scroll with it. With `master-alone` the returns scroll as the others do, and the
+  master is all that is held.
 - `setLevels({ bass: -12, drums: { level, rms, right } })` sets the meters of all strips by their
   ids, in every frame.
 - A strip that is not heard, by its own mute or by the solo of another, lies on the ground with a
@@ -829,7 +839,8 @@ The channels of a song side by side, each with its level.
 | `solo-mode` | `mixer`, `app` | `mixer` | Who says which strips are silent when one is solo. |
 | `readonly` | yes or no |  | It is read and not changed. |
 | `joins` | yes or no | yes | A strip that is put down on another one asks to be joined with it. |
-| `keeps-one` | yes or no |  | A low one keeps a line of the effects and one send of each strip in view, and the rest of them scrolls behind it. Without this it counts the effects and leaves out the sends. |
+| `keeps-one` | yes or no |  | A low one keeps a line of the effects and one send of each strip in view, and the rest of them scrolls behind it. Without this it counts the effects and leaves out the sends. If all its strips are `wide` and have no number, they have no head at any height, and their faders have the room. |
+| `master-alone` | yes or no |  | The returns scroll with the tracks, and the master alone is held at the end. Without this both are held. |
 
 | Property | Type | What it holds |
 | --- | --- | --- |
@@ -857,7 +868,7 @@ The channels of a song side by side, each with its level.
 | --- | --- |
 | none | Strips, as `pro-strip`. |
 | `held` | Strips that stay at its end, as the master. |
-| `offer` | What to do while there are none. |
+| `offer` | What to do while there are none, or what one more would be. It has `data-slim` while the strips are all seen and leave no room for its words: leave them out then. |
 
 | With a mouse and keys | What happens |
 | --- | --- |

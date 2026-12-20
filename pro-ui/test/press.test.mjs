@@ -66,6 +66,15 @@ test('a word that it is done goes by itself, and a failure is said', async () =>
 test('off with a reason a button is reached and says why, without one it is passed', async () => {
   await t.put('<pro-button disabled>A</pro-button><pro-button id="b" disabled why="Choose a clip first">B</pro-button>'); await hear('press', 'click'); await t.key('Tab'); is(await t.focused(), 'pro-button#b'); await t.key('Enter'); eq((await t.said('refused')).map((r) => r.why), ['Choose a clip first']); eq(await told(), []);
 });
+test('in a narrow place an app brings the edges of a button nearer to its words', async () => {
+  await t.put('<pro-button id="a">Cut</pro-button><div style="--pro-press-side: 4px"><pro-button id="b">Cut</pro-button><pro-button id="c" icon="play" label="Play"></pro-button></div>');
+  near((await t.at('#b')).w, (await t.at('#a')).w - 8); near((await t.at('#c')).w, 24);
+});
+test('a button that is on has an edge under the pointer, and none where an app that fills it with no colour says so', async () => {
+  await t.put('<pro-button id="a" kind="quiet" toggle on>Wide</pro-button><div style="--on: transparent; --pro-on-edge: transparent"><pro-button id="b" kind="quiet" toggle on>Wide</pro-button></div>');
+  const edge = async (sel) => { const p = await t.at(sel); await t.page.mouse.move(p.x, p.y); return part(sel, 'button', (el) => getComputedStyle(el).getPropertyValue('--e').trim()); };
+  assert.notEqual(await edge('#a'), 'transparent'); is(await edge('#b'), 'transparent');
+});
 test('its key presses a button, and is no part of its name', async () => {
   await t.put('<pro-button id="b" keys="mod+d">Duplicate</pro-button>'); await hear('press', 'click'); await t.key('Control+d'); eq((await told()).map((x) => x.type), ['press', 'click']); is(await part('#b', 'kbd'), 'Ctrl+D'); is(await attr('#b', 'button', 'aria-label'), 'Duplicate');
 });

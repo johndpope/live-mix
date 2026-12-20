@@ -136,11 +136,12 @@ export const elements = {
     example: '<pro-fader label="Voice" value="-6" style="height: 200px"><pro-meter slot="meter" level="-14"></pro-meter></pro-fader>',
     attributes: {
       marks: 'The numbers of its scale. As many as have room are drawn.', look: ['cap | bar', 'A cap on a line, or a bar that is filled.'], flat: 'It lies, and is moved left and right.', narrow: 'Without its scale, for a strip that is thin.', press: ['take | jump', 'What a press beside the cap does: nothing until it is dragged, or the cap goes there.'],
-      origin: ORIGIN, limit: 'It goes no further than this.', limitWhy: 'Why not.', ends: 'Words at the two ends of a flat one, such as `A,B`.', state: STATE, controlled: CONTROLLED,
+      origin: ORIGIN, limit: 'It goes no further than this.', limitWhy: 'Why not.', ends: 'Words at the two ends of a flat one, such as `A,B`.', state: STATE, controlled: CONTROLLED, byStep: 'An arrow goes one `step`, and with Shift a tenth of one. Without this it goes evenly along the travel.', wrong: 'What is wrong with the number that was typed. The number has a red edge, and the words are for the page to show.',
     },
+    properties: { read: ['((text: string, value: number) => number | string) | null | undefined', 'The page\'s own way to read what was typed, as `read` of a `pro-field`. Where it answers words, `refused` tells them.'] },
     methods: { 'scale(value: number): number': 'Where a value stands on it, from 0 to 1, for what is drawn beside it.' },
-    slots: { meter: 'One `pro-meter` for each channel. It takes the scale of the fader.' },
-    inside: 'zero fit shown level takeAt goFrom',
+    slots: { meter: 'One `pro-meter` for each channel. It takes the scale of the fader, and its own from -60 where the fader only goes a little down.' },
+    inside: 'zero heard fit shown level takeAt goFrom',
   },
   'pro-slider': {
     generic: `V extends number | Range = number`, base: 'ValueElement<V>',
@@ -346,15 +347,15 @@ export const elements = {
   },
   'pro-picker': {
     example: '<pro-picker label="Device" placeholder="Find a device"><pro-button slot="open">Add</pro-button><pro-item value="eq" group="Tone">Equalizer</pro-item><pro-item value="echo" group="Space">Echo</pro-item></pro-picker>',
-    attributes: { value: 'The one that is chosen.', for: 'The id of the button that opens it.', verb: 'What Enter does with a line, said at its foot.', drag: 'Its lines can be carried out, as this kind.', wide: 'Wider, for what has a detail.', inline: 'Stands in the page and does not open.', stars: 'Each line has a star.', listens: 'Each line has a button that plays it: `aim` says so with `listen`.', keepAll: 'Keeps its groups while it finds.' },
+    attributes: { value: 'The one that is chosen.', for: 'The id of the button that opens it.', verb: 'What Enter does with a line, said at its foot.', drag: 'Its lines can be carried out, as this kind.', wide: 'Wider, for what has a detail.', inline: 'Stands in the page and does not open.', stars: 'Each line has a star.', listens: 'Each line has a button that plays it: `aim` says so with `listen`.', keepAll: 'Keeps its groups while it finds.', first: 'Its first line is lit as it opens where none is chosen, so Enter takes it.' },
     properties: { items: ['Choice[]', 'What it finds in, where no `pro-item` stands in it. It may be thousands.'], more: ['{ count?: number; label?: string } | null', 'What the app left out, offered in a last line.'] },
-    methods: { 'show(at?: Element | null): void': 'Opens beside its button, or beside this.', 'close(value?: string | null, how?: How): void': 'Closes it.', 'clear(): boolean': 'Empties the field. False when it was empty.' },
+    methods: { 'show(at?: Element | null): void': 'Opens beside its button, or beside this.', 'close(value?: string | null, how?: How): void': 'Closes it.', 'clear(): boolean': 'Empties the field. False when nothing was searched.' },
     events: {
       aim: ['{ value: string; listen?: boolean }', 'A line is lit, or with `listen` its button was pressed.'], pick: ['{ value: string; stay: boolean; item: Choice | ProItem }', 'A line was taken. With `stay` the picker stays open.'], star: ['{ value: string; on: boolean }', 'A star was pressed.'], more: ['{ count: number | null }', 'The last line was taken: show the rest.'],
       remove: ['{ value: string }', 'The cross of a line was pressed. The app takes it away.'], tool: ['{ value: string; tool: string }', 'A tool of a line was pressed.'], refused: '{ why: string; value?: string }', closed: CLOSED,
     },
     slots: { open: 'The button that opens it.', filters: 'Controls between the field and the lines.', detail: 'More of the line that is lit, beside the list.', empty: 'What is said while there is nothing in it.', none: 'What is said when nothing fits.', default: 'A `pro-item` for each line.' },
-    inside: 'all beside showing look closed start best off key arrange placeOf fill line again show_ fold star hears pick onKey',
+    inside: 'all beside showing look shorten closed start best off key arrange placeOf fill line again show_ fold star hears pick onKey',
   },
 
   // ---- frame
@@ -390,7 +391,7 @@ export const elements = {
   },
   'pro-progress': {
     example: '<pro-progress label="Export" value="40" left="75"></pro-progress>',
-    attributes: { value: 'How far it is, 0 to 100. Without it nobody knows.', left: ['= string', 'How many seconds it still takes, or `auto` to work that out from its pace.'], stop: 'The words of its button, empty for none.', state: ['waiting | running | done | failed | stopped', 'How it stands.'], done: 'What it says once it is done.', why: 'What went wrong.', note: 'What it is at now.', since: 'When it began, as `Date.now()` has it.', bare: 'Only the line.', big: 'Larger, for a page of its own.' },
+    attributes: { value: 'How far it is, 0 to 100. Without it nobody knows.', left: ['= string', 'How many seconds it still takes, or `auto` to work that out from its pace.'], stop: 'The words of its button, empty for none.', state: ['waiting | running | done | failed | stopped', 'How it stands.'], done: 'What it says once it is done.', why: 'What went wrong.', note: 'What it is at now.', since: 'When it began, as `Date.now()` has it.', bare: 'Only the line.', big: 'Larger, for a page of its own.', under: 'How far it is stands under its line, for a narrow place where its name needs the room.' },
     properties: { percent: ['number | null', 'How far it is, in whole percent.'], remains: ['string', 'What is left, in words.'] },
     events: { stop: ['null', 'Its button was pressed. The app stops it.'] }, slots: { action: 'What can be done once it is done or has failed.' }, inside: 'how pace keepsAside words',
   },
@@ -880,9 +881,9 @@ export const elements = {
     example: '<pro-strip id="bass" label="Bass" color="6" value="-6" pan="-10" solo-safe></pro-strip>',
     attributes: {
       number: 'Its number.', detail: 'A small line under its name, such as the clip that plays now. With one of them all strips of a mixer keep the room for it.', kind: ['track | group | return | master', 'What kind of channel it is.'], value: 'How loud it is, in dB.', pan: 'Where it stands, from −100 to 100.', min: 'The least of its fader, in dB.', max: 'The most of its fader, in dB.', muted: 'It is not heard.', solo: 'Only this one is heard.', armed: 'It is ready to record.', silent: 'It is not heard, since another one is solo.', soloSafe: 'It stays heard when another one is solo.', narrow: 'It is narrower.', wide: 'It is wider.', flat: 'It lies in one row.', apart: 'A gap stands between its M, its S and its dot.',
-      parts: ['of: inserts sends pan fader buttons mute solo arm name', 'What stands in it. `buttons` is M and S, `mute` or `solo` one of them alone, and `arm` the dot beside them.'], group: 'The strip that it is folded into, by its id.',
+      parts: ['of: inserts sends pan fader buttons mute solo arm name', 'What stands in it. `buttons` is M and S, `mute` or `solo` one of them alone, and `arm` the dot beside them.'], group: 'The strip that it is folded into, by its id.', renames: 'Its name can be typed where it stands.', byStep: 'An arrow moves its level by a tenth of a decibel, and with Shift by a hundredth.', wrong: 'What is wrong with the level that was typed, as `wrong` of a `pro-fader`.',
     },
-    properties: { figures: ['{ label: string; value: number | string | null; unit?: string }[]', 'Up to three numbers under its meter, such as how loud a master is now, over the last seconds and on the whole. Without a value one is a dash. They may be set in every frame.'], level: ['number', 'How loud it is now, in dB.'], rms: ['number | undefined', 'How loud on the whole, in dB.'], right: ['number | undefined', 'The right one of two channels.'], peak: ['number', 'The loudest since it was cleared.'], key: ['string', 'What the mixer calls it: its id, or its label.'] },
+    properties: { read: ['((text: string, value: number) => number | string) | null | undefined', 'The page\'s own way to read a level that was typed, as `read` of a `pro-field`. Where it answers words, `refused` tells them.'], figures: ['{ label: string; value: number | string | null; unit?: string }[]', 'Up to three numbers under its meter, such as how loud a master is now, over the last seconds and on the whole. Without a value one is a dash. They may be set in every frame.'], level: ['number', 'How loud it is now, in dB.'], rms: ['number | undefined', 'How loud on the whole, in dB.'], right: ['number | undefined', 'The right one of two channels.'], peak: ['number', 'The loudest since it was cleared.'], key: ['string', 'What the mixer calls it: its id, or its label.'] },
     methods: { 'setLevels(levels: { level?: number; rms?: number; right?: number }): void': 'Sets the levels. It is made to be called in every frame.', 'clearPeak(): void': 'Forgets the loudest.', 'rename(): void': 'Lets the person type its name.', "toggle(prop: 'muted' | 'solo' | 'armed', to?: boolean): void": 'Switches as a press does.' },
     events: { ...hand(), input: '{ prop: string; value: unknown }', change: ['{ from: Record<string, any>; to: Record<string, any>; prop: string }', 'Once: its `value`, its `pan`, its name or one of its buttons.'], open: ['{ strip: string; part: \'inserts\' }', 'Its effects are wanted.'], menu: ['{ strip: string; x: number; y: number }', 'A right click: a menu is wanted there.'], choose: ['{ value: string; values: string[]; add: boolean }', 'It was chosen. `add` is beside the others.'], refused: WHY },
     slots: { input: 'What comes into it.', inserts: 'Its effects, as `pro-device`.', sends: 'Knobs for what it sends on.', reading: 'A reading of your own over its fader.' },
@@ -894,12 +895,12 @@ export const elements = {
   <pro-strip id="bass" label="Bass" value="-6"></pro-strip>
   <pro-strip id="master" label="Master" kind="master" slot="held"></pro-strip>
 </pro-mixer>`,
-    attributes: { asRows: 'The channels lie one under the other.', soloMode: ['mixer | app', 'Who says which strips are silent when one is solo.'], joins: 'A strip that is put down on another one asks to be joined with it.', keepsOne: 'A low one keeps a line of the effects and one send of each strip in view, and the rest of them scrolls behind it. Without this it counts the effects and leaves out the sends.' },
+    attributes: { asRows: 'The channels lie one under the other.', soloMode: ['mixer | app', 'Who says which strips are silent when one is solo.'], joins: 'A strip that is put down on another one asks to be joined with it.', keepsOne: 'A low one keeps a line of the effects and one send of each strip in view, and the rest of them scrolls behind it. Without this it counts the effects and leaves out the sends. If all its strips are `wide` and have no number, they have no head at any height, and their faders have the room.', masterAlone: 'The returns scroll with the tracks, and the master alone is held at the end. Without this both are held.' },
     properties: { strips: ['ProStrip[]', 'All strips.'], value: ['string[]', 'Those that can change places, in order.'] },
     methods: { 'setLevels(levels: Record<string, number | { level?: number; rms?: number; right?: number }>): void': 'Levels by the id of each strip. It is made to be called in every frame.', 'clearPeaks(): void': 'Forgets the loudest of all.', 'restore(value: string[]): void': 'Puts them back in this order.' },
     events: { ...hand(), input: '{ value: string[] }', change: ['{ from: string[]; to: string[] }', 'Once: another order. What a strip changes, the strip tells.'], join: ['{ strip: string; onto: string }', 'One was put down on another.'], choose: ['{ value: string; values: string[] }', 'Other strips are chosen.'], fold: ['{ open: boolean; value: string }', 'A group was folded or opened.'], refused: WHY },
-    slots: { default: 'Strips, as `pro-strip`.', held: 'Strips that stay at its end, as the master.', offer: 'What to do while there are none.' },
-    inside: 'movable choose only silence seen lost current key step aim puts fit crowds unit level braces keeps',
+    slots: { default: 'Strips, as `pro-strip`.', held: 'Strips that stay at its end, as the master.', offer: 'What to do while there are none, or what one more would be. It has `data-slim` while the strips are all seen and leave no room for its words: leave them out then.' },
+    inside: 'movable choose only silence seen lost current key step aim puts fit crowds unit level braces keeps slims',
   },
   'pro-map': {
     example: '<pro-map for="#synth" kind="midi" list></pro-map>',

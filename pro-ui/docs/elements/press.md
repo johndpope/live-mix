@@ -1143,6 +1143,7 @@ Finds one of many by its name.
 | `stars` | yes or no |  | Each line has a star. |
 | `listens` | yes or no |  | Each line has a button that plays it: `aim` says so with `listen`. |
 | `keep-all` | yes or no |  | Keeps its groups while it finds. |
+| `first` | yes or no |  | Its first line is lit as it opens where none is chosen, so Enter takes it. |
 | `busy` | yes, or the words for it |  | It works on something. A text says what: `busy="Reading the disk"`. |
 
 | Property | Type | What it holds |
@@ -1154,7 +1155,7 @@ Finds one of many by its name.
 | --- | --- |
 | `show(at?: Element \| null): void` | Opens beside its button, or beside this. |
 | `close(value?: string \| null, how?: How): void` | Closes it. |
-| `clear(): boolean` | Empties the field. False when it was empty. |
+| `clear(): boolean` | Empties the field. False when nothing was searched. |
 
 | Event | `detail` | When |
 | --- | --- | --- |

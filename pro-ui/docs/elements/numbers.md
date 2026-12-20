@@ -151,8 +151,14 @@ cap stops there, and `limit-why` is what a person is told.
 | `ends` | words |  | Words at the two ends of a flat one, such as `A,B`. |
 | `state` | some of `automated`, `modulated`, `mapped`, `overridden` |  | What else moves the value. Each has a sign of its own. |
 | `controlled` | yes or no |  | The app sets it: what a hand does is told by `input` and `change`, and is shown where the app sets `value` to it. |
+| `by-step` | yes or no |  | An arrow goes one `step`, and with Shift a tenth of one. Without this it goes evenly along the travel. |
+| `wrong` | words |  | What is wrong with the number that was typed. The number has a red edge, and the words are for the page to show. |
 
 It has all that [a control of a number](numbers.md#every-number) has: `label`, `name`, `value`, `fps`, `digits`, `whole`, `mixed`, `disabled`, `why`, `skew`, `pan-range`, `tempo`, `meter`, `drop`, `min`, `max`, `step`, `default`, `unit`, `taper`, `signed` and `floor`, and the events `grab`, `release`, `input`, `change` and `refused`. Here `min` is `-60`, `max` is `6`, `step` is `0.1`, `default` is `0`, `unit` is `dB`, `taper` is `db`, `signed` is yes and `floor` is `−∞` at first.
+
+| Property | Type | What it holds |
+| --- | --- | --- |
+| `read` | `((text: string, value: number) => number \| string) \| null \| undefined` | The page's own way to read what was typed, as `read` of a `pro-field`. Where it answers words, `refused` tells them. |
 
 | Method | What it does |
 | --- | --- |
@@ -160,7 +166,7 @@ It has all that [a control of a number](numbers.md#every-number) has: `label`, `
 
 | Slot | What stands there |
 | --- | --- |
-| `meter` | One `pro-meter` for each channel. It takes the scale of the fader. |
+| `meter` | One `pro-meter` for each channel. It takes the scale of the fader, and its own from -60 where the fader only goes a little down. |
 
 | With a mouse and keys | What happens |
 | --- | --- |

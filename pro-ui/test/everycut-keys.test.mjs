@@ -172,3 +172,11 @@ test('Enter in a field that is off sends no form', async () => {
   // What an off search has found is not pressed by it.
   await t.put('<pro-search for="l" aria-disabled="true" label="Find"></pro-search><div id="l"><button onclick="window.sent += 1">Kick</button></div>'); await t.key('Tab', 'Enter'); await t.wait(20); is(await t.run(() => window.sent), 0); clean();
 });
+test('Enter that sends a form presses nothing of what has the focus after it', async () => {
+  for (const tag of ['pro-text', 'pro-search', 'pro-field']) for (const button of ['button', 'pro-button']) {
+    await t.put(`<${button} id="b">Open</${button}><form><${tag} name="a" value="1" label="Name"></${tag}><pro-button type="submit">Send</pro-button></form>`);
+    await t.run(() => { window.pressed = 0; window.went = 0; const b = document.querySelector('#b'); b.addEventListener('click', () => { window.pressed += 1; }); document.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); window.went += 1; b.focus(); }); });
+    await t.focus(tag); await t.key('End', '2', 'Enter'); await t.wait(20); eq(await t.run(() => [window.went, window.pressed]), [1, 0], `${tag}, ${button}`);
+  }
+  clean();
+});

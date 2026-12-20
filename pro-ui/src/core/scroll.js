@@ -8,26 +8,30 @@ import { above, up } from './tree.js';
 // clear of it: what is picked up at an edge does not run off.
 const NEAR = 36;
 export function edgeScroll(scroller, { axis = 'both', inset = {}, moved } = {}) {
-  let at = null, asked = 0, last = 0;
+  let near = null, asked = 0, last = 0;
   const clear = { left: false, right: false, top: false, bottom: false };
   const speed = (far) => (2 + 14 * Math.min(1, far / NEAR)) * 60 / 1000;
+  const by = (a, b) => (clear[a] && near[a] > 0 ? -speed(near[a]) : clear[b] && near[b] > 0 ? speed(near[b]) : 0);
+  const across = () => (axis === 'y' ? 0 : by('left', 'right')), down = () => (axis === 'x' ? 0 : by('top', 'bottom'));
   const tick = (now) => {
     asked = 0;
-    if (!at || !scroller.isConnected) return;
-    const dt = Math.min(50, now - (last || now)), r = scroller.getBoundingClientRect(), was = [scroller.scrollLeft, scroller.scrollTop];
+    if (!near || !scroller.isConnected || !(across() || down())) return;
+    const dt = Math.min(50, now - (last || now)), was = [scroller.scrollLeft, scroller.scrollTop];
     last = now;
-    const near = { left: r.left + (inset.left ?? 0) + NEAR - at.x, right: at.x - (r.right - NEAR), top: r.top + (inset.top ?? 0) + NEAR - at.y, bottom: at.y - (r.bottom - NEAR) };
-    for (const k of Object.keys(near)) if (near[k] <= 0) clear[k] = true;
-    const by = (a, b) => (clear[a] && near[a] > 0 ? -speed(near[a]) : clear[b] && near[b] > 0 ? speed(near[b]) : 0) * dt;
-    if (axis !== 'y') scroller.scrollLeft += by('left', 'right');
-    if (axis !== 'x') scroller.scrollTop += by('top', 'bottom');
+    scroller.scrollLeft += across() * dt; scroller.scrollTop += down() * dt;
     const dx = scroller.scrollLeft - was[0], dy = scroller.scrollTop - was[1];
     if (dx || dy) moved?.(dx, dy);
     asked = requestAnimationFrame(tick);
   };
   return {
-    move(x, y) { at = { x, y }; if (!asked) { last = 0; asked = requestAnimationFrame(tick); } },
-    stop() { at = null; cancelAnimationFrame(asked); asked = 0; for (const k of Object.keys(clear)) clear[k] = false; },
+    // The place is read as it is told, before the drag draws anything: read in a frame, it would make the page
+    // lay itself out once more in each. Away from an edge no frame is asked for.
+    move(x, y) {
+      const r = scroller.getBoundingClientRect(); near = { left: r.left + (inset.left ?? 0) + NEAR - x, right: x - (r.right - NEAR), top: r.top + (inset.top ?? 0) + NEAR - y, bottom: y - (r.bottom - NEAR) };
+      for (const k of Object.keys(near)) if (near[k] <= 0) clear[k] = true;
+      if (!asked && (across() || down())) { last = 0; asked = requestAnimationFrame(tick); }
+    },
+    stop() { near = null; cancelAnimationFrame(asked); asked = 0; for (const k of Object.keys(clear)) clear[k] = false; },
   };
 }
 // A swipe or a wheel that comes to the end of a box stays in it, each way for itself, but

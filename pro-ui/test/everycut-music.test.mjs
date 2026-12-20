@@ -27,7 +27,11 @@ test('the figures of a strip with M and S are lines under them, and each keeps i
   await t.put('<pro-strip id="s" label="Master" kind="master" style="height:440px"></pro-strip>'); await t.set('#s', { figures: [{ label: 'Now', value: -14.2 }, { label: 'Short', value: -15 }, { label: 'Whole', value: -16 }] }); await t.wait(80);
   const m = await box('#s', '[data-k=muted]'), f = await box('#s', '.figures'); ok(f.t >= m.b, 'under the buttons'); ok(m.w > 30, 'M is as wide as it was');
   ok(await t.run(() => [...document.querySelector('#s').shadowRoot.querySelectorAll('dt')].every((x) => x.clientWidth > 0 && x.scrollWidth <= x.clientWidth)), 'no word is cut');
-  await t.set('#s', { wide: true }); await t.wait(80); eq(new Set(await t.run(() => [...document.querySelector('#s').shadowRoot.querySelectorAll('.figures div')].map((x) => Math.round(x.getBoundingClientRect().top)))).size, 1, 'beside each other where there is room'); clean();
+  await t.set('#s', { wide: true }); await t.wait(80); eq(new Set(await t.run(() => [...document.querySelector('#s').shadowRoot.querySelectorAll('.figures div')].map((x) => Math.round(x.getBoundingClientRect().top)))).size, 1, 'beside each other where there is room');
+  // The words would be read as one sentence with only a space between them, so all the room that is over stands there.
+  await t.run(() => { const s = document.querySelector('#s'); s.style.width = '184px'; s.figures = [{ label: 'Integrated', value: -14.2 }, { label: 'Short-term', value: -15 }, { label: 'True peak', value: -1.5 }]; }); await t.wait(80);
+  const [between, ends] = await t.run(() => { const r = document.querySelector('#s').shadowRoot, all = r.querySelector('.figures').getBoundingClientRect(), at = [...r.querySelectorAll('.figures dt')].map((x) => { const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect(); }); return [at.slice(1).map((x, i) => x.left - at[i].right), [at[0].left - all.left, all.right - at[2].right]]; });
+  ok(between.every((x) => x > 5.5), String(between)); near(between[0], between[1]); near(ends[0], 0); near(ends[1], 0); clean();
 });
 test('a peak that went over is read on a strip that is muted', async () => {
   for (const scheme of ['graphite', 'paper']) { await sharp(scheme); await t.put('<pro-strip id="s" label="A" muted style="height:400px"></pro-strip>'); await levels({ s: { level: 3 } }); await t.wait(80); const [r] = await t.reads('#s'); ok(r.text.includes('3.0') && r.least >= 4.5, `${scheme} ${JSON.stringify(r)}`); }
@@ -375,4 +379,165 @@ test('a bar beyond its range ends at the edge of its field', async () => {
 test('the word of what moves a control at the top of the page leaves its name free', async () => {
   await t.run(() => { document.querySelector('#at').style.cssText = 'padding:0;margin:0'; document.body.style.margin = 0; }); await t.put('<div id="all"><pro-knob name="cutoff" label="Cutoff" value="40"></pro-knob></div><pro-map id="m" for="#all" on></pro-map>'); await t.set('#m', { bindings: [{ name: 'cutoff', source: 'CC 74' }] }); await t.wait(200);
   const [tag, knob] = await t.run(() => { const one = document.querySelector('#m').shadowRoot.querySelector('.tag'), a = one.getBoundingClientRect(), b = document.querySelector('pro-knob').getBoundingClientRect(); return [[a.top, a.height, one.textContent], [b.top, b.bottom]]; }); eq(tag[2], 'CC 74'); ok(tag[1] > 8); ok(knob[0] < 12, `${knob}`); ok(tag[0] >= knob[1] - 1, `${tag} under ${knob}`); clean();
+});
+
+// A mixer of wide strips that keeps a line of its lists.
+const ROW = (name) => `<div style="height:22px">${name}</div>`, DESK = (h, more = '') => t.put(`<pro-mixer id="m" keeps-one solo-mode="app" style="width:640px;height:${h}px"><pro-strip id="a" label="Voice 1" wide apart icon="mic" ${more}><div slot="inserts">${['EQ', 'Gate', 'Limiter'].map(ROW).join('')}</div><pro-slider slot="sends" inside label="Hall" value="20"></pro-slider></pro-strip><pro-strip id="b" label="Voice 2" wide apart parts="inserts sends pan fader buttons name"></pro-strip><pro-strip id="out" kind="master" label="Master" wide parts="inserts fader name"></pro-strip></pro-mixer>`).then(() => t.wait(150));
+test('a mixer of wide strips that keeps a line of its lists has no head, and each part stands where it stood while it is made lower', async () => {
+  await sharp(); for (const h of [480, 380, 310, 250]) {
+    await DESK(h); const [strip, own, peak, number, fade] = [await box('#a', '.name'), await box('#a', '.own svg'), await box('#a', '.peak'), await box('#a', 'pro-fader >>> .typed'), await box('#a', '.fade')];
+    ok(own.w > 8 && own.t >= strip.t && own.b <= strip.b, `${h}: its sign is beside its name`); near(peak.y, number.y, 2); ok(fade.h >= (h > 300 ? 130 : 80), `${h}: ${fade.h}`);
+    eq(await t.run(() => ['a', 'b'].map((x) => document.getElementById(x).shadowRoot.querySelector('.pan > *').localName)), ['pro-slider', 'pro-slider'], String(h));
+  }
+  // How many more there are stands at the end of the first, and lies on none of its letters.
+  await DESK(310); const [count, first] = [await box('#a', '.count'), await t.at('#a [slot=inserts] > div')]; near(count.y, first.y, 2); ok(count.l >= first.r - 1, `${count.l} after ${first.r}`); clean();
+});
+test('what the app sets while a run of keys waits for its end is what the strip stands at', async () => {
+  await DESK(310); await t.run(() => { const s = document.querySelector('#a'); s.shadowRoot.querySelector('pro-fader').shadowRoot.querySelector('[role=slider]').focus(); }); await t.key('ArrowUp'); await t.key('ArrowUp'); ok(await t.get('#a', 'value') > 0); await t.set('#a', { value: 0 }); await t.wait(40);
+  const at = () => t.run(() => { const s = document.querySelector('#a'); return [s.value, s.shadowRoot.querySelector('pro-fader').value]; }); eq(await at(), [0, 0]); await t.wait(650); eq(await at(), [0, 0]); clean();
+});
+test('the number of a fader is dragged up and down, and a click still types it', async () => {
+  await t.put('<div style="padding:120px;height:260px;display:flex"><pro-fader id="f" label="Level" value="-12"></pro-fader></div>'); await t.wait(60); const n = await box('#f', '.typed'); await t.run(() => { window.told = []; for (const type of ['grab', 'change', 'release']) document.querySelector('#f').addEventListener(type, () => window.told.push(type)); });
+  await t.page.mouse.move(n.x, n.y); await t.page.mouse.down(); await t.page.mouse.move(n.x, n.y - 30, { steps: 5 }); await t.page.mouse.up(); ok(await t.get('#f', 'value') > -12); eq(await t.run(() => window.told), ['grab', 'change', 'release']); eq(await t.run(() => document.querySelector('#f').shadowRoot.querySelector('input')), null);
+  await t.page.mouse.click(n.x, n.y); ok(await t.run(() => Boolean(document.querySelector('#f').shadowRoot.querySelector('input')))); await t.key('Escape'); clean();
+});
+test('an app that reads a typed level says in words why it takes none', async () => {
+  await DESK(310); await t.run(() => { window.why = []; const s = document.querySelector('#a'); s.read = (text, n) => (Number.isNaN(n) ? `${text} is no level.` : n); s.addEventListener('refused', (e) => window.why.push(e.detail)); });
+  const type = async (text) => { const n = await box('#a', 'pro-fader >>> .typed'); await t.page.mouse.click(n.x, n.y); await t.page.keyboard.type(text); await t.key('Enter'); }; await type('loud'); eq(await t.run(() => window.why), [{ why: 'loud is no level.', text: 'loud' }]); eq(await t.get('#a', 'value'), 0); await type('-6'); eq(await t.get('#a', 'value'), -6); clean();
+});
+test('what an app says of one part of a strip stands on that part, and a strip whose name is not to be changed has no field for it', async () => {
+  await DESK(310); await t.run(() => { const s = document.querySelector('#a'); s.renames = false; s.insertAdjacentHTML('beforeend', '<i of="level" data-about="fader"></i><i of="mute" data-about="mute"></i>'); s.label = 'Voice one'; }); await t.wait(60);
+  eq(await t.run(() => ['level', 'mute', 'solo'].map((p) => document.querySelector('#a').shadowRoot.querySelector(`[data-part=${p}]`).dataset.about ?? '')), ['fader', 'mute', '']);
+  await t.run(() => document.querySelector('#a').focus()); await t.key('F2'); eq(await t.run(() => document.querySelector('#a').shadowRoot.querySelector('.name input')), null); clean();
+});
+test('a pan that lies along its strip is moved by the arrows along it, and from its fader they go to the next strip', async () => {
+  await DESK(310); const on = (part) => t.run((p) => { const s = document.querySelector('#a').shadowRoot; s.querySelector(p).shadowRoot.querySelector('[role=slider]').focus(); }, part);
+  await on('.pan pro-slider'); await t.key('ArrowRight'); await t.key('ArrowRight'); await t.key('ArrowLeft'); eq([await t.get('#a', 'pan'), await t.focused()], [1, 'pro-strip#a']); await on('pro-fader'); await t.key('ArrowRight'); eq([await t.get('#a', 'value'), await t.focused()], [0, 'pro-strip#b']); clean();
+});
+test('a desk whose wheel means what is under the pointer turns the fader of a strip there, with the focus elsewhere', async () => {
+  await DESK(310); const f = await box('#a', 'pro-fader'); await t.page.mouse.move(f.x, f.y + 20); await t.page.mouse.wheel(0, 120); await t.wait(40); eq(await t.get('#a', 'value'), 0); await t.run(() => { document.querySelector('#m').dataset.proWheel = 'hover'; }); await t.page.mouse.move(f.x + 2, f.y + 20); await t.page.mouse.wheel(0, 120); await t.wait(40); ok(await t.get('#a', 'value') < 0); clean();
+});
+test('a wide strip has a wide meter, and a send in a strip shows no mark of a change', async () => {
+  await DESK(310); const [wide, send] = [await box('#a', 'pro-meter'), await t.run(() => { const s = document.querySelector('#a pro-slider'); s.default = 0; return s.updateComplete; }).then(() => t.wait(60)).then(() => t.run(() => getComputedStyle(document.querySelector('#a pro-slider').shadowRoot.querySelector('.dot')).display))];
+  eq(send, 'none'); await t.set('#a', { wide: false }); await t.wait(60); const slim = await box('#a', 'pro-meter'); ok(wide.w > slim.w, `${wide.w} against ${slim.w}`); clean();
+});
+test('with the master alone held the returns scroll with the tracks, and no track is put down after them', async () => {
+  const all = (more) => t.put(`<pro-mixer id="m" ${more} style="width:700px;height:300px">${['a', 'b', 'c'].map((id) => `<pro-strip id="${id}" label="${id}" wide></pro-strip>`).join('')}${['r', 'q', 'p'].map((id) => `<pro-strip id="${id}" label="${id}" kind="return" wide></pro-strip>`).join('')}<pro-strip id="out" kind="master" label="Master" wide></pro-strip></pro-mixer>`).then(() => t.wait(150));
+  await all('master-alone'); const read = () => t.run(() => { const m = document.querySelector('#m'), at = (id) => document.getElementById(id).getBoundingClientRect(), v = m.shadowRoot.querySelector('.view'); v.scrollLeft = v.scrollWidth; return { loose: m.hasAttribute('data-loose'), last: at('p').right <= at('out').left + 1, first: at('a').left < m.getBoundingClientRect().left, out: at('out').right <= m.getBoundingClientRect().right + 1, value: m.value }; });
+  eq(await read(), { loose: false, last: true, first: true, out: true, value: ['a', 'b', 'c'] }); await all(''); eq((await read()).loose, true); clean();
+});
+test('a strip whose arrows go by step moves its level a tenth of a decibel, and a hundredth with Shift', async () => {
+  await DESK(310, 'by-step'); await t.run(() => document.querySelector('#a').shadowRoot.querySelector('pro-fader').shadowRoot.querySelector('[role=slider]').focus()); const at = async () => Math.round((await t.get('#a', 'value')) * 1000) / 1000;
+  await t.key('ArrowDown'); await t.key('ArrowDown'); await t.key('ArrowUp'); eq(await at(), -0.1); await t.key('Shift+ArrowDown'); eq(await at(), -0.11); await t.key('PageDown'); eq(await at(), -1.1); clean();
+});
+test('a strip that is brought into view has the room of its ring at both ends', async () => {
+  await t.put(`<pro-mixer id="m" style="width:500px;height:300px">${['a', 'b', 'c', 'd', 'e'].map((id) => `<pro-strip id="${id}" label="${id}" wide></pro-strip>`).join('')}<pro-strip id="out" kind="master" label="Master" wide></pro-strip></pro-mixer>`); await t.wait(120);
+  const at = (id) => t.run((x) => { const s = document.getElementById(x), v = document.querySelector('#m').shadowRoot.querySelector('.view'); s.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const [r, box] = [s.getBoundingClientRect(), v.getBoundingClientRect()]; return [r.left - box.left, box.right - r.right]; }, id);
+  ok((await at('e'))[1] >= 1.5); ok((await at('a'))[0] >= 1.5); clean();
+});
+// This browser draws no scroll bar: an edge of the same height takes the same from what scrolls.
+test('a scroll bar under the strips takes its height from the master too', async () => {
+  await t.put(`<pro-mixer id="m" style="width:460px;height:300px">${['a', 'b', 'c', 'd', 'e'].map((id) => `<pro-strip id="${id}" label="${id}" wide></pro-strip>`).join('')}<pro-strip id="out" kind="master" label="Master" wide></pro-strip></pro-mixer>`);
+  const [bar, a, out] = await t.run(async () => { const m = document.querySelector('#m'); m.shadowRoot.append(Object.assign(document.createElement('style'), { textContent: '.view { border-bottom: 11px solid; }' })); m.style.width = '470px'; await new Promise((r) => setTimeout(r, 200)); const v = m.shadowRoot.querySelector('.view'), h = (id) => document.getElementById(id).shadowRoot.querySelector('pro-fader').getBoundingClientRect().height; return [v.offsetHeight - v.clientHeight, h('a'), h('out')]; });
+  ok(bar > 5, `the bar is ${bar}`); eq(a, out); clean();
+});
+test('a low strip that has an effect and a send holds both whole, with its send on the line of the others', async () => {
+  await DESK(310); await t.run(() => document.querySelector('#b').insertAdjacentHTML('beforeend', '<pro-slider slot="sends" inside label="Hall" value="20"></pro-slider>')); await t.wait(200);
+  const [a, b] = await t.run(() => ['a', 'b'].map((id) => { const s = document.getElementById(id), u = s.shadowRoot.querySelector('.upper'); return { send: s.querySelector('pro-slider').getBoundingClientRect().top, more: u.classList.contains('more'), over: u.scrollHeight - u.clientHeight }; })); eq(a, b); eq([a.more, a.over], [false, 0]); clean();
+});
+test('the ring round a send is whole at every height of a desk that keeps both in view', async () => {
+  for (const h of [250, 310, 380, 480]) {
+    await DESK(h); await t.run(() => document.querySelector('#a pro-slider').focus());
+    const room = await t.run(() => { const send = document.querySelector('#a pro-slider'); if (document.querySelector('#a').shadowRoot.querySelector('.out[name=sends]')) return null; const ring = send.getBoundingClientRect(), s = getComputedStyle(send), out = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth), up = document.querySelector('#a').shadowRoot.querySelector('.upper'), box = up.querySelector('[name=sends]'), b = box.getBoundingClientRect(), top = b.top + box.clientTop; return { out, over: ring.top - top, under: Math.min(top + box.clientHeight, up.getBoundingClientRect().bottom) - ring.bottom, moves: box.scrollHeight - box.clientHeight }; });
+    if (h > 250) ok(room, `${h}: it is in view`); if (room) ok(room.out > 0 && room.over >= room.out - 0.5 && room.under >= room.out - 0.5 && room.moves <= 0, `${h}: ${JSON.stringify(room)}`);
+  }
+  clean();
+});
+test('the name of a strip is cut anew where its letters become wider', async () => {
+  await DESK(310); await t.set('#a', { label: 'Lavalier mic 2' }); await t.wait(60); const read = () => t.run(() => { const n = document.querySelector('#a').shadowRoot.querySelector('.name span'); return [n.textContent, n.scrollWidth <= n.clientWidth]; }); eq(await read(), ['Lavalier mic 2', true]);
+  await t.run(() => { document.querySelector('#m').style.setProperty('--pro-font', 'monospace'); }); await t.wait(120); const [words, whole] = await read(); ok(/…/.test(words) && whole, `${words}`); clean();
+});
+test('the meter of a strip whose fader goes a little up and down has the whole way of a level', async () => {
+  await t.put('<pro-strip id="a" label="A" min="-12" max="12" style="height:300px"></pro-strip><pro-strip id="b" label="B" min="-60" max="6" style="height:300px"></pro-strip>');
+  const read = (id) => t.run((x) => { const r = document.querySelector(x).shadowRoot, m = r.querySelector('pro-meter'); return [m.range.min, m.range.max, m.at(m.bars[0].now), r.querySelector('.peak').textContent, r.querySelector('pro-fader').min]; }, id);
+  await levels({ a: { level: -20 }, b: { level: -20 } }); await t.wait(150); const [a, b] = [await read('#a'), await read('#b')];
+  eq([a[0], a[1], a[3], a[4]], [-60, 6, '−20.0', -12]); near(a[2], b[2], 0.01); ok(a[2] > 0.2, `${a}`); eq(b.slice(0, 2), [-60, 6]); clean();
+});
+test('a strip that is off says why once: where the line under its name has the words, its fader has none', async () => {
+  await t.put('<pro-strip id="a" label="A" detail="No clip" disabled why="No clip" style="height:300px"></pro-strip><pro-strip id="b" label="B" detail="Take 1" disabled why="No clip" style="height:300px"></pro-strip>'); await t.wait(80);
+  const said = (id) => t.run((x) => { const f = document.querySelector(x).shadowRoot.querySelector('pro-fader').shadowRoot, n = f.querySelector('.typed .n'); return [f.querySelector('.why')?.textContent ?? '', getComputedStyle(n).visibility]; }, id);
+  eq(await said('#a'), ['', 'hidden']); eq(await said('#b'), ['No clip', 'hidden']);
+  await t.set('#a', { disabled: false, why: '' }); await t.wait(80); eq(await said('#a'), ['', 'visible']); clean();
+});
+test('a meter has no line of a peak at its foot before anything was heard', async () => {
+  await t.put(''); const first = await t.run(() => { const s = document.createElement('pro-strip'); s.label = 'A'; s.style.height = '300px'; document.body.append(s); return new Promise((done) => { const look = () => (s.shadowRoot?.querySelector('pro-meter')?.bars ? done(s.shadowRoot.querySelector('pro-meter').bars[0].peak.visibility) : queueMicrotask(look)); look(); }); }); eq(first, 'hidden');
+  await t.run(() => document.querySelector('pro-strip').remove()); clean();
+});
+test('a frame that began before what asked for it turns no meter up', async () => {
+  await t.put(''); const seen = await t.run(async () => { const real = window.requestAnimationFrame; window.requestAnimationFrame = (f) => real((at) => f(at - 400)); const s = document.createElement('pro-strip'); s.label = 'A'; s.style.height = '300px'; document.body.append(s); s.setLevels({ level: -60 }); const all = []; for (let i = 0; i < 12; i++) { await new Promise((r) => real(r)); all.push(s.shadowRoot.querySelector('pro-meter')?.bars?.[0].now ?? -60); } window.requestAnimationFrame = real; s.remove(); return Math.max(...all); }); eq(seen, -60); clean();
+});
+test('a tall desk that keeps both in view has the sends of a strip under its effects, however many those are, and its faders keep their height', async () => {
+  const strip = (id, n) => `<pro-strip id="${id}" label="${id}" wide><ul slot="inserts" style="margin:0;padding:0;list-style:none">${Array.from({ length: n }, (_, i) => `<li style="height:24px">Effect ${i + 1}</li>`).join('')}</ul><pro-slider slot="sends" inside label="Reverb" value="30" max="100" unit="%"></pro-slider></pro-strip>`;
+  await t.put(`<pro-mixer id="m" keeps-one style="width:420px;height:440px">${strip('a', 12)}${strip('b', 1)}</pro-mixer>`); await t.wait(200);
+  const read = () => t.run(() => ['a', 'b'].map((id) => { const s = document.getElementById(id), q = s.shadowRoot, list = q.querySelector('slot[name=inserts]'), send = s.querySelector('pro-slider').getBoundingClientRect(), up = q.querySelector('.upper').getBoundingClientRect(); return { send: Math.round(send.top), seen: send.bottom <= up.bottom + 1, more: list.classList.contains('more'), fader: Math.round(q.querySelector('.fade').getBoundingClientRect().height), upper: Math.round(up.height) }; }));
+  const [a, b] = await read(); eq([a.seen, a.more, b.seen, b.more], [true, true, true, false]); eq([a.send, a.fader], [b.send, b.fader]); ok(a.upper <= 440 * 0.4 + 1 && a.fader > 120, JSON.stringify(a));
+  await t.run(() => { const l = document.querySelector('#a').shadowRoot.querySelector('slot[name=inserts]'); l.scrollTop = 999; }); await t.set('#m', { label: 'Again' }); await t.wait(120); eq((await read())[0].upper, a.upper); eq((await read())[0].more, false, 'at its end nothing fades'); clean();
+});
+test('a master that is held by itself stays where there is room for one strip beside it', async () => {
+  const all = (w) => t.put(`<pro-mixer id="m" master-alone style="width:${w}px;height:300px">${['a', 'b', 'c'].map((id) => `<pro-strip id="${id}" label="${id}" wide></pro-strip>`).join('')}<pro-strip id="out" kind="master" label="Master" wide style="--w:180px"></pro-strip></pro-mixer>`).then(() => t.wait(150)).then(() => t.run(() => document.querySelector('#m').hasAttribute('data-loose')));
+  eq([await all(400), await all(330), await all(290)], [false, false, true]); clean();
+});
+test('on a wide strip what is read has the size of the words and the numbers elsewhere, and no two things that are pressed lie on each other', async () => {
+  for (const h of [212, 300, 440]) {
+    await t.put(`<pro-mixer id="m" style="height:${h}px;width:420px"><pro-strip id="a" label="Voice" wide apart style="height:100%"><pro-chain slot="inserts"><pro-device label="Compressor"></pro-device><pro-device label="EQ"></pro-device><pro-device label="Gate"></pro-device></pro-chain><pro-slider slot="sends" inside label="Reverb" value="30" max="100" unit="%"></pro-slider></pro-strip><pro-strip id="b" kind="master" label="Master" wide parts="inserts fader name" style="width:180px"></pro-strip></pro-mixer>`);
+    await t.set('#b', { figures: [{ label: 'Integrated', value: -14.2 }, { label: 'Short-term', value: -15 }, { label: 'True peak', value: -1.5 }] }); await levels({ a: { level: -10.2 }, b: { level: -3 } }); await t.wait(150);
+    const read = await t.run(() => [...document.querySelectorAll('pro-strip')].map((s) => {
+      const q = s.shadowRoot, f = q.querySelector('pro-fader').shadowRoot, seen = (e) => e?.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width, size = (e) => parseFloat(getComputedStyle(e).fontSize), on = (a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1; };
+      const pressed = [...q.querySelectorAll('.set button, .peak, .count.rest'), f.querySelector('.typed')].filter(seen);
+      return { small: [...[...q.querySelectorAll('.set button')].map((e) => [e, 12]), ...[...q.querySelectorAll('dt, dd, .peak, .count.rest'), ...f.querySelectorAll('.mark, .n')].map((e) => [e, 11])].filter(([e, n]) => seen(e) && size(e) < n).map(([e]) => e.className || e.localName), over: pressed.flatMap((a, i) => pressed.slice(i + 1).filter((b) => on(a, b)).map((b) => `${a.className} on ${b.className}`)), cut: [...q.querySelectorAll('dt')].filter((e) => e.scrollWidth > e.clientWidth + 1).length };
+    })); for (const r of read) eq(r, { small: [], over: [], cut: 0 }, `${h}`);
+  }
+  clean();
+});
+test('how many effects a low strip has is counted anew as one more comes into the page\'s own list and as one goes', async () => {
+  await t.put('<pro-mixer id="m" keeps-one style="width:420px;height:310px"><pro-strip id="a" label="Voice" wide apart><ul slot="inserts" style="margin:0;padding:0;list-style:none"><li style="height:24px">Compressor</li></ul></pro-strip></pro-mixer>'); await t.wait(150);
+  const read = () => t.run(() => { const c = document.querySelector('#a').shadowRoot.querySelector('.count'); return [c.offsetHeight > 0, c.textContent.trim()]; }); eq((await read())[0], false);
+  await t.run(() => { const ul = document.querySelector('#a ul'); for (const x of ['EQ', 'Gate', 'Delay']) ul.append(Object.assign(document.createElement('li'), { textContent: x, style: 'height:24px' })); }); await t.wait(120); eq(await read(), [true, '+3']);
+  await t.run(() => document.querySelector('#a li').remove()); await t.wait(120); eq(await read(), [true, '+2']); clean();
+});
+test('at every height a strip says that it has more effects than are seen, by their number or by a list that fades', async () => {
+  await t.put(`<pro-mixer keeps-one style="width:420px;height:220px"><pro-strip id="a" label="Voice" wide apart><ul slot="inserts" style="margin:0;padding:0;list-style:none">${['EQ', 'Gate', 'Tamer', 'Compressor'].map((x) => `<li style="height:24px">${x}</li>`).join('')}</ul></pro-strip></pro-mixer>`);
+  for (const h of [220, 260, 300, 340, 380, 420, 460, 500, 460, 420, 380, 340, 300, 220]) {
+    await t.run((h) => { document.querySelector('pro-mixer').style.height = `${h}px`; }, h); await t.wait(120);
+    const [hidden, number, fades, room] = await t.run(() => { const q = document.querySelector('#a').shadowRoot, l = q.querySelector('slot[name=inserts]'), foot = l.getBoundingClientRect().bottom; return [[...document.querySelectorAll('#a li')].filter((e) => e.getBoundingClientRect().bottom > foot + 1).length, q.querySelector('.count').offsetHeight > 0, l.classList.contains('more'), parseFloat(getComputedStyle(l).paddingRight)]; });
+    eq([number || fades, number && fades], [hidden > 0, false], `${h}: ${hidden} out of sight`); eq(room > 9, number, `${h}: room for the number`);
+    // Scrolled to its last, what is over that is told in the same way.
+    const [past, more] = await t.run(async () => { const l = document.querySelector('#a').shadowRoot.querySelector('slot[name=inserts]'); l.scrollTop = 999; await new Promise((done) => setTimeout(done, 60)); const is = [l.classList.contains('past'), l.classList.contains('more')]; l.scrollTop = 0; await new Promise((done) => setTimeout(done, 60)); return is; });
+    eq([past, more], [fades, false], `${h}: at its end`);
+  }
+  clean();
+});
+test('a typed level that is none has a red edge on its number, and says why to who hears the page', async () => {
+  for (const scheme of ['graphite', 'paper']) {
+    await sharp(scheme); await t.put('<pro-strip id="s" label="A" wide style="height:300px"></pro-strip>'); await t.wait(60); const read = () => t.run(() => { const f = document.querySelector('#s').shadowRoot.querySelector('pro-fader').shadowRoot, b = f.querySelector('[role=slider]'); return [getComputedStyle(f.querySelector('.typed')).boxShadow, b.getAttribute('aria-invalid'), b.getAttribute('aria-description') ?? '']; });
+    const was = await read(); await t.set('#s', { wrong: 'That is no level' }); await t.wait(40); const [edge, invalid, says] = await read(); ok(edge.startsWith(`rgb(${(await t.colour('danger')).join(', ')})`), edge); eq(invalid, 'true'); ok(says.includes('That is no level')); await t.set('#s', { wrong: '' }); await t.wait(40); eq(await read(), was);
+  }
+  clean();
+});
+test('a peak that reached the top is as red as the light over its meter', async () => {
+  await t.put('<pro-strip id="s" label="A" wide style="height:300px"></pro-strip>'); const read = () => t.run(() => { const q = document.querySelector('#s').shadowRoot, p = q.querySelector('.peak'); return [p.textContent, p.classList.contains('over')]; });
+  await levels({ s: { level: -0.1 } }); eq(await read(), ['−0.1', false]); await levels({ s: { level: 0 } }); eq((await read())[1], true);
+  await t.put('<pro-mixer style="width:420px;height:220px"><pro-strip id="s" label="A" wide apart></pro-strip></pro-mixer>'); await levels({ s: { level: 0 } }); await t.wait(150);
+  const [box, words, solo] = await t.run(() => { const q = document.querySelector('#s').shadowRoot, p = q.querySelector('.peak'), r = document.createRange(), at = (x) => { const b = x.getBoundingClientRect(); return [b.left, b.right]; }; r.selectNodeContents(p); return [at(p), at(r), at([...q.querySelectorAll('.set button')].at(-1))]; });
+  near(box[1], solo[1], 0.6); near(words[0] - box[0], box[1] - words[1], 1.1); clean();
+});
+test('an offer beside strips that are all seen is told when its words have no room, and one after strips that scroll is not', async () => {
+  const at = (w) => t.put(`<pro-mixer id="m" master-alone style="height:300px;width:${w}px"><pro-strip id="a" label="A" wide></pro-strip><pro-strip id="out" kind="master" label="Master" wide></pro-strip><pro-button id="o" slot="offer" icon="plus"><span>Reverb and more</span></pro-button></pro-mixer><style>[data-slim] > span { display: none; }</style>`).then(() => t.wait(150)).then(() => t.run(() => [document.querySelector('#o').hasAttribute('data-slim'), document.querySelector('#m').hasAttribute('data-loose')]));
+  eq([await at(620), await at(310), await at(258)], [[false, false], [true, false], [false, false]]);
+  await t.run(() => { document.querySelector('#m').style.width = '620px'; }); await t.wait(120); eq(await t.run(() => document.querySelector('#o').hasAttribute('data-slim')), false); clean();
+});
+test('the line of a number of the scale stands clear of its minus, and the ring of a fader beside a meter is whole', async () => {
+  await sharp(); await t.put('<pro-strip id="s" label="A" wide style="height:300px"></pro-strip>'); await t.wait(80);
+  const [line, minus, ring, meter] = await t.run(() => { const q = document.querySelector('#s').shadowRoot, f = q.querySelector('pro-fader').shadowRoot, m = [...f.querySelectorAll('.mark')].find((x) => x.textContent.startsWith('−')), r = m.getBoundingClientRect(), css = getComputedStyle(m, '::before'), b = f.querySelector('[role=slider]'); b.focus(); const o = getComputedStyle(b); return [r.left + parseFloat(css.left) + parseFloat(css.width), r.left, b.getBoundingClientRect().right + parseFloat(o.outlineOffset) + parseFloat(o.outlineWidth), q.querySelector('pro-meter').getBoundingClientRect().left]; });
+  ok(minus - line >= 6, `${line} before ${minus}`); await t.key('ArrowUp'); ok(ring <= meter + 0.5, `the ring ends at ${ring}, the meter begins at ${meter}`); clean();
 });

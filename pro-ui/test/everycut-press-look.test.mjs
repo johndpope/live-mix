@@ -31,6 +31,15 @@ test('a hand that is down on a quiet button is told from the pointer over it and
   }
   clean();
 });
+test('a quiet button answers the pointer on every ground, with its menu open too, and in a row that is filled', async () => {
+  for (const scheme of ['graphite', 'paper']) {
+    await sharp(scheme); await t.put(`${['ground', 'panel', 'raised', 'sunken', 'accent'].map((ground) => `<div style="padding:12px;background:var(--pro-${ground});${ground === 'accent' ? '--pro-text:var(--pro-on-accent)' : ''}"><pro-button id="${ground}" kind="quiet" icon="cut" label="Cut"></pro-button></div>`).join('')}<div style="padding:12px;background:var(--pro-panel)"><pro-menu><pro-button id="opens" slot="open" kind="quiet">More</pro-button><button>Undo</button></pro-menu></div>`);
+    const seen = async (id) => { const at = await t.at(`#${id}`); await t.wait(120); return (await t.colours([[at.l + 5, at.t + 5]]))[0]; };
+    for (const id of ['ground', 'panel', 'raised', 'sunken', 'accent', 'opens']) { await t.page.mouse.move(5, 690); const rest = await seen(id), at = await t.at(`#${id}`); await t.page.mouse.move(at.x, at.y); const over = await seen(id); ok(!alike(rest, over, 14), `${scheme} ${id}: ${rest} and ${over}`); }
+    const rest = await seen('panel'); await t.click('#opens'); await t.page.mouse.move(5, 690); const open = await seen('opens'); ok(!alike(rest, open, 14), `${scheme} open: ${rest} and ${open}`);
+  }
+  clean();
+});
 test('a quiet button answers the pointer in what opens and on a notice, which are raised themselves', async () => {
   for (const scheme of ['graphite', 'paper']) {
     await sharp(scheme); await t.put('<pro-notice><span>Moved</span><pro-button id="n" slot="action" kind="quiet">Undo</pro-button></pro-notice><pro-menu><pro-button id="o" slot="open">More</pro-button><div row><pro-button id="a" kind="quiet">Reset</pro-button></div></pro-menu>'); await t.click('#o');

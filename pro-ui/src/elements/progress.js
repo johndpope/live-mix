@@ -11,7 +11,7 @@ export class ProProgress extends ProElement {
   static says = 'How far a job is, how long it still takes, and whether it went well.';
   static help = { mouse: [['Click the button', 'Stops it', (el) => shows(el, 'button')]], finger: [['Tap the button', 'Stops it', (el) => shows(el, 'button')]] };
   // No `value` is a job whose length nobody knows.
-  static props = { label: '', value: null, left: '', stop: 'Cancel', state: 'running', done: 'Done', why: '', note: '', since: null, bare: false, big: false };
+  static props = { label: '', value: null, left: '', stop: 'Cancel', state: 'running', done: 'Done', why: '', note: '', since: null, bare: false, big: false, under: false };
   static css = [downCss, sheet(`
     :host { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2u 8u; align-items: center; min-width: 0; } .label { color: var(--pro-text); font-size: var(--pro-text-size); }
     .left { display: flex; align-items: center; justify-content: flex-end; gap: 6u; color: var(--pro-muted); min-height: max(var(--pro-row), var(--pro-least)); } .failed .left, .failed .note { color: var(--pro-danger); } .done .left { color: var(--pro-good); } .in:not(.running) .left { font-family: var(--pro-font); } .still .left { grid-column: 2 / -1; }
@@ -21,6 +21,7 @@ export class ProProgress extends ProElement {
     .unknown.running .bar i { width: 33%; animation: go 1.4s ease-in-out infinite alternate; } @keyframes go { from { transform: none; } to { transform: translateX(203%); } }
     .note { grid-column: 1 / -1; font-size: var(--pro-label-size); color: var(--pro-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .failed .note { white-space: normal; } ::slotted([slot=action]) { grid-column: 2 / -1; justify-self: end; margin-top: 2u; }
     .acts .note { grid-column: 1; white-space: normal; } .beside .left { grid-column: 2; } .beside ::slotted([slot=action]) { grid-area: 1 / 3; margin: 0; } .beside .note { grid-column: 1 / -1; } /* What is drawn of a small button ends where the bar does. */ .in ::slotted(pro-button[size=small]) { margin-right: calc((var(--pro-small) - var(--pro-row)) / 2) !important; }
+    /* In a narrow place its name has the room beside its button, and how far it is ends the line of what it is at. */ .under .label { grid-column: 1 / 3; } .under .left { grid-area: 3 / 2 / auto / -1; align-self: start; min-height: 0; } .under .note { grid-area: 3 / 1; }
     button { height: max(var(--pro-row), var(--pro-least)); margin-right: -6u; padding: 0 6u; border-radius: var(--pro-radius); color: var(--pro-text); } @hover { button:hover { background: var(--pro-raised); } }
     :host([bare]) { display: block; } .bare .bar { height: 3u; } .bare > :not(.bar) { display: none; }
     :host([big]) { grid-template-columns: minmax(0, 1fr) auto auto; } .big :is(.label, .left) { grid-row: 1; z-index: 1; pointer-events: none; } .big .label { grid-column: 1; padding-left: 10u; font-weight: 600; } .big:not(.still) .left { grid-column: 2; } .big .left { padding-right: 10u; color: var(--pro-text); min-height: 0; } .big button { grid-column: 3; grid-row: 1; }
@@ -68,7 +69,7 @@ export class ProProgress extends ProElement {
   draw() {
     const { how: state, percent } = this;
     if (state === 'running' && this._state !== 'running') { this._begun = performance.now(); this._est = this._from = null; this._given = ''; this._half = false; }
-    this.$('.in').className = `in ${state}${percent === null ? ' unknown' : ''}${this.bare ? ' bare' : ''}${this.big ? ' big' : ''}`;
+    this.$('.in').className = `in ${state}${percent === null ? ' unknown' : ''}${this.bare ? ' bare' : ''}${this.big ? ' big' : ''}${this.under && RUNS.has(state) ? ' under' : ''}`;
     const sign = this.$('pro-state'); sign.is = state; sign.hidden = state === 'running';
     this.words();
     const b = this.$('button'); b.textContent = this.stop; goes(b, !this.stop || !RUNS.has(state), this.$('.bar')); b.setAttribute('aria-label', `${this.stop} ${this.label}`); this.$('.in').classList.toggle('still', b.hidden);

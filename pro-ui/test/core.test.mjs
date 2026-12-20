@@ -113,6 +113,21 @@ test('one loud moment is seen however far out a wave is drawn', async () => {
 test('held at the edge, a drag goes on scrolling', async () => {
   await t.put('<div id="s" style="width:200px;height:200px;overflow:auto"><div style="height:2000px"></div></div>'); await lib(() => { window.e = ui.edgeScroll(document.querySelector('#s')); window.e.move(100, 100); }); await t.wait(60); await lib(() => window.e.move(100, 195)); await t.wait(400); assert.ok(await lib(() => document.querySelector('#s').scrollTop) > 60); await lib(() => window.e.stop());
 });
+test('a hand that is at the edge before the first frame scrolls too, and one that began there does not', async () => {
+  await t.put('<div id="s" style="width:200px;height:200px;overflow:auto"><div style="height:2000px"></div></div>');
+  const far = async (...ys) => { await lib((all) => { const s = document.querySelector('#s'); s.scrollTop = 0; window.e?.stop(); window.e = ui.edgeScroll(s, { axis: 'y' }); const { top } = s.getBoundingClientRect(); for (const y of all) window.e.move(100, top + y); }, ys); await t.wait(200); return lib(() => { window.e.stop(); return document.querySelector('#s').scrollTop; }); };
+  assert.ok(await far(100, 230) > 20); assert.equal(await far(195, 198), 0);
+});
+test('away from an edge a drag asks for no frame', async () => {
+  await t.put('<div id="s" style="width:200px;height:200px;overflow:auto"><div style="height:2000px"></div></div>');
+  const asked = await lib(async () => {
+    const was = window.requestAnimationFrame; let n = 0; window.requestAnimationFrame = (f) => { n += 1; return was(f); };
+    const s = document.querySelector('#s'), { top } = s.getBoundingClientRect(), e = ui.edgeScroll(s, { axis: 'y' }), rest = () => new Promise((r) => setTimeout(r, 120));
+    e.move(100, top + 100); await rest(); const clear = n; e.move(100, top + 195); await rest(); const near = n; e.move(100, top + 100); await rest(); const back = n; await rest(); e.stop(); window.requestAnimationFrame = was;
+    return { clear, near: near > 2, still: n - back };
+  });
+  eq(asked, { clear: 0, near: true, still: 0 });
+});
 test('finds by words in any order', async () => { eq(await lib(() => ui.rank(['Cut low', 'Low cut', 'Compressor', 'Close'], 'lo cut').map((r) => r.item)), ['Low cut', 'Cut low']); eq(await lib(() => ui.rank(['Compressor'], 'cmp').map((r) => r.html)), ['<mark>C</mark>o<mark>mp</mark>ressor']); });
 test('many things are one stop for Tab, and a neighbour takes the focus of what goes', async () => {
   await t.put('<div id="r"><button>One</button><button>Two</button><button>Three</button></div><button id="after">x</button>'); await lib(() => { const r = document.querySelector('#r'); window.r = ui.roving(r, { items: () => [...r.children] }); window.r.sync(); }); const now = () => lib(() => document.activeElement.textContent);

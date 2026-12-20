@@ -57,6 +57,7 @@ export class ProMeter extends ProElement {
     this.shadowRoot.innerHTML = `<div class="m" role="meter"><div class="bars">${bar}${bar}${bar.replace('bar', 'bar true')}<i class="line target" hidden></i><i class="line whole" hidden></i><div class="over"></div></div><div class="marks" hidden></div><div class="read number" hidden></div><div class="none" hidden></div></div>`;
     const m = this.$('.m'), press = (all) => { if (all) for (const x of (this.closest('pro-mixer') ?? this.getRootNode()).querySelectorAll('pro-meter')) x.clear(); else this.clear(); };
     this.bars = [...this.shadowRoot.querySelectorAll('.bar')].map((el) => ({ el, off: el.querySelector('.off').style, soft: el.querySelector('.soft').style, mean: el.querySelector('.mean').style, peak: el.querySelector('.peak').style, now: -Infinity, top: -Infinity, topAt: 0, was: '' }));
+    for (const b of this.bars) b.peak.visibility = 'hidden'; // Until something was heard.
     m.addEventListener('click', (e) => { if (this._held) this._held = false; else if (!this.thin) press(e.altKey); });
     this.points(m);
     m.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.repeat || m.tabIndex < 0) return; e.preventDefault(); e.stopPropagation(); press(e.altKey); });
@@ -104,7 +105,7 @@ export class ProMeter extends ProElement {
   // A gauge in percent, a scale in LUFS and gain that is taken away each have a
   // range of their own, where the app gives none. Beside a fader it is the fader's.
   get range() {
-    const f = this.slot === 'meter' ? this.closest('pro-fader') : null, { props } = ProMeter, own = (k, v) => (this[k] === props[k] ? v : this[k]);
+    const f = this.slot === 'meter' ? this.closest('pro-fader')?.heard : null, { props } = ProMeter, own = (k, v) => (this[k] === props[k] ? v : this[k]);
     if (this.from === 'top') return { min: 0, max: -own('min', -20), taper: 'linear' };
     if (this.unit === '%') return { min: own('min', 0), max: own('max', 100), warn: own('warn', 75), hot: own('hot', 90), taper: 'linear' };
     if (this.unit === 'LUFS') return { min: own('min', -36), max: own('max', 0), warn: this.target + 1, hot: this.target + 5, taper: 'linear' };

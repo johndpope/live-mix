@@ -412,7 +412,7 @@ export class ValueElement extends ProElement {
 
   byKey(e, type) {
     if (this.disabled) return false;
-    return valueKeys(e, { by: (n) => this.by(n), to: (end) => Number.isFinite(this[end]) && this.change(this[end]), reset: () => this.reset(), type });
+    return valueKeys(e, { by: (n) => (this.byStep ? this.nudge(this.value + n * this.step, { fine: Math.abs(n) < 1 }) : this.by(n)), to: (end) => Number.isFinite(this[end]) && this.change(this[end]), reset: () => this.reset(), type });
   }
   turnsByWheel(after) {
     const steps = whole();
@@ -438,7 +438,7 @@ export class ValueElement extends ProElement {
 // The number under a dial, a fader or a slider: click it, or start typing, to
 // type one. This is also the way in for a person who cannot drag.
 export const typedCss = sheet(`
-  .typed { --beyond: calc((var(--pro-small) - var(--pro-grip)) / 2) 0; display: inline-flex; justify-content: center; align-items: center; min-width: 52u; height: var(--pro-small); padding: 0 4u; border-radius: var(--pro-radius); cursor: text; }
+  .typed { --beyond: calc((var(--pro-small) - var(--pro-grip)) / 2) 0; display: inline-flex; justify-content: center; align-items: center; min-width: var(--typed, 52u); height: var(--pro-small); padding: 0 4u; border-radius: var(--pro-radius); cursor: text; }
   @hover { .typed:hover { background: var(--pro-sunken); } }
   .typed input { position: absolute; inset: 0; width: 100%; text-align: center; border: 0; border-radius: var(--pro-radius); padding: 0 2u; background: var(--pro-field); box-shadow: inset 0 0 0 1px var(--pro-accent); outline: none; font: var(--pro-type-size)/var(--pro-leading) var(--pro-figures); -webkit-user-select: text; user-select: text; } .typed input::selection { background: var(--pro-accent); color: var(--pro-on-accent); }
   .typed .sign { position: absolute; z-index: 9; right: 100%; top: 0; background: var(--pro-raised); border-radius: var(--pro-radius); box-shadow: 0 0 0 1px var(--pro-edge); }
@@ -474,10 +474,11 @@ export function typed(host) {
     const close = (keep) => {
       if (done) return;
       done = true;
-      const v = keep ? host.parse(field.value) : NaN;
+      // An app that reads it itself says why it takes none, and is told that nothing was changed.
+      const text = field.value, own = keep && text.trim() ? host.parse(text) : NaN, v = keep && text.trim() ? host.read?.(text, own) ?? own : NaN;
       const back = field.matches(':focus');
       field.remove(); box.querySelector('.sign')?.remove();
-      if (!Number.isNaN(v)) host.change(v);
+      if (typeof v === 'string') host.emit('refused', { why: v, text }); else if (!Number.isNaN(v)) host.change(v);
       if (back) host.$('[role=slider]')?.focus();
     };
     field.addEventListener('keydown', (e) => {
