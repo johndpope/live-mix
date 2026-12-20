@@ -1170,7 +1170,7 @@ agent goes about it, and what makes the music of a game work, is in the skill
 live-mix bake-game-audio bank=mountain-hut.json --out public
 ```
 
-```
+````
 mountain-hut is baked: 10 things were made.
 folder: /home/you/my-game/public/game_audio/mountain-hut
 bank: /home/you/my-game/public/game_audio/mountain-hut/bank.json
@@ -1181,8 +1181,36 @@ Once it is decoded that is 55.0 MB. The largest: music.evening (34.4 MB), sounds
 
 dials: "storm" turns ambience.outside.beds.storm and ambience.outside.now_and_then.owl. "danger" turns music.evening.layers.drums.
 
-The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, where "bank" is what is in bank.json and "base" the address of its folder, with a slash at the end. The code for it, and a page to try the folder, are in music_guide under "game-code".
+The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, as in the code below. What else it can say, what is loaded when, and a page to try the folder are in music_guide under "game-code".
+
+For the person, with the folder: pass this on as it stands. The names in it are those of this bank.
+```sh
+npm install --allow-git=root github:kieranklaassen/live-mix
 ```
+```js
+import { createGameAudio } from '@kieranklaassen/live-mix/game'
+
+const base = '/game_audio/mountain-hut/'
+const bank = await (await fetch(`${base}bank.json`)).json()
+const audio = createGameAudio({ bank, base })
+// A browser lets nothing sound before a press.
+for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => audio.wake())
+
+// How things are. Say it as often as you like, with null for none, and a dial from 0 to 1.
+audio.music('evening')
+audio.ambience('outside')
+audio.room('open') // or 'hut', 'cellar'
+audio.dial('storm', 0.3) // or 'danger'
+await audio.prepare()
+
+// What goes on. Say it with every picture: 1.6 seconds after the last word of it, it ends.
+audio.hold('fire', 'fire')
+
+// What happens once.
+audio.play('step') // or 'plank', 'door', 'bell', 'owl'
+audio.sting('found')
+```
+````
 
 | Input of `bake_game_audio` | What it is                                                                                                                     |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -1319,7 +1347,7 @@ dropped as `missing`. So name in [`prepare({ ... })`](#loading-and-memory) what 
 needs.
 
 Its report has the [codes](./headless.md#the-report) that any sound can have, but for
-those on how it ends, since a rehearsal stops when its time is over. Six more are of a
+those on how it ends, since a rehearsal stops when its time is over. Seven more are of a
 rehearsal alone. The last of them is a remark, and the others are problems:
 
 | Code           | What it says                                                                                               |
@@ -1329,7 +1357,15 @@ rehearsal alone. The last of them is a remark, and the others are problems:
 | `covered_line` | What plays under a spoken line is too near to it                                                           |
 | `held_down`    | So much is loud at once that the end holds the peaks down by more than 6 dB, and all else with them        |
 | `cut_music`    | Music was left in the middle of a phrase, since none of its phrases ended in time                          |
+| `gap_in_music` | Music all but stops: the layers that a dial has in have no notes in some of its sections, or none is in    |
 | `as_made`      | Something came out otherwise than the bank or the script has it, such as a bed that does not go round      |
+
+A section of music is such a hole where it lies 8 dB further under the loudest one with the
+same layers in than it does by itself. What each dial would leave of it, turned by itself to
+every place where layers come in or go, is told by a bake, and by a rehearsal that never turned
+it there, as worth a look. So is a dial between the ranges of two layers that do not meet, where
+none is in and nothing is always there. What only two dials together leave is told by a
+rehearsal that turns both.
 
 Where a rehearsal is over before music that was asked for has come, or before a layer that a
 dial let go has left, such a remark says with how many `seconds` that is heard. Where that
@@ -1413,7 +1449,7 @@ none | 25 | 29.2 | - | what played went on to the end of its phrase
 layers: drums of evening from 14.7 to 29.2 (swells in over 1.5 s)
 never came in: music.evening.layers.bells. Who comes in is settled shortly before a phrase begins, by where the dials have got to by then: a dial takes some seconds to glide to where it is turned. No more than 2 come in at one phrase, and one with a "chance" only now and then.
 
-music | a section lasts, in s | layers that were in | for, in s | how loud with no line or sting over it, in LUFS
+music | a section lasts, in s | layers that were in | for, in s | how loud with no line or sting over it, in LUFS (a danger wants 6 dB over the calm)
 evening | 14.6 | none | 14.5 | -21.1
 evening | 14.6 | drums | 14.5 | -19.8
 

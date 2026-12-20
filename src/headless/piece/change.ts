@@ -20,6 +20,7 @@ import { namesMeant } from './change-names'
 import { settingsUnheard } from './change-unheard'
 import { MIX } from './format'
 import { mixPresetNamed, placeOfChain } from './mix-presets'
+import { partsGone } from './parts-gone'
 import { areRows, OFF, waysIn } from './plays'
 import { bankSound, saysTwice } from './sounds'
 import { writeOut } from './written-out'
@@ -221,7 +222,7 @@ export function changePiece(
     issues.push({ kind: 'wrong', path: field, message: slipSaid(field, value) })
   }
   const { change, issues: said } = namesMeant(document, given)
-  issues.push(...said, ...writeOut(document, change))
+  issues.push(...said, ...partsGone(document, change), ...writeOut(document, change))
   const drop = (
     from: JsonObject,
     keys: readonly string[],

@@ -1534,7 +1534,9 @@ in the change it becomes the first version of a piece of its own.
 - **`null` takes away** what is under that name. For a part in a section it takes back
   what the section said of it. Where the section said nothing itself, and only the one it
   is `like` does, the part rests. All else that only that one says goes on, such as a move, a
-  pedal or a tempo, and that is told: write what is meant, for a move one value.
+  pedal or a tempo, and that is told: write what is meant, for a move one value. A part that is
+  taken out goes with all that the sections play, pedal and move of it, which is told. What
+  another part needs of it, because it follows it or makes room for it, is refused.
 - **Another `sound`, another `device` or another way to play** drops what belonged to the
   one before: the `preset`, the `params` and the moves of its controls, in the sections too, or
   the fields of the way before. That is told.

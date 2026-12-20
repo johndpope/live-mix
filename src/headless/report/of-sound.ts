@@ -32,6 +32,7 @@ const OF_A_GAME: readonly (ProblemCode | RemarkCode)[] = [
   'covered_line',
   'held_down',
   'cut_music',
+  'gap_in_music',
   'as_made',
 ]
 /** What is said of how a sound ends. A rehearsal is cut where its time is over, and that is no fault of it. */

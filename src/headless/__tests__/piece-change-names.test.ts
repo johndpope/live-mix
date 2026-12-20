@@ -98,7 +98,10 @@ describe('a name in a change that is written a little otherwise', () => {
     expect((other.document.parts as JsonObject).piano).toEqual({ sound: 'harp', level: 0 })
     const gone = changed({ parts: { Piano: null } })
     expect(Object.keys(gone.document.parts as JsonObject)).toEqual(['bass', 'kick', 'wide'])
-    expect(gone.said).toEqual(['mended: parts.Piano: was read as piano, as the part is called'])
+    expect(gone.said).toEqual([
+      'mended: parts.Piano: was read as piano, as the part is called',
+      'mended: parts: "piano" went, with all that the sections play, pedal and move of it',
+    ])
   })
 
   it('is taken for nothing where more than one could be meant', () => {
@@ -222,6 +225,7 @@ describe('a name in a change that is written a little otherwise', () => {
     })
     expect(said).toEqual([
       'mended: sections.Verse.play.flute: was read as Flute, as the part is called',
+      'mended: parts: "piano" went, with all that the sections play, pedal and move of it',
     ])
     // Where the change takes all the groups away none of them is meant.
     const none = { groups: null, sections: { Verse: { moves: { 'Low End.level': 1 } } } }
@@ -340,6 +344,7 @@ describe('a name in a change that is not there', () => {
     expect(said).toEqual([
       'mended: parts.pad: is not in it, so null takes nothing away. It has piano, bass, kick and wide, which is its pad.',
       'mended: spaces.room: is not in it, so null takes nothing away. It has big hall.',
+      'mended: parts: "bass" went, with all that the sections play, pedal and move of it',
     ])
   })
 

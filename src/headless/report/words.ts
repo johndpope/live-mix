@@ -198,15 +198,15 @@ export function outlineText(
  * what they heard is answered: they called that wrong, so it is not meant.
  */
 function askedOf(report: Report, before: SaidBefore, nearer = false): string {
-  const { problems } = report
+  const { problems, remarks } = report
+  // What they said of themselves is no news to them.
+  const known = heardBeforeIn(report, before)
+  const isMore = remarks.some((its) => !isFine(its, before) && !known.includes(its.code))
   const isOutside = nearer && (leftBeside(report, before)?.outside.length ?? 0) > 0
   const measured = 'This was measured, and nobody has heard it.'
   const left = problems.filter((its) => !isFine(its, before))
   const isSome = left.length > 0 && left.length < problems.length
-  const named = [
-    ...(left.length > 0 && !isSome ? ['the problems'] : []),
-    ...heardBeforeIn(report, before),
-  ]
+  const named = [...(left.length > 0 && !isSome ? ['the problems'] : []), ...known]
   const atOnce = atOnceIn(report, before)
   const answers = [
     ...(isSome ? ['the problems, but for those the person said are fine'] : []),
@@ -214,14 +214,22 @@ function askedOf(report: Report, before: SaidBefore, nearer = false): string {
     ...(atOnce.length > 0 ? [`${listed(atOnce)} unless that is meant`] : []),
   ]
   if (answers.length === 0 && !isOutside) {
-    return `${measured} Ask the person to listen before you change more.`
+    return `${measured} ${ASKS[isMore ? 'above' : 'alone']}`
   }
   const isLong = isSome || answers.length > 1 || named.length > 1
   const first =
     answers.length === 0
       ? 'Bring it nearer'
       : `Answer ${answers.join(', and ')}${isOutside ? `${isLong ? ',' : ''} and bring it nearer` : ''}`
-  return `${measured} ${first}, in three rounds at most, then ask the person to listen.`
+  // What is to be brought nearer is what was worth a look, so there is nothing beside it to tell.
+  const tell = isMore && answers.length > 0 ? ', and say what is left' : ''
+  return `${measured} ${first}, in three rounds at most, then ask the person to listen${tell}.`
+}
+
+/** What a report asks for that finds nothing to put right: with nothing else in it, and with what is worth a look above. */
+export const ASKS = {
+  alone: 'Ask the person to listen before you change more.',
+  above: 'Ask the person to listen, and say what is above.',
 }
 
 /** What is left, and then what is fine by them: that comes after all else, so that what is told in full is what is left. */

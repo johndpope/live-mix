@@ -25,6 +25,7 @@ import { type ToolHost } from '../tools/host'
 import { type ToolRun } from '../tools/tool'
 import { isAsked } from './asked'
 import { bankOf } from './baked'
+import { gapsOfDialsSaid, gapsHeard, type MusicStrength } from './gaps'
 import { happened } from './happened'
 import { type HowMade, makeThings } from './make-things'
 import { type Loaded, playScript } from './play-script'
@@ -73,6 +74,7 @@ export async function rehearse(
   const files = new Map<string, Loaded>()
   const baked = new Map<string, Baked>()
   const said = new Map<string, readonly string[]>()
+  const strengths = new Map<string, MusicStrength>()
   const isSilent = new Set<string>()
   const file = (url: string, loaded: Loaded, frames = 1): BankFile => {
     files.set(url, loaded)
@@ -81,12 +83,13 @@ export async function rehearse(
   const howMade = await makeThings(
     heard,
     { workers, held, signal, onProgress: (done, what) => onProgress?.(done * MADE, what) },
-    ({ path, kind }, made) => {
+    ({ path, kind, names: [name] }, made) => {
       // A sound can have the name that the second variation of another would get, and no number.
       const its = made.sounds.map(({ audio }, number) =>
         file(`${path} ${number}`, audio, audio.channels[0].length),
       )
       baked.set(path, made.baked(its))
+      if (made.strength) strengths.set(name, made.strength)
       // Music has no figure here. It was measured as the piece that it was made from.
       if (made.loudest === null && kind !== 'music') isSilent.add(path)
       else said.set(path, made.said)
@@ -132,13 +135,24 @@ export async function rehearse(
       kind === 'music' ||
       told.sounds.some((each) => each.kind === kind && each.name === name && each.played > 0),
   )
+  const { seconds, calls } = part
+  const { layers } = told
+  const gaps = gapsHeard({
+    ...{ told: played.events, calls, layers, bank, strengths, seconds, from: stretch?.from },
+  })
   const game = {
-    ...told,
+    ...{ ...told, ...(gaps.length > 0 && { gaps }) },
     silent: inIt.map(({ path }) => path).filter((path) => isSilent.has(path)),
   }
-  const remarks = inIt.flatMap(({ path }): Remark[] => {
+  const remarks = inIt.flatMap(({ path, names: [name] }): Remark[] => {
     const more = shipped.said.get(path)
-    return [...(said.get(path) ?? []), ...(more === undefined ? [] : [more])].map((each) => ({
+    const strength = path === inside('music', name) ? strengths.get(name) : undefined
+    const its = strength && { name, ...bank.music?.[name], dials: bank.dials, strength }
+    return [
+      ...(said.get(path) ?? []),
+      ...(its ? gapsOfDialsSaid(its, gaps) : []),
+      ...(more === undefined ? [] : [more]),
+    ].map((each) => ({
       code: 'as_made',
       said: `${path}: ${each}`,
     }))

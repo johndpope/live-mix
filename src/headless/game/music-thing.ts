@@ -14,6 +14,7 @@ import { STOCK_DEVICES } from '../piece/sounds'
 import { amount, counted, quoted, quotedName } from '../say'
 import { type ToolHost } from '../tools/host'
 import { fileNames } from './file-names'
+import { strengthLive, strengthOf } from './gaps'
 import { layerOf, MAIN } from './layers'
 import { liveMusic, patchOf, whyNotLive } from './live'
 import { renderMusic } from './music'
@@ -183,7 +184,8 @@ async function madeToFiles(
     return { section, seconds, its: places[index] }
   })
   const baked = inFiles(phrases, inDb(made.levelDb))
-  return { sounds, said: saidOfMusic(piece, layers, made), baked }
+  const strength = strengthOf(piece, layers, made)
+  return { sounds, said: saidOfMusic(piece, layers, made), baked, strength }
 }
 
 /** A phrase, and for each of its layers where the sound of it is among all. */
@@ -204,7 +206,7 @@ const inFiles =
 
 async function madeLive(
   piece: Piece,
-  { layers, parts: said }: Written,
+  { layers = {}, parts: said }: Written,
   { workers, held }: ToolHost,
   run?: JobRun,
 ): Promise<MadeThing> {
@@ -213,6 +215,7 @@ async function madeLive(
   return {
     sounds: [],
     said: saidOfLive(made),
+    strength: strengthLive(piece, layers, phrases),
     baked: asNotes({ phrases, parts, levelDb: inDb(levelDb) }),
   }
 }

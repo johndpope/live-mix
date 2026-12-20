@@ -677,6 +677,17 @@ describe('what is only said of a rehearsal', () => {
       chase: { piece: pieceOf({ chase: './chase.wav' }) },
     }
   }
+  /** Music that goes round two sections, with one part in the calm and another in the danger. */
+  const watch = (calm: JsonObject, danger: JsonObject): JsonObject => {
+    const piece = { ...pieceOf({ low: './low.wav', high: './high.wav' }), form: 'calm danger' }
+    const sections = { calm: { bars: 4, play: calm }, danger: { bars: 4, play: danger } }
+    const layers = {
+      still: { parts: ['low'], when: { danger: [0, 0.5] } },
+      alarm: { parts: ['high'], when: { danger: 0.5 } },
+    }
+    return { dials: { danger: 0 }, music: { village: { piece: { ...piece, sections }, layers } } }
+  }
+  const [low, high] = [{ low: 'x...............' }, { high: 'x...............' }]
   const drill = (more: JsonObject): JsonObject => ({
     sounds: { drill: { sound: toned(600, more), held: true } },
   })
@@ -714,6 +725,14 @@ describe('what is only said of a rehearsal', () => {
     cut_music: [
       { bank: { music: music(30) }, script: [village, { at: 3, music: 'chase' }], seconds: 28 },
       { bank: { music: music(2) } },
+    ],
+    // A section for the calm and one for the danger go round whatever the dial says.
+    gap_in_music: [
+      {
+        ...{ bank: watch(low, high), seconds: 20 },
+        script: [village, { at: 1, dial: { danger: 1 } }],
+      },
+      { bank: watch({ ...low, ...high }, { ...low, ...high }) },
     ],
     as_made: [
       { bank: drill({}), script: [{ at: 0, hold: 'drill', until: 1 }], seconds: 2 },

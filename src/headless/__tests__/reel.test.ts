@@ -181,6 +181,7 @@ describe('a question', () => {
         'covered_line',
         'held_down',
         'cut_music',
+        'gap_in_music',
       ],
       ...['struck_at_once', 'one_touch', 'no_figure', 'bare'],
       ...['dark', 'dry', 'clean', 'narrow', 'one_loudness', 'all_play', 'as_made'],
@@ -211,6 +212,7 @@ describe('a question', () => {
     ['covered_line', 'Is "keys" hard to understand in it?'],
     ['held_down', 'Does all else in it duck away for a moment when something loud comes?'],
     ['cut_music', 'Does the music "keys" break off before it has come to an end?'],
+    ['gap_in_music', 'Does the music "keys" all but stop for a while in it?'],
     ['as_made', 'Does anything in it sound otherwise than it was meant to?'],
   ] as const)(
     'about all of a sound of which %s is said agrees with the report as well',

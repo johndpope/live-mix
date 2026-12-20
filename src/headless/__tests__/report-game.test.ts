@@ -349,7 +349,7 @@ describe('a rehearsal in words', () => {
         'layers: drums of village from 13.8 to 27.4 (swells in over 1.5 s)',
         'never came in: music.village.layers.pads. Who comes in is settled shortly before a phrase begins, by where the dials have got to by then: a dial takes some seconds to glide to where it is turned. No more than 2 come in at one phrase, and one with a "chance" only now and then.',
         '',
-        'music | a section lasts, in s | layers that were in | for, in s | how loud with no line or sting over it, in LUFS',
+        'music | a section lasts, in s | layers that were in | for, in s | how loud with no line or sting over it, in LUFS (a danger wants 6 dB over the calm)',
         'village | 3.4 to 6.8 | none | 13.6 | -23.4',
         'village | 3.4 to 6.8 | drums | 13.6 | -20.0',
         'chase | 2.5 | none | 10 | -',
@@ -378,6 +378,20 @@ describe('a rehearsal in words', () => {
     expect(reportText(reportOf(game({ layers })))).toContain(
       '\nlayers: low of village from 0.1 to 9 and high of village from 0.1 to 9 (swells in over 0.25 s)\n',
     )
+  })
+
+  it('says what a danger wants only where there are two rows of music to compare', () => {
+    const calm: GameReport['passages'][number] = {
+      ...{ music: 'village', layers: [], seconds: 16, loudness: -23 },
+      sectionSec: [8, 8],
+    }
+    const danger = { ...calm, layers: ['drums'], loudness: -17 }
+    const head = (passages: GameReport['passages']): string | undefined =>
+      reportText(reportOf(game({ passages })))
+        .split('\n')
+        .find((each) => each.startsWith('music | a section lasts'))
+    expect(head([calm])).toMatch(/, in LUFS$/)
+    expect(head([calm, danger])).toMatch(/, in LUFS \(a danger wants 6 dB over the calm\)$/)
   })
 
   it('tells what was said when its sounds were made, of more of them than of what is worth a look in a piece', () => {

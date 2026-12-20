@@ -573,24 +573,26 @@ The piece as a short film in words first, then as music.
 
 ## The story
 
-First write ten sentences or a page: who it is, which small thing they want, what stands in the way, the one act by which it turns, the last picture. Build it on one thing that music can do: come nearer, wait, fall out of step over a bass that keeps it, break off, be silent before an answer. Soft, a rise, a stop and then, at two thirds, all at once is what everybody writes.
+First write ten sentences: who it is, which small thing they want, what stands in the way, the one act by which it turns, the last picture. Build it on one thing that music can do: come nearer, wait, fall out of step over a bass that keeps it, break off, be silent before an answer. Soft, a rise, a stop and then, at two thirds, all at once is what everybody writes.
 
-Somebody carries a ladder upstairs at night, alone, and knocks against the wall. A door opens: "Wait, I'll take the other end." Two carry it up. Yours is another.
+Somebody carries a ladder upstairs at night, alone, and knocks against the wall. A door opens: "Wait, I'll take the other end." Two carry it up.
 
 The story gives the arc, not new material for each scene: three or four scenes a minute, which share twelve parts at most. Then the lead sheet, a line for each scene: how long, who plays, how high, how loud, who is silent, how it lets go, what opens in it and what stops once that is open (topic "movement", topic "pedal"). Ask of every stretch: what do I wait for now?
 
 - stairs, 12 s: the tune, low and alone. A knock breaks it off. Does it go on?
 - door, 8 s: a second voice takes up its last notes, higher. It waits.
-- both, 15 s: the two side by side, hands, bass. It opens to the sides. Do they get there?
+- both, 15 s: the two side by side, hands, bass. It opens to the sides.
 - end, 23 s: the first notes again, slower, over a chord they never had, and then at home.
 
 ## One tune
 
-Take a sentence out of the story: its stresses are the long notes, and it rises and falls as the voice does. The first that comes is everybody's: write three, keep the one you would know after four notes. It has one highest note and uneven breaths.
+Take a sentence out of the story: its stresses are the long notes, and it rises and falls as the voice does. The first that comes is everybody's: write three, and keep what you know after four notes. It has one highest note and uneven breaths.
 
-It is heard whole within the first half minute. Then it goes, and comes back at least three more times, each time told differently: topic "variation". What never stops cannot come back, and just before it does, nobody plays its first notes. The best return stands on other ground: the same notes over other chords, as in topic "a-piece".
+It is heard whole within the first half minute. Then it goes, and comes back at least three times, told differently each time: topic "variation". What never stops cannot come back, and just before it does, nobody plays its first notes. The best return stands on other ground: the same notes over other chords, as in topic "a-piece".
 
 **The chords** have thirds, are struck by a hand and change by one habit: on the bar line, half a beat late, as here, or over a drum machine in one figure (topic "grooves"). They lead somewhere: what one asks for comes within eight seconds.
+
+**Do not send this as your piece.** It shows how one is written: yours has a tune, chords and sections of its own.
 
 \`\`\`json piece
 {
@@ -672,14 +674,14 @@ Write the biggest scene first, and keep out of the others what only it may have:
 
 ## While you write
 
-- The bass is a second tune: one held note at first, a walk in the big scene. The beat is heard in it: eight notes half a beat late made a whole band stumble. Under B flat 2 no two notes lie closer than a fourth.
+- The bass is a second tune: one held note at first, a walk in the big scene. Its beat is heard: eight notes half a beat late made a whole band stumble. Under B flat 2 no two notes lie closer than a fourth.
 - Each voice has its own octave, and answers in the gaps of the tune.
 - From one chord to the next a hand keeps the notes that both have and moves the others by a step.
 - Not all enter on beat 1 and play to the end: each rests one bar in four.
 
 ## The end
 
-Somebody plays the end, and it rings: nothing breaks off. Take parts away scene by scene, and slow down, by \`tempo\`, as here, or by \`"performing": true\` on the piece, not by both. Or stop at the top, and let that chord ring. A held tone between 200 Hz and 2 kHz carries the last seconds, for a phone plays no deep note. Two beats before the last player stops it already stands at its full level, at most 4 dB under them, or the piece ends as they stop. Then all goes down together, the lowest voice too, by 3 to 6 dB a second for about ten. Where drums leave, a crash 4 to 6 dB under the mix covers them.`,
+Somebody plays the end, and it rings. Take parts away scene by scene, and slow down, by \`tempo\` or by \`"performing": true\` on the piece, not by both. Or stop at the top, and let that chord ring. A held tone between 200 Hz and 2 kHz carries the last seconds on a phone. Two beats before the last player stops it already stands at its full level, at most 4 dB under them, or the piece ends as they stop. Then all goes down together, the lowest voice too, by 3 to 6 dB a second for about ten. Where drums leave, a crash 4 to 6 dB under the mix covers them.`,
   },
   {
     topic: 'variation',
@@ -2821,7 +2823,7 @@ Music that follows a game: calm and danger in one piece, and stings.
 
 ## A calm and a danger in one piece
 
-The piece:
+The piece. Its sections go round whatever a dial says, so **every layer has notes in every section**: one for the calm alone is a hole in the danger.
 
 \`\`\`json piece
 {
@@ -2872,7 +2874,7 @@ The piece:
 }
 \`\`\`
 
-Its layers, in the bank:
+Its layers:
 
 \`\`\`json bank
 {
@@ -2894,32 +2896,32 @@ Its layers, in the bank:
 
 ## When danger comes, something leaves
 
-Two parts that stay under two that come are only 3 dB softer than all four: one still hears the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes a bar, not 5.
+Two parts that stay under two that come are only 3 dB softer than all four. Here the piano goes and four parts come: 7 dB louder, with 38 notes a bar, not 5.
 
 - **Little is always there**, or nothing.
 - **The tune stays, in another voice**: an octave lower in the brass.
 - **The danger is denser and brighter**: sixteenths in high bows, and drums, where the calm has long notes.
 - **A step comes before it**: the pulse, alone under the calm.
 
-Rehearse it with the dial at 0, 0.3 and 1, three sections each. If the danger is less than 6 dB over the calm, take something from it or let more come.
+Rehearse it with the dial at 0, 0.3 and 1, three sections each. If the danger is less than 6 dB over the calm, take something away or let more come.
 
 ## A piece of its own
 
-What lasts for minutes, and any other place, is a piece of its own. \`make_music\` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
+What lasts for minutes, and any other place, is a piece of its own. \`make_music\` judges it as it will be heard. Of a piece with layers it hears all of them at once, which never happens: make the danger first, with its parts alone, then the calm beside it.
 
-All pieces come out equally loud, each with all of its layers, however soft its sections are. So give a calm piece a \`level\` in the bank: \`{ "piece": "meadow", "level": -6 }\`.
+All pieces come out equally loud, each with all of its layers. So give a calm piece a \`level\` in the bank: \`{ "piece": "meadow", "level": -6 }\`.
 
 ## What each piece needs
 
 - **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts \`beats * 60 / tempo\` seconds: a bar of 4/4 has four beats, one of 6/8 three.
-- **A long round**, with \`"loop": true\`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one.
-- **No beginning, no end**: no intro, no last chord. It goes round also with \`"loop": false\`. One that is to end gets an empty section to ring out in. \`performing\` bends the time, and sections get longer than written: \`{ "bend": 0, "close": 0 }\` keeps them even.
+- **A long round**, with \`"loop": true\`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one where others play.
+- **No beginning, no end**: no intro, no last chord. One that is to end gets an empty section to ring out in. \`performing\` bends the time, and sections get longer than written: \`{ "bend": 0, "close": 0 }\` keeps them even.
 - **What moves over the whole piece comes back** with each round: end it where it began (topic "movement").
-- **Room for voices** in the middle: move the parts aside with \`pan\`, and leave rests in the tune.
+- **Room for voices** in the middle: \`pan\` the parts aside, and leave rests in the tune.
 - **Effects on the parts.** A compressor, tape, drive or limiter on the \`mix\` is left out once parts come and go. Of a ready chain its tone and width stay.
 - **Three layers at most**: a minute of one takes 22 MB, and a game holds 96. What rings on after each section counts too: a recorded piano took 6 with the pedal \`"chords"\`, 16 with \`"down"\`.
 
-A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to four sections, and is away for two or more.
+A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to four sections, and away for two or more.
 
 ## Stings
 
@@ -2940,7 +2942,7 @@ A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to 
 }
 \`\`\`
 
-It begins at once, not on the beat, so it has no pulse of its own. It stays in the key of the music, which steps back \`under\` it, by 9 dB if you say nothing, until it has rung out. So keep it to three seconds, with no pedal or \`"pedal": [0, [4, 0]]\`: with \`"chords"\` this one rang for seven. With a \`sound\` in place of \`piece\` it is a blow that stands alone.
+It begins at once, not on the beat, so it has no pulse of its own. It stays in the key of the music, which steps back \`under\` it, by 9 dB if you say nothing, until it has rung out. So keep it to three seconds, with no pedal or \`"pedal": [0, [4, 0]]\`: with \`"chords"\` this one rang for seven. With a \`sound\` for \`piece\` it is a blow that stands alone.
 
 Where all is lost the music goes too: \`{ "sting": "lost", "music": null, "over": 0.5 }\` in a script.`,
   },
@@ -3159,11 +3161,11 @@ const audio = createGameAudio({ bank, base })
 // A browser lets nothing sound before a press.
 for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => audio.wake())
 
-// How things are. Say it as often as you like, with null for none.
+// How things are. Say it as often as you like, with null for none, and a dial from 0 to 1.
 audio.music('waiting')
 audio.ambience('platform')
 audio.room('platform')
-audio.dial('late', 0.7)
+audio.dial('late', 0)
 await audio.prepare()
 // A door falls shut, and all of that turns at once, or in so many seconds.
 audio.ambience(null, { over: 0 })

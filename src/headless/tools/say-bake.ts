@@ -15,6 +15,7 @@ import { listed } from '../names'
 import { listedShort } from '../report/say'
 import { counted, quoted, sizeSaid, tailOf } from '../say'
 import { mendedLines } from './issue-lines'
+import { baseOf, CODE_PAGE, codeLines } from './say-game-code'
 
 /** How many things are named in a row, and how many get a line of their own. */
 const NAMED = 12
@@ -52,8 +53,7 @@ export function bakeText(name: string, its: Bake, { issues, missing, source }: F
     `folder: ${folder}`,
     `bank: ${folder}/${BANK_FILE}`,
     ...(source ? [sourceLine(source)] : []),
-    ...namedLine('made', madeOf(its)),
-    ...thereLine(its),
+    ...namedLine(its.there === 0 ? 'made' : 'written', madeOf(its)),
     '',
     ...mendedLines(issues),
     ...(filesOf(things).length === 0 ? [] : [...costLines(things), ...plainSaid(its), '']),
@@ -63,6 +63,7 @@ export function bakeText(name: string, its: Bake, { issues, missing, source }: F
     ...tidiedLines(tidied, unused),
     ...dialLines(bank),
     playedSaid(bank),
+    ...codeLines(baseOf(folder, name), bank),
   ].join('\n')
 }
 
@@ -132,30 +133,27 @@ const sourceLine = ({ name, unmade }: Required<Found>['source']): string =>
 const madeOf = ({ things }: Bake): string[] =>
   things.flatMap(({ thing, isNew }) => (isNew ? [thing.path] : []))
 
-function doneSaid({ things, isNewBank }: Bake, missing: Found['missing']): string {
-  const made = things.filter(({ isNew }) => isNew).length
-  const stood = things.length - made
-  const was = (count: number): string =>
-    `${counted(count, 'thing')} ${count === 1 ? 'was' : 'were'}`
+/** What was done, and once whether anything of it was made anew: a rehearsal before it may have made all there is. */
+function doneSaid({ things, there, isNewBank }: Bake, missing: Found['missing']): string {
+  const written = things.filter(({ isNew }) => isNew).length
+  const stood = things.length - written
   if (things.length === 0 && isNewBank) {
     const why = missing.size === 0 ? 'nothing in it to make' : 'no recording of its lines'
     return `there is ${why}, so the bank alone was written.`
   }
-  if (made === 0) {
+  if (written === 0) {
     return isNewBank
       ? 'all that is in it stood there already, and the bank alone was written again.'
       : 'nothing was changed since the last time, so nothing was made.'
   }
-  return stood === 0 ? `${was(made)} made.` : `${was(made)} made, and ${stood} stood there already.`
-}
-
-/** What a bake after a rehearsal has not to do again. */
-function thereLine({ there, things }: Bake): string[] {
-  if (there === 0) return []
-  const all = things.filter(({ isNew }) => isNew).length
-  const which = there === all ? 'All of that' : `${there} of these`
-  const was = there === all || there === 1 ? 'was' : 'were'
-  return [`${which} had been made before, and ${was} only packed and written.`]
+  const was = (count: number): string => (count === 1 ? 'was' : 'were')
+  const before = `had been made before and ${was(there)} only packed and written`
+  const others = stood === 0 ? '' : `, and ${stood} stood there already`
+  const made = written - there
+  if (made === 0)
+    return `nothing was made anew, since ${counted(there, 'thing')} ${before}${others}.`
+  const packed = there === 0 ? '' : `, ${there} ${before}`
+  return `${counted(made, 'thing')} ${was(made)} made${packed}${others}.`
 }
 
 const namedLine = (what: string, names: readonly string[]): string[] =>
@@ -386,7 +384,7 @@ function playedSaid({ music = {} }: GameBank): string {
     ),
   )
   return [
-    'The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, where "bank" is what is in bank.json and "base" the address of its folder, with a slash at the end. The code for it, and a page to try the folder, are in music_guide under "game-code".',
+    `The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, as in the code below. What else it can say, what is loaded when, and a page to try the folder are in music_guide under ${quoted(CODE_PAGE)}.`,
     ...(own.length === 0
       ? []
       : [
@@ -395,7 +393,7 @@ function playedSaid({ music = {} }: GameBank): string {
     ...(live.length === 0
       ? []
       : [
-          `${theyAre(live)} played live, so it also hands in "device", which finds ${listed([...new Set(devices)])} by their ids: (id) => describeStockWasmDevice(id) ?? NODE_DEVICES.find((each) => each.id === id), the first of @kieranklaassen/live-mix/dsp and the second of @kieranklaassen/live-mix.`,
+          `${theyAre(live)} played live, so it also hands in "device", which finds ${listed([...new Set(devices)])} by their ids.`,
         ]),
   ].join(' ')
 }

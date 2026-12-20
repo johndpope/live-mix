@@ -15,7 +15,7 @@ import { type Unseen } from './unseen'
  * What form a report is in. It goes up by one when a report can say something that
  * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
  */
-export const REPORT_FORMAT = 9
+export const REPORT_FORMAT = 10
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -48,6 +48,8 @@ export const PROBLEMS = {
   held_down:
     'What a game plays at once is so loud that its end holds the peaks far down, and all else with them.',
   cut_music: 'Music was left in the middle of a phrase, since none of its phrases ended in time.',
+  gap_in_music:
+    'Music all but stops: the layers that a dial has in have no notes in some of its sections, or none is in.',
 } as const
 
 export type ProblemCode = keyof typeof PROBLEMS

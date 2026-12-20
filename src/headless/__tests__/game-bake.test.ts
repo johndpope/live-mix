@@ -371,6 +371,25 @@ describe('a second bake', () => {
     expect(files).toEqual(new Map([...before, ['harbour/bake.json', none]]))
   })
 
+  it('makes music again of which an earlier build of the same version kept too little', async () => {
+    const { files, baked } = baking()
+    await baked()
+    const before = new Map(files)
+    const { things, ...rest } = JSON.parse(String(files.get('harbour/bake.json'))) as {
+      things: Record<string, JsonObject>
+    }
+    const { strength, ...village } = things['music.village']
+    expect(strength).toBeDefined()
+    const record = { ...rest, things: { ...things, 'music.village': village } }
+    files.set('harbour/bake.json', JSON.stringify(record))
+    const [first, ...others] = await baked()
+    expect(first).toBe('harbour/bake.json')
+    expect(others.length).toBeGreaterThan(0)
+    expect(others.filter((file) => !file.startsWith('harbour/music/'))).toEqual([])
+    expect(files).toEqual(before)
+    expect(await baked()).toEqual([])
+  })
+
   it('goes on from where the one before it was ended', async () => {
     const held = heldGames(UNPACKED)
     const { jobs, baked } = baking({}, held)

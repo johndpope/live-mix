@@ -172,7 +172,7 @@ worth a look (wet and narrow):
 - the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
 
 Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.
-This was measured, and nobody has heard it. Ask the person to listen before you change more.
+This was measured, and nobody has heard it. Ask the person to listen, and say what is above.
 A change to it is sent as {"from": "first-light@1", "change": {…}}.
 ```
 
@@ -631,6 +631,10 @@ filled in or mended:
 It is kept as first-light@draft. Send only what puts it right, and null for a field that should not be there: {"from": "first-light@draft", "change": {…}}
 ```
 
+A piece in which more than half of the notes are those of an example in `music_guide` is made
+as any other is. The answer says so with the page, since it shows how a piece is written, and
+whoever asked for one gets their own.
+
 An answer has room for 24 things that are wrong and 12 that were mended, and says
 how many more there are. What is the same of several parts or bars is one line of these,
 with where it is: `sections.A.play.keys, bars 2 and 4: …`. What the music is without or has
@@ -763,6 +767,11 @@ and chords it was more than 80 percent sure of, 1,604 of 1,635 were right. Of th
 chords it finds the lowest note (84 of 84) and seldom the highest (14 of 91). In recordings
 with a singer, with several instruments or with noise more of it is wrong, and nobody has
 counted how much.
+
+Where each note of a sound of the library stands alone, it can be the keys of an instrument.
+The answer says that with the call of `make_instrument` for it, which works as it stands.
+`describe_sounds` names it beside the two other ways to play a recording, whole and cut, where
+that has notes and no beat.
 
 A recording that is known to be of a cymbal, by how it was made or by what it is called, has
 no notes, and each of its strokes is told as `cymbal`. One that is only called so has them

@@ -10,7 +10,7 @@ import { type GameBank } from '../../game/types'
 import { idOfText } from '../../library/entry'
 import { freeName } from './file-names'
 import { type GameFolder } from './games'
-import { type Baked, type Thing, type ThingKind } from './thing'
+import { type Baked, type MadeThing, type Thing, type ThingKind } from './thing'
 
 /** The bank that a game reads, and what the next bake reads. Until one is done the second of them lies there alone. */
 export const BANK_FILE = 'bank.json'
@@ -33,7 +33,7 @@ const FOLDERS: Readonly<Record<ThingKind, string>> = {
 }
 
 /** A thing as it was made. */
-export interface KeptThing {
+export interface KeptThing extends Pick<MadeThing, 'strength'> {
   /** What the names of its files begin with: `sounds/old-door`. */
   readonly at: string
   /** A hash of all that it was made from. */

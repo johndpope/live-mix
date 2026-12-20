@@ -101,6 +101,8 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   held_down: 8,
   // Nobody measured what the rooms of a piece still give back half a second later.
   wet: 9,
+  // Nobody looked at what a dial leaves of each section.
+  gap_in_music: 10,
 }
 /** What is only said of a piece whose tones were held against each other. */
 const OF_TONES: readonly (ProblemCode | RemarkCode)[] = [...TONE_CODES, 'close_tones']

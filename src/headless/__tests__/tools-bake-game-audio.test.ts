@@ -331,12 +331,14 @@ describe('what is said of music that a game plays note by note', () => {
       .map((id) => describeStockWasmDevice(id) ?? NODE_DEVICES.find((each) => each.id === id))
     expect(found.length).toBeGreaterThan(1)
     expect(found).not.toContain(undefined)
-    // Whoever writes the game imports them, and nothing is found under a part of a name.
-    expect(line.match(/[@/\w-]*live-mix[/\w-]*/g)).toEqual([
+    // The code below has it whole, and nothing is found under a part of a name.
+    expect([...text.matchAll(/^import .+ from '(.+)'$/gm)].map(([, from]) => from)).toEqual([
       '@kieranklaassen/live-mix/game',
-      '@kieranklaassen/live-mix/dsp',
       '@kieranklaassen/live-mix',
+      '@kieranklaassen/live-mix/dsp',
     ])
+    expect(text).toContain('\nconst device = (id) => ')
+    expect(text).toContain('createGameAudio({ bank, base, device })')
   })
 })
 
@@ -469,6 +471,54 @@ describe('what is worth a look', () => {
     expect(Math.abs(baked.hello.level - level)).toBeLessThan(0.1)
     const nearer = { ...lines, bye: { ...lines.bye, level: level + 4 } }
     expect(await its.said({ lines: nearer })).not.toContain('worth a look')
+  })
+
+  it('is an effect that was left out of music, with the setting by which a tone stays', async () => {
+    const hits = 'x...x...x...x...'
+    const files = withFiles({ './low.wav': toneOf(0.4, 0.1), './high.wav': toneOf(0.4, 0.1) })
+    const lookWith = async (device: string, params: JsonObject = {}): Promise<string> => {
+      const piece = {
+        ...{ feel: STRICT, tempo: 240, form: 'a', loop: true },
+        parts: { low: './low.wav', high: './high.wav' },
+        sections: { a: { bars: 2, play: { low: hits, high: hits } } },
+        mix: { effects: [{ device, params }] },
+      }
+      const layers = { alarm: { parts: ['high'], when: { danger: 0.5 } } }
+      const bank = { dials: { danger: 0 }, music: { watch: { piece, layers } } }
+      return lookAt(await baking(files).said(bank), 'music.watch') ?? ''
+    }
+    const stays = 'An ambient-eq stays where it is with "clear": 0.'
+    const tone = await lookWith('ambient-eq', { air: 2 })
+    expect(tone).toContain('Left out: the ambient-eq of the mix.')
+    expect(tone).toContain(stays)
+    expect(await lookWith('ambient-eq', { air: 2, clear: 0 })).not.toContain('Left out')
+    const other = await lookWith('compressor')
+    expect(other).toContain('Left out: the compressor of the mix.')
+    expect(other).not.toContain(stays)
+  })
+
+  it('is music that a dial leaves a hole in, by the bank as it is now', async () => {
+    const [low, high] = [{ low: 'x...x...x...x...' }, { high: 'x...x...x...x...' }]
+    const files = withFiles({ './low.wav': toneOf(0.4, 0.1), './high.wav': toneOf(0.4, 0.1) })
+    const its = baking(files)
+    const lookWith = async (calm: JsonObject, when: JsonObject): Promise<string | undefined> => {
+      const piece = {
+        ...{ feel: STRICT, tempo: 240, form: 'calm danger', loop: true },
+        parts: { low: './low.wav', high: './high.wav' },
+        sections: { calm: { bars: 2, play: calm }, danger: { bars: 2, play: { ...low, ...high } } },
+      }
+      const layers = { still: { parts: ['low'], when }, alarm: { parts: ['high'], when: AT_ONCE } }
+      const bank = { dials: { danger: 0 }, music: { watch: { piece, layers } } }
+      return lookAt(await its.said(bank), 'music.watch')
+    }
+    const AT_ONCE = { danger: 0.5 }
+    const hole =
+      '- music.watch: With "danger" at 1 its section "calm" is silent, for 2 of every 4 s. Write notes for "high" in "calm". Sections go round whatever a dial says, so each layer needs notes in every one.'
+    expect(await lookWith(low, { danger: [0, 0.5] })).toBe(hole)
+    // It is told again of music that stood there already, and not once the calm stays when the danger comes.
+    expect(await lookWith(low, { danger: [0, 0.5] })).toBe(hole)
+    expect(await lookWith(low, { danger: 0 })).toBeUndefined()
+    expect(await lookWith({ ...low, ...high }, { danger: [0, 0.5] })).toBeUndefined()
   })
 
   it('is a recording that is cut off at its end, or is silent', async () => {

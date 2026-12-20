@@ -11,6 +11,7 @@ import { isId } from '../../library/entry'
 import { type Issue } from '../issues'
 import { type JobRun } from '../jobs'
 import { isFileName, isPlace } from '../tools/named'
+import { type MusicStrength } from './gaps'
 
 /** The rate that everything a game plays is made at. */
 export const GAME_RATE = 48_000
@@ -60,6 +61,8 @@ export interface MadeThing {
   readonly baked: (files: readonly BankFile[]) => Baked
   /** What there is to say of how it came out, in sentences. Much of it only the making shows. */
   readonly said: readonly string[]
+  /** Of music: how strong it is in each phrase, layer by layer. What a dial leaves of it is read from that. */
+  readonly strength?: MusicStrength
 }
 
 export interface MadeSound {

@@ -155,6 +155,9 @@ function table(head: string, rows: readonly string[]): string[] {
   return ['', head, ...rows.slice(0, ROWS), ...(more > 0 ? [`and ${more} more in the report`] : [])]
 }
 
+/** What two rows of music are held against each other for. One alone has nothing beside it. */
+const BESIDE = ' (a danger wants 6 dB over the calm)'
+
 /** All that a game did, under the figures of the whole and the line on its stretch. */
 export function gameLines(game: GameReport): string[] {
   const { groups, music, layers, neverIn, passages, sounds, rounds = [] } = game
@@ -183,7 +186,7 @@ export function gameLines(game: GameReport): string[] {
     ...table(
       row(
         ...['music', 'a section lasts, in s', 'layers that were in', 'for, in s'],
-        'how loud with no line or sting over it, in LUFS',
+        `how loud with no line or sting over it, in LUFS${passages.length > 1 ? BESIDE : ''}`,
       ),
       passages.map(passageRow),
     ),

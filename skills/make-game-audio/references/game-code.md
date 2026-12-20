@@ -19,11 +19,11 @@ const audio = createGameAudio({ bank, base })
 // A browser lets nothing sound before a press.
 for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => audio.wake())
 
-// How things are. Say it as often as you like, with null for none.
+// How things are. Say it as often as you like, with null for none, and a dial from 0 to 1.
 audio.music('waiting')
 audio.ambience('platform')
 audio.room('platform')
-audio.dial('late', 0.7)
+audio.dial('late', 0)
 await audio.prepare()
 // A door falls shut, and all of that turns at once, or in so many seconds.
 audio.ambience(null, { over: 0 })

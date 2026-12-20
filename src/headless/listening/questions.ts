@@ -165,6 +165,9 @@ const QUESTIONS = {
     ofAll: ({ parts }) =>
       `Does the music ${oneNamed(parts)} break off before it has come to an end?`,
   },
+  gap_in_music: {
+    ofAll: ({ parts }) => `Does the music ${oneNamed(parts)} all but stop for a while in it?`,
+  },
   as_made: { ofAll: () => 'Does anything in it sound otherwise than it was meant to?' },
 } satisfies Record<ProblemCode | RemarkCode, Asks | AsksOfAll>
 

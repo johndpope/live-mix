@@ -235,10 +235,13 @@ describe('what comes about once a stretch is over', () => {
     calm: { parts: ['low'], when: { danger: [0, 0.5] } },
     hunt: { parts: ['high'], when: { danger: 0.5 } },
   }
+  // Each of the two has a stroke in both sections, so no dial leaves a hole in them.
+  const play = { low: 'x...............', high: 'x...............' }
+  const sections = { a: { bars: 1, play }, b: { bars: 1, play } }
   const bank: JsonObject = {
     dials: { danger: 0 },
     music: {
-      village: { piece: tune('./low.wav', './high.wav'), layers },
+      village: { piece: { ...tune('./low.wav', './high.wav'), sections }, layers },
       chase: { piece: tune('./chase.wav', './high.wav') },
     },
   }

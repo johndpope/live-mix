@@ -2782,6 +2782,9 @@ its report, but for what the last line of the report names. What that line only
 counts, as `and 2 more`, is told above it. As long as there is any of that, a report
 with nothing else to answer does not end with asking them to listen. It ends with
 `See that what they called wrong before is mended, then ask the person to listen.`
+What is only worth a look is told to the person as well: with a problem the last line ends
+with `then ask the person to listen, and say what is left`, and with none it is `Ask the
+person to listen, and say what is above`.
 
 ### What comes of it
 
@@ -3708,8 +3711,8 @@ whole, of a section, a part, a stretch, a note or a problem,
 `src/headless/__tests__/report-claims.ts` has a piece or a sound in which it
 holds, and a change that takes away what it measures. A test then requires that
 the claim is gone, or that the figure has moved as far as it has to. `missing`,
-`never_heard`, `covered_line`, `held_down`, `cut_music` and `as_made` are only said
-of the rehearsal of a game. Each of them has a bank and a script in
+`never_heard`, `covered_line`, `held_down`, `cut_music`, `gap_in_music` and `as_made`
+are only said of the rehearsal of a game. Each of them has a bank and a script in
 `game-rehearse.test.ts`, as they are and once more with that put right. A code or
 a figure without such a row does not compile. What is only given back, such as a
 name, a tempo or the level of a part, is measured of nothing and has no row.

@@ -13,6 +13,7 @@ import { type SaidBefore } from '../report/score'
 import { quoted } from '../say'
 import { midiOf, sheetOf } from '../sheet'
 import { soundFinder } from './finder'
+import { ofTheGuide } from './guide-example'
 import { toldOfNext } from './heard-next'
 import { type ToolHost } from './host'
 import { type Craft, makeWith } from './make'
@@ -40,7 +41,7 @@ const PIECES: Craft<Piece> = {
     )
     return {
       ...{ thing: piece, document, recordings: [...plays.values()], plays },
-      issues,
+      issues: document ? [...ofTheGuide(document), ...issues] : issues,
       before: async (shown, isMade) => {
         if (!piece || !document) return []
         const its = { from: shown?.name ?? from, shown, isMade }

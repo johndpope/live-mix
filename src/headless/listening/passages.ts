@@ -413,6 +413,9 @@ const PLAIN: readonly (readonly [name: RegExp, plain: string])[] = [
   [/\bin alone\b/g, 'where it is alone'],
   [/\bin together\b/g, 'where the others play'],
   [/\band together\b/g, 'and where the others play'],
+  // The further places of something, by the time alone.
+  [/(: |, |and )alone, at\b/g, '$1where it is alone, at'],
+  [/(: |, )together, at\b/g, '$1where the others play, at'],
 ]
 
 /** What a report says of a passage, as a sentence that can be read with nothing known of how that is written. */

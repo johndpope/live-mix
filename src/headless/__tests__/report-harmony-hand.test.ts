@@ -255,7 +255,7 @@ describe('what is told of a hand', () => {
     )
     expect(problems).toHaveLength(1)
     expect(problems[0].said).toMatch(
-      /^two notes of "piano" rub: B3 beside C5, .* for 3 beats in A, bar 3, beat 1 \(0:04\), and in 2 more places$/,
+      /^two notes of "piano" rub: B3 beside C5, .* for 3 beats in A, bar 3, beat 1 \(0:04\), and in 2 more places: A, bar 1, beat 1 \(0:00\) and A, bar 2, beat 1 \(0:02\)$/,
     )
   })
 

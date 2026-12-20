@@ -59,7 +59,7 @@ const OF = 'harbour-at-six@1'
 
 /** What it says while nobody spoke of it, of something with a problem in its report. */
 const NOBODY =
-  'This was measured, and nobody has heard it. Answer the problems, in three rounds at most, then ask the person to listen.'
+  'This was measured, and nobody has heard it. Answer the problems, in three rounds at most, then ask the person to listen, and say what is left.'
 
 /** What a tool says last of a report, before how a change to it is sent. */
 async function lastOf(answer: Promise<ToolAnswer>): Promise<string> {
@@ -1450,7 +1450,7 @@ describe('the answer to what they said', () => {
     expect(first).toMatch(/^"harsh" has no code/)
     expect(lines).toEqual([
       '- what the report said: covered_line',
-      '- what it did not say: silent, clipped, missing, never_heard, held_down, cut_music, lopsided, dark, narrow, silence_before, silence_inside, over_full_scale and as_made',
+      '- what it did not say: silent, clipped, missing, never_heard, held_down, cut_music, gap_in_music, lopsided, dark, narrow, silence_before, silence_inside, over_full_scale and as_made',
       '- what a report looks at in part or not at all: one_speaker and material',
       'A change that answers what is wrong goes to rehearse_game_audio: {"from": "quay@1", "change": {…}}',
     ])

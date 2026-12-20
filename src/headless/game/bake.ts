@@ -8,6 +8,7 @@ import { type ToolHost } from '../tools/host'
 import { type ToolRun } from '../tools/tool'
 import { bankOf } from './baked'
 import { type GameFolder } from './games'
+import { gapsOfDialsSaid } from './gaps'
 import { type HeardThing, isHeld, makeThings } from './make-things'
 import { type GameFormat, packed, type Packing, packingOf } from './pack'
 import { BakeRecord, hashOf, type KeptThing, type Tidied } from './record'
@@ -126,7 +127,11 @@ async function standingIn(
     }),
   )
   const standing = new Map(
-    things.map(({ path }) => [path, record.standing(path, hashes.get(path) ?? '')]),
+    things.map(({ path, kind }) => {
+      const kept = record.standing(path, hashes.get(path) ?? '')
+      // Two builds can have one version, and the earlier one kept nothing to read a hole from.
+      return [path, kind === 'music' && !kept?.strength ? undefined : kept]
+    }),
   )
   const asked = things.filter(({ path }) => standing.get(path) === undefined)
   return { packing, hashes, standing, asked }
@@ -210,7 +215,8 @@ async function bakeInto(
         const { thing, kept } = its
         const more = shipped.said.get(thing.path)
         const said = kept.said.map((each) => withName(each, thing))
-        return { ...its, said: [...said, ...(more === undefined ? [] : [more])] }
+        const gaps = thing.kind === 'music' ? gapsOf(thing.names[0], bank, kept) : []
+        return { ...its, said: [...said, ...gaps, ...(more === undefined ? [] : [more])] }
       }),
     }
   } catch (error) {
@@ -221,6 +227,10 @@ async function bakeInto(
     throw error
   }
 }
+
+/** Where a dial leaves next to nothing of music. It goes by the bank as it is now, also for music that stood there. */
+const gapsOf = (name: string, { music, dials }: GameBank, { strength }: KeptThing): string[] =>
+  strength ? gapsOfDialsSaid({ name, layers: music?.[name].layers, dials, strength }) : []
 
 /**
  * A bank with the music that is still to be made as the one before it has it:

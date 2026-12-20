@@ -100,7 +100,7 @@ describe('what stands there and cannot be read', () => {
     })
     expect(lines).toHaveLength(5)
     expect(lines.slice(1)).toEqual([
-      'wrong: parts.tune.duck: there is no part and no drum "kik"',
+      'wrong: parts.tune.duck: there is no part and no drum "kik", and with "duck": null this one makes room for none',
       'wrong: motifs.call: is 5, where the notes of a motif is meant',
       expect.stringMatching(/^wrong: sections\.A\.play\.tune\.motif: there is no motif "cal"/),
       'wrong: form: there is no section "B"',

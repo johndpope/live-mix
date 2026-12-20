@@ -177,8 +177,10 @@ describe('a bake after a rehearsal', () => {
     await rehearse(ROUND)
     const { text, made, files } = await bake({ from: 'harbour' })
     expect(made).toBe(0)
-    expect(text).toContain('harbour is baked: 7 things were made.')
-    expect(text).toContain('\nAll of that had been made before, and was only packed and written.\n')
+    expect(text.split('\n')[0]).toBe(
+      'harbour is baked: nothing was made anew, since 7 things had been made before and were only packed and written.',
+    )
+    expect(text).not.toContain('\nmade: ')
     const other = await program().bake({ bank: BANK })
     expect(other.text).not.toContain('had been made before')
     expect([...files.keys()].sort()).toEqual([...other.files.keys()].sort())

@@ -64,7 +64,13 @@ type GivenOfProblem = 'code' | 'said' | 'parts' | 'sections' | 'wanted' | 'try' 
 type HasNoRow = 'at' | 'close' | 'profile' | 'unseen' | 'game'
 /** What is only said of the rehearsal of a game, which has its rows in `game-rehearse.test.ts`. */
 export type OfAGame =
-  'missing' | 'never_heard' | 'covered_line' | 'held_down' | 'cut_music' | 'as_made'
+  | 'missing'
+  | 'never_heard'
+  | 'covered_line'
+  | 'held_down'
+  | 'cut_music'
+  | 'gap_in_music'
+  | 'as_made'
 
 /** The fields of something but for some of them, all of which it has. */
 type FieldsBut<Of, Some extends keyof Of> = Exclude<keyof Of, Some>

@@ -4,24 +4,26 @@ The piece as a short film in words first, then as music.
 
 ## The story
 
-First write ten sentences or a page: who it is, which small thing they want, what stands in the way, the one act by which it turns, the last picture. Build it on one thing that music can do: come nearer, wait, fall out of step over a bass that keeps it, break off, be silent before an answer. Soft, a rise, a stop and then, at two thirds, all at once is what everybody writes.
+First write ten sentences: who it is, which small thing they want, what stands in the way, the one act by which it turns, the last picture. Build it on one thing that music can do: come nearer, wait, fall out of step over a bass that keeps it, break off, be silent before an answer. Soft, a rise, a stop and then, at two thirds, all at once is what everybody writes.
 
-Somebody carries a ladder upstairs at night, alone, and knocks against the wall. A door opens: "Wait, I'll take the other end." Two carry it up. Yours is another.
+Somebody carries a ladder upstairs at night, alone, and knocks against the wall. A door opens: "Wait, I'll take the other end." Two carry it up.
 
 The story gives the arc, not new material for each scene: three or four scenes a minute, which share twelve parts at most. Then the lead sheet, a line for each scene: how long, who plays, how high, how loud, who is silent, how it lets go, what opens in it and what stops once that is open ([movement](movement.md), [pedal](pedal.md)). Ask of every stretch: what do I wait for now?
 
 - stairs, 12 s: the tune, low and alone. A knock breaks it off. Does it go on?
 - door, 8 s: a second voice takes up its last notes, higher. It waits.
-- both, 15 s: the two side by side, hands, bass. It opens to the sides. Do they get there?
+- both, 15 s: the two side by side, hands, bass. It opens to the sides.
 - end, 23 s: the first notes again, slower, over a chord they never had, and then at home.
 
 ## One tune
 
-Take a sentence out of the story: its stresses are the long notes, and it rises and falls as the voice does. The first that comes is everybody's: write three, keep the one you would know after four notes. It has one highest note and uneven breaths.
+Take a sentence out of the story: its stresses are the long notes, and it rises and falls as the voice does. The first that comes is everybody's: write three, and keep what you know after four notes. It has one highest note and uneven breaths.
 
-It is heard whole within the first half minute. Then it goes, and comes back at least three more times, each time told differently: [variation](variation.md). What never stops cannot come back, and just before it does, nobody plays its first notes. The best return stands on other ground: the same notes over other chords, as in [a-piece](a-piece.md).
+It is heard whole within the first half minute. Then it goes, and comes back at least three times, told differently each time: [variation](variation.md). What never stops cannot come back, and just before it does, nobody plays its first notes. The best return stands on other ground: the same notes over other chords, as in [a-piece](a-piece.md).
 
 **The chords** have thirds, are struck by a hand and change by one habit: on the bar line, half a beat late, as here, or over a drum machine in one figure ([grooves](grooves.md)). They lead somewhere: what one asks for comes within eight seconds.
+
+**Do not send this as your piece.** It shows how one is written: yours has a tune, chords and sections of its own.
 
 ```json piece
 {
@@ -103,11 +105,11 @@ Write the biggest scene first, and keep out of the others what only it may have:
 
 ## While you write
 
-- The bass is a second tune: one held note at first, a walk in the big scene. The beat is heard in it: eight notes half a beat late made a whole band stumble. Under B flat 2 no two notes lie closer than a fourth.
+- The bass is a second tune: one held note at first, a walk in the big scene. Its beat is heard: eight notes half a beat late made a whole band stumble. Under B flat 2 no two notes lie closer than a fourth.
 - Each voice has its own octave, and answers in the gaps of the tune.
 - From one chord to the next a hand keeps the notes that both have and moves the others by a step.
 - Not all enter on beat 1 and play to the end: each rests one bar in four.
 
 ## The end
 
-Somebody plays the end, and it rings: nothing breaks off. Take parts away scene by scene, and slow down, by `tempo`, as here, or by `"performing": true` on the piece, not by both. Or stop at the top, and let that chord ring. A held tone between 200 Hz and 2 kHz carries the last seconds, for a phone plays no deep note. Two beats before the last player stops it already stands at its full level, at most 4 dB under them, or the piece ends as they stop. Then all goes down together, the lowest voice too, by 3 to 6 dB a second for about ten. Where drums leave, a crash 4 to 6 dB under the mix covers them.
+Somebody plays the end, and it rings. Take parts away scene by scene, and slow down, by `tempo` or by `"performing": true` on the piece, not by both. Or stop at the top, and let that chord ring. A held tone between 200 Hz and 2 kHz carries the last seconds on a phone. Two beats before the last player stops it already stands at its full level, at most 4 dB under them, or the piece ends as they stop. Then all goes down together, the lowest voice too, by 3 to 6 dB a second for about ten. Where drums leave, a crash 4 to 6 dB under the mix covers them.

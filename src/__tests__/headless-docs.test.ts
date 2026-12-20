@@ -29,9 +29,9 @@ const examples = pages.flatMap((page) =>
   ),
 )
 
-/** What stands as code between the words of a page. */
+/** What stands as code between the words of a page. A block that has blocks in it stands between longer fences. */
 const codeIn = (text: string): string[] =>
-  [...text.replace(/^```[\s\S]*?^```$/gm, '').matchAll(/`([^`\n]+)`/g)].map(([, code]) => code)
+  [...text.replace(/^(`{3,})[\s\S]*?^\1$/gm, '').matchAll(/`([^`\n]+)`/g)].map(([, code]) => code)
 
 /** What stands as code in the first cell of each of these rows of a table. */
 const firstCells = (rows: string): string[] =>

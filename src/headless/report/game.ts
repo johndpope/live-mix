@@ -58,6 +58,43 @@ export interface PassageReport {
   readonly loudness: number | null
 }
 
+/**
+ * Sections of the music in which little or nothing is left with the layers that a dial has
+ * in, though other layers go on there: they go round whatever the dials say.
+ */
+export interface GapReport {
+  readonly music: string
+  /** Where the dials stand that its layers go by. */
+  readonly dials: Readonly<Record<string, number>>
+  /** The layers that are in then. */
+  readonly layers: readonly string[]
+  /** The section that is loudest with them, and an empty name where none of them is in. */
+  readonly loudest: string
+  readonly sections: readonly GapSection[]
+  /**
+   * The dial that stands between the ranges of its layers, and from where to where none of
+   * them is in. All of the music is silent there, and no section is named.
+   */
+  readonly unmet?: { readonly dial: string; readonly from: number; readonly to: number }
+  /** How long one round of the music is, in seconds. */
+  readonly roundSec: number
+  /** When it was heard first. Absent for one that no script brought about. */
+  readonly atSec?: number
+}
+
+/** One of those sections. */
+export interface GapSection {
+  readonly name: string
+  /** How far it lies under the loudest one, in dB. Null where it is silent. */
+  readonly underDb: number | null
+  /** How long it is heard in each round, in seconds. */
+  readonly seconds: number
+  /** The layers that are heard in it, and an empty name for what is always there. */
+  readonly heard: readonly string[]
+  /** The parts that are in then and have no notes in it. */
+  readonly rest: readonly string[]
+}
+
 /** A sound, a sting or a line, and what became of it each time it was asked for. */
 export interface CueReport {
   readonly name: string
@@ -150,6 +187,8 @@ export interface GameReport {
   readonly neverIn: readonly string[]
   /** How loud the music that played was, by the layers that were in. */
   readonly passages: readonly PassageReport[]
+  /** Where it all but stopped, the worst first. Absent where it did not. */
+  readonly gaps?: readonly GapReport[]
   /** All that can have been asked for, in the order of the bank. */
   readonly sounds: readonly CueReport[]
   readonly lines: readonly LineReport[]

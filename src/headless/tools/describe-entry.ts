@@ -23,6 +23,7 @@ import { drumsOf } from '../piece/shelf-kit'
 import { settlesKey } from '../piece/takes'
 import { listedShort, percent } from '../report/say'
 import { amount, counted } from '../say'
+import { orAsInstrument } from './as-instrument'
 import { besideBeat } from './beside-beat'
 import { type ToolLibrary } from './library'
 import { placesOf } from './named'
@@ -272,6 +273,7 @@ function howPlayed(sound: LibrarySound, placed: Placed | undefined): string {
     ...(note === undefined
       ? []
       : [`${notes} to play it higher and lower than its own "${note}:2"`]),
+    ...orAsInstrument(sound),
   ].join(', or ')
 }
 
