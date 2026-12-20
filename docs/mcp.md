@@ -611,17 +611,20 @@ each time:
   high place and a tune of its own, a door in four takes that creaks and then falls shut,
   a game with 60 seconds of music and a storm 7.5 dB over its calm, and half a minute in
   which the person's own loop lies on the beat under a tune on an instrument made of their
-  flute. No last report named a problem. Four things were still wrong, and three of them
-  the server says by itself now. The person was told that the storm comes in within about
-  4 seconds, where it can take more than 5. Music that begins with the dial just under the
-  mark of the storm has only a low pulse, by a change that the server had written out. And
-  three of the six notes of the flute stand far to the left, which was found only by
-  measuring them one by one. It does not say the fourth: the bell of the game, written as
-  a D, rings on E and F about as strongly.
+  flute. No last report named a problem. Two things were still wrong, both with the game.
+  The person was told that the storm comes in within about 4 seconds, where it can take
+  more than 5: what a bake gives to pass on names that time now. And music that begins with
+  the dial just under the mark of the storm has only a low pulse and a thin high string, by
+  a change that the server had written out, and beside that change it says so now. Three of
+  the six notes of the recorded flute stand far to the left. The assistant found that only
+  by measuring them one by one and put them in the middle, and the server says it of such a
+  recording by itself now. The bell of the game is written as a D and rings on E and F about
+  as strongly. Its preset is built that way, and the server says nothing of it.
 
-The large one had the program of 19 December the first time and that of the day after the
-second, both times without the lines that came of it. The small ones went on with that of
-20 December, as it was until shortly before it was finished.
+The large one had the program of 19 December the first time and one of 20 December the
+second time, each without the lines that came of that trial. In between, the small ones
+went on with others, mended from one trial to the next, and none of them had the finished
+one.
 
 Nobody has listened to any of it, no game was loaded in a browser, and no person was
 there to answer a question or to ask for a change.
