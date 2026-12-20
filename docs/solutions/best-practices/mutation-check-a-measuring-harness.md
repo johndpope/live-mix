@@ -105,3 +105,4 @@ Check that every mutation applied (a `sed` that matches nothing passes the harne
 
 - `docs/recipes/adding-a-spec-device.md`, "The harness": the checks a device must carry.
 - `cpp/test/horns_test.cpp`: the checks named above, under "no clicks (R12)".
+- [A line that no test notices is a missing row, a useless line or a fault](./a-line-that-no-test-notices-is-a-missing-row-a-useless-line-or-a-fault.md): the same done to the TypeScript of the headless engine, and when the answer of a run is not to be believed.

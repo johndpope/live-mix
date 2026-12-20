@@ -374,17 +374,20 @@ describe('the kind of thing that a verdict is on', () => {
 })
 
 describe('what a verdict is on', () => {
-  it('is never kept, also where one that was kept is written again', async () => {
+  it('is never kept, also where what a call comes to is worked out once more in its turn', async () => {
     const { made, blindReel, told, kept } = studio()
     await made(HARBOUR.title, HARBOUR)
     await blindReel()
-    // Neither of the two has read the other, so what the words come to is written once both are there.
+    // Neither of the two has read the other as it comes, and the second answers what the first left open.
     await Promise.all([
       ...[told({ of: NAME, yes: [3], wrong: ['hidden_part: strings'] })],
       told({ of: NAME, no: [1, 2] }),
     ])
     const all = await kept()
-    expect(all.flatMap(({ labels }) => inShort(labels))).toEqual(['+hidden_part strings told'])
+    expect(all.map(({ labels }) => inShort(labels))).toEqual([
+      ['+hidden_part strings told aside'],
+      ['+hidden_part strings told'],
+    ])
     for (const each of all) expect(each).not.toHaveProperty('on')
     expect(all.map(({ folder: mark }) => mark)).toEqual([HERE, HERE])
   })

@@ -132,18 +132,10 @@ export interface Taken {
   readonly lines: readonly string[]
   readonly wrong: readonly string[]
   /**
-   * What there is to say instead that is known only once all of the call is kept.
-   * A blind reel can have all of its answers by then: of two calls at one moment
-   * neither has read the other one. And what they like in a trial can be rejected
-   * or offered again by the call itself.
+   * What there is to say instead that is known only once all of the call is kept:
+   * what they like in a trial can be rejected or offered again by the call itself.
    */
-  readonly whenKept?: (all: readonly Verdict[]) => Told | undefined | Promise<Told | undefined>
-}
-
-/** What is told then, and what the words of each verdict on a blind reel come to by that. */
-interface Told {
-  readonly held?: ReadonlyMap<Verdict, readonly Label[]>
-  readonly lines: readonly string[]
+  readonly whenKept?: () => Promise<readonly string[]>
 }
 
 export function takenOf(heard: Heard, said: Said, around: Around): Promise<Taken> {
@@ -520,7 +512,7 @@ async function ofBlind(
   heard: Heard,
   said: Said,
   { reel: document, record, unread, piece, beside, kind, subject, answered, read, ...on }: OfReel,
-): Promise<Pick<Taken, 'its' | 'lines' | 'whenKept'>> {
+): Promise<Pick<Taken, 'its' | 'lines'>> {
   const { before } = on
   const { name } = heard
   const { claims } = subject
@@ -568,21 +560,7 @@ async function ofBlind(
   if (open.length > 0) {
     // Whatever was said of their words now would tell what a place was.
     const labels = read.labels.map(isAside)
-    return {
-      ...{ its: { ...its, labels }, lines: closedLines({ answers, open }, labels.length > 0) },
-      whenKept: async (kept) => {
-        const those = blindSoFar(name, truth, kept).earlier
-        const [now] = onBlindReels(those).filter((each) => each.open.length === 0)
-        const last = those.at(-1)
-        if (!now || !last) return undefined
-        // Where the other call has done this by now it comes to the same.
-        const held = new Map(those.map((each) => [each, heldIn(now.answers, each.labels)]))
-        const labels = [...held.values()].flat()
-        const sofar = { ...on, before: kept.slice(0, kept.indexOf(last)) }
-        const back = await backOf(heard, said, { ...last, labels }, sofar)
-        return { held, lines: toldLines(now.answers, labels, back) }
-      },
-    }
+    return { its: { ...its, labels }, lines: closedLines({ answers, open }, labels.length > 0) }
   }
   // What they said in words while it was closed is held against the places as well.
   const words = isLate ? [] : earlier.flatMap((each) => each.labels)
@@ -622,7 +600,7 @@ function ofTrial({ work, name }: Heard, said: Said, around: Around): Taken {
         const rejected = await rejectedIn(around)
         // A call that is of sounds as well tells itself what cannot be read of what was rejected.
         const unread = isOfSounds(said) ? [] : rejected.unread
-        return { lines: [...unread, ...told(await outAmong(sounds, rejected, around))] }
+        return [...unread, ...told(await outAmong(sounds, rejected, around))]
       },
     }),
     wrong: [

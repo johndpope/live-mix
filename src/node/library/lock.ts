@@ -91,7 +91,7 @@ export class Lock {
         await tidy(path)
         return new Lock(path, text)
       }
-      if (isLeft(found)) await clear(path, found.text)
+      if (isLeft(path, found)) await clear(path, found.text)
       else if (found.holder) return found.holder
       // On some disks it is made first, and whose it is comes next.
       else await after(AGAIN_MS)
@@ -216,10 +216,31 @@ function holderIn(text: string): Holder | undefined {
   }
 }
 
-function isLeft({ touchedMs, holder }: Found): boolean {
-  if (Date.now() - touchedMs > LEFT_MS) return true
+function isLeft(path: string, found: Found): boolean {
+  const { touchedMs, holder } = found
+  if (isAsBefore(path, found) || Date.now() - touchedMs > LEFT_MS) return true
   // The number of a process says nothing on another computer.
   return holder?.host === hostname() && !isRunning(holder.pid)
+}
+
+/**
+ * How each lock that somebody has was found here, and since when it has been like
+ * that. The whole program has this, so whoever asks again does not begin anew.
+ */
+const seen = new Map<string, Pick<Found, 'text' | 'touchedMs'> & { readonly sinceMs: number }>()
+
+/**
+ * Whether nobody has touched it in a minute of looking at it here. The time that is
+ * on it can lie ahead of this computer's by hours: it is from the clock of another
+ * one, or this one was set back since.
+ */
+function isAsBefore(path: string, { text, touchedMs }: Found): boolean {
+  // By a clock that nobody sets.
+  const now = performance.now()
+  const before = seen.get(path)
+  if (before?.text === text && before.touchedMs === touchedMs) return now - before.sinceMs > LEFT_MS
+  seen.set(path, { text, touchedMs, sinceMs: now })
+  return false
 }
 
 function isRunning(pid: number): boolean {

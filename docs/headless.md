@@ -518,9 +518,11 @@ where a later live-mix wrote it, `broken` where it was cut off or is no record, 
 where the program may not open it. `where` can be left out. It gives the path of a record by
 its kind and its name. With it an answer knows which record it is that cannot be read, and
 says nothing of one that counts all the same, such as a rejection that the library has too.
-Where other programs keep theirs there too, give it `alone`: it does what it is handed while
-no other program is at the same, so that nothing is lost of a record that is read, changed
-and kept again.
+`list` can be left out as well. It names each record of a kind without a look into it, so
+that `keep_verdict` reads all that was said before once and not twice. Where other programs
+keep theirs there too, give it `alone`: it does what it is handed while no other program is at
+the same, so that nothing is lost of a record that is read, changed and kept again, and what
+comes twice is kept once.
 
 A `library` of your own is of the type `ToolLibrary`. It can do without `roots`, which
 gives its folders with no count of what is in them, without `rejected`, which tells what
@@ -1035,8 +1037,10 @@ Each record is a JSON file of its own, which can be read, carried to another com
 deleted. What was said is carried to a home that has none of it yet: two homes are not put
 together, since each counts for itself which word came after which. A folder is there from
 the first record in it on. Several programs can keep something there at once. While one of
-them changes a profile or a rejection it holds the file `records.lock` beside these
-folders, and the others wait. One that was ended meanwhile keeps nobody waiting.
+them keeps what was said, or changes a profile or a rejection, it holds the file
+`records.lock` beside these folders, and the others wait. One that was ended meanwhile
+keeps nobody waiting for longer than a minute. Computers that share a home need clocks that
+agree to within a minute, or one can take what another still holds for left.
 
 A record that cannot be read does not count, and nothing stops for it. A piece is made, a
 sound is found and a report is told all the same. The answer says in one line how much of

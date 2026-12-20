@@ -2,8 +2,8 @@
 // for each kind. A person can read them, take one away or carry it to another
 // computer. Several programs can have them open. Each file is written whole
 // beside the old one and then takes its name, so whoever reads finds the one or
-// the other, and waits for nobody. Only whoever changes what it has read there
-// waits for another that does.
+// the other, and waits for nobody. Only whoever keeps something that follows
+// from what it has read there waits for another that does.
 
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -32,7 +32,7 @@ const READABLE = 32
 const NO_ENDING = /(?!)/
 /** What a file is called that holds a record. What an editor or a disk leaves beside one is called something else, or is hidden. */
 const OF_A_RECORD = /^[^.].*-[a-z0-9]{12}\.json$/
-/** What whoever changes what it has read here holds meanwhile. */
+/** What whoever keeps something that follows from what it has read here holds meanwhile. */
 const LOCK = 'records.lock'
 /** How many are read at a time. A system lets a program open some hundreds of files, and there can be thousands of records. */
 const AT_ONCE = 32
@@ -94,11 +94,15 @@ async function filesIn(folder: string): Promise<string[]> {
 /** Keeps records under the folder that live-mix keeps its own in. It makes no folder before something is kept. */
 export function diskRecords(home: string): Records {
   const pathOf = (kind: RecordKind, name: string): string => join(home, kind, fileOf(kind, name))
+  const list = async (kind: RecordKind): Promise<string[]> =>
+    (await filesIn(join(home, kind))).filter((file) => OF_A_RECORD.test(file))
   const room = new Room(AT_ONCE)
   return {
+    list,
+
     async all(kind, unread) {
       const folder = join(home, kind)
-      const files = (await filesIn(folder)).filter((file) => OF_A_RECORD.test(file))
+      const files = await list(kind)
       const read = await Promise.all(
         files.map((file) => room.for(1, () => lookAt(join(folder, file)))),
       )

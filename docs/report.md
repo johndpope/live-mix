@@ -2724,20 +2724,18 @@ and its name went to the other.
 
 What is said in one call is a file of its own, in the folder `verdicts` beside
 the library's index: in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME`
-names. Nothing that is said later changes it, but for what was counted of a blind
-reel: that is written again where two calls at one moment give its last answers
-between them. The file is not kept beside what was made, since that folder can be
-one that others read, and live-mix sends none of it anywhere. What turns a call
-down leaves out what a person said, and so does an error. It tells back only what
-is to be put right, such as a name that nothing has, or a code that is written
-wrong.
+names. Nothing that is said later changes it. The file is not kept beside what was
+made, since that folder can be one that others read, and live-mix sends none of it
+anywhere. What turns a call down leaves out what a person said, and so does an
+error. It tells back only what is to be put right, such as a name that nothing has,
+or a code that is written wrong.
 
 A call that comes again within 20 seconds and says the same of the same thing is
 that one call, since a program sends one again where its answer was lost. It is
-kept once, and has the answer of the first. Only of a sound that it allows the
-second one says that it is not rejected, since it was allowed by then. Where more
-was said of any version of that thing in between, it is said again and counts
-again.
+kept once, and has the answer of the first, also where both come in one moment, to
+one program or to two that share a home. Only of a sound that it allows the second
+one says that it is not rejected, since it was allowed by then. Where more was said
+of any version of that thing in between, it is said again and counts again.
 
 The file has their words, what was counted of them, the mark of
 [the folder](#which-one-it-is-of), those that it had before as far as that is known, and

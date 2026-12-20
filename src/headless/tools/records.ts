@@ -41,6 +41,12 @@ export interface Records {
    * which there are.
    */
   all(kind: RecordKind, unread?: (its: Unread) => void): Promise<readonly KeptRecord[]>
+  /**
+   * Which of a kind there are, those that cannot be read among them, each by a
+   * name of its own and without a look into any. So whoever has read all of them
+   * knows whether more were kept since. Absent where to read them is as quick.
+   */
+  list?(kind: RecordKind): Promise<readonly string[]>
   /** The one of that name, or undefined where there is none. It rejects for one that is there and cannot be read. */
   get(kind: RecordKind, name: string): Promise<JsonObject | undefined>
   keep(kind: RecordKind, name: string, record: JsonObject): Promise<void>
