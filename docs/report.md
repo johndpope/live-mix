@@ -170,6 +170,14 @@ of the bars are covered each time, the move belongs in a new section that is `li
 Where it is only chance that draws another wave each time, it would do so in a new section
 too. The change is then for every bar that is covered at one time or another.
 
+A part is not heard where it lies more than 35 dB under the whole, counted with all
+that its [spaces](./pieces.md#spaces) give back of it. One that is turned far down and
+sent to a room can be heard through that alone, and is no problem then. Its line in the
+table of the parts has both figures, `-57.6, -33.9 with its spaces`, and in the report it
+has the second as `withSpaces`. The ten pieces with nothing wrong send 15 parts to a
+space. At a `level` of -40 and sent at 12, each was also mixed by itself: the second
+figure was 0.5 dB off that on average, and 1.7 dB at the most.
+
 A part that is not heard at all, and a section that is silent, are answered by what does it.
 For the part that is whatever takes the most from it: its level or that of its group, its
 moves, stepping back for another part, or what moves the mix. Where that alone does not

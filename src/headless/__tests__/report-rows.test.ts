@@ -11,7 +11,7 @@ import { mixOf } from '../piece/mix'
 import { type RenderedPiece, renderPiece } from '../piece/render'
 import { gainOf, hear, loudnessOf } from '../piece/series'
 import { weighed } from '../report/ear'
-import { type PartRows, rowsOf } from '../report/rows'
+import { type PartRows, rowsOf, withItsSpaces } from '../report/rows'
 import { NOT_HEARD, rounded } from '../report/say'
 import { click, hiss, pieceOf, recording, STRICT, take, tone } from './piece-support'
 import { readAssetsFromSource } from './support'
@@ -431,6 +431,53 @@ describe('a part in the finished piece', () => {
     // At the limit of what is heard it is no other. That is told in tenths of a dB.
     const limit = rounded(loudnessOf(bell.power)) + NOT_HEARD
     expect(rowsIn({ ...rendered, loudness: limit + 0.04 })[0].moved).toBe(bell.moved)
+  })
+
+  it('is told of in the file alone where it is heard in that for what a space gives back of it', async () => {
+    const play = { bell: 'A4:4 | A4:4', far: 'A4:4 | A4:4' }
+    const rendered = await made({
+      parts: { bell: 'ring', far: { sound: 'ring', level: -40, send: { echo: 12 } } },
+      spaces: { echo: { device: 'delay', params: { feedback: 0, mix: 1 }, level: 12 } },
+      sections: {
+        A: { bars: 2, play },
+        B: { bars: 2, play, moves: { 'far.level': -20, 'mix.level': -60 } },
+      },
+      form: 'A B',
+    })
+    const [, far] = rowsIn(rendered)
+    expect(rendered.loudness - loudnessOf(far.power)).toBeGreaterThan(NOT_HEARD)
+    expect(Math.abs(far.moved)).toBeLessThan(0.1)
+  })
+
+  it.each<[string, JsonValue[]]>([
+    ['nothing', []],
+    ['an echo in its place', [{ device: 'delay', params: { timeSec: 0.3, feedback: 0, mix: 1 } }]],
+  ])('has what its spaces give back of it once, with %s over the whole', async (_, effects) => {
+    const rendered = await made({
+      parts: { bell: { sound: 'ring', send: { echo: -6 } } },
+      // It comes once the bell is over, so that the two meet nowhere.
+      spaces: { echo: { device: 'delay', params: { timeSec: 1.2, feedback: 0, mix: 1 } } },
+      sections: { A: { bars: 2, play: { bell: 'A4:4 | r:4' } } },
+      mix: { loudness: -30, effects },
+    })
+    const { rows, power } = await beside(rendered, 'bell')
+    expect(apart(all(withItsSpaces(rows).power), all(power))).toBeLessThan(0.3)
+  })
+
+  it('is no softer with what its spaces give back of it, and is as it is where it is sent to none', async () => {
+    const wind = { hold: true }
+    const rendered = await made({
+      parts: { wind: { sound: 'hiss', send: { hall: -40 } }, dry: 'hiss' },
+      spaces: { hall: 'hall-reverb' },
+      sections: { A: { bars: 2, play: { wind, dry: wind } } },
+    })
+    const [sent, dry] = rowsIn(rendered)
+    // Some of a hiss lies over the highest band.
+    expect(loudnessOf(sent.power.map((_, row) => weighed(sent.bands, row)))).toBeLessThan(
+      loudnessOf(sent.power) - 1,
+    )
+    expect(loudnessOf(withItsSpaces(sent).power)).toBeCloseTo(loudnessOf(sent.power), 1)
+    expect(withItsSpaces(dry)).toBe(dry)
   })
 
   it('has in all what an echo over the whole gives back of it, in the place where it is struck', async () => {

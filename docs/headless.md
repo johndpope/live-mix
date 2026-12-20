@@ -1119,6 +1119,9 @@ An instrument is named with the preset it plays, as in `ladder-bass: Sequence ba
 where that is the one it comes with: by that name [a person's no](./report.md#left-out-of-every-search)
 turns down that one alone, and by `ladder-bass` all of its presets.
 
+How loud a part is has a second figure where it is heard [through its spaces
+alone](./report.md#when-it-is-heard): `-57.6, -33.9 with its spaces`.
+
 `bars` of a part ends with `2-bar figure` where its rhythm goes round, whatever its notes
 are ([what counts as one](./report.md#whether-the-chords-go-round)).
 
@@ -1135,7 +1138,7 @@ and where there is one a change that answers it:
 | Code              | What is wrong                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------- |
 | `silent`          | Nothing is heard in it at all                                                         |
-| `silent_part`     | A part plays and is not heard: it lies more than 35 dB under the whole                |
+| `silent_part`     | A part plays and is not heard: with its spaces it lies over 35 dB under the whole     |
 | `hidden_part`     | A part is covered by others that play in its place at the same time                   |
 | `far_part`        | Moves or stepping back take 15 dB or more from a part most of the time                |
 | `crowded_low_end` | A part is as strong as the bass, down where the bass is                               |

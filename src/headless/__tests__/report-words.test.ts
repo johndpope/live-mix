@@ -359,6 +359,19 @@ describe('a report as text', () => {
     expect(clear({ heard: 1.1 })).toBe('faint')
     expect(clear({ heard: 12, loudness: -70 })).toBe('not')
     expect(clear({ heard: 0, loudness: null })).toBe('not')
+    expect(clear({ heard: 12, loudness: -70, withSpaces: -40 })).toBe('clear')
+  })
+
+  it('says what a part comes to with its spaces, where it is heard through those alone', () => {
+    const loud = (more: Partial<PartReport>): string | undefined =>
+      /^it \|.*$/m.exec(reportText(report({ parts: [part('it', more)] })))?.[0].split(' | ')[3]
+    expect(loud({ loudness: -57.6 })).toBe('-57.6')
+    expect(loud({ loudness: -57.6, withSpaces: -36 })).toBe('-57.6, -36.0 with its spaces')
+    expect(loud({ loudness: null, withSpaces: -36 })).toBe('silent, -36.0 with its spaces')
+    const peaks = { section: 'chorus', over: 6 }
+    expect(loud({ loudness: -57.6, withSpaces: -36, peaks })).toBe(
+      '-57.6, -36.0 with its spaces, peaks 6 dB over the rest in chorus',
+    )
   })
 
   it('says how loud each part is in each section, where there are several', () => {

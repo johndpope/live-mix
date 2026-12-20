@@ -9,7 +9,8 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { changePiece } from '../piece/change'
 import { type Role } from '../piece/roles'
-import { type Problem, reportText } from '../report'
+import { type Problem, type Report, reportText } from '../report'
+import { rounded } from '../report/say'
 import { recording, take, tone } from './piece-support'
 import { hum, LEAD, level, plays, tones } from './report-claims'
 import { CLEAN_PIECES } from './report-pieces'
@@ -116,6 +117,10 @@ const allPlay = (...parts: readonly string[]): JsonObject =>
 const ECHO_ALONE = {
   mix: { effects: [{ device: 'delay', params: { timeSec: 0.3, feedback: 0, mix: 1 } }] },
 }
+
+/** How the table of the parts has the pad beside the others. */
+const heardAs = (report: Report): string | undefined =>
+  /^pad \|.*$/m.exec(reportText(report))?.[0].split(' | ')[4]
 
 /** The one problem of a piece, once the change it names has left the piece with none. */
 async function answered(document: JsonObject): Promise<Problem> {
@@ -651,9 +656,76 @@ describe('a part that is not heard', () => {
     ] as const) {
       const { report } = await reporter.of(tones({ ...LEAD, pad: { sound: 'high', level: at } }))
       expect(problemsIn(report), `${at}`).toEqual(isHeard ? [] : ['silent_part pad'])
-      const row = /^pad \|.*$/m.exec(reportText(report))?.[0]
-      expect(row?.split(' | ')[4], `${at}`).toBe(isHeard ? 'clear' : 'not')
+      expect(heardAs(report), `${at}`).toBe(isHeard ? 'clear' : 'not')
     }
+  })
+
+  describe('but for what its spaces give back of it', () => {
+    const HALL = { spaces: { far: { device: 'hall-reverb', level: 12 } } }
+    /** It gives back what it is sent, a little later. */
+    const ECHO = {
+      spaces: { far: { device: 'delay', params: { timeSec: 0.3, feedback: 0, mix: 1 } } },
+    }
+
+    it('is no problem, nor near to one, however far its own level is down', async () => {
+      const pad = { sound: 'high', level: -40, send: { far: 12 } }
+      const { report } = await reporter.of(tones({ ...LEAD, pad }, HALL))
+      expect(problemsIn(report)).toEqual([])
+      expect(report.close).toEqual([])
+      expect(heardAs(report)).toBe('clear')
+    })
+
+    // Nothing of it comes out of its group. So it lies as far under the whole as it is sent less, and the 7 dB of a pad.
+    it.each([
+      [-24, 'clear', /^$/],
+      [-25, 'clear', /^"pad" lies 32\.\d dB under the whole, and from 35 on it is not heard$/],
+      [-27.95, 'clear', /^"pad" lies 35 dB under the whole, and from 35 on it is not heard$/],
+      [-28.5, 'not', /^"pad" is not heard: it lies 36 dB under the whole$/],
+    ])('is as far down as it is heard with that: sent %d dB, it is %s', async (sent, as, said) => {
+      const pad = { sound: 'high', group: 'dry', send: { far: sent } }
+      const groups = { dry: { effects: [{ device: 'utility', params: { gainDb: -80 } }] } }
+      const { report } = await reporter.of(tones({ ...LEAD, pad }, { ...ECHO, groups }))
+      expect(heardAs(report)).toBe(as)
+      expect(problemsIn(report)).toEqual(as === 'not' ? ['silent_part pad'] : [])
+      const told = [...report.problems, ...(report.close ?? [])]
+      expect(told.map((its) => its.said).join('\n')).toMatch(said)
+    })
+
+    it('has a loudness with that beside its own only where it is heard through that alone', async () => {
+      const withSpaces = async (at: number, sent: number): Promise<number | undefined> => {
+        const pad = { sound: 'high', level: at, send: { far: sent } }
+        const { report } = await reporter.of(tones({ ...LEAD, pad }, HALL))
+        return report.piece?.parts[1].withSpaces
+      }
+      const through = await withSpaces(-40, 12)
+      expect(through).toBe(rounded(through ?? 0))
+      // By itself it is heard well, then only just. In the last it is not heard with that either.
+      expect(await withSpaces(0, 12)).toBeUndefined()
+      expect(await withSpaces(-28.03, -40)).toBeUndefined()
+      expect(await withSpaces(-40, -40)).toBeUndefined()
+    })
+
+    it('is turned up by no more than it lacks with that', async () => {
+      // 50 dB under the lead by itself, and with four times as much of it a little later 37.
+      const document = tones(
+        {
+          lead: { sound: 'mid', level: 12, group: 'front' },
+          pad: { sound: 'high', role: 'texture', send: { far: 12 } },
+        },
+        { ...ECHO, groups: { front: { level: 12 } } },
+        { moves: { 'lead.level': 12 } },
+      )
+      const problem = await answered(document)
+      expect(problem).toMatchObject({ code: 'silent_part', try: level('pad', 3) })
+      expect(problem.how).toBe('Or turn down what lies over it')
+    })
+
+    it('has what an echo over the whole gives back of it no more than once', async () => {
+      const pad = { sound: 'high', level: -30, send: { far: -40 } }
+      const { report } = await reporter.of(tones({ ...LEAD, pad }, { ...HALL, ...ECHO_ALONE }))
+      expect(problemsIn(report)).toEqual(['silent_part pad'])
+      expect(report.problems[0].said).toBe('"pad" is not heard: it lies 37 dB under the whole')
+    })
   })
 })
 
@@ -1009,6 +1081,18 @@ describe('a section that is silent for most of its time', () => {
       twice({ mix: { moves: { level: down(-50) } } }, { moves: { level: down(-45) } }),
       { mix: gone, parts: { pad: gone } },
       '"mix.level" and "pad.level" do',
+    ],
+    [
+      'the mix, for a part that only its space makes heard',
+      twice(
+        {
+          mix: { moves: { level: down(-60) } },
+          spaces: { hall: { device: 'hall-reverb', level: 12 } },
+        },
+        { level: -40, send: { hall: 12 } },
+      ),
+      { mix: gone },
+      '"mix.level" does',
     ],
   ])(
     'is heard again once %s moves no more over the whole piece',

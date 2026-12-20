@@ -1841,6 +1841,21 @@ export const CLAIMS = {
       moves: -5.3,
     },
   ],
+  'part.withSpaces': [
+    {
+      // By itself it lies 47 dB under the whole, which is next to nothing beside what comes back of it.
+      ...piece(
+        tones(
+          { ...LEAD, pad: { sound: 'high', level: -40, send: { hall: 12 } } },
+          { spaces: { hall: { device: 'hall-reverb', level: 12 } } },
+        ),
+        { spaces: { hall: { level: 6 } } },
+      ),
+      when: 'its hall is turned down 6 dB',
+      read: (report) => partOf(report, 'pad')?.withSpaces,
+      moves: -5.8,
+    },
+  ],
   'part.heard': [
     {
       ...piece(COVERED, without('lead')),

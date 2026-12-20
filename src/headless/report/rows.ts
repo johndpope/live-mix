@@ -105,10 +105,23 @@ type Placed = Omit<PartRows, 'powerWithout'>
 export function rowsOf(rendered: RenderedPiece, file: Float32Array): PartRows[] {
   const rows = rowsIn(rendered, file, () => false)
   const whole = roundedOr(rendered.loudness)
-  const isLost = rows.map(({ power }) => !isHeard(roundedOr(loudnessOf(power)), whole))
+  const isLost = rows.map((its) => !isHeard(roundedOr(loudnessOf(withItsSpaces(its).power)), whole))
   return isLost.includes(true) && rendered.prepared.lap === undefined
     ? rowsIn(rendered, file, (n) => isLost[n])
     : rows
+}
+
+/**
+ * A part with all that is heard of it as its power: also what its spaces give
+ * back. That is worked out from its bands, as `Masking` does it, for what the
+ * effects over the whole give back later is in its power and in `wet` as well.
+ * What lies in no band is in its power alone, so it is never less than that.
+ */
+export function withItsSpaces(rows: PartRows): PartRows {
+  const { part, power, bands, wet } = rows
+  if (part.back.size === 0) return rows
+  const inAll = (row: number): number => weighed(bands, row) + weighed(wet, row)
+  return { ...rows, power: power.map((its, row) => Math.max(its, inAll(row))) }
 }
 
 /** The same, each part for as long as the file lasts, or past its end where it is followed. */

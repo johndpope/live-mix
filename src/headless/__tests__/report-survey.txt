@@ -16,7 +16,7 @@ harbour | rest |  | . | . | . | .
 harbour | silenced | keys | x hidden_part | x hidden_part | x silent_part | x silent_part
 harbour | silenced | bass | x hidden_part | x hidden_part | x silent_part | -
 harbour | silenced | drums | x hidden_part | x hidden_part | x hidden_part | x silent_part
-harbour | silenced | pad | x silent_part | x silent_part | x silent_part | x silent_part
+harbour | silenced | pad | x hidden_part | x silent_part | x silent_part | x silent_part
 harbour | one_bar |  | o clash | o one_touch | - | x clash one_touch one_bar
 harbour | thrown_rhythm |  | - | - | - | -
 harbour | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | x empty_section silence_before sudden_end
