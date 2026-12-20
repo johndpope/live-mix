@@ -2,6 +2,7 @@
 // are each named in their own way, and whoever asks for one wants to know that
 // it is there, and what it is, before any of it is read.
 
+import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId, noteName } from '../../library/entry'
 import { readName } from '../../library/names'
@@ -115,6 +116,8 @@ export interface NamedAudio {
   readonly content?: string
   /** What it was made as, where it was made here: all of it, or one of its variations. */
   readonly kind?: WorkKind
+  /** What it was made from, where it was made here. */
+  readonly document?: JsonObject
   /** The work, where all of it is meant: it has its report already. */
   readonly work?: KeptWork
   readonly read: () => Promise<FileAudio>
@@ -168,7 +171,7 @@ function ofWork(work: KeptWork, variation: number | undefined, { works }: ToolHo
   const isAll = variation === undefined || variations === 1
   const id = variations === 1 ? name : `${name}-${variation ?? 1}`
   return {
-    ...{ id, title, kind, what: `a ${kind} that was made here` },
+    ...{ id, title, kind, document, what: `a ${kind} that was made here` },
     round: report.piece ? report.piece.loop : document.loop === true,
     // A version is never written over.
     ...{ credit: report.credits?.join('; '), content: JSON.stringify([id, document]) },

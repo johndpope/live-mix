@@ -37,7 +37,7 @@ import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
 import { timelineOf } from '../piece/clock'
 import { type Timeline } from '../piece/timeline'
-import { type Report, reportEverywhere, reportSound, withoutItsEnd } from '../report'
+import { asMade, type Report, reportEverywhere, reportSound, withoutItsEnd } from '../report'
 import { rounded } from '../report/say'
 import { amount, messageOf } from '../say'
 import { soundFinder } from './finder'
@@ -445,22 +445,23 @@ async function blindOne(
 /** Keeps one with its report. A blind one has nothing of what was measured but for its loudness. */
 async function keptWork(
   { audio, document }: Cut,
-  { credits }: Report,
+  from: Report,
   { workers, works }: ToolHost,
   { signal, onProgress }: Required<ToolRun>,
 ): Promise<KeptWork> {
   onProgress(CUT, 'measuring')
   const { title, blind } = document
   const measured = await reportSound(title, { audio, round: false }, { workers, signal })
-  const report = withoutItsEnd(measured.report)
+  const made = asDocument(document)
+  const report = asMade(withoutItsEnd(measured.report), made, from)
   const { format, whole } = report
   signal.throwIfAborted()
   return works.keep(
     {
-      ...{ kind: 'reel', title, document: asDocument(document) },
+      ...{ kind: 'reel', title, document: made },
       report: {
         ...(blind ? { format, title, problems: [], remarks: [], whole } : report),
-        ...(credits && { credits }),
+        ...(from.credits && { credits: from.credits }),
       },
     },
     [audio],

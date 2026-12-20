@@ -524,22 +524,23 @@ describe('what was made, and is named whole', () => {
   it('says what nobody looked at in it, whichever version it is', async () => {
     const lineOf = async (args: JsonObject): Promise<string | undefined> =>
       /^Nobody looked at .*/m.exec(await done(args))?.[0]
-    const speaker = 'its sound in mono'
     const wide = alone(noise(1, 0.3), noise(1, 0.3, 2))
     await made('Rain', [steady(1), wide])
     await made('Wind', [wide])
-    expect(await lineOf({ of: 'wind' })).toBe(`Nobody looked at ${speaker}.`)
-    // One variation of a sound, and a stretch, have a report of their own.
-    expect(await lineOf({ of: 'rain@1-2' })).toBe(`Nobody looked at ${speaker}.`)
-    expect(await lineOf({ of: 'wind', to: 0.5 })).toBe(`Nobody looked at ${speaker}.`)
-    // Of one whose sides are the same, one speaker leaves all.
-    expect(await lineOf({ of: 'rain' })).toBeUndefined()
+    // What one speaker leaves of a sound is measured, of one variation and of a stretch as well.
+    const seen: readonly JsonObject[] = [
+      { of: 'wind' },
+      { of: 'rain' },
+      { of: 'rain@1-2' },
+      { of: 'wind', to: 0.5 },
+    ]
+    for (const args of seen) expect(await lineOf(args)).toBeUndefined()
 
     const night = pieceOf('Night')
     const unseen = [{ code: 'timing' }, { code: 'one_speaker' }] as const
     const { name: from } = await host.works.keep(night, [wide])
     await host.works.keep({ ...night, from, report: { ...night.report, unseen } }, [wide])
-    const all = `Nobody looked at its timing or ${speaker}.`
+    const all = 'Nobody looked at its timing or its parts in mono.'
     expect(await lineOf({ of: 'night@2' })).toBe(all)
     expect(await lineOf({ of: 'night@2', against: from })).toBe(all)
     // Nobody looked at more in a stretch of a piece. Of one from before that was kept nothing is known.
@@ -661,6 +662,65 @@ describe('a stretch of a sound', () => {
     const { name } = await host.works.keep(workOf('Harbour', 1, 'rehearsal'), [heard])
     const { report } = await given({ of: name, from: 9 })
     expect([...report.problems, ...report.remarks]).toEqual([])
+  })
+
+  it('tells of a side with nothing on it, but not where it was put there or stands so in a game', async () => {
+    const [hum] = steady(2).channels
+    const left = alone(hum, new Float32Array(hum.length))
+    const { document, ...work } = workOf('Hum', 1, 'sound')
+    const put = { ...document, layers: { hum: { kind: 'tone', pan: -1 } } }
+    const report = await measured('Hum', left)
+    await host.works.keep({ ...work, report, document }, [left])
+    await host.works.keep({ ...work, report, title: 'Put', document: put }, [left])
+    await host.works.keep({ ...workOf('Harbour', 1, 'rehearsal'), report }, [left])
+    const codes = async (of: string): Promise<string[]> =>
+      (await problemsIn({ of, to: 1 })).filter((code) => code !== 'cut_ending')
+    expect(await codes('hum')).toEqual(['one_sided'])
+    expect(await codes('put')).toEqual([])
+    expect(await codes('harbour')).toEqual([])
+  })
+
+  it('of a piece is told of its sides where all of it is, with the parts and the change of that', async () => {
+    const parts = { keys: { sound: 'felt-piano', pan: -1 }, low: { sound: 'string-bass', pan: -1 } }
+    const walk = { bars: 4, play: { keys: 'C4:2 E4 | G4 F4', low: 'C2:4 | G2' } }
+    const written = { title: 'Left walk', tempo: 120, key: 'C major', parts, sections: { A: walk } }
+    const { failed, text } = await callTool(makeMusic, written, host)
+    expect(failed, text).toBeUndefined()
+    const sidesIn = async (args: JsonObject) =>
+      (await given(args)).report.problems.filter(({ code }) => code === 'one_sided')
+    const [all] = await sidesIn({ of: 'left-walk@1' })
+    const [told, ...more] = await sidesIn({ of: 'left-walk@1', from: 2, to: 6 })
+    expect(more).toEqual([])
+    expect(told).toMatchObject({ parts: all.parts, try: { parts: { keys: { pan: 0 } } } })
+    expect(told.try).toEqual(all.try)
+    expect(told.said).toMatch(/, as in all of it, where that is the doing of "(keys|low)" and "/)
+
+    // One that plays alone on the left for a while is where it was put, since all of it evens out.
+    const [near, far] = [parts.keys, { ...parts.keys, pan: 1 }]
+    const solo = {
+      ...{ title: 'By turns', parts: { near, far } },
+      sections: {
+        A: { bars: 2, play: { near: walk.play.keys } },
+        B: { bars: 2, play: { far: walk.play.keys } },
+      },
+    }
+    const turns = await callTool(makeMusic, { ...written, ...solo }, host)
+    expect(turns.failed, turns.text).toBeUndefined()
+    expect(await sidesIn({ of: 'by-turns@1' })).toEqual([])
+    const { report } = await given({ of: 'by-turns@1', to: 2 })
+    expect(report.whole.lean).toBeLessThan(-6)
+    expect(report.problems.filter(({ code }) => code === 'one_sided')).toEqual([])
+  })
+
+  it('of one variation of a sound is where its recipe puts it as well', async () => {
+    const [hum] = steady(2).channels
+    const left = alone(hum, new Float32Array(hum.length))
+    const { document, ...work } = workOf('Hum', 1, 'sound')
+    const put = { ...document, layers: { hum: { kind: 'tone', pan: -1 } } }
+    const even = await measured('Hum', steady(2))
+    await host.works.keep({ ...work, report: even, document: put }, [left, left])
+    expect(await problemsIn({ of: 'hum@1-2', to: 1 })).toEqual([])
+    expect(await problemsIn({ of: 'hum@1-2' })).toEqual(['cut_ending'])
   })
 
   it('of what is a stretch of a script itself is told by the file, and by the script what it is', async () => {

@@ -65,7 +65,7 @@ where the file does, and one that begins after that is left out.
 | `overtone_clash`, `close_tones`           | Each place where the two sound together. The plainest first                            |
 | `out_of_tune`                             | Each note that is off, or all that the part plays where all of it is off               |
 | `unwritten_notes`                         | Where such a note is in the way of another, or else each time one sounds               |
-| `gone_in_mono`                            | Each note that is gone there                                                           |
+| `gone_in_mono`                            | Each note of a part that is gone there. None where all of the sound is                 |
 | `wrong_notes`, `rubbing_notes`            | Each of those notes, wherever it is played. The longest first                          |
 | `low_thirds`                              | The bars in which one begins                                                           |
 | `drum_off_key`                            | Each stroke of that drum that rings outside the key. The hardest first                 |
@@ -82,7 +82,7 @@ where the file does, and one that begins after that is left out.
 | `low_note_stops`                          | The moment at which that note is let go                                                |
 | `wet`                                     | Each section in which the rooms ring over the limit. The one where they do most first  |
 
-`silent`, `dark`, `dry`, `clean`, `narrow`, `one_loudness` and `all_play` are
+`silent`, `one_sided`, `dark`, `dry`, `clean`, `narrow`, `one_loudness` and `all_play` are
 true of all of a piece, so they have no time. `struck_at_once`, `one_touch`,
 `no_figure` and `bare` are true of all that a part plays, and have none either. Nor has
 `too_peaky` where no peak is held down so hard that `limited` is said too.
@@ -1135,6 +1135,78 @@ Nobody has listened. That two notes a half step apart in the lows are mud to a p
 said of finished pieces by whoever asked for this check, and the figures above say how often
 such places are found. They do not say how often a person minds them.
 
+## What lies on one side
+
+Two problems are told of the two sides of a whole. Both are told of a piece, of a sound
+effect, and of a file or a stretch of one that `measure_audio` is given.
+
+| What is said   | What is wrong                                                               |
+| -------------- | --------------------------------------------------------------------------- |
+| `one_sided`    | One of its sides lies 6 dB or more under the other                          |
+| `gone_in_mono` | It loses 6 dB or more where left and right come out of one speaker together |
+
+The first goes by `lean` in the report: by how many dB the right side is louder than the left
+over all of the sound. It is under 0 where the left is the louder one, which is the side of a
+`pan` of -1. Where one side is empty it is 200 or -200, and a sound in one channel has none.
+The second follows from how strong the sides are beside the middle. One side alone loses 3 dB,
+as two sides that share nothing do. Where one side is the other upside down, nothing is left.
+
+On 163 finished pieces of music neither was over 3.4 dB, in their softest eight seconds
+either. Of 6,006 recordings in two channels two had a side that was empty, and nine more
+leaned by 13 to 22 dB, all of them short strokes. Neither is told of any of the 236 recipes
+of the bank: the one that leans furthest does so by 5.1 dB, and none loses more than 2.5 dB.
+
+In a piece the parts are measured as they are in the file. The ones that make it lean are
+named, and no more of them than it takes to leave the rest within 3 dB. Where every part
+lies 6 dB or more to that side, all of them are named:
+
+| What puts a part there                                                                | What the report names                                                                                                                     |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Its `pan`                                                                             | `"pan": 0`. Or something as loud as far on the other side                                                                                 |
+| A `pan` that moves                                                                    | The same without the move. Or a move that goes as far to the other side                                                                   |
+| Its sound: what it plays, or its own effects, by 6 dB or more wherever it is put      | `{"device": "utility", "params": {"width": 0}}` as the last of its effects, which puts the same on both sides. A `pan` of up to 0.2 stays |
+| No part, or no more than some of it: the effects of the mix, of a group or of a space | Those effects, in words                                                                                                                   |
+
+In a sound effect, which can have no `utility`, the `width` of each layer that plays a recording
+is set to 0. That puts the same on both sides as well. Where no layer plays one,
+`{"device": "stereo-widener", "params": {"width": 0}}` goes behind its other effects. This one
+draws the sides of what is low together no more than some of the way. Of a tone on the left
+alone, the right side then still lies 17.2 dB under the left at 40 Hz, 7.7 dB at 130 Hz and
+2.9 dB at 300 Hz.
+
+A change that is named can be sent as it is. Where a part has a `utility` or a `stereo-widener`
+already, a `utility` with that `width` stands in the place of the last of those, with what else
+it was set to. Where a move drives one of these, another comes last. Where that is one too many,
+no change is named: a part can have sixteen effects, where a chain counts as one, and a sound
+effect six, where it counts with all of its own. The report says in words that this effect has
+to stand in the place of one of them, and what else has to be changed with it.
+
+For a file that was not made here the report says what whoever has it can do: turn the softer
+side up, put the louder one on both where the other is empty, or turn one of the two upside
+down. A softer side can be the other one upside down as well. Turned up alone it would be as
+strong and opposite, and nothing would be left on one speaker. Where the two sides would lose
+6 dB or more once they are even, the report says to turn it up and upside down.
+
+What stands on a side because somebody put it there is not told:
+
+- Parts that are far apart and even out, such as one at -1 and one as loud at 1.
+- A sound effect that its own recipe puts there: where a `pan` of one of its layers, or the
+  `spread` of one that is repeated, makes half of what it leans or more. So it is with one of
+  its variations, measured by itself.
+- A stretch that leans in a piece that does not, such as a solo on the left, where a part of
+  the piece has such a `pan`.
+- A rehearsal of a game, where things stand where they stand.
+
+Of a stretch of a piece nobody knows which parts it lies on. Where the report of the whole
+piece has one of the two problems, and the stretch leans to the same side, it is told of the
+stretch as well: with its own figure, `as in all of it`, and with the parts and the change of
+that report. Another part can play in the stretch, so whose doing it is is said of the whole
+piece. A reel is changed by nobody. It is told of what its piece is told of, and says
+that the report of that piece has what answers it.
+
+Where the notes of a part [tell that it is gone](#whether-the-notes-go-together) on one
+speaker, that part is named, and the whole is not told of besides.
+
 ## What being loud takes from a big section
 
 A piece that is asked to be loud has its peaks held down by [a last limiter](./headless.md#how-it-renders).
@@ -1371,6 +1443,7 @@ answer is kept it has none.
 | What is said     | What is asked about the whole                                                      |
 | ---------------- | ---------------------------------------------------------------------------------- |
 | `silent`         | Is there nothing to hear in it, from beginning to end?                             |
+| `one_sided`      | Does nearly all of it come from one side, left or right?                           |
 | `gone_in_mono`   | Do you miss the pad when you play it on one speaker?                               |
 | `struck_at_once` | Do the chords of the piano sound to you as if a machine strikes them?              |
 | `one_touch`      | Do the notes of the piano sound too even to you, all about as loud?                |
@@ -1382,6 +1455,9 @@ answer is kept it has none.
 | `narrow`         | Does all of it sound narrow to you, as if it came from one spot?                   |
 | `one_loudness`   | Does it stay equally loud to you, from beginning to end?                           |
 | `all_play`       | Do you miss a stretch of it in which something stays out for a while?              |
+
+Of `gone_in_mono` where no part is named it asks: `Is most of it gone when you play it on
+one speaker?`
 
 What the report has no time for is asked about the whole as well, in the words that a
 place would be asked in, without the `here`. So it is of `lopsided` where another band
@@ -2987,7 +3063,7 @@ text says it in a few words of its own:
 | Code             | In the text                                 | What was not looked at                                                                                                                                                                                                     |
 | ---------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `timing`         | its timing                                  | Whether what is struck comes in time, but for a recording that plays beside a drum or beside another part ([below](#a-take-that-strays-from-the-beat))                                                                     |
-| `one_speaker`    | its sound in mono                           | What is left of it where both sides come out of one speaker, but for the notes of its parts                                                                                                                                |
+| `one_speaker`    | its parts in mono                           | What is left of each part where both sides come out of one speaker, but for its notes. Of the whole it [is measured](#what-lies-on-one-side)                                                                               |
 | `rooms`          | how the rooms of its recordings go together | Whether the rooms its recordings were made in go with each other and with the rest                                                                                                                                         |
 | `hit_pitch`      | the tuning of its drums and hits            | Whether its drums and its hits are in tune with the rest, but for two cases                                                                                                                                                |
 | `material`       | how clean its recordings are                | Whether its recordings are good ones, with no clicks and no wrong cuts in them. Only a [tick](#a-tick-at-one-pitch) that comes back at one pitch and a [noise](#a-noise-that-stands-still) that never stops are looked for |
@@ -3003,7 +3079,7 @@ All that is true of a piece stands in one sentence, in words that can be passed 
 to somebody who asks what nobody checked:
 
 ```
-Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.
+Nobody looked at its timing, its parts in mono or the tuning of its drums and hits.
 ```
 
 Where the report has something of one of them all the same, it ends with
@@ -3026,9 +3102,11 @@ left out: `timing` by its code, and notes by the part they are in, as in
 `timing` is above, and the score tells which of them would have caught most.
 
 A sound that is no piece has no `unseen`, since nothing is known of what plays in
-it. Where its two sides are not the same, `measure_audio` says that nobody looked at
-its sound in mono. Of one that was not made here it ends with a sentence of its own
-instead: that nobody looked at its notes, at its timing, or for noise and clicks in it.
+it. What is left of it on one speaker [is measured](#what-lies-on-one-side), but nothing is
+told of the sides of a rehearsal. Where those are not the same, `measure_audio` ends what it
+says of one with `Nobody looked at its sound in mono.` What it says of a sound that was not
+made here ends with a sentence of its own: that nobody looked at its notes, at its timing,
+or for noise and clicks in it.
 
 ### What it does not know
 
@@ -3113,8 +3191,10 @@ Of a piece these are named as well:
   2 % where the note is outside the key and is heard more, as in
   `notes heard: F# 4 to 10% (outside D minor)`,
 - how much is left of something that is still wrong with [the
-  notes](#whether-the-notes-go-together), where that is another figure than before, as in
-  `still: clash "keys" in 1 place (before 3)`,
+  notes](#whether-the-notes-go-together) or with [the two
+  sides](#what-lies-on-one-side), where that is another figure than before, as in
+  `still: clash "keys" in 1 place (before 3)`. Where the other side is the louder one now
+  it names both, as in `still: one_sided by 8 dB to the right (before 12 to the left)`,
 - what [moves](./pieces.md#moves) now, moves no longer or moves in another way, of
   a part, a group, a space or the mix, as in
   `moves now: "pad.level" (in waves, over the whole piece)`. How it goes is told
@@ -3157,7 +3237,7 @@ it is of, so of two parts with wrong notes the one that was mended is told. Wher
 earlier of two reports was made before a report could say a thing, or when it said it
 in fewer cases, the line does not tell that thing as new. Of two that were both made
 then it tells whatever one of them says alone. A report from before its notes were
-heard is not compared in them. What was worth a look in the notes of a part and is a
+heard is not compared in them, and one from before `lean` was measured not in that. What was worth a look in the notes of a part and is a
 problem of the same part now is told as new, and not as gone besides. How loud each
 part is behind the effects of the `mix` was once read off the finished file. Beside such
 a version the line says so, and not which parts are louder or softer.
@@ -3583,11 +3663,11 @@ them than what is kept.
   lie so far under that mix that they can be lifted a long way first. Lifted by
   12 dB, neither the bass nor the highs nor the sub is told of in any of the ten
   pieces.
-- **Sides that cancel each other, but in a part.** Where one side is the other
-  upside down, nothing is left of both on one speaker. `gone_in_mono` says so of
-  a part of a piece. No problem and no remark says so of a sound that is no piece,
-  or of what an effect over the whole mix does to the sides. The report has that
-  in its figures alone, as sides far over the middle.
+- **A section that lies on one side.** `one_sided` and `gone_in_mono` go by [all of a
+  sound](#what-lies-on-one-side). A piece that leans to the left in one section and as far
+  to the right in the next is told of in neither. And of a part whose notes tell nothing,
+  such as a drum or a noise, nothing says that it is gone on one speaker as long as the
+  whole is not.
 - **What is held.** `wrong_notes`, `rubbing_notes` and `low_thirds` read the
   notes that are struck, and not what a part holds with `hold`. So a third over a
   held bass is missed. A half step beside it is not, because what sounds is
@@ -3595,7 +3675,7 @@ them than what is kept.
   held too.
 - **What nobody spoilt.** Not every code has a fault that should raise it. Among
   those with none are `far_part`, `cut_ending`, `rubbing_notes`, `drum_off_key`,
-  `muddy_pedal`, `same_again`, `gone_in_mono`, `hollow`, `bare_tone` and
+  `muddy_pedal`, `same_again`, `one_sided`, `gone_in_mono`, `hollow`, `bare_tone` and
   `low_note_stops`, so how often they stay silent is not known. That each is said and
   goes again is held ([below](#what-holds-it-to-its-claims)). How often a wrong note
   that sounds is told of was counted [in other pieces](#how-far-it-can-be-believed)

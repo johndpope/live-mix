@@ -837,6 +837,16 @@ describe('what is held', () => {
     expect(game.sounds).toEqual([{ name: 'motor', kind: 'sound', played: 1, dropped: {} }])
   })
 
+  it('stands on the side where it is, and nothing is said of that', async () => {
+    const bank = {
+      sounds: { motor: { sound: toned(600, { loop: true }), held: true, placed: true } },
+    }
+    const script: JsonObject[] = [{ at: 0, hold: 'motor', until: 2, x: -5 }]
+    const { report } = await rehearsed(bank, { script, seconds: 2 })
+    expect(report.whole.lean).toBeLessThan(-6)
+    expect(report.problems).toEqual([])
+  })
+
   it('and does not go round is told of', async () => {
     const bank = { sounds: { drill: { sound: toned(600), held: true } } }
     const script: JsonObject[] = [{ at: 0, hold: 'drill', until: 1 }]

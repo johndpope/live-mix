@@ -367,6 +367,10 @@ const sides = (width: number): JsonObject => ({
   mix: { effects: [{ device: 'utility', params: { width } }] },
 })
 
+/** One tone to one side, and the same less far. With `a` as so much of a quarter turn it leans by 20 lg((1 + sin a) / cos a): by 6.2 dB at 0.42 and by 5.9 at 0.4. */
+const leaning = (pan: number): JsonObject => tones({ lead: { sound: 'mid', pan } })
+const panned = (pan: number): JsonObject => ({ parts: { lead: { pan } } })
+
 /** Half notes or chords that are struck by turns so hard, so many of them. */
 const byTurns = (what: string, count: number, one: number, other: number): string =>
   Array.from({ length: count }, (_, n) => `${what}:2@${n % 2 === 0 ? one : other}`).join(' ')
@@ -509,6 +513,15 @@ const ringing = (seconds: number, on: number, under: number) => (): PlanarAudio 
 const onEachSide = (left: Wave, right: Wave): PlanarAudio => {
   const [one, other] = [take(2, left), take(2, right)]
   return { ...one, channels: [...one.channels, ...other.channels] }
+}
+
+/** A tone so high that both sides share, and another that is upside down on the right. */
+const half = (shared: number): PlanarAudio => {
+  const both = tone(1300, shared)
+  return onEachSide(
+    (sec) => both(sec) + HUM(sec),
+    (sec) => both(sec) - HUM(sec),
+  )
 }
 
 /** A tone that dies away, and in it so many places where some samples in a row stand at one height. */
@@ -774,6 +787,36 @@ export const CLAIMS = {
       ),
       when: 'a tone that stops while it is loud, and not one at -71 LUFS',
       said: /^it stops 0 dB under its loudest/,
+    },
+  ],
+  one_sided: [
+    {
+      ...piece(leaning(-0.42), panned(-0.4)),
+      when: 'a part that a pan of -0.42 puts 6.2 dB to the left, and not one at -0.4',
+      said: /^its right side lies 6\.2 dB under its left: "lead" has a pan of -0\.42$/,
+      measured: [6.1, 6.3],
+    },
+    {
+      ...sound(
+        () => onEachSide(HUM, tone(1000, 0.2 * 10 ** (-6.1 / 20))),
+        () => onEachSide(HUM, tone(1000, 0.2 * 10 ** (-5.9 / 20))),
+      ),
+      when: 'a file whose right side lies 6.1 dB under its left, and not 5.9',
+      said: /^its right side lies 6\.1 dB under its left$/,
+      measured: [6.1, 6.1],
+    },
+  ],
+  gone_in_mono: [
+    ...TONE_CLAIMS.gone_in_mono,
+    {
+      // The tone on both sides stays, and the one that is upside down on one of them goes: 10 lg(1 + 0.2^2 / 0.112^2) is lost.
+      ...sound(
+        () => half(0.112),
+        () => half(0.118),
+      ),
+      when: 'a file that is 6.2 dB softer where both sides are added up, and not one that is 5.9',
+      said: /^it is 6 dB softer where left and right come out of one speaker$/,
+      measured: [6.1, 6.3],
     },
   ],
 
@@ -1382,6 +1425,18 @@ export const CLAIMS = {
       // Two unlike sides are as strong apart as together. A half of each on the other makes one and
       // a half of what they share and a half of what they do not: a third, or 9.54 dB less.
       moves: -9.4,
+    },
+  ],
+  'whole.lean': [
+    {
+      ...sound(
+        () => onEachSide(HUM, HALF_AS_HIGH),
+        () => onEachSide(HALF_AS_HIGH, HUM),
+      ),
+      when: 'its sides are changed for each other, one of them half as high',
+      read: ({ whole }) => whole.lean,
+      // Half as high is 6.02 dB down.
+      moves: 11.9,
     },
   ],
   'whole.balance.sub': [takenFrom('sub')],

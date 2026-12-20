@@ -591,6 +591,59 @@ describe('a layer that plays a recording', () => {
     }
   })
 
+  /** What a sound that was made is told of its sides, and how far it leans. */
+  const sidesOf = async (name: string) => {
+    const { problems, whole } = (await keptAs(name)).report
+    return { told: problems.filter(({ code }) => code === 'one_sided'), lean: whole.lean }
+  }
+  /** Files that have a hit and a thump on their left, and nothing on their right. */
+  const onTheLeft = (): Partial<ToolHost> => {
+    const thump = shaped(tone(0.5, 55), dying(0.5))
+    const files = [hit(0.5, 6).channels[0], thump].map((own, index) => [
+      ['./left.wav', './low.wav'][index],
+      alone(own, new Float32Array(own.length)),
+    ])
+    return withFiles(Object.fromEntries(files) as Record<string, PlanarAudio>)
+  }
+
+  it('and has one side alone is told of, with a width that puts it in the middle however low it is', async () => {
+    host = { ...host, ...onTheLeft() }
+    for (const [version, sound] of [
+      [1, './left.wav'],
+      [3, './low.wav'],
+    ] as const) {
+      await done(playing(sound))
+      const [told] = (await sidesOf(`boom@${version}`)).told
+      expect(told.said).toBe('nothing is on its right side')
+      expect(told.try).toEqual({ layers: { hit: { width: 0 } } })
+      await done({ from: `boom@${version}`, change: told.try ?? {} })
+      expect(await sidesOf(`boom@${version + 1}`)).toEqual({ told: [], lean: 0 })
+    }
+    // A layer that is put on a side is there for a reason.
+    await done(playing('./left.wav', { pan: -1 }))
+    expect((await sidesOf('boom@5')).told).toEqual([])
+  })
+
+  it('and has one side alone is told what goes through where it has all the effects it can have', async () => {
+    host = { ...host, ...onTheLeft() }
+    const boom = playing('./low.wav').sound as JsonObject
+    const five = Array.from({ length: 5 }, () => 'ambient-eq')
+    for (const [version, last] of [
+      [1, 'ambient-eq'],
+      [3, 'stereo-widener'],
+    ] as const) {
+      const effects = [...five, last]
+      await done({ sound: { ...boom, effects } })
+      const [told] = (await sidesOf(`boom@${version}`)).told
+      expect(told.try).toEqual({ layers: { hit: { width: 0 } } })
+      await done({ from: `boom@${version}`, change: told.try ?? {} })
+      expect(await sidesOf(`boom@${version + 1}`)).toEqual({ told: [], lean: 0 })
+    }
+    // Behind the six there is no room for one that does the same.
+    const change = { effects: [...five, 'ambient-eq', 'stereo-widener'] }
+    expect(await refusal({ from: 'boom@1', change })).toContain('6 is the most there can be')
+  })
+
   it('is made again where another recording lies at the place it names', async () => {
     const door = '~/Takes/door 2.wav'
     const [before, since] = [hit(0.5, 6), hit(0.5, 9)]

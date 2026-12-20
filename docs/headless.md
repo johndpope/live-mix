@@ -171,7 +171,7 @@ worth a look (wet and narrow):
 - its rooms ring on into the next note: half a second after one they are still 26 dB under what is played by then, and 27.5 dB under leaves it alone. Most of it is "tune" in "hall": {"spaces":{"hall":{"params":{"lowDecay":2.4,"midDecay":1.7}}}} is short enough
 - the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
 
-Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.
+Nobody looked at its timing, its parts in mono or the tuning of its drums and hits.
 This was measured, and nobody has heard it. Ask the person to listen, and say what is above.
 A change to it is sent as {"from": "first-light@1", "change": {…}}.
 ```
@@ -1094,6 +1094,7 @@ and where there is one a change that answers it:
 | `loudness_missed` | It is more than 1 dB from the loudness that was asked for                             |
 | `clipped`         | A sound is cut off flat at full scale                                                 |
 | `cut_ending`      | A sound stops while it is still loud                                                  |
+| `one_sided`       | One of its two sides lies 6 dB or more under the other                                |
 | `clash`           | Notes of two parts are a half step apart, and the music has no reason for it          |
 | `clash_in_part`   | Two low notes of one part are a half step apart                                       |
 | `chord_rings_on`  | A low note of the chord before is still louder than the new note beside it            |
@@ -1101,9 +1102,10 @@ and where there is one a change that answers it:
 | `out_of_tune`     | A part, or one of its notes, lies 15 cents or more beside the others                  |
 | `tone_outside`    | A note is held for a beat or longer that neither the chord nor the scale has          |
 | `unwritten_notes` | An instrument sounds other notes than are written, or a second note with each         |
-| `gone_in_mono`    | Half of what a part plays is 6 dB softer, or more, out of one speaker                 |
+| `gone_in_mono`    | Half of what a part plays, or all of the sound, is 6 dB softer out of one speaker     |
 
-The last eight are of a piece, and of a sound that `try_sounds` plays in one. Of a piece they
+The last eight are of a piece, and of a sound that `try_sounds` plays in one, and
+`gone_in_mono` is of [any other sound](./report.md#what-lies-on-one-side) as well. Of a piece they
 are told [before it is rendered and after](./report.md#whether-the-notes-go-together). They
 name the two notes, the bar and the beat, and what would answer it.
 

@@ -5,7 +5,15 @@
 // and not measured.
 
 import { eased } from '../listening/line-up'
-import { compareReports, type Report, reportSound, reportText, withoutItsEnd } from '../report'
+import {
+  asMade,
+  compareReports,
+  type Report,
+  reportSound,
+  reportText,
+  withoutItsEnd,
+  withoutItsSides,
+} from '../report'
 import { rounded } from '../report/say'
 import { amount, idAndName } from '../say'
 import { toldBefore } from './heard'
@@ -113,6 +121,7 @@ async function measureNamed(
     [side, ...(beside ? [beside] : [])].map(({ measure }) => measure()),
   )
   const piece = its.work?.kind === 'piece' ? its.work : undefined
+  const game = its.work?.kind === 'rehearsal' ? its.work : undefined
   const isWhole = its.work ? isAll(its.work) : !isStretch
   const { isCut } = side
   const { report, lines } = await toldOnce(plain, profile, host, piece, isCut)
@@ -154,7 +163,8 @@ async function measureNamed(
         above,
         reportText(toldWhole(report), {
           ...{ found: side.found, kept: side.files !== undefined, allUnseen: true },
-          cutFrom: piece?.report,
+          // What nobody looked at is told of all of a piece, and of a game by the sides that were measured.
+          cutFrom: game ? { ...game.report, whole: report.whole } : piece?.report,
           beside: setBeside && {
             name: beside.name,
             changes: compareReports(
@@ -252,7 +262,7 @@ function inFile(
 
 /** Reads a sound, or a stretch of it, or says why nothing of it is there. */
 async function cutOut(
-  { id, title, kind, what, said, round, read, work }: NamedAudio,
+  { id, title, kind, document, what, said, round, read, work }: NamedAudio,
   { from = 0, to }: Stretch,
   { workers }: ToolHost,
   signal: AbortSignal | undefined,
@@ -292,7 +302,9 @@ async function cutOut(
     async measure() {
       const job = { audio, round: goesRound }
       const run = { workers, signal, from: first / sampleRate }
-      const { report, picture } = await reportSound(title, job, run)
+      const { report: plain, picture } = await reportSound(title, job, run)
+      const made = document ? asMade(plain, document, work?.report) : plain
+      const report = kind === 'rehearsal' ? withoutItsSides(made) : made
       // What goes round has no end.
       return { report: round || stopsShort ? withoutItsEnd(report) : report, picture }
     },

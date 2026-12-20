@@ -639,7 +639,7 @@ describe('two versions of a piece', () => {
     [6, ['one_touch', 'hollow', 'bare_tone', 'low_note_stops']],
     [7, ['silent_part', 'hidden_part']],
     [8, ['held_down']],
-    [9, ['wet']],
+    [9, ['wet', 'one_sided']],
   ])(
     'call new beside a report of format %d, and of none before, that it is %j',
     async (from, codes) => {
@@ -1004,9 +1004,14 @@ describe('two files', () => {
     const apart = await beside(Float32Array.from([...left.slice(1), 0]))
     expect(compareReports(alike, apart)).toEqual(['its sides new'])
     expect(compareReports(apart, alike)).toEqual(['its sides gone'])
-    expect(compareReports(against, apart)).toEqual(['its middle new'])
-    expect(compareReports(apart, against)).toEqual(['its middle gone'])
-    expect(compareReports(alike, against)).toEqual(['its middle gone', 'its sides new'])
+    // Where nothing is in its middle, nothing of it is left on one speaker.
+    const gone = 'gone_in_mono'
+    expect(compareReports(against, apart)).toEqual(['its middle new', `answered: ${gone}`])
+    expect(compareReports(apart, against)).toEqual(['its middle gone', `new: ${gone}`])
+    expect(compareReports(alike, against)).toEqual([
+      ...['its middle gone', 'its sides new'],
+      `new: ${gone}`,
+    ])
     // One that is silent has neither, and that is told as what is wrong with it.
     expect(compareReports(apart, await report(0))).toEqual(['new: silent'])
   })

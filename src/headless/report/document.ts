@@ -48,7 +48,7 @@ export const movedBy = (document: JsonObject, move: string): string | undefined 
     .at(0)
 
 /** What moves of a part, in a section or over the whole piece, each by its name on the part alone: `level`. */
-function movesOf(document: JsonObject, part: string): string[] {
+export function movesOf(document: JsonObject, part: string): string[] {
   const sections = mapIn(document, 'sections')
   const inSections = Object.keys(sections)
     .flatMap((name) => Object.keys(mapIn(mapIn(sections, name), 'moves')))

@@ -99,14 +99,21 @@ const MEASURED: Partial<Readonly<Record<Problem['code'], (measured: number) => s
   out_of_tune: (cents) => `by ${cents} cents`,
   tone_outside: (places) => `in ${places} place${places === 1 ? '' : 's'}`,
   gone_in_mono: (db) => `by ${db} dB`,
+  one_sided: (db) => `by ${db} dB`,
 }
 
 function stillWrong(before: Report, after: Report, there: string): string[] {
+  // One side can be as far under the other as it was, and be the other one.
+  const [first, second] = [before, after].map(({ whole: { lean } }) => Math.sign(lean ?? 0))
+  const side = (code: Problem['code'], its: number): string =>
+    code === 'one_sided' && first * second < 0 ? ` to the ${its < 0 ? 'left' : 'right'}` : ''
   return after.problems.flatMap(({ code, parts = [], measured }) => {
     const said = MEASURED[code]
     const was = before.problems.find((each) => each.code === code && each.parts?.[0] === parts[0])
     if (!said || measured === undefined || was?.measured === undefined) return []
-    if (was.measured === measured) return []
-    return [`${code} ${quoted(parts[0])} ${said(measured)} (${there} ${was.measured})`]
+    const [then, now] = [side(code, first), side(code, second)]
+    if (was.measured === measured && then === now) return []
+    const its = [code, ...parts.slice(0, 1).map(quoted)].join(' ')
+    return [`${its} ${said(measured)}${now} (${there} ${was.measured}${then})`]
   })
 }

@@ -19,6 +19,7 @@ import {
   type Report,
   reportSound,
   withoutItsEnd,
+  withoutItsSides,
 } from '../report'
 import { amount, quoted } from '../say'
 import { type ToolHost } from '../tools/host'
@@ -124,8 +125,8 @@ export async function rehearse(
   const title = bank.title ?? 'Rehearsal'
   const how = { workers, signal, clockAt: stretch?.from }
   const { report: measured, picture } = await reportSound(title, { audio }, how)
-  // Where the script ends nothing has to have come to an end.
-  const report = withoutItsEnd(measured)
+  // Where the script ends nothing has to have come to an end, and things stand where they stand.
+  const report = withoutItsSides(withoutItsEnd(measured))
   const told = happened(played, part, bank, asked, its, stretch)
   // More is made for a stretch than is heard in it, and there is nothing to say of the rest.
   const inIt = heard.filter(

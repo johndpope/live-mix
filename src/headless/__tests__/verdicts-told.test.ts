@@ -184,10 +184,10 @@ describe('the last line of a report', () => {
       const lineOf = async (): Promise<string | undefined> =>
         /^Nobody looked at .+$/m.exec((await callTool(measureAudio, { of: OF }, host)).text)?.[0]
       expect(await lineOf()).toBe(
-        'Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.',
+        'Nobody looked at its timing, its parts in mono or the tuning of its drums and hits.',
       )
       await told({ of: OF, [how]: ['timing', 'hit_pitch: the snare'] })
-      expect(await lineOf()).toBe('Nobody looked at its sound in mono.')
+      expect(await lineOf()).toBe('Nobody looked at its parts in mono.')
     },
   )
 
@@ -1427,8 +1427,8 @@ describe('the answer to what they said', () => {
     expect(first).toMatch(/^"harsh" has no code/)
     expect(lines.slice(0, 3)).toEqual([
       '- what the report said: silence_before',
-      '- what it did not say: silent, clipped, cut_ending, lopsided, dark, narrow, silence_inside, sudden_end and over_full_scale',
-      '- what a report looks at in part or not at all: one_speaker and material',
+      '- what it did not say: silent, clipped, cut_ending, one_sided, gone_in_mono, lopsided, dark, narrow, silence_inside, sudden_end and over_full_scale',
+      '- what a report looks at in part or not at all: material',
     ])
     // What they send in front of it is taken all the same.
     expect(await told({ of: 'owl@1', wrong: ['dry: harsh'] })).toContain(

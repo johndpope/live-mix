@@ -26,6 +26,8 @@ export interface MeasureJob {
 
 export interface SoundMeasures {
   readonly whole: Measurement
+  /** How much louder its right side is than its left, in dB, without what stands still in either, which nobody hears. Null for one channel and where both are empty. */
+  readonly lean: number | null
   /** How strong it is in each tenth of a second, as the ear weighs it. */
   readonly power: Float32Array
   /** The same in each band, not weighed, in rows of `BANDS`. */
@@ -88,12 +90,17 @@ export function measureSound({
   const both = { sampleRate, channels: [left, right] }
   // As `measure` does: what one channel holds is heard once, and in two it adds up.
   const loudest = loudestPower([left, right], sampleRate, round) * 2
-  const peak = channels.reduce((most, channel) => Math.max(most, peakIn(channel)), 0)
+  const heights = channels.map(heightOf)
+  const peak = Math.max(...heights.map(({ most }) => most))
   const whole = measure(channels, sampleRate)
   const bands = bandsOf(both)
   const flats = peak < FULL ? [] : channels.flatMap((channel) => flatsIn(channel, peak))
   return {
     whole,
+    lean: leanIn(
+      heights.map(({ squares }) => squares),
+      whole,
+    ),
     power: hear(both).power,
     bands,
     loudest: loudest > 0 ? LOUDNESS_OFFSET_LU + 10 * Math.log10(loudest) : null,
@@ -107,6 +114,27 @@ export function measureSound({
     ...(closely && { rings: ringsIn(both, bands), noise: stillNoiseIn(both, bands) }),
     ...(middle && { middle: strengthIn(audio, MIDDLE) }),
   }
+}
+
+/** How high a channel goes, and the sum of its squares. Found in one go, the second takes no time beside the first. */
+function heightOf(channel: Float32Array): { readonly most: number; readonly squares: number } {
+  const { length } = channel
+  let [most, squares] = [0, 0]
+  for (let at = 0; at < length; at += 1) {
+    const its = Math.abs(channel[at])
+    if (its > most) most = its
+    squares += its * its
+  }
+  return { most, squares }
+}
+
+/** How much stronger the second of two channels is than the first, in dB. */
+function leanIn(squares: readonly number[], { frames, dcOffset }: Measurement): number | null {
+  if (squares.length < 2) return null
+  const [left, right] = squares.map((sum, side) =>
+    Math.max(0, sum / frames - (dcOffset[side] ?? 0) ** 2),
+  )
+  return left + right > 0 ? 10 * Math.log10(right / left) : null
 }
 
 /** The highest sample of a channel from one frame up to another. It is asked for every frame of a piece, so nothing is called for each of them. */

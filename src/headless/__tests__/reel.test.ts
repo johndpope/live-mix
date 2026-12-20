@@ -175,6 +175,7 @@ describe('a question', () => {
       // A speaker of its own is no place in it, and what is said of a rehearsal is said of all of it.
       ...[
         'silent',
+        'one_sided',
         'gone_in_mono',
         'missing',
         'never_heard',
@@ -193,6 +194,7 @@ describe('a question', () => {
 
   it.each([
     ['silent', 'Do you miss "keys" in it?'],
+    ['one_sided', 'Does nearly all of it come from one side, left or right?'],
     ['gone_in_mono', 'Do you miss the keys when you play it on one speaker?'],
     ['struck_at_once', 'Do the chords of the keys sound to you as if a machine strikes them?'],
     ['one_touch', 'Do the notes of the keys sound too even to you, all about as loud?'],
@@ -227,6 +229,12 @@ describe('a question', () => {
       'Do you miss "sounds.door" or "lines.hello" in it?',
     )
     expect(asked()).toBe('Is there nothing to hear in it, from beginning to end?')
+  })
+
+  it('on what one speaker leaves is about all of it where no part is named', () => {
+    expect(questionOfAll(claim('gone_in_mono', []))).toBe(
+      'Is most of it gone when you play it on one speaker?',
+    )
   })
 
   it('about all of a sound is what a place would be asked, with nothing on where that is', () => {
