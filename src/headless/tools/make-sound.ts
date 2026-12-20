@@ -5,6 +5,7 @@
 
 import { type JsonObject, type JsonValue, sameJson } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
+import { inTurn } from '../change'
 import { FieldReader, inside } from '../fields'
 import { type Issue, stops } from '../issues'
 import { type JobRun } from '../jobs'
@@ -168,16 +169,6 @@ function changeSound(
   if (from === null) return { document, issues }
   const message = `stands beside a change and not in it, as in {"from": ${JSON.stringify(from)}, "change": {…}}`
   return { document, issues: [{ kind: 'wrong', path: 'from', message }, ...issues] }
-}
-
-/** Two changes as one: what the second takes away is still to be taken away from what they are made to. */
-function inTurn(first: JsonObject, second: JsonObject): JsonObject {
-  const both = { ...first }
-  for (const [key, value] of Object.entries(second)) {
-    const was = both[key]
-    both[key] = isMap(was) && isMap(value) ? inTurn(was, value) : value
-  }
-  return both
 }
 
 // --- The recordings in it -------------------------------------------------------------------

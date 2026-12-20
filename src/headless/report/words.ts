@@ -106,10 +106,20 @@ export interface WordsOptions extends SaidBefore, HeardOf {
  * that as there is room for. One that is too long without the places as well has every one.
  */
 export function reportText(report: Report, options: WordsOptions = {}): string {
-  const text = roomiest(report, options)
+  const its = saidOnce(report, options)
+  const text = roomiest(its, options)
   if (text.length < LONGEST) return text
-  const without = roomiest(report, { ...options, isWithoutPlaces: true })
+  const without = roomiest(its, { ...options, isWithoutPlaces: true })
   return without.length < LONGEST ? without : text
+}
+
+/** The report without what a numbered line says already, with what to do about it. */
+function saidOnce(report: Report, { toMend = [] }: WordsOptions): Report {
+  const said = new Set(toMend.flatMap(({ offBeat = [] }) => offBeat))
+  if (said.size === 0) return report
+  const isSaid = ({ code, parts = [] }: Remark): boolean =>
+    code === 'off_the_beat' && parts.length > 0 && parts.every((part) => said.has(part))
+  return { ...report, remarks: report.remarks.filter((its) => !isSaid(its)) }
 }
 
 /** The same with as much of the recordings that it is read beside as there is room for. */

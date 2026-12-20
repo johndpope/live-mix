@@ -352,7 +352,7 @@ describe('a rehearsal in words', () => {
         'layers: drums of village from 13.8 to 27.4 (swells in over 1.5 s)',
         'never came in: music.village.layers.pads. Who comes in is settled shortly before a phrase begins, by where the dials have got to by then: a dial takes some seconds to glide to where it is turned. No more than 2 come in at one phrase, and one with a "chance" only now and then.',
         '',
-        'music | a section lasts, in s | all of it comes again after, in s (what plays for ten minutes wants a minute or more) | layers that were in | for, in s | how loud with no line or sting over it, in LUFS (a danger wants 6 dB over the calm)',
+        'music | a section lasts, in s | nothing new comes after, in s (what plays for ten minutes wants a minute or more) | layers that were in | for, in s | how loud with no line or sting over it, in LUFS (a danger wants 6 dB over the calm)',
         'village | 3.4 to 6.8 | 13.6 | none | 13.6 | -23.4',
         'village | 3.4 to 6.8 | 13.6 | drums | 13.6 | -20.0',
         'chase | 2.5 | - | none | 10 | -',

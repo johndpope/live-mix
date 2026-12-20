@@ -8,16 +8,27 @@ import { type BankMusic, type GameBank } from '../../game/types'
 import { type ToMend } from '../report/game'
 import { rounded } from '../report/say'
 import { listed } from '../names'
-import { amount } from '../say'
-import { comesAgainAfter } from './comes-again'
-import { LATE, longerRound, type Wanted } from './longer-round'
+import { mapIn } from '../piece/change-mix'
+import { amount, counted } from '../say'
+import { ofTheGuide } from '../tools/guide-example'
+import { comesAgainAfter, lastsOnce } from './comes-again'
+import {
+  BLANK,
+  ENOUGH,
+  LATE,
+  longerRound,
+  roomForMore,
+  SHORT_ROUND,
+  type Unwritten,
+  type Wanted,
+} from './longer-round'
 import { type Thing, type WrittenPiece } from './thing'
 
-/** Music that comes again sooner than this is told of, in seconds: half of what the guide asks for at the least. */
-const SHORT_ROUND = 30
 /** How far a danger is brought over what is calm, and what is far enough where somebody chose it, in dB. */
 const OVER_THE_CALM = 6
 const FAR_ENOUGH = 3
+/** Music that is over within this, in seconds, may be a tune that is heard once, where a bank has longer music beside it. */
+const A_TUNE = 15
 /** Music that the mix has this far under the rest makes room for a voice, in dB. What is less is a matter of taste. */
 const FOR_A_VOICE = 6
 
@@ -49,11 +60,26 @@ function has(name: string, some: ReadonlySet<string>): boolean {
   return all.some((word, i) => some.has(word) || some.has(`${word}${all[i + 1] ?? ''}`))
 }
 
+/** Whether it is the music of a danger, by its name. */
+const isDanger = ({ name }: { readonly name: string }): boolean =>
+  has(name, DANGER) && !has(name, NOT_NOW)
+
 /** Music of the bank that was found, with what the bank says of it. */
 interface Its {
   readonly name: string
   readonly music: BankMusic
   readonly thing: Thing
+}
+
+/**
+ * Music that may be a tune which is heard once: nobody wrote more of it, and more of other music.
+ * A danger goes on until it is over, however little there is of its music.
+ */
+function tunesIn(all: readonly Its[]): ReadonlySet<Its> {
+  const isSoonOver = ({ thing }: Its): boolean =>
+    (thing.phrases?.() ?? []).reduce((sum, { seconds }) => sum + seconds, 0) < A_TUNE
+  const short = all.filter(isSoonOver)
+  return new Set(short.length < all.length ? short.filter((its) => !isDanger(its)) : [])
 }
 
 /** How long after it was asked for other music begins at the latest, where the longest section of what plays lasts so long. */
@@ -68,28 +94,48 @@ export async function toMend(bank: GameBank, things: readonly Thing[]): Promise<
     return music ? [{ name, music, thing }] : []
   })
   const isLeft = Object.keys(bank.music ?? {}).length > 1
-  const rounds = all.flatMap((its) => roundOf(its, isLeft)).sort((a, b) => b.weight - a.weight)
+  const tunes = tunesIn(all)
+  const rounds = all
+    .flatMap((its) => roundOf(its, isLeft, tunes.has(its)))
+    .sort((a, b) => b.weight - a.weight)
   const told = await Promise.all(
     rounds.map((its, index) => roundToMend(its, rounds.slice(0, index))),
   )
-  return [...dangerToMend(all), ...told, ...mixToMend(bank)]
+  return [...copiedToMend(all), ...dangerToMend(all, tunes), ...told, ...mixToMend(bank)]
 }
+
+// --- Music that is an example of the guide -------------------------------------------------------
+
+/** A piece that is written into a bank is never sent to the tool that says whose notes a piece has. */
+const copiedToMend = (all: readonly Its[]): ToMend[] =>
+  all.flatMap((its) => {
+    const { written, path } = its.thing
+    if (!written) return []
+    const names = Object.keys(mapIn(written.document, 'sections'))
+    const sections = Object.fromEntries(names.map((name) => [name, BLANK]))
+    return ofTheGuide(written.document, path).map(({ said, how }) => ({
+      said,
+      how: `${how} They go into the bank as ${placeSaid(its, { sections })}.`,
+    }))
+  })
 
 // --- A danger that is no louder than the calm ----------------------------------------------------
 
-function dangerToMend(all: readonly Its[]): ToMend[] {
+function dangerToMend(all: readonly Its[], tunes: ReadonlySet<Its>): ToMend[] {
   // How loud music is that a dial brings layers into is for the dial to say.
-  const some = all.flatMap(({ name, music: { layers = {}, level = 0 }, thing: { written } }) =>
-    written && Object.values(layers).every(({ when }) => when === undefined)
-      ? [{ name, level, loud: written.piece.mix.loudness + level }]
-      : [],
-  )
-  const isDanger = ({ name }: { readonly name: string }): boolean =>
-    has(name, DANGER) && !has(name, NOT_NOW)
+  const some = all.flatMap((its) => {
+    const { name, music, thing } = its
+    const { layers = {}, level = 0 } = music
+    return thing.written && Object.values(layers).every(({ when }) => when === undefined)
+      ? [{ name, level, loud: thing.written.piece.mix.loudness + level, isTune: tunes.has(its) }]
+      : []
+  })
   const dangers = some.filter(isDanger)
-  const calm = some.filter(
+  const quiet = some.filter(
     (its) => !isDanger(its) && !has(its.name, SOON_LEFT) && !has(its.name, NO_CALM),
   )
+  // A tune that is heard once comes after the danger. It is the calm only where there is no other.
+  const calm = quiet.some(({ isTune }) => !isTune) ? quiet.filter(({ isTune }) => !isTune) : quiet
   // One that is softer than the calm was made so by somebody.
   const near = calm.flatMap((its) => {
     const beside = dangers.filter(({ loud }) => loud >= its.loud && loud < its.loud + FAR_ENOUGH)
@@ -132,31 +178,38 @@ function withSofter(
 
 // --- Music that is over soon, and that is left late ---------------------------------------------
 
-/** A round that is over soon, sections that are left late, or both. */
+/** A round that is over soon or has little in it, sections that are left late, or both. */
 interface Round extends Its, Wanted {
   readonly written: WrittenPiece
-  /** How long until all of it comes again, how long each section lasts and the longest of them, and whether all last as long. */
+  /**
+   * How long until nothing new comes, how much there is of it, and whether it may be a tune that
+   * is heard once. How long each section lasts and the longest of them, and whether all last as long.
+   */
   readonly round: number
+  readonly once: number
+  readonly isTune: boolean
   readonly lasts: readonly number[]
   readonly longest: number
   readonly isEven: boolean
   readonly weight: number
 }
 
-function roundOf(its: Its, isLeft: boolean): Round[] {
+function roundOf(its: Its, isLeft: boolean, isTune: boolean): Round[] {
   const { name, thing } = its
   const phrases = thing.phrases?.() ?? []
   const { written } = thing
   if (phrases.length === 0 || !written) return []
   const lasts = phrases.map(({ seconds }) => seconds)
-  const [round, longest] = [comesAgainAfter(phrases), Math.max(...lasts)]
-  const isShort = round < SHORT_ROUND && !has(name, SOON_LEFT) && !isToEnd(written)
+  const [round, once] = [comesAgainAfter(phrases), lastsOnce(phrases)]
+  const longest = Math.max(...lasts)
+  const isShort =
+    (round < SHORT_ROUND || once < ENOUGH) && !has(name, SOON_LEFT) && !isToEnd(written)
   // One of a single bar is as short as a section can be.
   const isLate = isLeft && lasts.some((each, i) => each > LATE && written.piece.form[i].bars > 1)
   if (!isShort && !isLate) return []
   const isEven = longest - Math.min(...lasts) < 0.05
   const weight = (isShort ? 2 : 0) + (isLate ? 1 : 0)
-  return [{ ...its, written, round, lasts, longest, isEven, isShort, isLate, weight }]
+  return [{ ...its, written, round, once, isTune, lasts, longest, isEven, isShort, isLate, weight }]
 }
 
 /**
@@ -168,15 +221,24 @@ const isToEnd = ({ document, piece: { form } }: WrittenPiece): boolean =>
 
 /** What is said of one, with all that there is to know of it where none `before` it has said that. */
 async function roundToMend(its: Round, before: readonly Round[]): Promise<ToMend> {
-  const { name, music, thing, written, round, lasts, longest, isEven, isShort, isLate } = its
-  const { path, kept } = thing
+  const { music, thing, written, round, once, isTune, lasts } = its
+  const { longest, isEven, isShort, isLate } = its
+  const { path } = thing
   const isNews = isShort && !before.some((each) => each.isShort)
   // With a part out that a layer is made of, a dial could leave nothing of a section.
   const isPlain = Object.keys(music.layers ?? {}).length === 0
-  const change = isShort && !isPlain ? undefined : await longerRound(written, { isShort, isLate })
+  const isEnough = isPlain && once >= ENOUGH
+  const change = isShort && !isEnough ? undefined : await longerRound(written, { isShort, isLate })
+  const more = isShort && !change ? await roomForMore(written, isLate) : undefined
   const [each, forLong] = [isEven ? 'each' : 'the longest', amount(rounded(longest))]
   const said = [
-    ...(isShort ? [`All of it comes again after ${amount(rounded(round))} s.`] : []),
+    ...(isShort
+      ? [
+          once < round
+            ? `It has ${amount(rounded(once))} s of notes of its own, and the rest of its form is the same again.`
+            : `Nothing new comes in it after ${amount(rounded(round))} s.`,
+        ]
+      : []),
     ...(isNews
       ? [
           'That is enough for an alarm or a menu that is soon left, and what plays for ten minutes wants a minute or more.',
@@ -198,25 +260,50 @@ async function roundToMend(its: Round, before: readonly Round[]): Promise<ToMend
           : []),
       ]
     : [
-        ...(isLate
+        ...(isLate && !more?.change
           ? [
               written.piece.form.some(({ bars }, i) => lasts[i] / bars > LATE)
                 ? 'Write its bars as sections of one bar each.'
                 : `Write its bars as more sections, of ${LATE} s at most.`,
             ]
           : []),
-        ...(isShort
-          ? ['Write further sections with something new in each, and a longer "form".']
+        ...(more ? [moreToWrite(more, isPlain)] : []),
+        `They go into the bank as ${placeSaid(its, more?.change)}.`,
+        ...(isLate && more?.change
+          ? ['What is there already is the same in it, in shorter sections.']
           : []),
+        ...(more && isTune && isPlain ? [toStings(its)] : []),
       ]
   return {
     said: `${path}: ${said.join(' ')}`,
-    ...(typeof kept === 'string'
-      ? { piece: { of: name, name: kept }, ...(change && { change }) }
-      : change && { change: { music: { [name]: { piece: change } } } }),
+    ...(change && { change: inPiece(its, change) }),
     ...(how.length > 0 && { how: how.join(' ') }),
   }
 }
+
+/** What there is to write. What is there already was put into another order for it, and nobody gets more music so. */
+const moreToWrite = ({ count, seconds }: Unwritten, isPlain: boolean): string =>
+  `Write ${counted(count, 'more section')} of about ${seconds} s with notes of their own${isPlain ? '' : ' in each layer'}: what is there already is nothing new in any order.`
+
+/**
+ * Where a tune belongs that is heard once. What is played there can be as short as it is. No sting
+ * is played live or has layers, so its piece goes there alone, and it is asked for in its own way.
+ */
+const toStings = ({ name, thing: { kept } }: Its): string =>
+  `Where it is a tune that is heard once, take it out of "music", which a game plays round and round, and write it under "stings" ${
+    typeof kept === 'string'
+      ? `as ${JSON.stringify({ stings: { [name]: { piece: kept } } })}`
+      : 'with its "piece" as it stands'
+  }. What asks for it says "sting" then, and no more "music".`
+
+/** A change to a piece as it stands in the bank: beside its name, where it has it by that alone. */
+const inPiece = ({ name, thing: { kept } }: Its, change: JsonObject): JsonObject => ({
+  music: { [name]: { piece: typeof kept === 'string' ? { from: kept, change } : change } },
+})
+
+/** The same for what is still to be written. It is no JSON, so nobody sends it as it stands. */
+const placeSaid = (its: Its, change: JsonObject = { sections: BLANK, form: '…' }): string =>
+  JSON.stringify(inPiece(its, change)).replaceAll(JSON.stringify(BLANK), BLANK)
 
 // --- A mix that makes room for a voice nobody has -----------------------------------------------
 

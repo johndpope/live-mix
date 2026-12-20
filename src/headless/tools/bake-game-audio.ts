@@ -144,8 +144,8 @@ async function bakeNamed(
       const explain = (shipped: GameBank): string => playText(baseOf(its.path, name), shipped)
       const toBake = { bank: value, things, format, tidy, explain }
       const baked = await bake(its, toBake, host, how)
-      const mends = { toMend: await toMend(value, things), sent: value.music }
-      return { baked, issues: all, missing, anyway, source: named.source, ...mends }
+      const mends = await toMend(value, things)
+      return { baked, issues: all, missing, anyway, source: named.source, toMend: mends }
     },
   }
   if (making.has(order.name) && !making.hasOrder(order)) {

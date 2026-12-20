@@ -277,7 +277,7 @@ function notThere(
 }
 
 /** What a new thing cannot do without, where `value` does not say it. */
-function lackOf(field: string, value: JsonObject): string | undefined {
+export function lackOf(field: string, value: JsonObject): string | undefined {
   const says = (...fields: string[]): boolean =>
     fields.some((each) => (value[each] ?? null) !== null)
   if (field === 'parts') {

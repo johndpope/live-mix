@@ -55,6 +55,16 @@ function merged(base: JsonValue | undefined, change: JsonValue): JsonValue {
   return isMap(base) ? inOrderOf(base, out) : out
 }
 
+/** Two changes as one. What either takes away has its `null` there still, for what they are made to. */
+export function inTurn(first: JsonObject, second: JsonObject): JsonObject {
+  const both = { ...first }
+  for (const [key, value] of Object.entries(second)) {
+    const was = both[key]
+    both[key] = isMap(was) && isMap(value) ? inTurn(was, value) : value
+  }
+  return both
+}
+
 /** The keys `out` has, those of `base` first and in its order: a change of one part does not move it to the end. */
 function inOrderOf(base: JsonObject, out: JsonObject): JsonObject {
   const ordered: JsonObject = {}

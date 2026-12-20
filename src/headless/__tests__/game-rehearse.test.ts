@@ -152,7 +152,7 @@ describe('a rehearsal', () => {
     expect(passages.map(({ music, layers: its, sectionSec }) => [music, its, sectionSec])).toEqual(
       alone.map(({ music, layers: its }) => [music, its, [1, 1]]),
     )
-    // All of it comes again once each section of the form was played.
+    // Nothing new comes once each section of the form was played.
     expect(passages.map(({ roundSec }) => roundSec)).toEqual([1, 1, 1])
     for (const [index, { from, to }] of alone.entries()) {
       const { loudness } = passages[index]
@@ -364,10 +364,10 @@ describe('music that goes round', () => {
     const cues = { script: [{ at: 0, music: 'low' }], seconds: 2 }
     const { game, report } = await rehearsed({ music, mix: { music: -10 } }, cues, FILES)
     expect(game.toMend?.map(({ said }) => said.split(/[:.] /).slice(0, 2))).toEqual([
-      ['music.low', 'All of it comes again after 1 s'],
+      ['music.low', 'Nothing new comes in it after 1 s'],
       ['mix', 'It has the music 10 dB under the rest'],
     ])
-    expect(report.remarks.filter(({ said }) => /comes again|room for/.test(said))).toEqual([])
+    expect(report.remarks.filter(({ said }) => /nothing new|room for/i.test(said))).toEqual([])
   })
 })
 

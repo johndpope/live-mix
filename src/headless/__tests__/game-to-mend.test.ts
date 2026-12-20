@@ -7,7 +7,11 @@ import { type GameBank } from '../../game/types'
 import { applyChange } from '../change'
 import { thingsOf } from '../game/things'
 import { toMend } from '../game/to-mend'
+import { checkPiece } from '../piece'
+import { timelineOf } from '../piece/clock'
+import { perform } from '../piece/perform'
 import { type ToMend } from '../report/game'
+import { GUIDE_PAGES } from '../tools/guide/pages.gen'
 import { hostOf } from './tools-support'
 
 const PIANO = { sound: 'felt-piano', role: 'lead' }
@@ -117,6 +121,14 @@ describe('a danger that is no louder than the calm', () => {
     expect(await told(obeyed({ music }, mends))).toEqual([])
   })
 
+  it('takes no tune of a few seconds for the calm, unless there is no other', async () => {
+    const home = { piece: piece('A B', 7) }
+    const [first] = await mendsOf({ music: { calm: at(0), storm: at(0), home } })
+    expect(first.change).toEqual({ music: { calm: { level: -6 } } })
+    const [alone] = await mendsOf({ music: { home, storm: at(0) } })
+    expect(alone.change).toEqual({ music: { home: { level: -6 } } })
+  })
+
   it.each<[string, JsonObject]>([
     ['one piece', { storm: at(0) }],
     ['two of one mood', { morning: at(0), evening: at(0) }],
@@ -137,22 +149,19 @@ describe('a danger that is no louder than the calm', () => {
   })
 })
 
-describe('music that comes again soon', () => {
+describe('music in which soon nothing new comes', () => {
   it('is told with a change after which it goes round in a minute, with nothing made up', async () => {
-    const bank = { music: { hall: { piece: piece('A B A B', 7) } } }
+    const bank = { music: { hall: { piece: piece('A B A B', 11) } } }
     const mends = await mendsOf(bank)
     expect(mends).toEqual([
       {
-        said: 'music.hall: All of it comes again after 14 s. That is enough for an alarm or a menu that is soon left, and what plays for ten minutes wants a minute or more.',
+        said: 'music.hall: Nothing new comes in it after 22 s. That is enough for an alarm or a menu that is soon left, and what plays for ten minutes wants a minute or more.',
         change: {
           music: {
             hall: {
               piece: {
-                sections: {
-                  B2: { like: 'B', play: { tune: 'off' } },
-                  A2: { like: 'A', play: { tune: 'off' } },
-                },
-                form: 'A B A B2 A B A2 B A B',
+                sections: { B2: { like: 'B', play: { tune: 'off' } } },
+                form: 'A B A B2 A B',
               },
             },
           },
@@ -169,8 +178,8 @@ describe('music that comes again soon', () => {
       music: { hall: short, cave: short, menu: short, alarm: { ...short, level: 9 } },
     })
     expect(others).toEqual([])
-    expect(first).toContain('music.hall: All of it comes again after 10 s. That is enough for')
-    expect(second).toBe('music.cave: All of it comes again after 10 s.')
+    expect(first).toContain('music.hall: Nothing new comes in it after 10 s. That is enough for')
+    expect(second).toBe('music.cave: Nothing new comes in it after 10 s.')
   })
 
   it('is so under half a minute, and not from there on', async () => {
@@ -179,6 +188,88 @@ describe('music that comes again soon', () => {
     })
     expect(await told({ music: hall(241) })).toHaveLength(1)
     expect(await told({ music: hall(240) })).toEqual([])
+  })
+
+  it('is so of a form of a minute in which the same two sections are shuffled', async () => {
+    const [said] = await told({ music: { hall: { piece: piece('A B A A B B A B', 7) } } })
+    expect(said).toMatch(/^music\.hall: Nothing new comes in it after 14 s\./)
+  })
+
+  it('is so where a few seconds of notes come again and again before the last that are new', async () => {
+    // Nothing new comes after 40 s, and 16 of these are all that there is.
+    const form = 'A B C A B C A B C D C D A B C D C D'
+    const hall = (bars: number): JsonObject => ({ hall: { piece: piece(form, bars) } })
+    const [mend, ...others] = await mendsOf({ music: hall(4) })
+    expect(others).toEqual([])
+    expect(mend.said).toBe(
+      'music.hall: It has 16 s of notes of its own, and the rest of its form is the same again. That is enough for an alarm or a menu that is soon left, and what plays for ten minutes wants a minute or more.',
+    )
+    expect(mend.change).toBeUndefined()
+    expect(mend.how).toMatch(/^Write 3 more sections of about 5 s with notes of their own: /)
+    // From twenty seconds on it is a matter of when the last of it comes, as before.
+    expect(await told({ music: hall(5) })).toEqual([])
+  })
+
+  it('has no ready change where the round is long enough for one by what comes again in it', async () => {
+    const [mend] = await mendsOf({ music: { hall: { piece: piece('A B A B A C', 4) } } })
+    expect(mend.said).toContain('It has 12 s of notes of its own, and the rest')
+    expect([mend.change, mend.how]).toEqual([
+      undefined,
+      expect.stringMatching(/^Write 5 more sections of about 5 s with notes of their own: /),
+    ])
+  })
+
+  describe('that may be a tune which is heard once', () => {
+    const ONCE = ' Where it is a tune that is heard once, take it out of "music"'
+    const howOf = async (music: JsonObject, name: string): Promise<string | undefined> =>
+      (await mendsOf({ music })).find(({ said }) => said.startsWith(`music.${name}: `))?.how
+
+    it('is told where such a tune belongs, after what there is to write', async () => {
+      const how = await howOf({ wood: at(0), home: { piece: piece('A B', 7) } }, 'home')
+      expect(how).toMatch(/^Write 4 more sections of about 7 s/)
+      expect(how?.slice(how.indexOf(ONCE))).toBe(
+        `${ONCE}, which a game plays round and round, and write it under "stings" with its "piece" as it stands. What asks for it says "sting" then, and no more "music".`,
+      )
+    })
+
+    it.each<[string, JsonObject]>([
+      ['it is all the music there is', { home: { piece: piece('A B', 7) } }],
+      [
+        'other music is as short',
+        { home: { piece: piece('A B', 7) }, cave: { piece: piece('A B', 7) } },
+      ],
+      ['it goes on for longer', { wood: at(0), home: { piece: piece('A B', 8) } }],
+      [
+        'a dial has a part in it',
+        {
+          wood: at(0),
+          home: {
+            piece: piece('A B', 7),
+            layers: { low: { parts: ['bass'], when: { night: 1 } } },
+          },
+        },
+      ],
+    ])('is told nothing of that where %s', async (_, music) => {
+      const how = await howOf(music, 'home')
+      expect(how).toContain('more sections of about')
+      expect(how).not.toContain('heard once')
+    })
+
+    it('is told nothing of that where it is a danger by its name, which goes on until it is over', async () => {
+      const music = { wood: at(-6), chase: { piece: piece('A B', 4) } }
+      const how = await howOf(music, 'chase')
+      expect(how).toContain('more sections of about')
+      expect(how).not.toContain('heard once')
+    })
+
+    it('is told nothing of that where it is short for a reason, and is only left late', async () => {
+      // A note is tied over every place where it could be cut.
+      const held = { bars: 10, play: { tune: `C4:4${'~ | C4:4'.repeat(9)}` } }
+      const menu = { piece: { ...piece('A', 10), sections: { A: held } } }
+      const how = await howOf({ wood: at(0), menu }, 'menu')
+      expect(how).toMatch(/^Write its bars as more sections, of 8 s at most\. /)
+      expect(how).not.toContain('heard once')
+    })
   })
 
   it('is nothing where it is written to end', async () => {
@@ -194,12 +285,12 @@ describe('music that comes again soon', () => {
   })
 
   it('has no part out without which nothing is played for a bar', async () => {
-    const line = 'C4:4 | D4:4 | E4:4 | F4:4 | G4:4 | A4:4 | B4:4'
+    const line = 'C4:4 | D4:4 | E4:4 | F4:4 | G4:4 | A4:4 | B4:4 | C5:4 | D5:4 | E5:4'
     const hall = (bass: JsonValue): JsonObject => ({
       piece: {
-        ...piece('A B', 7),
+        ...piece('A B', 10),
         sections: Object.fromEntries(
-          ['A', 'B'].map((name) => [name, { bars: 7, play: { tune: line, bass } }]),
+          ['A', 'B'].map((name) => [name, { bars: 10, play: { tune: line, bass } }]),
         ),
       },
     })
@@ -209,58 +300,167 @@ describe('music that comes again soon', () => {
         .sections
     }
     // The bass alone would be one note, and then nothing until the section is over.
-    expect(await outIn('C2:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4')).toEqual({
+    expect(await outIn(`C2:4${' | r:4'.repeat(9)}`)).toEqual({
       B2: { like: 'B', play: { bass: 'off' } },
-      A2: { like: 'A', play: { bass: 'off' } },
     })
-    expect(await outIn('C2:4 | D2:4 | r:1 E2:3 | F2:4 | G2:4 | A2:4 | B2:1 r:3')).toEqual({
+    expect(await outIn(`C2:4 | D2:4 | r:1 E2:3${' | F2:4'.repeat(6)} | B2:1 r:3`)).toEqual({
       B2: { like: 'B', play: { tune: 'off' } },
-      A2: { like: 'A', play: { tune: 'off' } },
     })
   })
 
+  it('has no ready change where it is over in under 20 s, or where that would bring too little', async () => {
+    const changeOf = async (its: JsonObject): Promise<unknown> =>
+      (await mendsOf({ music: { hall: { piece: its } } }))[0].change
+    expect(await changeOf({ ...piece('A B', 10), tempo: 241 })).toBeUndefined()
+    expect(await changeOf(piece('A B', 10))).toBeDefined()
+    // Only its first section has a part that can rest, so nothing new would come after 25 s.
+    const early = piece('A B', 5)
+    const { A, B } = early.sections as Record<string, JsonObject>
+    const long = { bars: 15, play: { tune: `C4:4${' | D4:4'.repeat(14)}` } }
+    expect(await changeOf({ ...early, sections: { A, B: long } })).toBeUndefined()
+    expect(await changeOf({ ...early, sections: { A: long, B: { ...B, bars: 5 } } })).toBeDefined()
+  })
+
   it('is told in words where one part is all there is, or a dial could leave nothing of a section', async () => {
-    const alone = {
-      ...piece('A B', 5),
-      parts: { tune: PIANO },
-      sections: { A: { bars: 5, play: { tune: 'C4:4' } }, B: { bars: 5, play: { tune: 'D4:4' } } },
-    }
+    const alone = { ...piece('A B', 10), parts: { tune: PIANO } }
     const layered = {
-      piece: piece('A B', 5),
+      piece: piece('A B', 10),
       layers: { low: { parts: ['bass'], when: { night: 1 } } },
     }
-    for (const hall of [{ piece: alone }, layered]) {
+    for (const [hall, where] of [
+      [{ piece: { ...alone, sections: tuneOnly(alone) } }, ''],
+      [layered, ' in each layer'],
+    ] as const) {
       const [mend] = await mendsOf({ dials: { night: 1 }, music: { hall } })
       expect(mend.change).toBeUndefined()
       expect(mend.how).toBe(
-        'Write further sections with something new in each, and a longer "form".',
+        `Write 3 more sections of about 8 s with notes of their own${where}: what is there already is nothing new in any order. They go into the bank as {"music":{"hall":{"piece":{"sections":{"C":{…},"D":{…},"E":{…}},"form":"A B C A D B E"}}}}.`,
       )
     }
   })
 
-  it('names the piece that the change goes to, where the bank has it by its name', async () => {
+  /** What a line asks somebody to write, once that is written into the places that it has: a tune of its own in each. */
+  const written = ({ how = '' }: ToMend, bars: number): JsonObject => {
+    const [, frame = ''] = /They go into the bank as (\{.*\})\./.exec(how) ?? []
+    let turn = 2
+    const filled = frame.replaceAll('{…}', () => {
+      turn += 1
+      return JSON.stringify((piece('N', bars, {}).sections as JsonObject).N).replaceAll(
+        /[A-G](?=[24]:)/g,
+        (key) => 'CDEFGAB'[('CDEFGAB'.indexOf(key) + turn) % 7],
+      )
+    })
+    return JSON.parse(filled) as JsonObject
+  }
+
+  it.each([
+    ['A B', 5, 5, 'A B C A D B E A F B G A H'],
+    ['A B A B', 7, 7, 'A B C A D B E A F'],
+    ['A', 12, 8, 'A B A C A D'],
+    ['hall Stair', 9, 8, 'hall Stair A hall B Stair C'],
+    // A name that is there is given to nothing new, however it is written.
+    ['c A', 9, 8, 'c A B c D A E'],
+    // No more than six are asked for at once, and none of a second or two.
+    ['A', 2, 5, 'A B A C A D A E A F A G'],
+    // A form of a minute wants as many as make half a minute of notes.
+    ['A B A B A B A B A B A B A B A C', 4, 5, 'A B A B A B A B A B A B A B A C D A E B F C G'],
+  ])(
+    'asks of %s in sections of %i s for new ones of %i s, in the form %s',
+    async (form, bars, seconds, asked) => {
+      const bank = { music: { hall: { piece: piece(form, bars) } } }
+      const [mend, ...others] = await mendsOf(bank)
+      expect([mend.change, others]).toEqual([undefined, []])
+      const count = new Set(asked.split(' ')).size - new Set(form.split(' ')).size
+      expect(mend.how).toMatch(
+        new RegExp(`^Write ${count} more sections of about ${seconds} s with notes of their own: `),
+      )
+      const change = written(mend, seconds)
+      const its = (change as { music: { hall: { piece: JsonObject } } }).music.hall.piece
+      expect(its.form).toBe(asked)
+      // Nothing is told once they are written, and what was there begins it as before.
+      expect(await told(applyChange(bank, change) as JsonObject)).toEqual([])
+    },
+  )
+
+  describe('where the bank has the piece by its name', () => {
     const host = hostOf()
-    await host.works.keep(
-      {
-        ...{
-          kind: 'piece',
-          title: 'Wide hall',
-          document: { title: 'Wide hall', ...piece('A A', 10) },
+    const kept = (title: string, its: JsonObject): Promise<unknown> =>
+      host.works.keep(
+        {
+          ...{ kind: 'piece', title, document: { title, ...its } },
+          report: { title } as never,
         },
-        report: { title: 'Wide hall' } as never,
-      },
-      [],
-    )
-    const bank: GameBank = { format: 1, music: { hall: { piece: 'wide-hall' } } }
-    const [mend] = await toMend(bank, (await thingsOf(bank, host)).things)
-    expect(mend.piece).toEqual({ of: 'hall', name: 'wide-hall@1' })
-    // A whole row is heard again only after all six of them.
-    expect(mend.change).toMatchObject({ form: 'A A2 A A3 A A2' })
+        [],
+      )
+    const mendsThere = async (bank: JsonObject): Promise<ToMend[]> => {
+      const { things, issues } = await thingsOf(bank as unknown as GameBank, host)
+      expect(issues.filter(({ kind }) => kind === 'wrong')).toEqual([])
+      return toMend(bank as unknown as GameBank, things)
+    }
+
+    it('goes into the bank beside that name, and is obeyed there', async () => {
+      await kept('Wide hall', piece('A A', 20))
+      const bank = { music: { hall: { piece: 'wide-hall' } } }
+      const mends = await mendsThere(bank)
+      expect(mends[0].change).toMatchObject({
+        music: { hall: { piece: { from: 'wide-hall@1', change: { form: 'A A2 A' } } } },
+      })
+      expect(await mendsThere(obeyed(bank, mends))).toEqual([])
+    })
+
+    it('goes under the stings by that name where it is a tune that is heard once', async () => {
+      await kept('Home at last', piece('A B', 5))
+      const [mend] = await mendsThere({ music: { wood: at(0), home: { piece: 'home-at-last' } } })
+      expect(mend.how).toMatch(
+        / write it under "stings" as \{"stings":\{"home":\{"piece":"home-at-last@1"\}\}\}\. What asks for it says "sting" then, and no more "music"\.$/,
+      )
+    })
+
+    it('has its place there too where there is only something to write', async () => {
+      const its = piece('A B', 5)
+      await kept('Low hall', { ...its, parts: { tune: PIANO }, sections: tuneOnly(its) })
+      const [mend] = await mendsThere({ music: { hall: { piece: 'low-hall' } } })
+      expect(mend.change).toBeUndefined()
+      expect(mend.how).toMatch(
+        / They go into the bank as \{"music":\{"hall":\{"piece":\{"from":"low-hall@1","change":\{"sections":\{"C":\{…\},.*\},"form":"A B C .*"\}\}\}\}\}\.$/,
+      )
+    })
+  })
+})
+
+/** The sections of a piece with its tune alone. */
+const tuneOnly = ({ sections }: JsonObject): JsonObject =>
+  Object.fromEntries(
+    Object.entries(sections as Record<string, JsonObject>).map(([name, { play, ...its }]) => [
+      name,
+      { ...its, play: { tune: (play as JsonObject).tune } },
+    ]),
+  )
+
+describe('music that is an example of the guide', () => {
+  const [, json = ''] =
+    /```json piece\n([^]*?)```/.exec(
+      GUIDE_PAGES.find(({ topic }) => topic === 'game-music')?.text ?? '',
+    ) ?? []
+  const example = JSON.parse(json) as JsonObject
+
+  it('is told before all else, with where notes of its own go', async () => {
+    const [first, ...others] = await mendsOf({
+      title: 'Ferry',
+      music: { waiting: { piece: example }, sea: { piece: LONG } },
+    })
+    expect(first).toEqual({
+      said: 'music.waiting: It plays the notes of the example in music_guide "game-music", which shows only how a piece is written.',
+      how: 'Write a tune, chords and sections in place of these for whoever asked, or tell them where this one is from. They go into the bank as {"music":{"waiting":{"piece":{"sections":{"A":{…},"B":{…}}}}}}.',
+    })
+    expect(others.map(({ said }) => said).join()).not.toContain('the notes of the example')
   })
 })
 
 describe('music that is left late', () => {
   const other = { cave: { piece: LONG } }
+  const GO_THERE =
+    'They go into the bank as {"music":{"hall":{"piece":{"sections":{…},"form":"…"}}}}.'
 
   it('is told where another piece is waited for, with its bars in shorter sections', async () => {
     const hall = { piece: piece('A B C D', 16) }
@@ -286,7 +486,7 @@ describe('music that is left late', () => {
     [8.1, ['music.hall']],
   ])('is so from eight seconds on, and not of sections of %s s', async (seconds, paths) => {
     const hall = { piece: { ...piece('A B C D', 2), tempo: 480 / seconds } }
-    // Of the four of them all comes again after half a minute, so nothing is said of that.
+    // The four of them last for half a minute, so nothing is said of that.
     expect((await told({ music: { ...other, hall } })).map((said) => said.split(':')[0])).toEqual(
       paths,
     )
@@ -298,7 +498,7 @@ describe('music that is left late', () => {
     expect(others).toEqual([])
     expect([mend.change, mend.how]).toEqual([
       undefined,
-      'Write its bars as sections of one bar each.',
+      `Write its bars as sections of one bar each. ${GO_THERE}`,
     ])
     expect(await told({ music: { ...other, hall: { piece: slow(1) } } })).toEqual([])
   })
@@ -312,17 +512,24 @@ describe('music that is left late', () => {
     const its = {
       ...{
         tempo: 240,
-        form: 'A A',
+        form: 'A B A B',
         parts: { pad: { sound: 'slow-bloom-pad' }, kit: { sound: 'club-kit' } },
       },
-      sections: { A: { ...bow, play: { pad: { follow: 'chords' }, kit: { steps } } } },
+      sections: {
+        A: { ...bow, play: { pad: { follow: 'chords' }, kit: { steps } } },
+        B: { ...bow, play: { pad: { follow: 'chords' }, kit: { steps: { kick: steps.kick } } } },
+      },
     }
     const bank = { music: { ...other, hall: { piece: its } } }
     const mends = await mendsOf(bank)
     expect(mends).toHaveLength(1)
     expect(mends[0].said).toMatch(
-      /^music\.hall: All of it comes again after 10 s\. .* lasts 10 s: /,
+      /^music\.hall: Nothing new comes in it after 20 s\. .* lasts 10 s: /,
     )
+    // Both halves of a section that was cut have the same part out.
+    expect(mends[0].change).toMatchObject({
+      music: { hall: { piece: { form: 'A A2 B B2 A A2 B3 B4 A A2 B B2' } } },
+    })
     const { sections } = (
       mends[0].change as { music: { hall: { piece: { sections: JsonObject } } } }
     ).music.hall.piece
@@ -339,6 +546,56 @@ describe('music that is left late', () => {
       },
     })
     expect(await told(obeyed(bank, mends))).toEqual([])
+  })
+
+  it('is cut as well where there is more to write, with the places for that between what was cut', async () => {
+    const bank = { music: { ...other, hall: { piece: piece('A B', 9) } } }
+    const [{ said, change, how }, ...others] = await mendsOf(bank)
+    expect(others).toEqual([])
+    expect(said).toMatch(/^music\.hall: Nothing new comes in it after 18 s\. .* lasts 9 s: /)
+    expect(change).toBeUndefined()
+    // It is cut at every third of its bars, so its halves would not be as long as each other.
+    expect(how).toMatch(
+      /^Write 3 more sections of about 8 s .* They go into the bank as \{"music":\{"hall":\{"piece":\{"sections":\{"A":\{"bars":3,.*"B3":\{"bars":3,.*,"C":\{…\},"D":\{…\},"E":\{…\}\},"form":"A A2 A3 B B2 B3 C A A2 A3 D B B2 B3 E"\}\}\}\}\. What is there already is the same in it, in shorter sections\.$/,
+    )
+  })
+
+  it('is cut where an instrument holds a chord, which goes on from one section to the next', async () => {
+    const held = {
+      ...piece('A B', 16),
+      ...{ parts: { tune: PIANO, bed: { sound: 'slow-bloom-pad' } } },
+    }
+    const its = {
+      ...held,
+      sections: Object.fromEntries(
+        Object.entries(tuneOnly(held)).map(([name, section]) => [
+          name,
+          {
+            ...(section as JsonObject),
+            play: {
+              ...((section as JsonObject).play as JsonObject),
+              bed: { hold: name === 'A' ? ['C3', 'G3'] : 'D3' },
+            },
+          },
+        ]),
+      ),
+    }
+    const bank = { music: { ...other, hall: { piece: its } } }
+    const mends = await mendsOf(bank)
+    const change = (mends[0].change as { music: { hall: { piece: JsonObject } } }).music.hall.piece
+    expect(change).toMatchObject({
+      form: 'A A2 B B2',
+      sections: {
+        A: { play: { bed: { hold: ['C3', 'G3'] } } },
+        A2: { play: { bed: { hold: ['C3', 'G3'] } } },
+      },
+    })
+    const bedOf = async (document: JsonObject): Promise<unknown> => {
+      const { piece: read } = await checkPiece({ title: 'Hall', ...document })
+      if (!read) throw new Error('not a piece')
+      return perform(read, timelineOf(read)).find(({ part }) => part.name === 'bed')?.notes
+    }
+    expect(await bedOf(applyChange(its, change) as JsonObject)).toEqual(await bedOf(its))
   })
 
   it.each<[string, JsonObject]>([
@@ -359,7 +616,7 @@ describe('music that is left late', () => {
     if (mend.change) {
       // It was cut where nothing goes over.
       expect(JSON.stringify(mend.change)).not.toMatch(/"~|~"/)
-    } else expect(mend.how).toBe('Write its bars as more sections, of 8 s at most.')
+    } else expect(mend.how).toBe(`Write its bars as more sections, of 8 s at most. ${GO_THERE}`)
   })
 
   it.each<[string, JsonObject]>([
@@ -399,7 +656,7 @@ describe('music that is left late', () => {
   ])('is told in words where %s', async (_, its) => {
     const mends = await mendsOf({ music: { ...other, hall: { piece: its } } })
     expect(mends.map(({ change, how }) => [change, how])).toEqual([
-      [undefined, 'Write its bars as more sections, of 8 s at most.'],
+      [undefined, `Write its bars as more sections, of 8 s at most. ${GO_THERE}`],
     ])
   })
 
@@ -415,7 +672,7 @@ describe('music that is left late', () => {
     }
     const mends = await mendsOf({ music: { ...other, hall: { piece: its } } })
     expect(mends.map(({ change, how }) => [change, how])).toEqual([
-      [undefined, 'Write its bars as more sections, of 8 s at most.'],
+      [undefined, `Write its bars as more sections, of 8 s at most. ${GO_THERE}`],
     ])
   })
 })

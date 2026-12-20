@@ -61,8 +61,8 @@ export interface Product {
   readonly midi?: Uint8Array
   /** What the making of it took, in a sentence. Absent where there is nothing to say of that. */
   readonly took?: string
-  /** What is told of a recording that it only lets run. It is read off what is written, and is no part of the report. */
-  readonly runs?: readonly ToMend[]
+  /** What there is to put right that nobody measured. It is read off what is written, and is no part of the report. */
+  readonly toMend?: readonly ToMend[]
 }
 
 /** A document that was read. */
@@ -194,8 +194,8 @@ interface Made {
   readonly plays?: ReadonlyMap<string, string>
   readonly picture?: Uint8Array
   readonly took?: string
-  /** What is told of what it only lets run. */
-  readonly runs?: readonly ToMend[]
+  /** What there is to put right in it that nobody measured. */
+  readonly toMend?: readonly ToMend[]
   /** What it was made to be read beside, for where that could not be kept with it. */
   readonly beside?: GoesBy
   /** What it was made of, with each thing named as whoever sent it did. */
@@ -354,7 +354,7 @@ export async function makeWith<T>(
       const said = await earlierOf(undefined, true)
       const product = await craft.make(thing, document, host, making)
       await making.turn()
-      const { audio, report, picture: drawn, midi, took, runs } = product
+      const { audio, report, picture: drawn, midi, took, toMend } = product
       const work = await host.works.keep(
         { ...{ kind, title, document, report }, ...origin, liveMix, recordings },
         audio,
@@ -364,7 +364,7 @@ export async function makeWith<T>(
       await keepBeside(work, beside.name, host)
       const its = { work, older, issues, said, plays: read.plays }
       const before = start.before ?? newest
-      return { ...its, before, picture: drawn, took, runs, beside, sent, begins }
+      return { ...its, before, picture: drawn, took, toMend, beside, sent, begins }
     },
   }
   // What was made since the last call waited for it is answered as made, and not as there already.
@@ -750,7 +750,7 @@ async function madeAnswer<T>(
   host: ToolHost,
   asked: Pick<Asked, 'picture' | 'profile'>,
 ): Promise<ToolAnswer> {
-  const { work, older, issues, said = [], before, plays, picture, took, runs = [] } = made
+  const { work, older, issues, said = [], before, plays, picture, took, toMend } = made
   const { beside, sent, begins } = made
   const { report, lines } = await toldNow(work, host, asked.profile, beside)
   const { unread, ...told } = await toldBefore(work.name, host, { ...work, report })
@@ -780,7 +780,7 @@ async function madeAnswer<T>(
       ...(await anywayLines(craft, work.document, { issues, sent, begins }, host)),
       ...earlierLines(said, unread),
       ...mendedLines(issues),
-      reportText(report, { since, kept: work.files !== undefined, toMend: runs, ...told }),
+      reportText(report, { since, kept: work.files !== undefined, toMend, ...told }),
       ...(before && other !== undefined
         ? [`It is not set beside ${before.name}, which ${other}.`]
         : []),

@@ -568,6 +568,22 @@ time:
   handed over without a word: in one game the music of the danger falls away for 7 of
   every 20 seconds, which the server did not see, and two games carry the tune of the
   guide's own example.
+- **And four times more once these had a line,** in 114 calls, nine refused. All nine
+  things that were numbered were answered and gone in the end, and the seven that had a
+  change ready were sent just as they stood. What went wrong had no line: a drum loop
+  that stops after a third of a piece, a game with 13 seconds of music that was said to
+  go on for 53, a flute cut into stretches that make no tune, and again the guide's own
+  tune in two games.
+- **And four times more with a line for each of those four,** once with two other
+  requests, a game and a song of a minute and a half. In 133 calls, ten refused, fifteen
+  things were numbered, and nine of them were gone in the end. One game was handed over
+  with three standing, each with its change beside it, and with the words that nothing
+  was left unfinished. So what a bake says for the person names now what is still to be
+  put right. A game with 13 seconds of music was said to go on for 33, a flute was cut
+  into its single notes in the order of the recording, and a tune that is heard once
+  stood in the music, which a game plays round and round. The server has a line for each
+  of these three now. It has none for a danger that a dial brings in and that is less
+  than 4 dB over the calm: that stands in the table of a rehearsal alone.
 
 Nobody has listened to any of it, no game was loaded in a browser, and no person was
 there to answer a question or to ask for a change.

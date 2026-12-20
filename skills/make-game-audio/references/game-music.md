@@ -61,7 +61,7 @@ Its sections go round whatever a dial says, so **every layer has notes in every 
 }
 ```
 
-It goes round in 10 s: write twelve sections or more, four different. Its layers:
+It goes round in 10 s: write twelve sections or more, six different. Its layers:
 
 ```json bank
 {

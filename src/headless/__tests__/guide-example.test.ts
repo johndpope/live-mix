@@ -58,9 +58,9 @@ describe('an example of the guide that is sent as a piece', () => {
     const { text, failed } = await callTool(makeMusic, { piece: sent, check: true }, hostOf())
     expect(failed).not.toBe(true)
     expect(text).toContain(
-      'filled in or mended:\n- sections: play the notes of the example in music_guide "game-music"',
+      '\n1. sections: They play the notes of the example in music_guide "game-music", which shows only how a piece is written.\n   Write a tune, chords and sections in place of these for whoever asked, or tell them where this one is from.\n',
     )
-    expect(text).toContain('or tell them where this one is from')
+    expect(text).toContain('its notes are those of an example')
   })
 
   it('is told for the tune with other chords, and not for the chords with another tune', () => {
@@ -100,9 +100,9 @@ describe('an example of the guide that is sent as a piece', () => {
     const beside = ['A2:4 | C3:4 | E3:4 | G3:4', 'E5:2 D5:2 | C5:2 B4:2 | A4:4 | r:4']
     const own = { bow: beside[0], pipe: beside[1] }
     for (const play of [{ keys }, { keys, ...own }]) {
-      const [issue] = ofTheGuide({ sections: { storm: { bars: 4, play } } })
-      expect(issue.message).toMatch(
-        /^play the notes of the example in the description of make_music, which shows only how/,
+      const [{ said }] = ofTheGuide({ sections: { storm: { bars: 4, play } } })
+      expect(said).toMatch(
+        /^sections: They play the notes of the example in the description of make_music, which shows/,
       )
     }
     expect(ofTheGuide({ sections: { storm: { bars: 4, play: own } } })).toEqual([])
@@ -115,9 +115,7 @@ describe('an example of the guide that is sent as a piece', () => {
     )
     expect(pieces.length).toBeGreaterThan(0)
     const pages = GUIDE_PAGES.flatMap(({ topic }) => examplesOf(topic))
-    const told = [...pages, ...pieces].flatMap((page) =>
-      ofTheGuide(page).map(({ message }) => message),
-    )
-    expect(told.filter((message) => message.includes('the description of'))).toEqual([])
+    const told = [...pages, ...pieces].flatMap((page) => ofTheGuide(page).map(({ said }) => said))
+    expect(told.filter((said) => said.includes('the description of'))).toEqual([])
   })
 })

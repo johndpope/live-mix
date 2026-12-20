@@ -4,8 +4,8 @@
 // measured of it says so.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
-import { type Issue } from '../issues'
 import { isMap, mapIn } from '../piece/change-mix'
+import { type ToMend } from '../report/game'
 import { quoted } from '../say'
 import { GUIDE_PAGES } from './guide/pages.gen'
 
@@ -59,8 +59,11 @@ const LEAST: Example = {
   lines: linesOf(JSON.parse(LEAST_PIECE) as JsonObject),
 }
 
-/** Says so of a piece whose lines of notes are for more than a half those of one example. It is made all the same. */
-export function ofTheGuide(piece: JsonObject): Issue[] {
+/**
+ * What there is to put right in a piece whose lines of notes are for more than a half those
+ * of one example, and where it stands if that is in a bank. It is made all the same.
+ */
+export function ofTheGuide(piece: JsonObject, path?: string): ToMend[] {
   const own = [...linesOf(piece)]
   const ofAPage = examples().find(({ lines }) => {
     const same = own.filter((line) => lines.has(line)).length
@@ -69,10 +72,11 @@ export function ofTheGuide(piece: JsonObject): Issue[] {
   })
   const example = ofAPage ?? (own.some((line) => LEAST.lines.has(line)) ? LEAST : undefined)
   if (!example) return []
+  const plays = path === undefined ? 'sections: They play' : `${path}: It plays`
   return [
     {
-      ...{ kind: 'mended', path: 'sections' },
-      message: `play the notes of the example in ${example.place}, which shows only how a piece is written. Write a tune, chords and sections of their own for whoever asked, or tell them where this one is from`,
+      said: `${plays} the notes of the example in ${example.place}, which shows only how a piece is written.`,
+      how: 'Write a tune, chords and sections in place of these for whoever asked, or tell them where this one is from.',
     },
   ]
 }

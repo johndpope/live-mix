@@ -79,12 +79,12 @@ describe('make_music', () => {
     expect(makeMusic.description.indexOf(JSON.stringify(piece))).toBeLessThan(400)
 
     const first = await call({ piece })
-    // Nothing of it was filled in or mended, or it would stand in the same list.
+    // Nothing of it was filled in or mended, or that would stand before the report.
     expect(first.text).toMatch(
-      /^harbour-at-six@1 is made\.\n\nfilled in or mended:\n- sections: play the notes of the example in the description of make_music, [^\n]*\n\n/,
+      /^harbour-at-six@1 is made\.\n\nHarbour at six: 1 thing to put right\. 2\d\.\d s, 8 bars, 84 BPM, D minor/,
     )
     expect(first.text).toMatch(
-      /Harbour at six: no problem found\. 2\d\.\d s, 8 bars, 84 BPM, D minor/,
+      /\n1\. sections: They play the notes of the example in the description of make_music, [^\n]*\n {3}Write a tune, /,
     )
     const [{ channels, sampleRate }] = await host.works.audio('harbour-at-six@1')
     expect([channels.length, sampleRate]).toEqual([2, 48_000])

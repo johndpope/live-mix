@@ -58,6 +58,7 @@ import { soundFinder } from '../tools/finder'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { HEADLESS_TOOLS } from '../tools/list'
+import { bakeGameAudio } from '../tools/bake-game-audio'
 import { makeMusic } from '../tools/make-music'
 import { makeSound } from '../tools/make-sound'
 import { rehearseGameAudio } from '../tools/rehearse-game-audio'
@@ -183,10 +184,14 @@ const NOTHING_FOUND = /^Nothing (?:is really that|that comes with)/m
 const MENDED = /^filled in or mended:\n((?:- .*\n)+)/m
 /** What is told of how something is played, and is as it should be. */
 const TOLD =
-  /: (?:as .+? has it, )?\d+ bars?(?: of .+?)? repeats? to fill |^- what is shorter than its section repeats to fill it, | is a loop: | is laid on the beat by | is in the library, as |mix\.preset: the chain "[^"]+" is on, |: "[^"]+" is .+@\d+$|seconds: is missing, so it is \d|^As its file says, |^- sections: play the notes of the example in music_guide "/
+  /: (?:as .+? has it, )?\d+ bars?(?: of .+?)? repeats? to fill |^- what is shorter than its section repeats to fill it, | is a loop: | is laid on the beat by | is in the library, as |mix\.preset: the chain "[^"]+" is on, |: "[^"]+" is .+@\d+$|seconds: is missing, so it is \d|^As its file says, /
+/** What is numbered to be put right. That an example has the notes of an example is as it should be. */
+const TO_PUT_RIGHT = /^\d+\. (?!.*? the notes of the example in music_guide ")/m
 const DRAFT = /^It is kept as (\S+),/m
 /** What is told of a piece that is only checked, where two of its notes rub. */
 const RUBS = 'It can be made, but not all of its notes go together.'
+/** The tools that make something, and say what is wrong with it. */
+const MAKERS: readonly HeadlessTool[] = [makeMusic, makeSound, rehearseGameAudio, bakeGameAudio]
 
 const saidOf = (issues: readonly Issue[]): Wrong => {
   const lines = issues.map(issueLine).filter((line) => !TOLD.test(line))
@@ -359,7 +364,9 @@ class Desk {
     const [, all = ''] = MENDED.exec(text) ?? []
     const mended = all.split('\n').filter((line) => line !== '' && !TOLD.test(line))
     if (mended.length > 0) return `had to be mended:\n${mended.join('\n')}`
-    if (tool !== makeMusic && tool !== makeSound && tool !== rehearseGameAudio) return undefined
+    if (!MAKERS.includes(tool)) return undefined
+    if (TO_PUT_RIGHT.test(text)) return text
+    if (tool === bakeGameAudio) return undefined
     const { name = DRAFT.exec(text)?.[1] ?? '', report } = (data ?? {}) as {
       readonly name?: string
       readonly report?: Report

@@ -15,7 +15,14 @@ import { lineThing } from './line'
 import { musicThing, within } from './music-thing'
 import { contentOf, pieceOf, usedIn } from './piece-source'
 import { type Ending, sourceOf } from './source'
-import { asFiles, type FoundThing, type MadeThing, type Thing, type ThingKind } from './thing'
+import {
+  asFiles,
+  type AtPlace,
+  type FoundThing,
+  type MadeThing,
+  type Thing,
+  type ThingKind,
+} from './thing'
 
 export interface FindThingsOptions extends JobRun {
   /** The folder that the files of the lines are in. Left out, each says its own. */
@@ -27,6 +34,8 @@ export interface FoundThings {
   readonly things: readonly Thing[]
   /** What is wrong, and what was mended, each at its place in the bank. */
   readonly issues: readonly Issue[]
+  /** The pieces that changes to one come to, also those with something wrong: the next change goes on from that. */
+  readonly changed: readonly AtPlace[]
   /** The lines that nobody has recorded yet, by their places in the bank, with what is said of each. */
   readonly missing: ReadonlyMap<string, string>
 }
@@ -76,6 +85,7 @@ export async function thingsOf(
   return {
     things: found.flatMap(({ thing }) => thing ?? []),
     issues: found.flatMap(({ issues }) => issues),
+    changed: found.flatMap(({ changed }) => changed ?? []),
     missing,
   }
 }
@@ -172,7 +182,8 @@ async function stingThing(name: string, sting: BankSting, host: ToolHost): Promi
     path: within(path, 'piece', issue.path),
   }))
   const { kept } = found
-  if (!found.piece) return { issues }
+  const changed = found.changed && { kind: 'sting' as const, names: [name], kept: found.changed }
+  if (!found.piece || stops(issues)) return { issues, changed }
   // It is played once, and the end of one that goes round would be laid over its beginning.
   const piece = { ...found.piece, loop: false }
   const make = async (run?: JobRun): Promise<MadeThing> => {
@@ -189,5 +200,5 @@ async function stingThing(name: string, sting: BankSting, host: ToolHost): Promi
     ...{ kept, content: { piece: contentOf(piece) } },
     lasts: timelineOf(piece).seconds,
   }
-  return { issues, thing }
+  return { issues, changed, thing }
 }

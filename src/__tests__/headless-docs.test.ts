@@ -13,6 +13,9 @@ import { describe, expect, it } from 'vitest'
 import { type JsonObject, type JsonValue } from '../core/json'
 import { readBank, SPACES } from '../game'
 import { checkPiece, HEADLESS_TOOLS, issueLine, recipeNamed, type Unread } from '../headless'
+import { hostOf } from '../headless/__tests__/tools-support'
+import { comesAgainAfter } from '../headless/game/comes-again'
+import { thingsOf } from '../headless/game/things'
 import { PROBLEMS, REMARKS } from '../headless/report'
 import { codeLines } from '../headless/tools/say-game-code'
 
@@ -90,10 +93,15 @@ describe('the examples', () => {
     expect(issues.filter(({ kind }) => kind === 'wrong').map(issueLine)).toEqual([])
   })
 
-  it('show the code that a bake of the bank answers with', () => {
+  it('show what a bake of the bank answers with for the person, and its code', async () => {
     const { value } = readBank(json('examples/banks/mountain-hut.json'))
     if (!value) throw new Error('The bank of the page cannot be read.')
-    expect(gamePage).toContain(codeLines('/game_audio/mountain-hut/', value).join('\n'))
+    const { things } = await thingsOf(value, hostOf())
+    const [evening, ...others] = things.filter(({ kind }) => kind === 'music')
+    expect(others).toEqual([])
+    const round = comesAgainAfter(evening.phrases?.() ?? []).toFixed(1)
+    const know = [`How long the music plays before nothing new comes: "evening" ${round} s.`]
+    expect(gamePage).toContain(codeLines('/game_audio/mountain-hut/', value, know).join('\n'))
   })
 
   it('makes a bank out of recipes that ship', () => {

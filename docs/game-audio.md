@@ -455,7 +455,7 @@ A piece plays for as long as it is wished for: `audio.music('evening')`, and
 
 | Field     | What it is                                                                                                 | At most |
 | --------- | ---------------------------------------------------------------------------------------------------------- | ------- |
-| `piece`   | What to bake: a whole [piece](./pieces.md), or the name of one that was made                               |         |
+| `piece`   | What to bake: a whole [piece](./pieces.md), the name of one that was made, or that with a change to it     |         |
 | `live`    | `true`: baked to notes, which instruments play while the game runs, and not to files. `false` unless given |         |
 | `layers`  | Parts that come and go, by name                                                                            | 16      |
 | `level`   | -60 to 24 dB, 0 unless given                                                                               |         |
@@ -464,6 +464,13 @@ A piece plays for as long as it is wished for: `audio.music('evening')`, and
 | `player`  | The name of a player that the game brings                                                                  |         |
 
 One of `piece`, `phrases` and `player` is needed.
+
+A piece that was made can have a change beside its name, written as
+[`make_music` takes one](./pieces.md#changing-a-piece):
+`{ "from": "harbour-at-six@2", "change": { "form": "A B A" } }`. A rehearsal keeps all of
+that piece in the bank, so the next change there names only what is different in it, with no
+`from`. A bank that is baked by itself stays as it was written. What is written beside
+`from` and `change` there, such as a `form`, is laid on the piece last.
 
 ### Where music changes
 
@@ -752,7 +759,7 @@ music steps back under it and goes on where it would have been.
 | Field                          | What it is                                               |
 | ------------------------------ | -------------------------------------------------------- |
 | `sound`, `variations`, `files` | As for a sound                                           |
-| `piece`                        | A piece in place of a sound, whole or by its name        |
+| `piece`                        | A piece in place of a sound, as in [music](#music)       |
 | `level`                        | -60 to 24 dB, 0 unless given                             |
 | `under`                        | How far the music steps back, 0 to 60 dB, 9 unless given |
 
@@ -1200,6 +1207,7 @@ dials: "storm" turns ambience.outside.beds.storm and ambience.outside.now_and_th
 The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, as in the code below, which lies there as how-to-play.md too. What else it can say, what is loaded when, and a page to try the folder are in music_guide under "game-code".
 
 For the person, with the folder: pass this on as it stands. The names in it are those of this bank.
+How long the music plays before nothing new comes: "evening" 72.7 s.
 ```sh
 npm install --allow-git=root github:kieranklaassen/live-mix
 ```
@@ -1322,14 +1330,26 @@ audio.sting('found')
   softer where a phrase begins with it at rest, a layer that is silent, a line that is not
   there, and every recording that did not come with the package, with the credit it asks for.
 - **What is to be put right** in the music comes before that, numbered, each with the change
-  that does it. It is a danger, by its name, that is less than 3 dB louder than the calm
+  that does it. That goes into the bank, also where the bank has the piece by its name. Where
+  somebody has to write more for it, the line says how many sections that takes and where in
+  the bank they go. It is a danger, by its name, that is less than 3 dB louder than the calm
   music: all pieces come out equally loud, so the calm one gets a `level` 6 dB lower. It is
-  music that comes again in under half a minute, and beside other music a section of more
-  than 8 s, since a piece is left where one ends. The change writes the same bars in shorter
-  sections, and more of them with one part at rest in each new round, so no note in it is
-  new. It is as well a `mix` that makes room for a voice in a bank with no line: the change
-  brings the music up to the rest, or the rest back to 0 dB where it was turned up. Four of
-  them are told in full. Nothing is refused for them.
+  music in which nothing new comes after less than half a minute, in whatever order its form
+  has its sections, and music whose sections last for less than 20 s when each is counted
+  once, however long its form is. Beside other music it is a section of more than 8 s too,
+  since a piece is left where one ends. The change writes the same bars in shorter sections,
+  and plays what has 20 s or more of its own three times, the second time with one part at
+  rest, so no note in it is new. Of what has less, has layers or has no part that can rest,
+  the line has the change with an empty place for each section that is still to be written,
+  between those that are there. Music of less than 15 s in a bank with longer music may be a
+  tune that is heard once, where it is no danger by its name: its line says how it is written
+  under `stings` too, and it counts as the calm music only where there is no other. It is as
+  well a `mix` that makes room for a voice in a bank with no line: the change brings the
+  music up to the rest, or the rest back to 0 dB where it was turned up. And it is music with
+  the notes of an example of the guide, which shows only how a piece is written. Four of them
+  are told in full. Nothing is refused for them. What a bake says for the person who gets the
+  folder has a sentence for each that still stands, and how long the music plays before
+  nothing new comes.
   Some music is short for a reason, and hears nothing of its round: a piece that is written to
   end, with `"loop": false` or with nothing in its last section, and music that is a menu, an
   intro, an alarm or a win by its name. Nor is music that is a race, a party or an escape by
@@ -1341,18 +1361,18 @@ audio.sting('found')
 
 `rehearse_game_audio` plays a bank with a script of what happens, and answers with a WAV
 file, a picture and a report: when the music changed and why then, which layers came and
-went, how soon all of the music comes again, how loud it was with each set of them, how
+went, how soon nothing new comes in the music, how loud it was with each set of them, how
 many of each sound were heard and how many were dropped and why, how far the rest was
-under each line, and what is missing. All of the music comes again once each section of its
-form was played, and in a form such as `A B A B` once `A B` was. What is to be put right in the
-bank's music is numbered after what is wrong with the sound, as a bake has it. Of a sound that an ambience
-calls `now_and_then` it says when it was heard, since no script does. How loud the music was is
-measured from 2 s after anything in it changed, and not under a line or a sting. A line is
-covered when all else together is less than 10 dB under it. That is told as a problem, with the
-change to the mix that turns the music and the ambience down as far as it takes. Where
-effects or stings are less than 13 dB under it, the answer says which to keep quiet
-while somebody speaks, or to give a lower `level`: turned down in the mix, they would be
-softer all the time.
+under each line, and what is missing. Nothing new comes once the last section that was not
+there before is over: in the form `A A B A B B` that is the third. What is to be put right in
+the bank's music is numbered after what is wrong with the sound, as a bake has it. Of a sound
+that an ambience calls `now_and_then` it says when it was heard, since no script does. How loud
+the music was is measured from 2 s after anything in it changed, and not under a line or a
+sting. A line is covered when all else together is less than 10 dB under it. That is told as a
+problem, with the change to the mix that turns the music and the ambience down as far as it
+takes. Where effects or stings are less than 13 dB under it, the answer says which to keep quiet
+while somebody speaks, or to give a lower `level`: turned down in the mix, they would be softer
+all the time.
 
 No peak of a game comes out over the `ceiling` of its [mix](#the-mix), -1 dBTP unless
 given: the limiter at its end holds down what would, and everything that sounds at the same
@@ -1395,7 +1415,7 @@ rehearsal alone. The last of them is a remark, and the others are problems:
 | `gap_in_music` | Music all but stops: the layers that a dial has in have no notes in some of its sections, or none is in    |
 | `as_made`      | Something came out otherwise than the bank or the script has it, such as a bed that does not go round      |
 
-A section of music is such a hole where it lies 8 dB further under the loudest one with the
+A section of music is such a hole where it lies 7 dB further under the loudest one with the
 same layers in than it does by itself. What each dial would leave of it, turned by itself to
 every place where layers come in or go, is told by a bake, and by a rehearsal that never turned
 it there, as worth a look. So is a dial between the ranges of two layers that do not meet, where
@@ -1484,7 +1504,7 @@ none | 25 | 29.2 | - | what played went on to the end of its phrase
 layers: drums of evening from 14.7 to 29.2 (swells in over 1.5 s)
 never came in: music.evening.layers.bells. Who comes in is settled shortly before a phrase begins, by where the dials have got to by then: a dial takes some seconds to glide to where it is turned. No more than 2 come in at one phrase, and one with a "chance" only now and then.
 
-music | a section lasts, in s | all of it comes again after, in s (what plays for ten minutes wants a minute or more) | layers that were in | for, in s | how loud with no line or sting over it, in LUFS (a danger wants 6 dB over the calm)
+music | a section lasts, in s | nothing new comes after, in s (what plays for ten minutes wants a minute or more) | layers that were in | for, in s | how loud with no line or sting over it, in LUFS (a danger wants 6 dB over the calm)
 evening | 14.6 | 72.7 | none | 14.5 | -21.3
 evening | 14.6 | 72.7 | drums | 14.5 | -19.8
 
@@ -1585,6 +1605,17 @@ meant to be as loud as another, or as all of it.
 Each rehearsal is kept as a version of the bank's title, and `bake_game_audio` with
 `{"from": "mountain-hut@2"}` bakes what was rehearsed. Both need the same output
 folder for that: a rehearsal in `live-mix` is not found with `--out public`.
+
+A `change` names what is different in the bank by the names in there, and `null` takes a
+thing away. A piece and a sound that are written in the bank are changed as
+[`make_music`](./pieces.md#changing-a-piece) and `make_sound` change theirs: one knob of an
+effect that stands alone leaves the others as they are. Where the bank has a piece by its
+name, what is sent for `piece` is a change to that one, as in
+`{ "music": { "evening": { "piece": { "form": "A B A" } } } }`. It is a piece of its own, and
+takes the place of that name, where each of its parts has a sound, each of its sections a
+length, and it names nothing that only the other one has. The answer says which of the two
+it was read as. A change that names a piece under `from` once more begins at that piece
+again: what was changed in the one that stood there is gone, and the answer says so.
 
 ### A second round
 

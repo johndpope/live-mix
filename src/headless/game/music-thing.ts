@@ -47,10 +47,11 @@ export async function musicThing(
         ]
       : []),
   ]
-  if (!piece || stops(issues)) return { issues }
+  const changed = found.changed && { kind: 'music' as const, names: [name], kept: found.changed }
+  if (!piece || stops(issues)) return { issues, changed }
   const inLayers = piece.parts.map((part) => [part.name, layerOf(layers, part.name)])
   return {
-    issues,
+    ...{ issues, changed },
     thing: {
       ...{ path, kind: 'music', names: [name], goesOn: false, uses: usedIn(piece), kept },
       content: {

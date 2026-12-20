@@ -1,8 +1,9 @@
 // What is told of a take of single notes that a piece only lets run. Somebody played it
 // to have those notes, with a rest behind each, and by no beat. So they come where they
-// came in the recording, and the last are cut off where the piece is over first. That can
-// be meant and is no fault, but nobody who wants a tune gets one so, and the call that
-// gives it stands beside it.
+// came in the recording, and the last are cut off where the piece is over first. Where each
+// of them is cut out and stands where the piece wants it, they still come in the order in
+// which they were recorded. That can be meant and is no fault, but nobody who wants a tune
+// gets one so, and the call that gives it stands beside it.
 //
 // What the take plays was read for the sheet of the piece, and only that decides. A tune
 // that somebody played is best let run as it is. It goes from note to note, and where each
@@ -31,6 +32,8 @@ const NEAR = 0.15
 const BY_THE_BEAT = 0.75
 /** One note of a take that is let run is a tone that rings, and nothing in it can come at a wrong time. */
 const HEARD = 2
+/** A stretch was not cut for its one note where that begins so long after it, in seconds. */
+const BEHIND = 0.5
 /** So many places are told. */
 const TOLD = 3
 /** Less than this of a note is missed by nobody, in seconds. */
@@ -72,8 +75,28 @@ export function onlyLetRun(
     const runs = all.flatMap(({ played }) => runsOf(played))
     const isHeld = all.some(({ played: { held } }) => held.length > 0)
     const startsIn = (run: Run) => playing.notes.filter(({ atSec }) => beginsIn(run, atSec))
-    // A stretch with one note in it stands where the piece wants that note.
-    const long = runs.filter((run) => startsIn(run).length >= HEARD)
+    // A stretch that begins with its one note stands where the piece wants that note.
+    const long = runs.filter((run) => {
+      const its = startsIn(run)
+      return its.length >= HEARD || its.some(({ atSec }) => atSec - run.fromSec > BEHIND)
+    })
+    const [have, part, play] =
+      names.length > 1 ? ['have', 'each part', 'play'] : ['has', 'the part', 'plays']
+    const line = (why: string, offBeat: boolean): ToMend => ({
+      said: `${listed(names.map(quoted))} ${have} no tune yet. ${why}`,
+      ...{ tool: 'make_instrument', change: madeOf(its), ...(offBeat && { offBeat: names }) },
+      how: `Then write the tune: give ${part} {"sound":${JSON.stringify(calledBy(its))}} and notes in place of "${isHeld ? 'hold' : 'cut'}".`,
+    })
+    if (long.length === 0 && isInTurn(playing, runs)) {
+      const one = names.length > 1 ? 'They' : 'It'
+      // What is heard as a stroke in such a part is a note that swells, and none that comes late.
+      return [
+        line(
+          `${one} ${play} the notes of a take one by one, in the order in which they were recorded.`,
+          true,
+        ),
+      ]
+    }
     const beats = long.flatMap((run) =>
       startsIn(run).map((note) =>
         timeline.beatAt(run.atSec + (note.atSec - run.fromSec) / run.speed),
@@ -81,6 +104,7 @@ export function onlyLetRun(
     )
     if (beats.length < HEARD) return []
     const near = beats.filter((beat) => Math.abs(beat - Math.round(beat)) <= NEAR)
+    const isOff = near.length < BY_THE_BEAT * beats.length
     const inBars = beats
       .sort((a, b) => a - b)
       .map((beat) => String(rounded(timeline.barAt(rounded(beat)).beat)))
@@ -89,7 +113,7 @@ export function onlyLetRun(
       ? { lost: cutAtEnd(playing, seconds, runs), left: [] }
       : cutInside(playing, seconds, runs)
     const comes = [
-      ...(near.length < BY_THE_BEAT * beats.length
+      ...(isOff
         ? [
             `its notes come where they came in the recording, and not by the beat of this piece (the first at beat${places.length > 1 ? 's' : ''} ${listed(places)} of their bars)`,
           ]
@@ -98,15 +122,27 @@ export function onlyLetRun(
     ]
     // What is only in no stretch was left out by whoever chose the stretches.
     if (comes.length === 0) return []
-    const [lets, part] = names.length > 1 ? ['let', 'each part'] : ['lets', 'the part']
     return [
-      {
-        said: `${listed(names.map(quoted))} only ${lets} a take of single notes run: ${[...comes, ...left].join(', and ')}.`,
-        ...{ tool: 'make_instrument', change: madeOf(its) },
-        how: `That is for a tune of your own on them: give ${part} {"sound":${JSON.stringify(calledBy(its))}} and notes in place of "${isHeld ? 'hold' : 'cut'}".`,
-      },
+      line(`A take of single notes just runs there: ${[...comes, ...left].join(', and ')}.`, isOff),
     ]
   })
+}
+
+/**
+ * Whether a take is played note by note as it was recorded: each stretch has one note of it, and
+ * what comes after that note is the next one. It can come more than once before that, the row can
+ * begin anew, and its last note can be any. One that turns back on its way is a tune.
+ */
+function isInTurn({ notes }: Playing, runs: readonly Run[]): boolean {
+  const each = [...runs]
+    .sort((a, b) => a.atSec - b.atSec)
+    .map((run) => notes.flatMap(({ atSec }, i) => (beginsIn(run, atSec) ? [i] : [])))
+  if (each.some(({ length }) => length !== 1)) return false
+  const order = each.flat().filter((at, i, all) => at !== all[i - 1])
+  const steps = order.length - 1
+  const others = order.flatMap((at, i) => (i === 0 || at === order[i - 1] + 1 ? [] : [i]))
+  const isTurned = others.some((i) => order[i] !== order[0] && i < steps)
+  return new Set(order).size >= KEYS && !isTurned && others.length * STEPS < steps
 }
 
 /** A stretch of a take that runs as it was played: when it begins in the piece, how fast it goes, and from where to where. */

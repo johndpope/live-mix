@@ -9,7 +9,7 @@ import { type Issue } from '../issues'
 import { quoted } from '../say'
 import { type ToolHost } from '../tools/host'
 import { type KeptWork, readWorkName } from '../tools/works'
-import { type Thing } from './thing'
+import { type AtPlace } from './thing'
 
 /** What is to be told of a work that was found under a name. */
 export async function versionSaid(
@@ -32,7 +32,7 @@ export const versionOf = ({ name }: KeptWork, variation: number | undefined): st
   variation === undefined ? name : `${name}-${variation}`
 
 /** A bank with everything in it written so that it means the same for good. */
-export function pinned(bank: GameBank, things: readonly Thing[]): JsonObject {
+export function pinned(bank: GameBank, things: readonly AtPlace[]): JsonObject {
   let its = bank as unknown as JsonObject
   for (const thing of things) {
     if (thing.kept !== undefined) its = withAt(its, placeOf(thing, bank), thing.kept)
@@ -41,7 +41,7 @@ export function pinned(bank: GameBank, things: readonly Thing[]): JsonObject {
 }
 
 /** Where a bank says what a thing is made from. */
-function placeOf({ kind, names: [name, bed] }: Thing, { stings }: GameBank): readonly string[] {
+function placeOf({ kind, names: [name, bed] }: AtPlace, { stings }: GameBank): readonly string[] {
   switch (kind) {
     case 'sound':
       return ['sounds', name, 'sound']
