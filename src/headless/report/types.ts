@@ -15,7 +15,7 @@ import { type Unseen } from './unseen'
  * What form a report is in. It goes up by one when a report can say something that
  * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
  */
-export const REPORT_FORMAT = 9
+export const REPORT_FORMAT = 10
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -32,6 +32,7 @@ export const PROBLEMS = {
   loudness_missed: 'The piece could not be made as loud as was asked.',
   clipped: 'The sound is cut off at full scale.',
   cut_ending: 'The sound stops while it is still loud.',
+  one_sided: 'One of its two sides lies 6 dB or more under the other.',
   clash:
     'Two parts hold tones a half step apart, in whichever octave, and nothing in the music asks for it.',
   clash_in_part: 'One part holds two low notes a half step apart, in whichever octave.',
@@ -40,7 +41,8 @@ export const PROBLEMS = {
   out_of_tune: 'A part, or one of its tones, lies 15 cents or more beside the others.',
   tone_outside: 'A part holds a tone that neither the chord nor the scale has.',
   unwritten_notes: 'An instrument sounds other notes than its keys, or a second one with each.',
-  gone_in_mono: 'A part is all but gone where left and right come out of one speaker.',
+  gone_in_mono:
+    'It, or a part of it, is all but gone where left and right come out of one speaker.',
   missing: 'Something that a game asks for could not be had.',
   never_heard:
     'Something that a game asks for was dropped every time, since too much else was heard or it had waited too long.',
@@ -48,6 +50,8 @@ export const PROBLEMS = {
   held_down:
     'What a game plays at once is so loud that its end holds the peaks far down, and all else with them.',
   cut_music: 'Music was left in the middle of a phrase, since none of its phrases ended in time.',
+  gap_in_music:
+    'Music all but stops: the layers that a dial has in have no notes in some of its sections, or none is in.',
 } as const
 
 export type ProblemCode = keyof typeof PROBLEMS
@@ -174,6 +178,11 @@ export interface WholeReport {
   readonly range: number | null
   /** How strong the sides are beside the middle, in dB. Null for one that has no sides, and 200 for one with nothing in its middle. */
   readonly width: number | null
+  /**
+   * How much louder its right side is than its left, in dB, and under 0 where the left is: the side that a `pan` of -1
+   * is. 200 or -200 where one of them is empty, null for one channel, absent in a report from before this was kept.
+   */
+  readonly lean?: number | null
   /**
    * How far each of `BALANCE_BANDS` lies over or under what an even mix has
    * there that is as loud, in dB. An even one falls 4.5 dB with each octave.

@@ -723,7 +723,9 @@ what is kept is whole: it names no other recipe.
 
 - A layer is changed field by field. `"off"` or `null` takes it out.
 - A layer that becomes another `kind` loses the handles it had, which is told.
-- A list, such as that of a move, is replaced whole.
+- A list, such as that of a move, is replaced whole. An effect that stands alone in its list is
+  gone into by its name: `"effects": {"device": "tape", "params": {"drive": 0.4}}` leaves its
+  preset and its other knobs, and another `device` takes both with it, which is told.
 
 A sound that was made here is changed as [a piece is](./pieces.md#changing-a-piece):
 `{"from": "garden-gate@1", "change": {"layers": {"latch": {"at": 1.6}}}}` makes
@@ -739,8 +741,10 @@ number 3 ([a whole program](./headless.md#the-same-from-code)).
 1. Each layer is made by itself, as often as it comes: what its kind makes, then `width`,
    `reverse` and the two cuts. That is brought to one loudness, its loudest 50 ms at -18 dB,
    and `level` and `fade` come after it. So a cut takes nothing from how loud a layer is.
-   What is struck comes in within a millisecond. What is rubbed or blown, or hums, takes four,
-   and a voice six, so that nothing clicks. `fade` makes that longer.
+   A layer that is `burst`, `played`, `poured`, `recorded`, `scattered`, `struck`, `tone` or
+   `walking` comes in within a millisecond, and a `cymbal` takes half of one. One that is
+   `blown`, `humming` or `rubbed` takes four, and a `voiced` one six, so that nothing clicks.
+   A `tone` with a small `pluck` takes up to four as well. `fade` makes that longer.
 2. All the times it comes are laid out, and go through its `pan` and its `effects`.
 3. The layers are added up, with a little of the room close around them.
 4. All of it goes through the `effects` of the recipe and then into its `space`.

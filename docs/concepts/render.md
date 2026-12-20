@@ -41,12 +41,21 @@ trim, mute or solo before the render begins starts there: the value is
 written for the first sample, where a playing engine approaches it over 5 ms,
 so a muted track is out of the file from its first sample. A value given with
 a time constant of its own, or for a later time, is approached in a render as
-it is live. `engine.alignLatency({ liveInputs: true })` runs after the
-build so plugin-delay compensation is the same in every render;
-`alignLatency: false` skips it. `createContext` is injectable, which is how
-the render-equals-live golden runs on the recording mocks in Node; the
-real-audio version runs in headless Chrome (`pnpm test:browser`, below).
-`alignLatency: { sends: true }` lines up what is sent as well
+it is live. The browser's own compressor is shut when it is made and takes up
+to a fifth of a second to open: leave that much silence before the first sound
+of a render with a `compressor` in it, or its first stroke comes out too soft.
+
+The settings of a WebAssembly device are no `AudioParam`s, and are told to it
+by message. So an automation line on one of them stands still in a browser's
+render, and not always at the same value: there one run can differ from the
+next. What an LFO moves does move.
+
+`engine.alignLatency({ liveInputs: true })` runs after the build so
+plugin-delay compensation is the same in every render; `alignLatency: false`
+skips it. `createContext` is injectable, which is how the render-equals-live
+golden runs on the recording mocks in Node; the real-audio version runs in
+headless Chrome (`pnpm test:browser`, below). `alignLatency: { sends: true }`
+lines up what is sent as well
 ([below](#what-comes-back-from-a-return-in-time)).
 
 ### A bypassed device and an aligned strip

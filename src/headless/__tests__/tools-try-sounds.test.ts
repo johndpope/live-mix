@@ -383,10 +383,10 @@ describe('what is said of each', () => {
     const { text, sounds } = await trialOf(asked, host)
     expect(lineOf(text, 1)).not.toContain('rubs')
     // Each is alone for two bars of two seconds, and the bass plays its C from the third one on.
-    const at = clock(Math.floor(sounds[1].from + 6))
+    const [at, other] = [6, 4].map((sec) => clock(Math.floor(sounds[1].from + sec)))
     expect(lineOf(text, 2)).toMatch(
       new RegExp(
-        `It rubs with the bass: C#4 beside C2, .* for [\\d.]+ beats where the others play, at ${at}, and in 1 more place\\.`,
+        `It rubs with the bass: C#4 beside C2, .* for [\\d.]+ beats where the others play, at ${at}, and in 1 more place: where the others play, at ${other}\\.`,
       ),
     )
   })
@@ -901,7 +901,9 @@ describe('what cannot be tried', () => {
     expect(text).toContain('4 things are wrong')
     expect(text).toMatch(/"zzqx vrumpf" here\. find_sounds finds one by words\./)
     expect(text).toMatch(/"hall" here\. Nearest: \S+-hall, /)
-    expect(text).toContain('nothing with the id lib:aaaaaaaaaaaa')
+    expect(text).toContain(
+      'nothing with the id lib:aaaaaaaaaaaa. find_sounds finds one by words, and add_sounds with the folder it lay in takes it in again.',
+    )
     expect(text).toContain('fdn-reverb')
     expect(text).not.toContain('Hat Thin')
   })

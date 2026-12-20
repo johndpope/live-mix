@@ -8,13 +8,17 @@ import { BUDGET } from '../../game/loader'
 import { type GameBank, type When } from '../../game/types'
 import { type Bake, type BakedThing, type Foreseen } from '../game/bake'
 import { SHORT_SEC } from '../game/pack'
-import { BANK_FILE } from '../game/record'
+import { BANK_FILE, PLAY_FILE } from '../game/record'
 import { type Thing, type ThingKind } from '../game/thing'
 import { type Issue } from '../issues'
 import { listed } from '../names'
+import { type ToMend } from '../report/game'
+import { mendLines, type OfBank } from '../report/mend-words'
 import { listedShort } from '../report/say'
 import { counted, quoted, sizeSaid, tailOf } from '../say'
 import { mendedLines } from './issue-lines'
+import { baseOf, CODE_PAGE, codeLines } from './say-game-code'
+import { readWorkName } from './works'
 
 /** How many things are named in a row, and how many get a line of their own. */
 const NAMED = 12
@@ -42,27 +46,35 @@ export interface Found {
   readonly missing: ReadonlyMap<string, string>
   /** What the bank was in, where it was baked by a name, and the change to that which is not made yet. */
   readonly source?: { readonly name: string; readonly unmade?: string }
+  /** What there is to put right in its music, and the music as it was sent, where that was no rehearsal. */
+  readonly toMend?: readonly ToMend[]
+  readonly sent?: GameBank['music']
 }
 
 /** All of it as a text. `name` is that of the folder. */
-export function bakeText(name: string, its: Bake, { issues, missing, source }: Found): string {
+export function bakeText(
+  name: string,
+  its: Bake,
+  { issues, missing, source, toMend = [], sent = {} }: Found,
+): string {
   const { folder, things, unused, bank, tidied } = its
   return [
     `${name} is baked: ${doneSaid(its, missing)}`,
     `folder: ${folder}`,
     `bank: ${folder}/${BANK_FILE}`,
     ...(source ? [sourceLine(source)] : []),
-    ...namedLine('made', madeOf(its)),
-    ...thereLine(its),
+    ...namedLine(its.there === 0 ? 'made' : 'written', madeOf(its)),
     '',
     ...mendedLines(issues),
     ...(filesOf(things).length === 0 ? [] : [...costLines(things), ...plainSaid(its), '']),
+    ...toMendLines(toMend, source ? { rehearsal: readWorkName(source.name).name } : { sent }),
     ...lookLines(its, missing),
     ...recordingLines(things),
     ...unusedLines(unused, tidied !== undefined),
     ...tidiedLines(tidied, unused),
     ...dialLines(bank),
-    playedSaid(bank),
+    playedSaid(its),
+    ...codeLines(baseOf(folder, name), bank),
   ].join('\n')
 }
 
@@ -132,30 +144,27 @@ const sourceLine = ({ name, unmade }: Required<Found>['source']): string =>
 const madeOf = ({ things }: Bake): string[] =>
   things.flatMap(({ thing, isNew }) => (isNew ? [thing.path] : []))
 
-function doneSaid({ things, isNewBank }: Bake, missing: Found['missing']): string {
-  const made = things.filter(({ isNew }) => isNew).length
-  const stood = things.length - made
-  const was = (count: number): string =>
-    `${counted(count, 'thing')} ${count === 1 ? 'was' : 'were'}`
+/** What was done, and once whether anything of it was made anew: a rehearsal before it may have made all there is. */
+function doneSaid({ things, there, isNewBank }: Bake, missing: Found['missing']): string {
+  const written = things.filter(({ isNew }) => isNew).length
+  const stood = things.length - written
   if (things.length === 0 && isNewBank) {
     const why = missing.size === 0 ? 'nothing in it to make' : 'no recording of its lines'
     return `there is ${why}, so the bank alone was written.`
   }
-  if (made === 0) {
+  if (written === 0) {
     return isNewBank
       ? 'all that is in it stood there already, and the bank alone was written again.'
       : 'nothing was changed since the last time, so nothing was made.'
   }
-  return stood === 0 ? `${was(made)} made.` : `${was(made)} made, and ${stood} stood there already.`
-}
-
-/** What a bake after a rehearsal has not to do again. */
-function thereLine({ there, things }: Bake): string[] {
-  if (there === 0) return []
-  const all = things.filter(({ isNew }) => isNew).length
-  const which = there === all ? 'All of that' : `${there} of these`
-  const was = there === all || there === 1 ? 'was' : 'were'
-  return [`${which} had been made before, and ${was} only packed and written.`]
+  const was = (count: number): string => (count === 1 ? 'was' : 'were')
+  const before = `had been made before and ${was(there)} only packed and written`
+  const others = stood === 0 ? '' : `, and ${stood} stood there already`
+  const made = written - there
+  if (made === 0)
+    return `nothing was made anew, since ${counted(there, 'thing')} ${before}${others}.`
+  const packed = there === 0 ? '' : `, ${there} ${before}`
+  return `${counted(made, 'thing')} ${was(made)} made${packed}${others}.`
 }
 
 const namedLine = (what: string, names: readonly string[]): string[] =>
@@ -247,7 +256,10 @@ const plainSaid = ({ packing: { why }, things }: Bake): string[] =>
         `All of it is WAV. Music, beds, stings, lines and long effects take at least eight times as many bytes so as they would packed. ${why}`,
       ]
 
-// --- What is worth a look ------------------------------------------------------------------------
+// --- What is to be put right, and what is worth a look -------------------------------------------
+
+const toMendLines = (toMend: readonly ToMend[], its: OfBank): string[] =>
+  toMend.length === 0 ? [] : ['to put right in the bank:', ...mendLines(toMend, its), '']
 
 function lookLines({ things, bank }: Bake, missing: Found['missing']): string[] {
   const loud = tooLoud(things, bank)
@@ -372,7 +384,7 @@ function dialLines(bank: GameBank): string[] {
   return [`dials: ${said.join('. ')}.${asked}`, '']
 }
 
-function playedSaid({ music = {} }: GameBank): string {
+function playedSaid({ bank: { music = {} }, isExplained }: Bake): string {
   const theyAre = (its: typeof live): string =>
     `${listed(its.map(([name]) => `music.${name}`))} ${its.length === 1 ? 'is' : 'are'}`
   const own = Object.entries(music).filter(([, { player }]) => player !== undefined)
@@ -386,7 +398,7 @@ function playedSaid({ music = {} }: GameBank): string {
     ),
   )
   return [
-    'The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, where "bank" is what is in bank.json and "base" the address of its folder, with a slash at the end. The code for it, and a page to try the folder, are in music_guide under "game-code".',
+    `The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, as in the code below${isExplained ? `, which lies there as ${PLAY_FILE} too` : ''}. What else it can say, what is loaded when, and a page to try the folder are in music_guide under ${quoted(CODE_PAGE)}.`,
     ...(own.length === 0
       ? []
       : [
@@ -395,7 +407,7 @@ function playedSaid({ music = {} }: GameBank): string {
     ...(live.length === 0
       ? []
       : [
-          `${theyAre(live)} played live, so it also hands in "device", which finds ${listed([...new Set(devices)])} by their ids: (id) => describeStockWasmDevice(id) ?? NODE_DEVICES.find((each) => each.id === id), the first of @kieranklaassen/live-mix/dsp and the second of @kieranklaassen/live-mix.`,
+          `${theyAre(live)} played live, so it also hands in "device", which finds ${listed([...new Set(devices)])} by their ids.`,
         ]),
   ].join(' ')
 }

@@ -1067,8 +1067,9 @@ Taking a colour from the screen is there only where the browser can do it, which
 | `label` | words |  | What a person reads, and its name for a screen reader. |
 | `name` | words |  | What a form sends it under. |
 | `value` | words | `#7fd0bd` | The colour as `#rrggbb`, or with `palette` 1 to 8. It also reads `rgb()`, `hsl()` and names. |
+| `called` | words |  | The one of `names` it was given by, for an app that keeps the name. It stands in the field in place of the number. |
 | `alpha` | yes or no |  | How much shows through it can be set too. |
-| `names` | words |  | Colours of the app by their names: `Accent:#e63946,Ink:#1d3557`. |
+| `names` | words |  | Colours of the app by their names: `Accent:#e63946,Ink:#1d3557`. One can be typed by its name. |
 | `kept` | yes or no |  | Shows the last eight that were chosen. |
 | `palette` | yes or no |  | Only the eight of the scheme, by their number. |
 | `none` | yes or no |  | It can be no colour. With `palette` that is the one of the lane. |
@@ -1098,7 +1099,7 @@ Taking a colour from the screen is there only where the browser can do it, which
 | `grab` | `{ value: unknown }` | A hand takes it. |
 | `release` | `{ value: unknown; changed: boolean }` | The hand lets go. `changed` says whether it did anything. |
 | `refused` | `{ why: string }` | It is off and was pressed. `why` is the reason, if it has one. |
-| `input` | `{ value: string \| null }` | As it changes. |
+| `input` | `{ value: string \| null; called: string }` | As it changes. |
 | `change` | `{ from: string \| null; to: string \| null }` | Once, when it is done. |
 | `keyframe` | `{ do: 'add' \| 'remove' \| 'previous' \| 'next' \| 'clear' }` | The diamond, an arrow beside it or the cross was pressed. The app does it. |
 

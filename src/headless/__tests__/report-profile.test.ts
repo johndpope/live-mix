@@ -1163,11 +1163,16 @@ describe('the text of a report beside recordings', () => {
         )
       }
       expect(next(its, dense(13, EVEN))).toBe(toDo.length > 0 ? toDo.join('; ') : undefined)
+      // Too much of some bands has a code of its own, which the person is told of. Too little has none.
+      const ready =
+        beside.remarks.length > 0
+          ? 'Ask the person to listen, and say what is above.'
+          : 'Ask the person to listen before you change more.'
       expect(lastOf(reportText(beside))).toBe(
         `This was measured, and nobody has heard it. ${
           toDo.length > 0
             ? 'Bring it nearer, in three rounds at most, then ask the person to listen.'
-            : 'Ask the person to listen before you change more.'
+            : ready
         }`,
       )
     },
@@ -1183,7 +1188,7 @@ describe('the text of a report beside recordings', () => {
       /: outside in bass \+9\.0 dB from it; at -14 LUFS its last limiter holds 8 dB .*, and 2 dB to drive$/,
     )
     expect(lastOf(reportText(beside))).toMatch(
-      /\. Ask the person to listen before you change more\.$/,
+      /\. Ask the person to listen, and say what is above\.$/,
     )
   })
 

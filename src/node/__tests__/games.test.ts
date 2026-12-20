@@ -169,9 +169,10 @@ describe('a file of a game that is to go', () => {
     expect(data).toMatchObject({ tidied: { files: 1 }, unused: ['sounds/oar.wav'] })
     expect(text).toContain('left where they are, since a bake takes no link away: sounds/oar.wav.')
     expect(await allIn(join(at('out'), 'game_audio'))).toEqual([
-      ...['harbour', 'harbour/bake.json', 'harbour/bank.json', 'harbour/sounds'],
-      ...['harbour/sounds/bell.wav', 'harbour/sounds/oar.wav'],
-      ...['town', 'town/bake.json', 'town/bank.json', 'town/sounds', 'town/sounds/door.wav'],
+      ...['harbour', 'harbour/bake.json', 'harbour/bank.json', 'harbour/how-to-play.md'],
+      ...['harbour/sounds', 'harbour/sounds/bell.wav', 'harbour/sounds/oar.wav'],
+      ...['town', 'town/bake.json', 'town/bank.json', 'town/how-to-play.md'],
+      ...['town/sounds', 'town/sounds/door.wav'],
     ])
     expect((await readFile(at('oar.wav'))).length).toBeGreaterThan(1000)
   })
@@ -228,11 +229,11 @@ describe('a bake on a disk', () => {
     expect(first.failed).toBeUndefined()
     const { folder, its } = harbour()
     expect(await allIn(folder.path)).toEqual([
-      ...['bake.json', 'bank.json', 'sounds', 'sounds/knock.wav'],
+      ...['bake.json', 'bank.json', 'how-to-play.md', 'sounds', 'sounds/knock.wav'],
     ])
     const times = async () =>
       Promise.all(
-        ['bake.json', 'bank.json', 'sounds/knock.wav'].map(async (file) => {
+        ['bake.json', 'bank.json', 'how-to-play.md', 'sounds/knock.wav'].map(async (file) => {
           const { mtimeMs, ino } = await stat(its(file))
           return [mtimeMs, ino]
         }),

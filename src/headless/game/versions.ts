@@ -20,7 +20,11 @@ export async function versionSaid(
   const told = (message: string): Issue[] => [{ kind: 'mended', path: '', message }]
   if (readWorkName(asked).version === undefined) return told(`${quoted(asked)} is ${name}`)
   const newest = await works.newest({ kind, title })
-  return newest && newest.name !== name ? told(`is ${name}, and ${newest.name} is newer`) : []
+  return newest && newest.name !== name
+    ? told(
+        `is ${name}, and ${newest.name} is newer: to hear that one, change this to ${quoted(newest.name)}`,
+      )
+    : []
 }
 
 /** The name of a work, or of one of its variations, as it means the same for good. */

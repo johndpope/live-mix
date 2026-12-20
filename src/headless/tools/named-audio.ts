@@ -2,6 +2,7 @@
 // are each named in their own way, and whoever asks for one wants to know that
 // it is there, and what it is, before any of it is read.
 
+import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId, noteName } from '../../library/entry'
 import { readName } from '../../library/names'
@@ -115,6 +116,8 @@ export interface NamedAudio {
   readonly content?: string
   /** What it was made as, where it was made here: all of it, or one of its variations. */
   readonly kind?: WorkKind
+  /** What it was made from, where it was made here. */
+  readonly document?: JsonObject
   /** The work, where all of it is meant: it has its report already. */
   readonly work?: KeptWork
   readonly read: () => Promise<FileAudio>
@@ -168,7 +171,7 @@ function ofWork(work: KeptWork, variation: number | undefined, { works }: ToolHo
   const isAll = variation === undefined || variations === 1
   const id = variations === 1 ? name : `${name}-${variation ?? 1}`
   return {
-    ...{ id, title, kind, what: `a ${kind} that was made here` },
+    ...{ id, title, kind, document, what: `a ${kind} that was made here` },
     round: report.piece ? report.piece.loop : document.loop === true,
     // A version is never written over.
     ...{ credit: report.credits?.join('; '), content: JSON.stringify([id, document]) },
@@ -192,8 +195,7 @@ async function ofLibrary(
   const named = await entryNamed(library, asked, (entry) => rejected.by(entry) !== undefined)
   if (!named) return undefined
   if ('wrong' in named) {
-    const { wrong, near } = inSentences(named)
-    return { wrong: `${wrong} find_sounds finds one by words.`, near }
+    return inSentences({ ...named, wrong: withWords(named.wrong) })
   }
   const found = await shelfSound(library, named.entry.id)
   if (!found || 'wrong' in found) return found && inSentences(found)
@@ -264,6 +266,10 @@ export const inSentences = ({
   readonly near?: readonly string[]
 }): Nowhere => ({ wrong: /[.?!]$/.test(wrong) ? wrong : `${wrong}.`, near })
 
+/** What is wrong with a name that leads nowhere, with what finds a sound where that is not said yet. */
+export const withWords = (wrong: string, finds = 'find_sounds finds one by words'): string =>
+  wrong.includes('find_sounds') ? wrong : `${inSentences({ wrong }).wrong} ${finds}`
+
 /** Why an instrument is not heard by itself, and what makes a sound of it. `one` is a recording that it plays. */
 function unplayed(
   asked: string,
@@ -299,9 +305,6 @@ async function nowhere(
 ): Promise<Nowhere> {
   const own = await spelledLike(asked, library, rejected)
   const near = [...(await namesMeant(asked, found.near, works, rejected)), ...own]
-  return {
-    wrong: `${found.wrong} No sound of the library is called so either, and find_sounds finds one by words.`,
-    // What was made is told of in any case, where nothing is like it.
-    near: near.length > 0 ? near : found.near,
-  }
+  const wrong = `${found.wrong} No sound of the library is called so either, and find_sounds finds one by words.`
+  return { ...found, wrong, near }
 }

@@ -42,7 +42,9 @@ export function isWasmDescriptor(descriptor: DeviceDescriptor): descriptor is Wa
 /**
  * Describe a WASM device for the registry. `registry.create(id, ctx, options)`
  * hands `processorUrl`, `wasm` and `createNode` through to `WasmDevice.create`.
+ * A call only makes a record, so a page may leave out each device it never names.
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function wasmDeviceDescriptor<P extends Record<string, ParamSpec>>(
   definition: WasmDeviceDefinition<P>,
   meta: WasmDeviceMeta<P>,

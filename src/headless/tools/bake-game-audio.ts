@@ -7,12 +7,14 @@
 
 import { canonicalJson, type JsonObject } from '../../core/json'
 import { readBank } from '../../game/bank'
+import { type GameBank } from '../../game/types'
 import { bake, type Bake, foresee } from '../game/bake'
 import { withFolderSaid } from '../game/line'
 import { type Games } from '../game/games'
 import { type GameFormat } from '../game/pack'
 import { BakeRecord, BANK_FILE, RECORD_FILE } from '../game/record'
 import { thingsOf } from '../game/things'
+import { toMend } from '../game/to-mend'
 import { pinned } from '../game/versions'
 import { type Issue, stops } from '../issues'
 import { plainName } from '../names'
@@ -24,6 +26,7 @@ import { type HowFar, type Order, whileMade } from './making'
 import { nameInTurn, saidWhole } from './memory-works'
 import { playedInBank } from './played'
 import { bakeData, bakeText, foreseenData, foreseenText, type Found } from './say-bake'
+import { baseOf, playText } from './say-game-code'
 import { playedAnyway } from './say-rejected'
 import { asCall } from './say-work'
 import { type CallRun, type HeadlessTool, refused, type ToolAnswer } from './tool'
@@ -137,9 +140,12 @@ async function bakeNamed(
       if (stops(all)) return { mistakes: all }
       // What was rejected goes by what finds it again, and a bank can have that by its name alone.
       const anyway = await playedAnyway(playedInBank(pinned(value, things)), host)
-      const toBake = { bank: value, things, format, tidy }
-      const baked = await bake(games.folder(name), toBake, host, how)
-      return { baked, issues: all, missing, anyway, source: named.source }
+      const its = games.folder(name)
+      const explain = (shipped: GameBank): string => playText(baseOf(its.path, name), shipped)
+      const toBake = { bank: value, things, format, tidy, explain }
+      const baked = await bake(its, toBake, host, how)
+      const mends = { toMend: await toMend(value, things), sent: value.music }
+      return { baked, issues: all, missing, anyway, source: named.source, ...mends }
     },
   }
   if (making.has(order.name) && !making.hasOrder(order)) {

@@ -4,12 +4,12 @@
 // of all of them.
 
 import { type KnownDevices } from '../devices'
-import { type FieldReader, type Fields, inside, isMap } from '../fields'
+import { FieldReader, type Fields, inside, isMap } from '../fields'
 import { plainName } from '../names'
 import { quoted } from '../say'
 import { MIX, type Move, type MoveTarget, type Section } from './format'
 import { targetName } from './lanes'
-import { meansSend, type Movable, readMoveOf, readTargetIn } from './moves'
+import { meansSend, type Movable, readMoveOf, readTargetIn, tellNames } from './moves'
 import { type Over } from './shaped'
 
 /** What the moves over the whole of a piece are read against. */
@@ -72,7 +72,11 @@ export function readLongMoves(
     const moved = new Map<string, string>()
     return Object.entries(reader.map(moves, at, 'what moves') ?? {}).flatMap(([control, value]) => {
       const path = inside(at, control)
-      const target = readOwn(own, control, path, { movables, movers, known }, reader)
+      const all = { movables, movers, known }
+      const isOne = (each: string): boolean =>
+        readOwn(own, each, path, all, new FieldReader()) !== undefined
+      if (tellNames(control, value, path, isOne, reader)) return []
+      const target = readOwn(own, control, path, all, reader)
       if (!target || meansSend(control, target, value, path, movables, known, reader)) return []
       const other = moved.get(targetName(target))
       if (other !== undefined) {

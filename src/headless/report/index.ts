@@ -28,6 +28,7 @@ import { remarksOf, soundRemarks } from './remarks'
 import { aroundOf, roomsSaid } from './rooms'
 import { hasRounds } from './rounds'
 import { rounded, roundedOr } from './say'
+import { pieceSides, soundSides } from './sides'
 import { triedIn } from './smaller-rooms'
 import { toldIn, UNTOLD } from './told'
 import { type PieceReport, type Remark, type Report, REPORT_FORMAT } from './types'
@@ -55,6 +56,7 @@ export { canSay, OF_A_SOUND, type ReportOn, reportOn } from './of-sound'
 export { type Outline, outlinePiece } from './outline'
 export { OVER_LOUDNESS, type ProfileReport } from './profile-figures'
 export { type Answers, type Score } from './score'
+export { asMade, withoutItsSides } from './sides-made-here'
 export {
   BALANCE_BANDS,
   type MixOutline,
@@ -130,7 +132,17 @@ export async function reportEverywhere(
   const wet = await wetSaid(heard, piece, triedIn(rendered, workers, run))
   const claims = claimsOf(
     measures,
-    [...problemsOf(heard), ...(harmony?.problems ?? [])],
+    [
+      ...(harmony
+        ? pieceSides(
+            heard,
+            whole,
+            harmony.problems.map(({ its }) => its),
+          )
+        : []),
+      ...problemsOf(heard),
+      ...(harmony?.problems ?? []),
+    ],
     whole.loudness === null
       ? []
       : besideNoise([
@@ -199,7 +211,7 @@ export async function reportSound(
   const { audio } = sound
   const claims = claimsOf(
     measures,
-    soundProblems(measures),
+    [...(isSilent(measures) ? [] : soundSides(whole, measures.whole)), ...soundProblems(measures)],
     isSilent(measures) ? [] : soundRemarks(measures, whole, { from, clockAt }),
   )
   return {

@@ -17,8 +17,9 @@ import { signOf } from './lines.js';
 import { stateWord } from './state.js';
 
 // Where the focus goes back to: what opened it, or what stood next to that when it
-// is no longer there.
+// is no longer there. Where nothing had it, nothing gets it: the next Enter would press that.
 function wayBack(from = opener()) {
+  if (!from || from === document.body) return () => {};
   const all = stops(document.body), i = all.findIndex((n) => n === from || from?.contains?.(n) || from?.shadowRoot?.contains(n));
   const near = i < 0 ? [from] : [all[i], ...all.slice(i + 1), ...all.slice(0, i).reverse()], came = cameBy();
   return () => { const to = near.find((n) => n?.isConnected && n.checkVisibility()); if (to) { refocus(to); came(); } };
@@ -32,7 +33,7 @@ export class ProDialog extends ProElement {
     :host { display: contents; }
     dialog { position: fixed; inset: var(--pro-safe-top) var(--pro-safe-right) var(--pro-safe-bottom) var(--pro-safe-left); margin: auto; padding: 0; border: 0; width: var(--given, calc(var(--w) * var(--pro-scale))); height: fit-content; max-width: calc(100vw - var(--pro-safe-left) - var(--pro-safe-right) - 32px); max-height: calc(var(--pro-seen-height) - 32px); overflow: hidden; background: var(--pro-panel); color: var(--pro-text); border-radius: 6u; box-shadow: var(--pro-shadow); font: var(--pro-text-size)/var(--pro-leading) var(--pro-font); ${afresh} --w: 560px; }
     /* A grid with a row of 1fr is as high as the window in WebKit, however little is in it. */ dialog:is([open], :popover-open) { display: flex; flex-direction: column; } header, footer { flex: none; } dialog:modal::backdrop { background: var(--pro-scrim); } dialog:focus { outline: none; }
-    /* What is written in it makes it higher, and its head stays where it was as long as there is room under it. */ @media (min-width: 600px) { :is(.sheet, .beside)[data-held]:not(.full) { inset-block: var(--held) auto; margin-block: 0; translate: 0 min(0px, calc(var(--pro-seen-height) - var(--held) - 100% - 16px)); } }
+    /* What is written or pressed in it makes it higher, and its head stays where it was as long as there is room under it. */ @media (min-width: 600px) { :is(.sheet, .beside)[data-held]:not(.full) { inset-block: var(--held) auto; margin-block: 0; translate: 0 min(0px, calc(var(--pro-seen-height) - var(--held) - 100% - 16px)); } }
     .small { --w: 360px; } .large { --w: 840px; } .full { width: auto; height: auto; }
     header { display: flex; align-items: center; gap: var(--pro-space); min-height: 40u; padding: 0 8u 0 16u; border-bottom: 1px solid var(--pro-line); } h2 { margin: 0; font: inherit; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .note { flex: 1; color: var(--pro-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--pro-label-size); } ::slotted([slot=state]) { flex: none; }
     .close { flex: none; display: grid; place-items: center; width: var(--pro-row); height: var(--pro-row); border-radius: var(--pro-radius); color: var(--pro-muted); } @hover { .close:hover { color: var(--pro-text); background: var(--pro-raised); } } .close[disabled] { color: var(--pro-off); background: none; }
@@ -62,7 +63,7 @@ export class ProDialog extends ProElement {
     // A press beside it takes the focus from nothing in it.
     box.addEventListener('mousedown', (e) => { if (beyond(e)) e.preventDefault(); });
     box.addEventListener('click', (e) => { if (outside && beyond(e)) this.ask('outside', null); });
-    this.addEventListener('beforeinput', () => { if (box.dataset.held === undefined) { box.style.setProperty('--held', `${box.getBoundingClientRect().top}px`); box.dataset.held = ''; } });
+    for (const type of ['pointerdown', 'keydown', 'beforeinput']) this.addEventListener(type, () => { if (box.dataset.held === undefined) { box.style.setProperty('--held', `${box.getBoundingClientRect().top}px`); box.dataset.held = ''; } }, true);
     // What Tab leads to is seen whole, and not only the line its caret is in.
     box.addEventListener('focusin', (e) => { if (this._tabs) e.target.scrollIntoView({ block: 'nearest' }); });
     box.addEventListener('focusin', () => { const el = deepActive(); if (typing(el) && this._typed?.el !== el) this._typed = { el, was: el.value }; });
@@ -292,7 +293,7 @@ export class ProAsk extends ProElement {
   connectedCallback() { super.connectedCallback(); if (!this.children.length) this.ask(); }
   disconnectedCallback() { super.disconnectedCallback(); clearTimeout(this._idle); }
   ask() { this.asking = true; this.$('input').value = this.value; this.refuse(''); this.draw(); if (this.field) this.$('input').select(); this.$(this.field ? 'input' : this.danger ? '.no' : '.yes').focus(softly); }
-  refuse(why) { this.no_ = why; const el = this.$('.not'); el.hidden = !why; el.innerHTML = why ? `${signOf('failed')}<span>${esc(why)}</span>` : ''; this.$('input').setAttribute('aria-invalid', Boolean(why)); }
+  refuse(why) { this.no_ = why; const el = this.$('.not'); el.hidden = !why; el.innerHTML = why ? `${signOf('warning')}<span>${esc(why)}</span>` : ''; this.$('input').setAttribute('aria-invalid', Boolean(why)); }
   async answer(yes) {
     if (!this.asking) return;
     const value = this.text_;

@@ -4,7 +4,7 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { renderPiece } from '../piece/render'
 import { pieceOf, STRICT } from './piece-support'
@@ -160,6 +160,40 @@ describe('an edge as it is heard', () => {
     const beside = 20 * Math.log10(sharpest(gated, edges) / sharpest(cut, edges))
     // One that goes straight in dB is 39 dB softer: most of its way comes in its last moment.
     expect(beside).toBeLessThan(-45)
+  })
+})
+
+describe('a kit whose tuning jumps', () => {
+  /** A kick on each beat of two bars, as it is performed: some come a hair before their beat. */
+  const kicks = (tune: JsonValue): Promise<Float32Array> =>
+    heard({
+      mix: { loudness: -36 },
+      parts: { drums: 'club-kit' },
+      sections: {
+        A: {
+          bars: 2,
+          play: { drums: { steps: { kick: 'xxxxxxxx' }, step: 1 } },
+          moves: { 'drums.club-kit.tune': tune },
+        },
+      },
+    })
+
+  it('has every stroke in the new tuning where it jumps a tenth of a beat before', async () => {
+    const jumps = [1, 2, 3, 4, 5, 6, 7].flatMap((beat) => [
+      [beat - 0.1, beat % 2 === 0 ? 5 : 0],
+      [beat - 0.1, beat % 2 === 0 ? 0 : 5],
+    ])
+    const [low, high, moved] = [await kicks(0), await kicks(5), await kicks([[0, 0], ...jumps])]
+    for (const beat of [1, 2, 3, 4, 5, 6, 7]) {
+      const [its, other] = beat % 2 === 0 ? [low, high] : [high, low]
+      const off = (from: Float32Array): number => {
+        const [a, b] = [moved, from].map((each) =>
+          each.subarray((beat / 2) * RATE).subarray(1000, 9000),
+        )
+        return a.reduce((sum, value, n) => sum + (value - b[n]) ** 2, 0)
+      }
+      expect(off(its), `beat ${beat}`).toBeLessThan(off(other) / 100)
+    }
   })
 })
 

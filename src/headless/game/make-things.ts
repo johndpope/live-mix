@@ -6,7 +6,7 @@
 
 import { canonicalJson } from '../../core/json'
 import { HeldRenders } from '../piece/held'
-import { type Report, reportSound } from '../report'
+import { asMade, type Report, reportSound } from '../report'
 import { counted } from '../say'
 import { type ToolHost } from '../tools/host'
 import { sideBySide } from '../tools/make-sound'
@@ -136,7 +136,7 @@ function bytesOf({ sounds, baked, said }: HeardThing): number {
  * piece that it was made from.
  */
 async function reportOf(
-  { kind, path, goesOn }: Thing,
+  { kind, path, goesOn, content }: Thing,
   [first]: readonly MadeSound[],
   { workers, signal }: Pick<ToolHost, 'workers'> & { readonly signal: AbortSignal },
 ): Promise<Report | undefined> {
@@ -144,7 +144,7 @@ async function reportOf(
   const { audio, round } = first
   // One that goes on in a game and has an end is told of as that, and not for how it ends.
   const job = { audio, round: round || goesOn }
-  return (await reportSound(path, job, { workers, signal })).report
+  return asMade((await reportSound(path, job, { workers, signal })).report, content)
 }
 
 /** What is to be said of what was measured: each problem that its report has, as a sentence. */

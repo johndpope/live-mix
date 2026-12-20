@@ -697,10 +697,10 @@ const FAR: readonly FactorySound[] = [
   }),
 ]
 
-export const DRUM_LOOPS: readonly FactorySound[] = [
-  ...ALONE,
-  ...SPARSE,
-  ...AGAINST,
-  ...ECHOED,
-  ...FAR,
-]
+export const DRUM_LOOPS: readonly FactorySound[] = /* @__PURE__ */ [
+  ALONE,
+  SPARSE,
+  AGAINST,
+  ECHOED,
+  FAR,
+].flat()

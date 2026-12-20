@@ -6,7 +6,6 @@
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { GLIDE, wanted } from '../../game/dials'
-import { MUSIC } from '../../game/director'
 import { type GameAudio } from '../../game/game-audio'
 import { type BankFile, type GameBank } from '../../game/types'
 import { inside } from '../fields'
@@ -19,12 +18,14 @@ import {
   type Report,
   reportSound,
   withoutItsEnd,
+  withoutItsSides,
 } from '../report'
 import { amount, quoted } from '../say'
 import { type ToolHost } from '../tools/host'
 import { type ToolRun } from '../tools/tool'
 import { isAsked } from './asked'
 import { bankOf } from './baked'
+import { gapsOfDialsSaid, gapsHeard, type MusicStrength } from './gaps'
 import { happened } from './happened'
 import { type HowMade, makeThings } from './make-things'
 import { type Loaded, playScript } from './play-script'
@@ -32,6 +33,7 @@ import { type Call, MOST_SECONDS, type Script } from './script'
 import { atRest, partOf, type Stretch } from './stretch'
 import { type FoundThings } from './things'
 import { type Baked, GAME_RATE } from './thing'
+import { changesWithin, toMend } from './to-mend'
 
 /** How much of the way it is when everything is made, and when the script was played. */
 const MADE = 0.7
@@ -73,6 +75,7 @@ export async function rehearse(
   const files = new Map<string, Loaded>()
   const baked = new Map<string, Baked>()
   const said = new Map<string, readonly string[]>()
+  const strengths = new Map<string, MusicStrength>()
   const isSilent = new Set<string>()
   const file = (url: string, loaded: Loaded, frames = 1): BankFile => {
     files.set(url, loaded)
@@ -81,12 +84,13 @@ export async function rehearse(
   const howMade = await makeThings(
     heard,
     { workers, held, signal, onProgress: (done, what) => onProgress?.(done * MADE, what) },
-    ({ path, kind }, made) => {
+    ({ path, kind, names: [name] }, made) => {
       // A sound can have the name that the second variation of another would get, and no number.
       const its = made.sounds.map(({ audio }, number) =>
         file(`${path} ${number}`, audio, audio.channels[0].length),
       )
       baked.set(path, made.baked(its))
+      if (made.strength) strengths.set(name, made.strength)
       // Music has no figure here. It was measured as the piece that it was made from.
       if (made.loudest === null && kind !== 'music') isSilent.add(path)
       else said.set(path, made.said)
@@ -121,8 +125,8 @@ export async function rehearse(
   const title = bank.title ?? 'Rehearsal'
   const how = { workers, signal, clockAt: stretch?.from }
   const { report: measured, picture } = await reportSound(title, { audio }, how)
-  // Where the script ends nothing has to have come to an end.
-  const report = withoutItsEnd(measured)
+  // Where the script ends nothing has to have come to an end, and things stand where they stand.
+  const report = withoutItsSides(withoutItsEnd(measured))
   const told = happened(played, part, bank, asked, its, stretch)
   // More is made for a stretch than is heard in it, and there is nothing to say of the rest.
   const inIt = heard.filter(
@@ -132,13 +136,25 @@ export async function rehearse(
       kind === 'music' ||
       told.sounds.some((each) => each.kind === kind && each.name === name && each.played > 0),
   )
+  const { seconds, calls } = part
+  const { layers } = told
+  const gaps = gapsHeard({
+    ...{ told: played.events, calls, layers, bank, strengths, seconds, from: stretch?.from },
+  })
+  const mends = await toMend(bank, things)
   const game = {
-    ...told,
+    ...{ ...told, ...(gaps.length > 0 && { gaps }), ...(mends.length > 0 && { toMend: mends }) },
     silent: inIt.map(({ path }) => path).filter((path) => isSilent.has(path)),
   }
-  const remarks = inIt.flatMap(({ path }): Remark[] => {
+  const remarks = inIt.flatMap(({ path, names: [name] }): Remark[] => {
     const more = shipped.said.get(path)
-    return [...(said.get(path) ?? []), ...(more === undefined ? [] : [more])].map((each) => ({
+    const strength = path === inside('music', name) ? strengths.get(name) : undefined
+    const its = strength && { name, ...bank.music?.[name], dials: bank.dials, strength }
+    return [
+      ...(said.get(path) ?? []),
+      ...(its ? gapsOfDialsSaid(its, gaps) : []),
+      ...(more === undefined ? [] : [more]),
+    ].map((each) => ({
       code: 'as_made',
       said: `${path}: ${each}`,
     }))
@@ -181,7 +197,7 @@ function neverCame(
   { music, passages }: Pick<GameReport, 'music' | 'passages'>,
   its: Extent,
 ): Remark[] {
-  const takes = MUSIC.dwell + Math.min(longestIn(passages), MUSIC.wait) + MUSIC.gap
+  const takes = changesWithin(longestIn(passages))
   return music.flatMap(({ askedSec, to, why }): Remark[] => {
     if (to === null || why !== 'over') return []
     const said = `${inside('music', to)}: It was asked for at ${amount(askedSec)} s and never came, since ${whatIs(its)} over first. ${inTime(askedSec + takes, its)} it is heard.`

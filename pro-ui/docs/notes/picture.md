@@ -27,7 +27,8 @@ It stands in a `pro-stage` beside the box that it moves.
 ## pro-curve
 
 `behind` is a histogram under the line, of any length. `channels` gives several lines of which one is
-worked on.
+worked on. An `aria-label` of the page is its name for a screen reader, in the place of the `label`
+that is drawn.
 
 ## pro-scrub
 

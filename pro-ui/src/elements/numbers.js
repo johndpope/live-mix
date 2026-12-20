@@ -16,6 +16,8 @@ import { stateMark, stateWord } from './state.js';
 
 const TRAVEL = 200; // Pixels from one end of a knob to the other.
 const TWICE = 400; // Milliseconds a click waits for a second one.
+// Pixels for one step of a number that is dragged: a short range takes some 200 in all, a long one 2 a step.
+const paceOf = (step, min, max) => clamp(TRAVEL * step / (max - min), 2, 8);
 const NEAR = 6; // Pixels within which a stop takes hold.
 const words = (text) => text.split(',').map((s) => s.trim());
 const FREE = MAC ? '⌘' : 'Ctrl';
@@ -53,7 +55,7 @@ function tipped(host, name, ...parts) {
 const whyCss = '.typed.off :is(.n, .unit) { visibility: hidden; } .why { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: max-content; margin-top: .5px; font: var(--pro-hint-size)/1.1 var(--pro-font); color: var(--pro-muted); text-align: center; text-wrap: balance; white-space: normal; pointer-events: auto; cursor: default; } .why.last { left: auto; right: 4u; translate: 0 -50%; text-align: right; }';
 const isOff = (el) => el?.disabled && el.why;
 const saysWhy = (host) => {
-  if (!isOff(host) || host.compact || host.hideValue || host.hasAttribute('data-slim')) return false;
+  if (!isOff(host) || host.compact || host.hideValue || host.hidesWhy || host.hasAttribute('data-slim')) return false;
   const before = host.previousElementSibling; // A strip lets its fader say it, with all of its width.
   return Boolean(host._wide) || !(host.getRootNode().host?.localName.startsWith('pro-') || host.closest('pro-device')?.stopped || (isOff(before) && before.why === host.why));
 };
@@ -116,6 +118,33 @@ function along(host, el, { flat = true, is = () => true, length, spot, beside, j
       if (onWords?.(g)) type();
     },
     double: () => host.reset(),
+  });
+}
+
+// The number beside a line goes up and down under a hand too, slower than the line, and a click still types in it.
+function pulled(host, number) {
+  let at = 0;
+  const own = () => host.inside || host.ranged || Boolean(number.querySelector('input'));
+  // The focus is given as the press begins, and the browser would take it away again.
+  number.addEventListener('mousedown', (e) => { if (!own()) e.preventDefault(); });
+  drag(number, {
+    swipe: 'y',
+    start: () => {
+      if (own() || host.refuses()) return false;
+      host.focus(softly); host.begin();
+      at = host.taper === 'linear' ? host.value : host.position;
+    },
+    taken: (g) => readout.at(g, host.text),
+    // Past an end nothing is counted, so the way back answers at once.
+    move: (g) => {
+      const far = g.stepX - g.stepY, { min, max, stride } = host;
+      if (host.taper === 'linear') { at = clamp(at + far / paceOf(stride, min, max) * stride, min, max); host.live(at, g); }
+      else { at = clamp(at + far / (TRAVEL * 2), 0, 1); host.toPosition(at, g); }
+      if (g.touch) readout.at(g, host.text);
+    },
+    end: () => { readout.hide(); host.commit(); },
+    cancel: () => { readout.hide(); host.cancel(); },
+    click: () => { readout.hide(); host.done(); },
   });
 }
 
@@ -468,11 +497,11 @@ function aside(host) {
 export class ProSlider extends Turned {
   static props = {
     ...ValueElement.props, origin: null, bare: false, press: 'jump', stops: '', ticks: 0, ends: '', inside: false, thin: false, icon: '',
-    low: null, high: null, gap: 0, state: '', controlled: false,
+    low: null, high: null, gap: 0, state: '', controlled: false, hidesWhy: false,
   };
   static says = 'Holds one number, or the two ends of a range, along a line.';
   static help = {
-    mouse: [['Click the line', 'Goes there'], ['Drag', 'Moves it'], ...byMouse, [FREE, 'Past the stops']],
+    mouse: [['Click the line', 'Goes there'], ['Drag', 'Moves it'], ['Drag the number', 'Slower than the line', (el) => !el.inside && !el.ranged], ...byMouse, [FREE, 'Past the stops']],
     finger: [['Slide along the row', 'Moves it'], ['Tap the line', 'Goes there'], ['Pull away from it', 'Slower'], ...byFinger],
   };
   static css = [typedCss, sheet(`${row}${stateCss}${whyCss}
@@ -487,8 +516,9 @@ export class ProSlider extends Turned {
     @hover { .track:hover .rail { box-shadow: inset 0 0 0 1px var(--pro-text); } } :host([held]) .track .rail { box-shadow: inset 0 0 0 1px var(--pro-accent); } :host([held]) .thumb:not(.ranged .stays) { box-shadow: 0 0 0 1px var(--pro-accent); }
     .cut .ticks { position: absolute; inset: 0; overflow: clip visible; } .ticks i { position: absolute; top: calc(50% + 4u); left: calc(var(--t) / 2 + (var(--long, 100%) - var(--t)) * var(--p)); height: 6u; border-left: 1px solid var(--pro-edge); } .ticks .home { border-color: var(--pro-text); height: 8u; }
     .state { margin-left: var(--pro-gap); } .label .state { margin-left: auto; } .label:has(.state:not(:empty)) .name { margin-right: 0; } .state:not(:empty) ~ .dot { margin-left: 0; }
-    .typed { width: max(var(--value-room, 56u), calc(var(--n) * 1ch + 8u)); min-width: 0; margin-left: var(--pro-gap); justify-content: flex-end; } .typed > input { text-align: right; padding-right: 4u; }
+    .typed { width: max(var(--value-room, calc(var(--pro-field-room, calc(56u + var(--pro-gap))) - var(--pro-gap))), calc(var(--n) * 1ch + 8u)); min-width: 0; margin-left: var(--pro-gap); justify-content: flex-end; } .typed > input { text-align: right; padding-right: 4u; }
     /* Words that are longer than the line stand past both of its ends, under the name and the number. */ .ends { grid-column: 1; justify-self: center; min-width: 100%; max-width: calc(100% + 40u); display: flex; justify-content: space-between; gap: var(--pro-gap); margin-top: 3px; font: var(--pro-hint-size)/1.3 var(--pro-font); color: var(--pro-muted); white-space: nowrap; overflow: hidden; } .ends:empty { display: none; } .ends span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } :host(:is([bare], :not([label]))) .ends { justify-self: start; }
+    :host(:not([inside])) .track:not(.ranged) ~ .typed { cursor: ns-resize; touch-action: pan-y; }
     :host([mixed]) .fill { display: none; } :host([mixed]) .thumb { background: var(--pro-ground); box-shadow: inset 0 0 0 1px var(--pro-edge); }
 
     :host([thin]) :is(.rail, .fill) { top: calc(50% - 3.5u); height: 7u; } :host([thin]) .ticks i { top: calc(50% + 5u); } :host([thin]:not([mixed], [held])) .thumb:not(:focus-visible) { opacity: 0; } :host([thin]) .track:focus-visible .thumb { opacity: 1; } @hover { :host([thin]:not([disabled]):hover) .thumb { opacity: 1 !important; } }
@@ -619,6 +649,7 @@ export class ProSlider extends Turned {
     });
     first.addEventListener('focus', () => { this.end = 'low'; }); last.addEventListener('focus', () => { this.end = 'high'; });
     track.addEventListener('keydown', (e) => this.byKey(e, type));
+    pulled(this, number);
     resets(this);
     this.turnsByWheel();
     tipped(this, '.name', '.track', '.why');
@@ -668,7 +699,7 @@ export class ProSlider extends Turned {
 // is up, so that nothing moves from under a press.
 let pressing = false;
 if (typeof window !== 'undefined') for (const [type, is] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) window.addEventListener(type, () => { pressing = is; }, true);
-const afterPress = (fn) => { if (pressing) window.addEventListener('pointerup', () => setTimeout(fn), { once: true, capture: true }); else fn(); };
+export const afterPress = (fn) => { if (pressing) window.addEventListener('pointerup', () => setTimeout(fn), { once: true, capture: true }); else fn(); };
 registerIcons({ 'keyframe-half': '<path d="M8 3l5 5-5 5-5-5z"/><path d="M8 3v10L3 8z" fill="currentColor"/>' });
 // What stands in the diamond, what a press on it does, and what that is called.
 const FRAMES = { none: ['keyframe', 'add', 'Add a keyframe'], between: ['keyframe-half', 'add', 'Add a keyframe'], here: ['keyframe-filled', 'remove', 'Remove the keyframe'] };
@@ -718,13 +749,14 @@ export class ProField extends ValueElement {
     :host { align-items: start; } .label { align-self: start; height: var(--pro-row); }
     :host([label]:not([bare])) { grid-template-columns: minmax(0, var(--pro-label)) minmax(min-content, 1fr); }
     .side { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--pro-gap); min-width: 0; }
-    .box { position: relative; isolation: isolate; --beyond: calc((var(--pro-row) - var(--pro-grip)) / 2 - 1px) 0; flex: 1; display: flex; align-items: center; height: var(--pro-row); background: var(--pro-field); border: 1px solid var(--pro-edge); border-radius: var(--pro-radius); touch-action: pan-y; cursor: ns-resize; } .box::before { content: ""; position: absolute; z-index: -1; inset: var(--beyond); } .box.x { cursor: ew-resize; } .box.y { touch-action: pan-x; }
+    .box { position: relative; isolation: isolate; --beyond: calc((var(--pro-row) - var(--pro-grip)) / 2 - 1px) 0; flex: 1; max-width: var(--pro-field-room, none); margin-inline-start: auto; display: flex; align-items: center; height: var(--pro-row); background: var(--pro-field); border: 1px solid var(--pro-edge); border-radius: var(--pro-radius); touch-action: pan-y; cursor: ns-resize; } .box::before { content: ""; position: absolute; z-index: -1; inset: var(--beyond); } .box.x { cursor: ew-resize; } .box.y { touch-action: pan-x; }
     @hover { .box:hover { border-color: var(--pro-text); } } .box:has(input:focus) { border-color: var(--pro-accent); box-shadow: 0 0 0 1px var(--pro-accent); }
     .short { flex: none; padding-left: 6u; font-size: var(--pro-label-size); color: var(--pro-muted); } .short:empty { display: none; } .state { padding-left: 6u; }
     input { flex: 1; width: 0; min-width: calc(var(--m) * 1ch + 12u); height: 100%; padding: 0 6u; border: 0; background: none; text-align: right; font: var(--pro-number-size)/var(--pro-leading) var(--pro-figures); font-variant-numeric: tabular-nums; cursor: inherit; touch-action: inherit; outline: none; text-overflow: ellipsis; }
     .unit { flex: none; margin-left: -6u; padding: 0 6u 0 .35em; font: var(--pro-number-size)/var(--pro-leading) var(--pro-figures); } .unit.tight { padding-left: 0; } .unit:empty { display: none; } .unit:has(+ .action:not([hidden]), + .action + .step:not([hidden])) { padding-right: 2u; }
-    .fits { flex: none; } .fits input { flex: none; min-width: 0; width: calc(var(--chars) * 1.05ch + 12u); }
-    :host([editing]) .box, .box.unset { cursor: text; } :host([editing]) input { -webkit-user-select: text; user-select: text; touch-action: auto; font-size: var(--pro-type-size); }
+    /* The room beside a box that is as wide as its figures is the page's: a press and a pointer there are not the number's. */ :host(:state(fits)) { pointer-events: none; } :host(:state(fits)) :is(.label, .side > *) { pointer-events: auto; }
+    .fits { flex: none; margin-inline-start: 0; } .fits input { flex: none; min-width: 0; width: calc(var(--chars) * 1.05ch + 12u); }
+    :host([editing]) .box, .box.unset { cursor: text; } :host([editing]) input { -webkit-user-select: text; user-select: text; touch-action: auto; font-size: max(var(--pro-number-size), var(--pro-type-size)); }
     :host(:not([editing])) .sign { display: none; } .sign { flex: none; border-right: 1px solid var(--pro-line); }
     input:focus-visible { outline: none; } input::selection { background: var(--pro-accent); color: var(--pro-on-accent); } input::placeholder { color: var(--pro-muted); opacity: 1; } input:placeholder-shown:not([placeholder=""]) ~ .unit { display: none; }
     .less { border-right: 1px solid var(--pro-line); } .more { border-left: 1px solid var(--pro-line); } .less, .sign { border-start-end-radius: 0; border-end-end-radius: 0; } .more { border-start-start-radius: 0; border-end-start-radius: 0; }
@@ -766,7 +798,13 @@ export class ProField extends ValueElement {
   // Where the app keeps the number, an empty one has none that a drag could go on from: a press there is for typing.
   get unset() { return this.controlled && this.mixed && this.empties; }
   empty() { this.begin(); if (this.controlled) super.put(null); else this.restore(null); }
-  get parts() { return this.mixed && this.empties ? [this.placeholder, ''] : super.parts; }
+  // `format` writes the number, and its unit stands behind it as it does without one.
+  get behind() { return this.format && !/^(time|clock|bars|pan)$/.test(this.unit) ? this.unit : ''; }
+  as(v) { const said = super.as(v), u = this.behind; return !u || said.endsWith(u) ? said : `${said}${/^[%°×]$/.test(u) ? '' : ' '}${u}`; }
+  get parts() {
+    if (this.mixed && this.empties) return [this.placeholder, ''];
+    const [n, u] = super.parts; return [n, u || (this.mixed || n.endsWith(this.behind) ? '' : this.behind)];
+  }
   get text() { return this.mixed && this.empties ? this.placeholder : super.text; }
   lend() { if (this.controlled) { super.put(null); return; } this.put(this.inherited ? this.rest : this.value); this.own = false; }
   focus(how) { this.drawn(); if (this._built) this.$('input').focus(how); } // Not the box before it.
@@ -776,7 +814,7 @@ export class ProField extends ValueElement {
   done(back) { const lent = this.follows && this._from === null; super.done(back); if (back && lent) { this.mixed = false; this.own = false; } }
 
   build() {
-    this.shadowRoot.innerHTML = `${labelHtml}<div class="side"><div class="box"><button class="sets" role="checkbox"><i>${icon('check')}</i></button><button class="step less" tabindex="-1" aria-label="Less">${icon('minus')}</button><span class="short"></span><span class="state"></span><input type="text" enterkeyhint="done" autocomplete="off" spellcheck="false" role="spinbutton"><span class="unit"></span><span class="action" hidden><slot name="action"></slot></span><button class="step more" tabindex="-1" aria-label="More">${icon('plus')}</button></div>
+    this.shadowRoot.innerHTML = `${labelHtml}<div class="side"><div class="box" part="box"><button class="sets" role="checkbox"><i>${icon('check')}</i></button><button class="step less" tabindex="-1" aria-label="Less">${icon('minus')}</button><span class="short"></span><span class="state"></span><input type="text" enterkeyhint="done" autocomplete="off" spellcheck="false" role="spinbutton"><span class="unit"></span><span class="action" hidden><slot name="action"></slot></span><button class="step more" tabindex="-1" aria-label="More">${icon('plus')}</button></div>
       ${keysHtml}<div class="under" role="alert"></div></div>`;
     const input = this.$('input'), box = this.$('.box'), inBox = (g, sel) => g.path.some((n) => n.matches?.(sel));
     input.before(signFor(input));
@@ -890,7 +928,7 @@ export class ProField extends ValueElement {
     clearTimeout(this._under);
     if (!text) { this._says = ''; this.draw(); return; }
     afterPress(() => {
-      this._says = text; this._bad = bad; this.draw();
+      this._says = text; this._bad = bad; this._saidAt = this.value; this.draw();
       clearTimeout(this._under); if (!this.editing) this._under = setTimeout(() => this.under(''), 6000);
     });
   }
@@ -904,11 +942,13 @@ export class ProField extends ValueElement {
 
   // An arrow is one step here, however long the range.
   get stride() { return this.step || 1; }
-  // Pixels for one step: a short range takes some 200 in all, a long one 2 a step.
-  get pace() { const all = (this.step || 1) / (this.max - this.min); return this.speed ?? (this.travel ? this.travel * all || 2 : clamp(TRAVEL * all, 2, 8)); }
+  get pace() { const step = this.step || 1; return this.speed ?? (this.travel ? this.travel * step / (this.max - this.min) || 2 : paceOf(step, this.min, this.max)); }
 
   draw() {
-    const input = this.$('input'), box = this.$('.box'), [number, unit] = this.parts, says = this.wrong || this._says || '', bad = Boolean(this.wrong) || (Boolean(says) && this._bad);
+    const input = this.$('input'), box = this.$('.box'), [number, unit] = this.parts;
+    // What was not taken is over once another number stands here, as after an undo.
+    if (this._says && this._bad && this.value !== this._saidAt && (!this.editing || input._was === input.value)) { clearTimeout(this._under); this._says = ''; this.mark(false); }
+    const says = this.wrong || this._says || '', bad = Boolean(this.wrong) || (Boolean(says) && this._bad);
     // Also under the caret, as long as nothing is typed: an undo there is seen, and not taken back as the field is left.
     if (!this.editing || input._was === input.value) {
       const text = !this.editing ? number : this.mixed ? '' : number.replace('−', '-'), other = input.value !== text;
@@ -919,12 +959,12 @@ export class ProField extends ValueElement {
     const u = this.$('.unit'); u.textContent = unit; u.classList.toggle('tight', /^[%°×]$/.test(unit));
     this.$('.short').textContent = this.short;
     this.$('.sign').hidden = this.min >= 0;
-    box.classList.toggle('lent', this.lent); box.classList.toggle('unset', this.unset); box.classList.toggle('fits', this.chars !== null); box.classList.toggle('x', this.axis === 'x'); box.classList.toggle('y', this.axis === 'y');
+    box.classList.toggle('lent', this.lent); box.classList.toggle('unset', this.unset); box.classList.toggle('fits', this.chars !== null); inState(this, 'fits', this.chars !== null); box.classList.toggle('x', this.axis === 'x'); box.classList.toggle('y', this.axis === 'y');
     box.style.setProperty('--chars', this.chars ?? 0); box.style.setProperty('--m', Math.max(2, broad(number)));
     for (const [sel, end] of [['.less', this.min], ['.more', this.max]]) { const b = this.$(sel); b.hidden = !this.steps || this.readonly; b.setAttribute('aria-disabled', this.disabled || (!this.mixed && this.value === end)); }
     drawLabel(this); drawState(this); drawKeys(this);
     const sets = this.$('.sets'); sets.hidden = !this.leaves; sets.setAttribute('aria-checked', this.own); sets.firstElementChild.firstElementChild.style.visibility = this.own ? '' : 'hidden'; sets.setAttribute('aria-label', `Set ${this.label}`); this.standing(sets); sets.dataset.proTip = this.own ? `Set|This sets it. A press leaves it as it is.` : 'Left as it is|A press sets it.';
-    const under = this.$('.under'), html = says ? `${bad ? signOf('failed') : icon('info')}<span>${esc(says)}</span>` : '';
+    const under = this.$('.under'), html = says ? `${bad ? signOf('warning') : icon('info')}<span>${esc(says)}</span>` : '';
     if (this._html !== html) under.innerHTML = this._html = html;
     under.classList.toggle('bad', bad);
     if (!this.editing || this.wrong) this.mark(bad || isSaid(this, 'aria-invalid'));

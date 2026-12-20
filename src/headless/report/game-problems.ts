@@ -10,6 +10,7 @@ import { type GameBank } from '../../game/types'
 import { listed } from '../names'
 import { amount, counted, quoted } from '../say'
 import { type CueReport, type GameReport, type LineReport, type Under } from './game'
+import { gapsInMusic } from './game-gaps'
 import { clockOf, droppedSaid, heldSaid, howOften, inSeconds, isHeldHard } from './game-words'
 import { HELD_HARD } from './heard'
 import { listedShort } from './say'
@@ -34,6 +35,7 @@ export function gameProblems(game: GameReport, mix: GameBank['mix']): Problem[] 
   return [
     ...missingProblem(game),
     ...silentProblem(game),
+    ...gapsInMusic(game),
     ...neverHeard(game.sounds),
     ...coveredLines(game, mix),
     ...heldHard(game),

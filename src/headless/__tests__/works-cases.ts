@@ -432,6 +432,17 @@ export function worksCases(begin: () => Works): void {
       const said = near.length > 0 ? `${wrong} Nearest: ${near.join(', ')}.` : wrong
       await expect(works.audio(name), name).rejects.toThrow(new Error(said))
     }
+    /** The same where nothing is near: `said` is what there is, as it is told. */
+    const answersWithWhatThereIs = async (
+      name: string,
+      wrong: string,
+      others: readonly string[],
+      said = others.join(', '),
+    ): Promise<void> => {
+      expect(await works.open(name), name).toEqual({ wrong, near: [], others })
+      const whole = new Error(`${wrong} There is: ${said}.`)
+      await expect(works.audio(name), name).rejects.toThrow(whole)
+    }
 
     it('is answered with the names that are most like it', async () => {
       for (const number of upTo(3)) await keep('Harbour at six', number)
@@ -444,12 +455,22 @@ export function worksCases(begin: () => Works): void {
       await nothing('harbour-at-six@-1', 'harbour-at-six')
       await nothing('gravel', 'footstep-gravel')
       await nothing('rains@draft', 'rain')
-      // Where none is like it, what there is serves better than nothing.
-      await nothing('zzz', 'footstep-gravel', 'harbour-at-six', 'rain')
       // A long text is held against them by the name it comes to, and is not said back whole.
       const long = await works.open(`Harbour at six, ${'with fog, '.repeat(500)}footstep gravel`)
       expect(long).toMatchObject({ near: ['harbour-at-six'] })
       expect(JSON.stringify(long).length).toBeLessThan(200)
+    })
+
+    it('is answered with what there is, and not with the nearest, where nothing is like it', async () => {
+      for (const title of ['Harbour at six', 'Footstep gravel']) await keep(title)
+      await draft('Rain', 5)
+      const wrong = 'There is nothing named "zzz".'
+      await answersWithWhatThereIs('zzz', wrong, ['footstep-gravel', 'harbour-at-six', 'rain'])
+      // Of more than three it is said that there are more.
+      for (const title of ['Snow', 'Tide']) await keep(title)
+      const others = ['footstep-gravel', 'harbour-at-six', 'rain', 'snow']
+      const said = 'footstep-gravel, harbour-at-six, rain and more'
+      await answersWithWhatThereIs('zzz', wrong, others, said)
     })
 
     it('is answered with the versions there are, where the name is there', async () => {
@@ -497,7 +518,7 @@ export function worksCases(begin: () => Works): void {
       await keep('Piece')
       await keep('Rain', 2)
       for (const name of ['', '  ', '@1', '@draft', ' @1-2 '])
-        await answers(
+        await answersWithWhatThereIs(
           name,
           'No name was given. What was made is asked for by its name, such as "harbour-at-six", which is its newest version, or "harbour-at-six@2".',
           ['piece', 'rain'],

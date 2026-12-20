@@ -203,7 +203,7 @@ describe('an answer to a reel of one variation of a sound', () => {
       'The person said no to all that a reel of door@1-2 can ask about, so there is nothing left for one. Let the person hear the whole of it.',
     )
     const { text } = await callTool(measureAudio, { of: 'door@1-2' }, its.host)
-    expect(text).toContain('(the person said of door@1 that this is fine)')
+    expect(text).toContain('(the person said of door@1-2 that this is fine)')
     // The next version of that one is asked about no more either, and the first of them still is.
     await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
     expect(await asked('door@2-2')).toContain('The person said no to all that a reel of door@2-2')
@@ -236,7 +236,7 @@ describe('an answer to a reel of one variation of a sound', () => {
     for (const of of ['door@1-2', 'door@2-2']) {
       expect(await refused(of)).toEqual([
         `The person said no to all that a reel of ${of} can ask about, so there is nothing left for one. Let the person hear the whole of it.`,
-        'Not asked about again, because they said no to it in door@1: cut_ending at 16.0 s.',
+        'Not asked about again, because they said no to it in door@1-2: cut_ending at 16.0 s.',
       ])
     }
     expect(await refused('door@2-1')).toEqual(yesTo('door@2-1', '14.0'))

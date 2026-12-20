@@ -51,7 +51,7 @@ import { digestHere } from './made-here'
 import { type HowFar, type Order } from './making'
 import { saidWhole } from './memory-works'
 import { isPlace, liesIn } from './named'
-import { inSentences } from './named-audio'
+import { inSentences, withWords } from './named-audio'
 import { isRight, isWrong, type Wrong } from './named-units'
 import { type Rejected } from './rejected'
 import { rejectedIn } from './rejections-kept'
@@ -111,7 +111,7 @@ interface Looking {
 async function asInPiece(name: string, { finder, role }: Looking): Promise<FoundSound> {
   const found = await finder.find(name, { role })
   if (!('wrong' in found) || (found.near ?? []).length > 0) return found
-  return { wrong: `${inSentences(found).wrong} find_sounds finds one by words.` }
+  return inSentences({ wrong: withWords(found.wrong) })
 }
 
 /**

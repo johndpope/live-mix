@@ -83,6 +83,7 @@ const QUESTIONS = {
   loudness_missed: () => 'Do the loudest moments stick out too far here?',
   clipped: torn,
   cut_ending: stopsHere,
+  one_sided: { ofAll: () => 'Does nearly all of it come from one side, left or right?' },
   clash: clashHere,
   clash_in_part: ({ parts }) => `Do two notes of ${oneOf(parts)} clash with each other here?`,
   // The part that has to change comes first, and after it what it does not fit with.
@@ -96,7 +97,10 @@ const QUESTIONS = {
   unwritten_notes: ({ parts }) =>
     `Do the notes of ${oneOf(parts?.slice(0, 1))} sound like the wrong ones here?`,
   gone_in_mono: {
-    ofAll: ({ parts }) => `Do you miss ${oneOf(parts)} when you play it on one speaker?`,
+    ofAll: ({ parts }) =>
+      parts
+        ? `Do you miss ${oneOf(parts)} when you play it on one speaker?`
+        : 'Is most of it gone when you play it on one speaker?',
   },
   wrong_notes: (claim, at, report) =>
     `Does a note of ${oneOf(playing(claim, at, report.piece))} sound wrong here?`,
@@ -164,6 +168,9 @@ const QUESTIONS = {
   cut_music: {
     ofAll: ({ parts }) =>
       `Does the music ${oneNamed(parts)} break off before it has come to an end?`,
+  },
+  gap_in_music: {
+    ofAll: ({ parts }) => `Does the music ${oneNamed(parts)} all but stop for a while in it?`,
   },
   as_made: { ofAll: () => 'Does anything in it sound otherwise than it was meant to?' },
 } satisfies Record<ProblemCode | RemarkCode, Asks | AsksOfAll>

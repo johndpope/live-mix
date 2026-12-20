@@ -62,8 +62,10 @@ const deviceSaid = ({ device, where, of }: SharedDevice): string =>
 function leftOutSaid(leftOut: readonly SharedDevice[]): string[] {
   if (leftOut.length === 0) return []
   const it = leftOut.length === 1 ? 'it' : 'them'
+  // Its other work, which is to make room where the music is loud, is the part that goes by level.
+  const isTone = leftOut.some(({ device }) => device === 'ambient-eq')
   return [
-    `Left out: ${listed(leftOut.map(deviceSaid))}. Parts of several layers go through ${it}, and what works by level does not add up where a layer is gone. It stays in a group whose parts are all in one layer, and among the effects of a part.`,
+    `Left out: ${listed(leftOut.map(deviceSaid))}. Parts of several layers go through ${it}, and what works by level does not add up where a layer is gone. It stays in a group whose parts are all in one layer, and among the effects of a part.${isTone ? ' An ambient-eq stays where it is with "clear": 0.' : ''}`,
   ]
 }
 

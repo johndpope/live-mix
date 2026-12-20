@@ -214,7 +214,8 @@ describe('a folder that this program may not use', () => {
     const rain = denied(join(out, 'rain'))
     expect(await folder().open('rain')).toEqual({
       wrong: `"rain" is not opened. ${rain}.`,
-      near: ['snow'],
+      near: [],
+      others: ['snow'],
     })
     expect(await found('snow')).toBe(5)
     const whole = `${denied(out)}, or name another folder.`

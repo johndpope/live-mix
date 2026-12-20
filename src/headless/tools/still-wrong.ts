@@ -12,6 +12,7 @@ import { type Verdict, verdictsRead } from '../listening/verdicts'
 import { APART, type SinceHeard, sinceHeard } from '../listening/way'
 import { type Here, hereIn, whose } from '../listening/whose'
 import { placeAt } from '../report/moments'
+import { ASKS } from '../report/words'
 import { counted, tailOf } from '../say'
 import { namedInLine, type OfTitle } from './heard'
 import { type ToolHost } from './host'
@@ -238,11 +239,10 @@ export const stillWrongAbove = async (
 ): Promise<string[]> =>
   stillWrongOf(work, (await verdictsRead({ records })).its, hereIn(works), { reported: work })
 
-/** How the report on a version ends that nobody has heard yet and in which it finds nothing to put right. */
-const ASKS = 'Ask the person to listen before you change more.'
-
 /** The report on a version that was only looked at. Nobody is sent to listen again to what they called wrong before. */
-export const endedAfter = (above: readonly string[], report: string): string =>
-  above.length > 0 && report.endsWith(ASKS)
-    ? `${report.slice(0, -ASKS.length)}See that what they called wrong before is mended, then ask the person to listen.`
+export function endedAfter(above: readonly string[], report: string): string {
+  const asks = Object.values(ASKS).find((its) => report.endsWith(its))
+  return above.length > 0 && asks
+    ? `${report.slice(0, -asks.length)}See that what they called wrong before is mended, then ask the person to listen.`
     : report
+}

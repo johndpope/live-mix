@@ -12,7 +12,6 @@ import { tell } from '../core/text.js';
 import { pressed, tint } from '../core/tint.js';
 import { stateColour, stateMark, stateName, stateWord } from './state.js';
 
-const browser = typeof window !== 'undefined';
 
 // Something works, waits, or stands beside its words. With less motion asked for
 // the turning mark is three still dots.
@@ -223,7 +222,9 @@ export function choiceKeys(host, options, pick) {
 // too, since the row makes room for it by the attribute.
 export function drawName(host) {
   if (host.label && host.getAttribute('label') !== host.label) host.setAttribute('label', host.label);
-  const el = host.$('.name'); el.textContent = host.label; el.title = browser && el.scrollWidth > el.clientWidth ? host.label : '';
+  const el = host.$('.name'); setText(el, host.label);
+  // Whether it is cut is asked as the pointer comes: asked here, each control of a page would lay the whole page out as it is made.
+  el.onpointerover = () => { el.title = el.scrollWidth > el.clientWidth ? host.label : ''; };
 }
 // The name over several to choose from, and under it why all of them are off.
 export const overCss = '.label { padding: 0 0 4u; } .why { padding: 0 0 4u; margin-top: -2u; color: var(--pro-muted); overflow-wrap: break-word; }';

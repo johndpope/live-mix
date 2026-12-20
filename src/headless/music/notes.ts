@@ -122,6 +122,15 @@ function joined(row: readonly Placed[], found: Findings, told: Set<Item>): LaidW
   return notes
 }
 
+/** Who writes no length at all gets a beat for each note, and meant all of them to fill so many beats. */
+function bareSaid(items: readonly Item[], beats: number): string {
+  const inABeat = items.length / beats
+  const isBare = items.every((item) => item.beats === 1 && !item.text.includes(':'))
+  if (!isBare || inABeat <= 1 || !Number.isInteger(inABeat)) return ''
+  const length = Number.isInteger(1000 / inABeat) ? amount(1 / inABeat) : `1/${inABeat}`
+  return `, since a note without a length lasts a beat: with ":${length}" behind the first, which the others take over, all ${items.length} fit`
+}
+
 /** How what was most likely meant is written, where a bar that does not come out even shows it. */
 function slipIn(
   items: readonly Item[],
@@ -133,6 +142,8 @@ function slipIn(
   if (items.some(({ notes, beats }) => notes.length > 0 && beats > beatsPerBar + NEAR)) {
     return `, and a note goes on into the next bar as in C4:${amount(beatsPerBar)}~ | C4:1`
   }
+  const bare = bareSaid(items, beatsPerBar)
+  if (bare !== '') return bare
   // So little is what a decimal in the place of a third leaves.
   return Math.abs(left) < 0.01 ? ', and a third of a beat is written 1/3' : ''
 }
@@ -224,7 +235,7 @@ function laid(
     const long = `${one}:${amount(2 * beatsPerBar)} | |`
     const rests = `, and an empty one is a rest, unless the ${thing} before it is long enough to fill it, as in ${long}`
     found.wrong(
-      `holds ${beats}${counted(count, 'bar')}${after} where the section has ${shape.bars}${empty > 0 ? rests : ''}`,
+      `holds ${beats}${counted(count, 'bar')}${after} where the section has ${shape.bars}${empty > 0 ? rests : ''}${run && !text.words ? bareSaid(run.items, shape.bars * beatsPerBar) : ''}`,
     )
     return []
   }

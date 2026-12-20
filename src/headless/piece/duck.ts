@@ -116,7 +116,10 @@ function readLeader(
     const what = voice === undefined ? quotedName(name) : `${quoted(voice)} in ${quotedName(name)}`
     const drums = drumsNear(name, voice, parts)
     const near = drums.length > 0 ? drums : nearestNames(name, names, 3, true)
-    reader.wrong(path, `there is no part and no drum ${what}`, near)
+    // What is spelled like none of them is no slip. It was taken out, or never was there.
+    const isSlip = drums.length > 0 || nearestNames(name, names).length > 0
+    const out = isSlip ? '' : ', and with "duck": null this one makes room for none'
+    reader.wrong(path, `there is no part and no drum ${what}${out}`, near)
     return undefined
   }
   if (struck.part === own) {

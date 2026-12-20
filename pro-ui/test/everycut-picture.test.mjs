@@ -146,6 +146,11 @@ test('a curve that is off has no choice in the colour of what is on, and a small
   await t.put(CURVE('mode="ease" points=".25,.1 .25,1" presets="Linear:0,0,1,1 Ease:.25,.1,.25,1" disabled')); assert.ok(!(await t.style('#k', '.presets [aria-pressed=true]', 'boxShadow')).includes(await t.run(() => { const e = document.createElement('i'); e.style.color = 'var(--pro-accent)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })));
   await t.put(CURVE('readonly mode="ease" points=".25,.1 .25,1"')); assert.equal(await t.style('#k', '.arms', 'display'), 'none'); clean();
 });
+test('a curve is called what the page says of it, and by the name it draws where the page says nothing', async () => {
+  const called = () => t.run(() => document.querySelector('#k').getAttribute('aria-label')), give = (attr, v) => t.run(([a, b]) => document.querySelector('#k').setAttribute(a, b), [attr, v]);
+  await t.put(CURVE()); assert.equal(await called(), 'Volume'); await give('label', 'Pan'); await t.wait(40); assert.equal(await called(), 'Pan');
+  await give('aria-label', 'The curve into the key'); await give('label', 'Curve'); await t.wait(40); assert.equal(await called(), 'The curve into the key'); assert.equal(await t.run(() => document.querySelector('#k').shadowRoot.querySelector('.label').textContent), 'Curve'); clean();
+});
 
 // The scopes.
 const HOT = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><path fill="#fff" d="M0 0h80v90H0z"/><path d="M80 0h80v90H80z"/><path fill="#a50" d="M50 30h60v30H50z"/></svg>')}`;

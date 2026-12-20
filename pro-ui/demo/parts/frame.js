@@ -26,7 +26,7 @@ export function start(root, ui) {
   let clip = 0;
   on('#toast', () => { clip += 1; step(`Deleted clip ${clip}`); $('pro-toasts').say(`Clip ${clip} is deleted`, { history }); });
   on('#toast-error', () => $('pro-toasts').say('The disk is full.', { kind: 'error', heading: 'Not saved' }));
-  on('#toast-many', () => { for (const w of ['The proxies are made', 'The transcript is ready', 'Kate opened the project', 'Two files came in', 'Saved to the cloud']) $('pro-toasts').say(w); });
+  on('#toast-many', () => { for (const w of ['The proxies are made', 'The transcript is ready', 'Grace opened the project', 'Two files came in', 'Saved to the cloud']) $('pro-toasts').say(w); });
   // `input` is told in undo as well, where nothing is pressed.
   $('#alone').addEventListener('input', () => { const panes = $('#panes'); if ($('#alone').on) panes.alone($('#alone').parentElement); else panes.back(); });
   $('#trail').addEventListener('pick', (e) => { const all = [...$('#trail').children]; for (const o of all.slice(all.findIndex((x) => x.value === e.detail.value) + 1)) o.remove(); });
@@ -39,7 +39,7 @@ export function start(root, ui) {
   for (const [group, label, key] of [['Edit', 'Split at the playhead', 's'], ['Edit', 'Duplicate', 'mod+d'], ['Edit', 'Delete', 'backspace'], ['View', 'Zoom in', 'mod+='], ['View', 'Fit the window', 'shift+z'], ['Play', 'Next marker', 'shift+m']]) if (!keys.entries.some((k) => k.label === label)) keys.add({ group, label, keys: key, run() {} });
 
   const at = (minutes) => String(Date.now() - minutes * 60000);
-  for (const [by, label, minutes, text] of [['them', 'Kate', 1500, 'Can we lose the long pause at the start?'], ['me', '', 20, 'Yes. Cut it to one second, and take the breath out.'], ['app', '', 20, 'The agent joined'], ['agent', 'Agent', 18, 'I cut 3.2 seconds from the start. The breath at 0:04 is gone too.']]) {
+  for (const [by, label, minutes, text] of [['them', 'Grace', 1500, 'Can we lose the long pause at the start?'], ['me', '', 20, 'Yes. Cut it to one second, and take the breath out.'], ['app', '', 20, 'The agent joined'], ['agent', 'Agent', 18, 'I cut 3.2 seconds from the start. The breath at 0:04 is gone too.']]) {
     const entry = Object.assign(document.createElement('pro-entry'), { by, label, time: at(minutes) }); entry.textContent = text; $('#talk').append(entry);
   }
   $('#sound').files = [new File([new Uint8Array(4200000)], 'Rain on the roof, the long one 02.wav', { type: 'audio/wav' })];

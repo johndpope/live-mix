@@ -36,8 +36,9 @@ const [FEW_KEYS, ONE_IN] = [3, 20]
 const MAIN_DRUMS = ['kick', 'snare', 'hat', 'tom'] as const
 /** The drums that are in a loop nearly always where they are told in it. A hat that is told can be a ride or the ring of another drum. */
 const TOLD_RIGHT: ReadonlySet<string> = new Set(['kick', 'snare'])
-/** What has a skin and a rattle as a snare has cannot be told from one surely, so it is said with a kit that has one. */
-const TAKEN_FOR_SNARE = 'where a clap, a hand drum or a stick on the rim can be taken for a snare'
+/** What has a skin and a rattle as a snare has cannot be told from one surely, and a hat that is struck with each snare is cut out with it. So both are said with a kit that has one. */
+const TAKEN_FOR_SNARE =
+  'where a hat struck with the snare stays in it, and a clap, a hand drum or a stick on the rim can be taken for one'
 /** Several notes at once are told as that where this share of the strokes has them, or where nothing else is kept and they are as sure as this. */
 const [SHARE, SEVERAL] = [0.5, 0.4]
 

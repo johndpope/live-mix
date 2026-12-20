@@ -1950,7 +1950,7 @@ describe('a call', () => {
         expect.stringMatching(/^Nothing was said of harbour-at-six@1\. Send /),
       ])
       expect(await wrong({ of: 'rain@1', ...none })).toEqual([
-        'There is nothing named "rain@1". Nearest: harbour-at-six.',
+        'There is nothing named "rain@1". There is: harbour-at-six.',
       ])
     }
     // What they said of it before is told all the same.
@@ -2003,7 +2003,7 @@ describe('a call', () => {
       nothing('trail-of-chords@1', ' Nearest: trial-of-chords.'),
     )
     await harbour()
-    expect(await asked('rain@1')).toBe(nothing('rain@1', ' Nearest: harbour-at-six.'))
+    expect(await asked('rain@1')).toBe(nothing('rain@1', ' There is: harbour-at-six.'))
     expect(await asked('reel-of-rain')).toBe(nothing('reel-of-rain'))
     await host.works.draft({ kind: 'piece', title: 'Rain', document: {} })
     expect(await asked('Rain')).toBe(

@@ -10,11 +10,13 @@ import { type GameBank } from '../../game/types'
 import { idOfText } from '../../library/entry'
 import { freeName } from './file-names'
 import { type GameFolder } from './games'
-import { type Baked, type Thing, type ThingKind } from './thing'
+import { type Baked, type MadeThing, type Thing, type ThingKind } from './thing'
 
 /** The bank that a game reads, and what the next bake reads. Until one is done the second of them lies there alone. */
 export const BANK_FILE = 'bank.json'
 export const RECORD_FILE = 'bake.json'
+/** The code that plays the bank. Whoever builds the game gets the folder, and not what was answered to a bake. */
+export const PLAY_FILE = 'how-to-play.md'
 
 /** What was made is written down with what comes next, or after so long where nothing does, in milliseconds. */
 const SOON_MS = 1000
@@ -33,7 +35,7 @@ const FOLDERS: Readonly<Record<ThingKind, string>> = {
 }
 
 /** A thing as it was made. */
-export interface KeptThing {
+export interface KeptThing extends Pick<MadeThing, 'strength'> {
   /** What the names of its files begin with: `sounds/old-door`. */
   readonly at: string
   /** A hash of all that it was made from. */
@@ -64,11 +66,15 @@ interface Written {
   readonly banks: readonly string[]
   /** All files that bakes wrote here. */
   readonly files: readonly string[]
+  /** The same of the last code that was written beside it. Absent where none was. */
+  readonly pages?: readonly string[]
   readonly things: Readonly<Record<string, WrittenThing>>
 }
 
 /** The record of a folder that nothing was baked into. */
-const NOTHING: Pick<Written, 'banks' | 'files' | 'things'> = { banks: [], files: [], things: {} }
+const NOTHING: Pick<Written, 'banks' | 'files' | 'pages' | 'things'> = {
+  ...{ banks: [], files: [], things: {} },
+}
 
 /** A short text that is another one when anything in a value is. */
 export const hashOf = (value: JsonValue): string =>
@@ -80,6 +86,7 @@ export class BakeRecord {
   private readonly foreign: readonly string[]
   private things: ReadonlyMap<string, WrittenThing>
   private banks: readonly string[]
+  private pages: readonly string[]
   /** The files of earlier bakes that were written over. The bank there may name them. */
   private readonly over = new Set<string>()
   /** What is in the file now. */
@@ -98,11 +105,12 @@ export class BakeRecord {
     private readonly folder: GameFolder,
     private readonly there: Set<string>,
     private readonly bank: string | undefined,
-    { banks, files, things }: typeof NOTHING,
+    { banks, files, pages = [], things }: typeof NOTHING,
   ) {
     this.banks = banks
+    this.pages = pages
     // The bank and the record are no sound of a thing, whatever is written in a record: what is ours may be taken away.
-    const isSound = (file: string): boolean => file !== BANK_FILE && file !== RECORD_FILE
+    const isSound = (file: string): boolean => ![BANK_FILE, RECORD_FILE, PLAY_FILE].includes(file)
     this.ours = new Set(files.filter((file) => there.has(file) && isSound(file)))
     this.foreign = [...there].filter((file) => !this.ours.has(file))
     this.things = new Map(Object.entries(things))
@@ -271,6 +279,30 @@ export class BakeRecord {
   }
 
   /**
+   * Writes the code that plays the bank beside it, where it is another than is there. A file of
+   * that name which no bake wrote, or which somebody changed since, is left as it is, and so is
+   * one that has the name in other letters: on many disks that is the same file. Answers whether
+   * what lies there is this.
+   */
+  async explain(text: string): Promise<boolean> {
+    // Looked at anew: a bake takes a while, and somebody can have put one there since it began.
+    const there = await this.folder.files()
+    const alike = there.filter((file) => file.split('/')[0].toLowerCase() === PLAY_FILE)
+    if (alike.some((file) => file !== PLAY_FILE)) return false
+    // One that cannot be read is a link, and none of ours.
+    const before =
+      alike.length > 0 ? await this.folder.read(PLAY_FILE).catch(() => null) : undefined
+    if (before === text) return true
+    if (before === null || (before !== undefined && !this.pages.includes(hashOf(before))))
+      return false
+    // Both, as with the bank.
+    this.pages = [hashOf(text), ...(before === undefined ? [] : [hashOf(before)])]
+    await this.save()
+    await this.folder.write(PLAY_FILE, text)
+    return true
+  }
+
+  /**
    * Takes files of earlier bakes away, of those that `close` named, and answers
    * how many went and what they weighed in bytes, with those that are left: what
    * is a link is none of ours any more. What was made of the others is known no
@@ -315,6 +347,7 @@ export class BakeRecord {
     this.soon = undefined
     const written: Written = {
       ...{ format: FORMAT, about: ABOUT, banks: this.banks, files: [...this.ours].sort() },
+      ...(this.pages.length > 0 && { pages: this.pages }),
       things: Object.fromEntries(this.things),
     }
     const text = `${JSON.stringify(written, null, 2)}\n`
@@ -343,14 +376,17 @@ const knownBy = (thing: object): string => hashOf(JSON.parse(JSON.stringify(thin
 function writtenIn(text: string): typeof NOTHING | undefined {
   const value = valueIn(text) as Partial<Written> | null | undefined
   if (value?.format !== FORMAT) return undefined
-  const { banks, files, things } = value
+  const { banks, files, pages, things } = value
   if (!Array.isArray(banks) || !Array.isArray(files)) return undefined
   if (typeof things !== 'object' || things === null) return undefined
   const asKept = Object.entries(things).filter(([, its]: [string, WrittenThing | null]) => {
     const { known, ...rest } = its ?? { known: '' }
     return known === knownBy(rest)
   })
-  return { banks: banks as string[], files: files as string[], things: Object.fromEntries(asKept) }
+  return {
+    ...{ banks: banks as string[], files: files as string[], things: Object.fromEntries(asKept) },
+    ...(Array.isArray(pages) && { pages: pages as string[] }),
+  }
 }
 
 function valueIn(text: string): JsonValue | undefined {

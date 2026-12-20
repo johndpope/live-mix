@@ -133,7 +133,7 @@ describe('a sound of the library', () => {
       wrong: '"Kick 09" is not where it was',
     })
     expect(await found({ library }, madeId(99))).toMatchObject({
-      wrong: `the library has nothing with the id ${madeId(99)}`,
+      wrong: `the library has nothing with the id ${madeId(99)}. find_sounds finds one by words, and add_sounds with the folder it lay in takes it in again`,
     })
     expect(await found({}, madeId(99))).toEqual({
       wrong: `${madeId(99)} is the id of a sound in a library, and there is none here`,
@@ -675,6 +675,11 @@ describe('plain words', () => {
     for (const [asked, meant] of [
       ['string-bas', 'string-bass'],
       ['tape-orchestr', 'tape-orchestra'],
+      // All of these words are words, and the first of the two is looked for by what it ends in.
+      ['fluttering-times', 'fluttering-tines'],
+      ['trainn-horn', 'train-horn'],
+      // A preset of an instrument is called "Wood knock" as well.
+      ['woodd-knock', 'wood-knock'],
     ]) {
       expect(await named(asked)).toMatchObject({
         sound: { id: meant },
@@ -686,6 +691,44 @@ describe('plain words', () => {
       wrong: expect.stringMatching(/^there is no sound "own-kick-c2" here\. /) as string,
     })
     expect(await named('own kick c2')).toHaveProperty('sound')
+  })
+
+  it('are no sound where they are the id of an effect, which is said', async () => {
+    const hiss = filed('Tape/Tape hiss 01.wav', steady(4))
+    const own = libraryOf({ '/music': [hiss] })
+    for (const asked of ['tape', 'Shimmer', 'gate', 'tape-loop', 'held-strings']) {
+      for (const host of [{}, { library: own }]) {
+        expect(await found(host, asked), asked).toMatchObject({
+          wrong: `${asked.toLowerCase()} is an effect and no sound: it goes into "effects"`,
+        })
+      }
+    }
+    // What the words would find is named beside it, and is had by its own name: a sound of the
+    // person's before any other, and a recipe as well as an instrument.
+    for (const [host, asked, first] of [
+      [{}, 'bowls', 'temple-bowl-hall'],
+      [{}, 'gate', 'door-creak'],
+      [{}, 'howl', 'wolf-howl'],
+      [{ library: own }, 'tape', `${hiss.found.id} ("Tape hiss 01")`],
+    ] as const) {
+      const refused = await found(host, asked)
+      expect('near' in refused && refused.near?.at(0), asked).toBe(first)
+    }
+    // Several words with no dash are a wish.
+    expect(await taken({}, 'held strings')).toMatchObject({ id: 'string-held-in-air' })
+  })
+
+  it('are a sound though an effect is called so, where one has that very name', async () => {
+    for (const [asked, id] of [
+      ['swell', 'swell'],
+      ['far-shore', 'far-shore-noise'],
+      ['evening-flock', 'flock'],
+    ]) {
+      expect(await taken({}, asked), asked).toMatchObject({ id })
+    }
+    const tape = filed('Noises/Tape.wav', steady(4))
+    const own = libraryOf({ '/music': [tape] })
+    expect(await taken({ library: own }, 'tape')).toMatchObject({ id: tape.found.id })
   })
 
   it('are one name in any writing, with the signs that stand over and under its letters', async () => {

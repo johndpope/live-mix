@@ -16,7 +16,7 @@ import { kindOf, recipeNamed, type SoundLayer } from '../sound'
 import { effectOf, RENDERED_DEVICES } from '../sound/devices'
 import { cutBy } from '../sound/make-layer'
 import { type FinderHost, soundFinder } from './finder'
-import { inSentences, type Recording, recordingOf } from './named-audio'
+import { type Recording, recordingOf, withWords } from './named-audio'
 import { type Rejected } from './rejected'
 import { recordingInside } from './rejected-parts'
 import { readWorkName } from './works'
@@ -45,7 +45,7 @@ export async function recordingIn(
       return !bankSound(name) && nearestNames(readWorkName(asked).name, [name]).length > 0
     })
     return near?.length === 0
-      ? { wrong: `${inSentences(found).wrong} find_sounds finds a recording by words` }
+      ? { wrong: withWords(found.wrong, 'find_sounds finds a recording by words') }
       : { wrong: found.wrong, near }
   }
   const { sound, said } = found

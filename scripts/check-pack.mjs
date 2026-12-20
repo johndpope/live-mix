@@ -12,6 +12,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
+import { rolldown } from 'rolldown'
+
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 const dir = mkdtempSync(join(tmpdir(), 'live-mix-pack-'))
 
@@ -61,6 +63,21 @@ try {
     if (leaked.length > 0) {
       throw new Error(`check-pack: ${entry} reaches optional peer(s): ${leaked.join(', ')}`)
     }
+  }
+
+  // A page loads what it takes: one effect out of `./dsp` brings neither the
+  // other devices nor the presets, the sounds and the chains of all of them.
+  // What runs as a script loads is kept in every page, unless its source says
+  // that nothing is lost without it: `/* @__PURE__ */` before a list that is
+  // joined from others or a call, `/* @__NO_SIDE_EFFECTS__ */` before a function
+  // that only makes a record.
+  const one = await pageOf(
+    'import { createHallReverb } from "./dist/dsp/index.js"',
+    'createHallReverb',
+  )
+  if (one.length > 64_000) {
+    const size = `${Math.round(one.length / 1000)} KB, where 50 KB are enough`
+    throw new Error(`check-pack: a page with one effect of ./dsp loads ${size}`)
   }
 
   // Node's own modules stay behind `./node`. (`./native/shell` is the desktop
@@ -220,7 +237,10 @@ try {
       stdio: ['ignore', 'pipe', 'inherit'],
     }).trim()
   const said = program('--version')
-  if (said !== pkg.version) throw new Error(`check-pack: live-mix --version says ${said}`)
+  const [released, build] = said.split('+')
+  if (released !== pkg.version || !readFileSync('dist/.made-of', 'utf8').startsWith(build || '-')) {
+    throw new Error(`check-pack: live-mix --version says ${said}`)
+  }
   const piece = {
     ...{ title: 'Try', tempo: 120, parts: { keys: { sound: 'felt-piano', effects: ['tape'] } } },
     sections: { A: { bars: 1, play: { keys: 'C4:4' } } },
@@ -271,6 +291,24 @@ async function answerOf(command, place, call) {
   const [code, signal] = await ended
   if (code !== 0) throw new Error(`check-pack: live-mix mcp ended with ${code ?? signal}`)
   return answer
+}
+
+/** The script of a page that imports something and uses it, as the bundler of an app writes it. */
+async function pageOf(imports, used) {
+  const id = join(process.cwd(), 'page.js')
+  const page = {
+    name: 'page',
+    resolveId: (source) => (source === id ? id : null),
+    load: (source) => (source === id ? `${imports}\nconsole.log(${used})` : null),
+  }
+  const bundle = await rolldown({ input: id, platform: 'browser', plugins: [page] })
+  const { output } = await bundle.generate({ minify: true })
+  await bundle.close()
+  // The packs of the bank are scripts of their own, which a page asks for when it needs one.
+  return output
+    .filter((each) => each.isEntry || !each.isDynamicEntry)
+    .map((each) => each.code ?? '')
+    .join('')
 }
 
 /** Every bare import specifier reachable from `file` through relative imports in dist/, at once or later. */

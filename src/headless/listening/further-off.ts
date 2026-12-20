@@ -54,6 +54,7 @@ const FAR_OFF: Readonly<Partial<Record<ProblemCode | RemarkCode, FarOff>>> = {
   out_of_tune: asMuch,
   chord_rings_on: apart,
   gone_in_mono: apart,
+  one_sided: apart,
   limited: (_, { limited = NaN }) => limited,
   too_peaky: (_, { overLoudness }) => overLoudness ?? NaN,
   lopsided: ({ who = '' }, { whole }) => levelOf(whole?.balance?.[BANDS.indexOf(who)]),

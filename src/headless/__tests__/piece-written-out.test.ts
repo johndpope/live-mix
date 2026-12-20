@@ -483,7 +483,7 @@ describe('what a change writes short', () => {
       [['parts', 'tune', 'pedal'], pedal, 'off'],
       [['sections', 'A', 'pedal', 'tune'], pedal, 'off'],
       [['parts', 'tune', 'send'], { room: -14, echo: -20 }, ['room']],
-      [['parts', 'tune', 'effects'], { device: 'tape', params: { drive: 0.4 } }, 'chorus'],
+      [['parts', 'tune', 'effects'], { device: 'tape', params: { drive: 0.4 } }, ['chorus']],
       [['sections', 'A', 'moves', 'tune.level'], { values: [-20, 0], curve: 'ease-in' }, [-12, 0]],
       [play, { notes: 'C4:4', velocity: 80 }, ['C4:4', 'E4:4']],
       [play, { notes: 'C4:4', velocity: 80 }, 'off'],

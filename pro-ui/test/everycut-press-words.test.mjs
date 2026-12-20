@@ -142,6 +142,12 @@ test('in a list of tiles what is at the end lines up, and one that is off says w
 });
 
 // A colour to press, and a colour to choose.
+test('that something is no colour is said until another colour comes, or something else is pressed', async () => {
+  await t.put('<div style="width:260px"><pro-colour id="a" label="Title" value="#d96f4a"></pro-colour><button id="b">Beside</button></div>'); const says = () => t.run(() => document.querySelector('#a').field.wrong), write = async (text) => { await t.click('#a', 'pro-text'); await t.key('Control+a'); await t.page.keyboard.type(text); };
+  await write('bluish'); await t.key('Enter'); eq(await says(), '“bluish” is no colour'); await t.set('#a', { value: '#336699' }); eq(await says(), '');
+  // Left by a press it is said once that press is over, and the next one takes it away.
+  await write('bluish'); await t.click('#b'); await t.wait(30); eq(await says(), '“bluish” is no colour'); await t.click('#b'); eq(await says(), ''); eq(await t.get('#a', 'value'), '#336699'); clean();
+});
 const CALM = (more = '', value = '#d96f4a') => `<div style="padding:20px;width:260px"><pro-colour id="a" label="Title" value="${value}" ${more}></pro-colour></div>`;
 const tipOver = async (sel, part) => { await t.page.mouse.move(780, 560); await t.wait(400); const p = await t.at(sel, part); await t.page.mouse.move(p.x, p.y, { steps: 3 }); await t.wait(1000); return t.run(() => [...document.querySelectorAll('body > *')].filter((e) => e.popover && e.matches(':popover-open')).map((e) => (e.shadowRoot ?? e).textContent).join()); };
 test('a hand that is down on a swatch is seen, and the ring of one that is chosen and reached stands clear of its own', async () => {

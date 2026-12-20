@@ -15,6 +15,8 @@ export const OF_A_SOUND: readonly (ProblemCode | RemarkCode | UnseenCode)[] = [
   'silent',
   'clipped',
   'cut_ending',
+  'one_sided',
+  'gone_in_mono',
   'silence_before',
   'silence_inside',
   'over_full_scale',
@@ -22,7 +24,6 @@ export const OF_A_SOUND: readonly (ProblemCode | RemarkCode | UnseenCode)[] = [
   'dark',
   'narrow',
   'sudden_end',
-  'one_speaker',
   'material',
 ]
 /** Every code for what a game does in a rehearsal. */
@@ -32,10 +33,14 @@ const OF_A_GAME: readonly (ProblemCode | RemarkCode)[] = [
   'covered_line',
   'held_down',
   'cut_music',
+  'gap_in_music',
   'as_made',
 ]
 /** What is said of how a sound ends. A rehearsal is cut where its time is over, and that is no fault of it. */
 const OF_AN_END: readonly (ProblemCode | RemarkCode)[] = ['cut_ending', 'sudden_end']
+
+/** What is said of its two sides. Things stand in a game where they stand. */
+const OF_ITS_SIDES: readonly (ProblemCode | RemarkCode)[] = ['one_sided', 'gone_in_mono']
 
 /** What a report is on: a piece that was made here, a rehearsal of a game, or any other sound. */
 export type ReportOn = 'piece' | 'game' | 'sound'
@@ -50,7 +55,12 @@ export function canSay(on: ReportOn, code: string): boolean {
     case 'piece':
       return !isIn(OF_A_GAME)
     case 'game':
-      return isIn(OF_A_GAME) || (isIn(OF_A_SOUND) && !isIn(OF_AN_END))
+      // Its two sides are not told of, so what one speaker leaves of it is still for a person to say.
+      return (
+        isIn(OF_A_GAME) ||
+        code === 'one_speaker' ||
+        (isIn(OF_A_SOUND) && !isIn(OF_AN_END) && !isIn(OF_ITS_SIDES))
+      )
     case 'sound':
       return isIn(OF_A_SOUND)
   }

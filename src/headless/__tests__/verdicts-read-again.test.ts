@@ -950,6 +950,14 @@ describe('a version of a piece that is only looked at', () => {
     }
   })
 
+  it('ends with that as well where something in it is worth a look', async () => {
+    const dry = { remarks: [{ code: 'dry', said: 'it is dry' }] } as const
+    const { hears, look } = await played(2, report('Harbour at six', dry))
+    expect((await look()).at(-1)).toContain('Ask the person to listen, and say what is above.')
+    await hears({ of: OF, said: 'Hm.', wrong: ['the claps are late'] })
+    expect((await look()).at(-1)).toContain(FIRST)
+  })
+
   it('is told what was said of that very version in the last line alone', async () => {
     const { hears, look, measured } = await played(2)
     await hears({ of: OF, wrong: ['the claps are late'] })

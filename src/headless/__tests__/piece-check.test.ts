@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { type LoopFacts } from '../../library/fit'
 import { applyChange } from '../change'
 import { issueLine } from '../issues'
 import { checkPiece } from '../piece/check'
@@ -650,10 +651,11 @@ describe('a sound with ends', () => {
 })
 
 describe('a loop that is held', () => {
-  const loop = (tempo: number): PartSound =>
+  const C_MINOR = { root: 0, mode: 'minor' } as const
+  const loop = (tempo: number, more: Partial<LoopFacts> = {}): PartSound =>
     recording('break', {
       seconds: 480 / tempo,
-      loop: { seconds: 480 / tempo, tempo, beats: 8, key: { root: 0, mode: 'minor' }, hits: true },
+      loop: { seconds: 480 / tempo, tempo, beats: 8, key: C_MINOR, hits: true, ...more },
     })
   const song = (hold: unknown, more: JsonObject = {}): JsonObject => ({
     title: 'A test',
@@ -667,6 +669,17 @@ describe('a loop that is held', () => {
     expect(await told(song(true), loop(110))).toEqual([
       'mended: sections.A.play.a: "break" is a loop: it holds 8 beats at 110 BPM and is cut at its hits to play at 100',
     ])
+  })
+
+  it('is told that its pitch is left where nobody knows its key, and nothing of a beat', async () => {
+    const [drums, unknown] = [loop(100, { key: null }), loop(100, { key: undefined })]
+    const inMinor = { ...song(true), key: 'D minor' }
+    expect(await told(inMinor, unknown)).toEqual([
+      'mended: sections.A.play.a: "break" is a loop: it holds 8 beats at 100 BPM and is played as it is; its key is not known for sure, so its pitch is left',
+    ])
+    // Drums have no key, and a piece that names none has nothing to bring a loop to.
+    expect(await told(inMinor, drums)).toEqual([])
+    expect(await told(song(true), unknown)).toEqual([])
   })
 
   it('is refused where it cannot be brought to the piece', async () => {

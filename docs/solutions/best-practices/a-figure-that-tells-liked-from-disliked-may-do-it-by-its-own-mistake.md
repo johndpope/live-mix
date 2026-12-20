@@ -18,7 +18,7 @@ tags: [report, thresholds, judged-pieces, rooms, reverb, measuring]
 
 ## Context
 
-The report of a piece was to say when there is too much room in it. The owner of 20 finished pieces had called the rooms of five too much and had liked those of four others. Dozens of figures were tried on these nine. One told them apart: how loud the rooms still are half a second after something is played, beside what is played by then. The five lay between -21.1 and -25.7 dB, the four between -29.4 and -32.6. A second measuring agreed with it, and the limit was drawn halfway.
+The report of a piece was to say when there is too much room in it. A listener had called the rooms of five finished pieces too much and had liked those of four others. Dozens of figures were tried on these nine. One told them apart: how loud the rooms still are half a second after something is played, beside what is played by then. The five lay between -21.1 and -25.7 dB, the four between -29.4 and -32.6. A second measuring agreed with it, and the limit was drawn halfway.
 
 That figure was worked out of a trial of each part in each space, as what comes back fitted over what goes in. Somebody who had not built it made pieces in which the late part can be cut out and heard by itself, and held it against them. Where a part hardly ever rests it was up to 10 dB too loud, since it took what comes back of one stroke for the tail of the stroke before. With one short knock into each space, which tells when that space gives back what it is sent, the figure came within 1 dB of the sound in nearly all of them.
 

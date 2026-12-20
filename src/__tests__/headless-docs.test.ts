@@ -14,6 +14,7 @@ import { type JsonObject, type JsonValue } from '../core/json'
 import { readBank, SPACES } from '../game'
 import { checkPiece, HEADLESS_TOOLS, issueLine, recipeNamed, type Unread } from '../headless'
 import { PROBLEMS, REMARKS } from '../headless/report'
+import { codeLines } from '../headless/tools/say-game-code'
 
 const root = new URL('../../', import.meta.url)
 const fileText = (path: string): string => readFileSync(new URL(path, root), 'utf8')
@@ -29,9 +30,9 @@ const examples = pages.flatMap((page) =>
   ),
 )
 
-/** What stands as code between the words of a page. */
+/** What stands as code between the words of a page. A block that has blocks in it stands between longer fences. */
 const codeIn = (text: string): string[] =>
-  [...text.replace(/^```[\s\S]*?^```$/gm, '').matchAll(/`([^`\n]+)`/g)].map(([, code]) => code)
+  [...text.replace(/^(`{3,})[\s\S]*?^\1$/gm, '').matchAll(/`([^`\n]+)`/g)].map(([, code]) => code)
 
 /** What stands as code in the first cell of each of these rows of a table. */
 const firstCells = (rows: string): string[] =>
@@ -52,6 +53,24 @@ describe('the examples', () => {
     }
   })
 
+  it('are as many without a mark, which nothing reads, as the page on this repository says', () => {
+    const contributing = fileText('docs/contributing.md').replace(/\s+/g, ' ')
+    for (const page of [
+      ...pageNames,
+      'docs/report.md',
+      'docs/pieces.md',
+      'docs/sound-recipes.md',
+    ]) {
+      const unread = [...fileText(page).matchAll(/^( *)```(\w*)\n[\s\S]*?^\1```$/gm)].filter(
+        ({ 2: language, index }) =>
+          /^(?:json|ts|js|python)$/.test(language) &&
+          !/<!-- example: \S+ -->\s*$/.test(fileText(page).slice(0, index)),
+      )
+      const said = new RegExp(`there are (\\d+) in \`${page.replace('docs/', '')}\``, 'i')
+      expect(unread.length, page).toBe(Number(said.exec(contributing)?.[1] ?? 0))
+    }
+  })
+
   it('import what the package gives out, and nothing else of it', () => {
     const { name, exports } = json('package.json') as { name: string; exports: JsonObject }
     const given = new Set(Object.keys(exports).map((entry) => `${name}${entry.slice(1)}`))
@@ -69,6 +88,12 @@ describe('the examples', () => {
   ])('%s has nothing wrong in it', async (_, written) => {
     const { issues } = await checkPiece(written)
     expect(issues.filter(({ kind }) => kind === 'wrong').map(issueLine)).toEqual([])
+  })
+
+  it('show the code that a bake of the bank answers with', () => {
+    const { value } = readBank(json('examples/banks/mountain-hut.json'))
+    if (!value) throw new Error('The bank of the page cannot be read.')
+    expect(gamePage).toContain(codeLines('/game_audio/mountain-hut/', value).join('\n'))
   })
 
   it('makes a bank out of recipes that ship', () => {
@@ -109,6 +134,16 @@ describe('the tools', () => {
       ...wordsIn(codeIn(rows.join('\n'))),
     ])
     expect(inputsOf(name).filter((input) => !told.has(input))).toEqual([])
+  })
+
+  it('come to about as many characters as the page on a client says, as a model is given them', () => {
+    const page = fileText('docs/mcp.md').replace(/\s+/g, ' ')
+    const [, said] = /come to about ([\d,]+) characters of JSON/.exec(page) ?? []
+    const sent = HEADLESS_TOOLS.map(({ name, description, input }) => {
+      return { name, description, input_schema: input }
+    })
+    const count = JSON.stringify(sent).length
+    expect(Math.abs(Number(said.replace(',', '')) - count), `${count} characters`).toBeLessThan(150)
   })
 
   it('has no input that a table alone knows of', () => {

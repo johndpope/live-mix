@@ -607,4 +607,9 @@ const MOVING: readonly FactorySound[] = [
   }),
 ]
 
-export const PULSES: readonly FactorySound[] = [...PLAIN, ...FIGURES, ...ECHOES, ...MOVING]
+export const PULSES: readonly FactorySound[] = /* @__PURE__ */ [
+  PLAIN,
+  FIGURES,
+  ECHOES,
+  MOVING,
+].flat()

@@ -35,7 +35,10 @@ export async function openLeft(
   const { works } = host
   const found = await works.open(name)
   if (!('wrong' in found)) return found
-  return { ...found, near: await namesLeft(found.near, works, await rejectedIn(host)) }
+  const rejected = await rejectedIn(host)
+  const near = await namesLeft(found.near, works, rejected)
+  const others = found.others && (await namesLeft(found.others, works, rejected))
+  return { ...found, near, others }
 }
 
 /** Those of some names that lead to nothing that was rejected: of what was made here, and of recipes. */

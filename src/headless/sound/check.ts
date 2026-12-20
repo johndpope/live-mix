@@ -7,6 +7,7 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { applyChange } from '../change'
 import { type Checked, FieldReader, inside } from '../fields'
 import { listed, nearestNames, sameName } from '../names'
+import { effectsReady } from '../piece/change-device'
 import { quoted, shown } from '../say'
 import { recipeNamed, RECIPES } from './bank'
 import { LAYER_FIELDS } from './read-layer'
@@ -76,6 +77,7 @@ function madeWhole(
     return { read: alone(change), kept: written }
   }
   const base = found ? (plain(found, reader) as JsonObject) : {}
+  for (const { kind, path, message } of effectsReady(base, change)) reader[kind](path, message)
   const before = isMap(base.layers) ? base.layers : undefined
   if (isMap(change.layers)) change.layers = layersOf(change.layers, before ?? {}, reader)
   else if (before && (change.layers ?? null) !== null) {

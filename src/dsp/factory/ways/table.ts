@@ -13,14 +13,14 @@ import { type Way, type WayRow } from './types'
 import { VOICES } from './voices'
 
 /** Every way with its rule, in menu order. */
-export const RULES: readonly Way[] = [
-  ...ONE_AT_A_TIME,
-  ...COUNTING,
-  ...GROWTH,
-  ...TRADES,
-  ...HELD,
-  ...VOICES,
-]
+export const RULES: readonly Way[] = /* @__PURE__ */ [
+  ONE_AT_A_TIME,
+  COUNTING,
+  GROWTH,
+  TRADES,
+  HELD,
+  VOICES,
+].flat()
 
 /**
  * Every way of playing, in menu order: what a host lists. A row is words and
@@ -28,14 +28,16 @@ export const RULES: readonly Way[] = [
  * to a worker. Its `far` is the row's own and not the rule's: a host that
  * writes into a row changes no way.
  */
-export const WAYS: readonly WayRow[] = RULES.map(({ id, name, family, words, needs, far }) => ({
-  id,
-  name,
-  family,
-  words,
-  needs,
-  far: { ...far },
-}))
+export const WAYS: readonly WayRow[] = /* @__PURE__ */ RULES.map(
+  ({ id, name, family, words, needs, far }) => ({
+    id,
+    name,
+    family,
+    words,
+    needs,
+    far: { ...far },
+  }),
+)
 
 export function wayRule(id: string): Way | undefined {
   return RULES.find((way) => way.id === id)

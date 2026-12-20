@@ -298,7 +298,10 @@ With `"hold": true` it runs from the start of the section:
 
 - **A loop with a beat** goes round, brought to the tempo and the key of the section.
 - **A bed with no beat**, such as rain, goes round for as long as it is held.
-- **Anything else** runs once.
+- **Anything else** runs once. Single notes that somebody played with rests between them come
+  where they came in the recording, and not by the beat of the piece. The answer says so once,
+  with the call that [makes an instrument of them](./sound-library.md#out-of-one-recording) for
+  a tune of your own.
 
 Notes and steps strike a recording: each starts it again from its beginning. A loop then
 plays at its own tempo, which is hardly ever what is meant.
@@ -649,11 +652,12 @@ the list.
 | `preset` | text                               | the effect as it comes | refused      | One of its presets, by name       |
 | `params` | controls of the effect, by name    | as the preset has them | brought in   | What is set apart from the preset |
 
-An instrument is no effect, and an effect is no instrument: either in the other's
-place is refused. [devices.md](./devices.md) lists the effects, but for nine that are made
-of a browser's own nodes: `compressor`, `gate`, `ducker`, `filter`, `eq3`, `parametric-eq`,
-`delay`, `convolver-reverb` and `utility`. These find an effect or a chain by words, and
-print the presets and the controls of an effect:
+An instrument is no effect, and an effect is no instrument: either in the other's place is
+refused. A few effects, such as `swell`, share their name with something that sounds, and as a
+`sound` that is played. [devices.md](./devices.md) lists the effects, but for nine that are
+made of a browser's own nodes: `compressor`, `gate`, `ducker`, `filter`, `eq3`,
+`parametric-eq`, `delay`, `convolver-reverb` and `utility`. These find an effect or a chain by
+words, and print the presets and the controls of an effect:
 
 ```sh
 live-mix find-sounds text="warm old tape" kind=effect
@@ -1295,6 +1299,10 @@ or let each name stand until the beat of the next:
 one name to another. The type of the plain `filter` is one from the start of a render to its
 end, the one that it comes to last. The type of `auto-filter` changes on its beat.
 
+A drum that is struck on the very beat of such a jump can still sound as it was before: nobody
+strikes to the thousandth of a second. So write the change of a kit, as in `drums.club-kit.tune`,
+a tenth of a beat earlier: `[[0, 0], [7.9, 0], [7.9, 5]]`.
+
 A move in a section holds for that section. In the next one, what moved is back where it
 stood, or where [its move over the whole piece](#over-the-whole-piece) is by then, unless
 that section moves it too. Where a part plays on over the bar line and its level is back there
@@ -1511,22 +1519,27 @@ in the change it becomes the first version of a piece of its own.
 
 - **An object is gone into** by its names, and what the change does not name stays. So it is
   where the piece has it as a text, a number or a list: `{"hold": 0.5}` for a part that plays
-  `"D4:1 F4:3"` makes `{"notes": "D4:1 F4:3", "hold": 0.5}`. Of several effects in a list, or
+  `"D4:1 F4:3"` makes `{"notes": "D4:1 F4:3", "hold": 0.5}`. An effect that stands alone in its
+  list keeps its preset and all its other knobs where a change turns one of them:
+  `{"effects": {"device": "tape", "params": {"drive": 0.4}}}`. Another device takes both with
+  it, and a slip in the name of the same one takes nothing. Of several effects in a list, or
   several things that sound together, nobody can tell which is meant, and that is refused.
   An object that says all of what it is, such as one with a `device`, takes the place of
   such a list, which is told: a list is written whole, with each of them in it.
-- **A text, a number and a list are replaced whole:** a title, a level, the effects.
+- **A text, a number and a list are replaced whole:** a title, a level, a list of effects.
 - **A text where an object can stand is one field of it,** and what else was said there
   stays. `"tune": "flute"` is `"tune": {"sound": "flute"}`, and the part keeps its level,
-  its sends and its effects. A space by its name alone is its `device`, and the same holds
-  for the `by` of a `duck`, the `change` of a `pedal` and the `hand` of `performing`, also
-  where a list of parts or a number of beats says it. What a part plays is read so too, as long
+  its sends and its effects. A space or an effect by its name alone is its `device`, and the
+  same holds for the `by` of a `duck`, the `change` of a `pedal` and the `hand` of `performing`,
+  also where a list of parts or a number of beats says it. What a part plays is read so too, as long
   as it plays in the same way as before: `"D4:1 F4:3"` is `{"notes": "D4:1 F4:3"}`. The spaces
   in a `send` that is a text or a list are all that the part is sent to.
 - **`null` takes away** what is under that name. For a part in a section it takes back
   what the section said of it. Where the section said nothing itself, and only the one it
   is `like` does, the part rests. All else that only that one says goes on, such as a move, a
-  pedal or a tempo, and that is told: write what is meant, for a move one value.
+  pedal or a tempo, and that is told: write what is meant, for a move one value. A part that is
+  taken out goes with all that the sections play, pedal and move of it, which is told. What
+  another part needs of it, because it follows it or makes room for it, is refused.
 - **Another `sound`, another `device` or another way to play** drops what belonged to the
   one before: the `preset`, the `params` and the moves of its controls, in the sections too, or
   the fields of the way before. That is told.

@@ -16,6 +16,7 @@ import { type Jobs } from '../jobs'
 import { bakeGameAudio } from '../tools/bake-game-audio'
 import { type ToolHost } from '../tools/host'
 import { makeSound } from '../tools/make-sound'
+import { measureAudio } from '../tools/measure-audio'
 import { Making } from '../tools/making'
 import { rehearseGameAudio } from '../tools/rehearse-game-audio'
 import { callTool } from '../tools/tool'
@@ -87,6 +88,28 @@ describe('a rehearsal', () => {
     const picture = await host.works.picture('harbour@1')
     expect(pictures).toEqual([picture])
     expect([...(picture ?? []).slice(1, 4)]).toEqual([...'PNG'].map((each) => each.charCodeAt(0)))
+  })
+
+  it('is measured with a last line on what nobody looked at, all of it and a stretch', async () => {
+    const { host, said, kept } = rehearsing()
+    const sounds = { knock: { sound: KNOCK, gap: 0.3, placed: true } }
+    const script = [{ at: 0, play: 'knock', every: 0.4, until: 1.6, x: [-6, 0] }]
+    await said({ bank: { title: 'Harbour', sounds }, script, seconds: 2 })
+    expect((await kept('harbour@1')).report.whole.width).not.toBeNull()
+    const lastOf = async (args: JsonObject): Promise<string[]> => {
+      const { text } = await callTool(measureAudio, args, host)
+      expect(text).not.toMatch(/one_sided|gone_in_mono/)
+      return text.split('\n').slice(-2)
+    }
+    const stretches: readonly JsonObject[] = [{}, { from: 0.3, to: 1.1 }]
+    for (const stretch of stretches) {
+      const [looked, asked] = await lastOf({ of: 'harbour@1', ...stretch })
+      expect(looked).toBe('Nobody looked at its sound in mono.')
+      expect(asked).toMatch(/^This was measured, and nobody has heard it\. /)
+    }
+    // The last of them stands in the middle, and one speaker takes nothing from that stretch.
+    const [above] = await lastOf({ of: 'harbour@1', from: 1.6 })
+    expect(above).not.toContain('Nobody looked at')
   })
 
   it('is changed in its bank, in its script, or in both', async () => {

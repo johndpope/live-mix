@@ -1176,6 +1176,13 @@ describe('what a no is not to', () => {
       problem('gone_in_mono', { ...pad, measured: 13.1, wanted: 6 }),
     ],
     [
+      'one_sided',
+      problem('one_sided', { measured: 10, wanted: 6 }),
+      problem('one_sided', { measured: 6, wanted: 6 }),
+      problem('one_sided', { measured: 13, wanted: 6 }),
+      problem('one_sided', { measured: 13.1, wanted: 6 }),
+    ],
+    [
       'limited',
       remark('limited', { limited: 8 }),
       remark('limited', { limited: 4 }),

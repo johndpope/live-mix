@@ -4,7 +4,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { catalogueEntries } from '../catalogue/entries'
+import { listingOf } from '../catalogue/listing'
 import { searchCatalogue } from '../catalogue/search'
+import { namesMeant } from '../catalogue/spelling'
 import { type CatalogueEntry, type CatalogueQuery } from '../catalogue/types'
 
 const thing = (name: string, also: Partial<CatalogueEntry> = {}): CatalogueEntry => ({
@@ -16,6 +18,8 @@ const namesOf = (entries: readonly CatalogueEntry[], query: CatalogueQuery): str
   searchCatalogue(entries, query).hits.map(({ entry }) => entry.name)
 
 const bank = catalogueEntries()
+const meantBy = (text: string): string[] =>
+  namesMeant(text, listingOf(bank)).map(({ name }) => name)
 const familiesOf = (text: string): string[] =>
   searchCatalogue(bank, { text }).hits.map(({ entry }) => entry.family)
 
@@ -129,6 +133,39 @@ describe('a whole name with a slip in it', () => {
     // In the bank a soft twang is one of those that are called a twang, and not the short one.
     const { hits } = searchCatalogue(bank, { text: 'soft twang', kind: 'sound' })
     expect(hits[0].why).toEqual(['named twang'])
+  })
+
+  it('is whatever its words say where it is written as an id is, with a dash', () => {
+    for (const [text, id] of [
+      ['fluttering-times', 'fluttering-tines'],
+      ['footsteps-wood', 'footstep-wood'],
+      ['bowed-strings', 'bowed-string'],
+      ['glitch-clocks-small-room', 'glitch-clicks-small-room'],
+      // Of three words it can be one that sounds by itself, as a dong does.
+      ['wheel-and-dong', 'wheel-and-dog'],
+    ]) {
+      const [{ entry, meets, why }] = searchCatalogue(bank, { text }).hits
+      expect({ id: entry.id, meets }).toEqual({ id, meets: 1 })
+      expect(why).toEqual([`named ${entry.name}, the nearest to ${text}`])
+      expect(meantBy(text.replaceAll('-', ' ')), text).toEqual([])
+    }
+    // What is an id itself is right, though another is one letter from it.
+    for (const id of ['glass-strings', 'evening-flock', 'metal-bars'])
+      expect(meantBy(id)).toEqual([])
+    // It is the id itself that is one letter off, and no name of another word or two.
+    expect(meantBy('warm-brass')).toEqual([])
+    expect(meantBy('slow-storm')).toEqual([])
+    // Of right words two letters off are another wish: tine-tape-echo and slow-chorus-piano ship.
+    expect(meantBy('thin-tape-echo')).toEqual([])
+    expect(meantBy('solo-chorus-piano')).toEqual([])
+  })
+
+  it('is none that somebody made up out of words for sounds, dash or no dash', () => {
+    // Each of these is one letter from something else that ships, as metal-bass is from metal-bars.
+    const beside = ['metal-bass', 'wood-bass', 'electric-arp', 'sub-brass', 'footstep-glass']
+    // And none of these is one letter from anything, or it is the first, which nobody mistakes.
+    const far = ['dub-bass', 'soft-piano', 'warm-strings', 'glass-pad', 'hollow-kick']
+    for (const text of [...beside, ...far]) expect(meantBy(text), text).toEqual([])
   })
 
   it('is of what is asked for alone', () => {

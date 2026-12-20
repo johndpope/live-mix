@@ -39,15 +39,21 @@ export PATH="$PWD/node_modules/.bin:$PATH"
 live-mix --version
 ```
 
-The last line prints `0.1.0`. The third one fetches the repository and builds
-the package on the spot, which takes a minute or two and 2 GB of memory. npm 12
-takes a package from a repository only when it is told to, as `--allow-git=root`
-does. It may warn at the end that a script of the package was blocked: that script
-has run by then. This is the way that works today: the package is not on the public
-npm registry, and `npx live-mix` would ask there for a name that is not this one.
+The last line prints the version and which build of it this is, as `0.1.0+1a2b3c4d`. The
+third one fetches the repository and builds the package on the spot, which takes a
+minute or two and 2 GB of memory. npm 12 takes a package from a repository only when it
+is told to, as `--allow-git=root` does. It may warn at the end that a script of the
+package was blocked: that script has run by then. This is the way that works today: the
+package is not on the public npm registry, and `npx live-mix` would ask there for a name
+that is not this one.
 
 `export PATH` holds for the terminal it is typed in. Without it the program is
 `./node_modules/.bin/live-mix`.
+
+The third line again, in the same folder, brings the newest. `live-mix sound-folders`
+says then whether a folder of yours is to be read again. In a project whose
+`package.json` names one commit npm 12 refuses that line: write the new commit into it,
+as `github:kieranklaassen/live-mix#<sha>`.
 
 The command works in any folder. A program of your own that imports the package
 finds it only from inside this folder, or from another one that it is installed in.
@@ -166,8 +172,8 @@ worth a look (wet and narrow):
 - its rooms ring on into the next note: half a second after one they are still 26 dB under what is played by then, and 27.5 dB under leaves it alone. Most of it is "tune" in "hall": {"spaces":{"hall":{"params":{"lowDecay":2.4,"midDecay":1.7}}}} is short enough
 - the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
 
-Nobody looked at its timing, its sound in mono or the tuning of its drums and hits.
-This was measured, and nobody has heard it. Ask the person to listen before you change more.
+Nobody looked at its timing, its parts in mono or the tuning of its drums and hits.
+This was measured, and nobody has heard it. Ask the person to listen, and say what is above.
 A change to it is sent as {"from": "first-light@1", "change": {…}}.
 ```
 
@@ -574,7 +580,8 @@ speak of "the foggy one". No tool takes that for the thing itself. The answer sa
 there is nothing of that name, and names three things at most that were made here and
 have a word of it in their title, a piece before its reels and trials, and each with its
 newest version where it has several: `foggy-pier@12`, `reel-of-foggy-pier`. What is
-only spelled like it comes behind them.
+only spelled like it comes behind them. Where nothing is like it in either way, the answer
+names some of what there is, and calls none of that the nearest: `There is: long-road.`
 
 ### `music_guide`
 
@@ -627,6 +634,10 @@ filled in or mended:
 It is kept as first-light@draft. Send only what puts it right, and null for a field that should not be there: {"from": "first-light@draft", "change": {…}}
 ```
 
+A piece in which more than half of the notes are those of an example in `music_guide` is made
+as any other is. The answer says so with the page, since it shows how a piece is written, and
+whoever asked for one gets their own.
+
 An answer has room for 24 things that are wrong and 12 that were mended, and says
 how many more there are. What is the same of several parts or bars is one line of these,
 with where it is: `sections.A.play.keys, bars 2 and 4: …`. What the music is without or has
@@ -662,15 +673,20 @@ What `sound` in a part names is looked for in this order:
    letter is wrong or left out, as in `ladder-bas`, or two stand the wrong way round. A
    short one that could as well be another word is refused, with what may have been
    meant. Words that sounds are called or looked for by are no slip: `soft twang` is read
-   as plain words, though a preset is called "Short twang". A sound of the library that has
-   every word in its name or its path comes before all of these.
-9. Plain words. The nearest sound of the library is taken where it is near enough,
-   then the nearest recipe, then an instrument. A crash and a splash are cymbals in a
-   part, and so is a `soft crash`. A `car crash` and a `splash of water` say what they are.
-   In a part with the role `texture` and in a sound effect the words alone mean the car and
-   the water. A name with a dash, a dot or an underscore in it is read as words where each of
-   them says something of a sound, as in `warm-pad`, or where what they lead to has each of
-   them. Any other, such as `lab-hooves`, is refused.
+   as plain words, though a preset is called "Short twang". A name with a dash that is one
+   letter from one that ships is that one, whatever its words say: `fluttering-times` is
+   `fluttering-tines`. Of two words the one with that letter must be nothing that sounds by
+   itself, so a `metal-bass` is no `metal-bars`. A sound of the library that has every word
+   in its name or its path comes before all of these.
+9. Plain words. The id of an effect, such as `tape`, is refused and said to be one, unless
+   something that sounds has that very name. For all else the nearest sound of the library
+   is taken where it is near enough, then the nearest recipe, then an instrument. A crash
+   and a splash are cymbals in a part, and so is a `soft crash`. A `car crash` and a
+   `splash of water` say what they are. In a part with the role `texture` and in a sound
+   effect the words alone mean the car and the water. A name with a dash, a dot or an
+   underscore in it is read as words where each of them says something of a sound, as in
+   `warm-pad`, or where what they lead to has each of them. Any other, such as
+   `lab-hooves`, is refused.
 
 What was taken is written into the kept document, and the answer says it wherever
 the name was not that of one thing.
@@ -691,7 +707,7 @@ answered with the nearest names.
 | `profile`                | What it is read beside, this once: recordings, by their name in `make_profile`, or `"none"` for an even mix. Unless given, a piece is read beside what it goes by, which `profile` of `make_music` changes |
 
 What was made here is answered with the report it was kept with, unless a
-stretch or one variation is asked for. Where another version of the program wrote that,
+stretch or one variation is asked for. Where another build of the program wrote that,
 the answer says which, and what makes it anew. Beside recordings a stretch is told where
 it lies [and no more](./report.md#what-a-piece-goes-by). Of a file with more than two
 channels the first two are measured. Where they are silent, the answer says in which
@@ -753,7 +769,27 @@ and chords it was more than 80 percent sure of, 1,604 of 1,635 were right. Of th
 60 and 80 percent it was 78 of 99, and of those between 40 and 60 percent 44 of 69. Of the
 chords it finds the lowest note (84 of 84) and seldom the highest (14 of 91). In recordings
 with a singer, with several instruments or with noise more of it is wrong, and nobody has
-counted how much.
+counted how much. In a whole drum loop a stroke is often called by a wrong name. Twelve
+loops were held against the parts that they had been made of: of 100 strokes that were
+called a kick 78 were one, of 100 that were called a shut hat 43, and of 100 that were
+called a snare or a clap 24. One stroke in five was not told at all.
+
+Where each note of a sound of the library stands alone, it can be the keys of an instrument.
+The answer says that with the call of `make_instrument` for it, which works as it stands.
+`describe_sounds` names it beside the two other ways to play a recording, whole and cut, where
+that has notes and no beat.
+
+`make_music` says so too where a piece only lets such a take run, with `{"hold": true}` or cut into
+stretches of two notes or more. It is a numbered line with its change, after the problems of the
+report: where the first notes come in their bars, how many are cut off or are in no stretch, and the
+call. Of a take of over a minute it says after how many seconds it is cut off, and not how many
+notes. It is told with each version that still does it, as a problem of the report is. Stretches of
+one note each are told of nothing, since there every note comes where the piece has it. Nor are
+longer ones whose notes come on the beat and are whole, whatever else of the take is left out.
+Nothing is said of a take that somebody played from note to note, of one whose notes follow each
+other within a second and a half or turn up and down, as those of a tune do, or of one that goes by
+a beat. It goes by what was read of the recording for the MIDI file of the piece, so nothing is read
+twice for it.
 
 A recording that is known to be of a cymbal, by how it was made or by what it is called, has
 no notes, and each of its strokes is told as `cymbal`. One that is only called so has them
@@ -800,7 +836,9 @@ library.`, or `No "piano" in the library is called "felt" or anything like it.` 
 was held against the whole library, also against what a `kind` or a `tempo` leaves out.
 [What each of these sentences means](./sound-library.md#search-in-plain-words) is told with
 the search. Where a field leaves out what was asked for, and fewer come than `limit` allows, the
-answer says how many: `"kind" leaves out 4 more that fit.` Of takes that differ only in a number
+answer says how many: `"kind" leaves out 4 more that fit.` Where nothing at all fits every field, it
+names what there is without one of them, three sounds at most, as each is asked for:
+`There is something without "kind": pickup and coin.` Of takes that differ only in a number
 two at most stand among the first five where something else fits as well, and the line says how
 many more there are and what brings them: a higher `limit`, or the folder as `in`.
 
@@ -835,6 +873,20 @@ equally loud, it tells how far apart they are, and which:
 ```sh
 live-mix describe-sounds sounds='["felt-piano","delay"]'
 ```
+
+Of whatever ships it tells every figure that was measured of it, and what that was counted
+from:
+
+- **An instrument**: how loud it is over the phrase it was heard with, and on what pitch its
+  sound is centred. Then a note that is held for 4 s, or the first drum of a kit: after how
+  long it is there, which is within 6 dB of its loudest, and how long after its key is let go
+  it is gone, which is 40 dB under that. Nobody listened for longer than 8 s after that.
+- **An effect**: how loud what comes out of it is where -20 LUFS go in, on what pitch that
+  is centred, how much more or less of the sound lies over 2 kHz than before, and how long it
+  goes on after what goes in stops.
+- **A sound effect**: how loud it is where it is loudest, on what pitch it is centred, after how
+  long it is there, and how long after its loudest moment it is gone. Of one that goes round
+  it is how long once round takes.
 
 Of a recipe it tells the whole of it, and of a
 [ready chain](./pieces.md#a-chain-by-name) for a mix where it stands and what it
@@ -925,6 +977,7 @@ live-mix/
   game_audio/             what a game ships, from bake_game_audio
     mountain-hut/
       bank.json
+      how-to-play.md        the code that plays it
       …
   .drafts/
     first-light@draft.json    what was sent last: wrong, only checked, or to be made
@@ -948,7 +1001,7 @@ live-mix/
   folder for each title, in which a bake writes over the files that a bake made.
 - **The same is not made twice.** Where a document is that of the newest version,
   the answer says so and gives its report. It is made again all the same once
-  live-mix is another version, or a recording in it is another or was put right
+  live-mix is another build, or a recording in it is another or was put right
   as something else.
 - **The same document gives the same file**, to the byte, with one thread or
   many. All chance is drawn from the `seed` in the document.
@@ -962,7 +1015,7 @@ The instruments that `make_instrument` makes do not lie here but
 [beside the library](./sound-library.md#where-it-is-kept-and-how-to-throw-it-away), so that a
 piece finds them wherever it is made.
 
-The JSON file holds `format` (1), `liveMix` (the version that made it), `kind`
+The JSON file holds `format` (1), `liveMix` (the version and the build that made it), `kind`
 (`piece`, `sound`, `rehearsal`, `reel` or `trial`), `name`, `from` (what it was changed from),
 `made` (when), `title`, `variations`, `recordings` (what tells each recording in it
 from any other), `document` and `report`. It can be 64 MB at most. A draft that is all new and
@@ -1064,6 +1117,7 @@ and where there is one a change that answers it:
 | `loudness_missed` | It is more than 1 dB from the loudness that was asked for                             |
 | `clipped`         | A sound is cut off flat at full scale                                                 |
 | `cut_ending`      | A sound stops while it is still loud                                                  |
+| `one_sided`       | One of its two sides lies 6 dB or more under the other                                |
 | `clash`           | Notes of two parts are a half step apart, and the music has no reason for it          |
 | `clash_in_part`   | Two low notes of one part are a half step apart                                       |
 | `chord_rings_on`  | A low note of the chord before is still louder than the new note beside it            |
@@ -1071,9 +1125,10 @@ and where there is one a change that answers it:
 | `out_of_tune`     | A part, or one of its notes, lies 15 cents or more beside the others                  |
 | `tone_outside`    | A note is held for a beat or longer that neither the chord nor the scale has          |
 | `unwritten_notes` | An instrument sounds other notes than are written, or a second note with each         |
-| `gone_in_mono`    | Half of what a part plays is 6 dB softer, or more, out of one speaker                 |
+| `gone_in_mono`    | Half of what a part plays, or all of the sound, is 6 dB softer out of one speaker     |
 
-The last eight are of a piece, and of a sound that `try_sounds` plays in one. Of a piece they
+The last eight are of a piece, and of a sound that `try_sounds` plays in one, and
+`gone_in_mono` is of [any other sound](./report.md#what-lies-on-one-side) as well. Of a piece they
 are told [before it is rendered and after](./report.md#whether-the-notes-go-together). They
 name the two notes, the bar and the beat, and what would answer it.
 
@@ -1197,6 +1252,9 @@ to 18.4 s and wrote its report in 4.1 to 4.4 s more, on four threads. `make_musi
 and checks the notes before it renders, draws the picture and writes the files, and took 25
 to 26 s for the same piece on the command line.
 
+Each part is held in two channels, also where both are the same, so a bass of one channel
+takes as much as a piano of two.
+
 What it takes to listen to whether the notes of a piece go together is
 [in the report's page](./report.md#how-far-it-can-be-believed). It is about four tenths of
 what "First light" takes. The piece of 2:24 was timed before anything listened to that.
@@ -1237,6 +1295,9 @@ build of this version, and met every limit [above](#beside-a-browser). What the
 two renders of the score differ by lies 107 dB under it. Both bring in time what is
 sent through a device that is late, as a bounce does. With only one of them doing
 so, it lay 42.6 dB under it.
+
+The whole of `pnpm check`, the browser suite and an install from the repository also ran on
+GitHub's own machines, and passed on 19 December 2026 at commit `787c162f`.
 
 Also run on an Apple M4 with 32 GB and Node 26. Not tried: Windows, a computer
 with less than 14 GB of memory, the package from a registry. Nobody has listened

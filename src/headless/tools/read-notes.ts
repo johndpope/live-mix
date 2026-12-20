@@ -23,6 +23,7 @@ import { laidSaid } from '../sheet/chords-said'
 import { cymbalSaid, playsCymbal } from '../sheet/cymbals'
 import { struckSaid } from '../sheet/keys-said'
 import { isAtOnce } from '../sheet/strikes'
+import { apartSaid } from './as-instrument'
 import { soundFinder } from './finder'
 import { type ToolHost } from './host'
 import { saidWhole } from './memory-works'
@@ -108,6 +109,7 @@ async function ofRecording(
   const midi =
     playing.kind === 'nothing' ? undefined : await host.works.keepNotes?.(called, midiOf(sheet))
   const [part] = sheet.parts
+  const its = host.library?.get(id)
   const isOneStroke = part.struck?.some(isAtOnce) === true && playing.chords.length === 0
   // That a cymbal has no note is said of it once, and not with how sure it is that nothing was read.
   const hasNothing = part.cymbal !== undefined && playing.kind === 'nothing'
@@ -119,6 +121,7 @@ async function ofRecording(
       laidSaid(part),
       cymbalSaid(part),
       struckSaid(part, { isAlone: true }),
+      its?.type === 'sound' ? apartSaid(its, playing, grid !== undefined) : '',
       midi !== undefined && !grid
         ? 'No beat is known of it, so a beat of the MIDI file is a second.'
         : '',

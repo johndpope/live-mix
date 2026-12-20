@@ -10,7 +10,7 @@ Maybe-never, and YAGNI applies to carrying cost, not ambition).
 pnpm install          # also builds dist/ (prepare)
 pnpm test             # Vitest, Node environment (jsdom per file for React)
 pnpm typecheck        # library + the motion entry without the DOM + playground + browser tests + examples; the largest of the five takes nearly 4 GB
-pnpm lint             # eslint + prettier --check (docs/*.md included). In three runs, one after the other: the tests of src/headless, its code, and the rest. In one go they need more memory than Node allows itself
+pnpm lint             # eslint + prettier --check (docs/*.md included). In four runs, one after the other: the tests of src/headless, its code, src/dsp, and the rest. In one go they need more memory than Node allows itself
 pnpm dev              # build, and again after each change in src/: the scripts within seconds, then their types
 pnpm build            # the entries and the worklets with esbuild, their types with TypeScript, a copy of the wasm and of styles.css; checks no type: `pnpm typecheck` does
 pnpm pack:check       # pack a tarball and verify every export resolves; optional peers stay out of `.`/`./dsp`/`./testing` and none is bundled; `./motion` imports nothing; Node's own modules stay behind `./node`; installed in an empty folder it renders a patch and a score from a script, and with `live-mix` it makes a piece, reads a folder of sounds and asks the server for one of them
@@ -223,6 +223,11 @@ under a mark such as `<!-- fields: part -->`, and an example under
 `<!-- example: … -->`, is read by a test: `pieces.md` and `sound-recipes.md` by
 `src/headless/__tests__/docs-examples.test.ts`, and `headless.md`, `mcp.md`,
 `sound-library.md` and `game-audio.md` by `src/__tests__/headless-docs.test.ts`.
+An example with no mark above it is read by no test, but for the code that a bake
+answers with in `game-audio.md`. Of those in JSON or in a programming language
+there are 6 in `game-audio.md`: that code, a line of code, two banks and two
+scripts in part. There are 5 in `mcp.md`: two client programs and three
+messages. And there are 7 in `report.md`: a remark and six calls.
 So a field, a tool or an input of one that is added is written on its page in
 the same change, or `pnpm test` fails and names it. On the first two pages the
 ranges and what a wrong value is told are held as well. The marks are part of
