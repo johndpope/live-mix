@@ -47,7 +47,8 @@ export PATH="$PWD/node_modules/.bin:$PATH"
 The third line builds the package on the spot, which takes a minute or two and
 2 GB of memory. npm 12 takes a package from a repository only when it is told
 to, as `--allow-git=root` does. It may warn at the end that a script of the package
-was blocked: that script has run by then. Then this makes four bars of piano and bass:
+was blocked: that script has run by then. The same line again, later on, brings the
+newest. Then this makes four bars of piano and bass:
 
 <!-- example: examples/readme/four-chords.json -->
 
@@ -278,7 +279,8 @@ npm install --allow-git=root github:kieranklaassen/live-mix#<sha>
 
 npm 12 refuses a dependency that comes from a repository until it is told
 otherwise: with `--allow-git=root` on the command, or, for `npm ci` as well, with
-the line `allow-git=root` in the project's `.npmrc`.
+the line `allow-git=root` in the project's `.npmrc`. The same command with another
+`<sha>` moves the pin. Without one npm 12 refuses it where a commit is pinned already.
 
 Once published, the same package comes from GitHub Packages
 (`@kieranklaassen:registry=https://npm.pkg.github.com` in `.npmrc`, then

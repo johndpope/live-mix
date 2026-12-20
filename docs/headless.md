@@ -49,6 +49,11 @@ npm registry, and `npx live-mix` would ask there for a name that is not this one
 `export PATH` holds for the terminal it is typed in. Without it the program is
 `./node_modules/.bin/live-mix`.
 
+The third line again, in the same folder, brings the newest. `live-mix sound-folders`
+says then whether a folder of yours is to be read again. In a project whose
+`package.json` names one commit npm 12 refuses that line: write the new commit into it,
+as `github:kieranklaassen/live-mix#<sha>`.
+
 The command works in any folder. A program of your own that imports the package
 finds it only from inside this folder, or from another one that it is installed in.
 
