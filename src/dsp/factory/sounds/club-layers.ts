@@ -410,12 +410,14 @@ const CRASHES: readonly FactorySound[] = [
  * Every layer keeps the kit's own level (`kitLevel`): the hats are as far under the kick as the kit
  * has them, so layers laid over each other are balanced as one kit with nothing turned down.
  */
-export const CLUB_LAYERS: readonly FactorySound[] = [
-  ...KICKS,
-  ...BACKBEATS,
-  ...HAT_ROWS,
-  ...SHAKERS_AND_RIDES,
-  ...HAND_DRUMS,
-  ...TOPS,
-  ...CRASHES,
-].map((layer) => ({ ...layer, kitLevel: true as const }))
+export const CLUB_LAYERS: readonly FactorySound[] = /* @__PURE__ */ [
+  KICKS,
+  BACKBEATS,
+  HAT_ROWS,
+  SHAKERS_AND_RIDES,
+  HAND_DRUMS,
+  TOPS,
+  CRASHES,
+]
+  .flat()
+  .map((layer) => ({ ...layer, kitLevel: true as const }))

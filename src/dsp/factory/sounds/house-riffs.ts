@@ -691,4 +691,4 @@ const BASS_LINES: readonly FactorySound[] = [
   }),
 ]
 
-export const HOUSE_RIFFS: readonly FactorySound[] = [...RIFFS, ...BASS_LINES]
+export const HOUSE_RIFFS: readonly FactorySound[] = /* @__PURE__ */ [RIFFS, BASS_LINES].flat()

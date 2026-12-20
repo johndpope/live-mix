@@ -384,4 +384,9 @@ const ECHOED: readonly FactorySound[] = [
   }),
 ]
 
-export const GLITCH_LOOPS: readonly FactorySound[] = [...ALONE, ...PATTERNS, ...AGAINST, ...ECHOED]
+export const GLITCH_LOOPS: readonly FactorySound[] = /* @__PURE__ */ [
+  ALONE,
+  PATTERNS,
+  AGAINST,
+  ECHOED,
+].flat()

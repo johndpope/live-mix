@@ -471,7 +471,7 @@ const SETS: readonly Set_[] = [
 
 const IN_A_DIRECTION = 50
 
-export const SET_PACKS: readonly FactoryPack[] = SETS.map(
+export const SET_PACKS: readonly FactoryPack[] = /* @__PURE__ */ SETS.map(
   ({ device, name, description, directions }): FactoryPack => ({
     id: setId(device),
     name,
