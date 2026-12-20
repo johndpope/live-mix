@@ -80,10 +80,10 @@ describe('what a person calls a piece, where that is not its name', () => {
       const { text, failed } = await callTool(tool, args('blorptangle'), host)
       expect(failed, text).toBe(true)
       expect(text).toContain('There is nothing named "blorptangle".')
-      expect(text).toMatch(/ There is: (?:[a-z-]+, ){2}[a-z-]+\.$/m)
-      for (const name of ['foggy-pier', 'reel-of-foggy-pier', 'the-long-road']) {
-        expect(text).toContain(name)
-      }
+      // Nobody means a reel by a name that says nothing of one, and keep_verdict asks what they heard.
+      const reel = tool === keepVerdict ? [] : ['reel-of-foggy-pier']
+      const names = / There is: ([a-z-]+(?:, [a-z-]+)*)\.$/m.exec(text)?.[1].split(', ')
+      expect(names?.sort()).toEqual(['foggy-pier', ...reel, 'the-long-road'])
       expect(text).not.toContain('Nearest')
     },
   )

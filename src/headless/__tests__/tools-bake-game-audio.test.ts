@@ -513,7 +513,7 @@ describe('what is worth a look', () => {
     }
     const AT_ONCE = { danger: 0.5 }
     const hole =
-      '- music.watch: With "danger" at 1 its section "calm" is silent, for 2 of every 4 s. Write notes for "high" in "calm". Sections go round whatever a dial says, so each layer needs notes in every one.'
+      '- music.watch: With "danger" at 1 its section "calm" is silent, for 2 of every 4 s. Write notes for "high" in "calm". Sections go round whatever a dial says, so each layer needs notes in every one. Where a rest is meant, let every layer rest there.'
     expect(await lookWith(low, { danger: [0, 0.5] })).toBe(hole)
     // It is told again of music that stood there already, and not once the calm stays when the danger comes.
     expect(await lookWith(low, { danger: [0, 0.5] })).toBe(hole)

@@ -14,6 +14,7 @@ import { type JsonObject, type JsonValue } from '../core/json'
 import { readBank, SPACES } from '../game'
 import { checkPiece, HEADLESS_TOOLS, issueLine, recipeNamed, type Unread } from '../headless'
 import { PROBLEMS, REMARKS } from '../headless/report'
+import { codeLines } from '../headless/tools/say-game-code'
 
 const root = new URL('../../', import.meta.url)
 const fileText = (path: string): string => readFileSync(new URL(path, root), 'utf8')
@@ -87,6 +88,12 @@ describe('the examples', () => {
   ])('%s has nothing wrong in it', async (_, written) => {
     const { issues } = await checkPiece(written)
     expect(issues.filter(({ kind }) => kind === 'wrong').map(issueLine)).toEqual([])
+  })
+
+  it('show the code that a bake of the bank answers with', () => {
+    const { value } = readBank(json('examples/banks/mountain-hut.json'))
+    if (!value) throw new Error('The bank of the page cannot be read.')
+    expect(gamePage).toContain(codeLines('/game_audio/mountain-hut/', value).join('\n'))
   })
 
   it('makes a bank out of recipes that ship', () => {

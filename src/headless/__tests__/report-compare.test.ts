@@ -639,7 +639,8 @@ describe('two versions of a piece', () => {
     [6, ['one_touch', 'hollow', 'bare_tone', 'low_note_stops']],
     [7, ['silent_part', 'hidden_part']],
     [8, ['held_down']],
-    [9, ['wet', 'one_sided']],
+    [9, ['wet']],
+    [10, ['gap_in_music', 'one_sided']],
   ])(
     'call new beside a report of format %d, and of none before, that it is %j',
     async (from, codes) => {

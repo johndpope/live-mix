@@ -206,9 +206,12 @@ describe('a setting in a change that a move over the whole piece holds', () => {
       { parts: { harp: { sound: 'harp', pan: 0.3, moves: { pan: [-1, 1] } } } },
       // Another sound comes with settings of its own, and the change writes none of them.
       { parts: { tine: { sound: 'Ember tine keys', params: null } } },
-      { parts: { keys: null } },
     ]
     for (const change of none) expect(changed(change).said, JSON.stringify(change)).toEqual([])
+    // A part that goes takes its moves along, and that is all that is told of it.
+    expect(changed({ parts: { keys: null } }).said).toEqual([
+      'mended: parts: "keys" went, with all that the sections play, pedal and move of it',
+    ])
     // What stood there by itself was never written, and is what it was all the same.
     const { mix } = effects(7, -8, 12, 0.38)
     const usual = { ...BASE, mix: { ...(mix as JsonObject), moves: { 'ambient-eq.body': 4 } } }

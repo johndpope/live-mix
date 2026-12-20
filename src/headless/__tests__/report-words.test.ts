@@ -806,7 +806,7 @@ describe('what the person heard before', () => {
     for (const heard of ['bare', 'lead']) {
       expect(ends({ remarks: ofTwo }, said([heard]))).toEqual([
         'no problem found, but look at bare first',
-        `Answer bare${thenAsk}`,
+        'Answer bare, in three rounds at most, then ask the person to listen.',
       ])
     }
     // Nobody tells them what they said themselves, or what is fine by them.

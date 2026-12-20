@@ -84,7 +84,7 @@ Every part is first brought to one loudness, by all it plays: strengths compare 
 
 Parts of one role share its place, measured over all they play: a third `lead` turned the other two down by 1 dB. What is all peak, as a tick, comes up only until its peaks are 12 dB over the mix. A shaker with no other drum is 2 to 4 dB under the tune: `level` -6.
 
-A part with the name of a role has it, and so have `keys`, `sub`, `clap` or `ride`. For any other its sound decides, so say it: without `lead` this cello would lie far back, and a `ui-tick` is taken for a snare.
+A part with the name of a role has it, and so have `keys`, `sub`, `clap` or `ride`. For any other its sound decides, so say it: without `lead` this cello would lie far back.
 
 ## The way through
 
@@ -96,7 +96,7 @@ The effects of the part, then its level and its pan. There a share leaves for th
 ## Moves
 
 - `[4, 0]` goes evenly through the section, and `[0, 0, -45]` stays for its first half. `[[15, 0], [15, -80]]` names the beats: two on one beat are a jump. A setting of names, such as "Stop", needs that jump or `"curve": "steps"`, or it changes halfway.
-- 0 is the part's own level, -80 silence, 12 the most. A `pan` or a knob stands where you say. `mix.level` at -80 silences the room too: for a stop that rings on, end the parts, as in B.
+- A moved `level` is added to the part's own: 0 is as it is, -80 silence, 12 the most. A `pan` or a knob stands where you say. `mix.level` at -80 silences the room too: for a stop that rings on, end the parts, as in B.
 - What moves: `level`, `pan` and `dynamics` of a part, the `level` of a group, a room and the `mix`, and each control of an instrument or an effect, as `last.felt` and `drums.analog-drive.mix`. A send does not: move `room.level`.
 - A move ends with its section. The next begins with what the part itself says, and what still rings jumps there: say the level again, even if the part rests.
 - Or say it once, in beats of the whole piece: `"moves": {"level": [[0, 4], [16, 0]]}` on the part, a group, a room or the `mix`. A section's own stands instead. Filters, waves and swells: [movement](movement.md).

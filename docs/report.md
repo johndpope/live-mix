@@ -645,12 +645,12 @@ A piece has the figure as `rooms`, and so has each of its sections: `all` that t
 piece are compared, the late part is told where it moved by 1 dB or more: `its rooms -4.2 dB half a
 second after something is played`.
 
-The limit was measured. The owner of 20 finished pieces had said what is wrong with each of them: of
-five it was too much room, and the rooms of four others were liked. -27.5 dB lies 1 dB over the
-loudest of those four. One of the five is over it, by hardly anything, and so is none of the eleven
-others. So `wet` finds a piece that drowns, and is silent about rooms that are only longer than
-somebody likes. How long they ring stands in the piece itself: each of the five sends two to five
-parts into a hall that rings for 3.8 seconds, and no hall of the four rings for more than 2.6.
+The limit was measured on finished pieces that a listener had judged: the rooms of five were
+too much, and those of four others were liked. -27.5 dB lies 1 dB over the loudest of those
+four. One of the five is over it, by hardly anything, and so is none of eleven more. So `wet`
+finds a piece that drowns, and is silent about rooms that are only longer than somebody likes.
+How long they ring stands in the piece itself: each of the five sends two to five parts into a
+hall that rings for 3.8 seconds, and no hall of the four rings for more than 2.6.
 
 A listening study of 80 mixes of ten songs counted all of a reverb, and not only what comes late
 ("Perceptual Evaluation and Analysis of Reverberation in Multitrack Music Production", 2017). A mix
