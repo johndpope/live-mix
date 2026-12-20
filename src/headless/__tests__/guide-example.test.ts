@@ -1,6 +1,8 @@
 // A piece that is one of the guide's own examples. It is made as it was sent, and the
 // answer says whose notes they are, so nobody is handed them as a piece of their own.
 
+import { readdirSync, readFileSync } from 'node:fs'
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
@@ -89,5 +91,33 @@ describe('an example of the guide that is sent as a piece', () => {
     const { one, two } = sections.both.play
     const its = { A: { bars: 6, play: { one, two, own: 'A3:1 B3:.5 C4:.5 E4:2 | D4:4' } } }
     expect(ofTheGuide({ sections: its })).toEqual([])
+  })
+
+  it('is told of the one in the description of the tool by its one tune, whatever stands beside it', () => {
+    const [shown = ''] = /^\{"title".*$/m.exec(makeMusic.description) ?? []
+    const its = JSON.parse(shown) as { sections: { A: { play: { keys: string } } } }
+    const { keys } = its.sections.A.play
+    const beside = ['A2:4 | C3:4 | E3:4 | G3:4', 'E5:2 D5:2 | C5:2 B4:2 | A4:4 | r:4']
+    const own = { bow: beside[0], pipe: beside[1] }
+    for (const play of [{ keys }, { keys, ...own }]) {
+      const [issue] = ofTheGuide({ sections: { storm: { bars: 4, play } } })
+      expect(issue.message).toMatch(
+        /^play the notes of the example in the description of make_music, which shows only how/,
+      )
+    }
+    expect(ofTheGuide({ sections: { storm: { bars: 4, play: own } } })).toEqual([])
+  })
+
+  it('is nothing that another example or a piece that comes with the package is told to be', () => {
+    const folder = new URL('../../../examples/pieces/', import.meta.url)
+    const pieces = readdirSync(folder).map(
+      (file) => JSON.parse(readFileSync(new URL(file, folder), 'utf8')) as JsonObject,
+    )
+    expect(pieces.length).toBeGreaterThan(0)
+    const pages = GUIDE_PAGES.flatMap(({ topic }) => examplesOf(topic))
+    const told = [...pages, ...pieces].flatMap((page) =>
+      ofTheGuide(page).map(({ message }) => message),
+    )
+    expect(told.filter((message) => message.includes('the description of'))).toEqual([])
   })
 })

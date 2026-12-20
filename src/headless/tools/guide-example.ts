@@ -9,6 +9,10 @@ import { isMap, mapIn } from '../piece/change-mix'
 import { quoted } from '../say'
 import { GUIDE_PAGES } from './guide/pages.gen'
 
+/** A piece as short as one can be. The description of `make_music` shows it, and it is seen before any page of the guide. */
+export const LEAST_PIECE =
+  '{"title":"Harbour at six","tempo":84,"key":"D minor","parts":{"keys":{"sound":"felt-piano"},"bass":{"sound":"string-bass"}},"sections":{"A":{"bars":4,"chords":"Dm9 | Bbmaj7 | F6 | C6","play":{"keys":"D4:1 F4:.5 A4:.5 C5:2 | D5:1.5 C5:.5 A4:2 | [F4 A4 D5]:4 | r:1 G4:1 A4:2","bass":{"follow":"bass"}}}},"form":"A A"}'
+
 /** A line of notes that is no longer than this can be the same by chance: a bar of eighths on one note. */
 const LONG = 20
 /** So many lines are enough to tell whose piece it is. An example can have no more than two: then it is both of them. */
@@ -33,7 +37,8 @@ function linesOf(piece: JsonObject): Set<string> {
 }
 
 interface Example {
-  readonly topic: string
+  /** Where it stands, as in `music_guide "composing"`. */
+  readonly place: string
   readonly lines: ReadonlySet<string>
 }
 
@@ -43,23 +48,31 @@ let known: readonly Example[] | undefined
 const examples = (): readonly Example[] =>
   (known ??= GUIDE_PAGES.flatMap(({ topic, text }) =>
     [...text.matchAll(/^```json piece\n([^]*?)^```/gm)].map(([, json]) => ({
-      ...{ topic, lines: linesOf(JSON.parse(json) as JsonObject) },
+      place: `music_guide ${quoted(topic)}`,
+      lines: linesOf(JSON.parse(json) as JsonObject),
     })),
   ))
+
+/** The one that is seen first. Its tune is all that it has, so that alone tells whose it is, whatever stands beside it. */
+const LEAST: Example = {
+  place: 'the description of make_music',
+  lines: linesOf(JSON.parse(LEAST_PIECE) as JsonObject),
+}
 
 /** Says so of a piece whose lines of notes are for more than a half those of one example. It is made all the same. */
 export function ofTheGuide(piece: JsonObject): Issue[] {
   const own = [...linesOf(piece)]
-  const example = examples().find(({ lines }) => {
+  const ofAPage = examples().find(({ lines }) => {
     const same = own.filter((line) => lines.has(line)).length
     const isAll = same > 1 && same === lines.size
     return (same >= ENOUGH || isAll) && same > own.length / 2
   })
+  const example = ofAPage ?? (own.some((line) => LEAST.lines.has(line)) ? LEAST : undefined)
   if (!example) return []
   return [
     {
       ...{ kind: 'mended', path: 'sections' },
-      message: `play the notes of the example in music_guide ${quoted(example.topic)}, which shows only how a piece is written. Write a tune, chords and sections of their own for whoever asked, or tell them where this one is from`,
+      message: `play the notes of the example in ${example.place}, which shows only how a piece is written. Write a tune, chords and sections of their own for whoever asked, or tell them where this one is from`,
     },
   ]
 }

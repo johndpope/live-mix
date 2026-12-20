@@ -100,3 +100,12 @@ export const codeLines = (base: string, bank: GameBank): string[] => [
   'For the person, with the folder: pass this on as it stands. The names in it are those of this bank.',
   ...['```sh', INSTALL, '```', '```js', gameCode(base, bank), '```'],
 ]
+
+/** The same as a file of its own, which lies in the folder. */
+export const playText = (base: string, bank: GameBank): string =>
+  [
+    '# How a game plays this folder',
+    '',
+    'bake_game_audio wrote this for the bank beside it, and writes it again when the names in that are others. It is left as it is once somebody has changed it. `base` is where the page finds the folder.',
+    ...['', '```sh', INSTALL, '```', '', '```js', gameCode(base, bank), '```', ''],
+  ].join('\n')

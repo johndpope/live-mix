@@ -59,6 +59,7 @@ export async function musicThing(
       },
       phrases: () => phraseLengths(piece),
       layers: Object.keys(layers),
+      written: found.written,
       make: (run) => (live ? madeLive : madeToFiles)(piece, music, host, run),
     },
   }

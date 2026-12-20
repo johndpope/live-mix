@@ -152,6 +152,8 @@ describe('a rehearsal', () => {
     expect(passages.map(({ music, layers: its, sectionSec }) => [music, its, sectionSec])).toEqual(
       alone.map(({ music, layers: its }) => [music, its, [1, 1]]),
     )
+    // All of it comes again once each section of the form was played.
+    expect(passages.map(({ roundSec }) => roundSec)).toEqual([1, 1, 1])
     for (const [index, { from, to }] of alone.entries()) {
       const { loudness } = passages[index]
       expect(Math.abs((loudness ?? 0) - loudnessIn(first.audio, from, to))).toBeLessThan(0.2)
@@ -333,6 +335,39 @@ describe('a change of music that is on its way', () => {
     expect(high).toMatchObject({ to: 'high', endedSec: near(3.15), why: 'phrase' })
     expect(high.beganSec).toBeGreaterThan(4.34)
     expect(high.beganSec).toBeLessThan(4.46)
+  })
+})
+
+describe('music that goes round', () => {
+  it('is told with how long all of it lasts, each section as often and as fast as it is played', async () => {
+    const { sections, ...its } = pieceOf({ low: './low.wav' })
+    // A bar at 240 BPM lasts for a second, and one at 120 for two.
+    const slow = { like: 'a', tempo: 120 }
+    const music = {
+      low: { piece: { ...its, sections: { ...(sections as JsonObject), b: slow }, form: 'a*3 b' } },
+      // All of it was heard once the first of the two is over.
+      high: { piece: { ...pieceOf({ high: './high.wav' }), form: 'a a' } },
+    }
+    const script = [
+      { at: 0, music: 'low' },
+      { at: 3, music: 'high' },
+    ]
+    const { game } = await rehearsed({ music }, { script, seconds: 8 }, FILES)
+    expect(game.passages.map((its) => [its.music, its.sectionSec, its.roundSec])).toEqual([
+      ['low', [1, 2], 5],
+      ['high', [1, 1], 1],
+    ])
+  })
+
+  it('is told of with what is to be put right in the bank, once, and not as a remark', async () => {
+    const music = { low: { piece: pieceOf({ low: './low.wav' }) } }
+    const cues = { script: [{ at: 0, music: 'low' }], seconds: 2 }
+    const { game, report } = await rehearsed({ music, mix: { music: -10 } }, cues, FILES)
+    expect(game.toMend?.map(({ said }) => said.split(/[:.] /).slice(0, 2))).toEqual([
+      ['music.low', 'All of it comes again after 1 s'],
+      ['mix', 'It has the music 10 dB under the rest'],
+    ])
+    expect(report.remarks.filter(({ said }) => /comes again|room for/.test(said))).toEqual([])
   })
 })
 

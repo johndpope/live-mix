@@ -298,7 +298,10 @@ With `"hold": true` it runs from the start of the section:
 
 - **A loop with a beat** goes round, brought to the tempo and the key of the section.
 - **A bed with no beat**, such as rain, goes round for as long as it is held.
-- **Anything else** runs once.
+- **Anything else** runs once. Single notes that somebody played with rests between them come
+  where they came in the recording, and not by the beat of the piece. The answer says so once,
+  with the call that [makes an instrument of them](./sound-library.md#out-of-one-recording) for
+  a tune of your own.
 
 Notes and steps strike a recording: each starts it again from its beginning. A loop then
 plays at its own tempo, which is hardly ever what is meant.

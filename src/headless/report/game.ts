@@ -3,6 +3,7 @@
 // group was. Whoever wrote the bank has heard none of it, and from here knows
 // all of it.
 
+import { type JsonObject } from '../../core/json'
 import { type Dropped, type GameBus } from '../../game/types'
 
 /** Why the music changed when it did, or did not. */
@@ -52,6 +53,12 @@ export interface PassageReport {
   readonly layers: readonly string[]
   /** How long the shortest and the longest of its sections last. Null where it has none. */
   readonly sectionSec: readonly [number, number] | null
+  /**
+   * After how long all of it comes again: its sections one after the other, each as often as
+   * it is in the form. A row of them that the form says over and over counts once. Null where
+   * it has none, and absent in a report from before it was told.
+   */
+  readonly roundSec?: number | null
   /** How long it was heard like that, all in all. */
   readonly seconds: number
   /** How loud it was then with no line and no sting over it, in LUFS. Null where that was too short to tell. */
@@ -177,6 +184,19 @@ export interface HeldDown {
   readonly moments: readonly HeldMoment[]
 }
 
+/** Something to put right that is in none of the figures of a sound, with the change that does it. */
+export interface ToMend {
+  /** Where it is, and what is wrong there. */
+  readonly said: string
+  /** What is sent to put it right. Absent where it takes somebody who knows what the piece is to say. */
+  readonly change?: JsonObject
+  /** The piece that it is of, by the name it has in the bank and by its own. Absent where what is to be changed stands in the bank. */
+  readonly piece?: { readonly of: string; readonly name: string }
+  /** The tool that takes the change, where it is neither to a piece nor to a bank. */
+  readonly tool?: string
+  readonly how?: string
+}
+
 /** What a game did in a rehearsal. Every time in it is one of the script, in seconds from its start. */
 export interface GameReport {
   /** From when to when it is told of, where that is a stretch and not all of the script. Its sound begins there. */
@@ -189,6 +209,8 @@ export interface GameReport {
   readonly passages: readonly PassageReport[]
   /** Where it all but stopped, the worst first. Absent where it did not. */
   readonly gaps?: readonly GapReport[]
+  /** What there is to put right in the music of its bank, the heaviest first. Absent where there is nothing. */
+  readonly toMend?: readonly ToMend[]
   /** All that can have been asked for, in the order of the bank. */
   readonly sounds: readonly CueReport[]
   readonly lines: readonly LineReport[]

@@ -158,6 +158,10 @@ function table(head: string, rows: readonly string[]): string[] {
 /** What two rows of music are held against each other for. One alone has nothing beside it. */
 const BESIDE = ' (a danger wants 6 dB over the calm)'
 
+/** How long a round has to be depends on how long it plays, so the head of the column has the measure. */
+const AGAIN =
+  'all of it comes again after, in s (what plays for ten minutes wants a minute or more)'
+
 /** All that a game did, under the figures of the whole and the line on its stretch. */
 export function gameLines(game: GameReport): string[] {
   const { groups, music, layers, neverIn, passages, sounds, rounds = [] } = game
@@ -185,7 +189,7 @@ export function gameLines(game: GameReport): string[] {
       : []),
     ...table(
       row(
-        ...['music', 'a section lasts, in s', 'layers that were in', 'for, in s'],
+        ...['music', 'a section lasts, in s', AGAIN, 'layers that were in', 'for, in s'],
         `how loud with no line or sting over it, in LUFS${passages.length > 1 ? BESIDE : ''}`,
       ),
       passages.map(passageRow),
@@ -205,10 +209,11 @@ export function gameLines(game: GameReport): string[] {
 }
 
 const passageRow = (passage: PassageReport): string => {
-  const { music, layers, sectionSec, seconds, loudness } = passage
+  const { music, layers, sectionSec, roundSec = null, seconds, loudness } = passage
   return row(
     music,
     sectionSec === null ? '-' : [...new Set(sectionSec.map(inSeconds))].join(' to '),
+    timeOf(roundSec),
     layers.length === 0 ? 'none' : listed(layers),
     inSeconds(seconds),
     loudness?.toFixed(1) ?? '-',

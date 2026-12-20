@@ -324,7 +324,9 @@ describe('what is like another', () => {
 
   it('is no list of all there is, and where nothing is like it that is said', async () => {
     const { text } = await told({ like: 'Kick Round', seconds: [500, 600] }, { library })
-    expect(text).toBe('Nothing is really that. There is something without "seconds".')
+    expect(text).toBe(
+      `Nothing is really that. There is something without "seconds": ${madeId(3)} ("Tom Deep"), ${madeId(2)} ("Hat Thin") and ${madeId(4)} ("Snare Crisp").`,
+    )
   })
 
   it('is said to be unknown where there is no such sound', async () => {
@@ -393,14 +395,16 @@ describe('what comes with the package', () => {
   it('is not told as what was asked for where it only comes near', async () => {
     const { text, builtIn } = await told({ text: 'engine', kind: 'instrument' })
     expect(builtIn).toEqual([])
-    expect(text).toContain('Nothing is really that. There is something without "kind".')
+    expect(text).toContain(
+      'Nothing is really that. There is something without "kind": engine-idle, engine-start and steam-hiss.',
+    )
     expect(text).toContain('\n\nThe nearest of what comes with Live Mix:\n- ')
     expect(text).toContain('Breath engine')
   })
 
   it('is called near to nothing that it has nothing to do with', async () => {
     const { text } = await told({ text: 'helicopter', kind: 'instrument' })
-    expect(text).toBe('Nothing is really that. There is something without "kind".')
+    expect(text).toBe('Nothing is really that. There is something without "kind": helicopter.')
   })
 
   it('is told with its presets as they are written', async () => {
@@ -478,11 +482,11 @@ describe('a request without words', () => {
       { kind: 'instrument', in: 'Field' },
     ],
     [
-      'The person\'s own folders hold no one-shot that lasts that long. There is something without "seconds".',
+      `The person's own folders hold no one-shot that lasts that long. There is something without "seconds": ${madeId(1)} ("Dumpster") and ${madeId(2)} ("Kick").`,
       { kind: 'one-shot', from: 'library', seconds: [20, 30] },
     ],
     [
-      '"Kicks" holds nothing that lasts that long. There is something without "in" or without "seconds".',
+      `"Kicks" holds nothing that lasts that long. There is something without "in": ${madeId(1)} ("Dumpster"), or without "seconds": ${madeId(2)} ("Kick").`,
       { in: 'Kicks', seconds: [2, 4] },
     ],
   ])('is answered with "%s" where only that is looked through', async (text, asked) => {
@@ -557,13 +561,16 @@ describe('what is not there', () => {
 
   it('is said with the condition that stands in the way', async () => {
     const asked = { text: 'cello', kind: 'loop', from: 'library' }
-    expect((await told({ ...asked, seconds: [20, 30] })).text).toBe(
-      'Nothing is really that. There is something without "seconds".',
+    // As many are named as somebody can choose from, by what each is asked for with.
+    expect((await told({ ...asked, seconds: [20, 30] })).text).toMatch(
+      /^Nothing is really that\. There is something without "seconds": (lib:\w+ \("Cello [^"]+"\)(, | and |\.$)){3}/,
     )
     const elsewhere = await told({ text: 'cello', in: 'Field' })
-    expect(elsewhere.text).toContain('Nothing is really that. There is something without "in".')
+    expect(elsewhere.text).toContain('Nothing is really that. There is something without "in": ')
     const here = await told({ ...asked, in: 'Old Wood', seconds: [1, 3] })
-    expect(here.text).toContain('There is something without "kind" or without "seconds".')
+    expect(here.text).toMatch(
+      /There is something without "kind": lib:.*, or without "seconds": lib:/,
+    )
   })
 
   it('names the words that nothing meets', async () => {
@@ -804,11 +811,12 @@ describe('what was rejected', () => {
     ])
     const first = async (asked: JsonObject): Promise<string | undefined> =>
       (await told(asked, over)).text.split('\n')[0]
-    expect(await first({ kind: 'one-shot', in: 'Drums' })).toBe(
-      '"Drums" holds no other one-shot. There is something without "in".',
+    // What was rejected is not named as what there is.
+    expect(await first({ kind: 'one-shot', in: 'Drums' })).toMatch(
+      /^"Drums" holds no other one-shot\. There is something without "in": lib:\w+ \("Piano C2"\), /,
     )
-    expect(await first({ in: 'Drums' })).toBe(
-      '"Drums" holds nothing else. There is something without "in".',
+    expect(await first({ in: 'Drums' })).toMatch(
+      /^"Drums" holds nothing else\. There is something without "in": lib:\w+ \("/,
     )
     // Of these there were none to reject.
     expect(await first({ kind: 'loop', in: 'Drums' })).toBe(
@@ -1001,7 +1009,9 @@ describe('what was rejected', () => {
 
   it('is not said to be there without a condition', async () => {
     const asked = { text: 'kick', kind: 'instrument', from: 'library' }
-    expect((await told(asked, { library })).text).toContain('There is something without "kind".')
+    expect((await told(asked, { library })).text).toMatch(
+      /There is something without "kind": lib:\w+ \("Kick 1"\), /,
+    )
     const over = await after([
       { reject: ['One Pack/Kicks/Kick 1', 'Other Pack/Kicks/Kick 1'], whole: 'folder' },
     ])

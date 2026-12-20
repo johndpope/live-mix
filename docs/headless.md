@@ -773,6 +773,17 @@ The answer says that with the call of `make_instrument` for it, which works as i
 `describe_sounds` names it beside the two other ways to play a recording, whole and cut, where
 that has notes and no beat.
 
+`make_music` says so too, once, where a piece only lets such a take run, with `{"hold": true}` or
+cut into stretches of two notes or more. It is a numbered line with its change, after the problems
+of the report: where the first notes come in their bars, how many are cut off or are in no stretch,
+and the call. Of a take of over a minute it says after how many seconds it is cut off, and not how
+many notes. It is said when the part comes into the piece or is changed. Stretches of one note each
+are told of nothing, since there every note comes where the piece has it. Nor are longer ones whose
+notes come on the beat and are whole, whatever else of the take is left out. Nothing is said of a
+take that somebody played from note to note, of one whose notes follow each other within a second
+and a half or turn up and down, as those of a tune do, or of one that goes by a beat. It goes by
+what was read of the recording for the MIDI file of the piece, so nothing is read twice for it.
+
 A recording that is known to be of a cymbal, by how it was made or by what it is called, has
 no notes, and each of its strokes is told as `cymbal`. One that is only called so has them
 where chords, or three different notes or more, are surely read in it. Those of a hat are
@@ -818,7 +829,9 @@ library.`, or `No "piano" in the library is called "felt" or anything like it.` 
 was held against the whole library, also against what a `kind` or a `tempo` leaves out.
 [What each of these sentences means](./sound-library.md#search-in-plain-words) is told with
 the search. Where a field leaves out what was asked for, and fewer come than `limit` allows, the
-answer says how many: `"kind" leaves out 4 more that fit.` Of takes that differ only in a number
+answer says how many: `"kind" leaves out 4 more that fit.` Where nothing at all fits every field, it
+names what there is without one of them, three sounds at most, as each is asked for:
+`There is something without "kind": pickup and coin.` Of takes that differ only in a number
 two at most stand among the first five where something else fits as well, and the line says how
 many more there are and what brings them: a higher `limit`, or the folder as `in`.
 
@@ -957,6 +970,7 @@ live-mix/
   game_audio/             what a game ships, from bake_game_audio
     mountain-hut/
       bank.json
+      how-to-play.md        the code that plays it
       …
   .drafts/
     first-light@draft.json    what was sent last: wrong, only checked, or to be made

@@ -175,9 +175,21 @@ with the package, so it can be made anywhere.
             "play": {
               "keys": "r:.5 F4:.5 A4:1 E5:2 | C5:1.5 A4:.5 G4:2 | r:.5 A4:.5 C5:1 E5:2 | D5:1 B4:1 A4:2"
             }
+          },
+          "C": {
+            "like": "A",
+            "play": {
+              "keys": "r:.5 A4:.5 E5:1 C5:2 | r:.5 F4:.5 C5:1 A4:2 | r:.5 G4:.5 D5:1 C5:2 | E4:1.5 G4:.5 B4:2"
+            }
+          },
+          "D": {
+            "like": "B",
+            "play": {
+              "keys": "r:.5 A4:.5 D5:1 C5:2 | G4:1.5 C5:.5 E5:2 | r:.5 F4:.5 A4:1 C5:2 | B4:1 A4:1 E4:2"
+            }
           }
         },
-        "form": "A B",
+        "form": "A B C B D",
         "mix": { "loudness": -16 }
       },
       "layers": {
@@ -902,6 +914,10 @@ the player's own settings, for a group or for `'all'`, from 0 to 1. It is heard 
 its square: 0.5 is 12 dB down. A volume that is set before the first press holds
 from the beginning.
 
+Music that is turned down there makes room for a voice, and in a bank with no line nobody speaks.
+So a bake and a rehearsal have it among what is [to be put right](#bake-and-rehearse) where the
+music is 6 dB or more under the rest and no line is in the bank.
+
 <!-- fields: BankMix -->
 
 | Field                                   | What it is                                                                   |
@@ -1176,12 +1192,12 @@ folder: /home/you/my-game/public/game_audio/mountain-hut
 bank: /home/you/my-game/public/game_audio/mountain-hut/bank.json
 made: sounds.step, sounds.plank, sounds.door, sounds.bell, sounds.fire, sounds.owl, music.evening, stings.found, ambience.outside.beds.wind and ambience.outside.beds.storm
 
-A player fetches 6.1 MB in 26 files: 3.7 MB of sounds, 2.0 MB of music, 429 KB of beds and 48 KB of stings. The largest: music.evening (2.0 MB), sounds.owl (1.3 MB) and sounds.step (718 KB).
-Once it is decoded that is 55.0 MB. The largest: music.evening (34.4 MB), sounds.fire (4.4 MB) and ambience.outside.beds.wind (4.4 MB).
+A player fetches 8.5 MB in 33 files: 4.3 MB of music, 3.7 MB of sounds, 429 KB of beds and 48 KB of stings. The largest: music.evening (4.3 MB), sounds.owl (1.3 MB) and sounds.step (740 KB).
+Once it is decoded that is 95.1 MB. The largest: music.evening (74.4 MB), sounds.fire (4.4 MB) and ambience.outside.beds.wind (4.4 MB).
 
 dials: "storm" turns ambience.outside.beds.storm and ambience.outside.now_and_then.owl. "danger" turns music.evening.layers.drums.
 
-The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, as in the code below. What else it can say, what is loaded when, and a page to try the folder are in music_guide under "game-code".
+The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, as in the code below, which lies there as how-to-play.md too. What else it can say, what is loaded when, and a page to try the folder are in music_guide under "game-code".
 
 For the person, with the folder: pass this on as it stands. The names in it are those of this bank.
 ```sh
@@ -1223,7 +1239,10 @@ audio.sting('found')
 | `stop`                     | `true` ends the bake in `from`                                                                                                 |
 
 - **The folder** has `bank.json`, which the game reads, `bake.json`, which the next
-  bake reads, and `sounds`, `ambience`, `stings`, `lines` and `music`. From the first
+  bake reads, `how-to-play.md`, which is the code of the answer for whoever writes the
+  game, and `sounds`, `ambience`, `stings`, `lines` and `music`. The code is written again
+  when the names in the bank are others. A file of that name that you put there or changed
+  stays as it is, and the answer does not name it then. From the first
   bake that was done on, it is the same one at each bake of that title, and no other
   title is baked into it. A file that is made anew keeps its name. A browser that holds
   on to the one before plays that with the new bank, so give each version of a game an
@@ -1236,7 +1255,7 @@ audio.sting('found')
 - **Files that are not used any more** stay, and are named. With `"tidy": true` they go
   once the bank is baked, and the answer says how many went and what they weighed. Only what
   `bake.json` names as written by a bake goes, and only out of the folder of this title.
-  `bank.json` and `bake.json` never go, and what is a link by now stays and is named.
+  `bank.json`, `bake.json` and `how-to-play.md` never go, and what is a link by now stays and is named.
   Where a bake did not come to its end nothing goes, since the bank from before still plays
   them.
 - **By the name of a rehearsal** with no version its newest one is baked, and the
@@ -1298,26 +1317,40 @@ audio.sting('found')
 - **What is worth a look** is named: a held sound or a bed that does not go round,
   one that is far louder than the others, a section that is over 1 dB louder or softer
   beside the rest than in its piece, a part that its instrument plays over 1 dB louder or
-  softer where a phrase begins with it at rest, a layer that is silent, a line that is
-  not there, and every recording that did not come with the package, with the credit it
-  asks for.
+  softer where a phrase begins with it at rest, a layer that is silent, a line that is not
+  there, and every recording that did not come with the package, with the credit it asks for.
+- **What is to be put right** in the music comes before that, numbered, each with the change
+  that does it. It is a danger, by its name, that is less than 3 dB louder than the calm
+  music: all pieces come out equally loud, so the calm one gets a `level` 6 dB lower. It is
+  music that comes again in under half a minute, and beside other music a section of more
+  than 8 s, since a piece is left where one ends. The change writes the same bars in shorter
+  sections, and more of them with one part at rest in each new round, so no note in it is
+  new. It is as well a `mix` that makes room for a voice in a bank with no line: the change
+  brings the music up to the rest, or the rest back to 0 dB where it was turned up. Four of
+  them are told in full. Nothing is refused for them.
+  Some music is short for a reason, and hears nothing of its round: a piece that is written to
+  end, with `"loop": false` or with nothing in its last section, and music that is a menu, an
+  intro, an alarm or a win by its name. Nor is music that is a race, a party or an escape by
+  its name taken for a calm one.
 - **With mistakes** in the bank nothing is written, and all of them are told at
   once.
 - `variations` that are left out come from the recipe there, and a part of live
   music beside a `piece` needs no `patch`: the bake takes it from the piece.
 
-`rehearse_game_audio` plays a bank with a script of what happens, and answers with a
-WAV file, a picture and a report: when the music changed and why then, which layers
-came and went, how loud the music was with each set of them, how many of each sound
-were heard and how many were dropped and why, how far the rest was under each line,
-and what is missing. Of a sound that an ambience calls `now_and_then` it says when it
-was heard, since no script does. How loud the music was is measured from 2 s after anything in it
-changed, and not under a line or a sting. A line is covered when
-all else together is less than 10 dB under it. That is told as a problem, with the
+`rehearse_game_audio` plays a bank with a script of what happens, and answers with a WAV
+file, a picture and a report: when the music changed and why then, which layers came and
+went, how soon all of the music comes again, how loud it was with each set of them, how
+many of each sound were heard and how many were dropped and why, how far the rest was
+under each line, and what is missing. All of the music comes again once each section of its
+form was played, and in a form such as `A B A B` once `A B` was. What is to be put right in the
+bank's music is numbered after what is wrong with the sound, as a bake has it. Of a sound that an ambience
+calls `now_and_then` it says when it was heard, since no script does. How loud the music was is
+measured from 2 s after anything in it changed, and not under a line or a sting. A line is
+covered when all else together is less than 10 dB under it. That is told as a problem, with the
 change to the mix that turns the music and the ambience down as far as it takes. Where
 effects or stings are less than 13 dB under it, the answer says which to keep quiet
-while somebody speaks, or to give a lower `level`: turned down in the mix, they would
-be softer all the time.
+while somebody speaks, or to give a lower `level`: turned down in the mix, they would be
+softer all the time.
 
 No peak of a game comes out over the `ceiling` of its [mix](#the-mix), -1 dBTP unless
 given: the limiter at its end holds down what would, and everything that sounds at the same
@@ -1439,8 +1472,8 @@ live-mix rehearse-game-audio bank=mountain-hut.json script=evening-walk.json
 Of the 41 s that come of it the report tells this among other things:
 
 ```
-each group while it is heard, in LUFS: music -20.4, ambience -33.0, effects -22.4, voice silent, rooms -32.6
-loudest, each time over 400 ms: -13.4 LUFS at 18.3 s (music: drums of evening and evening), -13.6 LUFS at 15.2 s (effects: door; music: drums of evening and evening), -14.6 LUFS at 25.6 s (music: drums of evening and evening)
+each group while it is heard, in LUFS: music -20.5, ambience -33.0, effects -22.4, voice silent, rooms -32.6
+loudest, each time over 400 ms: -13.4 LUFS at 18.3 s (music: drums of evening and evening), -13.7 LUFS at 15.2 s (effects: door; music: drums of evening and evening), -14.7 LUFS at 25.6 s (music: drums of evening and evening)
 held down at the end, since no peak comes out over -1 dBTP: 2.4 dB at 17 s (effects: plank and fire at 2.9 of its 12 s), 0.7 dB at 19.5 s (effects: plank and fire at 5.4 of its 12 s), 0.2 dB at 13.7 s (effects: step). In all there were such peaks for 0.7 s
 
 music | asked at | the one before ended | began | why then
@@ -1449,9 +1482,9 @@ none | 25 | 29.2 | - | what played went on to the end of its phrase
 layers: drums of evening from 14.7 to 29.2 (swells in over 1.5 s)
 never came in: music.evening.layers.bells. Who comes in is settled shortly before a phrase begins, by where the dials have got to by then: a dial takes some seconds to glide to where it is turned. No more than 2 come in at one phrase, and one with a "chance" only now and then.
 
-music | a section lasts, in s | layers that were in | for, in s | how loud with no line or sting over it, in LUFS (a danger wants 6 dB over the calm)
-evening | 14.6 | none | 14.5 | -21.1
-evening | 14.6 | drums | 14.5 | -19.8
+music | a section lasts, in s | all of it comes again after, in s (what plays for ten minutes wants a minute or more) | layers that were in | for, in s | how loud with no line or sting over it, in LUFS (a danger wants 6 dB over the calm)
+evening | 14.6 | 72.7 | none | 14.5 | -21.3
+evening | 14.6 | 72.7 | drums | 14.5 | -19.8
 
 sound | played | dropped
 step | 26 | -
@@ -1469,7 +1502,7 @@ fire | 16 | 30 | 12 | 26.1
 ```
 
 `danger` was turned to 1 at 10 s, and the drums came in with the next phrase, at
-14.7. They made the music 1.3 dB louder ([why so little](#layers)). The bells have a
+14.7. They made the music 1.5 dB louder ([why so little](#layers)). The bells have a
 `chance` of 0.5, and in the two phrases that began they were not drawn.
 
 | Input of `rehearse_game_audio` | What it is                                                                                         |

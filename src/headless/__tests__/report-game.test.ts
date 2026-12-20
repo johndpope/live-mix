@@ -19,6 +19,8 @@ const line = (name: string, more: Partial<LineReport> = {}): LineReport => ({
   ...more,
 })
 
+const VILLAGE = { music: 'village', sectionSec: [3.4, 6.8], roundSec: 13.6 } as const
+
 const GOOD: GameReport = {
   music: [
     { askedSec: 0, to: 'village', endedSec: null, beganSec: 0.15, why: 'free' },
@@ -28,8 +30,9 @@ const GOOD: GameReport = {
   layers: [{ music: 'village', layer: 'drums', fromSec: 13.8, toSec: 27.4, swellSec: 1.5 }],
   neverIn: ['music.village.layers.pads'],
   passages: [
-    { music: 'village', layers: [], sectionSec: [3.4, 6.8], seconds: 13.6, loudness: -23.42 },
-    { music: 'village', layers: ['drums'], sectionSec: [3.4, 6.8], seconds: 13.6, loudness: -20 },
+    { ...VILLAGE, layers: [], seconds: 13.6, loudness: -23.42 },
+    { ...VILLAGE, layers: ['drums'], seconds: 13.6, loudness: -20 },
+    // As in a report from before the length of a round was told.
     { music: 'chase', layers: [], sectionSec: [2.5, 2.5], seconds: 10, loudness: null },
   ],
   sounds: [
@@ -349,10 +352,10 @@ describe('a rehearsal in words', () => {
         'layers: drums of village from 13.8 to 27.4 (swells in over 1.5 s)',
         'never came in: music.village.layers.pads. Who comes in is settled shortly before a phrase begins, by where the dials have got to by then: a dial takes some seconds to glide to where it is turned. No more than 2 come in at one phrase, and one with a "chance" only now and then.',
         '',
-        'music | a section lasts, in s | layers that were in | for, in s | how loud with no line or sting over it, in LUFS (a danger wants 6 dB over the calm)',
-        'village | 3.4 to 6.8 | none | 13.6 | -23.4',
-        'village | 3.4 to 6.8 | drums | 13.6 | -20.0',
-        'chase | 2.5 | none | 10 | -',
+        'music | a section lasts, in s | all of it comes again after, in s (what plays for ten minutes wants a minute or more) | layers that were in | for, in s | how loud with no line or sting over it, in LUFS (a danger wants 6 dB over the calm)',
+        'village | 3.4 to 6.8 | 13.6 | none | 13.6 | -23.4',
+        'village | 3.4 to 6.8 | 13.6 | drums | 13.6 | -20.0',
+        'chase | 2.5 | - | none | 10 | -',
         '',
         'sound | played | dropped',
         'step | 5 | 4: too soon after the one before; 1: as many of it as may sound at once were sounding',

@@ -39,11 +39,28 @@ export interface SheetOptions extends Pick<JobRun, 'signal'> {
 /** What is less sure than this in the reading of a drum is not told of it. */
 const CLEAR = 0.5
 
+/** What a part plays, and what was read of its recording, take by take. No takes where it plays none. */
+export interface PartRead {
+  readonly played: PlayedPart
+  readonly takes: readonly TakeRead[]
+}
+
+/** The sheet of a piece, with what it was made of. */
+export interface PieceRead {
+  readonly sheet: Sheet
+  readonly timeline: Timeline
+  readonly parts: readonly PartRead[]
+}
+
 /** Every note, chord and stroke of a piece, part by part, each as it is heard. */
-export async function sheetOf(
+export const sheetOf = async (piece: Piece, options?: SheetOptions): Promise<Sheet> =>
+  (await readPiece(piece, options)).sheet
+
+/** The same, for whoever has to know what was read of the recordings as well. */
+export async function readPiece(
   piece: Piece,
   { workers = inline, held = new HeldRenders(), signal }: SheetOptions = {},
-): Promise<Sheet> {
+): Promise<PieceRead> {
   const timeline = timelineOf(piece)
   const found = foundBeside(held)
   const run: ListenOptions = { workers, signal }
@@ -68,20 +85,22 @@ export async function sheetOf(
     found.keys,
     run,
   )
-  return {
+  const read = parts.map(({ played, takes }) => ({ played, takes: takes.flatMap(takeOf) }))
+  const sheet = {
     ...{ title: piece.title, seconds: timeline.seconds, beats: timeline.beats },
     ...{ pickup: timeline.pickup, loop: timeline.loop },
     sections: timeline.places.map((place) => ({
       ...sectionOf(place),
       ...(isBent && !isSteady(piece, place.section) && { pulse: pulseOf(place, timeline) }),
     })),
-    parts: parts.map(({ played, takes, voices }) => {
+    parts: parts.map(({ played, voices }, i) => {
       const struck = voices.map(({ voice, strikes }) => ({
         ...{ voice, keys: strikes.map(({ ask }) => struckOf(ask)) },
       }))
-      return partOf(played, takes.flatMap(takeOf), struck, timeline)
+      return partOf(played, read[i].takes, struck, timeline)
     }),
   }
+  return { sheet, timeline, parts: read }
 }
 
 function sectionOf({ section, bar, beat, beats, startSec, endSec }: PlacedSection): SheetSection {

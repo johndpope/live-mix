@@ -6,7 +6,6 @@
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { GLIDE, wanted } from '../../game/dials'
-import { MUSIC } from '../../game/director'
 import { type GameAudio } from '../../game/game-audio'
 import { type BankFile, type GameBank } from '../../game/types'
 import { inside } from '../fields'
@@ -34,6 +33,7 @@ import { type Call, MOST_SECONDS, type Script } from './script'
 import { atRest, partOf, type Stretch } from './stretch'
 import { type FoundThings } from './things'
 import { type Baked, GAME_RATE } from './thing'
+import { changesWithin, toMend } from './to-mend'
 
 /** How much of the way it is when everything is made, and when the script was played. */
 const MADE = 0.7
@@ -141,8 +141,9 @@ export async function rehearse(
   const gaps = gapsHeard({
     ...{ told: played.events, calls, layers, bank, strengths, seconds, from: stretch?.from },
   })
+  const mends = await toMend(bank, things)
   const game = {
-    ...{ ...told, ...(gaps.length > 0 && { gaps }) },
+    ...{ ...told, ...(gaps.length > 0 && { gaps }), ...(mends.length > 0 && { toMend: mends }) },
     silent: inIt.map(({ path }) => path).filter((path) => isSilent.has(path)),
   }
   const remarks = inIt.flatMap(({ path, names: [name] }): Remark[] => {
@@ -196,7 +197,7 @@ function neverCame(
   { music, passages }: Pick<GameReport, 'music' | 'passages'>,
   its: Extent,
 ): Remark[] {
-  const takes = MUSIC.dwell + Math.min(longestIn(passages), MUSIC.wait) + MUSIC.gap
+  const takes = changesWithin(longestIn(passages))
   return music.flatMap(({ askedSec, to, why }): Remark[] => {
     if (to === null || why !== 'over') return []
     const said = `${inside('music', to)}: It was asked for at ${amount(askedSec)} s and never came, since ${whatIs(its)} over first. ${inTime(askedSec + takes, its)} it is heard.`

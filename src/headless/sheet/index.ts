@@ -3,7 +3,8 @@
 // structure, as text and as the bytes of a MIDI file.
 
 export { midiOf } from './midi'
-export { sheetOf, type SheetOptions } from './piece'
+export { type PieceRead, readPiece, sheetOf, type SheetOptions } from './piece'
+export { LONG_SEC } from './readings'
 export { type RecordingAsked, type RecordingRead, sheetOfRecording } from './recording'
 export { sheetText, type SheetTextOptions } from './text'
 export type {

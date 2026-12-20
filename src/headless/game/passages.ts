@@ -7,6 +7,7 @@ import { type GameBank, type SoundSource } from '../../game/types'
 import { HOP_SEC, loudnessOf } from '../piece/series'
 import { type LayerReport, type LineReport, type PassageReport } from '../report/game'
 import { rounded, roundedOr } from '../report/say'
+import { comesAgainAfter } from './comes-again'
 import { type ToldEvent } from './play-script'
 
 /**
@@ -74,6 +75,7 @@ export function passagesIn(
     return [...sets.values()].map((set) => ({
       ...{ music: name, layers: set.layers, seconds: rounded(set.tenths * HOP_SEC) },
       sectionSec: sections.length === 0 ? null : ends(sections),
+      roundSec: sections.length === 0 ? null : comesAgainAfter(phrases),
       loudness: set.power.length * HOP_SEC < ENOUGH ? null : roundedOr(loudnessOf(set.power)),
     }))
   })

@@ -19,6 +19,7 @@ import { type Thing } from '../game/thing'
 import { type Jobs } from '../jobs'
 import { type Report } from '../report'
 import { sizeSaid } from '../say'
+import { applyChange } from '../change'
 import { bakeGameAudio } from '../tools/bake-game-audio'
 import { GUIDE_PAGES } from '../tools/guide/pages.gen'
 import { type ToolHost } from '../tools/host'
@@ -98,7 +99,7 @@ describe('what is said of a bake', () => {
     const { text, data } = await call({ bank })
     expect(text.split('\n')[0]).toBe('harbour is baked: 3 things were made.')
     expect(text).toContain('/games/harbour/bank.json')
-    const sounds = [...files].filter(([name]) => !name.endsWith('.json'))
+    const sounds = [...files].filter(([name]) => !/\.(json|md)$/.test(name))
     const bytes = sounds.reduce((sum, [, content]) => sum + content.length, 0)
     // What is around the wind is cut off once it is decoded, and a game does not hold it.
     const around = 2 * 4800
@@ -528,6 +529,200 @@ describe('what is worth a look', () => {
     })
     expect(lookAt(text, 'sounds.cut')).toContain('no end to it')
     expect(lookAt(text, 'sounds.none')).toMatch(/othing is heard in it[^.]*\.$/)
+  })
+})
+
+describe('what is to be put right in the music of a bank', () => {
+  // A bar lasts for a second.
+  const music = (bars: number, form = 'a'): JsonObject => ({
+    piece: {
+      ...{ feel: STRICT, tempo: 240, form, parts: { thud: './thud.wav', tock: './thud.wav' } },
+      sections: Object.fromEntries(
+        [...new Set(form.split(' '))].map((name) => [
+          name,
+          { bars, play: { thud: 'x...............', tock: '....x...x...x...' } },
+        ]),
+      ),
+    },
+  })
+  const files = withFiles({ './thud.wav': quieter(0.5), './hello.wav': quieter(0.1) })
+  const TOLD = 'to put right in the bank:'
+
+  it('is numbered above what is worth a look, with the change to each, and is not there once that is done', async () => {
+    const its = baking(files)
+    const bank = {
+      // It is held and does not go round, which is worth a look.
+      sounds: { hum: { sound: './hello.wav', held: true } },
+      ...{ music: { calm: music(15), storm: music(15, 'a b') }, mix: { music: -10 } },
+    }
+    const text = await its.said(bank)
+    const at = text.indexOf(`${TOLD}\n1. music.storm: It is a danger by its name`)
+    expect(at).toBeGreaterThan(0)
+    expect(text.indexOf('worth a look:')).toBeGreaterThan(at)
+    expect(text.slice(at)).toContain(
+      '\n   change: {"music":{"calm":{"level":-6}}} in the bank\n2. music.calm: All of it comes again after 15 s.',
+    )
+    expect(text.slice(at)).toContain('\n   change: {"music":{"calm":{"piece":{"sections":')
+    // It is so of what stood there already as well.
+    expect(await its.said(bank)).toContain(
+      text.slice(at, text.indexOf('\nThen bake the bank again.', at)),
+    )
+
+    const changes = [...text.matchAll(/^ {3}change: (\{.*\}) in the bank$/gm)].map(
+      ([, change]) => JSON.parse(change) as JsonObject,
+    )
+    expect(changes).toHaveLength(4)
+    const obeyed = changes.reduce((done, each) => applyChange(done, each) as JsonObject, bank)
+    const after = await its.said(obeyed)
+    expect(after).not.toContain(TOLD)
+    expect(after).not.toContain('comes again')
+  })
+
+  it('has its changes sent to the rehearsal where that was baked', async () => {
+    const { host, call } = baking(files)
+    const bank = { title: 'Harbour', music: { hall: music(8, 'a b c') }, mix: { music: -10 } }
+    const script = [{ at: 0, music: 'hall' }]
+    const made = await callTool(rehearseGameAudio, { bank, script, seconds: 2 }, host)
+    // Nothing above the list says that all is well, and what is asked for is to answer it.
+    expect(made.text).toMatch(
+      /^Harbour: 2 things to put right in its bank\. .*\n1\. music\.hall: All/m,
+    )
+    expect(made.text).not.toContain('no problem found')
+    expect(made.text).toContain('Answer what is to be put right, in three rounds at most')
+    const { text } = await call({ from: 'harbour@1' })
+    expect(text).toContain(
+      '\n   change: rehearse_game_audio with {"from":"harbour","change":{"mix":{"music":0}}}\n',
+    )
+    expect(text).toContain('\nThen bake harbour again.\n')
+    // The same music in both answers comes again after the same second.
+    const [said, again] = [made.text, text].map(
+      (its) => /comes again after [\d.]+ s/.exec(its)?.[0],
+    )
+    expect(said).toBe('comes again after 24 s')
+    expect(again).toBe(said)
+  })
+
+  it('is no room for a voice where there is a line, though nobody has recorded that yet', async () => {
+    const its = baking(files)
+    const long = { hall: music(10, 'a b c d e f') }
+    const mixes: [JsonObject, JsonObject][] = [
+      [{ mix: { music: -10 } }, { mix: { music: 0 } }],
+      [
+        {
+          mix: { music: -12, ambience: -6, effects: -9 },
+          ambience: { night: { beds: { wind: { sound: AROUND } } } },
+        },
+        { mix: { music: -6 } },
+      ],
+    ]
+    for (const [bank, change] of mixes) {
+      const text = await its.said({ music: long, ...bank })
+      expect(text).toContain(
+        `${TOLD}\n1. mix: It has the music ${bank.ambience ? 6 : 10} dB under the rest. That makes room for a voice, and no line is in the bank.\n   change: ${JSON.stringify(change)} in the bank\n`,
+      )
+    }
+    // All of it turned down or up alike makes room for nobody, and a little is a matter of taste.
+    const alike = [-10, 11].map((level) => ({ music: level, effects: level + 2 }))
+    const none: JsonObject[] = [{}, ...[{ music: -5 }, ...alike].map((mix) => ({ mix }))]
+    // What the bank has none of is not the rest, and nor is it said where there is a line.
+    none.push({ mix: { music: -10, effects: -8, ambience: 0 } })
+    for (const file of ['./hello.wav', './not-yet.wav']) {
+      none.push({ mix: { music: -10 }, lines: { hello: { file } } })
+    }
+    for (const bank of none) {
+      expect(await its.said({ music: long, ...bank }), JSON.stringify(bank)).not.toContain(TOLD)
+    }
+  })
+})
+
+describe('the code that plays a bank, as a file beside it', () => {
+  const PLAY = 'harbour/how-to-play.md'
+  const bank = { sounds: { door: { sound: KNOCK } } }
+  const CLAUSE = ', which lies there as how-to-play.md too'
+
+  it('is the code of the answer, is named there, and is no file that a player fetches', async () => {
+    const { files, said } = baking()
+    const text = await said(bank)
+    const lies = String(files.get(PLAY))
+    expect(text).toContain(CLAUSE)
+    const [, code] = /```js\n([^]*?)```/.exec(text) ?? []
+    expect(lies).toContain(`\`\`\`js\n${code}\`\`\``)
+    expect(lies).toContain("audio.play('door')")
+    expect(text).toContain(' in 1 file. ')
+  })
+
+  it('is written again when the names of the bank are others, and at no other time', async () => {
+    const { files, written, said } = baking()
+    await said(bank)
+    written.length = 0
+    await said(bank)
+    expect(written).toEqual([])
+    await said({ sounds: { gate: { sound: KNOCK } } }, { tidy: true })
+    expect(written.filter((file) => file === PLAY)).toHaveLength(1)
+    expect(String(files.get(PLAY))).toContain("audio.play('gate')")
+    // It is none of the files that a bake takes away or tells of as not used.
+    expect(await said({ sounds: { hatch: { sound: KNOCK } } })).not.toContain('how-to-play.md, ')
+    expect(files.has(PLAY)).toBe(true)
+  })
+
+  it('comes to a folder that was baked before there was one, though nothing is made', async () => {
+    const { files, said } = baking()
+    await said(bank)
+    files.delete(PLAY)
+    expect(await said(bank)).toContain('nothing was changed since the last time')
+    expect(files.has(PLAY)).toBe(true)
+  })
+
+  it('is never written over one that somebody put there or changed', async () => {
+    const { files, said } = baking()
+    files.set(PLAY, 'How we play it.\n')
+    expect(await said(bank)).not.toContain(CLAUSE)
+    expect(files.get(PLAY)).toBe('How we play it.\n')
+
+    files.delete(PLAY)
+    await said(bank)
+    const theirs = `${String(files.get(PLAY))}\nThe keys are in the office.\n`
+    files.set(PLAY, theirs)
+    await said({ sounds: { gate: { sound: KNOCK } } }, { tidy: true })
+    expect(files.get(PLAY)).toBe(theirs)
+  })
+})
+
+describe('what stands under the name of that file and is of somebody else', () => {
+  const PLAY = 'harbour/how-to-play.md'
+  const bank = { sounds: { door: { sound: KNOCK } } }
+
+  it('is left alone in other letters too, since on many disks it is the same file', async () => {
+    const { files, said } = baking()
+    files.set('harbour/How-To-Play.md', 'How we play it.\n')
+    expect(await said(bank)).not.toContain('how-to-play.md')
+    expect(files.get('harbour/How-To-Play.md')).toBe('How we play it.\n')
+    expect(files.has(PLAY)).toBe(false)
+  })
+
+  it('is left alone where it was put there while the bake ran', async () => {
+    const { files, said } = baking()
+    const set = files.set.bind(files)
+    files.set = (file, content) => {
+      if (file.startsWith('harbour/sounds/')) set(PLAY, 'How we play it.\n')
+      return set(file, content)
+    }
+    expect(await said(bank)).not.toContain('how-to-play.md')
+    expect(files.get(PLAY)).toBe('How we play it.\n')
+  })
+
+  it('stops no bake where it is a folder, or a link that is not read', async () => {
+    const folder = baking()
+    folder.files.set(`${PLAY}/first.txt`, 'How we play it.\n')
+    expect(await folder.said(bank)).not.toContain('how-to-play.md')
+    expect(folder.files.has(PLAY)).toBe(false)
+
+    const link = baking()
+    link.files.set(PLAY, 'How we play it.\n')
+    const get = link.files.get.bind(link.files)
+    link.files.get = (file) => (file === PLAY ? undefined : get(file))
+    expect(await link.said(bank)).not.toContain('how-to-play.md')
+    expect(get(PLAY)).toBe('How we play it.\n')
   })
 })
 

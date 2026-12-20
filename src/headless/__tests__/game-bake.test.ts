@@ -180,7 +180,7 @@ describe('the folder of a game', () => {
     }
     await baked({ title: '../../Harbour', sounds })
     expect([...files.keys()].sort()).toEqual([
-      ...['harbour/bake.json', 'harbour/bank.json'],
+      ...['harbour/bake.json', 'harbour/bank.json', 'harbour/how-to-play.md'],
       'harbour/sounds/bells-whistles-or-not-or-not-or-not-or-not.wav',
       'harbour/sounds/con-sound.wav',
       ...['harbour/sounds/old-door-2.wav', 'harbour/sounds/old-door.wav'],
@@ -262,7 +262,7 @@ describe('a second bake', () => {
   it('makes nothing and writes nothing where nothing was changed', async () => {
     const { files, jobs, baked, bake } = baking()
     const first = await baked()
-    expect(first).toHaveLength(12)
+    expect(first).toHaveLength(13)
     const before = new Map(files)
     expect(await baked()).toEqual([])
     expect(jobs).toEqual([])
@@ -313,7 +313,10 @@ describe('a second bake', () => {
       ...changed(HARBOUR, { 'Old door': { sound: KNOCK, level: -9, gap: 1 } }),
       ...{ music: { village: { ...village, level: -3 } }, rooms: { hall: { space: 'hall' } } },
     }
-    expect(await baked(bank)).toEqual(['harbour/bake.json', 'harbour/bank.json'])
+    // A room is one more name that a game can say.
+    expect(await baked(bank)).toEqual([
+      ...['harbour/bake.json', 'harbour/bank.json', 'harbour/how-to-play.md'],
+    ])
     expect(jobs).toEqual([])
     const after = shipped({ files })
     expect(after.sounds?.['Old door']).toMatchObject({ level: -9, gap: 1 })
@@ -790,7 +793,9 @@ describe('a file that is not used any more', () => {
     expect((await bake(less)).data?.unused).toEqual(['sounds/old-door.wav'])
     // What comes back is there already.
     const back = { ...less, sounds: { ...less.sounds, 'Old door': { sound: KNOCK } } }
-    expect(await baked(back)).toEqual(['harbour/bake.json', 'harbour/bank.json'])
+    expect(await baked(back)).toEqual([
+      ...['harbour/bake.json', 'harbour/bank.json', 'harbour/how-to-play.md'],
+    ])
   })
 
   const { step, motor } = HARBOUR.sounds as Record<string, JsonObject>

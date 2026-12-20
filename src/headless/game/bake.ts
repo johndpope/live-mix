@@ -25,6 +25,8 @@ export interface BakeOrder {
   readonly format?: GameFormat
   /** Whether the files of earlier bakes that the bank does not name are taken away once all is done. */
   readonly tidy?: boolean
+  /** Writes the code that plays a bank once it is baked, which is put beside it. Left out, none is. */
+  readonly explain?: (bank: GameBank) => string
 }
 
 /** A thing of the bank, as it lies in the folder. */
@@ -52,6 +54,8 @@ export interface Bake {
   readonly there: number
   /** What was taken away, where that was asked for. */
   readonly tidied?: Tidied
+  /** Whether the code that plays it lies beside it. A file of somebody's can have its name. Absent where none was to. */
+  readonly isExplained?: boolean
 }
 
 /** What a bake would do, by the places of the things in the bank. */
@@ -143,7 +147,7 @@ async function bakeInto(
   host: Host,
   { signal = new AbortController().signal, onProgress }: ToolRun = {},
 ): Promise<Bake | { readonly wrong: string }> {
-  const { bank, things, tidy = false } = order
+  const { bank, things, tidy = false, explain } = order
   const { workers, held } = host
   const record = await BakeRecord.open(folder)
   if ('wrong' in record) return record
@@ -211,6 +215,7 @@ async function bakeInto(
     return {
       ...{ folder: folder.path, bank: shipped.bank, isNewBank, packing, there },
       ...(tidy ? await record.tidy(unused) : { unused }),
+      ...(explain && { isExplained: await record.explain(explain(shipped.bank)) }),
       things: lie.map((its) => {
         const { thing, kept } = its
         const more = shipped.said.get(thing.path)

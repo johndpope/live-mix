@@ -9,10 +9,11 @@ import { STOCK_DEVICES } from '../piece/sounds'
 import { counted } from '../say'
 import { atOnceIn, heardBeforeIn } from './at-once'
 import { type Compared, NOTHING, problemNamed } from './compare'
-import { type GameReport } from './game'
+import { type GameReport, type ToMend } from './game'
 import { clockOf, gameLines, stretchLine } from './game-words'
 import { toldInFull, twelveLine } from './harmony-words'
 import { leftLines } from './left-words'
+import { mendLines } from './mend-words'
 import { whenSaid } from './moments'
 import { throughSaid } from './on-mix'
 import { type Outline } from './outline'
@@ -94,6 +95,8 @@ export interface WordsOptions extends SaidBefore, HeardOf {
    * alone. Unless that is said, it does for a piece that is changed from no other.
    */
   readonly allUnseen?: boolean
+  /** What there is to put right that nobody measured. It is told once, and so it is no part of the report. */
+  readonly toMend?: readonly ToMend[]
   /** The report on all of a piece, where this one can be on a stretch of it: what nobody looked at is known from there. */
   readonly cutFrom?: Report
 }
@@ -123,11 +126,25 @@ function roomiest(report: Report, options: WordsOptions): string {
 }
 
 function textOf(report: Report, options: WordsOptions, besideThem?: BesideThem): string {
-  const { since, beside, found: foundHere = false, kept = false, heard, ...before } = options
+  const {
+    since,
+    beside,
+    found: foundHere = false,
+    kept = false,
+    heard,
+    toMend = [],
+    ...before
+  } = options
   const { title, problems, piece, game, credits } = report
   const { allUnseen = piece !== undefined && !since, cutFrom = report } = options
-  const found =
-    problems.length === 0 ? 'no problem found' : `${counted(problems.length, 'problem')}`
+  const mends = [...toMend, ...(game?.toMend ?? [])]
+  const some = [
+    ...(problems.length > 0 ? [counted(problems.length, 'problem')] : []),
+    ...(mends.length > 0
+      ? [`${counted(mends.length, 'thing')} to put right${game ? ' in its bank' : ''}`]
+      : []),
+  ]
+  const found = some.length === 0 ? 'no problem found' : some.join(' and ')
   // What is wrong and left to answer comes before what is only worth a look.
   const isLeft = problems.some((its) => !isFine(its, before))
   const codes = isLeft ? [] : [...heardBeforeIn(report, before), ...atOnceIn(report, before)]
@@ -159,6 +176,7 @@ function textOf(report: Report, options: WordsOptions, besideThem?: BesideThem):
   return [
     `${title}: ${found}${besideThem?.found ?? ''}${first}. ${aboutIt(report)}`,
     ...problemLines(problems, before, { where: kept ? KEPT_WHOLE : '', game }),
+    ...mendLines(mends, { after: toldInFull(problems, IN_FULL).length }),
     // One that is silent has none.
     ...(figures.length > 0 ? ['', ...figures] : []),
     ...(since ? ['', againstLine('since', since)] : []),
@@ -166,7 +184,10 @@ function textOf(report: Report, options: WordsOptions, besideThem?: BesideThem):
     ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
     '',
     ...(foundHere ? [] : unseenLines(cutFrom, options, allUnseen)),
-    heard ?? (foundHere ? NOT_HEARD_HERE : askedOf(report, before, besideThem?.nearer)),
+    heard ??
+      (foundHere
+        ? NOT_HEARD_HERE
+        : askedOf(report, before, { nearer: besideThem?.nearer, isMend: mends.length > 0 })),
   ].join('\n')
 }
 
@@ -197,7 +218,11 @@ export function outlineText(
  * of, where the text says what brings it `nearer`. And nobody listens again before
  * what they heard is answered: they called that wrong, so it is not meant.
  */
-function askedOf(report: Report, before: SaidBefore, nearer = false): string {
+function askedOf(
+  report: Report,
+  before: SaidBefore,
+  { nearer = false, isMend = false }: { readonly nearer?: boolean; readonly isMend?: boolean } = {},
+): string {
   const { problems, remarks } = report
   // What they said of themselves is no news to them.
   const known = heardBeforeIn(report, before)
@@ -206,7 +231,11 @@ function askedOf(report: Report, before: SaidBefore, nearer = false): string {
   const measured = 'This was measured, and nobody has heard it.'
   const left = problems.filter((its) => !isFine(its, before))
   const isSome = left.length > 0 && left.length < problems.length
-  const named = [...(left.length > 0 && !isSome ? ['the problems'] : []), ...known]
+  const named = [
+    ...(left.length > 0 && !isSome ? ['the problems'] : []),
+    ...(isMend ? ['what is to be put right'] : []),
+    ...known,
+  ]
   const atOnce = atOnceIn(report, before)
   const answers = [
     ...(isSome ? ['the problems, but for those the person said are fine'] : []),

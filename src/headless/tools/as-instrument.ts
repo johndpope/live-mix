@@ -19,16 +19,30 @@ const TONAL = 0.5
 const NAME = 40
 
 /** What the instrument is called: the name of the recording up to its first sign, and never that name itself. */
-const calledBy = ({ name }: LibrarySound): string => {
+export const calledBy = ({ name }: LibrarySound): string => {
   const [first] = name.split(/[,;:@()[\]"]/)
   return `my ${[...first.trim()].slice(0, NAME).join('').trim() || 'notes'}`
 }
 
-const madeWith = (its: LibrarySound): string =>
-  `make_instrument with ${JSON.stringify({ name: calledBy(its), of: its.id })}`
+/** What `make_instrument` is sent for it. */
+export const madeOf = (its: LibrarySound): { readonly name: string; readonly of: string } => ({
+  ...{ name: calledBy(its), of: its.id },
+})
+
+export const madeWith = (its: LibrarySound): string =>
+  `make_instrument with ${JSON.stringify(madeOf(its))}`
 
 /** Whether it goes by a beat, as far as the library knows: then it is a loop or a phrase, and is played as that. */
-const goesByBeat = ({ tempo, beats }: LibrarySound): boolean => tempo !== null || beats !== null
+export const goesByBeat = ({ tempo, beats }: LibrarySound): boolean =>
+  tempo !== null || beats !== null
+
+/** Whether several notes were read in it for sure, and each of them stands alone with a rest behind it. */
+export const standsApart = ({ kind, notes, phrases, strokes, sure }: Playing): boolean =>
+  kind === 'line' &&
+  notes.length >= NOTES &&
+  phrases.length === notes.length &&
+  strokes.length === 0 &&
+  sure >= SURE
 
 /**
  * What is said of a recording whose notes were read, where each of them stands alone:
@@ -36,10 +50,7 @@ const goesByBeat = ({ tempo, beats }: LibrarySound): boolean => tempo !== null |
  * note to note, a chord, a stroke, or what goes by a beat.
  */
 export function apartSaid(its: LibrarySound, playing: Playing, hasGrid: boolean): string {
-  const { kind, notes, phrases, strokes, sure } = playing
-  const isApart =
-    kind === 'line' && notes.length >= NOTES && phrases.length === notes.length && sure >= SURE
-  if (!isApart || hasGrid || goesByBeat(its) || strokes.length > 0) return ''
+  if (!standsApart(playing) || hasGrid || goesByBeat(its)) return ''
   return `Each of its notes stands alone, so it can be an instrument, and that plays any tune you write: ${madeWith(its)}. A part then has {"sound":${JSON.stringify(calledBy(its))}}.`
 }
 

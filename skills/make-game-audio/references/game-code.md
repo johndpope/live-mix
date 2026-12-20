@@ -113,6 +113,6 @@ await audio.prepare()
 }
 ```
 
-The game plays the notes itself, so a dial can turn a control in the middle of a bar. Every part has to be an instrument of Live Mix. `describe_sounds` names its controls, and `"device": 1` turns one of its first effect. A part here also takes `level`, `pan`, a `layer`, and `room`: how much of it goes into the room, in dB. The page has to hand in the instruments: the answer of the bake says how.
+One bar goes round in 2 s: write sections for a minute. The game plays the notes itself, so a dial can turn a control in the middle of a bar. Every part has to be an instrument of Live Mix. `describe_sounds` names its controls, and `"device": 1` turns one of its first effect. A part here also takes `level`, `pan`, a `layer`, and `room`: how much of it goes into the room, in dB. The page has to hand in the instruments: the answer of the bake says how.
 
 Where the game's code makes the music, `player` stands in the place of `piece`, with the name it has there. A rehearsal is silent then.

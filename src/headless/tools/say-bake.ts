@@ -8,14 +8,17 @@ import { BUDGET } from '../../game/loader'
 import { type GameBank, type When } from '../../game/types'
 import { type Bake, type BakedThing, type Foreseen } from '../game/bake'
 import { SHORT_SEC } from '../game/pack'
-import { BANK_FILE } from '../game/record'
+import { BANK_FILE, PLAY_FILE } from '../game/record'
 import { type Thing, type ThingKind } from '../game/thing'
 import { type Issue } from '../issues'
 import { listed } from '../names'
+import { type ToMend } from '../report/game'
+import { mendLines, type OfBank } from '../report/mend-words'
 import { listedShort } from '../report/say'
 import { counted, quoted, sizeSaid, tailOf } from '../say'
 import { mendedLines } from './issue-lines'
 import { baseOf, CODE_PAGE, codeLines } from './say-game-code'
+import { readWorkName } from './works'
 
 /** How many things are named in a row, and how many get a line of their own. */
 const NAMED = 12
@@ -43,10 +46,17 @@ export interface Found {
   readonly missing: ReadonlyMap<string, string>
   /** What the bank was in, where it was baked by a name, and the change to that which is not made yet. */
   readonly source?: { readonly name: string; readonly unmade?: string }
+  /** What there is to put right in its music, and the music as it was sent, where that was no rehearsal. */
+  readonly toMend?: readonly ToMend[]
+  readonly sent?: GameBank['music']
 }
 
 /** All of it as a text. `name` is that of the folder. */
-export function bakeText(name: string, its: Bake, { issues, missing, source }: Found): string {
+export function bakeText(
+  name: string,
+  its: Bake,
+  { issues, missing, source, toMend = [], sent = {} }: Found,
+): string {
   const { folder, things, unused, bank, tidied } = its
   return [
     `${name} is baked: ${doneSaid(its, missing)}`,
@@ -57,12 +67,13 @@ export function bakeText(name: string, its: Bake, { issues, missing, source }: F
     '',
     ...mendedLines(issues),
     ...(filesOf(things).length === 0 ? [] : [...costLines(things), ...plainSaid(its), '']),
+    ...toMendLines(toMend, source ? { rehearsal: readWorkName(source.name).name } : { sent }),
     ...lookLines(its, missing),
     ...recordingLines(things),
     ...unusedLines(unused, tidied !== undefined),
     ...tidiedLines(tidied, unused),
     ...dialLines(bank),
-    playedSaid(bank),
+    playedSaid(its),
     ...codeLines(baseOf(folder, name), bank),
   ].join('\n')
 }
@@ -245,7 +256,10 @@ const plainSaid = ({ packing: { why }, things }: Bake): string[] =>
         `All of it is WAV. Music, beds, stings, lines and long effects take at least eight times as many bytes so as they would packed. ${why}`,
       ]
 
-// --- What is worth a look ------------------------------------------------------------------------
+// --- What is to be put right, and what is worth a look -------------------------------------------
+
+const toMendLines = (toMend: readonly ToMend[], its: OfBank): string[] =>
+  toMend.length === 0 ? [] : ['to put right in the bank:', ...mendLines(toMend, its), '']
 
 function lookLines({ things, bank }: Bake, missing: Found['missing']): string[] {
   const loud = tooLoud(things, bank)
@@ -370,7 +384,7 @@ function dialLines(bank: GameBank): string[] {
   return [`dials: ${said.join('. ')}.${asked}`, '']
 }
 
-function playedSaid({ music = {} }: GameBank): string {
+function playedSaid({ bank: { music = {} }, isExplained }: Bake): string {
   const theyAre = (its: typeof live): string =>
     `${listed(its.map(([name]) => `music.${name}`))} ${its.length === 1 ? 'is' : 'are'}`
   const own = Object.entries(music).filter(([, { player }]) => player !== undefined)
@@ -384,7 +398,7 @@ function playedSaid({ music = {} }: GameBank): string {
     ),
   )
   return [
-    `The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, as in the code below. What else it can say, what is loaded when, and a page to try the folder are in music_guide under ${quoted(CODE_PAGE)}.`,
+    `The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, as in the code below${isExplained ? `, which lies there as ${PLAY_FILE} too` : ''}. What else it can say, what is loaded when, and a page to try the folder are in music_guide under ${quoted(CODE_PAGE)}.`,
     ...(own.length === 0
       ? []
       : [
