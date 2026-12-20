@@ -3,7 +3,7 @@
 // by how far two of them are apart.
 
 import { usesFlats as chordUsesFlats } from '../../library/keys'
-import { type Chord, type MusicKey, pitchName, usesFlats } from '../music'
+import { type Chord, pitchName, usesFlats } from '../music'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { counted } from '../say'
 import { type PlacedTone, type Scene } from './harmony-scene'
@@ -111,10 +111,6 @@ export function notesAt(
   const over = chordSaid(scene, from)
   return { notes: [nameOf(mine)], ...(over !== undefined && { over }) }
 }
-
-/** The key of a frame, where one is written. */
-export const keyAt = ({ timeline }: Scene, frame: number): MusicKey | undefined =>
-  sectionAt(timeline, timeline.beatAt(frame * TONE_FRAME)).section.key
 
 const OCTAVES = ['', 'an octave', 'two octaves', 'three octaves', 'four octaves', 'five octaves']
 

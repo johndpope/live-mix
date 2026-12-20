@@ -71,7 +71,7 @@ function howMuch({ sounds, loops, instruments, families }: LibraryFound): string
     .map(([family, count]) => `${family} ${count}`)
   if (kinds.length === 0) return `${all}${round}.`
   const more = kinds.length > KINDS + 1 ? ' kinds' : ''
-  return `${all}${round}. The sounds by kind: ${listedShort(kinds, KINDS)}${more}.`
+  return `${all}${round}. What they are: ${listedShort(kinds, KINDS)}${more}.`
 }
 
 /**

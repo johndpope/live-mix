@@ -58,7 +58,11 @@ const SEVERAL =
  * What is said of a note or a chord. A bracket with one word in it, and no
  * space before it, is part of that, or the 2 of `C4(2)` would be a MIDI note.
  */
-const SAID = String.raw`(?:[^\s,|()[\]~]|\([^\s,|()[\]]*\)|\[[^\s,|()[\]]*\])*~?`
+const SAYS = String.raw`(?:[^\s,|()[\]~]|\([^\s,|()[\]]*\)|\[[^\s,|()[\]]*\])*`
+/** All of that with the sign of a tie, which ends it. A length or a level right behind the sign is of the same note. */
+const SAID = String.raw`${SAYS}(?:~[:@][^\s,|()[\]~]${SAYS})*~?`
+/** Where the sign of a tie can stand in that, and the brackets, in which it is none. */
+const TIE = /\([^()]*\)|\[[^[\]]*(?:\]|$)|~(?=[:@]|$)/g
 /** How often something is played, with a space in it. */
 const TIMES = String.raw`[xX×*]\s+\d+(?![^\s,|()])`
 /**
@@ -130,6 +134,10 @@ interface Group {
   readonly whole: boolean
 }
 
+/** A note, a chord or a word without the sign of a tie. */
+const withoutTie = (token: string): string =>
+  token.replace(TIE, (found) => (found === '~' ? '' : found))
+
 /** A level from 1 to 127, or as a share of full, as a velocity. Nothing when it is neither. */
 export function readLevel(level: number, share: boolean): number | undefined {
   if (share) return level > 0 && level <= 1 ? level : undefined
@@ -191,12 +199,13 @@ export class NoteText {
         else {
           this.found.wrong('a ] closes no [, and a chord is written as in [C4 E4]:2', this.bar)
         }
-      } else if (sign === '[') this.chord(this.once(token))
+      } else if (sign === '[') this.chord(this.tiedLast(this.once(token)))
       else {
         const sofar = (signs: number): string => this.text.slice(Math.max(0, index - signs), index)
         const isNumber = !this.words && before === '[' && /^\d/.test(token)
         if (isNumber && BEGUN_LEVELS.test(sofar(80))) this.byNumber(token)
-        this.word(this.once(token), !token.includes(':') && BEGUN_LENGTH.test(sofar(16)))
+        const isDecimal = !token.includes(':') && BEGUN_LENGTH.test(sofar(16))
+        this.word(this.tiedLast(this.once(token)), isDecimal)
       }
       before = sign
     }
@@ -234,6 +243,19 @@ export class NoteText {
       () => [`(${played})*${times}`],
     )
     return played
+  }
+
+  /** A note with the sign of its tie last, where more of it stands behind that. With two lengths or two levels it cannot be read. */
+  private tiedLast(token: string): string {
+    const bare = withoutTie(token)
+    const read = `${bare}~`
+    const isTwice = /:.*:|@.*@/.test(bare.slice(bare.indexOf(']') + 1))
+    if (this.words || bare === token || read === token || isTwice) return token
+    this.mended(
+      'tie',
+      `${quoted(token)} was read as ${read}: the ~ of a tie is written last, behind the length and how hard it is`,
+    )
+    return read
   }
 
   /** Where the next items go, or nothing when there is no room for so many more. */
@@ -381,12 +403,13 @@ export class NoteText {
 
   /** A word without the sign of a tie, where there are none. */
   private untied(token: string): string {
-    if (!this.words || !token.endsWith('~')) return token
+    const bare = withoutTie(token)
+    if (!this.words || bare === token) return token
     this.found.wrong(
       `the ~ of ${quoted(token)} is a tie, which is for notes: ${this.words.longer}`,
       this.bar,
     )
-    return token.slice(0, -1)
+    return bare
   }
 
   /** The note a word names, or nothing, which is said. */

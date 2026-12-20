@@ -344,7 +344,7 @@ describe('a name that several sounds have', () => {
 describe('words for something that comes with the package', () => {
   it.each<[asked: string, no: string, was: string, next: string, lift: string]>([
     [
-      ...(['accordion', 'organ: Accordion'] as const),
+      ...(['an accordion', 'organ: Accordion'] as const),
       ...(['organ with the preset "Accordion"', 'organ with the preset "Harmonium"'] as const),
       'organ: Accordion',
     ],

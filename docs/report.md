@@ -997,11 +997,14 @@ What only the finished sound shows is left to its report: how a note rings on on
 damped, what a room gives back, the overtones of a recording, what the effects behind a
 recording or a group do to its notes, and what a drum rings on, whether of a kit or by
 itself. Of those effects only the low cut of an equaliser is reckoned with before. The check
-ends with what of that a piece has. How loud a note comes to be is known less well before it
-is rendered, and one that was read of a recording counts as loud until it is over, though it
-may have died away by then. So what lies right at a limit can be told by one of the two
-alone. In the ten pieces [with nothing wrong](#how-often-it-stays-silent) neither of them
-tells of a problem between their notes.
+ends with what of that a piece has, and with the parts in which a recording plays whose notes
+nobody could read, in the words of the report: `not made out: the notes in "pads", which is a
+recording.` Once the person has said of a version that they fit, neither its report nor a check
+of it says so any more. How loud a note comes to be is known less well before it is rendered,
+and one that was read of a recording counts as loud until it is over, though it may have died
+away by then. So what lies right at a limit can be told by one of the two alone. In the ten
+pieces [with nothing wrong](#how-often-it-stays-silent) neither of them tells of a problem
+between their notes.
 
 ### How far it can be believed
 

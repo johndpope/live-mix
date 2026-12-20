@@ -51,11 +51,11 @@ If npm says that a script of it was blocked, leave that so: it has run by then. 
 
 ## How to work
 
-1. **Ask** what the player does most, which states the game has, how long people play at a stretch, what it runs in, how much a player may have to fetch, and where their recordings are. A bank plays in a web page. Any other engine gets the files alone, baked with `"format": "wav"`, and its programmer builds the layers, the rooms and the rules.
+1. **Ask** what the player does most, which states the game has, how long people play at a stretch, what it runs in, how much it may fetch, and where their recordings are. A bank plays in a web page. Without the package two loops may do: `game-code`. Any other engine gets the files alone, baked with `"format": "wav"`, and its programmer builds layers, rooms and rules.
 2. **Agree on the names** with whoever writes the game: one for each thing that happens, place and dial. The code has only these names, so all but a name can change later.
 3. **Make each piece of music by itself** until it is right: [game-music](references/game-music.md).
-4. **Write the bank**: [game-bank](references/game-bank.md). Begin with one piece, one place and the three sounds that are heard most.
-5. **Rehearse it** with a script of what a player really does in a minute: [game-script](references/game-script.md). Put right what it finds, in three rounds at most. Through a server of tools a second one takes seconds.
+4. **Write the bank**: [game-bank](references/game-bank.md). Begin with one piece, one place and the three sounds heard most.
+5. **Rehearse it** with a script of what a player does in a minute: [game-script](references/game-script.md). Put right what it finds in three rounds at most. Through a server of tools a second one takes seconds.
 6. **Let the person listen** to it, and ask about one second.
 7. **Bake it**, and put it into the game: [game-code](references/game-code.md).
 
@@ -72,7 +72,7 @@ No problem found only means that nothing is broken. Beyond that:
 
 The word behind `json` says where a block goes: a `piece` to `make_music`, a `bank` to `rehearse_game_audio`, any other to the tool of its name. The recordings stand for those you find.
 
-Somebody waits for the last train. The music first, in sections of two bars, 5.7 s each and 69 s in all. Its recordings have four bars, so `B` and `D` play their other half:
+Somebody waits for the last train. The music first, in sections of two bars, 5.7 s each, 69 s in all. Its recordings have four bars, so `B` and `D` play their other half:
 
 ```json piece
 {

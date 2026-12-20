@@ -15,6 +15,7 @@ import { readBank, SPACES } from '../game'
 import { checkPiece, HEADLESS_TOOLS, issueLine, recipeNamed, type Unread } from '../headless'
 import { hostOf } from '../headless/__tests__/tools-support'
 import { comesAgainAfter } from '../headless/game/comes-again'
+import { followsWithin } from '../headless/game/follows'
 import { thingsOf } from '../headless/game/things'
 import { PROBLEMS, REMARKS } from '../headless/report'
 import { codeLines } from '../headless/tools/say-game-code'
@@ -56,7 +57,7 @@ describe('the examples', () => {
     }
   })
 
-  it('are as many without a mark, which nothing reads, as the page on this repository says', () => {
+  it('are as many without a mark above them as the page on this repository says', () => {
     const contributing = fileText('docs/contributing.md').replace(/\s+/g, ' ')
     for (const page of [
       ...pageNames,
@@ -99,8 +100,12 @@ describe('the examples', () => {
     const { things } = await thingsOf(value, hostOf())
     const [evening, ...others] = things.filter(({ kind }) => kind === 'music')
     expect(others).toEqual([])
-    const round = comesAgainAfter(evening.phrases?.() ?? []).toFixed(1)
-    const know = [`How long the music plays before nothing new comes: "evening" ${round} s.`]
+    const phrases = evening.phrases?.() ?? []
+    const late = followsWithin(value.music?.evening.layers ?? {}, phrases)
+    const know = [
+      `How long the music plays before nothing new comes: "evening" ${comesAgainAfter(phrases).toFixed(1)} s.`,
+      `How long until the music follows a dial that is turned from one end to the other: "evening" up to ${late} s, since a layer comes and goes where a section ends.`,
+    ]
     expect(gamePage).toContain(codeLines('/game_audio/mountain-hut/', value, know).join('\n'))
   })
 

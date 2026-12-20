@@ -1,12 +1,14 @@
 // What is weak in single keys of an instrument that somebody's playing was made
 // into: which ones other notes sound in, which slide into their note, which are a
-// roll, and which notes are played far from where any of them was recorded, with
-// the one more recording that would help the most. The rest is said in ./told.ts.
+// roll, which stand to one side, and which notes are played far from where any of
+// them was recorded, with the one more recording that would help the most. The rest
+// is said in ./told.ts.
 
 import { noteName } from '../entry'
-import { type MeasuredKey } from './even'
-import { inWords, nameOf } from './sentences'
+import { mean, type MeasuredKey } from './even'
+import { inWords, nameOf, range } from './sentences'
 import { SLIDES_CENTS } from './starts'
+import { MOST_LEAN } from './stroke'
 
 /** All keys with a fault are named, up to so many: whoever writes for the instrument goes round them. */
 const NAMED = 12
@@ -16,6 +18,13 @@ const APART = 9
 export const FAR = 5
 /** So many places between keys are told. */
 const PLACES = 3
+/** From so much on a key leans to one side, in dB, and a tune jumps to it from one beside it that leans so differently. */
+const LEANS_DB = 9
+/** It is told where such keys are so much of all of them. */
+const LEAN_SHARE = 1 / 4
+/** What mends it, as it is written. */
+const TO_THE_MIDDLE =
+  '{"device":"utility","params":{"width":0}} among the "effects" of its part puts all of it in the middle.'
 
 /** The one of some values that is the furthest from zero, or the highest. */
 const worst = (values: readonly number[]): number | undefined =>
@@ -92,4 +101,51 @@ export function farApart(keys: readonly MeasuredKey[]): string[] {
   return [
     `There is no recording ${gaps.join(', and ')}, so ${inWords(far)} ${is} played ${FAR} half steps or more away from the nearest one, and ${is} less like it. One more recording helps the most at ${noteName(Math.round((low.key + high.key) / 2))}.`,
   ]
+}
+
+/**
+ * Keys that stand to one side, where a tune jumps there and back, or all of
+ * them. A piano goes across the room from its lowest key to its highest, and
+ * little of the way from one key to the next. And between two microphones a
+ * room takes some tones away from one of them, so one or two keys of a good
+ * recording lean as far. A key that was given a place of its own stands there
+ * on purpose, and what has one channel is in the middle.
+ */
+export function leaning(keys: readonly MeasuredKey[]): string[] {
+  const placed = keys.flatMap((own) => {
+    const leans = own.takes.flatMap(({ stroke }) => (stroke ? [stroke.lean ?? 0] : []))
+    const isGiven = own.takes.some(({ take }) => take.pan)
+    return isGiven || leans.length === 0 ? [] : [{ name: nameOf(own), lean: mean(leans) }]
+  })
+  // As it is told, in whole dB.
+  const leansTo = (side: number) => placed.filter(({ lean }) => Math.round(side * lean) >= LEANS_DB)
+  const sides = [-1, 1].flatMap((side) => {
+    const those = leansTo(side)
+    if (those.length === 0) return []
+    const by = leansBy(those.map(({ lean }) => side * lean))
+    return [{ those, where: `to the ${side < 0 ? 'left' : 'right'} by ${by}` }]
+  })
+  const [first] = sides
+  const isWhole = first?.those.length === keys.length
+  if (isWhole) return [`All of it leans ${first.where}. ${TO_THE_MIDDLE}`]
+  const lean = sides.flatMap(({ those }) => those)
+  const isJump = placed.some((own, i) => {
+    const before = placed[i - 1] ?? own
+    return (
+      (lean.includes(own) || lean.includes(before)) && Math.abs(own.lean - before.lean) >= LEANS_DB
+    )
+  })
+  if (!isJump || lean.length < LEAN_SHARE * placed.length) return []
+  const said = sides.map(({ those, where }, i) => {
+    const names = those.map(({ name }) => name)
+    const verb = i > 0 ? '' : names.length === 1 ? 'leans ' : 'lean '
+    return `${inWords(names, NAMED)} ${verb}${where}`
+  })
+  return [`${said.join(' and ')}, so a tune jumps sideways there. ${TO_THE_MIDDLE}`]
+}
+
+/** By how much some keys lean to one side. Where the other side has nothing on it, nobody can tell. */
+function leansBy(those: readonly number[]): string {
+  const by = those.map(Math.round)
+  return Math.max(...by) < MOST_LEAN ? range(by, 'dB') : `${Math.min(...by)} dB or more`
 }

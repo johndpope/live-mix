@@ -4,9 +4,9 @@ Music that follows a game: calm and danger in one piece, and stings.
 
 ## How fast it follows
 
-- **At once**: a sting, a sound, and any change with [`over`](game-script.md): what a player has to know now.
+- **At once**, for what is urgent: a sting, a sound, any change with [`over`](game-script.md).
 - **As a dial glides**, in about three seconds: a bed with a `dial`.
-- **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next. A dial has to be past its mark then.
+- **At the end of a section**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next. A dial takes 0.8 seconds to pass a mark at 0.5: with sections of 4 seconds a layer comes within 5.8.
 
 ## A calm and a danger in one piece
 
@@ -100,7 +100,7 @@ All pieces come out equally loud, each with all its layers, so give a calm one a
 
 ## What each piece needs
 
-- **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts `beats * 60 / tempo` seconds: a bar of 4/4 has four beats, one of 6/8 three.
+- **Sections of 3 to 8 seconds.** After 22 seconds of waiting the old piece is cut. One lasts `beats * 60 / tempo` seconds: 4/4 has four beats a bar, 6/8 three.
 - **A long round**, with `"loop": true`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one where others play.
 - **No beginning, no end**: no intro, no last chord. One that ends gets an empty section to ring out in. `performing` bends the time, and sections get longer than written: `{ "bend": 0, "close": 0 }` keeps them even.
 - **What moves over the whole piece comes back** with each round: end it where it began ([movement](../../make-music/references/movement.md)).

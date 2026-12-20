@@ -849,7 +849,7 @@ stands right after it, with no space.
 | `[C4@50 E4 G4@100]:2@80`         | One of them can say for itself how hard it is struck. How long they are is said of all. A number by itself in a chord is a note, 60 for C4        |
 | `r` `r:2`                        | A rest                                                                                                                                            |
 | `C4:4 \| D4:2 E4`                | A bar line. It holds each bar to its beats: one with too few gets a rest at its end and is told, and one with too many is refused                 |
-| `C4:4~ \| C4:1 D4 E4 F4`         | `~` ties a note to the same note after it, so that a note goes on over a bar line. It stands last. In a chord it ties what the next chord has too |
+| `C4:4~ \| C4:1 D4 E4 F4`         | `~` ties a note to the same one after it, over a bar line and not into the next section. It stands last. In a chord it ties what the next has too |
 | `C4:8 \| D4:4`                   | A note, a chord or a rest that stands alone in its bar may last several bars. These are three                                                     |
 | `(C4:1 D4)*2` `(C4:4 \| D4:4)*2` | A group, and how often it is played. Groups can stand in each other                                                                               |
 | `C4:1, D4, E4`                   | Commas and new lines are read as spaces                                                                                                           |
@@ -1527,6 +1527,12 @@ in the change it becomes the first version of a piece of its own.
   An object that says all of what it is, such as one with a `device`, takes the place of
   such a list, which is told: a list is written whole, with each of them in it.
 - **A text, a number and a list are replaced whole:** a title, a level, a list of effects.
+  An effect that stood there and is in the new list too loses its preset and each knob that
+  the new list does not name again. The answer names up to four of these and counts the rest,
+  and where one effect stands alone it has the object that would have kept them. An effect
+  that is given another preset there begins anew with it, and nothing is said of its knobs.
+  Nor is anything said of a knob that a move over the whole piece holds, or of the `mix` of an
+  echo that its space makes wet by itself: where they stood, nobody heard them.
 - **A text where an object can stand is one field of it,** and what else was said there
   stays. `"tune": "flute"` is `"tune": {"sound": "flute"}`, and the part keeps its level,
   its sends and its effects. A space or an effect by its name alone is its `device`, and the
@@ -1607,6 +1613,7 @@ And these are texts for one bar of 4/4:
 | `D4:4 \| F4:4` | `holds 2 bars where the section has 1`                                                                                 |
 | `D:4`          | `bar 1: "D" needs its octave, as in D4. Nearest: D4.`                                                                  |
 | `D4 :2`        | `bar 1: ":2" stands alone, and belongs right after a note, as in C4:2`                                                 |
+| `D4:2~@92 D4`  | `bar 1: "D4:2~@92" was read as D4:2@92~: the ~ of a tie is written last, behind the length and how hard it is`         |
 | `D4:1*4`       | `bar 1: "D4:1*4" says how often it is played, and only a group can, as in (C4:1 D4:1)*2. Nearest: (D4:1)*4.`           |
 | `D4:4@MF`      | `bar 1: "D4:4@MF" has a level that is no whole number from 1 to 127 and no mark from ppp to fff, as in C4@80 or C4@mf` |
 | `D4@0.5 r:3`   | `bar 1: the level in "D4@0.5" was read as a share of full, @64: levels go from 1 to 127`                               |

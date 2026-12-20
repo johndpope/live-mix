@@ -213,11 +213,13 @@ describe('a setting in a change that a move over the whole piece holds', () => {
       'mended: parts: "keys" went, with all that the sections play, pedal and move of it',
     ])
     // What stood there by itself was never written, and is what it was all the same.
-    const { mix } = effects(7, -8, 12, 0.38)
-    const usual = { ...BASE, mix: { ...(mix as JsonObject), moves: { 'ambient-eq.body': 4 } } }
-    const body = (is: number): JsonObject => ({
-      mix: { effects: [{ device: 'ambient-eq', params: { body: is } }] },
+    const eq = { low: 7, presence: -8, air: 12 }
+    const wide = { device: 'stereo-widener', params: { width: 0.38 } }
+    const having = (params: JsonObject): JsonObject => ({
+      effects: [{ device: 'ambient-eq', params }, wide],
     })
+    const usual = { ...BASE, mix: { ...having(eq), moves: { 'ambient-eq.body': 4 } } }
+    const body = (is: number): JsonObject => ({ mix: having({ ...eq, body: is }) })
     expect(changed(body(0), usual).said).toEqual([])
     expect(changed(body(1), usual).said).toHaveLength(1)
     // So it is with the middle, and with what a preset or a ready sound sets.

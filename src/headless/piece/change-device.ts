@@ -3,27 +3,18 @@
 // for the first of them. So neither goes on beside the other, wherever a
 // device stands: in a space, or among the effects of a piece or a sound.
 
-import { type DeviceDescriptor } from '../../core/devices/registry'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { deviceNamed } from '../devices'
 import { inside } from '../fields'
 import { type Issue } from '../issues'
-import { editDistance, listed, plainName } from '../names'
+import { listed } from '../names'
 import { mapIn } from './change-mix'
-import { chainNamed, effectsNear } from './effects'
+import { chainNamed, deviceMeant, effectsNear } from './effects'
 import { STOCK_DEVICES } from './sounds'
 import { SOUND_PLACES, writeOut } from './written-out'
 
 /** What is said of the one device that it stands beside. */
 export const BESIDE_DEVICE = ['preset', 'params'] as const
-
-/** The device that has a name, or the one whose name it is but for one letter. */
-function deviceMeant(name: string): DeviceDescriptor | undefined {
-  const is = deviceNamed(name, STOCK_DEVICES)
-  const near = is ? undefined : effectsNear(name, STOCK_DEVICES).at(0)
-  const isSlip = near !== undefined && editDistance(plainName(name), plainName(near)) <= 1
-  return isSlip ? deviceNamed(near, STOCK_DEVICES) : is
-}
 
 /**
  * What goes with the device that `was` there, where a change names `other`.
@@ -34,7 +25,7 @@ function deviceMeant(name: string): DeviceDescriptor | undefined {
  * that a change puts in its place.
  */
 export function ofDevice(was: JsonValue | undefined, other: JsonValue): readonly string[] {
-  const before = typeof was === 'string' ? deviceMeant(was) : undefined
+  const before = typeof was === 'string' ? deviceMeant(was, STOCK_DEVICES) : undefined
   const now = typeof other === 'string' ? deviceNamed(other, STOCK_DEVICES) : undefined
   if (!before || before.id === now?.id) return []
   if (now || typeof other !== 'string' || chainNamed(other)) return BESIDE_DEVICE

@@ -8,7 +8,7 @@ import { isId } from '../../library/entry'
 import { deviceNamed } from '../devices'
 import { inside } from '../fields'
 import { type Issue } from '../issues'
-import { nearestNames } from '../names'
+import { nearestNames, plainName } from '../names'
 import { type FoundSound } from '../piece'
 import { bankPreset, bankSound } from '../piece/sounds'
 import { amount, idAndName, quoted } from '../say'
@@ -52,7 +52,10 @@ export async function recordingIn(
   const recording = recordingOf(sound, host)
   if (recording) return { id: sound.id, recording, said }
 
-  const what = `${said === undefined ? quoted(asked) : `${said}. That`} is an instrument, and a layer of the kind "recorded" plays a recording`
+  // How a preset that is called so is written for a part would lead to the same instrument here.
+  const isPreset = found.preset !== undefined && plainName(found.preset) === plainName(asked)
+  const its = isPreset ? `${quoted(asked)} is a preset of ${sound.id}` : said
+  const what = `${its === undefined ? quoted(asked) : `${its}. That`} is an instrument, and a layer of the kind "recorded" plays a recording`
   const entry = library?.get(sound.id)
   if (library && entry?.type === 'instrument') {
     const one = await recordingInside(entry, library, rejected)

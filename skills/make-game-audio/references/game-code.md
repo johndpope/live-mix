@@ -2,13 +2,13 @@
 
 What the code of a game calls, and a page that tries a baked folder.
 
-Put the folder `game_audio` where the page is served from. The game needs the package too. Ask before you install it there:
+Put the folder `game_audio` where the page is served from. The game needs the package too. Ask before you install it:
 
 ```sh install
 npm install --allow-git=root github:kieranklaassen/live-mix
 ```
 
-Every name in this code is one of the bank, here of the small station in [make-game-audio](../SKILL.md):
+The names in this code are those of the small station in [make-game-audio](../SKILL.md):
 
 ```js
 import { createGameAudio } from '@kieranklaassen/live-mix/game'
@@ -48,23 +48,27 @@ audio.resume()
 audio.reset()
 ```
 
-## What is loaded, and when
+## What is loaded when
 
-- **Before the first press** the music, the ambience, the room and the dials are kept, and begin with it. A sound, a sting or a line is dropped, and mostly in that press as well.
-- `prepare()` takes five seconds at most. It fetches the music and the ambience that are asked for, and the first sounds and stings of the bank, up to 24 MB of them. The rest is fetched when it is asked for. Then music begins late, a line waits up to 2.5 seconds, and a sound is not heard until the next time.
-- So before a level name what it needs: `audio.prepare({ music: ['waiting'], sounds: ['step'], lines: ['late'] })`, and `stings`, `ambience` and `rooms` in the same way.
-- A game holds 96 MB of decoded sound, and lets go what it used longest ago, but never what plays. `createGameAudio({ bank, base, budgetBytes: 200e6 })` holds more.
+- **Before the first press** the music, the ambience, the room and the dials are kept, and begin with it. A sound, a sting or a line is dropped, mostly in that press as well.
+- `prepare()` takes five seconds at most. It fetches the music and the ambience that are asked for, and the first sounds and stings of the bank, up to 24 MB. The rest is fetched when asked for: music begins late, a line waits up to 2.5 seconds, and a sound is not heard until the next time.
+- So before a level name what it needs, by the bank's kinds: `audio.prepare({ music: ['waiting'], sounds: ['step'] })`.
+- A game holds 96 MB of decoded sound, or `budgetBytes` beside `base`, and lets go what it used longest ago, never what plays.
 
 ## When something is silent
 
 - `audio.state().missing` names what the bank lacks and what did not load, and `dropped` why a sound was not heard.
-- The files keep their names in the next bake. So serve each version of the game from an address of its own, or a browser plays those that it kept.
-- Only Chromium was tried, and no phone. If another browser cannot read the files, bake them with `"format": "mp3"`.
-- A page with no build step takes this code as one module, which `esbuild --bundle --format=esm` makes. Beside it go the folders `wasm` and `worklets` from the package's `dist`: without them live music is silent.
+- The next bake keeps the files' names: serve each version of the game from its own address, or a browser plays what it kept.
+- Only Chromium was tried, and no phone. For a browser that cannot read the files: `"format": "mp3"`.
+- A page with no build step takes this code as one module, made by `esbuild --bundle --format=esm`. Beside it go the folders `wasm` and `worklets` of the package's `dist`, or live music is silent.
+
+## Without the package
+
+Two loops may do. Make each state a piece of its own in one key, tempo and length, with `"loop": true`, and bake both as sounds with `"held": true`. Each is then one file. Loop it from `start / sampleRate` to `(start + frames) / sampleRate` seconds, by its numbers in `bank.json`: the whole file is 0.2 longer. The page starts both in one moment, one of them silent, and fades between them.
 
 ## A page to try it
 
-It has a button for each name and a slider for each dial. Save it as `try.js` beside the folder `game_audio`, with an `index.html` that says `<script type="module" src="try-page.js"></script>`. Then `npx --yes esbuild try.js --bundle --format=esm --outfile=try-page.js --servedir=.` serves both, and says at which address. The first press only wakes the sound.
+A button for each name and a slider for each dial. Save it as `try.js` beside `game_audio`, with an `index.html` that says `<script type="module" src="try-page.js"></script>`. Then `npx --yes esbuild try.js --bundle --format=esm --outfile=try-page.js --servedir=.` serves both, and says where. The first press only wakes the sound.
 
 ```js
 import { createGameAudio } from '@kieranklaassen/live-mix/game'
@@ -113,6 +117,6 @@ await audio.prepare()
 }
 ```
 
-One bar goes round in 2 s: write sections for a minute. The game plays the notes itself, so a dial can turn a control in the middle of a bar. Every part has to be an instrument of Live Mix. `describe_sounds` names its controls, and `"device": 1` turns one of its first effect. A part here also takes `level`, `pan`, a `layer`, and `room`: how much of it goes into the room, in dB. The page has to hand in the instruments: the answer of the bake says how.
+One bar goes round in 2 s: write sections for a minute. The game plays the notes itself, so a dial can turn a control within a bar. Every part is an instrument of Live Mix: `describe_sounds` names its controls, and `"device": 1` turns one of its first effect. A part here also takes `level`, `pan`, a `layer`, and `room`: what goes into the room, in dB. The page hands in the instruments, as the answer of the bake says.
 
-Where the game's code makes the music, `player` stands in the place of `piece`, with the name it has there. A rehearsal is silent then.
+Where the game's code makes the music, `player` takes the place of `piece`, with its name there. A rehearsal is silent then.

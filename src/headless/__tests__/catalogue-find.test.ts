@@ -339,6 +339,29 @@ describe('the sound of a part', () => {
     }
   })
 
+  it.each([
+    ['Driven grand', 'felt-piano', 'Driven grand'],
+    ['worn TAPE', 'club-kit', 'Worn tape'],
+  ])(
+    'is the preset that a name is of, which is said with what is written to have it: %s',
+    async (asked, id, preset) => {
+      const written = `${id}: ${preset}`
+      expect(await finder.find(asked)).toMatchObject({
+        ...{ sound: { id }, preset },
+        said: `"${asked}" is a preset of ${id}, which was taken with it: write "${written}"`,
+      })
+      const again = await finder.find(written)
+      expect(again).toMatchObject({ sound: { id }, preset })
+      expect(again).not.toHaveProperty('said')
+    },
+  )
+
+  it('is no name where there is one word more, though it leads to that preset', async () => {
+    expect(await finder.find('a driven grand')).toMatchObject({
+      said: '"a driven grand" is the name of no sound, and the nearest to it was taken: felt-piano with the preset "Driven grand"',
+    })
+  })
+
   it.each(['door slam', 'huge reverb', 'an old zorblatt'])(
     'is refused where nothing that a part plays is it, with the nearest: %s',
     async (asked) => {
@@ -371,7 +394,7 @@ describe('the sound of a part', () => {
   })
 
   it('is kept as an instrument and the preset of it, where that is the nearest', async () => {
-    const { piece, document, issues } = await pieceWith('koto')
+    const { piece, document, issues } = await pieceWith('a koto')
     expect(issues.map(({ kind, path }) => [kind, path])).toEqual([['mended', 'parts.tune.sound']])
     const { sound, preset } = (document?.parts as { tune: Record<string, string> }).tune
     expect(preset).toMatch(/koto/i)
@@ -382,6 +405,30 @@ describe('the sound of a part', () => {
     const again = await checkPiece(document, { finder })
     expect(again.issues).toEqual([])
     expect(again.document).toEqual(document)
+  })
+
+  it('says that a preset beside it goes before the one that the name or the words led to', async () => {
+    const before = '. The preset that stands beside it goes before that one'
+    for (const asked of ['Driven grand', 'a driven grand']) {
+      const [{ issues }, other] = await Promise.all([
+        pieceWith(asked),
+        pieceWith(asked, { preset: 'Bare' }),
+      ])
+      expect(other.document?.parts).toMatchObject({ tune: { sound: 'felt-piano', preset: 'Bare' } })
+      expect(other.issues.map(issueLine)).toEqual([`${issueLine(issues[0])}${before}`])
+      // Its own preset once more is no other one.
+      const same = await pieceWith(asked, { preset: 'driven grand' })
+      expect(same.issues).toEqual(issues)
+    }
+    // Of a sound that is written with its preset nothing else is said.
+    const [full, twice] = await Promise.all(
+      ['Bare', 'driven grand'].map((preset) => pieceWith('felt-piano: Driven grand', { preset })),
+    )
+    expect(full.document?.parts).toMatchObject({ tune: { sound: 'felt-piano', preset: 'Bare' } })
+    expect(full.issues.map(issueLine)).toEqual([
+      `parts.tune.sound: names the preset "Driven grand"${before}`,
+    ])
+    expect(twice.issues).toEqual([])
   })
 
   it('stops the piece where nothing is like it', async () => {

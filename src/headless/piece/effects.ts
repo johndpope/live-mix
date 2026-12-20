@@ -2,12 +2,13 @@
 // the bank by its name, which stands for the devices in it.
 
 import { type PatchDevice } from '../../core/devices/patch'
+import { type DeviceDescriptor } from '../../core/devices/registry'
 import { type JsonValue, sameJson } from '../../core/json'
 import { FACTORY_CHAINS } from '../../dsp/factory'
 import { deviceNamed, idsOf, type KnownDevices, readEffect } from '../devices'
 import { FieldReader, type Fields, inside } from '../fields'
 import { whichEffect } from '../general-effects'
-import { nearestNames, plainName } from '../names'
+import { editDistance, nearestNames, plainName } from '../names'
 import { quoted } from '../say'
 import { tellWideKnee } from './knee'
 import { MIX_PRESETS, type MixPreset, mixPresetNamed, placeOfChain } from './mix-presets'
@@ -26,6 +27,14 @@ export function chainNamed(asked: string): readonly PatchDevice[] | undefined {
 /** The effects and the chains with the names that are nearest to one that nothing has, the nearest first. */
 export const effectsNear = (name: string, known: KnownDevices): string[] =>
   nearestNames(name, [...idsOf('effect', known), ...FACTORY_CHAINS.map((each) => each.name)])
+
+/** The device that has a name, or the one whose name it is but for one letter. */
+export function deviceMeant(name: string, known: KnownDevices): DeviceDescriptor | undefined {
+  const is = deviceNamed(name, known)
+  const near = is ? undefined : effectsNear(name, known).at(0)
+  const isSlip = near !== undefined && editDistance(plainName(name), plainName(near)) <= 1
+  return isSlip ? deviceNamed(near, known) : is
+}
 
 /** One entry of a list of effects, as the devices it stands for. */
 export function readEffectOrChain(

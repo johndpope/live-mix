@@ -388,6 +388,57 @@ describe('something that was made', () => {
       near: ['footstep@3', 'footstep@2', 'footstep@1'],
     })
   })
+
+  it('is near to a name that nothing has where it would be played, as it is written for that', async () => {
+    const works = memoryWorks()
+    for (const kind of ['sound', 'piece'] as const) {
+      await works.draft({
+        kind,
+        title: `Slip string ${kind === 'sound' ? 'base' : 'bass'}`,
+        document: {},
+      })
+    }
+    // In a layer of a sound effect a name is a name, and nothing that its words would find.
+    const near = async (asked: string, namesAreNames: boolean): Promise<readonly string[]> => {
+      const its = await soundFinder(hostOf({ works }), { namesAreNames }).find(asked)
+      return 'near' in its ? (its.near ?? []) : []
+    }
+    const asked = ['sting-bass', 'sting-bass@2', 'slip-string-base@2']
+    for (const name of asked) {
+      expect((await near(name, false)).join(), name).not.toContain('slip-string-bas')
+    }
+    // A sound effect is played by its name. That of a piece is no sound, and a version of it is.
+    await works.keep(workOf('Slip string brass', 1, 'sound'), [hit(0.2, 4)])
+    for (const number of [1, 2]) await works.keep(workOf('Slip string basso', number), [hit(0.3)])
+    for (const name of asked.slice(0, 2)) {
+      for (const namesAreNames of [false, true]) {
+        const made = (await near(name, namesAreNames)).filter((each) => each.startsWith('slip-'))
+        expect(made.sort(), name).toEqual(['slip-string-basso@2', 'slip-string-brass'])
+        for (const each of made) {
+          const { id } = await taken({ works }, each)
+          expect(id).toBe(each.includes('@') ? each : `${each}@1`)
+        }
+      }
+    }
+  })
+
+  it('is near to such a name behind as many drafts as an answer has names, which are nearer', async () => {
+    const works = memoryWorks()
+    await works.keep(workOf('String brass', 1, 'sound'), [hit(0.2)])
+    for (const title of ['Sting basa', 'Sting basc', 'Sting basd', 'Sting base']) {
+      await works.draft({ kind: 'sound', title, document: {} })
+    }
+    for (const asked of ['sting-bass', 'sting-bass@1']) {
+      for (const namesAreNames of [false, true]) {
+        const its = await soundFinder(hostOf({ works }), { namesAreNames }).find(asked)
+        const near = 'near' in its ? (its.near ?? []) : []
+        expect(
+          near.filter((each) => /^str?ing-/.test(each)),
+          asked,
+        ).toEqual(['string-brass'])
+      }
+    }
+  })
 })
 
 describe('a sound effect of the bank', () => {
@@ -508,6 +559,22 @@ describe('an instrument of the package with one of its presets', () => {
     }
     // One of a pack is called so too, and a piece plays that one.
     expect(others).toEqual(['clarinet: From nothing'])
+  })
+
+  it('is found by the name of the preset alone too, and what is said of that is taken with nothing to say', async () => {
+    for (const [asked, id, preset] of [
+      ['Driven grand', 'felt-piano', 'Driven grand'],
+      ['warm-pad', 'ember', 'Warm pad'],
+    ]) {
+      const written = `${id}: ${preset}`
+      expect(await found({}, asked)).toMatchObject({
+        ...{ sound: { id }, preset },
+        said: `"${asked}" is a preset of ${id}, which was taken with it: write "${written}"`,
+      })
+      const again = await found({}, written)
+      expect(again).toMatchObject({ sound: { id }, preset })
+      expect(again).not.toHaveProperty('said')
+    }
   })
 
   it('is no words, which a sound of the library could meet', async () => {
@@ -654,7 +721,7 @@ describe('plain words', () => {
   })
 
   it('are words still where a dash holds them together and each of them says something of a sound', async () => {
-    for (const asked of ['warm-pad', 'deep-kick', 'hand_drum', 'Electric-Bass']) {
+    for (const asked of ['dark-pad', 'deep-kick', 'hand_drum', 'Electric-Bass']) {
       const { id } = await taken({}, asked.replace(/[-_]/, ' '))
       expect(await found({}, asked)).toMatchObject({
         sound: { id },
@@ -891,7 +958,8 @@ describe('plain words', () => {
     }
     const its = await found({ library, works }, 'blorptangle')
     const near = 'near' in its ? (its.near ?? []) : []
-    expect(near[0]).toBe('blorptango')
-    expect(near).not.toContain('rain-on-tin')
+    expect(near[0]).toBe('blorptango@1')
+    expect((await taken({ library, works }, near[0])).id).toBe(near[0])
+    expect(near.join()).not.toContain('rain-on-tin')
   })
 })

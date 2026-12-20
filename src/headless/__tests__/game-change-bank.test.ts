@@ -48,6 +48,12 @@ describe('a change to a bank', () => {
       },
     })
 
+    // A list is all there is of the effects there as well, and what it lets go is told.
+    const listed = laid(PIECE, { parts: { drum: { effects: [turned.parts.drum.effects] } } }, field)
+    expect(listed.said).toEqual([
+      `${field}.hall.piece.parts.drum.effects: is a list, which is written whole, so tape lost its preset "Hot glue" and "hiss" at 0. An object in its place would have kept the rest: "effects": {"device":"tape","params":{"drive":0.4}}. What went is back once it is named`,
+    ])
+
     const other = laid(PIECE, { parts: { tune: FLUTE, drum: null } }, field)
     expect(other.said).toEqual([
       `${field}.hall.piece.parts: "drum" went, with all that the sections play, pedal and move of it`,
@@ -79,6 +85,17 @@ describe('a change to a bank', () => {
       },
       issues: [],
     })
+    // A list lets go what it does not say, wherever a sound is written.
+    const layers = { gust: { effects: [effects] } }
+    const lists = changedBank(bank, {
+      sounds: { step: { sound: { effects: [effects] } } },
+      ambience: { night: { beds: { wind: { sound: { layers } } } } },
+    })
+    const lost = 'so tape lost its preset "Hot glue" and "drive" at 0.7. An object in its place'
+    expect(lists.issues.map(({ path, message }) => [path, message.includes(lost)])).toEqual([
+      ['sounds.step.sound.effects', true],
+      ['ambience.night.beds.wind.sound.layers.gust.effects', true],
+    ])
     // Another device has none of what was turned on the one before.
     const echo = changedBank(bank, { sounds: { step: { sound: { effects: { device: 'echo' } } } } })
     expect(echo.issues).toMatchObject([

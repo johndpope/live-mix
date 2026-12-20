@@ -6,10 +6,13 @@
 // a change writes by its sound alone.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { applyChange } from '../change'
 import { FieldReader, inside, isMap } from '../fields'
 import { type Issue } from '../issues'
 import { listed } from '../names'
 import { quotedName } from '../say'
+import { heardOf } from './change-unheard'
+import { effectsGone } from './effects-gone'
 import { MIX } from './format'
 import { isWholeMove } from './moving-words'
 import { USUAL_SEND } from './parts'
@@ -215,6 +218,14 @@ export function writeOut(document: JsonObject, change: JsonObject, places = PLAC
       }
       const tell = (message: string) => void issues.push({ kind: 'mended', path: at, message })
       const within = { document, change, trail: here, tell }
+      if (stands === effects && Array.isArray(says)) {
+        // It takes the place of all that stood there, and what that lost by it is told.
+        const gone = effectsGone(stood, says, (list) =>
+          heardOf(trail, applyChange(was, { ...more, effects: list }) as JsonObject),
+        )
+        if (gone !== undefined) tell(gone)
+        continue
+      }
       if (!isMap(says)) {
         // An effect by its name alone goes into one that stands in a list as well.
         const goesIn = isMap(value) || stands === effects

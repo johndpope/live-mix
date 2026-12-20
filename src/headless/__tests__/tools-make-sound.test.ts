@@ -151,6 +151,14 @@ describe('what a model is told of make_sound', () => {
     const { layers } = inBank('footstep-gravel')
     expect((await recipeOf('heavy-step@1')).layers.step).toEqual({ ...layers.step, weight: 1 })
   })
+
+  it('says how many layers there can be, which is how many are taken', async () => {
+    expect(makeSound.description).toContain(' A recipe has up to 16 layers, ')
+    const { wood } = KNOCK.layers as JsonObject
+    const layers = Object.fromEntries(Array.from({ length: 17 }, (_, at) => [`wood${at}`, wood]))
+    const text = await refusal({ sound: { ...KNOCK, layers } })
+    expect(text).toContain('- layers: holds 17 of them, and 16 is the most there can be\n')
+  })
 })
 
 // --- What is kept -------------------------------------------------------------------------------
@@ -858,6 +866,13 @@ describe('a layer that plays a recording', () => {
     expect(played(await refusal(playing('deep and slow')))).toMatchObject({
       ...{ sound: 'drum-kit', preset: 'Deep and slow' },
     })
+  })
+
+  it('says of a preset called by its name what it is, and only the way that a layer plays it', async () => {
+    const layers = { hit: { kind: 'recorded', sound: 'Driven grand' } }
+    expect(await refusal({ sound: { title: 'Grand', layers } })).toContain(
+      '- layers.hit.sound: "Driven grand" is a preset of felt-piano. That is an instrument, and a layer of the kind "recorded" plays a recording. One that plays notes on it is {"kind":"played","sound":"felt-piano","preset":"Driven grand","notes":"C4:1"}',
+    )
   })
 
   it('refuses an instrument that no layer can play, and says what can', async () => {

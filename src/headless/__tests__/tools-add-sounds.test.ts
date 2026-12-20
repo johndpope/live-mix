@@ -125,7 +125,7 @@ describe('a folder that is added', () => {
     const answer = await call({ folder: PACK }, host)
     const text = await textOf(answer)
     expect(text).toContain(
-      `"${PACK}" is in the library, with 1 instrument and 6 sounds, 3 loops among them. The sounds by kind: beat 3, kick 2 and snare 1.`,
+      `"${PACK}" is in the library, with 1 instrument and 6 sounds, 3 loops among them. What they are: beat 3, kick 2 and snare 1.`,
     )
     expect(text).toContain(
       '7 files were read now, and none of them was known in this folder before. It took 1 s.',
@@ -155,7 +155,7 @@ describe('a folder that is added', () => {
     const some = { sounds: 42, loops: 0, instruments: 0, families }
     const text = await textOf(call({ folder: PACK }, hostOf({ library: finding(some) })))
     expect(text).toContain(
-      'with 42 sounds. The sounds by kind: beat 9, kick 8, snare 7, hat 6, bass 5 and 2 more kinds.',
+      'with 42 sounds. What they are: beat 9, kick 8, snare 7, hat 6, bass 5 and 2 more kinds.',
     )
   })
 

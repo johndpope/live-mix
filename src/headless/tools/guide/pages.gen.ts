@@ -2720,11 +2720,11 @@ All the sound of a game in one document, its bank, which the game plays by name.
 
 ## How to work
 
-1. **Ask** what the player does most, which states the game has, how long people play at a stretch, what it runs in, how much a player may have to fetch, and where their recordings are. A bank plays in a web page. Any other engine gets the files alone, baked with \`"format": "wav"\`, and its programmer builds the layers, the rooms and the rules.
+1. **Ask** what the player does most, which states the game has, how long people play at a stretch, what it runs in, how much it may fetch, and where their recordings are. A bank plays in a web page. Without the package two loops may do: \`game-code\`. Any other engine gets the files alone, baked with \`"format": "wav"\`, and its programmer builds layers, rooms and rules.
 2. **Agree on the names** with whoever writes the game: one for each thing that happens, place and dial. The code has only these names, so all but a name can change later.
 3. **Make each piece of music by itself** until it is right: topic "game-music".
-4. **Write the bank**: topic "game-bank". Begin with one piece, one place and the three sounds that are heard most.
-5. **Rehearse it** with a script of what a player really does in a minute: topic "game-script". Put right what it finds, in three rounds at most. Through a server of tools a second one takes seconds.
+4. **Write the bank**: topic "game-bank". Begin with one piece, one place and the three sounds heard most.
+5. **Rehearse it** with a script of what a player does in a minute: topic "game-script". Put right what it finds in three rounds at most. Through a server of tools a second one takes seconds.
 6. **Let the person listen** to it, and ask about one second.
 7. **Bake it**, and put it into the game: topic "game-code".
 
@@ -2741,7 +2741,7 @@ No problem found only means that nothing is broken. Beyond that:
 
 The word behind \`json\` says where a block goes: a \`piece\` to \`make_music\`, a \`bank\` to \`rehearse_game_audio\`, any other to the tool of its name. The recordings stand for those you find.
 
-Somebody waits for the last train. The music first, in sections of two bars, 5.7 s each and 69 s in all. Its recordings have four bars, so \`B\` and \`D\` play their other half:
+Somebody waits for the last train. The music first, in sections of two bars, 5.7 s each, 69 s in all. Its recordings have four bars, so \`B\` and \`D\` play their other half:
 
 \`\`\`json piece
 {
@@ -2819,9 +2819,9 @@ Music that follows a game: calm and danger in one piece, and stings.
 
 ## How fast it follows
 
-- **At once**: a sting, a sound, and any change with \`over\` (topic "game-script"): what a player has to know now.
+- **At once**, for what is urgent: a sting, a sound, any change with \`over\` (topic "game-script").
 - **As a dial glides**, in about three seconds: a bed with a \`dial\`.
-- **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next. A dial has to be past its mark then.
+- **At the end of a section**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next. A dial takes 0.8 seconds to pass a mark at 0.5: with sections of 4 seconds a layer comes within 5.8.
 
 ## A calm and a danger in one piece
 
@@ -2915,7 +2915,7 @@ All pieces come out equally loud, each with all its layers, so give a calm one a
 
 ## What each piece needs
 
-- **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts \`beats * 60 / tempo\` seconds: a bar of 4/4 has four beats, one of 6/8 three.
+- **Sections of 3 to 8 seconds.** After 22 seconds of waiting the old piece is cut. One lasts \`beats * 60 / tempo\` seconds: 4/4 has four beats a bar, 6/8 three.
 - **A long round**, with \`"loop": true\`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one where others play.
 - **No beginning, no end**: no intro, no last chord. One that ends gets an empty section to ring out in. \`performing\` bends the time, and sections get longer than written: \`{ "bend": 0, "close": 0 }\` keeps them even.
 - **What moves over the whole piece comes back** with each round: end it where it began (topic "movement").
@@ -3152,13 +3152,13 @@ Send what is different: \`{"from": "station-in-the-rain@1", "change": {"sounds":
 
 What the code of a game calls, and a page that tries a baked folder.
 
-Put the folder \`game_audio\` where the page is served from. The game needs the package too. Ask before you install it there:
+Put the folder \`game_audio\` where the page is served from. The game needs the package too. Ask before you install it:
 
 \`\`\`sh install
 npm install --allow-git=root github:kieranklaassen/live-mix
 \`\`\`
 
-Every name in this code is one of the bank, here of the small station in topic "make-game-audio":
+The names in this code are those of the small station in topic "make-game-audio":
 
 \`\`\`js
 import { createGameAudio } from '@kieranklaassen/live-mix/game'
@@ -3198,23 +3198,27 @@ audio.resume()
 audio.reset()
 \`\`\`
 
-## What is loaded, and when
+## What is loaded when
 
-- **Before the first press** the music, the ambience, the room and the dials are kept, and begin with it. A sound, a sting or a line is dropped, and mostly in that press as well.
-- \`prepare()\` takes five seconds at most. It fetches the music and the ambience that are asked for, and the first sounds and stings of the bank, up to 24 MB of them. The rest is fetched when it is asked for. Then music begins late, a line waits up to 2.5 seconds, and a sound is not heard until the next time.
-- So before a level name what it needs: \`audio.prepare({ music: ['waiting'], sounds: ['step'], lines: ['late'] })\`, and \`stings\`, \`ambience\` and \`rooms\` in the same way.
-- A game holds 96 MB of decoded sound, and lets go what it used longest ago, but never what plays. \`createGameAudio({ bank, base, budgetBytes: 200e6 })\` holds more.
+- **Before the first press** the music, the ambience, the room and the dials are kept, and begin with it. A sound, a sting or a line is dropped, mostly in that press as well.
+- \`prepare()\` takes five seconds at most. It fetches the music and the ambience that are asked for, and the first sounds and stings of the bank, up to 24 MB. The rest is fetched when asked for: music begins late, a line waits up to 2.5 seconds, and a sound is not heard until the next time.
+- So before a level name what it needs, by the bank's kinds: \`audio.prepare({ music: ['waiting'], sounds: ['step'] })\`.
+- A game holds 96 MB of decoded sound, or \`budgetBytes\` beside \`base\`, and lets go what it used longest ago, never what plays.
 
 ## When something is silent
 
 - \`audio.state().missing\` names what the bank lacks and what did not load, and \`dropped\` why a sound was not heard.
-- The files keep their names in the next bake. So serve each version of the game from an address of its own, or a browser plays those that it kept.
-- Only Chromium was tried, and no phone. If another browser cannot read the files, bake them with \`"format": "mp3"\`.
-- A page with no build step takes this code as one module, which \`esbuild --bundle --format=esm\` makes. Beside it go the folders \`wasm\` and \`worklets\` from the package's \`dist\`: without them live music is silent.
+- The next bake keeps the files' names: serve each version of the game from its own address, or a browser plays what it kept.
+- Only Chromium was tried, and no phone. For a browser that cannot read the files: \`"format": "mp3"\`.
+- A page with no build step takes this code as one module, made by \`esbuild --bundle --format=esm\`. Beside it go the folders \`wasm\` and \`worklets\` of the package's \`dist\`, or live music is silent.
+
+## Without the package
+
+Two loops may do. Make each state a piece of its own in one key, tempo and length, with \`"loop": true\`, and bake both as sounds with \`"held": true\`. Each is then one file. Loop it from \`start / sampleRate\` to \`(start + frames) / sampleRate\` seconds, by its numbers in \`bank.json\`: the whole file is 0.2 longer. The page starts both in one moment, one of them silent, and fades between them.
 
 ## A page to try it
 
-It has a button for each name and a slider for each dial. Save it as \`try.js\` beside the folder \`game_audio\`, with an \`index.html\` that says \`<script type="module" src="try-page.js"></script>\`. Then \`npx --yes esbuild try.js --bundle --format=esm --outfile=try-page.js --servedir=.\` serves both, and says at which address. The first press only wakes the sound.
+A button for each name and a slider for each dial. Save it as \`try.js\` beside \`game_audio\`, with an \`index.html\` that says \`<script type="module" src="try-page.js"></script>\`. Then \`npx --yes esbuild try.js --bundle --format=esm --outfile=try-page.js --servedir=.\` serves both, and says where. The first press only wakes the sound.
 
 \`\`\`js
 import { createGameAudio } from '@kieranklaassen/live-mix/game'
@@ -3263,9 +3267,9 @@ await audio.prepare()
 }
 \`\`\`
 
-One bar goes round in 2 s: write sections for a minute. The game plays the notes itself, so a dial can turn a control in the middle of a bar. Every part has to be an instrument of Live Mix. \`describe_sounds\` names its controls, and \`"device": 1\` turns one of its first effect. A part here also takes \`level\`, \`pan\`, a \`layer\`, and \`room\`: how much of it goes into the room, in dB. The page has to hand in the instruments: the answer of the bake says how.
+One bar goes round in 2 s: write sections for a minute. The game plays the notes itself, so a dial can turn a control within a bar. Every part is an instrument of Live Mix: \`describe_sounds\` names its controls, and \`"device": 1\` turns one of its first effect. A part here also takes \`level\`, \`pan\`, a \`layer\`, and \`room\`: what goes into the room, in dB. The page hands in the instruments, as the answer of the bake says.
 
-Where the game's code makes the music, \`player\` stands in the place of \`piece\`, with the name it has there. A rehearsal is silent then.`,
+Where the game's code makes the music, \`player\` takes the place of \`piece\`, with its name there. A rehearsal is silent then.`,
   },
   {
     topic: 'make-instruments-from-samples',
@@ -3315,7 +3319,7 @@ No name says how many keys a recording has: many give one, some none. Find sever
 
 ## Before you write with it
 
-The tuning, the level beside the neighbours, silence before a stroke and an end that was cut are put right by themselves, and told. What is \`weak\` you mend with another recording, or your tune stays off that key. Then play every key, softly and hard, at -24, where no limiter evens them out:
+The tuning, the levels, silence before a stroke and an end that was cut are put right by themselves, and told. What is \`weak\` you mend as it says, a lean to one side by an effect, or your tune stays off that key. Then play every key, softly and hard, at -24, where no limiter evens them out:
 
 \`\`\`json piece
 {
@@ -3520,7 +3524,7 @@ All rounds of an instrument go into one file, for soft and hard are told apart b
 \`\`\`
 
 1. Add the folder, and send this. A take of 15 notes in three rounds came out as 15 keys. Eleven of them had a recording of each round, and the four highest had one softer and one harder.
-2. Compare the keys with what was played. What was left out stands under \`weak\`, with its time and the reason, and so does a key that stays with something wrong: another note that still sounds in it, a slide into its note, an end that comes too soon. Most often a note was let go too soon, or the one before it still rang. A note that was struck more than once, and that no key is near to, is named. A step or a chair after the last note is told as a noise, with the call that takes it in all the same. One that rang for half a second before a finger came off it is no loss: it is played up to there, and rings on from there.
+2. Compare the keys with what was played. What was left out stands under \`weak\`, with its time and the reason, and so does a key that stays with something wrong: another note that still sounds in it, a slide into its note, an end that comes too soon. Keys that lean far to one side stand there too where they are a quarter of all or more. Most often a note was let go too soon, or the one before it still rang. A note that was struck more than once, and that no key is near to, is named. A step or a chair after the last note is told as a noise, with the call that takes it in all the same. One that rang for half a second before a finger came off it is no loss: it is played up to there, and rings on from there.
 3. The person plays such a note once more into a file of its own, and a change puts it on its key: \`{"notes": {"F#3": "F sharp once more"}}\`. Or \`null\` takes the key out, and the notes beside it play it as well.
 4. Play every key as it is said in topic "make-instruments-from-samples", and have the person listen.
 

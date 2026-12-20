@@ -242,7 +242,9 @@ const APART = MARGIN + 0.0001
  * A change to the layers that all but touch, after which a game never has them in together: each
  * range that ends where another begins ends that much sooner. What is between the two then is a
  * ten-thousandth of the dial, which is too little for a hole. Near an end of a dial what is in
- * stays for less, and a hole would come of it, so nothing is changed there.
+ * stays for less, and a hole would come of it, so nothing is changed there. All of that is so
+ * while the music plays. Where it begins nobody is in yet who could stay, and a dial that stands
+ * between the two has neither. No ranges that keep two layers apart are without such a place.
  */
 function parted(layers: Layers): JsonObject {
   const all = Object.values(layers).flatMap(({ when }) => (when ? [when] : []))
@@ -323,7 +325,7 @@ function linesOf(
  */
 function apartSaid({ how }: Problem, isFirst: boolean): string {
   const why = isFirst
-    ? 'These are in together only while a dial stands about where one layer ends and another begins. After this change they never are, so each keeps a harmony of its own, and no hole comes of it.'
+    ? 'These are in together only while a dial stands about where one layer ends and another begins. After this change they never are, so each keeps a harmony of its own, and no hole comes of it while the music plays. Music that begins with the dial between the two has neither until that is turned to where one of them plays.'
     : 'The same change answers this.'
   if (how === undefined) return why
   return `${why} Where they are to be heard together there, ${how.charAt(0).toLowerCase()}${how.slice(1)}.`

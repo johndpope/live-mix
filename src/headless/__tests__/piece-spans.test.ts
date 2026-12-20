@@ -186,6 +186,10 @@ describe('the pieces of a loop', () => {
       'the ~ of "~" is a tie, which is for notes: a piece that goes on is written as one, as in 0-8',
     ],
     [
+      '0-4~@50 4-8',
+      'the ~ of "0-4~@50" is a tie, which is for notes: a piece that goes on is written as one, as in 0-8',
+    ],
+    [
       '(0-4 4-8):2',
       '"):2" ends a group: after it stands * and how often it is played, 1 to 64, as in (0-4 4-8)*2',
     ],

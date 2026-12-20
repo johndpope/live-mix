@@ -65,6 +65,9 @@ export interface Unseen {
   readonly made?: Readonly<Record<string, Made['as']>>
 }
 
+/** The parts whose notes nobody could read. */
+export type Unread = Pick<Unseen, 'parts' | 'made'>
+
 /** How many parts the text names, and one more where that is all of them. */
 const NAMED = 3
 
@@ -104,6 +107,16 @@ function madeOf(parts: readonly PlayedPart[]): Pick<Unseen, 'made'> {
   return made.length > 0 ? { made: Object.fromEntries(made) } : {}
 }
 
+/** What nobody could read, of the parts that play in a piece: the notes of those in which no tones were heard, that are not among the `read`. Undefined where there is none. */
+export function unreadOf(
+  parts: readonly PlayedPart[],
+  read: ReadonlySet<string>,
+): Unread | undefined {
+  const unread = parts.filter((its) => hasUnread(its) && !read.has(its.part.name))
+  if (unread.length === 0) return undefined
+  return { parts: unread.map(({ part }) => part.name), ...madeOf(unread) }
+}
+
 /** What was not looked at in a piece, of the parts that play in it. Those that are `read` are the ones in which tones were heard. */
 export function unseenOf(
   parts: readonly PlayedPart[],
@@ -114,14 +127,11 @@ export function unseenOf(
   if (loudness === null) return []
   const where = (code: UnseenCode, holds: boolean, of?: readonly PlayedPart[]): Unseen[] =>
     holds ? [{ code, ...(of && { parts: of.map(({ part }) => part.name) }) }] : []
-  const unread = parts.filter((its) => hasUnread(its) && !read.has(its.part.name))
+  const unread = unreadOf(parts, read)
   const recorded = parts.filter(isRecorded)
   const hits = parts.filter((its) => isDrum(its) || its.part.role === 'effect')
   return [
-    ...where('recorded_notes', unread.length > 0, unread).map((its) => ({
-      ...its,
-      ...madeOf(unread),
-    })),
+    ...where('recorded_notes', unread !== undefined).map((its) => ({ ...its, ...unread })),
     ...where('timing', parts.some(isStruck)),
     ...where('one_speaker', width !== null),
     ...where('rooms', recorded.length > 0 && parts.length > 1, recorded),
@@ -163,21 +173,35 @@ export function unseenLines(
   const silent = problems.flatMap((its) => (its.code === 'silent_part' ? (its.parts ?? []) : []))
   const { parts: unread = [], made = {} } =
     unseen.find(({ code }) => code === 'recorded_notes') ?? {}
-  const isAnswered = (name: string): boolean =>
-    saidOfNotes.some((of) => of === name || of === undefined || !unread.includes(of))
-  const parts = unread.filter((name) => !silent.includes(name) && !isAnswered(name))
-  const named = listedShort(
-    parts.map((name) => quoted(short(name))),
-    NAMED,
-  )
-  const notes = `the notes in ${named}`
+  const parts = unansweredOf(unread, saidOfNotes).filter((name) => !silent.includes(name))
   const rest = unseen.filter(({ code }) => code !== 'recorded_notes' && !codesSaid.includes(code))
-  if (all) return nobodyLooked(rest, parts.length > 0 ? [`whether ${notes} fit`] : [], report)
+  if (all) {
+    return nobodyLooked(rest, parts.length > 0 ? [`whether ${notesIn(parts)} fit`] : [], report)
+  }
   if (parts.length === 0) return []
+  const ask = heard === undefined ? ' Ask the person whether they fit.' : ''
+  return [`${notMadeOut({ parts, made })}${ask}`]
+}
+
+/** Of some parts whose notes nobody could read, those of which a person has not said yet whether they fit. */
+export const unansweredOf = (
+  unread: readonly string[],
+  saidOfNotes: HeardOf['saidOfNotes'] = [],
+): readonly string[] =>
+  unread.filter(
+    (name) => !saidOfNotes.some((of) => of === name || of === undefined || !unread.includes(of)),
+  )
+
+const notesIn = (parts: readonly string[]): string => {
+  const names = parts.map((name) => quoted(short(name)))
+  return `the notes in ${listedShort(names, NAMED)}`
+}
+
+/** That nobody could read the notes of some parts, in one sentence: the same before a piece is made and after it. */
+export function notMadeOut({ parts = [], made = {} }: Unread): string {
   const kindOf = (name: string): string => (Object.hasOwn(made, name) ? made[name] : 'recording')
   const are = parts.length === 1 ? 'is' : 'are'
-  const ask = heard === undefined ? ' Ask the person whether they fit.' : ''
-  return [`not made out: ${notes}, which ${are} ${recordingsSaid(parts.map(kindOf))}.${ask}`]
+  return `not made out: ${notesIn(parts)}, which ${are} ${recordingsSaid(parts.map(kindOf))}.`
 }
 
 /** What is known of a game: how far its two sides are apart. Neither them nor what one speaker leaves of it is told. */
