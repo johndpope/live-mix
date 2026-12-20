@@ -367,6 +367,32 @@ describe('what is told of two versions', () => {
     ])
   })
 
+  it('says why a part moved that only plays something else, and not if a field or a move of its own is another', async () => {
+    const second = withIn({ parts: { more: 'organ' }, sections: { A: { play: { more: 'F4:2' } } } })
+    const inA = (its: JsonObject): JsonObject => ({ sections: { A: its } })
+    const because = ', since "more" shares the place of its role'
+    const rows: readonly [change: JsonObject, why: string][] = [
+      [{}, because],
+      [inA({ play: { keys: 'D5:2' } }), because],
+      [inA({ moves: { 'keys.level': [-6, 0] } }), ''],
+      [{ parts: { keys: { pan: 0.2 } } }, ''],
+    ]
+    for (const [change, why] of rows) {
+      const its = changePiece(second, change).document
+      const said = await apart([PIECE, its], 'since', { keys: -3 })
+      expect(said, JSON.stringify(change)).toContain(`"keys" -3.0 dB against the rest${why}`)
+    }
+  })
+
+  it('sets a part that plays something else beside the one that nobody touched', async () => {
+    const change = { sections: { A: { play: { keys: 'D5:2' } } } }
+    expect(await since(change, { bass: -2, keys: 0.4 })).toEqual([
+      '"keys" plays something else (in A)',
+      '"keys" +2.4 dB against the rest',
+      'the rest -2.0 dB against the whole',
+    ])
+  })
+
   it('tells of another recording under the same name, which no document does', async () => {
     const its = 'another recording for "bass"'
     const since = (change: JsonObject, louder = {}, said = [its]): Promise<string[]> =>

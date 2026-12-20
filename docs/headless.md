@@ -1128,6 +1128,7 @@ are ([what counts as one](./report.md#whether-the-chords-go-round)).
 `since` names whatever is another in what was written: the parts that have another sound or
 play something else, a pedal, a range and a move, and every other field by its key. It tells
 each figure that moved by more than a little, and the problems and remarks that came or went.
+Of a part that moved because another came into the place of its role, or left it, it says so.
 Of a note it tells where it is heard for more or less of the time, and of a problem between
 notes that is still there how much of it is left. It ends with `no other figure moved by much`
 ([from how much on each is told](./report.md#what-is-different-since-the-version-before)).

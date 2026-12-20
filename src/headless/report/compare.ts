@@ -7,6 +7,7 @@
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { listed } from '../names'
+import { groupOf, type Role } from '../piece/roles'
 import { dbOf, gainOf } from '../piece/series'
 import { counted, quoted } from '../say'
 import { movedBy, partIn } from './document'
@@ -153,6 +154,8 @@ interface Words extends WrittenWords {
   readonly unheld: string
   /** Of a part, and of what a sound can have none of: its sides, or one of its bands. */
   readonly parts: Pair
+  /** What stands before `shares`, of a part that has one place with others in that one alone. */
+  readonly sharing: Pair
   readonly sections: Pair
   readonly problems: Pair
   readonly outside: Pair
@@ -166,6 +169,7 @@ const WORDS: Readonly<Record<Compared, Words>> = {
     there: 'before',
     unheld: 'no longer held down',
     parts: ['gone', 'new'],
+    sharing: ['no longer ', ''],
     pedals: ['no pedal any more', 'a pedal now'],
     moves: ['moves no longer', 'moves now'],
     sections: ['silent now', 'heard now'],
@@ -178,6 +182,7 @@ const WORDS: Readonly<Record<Compared, Words>> = {
     there: 'there',
     unheld: 'not held down',
     parts: ['there alone', 'here alone'],
+    sharing: ['there ', 'here '],
     pedals: ['a pedal there alone', 'a pedal here alone'],
     moves: ['moves there alone', 'moves here alone'],
     sections: ['heard there alone', 'heard here alone'],
@@ -487,20 +492,32 @@ function partsApart(
   ])
   const isOther = (part: string): boolean =>
     others.has(part) || !!documents?.some((each) => others.has(partIn(each, part).group))
-  // Those that nobody touched say how far the others were moved with them.
-  const untouched = both.filter(
+  // What a part plays does not move it: each is as loud as its role has it, by all that it plays.
+  const alike = both.filter(
     (each) =>
       each.old.level === each.part.level &&
       each.old.role === each.part.role &&
       !isOther(each.part.name) &&
-      ![resounded, reset, rewritten].some((changed) => changed.includes(each)),
+      ![resounded, reset].some((changed) => changed.includes(each)),
   )
-  const all = usual((untouched.length > 0 ? untouched : both).flatMap(({ by }) => by ?? []))
-  const moved = both.flatMap(({ part: { name }, by }) =>
-    louder !== null && by !== null && isFar(by - all, MOVED) ? [{ name, by: by - all }] : [],
+  // Those that nobody touched say how far the others were moved with them, and best those whose place is as it was.
+  const untouched = alike.filter(
+    (each) => !rewritten.includes(each) && !written?.players.includes(each.part.name),
   )
+  const inPlace = (some: typeof both): typeof both =>
+    some.filter(({ part }) => placeApart(was, is, part.role).flat().length === 0)
+  const all = usual(
+    [inPlace(untouched), inPlace(alike), untouched, both]
+      .map((some) => some.flatMap(({ by }) => by ?? []))
+      .find((some) => some.length > 0) ?? [],
+  )
+  const moved = both.flatMap((each): Moved[] => {
+    const { part, by } = each
+    if (louder === null || by === null || !isFar(by - all, MOVED)) return []
+    const [went, came] = alike.includes(each) ? placeApart(was, is, part.role) : [[], []]
+    return [{ name: part.name, by: by - all, others: by < all ? came : went }]
+  })
   const against = change(louder, all)
-  const named = (names: readonly string[]): string => listedShort(names.map(quoted), 6)
   const namesOf = (some: typeof both): string => named(some.map(({ part }) => part.name))
   const fresh = is.parts.flatMap(({ name }) => (before.has(name) ? [] : [name]))
   const gone = was.parts.flatMap(({ name }) => (left.has(name) ? [] : [name]))
@@ -521,13 +538,7 @@ function partsApart(
       louder === null,
       `how loud each part is was measured in another way ${words.there}, and is not compared`,
     ),
-    ...told(
-      moved.length > 0,
-      `${listedShort(
-        moved.map(({ name, by }) => `${quoted(name)} ${signed(by)} dB`),
-        8,
-      )} against the rest`,
-    ),
+    ...movesSaid(moved, words),
     ...(areMoved && isFar(against, MOVED)
       ? [`the rest ${signed(against)} dB against the whole`]
       : []),
@@ -551,6 +562,42 @@ function partsApart(
       isInOne(its) ||
       written?.isTold(its) === true,
   }
+}
+
+const named = (names: readonly string[]): string => listedShort(names.map(quoted), 6)
+
+/**
+ * The parts that have one place in the mix with a `role` in the first of two
+ * pieces alone, and those that have it in the second alone. All of one place are
+ * as loud together as one would be there: each that comes turns the others down,
+ * and each that goes lets them up.
+ */
+function placeApart(was: PieceReport, is: PieceReport, role: Role): readonly (readonly string[])[] {
+  const [had, has] = [was, is].map(({ parts }) =>
+    parts.flatMap((part) => (groupOf(part.role) === groupOf(role) ? [part.name] : [])),
+  )
+  return [had.filter((name) => !has.includes(name)), has.filter((name) => !had.includes(name))]
+}
+
+/** A part that moved against the rest, how far in dB, and who came into its place or left it where that is why. */
+interface Moved {
+  readonly name: string
+  readonly by: number
+  readonly others: readonly string[]
+}
+
+/** What is said of them: those that moved for one reason together, with that behind them once, and first those that have none. */
+function movesSaid(moved: readonly Moved[], { sharing }: Words): string[] {
+  const whyOf = ({ by, others }: Moved): string => {
+    const shares = `${sharing[by < 0 ? 1 : 0]}${others.length === 1 ? 'shares' : 'share'}`
+    return others.length === 0 ? '' : `, since ${named(others)} ${shares} the place of`
+  }
+  return [...new Set(moved.map(whyOf))].sort().map((why) => {
+    const its = moved.filter((each) => whyOf(each) === why)
+    const said = its.map(({ name, by }) => `${quoted(name)} ${signed(by)} dB`)
+    const role = its.length === 1 ? 'its role' : 'their role'
+    return `${listedShort(said, 8)} against the rest${why && `${why} ${role}`}`
+  })
 }
 
 /** Whether it plays another preset of its instrument. A report from before that was kept does not tell. */

@@ -3179,6 +3179,16 @@ band that only one of the two has are `new` or `gone`, and have no figure. A sec
 is as loud as all the times together that it is played, since what moves over the
 whole piece can make one of them louder than another.
 
+Parts of one role share [one place in the mix](./pieces.md#roles), so one is turned down
+when another comes into that place, and up when one goes or takes another role. Behind
+the decibels of such a part the line says so, once for all that moved for one reason, as
+in `"tune" -1.7 dB against the rest, since "answer" shares the place of its role`. Where
+"answer" went it says `no longer shares`, and with `"against"` `here shares` or `there
+shares`. What a part plays does not move it, so one that plays something else has the
+reason too. One whose level, sound, role or another field of its own was changed has
+none, and neither has one that moved the other way. The rest are the parts that nobody
+touched, and of those the ones whose place is as it was, where there are any.
+
 Of a piece these are named as well:
 
 - another tempo, another key and another form. Where both forms begin with the same
