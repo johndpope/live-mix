@@ -10,7 +10,7 @@ import { type GameBank } from '../../game/types'
 import { idOfText } from '../../library/entry'
 import { freeName } from './file-names'
 import { type GameFolder } from './games'
-import { type Baked, type MadeThing, type Thing, type ThingKind } from './thing'
+import { type Baked, type MadeThing, type Thing, type ThingKind, type WrongFound } from './thing'
 
 /** The bank that a game reads, and what the next bake reads. Until one is done the second of them lies there alone. */
 export const BANK_FILE = 'bank.json'
@@ -47,6 +47,8 @@ export interface KeptThing extends Pick<MadeThing, 'strength'> {
   readonly loudest: number | null
   /** What each of its files takes in bytes, as it is and once it is decoded. */
   readonly sizes: Readonly<Record<string, readonly [file: number, decoded: number]>>
+  /** What was found wrong with its notes, where it is a piece. */
+  readonly wrong?: WrongFound
 }
 
 /** Files that were taken away: how many, and what they weighed in bytes. */
@@ -210,8 +212,17 @@ export class BakeRecord {
       if (isAsItWas) this.things = new Map([...this.things, [path, before]])
       throw error
     }
-    this.things = new Map([...this.things, [path, { ...kept, known: knownBy(kept) }]])
+    this.things = new Map([...this.things, [path, asWritten(kept)]])
     this.soon ??= setTimeout(() => void this.save().catch(() => undefined), SOON_MS)
+  }
+
+  /** Keeps what was found wrong with the notes of what is there. It is written down with what comes next. */
+  note(found: ReadonlyMap<string, WrongFound>): void {
+    const noted = [...this.things].map(([path, thing]): readonly [string, WrittenThing] => {
+      const wrong = found.get(path)
+      return [path, wrong ? asWritten({ ...thing, wrong }) : thing]
+    })
+    this.things = new Map(noted)
   }
 
   /**
@@ -368,6 +379,12 @@ function hashIn(text: string): string | undefined {
 }
 
 const knownBy = (thing: object): string => hashOf(JSON.parse(JSON.stringify(thing)) as JsonValue)
+
+/** A thing with what it is known by. What it was known by before is no part of that. */
+function asWritten(thing: KeptThing & { readonly known?: string }): WrittenThing {
+  const its = { ...thing, known: undefined }
+  return { ...its, known: knownBy(its) }
+}
 
 /**
  * What a bake wrote down. A thing that was changed by hand since is none that

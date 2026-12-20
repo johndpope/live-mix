@@ -10,6 +10,7 @@ import { given, isMap } from '../../game/bank-reader'
 import { type GameBank } from '../../game/types'
 import { askedIn, isAsked, placesIn, unaskedIn } from '../game/asked'
 import { changedBank } from '../game/change-bank'
+import { clashesToMend } from '../game/clashes'
 import { withFolderSaid } from '../game/line'
 import { howMadeSaid } from '../game/make-things'
 import { hashOf } from '../game/record'
@@ -17,8 +18,10 @@ import { rehearse, type RehearsalOrder } from '../game/rehearse'
 import { readScript } from '../game/script'
 import { partOf, readStretch } from '../game/stretch'
 import { thingsOf } from '../game/things'
+import { toMend } from '../game/to-mend'
 import { pinned } from '../game/versions'
 import { type Issue, stops } from '../issues'
+import { mendLines } from '../report/mend-words'
 import { listedShort } from '../report/say'
 import { amount, counted, quoted } from '../say'
 import { type ToolHost } from './host'
@@ -154,6 +157,15 @@ const REHEARSALS: Craft<RehearsalOrder> = {
     ].join('\n')
   },
   plays: ({ bank }) => (isMap(bank) ? playedInBank(bank) : []),
+  /** What there is to put right in its bank, but for where a dial leaves a hole: that is only heard once it is made. */
+  async before({ bank, things }, _document, host, { signal }) {
+    const { clashes } = await clashesToMend(bank, things, host, { signal })
+    const mends = await toMend(bank, things, { clashes })
+    const [first, ...others] = mends
+    if (!first) return { lines: [] }
+    const its = others.length === 0 ? 'one thing is' : `${mends.length} things are`
+    return { wrong: `${its} to be put right in its bank`, lines: mendLines(mends) }
+  },
   async make(order, _document, host, run) {
     const { audio, report, picture, things } = await rehearse(order, host, run)
     run.onProgress(MEASURED, 'drawing')

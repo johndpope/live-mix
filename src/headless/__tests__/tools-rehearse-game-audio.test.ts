@@ -156,7 +156,12 @@ describe('a rehearsal', () => {
       const its = rehearsing(withFiles({ [THUD.sound]: toneOf(0.2, 0.1) }))
       const { host, said, kept } = its
       await host.works.keep(
-        { kind: 'piece', title: 'Lake', document: LAKE, report: { title: 'Lake' } as never },
+        {
+          kind: 'piece',
+          title: 'Lake',
+          document: LAKE,
+          report: { title: 'Lake', problems: [] } as never,
+        },
         [],
       )
       const script = [{ at: 0, music: 'hall' }]
@@ -554,6 +559,41 @@ describe('a rehearsal that is only checked', () => {
     ])
     const made = endsIn(await said({ from: 'harbour@draft', script, seconds: 1 })).join('\n')
     for (const line of checked) expect(made).toContain(line.replace(/^- /, ''))
+  })
+})
+
+describe('the notes of the music in its bank', () => {
+  const bank = (voice: string): JsonObject => ({
+    title: 'Harbour',
+    music: {
+      quay: {
+        piece: {
+          ...{ key: 'D minor', tempo: 120, feel: STRICT },
+          parts: { keys: { sound: 'tine-piano' }, voice: { sound: 'flute' } },
+          sections: {
+            A: { bars: 1, chords: 'Dm', play: { keys: '[D4 F4 A4]:4', voice } },
+          },
+        },
+      },
+    },
+  })
+  const RUBS = 'music.quay: "voice" rubs with "keys": Eb4 beside D4, a half step apart, for 3 beats'
+
+  it('are told of once where they do not go together, before it is made and after it', async () => {
+    const { said } = rehearsing()
+    const cues = { script: [{ at: 0, music: 'quay' }], seconds: 3 }
+    const looked = await said({ bank: bank('Eb4:3 r:1'), ...cues, check: true })
+    expect(looked).toContain(
+      'It can be made, but 2 things are to be put right in its bank. It was only checked, and nothing was made.',
+    )
+    const made = await said({ from: 'harbour@draft', ...cues })
+    for (const text of [looked, made]) {
+      expect(lineOf(text, '1. ')).toContain(RUBS)
+      expect(text.split(' rubs with ')).toHaveLength(2)
+    }
+    const right = await said({ bank: bank('F4:3 r:1'), ...cues, check: true })
+    expect(right).toContain('It can be made, but one thing is to be put right in its bank.')
+    expect(right).not.toContain('rubs')
   })
 })
 

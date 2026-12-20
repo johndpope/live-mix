@@ -107,6 +107,8 @@ export class PlacedTone {
   readonly isFree: boolean
   /** Its instrument sounds it with a key, and nobody wrote it. An octave of the key is none of these. */
   readonly isStray: boolean
+  /** The key that sounds it: of a second note the one that it comes with, and not its own. */
+  readonly soundedBy: number | undefined
 
   constructor(
     { name, struck, goesOver, tones, adds, isFree = false }: PartHeard,
@@ -118,16 +120,14 @@ export class PlacedTone {
     this.isStruck = struck
     this.isFree = isFree
     const moved = adds.find(({ what }) => what === 'moved')?.by ?? 0
-    this.isStray =
-      heard.isAdded === true &&
-      adds.some(
-        ({ what, by }) =>
-          what === 'second' &&
-          tones.some(({ isAdded, key = Infinity, from }) => {
-            const isNear = Math.abs(from - heard.from) <= NEAR
-            return !isAdded && isNear && Math.abs(key + by - moved - heard.note) < 0.5
-          }),
-      )
+    const seconds = heard.isAdded ? adds.filter(({ what }) => what === 'second') : []
+    const comesWith = ({ isAdded, key = Infinity, from }: HeardTone): boolean =>
+      !isAdded &&
+      Math.abs(from - heard.from) <= NEAR &&
+      seconds.some(({ by }) => Math.abs(key + by - moved - heard.note) < 0.5)
+    const its = seconds.length > 0 ? tones.find(comesWith) : undefined
+    this.isStray = its !== undefined
+    this.soundedBy = its?.key ?? heard.key
     this.note = heard.note
     this.pitchClass = around(Math.round(heard.note))
     this.from = heard.from
@@ -288,6 +288,18 @@ export class Scene {
         const isNew = i === 0 || tone.from >= (first + i) * BLOCK
         return isNew && tone.from < to && tone.to > from
       }),
+    )
+  }
+
+  /** What else an instrument sounds with the key of a tone: its second note, or the one that this is the second of. */
+  soundedWith(mine: PlacedTone): PlacedTone[] {
+    return this.during(mine.from - NEAR, mine.from + NEAR + 1).filter(
+      (tone) =>
+        tone !== mine &&
+        tone.part === mine.part &&
+        (tone.isStray || mine.isStray) &&
+        tone.soundedBy === mine.soundedBy &&
+        Math.abs(tone.from - mine.from) <= NEAR,
     )
   }
 

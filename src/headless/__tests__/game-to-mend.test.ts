@@ -116,7 +116,10 @@ describe('music that a dial leaves a hole in', () => {
       title: 'Night watch',
       document: { title: 'Night watch', ...LONG },
     }
-    await host.works.keep({ ...kept, report: { title: 'Night watch' } as never } as never, [])
+    await host.works.keep(
+      { ...kept, report: { title: 'Night watch', problems: [] } as never } as never,
+      [],
+    )
     const [mend] = await mended(watch('night-watch'), STATES, host)
     expect(mend.how).toContain(
       'They go into the bank as {"music":{"watch":{"piece":{"from":"night-watch@1","change":{"sections":{"A":{"play":{…}}}}}}}}. ',
@@ -840,7 +843,7 @@ describe('a mix that makes room for a voice nobody has', () => {
     const mends = await mendsOf(bank)
     expect(mends).toEqual([
       {
-        said: 'mix: It has the music 10 dB under the rest. That makes room for a voice, and no line is in the bank.',
+        said: 'mix: Nobody speaks in this game, and the music is 10 dB under the rest as if somebody did: turn it up.',
         change: { mix: { music: 0 } },
         how: 'Where somebody is to speak, put the lines into the bank instead.',
       },
@@ -851,23 +854,25 @@ describe('a mix that makes room for a voice nobody has', () => {
 })
 
 describe('a mix with the rest turned up over the music', () => {
-  it.each<[string, JsonObject, JsonObject]>([
-    ['the effects', { effects: 6 }, { effects: 0 }],
+  it.each<[string, JsonObject, JsonObject, string]>([
+    ['the effects', { effects: 6 }, { effects: 0 }, 'turn the rest down'],
     [
       'the effects, over music that is turned down',
       { effects: 4, music: -4 },
       { effects: 0, music: 0 },
+      'bring the two together',
     ],
-    ['the ambience', { ambience: 6, effects: -2 }, { ambience: 0 }],
+    ['the ambience', { ambience: 6, effects: -2 }, { ambience: 0 }, 'turn the rest down'],
   ])(
     'is told to take that back, and turns nothing up past what a bank begins with: %s',
-    async (_, mix, change) => {
+    async (_, mix, change, does) => {
       const bank = {
         ...{ music: { calm: at(0) }, sounds: { door: { sound: 'door-creak' } }, mix },
         ambience: { yard: { beds: { gate: { sound: 'door-creak' } } } },
       }
       const mends = await mendsOf(bank)
       expect(mends.map((each) => each.change)).toEqual([{ mix: change }])
+      expect(mends[0].said.endsWith(` as if somebody did: ${does}.`)).toBe(true)
       expect(await told(obeyed(bank, mends))).toEqual([])
     },
   )

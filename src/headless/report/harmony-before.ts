@@ -18,10 +18,10 @@ import { quoted } from '../say'
 import { type Sheet } from '../sheet'
 import { partsKnown } from './harmony-known'
 import { faultsIn } from './harmony-rules'
-import { Scene } from './harmony-scene'
+import { type PartHeard, Scene } from './harmony-scene'
 import { instrumentsHeard } from './harmony-struck'
 import { harmonyTold, type HarmonyTold } from './harmony-told'
-import { withSections } from './moments'
+import { type Found, withSections } from './moments'
 import { isFine, type SaidBefore, saidWhen } from './score'
 import { type Problem, type Remark } from './types'
 import { problemLines } from './words'
@@ -56,19 +56,12 @@ export async function harmonyBefore(
   piece: Piece,
   document: JsonObject,
   sheet: Sheet,
-  { workers, held = new HeldRenders(), signal }: BeforeOptions,
+  options: BeforeOptions,
 ): Promise<HarmonyBefore> {
-  const prepared = prepare(piece, RATE)
-  const { given, answers } = await asGiven(prepared, held, { workers, run: { signal } })
-  const heard = await instrumentsHeard(given, sheet, { workers, held, signal, answers })
-  const parts = partsKnown(given, sheet, heard)
-  const { timeline } = prepared
-  const scene = new Scene(parts, timeline)
-  const played = prepared.parts.map((each) => each.played)
-  const { problems, remarks, told } = harmonyTold({
-    ...{ scene, parts, piece, played, document },
-    ...faultsIn(scene),
-  })
+  const its = await heardBefore(piece, sheet, options)
+  const { heard, parts } = its
+  const { timeline } = its.prepared
+  const { problems, remarks, told } = toldOf(piece, document, its)
   const known = new Set(parts.filter(({ tones }) => tones.length > 0).map(({ name }) => name))
   const sounding = sheet.parts.filter(({ name }) => known.has(name))
   return {
@@ -82,6 +75,61 @@ export async function harmonyBefore(
       .map(({ name }) => name),
     hasDrums: parts.some(({ struck }) => struck),
   }
+}
+
+/**
+ * What is wrong with the notes of a piece of which not all parts sound at one time. Each of these
+ * `sets` of its parts is held against itself alone, so that notes which are never heard beside each
+ * other neither rub nor make a chord. What is wrong in two sets is told once, as it is worse.
+ */
+export async function wrongTogether(
+  piece: Piece,
+  document: JsonObject,
+  sheet: Sheet,
+  sets: readonly (readonly string[])[],
+  options: BeforeOptions,
+): Promise<Problem[]> {
+  const { parts, ...its } = await heardBefore(piece, sheet, options)
+  const all = sets
+    .flatMap((names) => {
+      const some = parts.filter(({ name }) => names.includes(name))
+      return toldOf(piece, document, { ...its, parts: some }).problems
+    })
+    .sort((a, b) => b.weight - a.weight)
+  return all
+    .filter((each, index) => !all.slice(0, index).some((worse) => isIn(worse, each)))
+    .map((each) => withSections(each, its.prepared.timeline))
+}
+
+/** Whether one says all that another does: the same of the same part, wherever that is heard. */
+const isIn = (one: Found<Problem>, other: Found<Problem>): boolean =>
+  one.its.code === other.its.code &&
+  one.its.parts?.[0] === other.its.parts?.[0] &&
+  other.where.every(({ startSec }) => one.where.some((each) => each.startSec === startSec))
+
+/** What is known of a piece once its instruments were heard, and nothing of it was rendered. */
+interface HeardBefore {
+  readonly prepared: PreparedPiece
+  readonly heard: Awaited<ReturnType<typeof instrumentsHeard>>
+  readonly parts: readonly PartHeard[]
+}
+
+async function heardBefore(
+  piece: Piece,
+  sheet: Sheet,
+  { workers, held = new HeldRenders(), signal }: BeforeOptions,
+): Promise<HeardBefore> {
+  const prepared = prepare(piece, RATE)
+  const { given, answers } = await asGiven(prepared, held, { workers, run: { signal } })
+  const heard = await instrumentsHeard(given, sheet, { workers, held, signal, answers })
+  return { prepared, heard, parts: partsKnown(given, sheet, heard) }
+}
+
+/** What is told of the parts that are given, as if there were no others. */
+function toldOf(piece: Piece, document: JsonObject, { prepared, parts }: HeardBefore): HarmonyTold {
+  const scene = new Scene(parts, prepared.timeline)
+  const played = prepared.parts.map((each) => each.played)
+  return harmonyTold({ ...{ scene, parts, piece, played, document }, ...faultsIn(scene) })
 }
 
 /**

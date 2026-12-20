@@ -21,10 +21,10 @@ import {
   withoutItsSides,
 } from '../report'
 import { amount, quoted } from '../say'
-import { type ToolHost } from '../tools/host'
 import { type ToolRun } from '../tools/tool'
 import { isAsked } from './asked'
 import { bankOf } from './baked'
+import { type ClashHost, clashesToMend } from './clashes'
 import { gapsHeard, gapsInDoubtSaid, type MusicStrength } from './gaps'
 import { happened } from './happened'
 import { type HowMade, makeThings } from './make-things'
@@ -67,7 +67,7 @@ export interface Rehearsal {
 /** Makes what the script asks for, and plays it. */
 export async function rehearse(
   { bank, things, missing, script, stretch }: RehearsalOrder,
-  { workers, held }: Pick<ToolHost, 'workers' | 'held'>,
+  { workers, held, ...host }: ClashHost,
   { signal, onProgress }: ToolRun = {},
 ): Promise<Rehearsal> {
   const { asked, over, ambience, workedFrom, ...part } = partOf(script, stretch, bank, things)
@@ -141,7 +141,8 @@ export async function rehearse(
   const gaps = gapsHeard({
     ...{ told: played.events, calls, layers, bank, strengths, seconds, from: stretch?.from },
   })
-  const mends = await toMend(bank, things, { strengths, heard: gaps })
+  const { clashes } = await clashesToMend(bank, things, { workers, held, ...host }, { signal })
+  const mends = await toMend(bank, things, { strengths, heard: gaps, clashes })
   const game = {
     ...{ ...told, ...(gaps.length > 0 && { gaps }), ...(mends.length > 0 && { toMend: mends }) },
     silent: inIt.map(({ path }) => path).filter((path) => isSilent.has(path)),

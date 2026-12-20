@@ -2905,11 +2905,11 @@ Two parts that stay under two that come are 3 dB softer than all four. Here the 
 - **The danger is denser and brighter**: sixteenths in high bows, and drums, where the calm has long notes.
 - **A step comes before it**: the pulse, alone under the calm.
 
-Rehearse it with the dial at 0, 0.3 and 1, three sections each. With less than 6 dB over the calm, take something away or let more come.
+Rehearse it at 0, 0.3 and 1, three sections each. With under 6 dB over the calm, take something away, let more come or raise its parts' \`level\` in the piece.
 
 ## A piece of its own
 
-What lasts for minutes, and any other place, is a piece of its own, which \`make_music\` judges as it will be heard. Of one with layers it hears all at once, which never happens: make the danger first, with its parts alone, then the calm beside it.
+What lasts for minutes, and any other place, is a piece of its own, which \`make_music\` judges as it will be heard. One with layers it hears all at once, and a bake as the dials have them in: make the danger first, by itself, then the calm beside it.
 
 All pieces come out equally loud, each with all its layers, so give a calm one a \`level\` in the bank: \`{ "piece": "meadow", "level": -6 }\`.
 
@@ -2917,13 +2917,13 @@ All pieces come out equally loud, each with all its layers, so give a calm one a
 
 - **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts \`beats * 60 / tempo\` seconds: a bar of 4/4 has four beats, one of 6/8 three.
 - **A long round**, with \`"loop": true\`: a minute or more for what plays for ten. The tune changes from section to section, and rests in one where others play.
-- **No beginning, no end**: no intro, no last chord. One that is to end gets an empty section to ring out in. \`performing\` bends the time, and sections get longer than written: \`{ "bend": 0, "close": 0 }\` keeps them even.
+- **No beginning, no end**: no intro, no last chord. One that ends gets an empty section to ring out in. \`performing\` bends the time, and sections get longer than written: \`{ "bend": 0, "close": 0 }\` keeps them even.
 - **What moves over the whole piece comes back** with each round: end it where it began (topic "movement").
 - **Room for voices** in the middle: \`pan\` the parts aside, and leave rests in the tune.
 - **Effects on the parts.** A compressor, tape, drive or limiter on the \`mix\` is left out once parts come and go. Of a ready chain its tone and width stay.
 - **Three layers at most**: a minute of one takes 22 MB, and a game holds 96. What rings on after a section counts too: a recorded piano took 6 with the pedal \`"chords"\`, 16 with \`"down"\`.
 
-A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to four sections, away for two or more.
+A layer with \`"chance": 0.6\` is a visitor: it stays for two to four sections, away for two or more.
 
 ## Stings
 

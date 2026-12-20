@@ -12,7 +12,7 @@ import { gapsInDoubtSaid } from './gaps'
 import { type HeardThing, isHeld, makeThings } from './make-things'
 import { type GameFormat, packed, type Packing, packingOf } from './pack'
 import { BakeRecord, hashOf, type KeptThing, type Tidied } from './record'
-import { type Thing } from './thing'
+import { type Thing, type WrongFound } from './thing'
 
 const BYTES_IN_A_SAMPLE = Float32Array.BYTES_PER_ELEMENT
 
@@ -27,6 +27,8 @@ export interface BakeOrder {
   readonly tidy?: boolean
   /** Writes the code that plays a bank once it is baked, which is put beside it. Left out, none is. */
   readonly explain?: (bank: GameBank) => string
+  /** Finds what is wrong with the notes of its things, by their places, once they are made. It is kept beside them for the next bake. */
+  readonly wrong?: () => Promise<ReadonlyMap<string, WrongFound>>
 }
 
 /** A thing of the bank, as it lies in the folder. */
@@ -147,7 +149,7 @@ async function bakeInto(
   host: Host,
   { signal = new AbortController().signal, onProgress }: ToolRun = {},
 ): Promise<Bake | { readonly wrong: string }> {
-  const { bank, things, tidy = false, explain } = order
+  const { bank, things, tidy = false, explain, wrong } = order
   const { workers, held } = host
   const record = await BakeRecord.open(folder)
   if ('wrong' in record) return record
@@ -210,6 +212,7 @@ async function bakeInto(
       keeping.push(kept)
       return kept
     })
+    if (wrong) record.note(await wrong())
     const { lie, shipped } = byNow(bank)
     const { isNewBank, unused } = await record.close(shipped.bank, paths)
     return {

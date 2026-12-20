@@ -415,6 +415,20 @@ describe('music in a bank', () => {
     ])
   })
 
+  it('says where the level of a layer is, which has none of its own', () => {
+    const storm = { parts: ['drums'], when: { crowd: 0.5 }, level: 3 }
+    const { said } = read({
+      ...{ format: 1, dials: { crowd: 0 } },
+      music: { town: { piece: 'harbour-at-six', layers: { storm } } },
+    })
+    expect(said).toEqual([
+      [
+        'music.town.layers.storm.level',
+        'a layer has no level of its own. Give each of its parts one in the piece, as in {"piece": {"parts": {"drums": {"level": 3}}}}',
+      ],
+    ])
+  })
+
   it('names the parts and the layers it has, and no others', () => {
     const { said } = read({
       music: {
