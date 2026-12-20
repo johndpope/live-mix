@@ -109,6 +109,22 @@ describe('music with a time of its own', () => {
     }
   })
 
+  it('is told of once where it is let go of twice', async () => {
+    // The first time it waits for the end of its phrase, which from 1.8 on is fixed and told.
+    for (const [again, over] of [
+      [1.4, '1.40'],
+      [2.5, '4.05'],
+    ] as const) {
+      const { audio, at, render, events } = await game(6)
+      audio.music('calm')
+      at(1, (its) => its.music(null))
+      at(again, (its) => its.music(null, { over: 0 }))
+      const [heard] = await render()
+      expect(peakDb(heard, again + 0.02, 6)).toBeLessThan(-100)
+      expect(told('music over', events)).toEqual([['calm', over]])
+    }
+  })
+
   it('is said with every picture, and comes once', async () => {
     const { audio, at, render, events } = await game(5)
     audio.music('calm')

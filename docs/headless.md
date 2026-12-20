@@ -577,7 +577,8 @@ speak of "the foggy one". No tool takes that for the thing itself. The answer sa
 there is nothing of that name, and names three things at most that were made here and
 have a word of it in their title, a piece before its reels and trials, and each with its
 newest version where it has several: `foggy-pier@12`, `reel-of-foggy-pier`. What is
-only spelled like it comes behind them.
+only spelled like it comes behind them. Where nothing is like it in either way, the answer
+names some of what there is, and calls none of that the nearest: `There is: long-road.`
 
 ### `music_guide`
 
@@ -665,15 +666,20 @@ What `sound` in a part names is looked for in this order:
    letter is wrong or left out, as in `ladder-bas`, or two stand the wrong way round. A
    short one that could as well be another word is refused, with what may have been
    meant. Words that sounds are called or looked for by are no slip: `soft twang` is read
-   as plain words, though a preset is called "Short twang". A sound of the library that has
-   every word in its name or its path comes before all of these.
-9. Plain words. The nearest sound of the library is taken where it is near enough,
-   then the nearest recipe, then an instrument. A crash and a splash are cymbals in a
-   part, and so is a `soft crash`. A `car crash` and a `splash of water` say what they are.
-   In a part with the role `texture` and in a sound effect the words alone mean the car and
-   the water. A name with a dash, a dot or an underscore in it is read as words where each of
-   them says something of a sound, as in `warm-pad`, or where what they lead to has each of
-   them. Any other, such as `lab-hooves`, is refused.
+   as plain words, though a preset is called "Short twang". A name with a dash that is one
+   letter from one that ships is that one, whatever its words say: `fluttering-times` is
+   `fluttering-tines`. Of two words the one with that letter must be nothing that sounds by
+   itself, so a `metal-bass` is no `metal-bars`. A sound of the library that has every word
+   in its name or its path comes before all of these.
+9. Plain words. The id of an effect, such as `tape`, is refused and said to be one, unless
+   something that sounds has that very name. For all else the nearest sound of the library
+   is taken where it is near enough, then the nearest recipe, then an instrument. A crash
+   and a splash are cymbals in a part, and so is a `soft crash`. A `car crash` and a
+   `splash of water` say what they are. In a part with the role `texture` and in a sound
+   effect the words alone mean the car and the water. A name with a dash, a dot or an
+   underscore in it is read as words where each of them says something of a sound, as in
+   `warm-pad`, or where what they lead to has each of them. Any other, such as
+   `lab-hooves`, is refused.
 
 What was taken is written into the kept document, and the answer says it wherever
 the name was not that of one thing.
@@ -838,6 +844,20 @@ equally loud, it tells how far apart they are, and which:
 ```sh
 live-mix describe-sounds sounds='["felt-piano","delay"]'
 ```
+
+Of whatever ships it tells every figure that was measured of it, and what that was counted
+from:
+
+- **An instrument**: how loud it is over the phrase it was heard with, and on what pitch its
+  sound is centred. Then a note that is held for 4 s, or the first drum of a kit: after how
+  long it is there, which is within 6 dB of its loudest, and how long after its key is let go
+  it is gone, which is 40 dB under that. Nobody listened for longer than 8 s after that.
+- **An effect**: how loud what comes out of it is where -20 LUFS go in, on what pitch that
+  is centred, how much more or less of the sound lies over 2 kHz than before, and how long it
+  goes on after what goes in stops.
+- **A sound effect**: how loud it is where it is loudest, on what pitch it is centred, after how
+  long it is there, and how long after its loudest moment it is gone. Of one that goes round
+  it is how long once round takes.
 
 Of a recipe it tells the whole of it, and of a
 [ready chain](./pieces.md#a-chain-by-name) for a mix where it stands and what it
@@ -1198,6 +1218,9 @@ to 18.4 s and wrote its report in 4.1 to 4.4 s more, on four threads. `make_musi
 and checks the notes before it renders, draws the picture and writes the files, and took 25
 to 26 s for the same piece on the command line.
 
+Each part is held in two channels, also where both are the same, so a bass of one channel
+takes as much as a piano of two.
+
 What it takes to listen to whether the notes of a piece go together is
 [in the report's page](./report.md#how-far-it-can-be-believed). It is about four tenths of
 what "First light" takes. The piece of 2:24 was timed before anything listened to that.
@@ -1238,6 +1261,9 @@ build of this version, and met every limit [above](#beside-a-browser). What the
 two renders of the score differ by lies 107 dB under it. Both bring in time what is
 sent through a device that is late, as a bounce does. With only one of them doing
 so, it lay 42.6 dB under it.
+
+The whole of `pnpm check`, the browser suite and an install from the repository also ran on
+GitHub's own machines, and passed on 19 December 2026 at commit `787c162f`.
 
 Also run on an Apple M4 with 32 GB and Node 26. Not tried: Windows, a computer
 with less than 14 GB of memory, the package from a registry. Nobody has listened

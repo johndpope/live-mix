@@ -238,6 +238,21 @@ describe('a recipe', () => {
     })
   })
 
+  it('keeps what stands beside an effect until the change that puts its recipe or its name right', async () => {
+    const glued = { device: 'tape', preset: 'Hot glue', params: { drive: 0.7 } }
+    const effectsOf = async (from: string, sound: JsonObject, right: JsonObject) => {
+      await refusal({ sound: { title: 'Gate', from, ...sound } })
+      await done({ from: 'gate@draft', change: right })
+      return (await keptAs('gate')).document.effects
+    }
+    const turned = { effects: { device: 'tape', params: { drive: 0.4 } } }
+    expect(
+      await effectsOf('dor-close', { effects: [glued] }, { from: 'door-close', ...turned }),
+    ).toEqual([{ ...glued, params: { drive: 0.4 } }])
+    const slip = { effects: [{ ...glued, device: 'taep' }] }
+    expect(await effectsOf('door-close', slip, { effects: { device: 'tape' } })).toEqual([glued])
+  })
+
   it('that begins with a sound that was made is told how that one is changed', async () => {
     await done({ sound: KNOCK })
     const text = await refusal({ sound: { from: 'knock@1', title: 'Big knock', level: -6 } })
@@ -813,7 +828,10 @@ describe('a layer that plays a recording', () => {
     // Where nothing is near, it is told where to look.
     for (const [asked, said] of [
       ['blorptangle', 'there is no sound "blorptangle" here. find_sounds '],
-      ['lib:aaaaaaaaaaaa', 'the library has nothing with the id lib:aaaaaaaaaaaa. find_sounds '],
+      [
+        'lib:aaaaaaaaaaaa',
+        'the library has nothing with the id lib:aaaaaaaaaaaa. find_sounds finds one by words, and add_sounds with the folder it lay in takes it in again\n',
+      ],
       ['tap@3', 'There is nothing named "tap@3". find_sounds '],
     ]) {
       expect(await refusal(playing(asked))).toContain(`- layers.hit.sound: ${said}`)

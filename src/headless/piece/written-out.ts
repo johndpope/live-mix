@@ -155,17 +155,22 @@ const playedNow: WriteOut = (value, was, within) => {
 const alone = (value: JsonValue): JsonValue =>
   Array.isArray(value) && value.length === 1 && isMap(value[0]) ? value[0] : value
 
+/** Somewhere that something can be written short: how it is written out where it stands in the document, and how where a change writes it so. */
+type Place = readonly [place: string, stands: WriteOut, becomes?: WriteOut]
+
 /** One that a change writes short is the same as one that stands so in the document. */
-const both = (place: string, full: WriteOut) => [place, full, full] as const
+const both = (place: string, full: WriteOut): Place => [place, full, full]
+
+/** The name of an effect alone is its device, whatever stands beside that. */
+const through = (place: string): Place => [place, effects, asField('device')]
 
 /**
  * Every place where something can be written short, with `*` for a name that
- * the writer chose: how it is written out where it stands in the document, and
- * how where a change writes it so. Where the second is left out, what a change
- * writes there is all of it: every space that a part is sent to, each effect
- * of a list and each value of a move.
+ * the writer chose. Where the second way is left out, what a change writes
+ * there is all of it: every space that a part is sent to and each value of a
+ * move.
  */
-const PLACES: readonly (readonly [place: string, stands: WriteOut, becomes?: WriteOut])[] = [
+const PLACES: readonly Place[] = [
   both('performing', asField('hand')),
   both('parts.*', asField('sound')),
   both('parts.*.performing', asField('hand')),
@@ -173,19 +178,23 @@ const PLACES: readonly (readonly [place: string, stands: WriteOut, becomes?: Wri
   both('parts.*.duck', leaders),
   both('parts.*.pedal', pedal),
   both('spaces.*', asField('device')),
-  ...['parts.*', 'groups.*', 'spaces.*', MIX].map((of) => [`${of}.effects`, effects] as const),
+  ...['parts.*', 'groups.*', 'spaces.*', MIX].map((of) => through(`${of}.effects`)),
   ...['parts.*', 'groups.*', 'spaces.*', MIX].map((of) => [`${of}.moves.*`, values] as const),
   ['sections.*.play.*', played, playedNow],
   ['sections.*.moves.*', values],
   both('sections.*.pedal.*', pedal),
 ]
 
+/** The same of a sound effect. */
+export const SOUND_PLACES: readonly Place[] = ['effects', 'layers.*.effects'].map(through)
+
 /**
  * Writes out what is short on one side where the other has a map. Both are
  * changed in place: what cannot be gone into goes out of the change and is
- * told, and stays in the document as it was.
+ * told, and stays in the document as it was. The places are those of a piece,
+ * unless others are given.
  */
-export function writeOut(document: JsonObject, change: JsonObject): Issue[] {
+export function writeOut(document: JsonObject, change: JsonObject, places = PLACES): Issue[] {
   const issues: Issue[] = []
   const go = (
     [was, more]: readonly [JsonObject, JsonObject],
@@ -207,19 +216,21 @@ export function writeOut(document: JsonObject, change: JsonObject): Issue[] {
       const tell = (message: string) => void issues.push({ kind: 'mended', path: at, message })
       const within = { document, change, trail: here, tell }
       if (!isMap(says)) {
-        const written = isMap(value) ? becomes?.(says, value, within) : undefined
+        // An effect by its name alone goes into one that stands in a list as well.
+        const goesIn = isMap(value) || stands === effects
+        const written = goesIn ? becomes?.(says, isMap(value) ? value : {}, within) : undefined
         if (isMap(written)) more[name] = written
-        continue
+        if (!isMap(written) || isMap(value)) continue
       }
       // What a part plays can be short and a map: rows of steps with nothing around them.
       if (isMap(value) && stands !== played) continue
-      const written = stands(value, says, within)
+      const written = stands(value, more[name] as JsonObject, within)
       if (typeof written === 'string') {
         delete more[name]
         issues.push({ kind: 'wrong', path: at, message: written })
       } else if (written) was[name] = written
     }
   }
-  for (const [place, ...full] of PLACES) go([document, change], place.split('.'), full, ['', []])
+  for (const [place, ...full] of places) go([document, change], place.split('.'), full, ['', []])
   return issues
 }

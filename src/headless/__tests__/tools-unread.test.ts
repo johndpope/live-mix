@@ -715,7 +715,7 @@ describe('keep_verdict, where some of what is kept cannot be read', () => {
     expect((await say({ of: 'harbour-at-six@1' })).split('\n')).toEqual([line, all.at(-1)])
     // Of what nothing is known it says no more than that, and what the name leads to.
     const nowhere = await callTool(keepVerdict, { of: 'rain@1' }, host)
-    expect(nowhere.text).toBe(`${line}\nThere is nothing named "rain@1". Nearest: harbour-at-six.`)
+    expect(nowhere.text).toBe(`${line}\nThere is nothing named "rain@1". There is: harbour-at-six.`)
   })
 
   it('says so as well of what they heard in another folder, and has no more room with that', async () => {

@@ -566,11 +566,10 @@ async function baseOf<T>(
   if ('wrong' in starting) {
     // A version that is asked for is one of something that was made.
     if (version !== undefined) return refused(saidWhole(found))
-    // What was made is told of in any case, where nothing is like the name.
     const recipes = await namesLeft(starting.near, works, rejected)
     const near = [...(await namesMeant(from, found.near, works, rejected)), ...recipes]
     const wrong = `${found.wrong} ${starting.wrong}`
-    return refused(saidWhole({ wrong, near: near.length > 0 ? near : found.near }))
+    return refused(saidWhole({ ...found, wrong, near }))
   }
   return refused(
     `${saidWhole(found)} ${quoted(starting.name)} comes with the package, and has no versions: ${asCall({ from: starting.name })} starts from it.`,

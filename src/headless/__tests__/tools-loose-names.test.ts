@@ -14,6 +14,7 @@ import { makeMusic } from '../tools/make-music'
 import { makeReel } from '../tools/make-reel'
 import { makeSound } from '../tools/make-sound'
 import { measureAudio } from '../tools/measure-audio'
+import { readNotes } from '../tools/read-notes'
 import { callTool, type HeadlessTool } from '../tools/tool'
 import { type WorkKind } from '../tools/works'
 import { say } from './rejections-support'
@@ -64,6 +65,28 @@ describe('what a person calls a piece, where that is not its name', () => {
       expect(text, asked).not.toContain('the-long-road')
     }
   })
+
+  it.each<[string, HeadlessTool, (name: string) => JsonObject]>([
+    ['keep_verdict', keepVerdict, (of) => ({ of, said: 'nice' })],
+    ['make_reel', makeReel, (of) => ({ of })],
+    ['measure_audio', measureAudio, (of) => ({ of })],
+    ['read_notes', readNotes, (of) => ({ of })],
+    ['make_music', makeMusic, (from) => ({ from })],
+    ['make_sound', makeSound, (from) => ({ from })],
+  ])(
+    'is nearest to nothing for %s where it is like nothing, which says what there is',
+    async (_, tool, args) => {
+      const host = await hostWith(...FOGGY)
+      const { text, failed } = await callTool(tool, args('blorptangle'), host)
+      expect(failed, text).toBe(true)
+      expect(text).toContain('There is nothing named "blorptangle".')
+      expect(text).toMatch(/ There is: (?:[a-z-]+, ){2}[a-z-]+\.$/m)
+      for (const name of ['foggy-pier', 'reel-of-foggy-pier', 'the-long-road']) {
+        expect(text).toContain(name)
+      }
+      expect(text).not.toContain('Nearest')
+    },
+  )
 
   it('has each with its newest version where it has several, and so as keep_verdict takes it', async () => {
     const host = await hostWith(['Foggy pier'], ['Foggy road'], ['Foggy pier'])
@@ -118,8 +141,10 @@ describe('what a person calls a piece, where that is not its name', () => {
     expect(await nearest('drizzel rain', host)).toEqual(['rain-on-tin', 'drizzle'])
     // With no word of it anywhere, that is all there is.
     expect(await nearest('drizzel', host)).toEqual(['drizzle'])
-    // Where nothing is like it in any way, what was made is told of all the same.
-    expect((await nearest('that waltz', host)).sort()).toEqual(['drizzle', 'rain-on-tin'])
+    // Where nothing is like it in any way, what was made is told of all the same, and is not near.
+    expect(await nearest('that waltz', host)).toEqual([])
+    const { text } = await callTool(keepVerdict, { of: 'that waltz' }, host)
+    expect(text).toMatch(/ There is: (?:drizzle, rain-on-tin|rain-on-tin, drizzle)\.$/)
   })
 
   it('is read by its letters alone where it asks for a version, as only a name does', async () => {
@@ -147,6 +172,17 @@ describe('what a person calls a piece, where that is not its name', () => {
     expect(await nearest('a-long-walk-in-the-fgo', host)).toEqual([
       ...['long-road', 'a-long-walk-in-the-fog'],
     ])
+  })
+
+  it('is told nothing of what was turned down, where it is like nothing', async () => {
+    const host = await hostWith(['Foggy road', 'sound'], ['Foggy pier', 'sound'])
+    await say(host, { reject: ['foggy-road@1'], said: 'never that one' })
+    const { text } = await callTool(makeReel, { of: 'blorptangle' }, host)
+    expect(text).toMatch(/ There is: foggy-pier\.$/)
+    await say(host, { reject: ['foggy-pier@1'], said: 'nor that' })
+    const { text: none } = await callTool(makeReel, { of: 'blorptangle' }, host)
+    expect(none).toMatch(/^There is nothing named "blorptangle"\./)
+    expect(none).not.toMatch(/There is: |Nearest|foggy/)
   })
 
   it('leads to what was turned down only where that can be spoken of again', async () => {

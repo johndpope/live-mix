@@ -52,6 +52,24 @@ describe('the examples', () => {
     }
   })
 
+  it('are as many without a mark, which nothing reads, as the page on this repository says', () => {
+    const contributing = fileText('docs/contributing.md').replace(/\s+/g, ' ')
+    for (const page of [
+      ...pageNames,
+      'docs/report.md',
+      'docs/pieces.md',
+      'docs/sound-recipes.md',
+    ]) {
+      const unread = [...fileText(page).matchAll(/^( *)```(\w*)\n[\s\S]*?^\1```$/gm)].filter(
+        ({ 2: language, index }) =>
+          /^(?:json|ts|js|python)$/.test(language) &&
+          !/<!-- example: \S+ -->\s*$/.test(fileText(page).slice(0, index)),
+      )
+      const said = new RegExp(`there are (\\d+) in \`${page.replace('docs/', '')}\``, 'i')
+      expect(unread.length, page).toBe(Number(said.exec(contributing)?.[1] ?? 0))
+    }
+  })
+
   it('import what the package gives out, and nothing else of it', () => {
     const { name, exports } = json('package.json') as { name: string; exports: JsonObject }
     const given = new Set(Object.keys(exports).map((entry) => `${name}${entry.slice(1)}`))
@@ -109,6 +127,16 @@ describe('the tools', () => {
       ...wordsIn(codeIn(rows.join('\n'))),
     ])
     expect(inputsOf(name).filter((input) => !told.has(input))).toEqual([])
+  })
+
+  it('come to about as many characters as the page on a client says, as a model is given them', () => {
+    const page = fileText('docs/mcp.md').replace(/\s+/g, ' ')
+    const [, said] = /come to about ([\d,]+) characters of JSON/.exec(page) ?? []
+    const sent = HEADLESS_TOOLS.map(({ name, description, input }) => {
+      return { name, description, input_schema: input }
+    })
+    const count = JSON.stringify(sent).length
+    expect(Math.abs(Number(said.replace(',', '')) - count), `${count} characters`).toBeLessThan(150)
   })
 
   it('has no input that a table alone knows of', () => {

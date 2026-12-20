@@ -394,7 +394,8 @@ describe('what is measured', () => {
     const text = await refusal({ of: 'kick 1' })
     expect(text).toMatch(/^of: There is nothing named "kick 1"\. .*find_sounds/)
     expect(text.endsWith(` Nearest: kick, ${ofKick} ("Kick 01").`), text).toBe(true)
-    expect(await refusal({ of: 'blorptangle' })).toMatch(/ Nearest: kick\.$/)
+    // Where nothing is, it is told what was made.
+    expect(await refusal({ of: 'blorptangle' })).toMatch(/ by words\. There is: kick\.$/)
     expect(await refusal({ of: 'kick@7' })).toBe(
       'of: "kick" has no version 7. It has version 1. Nearest: kick@1.',
     )
@@ -427,7 +428,7 @@ describe('what is measured', () => {
       expect(await refusal({ of })).toBe(said)
     }
     expect(await refusal({ of: 'lib:aaaaaaaaaaaa' })).toBe(
-      'of: the library has nothing with the id lib:aaaaaaaaaaaa. find_sounds finds one by words.',
+      'of: the library has nothing with the id lib:aaaaaaaaaaaa. find_sounds finds one by words, and add_sounds with the folder it lay in takes it in again.',
     )
   })
 

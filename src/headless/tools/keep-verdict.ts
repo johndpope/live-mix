@@ -121,8 +121,10 @@ async function heardAs(of: string, works: Works): Promise<Named | string> {
   if ('wrong' in found) {
     if (isPlace(asked) || isFileName(asked) || isId(asked)) return NOT_MADE
     // What they turned down is told of as well: they heard it, and can have more to say of it.
-    const near = found.near.filter((name) => canBeMeant(asked, name))
-    return saidWhole(await withMeant(asked, { ...found, near }, works))
+    const meant = (names: readonly string[] = []): string[] =>
+      names.filter((name) => canBeMeant(asked, name))
+    const nowhere = { ...found, near: meant(found.near), others: meant(found.others) }
+    return saidWhole(await withMeant(asked, nowhere, works))
   }
   const { work } = found
   const { version, variation } = readWorkName(asked, work.kind)
@@ -140,8 +142,8 @@ async function heardAs(of: string, works: Works): Promise<Named | string> {
 const answeredAs = (name: string): string | undefined => /^(?:reel|trial)-of-/.exec(name)?.[0]
 
 /**
- * Whether one name can be meant by another one. Where none is spelled like it
- * the nearest are any that there are, and nobody means a trial by a piece.
+ * Whether one name can be meant by another one: nobody means a trial by a
+ * piece, unless the two are spelled alike.
  */
 const canBeMeant = (asked: string, name: string): boolean =>
   answeredAs(asked) === answeredAs(name) || nearestNames(asked, [name]).length > 0

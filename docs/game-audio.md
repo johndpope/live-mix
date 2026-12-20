@@ -461,8 +461,8 @@ phrase and fades with a time constant of 0.45 s, and 1.2 s after that the next
 begins. In the last 2.5 s of a phrase there is no way back. A phrase that is longer
 than the wish can wait, 22 s, is left in its middle.
 
-The first music, after silence, begins at once. Music that cannot be had is silence,
-and is tried again after 30 s.
+The first music, after silence, begins with the next turn of the engine, which comes ten
+times a second. Music that cannot be had is silence, and is tried again after 30 s.
 
 So sections of two to eight bars make a piece that follows a game. In one of a
 minute a change comes late, or in the middle.
@@ -1000,8 +1000,9 @@ A name that the bank does not have is silence, and stands in `missing`:
 `onEvent` is told `{ at, what, name, why }` for each thing: `played`, `dropped`
 (with `why`), `held`, `let go`, `music`, `music over`, `layer in`, `layer out`,
 `sting`, `ambience`, `room`, `line` and `line over`. With `music over` a piece begins
-to fade. Its layers go with it, and are not told of. `at` is when it is heard, which
-can be a second from now. It may call the next thing at once.
+to fade. Its layers go with it, and are not told of. It is told once, and no more where the
+piece is then let go of sooner than that. `at` is when it is heard, which can be a second
+from now. It may call the next thing at once.
 
 ### Loading and memory
 
@@ -1201,7 +1202,9 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   address of its own, in `base`. All of it can go out with the game: what a recording of
   yours is called, and where it lies, is not in there.
 - **A second bake makes only what changed.** A level, a dial or a room costs
-  nothing. Nothing that a bake did not make is written over.
+  nothing. Nothing that a bake did not make is written over. A bake knows its own files by
+  their names alone: one that somebody changed by hand is written over when its sound is made
+  anew, and goes with `"tidy"` once nothing uses it. A file under a name of its own stays.
 - **Files that are not used any more** stay, and are named. With `"tidy": true` they go
   once the bank is baked, and the answer says how many went and what they weighed. Only what
   `bake.json` names as written by a bake goes, and only out of the folder of this title.
@@ -1331,6 +1334,8 @@ rehearsal alone. The last of them is a remark, and the others are problems:
 Where a rehearsal is over before music that was asked for has come, or before a layer that a
 dial let go has left, such a remark says with how many `seconds` that is heard. Where that
 would be more than 600, the most there are, it says to do that earlier in the script.
+
+<!-- example: examples/scripts/steps.json -->
 
 ```json
 {
@@ -1598,7 +1603,9 @@ code and no other (`src/__tests__/headless-docs.test.ts`). The behavior is held 
 the tests in `src/game/__tests__`, most of which render in Node, and what a bake and a
 rehearsal do by those in `src/headless/__tests__`. In a browser
 `browser-tests/specs/baked-bank.spec.ts` measures a baked bank: a phrase begins where
-its WAV begins, a bed goes round with no gap, and the music steps back for a line.
+its WAV begins, a bed goes round with no gap, and the music steps back for a line. What
+it plays out of Opus and MP3 files, the first of these among them, runs only on a computer
+with `ffmpeg`. The machines of the workflow have none, so those four tests are skipped there.
 
 Measured by whoever built the bake: 30 effects, 3 pieces of two minutes in three
 layers and 2 beds took 184 s and at most 1,855 MB, and made 82 files, 25.5 MB to

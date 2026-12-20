@@ -117,13 +117,13 @@ describe('a recording', () => {
       '- drums.kick: the library has no recording called "BD 44". find_sounds finds one by words, and add_sounds with the folder it lies in takes it in or tells why it was passed over. Nearest: lib:… ("BD 04"), lib:… ("BD 04").',
     ])
     expect(await drums({ kick: 'lib:aaaaaaaaaaaa' })).toEqual([
-      '- drums.kick: the library has nothing with the id lib:…',
+      '- drums.kick: the library has nothing with the id lib:…. find_sounds finds one by words, and add_sounds with the folder it lay in takes it in again',
     ])
     // One of those is taken as it is written there, and only the other is wrong.
     const { text } = await attic.call({ name: 'new machine', drums: { kick: 'BD 44' } })
     const [near] = / Nearest: (lib:\S+ \("BD 04"\))/.exec(text)?.slice(1) ?? []
     expect(await drums({ kick: near, snare: 'lib:aaaaaaaaaaaa' })).toEqual([
-      '- drums.snare: the library has nothing with the id lib:…',
+      '- drums.snare: the library has nothing with the id lib:…. find_sounds finds one by words, and add_sounds with the folder it lay in takes it in again',
     ])
   })
 

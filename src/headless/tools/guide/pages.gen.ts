@@ -1807,7 +1807,7 @@ From scene to scene 3 to 4 dB, over two to four beats, more for an arrival or a 
 
 What a piece is written in, by one example.
 
-Send it as \`piece\` to \`make_music\`, first with \`"check": true\`, which says what is wrong and what could stand there.
+Send it as \`piece\` to \`make_music\`, first with \`"check": true\`: it says what is wrong and what could stand there.
 
 \`\`\`json piece
 {
@@ -1865,7 +1865,7 @@ Send it as \`piece\` to \`make_music\`, first with \`"check": true\`, which says
 
 ## A change
 
-It says only what is different:
+It says what is different:
 
 \`\`\`json change
 {
@@ -1878,18 +1878,18 @@ It says only what is different:
 }
 \`\`\`
 
-- \`null\` takes away what was said, and what is usual holds again.
-- For silence write \`"off"\`. \`"bow": null\` in B would take only the \`"off"\` away, and the bow of A would play.
-- A list is replaced as a whole: the effects, a move.
+- \`null\` takes away what was said: what is usual holds again.
+- For silence write \`"off"\`. \`"bow": null\` in B would only take that away, and the bow of A would play.
+- A list is replaced whole: effects, a move. One knob of a lone effect: \`"effects": {"params": {"drive": 0.4}}\`.
 - Every version stays. To go back, change the older one: \`"from": "slow-ferry@1"\`.
 
 ## Where a part stands
 
-Every part is first brought to one loudness, by all it plays: strengths compare only inside one part. Then its role puts it in its place, so many LU under the mix: \`voice\` 5, \`lead\` 6, all drums together 6 (\`snare\` 2 under the \`kick\`, \`percussion\` 8, \`hats\` 10), \`bass\` 8, \`chords\` 10, \`pluck\` 11, \`bell\` 12, \`pad\` and \`effect\` 13, \`drone\` 14, \`texture\` 20. \`"level": 2\` is 2 dB over that place.
+Every part is first brought to one loudness, by all it plays: strengths compare only in one part. Then its role puts it in its place, so many LU under the mix: \`voice\` 5, \`lead\` 6, all drums together 6 (\`snare\` 2 under the \`kick\`, \`percussion\` 8, \`hats\` 10), \`bass\` 8, \`chords\` 10, \`pluck\` 11, \`bell\` 12, \`pad\` and \`effect\` 13, \`drone\` 14, \`texture\` 20. \`"level": 2\` is 2 dB over that place.
 
-Parts of one role share its place, measured over all they play: a third \`lead\` turned the other two down by 1 dB. What is all peak, as a tick, is brought up only until its peaks are 12 dB over the mix. A shaker with no other drum is 2 to 4 dB under the tune: \`level\` -6.
+Parts of one role share its place, measured over all they play: a third \`lead\` turned the other two down by 1 dB. What is all peak, as a tick, comes up only until its peaks are 12 dB over the mix. A shaker with no other drum is 2 to 4 dB under the tune: \`level\` -6.
 
-A part with the name of a role has it, and so have \`keys\`, \`sub\`, \`clap\` or \`ride\`. For any other the kind of its sound decides, so say it: without \`lead\` this cello would lie far back, and a \`ui-tick\` is taken for a snare.
+A part with the name of a role has it, and so have \`keys\`, \`sub\`, \`clap\` or \`ride\`. For any other its sound decides, so say it: without \`lead\` this cello would lie far back, and a \`ui-tick\` is taken for a snare.
 
 ## The way through
 
@@ -1903,13 +1903,13 @@ The effects of the part, then its level and its pan. There a share leaves for th
 - \`[4, 0]\` goes evenly through the section, and \`[0, 0, -45]\` stays for its first half. \`[[15, 0], [15, -80]]\` names the beats: two on one beat are a jump. A setting of names, such as "Stop", needs that jump or \`"curve": "steps"\`, or it changes halfway.
 - 0 is the part's own level, -80 silence, 12 the most. A \`pan\` or a knob stands where you say. \`mix.level\` at -80 silences the room too: for a stop that rings on, end the parts, as in B.
 - What moves: \`level\`, \`pan\` and \`dynamics\` of a part, the \`level\` of a group, a room and the \`mix\`, and each control of an instrument or an effect, as \`last.felt\` and \`drums.analog-drive.mix\`. A send does not: move \`room.level\`.
-- A move ends with its section. The next one begins with what the part itself says, and what still rings jumps there: say the level again, even if the part rests in it.
+- A move ends with its section. The next begins with what the part itself says, and what still rings jumps there: say the level again, even if the part rests.
 - Or say it once, in beats of the whole piece: \`"moves": {"level": [[0, 4], [16, 0]]}\` on the part, a group, a room or the \`mix\`. A section's own stands instead. Filters, waves and swells: topic "movement".
 
 ## Sections
 
 - \`like\` takes over what A plays and moves, and its pedals. What B writes for a part replaces all it did. A change in A is one in B. Only another value ends such a move, not \`null\`.
-- \`pickup\` lets A begin early, as the bow does. Notes have it in a short first bar, as in \`C4:1 | D4:4\`.
+- \`pickup\` lets A begin early, as the bow does. Notes have it in a short first bar: \`C4:1 | D4:4\`.
 - In a section whose tempo moves no loop can play, only notes and what has no beat.
 - A beat is a quarter in every meter: a bar of 6/8 holds three.
 - A section can have its own \`tempo\`, \`meter\` and \`key\`. \`A*2\` in the form plays A twice.

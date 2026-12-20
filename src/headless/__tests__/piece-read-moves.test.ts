@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { applyChange } from '../change'
 import { issueLine } from '../issues'
+import { listed } from '../names'
 import { checkPiece } from '../piece/check'
 import { type Move, type Piece } from '../piece/format'
 
@@ -696,6 +697,52 @@ describe('a control that is a choice', () => {
     const list = ['Saw', 'Square']
     expect(await moved('keys.wave', list)).toEqual({ values: [0, 1] })
     expect(await moved('keys.wave', { values: list })).toEqual({ values: [0, 1] })
+  })
+})
+
+describe('moves that stand as an object under what they are of', () => {
+  const inOneName = (...names: string[]): string =>
+    `each move is written in one name, as in ${listed(names.map((name) => `"${name}": …`))}`
+
+  it('are told how they are written, in a section', async () => {
+    const line = [300, 5000]
+    for (const [name, value, ...names] of [
+      ['keys', { 'auto-filter': { cutoffHz: line } }, 'keys.auto-filter.cutoffHz'],
+      ['keys', { 'auto-filter.cutoffHz': line }, 'keys.auto-filter.cutoffHz'],
+      ['keys.auto-filter', { cutoffHz: line }, 'keys.auto-filter.cutoffHz'],
+      ['hall', { level: [-12, 0] }, 'hall.level'],
+      ['mix', { level: { lfo: 'sine', every: 4, from: -6, to: 0 } }, 'mix.level'],
+      [
+        'band',
+        { level: [-12, 0], 'auto-filter': { cutoffHz: line } },
+        ...['band.level', 'band.auto-filter.cutoffHz'],
+      ],
+      // Of many the first three are enough to see it by.
+      [
+        'keys',
+        { dynamics: [1, 9], pan: [0, 1], level: [-12, 0], 'auto-filter': { mix: [0, 1] } },
+        ...['keys.dynamics', 'keys.pan', 'keys.level'],
+      ],
+    ] as const) {
+      expect(await told(moving(name, value as unknown as JsonValue))).toEqual([
+        `wrong: ${AT}.${name}: ${inOneName(...names)}`,
+      ])
+    }
+  })
+
+  it('and over the whole piece', async () => {
+    expect(await told(whole('auto-filter', { cutoffHz: [300, 5000] }))).toEqual([
+      `wrong: parts.keys.moves.auto-filter: ${inOneName('auto-filter.cutoffHz')}`,
+    ])
+  })
+
+  it('are told what there is where nothing of theirs moves', async () => {
+    const others: JsonObject[] = [{ colour: [0, 1] }, { lfo: 'sine', every: 4, from: 0, to: 1 }]
+    for (const value of others) {
+      const [issue, ...more] = await told(moving('keys', value))
+      expect(more).toEqual([])
+      expect(issue).toContain(`wrong: ${AT}.keys: keys has nothing that moves called "". It has `)
+    }
   })
 })
 

@@ -37,6 +37,9 @@ const WRITTEN = /^(?:(.*)[\\/])?([^\\/]+)$/s
 const PLACE = /^(?:~|\.{0,2}[\\/]|[a-z]:[\\/])/i
 /** How many others of one name are told of. */
 const OTHERS = 3
+/** What helps where a library no longer has what is named by its id: that is the same as soon as the file is there. */
+const LOOKS_AGAIN =
+  'find_sounds finds one by words, and add_sounds with the folder it lay in takes it in again'
 
 /** The name of a file without what says which kind of file it is. */
 export const withNoEnding = (text: string): string => text.replace(ENDING, '')
@@ -168,7 +171,8 @@ export async function recordingNamed(
 
 function withId(library: ToolLibrary, id: string): NamedEntry {
   const entry = library.get(id)
-  if (!entry) return { wrong: `the library has nothing with the id ${id}`, near: [] }
+  if (!entry)
+    return { wrong: `the library has nothing with the id ${id}. ${LOOKS_AGAIN}`, near: [] }
   // One that files named by note make has another id as soon as its recordings change.
   return entry.id === id
     ? { entry }

@@ -223,6 +223,10 @@ under a mark such as `<!-- fields: part -->`, and an example under
 `<!-- example: … -->`, is read by a test: `pieces.md` and `sound-recipes.md` by
 `src/headless/__tests__/docs-examples.test.ts`, and `headless.md`, `mcp.md`,
 `sound-library.md` and `game-audio.md` by `src/__tests__/headless-docs.test.ts`.
+An example with no mark above it is read by no test. Of those in JSON or in a
+programming language there are 5 in `game-audio.md`: a line of code, two banks and
+two scripts in part. There are 5 in `mcp.md`: two client programs and three
+messages. And there are 7 in `report.md`: a remark and six calls.
 So a field, a tool or an input of one that is added is written on its page in
 the same change, or `pnpm test` fails and names it. On the first two pages the
 ranges and what a wrong value is told are held as well. The marks are part of

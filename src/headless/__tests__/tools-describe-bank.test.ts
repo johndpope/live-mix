@@ -2,7 +2,13 @@
 // what is written to have it, what can be set of it, and what it is made of.
 
 import { describe, expect, it } from 'vitest'
-import { type CatalogueDescription, describeEntry } from '../catalogue'
+import {
+  type CatalogueDescription,
+  catalogueEntries,
+  type CatalogueFacts,
+  type CatalogueKind,
+  describeEntry,
+} from '../catalogue'
 import { KINDS, readRecipe } from '../sound'
 import { bankTold } from '../tools/describe-bank'
 import { controlSaid, handleSaid } from '../tools/say-settings'
@@ -17,6 +23,82 @@ async function described(id: string, preset?: string): Promise<CatalogueDescript
 }
 const linesOf = async (id: string, preset?: string): Promise<string[]> =>
   bankTold(await described(id, preset), ROOM).split('\n- ')
+
+describe('what was measured of it', () => {
+  /** The head of what is told of something with these figures, behind what it is. */
+  const measured = (kind: CatalogueKind, facts: CatalogueFacts, drums?: string[]): string => {
+    const entry = { ...{ kind, id: 'a', name: 'A', about: 'It.', family: 'other' }, facts }
+    const told = { of: 'device', entry, controls: {}, presets: [], drums }
+    const [head] = bankTold(told as unknown as CatalogueDescription, ROOM).split('\n- ')
+    return head.slice(head.indexOf('It.') + 4)
+  }
+
+  it('is told with what each figure was counted from: a phrase and one held note of an instrument', () => {
+    const facts = { loudness: -23, brightness: 260, attack: 0.25, tail: 0.4, seconds: 4.4 }
+    expect(measured('sound', facts)).toBe(
+      'Measured: -23 LUFS over a phrase, centred on 260 Hz. A note held for 4 s is there after 0.25 s and gone 0.4 s after its key is let go.',
+    )
+    // No longer than 8 s was listened to.
+    expect(measured('sound', { ...facts, attack: 0, tail: 8, seconds: 12 })).toMatch(
+      / A note held for 4 s is there at once and gone 8 s or more after its key is let go\.$/,
+    )
+    // What rings out by itself is gone before that.
+    const short = { ...facts, attack: 0, tail: 0, seconds: 1.2 }
+    expect(measured('sound', short)).toMatch(/ is there at once and gone after 1\.2 s\.$/)
+    expect(measured('sound', short, ['kick', 'snare'])).toMatch(
+      / Its kick is there at once and gone after 1\.2 s\.$/,
+    )
+  })
+
+  it('of an effect is what comes of what goes in', () => {
+    const facts = { loudness: -19, brightness: 900, tail: 2.3, seconds: 2.3, louder: 1 }
+    expect(measured('effect', { ...facts, brighter: -3 })).toBe(
+      'Measured with -20 LUFS going in: -19 LUFS comes out, centred on 900 Hz, with 3 dB less over 2 kHz, and is gone 2.3 s after what goes in stops.',
+    )
+    expect(measured('effect', { ...facts, brighter: 4 })).toContain(', with 4 dB more over 2 kHz,')
+    expect(measured('effect', { ...facts, brighter: 0 })).toContain(', with as much over 2 kHz,')
+    expect(measured('effect', { ...facts, tail: 0, seconds: 0 })).toMatch(
+      / and is gone as soon as what goes in stops\.$/,
+    )
+  })
+
+  it('of a sound effect is counted from its loudest moment', () => {
+    const facts = { loudness: -14, brightness: 900, attack: 0.02, tail: 12, seconds: 13 }
+    expect(measured('recipe', facts)).toBe(
+      'Measured: -14 LUFS where it is loudest, centred on 900 Hz, there after 0.02 s and gone 12 s after its loudest moment.',
+    )
+    expect(measured('recipe', { loudness: -24, brightness: 400, seconds: 8 })).toBe(
+      'Measured: -24 LUFS where it is loudest, centred on 400 Hz. Once round takes 8 s.',
+    )
+  })
+
+  it('is told of all that ships', async () => {
+    const told = await Promise.all(
+      [
+        [
+          'felt-piano',
+          undefined,
+          / Measured: -\d+ LUFS over a phrase, centred on \d+ Hz\. A note /,
+        ],
+        [
+          'club-kit',
+          undefined,
+          / Measured: .* Its kick is there at once and gone after [\d.]+ s\.$/,
+        ],
+        ['dripping-cave', undefined, / Measured: .* after its key is let go\.$/],
+        ['tape', 'Hot glue', / Measured with -20 LUFS going in: -\d+ LUFS comes out, /],
+        ['far-shore', undefined, / Measured with -20 LUFS going in: -\d+ LUFS comes out, /],
+        ['door-close', undefined, / Measured: .* after its loudest moment\.$/],
+        ['fire-crackle', undefined, / Measured: .*\. Once round takes [\d.]+ s\.$/],
+      ].map(async ([id, preset, said]) => ({
+        head: (await linesOf(id as string, preset as string | undefined))[0],
+        said: said as RegExp,
+      })),
+    )
+    for (const { head, said } of told) expect(head).toMatch(said)
+    expect(catalogueEntries().filter(({ facts }) => !facts)).toEqual([])
+  })
+})
 
 describe('an instrument', () => {
   it('is told with how it is written, its presets and its settings', async () => {

@@ -14,7 +14,7 @@ import { type SearchHit } from '../../library/search'
 import { canBeThing, saysWhat } from '../../library/search-words'
 import { type LibraryEntry } from '../../library/types'
 import { bankByWords, type CatalogueEntry, catalogueEntries, searchCatalogue } from '../catalogue'
-import { isMisspelt, nearestRecipe } from '../catalogue/finder'
+import { effectInstead, misspelt, nearestRecipe } from '../catalogue/finder'
 import { packedPreset } from '../catalogue/packs'
 import { type Unwanted } from '../catalogue/search'
 import { stemOf, stemsOf } from '../catalogue/stems'
@@ -184,7 +184,6 @@ async function noVersion(
   if (!found || !('wrong' in found)) return undefined
   const own = library ? await nearestOwn(asked, library, mostOf(rejected)) : []
   const left = leftOf(own, rejected).map(({ entry }) => written(entry))
-  // Where nothing is like the name, it is told of all that was made.
   const made = await namesLeft(nearestNames(name, found.near), works, rejected)
   return { wrong: found.wrong, near: [...made, ...left] }
 }
@@ -303,16 +302,20 @@ async function byWords(
   const all = library ? await nearestOwn(asked, library, mostOf(rejected)) : []
   // A slip in a name of what comes with the package leads to that, whatever a person has that is
   // like it, but not where they have something with every word as it stands.
-  const isSlip = isMisspelt(asked, unwanted)
-  const hits = isSlip ? all.filter(({ entry }) => hasAll(entry, asked)) : all
+  const meant = misspelt(asked, unwanted)
+  const hits = meant === undefined ? all : all.filter(({ entry }) => hasAll(entry, asked))
   const near = leftOf(hits, rejected)
-  const isName = AS_NAME.test(asked.trim()) && (namesAreNames || !isSlip)
+  const isName = AS_NAME.test(asked.trim()) && (namesAreNames || meant === undefined)
   // What has each of its words can be what a name means, and so can what is nearest to a wish.
   const isMeant = (led: Led | Refused): boolean =>
     !namesAreNames && 'id' in led && (saysAll(asked) || hasEach(led, asked, library))
-  const leads = (led: Led | Refused): Led | Refused =>
-    isName && !isMeant(led) ? ofThatName(asked, led) : led
-  const bank = (its?: Unwanted): Promise<Led | Refused> => inBank(asked, host, inMusic, its)
+  // The id of an effect is no wish. What its word would find is still told of.
+  const effect = effectInstead(asked)
+  const leads = (led: Led | Refused): Led | Refused => {
+    if (effect) return { wrong: effect, near: 'wrong' in led ? led.near : [written(led)] }
+    return isName && !isMeant(led) ? ofThatName(asked, led) : led
+  }
+  const bank = (its?: Unwanted): Promise<Led | Refused> => inBank(asked, host, inMusic, meant, its)
   const led = leads((await firstOf(near, asked, host)) ?? (await bank(unwanted)))
   // What they would lead to if nothing was rejected.
   const first = async (): Promise<Led | Refused | undefined> => {
@@ -322,8 +325,8 @@ async function byWords(
   const passed = rejected.isAny ? await passedOver(asked, first, led, host, rejected) : undefined
   if ('wrong' in led) {
     const made = await works.open(asked)
-    // Where nothing is like the name, it is told of all that was made. One that is spelled wrong can
-    // be the name of a recipe as well, and its words can be nearest to something else.
+    // One that is spelled wrong can be the name of a recipe as well, and its words can be nearest to
+    // something else.
     const names = [
       ...('wrong' in made ? made.near : []),
       ...(namesAreNames ? RECIPES.map(({ id }) => id) : []),
@@ -464,18 +467,23 @@ async function firstOf(
   return undefined
 }
 
-/** What of all that comes with the package is nearest to some words, or that nothing is near. */
+/**
+ * What of all that comes with the package is nearest to some words, or that nothing is near. The
+ * name that they were `meant` to be leads to a recipe before all else, as it does with no slip in it.
+ */
 async function inBank(
   asked: string,
   { workers }: FinderHost,
   inMusic: boolean,
+  meant: string | undefined,
   unwanted?: Unwanted,
 ): Promise<Led | Refused> {
   const recipe = nearestRecipe(asked, inMusic, unwanted)
   const query = { text: asked, kind: 'sound', limit: 1 } as const
   const sounds = searchCatalogue(catalogueEntries(), query, unwanted).hits
   const isNearer = recipe && recipe.meets >= WELL && recipe.meets > (sounds.at(0)?.meets ?? 0)
-  const starting = isNearer ? recipeNamed(recipe.entry.id) : undefined
+  const isMeant = recipe && plainName(recipe.entry.id) === meant
+  const starting = isNearer || isMeant ? recipeNamed(recipe.entry.id) : undefined
   if (starting) {
     return {
       ...{ id: starting.id, name: starting.recipe.title },

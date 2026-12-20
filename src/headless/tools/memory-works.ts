@@ -108,7 +108,7 @@ export async function findNamed<Its extends Shelf>(
     return {
       wrong:
         'No name was given. What was made is asked for by its name, such as "harbour-at-six", which is its newest version, or "harbour-at-six@2".',
-      near: await namesLike('', shelves),
+      ...(await namesLike('', shelves)),
     }
   }
   // A title without a letter has its kind for a name, and here nobody says which that was.
@@ -116,7 +116,7 @@ export async function findNamed<Its extends Shelf>(
   for (const { name, version, variation } of read.values()) {
     const shelf = await shelves.at(name)
     if (shelf.closed !== undefined && version !== 'draft') {
-      return { wrong: shelf.closed, near: await namesLike(name, shelves) }
+      return { wrong: shelf.closed, ...(await namesLike(name, shelves)) }
     }
     if (isEmpty(shelf)) continue
     const meant = version ?? shelf.versions.at(-1) ?? 'draft'
@@ -129,35 +129,43 @@ export async function findNamed<Its extends Shelf>(
       near: versionsLike(name, shelf, meant),
     }
   }
-  const near = await namesLike(readWorkName(asked).name, shelves)
+  const like = await namesLike(readWorkName(asked).name, shelves)
   const start = `There is nothing named ${quoted(asked)}`
-  if (near.length > 0) return { wrong: `${start}.`, near }
+  if (like.near.length > 0 || like.others) return { wrong: `${start}.`, ...like }
   // A folder can also be another one than the one a person means, or its disk is not connected.
   const none =
     shelves.folder === undefined
       ? 'nothing has been made yet'
       : `nothing that was made is in "${shelves.folder}"`
-  return { wrong: `${start}: ${none}.`, near }
+  return { wrong: `${start}: ${none}.`, near: [] }
 }
 
 const isEmpty = ({ versions, hasDraft }: Shelf): boolean => versions.length === 0 && !hasDraft
 
-/** The names that are most like one and lead somewhere, or others where none is like it. */
+/**
+ * The names that are like one and lead somewhere, the nearest first. Where
+ * none is, those of some of what there is, and one more than an answer offers
+ * where there are as many.
+ */
 async function namesLike<Its extends Shelf>(
   name: string,
   shelves: Shelves<Its>,
-): Promise<string[]> {
-  const near: string[] = []
-  let others = (await shelves.names()).filter((each) => each !== name)
-  // A name can also be that of something else which lies there. So this goes on until one leads somewhere.
-  while (near.length === 0 && others.length > 0) {
-    const likely = nearestNames(name, others, others.length, true)
-    for (const each of likely) {
-      if (near.length < OFFERED && !isEmpty(await shelves.at(each))) near.push(each)
+): Promise<Pick<Nowhere, 'near' | 'others'>> {
+  // A name can also be that of something else which lies there.
+  const leading = async (names: readonly string[], count: number): Promise<string[]> => {
+    const found: string[] = []
+    for (const each of names) {
+      if (found.length < count && !isEmpty(await shelves.at(each))) found.push(each)
     }
-    others = others.filter((each) => !likely.includes(each))
+    return found
   }
-  return near
+  const all = (await shelves.names()).filter((each) => each !== name)
+  const like = nearestNames(name, all, all.length)
+  const near = await leading(like, OFFERED)
+  if (near.length > 0) return { near }
+  const rest = all.filter((each) => !like.includes(each))
+  const others = await leading(nearestNames(name, rest, rest.length, true), OFFERED + 1)
+  return { near, ...(others.length > 0 && { others }) }
 }
 
 /** The versions nearest to one that is not there or cannot be read, the newest first for a draft. */
@@ -205,9 +213,17 @@ export function lacking(
   }
 }
 
-/** Why there is no sound to a name that leads nowhere, as one text. */
-export const saidWhole = ({ wrong, near }: Nowhere): string =>
-  near.length > 0 ? `${wrong} Nearest: ${near.join(', ')}.` : wrong
+/**
+ * Why there is no sound to a name that leads nowhere, as one text, with the
+ * names that are near it. Where none is, what there is serves better than
+ * nothing, and is not called near.
+ */
+export function saidWhole({ wrong, near, others = [] }: Nowhere): string {
+  if (near.length > 0) return `${wrong} Nearest: ${near.join(', ')}.`
+  if (others.length === 0) return wrong
+  const more = others.length > OFFERED ? ' and more' : ''
+  return `${wrong} There is: ${others.slice(0, OFFERED).join(', ')}${more}.`
+}
 
 /** Why a draft has no sound. */
 export const noSound = (name: string): string =>

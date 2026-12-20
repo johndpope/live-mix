@@ -28,6 +28,22 @@ const NEAREST = 3
 const written = ({ id, preset }: CatalogueEntry): string =>
   preset === undefined ? id : `${id} with the preset ${quoted(preset)}`
 
+/**
+ * Why the id of an effect is no sound. Undefined for any other text, and where
+ * something that sounds is called so as well. Words with no dash between them
+ * are a wish, though an effect has that name.
+ */
+export function effectInstead(asked: string): string | undefined {
+  const entries = catalogueEntries()
+  const name = asked.trim().toLowerCase()
+  const its = listingOf(entries)
+    .calledBy(asked)
+    .map((index) => entries[index])
+  return its.some(({ id }) => id === name) && its.every(({ kind }) => kind === 'effect')
+    ? `${name} is an effect and no sound: it goes into "effects"`
+    : undefined
+}
+
 async function byWords(asked: string, unwanted?: Unwanted): Promise<FoundSound> {
   const query = { text: asked, kind: 'sound', limit: NEAREST } as const
   const packed = (await packedFor(query)).map(entryOfPreset)
@@ -35,11 +51,12 @@ async function byWords(asked: string, unwanted?: Unwanted): Promise<FoundSound> 
   const entries = packed.length === 0 ? bank : [...bank, ...packed]
   const { hits } = searchCatalogue(entries, query, unwanted)
   const best = hits.at(0)
-  const its = best && best.meets >= WELL ? best.entry : undefined
+  const effect = effectInstead(asked)
+  const its = best && effect === undefined && best.meets >= WELL ? best.entry : undefined
   const sound = its && (bankSound(its.id) ?? (await ofPack(its.id)))
   if (!sound) {
     return {
-      wrong: `there is no sound ${quoted(asked)} here`,
+      wrong: effect ?? `there is no sound ${quoted(asked)} here`,
       near: hits.filter(({ meets }) => meets > 0).map(({ entry }) => written(entry)),
     }
   }
@@ -50,8 +67,11 @@ async function byWords(asked: string, unwanted?: Unwanted): Promise<FoundSound> 
   }
 }
 
-/** Whether a text is the name of something to play that comes with the package, but for a slip in it. */
-export function isMisspelt(text: string, unwanted?: Unwanted): boolean {
+/**
+ * The name of something to play that comes with the package, as names are
+ * compared, where a text is that but for a slip in it.
+ */
+export function misspelt(text: string, unwanted?: Unwanted): string | undefined {
   const entries = catalogueEntries()
   const listing = listingOf(entries)
   const isPlayed = (index: number): boolean =>
@@ -59,7 +79,7 @@ export function isMisspelt(text: string, unwanted?: Unwanted): boolean {
   const nearest = namesMeant(text, listing).find(({ name }) =>
     listing.calledBy(name).some(isPlayed),
   )
-  return nearest?.isDoubted === false
+  return nearest?.isDoubted === false ? nearest.name : undefined
 }
 
 /**

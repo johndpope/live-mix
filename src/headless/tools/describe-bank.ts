@@ -6,19 +6,21 @@ import { type PatchMaker } from '../../core/devices/patch'
 import { makePhrase } from '../../core/makers'
 import {
   type CatalogueDescription,
+  type CatalogueEntry,
   type CatalogueFacts,
   type DescribedChain,
   type DescribedDevice,
   type DescribedPreset,
   type DescribedRecipe,
 } from '../catalogue'
+import { INTO_EFFECTS } from '../catalogue/facts'
 import { pitchName } from '../music'
 import { listed } from '../names'
 import { pingsOf } from '../piece/drums'
 import { amount } from '../say'
 import { ringsOn, type SoundRecipe, strokesOf } from '../sound'
-import { bankHead, bankName, rangeOf } from './say-bank'
-import { playedOnce, RUN, stepsOf, STRUCK, tunePlayed } from './say-entry'
+import { bankHead, bankName, lastingSaid, rangeOf } from './say-bank'
+import { playedOnce, RUN, secondsSaid, stepsOf, STRUCK, tunePlayed } from './say-entry'
 import { controlSaid, handleSaid } from './say-settings'
 import { unevenSaid } from './say-uneven'
 
@@ -28,7 +30,41 @@ import { unevenSaid } from './say-uneven'
  */
 export function bankTold(told: CatalogueDescription, letters: number): string {
   const { entry } = told
-  return [`${bankHead(entry)}. ${entry.about}`, ...linesOf(told, letters)].join('\n- ')
+  const { drums } = told.of === 'device' || told.of === 'preset' ? told : {}
+  const head = [`${bankHead(entry)}. ${entry.about}`, ...measuredSaid(entry, drums?.at(0))]
+  return [head.join(' '), ...linesOf(told, letters)].join('\n- ')
+}
+
+/** Every figure that was measured of it, with what it was counted from. The one note of a kit is its first `drum`. */
+function measuredSaid({ kind, facts }: CatalogueEntry, drum: string | undefined): string[] {
+  if (!facts) return []
+  const { loudness, brightness, attack, tail = 0, seconds, brighter = 0 } = facts
+  const level = `${amount(loudness)} LUFS`
+  const centre = `centred on ${amount(brightness)} Hz`
+  const there = `there ${attack ? `after ${secondsSaid(attack)}` : 'at once'}`
+  switch (kind) {
+    case 'sound': {
+      const gone =
+        tail > 0 ? `${lastingSaid(tail)} after its key is let go` : `after ${secondsSaid(seconds)}`
+      const note = drum === undefined ? 'A note held for 4 s' : `Its ${drum}`
+      return [`Measured: ${level} over a phrase, ${centre}. ${note} is ${there} and gone ${gone}.`]
+    }
+    case 'effect': {
+      const more = `${amount(Math.abs(brighter))} dB ${brighter > 0 ? 'more' : 'less'}`
+      const high = `${brighter === 0 ? 'as much' : more} over 2 kHz`
+      const gone = tail > 0 ? `${lastingSaid(tail)} after` : 'as soon as'
+      return [
+        `Measured with ${INTO_EFFECTS} LUFS going in: ${level} comes out, ${centre}, with ${high}, and is gone ${gone} what goes in stops.`,
+      ]
+    }
+    case 'recipe': {
+      const lasts =
+        attack === undefined
+          ? `. Once round takes ${secondsSaid(seconds)}`
+          : `, ${there} and gone ${secondsSaid(tail)} after its loudest moment`
+      return [`Measured: ${level} where it is loudest, ${centre}${lasts}.`]
+    }
+  }
 }
 
 function linesOf(told: CatalogueDescription, letters: number): string[] {

@@ -220,7 +220,7 @@ describe('a change put into a piece', () => {
       const cases: [change: JsonObject, said: string[]][] = [
         [
           { parts: { keys: { effects: 'chorus' } } },
-          [went('parts.keys.effects: has other effects now', filter)],
+          [went('parts.keys.effects.device: has another device now', filter)],
         ],
         [
           { parts: { keys: { effects: null } } },
@@ -257,7 +257,7 @@ describe('a change put into a piece', () => {
       ])
       expect((await moved({ spaces: { hall: { effects: 'chorus' } } }, base))[1]).toEqual([
         went(
-          'spaces.hall.effects: has other effects now',
+          'spaces.hall.effects.device: has another device now',
           'the moves of "tape.drive" and "tape.age"',
         ),
       ])

@@ -901,7 +901,9 @@ describe('what cannot be tried', () => {
     expect(text).toContain('4 things are wrong')
     expect(text).toMatch(/"zzqx vrumpf" here\. find_sounds finds one by words\./)
     expect(text).toMatch(/"hall" here\. Nearest: \S+-hall, /)
-    expect(text).toContain('nothing with the id lib:aaaaaaaaaaaa')
+    expect(text).toContain(
+      'nothing with the id lib:aaaaaaaaaaaa. find_sounds finds one by words, and add_sounds with the folder it lay in takes it in again.',
+    )
     expect(text).toContain('fdn-reverb')
     expect(text).not.toContain('Hat Thin')
   })

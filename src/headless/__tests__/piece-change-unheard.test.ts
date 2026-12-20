@@ -96,6 +96,11 @@ describe('a setting in a change that a move over the whole piece holds', () => {
         keys({ effects: [{ device: 'Auto Filter', params: { cutoffHz: 2000 } }] }),
         'parts.keys.effects: auto-filter.cutoffHz is 2000 here and is not heard, since "moves" moves it over the whole piece.',
       ],
+      // The one effect there is, whose name the change leaves out.
+      [
+        keys({ effects: { params: { cutoffHz: 2000 } } }),
+        'parts.keys.effects: auto-filter.cutoffHz is 2000 here and is not heard, since "moves" moves it over the whole piece.',
+      ],
       [
         { parts: { tine: { params: { cutoff: 900 } } } },
         'parts.tine.params: tine.cutoff is 900 here and is not heard, since "moves" holds it at 1200 over the whole piece.',

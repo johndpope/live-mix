@@ -634,7 +634,8 @@ is heard at once](#what-is-heard-at-once).
   about a third of the piece. A rest in which the room is heard counts as well, and for much.
 - **What a room is.** A space with a reverb in it. An echo is none: where one gives back more so
   late than the rooms do, the remark names it and does not count it. A space with neither in it,
-  such as a drive beside the part, is heard at once and counts as what is played.
+  such as a drive beside the part, is heard at once and counts as what is played. A reverb among
+  the effects of a part, a group or the mix is not heard as a room, so nothing is said of it.
 - **What is held.** Strings that hold a chord go on over their own room, and nobody hears it ring.
   So of a part whose sound lasts for as long as its keys are held, what comes back before they
   change is not counted. A chord that still stands in the room under the next one is.
