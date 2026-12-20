@@ -198,7 +198,7 @@ async function stingThing(name: string, sting: BankSting, host: ToolHost): Promi
   const thing: Thing = {
     ...{ path, kind: 'sting', names: [name], goesOn: false, uses: usedIn(piece), make },
     ...{ kept, content: { piece: contentOf(piece) } },
-    lasts: timelineOf(piece).seconds,
+    ...{ lasts: timelineOf(piece).seconds, written: found.written && { ...found.written, piece } },
   }
   return { issues, changed, thing }
 }

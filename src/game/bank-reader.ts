@@ -102,7 +102,8 @@ export class BankReader extends FieldReader {
   /**
    * The fields of one thing, where `known` are all that can be written of it.
    * Those that are `baked` can stand there too. A bake writes them, so nobody who
-   * mistyped another is told of them.
+   * mistyped another is told of them. `belongs` says of one that has another place
+   * where that is.
    */
   open(
     value: unknown,
@@ -110,17 +111,23 @@ export class BankReader extends FieldReader {
     what: string,
     known: readonly string[],
     baked: readonly string[] = [],
+    belongs?: (key: string) => string | undefined,
   ): Fields | undefined {
     const map = this.map(value, path, what)
-    if (map) this.only(unbaked(map, baked), path, known)
+    if (map) this.only(unbaked(map, baked), path, known, belongs)
     return map
   }
 
-  override only(map: Fields, path: string, known: readonly string[]): void {
+  override only(
+    map: Fields,
+    path: string,
+    known: readonly string[],
+    belongs?: (key: string) => string | undefined,
+  ): void {
     for (const key of Object.keys(map)) {
       if (known.includes(key)) continue
       // One key at a time: a map can hold ever so many that nothing knows.
-      if (this.mayCompare(known.length)) super.only({ [key]: null }, path, known)
+      if (this.mayCompare(known.length)) super.only({ [key]: null }, path, known, belongs)
       else this.wrong(inside(path, key), `there is no ${quotedName(key)} here`)
     }
   }

@@ -14,7 +14,7 @@ import { type Thing, type ThingKind } from '../game/thing'
 import { type Issue } from '../issues'
 import { listed } from '../names'
 import { type ToMend } from '../report/game'
-import { mendLines, type OfBank } from '../report/mend-words'
+import { mendLines } from '../report/mend-words'
 import { listedShort, rounded } from '../report/say'
 import { amount, counted, quoted, sizeSaid, tailOf } from '../say'
 import { mendedLines } from './issue-lines'
@@ -67,7 +67,7 @@ export function bakeText(
     '',
     ...mendedLines(issues),
     ...(filesOf(things).length === 0 ? [] : [...costLines(things), ...plainSaid(its), '']),
-    ...toMendLines(toMend, source ? { rehearsal: readWorkName(source.name).name } : 'whole'),
+    ...toMendLines(toMend, source),
     ...lookLines(its, missing),
     ...recordingLines(things),
     ...unusedLines(unused, tidied !== undefined),
@@ -96,7 +96,7 @@ export function bakeData(name: string, its: Bake, { missing, source }: Found): J
 export function foreseenText(
   name: string,
   its: Foreseen,
-  { issues, missing, source }: Found,
+  { issues, missing, source, toMend = [] }: Found,
 ): string {
   const { folder, stands } = its
   return [
@@ -107,6 +107,7 @@ export function foreseenText(
     ...namedLine('stands there already', stands),
     '',
     ...mendedLines(issues),
+    ...toMendLines(toMend, source, true),
     ...missingLines(missing),
   ].join('\n')
 }
@@ -258,8 +259,16 @@ const plainSaid = ({ packing: { why }, things }: Bake): string[] =>
 
 // --- What is to be put right, and what is worth a look -------------------------------------------
 
-const toMendLines = (toMend: readonly ToMend[], baked: OfBank['baked']): string[] =>
-  toMend.length === 0 ? [] : ['to put right in the bank:', ...mendLines(toMend, { baked }), '']
+/** They end with what comes after them: that it is baked again, or for one that was only looked at that it is baked. */
+function toMendLines(
+  toMend: readonly ToMend[],
+  source: Found['source'],
+  isUnmade = false,
+): string[] {
+  if (toMend.length === 0) return []
+  const baked = source ? { rehearsal: readWorkName(source.name).name } : 'whole'
+  return ['to put right in the bank:', ...mendLines(toMend, { baked, isUnmade }), '']
+}
 
 /**
  * What the person is to know of the music. All that stands above is told to an assistant alone,

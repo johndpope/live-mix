@@ -18,16 +18,25 @@ const REACH = { furthest: 4, scale: 1.5 } as const
 const MOST = 0.75
 
 /** The notes that could be heard in the place of one, the nearest first. */
-export function fitting(scene: Scene, { mine, beside, fault }: Place): number[] {
+export function fitting(scene: Scene, place: Place): number[] {
+  const { mine, beside, fault } = place
   const key = Math.round(mine.note)
-  const isFree = freeOf(scene, mine, beside)
+  const isFree = freeWith(scene, place)
   // Both are of the chord, and one of them has room higher up. A line stays where it is.
   const isInLine = mine.isAlone && (mine.before ?? mine.after) !== undefined
   if (fault.because === 'low' && beside && (fault.half ?? 1) < 12 && !isInLine) {
     const higher = [12, 24, 36].map((up) => key + up).find(isFree)
     if (higher !== undefined) return [higher]
   }
-  return waysOf(scene, mine, isFree)
+  const ways = waysOf(scene, mine, isFree)
+  // Where there is a key with both of its notes in the music, none is named that has one of them outside.
+  const along = scene.soundedWith(mine)
+  const whole = ways.flatMap(({ by, off }): Way[] => {
+    const others = along.map((tone) => goesWith(scene, tone, Math.round(tone.note) + by))
+    if (others.includes(undefined)) return []
+    return [{ by, off: others.reduce<number>((sum, each = 0) => sum + each, off) }]
+  })
+  return (whole.length > 0 ? whole : ways)
     .sort((a, b) => a.off - b.off)
     .slice(0, NAMED)
     .map(({ by }) => key + by)
@@ -51,15 +60,34 @@ export function fittingAll(scene: Scene, strokes: readonly PlacedTone[]): number
 }
 
 /** Whether a wrong tone would rub with nothing on another key, the one that it is wrong beside among what sounds there. */
-export const isFreeAt = (scene: Scene, { mine, beside }: Place, key: number): boolean =>
-  freeOf(scene, mine, beside)(key)
+export const isFreeAt = (scene: Scene, place: Place, key: number): boolean =>
+  freeWith(scene, place)(key)
 
-/** Whether nothing that sounds beside a tone would be told of if that lay on another key. */
-function freeOf(scene: Scene, mine: PlacedTone, beside?: PlacedTone): (at: number) => boolean {
+/**
+ * Whether nothing that sounds beside a wrong tone would be told of if that lay on
+ * another key. An instrument that sounds two notes with a key sounds both of them
+ * there, and the other one is asked the same.
+ */
+function freeWith(scene: Scene, { mine, beside }: Place): (at: number) => boolean {
+  const its = [mine, ...scene.soundedWith(mine)]
+  const all = its.map((tone) => ({
+    off: Math.round(tone.note) - Math.round(mine.note),
+    isFree: freeOf(scene, tone, beside, its),
+  }))
+  return (at) => all.every(({ off, isFree }) => isFree(at + off))
+}
+
+/** The same for one tone. `along` are those that would go with it. */
+function freeOf(
+  scene: Scene,
+  mine: PlacedTone,
+  beside?: PlacedTone,
+  along: readonly PlacedTone[] = [mine],
+): (at: number) => boolean {
   // Another part that lies off its key as a whole is moved itself.
   const there = scene
     .during(mine.from, Math.max(mine.from + 1, mine.letGo))
-    .filter((tone) => tone !== mine && !tone.isStruck)
+    .filter((tone) => !along.includes(tone) && !tone.isStruck)
     .filter((tone) => tone.part === mine.part || !tone.isOffKey)
   return (at) =>
     there.every((tone) =>
@@ -75,30 +103,35 @@ interface Way {
   readonly off: number
 }
 
-/** Every key near to a tone that is free, and of the chord or of the scale for as long as that is held. */
+/** Every key near to a tone that is free, and of the chord or of the scale. */
 function waysOf(scene: Scene, mine: PlacedTone, isFree: (at: number) => boolean): Way[] {
   const key = Math.round(mine.note)
+  const all: Way[] = []
+  for (let by = -REACH.furthest; by <= REACH.furthest; by += 1) {
+    if (by === 0 || !isFree(key + by)) continue
+    const off = goesWith(scene, mine, key + by)
+    if (off !== undefined) all.push({ by, off: Math.abs(by) + off })
+  }
+  return all
+}
+
+/**
+ * How well another key for a tone goes with the music for as long as that is held:
+ * 0 for one of its chord, more for one of the scale alone, undefined for any other.
+ */
+function goesWith(scene: Scene, mine: PlacedTone, at: number): number | undefined {
   const [from, to] = [mine.from, Math.max(mine.from + 1, mine.letGo)]
   const share = (rule: (frame: number) => boolean): number => {
     let count = 0
     for (let frame = from; frame < to; frame += 1) if (rule(frame)) count += 1
     return count / (to - from)
   }
-  const all: Way[] = []
-  for (let by = -REACH.furthest; by <= REACH.furthest; by += 1) {
-    const at = key + by
-    const pitchClass = around(at)
-    if (by === 0 || !isFree(at)) continue
-    const inChord = share((frame) => scene.isInChord(frame, pitchClass))
-    if (inChord < 0.6) {
-      const inScale = share((frame) => scene.chordAt(frame).scale.has(pitchClass))
-      // What lies a half step over a tone of the chord goes with no chord, whatever scale it is of.
-      const isOver = share((frame) => scene.isInChord(frame, around(at - 1))) >= 0.6
-      if (inScale < 0.9 || isOver) continue
-    }
-    all.push({ by, off: Math.abs(by) + (inChord < 0.6 ? REACH.scale : 0) })
-  }
-  return all
+  const pitchClass = around(at)
+  if (share((frame) => scene.isInChord(frame, pitchClass)) >= 0.6) return 0
+  const inScale = share((frame) => scene.chordAt(frame).scale.has(pitchClass))
+  // What lies a half step over a tone of the chord goes with no chord, whatever scale it is of.
+  const isOver = share((frame) => scene.isInChord(frame, around(at - 1))) >= 0.6
+  return inScale < 0.9 || isOver ? undefined : REACH.scale
 }
 
 /** Whether two tones of two parts would be told of. */

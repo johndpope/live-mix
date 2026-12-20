@@ -15,10 +15,15 @@ export interface OfBank {
   readonly after?: number
   /** What was baked: a rehearsal by its name with no version, since a change goes to the newest of them, or a bank that was sent whole. */
   readonly baked?: { readonly rehearsal: string } | 'whole'
+  /** Whether it was only looked at, and is still to be baked. */
+  readonly isUnmade?: boolean
 }
 
 /** The lines, and that it is to be baked again after them. */
-export function mendLines(all: readonly ToMend[], { after = 0, baked }: OfBank = {}): string[] {
+export function mendLines(
+  all: readonly ToMend[],
+  { after = 0, baked, isUnmade = false }: OfBank = {},
+): string[] {
   const rest = all.slice(IN_FULL).map(({ said }) => said.slice(0, said.indexOf(': ')))
   return [
     ...all
@@ -32,7 +37,9 @@ export function mendLines(all: readonly ToMend[], { after = 0, baked }: OfBank =
       ? [`and ${rest.length} more, once these are answered: ${listedShort(rest, 8)}`]
       : []),
     ...(baked && all.length > 0
-      ? [`Then bake ${baked === 'whole' ? 'the bank' : baked.rehearsal} again.`]
+      ? [
+          `Then bake ${baked === 'whole' ? 'the bank' : baked.rehearsal}${isUnmade ? '' : ' again'}.`,
+        ]
       : []),
   ]
 }

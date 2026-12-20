@@ -9,11 +9,13 @@ import { canonicalJson, type JsonObject } from '../../core/json'
 import { readBank } from '../../game/bank'
 import { type GameBank } from '../../game/types'
 import { bake, type Bake, foresee } from '../game/bake'
+import { type Clashes, clashesToMend } from '../game/clashes'
 import { withFolderSaid } from '../game/line'
 import { type Games } from '../game/games'
 import { type MusicStrength } from '../game/gaps'
 import { type GameFormat } from '../game/pack'
 import { BakeRecord, BANK_FILE, RECORD_FILE } from '../game/record'
+import { type Thing } from '../game/thing'
 import { thingsOf } from '../game/things'
 import { toMend } from '../game/to-mend'
 import { pinned } from '../game/versions'
@@ -112,6 +114,14 @@ async function bakeNamed(
   }
 
   const name = await nameFor(title, games)
+  /** What is wrong with the notes of its music. What the last bake found is read from its folder. */
+  const clashesIn = async (things: readonly Thing[], signal?: AbortSignal): Promise<Clashes> => {
+    const record = await BakeRecord.open(games.folder(name))
+    return clashesToMend(value, things, host, {
+      signal,
+      before: (path) => ('wrong' in record ? undefined : record.get(path)?.wrong),
+    })
+  }
   if (check) {
     if (making.isGoingOn(whileBaked(name))) return refused(beingBaked(name))
     const { things, missing, ...found } = await thingsOf(value, host, {
@@ -121,7 +131,10 @@ async function bakeNamed(
     if (stops(all)) return notBaked(all)
     const seen = await foresee(games.folder(name), { things, format }, host, run.signal)
     if ('wrong' in seen) return refused(`Nothing was baked. ${seen.wrong}`)
-    const about = { issues: all, missing, source: named.source }
+    // Where a dial leaves a hole is only heard once the music is made.
+    const { clashes } = await clashesIn(things, run.signal)
+    const mends = await toMend(value, things, { clashes })
+    const about = { issues: all, missing, source: named.source, toMend: mends }
     return { text: foreseenText(name, seen, about), data: foreseenData(name, seen, about) }
   }
   // What was baked without a word on what goes is not what is asked for with one.
@@ -143,9 +156,12 @@ async function bakeNamed(
       const anyway = await playedAnyway(playedInBank(pinned(value, things)), host)
       const its = games.folder(name)
       const explain = (shipped: GameBank): string => playText(baseOf(its.path, name), shipped)
-      const toBake = { bank: value, things, format, tidy, explain }
+      const wrong = async () => (await clashesIn(things, how.signal)).found
+      const toBake = { bank: value, things, format, tidy, explain, wrong }
       const baked = await bake(its, toBake, host, how)
-      const mends = await toMend(value, things, { strengths: strengthsIn(baked) })
+      // That is kept by now, so no instrument is struck a second time.
+      const { clashes } = await clashesIn(things, how.signal)
+      const mends = await toMend(value, things, { strengths: strengthsIn(baked), clashes })
       return { baked, issues: all, missing, anyway, source: named.source, toMend: mends }
     },
   }

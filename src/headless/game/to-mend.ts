@@ -88,12 +88,14 @@ function tunesIn(all: readonly Its[]): ReadonlySet<Its> {
 export const changesWithin = (longest: number): number =>
   MUSIC.dwell + Math.min(longest, MUSIC.wait) + MUSIC.gap
 
-/** What came of the music once it was made. Without it nothing is known of what a dial leaves of it. */
+/** What came of the music once it was made, or was heard for this. Without it nothing is known of what a dial leaves of it. */
 export interface MusicMade {
   /** How strong the music that was made is, by its name. */
   readonly strengths?: ReadonlyMap<string, MusicStrength>
   /** The holes that were heard in a rehearsal, which are told as a problem of that. */
   readonly heard?: readonly GapReport[]
+  /** What is wrong with the notes: `clashesToMend` strikes the instruments for it. */
+  readonly clashes?: readonly ToMend[]
 }
 
 /** All there is to put right, the heaviest first. */
@@ -121,6 +123,7 @@ export async function toMend(
   )
   return [
     ...gapsToMend(all, bank, made),
+    ...(made.clashes ?? []),
     ...copiedToMend(all),
     ...dangerToMend(all, tunes),
     ...told,
@@ -366,14 +369,24 @@ const toStings = ({ name, thing: { kept } }: Its): string =>
       : 'with its "piece" as it stands'
   }. What asks for it says "sting" then, and no more "music".`
 
+/** The piece of some music or of a sting, by its name in the bank. */
+type OfPiece = Pick<Its, 'name' | 'thing'>
+
 /** A change to a piece as it stands in the bank: beside its name, where it has it by that alone. */
-const inPiece = ({ name, thing: { kept } }: Its, change: JsonObject): JsonObject => ({
-  music: { [name]: { piece: typeof kept === 'string' ? { from: kept, change } : change } },
+export const inPiece = (
+  { name, thing: { kind, kept } }: OfPiece,
+  change: JsonObject,
+): JsonObject => ({
+  [kind === 'sting' ? 'stings' : 'music']: {
+    [name]: { piece: typeof kept === 'string' ? { from: kept, change } : change },
+  },
 })
 
 /** The same for what is still to be written. It is no JSON, so nobody sends it as it stands. */
-const placeSaid = (its: Its, change: JsonObject = { sections: BLANK, form: '…' }): string =>
-  JSON.stringify(inPiece(its, change)).replaceAll(JSON.stringify(BLANK), BLANK)
+export const placeSaid = (
+  its: OfPiece,
+  change: JsonObject = { sections: BLANK, form: '…' },
+): string => JSON.stringify(inPiece(its, change)).replaceAll(JSON.stringify(BLANK), BLANK)
 
 // --- A mix that makes room for a voice nobody has -----------------------------------------------
 
@@ -398,9 +411,12 @@ function mixToMend({
       ...(up.length === 0 ? { music: rest } : level < 0 && { music: 0 }),
     },
   }
+  const does =
+    up.length === 0 ? 'turn it up' : level < 0 ? 'bring the two together' : 'turn the rest down'
+  // The order stands in the first sentence, which is all that is handed on. Told only why it is so soft, a model left it so for that very reason.
   return [
     {
-      said: `mix: It has the music ${amount(rounded(rest - level))} dB under the rest. That makes room for a voice, and no line is in the bank.`,
+      said: `mix: Nobody speaks in this game, and the music is ${amount(rounded(rest - level))} dB under the rest as if somebody did: ${does}.`,
       change,
       how: 'Where somebody is to speak, put the lines into the bank instead.',
     },

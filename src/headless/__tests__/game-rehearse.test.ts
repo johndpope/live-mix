@@ -366,9 +366,12 @@ describe('music that goes round', () => {
     const { game, report } = await rehearsed({ music, mix: { music: -10 } }, cues, FILES)
     expect(game.toMend?.map(({ said }) => said.split(/[:.] /).slice(0, 2))).toEqual([
       ['music.low', 'Nothing new comes in it after 1 s'],
-      ['mix', 'It has the music 10 dB under the rest'],
+      [
+        'mix',
+        'Nobody speaks in this game, and the music is 10 dB under the rest as if somebody did',
+      ],
     ])
-    expect(report.remarks.filter(({ said }) => /nothing new|room for/i.test(said))).toEqual([])
+    expect(report.remarks.filter(({ said }) => /nothing new|nobody speaks/i.test(said))).toEqual([])
   })
 })
 

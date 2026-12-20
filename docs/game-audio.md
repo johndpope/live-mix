@@ -561,7 +561,8 @@ What comes in over parts that are as loud as it is makes the music little louder
 all that was there is still heard. For another mood something has to go: a calm layer
 with `"when": { "danger": [0, 0.5] }`, and one with `"when": { "danger": 0.5 }` that
 takes its place. The [skill](#bake-and-rehearse) has such a piece. Its danger is 7 dB
-louder than its calm. With two of its parts laid over two others it was 3 dB.
+louder than its calm. With two of its parts laid over two others it was 3 dB. A layer has
+no level of its own: its parts have theirs in the [piece](./pieces.md).
 
 `main` is what everything outside the layers is called, so no layer has that name.
 
@@ -1336,7 +1337,8 @@ audio.sting('found')
   where in the bank they go. First comes music with a hole in it: a dial can stand so that
   next to nothing is left of one of its sections (`gap_in_music` below says how little). The
   line says which parts need notes in that section. Where the ranges of two layers do not
-  meet, it has the change after which the first one stays in until the next one comes. It is
+  meet, it has the change after which the first one stays in until the next one comes. Then
+  come [notes that do not go together](#notes-that-do-not-go-together). To be put right is
   also a danger, by its name, that is less than 3 dB louder than the calm music: all pieces
   come out equally loud, so the calm one gets a `level` 6 dB lower. It is music in which
   nothing new comes after less than half a minute, in whatever order its form has its
@@ -1625,6 +1627,44 @@ takes the place of that name, where each of its parts has a sound, each of its s
 length, and it names nothing that only the other one has. The answer says which of the two
 it was read as. A change that names a piece under `from` once more begins at that piece
 again: what was changed in the one that stood there is gone, and the answer says so.
+
+### Notes that do not go together
+
+`make_music` holds the notes of a piece against each other before any of it is rendered. A
+piece in a bank is held to the same rules, and what is wrong with it is told in the same
+words: two parts a half step apart for several beats, a long note that neither the chord nor
+the key has, a drum that sounds a second note beside its own. Such a line begins with the
+place of the music, as in `music.harbour: "voice" rubs with "keys"`, and has the change with
+its place in the bank. Of one piece there are three at the most, the worst first, and the
+last one says how many more there are. They come after the holes and before all else that is
+to be put right. With `"check": true` a bake and a rehearsal tell them before anything is
+made, and a hole only shows once the music is.
+
+Looked at is all music of the bank, live or not, and each sting that is a piece. Where the
+bank has a piece by its name, what a person called fine of it stays fine, and the report of
+the finished piece counts as well, if this build of live-mix made it. That report has heard
+each part as a whole. A second note that a sound has over a few of its keys shows only there,
+and what it alone has comes after all that is told without it. Nothing of a report is told of a
+piece that is written into the bank or stands there with a change. So once the change of such a
+line is in the bank the line is gone, whether or not the fault is. The line says what to do:
+send the change to `make_music` first, and put the name of what that makes into the bank. The
+report of an older build is not told either, and nothing says so: `make_music` with
+`{ "from": "harbour-at-six@1", "change": {} }` makes the piece anew. A bake keeps what it found
+in `bake.json`, so for music that stands there no instrument is struck again.
+
+Only what is heard together is held against each other. In music with [layers](#layers) that
+is each set of layers that a place of the dials has in at once, with the parts that no layer
+names. What comes in by `chance` counts as in, unless that is 0. So a calm and a danger can
+each have a harmony of their own where their ranges lie apart. Ranges that touch in one
+value, as `[0, 0.5]` and `[0.5, 1]` do, are not apart, and `[0, 0.45]` beside `[0.5, 1]` is
+not either: a layer that is in stays until the dial is 0.05 past its mark, so a dial that
+comes up to 0.5 and stands there has both in. Where notes rub for no other reason, no note
+has to be another one: the change beside the line ends the first range a hair more than that
+before the second, `[0, 0.4499]`, and no hole comes of it.
+
+Not looked at is what a game alone brings together: a layer that fades out while another one
+comes in, two pieces of music while one gives way to the other, a sting over the music, and a
+sound or a bed with a pitch of its own over it.
 
 ### A second round
 

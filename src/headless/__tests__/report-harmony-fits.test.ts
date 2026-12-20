@@ -4,8 +4,17 @@
 import { describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
+import { type PartHeard } from '../report/harmony-scene'
 import { TONE_FRAME } from '../report/tones'
-import { BEAT, type MadeTone, partWritten, section, timeOf, toldOf } from './harmony-support'
+import {
+  BEAT,
+  type MadeTone,
+  partKnown,
+  partWritten,
+  section,
+  timeOf,
+  toldOf,
+} from './harmony-support'
 
 /** What each problem of some parts says is to be done, and which part it is put down to. */
 async function changesIn(
@@ -91,5 +100,51 @@ describe('the note that is offered for a wrong one', () => {
     // Two notes of one hand that overlap for a moment are no chord.
     expect(await changeWith(0.2, true)).toBe(right)
     expect(await changeWith(1, true)).toBe('Write C4 for B3 in A, bar 1, beat 3')
+  })
+})
+
+describe('the key that is offered to a sound with a second note over its keys', () => {
+  /** What is to be done about the note of a voice, over which its sound has a second one, so many half steps higher. */
+  async function changesOver(
+    by: number,
+    chords: string,
+    keys: string,
+    [said, note]: readonly [said: string, note: number],
+  ): Promise<string[]> {
+    const time = timeOf(chords)
+    const its = partWritten('voice', [[note, 0, 4]], time)
+    const over = partKnown('voice', [[note + by, 0, 4]], time).tones
+    const voice: PartHeard = {
+      ...its,
+      tones: [...its.tones, ...over.map((tone) => ({ ...tone, isAdded: true }))],
+      adds: [{ what: 'second', by, beside: -6, share: 1 }],
+    }
+    const play: JsonObject = { keys, voice: `${said}:4` }
+    const { problems } = await toldOf(section(chords, play, { key: 'C major' }), { voice })
+    return problems.map(({ code, how }) => `${code}: ${how}`)
+  }
+
+  it('is one on which the note of the key fits as well as the second one', async () => {
+    // The E2 over the A1 rubs with F3. With F2 there the key would be Bb1, which rubs with A3.
+    expect(await changesOver(7, 'F', '[F3 A3 C4]:4', ['A1', 33])).toEqual([
+      'clash: Write F1 or C2 for A1 in A, bar 1, beat 1',
+    ])
+  })
+
+  it('is one on which the second note fits as well as the wrong one', async () => {
+    // Over D5 there would be F#5, which rubs with G3.
+    expect(await changesIn('C', { keys: '[C3 E3 G3]:4', voice: 'C#5:4' })).toEqual([
+      'voice: Write C5 or D5 for C#5 in A, bar 1, beat 1',
+    ])
+    expect(await changesOver(4, 'C', '[C3 E3 G3]:4', ['C#5', 73])).toEqual([
+      'clash: Write C5 for C#5 in A, bar 1, beat 1',
+    ])
+  })
+
+  it('is the nearest that rubs with nothing where none has both of them in the music', async () => {
+    // F#5 over C5 and G#5 over D5 are outside of the key, and nobody plays a G.
+    expect(await changesOver(6, 'C', '[C3 E3]:4', ['C#5', 73])).toEqual([
+      'clash: Write C5 or D5 for C#5 in A, bar 1, beat 1',
+    ])
   })
 })

@@ -11,6 +11,7 @@ import { isId } from '../../library/entry'
 import { type Issue } from '../issues'
 import { type JobRun } from '../jobs'
 import { type Piece } from '../piece'
+import { type Problem } from '../report/types'
 import { isFileName, isPlace } from '../tools/named'
 import { type MusicStrength } from './gaps'
 
@@ -44,7 +45,7 @@ export interface Thing {
   readonly phrases?: () => readonly Pick<BankPhrase, 'section' | 'seconds'>[]
   /** Of music: its layers in the order of the bank, also one that no part is in. What is said of it can name each. */
   readonly layers?: readonly string[]
-  /** Of music: the piece that it is made from. A change to it is tried on that before anybody is told of it. */
+  /** Of music and of a sting: the piece that it is made from. A change to it is tried on that before anybody is told of it. */
   readonly written?: WrittenPiece
   readonly make: (run?: JobRun) => Promise<MadeThing>
 }
@@ -56,6 +57,9 @@ export interface WrittenPiece {
   /** Reads what a change makes of the document. Nothing comes back where something is wrong with that. */
   readonly read: (document: JsonObject) => Promise<Piece | undefined>
 }
+
+/** What is wrong with the notes of a piece, by a hash of all that it was found from. */
+export type WrongFound = Readonly<Record<string, readonly Problem[]>>
 
 /** A recording of a library or of a file. Whoever ships it has to be allowed to. */
 export interface UsedSound {

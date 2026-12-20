@@ -555,7 +555,7 @@ describe('what is to be put right in the music of a bank', () => {
       '- music.storm: It is a danger by its name, and no louder than music.calm.',
       '- music.calm: Nothing new comes in it after 20 s.',
       '- music.storm: It can only be left where a section ends, and each lasts 15 s: what the game asks for next begins up to 17 s later.',
-      '- mix: It has the music 10 dB under the rest.',
+      '- mix: Nobody speaks in this game, and the music is 10 dB under the rest as if somebody did: turn it up.',
       '```sh',
     ])
 
@@ -568,6 +568,77 @@ describe('what is to be put right in the music of a bank', () => {
     expect(after).not.toContain(TOLD)
     expect(after).not.toContain('Nothing new')
     expect(after).toMatch(/\nHow long the music plays before nothing new comes: .* s\.\n```sh\n/)
+  })
+
+  describe('where its notes do not go together', () => {
+    const chords = '[D4 F4 A4]:4 | [D4 F4 A4]:4'
+    const piece = (voice: string): JsonObject => ({
+      ...{ key: 'D minor', tempo: 120, feel: STRICT },
+      parts: { keys: { sound: 'tine-piano' }, voice: { sound: 'flute' } },
+      sections: { A: { bars: 2, chords: 'Dm | Dm', play: { keys: chords, voice } } },
+    })
+    const RUBS =
+      '"voice" rubs with "keys": Eb4 beside D4, a half step apart, for 3 beats in A, bar 2, beat 1 (0:02).'
+    const bank = (voice: string): JsonObject => ({
+      ...{ music: { harbour: { piece: piece(voice) } }, stings: { won: { piece: piece(voice) } } },
+    })
+    const [wrong, right] = [bank('r:4 | Eb4:3 r:1'), bank('r:4 | F4:3 r:1')]
+
+    it('is told before anything is made and after it in the same lines, and to the person', async () => {
+      const { files, said } = baking()
+      const looked = await said(wrong, { check: true })
+      expect(files.size).toBe(0)
+      const at = looked.indexOf(
+        `${TOLD}\n1. music.harbour: ${RUBS}\n   Write D4 or F4 for Eb4 in A`,
+      )
+      expect(at).toBeGreaterThan(0)
+      const [lines, after] = looked.slice(at).split('\nThen bake the bank.\n')
+      expect(lines).toContain(`\n2. stings.won: ${RUBS}\n`)
+      expect(after).toBeDefined()
+
+      const text = await said(wrong)
+      expect(text).toContain(`${lines}\nThen bake the bank again.\n`)
+      const forThem = text.slice(text.indexOf('For the person'))
+      expect(forThem).toContain(
+        `\nNot put right yet:\n- music.harbour: ${RUBS}\n- stings.won: ${RUBS}\n`,
+      )
+      // It is so of what stood there already as well, and is over with the note, baked or not.
+      expect(await said(wrong)).toContain(lines)
+      expect(await said(right, { check: true })).not.toContain('rubs')
+      expect(await said(right)).not.toContain('rubs')
+      expect(await said(right, { check: true })).not.toContain('rubs')
+    })
+
+    it('is told of what stands there with no instrument struck again, until other parts are heard together', async () => {
+      const { games } = heldGames(UNPACKED)
+      /** A bake by a program that has only just begun, and what its workers were given to do. */
+      const anew = async (upTo: number) => {
+        const { workers, jobs } = watched()
+        const text = await baking({ games, workers }).said({
+          dials: { danger: 0 },
+          music: {
+            harbour: {
+              piece: piece('r:4 | Eb4:3 r:1'),
+              layers: {
+                calm: { parts: ['keys'], when: { danger: [0, upTo] } },
+                near: { parts: ['voice'], when: { danger: 0.5 } },
+              },
+            },
+          },
+        })
+        return { jobs, text }
+      }
+      expect((await anew(0.7)).text).toContain(`\n1. music.harbour: ${RUBS}\n`)
+      const again = await anew(0.7)
+      expect(again.text).toContain('nothing was changed')
+      expect(again.text).toContain(`\n1. music.harbour: ${RUBS}\n`)
+      expect(again.jobs).toEqual([])
+      // Only a range is another one: the music is not made again, and its notes are looked at anew.
+      const apart = await anew(0.44)
+      expect(apart.text).toContain('the bank alone was written again')
+      expect(apart.text).not.toContain('rubs')
+      expect((await anew(0.44)).jobs).toEqual([])
+    })
   })
 
   describe('where a dial leaves a hole in it', () => {
@@ -684,7 +755,7 @@ describe('what is to be put right in the music of a bank', () => {
     async (_, piece, begins) => {
       const its = baking(files)
       const document = { title: 'Lake', ...(music(20).piece as JsonObject) }
-      const report = { title: 'Lake' } as never
+      const report = { title: 'Lake', problems: [] } as never
       await its.host.works.keep({ kind: 'piece', title: 'Lake', document, report }, [])
       const bank = { music: { hall: { piece } } }
       const text = await its.said(bank)
@@ -735,7 +806,7 @@ describe('what is to be put right in the music of a bank', () => {
     for (const [bank, change] of mixes) {
       const text = await its.said({ music: long, ...bank })
       expect(text).toContain(
-        `${TOLD}\n1. mix: It has the music ${bank.ambience ? 6 : 10} dB under the rest. That makes room for a voice, and no line is in the bank.\n   change: ${JSON.stringify(change)} in the bank\n`,
+        `${TOLD}\n1. mix: Nobody speaks in this game, and the music is ${bank.ambience ? 6 : 10} dB under the rest as if somebody did: turn it up.\n   change: ${JSON.stringify(change)} in the bank\n`,
       )
     }
     // All of it turned down or up alike makes room for nobody, and a little is a matter of taste.

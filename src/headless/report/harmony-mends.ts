@@ -16,6 +16,7 @@ import { footUp, heldByFoot } from './harmony-foot'
 import { type Place, type Trouble } from './harmony-groups'
 import { rungIn } from './harmony-hands'
 import { movedInTune, movedToFit, stepsSaid } from './harmony-heights'
+import { motifKept, type WrongNote } from './harmony-motif'
 import { type OffKey } from './harmony-off-key'
 import {
   isPlayed,
@@ -29,7 +30,7 @@ import {
   spotsSaid,
   without,
 } from './harmony-recut'
-import { beatOf, beatSaid, centsSaid, keySaid } from './harmony-said'
+import { beatOf, beatSaid, centsSaid, keySaid, sectionAt } from './harmony-said'
 import { homeOf, offFrom } from './harmony-tuning'
 import { mapIn } from './heard'
 import { listedShort, rounded } from './say'
@@ -137,6 +138,12 @@ interface Wrong {
   readonly at: string
 }
 
+/** What is said of a wrong note, with the first of those that would fit in its place. */
+interface Rewritten {
+  readonly said: string
+  readonly to?: string
+}
+
 /** Every note that is wrong once, however often its section is played. */
 function wrongNotes(mending: Mending, places: readonly Place[]): Wrong[] {
   const { timeline } = mending.scene
@@ -190,30 +197,49 @@ function rewritten(mending: Mending, trouble: Trouble): Mend {
   // Two notes of its own rub as well a half step further.
   const isOff = ({ place }: Wrong): boolean => code !== 'clash_in_part' && place.mine.isOffKey
   const others = wrong.filter((each) => !isOff(each))
-  const notes = others.slice(0, TOLD).map(({ place, note, at }) => {
+  const told = others.slice(0, TOLD).map(({ place, note, at }): Rewritten => {
     const { mine, from } = place
     const name = (key: number): string => keySaid(mending.scene, key, mine.from)
     const rung = heldByFoot(place)
     if (rung) {
       const { timeline } = mending.scene
-      return `let the pedal up in ${beatSaid(timeline, beatOf(mending.scene, from))}, where ${name(Math.round(rung.note))} rings on`
+      return {
+        said: `let the pedal up in ${beatSaid(timeline, beatOf(mending.scene, from))}, where ${name(Math.round(rung.note))} rings on`,
+      }
     }
     const end = isPlayed(note) ? endOf(mending, place, trouble.every) : undefined
-    if (end !== undefined) return `end ${name(note.note)} in ${at} before ${end}`
+    if (end !== undefined) return { said: `end ${name(note.note)} in ${at} before ${end}` }
     // What is heard of a key may be another note, as it is of a recording that is no C.
     const up = Math.round(note.note) - Math.round(mine.note)
     const fits = fitting(mending.scene, place).map((heard) => name(heard + up))
-    if (fits.length === 0) return `leave out ${name(note.note)} in ${at}`
+    if (fits.length === 0) return { said: `leave out ${name(note.note)} in ${at}` }
     const write = isPlayed(note) ? 'write' : 'hold'
-    return `${write} ${fits.join(' or ')} for ${name(note.note)} in ${at}`
+    return { said: `${write} ${fits.join(' or ')} for ${name(note.note)} in ${at}`, to: fits[0] }
   })
-  const left = others.length - notes.length
-  const told = [
+  const left = others.length - told.length
+  const kept = motifKept(
+    mending,
+    part,
+    wrong.flatMap((each) => {
+      const at = others.indexOf(each)
+      return asWritten(mending, each, at < 0 ? undefined : told.at(at)?.to)
+    }),
+  )
+  const said = [
     ...sectionsMoved(mending, part, wrong.filter(isOff)),
-    ...notes,
+    ...told.map((each) => each.said),
     ...(left > 0 ? [`and so with ${counted(left, 'more note')}`] : []),
   ].join('; ')
-  return { how: `${told.charAt(0).toUpperCase()}${told.slice(1)}` }
+  return { ...kept, how: [said, ...(kept?.how ? [kept.how] : [])].map(begun).join('. ') }
+}
+
+const begun = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
+
+/** A wrong note by where its section has it, with the one that is to stand there. Nothing for one that is held through. */
+function asWritten({ scene }: Mending, { note }: Wrong, to: string | undefined): WrongNote[] {
+  if (!isPlayed(note)) return []
+  const place = sectionAt(scene.timeline, note.beat)
+  return [{ place, beat: note.beat - place.beat, note: note.note, ...(to !== undefined && { to }) }]
 }
 
 /** Sections in which a part lies beside the key as a whole: one mistake, however many notes it has. */

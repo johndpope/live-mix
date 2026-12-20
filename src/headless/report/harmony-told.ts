@@ -45,8 +45,8 @@ import { type Problem, type Remark } from './types'
 
 /** What is told of the tones of a piece, with every place of it. */
 export interface HarmonyTold {
-  /** What is wrong, the worst first. */
-  readonly problems: readonly Found<Problem>[]
+  /** What is wrong, the worst first, and how heavy each is beside the others. */
+  readonly problems: readonly (Found<Problem> & { readonly weight: number })[]
   /** What only sounds as if it were. */
   readonly remarks: readonly Found<Remark>[]
   /** What is told of in either, so that nothing else tells of it. */
@@ -96,15 +96,15 @@ export function harmonyTold(telling: Telling): HarmonyTold {
     withReason.filter((each) => !going.has(each.mine) && !going.has(each.beside)),
   )
   const wrongNotes = troubles.flatMap(({ code, every }) => (OF_NOTES.has(code) ? every : []))
-  const problems = troubles.map((trouble): Found<Problem> => {
-    const { code, part, beside } = trouble
+  const problems = troubles.map((trouble) => {
+    const { code, part, beside, weight } = trouble
     const its: Problem = {
       ...{ code, said: saidOf(scene, trouble), parts: [part, ...beside] },
       ...figureOf(trouble),
       ...figuresIn(scene, trouble),
       ...mendOf(wrong, trouble, troubles),
     }
-    return { its, where: spotsOf(scene, trouble) }
+    return { its, where: spotsOf(scene, trouble), weight }
   })
   return {
     problems,

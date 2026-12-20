@@ -583,8 +583,23 @@ time:
   put right. A game with 13 seconds of music was said to go on for 33, a flute was cut
   into its single notes in the order of the recording, and a tune that is heard once
   stood in the music, which a game plays round and round. The server has a line for each
-  of these three now. It has none for a danger that a dial brings in and that is less
-  than 4 dB over the calm: that stands in the table of a rehearsal alone.
+  of these three now, and one for notes in the music of a bank that do not go together,
+  which until then only `make_music` told of a piece by itself. It has none for a danger
+  that a dial brings in and that is less than 4 dB over the calm: that stands in the
+  table of a rehearsal alone.
+- **And four times with a game that somebody else had begun,** each with a fault in its
+  music that nobody told it of: a storm that was silent in one of its sections, one that
+  was 12 dB down in one, a dial with a stretch in which no layer plays, and a wrong note.
+  In 35 calls, one refused, the server numbered all four, each was answered at the first
+  try, and in the files that were baked again all four are gone. Four other things were
+  wrong with them. The note was changed in a motif that two other sections play as well,
+  which set a C against a C sharp in one of them. One music was left 10 dB too soft,
+  because the line about it was read the wrong way round. The stretch that was closed
+  holds only a low pulse, of which a small speaker plays next to nothing. And one calm
+  was given the drums and bows of its storm. With the first two of these lines written
+  anew it got two of the games once more, in 28 calls, two refused. Both changes were
+  sent as they stood, and no note was wrong in the end. In both of these games the storm
+  lifts the music by 4 to 5 dB where 6 are wanted, and no line says so.
 
 Nobody has listened to any of it, no game was loaded in a browser, and no person was
 there to answer a question or to ask for a change.

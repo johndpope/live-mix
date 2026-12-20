@@ -82,6 +82,12 @@ export const readMusic: Read<BankMusic> = (value, path, reader) => {
   return canBeHeard(music.piece, music.player, music.phrases) ? given(music) : undefined
 }
 
+/** Where whoever wants a layer louder or softer has to write that. */
+const levelOfLayer = (key: string): string | undefined =>
+  key === 'level'
+    ? 'a layer has no level of its own. Give each of its parts one in the piece, as in {"piece": {"parts": {"drums": {"level": 3}}}}'
+    : undefined
+
 /** `parts` are the ones there are, which a bank knows only of music that was baked to notes. */
 function readLayer(
   value: unknown,
@@ -97,7 +103,8 @@ function readLayer(
     )
     return undefined
   }
-  const map = reader.open(value, path, 'a layer', ['parts', 'when', 'chance', 'swell'])
+  const known = ['parts', 'when', 'chance', 'swell']
+  const map = reader.open(value, path, 'a layer', known, [], levelOfLayer)
   if (!map) return undefined
   const when = reader.when(map.when, inside(path, 'when'))
   const layer: BankLayer = {

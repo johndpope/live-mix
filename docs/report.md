@@ -922,11 +922,15 @@ after comes three quarters of a beat before it at most.
 
 Each problem says what would answer it. What can be written as a change stands in `try`,
 and can be sent as it is. What another note should be is for whoever wrote it to choose, so
-that is told in words: `Write D4 or F4 for Eb4 in A, bar 2, beat 1`.
+that is told in words: `Write D4 or F4 for Eb4 in A, bar 2, beat 1`. A motif is the
+exception. Changed there, the note would be another one in every section that plays it, so
+where it is right in one of them the change has the notes of the motif written out for the
+section in which it is wrong, with the first of the two notes that would fit.
 
 | What is wrong with                                 | What answers it                                                                                           |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | A note that is written                             | The two nearest notes that would fit there, or the beat before which it has to end                        |
+| A note of a motif that is right in another section | The motif as it is, and its notes written out where they are wrong                                        |
 | A part that is a half step beside the key          | All of its notes in that section a half step up or down                                                   |
 | A part that follows the chords                     | A note less in each chord, or another range: the smallest such change after which no two of its notes rub |
 | A drum that rings on a note                        | Another note for all of its strokes, another tuning of its kit, or another sound                          |
