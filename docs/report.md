@@ -3668,6 +3668,11 @@ them than what is kept.
   lie so far under that mix that they can be lifted a long way first. Lifted by
   12 dB, neither the bass nor the highs nor the sub is told of in any of the ten
   pieces.
+- **Two players on one key.** Two sounds of one pitch can take from each other, and
+  nothing tells of that but for a kick with a bass. Four pairs of instruments played the
+  same 16 notes, each pair on one key and as loud: 15 of those 64 came out 3 dB or more
+  under what the two have together, and the worst of them 9.5. With the second 10 dB
+  softer it was 3 of them, and with it an octave higher none. Nobody has listened to that.
 - **A section that lies on one side.** `one_sided` and `gone_in_mono` go by [all of a
   sound](#what-lies-on-one-side). A piece that leans to the left in one section and as far
   to the right in the next is told of in neither. And of a part whose notes tell nothing,

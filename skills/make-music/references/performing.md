@@ -25,9 +25,9 @@ Write the notes alone, and set it on the piece, or on each part that a hand play
 }
 ```
 
-That sound is a clean electric piano that opens up where it is struck harder, over a quiet felt piano. Any that answers to a hand will do.
+Any sound that answers to a hand will do.
 
-Both hands of one player are one part, as two texts of its list: so the tune is known. A left hand in a part of its own is another player. Give that one a lower `level` and `"feel": { "late": 18 }`. A sound in unison is a second part with the same text and hand, at a lower `level`, and with `loose` and `touch` at 0 in both.
+Both hands of one player are one part, as two texts of its list: so the tune is known. A left hand in a part of its own is another player. Give that one a lower `level` and `"feel": { "late": 18 }`. Chords that only accompany another part's tune are struck as a tune is, harder as they climb: set their `contour` to 0, with an `@` where one stands out. A sound in unison is a second part with the same text and hand, at a lower `level`, and with `loose` and `touch` at 0 in both.
 
 Whose hand it is comes from the sound: its instrument, or what a recording was heard to be, its name and its tags. `"performing": "piano"` names one for all but the drums (`keys`, `strings`, `winds`, `guitar`, `plucked`, `drums`), and `false` leaves a part to its `feel`: a machine needs `loose`, `touch` and `shape` at 0 there as well.
 
@@ -37,7 +37,7 @@ Whose hand it is comes from the sound: its instrument, or what a recording was h
 - **What is under it** is struck 14 softer, and a little more the lower it lies.
 - **Each step is heard**: one of 127 is a third of a dB on a piano and a quarter on most others, about twice what they give by themselves.
 
-So a tune that climbs to its goal, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others, 2 to 3 in a bass. One that stays put goes about two thirds as far.
+So a tune that climbs to its goal, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others, 2 to 3 in a bass. One that stays put goes two thirds as far.
 
 What you do write is where the hand sets out from. A phrase you write to grow by 50 of 127 stays as it is. One that grows less can be levelled by what the hand adds: write more, or set `contour` to 0.
 
@@ -84,4 +84,4 @@ Leave out `roll` and how hard each note is struck: the hand adds its own. Write:
 
 The report says `one_touch` of a part that strikes all its notes about as hard: with a hand on it a tune that stays put, never a bass with a hand or drums. Over drums it asks only whether the strokes of a figure are alike within 1.5 dB.
 
-It writes no music and no [pedal](pedal.md), and leaves nothing to chance.
+It writes no [pedal](pedal.md).
