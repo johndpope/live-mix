@@ -47,21 +47,27 @@ const linesIn = (el, alone) => {
   return alone && down && el.children.length > 1 && [...el.children].every((c) => !/^inline/.test(getComputedStyle(c).display)) ? [...el.children] : [el];
 };
 // How high the effects and the sends of a strip are together, with the space under them, however far apart they stand.
-const stack = (s) => { const box = s.$('.upper'), high = (...of) => parseFloat(getComputedStyle(...of).height) || 0; return Math.round([...box.children].reduce((n, x) => n + high(x), high(box, '::after'))); };
+const stack = (s) => { const box = s.$('.upper'), low = box.classList.contains('low'), high = (...of) => parseFloat(getComputedStyle(...of).height) || 0; return Math.round([...box.children].reduce((n, x) => n + high(x) + (parseFloat(getComputedStyle(x).marginBottom) || 0) + (low ? 0 : x.scrollHeight - x.clientHeight), high(box, '::after')) + (parseFloat(getComputedStyle(box).paddingTop) || 0)); };
+
+// Whether a list goes on over its first edge and under its last, where it fades. Of a low one a number says how many more there are.
+const beyond = (x) => { const low = x.matches('.low > slot') && (x.name === 'sends' || x.getRootNode().host.mixer.tight > 1); return [!low && x.scrollTop > 1, !low && x.scrollTop + x.clientHeight < x.scrollHeight - 1]; };
+const fades = (x, [over, under] = beyond(x)) => { x.classList.toggle('past', over); x.classList.toggle('more', under); };
 
 export class ProStrip extends ProElement {
   static says = 'One channel of a mixer: its effects, its place, its level.';
-  static help = { mouse: [...presses('Click'), ['⌥ click S', 'Only this one', solos], ['Drag the top', 'Puts it in another place', (el) => !headless(el)], ['Drag the name', 'Puts it in another place', headless], ['F2', 'Gives it a name']], finger: [...presses('Tap'), ['Hold the top', 'Takes it to another place', (el) => !headless(el)], ['Hold the name', 'Takes it to another place', headless]] };
+  static help = { mouse: [...presses('Click'), ['⌥ click S', 'Only this one', solos], ['Drag the top', 'Puts it in another place', (el) => !headless(el)], ['Drag the name', 'Puts it in another place', headless], ['F2', 'Gives it a name', (el) => el.renames]], finger: [...presses('Tap'), ['Hold the top', 'Takes it to another place', (el) => !headless(el)], ['Hold the name', 'Takes it to another place', headless]] };
   // kind: track, group, return, master. The app knows it by its `id`.
-  static props = { label: '', detail: '', number: '', icon: '', color: '8', kind: 'track', value: 0, pan: 0, min: -60, max: 6, muted: false, solo: false, armed: false, silent: false, soloSafe: false, selected: false, narrow: false, wide: false, flat: false, apart: false, parts: 'inserts sends pan fader buttons arm name', group: '', disabled: false, why: '' };
+  static props = { label: '', detail: '', number: '', icon: '', color: '8', kind: 'track', value: 0, pan: 0, min: -60, max: 6, muted: false, solo: false, armed: false, silent: false, soloSafe: false, selected: false, narrow: false, wide: false, flat: false, apart: false, parts: 'inserts sends pan fader buttons arm name', renames: true, byStep: false, wrong: '', group: '', disabled: false, why: '' };
   static css = sheet(`
-    :host { position: relative; display: flex; flex-direction: column; flex: none; --w: 76u; width: var(--w); min-height: 0; background: var(--pro-panel); border: 1px solid var(--pro-line); border-radius: var(--pro-radius); --pro-knob: calc(28 * var(--pro-u)); --half: 35u; /* From its middle to the end of its meter. */ --ring: var(--pro-focus, var(--pro-accent)); } :host([data-alone]) { min-height: min-content; } :host([narrow]) { --w: 48u; --half: 21u; } :host([wide]) { --w: 120u; } :host([data-kind=master]) { width: calc(var(--w) + 3px); border-left: 4px double var(--pro-edge); }
+    :host { position: relative; display: flex; flex-direction: column; flex: none; --w: 76u; width: var(--w); min-height: 0; background: var(--pro-panel); border: 1px solid var(--pro-line); border-radius: var(--pro-radius); --pro-knob: calc(28 * var(--pro-u)); --half: 35u; /* From its middle to the end of its meter. */ --ring: var(--pro-focus, var(--pro-accent)); } :host([data-alone]) { min-height: min-content; } :host([narrow]) { --w: 48u; --half: 21u; } :host([wide]) { --w: 120u; --pro-hint-size: var(--pro-number-size); /* It has room for what is read. */ } :host([data-kind=master]) { width: calc(var(--w) + 3px); border-left: 4px double var(--pro-edge); }
     :host([selected])::after { content: ""; position: absolute; inset: -1px; border: 2px solid var(--pro-accent); border-radius: inherit; pointer-events: none; z-index: 4; } :host(:focus-visible) { outline: 2px solid var(--pro-accent); outline-offset: 1px; z-index: 5; }
     .top { flex: none; padding-top: 3u; border-top: 3u solid var(--c); border-radius: 2px 2px 0 0; display: flex; align-items: center; gap: 4u; height: 22u; padding: 0 5u; color: var(--pro-muted); touch-action: pan-x pan-y; } :host([data-kind=return]) .top { border-top-style: dashed; } .top .icon { width: 14u; height: 14u; margin-left: auto; } :host([data-move]) .top { cursor: grab; }
-    .upper { flex: 0 1 auto; height: var(--upper, auto); min-height: 0; padding: 0 3u; display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: none; } .upper::-webkit-scrollbar { display: none; } .upper.more { mask-image: linear-gradient(#000 calc(100% - 14u), transparent); } .upper:not(.bare)::after { content: ""; flex: none; height: 6u; } slot[name=sends], slot[name=inserts] { flex: none; display: flex; flex-direction: column; gap: 2u; } /* The sends stand at the foot, so that one send is on one line in all strips. */ slot[name=sends] { margin-top: auto; } slot[name=inserts]:not([hidden]) + slot[name=sends] { padding-top: 6u; } :host([data-tight]:not([data-one])) slot[name=sends], .upper slot[hidden] { display: none; }
+    .upper { flex: 0 1 auto; height: var(--upper, auto); min-height: 0; padding: 0 3u; display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: none; } .upper::-webkit-scrollbar { display: none; } .upper:not(.bare)::after { content: ""; flex: none; height: 6u; } slot[name=sends], slot[name=inserts] { flex: none; display: flex; flex-direction: column; gap: 2u; } /* The sends stand at the foot, so that one send is on one line in all strips. */ slot[name=sends] { margin-top: auto; } slot[name=inserts]:not([hidden]) + slot[name=sends] { padding-top: 6u; } :host([data-tight]:not([data-one])) slot[name=sends], .upper slot[hidden] { display: none; }
+    /* Where a mixer keeps both in view, many effects move behind their own end, and the sends stay under them. */
+    .kept:not(.low) { overflow: hidden; } .kept:not(.low) slot { min-height: 0; overflow: hidden auto; scrollbar-width: none; } .kept:not(.low) slot::-webkit-scrollbar { display: none; } .kept:not(.low) slot[name=inserts] { flex: 0 1 auto; } .kept:not(.low) slot[name=sends] { max-height: 50%; } .kept ::slotted(*) { flex: none; } /* The ring round a send stands outside it, and what scrolls would cut it. */ .kept slot[name=sends][name] { padding-bottom: 3px; margin-bottom: -3px; scroll-padding-top: 3px; } :is(.upper, .kept slot).more { mask-image: linear-gradient(#000 calc(100% - 14u), transparent); } :is(.upper, .kept slot).past { mask-image: linear-gradient(transparent, #000 14u); } :is(.upper, .kept slot).past.more { mask-image: linear-gradient(transparent, #000 14u, #000 calc(100% - 14u), transparent); }
     /* Low, and of each still a line in view: what is behind it scrolls, line by line, and how many more effects there are stands in the head. Where there is no room for that they are there to be measured, and no more. */
-    .upper.low { overflow: hidden; } .low slot { max-height: var(--line, 0); overflow: hidden auto; scrollbar-width: none; scroll-snap-type: y mandatory; --snap: start; } .low slot::-webkit-scrollbar { display: none; } .low ::slotted(*) { flex: none; } .low ::slotted(:not(pro-chain)) { scroll-snap-align: start; } .upper.low slot[name=sends][name] { padding: 0; border-top: 4u solid transparent; } .upper.low slot.out[name] { border: 0; visibility: hidden; } :host([data-one]) .upper { flex-shrink: 0; }
-    .count.rest { position: absolute; top: 3u; right: 2u; height: 19u; font-size: var(--pro-hint-size); --beyond: calc((19u - var(--pro-grip)) / 2) -3u; }
+    .upper.low { overflow: hidden; } .low slot { max-height: var(--line, 0); overflow: hidden auto; scrollbar-width: none; scroll-snap-type: y mandatory; --snap: start; } .low slot::-webkit-scrollbar { display: none; } .low ::slotted(*) { flex: none; } .low ::slotted(:not(pro-chain)) { scroll-snap-align: start; } .upper.low slot[name=sends][name] { max-height: calc(var(--line, 0px) + 3px); gap: max(2u, 3px); padding-top: 3px; border-top: calc(4u - 3px) solid transparent; } .upper.low slot.out[name] { max-height: 0; margin: 0; padding: 0; border: 0; visibility: hidden; } :host([data-one]) .upper { flex-shrink: 0; }
+    .count.rest { padding: 0 3u; position: absolute; top: 3u; right: 2u; height: 19u; font-size: var(--pro-hint-size); --beyond: calc((19u - var(--pro-grip)) / 2) -3u; }
     /* A send is a name with a line under it. Its number is told as it moves. With its name and its number inside, it is a row like an effect. */
     ::slotted(pro-slider[slot=sends]:not([inside])) { --pro-row: 14u; grid-template-columns: minmax(0, 1fr) !important; width: calc(100% + 60u); clip-path: inset(-6u 60u -6u -2px); margin-right: -60u; } :host([wide]) ::slotted(pro-slider[slot=sends]:not([inside])) { width: auto; clip-path: none; margin: 0; }
     .count { --beyond: calc(var(--pro-small) - var(--pro-grip)) 0 0; z-index: 1; overflow: visible; flex: none; height: var(--pro-small); padding: 0 5u; text-align: left; border-radius: var(--pro-radius); } .count:has(span) { display: flex; align-items: center; gap: 4u; } .count span { flex: 1; display: flex; flex-wrap: wrap; gap: 2u; height: 10u; overflow: hidden; } .count i { width: 6u; height: 10u; border-radius: 1u; } @hover { .count:hover { background: var(--pro-raised); color: var(--pro-text); } } .count:active, .peak:active { ${down} }
@@ -74,14 +80,20 @@ export class ProStrip extends ProElement {
     :host([apart]) .set { column-gap: 6u; }
     /* In a strip with room for them the three stand beside each other, each number under its word. In others they are lines, under M and S: beside those is room for a word in a low strip that is wide. */
     .set button:not([hidden]) ~ .figures { grid-row: 2; } :host([wide][data-low]) .set button:not([hidden]) ~ .figures { grid-row: 1; grid-column: auto; }
-    .figures { grid-column: 1 / span var(--n, 1); container-type: inline-size; display: flex; flex-wrap: wrap; gap: 1u 4u; margin: 0; padding: 0 1u; font-size: var(--pro-hint-size); line-height: 1.1; color: var(--pro-muted); } .figures div { flex: 1 0 100%; min-width: 0; display: flex; justify-content: space-between; gap: 4u; } .figures dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .figures dd { margin: 0; color: var(--pro-text); font-family: var(--pro-figures); white-space: nowrap; } .figures dd span { position: absolute; clip-path: inset(50%); } @container (min-width: 9.5em) { .figures div { flex: 1 1 0; display: block; } }
+    .figures { grid-column: 1 / span var(--n, 1); container-type: inline-size; display: flex; flex-wrap: wrap; gap: 1u 4u; margin: 0; padding: 0 1u; font-size: var(--pro-hint-size); line-height: 1.1; color: var(--pro-muted); } .figures div { flex: 1 0 100%; min-width: 0; display: flex; justify-content: space-between; gap: 4u; } .figures dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 2u; margin-bottom: -2u; /* The foot of a letter is lower than its line. */ } .figures dd { margin: 0; color: var(--pro-text); font-family: var(--pro-figures); white-space: nowrap; } .figures dd span { position: absolute; clip-path: inset(50%); } @container (min-width: 9.5em) { .figures div { flex: 1 1 0; display: block; } }
     /* Narrow it is as many rows as it needs, and a last one that is alone in its row fills it. */
     :host([narrow]) .set { padding: 3u 1u; grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(calc(var(--pro-grip) - 6u), 1fr)); } :host([narrow]:not([data-low])) .set > :is([data-k=armed], .figures) { grid-column: 1 / -1; }
     /* A low mixer has more room beside a strip than under it. */
     :host([data-low]:not([flat])) { min-width: calc(3 * (var(--pro-grip) - 4u) + 12u); } :host([data-low]:not([flat])) .set { grid-auto-flow: column; grid-template-columns: none; }
     /* The lowest one has no ground for nothing: no head, which would hold a sign at most. The sign stands beside the name, by which the strip is carried then, and the peak under its meter, beside the number. */
-    .own { display: none; } :host([data-headless]) :is(.top > *, .upper) { display: none; } :host([data-headless]) .top { height: 3u; padding: 0; } :host([data-headless]) .pan { margin-bottom: 3u; } :host([data-headless]) .peak { order: 1; height: var(--pro-small); margin: calc(-1 * var(--pro-small)) 3u 0 0; --beyond: calc(var(--pro-small) - var(--pro-grip)) 0 0; } :host([data-headless][disabled]) .peak { visibility: hidden; } :host([data-headless]) .by { order: 1; height: var(--pro-small); margin: calc(-1 * var(--pro-small)) 3u 0 calc(50% + 2.8 * var(--pro-number-size)); line-height: var(--pro-small); } :host([data-headless]) :is(.set, .name) { order: 2; }
-    :host([data-headless]) .name { display: flex; justify-content: center; gap: 5u; touch-action: pan-x pan-y; } :host([data-headless]) .name span { min-width: 0; } :host([data-headless]) .own:not(:empty) { display: block; flex: none; } .own .icon { display: block; width: 14u; height: 14u; } :host([data-headless][data-move]) .name { cursor: grab; }
+    .own { display: none; } :host([data-headless]) :is(.top > *, .upper:not(.kept)) { display: none; } :host([data-headless]) .top { height: 3u; padding: 0; } :host([data-headless]) .pan { margin-bottom: 3u; } :host([data-headless]) .peak { order: 1; height: var(--pro-small); margin: calc(-1 * var(--pro-small)) 3u 0 0; --beyond: calc(var(--pro-small) - var(--pro-grip)) 0 0; } :host([data-headless][disabled]) .peak { visibility: hidden; } :host([data-headless]) .by { order: 1; height: var(--pro-small); margin: calc(-1 * var(--pro-small)) 3u 0 calc(50% + 2.8 * var(--pro-number-size)); line-height: var(--pro-small); } :host([data-headless]) :is(.set, .name) { order: 2; }
+    :host([data-headless]) .name { display: grid; grid-template-columns: 1fr auto minmax(0, auto) 1fr; touch-action: pan-x pan-y; } :host([data-headless]) .name span { grid-column: 3; } :host([data-headless]) .own:not(:empty) { display: block; grid-column: 2; margin-right: 5u; } :host([data-headless]) .detail { grid-column: 1 / -1; }
+    /* What it keeps of its effects has the top to itself then, with how many more there are at the end of the first. */
+    :host([data-headless]) .upper { padding-top: 2u; } :host([data-headless][data-more]) slot[name=inserts] { padding-right: 21u; } :host([data-headless]) .count.rest { top: 5u; height: var(--first, 22u); }
+    /* A wide one has room for what is read and for what is pressed: letters as large as elsewhere, the level's number and its peak beside each other, and how many more effects there are clear of the first. */
+    :host([wide]) .set button { font-size: var(--pro-text-size); } :host([wide]) .count.rest { width: 24u; padding: 0; text-align: center; font-family: var(--pro-figures); } :host([wide][data-headless][data-more]) slot[name=inserts] { padding-right: 27u; } :host([wide][data-headless]) .fade { --typed: 36u; } :host([wide][data-headless]) .peak { margin-right: 3u; text-align: center; /* Red, it ends where Solo ends, and its number has as much room at either side. */ } :host([wide]) .figures { justify-content: space-between; padding: 0; } @container (min-width: 9.5em) { :host([wide]) .figures div { flex: 0 1 auto; } }
+    /* Where it lies in a wide strip there is room for the number of its place. */
+    :host([wide]) .pan.line { height: 18u; } :host([wide]) .pan.line pro-slider { --pro-row: 18u; width: calc(100% - 8u); margin: 0 4u; clip-path: none; } .own .icon { display: block; width: 14u; height: 14u; } :host([data-headless][data-move]) .name { cursor: grab; }
     .set [aria-pressed=true] { box-shadow: none; } .set [data-k=muted][aria-pressed=true] { background: var(--pro-mute); color: var(--pro-on-mute); } .set [data-k=solo][aria-pressed=true] { background: var(--pro-solo-fill); color: var(--pro-on-solo-fill); } .set [data-k=solo]:where([aria-pressed=true]) { box-shadow: inset 0 0 0 1px var(--pro-solo); } .set [data-k=armed][aria-pressed=true] { background: var(--pro-record); color: var(--pro-on-record); }
     /* Filled is on, as M and S are: until it is armed the dot is an empty ring, wider and thinner than a letter O. */
     .set [data-k=armed]:not([aria-pressed=true]) circle { r: 5.5px; fill: none; stroke-width: 1.25; }
@@ -107,33 +119,36 @@ export class ProStrip extends ProElement {
     for (const c of ['.pan', '.fade']) parts(this.$(c), told);
     this.$('.set').addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.k; if (!k || this.refuses()) return; if (k === 'solo' && this.mixer?.soloMode === 'mixer') this.mixer.only(this, e.altKey || e.metaKey || e.ctrlKey); else this.toggle(k); });
     this.$('.peak').addEventListener('click', (e) => { if (e.altKey && this.mixer) this.mixer.clearPeaks(); else this.clearPeak(); });
+    this.$('.upper').addEventListener('scroll', ({ target: x }) => fades(x), { capture: true, passive: true });
     this.$('.count').addEventListener('click', () => this.emit('open', { strip: this.key, part: 'inserts' }));
     for (const c of ['.name', '.top']) this.$(c).addEventListener('click', (e) => { if (!this.mixer) this.choose(e); });
-    this.$('.name').addEventListener('dblclick', () => this.rename());
-    this.addEventListener('keydown', (e) => { if (e.composedPath()[0] === this && e.key === 'F2') { e.preventDefault(); e.stopPropagation(); this.rename(); } });
-    this.shadowRoot.addEventListener('slotchange', () => this.draw());
+    this.$('.name').addEventListener('dblclick', () => this.renames && this.rename());
+    this.addEventListener('keydown', (e) => { if (e.composedPath()[0] === this && e.key === 'F2' && this.renames) { e.preventDefault(); e.stopPropagation(); this.rename(); } });
+    // What came may be the first of its list, which has no height to be measured by until it is asked for.
+    this.shadowRoot.addEventListener('slotchange', () => { this.draw(); this.fit(); });
     for (const c of ['.top', '.name']) hold(this.$(c), (x, y) => this.emit('menu', { strip: this.key, x, y }));
   }
-  connectedCallback() { super.connectedCallback(); this._size = sized(['.fade', '.name', '[name=inserts]', '[name=sends]'].map((c) => this.$(c)), () => this.fit()); }
+  connectedCallback() { super.connectedCallback(); this._size = sized(['.fade', '.name', '.name span', '[name=inserts]', '[name=sends]'].map((c) => this.$(c)), () => this.fit()); }
   disconnectedCallback() { super.disconnectedCallback(); this._size(); this._rows?.(); this._rows = this._lines = null; }
   fit() {
     const f = this.$('.fade'), h = f.clientHeight, u = units(this, 1), room = Math.round(h / u - 40), over = `${stack(this)} ${u} ${JSON.stringify(this.asks())}`;
     if (this._over !== over) { this._over = over; this.mixer?.touch(); }
-    if (this.disabled) this.$('pro-fader').touch(); this.toggleAttribute('data-short', this.flat && f.clientWidth < 130 * u); if (Math.abs(room - (this._room ?? 0)) > 2) { this._room = room; this.touch(); } if (this._why !== reason(this)) this.touch(); this.cut();
+    if (this._fx !== this.fx.length) this.touch(); if (this.disabled) this.$('pro-fader').touch(); this.toggleAttribute('data-short', this.flat && f.clientWidth < 130 * u); if (Math.abs(room - (this._room ?? 0)) > 2) { this._room = room; this.touch(); } if (this._why !== reason(this)) this.touch(); this.cut();
   }
   // What a low mixer asks that keeps a line of each of its lists in view: how high its first effects are and its first send,
   // and what room there is for them. The lines are watched, since a list of a given
-  // height does not grow with what is in it.
+  // height does not grow with what is in it, and so is a box of the page's around them, which one more makes higher.
   asks() {
-    const { mixer, fx } = this, keep = Boolean(mixer?.keepsOne && mixer.tight), [inserts, sends] = this.$('.upper').children, first = keep ? (fx.length ? fx.slice(0, 3) : inserts.assignedElements()) : [], send = keep && sends.assignedElements()[0], all = [...first, send].filter(Boolean);
+    const { mixer, fx } = this, keep = Boolean(mixer?.keepsOne && mixer.tight), [inserts, sends] = this.$('.upper').children, own = inserts.assignedElements(), first = keep ? (fx.length ? fx.slice(0, 3) : own) : [], send = keep && sends.assignedElements()[0], all = [...new Set([...own, ...first, send])].filter(Boolean);
     if (all.length !== this._lines?.length || all.some((el, i) => el !== this._lines[i])) { this._lines = all; this._rows?.(); this._rows = all.length ? sized(all, () => this.fit()) : null; }
     if (!keep) return null;
     const u = units(this, 1), high = (box, el) => Math.ceil(el.getBoundingClientRect().bottom - box.getBoundingClientRect().top - box.clientTop + box.scrollTop);
-    return { fx: first.map((el) => high(inserts, el)), line: Math.ceil(first[0]?.getBoundingClientRect().height ?? 0), send: send ? high(sends, send) + 4 * u : 0, room: this.room() };
+    return { fx: first.map((el) => high(inserts, el)), line: Math.ceil(first[0]?.getBoundingClientRect().height ?? 0), send: send ? Math.ceil(send.getBoundingClientRect().height) + 4 * u : 0, room: this.room() };
   }
+  // Without a head its peak is on the line of its number and takes nothing.
   // What the rest of it leaves beside a fader at its least for its lists, their count and the second line of its name.
   room() {
-    const u = units(this, 1), rest = [...this.shadowRoot.children].flatMap((el) => (el.localName === 'slot' ? el.assignedElements() : el.matches('.upper, .fade, .count, .rod') ? [] : el));
+    const u = units(this, 1), rest = [...this.shadowRoot.children].flatMap((el) => (el.localName === 'slot' ? el.assignedElements() : el.matches(`.upper, .fade, .count, .rod${headless(this) ? ', .peak, .by' : ''}`) ? [] : el));
     return rest.reduce((n, el) => n - (el.offsetHeight ?? 0), this.clientHeight - (this.hasAttribute('data-least') ? 60 : this.mixer.tight > 1 ? 64 : 120) * u + (this.$('.name.two') ? 10 * u : 0));
   }
   get fx() { const all = [...this.querySelectorAll(':scope > [slot=inserts]')]; return all.flatMap((el) => linesIn(el, all.length === 1)); }
@@ -145,6 +160,9 @@ export class ProStrip extends ProElement {
   // Its name is cut in its middle, and in a narrow strip with less of its end, where that
   // leaves a beginning. It is measured only when it, its weight or its room is another.
   cut() { middleCut(this.$('.detail'), this.detail); const t = this.$('.name span'), name = this.label || this.id; this._cut = cutBy(this); for (const last of [8, 4]) { middleCut(t, name, last); if (!t.dataset.proTip || /^..+…/.test(t.textContent)) return; } t.textContent = name; }
+
+  // What is made of a level that was typed, as a field has it: a number, or in words why it is none.
+  get read() { return this._read; } set read(fn) { this._read = fn; if (this._built) this.$('pro-fader').read = fn; }
 
   // Three figures under its meter, such as how loud the whole of a song is.
   get figures() { return this._figures ?? []; }
@@ -169,20 +187,22 @@ export class ProStrip extends ProElement {
   get peak() { return this._peak; }
   clearPeak() { this._peak = LOW; this.$('pro-meter').clear(); this.top(); }
   // Where nothing was heard nothing is written. A screen reader hears how loud that is.
-  top() { const b = this.$('.peak'), v = this._peak, text = v <= this.min ? '' : say(v, { step: 0.1, digits: 1 }); if (b.textContent !== text || !b.hasAttribute('aria-label')) { b.textContent = text; b.setAttribute('aria-label', `Peak ${text || '−∞'} dB, clear`); b.classList.toggle('over', v > 0); b.tabIndex = text ? 0 : -1; } }
+  top() { const b = this.$('.peak'), v = this._peak, text = v <= (this.$('pro-fader').heard?.min ?? this.min) ? '' : say(v, { step: 0.1, digits: 1 }); if (b.textContent !== text || !b.hasAttribute('aria-label')) { b.textContent = text; b.setAttribute('aria-label', `Peak ${text || '−∞'} dB, clear`); b.classList.toggle('over', v >= 0); b.tabIndex = text ? 0 : -1; } }
 
   // As many numbers beside the fader as stand clear of each other, and 0 always.
-  marks() { const h = this._room || 140, at = (v) => toPosition(v, { min: this.min, max: this.max, taper: 'db' }) * h, kept = []; for (const v of [0, 6, -12, -40, -6, -24]) if (v >= this.min && v <= this.max && kept.every((x) => Math.abs(at(x) - at(v)) >= 13)) kept.push(v); return kept.join(' '); }
+  marks() { const h = this._room || 140, at = (v) => toPosition(v, { min: this.min, max: this.max, taper: 'db' }) * h, kept = []; for (const v of [0, 6, 12, -12, -40, -6, -24]) if (v >= this.min && v <= this.max && kept.every((x) => Math.abs(at(x) - at(v)) >= 13)) kept.push(v); return kept.join(' '); }
   // The control for one number, which is another one where there is less room.
   hand(box, tag, prop, how) {
     let el = box.querySelector(`[data-k=${prop}]`);
     if (el?.localName !== tag) { el?.remove(); el = document.createElement(tag); el.dataset.k = el.dataset.proMap = prop; box.prepend(el); }
-    Object.assign(el, how, { disabled: this.disabled, why: this.why }); if (!el.held) el.value = this[prop];
+    Object.assign(el, how, { disabled: this.disabled, why: this.why });
+    // What an app sets while a run of keys waits for its end is what stands, as after an undo.
+    const to = this[prop]; if (!el.held || (el._burst && el.value !== to)) { el.value = to; this._p[prop] = to; }
     return el;
   }
   draw() {
-    const { flat } = this, mixer = this.mixer, tight = mixer?.tight ?? 0, all = mixer?.union, on = (k) => this.has(k), name = this.label || this.id, was = headless(this), { fx } = this, n = fx.length, one = Boolean(mixer?.one), keep = Boolean(mixer?.keepsOne && tight > 0);
-    this.style.setProperty('--c', tint(this.color)); this.dataset.kind = this.kind; this.toggleAttribute('data-alone', !mixer); this.toggleAttribute('data-tight', tight > 0); this.toggleAttribute('data-low', tight > 1); this.toggleAttribute('data-one', one); this.toggleAttribute('data-least', keep && tight > 2); this.$('.upper').classList.toggle('low', keep); this.toggleAttribute('data-headless', Boolean(mixer && headless(mixer))); this.toggleAttribute('data-move', Boolean(mixer) && !mixer.readonly && !/master|return/.test(this.kind));
+    const { flat } = this, mixer = this.mixer, tight = mixer?.tight ?? 0, all = mixer?.union, on = (k) => this.has(k), name = this.label || this.id, was = headless(this), { fx } = this, n = fx.length, one = Boolean(mixer?.one), keep = Boolean(mixer?.keepsOne && tight > 0); this._fx = n;
+    this.style.setProperty('--c', tint(this.color)); this.dataset.kind = this.kind; this.toggleAttribute('data-alone', !mixer); this.toggleAttribute('data-tight', tight > 0); this.toggleAttribute('data-low', tight > 1); this.toggleAttribute('data-one', one); this.toggleAttribute('data-least', keep && tight > 2); this.$('.upper').classList.toggle('low', keep); this.$('.upper').classList.toggle('kept', Boolean(mixer?.keepsOne)); this.toggleAttribute('data-headless', Boolean(mixer && headless(mixer))); this.toggleAttribute('data-move', Boolean(mixer) && !mixer.readonly && !/master|return/.test(this.kind));
     if (this._sign !== `${this.number} ${this.icon}`) { this._sign = `${this.number} ${this.icon}`; this.$('.top .number').textContent = this.number; this.$('.top .i').innerHTML = this.$('.own').innerHTML = icon(this.icon); }
     this.$('[name=inserts]').hidden = !on('inserts') || (tight > 1 && !keep); this.$('[name=sends]').hidden = !on('sends'); for (const el of this.querySelectorAll(':scope > pro-slider[slot=sends]')) el.toggleAttribute('data-slim', !this.wide);
     const count = this.$('.count'), words = this.narrow ? `${n} fx` : `${n} effect${n === 1 ? '' : 's'}`; count.hidden = !(tight > 1 && all?.has('inserts')) || (one && n < 2); count.classList.toggle('rest', one);
@@ -190,17 +210,19 @@ export class ProStrip extends ProElement {
     const html = one ? `+${n - 1}` : n && fx.every((d) => d.accent || d.ground) ? `${n}<span>${fx.slice(0, 6).map((d) => `<i data-css="background:${esc(d.accent || d.ground)}"></i>`).join('')}</span>` : words;
     if (this._count !== html) { this._count = html; setHtml(count, html); count.setAttribute('aria-label', words); }
     count.classList.toggle('away', !n);
-    this.$('.pan').classList.toggle('line', !flat && tight > 2);
+    this.toggleAttribute('data-more', one && n > 1 && tight > 1); const lies = !flat && (tight > 2 || headless(this)); this.$('.pan').classList.toggle('line', lies);
     // Where another strip has a part, its place is kept, so that all faders stand on one line.
     const put = (sel, is, kept) => { const el = this.$(sel); el.hidden = !is && !(kept && !flat); el.classList.toggle('away', !is && kept); };
     put('.pan', on('pan'), all?.has('pan')); put('.fade', on('fader'), all?.has('fader')); const why = this._why = reason(this); put('.peak', on('fader') && !why, all?.has('fader') && !why); const m = on('buttons') || on('mute'), s = on('buttons') || on('solo'), figures = this.figures.length > 0; put('.set', m || s || figures, all?.has('buttons')); put('.set [data-k=muted]', m, false); put('.set [data-k=solo]', s, false); put('.figures', figures, false); put('.set [data-k=armed]', on('arm') && this.kind === 'track' && !flat, false); put('.name', on('name'), all?.has('name')); const two = mixer ? mixer.two : this.detail !== ''; this.$('.name').classList.toggle('two', two); this.$('.detail').hidden = !two;
     put('.reading', tight < 3 && this.querySelector(':scope > [slot=reading]'), tight < 3 && all?.has('reading'));
-    this.hand(this.$('.pan'), tight > 2 && !flat ? 'pro-slider' : 'pro-knob', 'pan', { label: 'Pan', unit: 'pan', min: -100, max: 100, default: 0, bare: true });
-    const db = { label: 'Level', min: this.min, max: this.max, step: 0.1, default: 0, taper: 'db', floor: '−∞', signed: true, unit: this.narrow && !flat ? '' : 'dB' };
-    const fader = this.hand(this.$('.fade > div'), 'pro-fader', 'value', { ...db, label: '', flat, narrow: this.narrow && !flat, marks: this.narrow || flat ? '' : this.marks() }); fader.setAttribute('aria-label', 'Level'); fader._wide = () => [this.clientWidth - 6]; // It says for the whole strip why that is off, in all of its width.
-    Object.assign(this.$('pro-meter'), { min: this.min, max: this.max, flat, label: `Level of ${name}` });
+    this.hand(this.$('.pan'), lies ? 'pro-slider' : 'pro-knob', 'pan', { label: 'Pan', unit: 'pan', min: -100, max: 100, default: 0, bare: true });
+    const db = { label: 'Level', min: this.min, max: this.max, step: 0.1, default: 0, taper: 'db', floor: '−∞', signed: true, unit: (this.narrow && !flat) || headless(this) ? '' : 'dB' };
+    const fader = this.hand(this.$('.fade > div'), 'pro-fader', 'value', { ...db, label: '', byStep: this.byStep, flat, narrow: this.narrow && !flat, marks: this.narrow || flat ? '' : this.marks() }); fader.read = this.read; fader.wrong = this.wrong; fader.setAttribute('aria-label', 'Level'); fader._wide = () => [this.clientWidth - 6]; fader._told = this.detail === this.why; // It says for the whole strip why that is off, in all of its width.
+    Object.assign(this.$('pro-meter'), { min: fader.heard.min, max: fader.heard.max, flat, size: this.wide && !flat ? 11 : 8, label: `Level of ${name}` });
     for (const b of this.$('.set').querySelectorAll('button')) { const { k } = b.dataset; b.setAttribute('aria-pressed', this[k]); b.setAttribute('aria-label', `${KEYS[k][1]} ${name}`); const hushed = k === 'muted' && this.silent && !this.muted; b.classList.toggle('hushed', hushed && !why); b.title = `${hushed ? `Silent, another is solo${mixer?._by ? `: ${mixer._by}` : ''}. ` : ''}${KEYS[k][1]}`; this.standing(b); }
     if (this._shape !== shape(this)) { this._shape = shape(this); setHtml(this.$('.figures'), this.figures.map((f) => `<div><dt>${esc(f.label)}</dt><dd>–${f.unit ? `<span> ${esc(f.unit)}</span>` : ''}</dd></div>`).join('')); } this.counted(); this.$('.set').style.setProperty('--n', [...this.$('.set').querySelectorAll('button')].filter((b) => !b.hidden).length || 1);
+    // What an app says of one part of it, for its own help or its tests, stands on a child that is not seen: `<i of="level" data-tip="…"></i>`.
+    for (const el of this.querySelectorAll(':scope > [of]')) Object.assign(this.$(`[data-part="${el.getAttribute('of')}"]`)?.dataset ?? {}, el.dataset);
     if (this._cut !== cutBy(this) || was !== headless(this)) this.cut();
     this.setAttribute('role', 'group'); this.setAttribute('aria-label', [name, this.detail, `${this.kind}${this.number && ` ${this.number}`}`, this.muted && 'muted', this.solo && 'solo', this.armed && 'armed', this.silent && !this.muted && 'silent, another is solo'].filter(Boolean).join(', ')); this.setAttribute('aria-disabled', this.disabled); describe(this, this.disabled && this.why);
     if (this._stop && !mixer) this.tabIndex = this.disabled && !this.why ? -1 : 0;
@@ -230,11 +252,11 @@ function soundsBy(mixer, { value, clips, lanes } = {}) {
 export class ProMixer extends ProElement {
   static says = 'The channels of a song side by side, each with its level.';
   static help = { mouse: [['⌥ click S', 'Only this one'], ['⇧ click a name', 'Chooses several, which then move together'], ['← →', 'The same control of the next one'], ['Drag the top', 'Another place, or onto one to group them', (el) => !headless(el)], ['Drag a name', 'Another place, or onto one to group them', headless]], finger: [['Tap a name', 'Chooses it'], ['Hold the top', 'Takes it to another place', (el) => !headless(el)], ['Hold a name', 'Takes it to another place', headless]] };
-  static props = { label: 'Mixer', asRows: false, soloMode: 'mixer', readonly: false, joins: true, keepsOne: false };
+  static props = { label: 'Mixer', asRows: false, soloMode: 'mixer', readonly: false, joins: true, keepsOne: false, masterAlone: false };
   static css = sheet(`
-    :host { display: block; height: 420u; min-height: 200u; min-width: 0; } :host([as-rows]) { height: auto; min-height: 0; } :host([data-headless]) { min-height: 148u; } .mix { display: flex; height: 100%; gap: 6u; } .view { flex: 1 1 0; min-width: 0; overflow: auto hidden; overscroll-behavior-x: contain; padding: 2px; margin: -2px 0 0 -2px; } .row { position: relative; display: flex; gap: 2u; height: 100%; width: max-content; padding-top: var(--heads, 0); }
+    :host { display: block; height: 420u; min-height: 200u; min-width: 0; } :host([as-rows]) { height: auto; min-height: 0; } :host([data-headless]) { min-height: 148u; } .mix { display: flex; height: 100%; gap: 4u; } .view { flex: 1 1 0; min-width: 0; overflow: auto hidden; overscroll-behavior-x: contain; padding: 2px; margin: -2px 0 0 -2px; scroll-padding: 0 2px; } .row { position: relative; display: flex; gap: 2u; height: 100%; width: max-content; padding-top: var(--heads, 0); }
     /* The room for the ring of a strip is taken from the strips: it would make what is around the mixer scroll by as much. */
-    .held { flex: none; display: flex; gap: 2u; padding: var(--heads, 0) 0 2px; } .held:not(.any) { display: none; } ::slotted([data-kind=master]) { order: 2; } ::slotted([data-folded]) { display: none; } :host([data-loose]) .view { flex: none; overflow: visible; }
+    /* A scroll bar under those that scroll takes its height from what is held too, so that all faders are one height. */ .held { flex: none; display: flex; gap: 2u; padding: var(--heads, 0) 0 calc(2px + var(--bar, 0px)); } .held:not(.any) { display: none; } ::slotted([data-kind=master]) { order: 2; } ::slotted([data-folded]) { display: none; } :host([data-loose]) .view { flex: none; overflow: visible; }
     /* What is held stands in the row too, and all of it scrolls. The ring of the first strip and of the last one has its room in what scrolls. */
     :host([data-loose]) .mix { overflow: auto hidden; overscroll-behavior-x: contain; height: calc(100% + 2px); padding: 2px 2px 0; margin: -2px 0 0 -2px; } :host([data-loose]) .view { margin-right: -2px; }
     ::slotted([slot=offer]) { flex: none; width: 72u; font: var(--pro-text-size)/var(--pro-leading) var(--pro-font); color: var(--pro-muted); background: none; border: 1px dashed var(--pro-edge); border-radius: var(--pro-radius); display: grid; place-items: center; } @hover { ::slotted([slot=offer]:hover) { color: var(--pro-text); border-color: var(--pro-text); } } /* A button of ours has an edge of its own. */ :host ::slotted(pro-button[slot=offer]) { width: auto; height: auto; align-self: center; border: 0; }
@@ -244,7 +266,7 @@ export class ProMixer extends ProElement {
   `);
   get strips() { return [...this.children].filter((c) => c instanceof ProStrip); }
   // Those that can change places.
-  get movable() { return this.strips.filter((s) => s.slot !== 'held'); }
+  get movable() { return this.strips.filter((s) => !/master|return/.test(s.kind)); }
   get value() { return this.movable.map((s) => s.key); }
 
   build() {
@@ -303,7 +325,7 @@ export class ProMixer extends ProElement {
   current(s) { for (const x of this.strips) x.tabIndex = x === s ? 0 : -1; }
   key(e) {
     const by = { ArrowLeft: -1, ArrowRight: 1, ...(this.asRows && { ArrowUp: -1, ArrowDown: 1 }) }[e.key], path = e.composedPath(), s = this.strips.find((x) => path.includes(x)), own = path[0];
-    if (!by || !s || e.metaKey || e.ctrlKey || e.shiftKey || own.matches?.('input, textarea') || path.slice(0, path.indexOf(s)).some((n) => n.parentNode === s) || (this.asRows && own !== s)) return;
+    if (!by || !s || e.metaKey || e.ctrlKey || e.shiftKey || own.matches?.('input, textarea') || path.slice(0, path.indexOf(s)).some((n) => n.parentNode === s || /* A pan that lies along the strip is moved along it. */ n.classList?.contains('line')) || (this.asRows && own !== s)) return;
     e.preventDefault(); e.stopPropagation();
     if (e.altKey) { if (own === s) this.step(s, by); return; }
     const all = this.seen, to = all[all.indexOf(s) + by];
@@ -341,11 +363,13 @@ export class ProMixer extends ProElement {
   // A low mixer leaves out rows, the same ones for every strip.
   fit() {
     const u = parseFloat(getComputedStyle(this.$('.groups')).width) || this.unit(), h = this.clientHeight / u, tight = this.asRows ? 0 : h < 260 ? 3 : h < 340 ? 2 : h < 420 ? 1 : 0;
-    // Where a head would hold no more than a sign, and a wide strip has room for that beside the name, the lowest mixer has none.
-    const [one, two] = this.keeps(tight, u), bare = tight > 2 && !this.union.has('inserts') && !this.union.has('detail') && this.strips.every((s) => s.wide && !s.number);
+    // Where a head would hold no more than a sign, and a wide strip has room for that beside the name, the lowest mixer has
+    // none. One that keeps a line of its lists has none at any height: the fader has that room, and nothing changes its
+    // place while the mixer is made lower.
+    const [one, two] = this.keeps(tight, u), bare = (this.keepsOne ? !this.asRows : tight > 2 && !this.union.has('inserts') && !this.union.has('detail')) && this.strips.every((s) => s.wide && !s.number);
     const other = tight !== this.tight || one !== this.one || two !== this.two || bare !== headless(this); if (other) { this.tight = tight; this.one = one; this.two = two; this.toggleAttribute('data-headless', bare); for (const s of this.strips) s.touch(); }
     this.toggleAttribute('data-loose', !this.asRows && this.crowds(u));
-    this.level();
+    this.level(); this.slims();
     // What is chosen is in view at first, and still when there is less room.
     const wide = this.clientWidth, less = other || !(wide >= this._wide); if (wide && this.strips.length) { this._wide = wide; if (less) bring(this, this.strips.find((s) => s.selected)); }
   }
@@ -356,25 +380,32 @@ export class ProMixer extends ProElement {
     const all = this.strips.filter((s) => s._built && !s.hasAttribute('data-folded')), most = (of) => Math.max(0, ...all.map(of)), space = Math.min(...all.map((s) => s.room()));
     const asks = all.map((s) => (keep && s.asks()) || { fx: [], line: 0, send: 0 }), send = Math.max(0, ...asks.map((a) => a.send)), whole = Math.max(0, ...asks.map((a) => a.fx[0] ?? 0)) + 6 * u;
     // Where it does not fit with the space around it, it stands there without.
-    const bare = whole > space, first = bare ? Math.max(0, ...asks.map((a) => a.line)) : whole, one = keep && first <= space, two = detail && space - (one ? first : most((s) => s.$('.count').offsetHeight)) >= 10 * u, room = space - (6 + (two ? 10 : 0)) * u, both = !bare && first + send <= room + (tight > 2 ? 2 : 6) * u; // A send takes nothing from the fader.
-    if (keep) all.forEach((s, i) => { const { fx, line, send: own } = asks[i], h = bare ? line : fx.filter((h, n) => n === 0 || (tight < 2 && h + (both ? send : 0) <= room)).at(-1), upper = s.$('.upper'); upper.classList.toggle('bare', one && bare); [...upper.children].forEach((box, n) => { const is = one && (n ? both && own : h); box.style.setProperty('--line', `${is || 0}px`); box.classList.toggle('out', !is); if (is && bare) box.scrollTop = Math.max(box.scrollTop, fx[0] - line); }); });
+    const bare = whole > space, first = bare ? Math.max(0, ...asks.map((a) => a.line)) : whole, one = keep && first <= space, two = detail && space - (one ? first : most((s) => s.$('.count').offsetHeight)) >= 10 * u, room = space - (6 + (two ? 10 : 0)) * u, both = !bare && first + send <= room + (headless(this) ? -30 : tight > 2 ? 2 : 6) * u; // A send takes nothing from the fader.
+    if (keep) all.forEach((s, i) => { const { fx, line, send: own } = asks[i], h = bare ? line : fx.filter((h, n) => n === 0 || (tight < 2 && h + (both ? send : 0) <= room)).at(-1), upper = s.$('.upper'); upper.classList.toggle('bare', one && bare); s.style.setProperty('--first', `${line}px`); [...upper.children].forEach((box, n) => { const is = one && (n ? both && own : h); box.style.setProperty('--line', `${is || 0}px`); box.classList.toggle('out', !is); if (is && bare) box.scrollTop = Math.max(box.scrollTop, fx[0] - line); }); });
     return [one, two];
   }
   // What is held at the end takes the most of a narrow mixer, or leaves no room for two other strips that are
-  // seen whole: then it is not held, and stands last in the row.
+  // seen whole: then it is not held, and stands last in the row. A master that is held by itself needs room for one beside it.
   crowds(u) {
-    const held = this.$('.held').scrollWidth, [a = 0, b = 0] = this.movable.map((s) => s.offsetWidth).filter(Boolean).sort((x, y) => y - x);
-    return held > this.clientWidth * 0.6 || (held > 0 && a > 0 && this.clientWidth - held - 6 * u < a + (b && 2 * u + b));
+    const held = this.$('.held').scrollWidth, [a = 0, b = 0] = this.strips.filter((s) => s.slot !== 'held').map((s) => s.offsetWidth).filter(Boolean).sort((x, y) => y - x);
+    return held > this.clientWidth * 0.6 || (held > 0 && a > 0 && this.clientWidth - held - 4 * u < a + (this.masterAlone ? 0 : b && 2 * u + b));
+  }
+  // Beside strips that are all seen whole, an offer with no room for its words is told so, and a page can leave them out.
+  slims() {
+    const offer = this.asRows || this.hasAttribute('data-loose') ? null : this.querySelector(':scope > [slot=offer]'), view = this.$('.view'); if (!offer) return;
+    const whole = () => offer.getBoundingClientRect().right + view.scrollLeft <= view.getBoundingClientRect().left + view.clientWidth + 0.5;
+    offer.removeAttribute('data-slim'); if (!whole()) { offer.setAttribute('data-slim', ''); if (!whole()) offer.removeAttribute('data-slim'); }
   }
   unit() { const i = this.$('.to'), was = i.style.cssText; i.hidden = false; i.style.cssText = 'width:calc(100*var(--pro-u))'; const w = i.getBoundingClientRect().width / 100; i.style.cssText = was; i.hidden = true; return w || 1; }
   // What stands over and under the faders is as high in every strip as in the fullest one.
   level() {
     if (this.asRows) return;
+    const view = this.$('.view'); this.$('.held').style.setProperty('--bar', `${view.offsetHeight - view.clientHeight}px`);
     const all = this.strips.filter((s) => s._built && !s.hasAttribute('data-folded')), most = (of) => Math.max(0, ...all.map(of));
     // What is in them says how high they need to be, whatever they were given: all is read first, and written once.
     const upper = Math.min(most(stack), this.one ? Infinity : this.clientHeight * 0.4), set = most((s) => { const b = [...s.$('.set').children].filter((x) => x.offsetHeight), from = s.$('.set').offsetTop; return b.length ? Math.max(...b.map((x) => x.offsetTop + x.offsetHeight)) + b[0].offsetTop - 2 * from : 0; });
     for (const s of all) for (const [k, v] of [['--upper', `${upper}px`], ['--set', `${set}px`]]) if (s.style.getPropertyValue(k) !== v) s.style.setProperty(k, v);
-    const more = all.map((s) => { const u = s.$('.upper'); return u.scrollHeight > u.clientHeight + 1; }); all.forEach((s, i) => s.$('.upper').classList.toggle('more', more[i]));
+    const boxes = all.flatMap((s) => { const u = s.$('.upper'); return [u, ...u.children]; }), are = boxes.map(beyond); boxes.forEach((x, i) => fades(x, are[i]));
     this.braces();
   }
   braces() {
@@ -389,7 +420,7 @@ export class ProMixer extends ProElement {
     this.setAttribute('aria-label', named(this));
     this.union = new Set(['inserts', 'pan', 'fader', 'buttons', 'name'].filter(any)); if (any('mute') || any('solo') || all.some((s) => s.figures.length)) this.union.add('buttons'); if (all.some((s) => s.detail && s.has('name'))) this.union.add('detail'); if (all.some((s) => s.has?.('arm') && s.kind === 'track')) this.union.add('arm'); if (this.querySelector('pro-strip > [slot=reading]')) this.union.add('reading'); if (!this.querySelector('pro-strip > [slot=inserts]')) this.union.delete('inserts');
     for (const s of all) {
-      const held = /master|return/.test(s.kind) ? 'held' : ''; if (s.slot !== held) s.slot = held; if (s.flat !== this.asRows) s.flat = this.asRows;
+      const held = s.kind === 'master' || (s.kind === 'return' && !this.masterAlone) ? 'held' : ''; if (s.slot !== held) s.slot = held; if (s.flat !== this.asRows) s.flat = this.asRows;
       s.toggleAttribute('data-folded', !this.asRows && s.kind !== 'group' && this.folded.has(s.group) && all.some((x) => x.kind === 'group' && x.key === s.group));
     }
     const heads = all.some((s) => s.group) && !this.asRows; this.style.setProperty('--heads', heads ? 'calc(20 * var(--pro-u))' : '0px'); this.$('.held').classList.toggle('any', all.some((s) => s.slot === 'held'));

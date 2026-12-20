@@ -24,8 +24,8 @@ const MORE = 280; // Held this long, a button with more behind it opens that.
 const LENT = 250; // Held longer, a choice is only lent.
 
 // A quiet button with a word is drawn as any other in a bar, which says so by `--pro-quiet: 100%`, and elsewhere it is bare.
-// Under the pointer it is raised, and what is raised itself says by `--pro-quiet-over` what is seen on it.
-const QUIET_OVER = 'var(--pro-quiet-over, var(--pro-raised))';
+// Under the pointer it has some of its own ink behind it, which is seen on any ground: `--pro-quiet-over`.
+const QUIET_OVER = 'var(--pro-quiet-over)';
 // In one frame with others it begins with a line where two that are filled stand beside each other. The group says where.
 const JOINT = 'linear-gradient(var(--pro-raised) 0 0) var(--pro-joint, 0 0 / 0 0) no-repeat';
 const inBar = (colour, or = 'transparent') => `color-mix(in srgb, var(--pro-${colour}) var(--pro-quiet, 0%), ${or})`;
@@ -58,7 +58,7 @@ export class ProButton extends ProElement {
   };
   static css = [signCss, sheet(`
     :host { display: inline-flex; align-items: center; position: relative; vertical-align: top; } :host([data-pro-stacked]) { align-items: stretch; }
-    button { --e: var(--pro-edge); position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--pro-gap); min-width: var(--pro-row); width: 100%; height: var(--pro-row); padding: 0 8u; border-radius: var(--pro-corners, var(--pro-radius)); background: var(--pro-raised); box-shadow: inset 0 0 0 1px var(--e); white-space: nowrap; }
+    button { --e: var(--pro-edge); position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--pro-gap); min-width: var(--pro-row); width: 100%; height: var(--pro-row); padding: 0 var(--pro-press-side, 8u); border-radius: var(--pro-corners, var(--pro-radius)); background: var(--pro-raised); box-shadow: inset 0 0 0 1px var(--e); white-space: nowrap; }
     .only { padding: 0; width: var(--pro-row); } .drawn { width: 100%; } .drawn .a { display: grid; place-items: center; line-height: 0; } ::slotted([slot=icon]) { flex: none; display: block; } .drawn ::slotted(svg) { display: block; } ::slotted(svg:not([width])) { width: var(--pro-icon); height: var(--pro-icon); }
     /* A drawing that the page wrote among the words, by itself or with them in a box: on one line with them, as an icon of ours is. */
     .among .a { display: flex; align-items: center; justify-content: safe center; gap: var(--pro-gap); } .among .s { display: none; } .among ::slotted(:is(${DRAWN})) { flex: none; } .among ::slotted(:is(${SIGN})) { display: block; } .boxed ::slotted(:not(${DRAWN}, [slot])) { display: inline-flex; align-items: center; gap: var(--pro-gap); } .among :is(.i:not([hidden]), .has:not([hidden]) + .i) + .w .a { justify-content: start; }
@@ -88,7 +88,7 @@ export class ProButton extends ProElement {
     .lvl { left: 1px; right: 1px; bottom: 1px; height: 2u; background: var(--pro-good); transform-origin: 0 0; } .lvl.back { background: var(--pro-warn); transform-origin: 100% 0; } :is(.on, .first, .glow) .lvl { background: currentColor; }
     .kept { background: none; } .kept::before { content: ""; position: absolute; left: 4u; right: 4u; bottom: 2u; height: 2px; background: var(--on, currentColor); } .struck .w > :not(.c, .note) { text-decoration: line-through; color: var(--pro-muted); }
     .glow, .glow:hover { --fill: var(--pro-accent); background: var(--fill); color: var(--pro-on-accent); --e: transparent; } .ring, .ring:hover { --e: var(--on, var(--pro-text)); box-shadow: inset 0 0 0 2px var(--e); } .glow.ring { --e: var(--pro-on-accent); box-shadow: inset 0 0 0 1px var(--pro-accent), inset 0 0 0 3px var(--e); }
-    /* A hand on what is filled is seen too. */ :is(.first, .on:not(.ring), .glow):active:not([aria-disabled=true]) { background: ${pressed('var(--fill)')}; } @hover { :is(.on, .glow):hover:not(.ring, [aria-disabled=true]) { --e: var(--pro-text); } } :is(.first, .on:not(.ring), .glow) .dots i { box-shadow: inset 0 0 0 1px currentColor; }
+    /* A hand on what is filled is seen too. */ :is(.first, .on:not(.ring), .glow):active:not([aria-disabled=true]) { background: ${pressed('var(--fill)')}; } @hover { :is(.on, .glow):hover:not(.ring, [aria-disabled=true]) { --e: var(--pro-on-edge, var(--pro-text)); } } :is(.first, .on:not(.ring), .glow) .dots i { box-shadow: inset 0 0 0 1px currentColor; }
     .tri { right: 2u; bottom: 2u; width: 5u; height: 5u; opacity: .8; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
     .badge { position: absolute; z-index: 1; right: 0; top: 0; transform: translate(50%, -45%); pointer-events: none; box-shadow: 0 0 0 1px var(--pro-ground); } .badge.dot { transform: translate(35%, -35%); min-width: 0; width: 8u; height: 8u; padding: 0; } [aria-disabled=true] ~ .badge { background: var(--pro-line); color: var(--pro-muted); }
     ::slotted([slot=more]) { position: absolute; width: 0; height: 0; }
@@ -790,8 +790,8 @@ function level(menu, host) {
     if (!e.repeat && (i < 0 || item) && (mod || !(/^(Arrow|Page|Home|End|Enter|Tab| )/.test(e.key) || performance.now() - since < 700)) && menu.top.answer(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (mod) return;
     const use = () => { e.preventDefault(); e.stopPropagation(); };
-    // Tab goes through what is worked in the rows, and leaves the list past the last of it.
-    if (e.key === 'Tab') { const own = stops(list), on = own.indexOf(deepActive()), next = on < 0 ? !e.shiftKey && own[0] : own[on + (e.shiftKey ? -1 : 1)]; if (next) { use(); light(next); } return; }
+    // Tab goes through what is worked in the rows, and leaves the list past the last of it. Back from the first of it is the line over it.
+    if (e.key === 'Tab') { const own = stops(list), on = own.indexOf(deepActive()), next = on < 0 ? !e.shiftKey && own[0] : own[on + (e.shiftKey ? -1 : 1)] ?? (e.shiftKey && all[i - 1]); if (next) { use(); light(next); } return; }
     // In a field and in a number ↑ and ↓ are its own.
     const to = i < 0 || item || (/^Arrow/.test(e.key) && !takesArrows(deepActive())) ? nextOf(e.key, i, all.length, { wrap: true }) : undefined;
     if (to !== undefined) { use(); light(all[to]); return; }

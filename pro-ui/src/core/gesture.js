@@ -10,6 +10,8 @@
 //   a right click                        held still, then let go
 //   one drag is one `change`, and so one undo
 
+import { up } from './tree.js';
+
 export const FINE = 0.1;
 const SLOP = 3, FINGER = 8; // A finger never lies as still as a mouse.
 const HOLD = 400; // Milliseconds after which a finger that lies still has taken hold.
@@ -240,7 +242,7 @@ if (typeof window !== 'undefined') {
 }
 export function wheel(el, turn) {
   const on = new AbortController(); el.addEventListener('wheel', (e) => {
-    const how = el.closest('[data-pro-wheel]')?.dataset.proWheel;
+    const how = [...up(el)].find((n) => n.dataset?.proWheel)?.dataset.proWheel;
     if (e.ctrlKey || e.metaKey || !e.cancelable || how === 'off' || ((how !== 'hover' || scrolls) && !el.matches(':focus-within'))) return;
     // Shift makes some browsers tell a wheel as sideways.
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && !e.shiftKey) return;

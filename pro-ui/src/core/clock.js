@@ -8,7 +8,7 @@ let seen = null, asked = 0, last = 0;
 
 function tick(now) {
   asked = 0;
-  const dt = Math.min(100, now - last);
+  const dt = Math.max(0, Math.min(100, now - last)); // A frame may have begun before what asked for it.
   last = now;
   let any = false;
   for (const [, r] of running) if (r.inView && r.el.isConnected) { any = true; r.fn(now, dt); }

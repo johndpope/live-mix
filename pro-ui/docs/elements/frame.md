@@ -238,6 +238,7 @@ has started only of one that has not come any way yet.
 | `since` | a number |  | When it began, as `Date.now()` has it. |
 | `bare` | yes or no |  | Only the line. |
 | `big` | yes or no |  | Larger, for a page of its own. |
+| `under` | yes or no |  | How far it is stands under its line, for a narrow place where its name needs the room. |
 
 | Property | Type | What it holds |
 | --- | --- | --- |

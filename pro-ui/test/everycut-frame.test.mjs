@@ -296,7 +296,8 @@ test('a low mixer keeps one effect and one send in view where it is asked to, an
   await t.run(() => { window.asks = []; document.addEventListener('open', (e) => window.asks.push(e.detail)); }); await t.click('#a', '.count'); eq(await t.run(() => window.asks), [{ strip: 'a', part: 'inserts' }]); clean();
 });
 test('with less room the send goes before the effect, and one effect stays in view down to the least height', async () => {
-  await MIX(460, 'keeps-one'); let a = await inView('a'); eq(a.fx, ['EQ', 'Compressor', 'Peak limiter']); const seen = {};
+  // Where there is room for the sends, they are all seen, and the list of effects fades over its last.
+  await MIX(460, 'keeps-one'); let a = await inView('a'); eq([a.fx, a.sends], [['EQ', 'Compressor'], ['Hall', 'Slap']]); assert.equal(await t.run(() => document.querySelector('#a').shadowRoot.querySelector('slot[name=inserts]').classList.contains('more')), true); const seen = {};
   for (const h of [400, 336, 300, 250, 210, 200, 336]) { await t.run((x) => { document.querySelector('#m').style.height = `${x}px`; }, h); await t.wait(150); a = await inView('a'); assert.equal(a.in, true, `${h}: the name is in it`); seen[h] = [a.fx.length, a.sends.length, a.count]; }
   assert.equal(seen[400][1], 1); assert.ok(seen[400][0] >= 1); eq(seen[336], [1, 1, '+2']); eq(seen[300], [1, 1, '+2']); eq(seen[250], [1, 0, '+2']); eq(seen[210], [1, 0, '+2']); eq(seen[200], [1, 0, '+2']); clean();
 });
@@ -467,6 +468,14 @@ test('what an app does about a job stands where the button does while it runs, a
   let [act, label, left, note] = await top(); near(act.y, label.y, 1.5); assert.ok(left.r <= act.l && note.t >= act.b, 'it is after the percent, and the note is under both');
   for (const state of ['done', 'failed', 'stopped']) { await t.set('pro-progress', { state, why: 'The disk is full' }); await t.wait(40); [act, label, left, note] = await top(); near(act.y, note.y, 3); near(left.r, act.r, 1); assert.ok(note.r <= act.l, state); }
   await t.set('pro-progress', { state: 'waiting' }); await t.wait(40); [act, label] = await top(); near(act.y, label.y, 1.5); clean();
+});
+test('in a narrow place the name of a job has the room beside its button, and how far it is ends the line under it', async () => {
+  const job = (id, more) => `<pro-progress id="${id}" stop="" label="Transcribe the interview" value="40" note="Reading" ${more}><pro-button slot="action">Cancel</pro-button></pro-progress>`;
+  await t.put(`<div style="width:256px">${job('a', '')}${job('b', 'under')}</div>`); await t.wait(60);
+  const at = async (id) => { const [label, left, note, act] = [await t.at(id, '.label'), await t.at(id, '.left'), await t.at(id, '.note'), await t.at(`${id} [slot]`)]; return { label, left, note, act }; };
+  const beside = await at('#a'), under = await at('#b'); near(beside.left.y, beside.label.y, 1.5); assert.ok(under.label.w > beside.label.w + 20); assert.equal(await inner('#b', '.label'), 'Transcribe the interview');
+  near(under.act.y, under.label.y, 1.5); near(under.left.y, under.note.y, 1.5); near(under.left.r, under.act.r, 1); assert.ok(under.left.l >= under.note.r);
+  for (const id of ['#a', '#b']) await t.set(id, { state: 'done' }); await t.wait(40); near((await at('#b')).left.t - (await t.at('#b')).t, (await at('#a')).left.t - (await t.at('#a')).t, 1); clean();
 });
 test('a state is called what its page calls it, and draws no word of that', async () => {
   await t.put('<pro-state id="a" is="on"></pro-state><pro-state id="b" is="on" aria-label="The picture is live"></pro-state>'); const names = () => t.run(() => ['a', 'b'].map((id) => document.querySelector(`#${id}`).getAttribute('aria-label')));

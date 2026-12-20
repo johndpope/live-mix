@@ -69,7 +69,9 @@ function column(host) {
 // `rooms` are the widths it may have, from the one it has at best. In the last of them it is cut after a whole word.
 function because(host, last = host.flat, rooms = () => (last ? [host.$('.typed').clientWidth] : host._wide?.() ?? column(host))) {
   const box = host.$('.typed'), { why } = host; let el = host.$('.why');
-  if (!saysWhy(host)) { if (el) { el.remove(); box.classList.remove('off'); } return null; }
+  // Where a line beside it says the same, no more than the number goes.
+  const told = Boolean(isOff(host) && host._told);
+  if (told || !saysWhy(host)) { if (el || told !== box.classList.contains('off')) { el?.remove(); box.classList.toggle('off', told); } return null; }
   if (!el) { el = document.createElement('span'); box.append(el); }
   el.className = last ? 'why last' : 'why'; el.textContent = why;
   const high = 2.5 * parseFloat(getComputedStyle(el).lineHeight), fits = () => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight < high, words_ = why.split(/\s+/);
@@ -322,13 +324,13 @@ const sign = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
 export class ProFader extends Turned {
   static props = {
     ...ValueElement.props, min: -60, max: 6, step: 0.1, default: 0, unit: 'dB', taper: 'db', floor: '−∞', signed: true, marks: '6 0 -6 -12 -24 -40',
-    look: 'cap', flat: false, narrow: false, press: 'take', origin: null, limit: null, limitWhy: '', ends: '', state: '', controlled: false,
+    look: 'cap', flat: false, narrow: false, press: 'take', origin: null, limit: null, limitWhy: '', ends: '', state: '', controlled: false, byStep: false, wrong: '',
   };
   static says = 'Holds a level. Its cap is moved along a line.';
   static help = { mouse: [['Drag', 'Moves the cap'], ...byMouse], finger: [['Drag', 'Moves the cap'], ['Pull away from it', 'Slower'], ...byFinger] };
   static css = [typedCss, sheet(`${stateCss}${whyCss}
     :host { display: inline-flex; flex-direction: column; align-items: center; gap: var(--pro-gap); vertical-align: top; min-height: 0; }
-    .head { display: flex; align-items: center; justify-content: center; gap: 4u; max-width: 100%; flex: none; } .label { min-width: 0; } .typed { flex: none; }
+    .head { display: flex; align-items: center; justify-content: center; gap: 4u; max-width: 100%; flex: none; } .label { min-width: 0; } .typed { flex: none; cursor: ns-resize; touch-action: pan-x; }
     .main { display: flex; flex: 1 1 var(--pro-fader); min-height: 0; gap: var(--pro-gap); }
     .body { --c: 20u; --w: 24u; --h: 8u; position: relative; flex: none; width: 60u; min-height: 24u; cursor: ns-resize; touch-action: pan-x; border-radius: var(--pro-radius); } .body::before { content: ""; position: absolute; inset: 0 min(0px, calc((100% - var(--pro-grip)) / 2)); }
     .body.plain { width: 40u; } :host([narrow]) .body { --c: 16u; --w: 20u; width: 32u; }
@@ -337,7 +339,8 @@ export class ProFader extends Turned {
     .limit { position: absolute; left: calc(var(--c) - 6u); width: 12u; top: 8u; height: calc((100% - 16u) * var(--p)); border-bottom: 1px solid var(--pro-text); background: repeating-linear-gradient(135deg, var(--pro-edge) 0 1px, transparent 1px 4px); cursor: default; }
     .mark, .cap, .rest { position: absolute; top: calc(8u + (100% - 16u) * var(--p)); }
     .mark { left: 38u; transform: translateY(-50%); font: var(--pro-hint-size)/1 var(--pro-figures); color: var(--pro-muted); }
-    .mark::before { content: ""; position: absolute; left: -8u; top: 50%; width: 4u; border-top: 1px solid var(--pro-edge); }
+    /* A line right before a minus reads as another minus, so it begins where the one of the resting place does. */
+    .mark::before { content: ""; position: absolute; left: -12u; top: 50%; width: 4u; border-top: 1px solid var(--pro-edge); }
     .mark.home { color: var(--pro-text); } .mark.home::before { content: none; } .rest { left: calc(var(--c) + 6u); width: 8u; margin-top: -.5px; border-top: 1px solid var(--pro-text); }
     .cap { left: calc(var(--c) - var(--w) / 2); width: var(--w); height: calc(2 * var(--h)); margin-top: calc(var(--h) * -1); background: var(--pro-raised); border: 1px solid var(--pro-edge); border-radius: var(--pro-radius); }
     .cap::before, .cap::after { content: ""; position: absolute; left: 3u; right: 3u; } .cap::after { top: calc(50% - 1px); border-top: 2px solid var(--pro-text); }
@@ -345,8 +348,10 @@ export class ProFader extends Turned {
     :host(:state(driven):not([held])) .cap::after { border-color: var(--pro-automation); }
     .bar .cap { --h: 1px; left: calc(var(--c) - 12u); width: 24u; border: 0; border-radius: 0; background: var(--pro-text); } .bar .cap::before, .bar .cap::after { content: none; }
     @hover { .body:hover .cap { border-color: var(--pro-text); } .bar:hover .slot { box-shadow: inset 0 0 0 1px var(--pro-text); } } :host([held]) .cap { border-color: var(--pro-accent); } :host([held]) .bar .slot { box-shadow: inset 0 0 0 1px var(--pro-accent); }
+    /* Its ring has the gap between the scale and the meter to itself. */ :host(:not([flat])) .body { --pro-ring-offset: 0px; } .body:focus-visible { z-index: 1; }
     :host([mixed]) .cap { background: var(--pro-ground); border-style: dashed; } :host([mixed]) .cap::before { content: none; } :host([mixed]) .cap::after { border-color: var(--pro-edge); } :host([mixed]) :is(.fill, .bar .cap) { display: none; }
     .meter { align-self: stretch; display: flex; gap: 2u; } .meter[hidden] { display: none; } ::slotted([slot=meter]) { height: 100%; } :host([flat]) .meter { flex-direction: column; } :host([flat]) ::slotted([slot=meter]) { height: auto; }
+    .typed.wrong { box-shadow: inset 0 0 0 1px var(--pro-danger); }
     .end { font-size: var(--pro-label-size); color: var(--pro-muted); } .end:empty { display: none; }
     .body .state { position: absolute; bottom: 0; left: calc(var(--c) - var(--w) / 2 - 8u); flex-direction: column; pointer-events: none; }
 
@@ -363,6 +368,8 @@ export class ProFader extends Turned {
     :host([disabled]) :is(.mark, .end) { color: var(--pro-off); } :host([disabled]) :is(.rest, .mark), :host([disabled]) .mark::before { border-color: var(--pro-line); } :host([disabled]) .slot { box-shadow: inset 0 0 0 1px var(--pro-line); }
   `)];
 
+  // A function, as of a field: what is made of the text that was typed, a number, or in words why it is none.
+  get read() { return this._read; } set read(fn) { this._read = fn; }
   // Only a level has no end below: the least of anything else is its number.
   get floor() { const { floor, taper, unit } = this._p; return floor === '−∞' && taper !== 'db' && unit !== 'dB' ? '' : floor; }
   set floor(v) { if (this._p.floor !== v) { this._p.floor = v; this.touch(); } }
@@ -370,6 +377,9 @@ export class ProFader extends Turned {
   get zero() { return this.origin ?? (this.taper === 'db' ? this.min : super.zero); }
   // Where a value stands from 0 to 1, for a meter or anything else beside it.
   scale = (v) => toPosition(v, this);
+  // What the meter beside it goes along: the fader's own scale. One that turns a little up and down, as for
+  // one clip, has no place for what is quiet, so its meter has the whole way of a level.
+  get heard() { const few = this.taper === 'db' && this.min > -40; return { min: few ? -60 : this.min, max: few ? 6 : this.max, taper: this.taper }; }
   clean(v, how) { const to = super.clean(v, how); return this.limit === null ? to : Math.min(to, Math.max(this.min, this.limit)); }
 
   build() {
@@ -384,6 +394,12 @@ export class ProFader extends Turned {
         beside: (g) => { const r = box('.cap'); return Math.abs((flat ? g.x0 : g.y0) - mid(r, flat)) > (flat ? r.width : r.height) / 2 + 1; },
       });
     }
+    // Its number is dragged up and down too, as the one in a field is.
+    const number = this.$('.typed'); let from;
+    drag(number, {
+      axis: 'y', start: () => { if (this.refuses()) return false; this.begin(); from = this.position; },
+      move: (g) => this.goFrom(from, -g.dy / TRAVEL, g), end: () => this.commit(), cancel: () => this.cancel(), click: () => this.done(),
+    });
     body.addEventListener('keydown', (e) => this.byKey(e, type));
     this.$('slot').addEventListener('slotchange', () => this.level());
     this.turnsByWheel();
@@ -406,15 +422,16 @@ export class ProFader extends Turned {
     for (const m of [...ends, ...some]) if (m !== undefined && kept.every((k) => Math.abs(this.scale(k) - this.scale(m)) * long >= (this.flat ? 5 : 12) * u)) kept.push(m);
     return kept;
   }
-  // The meter beside it, or one for each channel, has the same scale. It keeps a light over its bar, so it is
-  // moved until its bar begins and ends where the slot does.
+  // The meter beside it, or one for each channel, begins and ends where the slot does. It keeps a light over
+  // its bar, so it is moved until its bar does.
   level() {
     const all = this.$('slot').assignedElements(), box = this.$('.meter');
     box.hidden = !all.length;
     if (!all.length) return;
-    for (const m of all) { for (const p of ['min', 'max', 'taper']) if (p in m && m[p] !== this[p]) m[p] = this[p]; m.scale = this.scale; }
+    const { heard } = this, scale = (v) => toPosition(v, heard);
+    for (const m of all) { for (const p of ['min', 'max', 'taper']) if (p in m && m[p] !== heard[p]) m[p] = heard[p]; m.scale = scale; }
     box.style.margin = '';
-    for (const [k, v] of [['--at0', `${(this.scale(0) * 100).toFixed(2)}%`], ['--scale-top', 'calc(8 * var(--pro-u))'], ['--scale-bottom', 'calc(8 * var(--pro-u))']]) box.style.setProperty(k, v);
+    for (const [k, v] of [['--at0', `${(scale(0) * 100).toFixed(2)}%`], ['--scale-top', 'calc(8 * var(--pro-u))'], ['--scale-bottom', 'calc(8 * var(--pro-u))']]) box.style.setProperty(k, v);
     const bar = all[0].shadowRoot?.querySelector('.bar')?.getBoundingClientRect(), slot = this.$('.slot').getBoundingClientRect();
     if (!bar?.width) return;
     box.style.margin = this.flat ? `0 ${bar.right - slot.right}px 0 ${slot.x - bar.x}px` : `${slot.y - bar.y}px 0 ${bar.bottom - slot.bottom}px`;
@@ -444,7 +461,7 @@ export class ProFader extends Turned {
     const scale = [this.min, this.max, this.taper].join();
     if (this._scale !== scale) { this._scale = scale; this.level(); }
     body.setAttribute('aria-orientation', this.flat ? 'horizontal' : 'vertical');
-    this.aria(body); describe(body, [notes(this), ...(most || [])].filter(Boolean).join('. '));
+    this.aria(body); if (this.wrong) body.setAttribute('aria-invalid', 'true'); else body.removeAttribute('aria-invalid'); this.$('.typed').classList.toggle('wrong', Boolean(this.wrong)); describe(body, [this.wrong, notes(this), ...(most || [])].filter(Boolean).join('. '));
     if (this.limit !== null) body.setAttribute('aria-valuemax', Math.min(this.limit, this.max));
   }
 }
@@ -524,7 +541,7 @@ export class ProSlider extends Turned {
     :host([thin]) :is(.rail, .fill) { top: calc(50% - 3.5u); height: 7u; } :host([thin]) .ticks i { top: calc(50% + 5u); } :host([thin]:not([mixed], [held])) .thumb:not(:focus-visible) { opacity: 0; } :host([thin]) .track:focus-visible .thumb { opacity: 1; } @hover { :host([thin]:not([disabled]):hover) .thumb { opacity: 1 !important; } }
 
     /* With its name in it, the name and the number stand over a line at the foot of the row. The whole row is taken. */
-    :host([inside]) { grid-template-columns: minmax(0, 1fr); } :host([inside]) .line { --t: 6u; grid-area: 1 / 1; } :host([inside]) .label { grid-area: 1 / 1; z-index: 2; height: calc(var(--pro-row) - 8u); max-width: 60%; justify-self: start; padding-left: 1u; pointer-events: none; color: var(--pro-text); } :host([inside]) .dot { pointer-events: auto; } :host([inside]) .label:not(.changed) .dot { display: none; } :host([inside]) .label .name { margin: 0; }
+    :host([inside]) { grid-template-columns: minmax(0, 1fr); } :host([inside]) .line { --t: 6u; grid-area: 1 / 1; } :host([inside]) .label { grid-area: 1 / 1; z-index: 2; height: calc(var(--pro-row) - 8u); max-width: 60%; justify-self: start; padding-left: 1u; pointer-events: none; color: var(--pro-text); } :host([inside]) .dot { pointer-events: auto; } :host([inside]) .label:not(.changed) .dot, :host([slot=sends]) .dot { display: none; } :host([inside]) .label .name { margin: 0; }
     :host([inside]) :is(.rail, .fill) { top: auto; bottom: 2u; height: 4u; } :host([inside]) .ranged .fill::before { inset: calc(6u - var(--pro-row)) 0 -2u; } :host([inside]) .thumb { top: auto; bottom: 0; height: 8u; } :host([inside]) .ticks i { top: auto; bottom: 0; height: 6u; }
     :host([inside]) .track { grid-area: 1 / 1 / 2 / 4; } :host([inside]) .ends { grid-column: 1 / 4; justify-self: stretch; max-width: none; } :host([inside]) :is(.line .state, .typed) { align-self: start; height: calc(var(--pro-row) - 8u); z-index: 1; } :host([inside]) .line .state { grid-area: 1 / 2; pointer-events: none; } :host([inside]) .typed { grid-area: 1 / 3; margin-right: -3u; width: auto; } :host([inside]) .typed:not(:has(input)) { pointer-events: none; } :host([inside]) .typed > input { inset: -1u 0; height: auto; } :host([inside]) .why { white-space: nowrap; }
     /* In a narrow strip of a mixer there is room for the name alone, or for what is typed. */ :host([inside][data-slim]) .label { max-width: 100%; } :host([inside][data-slim]) .line { grid-template-columns: minmax(0, 1fr) auto auto; } :host([inside][data-slim]) :is(.typed:not(:has(input)), .label:has(~ .line input)) { visibility: hidden; }
@@ -882,7 +899,8 @@ export class ProField extends ValueElement {
       if (e.key === 'Escape' && this._from === undefined && input.value === shown()) return; // With nothing to drop it is the page's.
       e.stopPropagation(); // What is typed is not a key of the page.
       // Kept, it is sent as from any field, where a button of its form sends that.
-      if (e.key === 'Enter') { const read = close(true); open(); if (read && !e.repeat && !this.disabled) sends(this.form); }
+      // The form may close and give the focus back, and the browser would press what has it then.
+      if (e.key === 'Enter') { e.preventDefault(); const read = close(true); open(); if (read && !e.repeat && !this.disabled) sends(this.form); }
       else if (e.key === 'Escape') { e.preventDefault(); close(false); input.blur(); }
       else if (/^(Arrow(Up|Down)|Page(Up|Down))$/.test(e.key)) {
         const v = this.parse(input.value);

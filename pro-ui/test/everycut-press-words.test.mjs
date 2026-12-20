@@ -175,7 +175,7 @@ test('the words of a colour stand under it where there is no room beside', async
 // One of many, found by a search.
 const PICK = (more = '', items = '') => `<div style="padding:20px"><pro-picker id="p" label="Device" ${more}><pro-button id="o" slot="open">Add</pro-button>${items || '<pro-item value="eq" group="Tone" note="Stock" star>Equalizer</pro-item><pro-item value="rev" group="Space" disabled why="Needs a team">Reverb</pro-item><pro-item value="echo" group="Space">Echo</pro-item>'}</pro-picker></div>`;
 const inBox = (fn, arg) => t.run(([f, a]) => (0, eval)(`(${f})`)(document.querySelector('#p').box, a), [String(fn), arg]);
-const placeIn = (sel) => inBox((r, s) => { const b = r.querySelector(s).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, l: b.x, r: b.right, t: b.y }; }, sel);
+const placeIn = (sel) => inBox((r, s) => { const b = r.querySelector(s).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, l: b.x, r: b.right, t: b.y, b: b.bottom }; }, sel);
 test('a press chooses a line of a picker whose lines may be carried out too, once', async () => {
   for (const [how, touch] of [['drag="device"', false], ['drag="device"', true], ['', false]]) {
     await t.open(touch ? { hasTouch: true } : {}); await t.put(PICK(how)); await t.run(() => { window.took = []; document.addEventListener('pick', (e) => window.took.push([e.detail.value, e.detail.stay])); }); const tap = async (p) => (touch ? t.page.touchscreen.tap(p.x, p.y) : t.page.mouse.click(p.x, p.y));
@@ -192,10 +192,33 @@ test('the name of a line in a picker is its own, without its small buttons', asy
 test('where a picker is narrow the name of a line goes before its note', async () => {
   await t.put(`<div style="width:150px;height:240px;display:flex">${PICK('inline stars style="flex:1"').replace(/<pro-button.*?<\/pro-button>/, '').replace('<div style="padding:20px">', '').replace('</div>', '')}</div>`); await t.wait(80); ok((await placeIn('#i0 .t')).w > 60); eq((await placeIn('#i0 .side')).w, 0); clean();
 });
+test('what a picker says of a line takes two lines at its foot and no more, and the foot stands still from one line to the next', async () => {
+  const long = 'Turns down what is loud and leaves what is quiet alone, so a voice keeps one distance from the listener whatever it says. '.repeat(3);
+  await t.put(PICK('', `<pro-item value="a" data-detail="Short.">Gate</pro-item><pro-item value="b" data-detail="${long}">Compressor</pro-item>`)); await t.click('#o'); await t.wait(200);
+  const about = async () => { const p = await placeIn('.about'), q = await placeIn('.about span'); return [p.t, p.b, q.b]; }; const one = await about(); await t.key('ArrowDown'); await t.wait(60); const two = await about();
+  eq(one.slice(0, 2), two.slice(0, 2)); ok(two[2] <= two[1], `${two}`); ok(two[2] - one[2] > 8, `${one} and ${two}`); clean();
+});
 test('a hand that is down on a small button of a picker, or on what its foot offers, is seen', async () => {
   for (const scheme of ['graphite', 'paper']) {
     await sharp(scheme); await t.put(PICK('stars')); await t.click('#o'); await t.wait(200); await t.page.keyboard.type('e'); await t.wait(80);
     for (const sel of ['.find .x', '.item.at .star', '.go']) { const p = await placeIn(sel), corner = [[p.l + 3, p.y]]; await t.page.mouse.move(p.x, p.y); await t.wait(120); const [over] = await t.colours(corner, 1, 1); await t.page.mouse.down(); await t.wait(120); const [held] = await t.colours(corner, 1, 1); ok(!alike(over, held, 8), `${scheme} ${sel}: ${over} and ${held}`); await t.page.mouse.move(5, 500); await t.page.mouse.up(); if (!await t.run(() => document.querySelector('#p').pop.open)) { await t.click('#o'); await t.wait(200); await t.page.keyboard.type('e'); await t.wait(80); } }
   }
   clean();
+});
+test('Escape clears what is searched in a picker and closes it next, and closes it at once where spaces alone were typed', async () => {
+  const at = () => t.run(() => { const p = document.querySelector('#p'); return [p.pop.open, p.field.value]; });
+  await t.put(PICK()); await t.click('#o'); await t.wait(120); await t.page.keyboard.type('ec'); await t.key('Escape'); eq(await at(), [true, '']); await t.key('Escape'); eq((await at())[0], false);
+  await t.click('#o'); await t.wait(120); await t.key('Space'); eq(await at(), [true, ' ']); await t.key('Escape'); eq((await at())[0], false); clean();
+});
+test('a picker with `first` opens with its first line lit where none is chosen, and Enter takes it', async () => {
+  const lit = () => t.run(() => { const p = document.querySelector('#p'), o = p.flat[p.walk.at]; return o ? o.value : null; });
+  await t.put(PICK()); await t.click('#o'); await t.wait(80); eq(await lit(), null);
+  await t.put(PICK('first')); await t.run(() => { window.took = []; document.addEventListener('pick', (e) => window.took.push(e.detail.value)); }); await t.click('#o'); await t.wait(80); eq(await lit(), 'eq'); await t.key('Enter'); eq(await t.run(() => window.took), ['eq']);
+  await t.put(PICK('first value="echo"')); await t.click('#o'); await t.wait(80); eq(await lit(), 'echo'); clean();
+});
+test('a picker of few lines opens as high as they are, and stands still while it is searched', async () => {
+  const high = () => t.run(() => { const p = document.querySelector('#p'), { list } = p; return [p.pop.el.offsetHeight, list.scrollHeight - list.clientHeight, list.clientHeight - [...list.children].reduce((n, s) => n + s.offsetHeight, 0)]; });
+  await t.put(PICK()); await t.click('#o'); await t.wait(80); const [whole, over, spare] = await high(); ok(whole < 300, `${whole}`); eq(over, 0); ok(Math.abs(spare) <= 1, `${spare}`);
+  await t.page.keyboard.type('ec'); await t.wait(80); eq((await high())[0], whole); await t.key('Escape'); await t.run(() => document.querySelector('#p').insertAdjacentHTML('beforeend', '<pro-item value="x" group="Space">Delay</pro-item>')); await t.wait(80); ok((await high())[0] > whole);
+  await t.put(PICK('', Array.from({ length: 40 }, (_, i) => `<pro-item value="v${i}">Line ${i}</pro-item>`).join(''))); await t.click('#o'); await t.wait(80); near((await high())[0], 340, 1); clean();
 });

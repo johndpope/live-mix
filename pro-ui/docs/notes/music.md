@@ -54,13 +54,19 @@ comes to the other with `place`.
   scrolls, and how many more effects there are stands in the head of the strip: a press on that
   emits `open`. In the slot `inserts` stand the effects themselves, a `pro-chain`, or one box of
   yours with either in it, or with rows of your own under each other.
+- If all strips of such a mixer are `wide`, and none has a number, they have no head at any height: the
+  sign stands beside the name, the pan lies, and the loudest stands beside the number of the fader.
+- What your app says of one part of a strip, for its own help or its tests, stands on a child that is
+  not seen, `<i of="level" data-about="fader"></i>`: every `data-` of it is put on that part. The parts
+  are `level`, `pan`, `mute`, `solo`, `record`, `effects` and `peak`.
 - Where a low one has no room beside the faders for the second line under the names, `detail`, that
   goes from all its strips.
 - Sends stand on one line at the foot of the effects of all strips. A `pro-slider` with `inside` in
   the slot `sends` is a row as wide as an effect, with its name and its number in it.
 - The master and the returns are held at its end while the others scroll. Where they would leave
   no room for two other strips that are seen whole, as with wide strips on a phone, they stand last
-  in the row and scroll with it.
+  in the row and scroll with it. With `master-alone` the returns scroll as the others do, and the
+  master is all that is held.
 - `setLevels({ bass: -12, drums: { level, rms, right } })` sets the meters of all strips by their
   ids, in every frame.
 - A strip that is not heard, by its own mute or by the solo of another, lies on the ground with a

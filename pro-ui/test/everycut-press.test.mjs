@@ -477,10 +477,10 @@ test('a line that the page hides is not in the list, and its rule goes with it; 
   await t.focus('#b'); await t.key('Enter', 'ArrowDown'); is(await litNow(), 'c'); await t.key('ArrowDown'); is(await litNow(), 'a'); is(await t.run(() => [...document.querySelectorAll('hr')].filter((x) => x.getBoundingClientRect().height > 0).length), 1);
   await t.key('ArrowDown', 'Enter'); eq((await heardOf()).at(-1), ['refused', '']);
 });
-test('in the rows of a menu a field keeps its arrows, and Tab goes from one to the next and out', async () => {
+test('in the rows of a menu a field keeps its arrows, and Tab goes from one to the next and out, and back to the line over them', async () => {
   await listed('<pro-button id="b">More</pro-button><pro-menu id="m" controlled><pro-item value="a">One</pro-item><div row><pro-field id="n" label="Pace" value="4" min="1" max="10"></pro-field></div><div row><input id="i" value="2"></div><pro-item value="b">Two</pro-item></pro-menu>');
   await t.focus('#b'); await t.key('Enter'); is(await litNow(), 'a'); await t.key('Tab', 'ArrowUp'); is(await t.get('#n', 'value'), 5); await t.key('Tab'); is(await t.run(() => document.activeElement.id), 'i'); await t.key('ArrowUp'); is(await t.run(() => document.activeElement.id), 'i');
-  await t.key('Shift+Tab'); is(await t.run(() => document.activeElement.id), 'n'); await t.key('Tab', 'Tab'); is(await t.get('#m', 'open'), false); eq((await heardOf()).at(-1), ['closed', 'outside']);
+  await t.key('Shift+Tab'); is(await t.run(() => document.activeElement.id), 'n'); await t.key('Shift+Tab'); is(await litNow(), 'a'); await t.key('Tab', 'Tab', 'Tab'); is(await t.get('#m', 'open'), false); eq((await heardOf()).at(-1), ['closed', 'outside']);
 });
 test('a menu that grows while it is open stays in the window, on the side where it opened', async () => {
   await listed('<pro-button id="b" style="position:absolute;right:8px;bottom:8px">More</pro-button><pro-menu id="m" controlled><pro-item>One</pro-item><pro-item>Two</pro-item></pro-menu>');
