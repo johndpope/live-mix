@@ -1249,9 +1249,11 @@ audio.sting('found')
   address of its own, in `base`. All of it can go out with the game: what a recording of
   yours is called, and where it lies, is not in there.
 - **A second bake makes only what changed.** A level, a dial or a room costs
-  nothing. Nothing that a bake did not make is written over. A bake knows its own files by
-  their names alone: one that somebody changed by hand is written over when its sound is made
-  anew, and goes with `"tidy"` once nothing uses it. A file under a name of its own stays.
+  nothing. After an update of live-mix it makes everything anew, once, for another build
+  can make a sound otherwise. Nothing that a bake did not make is written over. A bake
+  knows its own files by their names alone: one that somebody changed by hand is written
+  over when its sound is made anew, and goes with `"tidy"` once nothing uses it. A file
+  under a name of its own stays.
 - **Files that are not used any more** stay, and are named. With `"tidy": true` they go
   once the bank is baked, and the answer says how many went and what they weighed. Only what
   `bake.json` names as written by a bake goes, and only out of the folder of this title.

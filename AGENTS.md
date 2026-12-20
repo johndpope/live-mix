@@ -6,6 +6,9 @@ symlink to this file. [README.md](README.md) says what the engine is, and
 that make music with the package, not for work on it: after a change to a page
 there, run `node scripts/gen-guide.mjs`.
 
+Before you change an area, look in [docs/solutions/](docs/solutions) for what went
+wrong there before. Each page there is one problem that was solved, and what it taught.
+
 `pro-ui/` is a copy and is not changed here: [docs/pro-ui.md](docs/pro-ui.md)
 says where it is worked on and how a newer one is brought.
 

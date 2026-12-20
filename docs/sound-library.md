@@ -490,9 +490,10 @@ about a minute.
 
 **The key of real loops** was counted over 2,171 of a person's own, whose names or files give the
 root and the mode. With that hidden a key was heard in 1,386 of them. One that is told without
-`perhaps` had the right seven notes 7 times in 10, and one with `perhaps` 5 times in 10. At a root
-that is known, as from a letter in a name, major or minor was right for 86 in a hundred, and for one
-loop in five the two were too near each other to tell. Nobody listened to them.
+`perhaps` had the right seven notes 72 times in a hundred and the right key 63 times, and one with
+`perhaps` 44 and 36 times. At a root that is known, as from a letter in a name, major or minor was
+right for 86 in a hundred, and for one loop in five the two were too near each other to tell. Nobody
+listened to them.
 
 **Listen before you rely on** these:
 
@@ -852,7 +853,10 @@ notes, most of which had rung out, three were taken for notes that were let go.
 
 #### Out of one recording
 
-`of` finds the strokes in a recording in which somebody plays single notes:
+`of` finds the strokes in a recording in which somebody plays single notes. If you record one for
+this, let each note ring out before the next. Of 25 takes that nobody had played for it 22 gave an
+instrument, with 85 keys: 78 of them sound the note that they are named after, and 39 are also long
+enough and have nothing else in them.
 
 ```sh
 live-mix make-instrument name="evening piano" of="Evening take"

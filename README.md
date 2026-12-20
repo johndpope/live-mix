@@ -783,21 +783,26 @@ and
 
 ## Performance and bundle size
 
-The scripts were measured on a build of 16 December 2026 (Node 22,
+The scripts were measured on a build of 20 December 2026 (Node 22,
 `esbuild --bundle --minify --format=esm` over `dist/`, React and the optional
 peers external), and the `.wasm` files counted at this commit:
 
-| What                                                                           | Size                                   |
-| ------------------------------------------------------------------------------ | -------------------------------------- |
-| A consumer that imports only `createEngine` (tree-shaken)                      | 246 KB minified / 72 KB gzipped        |
-| Engine + `ConvolverReverb` + `ElementSource` (a voice over streamed music)     | 248 KB / 72 KB                         |
-| Engine + one WASM reverb from `./dsp`, which brings the code of all the others | 1,201 KB / 329 KB                      |
-| Engine + score + `AgentController`                                             | 378 KB / 108 KB                        |
-| The whole `.` entry, nothing shaken                                            | 710 KB / 217 KB                        |
-| `./dsp` entry alone, without the packs of its bank, which load when asked for  | 2,340 KB / 603 KB                      |
-| `./react` entry alone                                                          | 1,713 KB / 658 KB                      |
-| Worklets: `wasm-device`, `ducker`, `meter`, `recorder`                         | 17.1 / 11.8 / 24.4 / 3.2 KB            |
-| The 191 committed `.wasm` files (a page loads those of its devices)            | 6.5 MB (each of them from 4 to 128 KB) |
+| What                                                                             | Size                                   |
+| -------------------------------------------------------------------------------- | -------------------------------------- |
+| A consumer that imports only `createEngine` (tree-shaken)                        | 246 KB minified / 72 KB gzipped        |
+| Engine + `ConvolverReverb` + `ElementSource` (a voice over streamed music)       | 248 KB / 72 KB                         |
+| Engine + one WASM reverb from `./dsp`, in a page that Vite builds                | 241 KB / 70 KB                         |
+| The same by esbuild, which keeps what the lists of the other devices are made of | 974 KB / 256 KB                        |
+| Engine + score + `AgentController`                                               | 378 KB / 108 KB                        |
+| The whole `.` entry, nothing shaken                                              | 712 KB / 217 KB                        |
+| `./dsp` entry alone, without the packs of its bank, which load when asked for    | 2,347 KB / 606 KB                      |
+| `./react` entry alone                                                            | 1,714 KB / 657 KB                      |
+| Worklets: `wasm-device`, `ducker`, `meter`, `recorder`                           | 17.1 / 11.8 / 24.4 / 3.2 KB            |
+| The 191 committed `.wasm` files (a page loads those of its devices)              | 6.5 MB (each of them from 4 to 128 KB) |
+
+Vite, which builds with Rolldown, leaves out what a page does not name. esbuild
+looks into no call that another file defines, so with it the lists of `./dsp`
+(devices, presets, sounds, chains) stay in a page that takes one device by name.
 
 The original budget for the `.` entry was under 60 KB minified; the
 `createEngine`-only figure passed it once strips, automation, the control

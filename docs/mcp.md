@@ -47,7 +47,7 @@ The places of files are shortened on this page. All else is as it was printed.
 | `live-mix help`               | Says what the program is, which tools it has and how they are called |
 | `live-mix help <tool>`        | Says what a tool does and what each of its arguments is              |
 | `live-mix mcp`                | Serves the tools to a client over the standard input and output      |
-| `live-mix --version`          | Prints the version                                                   |
+| `live-mix --version`          | Prints the version, and after a plus sign which build of it this is  |
 
 `live-mix` alone prints the help as well. So does `live-mix tool help`: the word `tool`
 in front of a command says nothing and is passed over, and `help` can stand behind the
@@ -533,20 +533,44 @@ own answer, and a call that was cancelled, or that the client gave up on, ended 
 had running. Held by tests: `command.test.ts`, `cli.test.ts`, `mcp.test.ts`,
 `mcp-calls.test.ts` and `mcp-stdio.test.ts` in `src/node/__tests__/`.
 
-Three assistants that had never seen the tools were each given the server and nothing
-else, one with a large language model and two with the same small one, and asked for a
-minute of piano with strings for the end of a film, the sound of an old door and the
-sound of a small browser game. In 609, 21 and 53 calls they made all nine, as files
-that can be opened and with no problem left in their reports. Of these calls 19, none
-and 10 were refused: where a field had been guessed or a recording cut past its end,
-the answer said what to send instead, and the next call or the one after it was right.
-No answer told of two other faults, which the guide and the answer of a bake name now:
-a piece faded for its last 24 seconds under a bass nobody had asked for, 8 dB louder
-than the piano, and a person was told that a dial changes the music where it turned only
-the wind. Nobody has heard any of it, no browser has played the three games, and the
-program that stood in for their client ended the server after each call, which lost what
-was still being made. Since then what is sent for a piece, a sound effect or a rehearsal
-is kept as a draft.
+Assistants that had never seen the tools were given the server and nothing else, with
+the same requests in a person's plain words: a minute of music for the end of a film,
+an old wooden door, the sound of a small browser game, and a groove on a person's own
+recordings with a slow tune on their flute. Every request of every one of them ended in
+files that open and do not clip, and nothing of the person's was changed. What was
+still wrong with them was looked for in the files and the calls, by somebody else each
+time:
+
+- **A large language model and two small ones** made 346, 37 and 37 calls, of which 6,
+  1 and 1 were refused. The large one's four results hold what was asked for as far as
+  files and figures can show it. The small ones' did not: in both of their games the
+  music was silent or nearly so in every second section once the storm came, one film
+  piece was the guide's own example note for note, neither made an instrument of the
+  flute, so there was no tune on it, and no report named any of this. The server names
+  each of these now.
+- **The small one three times more, with those mends,** in 29, 28 and 45 calls, three
+  refused. Something played in every section of each game and no film piece was an
+  example. Two of the three grooves still only let the flute run, and each game's music
+  began again after 13 seconds without a word.
+- **And three times more with two of the four requests,** in 34, 31 and 29 calls, six
+  refused. One of the three wrote a tune on an instrument made of the flute. In all
+  three games the music still began again after 10 to 14 seconds, named by then with a
+  figure two to three times too long, and the storm was no louder than the calm. What
+  stood as a numbered problem with its change beside it was answered every time, and
+  what stood in prose under "worth a look" once in the whole trial, so the server says
+  these as a numbered list now.
+- **And four times more, each with a game and a short piece,** in 21, 31, 26 and 22
+  calls, six refused. Of twelve different things that the server had numbered as to be
+  put right, the five whose change goes into the call that was just made were each sent
+  as they stood, and were gone in the next answer. Of the six whose change is a call of
+  another tool none was sent. So two of the four games still begin again after 9 to 15
+  seconds, and two of the four flutes only run as they were recorded. Two faults were
+  handed over without a word: in one game the music of the danger falls away for 7 of
+  every 20 seconds, which the server did not see, and two games carry the tune of the
+  guide's own example.
+
+Nobody has listened to any of it, no game was loaded in a browser, and no person was
+there to answer a question or to ask for a change.
 
 Not tried: whether any other client starts the server, Windows, a client on another
 computer, and a client that was started from a desktop and not from a terminal.
