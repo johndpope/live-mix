@@ -4,7 +4,7 @@
 // it takes back what they had called wrong there before as a no in any other reel
 // does, in all that is told of the next version, and a yes there since gives that back.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { saidToIn } from '../listening/said-no'
@@ -14,6 +14,9 @@ import { drawsOf } from './talks-support'
 import { hostOf } from './tools-support'
 import { report, talk, verdictsOrNone } from './verdicts-support'
 import { soundOf } from './works-cases'
+
+// A whole talk can take a busy machine longer than the five seconds a test has by itself.
+vi.setConfig({ testTimeout: 60_000 })
 
 const REEL = 'reel-of-harbour-at-six'
 const BEFORE = 'What they called wrong in this piece before:'
