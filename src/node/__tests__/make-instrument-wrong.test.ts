@@ -195,7 +195,7 @@ describe('a recording', () => {
   it('of drums makes no instrument with notes, and is told with the kit that is in it', async () => {
     const [line] = await wrong({ name: 'beat machine', of: 'Attic Beat 120' })
     const [, kit] =
-      /A kit of what seems to be struck by itself in it, where .* a snare, is (\{.*\})$/.exec(
+      /A kit of what seems to be struck by itself in it, where .* for one, is (\{.*\})$/.exec(
         line,
       ) ?? []
     expect(JSON.parse(kit)).toEqual({

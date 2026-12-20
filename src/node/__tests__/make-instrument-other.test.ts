@@ -160,7 +160,7 @@ describe('no instrument', () => {
       return { how, drums: Object.keys((JSON.parse(kit) as { drums: JsonObject }).drums) }
     }
     expect(await kitOf('Back Beat 120')).toEqual({
-      how: ', where a clap, a hand drum or a stick on the rim can be taken for a snare, is',
+      how: ', where a hat struck with the snare stays in it, and a clap, a hand drum or a stick on the rim can be taken for one, is',
       drums: ['kick', 'snare', 'hat'],
     })
     // What rattles as a snare does and is far softer than the kick can be a shaker or a hand.

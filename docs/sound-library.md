@@ -914,12 +914,13 @@ strikes the drums of a set one by one to have each by itself: each once, each a 
 or all of them and then all of them again in the same order. A drum that no stroke surely is by
 itself is left out of the kit, as a tom always is, and the answer says which. A clap, a hand drum, a
 tom or a stick on the rim that is as loud as the snare would be and comes again can still be taken
-for one, so listen to a kit before you use it. Where none of them is struck by itself, the answer
-says that no kit comes of it. What is called a bass or a guitar is taken for one, though a thumb on
-its strings can be told as a kick. So is a bass that plays alone, whatever it is called, where it
-has two notes or more and they begin on their pitch and stay there. One whose notes last 0.2 s can
-still be taken for drums. Where no stroke is heard the sound is even from its start to its end, or
-silent.
+for one, and so can a low knock with a shaker or a tambourine on top of it. A soft hat that is
+struck with the snare each time can be in it. So listen to a kit before you use it. Where none of
+them is struck by itself, the answer says that no kit comes of it. What is called a bass or a guitar
+is taken for one, though a thumb on its strings can be told as a kick. So is a bass that plays
+alone, whatever it is called, where it has two notes or more and they begin on their pitch and stay
+there. One whose notes last 0.2 s can still be taken for drums. Where no stroke is heard the sound
+is even from its start to its end, or silent.
 
 #### Notes that are held
 
