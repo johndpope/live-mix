@@ -1209,6 +1209,7 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
 
 For the person, with the folder: pass this on as it stands. The names in it are those of this bank.
 How long the music plays before nothing new comes: "evening" 72.7 s.
+How long until the music follows a dial that is turned from one end to the other: "evening" up to 16.4 s, since a layer comes and goes where a section ends.
 ```sh
 npm install --allow-git=root github:kieranklaassen/live-mix
 ```
@@ -1356,7 +1357,12 @@ audio.sting('found')
   is music with the notes of an example of the guide, which shows only how a piece is
   written. Four of them are told in full. Nothing is refused for them. What a bake says for
   the person who gets the folder has a sentence for each that still stands, and how long the
-  music plays before nothing new comes.
+  music plays before nothing new comes. Where a layer goes by a dial it also has how long the
+  music takes at the most to follow one that is turned from 0 to 1 or back: until the dial has
+  glided past the mark, a second more, and the longest section. With sections of 4 s and a mark
+  at 0.5 that is 5.8 s. Of more than two layers that come at once the others come a section later,
+  and one that takes longer than a section to swell in goes only once it has. Both are in the
+  figure, and a layer with a `chance` is not.
   Some music is short for a reason, and hears nothing of its round: a piece that is written to
   end, with `"loop": false` or with nothing in its last section, and music that is a menu, an
   intro, an alarm or a win by its name. Nor is music that is a race, a party or an escape by
@@ -1660,7 +1666,9 @@ value, as `[0, 0.5]` and `[0.5, 1]` do, are not apart, and `[0, 0.45]` beside `[
 not either: a layer that is in stays until the dial is 0.05 past its mark, so a dial that
 comes up to 0.5 and stands there has both in. Where notes rub for no other reason, no note
 has to be another one: the change beside the line ends the first range a hair more than that
-before the second, `[0, 0.4499]`, and no hole comes of it.
+before the second, `[0, 0.4499]`. While the music plays no hole comes of it, since what is in
+stays until the other comes. Music that begins with the dial between the two has neither until
+that is turned to where one of them plays.
 
 Not looked at is what a game alone brings together: a layer that fades out while another one
 comes in, two pieces of music while one gives way to the other, a sting over the music, and a

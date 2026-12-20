@@ -570,6 +570,45 @@ describe('what is to be put right in the music of a bank', () => {
     expect(after).toMatch(/\nHow long the music plays before nothing new comes: .* s\.\n```sh\n/)
   })
 
+  it('tells the person how long the music takes to follow a dial, where a layer goes by one', async () => {
+    const alarm = (when: JsonObject, more: JsonObject = {}): JsonObject => ({
+      layers: { alarm: { parts: ['tock'], when, ...more } },
+    })
+    const { said } = baking(files)
+    const text = await said({
+      dials: { danger: 0 },
+      music: {
+        cave: { ...music(4, 'a b c d e'), ...alarm({ danger: 0.5 }) },
+        tower: { ...music(8, 'a b c d'), ...alarm({ danger: 1 }) },
+        // No dial has a say in these two.
+        meadow: music(4, 'a b c d e'),
+        ruin: { ...music(4, 'a b c d e'), ...alarm({}, { chance: 0.5 }) },
+      },
+    })
+    // The section that has begun a second before is played to its end. A dial that is turned down leaves
+    // what comes at 0.5 below 0.45, and one that is turned up reads 1 once less than 0.005 is left.
+    const [cave, tower] = [4 + 1 + Math.log(1 / 0.45), 8 + 1 + Math.log(1 / 0.005)]
+    const upTo = (seconds: number): string => `up to ${(Math.ceil(seconds * 10) / 10).toFixed(1)} s`
+    const lines = text.slice(text.indexOf('For the person, with the folder:')).split('\n')
+    expect(lines.slice(1, 3)).toEqual([
+      expect.stringMatching(/^How long the music plays before nothing new comes: /),
+      `How long until the music follows a dial that is turned from one end to the other: "cave" ${upTo(cave)} and "tower" ${upTo(tower)}, since a layer comes and goes where a section ends.`,
+    ])
+    expect(lines.filter((line) => line.includes('follows a dial'))).toHaveLength(1)
+    const plain = await said({ music: { cave: music(4, 'a b c d e') } })
+    expect(plain).toContain('How long the music plays')
+    expect(plain).not.toContain('follows a dial')
+    // Of more pieces than a dozen the rest is counted.
+    const caves = Array.from({ length: 14 }, (_, n) => [
+      `cave ${n + 1}`,
+      { ...music(1), ...alarm({ danger: 0.5 }) },
+    ])
+    const many = await said({ dials: { danger: 0 }, music: Object.fromEntries(caves) })
+    expect(lineOf(many, 'follows a dial')).toMatch(
+      /: "cave 1" up to \S+ s, .*"cave 12" up to \S+ s and 2 more, since a layer comes/,
+    )
+  })
+
   describe('where its notes do not go together', () => {
     const chords = '[D4 F4 A4]:4 | [D4 F4 A4]:4'
     const piece = (voice: string): JsonObject => ({

@@ -133,6 +133,79 @@ describe('notes written as text', () => {
     }
   })
 
+  it('says of a tie at the end of what is written that a note ends there, and what to do', () => {
+    const ofSection = 'its section. Let it end there, or write this section and the next as one'
+    const ofText =
+      'the text it is written in. Let it end there, or write what comes after it in the same text'
+    const cases: [reading: Reading<unknown>, tied: string, what: string][] = [
+      [readNotes('D4:4 | D4:2 E4:2~', section(2)), 'E4:2~', ofSection],
+      [readNotes('D4:2 [E4 G4]:2@82~', section(1)), '[E4 G4]:2@82~', ofSection],
+      [readNotes('D4:1 | D4:4~', section(1, 4, 1)), 'D4:4~', ofSection],
+      // It comes again right after, or something else is there: neither is what it goes on with.
+      [readNotes('D4:2 E4:2~', section(2)), 'E4:2~', ofText],
+      [readNotes('D4:2 E4:1~', section(1)), 'E4:1~', ofText],
+      [readNotes('D4:4 | E4:1~', section(2)), 'E4:1~', ofText],
+      [readPhrase('D4:4 | E4:4~', 4), 'E4:4~', ofText],
+    ]
+    for (const [reading, tied, what] of cases) {
+      const lines = said(reading).split('\n')
+      expect(lines.filter((line) => line.includes('~ of'))).toEqual([
+        `the ~ of "${tied}" was left out: a note ends with ${what}`,
+      ])
+    }
+    // Where something else comes after it, that is what there is to say, and of a rest as well.
+    for (const [text, tied, names] of [
+      ['D4:2~ E4:2', 'D4:2~', 'D4'],
+      ['D4:2~ r:2', 'D4:2~', 'D4'],
+      ['D4:2 r:2~', 'r:2~', 'note'],
+    ]) {
+      expect(said(readNotes(text, section(1))), text).toBe(
+        `the ~ of "${tied}" has no ${names} after it to join, and was left out`,
+      )
+    }
+  })
+
+  it('reads what stands behind the sign of a tie as if it stood before it, and says how it is written', () => {
+    const meant: readonly [written: string, as: string, next: string][] = [
+      ['E4:2~@92', 'E4:2@92~', 'E4:2'],
+      ['E4@92~:2', 'E4@92:2~', 'E4:2'],
+      ['E4~:2@92', 'E4:2@92~', 'E4:2'],
+      ['E4~:2~@92~', 'E4:2@92~', 'E4:2'],
+      ['E4:2~@f', 'E4:2@f~', 'E4:2'],
+      ['[E4@60 G4]:2~@90', '[E4@60 G4]:2@90~', '[E4 G4]:2'],
+    ]
+    for (const [written, as, next] of meant) {
+      const reading = readNotes(`${written} ${next}`, section(1))
+      expect(reading.value, written).toEqual(readNotes(`${as} ${next}`, section(1)).value)
+      expect(reading.value[0], written).toMatchObject({ note: 64, beat: 0, beats: 4 })
+      const message = `"${written}" was read as ${as}: the ~ of a tie is written last, behind the length and how hard it is`
+      expect(reading.issues, written).toEqual([{ kind: 'mended', bar: 1, message }])
+    }
+    // It is said once, however often it stands there.
+    const twice = readNotes('E4:1~@92 E4 G4~@92 G4', section(1))
+    expect(laid(twice)).toEqual([
+      [64, 0, 2],
+      [67, 2, 2],
+    ])
+    expect(twice.issues).toHaveLength(1)
+  })
+
+  it('refuses two lengths around the sign of a tie in one line, with what was written', () => {
+    for (const text of ['E4:2~:4', 'E4@80~:2@92', '[E4 G4]:2~:2']) {
+      const { issues } = readNotes(text, section(1))
+      expect(issues, text).toEqual([
+        expect.objectContaining({
+          kind: 'wrong',
+          message: expect.stringContaining(`"${text}" cannot be read to its end`),
+        }),
+      ])
+    }
+    // Inside the brackets of a chord it is no tie that ends anything.
+    expect(said(readNotes('[E4~@50 G4]:4', section(1)))).toMatch(
+      /^"\[E4~@50 G4\]:4" says how long inside the bracket/,
+    )
+  })
+
   it('plays a group as often as it says, with bar lines and groups in it', () => {
     expect(laid(readNotes('(D4:1 E4:1)*2', section(1))).map(([note]) => note)).toEqual([
       62, 64, 62, 64,

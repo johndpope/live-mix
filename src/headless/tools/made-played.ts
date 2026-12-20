@@ -5,6 +5,7 @@
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { plainKey, readKey } from '../music'
+import { nearestNames } from '../names'
 import { type FoundSound, type Made, type PartSound } from '../piece'
 import { messageOf, quoted } from '../say'
 import { readRecipe } from '../sound'
@@ -21,7 +22,7 @@ import {
 import { madeAgain } from './made-again'
 import { noSound } from './memory-works'
 import { whyUnmeasured } from './unmeasured'
-import { type KeptWork, readWorkName, soundMade } from './works'
+import { type KeptWork, readWorkName, soundMade, type Works } from './works'
 
 /** What was made here under a name, or one variation of it. Undefined where nothing was made that has the name. */
 export async function byWork(asked: string, host: FinderHost): Promise<FoundSound | undefined> {
@@ -46,6 +47,33 @@ export async function byWork(asked: string, host: FinderHost): Promise<FoundSoun
     sound,
     said: `${what} is not there any more, so it was made again from its recipe`,
   }
+}
+
+/**
+ * Of some names of what was made here, those that a part can play, each as it is written for that:
+ * a sound effect by its name, and anything else by its version. A draft alone has no sound.
+ */
+async function playedOf(names: readonly string[], works: Works): Promise<string[]> {
+  const found = await Promise.all(names.map((name) => works.open(name)))
+  return found.flatMap((its, index) => {
+    if (!('work' in its) || whyUnmeasured(its.work) !== undefined) return []
+    const isPlayed = its.work.kind === 'sound' || readWorkName(names[index]).version !== undefined
+    return [isPlayed ? names[index] : its.work.name]
+  })
+}
+
+/** The nearest of those to a name that leads nowhere, of which what was made here has these `near`. */
+export async function playedNear(
+  name: string,
+  near: readonly string[],
+  works: Works,
+): Promise<string[]> {
+  const played = await playedOf(near, works)
+  if (played.length === near.length) return played
+  // What cannot be played may have stood in the place of something that can.
+  const made = (await works.all()).filter((its) => its.versions.length > 0)
+  const names = made.map((its) => its.name)
+  return nearestNames(name, [...played, ...(await playedOf(nearestNames(name, names), works))])
 }
 
 /** What a part plays of something that was made, and whether that had to be made again. */

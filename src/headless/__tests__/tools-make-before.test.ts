@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
+import { noise, RATE } from '../../library/__tests__/fixtures/made-audio'
 import { inline, type Workers } from '../jobs'
 import { type Remark } from '../report'
 import { toldOfNext } from '../tools/heard-next'
@@ -16,7 +17,7 @@ import { measureAudio } from '../tools/measure-audio'
 import { memoryWorks } from '../tools/memory-works'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { readAssetsFromSource } from './support'
-import { hostOf } from './tools-support'
+import { filed, hostOf, libraryOf } from './tools-support'
 import { report } from './verdicts-support'
 import { soundOf, workOf } from './works-cases'
 
@@ -86,6 +87,35 @@ describe('a piece that is only checked', () => {
         /^Its notes go together, as far as that can be told before it is rendered: all of them are written\./,
       ),
     ])
+  })
+
+  it('is told of a recording whose notes nobody could read, as the piece that comes of it is', async () => {
+    const air = filed('Air.wav', { channels: [noise(4, 0.2)], sampleRate: RATE })
+    host = hostOf({ workers: counting, library: libraryOf({ '/music': [air] }) })
+    const piece = {
+      ...{ title: 'Under air', tempo: 240, key: 'D minor' },
+      parts: { keys: { sound: 'felt-piano' }, pads: { sound: air.found.id, role: 'pad' } },
+      sections: { A: { bars: 2, play: { keys: '[D4 F4 A4]:8', pads: 'D4:8' } } },
+    }
+    const checked = await call({ piece, check: true })
+    expect(checked.text).toMatch(/^Nothing is wrong with it\./)
+    expect(checked.text).toMatch(
+      /it is rendered: those that are written\. .* is only told once it is made\.\nnot made out: the notes in "pads", which is a recording\.\n/,
+    )
+    const made = await call({ from: 'under-air@draft' })
+    expect(made.text).toMatch(/^Nobody looked at .* or whether the notes in "pads" fit\b/m)
+
+    // Once the person has said that they fit, no more is told of that version than its report tells.
+    const words = { of: 'under-air@1', fine: ['recorded_notes: pads'] }
+    expect((await callTool(keepVerdict, words, host)).failed).toBeUndefined()
+    const again = await call({ from: 'under-air@1', check: true })
+    expect(again.text).toMatch(/those that are written\. .* is only told once it is made\.\n\n/)
+    expect(again.text).not.toContain('not made out')
+    // Whoever hears the next one has not said it of that.
+    const change = { parts: { keys: { level: -1 } } }
+    expect((await call({ from: 'under-air@1', change, check: true })).text).toContain(
+      'not made out: the notes in "pads", which is a recording.',
+    )
   })
 
   it('is told of two notes that are close and likely meant so beside what is worth a look', async () => {

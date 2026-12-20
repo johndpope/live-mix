@@ -2,7 +2,8 @@
 // right in its recordings, and what is weak in it still, with what would mend it
 // where something does. Its file has these sentences, so whoever asks for it
 // later is told the same. What is said of a kit alone is in ./told-kit.ts, and of
-// keys that others sound in, or that lie far apart, in ./told-keys.ts.
+// keys that others sound in, that stand to one side or that lie far apart, in
+// ./told-keys.ts.
 
 import { noteName } from '../entry'
 import {
@@ -31,7 +32,7 @@ import {
 } from './sentences'
 import { HARDEST, SOFTEST } from './strengths'
 import { type Ending } from './struck'
-import { farApart, neverAlone, rolled, slideIn } from './told-keys'
+import { farApart, leaning, neverAlone, rolled, slideIn } from './told-keys'
 import { alone, broughtTogether, isOne, levelsSaid, noteSaid } from './told-kit'
 
 /** So many places are told, or keys with one and the same fault. */
@@ -91,6 +92,7 @@ export function told(
             ...slideIn(keys),
             ...rolled(keys),
             ...struckSoftly(keys),
+            ...leaning(keys),
             ...ringShort(keys),
             ...ringUnevenly(keys),
             ...farApart(keys),

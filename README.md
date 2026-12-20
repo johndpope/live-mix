@@ -816,7 +816,7 @@ hidden. Re-baselining or splitting entries is an open item
 ([status](./docs/status.md#known-gaps)).
 
 Tests: more than 900 files of Vitest cases in Node, a native C++ harness for
-every WASM device, and 20 browser specs under Playwright, among them the
+every WASM device, and 21 browser specs under Playwright, among them the
 real-audio render-equals-live golden and the playground smoke. Per-device CPU
 at 48 kHz / 128 frames (native and WASM) is in
 [docs/devices.md](./docs/devices.md); the loudness analyser processes 60 s of

@@ -431,7 +431,7 @@ export const makeSound: HeadlessTool = {
   name: 'make_sound',
   title: 'Make a sound effect',
   description: [
-    'Makes a sound effect from a recipe, and answers with a WAV file for each variation and what was measured of it. A recipe has layers, and each says what happens: what is struck, how large it is and when. One that is whole:',
+    'Makes a sound effect from a recipe, and answers with a WAV file for each variation and what was measured of it. A recipe has up to 16 layers, and each says what happens: what is struck, how large it is and when. One that is whole:',
     '{"title":"Dropped glass","layers":{"hit":{"kind":"struck","material":"glass","size":0.3},"shards":{"kind":"scattered","material":"glass","size":0.2,"density":[1,0.3,0.1],"at":0.05,"seconds":0.8,"level":-4}},"space":"tiled room","variations":2}',
     `The kinds are ${listed(KIND_NAMES)}. A list of numbers is a move: those shards get fewer. A layer of the kind "recorded" plays what its "sound" names: a sound of the library, a file by its place, or something that was made.`,
     `Most sounds are best begun from one of the ${RECIPES.length} recipes of the package. A change names only what is different:`,

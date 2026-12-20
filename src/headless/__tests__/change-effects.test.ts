@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type Issue, issueLine } from '../issues'
+import { isMap } from '../piece/change-mix'
 import { changePiece } from '../piece/change'
 import { checkPiece } from '../piece/check'
 import { readRecipe, type SoundRecipe } from '../sound'
@@ -78,6 +79,14 @@ const GLUED = { device: 'tape', preset: 'Hot glue', params: { drive: 0.7, hiss: 
 const went = (what: string): string[] => [
   `mended: effects.device: has another device now, so ${what} of the one before went`,
 ]
+
+const PLATE = { device: 'plate-reverb', preset: 'Long plate', params: { mix: 0.3, damping: 0.6 } }
+/** What is told of a list that left something out, of a lone effect and of several. */
+const lost = (what: string): string =>
+  `mended: effects: is a list, which is written whole, so ${what}. `
+const objectOf = (sent: JsonObject): string =>
+  `An object in its place would have kept the rest: "effects": ${JSON.stringify(sent)}. What went is back once it is named`
+const EACH = 'Each effect of a list is written with all that it keeps'
 
 describe.each(PLACES)('an effect of %s that a change names', (...where) => {
   it.each<[string, JsonObject, JsonValue, JsonObject]>([
@@ -195,10 +204,282 @@ describe.each(PLACES)('an effect of %s that a change names', (...where) => {
     })
   })
 
-  it('is all there is where it stands in a list, and gone for null', async () => {
-    const bare = { device: 'tape', params: { drive: 0.4 } }
-    expect(await after(where, [GLUED], [bare])).toEqual({ is: [bare], said: [] })
-    expect(await after(where, [GLUED], ['tape'])).toEqual({ is: [{ device: 'tape' }], said: [] })
+  it('is gone for null, and all there is where it stands in a list', async () => {
     expect(await after(where, [GLUED], null)).toEqual({ is: [], said: [] })
+    const bare = { device: 'tape', params: { drive: 0.4 } }
+    const { is } = await after(where, [GLUED], [bare])
+    expect(is).toEqual([bare])
+  })
+
+  it.each<[string, JsonValue, JsonObject, string]>([
+    [
+      'the preset and a knob',
+      { device: 'plate-reverb', params: { mix: 0.5 } },
+      { device: 'plate-reverb', params: { mix: 0.5 } },
+      'its preset "Long plate" and "damping" at 0.6',
+    ],
+    ...(['plate-reverb', { device: 'Plate Reverb' }] as const).map(
+      (now): [string, JsonValue, JsonObject, string] => [
+        `all of them where there is ${typeof now === 'string' ? 'its name' : 'an object with its name'} alone`,
+        now,
+        { device: 'plate-reverb' },
+        'its preset "Long plate", "mix" at 0.3 and "damping" at 0.6',
+      ],
+    ),
+  ])(
+    'loses %s in a list, which is told with an object that keeps it',
+    async (_, now, sent, what) => {
+      const mix = isMap(sent.params) ? sent.params.mix : PLATE.params.mix
+      const kept = { ...PLATE, params: { ...PLATE.params, mix } }
+      for (const stands of [PLATE, [PLATE]]) {
+        const { is, said } = await after(where, stands, [now])
+        expect(is.map((each) => isMap(each) && [each.preset, each.params])).toEqual([
+          [undefined, sent.params],
+        ])
+        expect(said).toEqual([`${lost(`plate-reverb lost ${what}`)}${objectOf(sent)}`])
+        // What is offered is sent as it stands in place of the list, and what is told as gone is
+        // named to what came of that.
+        const [offered = ''] = /\{"device.*\}/.exec(said[0]) ?? []
+        const instead = await after(where, stands, JSON.parse(offered) as JsonObject)
+        expect(instead).toEqual({ is: [kept], said: [] })
+        const params = what.includes('"mix"') ? PLATE.params : { damping: PLATE.params.damping }
+        const named = { device: PLATE.device, preset: PLATE.preset, params }
+        expect(await after(where, is, named)).toEqual({ is: [kept], said: [] })
+      }
+    },
+  )
+
+  it('tells of a list no more than what it says nothing of and what is another by that', async () => {
+    const cases: [string, JsonObject, JsonObject, string][] = [
+      [
+        'a knob beside the preset that is named again',
+        PLATE,
+        { ...PLATE, params: { mix: 0.5 } },
+        'plate-reverb lost "damping" at 0.6',
+      ],
+      [
+        'the preset beside each knob that is named again',
+        PLATE,
+        { device: PLATE.device, params: PLATE.params },
+        'plate-reverb lost its preset "Long plate"',
+      ],
+      [
+        'the one knob that is not where it stands by itself',
+        { device: 'plate-reverb', params: { decay: 0.7, damping: 0.6 } },
+        { device: 'plate-reverb' },
+        'plate-reverb lost "damping" at 0.6',
+      ],
+      [
+        'a knob by the name on its panel, with a setting by its name',
+        { device: 'saturator', params: { Oversampling: '1x' } },
+        { device: 'saturator' },
+        'saturator lost "Oversampling" at "1x"',
+      ],
+    ]
+    for (const [name, was, now, what] of cases) {
+      expect(await after(where, [was], [now]), name).toEqual({
+        is: [now],
+        said: [`${lost(what)}${objectOf(now)}`],
+      })
+    }
+  })
+
+  it.each<[string, JsonValue, JsonValue[]]>([
+    ['the preset and each knob again', PLATE, [{ ...PLATE, params: { mix: 0.5, damping: 0.4 } }]],
+    ['another preset', PLATE, [{ device: 'plate-reverb', preset: 'Dark plate' }]],
+    [
+      'a preset where there was none',
+      { device: 'plate-reverb', params: PLATE.params },
+      [{ device: 'plate-reverb', preset: 'Dark plate' }],
+    ],
+    [
+      'each knob again, by the names on the panel',
+      { device: 'plate-reverb', params: { predelayMs: 60, damping: 0.6 } },
+      [{ device: 'Plate Reverb', params: { 'Pre-delay': 40, Damping: 0.5 } }],
+    ],
+    [
+      'nothing, where all stood as it stands by itself',
+      { device: 'plate-reverb', preset: 'Medium plate', params: { mix: 0.35 } },
+      ['plate-reverb'],
+    ],
+    ['another device', PLATE, [{ device: 'chorus' }]],
+    ['one more beside it', PLATE, ['chorus', PLATE]],
+    ['nothing of one that it leaves out', [PLATE, GLUED], [GLUED]],
+    [
+      'the second of two and not the first',
+      [
+        { device: 'tape', params: { drive: 0.7 } },
+        { device: 'tape', params: { hiss: 0 } },
+      ],
+      [{ device: 'tape', params: { hiss: 0 } }],
+    ],
+    ['nothing at all', PLATE, []],
+  ])('tells nothing of a list that names %s', async (_, was, now) => {
+    const { is, said } = await after(where, was, now)
+    expect(is).toHaveLength(now.length)
+    expect(said).toEqual([])
+  })
+
+  it('tells in one line what each of several lost, and that each is written with all of it', async () => {
+    const both = [GLUED, PLATE]
+    const bare: JsonObject[] = [
+      { device: 'tape', params: { drive: 0.4 } },
+      { ...PLATE, params: { mix: 0.5 } },
+    ]
+    const each =
+      'tape lost its preset "Hot glue" and "hiss" at 0; plate-reverb lost "damping" at 0.6'
+    expect(await after(where, both, bare)).toEqual({ is: bare, said: [`${lost(each)}${EACH}`] })
+    // An object says of none of them which it is, also where one of the two is new or goes.
+    const alone = 'plate-reverb lost its preset "Long plate", "mix" at 0.3 and "damping" at 0.6'
+    for (const [was, now] of [
+      [PLATE, ['tape', 'plate-reverb']],
+      [both, ['plate-reverb']],
+    ] as const) {
+      expect((await after(where, was as JsonValue, [...now])).said).toEqual([
+        `${lost(alone)}${EACH}`,
+      ])
+    }
+    // Two of one device are told apart as the moves tell them.
+    const twice: JsonObject[] = [
+      { device: 'tape', params: { drive: 0.7 } },
+      { device: 'tape', params: { hiss: 0 } },
+    ]
+    expect((await after(where, twice, ['tape', 'tape'])).said).toEqual([
+      `${lost('tape lost "drive" at 0.7; tape 2 lost "hiss" at 0')}${EACH}`,
+    ])
+    // Four are named, and the others are counted.
+    const turned = { drive: 0.7, wow: 0.1, flutter: 0.1, hiss: 0 }
+    const many = [{ device: 'tape', preset: 'Hot glue', params: turned }, PLATE]
+    expect((await after(where, many, ['tape', 'plate-reverb'])).said).toEqual([
+      `${lost('tape lost its preset "Hot glue", "drive" at 0.7, "wow" at 0.1 and "flutter" at 0.1, and 4 more went')}${EACH}`,
+    ])
+  })
+
+  it('tells of two of one device no more than what neither of those in the list says', async () => {
+    const [drive, hiss] = [{ drive: 0.7 }, { hiss: 0 }]
+    const twice: JsonObject[] = [
+      { device: 'tape', params: { ...drive, wow: 0.1 } },
+      { device: 'tape', params: { ...hiss, flutter: 0.1 } },
+    ]
+    const [first, second] = [drive, hiss].map((params) => ({ device: 'tape', params }))
+    // The first is left out, or the two stand the other way round.
+    expect((await after(where, twice, [second])).said).toEqual([
+      `${lost('tape 2 lost "flutter" at 0.1')}${EACH}`,
+    ])
+    expect((await after(where, twice, [second, first])).said).toEqual([
+      `${lost('tape lost "wow" at 0.1; tape 2 lost "flutter" at 0.1')}${EACH}`,
+    ])
+  })
+
+  it.each(['Lnog plate', null])(
+    'tells of a knob that went where %j is no preset, since that is all that is put right after',
+    async (preset) => {
+      const now = { device: 'plate-reverb', preset, params: { mix: 0.5 } }
+      const { said } = await after(where, [PLATE], [now])
+      expect(said).toContain(`${lost('plate-reverb lost "damping" at 0.6')}${objectOf(now)}`)
+      expect(said).toHaveLength(2)
+    },
+  )
+
+  it('tells it of the one that was meant where the name in the list is a letter off', async () => {
+    const { said } = await after(where, [PLATE], [{ device: 'plate-revreb', params: { mix: 0.5 } }])
+    const what = 'plate-reverb lost its preset "Long plate" and "damping" at 0.6'
+    const instead = { device: 'plate-reverb', params: { mix: 0.5 } }
+    expect(said).toContain(`${lost(what)}${objectOf(instead)}`)
+    expect(said).toHaveLength(2)
+  })
+
+  it('tells nothing where the name is two letters off, which is no slip and is refused', async () => {
+    const { said } = await after(where, [PLATE], [{ device: 'plat-revreb', params: { mix: 0.5 } }])
+    expect(said).toEqual([expect.stringMatching(/^wrong: .*plat-revreb.*plate-reverb/)])
+  })
+})
+
+describe('a list of effects without a knob that is not heard where it stands', () => {
+  /** What is said of a list in the place of some effects, where `fields` stand beside them. */
+  const saidOf = (
+    [field, name]: readonly [field: string, name?: string],
+    fields: JsonObject,
+    [was, now]: readonly [was: JsonValue[], now: JsonValue[]],
+    beside: JsonObject = {},
+  ): readonly string[] => {
+    const of = (its: JsonObject): JsonObject =>
+      name === undefined ? { [field]: its } : { [field]: { [name]: its } }
+    const base = changePiece(PIECE, of({ ...fields, effects: was })).document
+    return changePiece(base, of({ ...beside, effects: now })).issues.map(issueLine)
+  }
+  const wet = { device: 'tape-echo', params: { mix: 1, feedback: 0.4 } }
+  const bare = { device: 'tape-echo', params: { feedback: 0.4 } }
+  const hall = ['spaces', 'hall'] as const
+
+  it('tells nothing of an echo that its space makes wet by itself', () => {
+    const filter = { device: 'auto-filter' }
+    expect(saidOf(hall, filter, [[wet], [bare]])).toEqual([])
+    expect(saidOf(hall, filter, [[wet], [bare, 'chorus']])).toEqual([])
+    // Half of what goes in comes through as it was, and then it is another space.
+    const half = { ...wet, params: { mix: 0.5, feedback: 0.4 } }
+    expect(saidOf(hall, filter, [[half], [bare]])).toEqual([
+      expect.stringContaining('tape-echo lost "mix" at 0.5'),
+    ])
+    // Anywhere else an echo lets through what it is told to.
+    expect(saidOf(['parts', 'keys'], {}, [[wet], [bare]])).toEqual([
+      expect.stringContaining('tape-echo lost "mix" at 1'),
+    ])
+  })
+
+  it('tells of it where the room before that echo is not wet without it', async () => {
+    // The last room or echo that does not say its own is the one that is made wet: here the hall
+    // was, and is that no more.
+    const beside = { device: 'hall-reverb' }
+    expect(saidOf(hall, beside, [[wet], [bare]])).toEqual([
+      expect.stringContaining('tape-echo lost "mix" at 1'),
+    ])
+    const spaceOf = (effects: JsonValue[]) =>
+      changePiece(PIECE, { spaces: { hall: { effects } } }).document
+    const mixes = [wet, bare].map(async (echo) => {
+      const { piece } = await checkPiece(spaceOf([echo]))
+      return piece?.spaces[0].devices.map(({ params }) => params?.mix)
+    })
+    expect(await Promise.all(mixes)).toEqual([
+      [1, 1],
+      [undefined, 1],
+    ])
+  })
+
+  it('tells nothing of a knob that a move over the whole piece sets', () => {
+    const chorus = { device: 'chorus', params: { mix: 0.3, depth: 0.9 } }
+    const moves = { 'chorus.mix': [0.1, 0.5] }
+    for (const place of [['parts', 'keys'], ['groups', 'soft'], hall, ['mix']] as const) {
+      const said = (fields: JsonObject, beside?: JsonObject): readonly string[] =>
+        saidOf(
+          place,
+          { ...(place === hall && { device: 'hall-reverb' }), ...fields },
+          [[chorus], ['chorus']],
+          beside,
+        )
+      const both = [expect.stringContaining('chorus lost "mix" at 0.3 and "depth" at 0.9.')]
+      const one = [expect.stringContaining('chorus lost "depth" at 0.9.')]
+      expect(said({}), place.join('.')).toEqual(both)
+      expect(said({ moves })).toEqual(one)
+      expect(
+        said({ moves: { ...moves, 'chorus.depth': { lfo: 'sine', every: 8, from: 0, to: 1 } } }),
+      ).toEqual([])
+      // What the change says of the move counts: it can bring it, and take it away.
+      expect(said({}, { moves })).toEqual(one)
+      expect(said({ moves }, { moves: { 'chorus.mix': null } })).toEqual(both)
+    }
+  })
+
+  it('tells of the one of two that the move is not of', () => {
+    const [first, second]: JsonObject[] = [0.3, 0.7].map((mix) => ({
+      ...{ device: 'chorus', params: { mix } },
+    }))
+    const said = (moved: string): readonly string[] =>
+      saidOf(['parts', 'keys'], { moves: { [moved]: [0.1, 0.5] } }, [
+        [first, second],
+        ['chorus', 'chorus'],
+      ])
+    expect(said('chorus.mix')).toEqual([expect.stringContaining('so chorus 2 lost "mix" at 0.7.')])
+    expect(said('chorus 2.mix')).toEqual([expect.stringContaining('so chorus lost "mix" at 0.3.')])
   })
 })

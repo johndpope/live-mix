@@ -512,11 +512,11 @@ host: that is the last line of the example.
 
 ## What was checked, and what was not
 
-Ran while this page was written, on a Linux container with Node 22.23, with the
-program bundled from the sources of this commit: every command, every message by hand,
-the programs in TypeScript with both libraries and in Python, the piece that takes
-longer than 40 seconds, and the example. The two libraries and their versions are the
-ones named above, and the programs are not part of the repository.
+Ran while this page was written, on 16 December 2026, on a Linux container with Node
+22.23, with the program bundled from the sources of that day: every command, every
+message by hand, the programs in TypeScript with both libraries and in Python, the piece
+that takes longer than 40 seconds, and the example. The two libraries and their versions
+are the ones named above, and the programs are not part of the repository.
 
 The two tools for a game came later. With them the server was asked by hand, over its
 standard streams and through neither library: for the list of tools, and for a bake that
@@ -533,13 +533,19 @@ own answer, and a call that was cancelled, or that the client gave up on, ended 
 had running. Held by tests: `command.test.ts`, `cli.test.ts`, `mcp.test.ts`,
 `mcp-calls.test.ts` and `mcp-stdio.test.ts` in `src/node/__tests__/`.
 
-Assistants that had never seen the tools were given the server and nothing else, with
-the same requests in a person's plain words: a minute of music for the end of a film,
-an old wooden door, the sound of a small browser game, and a groove on a person's own
-recordings with a slow tune on their flute. Every request of every one of them ended in
-files that open and do not clip, and nothing of the person's was changed. What was
-still wrong with them was looked for in the files and the calls, by somebody else each
-time:
+Both libraries drove the program once more on 20 December 2026, when it had all of its 18
+tools. `make_instrument` had come after the two for a game. Each listed the tools, got a
+sound with its picture and was told on the way how far it was, got a piece, its notes, an
+instrument out of a recording and a refusal, sent 60 calls at once and got its own answer
+to each, called off a render on its way, and closed the server.
+
+On 19 and 20 December 2026 assistants that had never seen the tools were given the server
+and nothing else, with the same requests in a person's plain words: a minute of music for
+the end of a film, an old wooden door, the sound of a small browser game, and a groove on
+a person's own recordings with a slow tune on their flute. Every request of every one of
+them ended in files that open and do not clip, and nothing of the person's was changed.
+What was still wrong with them was looked for in the files and the calls, by somebody else
+each time:
 
 - **A large language model and two small ones** made 346, 37 and 37 calls, of which 6,
   1 and 1 were refused. The large one's four results hold what was asked for as far as
@@ -600,6 +606,22 @@ time:
   anew it got two of the games once more, in 28 calls, two refused. Both changes were
   sent as they stood, and no note was wrong in the end. In both of these games the storm
   lifts the music by 4 to 5 dB where 6 are wanted, and no line says so.
+- **And the large one once more, with all four requests,** in 256 calls, ten refused. Its
+  results hold what was asked for as far as files can show it: a piece of 1:05 with one
+  high place and a tune of its own, a door in four takes that creaks and then falls shut,
+  a game with 60 seconds of music and a storm 7.5 dB over its calm, and half a minute in
+  which the person's own loop lies on the beat under a tune on an instrument made of their
+  flute. No last report named a problem. Four things were still wrong, and three of them
+  the server says by itself now. The person was told that the storm comes in within about
+  4 seconds, where it can take more than 5. Music that begins with the dial just under the
+  mark of the storm has only a low pulse, by a change that the server had written out. And
+  three of the six notes of the flute stand far to the left, which was found only by
+  measuring them one by one. It does not say the fourth: the bell of the game, written as
+  a D, rings on E and F about as strongly.
+
+The large one had the program of 19 December the first time and that of the day after the
+second, both times without the lines that came of it. The small ones went on with that of
+20 December, as it was until shortly before it was finished.
 
 Nobody has listened to any of it, no game was loaded in a browser, and no person was
 there to answer a question or to ask for a change.

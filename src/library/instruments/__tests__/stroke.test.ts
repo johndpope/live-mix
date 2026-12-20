@@ -304,6 +304,38 @@ describe('two channels that cancel each other', () => {
   })
 })
 
+describe('how far a stroke leans to one side', () => {
+  const struck = pluck({ key: 64 }, 1.5)
+  const by = (share: number) => struck.map((value) => share * value)
+
+  it('is how much louder its right side is than its left, in dB', () => {
+    // Half as high is 6.02 dB softer, and a quarter 12.04.
+    expect(measured(struck, by(0.5)).lean).toBeCloseTo(-6.02, 2)
+    expect(measured(by(0.25), struck).lean).toBeCloseTo(12.04, 2)
+    expect(measured(struck, by(1)).lean).toBeCloseTo(0, 6)
+    // And the same of a side that was turned over, which is played turned back.
+    const turned = measured(struck, by(-0.5))
+    expect(turned.turned).toBe(0)
+    expect(turned.lean).toBeCloseTo(-6.02, 2)
+  })
+
+  it('counts from where it is struck, whatever one side has before that', () => {
+    const bump = laid(2.5, [[0, thump(150, 50, 0.4)]])
+    const [left, right] = [1, 0.5].map((share) => laid(2.5, [[1, by(share)]]))
+    const both = right.map((value, i) => value + bump[i])
+    const part = strokeIn([left, both], RATE, { from: RATE / 2 })
+    expect(part.from).toBeGreaterThan(0.9 * RATE)
+    expect(part.lean).toBeCloseTo(-6.02, 1)
+  })
+
+  it('is no more than 40 dB where a side has nothing on it, and none of one channel', () => {
+    const nothing = new Float32Array(struck.length)
+    expect(measured(struck, nothing).lean).toBe(-40)
+    expect(measured(nothing, struck).lean).toBe(40)
+    expect(measured(struck).lean).toBeUndefined()
+  })
+})
+
 describe('what holds nothing', () => {
   it('is told as silent', () => {
     expect(measured(new Float32Array(RATE)).silent).toBe(true)

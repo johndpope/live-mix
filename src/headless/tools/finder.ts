@@ -35,7 +35,7 @@ import { heardOnce, heardRecipe, heardSound, type HeardTakes, heardTakes } from 
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { WELL } from './look'
-import { byWork } from './made-played'
+import { byWork, playedNear } from './made-played'
 import { entryNamed, isFileName, isPlace } from './named'
 import { drumOfOwn, newestOf, readAs } from './own-played'
 import { type Rejected } from './rejected'
@@ -184,7 +184,8 @@ async function noVersion(
   if (!found || !('wrong' in found)) return undefined
   const own = library ? await nearestOwn(asked, library, mostOf(rejected)) : []
   const left = leftOf(own, rejected).map(({ entry }) => written(entry))
-  const made = await namesLeft(nearestNames(name, found.near), works, rejected)
+  const near = nearestNames(name, await playedNear(name, found.near, works))
+  const made = await namesLeft(near, works, rejected)
   return { wrong: found.wrong, near: [...made, ...left] }
 }
 
@@ -328,7 +329,7 @@ async function byWords(
     // One that is spelled wrong can be the name of a recipe as well, and its words can be nearest to
     // something else.
     const names = [
-      ...('wrong' in made ? made.near : []),
+      ...('wrong' in made ? await playedNear(asked, made.near, works) : []),
       ...(namesAreNames ? RECIPES.map(({ id }) => id) : []),
     ]
     const own = await namesLeft(nearestNames(asked, names), works, rejected)

@@ -7,26 +7,29 @@ import { scoreOf } from '../listening/tally'
 import { verdictsRead } from '../listening/verdicts'
 import { type Report } from '../report'
 import { type SaidBefore } from '../report/score'
-import { saidOfIts, saidOfVersions } from './heard'
+import { type HeardOf } from '../report/unseen'
+import { saidOfIts, saidOfVersions, toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { nextName } from './works'
 
 /**
  * What they said of all that a `report` holds which can be told by then, as of the
- * next version of its title. A version that is only looked at is that one, by its
- * name. Where nobody ever said anything nothing is looked up.
+ * next version of its title. A version that is only looked at is told of as its own
+ * report is. Where nobody ever said anything nothing is looked up.
  */
 export async function toldOfNext(
   report: Report,
   { works, records }: Pick<ToolHost, 'works' | 'records'>,
   looked?: string,
-): Promise<SaidBefore> {
+): Promise<SaidBefore & Pick<HeardOf, 'saidOfNotes'>> {
   const { its: all } = await verdictsRead({ records })
   if (all.length === 0) return {}
-  const name = looked ?? (await nextName({ kind: 'piece', title: report.title }, works))
+  const its = { report, variations: 1 }
+  if (looked !== undefined) return toldBefore(looked, { works, records }, its)
+  const name = await nextName({ kind: 'piece', title: report.title }, works)
   // Of what is not there yet nobody knows the kind, so it is told of all that has its name.
   const own = (await saidOfVersions(name, all, works)).filter(
-    (its) => spokenOf(its).kind === 'piece',
+    (each) => spokenOf(each).kind === 'piece',
   )
-  return { score: scoreOf(all), ...saidOfIts(name, { report, variations: 1 }, own) }
+  return { score: scoreOf(all), ...saidOfIts(name, its, own) }
 }

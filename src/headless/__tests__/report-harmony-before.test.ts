@@ -537,6 +537,53 @@ describe('the words for it', () => {
     )
   })
 
+  it('are those of a finished piece for a recording whose notes nobody could read', async () => {
+    const air = recording('air', { seconds: 8 }, { role: 'pad' })
+    const rain = recording('rain', { seconds: 8, loop: 'bed' }, { role: 'texture' })
+    const made = { as: 'sound effect', ofRecordings: false } as const
+    const step = recording('step', { seconds: 1 }, { made })
+    const told = async (written: JsonObject): Promise<string[]> =>
+      beforeLines(await beforeOf(written, air, rain, step))
+    const unread = 'not made out: the notes in "pads", which is a recording.'
+
+    const parts = { keys: 'tine-piano', pads: 'air' }
+    expect(await told(inDMinor(parts, { keys: CHORDS, pads: 'D4:16' }))).toEqual([
+      expect.stringMatching(
+        /^Its notes go together, as far as that can be told before it is rendered: those that are written\. What still rings/,
+      ),
+      unread,
+    ])
+    // Where something is wrong with the others that comes first, and these are no less unread.
+    const lines = await told(
+      inDMinor(
+        { ...parts, voice: 'flute' },
+        { keys: CHORDS, voice: 'r:8 Eb4:3 r:5', pads: 'D4:16' },
+      ),
+    )
+    expect(lines[0]).toMatch(/^1\. clash: "voice" rubs with "keys"/)
+    expect(lines.slice(-2)).toEqual([
+      expect.stringMatching(
+        /^That is what its notes say before it is rendered: those that are written\. What still rings/,
+      ),
+      unread,
+    ])
+    // Alone they have nothing to go with, and it is told all the same.
+    const alone = { roof: { hold: true }, hall: 'D4:4' }
+    expect(await told(inDMinor({ roof: 'rain', hall: 'step' }, alone))).toEqual([
+      'not made out: the notes in "roof" and "hall", which are a recording and a sound effect.',
+    ])
+  })
+
+  it('tell what was read from what was not', () => {
+    const read = [{ part: 'line', sure: 0.84 }]
+    const unread = { parts: ['pads'] }
+    const [line, last] = beforeLines({ ...NOTHING, written: ['keys'], read, unread })
+    expect(line).toContain(
+      ': those of "line" (84% sure) were read of its recording, and others are written. What',
+    )
+    expect(last).toBe('not made out: the notes in "pads", which is a recording.')
+  })
+
   it('leave what a drum rings on to the finished piece', async () => {
     const both = inDMinor(
       { keys: 'tine-piano', drums: 'drum-kit' },

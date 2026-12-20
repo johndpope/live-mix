@@ -1,12 +1,14 @@
 // The threads that render: the same samples as on one thread, and what
 // happens to a job and to its thread when one of them goes wrong.
 
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdtemp, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { setAssetReader } from '../../dsp/assets'
 import { inline, type JobAsked, type PatchJob } from '../../headless/jobs'
@@ -24,7 +26,9 @@ beforeAll(async () => {
   dist = await mkdtemp(join(tmpdir(), 'live-mix-pool-'))
   await symlink(src('dsp/wasm'), join(dist, 'wasm'))
   await build({
-    entryPoints: [src('node/pool-worker.ts'), src('node/__tests__/trial-worker.ts')],
+    entryPoints: ['pool-worker', '__tests__/trial-worker', '__tests__/closing-program'].map(
+      (name) => src(`node/${name}.ts`),
+    ),
     entryNames: '[name]',
     outdir: join(dist, 'node'),
     outExtension: { '.js': '.mjs' },
@@ -179,6 +183,20 @@ describe('the pool', () => {
       { status: 'rejected', reason },
     ])
     expect(pool.size).toBe(0)
+  })
+
+  it('keeps a program that closes it going until its threads are gone, also with an answer on its way', async () => {
+    poolOf('trial-worker')
+    const program = spawn(process.execPath, [join(dist, 'node', 'closing-program.mjs')])
+    onTestFinished(() => void program.kill('SIGKILL'))
+    let said = ''
+    program.stdout.on('data', (chunk) => {
+      said += String(chunk)
+      // It has taken the answer. The thread may end now.
+      program.stdin.end()
+    })
+    const [code] = (await once(program, 'close')) as [number | null]
+    expect({ code, said }).toEqual({ code: 0, said: 'taken closed' })
   })
 
   it('starts nothing any more once it is closed', async () => {

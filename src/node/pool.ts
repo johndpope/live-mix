@@ -140,6 +140,9 @@ export class Pool implements Workers {
   /** `thread` has nothing to do. */
   private rest(thread: Thread): void {
     thread.task = undefined
+    // An answer can still come in while the threads are being ended, and nothing but the wait for
+    // that end keeps the program going.
+    if (this.closed) return
     thread.worker.unref()
     thread.idle = setTimeout(() => {
       this.threads.delete(thread)

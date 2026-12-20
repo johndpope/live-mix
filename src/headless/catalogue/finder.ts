@@ -4,6 +4,7 @@
 // to do with any of them is refused: a part that was to be a slamming door and
 // plays a pad is worse than one that does not play.
 
+import { plainName } from '../names'
 import { bankSound, type FoundSound, presetSound, type SoundFinder } from '../piece/sounds'
 import { quoted } from '../say'
 import { catalogueEntries, entryOfPreset } from './entries'
@@ -61,10 +62,25 @@ async function byWords(asked: string, unwanted?: Unwanted): Promise<FoundSound> 
     }
   }
   const { preset } = its
+  const said = choiceSaid(asked, its)
   return {
     ...{ sound, ...(preset !== undefined && { preset }) },
-    said: `${quoted(asked)} is the name of no sound, and the nearest to it was taken: ${written(its)}`,
+    ...(said !== undefined && { said }),
   }
+}
+
+/**
+ * What there is to say of what some words led to. A preset is called just so now
+ * and then, which is a name and no slip: then it is said how that is written with
+ * its instrument, and nothing is left to say of what is written like that.
+ */
+function choiceSaid(asked: string, its: CatalogueEntry): string | undefined {
+  const { id, preset } = its
+  const isIt = (name: string): boolean => plainName(name) === plainName(asked)
+  if (preset !== undefined && isIt(`${id} ${preset}`)) return undefined
+  return preset !== undefined && isIt(preset)
+    ? `${quoted(asked)} is a preset of ${id}, which was taken with it: write ${quoted(`${id}: ${preset}`)}`
+    : `${quoted(asked)} is the name of no sound, and the nearest to it was taken: ${written(its)}`
 }
 
 /**

@@ -12,7 +12,7 @@ import { FieldReader, inside } from '../fields'
 import { type Issue } from '../issues'
 import { amount } from '../say'
 import { isMap, mapIn, movingIn, says } from './change-mix'
-import { readEffectOrChain, readEffects } from './effects'
+import { allWet, readEffectOrChain, readEffects } from './effects'
 import { type MoveTarget } from './format'
 import { controlOf, type Movable, readMoveOf, readTargetIn } from './moves'
 import { readPan } from './parts'
@@ -34,6 +34,11 @@ interface Unheard {
   readonly said: string
   /** Where the move stands that has it, name by name. */
   readonly move: readonly string[]
+}
+
+/** Something of a document that can move, with each of its devices. */
+interface Whole extends Movable {
+  readonly devices: readonly PatchDevice[]
 }
 
 /** What is said of each setting that `change` writes anew where `base` has a move for it. `changed` is what the two come to. */
@@ -144,7 +149,7 @@ export function canMove(thing: Movable, name: string, written: JsonValue): boole
 }
 
 /** Something of a document that can move, as far as that is known without a look into a library. */
-export function movableOf([place, name = place]: readonly string[], thing: JsonObject): Movable {
+export function movableOf([place, name = place]: readonly string[], thing: JsonObject): Whole {
   const reader = new FieldReader()
   const { device, preset, params } = thing
   const first =
@@ -155,6 +160,22 @@ export function movableOf([place, name = place]: readonly string[], thing: JsonO
         : []
   const effects = readEffects(thing.effects, '', STOCK_DEVICES, reader)
   return { name, pans: place === 'parts', devices: [...first, ...effects] }
+}
+
+/**
+ * The devices of a thing with what is heard of their settings: a space makes the last room or echo
+ * in it wet by itself, and what a move over the whole piece sets is not heard where it stands.
+ */
+export function heardOf(place: readonly string[], thing: JsonObject): PatchDevice[] {
+  const its = movableOf(place, thing)
+  const moved = Object.keys(mapIn(thing, 'moves')).map((name) => targetIn(its, name))
+  const devices = place[0] === 'spaces' ? allWet(its.devices, STOCK_DEVICES) : its.devices
+  return devices.map(({ params = {}, ...device }, index) => {
+    const isMoved = (control: string): boolean =>
+      moved.some((to) => to?.kind === 'control' && to.device === index && to.control === control)
+    const heard = Object.entries(params).filter(([control]) => !isMoved(control))
+    return { ...device, params: Object.fromEntries(heard) }
+  })
 }
 
 /** What plays a part as it is set there, with the effects of its sound. What is not of the package is played by the sampler. */

@@ -90,18 +90,34 @@ function placed(bar: Bar, beat: number): Placed[] {
   })
 }
 
-/** The notes of items in a row, those that a tie holds together as one. */
-function joined(row: readonly Placed[], found: Findings, told: Set<Item>): LaidWord[] {
+/** What a note ends with whose tie stands last, and what to do: in a section that is over then, and in any other text. */
+const WITH_SECTION = 'its section. Let it end there, or write this section and the next as one'
+const WITH_TEXT =
+  'the text it is written in. Let it end there, or write what comes after it in the same text'
+
+/**
+ * The notes of items in a row, those that a tie holds together as one. Their
+ * section is over at beat `end`, where they are in one.
+ */
+function joined(
+  row: readonly Placed[],
+  found: Findings,
+  told: Set<Item>,
+  end = Infinity,
+): LaidWord[] {
   const notes: (LaidWord & { beats: number })[] = []
   let tied: Item | undefined
   /** Where the notes stand in the list that the item before holds over. */
   let held = new Map<number, number>()
-  const letGo = (): void => {
+  const letGo = (endsWith?: string): void => {
     if (!tied || told.has(tied)) return
     told.add(tied)
-    const names = tied.notes.map((note) => pitchName(note)).join(' or ') || 'note'
-    const what = `the ~ of ${quoted(tied.text)} has no ${names} after it to join`
-    found.mended(`${what}, and was left out`, tied.bar)
+    const names = tied.notes.map((note) => pitchName(note)).join(' or ')
+    const why =
+      endsWith !== undefined && names !== ''
+        ? `was left out: a note ends with ${endsWith}`
+        : `has no ${names || 'note'} after it to join, and was left out`
+    found.mended(`the ~ of ${quoted(tied.text)} ${why}`, tied.bar)
   }
   for (const { item, beat } of row) {
     const holds = new Map<number, number>()
@@ -118,7 +134,8 @@ function joined(row: readonly Placed[], found: Findings, told: Set<Item>): LaidW
     tied = item.tied ? item : undefined
     held = holds
   }
-  letGo()
+  const last = row.at(-1)
+  letGo(last && last.beat + last.item.beats > end - NEAR ? WITH_SECTION : WITH_TEXT)
   return notes
 }
 
@@ -222,9 +239,10 @@ function laid(
   const { rest, count, empty } = asWritten.count > shape.bars ? tight : asWritten
 
   const told = new Set<Item>()
-  const first = joined([...(early ? placed(early, -early.beats) : []), ...rest], found, told)
+  const end = shape.bars * beatsPerBar
+  const first = joined([...(early ? placed(early, -early.beats) : []), ...rest], found, told, end)
   // A note that is held over from the pickup is struck the next time round.
-  const again = early ? joined(rest, found, told) : first
+  const again = early ? joined(rest, found, told, end) : first
   // How long it is cannot be told: what is wrong in it has been said.
   if (run && !run.sure) return []
 
@@ -250,7 +268,6 @@ function laid(
       `${holds}, so a rest of ${amount(left)} was added to fill ${counted(count, 'bar')}`,
     )
   }
-  const end = shape.bars * beatsPerBar
   const all = filled(first, Math.max(1, count) * beatsPerBar, end, again)
   if (count === shape.bars) return all
   // A bar that could be the one a long note fills was taken for a rest, which is then said.

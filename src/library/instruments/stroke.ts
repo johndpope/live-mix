@@ -63,6 +63,8 @@ export interface Stroke extends Treatment {
   readonly letGo?: { readonly at: number; readonly goneAt: number; readonly ringsOn: boolean }
   /** What its samples come to rest at, where that is so far from zero that it ends with a step. */
   readonly restsAt?: number
+  /** How much louder its right side is than its left as it is played, in dB, and no further than `MOST_LEAN` either way. Left out where it has one channel. */
+  readonly lean?: number
 }
 
 /** A part of a recording, in frames. All of it, where nothing is said. */
@@ -74,6 +76,9 @@ export interface Part {
   /** The whole recording without the hum of its room, where somebody took that out before. */
   readonly bare?: readonly Float32Array[]
 }
+
+/** A side that is so far under the other has as good as nothing on it, in dB. */
+export const MOST_LEAN = 40
 
 /** What is ended soon after it was struck is ended after so many seconds: a sixteenth later at 100 beats in a minute. */
 export const SOON_SEC = 0.15
@@ -156,6 +161,7 @@ export function strokeIn(
     ...(letGo && { letGo: movedOn(letGo, from + first) }),
     ...(isBeside && { restsAt: step }),
     ...(turned !== undefined && { turned }),
+    ...(played.length === 2 && { lean: leanOf(after(played, first)) }),
     db: loudness(after(played, first), sampleRate),
     soonDb: loudness(after(played, first), sampleRate, SOON_SEC),
     loudestDb: inDb(loudestPower(levels)),
@@ -172,6 +178,12 @@ const NOTHING: Omit<Stroke, 'from' | 'to'> = {
 const inDb = (power: number): number => 10 * Math.log10(power)
 const after = (channels: readonly Float32Array[], first: number): Float32Array[] =>
   channels.map((channel) => channel.subarray(first))
+
+/** How much louder the right one of two channels is than the left, in dB. */
+function leanOf(channels: readonly Float32Array[]): number {
+  const [left, right] = channels.map((channel) => channel.reduce((sum, x) => sum + x * x, 0))
+  return Math.max(-MOST_LEAN, Math.min(MOST_LEAN, inDb(right) - inDb(left)))
+}
 
 /**
  * Where a stroke begins, in seconds: where its level comes up over 40 dB under

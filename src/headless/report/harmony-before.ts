@@ -24,6 +24,7 @@ import { harmonyTold, type HarmonyTold } from './harmony-told'
 import { type Found, withSections } from './moments'
 import { isFine, type SaidBefore, saidWhen } from './score'
 import { type Problem, type Remark } from './types'
+import { type HeardOf, notMadeOut, unansweredOf, type Unread, unreadOf } from './unseen'
 import { problemLines } from './words'
 
 export interface HarmonyBefore extends Pick<HarmonyTold, 'told'> {
@@ -35,6 +36,8 @@ export interface HarmonyBefore extends Pick<HarmonyTold, 'told'> {
   readonly written: readonly string[]
   /** The parts whose notes were read of a recording, and how sure that is, 0 to 1. */
   readonly read: readonly { readonly part: string; readonly sure: number }[]
+  /** The parts in which something recorded plays whose notes nobody could read. Absent where there is none. */
+  readonly unread?: Unread
   /** The parts that make notes of their own of the keys they are given. */
   readonly free: readonly string[]
   /** Whether there are drums: what they ring on is heard in the finished piece. */
@@ -64,12 +67,17 @@ export async function harmonyBefore(
   const { problems, remarks, told } = toldOf(piece, document, its)
   const known = new Set(parts.filter(({ tones }) => tones.length > 0).map(({ name }) => name))
   const sounding = sheet.parts.filter(({ name }) => known.has(name))
+  const unread = unreadOf(
+    its.prepared.parts.map(({ played }) => played),
+    known,
+  )
   return {
     problems: problems.map((each) => withSections(each, timeline)),
     remarks: remarks.map((each) => withSections(each, timeline)),
     told,
     written: sounding.filter(({ reading }) => !reading).map(({ name }) => name),
     read: sounding.filter(({ reading }) => reading).map(({ name, sure }) => ({ part: name, sure })),
+    ...(unread && { unread }),
     free: sheet.parts
       .filter(({ name, makesNotes }) => makesNotes === true || heard.get(name)?.isFree === true)
       .map(({ name }) => name),
@@ -161,15 +169,20 @@ async function asGiven(
 
 /** What was found before anything is rendered, in lines, with how sure that is and with what they said of it before. */
 export function beforeLines(
-  { problems, written, read, free, hasDrums }: HarmonyBefore,
-  said: SaidBefore = {},
+  { problems, written, read, unread, free, hasDrums }: HarmonyBefore,
+  said: SaidBefore & Pick<HeardOf, 'saidOfNotes'> = {},
 ): string[] {
-  if (written.length + read.length === 0) return []
+  const open = unansweredOf(unread?.parts ?? [], said.saidOfNotes)
+  const unknown = open.length > 0 ? [notMadeOut({ ...unread, parts: open })] : []
+  if (written.length + read.length === 0) return unknown
   const parts = read.map(({ part, sure }) => `${quoted(part)} (${Math.round(100 * sure)}% sure)`)
+  const others = unread ? 'others' : 'all others'
   const known =
     read.length === 0
-      ? 'all of them are written'
-      : `those of ${listed(parts)} were read of ${read.length === 1 ? 'its recording' : 'their recordings'}${written.length > 0 ? ', and all others are written' : ''}`
+      ? unread
+        ? 'those that are written'
+        : 'all of them are written'
+      : `those of ${listed(parts)} were read of ${read.length === 1 ? 'its recording' : 'their recordings'}${written.length > 0 ? `, and ${others} are written` : ''}`
   const makes = free.length === 1 ? 'makes of its keys' : 'make of their keys'
   const left = [
     'What still rings once they are damped',
@@ -181,12 +194,14 @@ export function beforeLines(
   if (problems.length === 0) {
     return [
       `Its notes go together, as far as that can be told before it is rendered: ${known}. ${later}`,
+      ...unknown,
     ]
   }
   return [
     ...problemLines(problems, said),
     '',
     `That is what its notes say before it is rendered: ${known}. ${later}`,
+    ...unknown,
   ]
 }
 

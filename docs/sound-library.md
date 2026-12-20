@@ -22,7 +22,7 @@ live-mix add-sounds folder=~/Music/Samples
 ```
 
 ```text
-"/home/you/Music/Samples" is in the library, with 1 instrument and 14 sounds, 3 loops among them. The sounds by kind: pluck 6, bass 2, ambience 1, hat 1, snare 1 and 3 more kinds.
+"/home/you/Music/Samples" is in the library, with 1 instrument and 14 sounds, 3 loops among them. What they are: pluck 6, bass 2, ambience 1, hat 1, snare 1 and 3 more kinds.
 14 files were read now, and none of them was known in this folder before. It took 4 s.
 Passed over, so they are not in the library:
 - 1 file, "Dusty Room/Old strings.nki". These are files of Kontakt, and only Kontakt opens them. Recordings that lie beside them as WAV, AIFF, FLAC or CAF files are read all the same.
@@ -838,6 +838,16 @@ its noise comes up with it. Of keys that lie so far apart it says which notes ar
 steps or more away from the nearest recording, and on which key one more recording helps the most. Of
 keys out of one recording it says which ones another note still sounds in and how far under them, and
 which ones slide into their note and from how many cents away.
+
+Two keys beside each other can lean so differently to the sides that a tune jumps between them. Where
+a quarter of the keys or more lean by 9 dB or more, and one of them lies beside a key that stands as
+far from it, it is told which keys lean, to which side and by how much, with what puts all of it in
+the middle: `{"device": "utility", "params": {"width": 0}}` among the `effects` of the part. A key
+with several recordings leans by their mean. Where every key leans the same way by 9 dB or more, that
+is told as well. A few of many keys lean as far in a good recording of a piano with two microphones,
+since a room takes some tones away from one of them. Nothing is said of those, nor of a piano that
+goes across the room from its lowest key to its highest, of a kit, of a recording with one channel or
+of a key that was given a `pan`.
 
 A piano, a guitar, a bell and whatever else is struck or plucked rings on from where its recording
 was cut, if the name of the instrument says that it is one, or the names of its recordings do. Where

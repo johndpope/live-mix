@@ -8,6 +8,7 @@ import { BUDGET } from '../../game/loader'
 import { type GameBank, type When } from '../../game/types'
 import { type Bake, type BakedThing, type Foreseen } from '../game/bake'
 import { comesAgainAfter } from '../game/comes-again'
+import { followsWithin } from '../game/follows'
 import { SHORT_SEC } from '../game/pack'
 import { BANK_FILE, PLAY_FILE } from '../game/record'
 import { type Thing, type ThingKind } from '../game/thing'
@@ -74,7 +75,7 @@ export function bakeText(
     ...tidiedLines(tidied, unused),
     ...dialLines(bank),
     playedSaid(its),
-    ...codeLines(baseOf(folder, name), bank, toKnow(things, toMend)),
+    ...codeLines(baseOf(folder, name), bank, toKnow(its, toMend)),
   ].join('\n')
 }
 
@@ -274,11 +275,16 @@ function toMendLines(
  * What the person is to know of the music. All that stands above is told to an assistant alone,
  * and what it leaves as it is and says nothing of would be found out by whoever plays the game.
  */
-function toKnow(things: readonly BakedThing[], toMend: readonly ToMend[]): string[] {
+function toKnow({ things, bank: { music = {} } }: Bake, toMend: readonly ToMend[]): string[] {
   const rounds = things.flatMap(({ thing }) => {
     const phrases = thing.phrases?.() ?? []
     if (phrases.length === 0) return []
     return [`${quoted(thing.names[0])} ${amount(rounded(comesAgainAfter(phrases)))} s`]
+  })
+  const follows = things.flatMap(({ thing: { names, phrases } }) => {
+    const [name] = names
+    const seconds = phrases ? followsWithin(music[name].layers ?? {}, phrases()) : 0
+    return seconds === 0 ? [] : [`${quoted(name)} up to ${amount(seconds)} s`]
   })
   // A name can have a full stop in it, as "cave no. 2" has, and no sentence is over there.
   const first = (said: string): string => {
@@ -292,6 +298,11 @@ function toKnow(things: readonly BakedThing[], toMend: readonly ToMend[]): strin
     ...(rounds.length === 0
       ? []
       : [`How long the music plays before nothing new comes: ${listedShort(rounds, NAMED)}.`]),
+    ...(follows.length === 0
+      ? []
+      : [
+          `How long until the music follows a dial that is turned from one end to the other: ${listedShort(follows, NAMED)}, since a layer comes and goes where a section ends.`,
+        ]),
     ...(toMend.length === 0
       ? []
       : ['Not put right yet:', ...toMend.map(({ said }) => `- ${first(said)}`)]),

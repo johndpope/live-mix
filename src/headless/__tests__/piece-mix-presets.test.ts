@@ -221,7 +221,7 @@ describe('a chain for the mix that a change names', () => {
     expect(issues).toEqual([])
     // Nor where effects stand beside it, which would take what moves in the ones before.
     const mix = { ...HOUSE, moves: { 'saturator.driveDb': 9 } }
-    const beside = { preset: 'Loud', effects: ['tape'] }
+    const beside = { preset: 'Loud', effects: ['chorus'] }
     expect(changePiece({ ...SONG, mix }, { mix: beside })).toMatchObject({
       ...{ document: { mix: { ...mix, ...beside } }, issues: [] },
     })
@@ -343,14 +343,20 @@ describe('what moves in a mix that names a chain', () => {
     })
     const others = changePiece(base, { mix: { effects: ['tape', 'ambient-eq'] } })
     expect(others.issues.map(issueLine)).toEqual([
+      // By their names alone they have nothing of what the chain had set in them, and the air is
+      // where its move holds it.
+      expect.stringMatching(/^mix\.effects: is a list, .* and 5 more went\. Each effect of a list/),
       'mix.moves: the mix has other effects now, so "saturator.driveDb" of the one before went',
       peak,
     ])
     const stay = { into: -20, moves: { level: -2, 'ambient-eq.air': 3 } }
     expect(others.document.mix).toMatchObject(stay)
-    // One that is refused takes nothing: its draft is put right by a name alone.
+    // One that is refused takes no move: its draft is put right by a name alone.
     const refused = changePiece(base, { mix: { effects: ['tape', 'ambient-queue'] } })
-    expect(refused).toMatchObject({ document: { mix: { moves } }, issues: [] })
+    expect(refused).toMatchObject({
+      document: { mix: { moves } },
+      issues: [{ path: 'mix.effects' }],
+    })
     // Nor does a draft with both, once its effects leave the chain that it names alone.
     const chain = { preset: 'House and garage', moves: { 'ambient-eq.air': 3, 'tape.drive': 0.5 } }
     const both = { ...SONG, mix: { ...chain, effects: ['tape'] } }
@@ -366,7 +372,7 @@ describe('what moves in a mix that names a chain', () => {
         (issue) => `${issue.kind}: ${issueLine(issue)}`,
       )
     const effects = HOUSE.effects as JsonObject[]
-    for (const others of [null, ['tape'], effects.slice(0, 4)]) {
+    for (const others of [null, ['chorus'], effects.slice(0, 4)]) {
       const rest = others === null ? [`mended: ${NO_INTO}`] : []
       expect(told({ effects: others })).toEqual([...rest, said])
       // Nor is it said of one that the change sets, or that was set apart from the chain.

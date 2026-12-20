@@ -81,7 +81,7 @@ No name says how many keys a recording has: many give one, some none. Find sever
 
 ## Before you write with it
 
-The tuning, the level beside the neighbours, silence before a stroke and an end that was cut are put right by themselves, and told. What is `weak` you mend with another recording, or your tune stays off that key. Then play every key, softly and hard, at -24, where no limiter evens them out:
+The tuning, the levels, silence before a stroke and an end that was cut are put right by themselves, and told. What is `weak` you mend as it says, a lean to one side by an effect, or your tune stays off that key. Then play every key, softly and hard, at -24, where no limiter evens them out:
 
 ```json piece
 {

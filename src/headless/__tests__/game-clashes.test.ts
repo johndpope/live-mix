@@ -547,7 +547,7 @@ describe('layers', () => {
     ])
   })
 
-  it('that only touch in one value have the change that keeps them apart, and no hole comes of that', async () => {
+  it('that only touch in one value have the change that keeps them apart, and no hole comes of that while the music plays', async () => {
     const night = {
       ...{ tempo: 100, feel: STRICT },
       parts: {
@@ -577,7 +577,7 @@ describe('layers', () => {
     // written into the other, but for whoever wants to hear both at once.
     expect(first.change).toEqual(apart)
     expect(first.how).toMatch(
-      /^These are in together only while a dial stands about where one layer ends and another begins\. After this change they never are, so each keeps a harmony of its own, and no hole comes of it\. Where they are to be heard together there, write G4 or A4 for G#4 in A, bar 2, beat 1\.$/,
+      /^These are in together only while a dial stands about where one layer ends and another begins\. After this change they never are, so each keeps a harmony of its own, and no hole comes of it while the music plays\. Music that begins with the dial between the two has neither until that is turned to where one of them plays\. Where they are to be heard together there, write G4 or A4 for G#4 in A, bar 2, beat 1\.$/,
     )
     expect(others.length).toBeGreaterThan(0)
     for (const { change, how } of others) {
@@ -600,6 +600,10 @@ describe('layers', () => {
     for (const to of [0.44, 0.45, 0.46, 0.49, 0.5, 0.51, 0.55]) {
       expect([to, inAt(its, 0, to).length, inAt(its, 1, to).length]).toEqual([to, 1, 1])
     }
+    // Music that begins between the two has neither: what is not in yet comes at its own mark alone. So it
+    // is with every two ranges that are never in together, since what is in stays for a while past its mark.
+    expect([0.46, 0.49].map((at) => inAt(its, at, at))).toEqual([[], []])
+    expect(inAt(its, 0.46, 0.44)).toEqual(['calm'])
     const strong = { calm: 0.01, storm: 0.01 }
     const strength = {
       phrases: [{ section: 'A', seconds: 9.6, layers: strong, parts: ['piano', 'low'] }],

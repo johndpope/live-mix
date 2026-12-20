@@ -70,7 +70,8 @@ export function evened<Key extends MeasuredKey>(keys: readonly Key[]): readonly 
   })
 }
 
-const mean = (values: readonly number[]): number =>
+/** The mean of some values. */
+export const mean = (values: readonly number[]): number =>
   values.reduce((sum, value) => sum + value, 0) / values.length
 /** The one in the middle, or the mean of the two that are. */
 function middleOf(values: readonly number[]): number {

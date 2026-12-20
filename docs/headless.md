@@ -658,7 +658,8 @@ same with every other tool whose work can take long.
 
 What `sound` in a part names is looked for in this order:
 
-1. An instrument or a preset that ships, by its name: `felt-piano`.
+1. An instrument that ships or a preset of the factory bank, by its id or its name:
+   `felt-piano`, `ember-tine-keys`.
 2. A file by its place: `~/…`, `/…`, `./…` or `C:\…`.
 3. A piece or a sound effect that was made here. A piece needs its version, as in
    `first-light@1`, since a piece is often called after what is in it. The title alone,
@@ -669,27 +670,38 @@ What `sound` in a part names is looked for in this order:
    of its steps, and `attic machine/closed hat` is answered with that row.
 6. A sound of the library, by its id, its name or that of any of its files.
 7. A file by its name alone, such as `kick.wav`, where the program was started.
-8. An instrument, a preset or a recipe that ships, by its name with a slip in it: a
-   letter is wrong or left out, as in `ladder-bas`, or two stand the wrong way round. A
-   short one that could as well be another word is refused, with what may have been
-   meant. Words that sounds are called or looked for by are no slip: `soft twang` is read
-   as plain words, though a preset is called "Short twang". A name with a dash that is one
+8. An instrument with one of its own presets behind it, as in `felt-piano: Bare`, or a
+   preset of a [pack](./factory.md#packs) by its id. The name of an instrument's preset
+   alone is read as plain words: `Driven grand` leads to that preset, `Bare` to a drum.
+   Where that preset was taken, the answer says how it is written:
+   `felt-piano: Driven grand`. A `preset` that stands beside either goes before that one,
+   and the answer says so.
+9. An instrument, a preset or a recipe that ships, by its name with a slip in it: a
+   letter is wrong, left out or one too many, as in `ladder-bas`, or two stand the wrong
+   way round. A slip in the first letter alone is not looked for: `xelt-piano` is
+   refused. So is a short name that could as well be another word, such as `defbris`, and
+   what was meant, here `debris`, is not always among the names that are told with that.
+   Words that sounds are called or looked for by are no slip: `soft twang` is read as
+   plain words, though a preset is called "Short twang". A name with a dash that is one
    letter from one that ships is that one, whatever its words say: `fluttering-times` is
-   `fluttering-tines`. Of two words the one with that letter must be nothing that sounds by
-   itself, so a `metal-bass` is no `metal-bars`. A sound of the library that has every word
-   in its name or its path comes before all of these.
-9. Plain words. The id of an effect, such as `tape`, is refused and said to be one, unless
-   something that sounds has that very name. For all else the nearest sound of the library
-   is taken where it is near enough, then the nearest recipe, then an instrument. A crash
-   and a splash are cymbals in a part, and so is a `soft crash`. A `car crash` and a
-   `splash of water` say what they are. In a part with the role `texture` and in a sound
-   effect the words alone mean the car and the water. A name with a dash, a dot or an
-   underscore in it is read as words where each of them says something of a sound, as in
-   `warm-pad`, or where what they lead to has each of them. Any other, such as
-   `lab-hooves`, is refused.
+   `fluttering-tines`. Of two words the one with that letter must be nothing that sounds
+   by itself, so a `metal-bass` is no `metal-bars`. A sound of the library that has every
+   word in its name or its path comes before all of these.
+10. Plain words. The id of an effect, such as `tape`, is refused and said to be one, unless
+    something that sounds has that very name. For all else the nearest sound of the library
+    is taken where it is near enough, then the nearest recipe, then an instrument. A crash
+    and a splash are cymbals in a part, and so is a `soft crash`. A `car crash` and a
+    `splash of water` say what they are. In a part with the role `texture` and in a sound
+    effect the words alone mean the car and the water. A name with a dash, a dot or an
+    underscore in it is read as words where each of them says something of a sound, as in
+    `warm-pad`, or where what they lead to has each of them. Any other, such as
+    `lab-hooves`, is refused.
 
 What was taken is written into the kept document, and the answer says it wherever
-the name was not that of one thing.
+the name was not that of one thing. Where a name is refused, each of the names that it
+is told are nearest can be written in its place as it stands: a sound effect that was
+made here by its name, a piece by its version, as in `first-light@1`. A draft has no
+sound and is not among them.
 
 In a layer of a sound effect that is `recorded` such a name is never read as words: it is refused
 where nothing is called so, with the names that are spelled most like it, and words such as
@@ -1227,13 +1239,15 @@ Chromium and here, and takes one from the other. These are the limits it holds
 the difference to, and not what was measured: how far it has to lie under the
 sound itself.
 
-| What is rendered                                                                                                                                    | At least |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Gains and pans that move, channels split and joined, delays that stand still, sounds that start between two samples or go round, a curve, a worklet | 100 dB   |
-| The eight kinds of filter, convolved rooms, a delay that moves, a sound played faster or slower                                                     | 80 dB    |
-| A filter at 20 Hz, where Chromium rounds what a filter feeds back                                                                                   | 70 dB    |
-| A curve at two or four times the rate, an oscillator, a compressor                                                                                  | 40 dB    |
-| A score with clips, fades, sends, returns, lanes and every device that is made of a browser's own nodes                                             | 80 dB    |
+| What is rendered                                                                                                                                                                        | At least |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Gains and pans that move, channels split and joined, delays that stand still, sounds that start between two samples or go round, a curve, a worklet                                     | 100 dB   |
+| The eight kinds of filter, convolved rooms, a delay that moves, a sound played faster or slower                                                                                         | 80 dB    |
+| A filter at 20 Hz, where Chromium rounds what a filter feeds back                                                                                                                       | 70 dB    |
+| A curve at two or four times the rate, an oscillator, a compressor                                                                                                                      | 40 dB    |
+| A score with clips, fades, sends, returns, lanes, every device that is made of a browser's own nodes and three WebAssembly devices: `plate-reverb`, `auto-filter` and `ambient-limiter` | 80 dB    |
+
+No reason is known why a delay that moves is held to less than one that stands still.
 
 A page also differs in two ways that no such figure shows:
 
@@ -1311,7 +1325,10 @@ sent through a device that is late, as a bounce does. With only one of them doin
 so, it lay 42.6 dB under it.
 
 The whole of `pnpm check`, the browser suite and an install from the repository also ran on
-GitHub's own machines, and passed on 19 December 2026 at commit `787c162f`.
+GitHub's own machines, and passed on 20 December 2026 at commit `88aa87a9`. Before each
+push the added lines, the names of files and the messages of commits were held against a
+list of words that is kept outside the repository, so that nothing private gets into it:
+last on 20 December 2026, and nothing private was in them.
 
 Also run on an Apple M4 with 32 GB and Node 26. Not tried: Windows, a computer
 with less than 14 GB of memory, the package from a registry. Nobody has listened

@@ -7,7 +7,7 @@ import { hasPreset } from '../../core/devices/presets'
 import { type KnownDevices, namedPreset, readControls } from '../devices'
 import { FieldReader, type Fields, inside, shareOver, unreadIn } from '../fields'
 import { type HandName, type Performing, readPerforming } from '../music/performing'
-import { isName, nearestNames } from '../names'
+import { isName, nearestNames, plainName } from '../names'
 import { amount, quoted, quotedName, shown } from '../say'
 import { meansTight } from './cut-ways'
 import { drumCalled } from './drums'
@@ -235,7 +235,13 @@ async function readSound(
     reader.wrong(inside(path, 'sound'), found.wrong, found.near)
     return undefined
   }
-  if (found.said !== undefined) reader.mended(inside(path, 'sound'), found.said)
+  const isAgain = plainName(preset ?? '') === plainName(found.preset ?? '')
+  const isOver = preset !== undefined && found.preset !== undefined && !isAgain
+  const said = found.said ?? (isOver ? `names the preset ${quoted(found.preset)}` : undefined)
+  if (said !== undefined) {
+    const over = isOver ? '. The preset that stands beside it goes before that one' : ''
+    reader.mended(inside(path, 'sound'), `${said}${over}`)
+  }
   return withSettings(found.sound, preset ?? found.preset, fields, path, devices, reader)
 }
 
