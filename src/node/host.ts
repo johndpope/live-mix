@@ -10,7 +10,6 @@ import { randomUUID } from 'node:crypto'
 import { lstat, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, resolve } from 'node:path'
 
-import { version } from '../../package.json'
 import { setAssetReader } from '../dsp/assets'
 import { HeldRenders } from '../headless/piece'
 import { type FileAudio, type FileRun, type InFolder, type ToolHost } from '../headless/tools/host'
@@ -38,6 +37,7 @@ import { clearLeft, takeIn, type TakeInOptions, type TakenIn } from './library/t
 import { OutputFolder } from './output'
 import { Pool, type PoolOptions } from './pool'
 import { diskRecords } from './records'
+import { version } from './version'
 
 // The parts of a piece are rendered on threads, and it is mixed on this one. Who
 // has the files of the package in other places sets another reader after this.

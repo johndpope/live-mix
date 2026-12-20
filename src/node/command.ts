@@ -9,7 +9,6 @@
 
 import { type Readable, type Writable } from 'node:stream'
 
-import { version } from '../../package.json'
 import { HEADLESS_TOOLS, TOOL_INSTRUCTIONS } from '../headless/tools/list'
 import { callTool, type HeadlessTool } from '../headless/tools/tool'
 import { readArguments } from './command/arguments'
@@ -20,6 +19,7 @@ import { type NodeHost, nodeHost, type NodeHostOptions, wholeFrom } from './host
 import { codeOf } from './library/lock'
 import { serveStdio } from './mcp'
 import { type PoolOptions } from './pool'
+import { version } from './version'
 
 /** What the program exits with. */
 const DONE = 0

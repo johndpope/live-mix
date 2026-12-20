@@ -237,7 +237,10 @@ try {
       stdio: ['ignore', 'pipe', 'inherit'],
     }).trim()
   const said = program('--version')
-  if (said !== pkg.version) throw new Error(`check-pack: live-mix --version says ${said}`)
+  const [released, build] = said.split('+')
+  if (released !== pkg.version || !readFileSync('dist/.made-of', 'utf8').startsWith(build || '-')) {
+    throw new Error(`check-pack: live-mix --version says ${said}`)
+  }
   const piece = {
     ...{ title: 'Try', tempo: 120, parts: { keys: { sound: 'felt-piano', effects: ['tape'] } } },
     sections: { A: { bars: 1, play: { keys: 'C4:4' } } },

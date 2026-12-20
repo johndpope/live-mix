@@ -31,6 +31,7 @@ import {
   vi,
 } from 'vitest'
 
+import { version } from '../../../package.json'
 import { type JsonObject } from '../../core/json'
 import { decodeSound } from '../../library/decode'
 
@@ -50,6 +51,7 @@ beforeAll(async () => {
   await build({
     entryPoints: [src('node/cli.ts'), src('node/pool-worker.ts')],
     outdir: join(dist, 'dist/node'),
+    define: { LIVE_MIX_BUILD: '"1a2b3c4d"' },
     ...{ bundle: true, format: 'esm', platform: 'node', target: 'es2022' },
   })
   await build({
@@ -120,6 +122,14 @@ it('makes a piece, says where it is and ends by itself', async () => {
   const { audio, frames, sampleRate } = decodeSound(await readFile(file))
   expect(frames / sampleRate).toBeGreaterThanOrEqual(4)
   expect(Math.max(...audio[0].subarray(0, sampleRate))).toBeGreaterThan(0.01)
+})
+
+it('says which build it is, and what it makes says so too', async () => {
+  const built = `${version}+1a2b3c4d`
+  expect(await endOf(start('--version'))).toMatchObject({ code: 0, out: `${built}\n` })
+  await endOf(start('make-music', JSON.stringify({ piece: pieceOf(1) })))
+  const kept = await readFile(join(base, 'live-mix/first-light/first-light@1.json'), 'utf8')
+  expect(JSON.parse(kept)).toMatchObject({ liveMix: built })
 })
 
 it.each([
