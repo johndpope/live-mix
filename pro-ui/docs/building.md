@@ -379,7 +379,7 @@ a heading that stays in sight stands, in `core/scroll.js`; `sized(el, fn)` and
 `elements/helpers.js`;
 the word, the colour and the sign of a state in the one table of `elements/state.js`, and
 `signOf`, which draws that sign as large as an icon, in `elements/lines.js`: what failed is the
-cross, a warning the triangle, what is missing the broken link. What two copies of the core on one page must share is made with
+cross, a warning and a value that is not taken the triangle, what is missing the broken link. What two copies of the core on one page must share is made with
 `shared(name, make)`.
 
 ## Its test

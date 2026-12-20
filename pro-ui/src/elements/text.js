@@ -244,7 +244,7 @@ export class ProText extends ProElement {
     const bad = Boolean(shown) || isSaid(this, 'aria-invalid'); f.setAttribute('aria-invalid', bad); this.$('.frame').classList.toggle('bad', bad);
     if (this._suggest) { f.setAttribute('role', 'combobox'); f.setAttribute('aria-autocomplete', 'list'); f.setAttribute('aria-controls', 'list'); f.setAttribute('aria-expanded', Boolean(this.list_?.open)); } else if (this.type === 'search') f.setAttribute('role', 'searchbox');
     this.stands();
-    const why = this.$('.wrong-why'); why.hidden = !shown; if (why.dataset.is !== shown) { why.dataset.is = shown; why.innerHTML = signOf('failed'); why.append(shown); }
+    const why = this.$('.wrong-why'); why.hidden = !shown; if (why.dataset.is !== shown) { why.dataset.is = shown; why.innerHTML = signOf('warning'); why.append(shown); }
     passOn(this, f, this.disabled ? this.why : '', { by: shown ? why : null, keeps: this._suggest ? 'aria-expanded aria-haspopup aria-controls' : '' });
     const count = this.$('.count'), long = this.max !== null && this.value.length >= this.max * 0.8; count.hidden = !long; if (long) { setText(count, `${this.value.length}/${this.max}`); count.classList.toggle('over', this.value.length > this.max); }
     const sends = this.enter === 'send', go = this.$('.go'); go.hidden = !sends; go.disabled = !this.busy && (!this.value.trim() || this.disabled);

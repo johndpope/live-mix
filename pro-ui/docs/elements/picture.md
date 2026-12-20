@@ -288,7 +288,8 @@ A line through points that are dragged.
 ```
 
 `behind` is a histogram under the line, of any length. `channels` gives several lines of which one is
-worked on.
+worked on. An `aria-label` of the page is its name for a screen reader, in the place of the `label`
+that is drawn.
 
 | Attribute | Takes | At first | What it does |
 | --- | --- | --- | --- |

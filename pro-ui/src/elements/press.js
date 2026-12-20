@@ -407,7 +407,7 @@ export class ProSegment extends ChoiceElement {
       if (!this.many && all[k].getAttribute('aria-disabled') !== 'true') this.walks(all[k].value);
       this.draw(); all[k].focus();
     });
-    sized(this.$('.fit'), () => this.fit());
+    sized(this.$('.fit'), () => { this._laid = true; this.fit(); });
   }
   off(b) { const { why } = this.options.find((o) => o.value === b.value) ?? {}; this.emit('refused', { why: why ?? '', value: b.value }); if (why) tell(why); }
   get set() { return this.listOf(this.value); }
@@ -466,8 +466,10 @@ export class ProSegment extends ChoiceElement {
       const what = [o.disabled && o.why, live && stateWord('live'), o.note, o.count].filter(Boolean).join('. ');
       describe(b, what);
     });
-    this.fit();
+    if (this._laid) this.fit(); // Until then it is measured with all that is new on the page, in one go.
     choiceKeys(this, options, (v, e) => this.byKey(v, e));
+    // What the app chose after a press has the focus, as it has where the press chose it: Space would else press the one before.
+    const at = this.shadowRoot.activeElement; if (one && at?.tabIndex < 0 && set.contains(at)) this.$('[tabindex="0"]')?.focus(softly);
   }
   // Which of them are on, which can be pressed, and where Tab stops: with none chosen that is the first one.
   stands() {
@@ -566,7 +568,7 @@ export class ProSelect extends ChoiceElement {
       e.preventDefault(); e.stopPropagation();
     });
     for (const [b, n] of [['.prev', -1], ['.next', 1]]) repeats(this.$(b), () => (this.refuses() ? false : this.step(n)));
-    new ResizeObserver(() => this.fit()).observe(this.$('.box'));
+    new ResizeObserver(() => { this._laid = true; this.fit(); }).observe(this.$('.box'));
     this.$('.dot2').addEventListener('click', () => !this.refuses() && this.emit('reset', { value: this.value }));
   }
   fresh() { this._rows = this.options; }
@@ -603,7 +605,7 @@ export class ProSelect extends ChoiceElement {
     for (const s of ['.prev', '.next']) { this.$(s).hidden = !this.steps; this.$(s).setAttribute('aria-disabled', this.disabled); this.$(s).setAttribute('aria-label', `${s === '.prev' ? 'Previous' : 'Next'} ${this.label}`.trim()); }
     this.$('.dot2').hidden = !this.changed || this.disabled;
     if (Boolean(this.busy) !== Boolean(this.$('.open > .turn'))) { b.lastElementChild.remove(); b.insertAdjacentHTML('beforeend', this.busy ? TURN : icon('down')); }
-    this.fit();
+    if (this._laid) this.fit(); else { setText(shown, text); this.$('.of').hidden = !of; } // It is measured first with all that is new on the page, in one go.
     // Its name is its label alone, and what is chosen is its value, as a screen reader has it of a list of the browser's own.
     b.setAttribute('aria-label', named(this)); b.setAttribute('aria-expanded', this.pop.open); b.setAttribute('aria-busy', Boolean(this.busy));
     this.stands();

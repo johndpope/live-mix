@@ -204,6 +204,7 @@ Holds one number, or the two ends of a range, along a line.
 | `gap` | a number | `0` | The least that lies between the two ends. |
 | `state` | some of `automated`, `modulated`, `mapped`, `overridden` |  | What else moves the value. Each has a sign of its own. |
 | `controlled` | yes or no |  | The app sets it: what a hand does is told by `input` and `change`, and is shown where the app sets `value` to it. It is for one number, and no range. |
+| `hides-why` | yes or no |  | Why it is off is told and not drawn where its number is, for an app whose own help says it. |
 
 | Event | `detail` | When |
 | --- | --- | --- |
@@ -219,6 +220,7 @@ Parts that [the help](../help.md) of an app can speak of: `reset`.
 | --- | --- |
 | Click the line | Goes there |
 | Drag | Moves it |
+| Drag the number | Slower than the line (not always there) |
 | ⇧ | Ten times finer |
 | Double-click | Back to the default |
 | Click the number | Type one |
@@ -248,6 +250,10 @@ Holds a number that is typed, or dragged like a knob.
   What is dragged does not go by it, so give `min` and `max` too.
 - With a `placeholder` it can be emptied, and is then `mixed` and tells `null`. A drag goes on from the
   `value` it had. With `controlled` it has none of its own, so an empty one is typed into and not dragged.
+- With a `format` that writes the number alone, its `unit` still stands behind it.
+- `--pro-field-room`, set on what stands round several, gives the box of each that room at the end of its row:
+  a column of numbers over each other. What is wrong with one still has the width of the whole column. A
+  `pro-slider` keeps the same room for its number, so its line ends where the boxes begin.
 
 | Attribute | Takes | At first | What it does |
 | --- | --- | --- | --- |

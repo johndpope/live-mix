@@ -7,7 +7,7 @@ import { icon } from '../core/icons.js';
 import { roving } from '../core/roving.js';
 import { pressed, pressedPicture } from '../core/tint.js';
 import { clamp } from '../core/value.js';
-import { rowCss, labelHtml, drawLabel, resets, keysCss, keysHtml, wireKeys, drawKeys } from './numbers.js';
+import { rowCss, labelHtml, drawLabel, resets, keysCss, keysHtml, wireKeys, drawKeys, afterPress } from './numbers.js';
 import { readout } from '../core/readout.js';
 import { signCss, listCss, flip, unflip, setText, signOf } from './lines.js';
 import './text.js';
@@ -57,7 +57,7 @@ export class ProColour extends ProElement {
   static focuses = true;
   static says = 'A colour, typed, chosen or taken from the screen.';
   static help = { mouse: [['Click the colour', 'Opens the square'], ['Drag', 'Changes it'], ['⇧ drag', 'Finer'], ['Esc', 'Puts it back'], ['Double-click the name', 'Back to the default']], finger: [['Tap the colour', 'Opens the square'], ['Drag', 'Changes it']] };
-  static props = { label: '', name: '', value: '#7fd0bd', alpha: false, names: '', kept: false, palette: false, none: false, against: '', default: '', inherited: '', own: false, keyframe: '', keyframeEnds: '', keyframeClear: false, disabled: false, why: '', bare: false, mixed: false };
+  static props = { label: '', name: '', value: '#7fd0bd', called: '', alpha: false, names: '', kept: false, palette: false, none: false, against: '', default: '', inherited: '', own: false, keyframe: '', keyframeEnds: '', keyframeClear: false, disabled: false, why: '', bare: false, mixed: false };
   static css = [signCss, listCss, swatchCss, sheet(`${rowCss}${keysCss}
     :host { align-items: start; } .label { min-height: var(--pro-row); align-self: start; } .col { min-width: 0; } .line { display: flex; flex-wrap: wrap; gap: 2u; } .line pro-text { flex: 1; min-width: min(100%, 56u); } .line.lent pro-text { font-style: italic; --pro-text: var(--pro-muted); } .line:has(.keys:not([hidden])) pro-text { min-width: 76u; } .line .keys { margin-left: 2u; }
     .set { display: flex; flex-wrap: wrap; margin-left: -2u; } .apart { color: var(--pro-muted); } .apart.low { color: var(--pro-warn); } .apart .number { font-size: inherit; }
@@ -79,6 +79,7 @@ export class ProColour extends ProElement {
     // What the app sets while a hand is on it waits, and comes in if nothing was changed.
     if (this._from !== undefined && !this._live) { this._aside = v; return; }
     this._p.value = v; this.touch();
+    if (this.field?.wrong) this.field.wrong = '';
   }
   // Not the arrow before it, which puts it back. A row of colours is reached where Tab reaches it.
   focus(how) { this.drawn(); if (this._built) this.$(this.palette ? '.set .dot[tabindex="0"]' : '.open')?.focus(how); }
@@ -92,10 +93,13 @@ export class ProColour extends ProElement {
       e.stopPropagation();
       if (type === 'input') field.wrong = '';
       if (type !== 'change') return;
-      const v = readColour(e.detail.to), said = e.detail.to.trim();
-      if (v) { this.begin(); this.puts(this.alpha ? v : v.slice(0, 7)); this.done(); }
-      field.restore(this.shown); field.wrong = v ? '' : said ? `“${said}” is no colour` : 'A colour is needed';
+      const said = e.detail.to.trim(), named = this.named.find((o) => o.name.toLowerCase() === said.toLowerCase()), v = named?.value ?? readColour(said);
+      if (v) { this.begin(); this.puts(this.alpha ? v : v.slice(0, 7), named?.name); this.done(); }
+      field.restore(this.shown);
+      if (v) field.wrong = ''; else afterPress(() => { field.wrong = said ? `“${said}” is no colour` : 'A colour is needed'; });
     });
+    // As in a field of a number: until the next colour, or a press elsewhere.
+    this.hear(window, 'click', (e) => { if (field.wrong && !e.composedPath().includes(this)) field.wrong = ''; }, true);
     this.dots(set, () => this.inks); wireKeys(this); resets(this);
   }
   disconnectedCallback() { super.disconnectedCallback(); this.done(); this.pop?.close(); }
@@ -110,15 +114,16 @@ export class ProColour extends ProElement {
     if (this.disabled || (this.inherited && !this.own)) return;
     this.begin(); this.puts(this.rest); if (this.inherited) this.own = false; this.done();
   }
-  begin() { this._burst = clearTimeout(this._burst); if (this._from !== undefined) return; if (this.lent) this._lent = this.value; this._from = this.told; this._start = this.value; this._was = { ...this.c }; this.take(); }
-  puts(v) { if (v === this.value && this.told !== null) { this.touch(); return; } if (this.inherited) this.own = true; this._live = true; this.mixed = false; this.value = v; this._live = false; this.emit('input', { value: v }); }
+  begin() { this._burst = clearTimeout(this._burst); if (this._from !== undefined) return; if (this.lent) this._lent = this.value; this._from = this.told; this._start = this.value; this._called = this.called; this._was = { ...this.c }; this.take(); }
+  // `called`: the one of `names` it was given by, for an app that keeps the name. It stands in the field then.
+  puts(v, called = '') { if (v === this.value && called === this.called && this.told !== null) { this.touch(); return; } if (this.inherited) this.own = true; this._live = true; this.mixed = false; this.value = v; this.called = called; this._live = false; this.emit('input', { value: v, called }); }
   moves(next) { Object.assign(this.c, next); this.puts(toHex(this.c)); this.renew(); }
   done(back) {
     this._burst = clearTimeout(this._burst);
     const from = this._from, aside = this._aside;
     if (from === undefined) return;
     this._from = this._aside = undefined;
-    if (back) { this.c = this._was; if (from !== this.told) { this._live = true; if (from === null && this.inherited) this.own = false; else this.mixed = from === null; this.value = this._start; this._live = false; this.emit('input', { value: from }); } } else if (from !== this.told) { if (this.value[0] === '#') kept = [this.value, ...kept.filter((k) => k !== this.value)].slice(0, 8); this.emit('change', { from, to: this.told }); }
+    if (back) { this.c = this._was; if (from !== this.told) { this._live = true; if (from === null && this.inherited) this.own = false; else this.mixed = from === null; this.value = this._start; this.called = this._called; this._live = false; this.emit('input', { value: from, called: this.called }); } } else if (from !== this.told) { if (this.value[0] === '#') kept = [this.value, ...kept.filter((k) => k !== this.value)].slice(0, 8); this.emit('change', { from, to: this.told }); }
     if (aside !== undefined && (back || from === this.told)) this.value = aside;
     this.leave(); this.draw();
   }
@@ -130,12 +135,12 @@ export class ProColour extends ProElement {
   get inks() { return [...(this.none ? [{ value: '', name: 'As the lane', ink: '' }] : []), ...NAMES.map((name, i) => ({ value: String(i + 1), name, ink: `var(--pro-clip-${i + 1})` }))]; }
   // Colours in a row: one stop for Tab, and the arrows choose.
   dots(el, list) {
-    const pick = (b) => { this.begin(); this.puts(b.dataset.v); };
+    const pick = (b) => { this.begin(); this.puts(b.dataset.v, b.dataset.called); };
     const walk = roving(el, { items: () => [...el.querySelectorAll('.dot')], across: true, down: true, type: false, go: (b) => { if (this.disabled) return; pick(b); this.soon(); } });
     el.addEventListener('click', (e) => { const b = e.target.closest('.dot'); if (b && !this.refuses()) { pick(b); this.done(); } });
     el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget)) this.done(); });
     const draw = () => {
-      const all = list(), html = all.map((o) => `<button type="button" class="dot" role="radio" data-v="${esc(o.value)}" aria-label="${esc(o.name)}" data-pro-tip="${esc(o.name)}">${ink(o.ink)}</button>`).join('');
+      const all = list(), html = all.map((o) => `<button type="button" class="dot" role="radio" data-v="${esc(o.value)}"${o.called ? ` data-called="${esc(o.called)}"` : ''} aria-label="${esc(o.name)}" data-pro-tip="${esc(o.name)}">${ink(o.ink)}</button>`).join('');
       if (el._html !== html) { el._html = html; setHtml(el, html); }
       const bs = [...el.children], on = this.mixed ? -1 : all.findIndex((o) => o.value === this.value);
       bs.forEach((b, i) => { b.classList.toggle('is', i === on); b.setAttribute('aria-checked', i === on); b.setAttribute('aria-disabled', this.disabled); b.disabled = this.disabled && !this.why; if (this.disabled && this.why) b.dataset.proSays = this.why; else delete b.dataset.proSays; });
@@ -191,7 +196,7 @@ export class ProColour extends ProElement {
     for (const [el, list] of [[$('.names .set'), () => [...(this.none ? [{ value: '', name: 'No colour', ink: '' }] : []), ...this.named]], [$('.kept .set'), () => (this._kept ?? []).map((v) => ({ value: v, name: v, ink: v }))]]) this.dots(el, list);
     f.el.addEventListener('focusout', (e) => { if (this._burst && !e.target.closest('.square, .strip, .set')?.contains(e.relatedTarget)) this.done(); });
   }
-  get named() { return this.names.split(/,(?![^(]*\))/).filter((n) => n.trim()).map((n) => { const i = n.indexOf(':'), v = readColour(n.slice(i + 1)); return { value: v, name: n.slice(0, i).trim() || v, ink: v }; }).filter((o) => o.value); }
+  get named() { return this.names.split(/,(?![^(]*\))/).filter((n) => n.trim()).map((n) => { const i = n.indexOf(':'), v = readColour(n.slice(i + 1)); const called = n.slice(0, i).trim(); return { value: v, name: called || v, called, ink: v }; }).filter((o) => o.value); }
 
   // The hue of the value, unless it has none of its own.
   follow() {
@@ -201,7 +206,7 @@ export class ProColour extends ProElement {
     if (n.l <= 0 || n.l >= 100) { n.s = this.c.s; n.h = this.c.h; } else if (!n.s) n.h = this.c.h;
     this.c = n;
   }
-  get shown() { return this.palette || this.mixed ? '' : this.value; }
+  get shown() { return this.palette || this.mixed ? '' : this.called || this.value; }
   renew() {
     const f = this.pop;
     if (!f) return;
