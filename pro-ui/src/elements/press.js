@@ -502,6 +502,7 @@ export class ProSelect extends ChoiceElement {
     :host([quiet]:not([open])) .box { background: none; } :host([quiet]:not([open])) :is(.box:not(:hover), .step) { border-color: transparent; }
     :host([open]) .box { background: var(--pro-sunken); border-color: var(--pro-text); }
     .open .lead:has(+ [hidden]) { flex: 0 1 auto; grid-template-columns: minmax(0, auto); min-width: 0; white-space: nowrap; } .open ::slotted(*) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .shown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .shown.not { color: var(--pro-muted); } .of { flex: none; color: var(--pro-muted); font-size: var(--pro-hint-size); }
+    /* Where its name is cut it is as wide as the whole of it would be: as wide as what is left, it would never hear that there is room again. */ .shown::after { content: attr(data-whole); display: block; height: 0; overflow: hidden; visibility: hidden; }
     .missing .box { border-style: dashed; }
     .step { flex: none; width: calc((var(--pro-row) + var(--pro-grip)) / 2 - 1px); display: grid; place-items: center; color: var(--pro-muted); } .step.prev { --beyond: var(--v) 0 var(--v) var(--v); border-right: 1px solid var(--pro-edge); } .step.next { --beyond: var(--v) var(--v) var(--v) 0; border-left: 1px solid var(--pro-edge); }
     .dot2 { flex: none; z-index: 1; width: var(--pro-grip); margin-right: -7u; display: grid; place-items: center; color: var(--pro-accent); } .dot2 .icon { width: 12u; height: 12u; }
@@ -600,7 +601,7 @@ export class ProSelect extends ChoiceElement {
     if (!this.pop.open) this._rows = all;
     drawName(this);
     this.toggleAttribute('missing', lost); this.$('.box').style.borderStyle = lost ? 'dashed' : '';
-    const shown = this.$('.shown'); this._text = text; shown.classList.toggle('not', !now || this.mixed); this._named = Boolean(now) && !this.mixed;
+    const shown = this.$('.shown'); this._text = shown.dataset.whole = text; shown.classList.toggle('not', !now || this.mixed); this._named = Boolean(now) && !this.mixed;
     this._now = this.mixed ? null : now; this.drawing(this.pop.open);
     setText(this.$('.of'), of);
     for (const s of ['.prev', '.next']) { this.$(s).hidden = !this.steps; this.$(s).setAttribute('aria-disabled', this.disabled); this.$(s).setAttribute('aria-label', `${s === '.prev' ? 'Previous' : 'Next'} ${this.label}`.trim()); }

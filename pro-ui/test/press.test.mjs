@@ -225,6 +225,17 @@ test('a word after a sign opens a list, and Escape closes that before it drops t
 test('a form sends what is written, and holds back what is wrong', async () => {
   await t.put('<form id="f"><pro-text id="x" name="title" label="Title" needed></pro-text></form>'); is(await t.run(() => document.querySelector('#f').checkValidity()), false); is(await t.focused(), 'pro-text#x'); is(await part('#x', '.wrong-why'), 'Needed'); is(await attr('#x', '.in', 'aria-invalid'), 'true'); await t.page.keyboard.type('Take'); await t.wait(20); is(await t.run(() => document.querySelector('#f').checkValidity()), true); is(await t.run(() => new FormData(document.querySelector('#f')).get('title')), 'Take'); is(await part('#x', '.wrong-why', (el) => el.hidden), true); await t.run(() => document.querySelector('#f').reset()); is(await t.get('#x', 'value'), '');
 });
+test('one that is needed is not wrong where it was only passed by, or once its page has emptied it', async () => {
+  const said = () => part('#x', '.wrong-why', (el) => !el.hidden && el.textContent);
+  await t.put('<form id="f" onsubmit="return false"><pro-text id="x" label="Address" needed></pro-text></form><input id="i">');
+  await t.focus('#x'); await t.focus('#i'); await t.wait(20); is(await said(), false);
+  await typeIn('#x', 'a'); await t.key('Backspace'); await t.focus('#i'); await t.wait(20); is(await said(), 'Needed');
+  await typeIn('#x', 'ada'); await t.focus('#i'); await t.wait(20); is(await said(), false);
+  await t.set('#x', { value: '' }); await t.wait(20); is(await said(), false);
+  // Sent by Enter, the caret is still in it, and an app that keeps the value empties it there.
+  await typeIn('#x', 'ada'); await t.set('#x', { controlled: true }); await t.key('Enter'); await t.set('#x', { value: '' }); await t.wait(20); is(await part('#x', '.in', (el) => el.value), ''); is(await said(), false);
+  is(await t.run(() => document.querySelector('#f').checkValidity()), false); is(await said(), 'Needed');
+});
 test('what is wrong is said once it was left, and too many letters are counted', async () => {
   await t.put('<pro-text id="x" label="Name" max="10"></pro-text><input id="i">'); await t.run(() => { document.querySelector('#x').check = (v) => (v.includes('/') ? 'No slashes in a name' : ''); }); await typeIn('#x', 'a/b'); await t.wait(20); is(await part('#x', '.wrong-why', (el) => el.hidden), true); await t.focus('#i'); await t.wait(20); is(await part('#x', '.wrong-why'), 'No slashes in a name'); is(await attr('#x', '.in', 'aria-describedby'), 'why'); await t.click('#x', '.in'); await t.key('End', 'Backspace', 'Backspace'); await t.wait(20); is(await part('#x', '.wrong-why', (el) => el.hidden), true); is(await part('#x', '.count', (el) => el.hidden), true); await t.page.keyboard.type('bcdefghijk'); await t.wait(20); is(await part('#x', '.count'), '11/10'); is(await part('#x', '.wrong-why'), '1 too many');
 });
@@ -499,6 +510,11 @@ test('a long name is cut in its middle, on a select, a segment and a tab', async
   const long = 'Interview with Anna in the kitchen, the second day, camera'; await t.put(`<div style="width:300px"><pro-select id="s" bare label="File" value="b" steps show-count><option value="a">${long} 1</option><option value="b">${long} 2</option></pro-select><pro-segment id="g" bare label="File" value="b"><option value="a">${long} 1</option><option value="b">${long} 2</option></pro-segment></div><pro-tabs id="p" value="b" style="width:700px"><div tab="a" data-label="${long} 1"></div><div tab="b" data-label="${long} 2"></div></pro-tabs>`); await t.wait(40);
   for (const [sel, inside] of [['#s', '.shown'], ['#g', '.set button:nth-child(2) .w > span'], ['#p', '.tab:nth-child(2) .w']]) { const text = await part(sel, inside); assert.match(text, /^Interview.*….*camera 2$/, `${sel}: ${text}`); is(await part(sel, inside, (el) => el.dataset.proTip), `${long} 2`); is(await part(sel, inside, (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width <= el.getBoundingClientRect().width + 1; }), true, `${sel} is not cut again`); }
   is(await attr('#s', '.shown', 'aria-label'), `${long} 2`); await t.run(() => { document.querySelector('#s').parentElement.style.width = '700px'; }); await t.wait(60); is(await part('#s', '.shown'), `${long} 2`); is(await attr('#s', '.shown', 'aria-label'), null); is(await part('#g', '.set button:nth-child(2) .w > span'), `${long} 2`);
+});
+
+test('a select as wide as its name has the name whole again when the room comes back', async () => {
+  await t.put('<div id="row" style="display:flex;width:400px"><pro-select id="s" bare label="May" value="a" style="flex:0 1 auto;min-width:60px"><option value="a">Members may read it</option></pro-select></div>'); await t.wait(60); const whole = await t.at('#s'), room = async (w) => { await t.run((x) => { document.querySelector('#row').style.width = x; }, w); await t.wait(60); };
+  await room('90px'); assert.match(await part('#s', '.shown'), /….*it$/); is((await t.at('#s')).w, 90); await room('400px'); is(await part('#s', '.shown'), 'Members may read it'); is((await t.at('#s')).w, whole.w);
 });
 
 const LONG = (more = '') => `<div style="width:300px"><pro-group id="g" scrolls one needs-one label="Tags" ${more}>${['All', 'Voices', 'Field recordings', 'Percussion', 'Drones', 'Textures', 'Mine'].map((w, i) => `<pro-chip toggle value="${i}"${i === 0 ? ' on' : ''}>${w}</pro-chip>`).join('')}</pro-group></div>`;
