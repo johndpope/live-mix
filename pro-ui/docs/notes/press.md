@@ -89,6 +89,10 @@ pull it. Its `change` comes once, two seconds after the last tap.
 - What the app sets while a person writes waits until they are done. With `controlled` it is taken
   at once, and what is written stays only where the app sets it too. The caret stays where it was, or
   at the end where it stood there.
+- `::part(frame)` is the edge and the ground round the words, for a page that draws one frame round the
+  field and what goes with it.
+- A list that the page draws beside it is told by `aria-autocomplete`, `aria-controls` and
+  `aria-activedescendant` on the element: the field inside is given all three.
 
 ## pro-search
 

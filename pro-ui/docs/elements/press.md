@@ -293,6 +293,7 @@ It is for a list that a person knows. One of hundreds is found faster in a `pro-
 | `mixed` | yes or no |  | It stands for several things that differ. |
 | `controlled` | yes or no |  | The app sets it: a press tells `beforechange` and changes nothing. |
 | `placeholder` | words | `Choose` | What stands in it while it is empty. |
+| `quiet` | yes or no |  | A word and its arrow, with no box until it is pointed at or open: for a bar that has other controls to be seen first. |
 | `steps` | yes or no |  | Has an arrow for the one before and the next. |
 | `show-count` | yes or no |  | Says which of how many. |
 | `changed` | yes or no |  | A small arrow says that the settings are no longer those of the chosen one. A press on it tells `reset`. |
@@ -596,6 +597,10 @@ Something written in words.
 - What the app sets while a person writes waits until they are done. With `controlled` it is taken
   at once, and what is written stays only where the app sets it too. The caret stays where it was, or
   at the end where it stood there.
+- `::part(frame)` is the edge and the ground round the words, for a page that draws one frame round the
+  field and what goes with it.
+- A list that the page draws beside it is told by `aria-autocomplete`, `aria-controls` and
+  `aria-activedescendant` on the element: the field inside is given all three.
 
 | Attribute | Takes | At first | What it does |
 | --- | --- | --- | --- |
@@ -617,6 +622,7 @@ Something written in words.
 | `busy` | yes, or the words for it |  | What was sent is being answered: the button stops it. |
 | `mixed` | yes or no |  | It stands for several things that differ. |
 | `spell` | yes or no |  | Checks the spelling. |
+| `code` | yes or no |  | What is written is code: its letters are all of one width. |
 | `type` | `text`, `email`, `url`, `search`, `tel`, `password` or another | `text` | As the browser's own field: the keys that a phone shows, and that an address is one. A number is a `pro-field`. |
 | `enter` | `send`, `keep`, `line` |  | Enter sends it and empties it, keeps it as in one line, or begins a new line. With each it grows as it is filled, also from one line, and Shift and Enter is a new line. |
 | `signs` | words |  | Only a word that begins with one of these signs asks `suggest`, such as `@ /`. |
@@ -683,7 +689,7 @@ finds lines inside a folded folder too, and what was open comes back once it is 
 | `count` | words |  | How many were found, where the app does the finding. |
 | `keys` | words |  | Keys that press it, such as `mod+s`. With `data-pro-keys="shown"` on it, or around it up to the whole page, they are drawn and press nothing. |
 
-It has all that [`pro-text`](#pro-text) has: `name`, `value`, `lines`, `most`, `max`, `wrong`, `needed`, `readonly`, `copy`, `secret`, `disabled`, `why`, `busy`, `mixed`, `spell`, `enter`, `signs`, `controlled`, `required`, `minlength`, `maxlength`, `pattern`, `autocomplete`, `inputmode`, `enterkeyhint`, `label`, `placeholder` and `bare`, and the events `grab`, `release`, `refused`, `input`, `change`, `key`, `send` and `stop`. Here `label` is `Search`, `placeholder` is `Search` and `bare` is yes at first.
+It has all that [`pro-text`](#pro-text) has: `name`, `value`, `lines`, `most`, `max`, `wrong`, `needed`, `readonly`, `copy`, `secret`, `disabled`, `why`, `busy`, `mixed`, `spell`, `code`, `enter`, `signs`, `controlled`, `required`, `minlength`, `maxlength`, `pattern`, `autocomplete`, `inputmode`, `enterkeyhint`, `label`, `placeholder` and `bare`, and the events `grab`, `release`, `refused`, `input`, `change`, `key`, `send` and `stop`. Here `label` is `Search`, `placeholder` is `Search` and `bare` is yes at first.
 
 | Property | Type | What it holds |
 | --- | --- | --- |

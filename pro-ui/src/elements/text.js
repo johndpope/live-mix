@@ -44,7 +44,7 @@ export class ProText extends ProElement {
   static help = { mouse: [['Click', 'Writes'], ['Enter', 'Keeps it'], ['Esc', 'Back to what it was']], finger: [['Tap', 'Writes']] };
   static props = {
     label: '', name: '', value: '', placeholder: '', lines: 1, most: 8, max: null, wrong: '', needed: false, readonly: false, copy: false, secret: false, bare: false,
-    disabled: false, why: '', busy: false, mixed: false, spell: false, type: 'text', enter: '', signs: '', controlled: false,
+    disabled: false, why: '', busy: false, mixed: false, spell: false, code: false, type: 'text', enter: '', signs: '', controlled: false,
     required: false, minlength: null, maxlength: null, pattern: '', autocomplete: 'off', inputmode: '', enterkeyhint: '',
   };
   static css = [signCss, listCss, sheet(`${rowCss}
@@ -56,6 +56,7 @@ export class ProText extends ProElement {
     /* The ring is round what has the focus: the field, or one of the buttons in it. */
     .frame:has(> .in:focus) { --e: var(--pro-accent); box-shadow: 0 0 0 1px var(--e); } .frame.bad, .frame.bad:has(> .in:focus) { --e: var(--pro-danger); }
     .in { flex: 1; display: block; min-width: 0; width: 0; height: calc(var(--pro-row) - 2px); margin: 0; border: 0; padding: 0 6u; background: none; color: inherit; font: var(--pro-text-size)/var(--pro-leading) var(--pro-font); font-style: inherit; font-variant-numeric: inherit; word-spacing: inherit; outline: none; text-overflow: ellipsis; resize: none; -webkit-user-select: text; user-select: text; touch-action: auto; }
+    :host([code]) .in { font-family: var(--pro-code); word-spacing: normal; }
     textarea.in { border-radius: inherit; padding: calc((var(--pro-row) - var(--pro-leading)) / 2 - 1px) 6u; height: auto; }
     .in:focus { font-size: max(var(--pro-text-size), var(--pro-type-size)); text-overflow: clip; } .in::placeholder { color: var(--pro-muted); opacity: 1; } .in::selection { background: var(--pro-accent); color: var(--pro-on-accent); }
     .end { flex: none; display: flex; align-items: center; justify-content: center; gap: 2u; min-width: var(--pro-row); height: var(--pro-row); margin: -1px; color: var(--pro-muted); --pro-ring-offset: -3px; } .end.said { color: var(--pro-good); padding: 0 6u 0 4u; font-size: var(--pro-label-size); }
@@ -77,7 +78,7 @@ export class ProText extends ProElement {
   get suggest() { return this._suggest; } set suggest(fn) { this._suggest = fn; this.touch(); }
 
   build() {
-    this.shadowRoot.innerHTML = `${labelHtml}<div class="col"><div class="frame"><span class="glass">${icon('search')}</span><span class="count number"></span><span class="work">${TURN}<span class="doing"></span></span><button type="button" class="end clear" tabindex="-1" aria-label="Clear">${icon('close')}</button><button type="button" class="end eye" aria-label="Show what is written"></button><button type="button" class="end copy" aria-label="Copy"></button><button type="button" class="end go"></button></div><div class="wrong-why" id="why" role="alert"></div></div>`;
+    this.shadowRoot.innerHTML = `${labelHtml}<div class="col"><div class="frame" part="frame"><span class="glass">${icon('search')}</span><span class="count number"></span><span class="work">${TURN}<span class="doing"></span></span><button type="button" class="end clear" tabindex="-1" aria-label="Clear">${icon('close')}</button><button type="button" class="end eye" aria-label="Show what is written"></button><button type="button" class="end copy" aria-label="Copy"></button><button type="button" class="end go"></button></div><div class="wrong-why" id="why" role="alert"></div></div>`;
     this.$('.label .dot').insertAdjacentHTML('beforebegin', '<span class="star" aria-hidden="true">*</span>');
     this.make();
     const frame = this.$('.frame');
@@ -245,7 +246,7 @@ export class ProText extends ProElement {
     if (this._suggest) { f.setAttribute('role', 'combobox'); f.setAttribute('aria-autocomplete', 'list'); f.setAttribute('aria-controls', 'list'); f.setAttribute('aria-expanded', Boolean(this.list_?.open)); } else if (this.type === 'search') f.setAttribute('role', 'searchbox');
     this.stands();
     const why = this.$('.wrong-why'); why.hidden = !shown; if (why.dataset.is !== shown) { why.dataset.is = shown; why.innerHTML = signOf('warning'); why.append(shown); }
-    passOn(this, f, this.disabled ? this.why : '', { by: shown ? why : null, keeps: this._suggest ? 'aria-expanded aria-haspopup aria-controls' : '' });
+    passOn(this, f, this.disabled ? this.why : '', { by: shown ? why : null, keeps: this._suggest ? 'aria-expanded aria-haspopup aria-controls aria-autocomplete' : '' });
     const count = this.$('.count'), long = this.max !== null && this.value.length >= this.max * 0.8; count.hidden = !long; if (long) { setText(count, `${this.value.length}/${this.max}`); count.classList.toggle('over', this.value.length > this.max); }
     const sends = this.enter === 'send', go = this.$('.go'); go.hidden = !sends; go.disabled = !this.busy && (!this.value.trim() || this.disabled);
     if (sends && go.dataset.is !== String(Boolean(this.busy))) { go.dataset.is = Boolean(this.busy); go.innerHTML = icon(this.busy ? 'stop' : 'send'); go.setAttribute('aria-label', this.busy ? 'Stop' : 'Send'); }

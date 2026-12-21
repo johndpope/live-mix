@@ -159,6 +159,8 @@ export class ProChip extends ProElement {
     looksIn(this);
     // The name is cut again when there is more or less room for it.
     sized(this, () => this.fit());
+    // One that was cut is as wide as what is left of its name, so more room shows in what it stands in alone.
+    this.during(() => this.parentElement && sized(this.parentElement, () => { if (this.$('.n').dataset.proTip) this.fit(); }));
   }
   // Taken away by a hand, it gives the focus to the next chip, or to what stands beside it.
   disconnectedCallback() { super.disconnectedCallback(); const near = this._near ?? []; this._near = null; queueMicrotask(() => { if (!this.isConnected) for (const x of near) if (deepActive() === document.body && x.isConnected) x.focus?.({ preventScroll: true }); }); }
