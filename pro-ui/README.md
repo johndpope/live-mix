@@ -2,7 +2,7 @@
 
 Controls for professional software, as web components: knobs and faders, a timeline, a
 mixer, a picture to work on, and the panels, menus and lists around them. There are
-104 elements, 439 KB gzipped for all of them, or [the parts](#the-parts) you use. They
+104 elements, 440 KB gzipped for all of them, or [the parts](#the-parts) you use. They
 need nothing else. The same markup works in a Rails view, in React and in plain HTML,
 with a mouse, with keys and with fingers.
 
@@ -306,12 +306,12 @@ than their sum. Load the whole or the parts, and not both, or the page pays twic
 <!-- parts: the build writes this table -->
 | Part | KB gzipped | What is in it |
 | --- | --- | --- |
-| [Numbers](docs/elements/numbers.md) `pro-ui/numbers` | 87 | `pro-knob` `pro-fader` `pro-slider` `pro-field` `pro-pad` `pro-icon` |
-| [Press](docs/elements/press.md) `pro-ui/press` | 137 | `pro-button` `pro-switch` `pro-segment` `pro-select` `pro-item` `pro-menu` `pro-tap` `pro-jog` `pro-group` `pro-text` `pro-search` `pro-check` `pro-option` `pro-options` `pro-chip` `pro-tile` `pro-tiles` `pro-swatch` `pro-colour` `pro-picker` |
-| [Time](docs/elements/time.md) `pro-ui/time` | 189 | `pro-timeline` `pro-lane` `pro-clip` `pro-transition` `pro-mark` `pro-ruler` `pro-overview` `pro-zoom` `pro-automation` `pro-keyframe` `pro-time` `pro-transport` |
-| [Music](docs/elements/music.md) `pro-ui/music` | 185 | `pro-keyboard` `pro-display` `pro-trace` `pro-pad-button` `pro-launch` `pro-device` `pro-chain` `pro-lfo` `pro-mod` `pro-note` `pro-cells` `pro-strip` `pro-mixer` `pro-map` `pro-band` `pro-eq` `pro-dynamics` `pro-envelope` `pro-bars` |
-| [Picture](docs/elements/picture.md) `pro-ui/picture` | 181 | `pro-stage` `pro-box` `pro-path` `pro-curve` `pro-scrub` `pro-wave` `pro-scopes` `pro-word` `pro-speaker` `pro-words` `pro-compare` `pro-viewer` |
-| [Frame](docs/elements/frame.md) `pro-ui/frame` | 197 | `pro-meter` `pro-state` `pro-badge` `pro-keycap` `pro-empty` `pro-value` `pro-progress` `pro-jobs` `pro-dialog` `pro-popover` `pro-ask` `pro-drawer` `pro-split` `pro-tabs` `pro-line` `pro-list-head` `pro-list` `pro-panel` `pro-row` `pro-pages` `pro-palette` `pro-bar` `pro-trail` `pro-notice` `pro-toasts` `pro-info` `pro-hints` `pro-help` `pro-undo` `pro-history` `pro-keys-sheet` `pro-entry` `pro-log` `pro-drop` `pro-file` |
+| [Numbers](docs/elements/numbers.md) `pro-ui/numbers` | 88 | `pro-knob` `pro-fader` `pro-slider` `pro-field` `pro-pad` `pro-icon` |
+| [Press](docs/elements/press.md) `pro-ui/press` | 138 | `pro-button` `pro-switch` `pro-segment` `pro-select` `pro-item` `pro-menu` `pro-tap` `pro-jog` `pro-group` `pro-text` `pro-search` `pro-check` `pro-option` `pro-options` `pro-chip` `pro-tile` `pro-tiles` `pro-swatch` `pro-colour` `pro-picker` |
+| [Time](docs/elements/time.md) `pro-ui/time` | 190 | `pro-timeline` `pro-lane` `pro-clip` `pro-transition` `pro-mark` `pro-ruler` `pro-overview` `pro-zoom` `pro-automation` `pro-keyframe` `pro-time` `pro-transport` |
+| [Music](docs/elements/music.md) `pro-ui/music` | 186 | `pro-keyboard` `pro-display` `pro-trace` `pro-pad-button` `pro-launch` `pro-device` `pro-chain` `pro-lfo` `pro-mod` `pro-note` `pro-cells` `pro-strip` `pro-mixer` `pro-map` `pro-band` `pro-eq` `pro-dynamics` `pro-envelope` `pro-bars` |
+| [Picture](docs/elements/picture.md) `pro-ui/picture` | 182 | `pro-stage` `pro-box` `pro-path` `pro-curve` `pro-scrub` `pro-wave` `pro-scopes` `pro-word` `pro-speaker` `pro-words` `pro-compare` `pro-viewer` |
+| [Frame](docs/elements/frame.md) `pro-ui/frame` | 198 | `pro-meter` `pro-state` `pro-badge` `pro-keycap` `pro-empty` `pro-value` `pro-progress` `pro-jobs` `pro-dialog` `pro-popover` `pro-ask` `pro-drawer` `pro-split` `pro-tabs` `pro-line` `pro-list-head` `pro-list` `pro-panel` `pro-row` `pro-pages` `pro-palette` `pro-bar` `pro-trail` `pro-notice` `pro-toasts` `pro-info` `pro-hints` `pro-help` `pro-undo` `pro-history` `pro-keys-sheet` `pro-entry` `pro-log` `pro-drop` `pro-file` |
 | [Core](docs/elements/core.md) `pro-ui/core` | 52 | What they are made with, for a control of your own |
 <!-- /parts -->
 

@@ -80,9 +80,26 @@ test('a click on the number beside a line types, and one with the name in it, of
   await t.click('#a', '.typed'); const n = await t.at('#a', '.typed'); await t.dragBy(n, 0, -40); eq(await t.get('#a', 'value'), 75, 'what is typed in is marked and not dragged'); await t.key('Escape');
   for (const [id, part] of [['b', 'value'], ['c', 'high'], ['d', 'value']]) { const was = await t.get(`#${id}`, part); await t.dragBy(await t.at(`#${id}`, '.typed'), 0, -40); eq(await t.get(`#${id}`, part), was, id); } clean();
 });
-test('the number beside a line has the room its page gives numbers, so every line over another ends where the boxes begin', async () => {
-  await t.put(`<div style="width:300px;--pro-field-room:72px">${FIELD()}<pro-slider id="b" label="Exposure" min="-4" max="4" step="0.01" unit="EV"></pro-slider><pro-slider id="c" label="Tint" min="-100"></pro-slider></div><div style="width:300px"><pro-slider id="d" label="Tint" min="-100"></pro-slider></div>`);
-  const box = await t.at('#a', '.box'), ends = await Promise.all(['b', 'c'].map(async (id) => (await t.at(`#${id}`, '.track')).r)); for (const r of ends) near(r, box.l); near((await t.at('#d', '.typed')).w, 56); clean();
+// A panel is read down: its names on one line, what they name on a second close to it.
+const PANEL = '<div style="width:420px"><pro-field id="a" label="Width" value="40" unit="px" note="of the picture"></pro-field><pro-slider id="b" label="Opacity" value="100" unit="%"></pro-slider><pro-row label="Speed"><pro-field id="c" bare value="2" unit="×"></pro-field></pro-row><pro-row label="Corners"><pro-slider id="d" bare label="Corners" value="12" unit="px"></pro-slider></pro-row><pro-row label="Shape"><pro-select id="e" value="Wide" options="Wide,Tall"></pro-select></pro-row></div>';
+test('every number of a panel begins where its controls begin, close to its name, with what it is a number of right behind it', async () => {
+  await t.put(PANEL); await t.wait(80);
+  const figures = ([sel, part]) => t.run(([s, p]) => { const q = document.querySelector(s).shadowRoot, at = q.querySelector(p), i = at.querySelector?.('input'), r = document.createRange(); if (i) { const b = i.getBoundingClientRect(), pad = parseFloat(getComputedStyle(i).paddingLeft); return { l: b.left + pad, r: b.right - parseFloat(getComputedStyle(i).paddingRight) }; } r.selectNodeContents(at); const b = r.getBoundingClientRect(); return { l: b.left, r: b.right }; }, [sel, part]);
+  const [a, b, c, d] = await Promise.all([['#a', '.num'], ['#b', '.typed'], ['#c', '.num'], ['#d', '.typed']].map(figures)), edge = (await t.at('#e')).l;
+  for (const [id, one] of Object.entries({ a, b, c, d })) { near(one.l, a.l, 1.5); ok(one.l - edge > 0 && one.l - edge < 12, `${id} begins ${one.l - edge} behind the controls`); }
+  for (const id of ['#a', '#c']) { const unit = await t.at(id, '.unit'), num = await t.at(id, '.num'); ok(unit.l - num.r <= 1, `${id}: its unit is ${unit.l - num.r} behind it`); } const box = await t.at('#a', '.box'), note = await t.at('#a', '.note'); near(box.w, 72); ok(note.l - box.r < 10, `the words after it are ${note.l - box.r} behind it`); clean();
+});
+test('beside its name a slider has its number first and then its line, and every line over another begins where the boxes end', async () => {
+  await t.put(`<div style="width:300px;--pro-field-room:90px">${FIELD()}<pro-slider id="b" label="Exposure" min="-4" max="4" step="0.01" unit="EV"></pro-slider><pro-slider id="c" label="Tint" min="-100"></pro-slider></div><div style="width:300px"><pro-slider id="d" bare label="Tint" min="-100"></pro-slider></div>`);
+  const box = await t.at('#a', '.box'), begins = await Promise.all(['b', 'c'].map(async (id) => (await t.at(`#${id}`, '.track')).l)); for (const l of begins) { near(l, begins[0]); ok(l - box.r >= 0 && l - box.r < 8, String(l - box.r)); }
+  const alone = [await t.at('#d', '.track'), await t.at('#d', '.typed')]; ok(alone[1].l >= alone[0].r, 'without a name its number is behind its line'); clean();
+});
+test('why a slider is off is said where its number stood, and the line gives way to it', async () => {
+  await t.put('<div style="width:300px"><pro-slider id="a" label="Start" value="40" unit="%" disabled why="Turn it on first"></pro-slider></div>'); await t.wait(80); const why = await t.at('#a', '.typed .why'), track = await t.at('#a', '.track'), at = await t.at('#a', '.typed');
+  ok(why.l - at.l < 12, String(why.l - at.l)); ok(track.l >= why.r, `${track.l} and ${why.r}`); clean();
+});
+test('a press beside the figures of a field that is typed in leaves the cursor in it', async () => {
+  await t.put(`<div ${PAD}>${FIELD()}</div>`); await t.focus('#a'); await t.key('5'); const box = await t.at('#a', '.box'); await t.page.mouse.click(box.r - 4, box.y); eq(await t.get('#a', 'editing'), true); await t.key('0', 'Enter'); eq(await t.get('#a', 'value'), 50); clean();
 });
 test('both ends of a range have the name the page gives it', async () => {
   await t.put('<pro-slider id="a" aria-label="Loop" low="20" high="70"></pro-slider>'); eq([await said('#a', '.first', 'aria-label'), await said('#a', '.last', 'aria-label')], ['Loop, from', 'Loop, to']); clean();
@@ -97,8 +114,8 @@ test('a field that is off or only read has the ring of any other when it is reac
   await t.put(`<div ${PAD}>${FIELD()}${FIELD('readonly', 'b')}${FIELD('disabled why="Locked by Anna"', 'c')}</div>`); const seen = [];
   for (const id of ['a', 'b', 'c']) { await t.focus(`#${id}`); await t.key('Shift'); seen.push([await t.style(`#${id}`, '.box', 'borderTopColor'), await t.style(`#${id}`, '.box', 'boxShadow')]); } eq(seen[1], seen[0]); eq(seen[2], seen[0]); clean();
 });
-test('a number has the room its page gives numbers, at the end of its row, and what is wrong with it has the whole column', async () => {
-  await t.put(`<div style="width:300px;--pro-field-room:72px">${FIELD()}${FIELD('', 'b')}</div><div style="width:300px">${FIELD('', 'c')}</div>`); const a = await t.at('#a', '.box'), c = await t.at('#c', '.box'); near(a.w, 72); near(a.x + a.w / 2, c.x + c.w / 2); ok(c.w > 150, String(c.w));
+test('a number has the room its page gives numbers, where the controls of its row begin, and what is wrong with it has the whole column', async () => {
+  await t.put(`<div style="width:300px;--pro-field-room:90px">${FIELD()}${FIELD('', 'b')}</div><div style="width:300px">${FIELD('', 'c')}${FIELD('bare', 'd')}</div>`); const [a, c, d] = await Promise.all(['a', 'c', 'd'].map((id) => t.at(`#${id}`, '.box'))); near(a.w, 90); near(c.w, 72); near(a.l, c.l); near(d.w, 300, 2);
   await t.run(() => { document.querySelector('#b').read = () => 'A width is from 0 to 200 of the picture'; }); await t.focus('#b'); await t.key('7', 'Enter'); const said = await t.at('#b', '.under'); ok(said.w > 150, String(said.w)); clean();
 });
 test('a slider of an app whose own help says why it is off keeps its number, and is told why all the same', async () => {
@@ -121,7 +138,7 @@ test('a hand that is down on a plus or a keyframe button of a field is seen', as
   clean();
 });
 test('what stands for no number stays in an empty field until one is typed', async () => {
-  await t.put(`<div ${PAD}>${FIELD('placeholder="Auto"')}</div>`); await t.focus('#a'); await t.key('Delete'); const shown = () => t.run(() => { const i = document.querySelector('#a').shadowRoot.querySelector('input'); return [i.matches(':placeholder-shown') && i.placeholder, getComputedStyle(i.nextElementSibling).display]; }); eq(await shown(), ['Auto', 'none']); await t.key('5'); eq((await shown())[0], false); ok((await shown())[1] !== 'none');
+  await t.put(`<div ${PAD}>${FIELD('placeholder="Auto"')}</div>`); await t.focus('#a'); await t.key('Delete'); const shown = () => t.run(() => { const i = document.querySelector('#a').shadowRoot.querySelector('input'); return [i.matches(':placeholder-shown') && i.placeholder, getComputedStyle(i.parentElement.nextElementSibling).display]; }); eq(await shown(), ['Auto', 'none']); await t.key('5'); eq((await shown())[0], false); ok((await shown())[1] !== 'none');
   await t.key('Delete', 'Backspace', 'Enter'); eq(await t.get('#a', 'mixed'), true); eq((await t.said('release')).at(-1).changed, true); clean();
 });
 test('a finger has 44 points of a field, and what a hand reads of its use is so there', async () => {

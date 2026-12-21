@@ -150,20 +150,20 @@ export const elements = {
     attributes: {
       origin: ORIGIN, press: ['jump | take', 'What a press on the line does: the thumb goes there, or it is taken where it stands.'], stops: 'Places that take hold, with a name or without: `Slow:.5 Normal:1 2`.', ticks: 'So many marks along the line.', ends: 'Words at its two ends, such as `Dark,Bright`.',
       inside: 'One row: the label and the number, and the line with its thumb under them. For a send, or many sliders under each other.', thin: 'A line that is thinner.', low: 'The lower end of a range. With `low` and `high`, `value` is `{ low, high }` and a form gets `low,high`.', high: 'The upper end of a range.', gap: 'The least that lies between the two ends.', state: STATE, controlled: `${CONTROLLED} It is for one number, and no range.`,
-      hidesWhy: 'Why it is off is told and not drawn where its number is, for an app whose own help says it.',
+      hidesWhy: 'Why it is off is told and not drawn where its number is, for an app whose own help says it.', hideValue: 'Draws no number, for where a field beside it holds the same one.',
     },
-    inside: 'ranged told places parts zero keepsAside letters toPosition inner bounded live takeAt goFrom point inHand fit',
+    inside: 'ranged told places parts zero front keepsAside letters toPosition inner bounded live takeAt goFrom point inHand fit',
   },
   'pro-field': {
     example: '<pro-field label="Width" value="1920" min="16" max="7680" unit="px" steps></pro-field>',
     attributes: {
-      short: 'A letter in place of the label, such as `W`.', speed: 'Points of dragging for one step.', travel: 'Points of dragging from one end to the other.', axis: ['both | x | y', 'Which way it is dragged.'], steps: 'Has a − and a + at its ends.', whileTyping: 'Tells `input` while a number is typed, and not only at Enter.',
+      short: 'A letter in place of the label, such as `W`.', note: 'A few words after the box, such as what it is a part of.', speed: 'Points of dragging for one step.', travel: 'Points of dragging from one end to the other.', axis: ['both | x | y', 'Which way it is dragged.'], steps: 'Has a − and a + at its ends.', whileTyping: 'Tells `input` while a number is typed, and not only at Enter.',
       controlled: CONTROLLED, placeholder: 'What stands in it while it is empty, which is `null`. Without it an emptied field stays as it was.', allowed: 'The only numbers it can be, such as `24 25 30`.', chars: 'As wide as so many letters.', ...KEYFRAMES, leaves: 'A box at its front says whether it sets the value or leaves it as it is, which is `null`.', state: STATE,
     },
     properties: { list: ['number[]', 'The numbers in `allowed`.'], read: ['((text: string, value: number) => number | string) | null | undefined', 'The page\'s own way to read what was typed, beside what the field reads in it, `NaN` where that is no number. It answers the number, or in words why it is not taken.'] },
     slots: { action: 'One button at its end.' },
     events: { grab: ['{ value: unknown; typed?: true }', 'A hand takes it. `typed` where a number was written, which is told and let go at once.'], ...KEYFRAME },
-    inside: 'behind follows lent told stride pace taken empties empty unset leave_ lend presses stepped under tellUnreadable end tellIfElsewhere begin put clean done',
+    inside: 'room behind follows lent told stride pace taken empties empty unset leave_ lend presses stepped under tellUnreadable end tellIfElsewhere begin put clean done',
   },
   'pro-pad': {
     example: '<pro-pad label="Tone" label-x="Drive" label-y="Air" x="20" y="-10" default-x="0" default-y="0"></pro-pad>',
@@ -461,7 +461,7 @@ export const elements = {
   },
   'pro-list-head': {
     example: '<pro-list label="Sounds"><pro-list-head label="Drums" count="2"></pro-list-head><pro-line value="k" label="Kick"></pro-line><pro-line value="s" label="Snare"></pro-line></pro-list>',
-    attributes: { count: ['= number | string | null', 'How many there are, or a few letters.'], open: 'The lines under it are seen.' }, events: { fold: [FOLD, 'It was folded or opened.'] }, slots: { default: 'Its name, where there is no `label`.', tools: 'Buttons at its end.' }, inside: 'text',
+    attributes: { count: ['= number | string | null', 'How many there are, or a few letters.'], open: 'The lines under it are seen.' }, events: { fold: [FOLD, 'It was folded or opened.'] }, slots: { default: 'Its name, where there is no `label`.', note: 'What is said of what is under it, or picks it: it follows the name.', tools: 'Buttons at its end.' }, inside: 'text',
   },
   'pro-list': {
     example: '<pro-list label="Media" value="a" many><pro-line value="a" label="Interview" icon="film"></pro-line><pro-line value="b" label="Street" icon="film"></pro-line></pro-list>',
@@ -485,7 +485,7 @@ export const elements = {
   'pro-panel': {
     example: '<pro-panel heading="Tone" switch on count="2"><pro-row label="Mode"><pro-segment value="soft"><option value="soft">Soft</option><option value="hard">Hard</option></pro-segment></pro-row></pro-panel>',
     attributes: {
-      fixed: 'It does not fold.', note: 'A few words at the end of its heading.', summary: 'What stands there in place of `note` while it is folded.', count: ['= number | string | null', 'How many there are in it, or a few letters.'], state: ['on | busy | done | failed | warning | …', 'A sign in its heading, as `pro-state` has it.'], changed: 'Something in it is not as it was at first: an arrow tells `reset`.', light: 'Without a frame, for a panel in a panel.', headingLevel: 'Which level its heading has on the page, 1 to 6.', switch: 'It has a power sign that turns it `on` and off.', sideways: 'Folded, it is a thin strip at the side.',
+      fixed: 'It does not fold.', note: 'A few words after its heading.', summary: 'What stands there in place of `note` while it is folded.', count: ['= number | string | null', 'How many there are in it, or a few letters.'], state: ['on | busy | done | failed | warning | …', 'A sign in its heading, as `pro-state` has it.'], changed: 'Something in it is not as it was at first: an arrow tells `reset`.', light: 'Without a frame, for a panel in a panel.', headingLevel: 'Which level its heading has on the page, 1 to 6.', switch: 'It has a power sign that turns it `on` and off.', sideways: 'Folded, it is a thin strip at the side.',
       busy: 'It shows this in place of what is in it. A text says what.', failed: 'It shows this in place of what is in it.', empty: 'It shows this in place of what is in it, while there is nothing.', floating: 'It is a small window over the work.', x: 'How far a floating one stands from the left.', y: 'How far a floating one stands from the top.', w: 'How wide a floating one is.', h: 'How high a floating one is.',
     },
     properties: { place: ['Place', 'Where a floating one stands.'] },

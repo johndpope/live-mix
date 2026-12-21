@@ -500,10 +500,13 @@ function aside(host) {
   if (track.classList.contains('cut')) { track.classList.remove('cut'); track.style.cssText = ''; }
   const el = because(host, true, (el) => {
     em = parseFloat(getComputedStyle(el).fontSize); const free = (to, n) => edge(box) - edge(host.$(to)) - n * em;
+    if (host.front) return [Math.max(0, host.$('.line').clientWidth - 40 - 2 * em)];
     return [Math.max(0, host.inside ? free('.name', 1.5) : Math.max(box.clientWidth - em / 2, free('.last', 3)))];
   });
   if (!el || host.inside) return;
   const words = document.createRange(); words.selectNodeContents(el);
+  // In front of the line they push it on, and it is drawn whole in what is left.
+  if (host.front) { const over = edge(words) - edge(track, 'left') + em; if (over > 0) { track.classList.add('cut'); track.style.marginLeft = `${over}px`; } return; }
   const cut = edge(track) - edge(words, 'left') + em;
   if (cut > 0) { track.classList.add('cut'); track.style.marginRight = `${cut}px`; track.style.setProperty('--long', `calc(100% + ${cut}px)`); }
 }
@@ -514,7 +517,7 @@ function aside(host) {
 export class ProSlider extends Turned {
   static props = {
     ...ValueElement.props, origin: null, bare: false, press: 'jump', stops: '', ticks: 0, ends: '', inside: false, thin: false, icon: '',
-    low: null, high: null, gap: 0, state: '', controlled: false, hidesWhy: false,
+    low: null, high: null, gap: 0, state: '', controlled: false, hidesWhy: false, hideValue: false,
   };
   static says = 'Holds one number, or the two ends of a range, along a line.';
   static help = {
@@ -534,6 +537,9 @@ export class ProSlider extends Turned {
     .cut .ticks { position: absolute; inset: 0; overflow: clip visible; } .ticks i { position: absolute; top: calc(50% + 4u); left: calc(var(--t) / 2 + (var(--long, 100%) - var(--t)) * var(--p)); height: 6u; border-left: 1px solid var(--pro-edge); } .ticks .home { border-color: var(--pro-text); height: 8u; }
     .state { margin-left: var(--pro-gap); } .label .state { margin-left: auto; } .label:has(.state:not(:empty)) .name { margin-right: 0; } .state:not(:empty) ~ .dot { margin-left: 0; }
     .typed { width: max(var(--value-room, calc(var(--pro-field-room, calc(56u + var(--pro-gap))) - var(--pro-gap))), calc(var(--n) * 1ch + 8u)); min-width: 0; margin-left: var(--pro-gap); justify-content: flex-end; } .typed > input { text-align: right; padding-right: 4u; }
+    :host([hide-value]) .typed:not(:has(input)) { display: none; }
+    /* Beside its name the number comes first, where the numbers in boxes begin, and the line has what is left: a panel is read down its values, and not across to them. */
+    .front { grid-template-columns: auto minmax(40px, 1fr) auto; } .front .track { grid-area: 1 / 2; } .front .state { grid-area: 1 / 3; } .front .ends { grid-column: 2; justify-self: end; } .front .typed { grid-area: 1 / 1; width: max(var(--value-room, var(--pro-field-room, 72u)), calc(var(--n) * 1ch + 11u)); margin: 0 var(--pro-gap) 0 0; padding-inline-start: calc(6u + 1px); justify-content: flex-start; } .front .typed > input { text-align: left; padding: 0 0 0 calc(6u + 1px); } .front .why.last { left: calc(6u + 1px); right: auto; text-align: left; }
     /* Words that are longer than the line stand past both of its ends, under the name and the number. */ .ends { grid-column: 1; justify-self: center; min-width: 100%; max-width: calc(100% + 40u); display: flex; justify-content: space-between; gap: var(--pro-gap); margin-top: 3px; font: var(--pro-hint-size)/1.3 var(--pro-font); color: var(--pro-muted); white-space: nowrap; overflow: hidden; } .ends:empty { display: none; } .ends span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } :host(:is([bare], :not([label]))) .ends { justify-self: start; }
     :host(:not([inside])) .track:not(.ranged) ~ .typed { cursor: ns-resize; touch-action: pan-y; }
     :host([mixed]) .fill { display: none; } :host([mixed]) .thumb { background: var(--pro-ground); box-shadow: inset 0 0 0 1px var(--pro-edge); }
@@ -549,6 +555,8 @@ export class ProSlider extends Turned {
   `)];
 
   get ranged() { return this.low !== null && this.high !== null; }
+  // Whether a name stands before it, its own or a row's.
+  get front() { return !this.inside && !this.icon && ((this.label !== '' && !this.bare) || Boolean(this.closest('pro-row'))); }
   get value() { return this.ranged ? new Ends(this.low, this.high) : this._p.value; }
   set value(v) {
     if (this.ranged && typeof v === 'string') { const [low, high] = v.split(','); v = { low, high }; }
@@ -691,7 +699,7 @@ export class ProSlider extends Turned {
     if (this._marks !== marks) setHtml(this.$('.ticks'), this._marks = marks);
     this.$('.ends').innerHTML = this.ends ? words(this.ends).map((w) => `<span>${esc(w)}</span>`).join('') : '';
     if (this._icon !== this.icon) { this._icon = this.icon; this.$('.sign_').innerHTML = icon(this.icon); this.$('.label').classList.toggle('iconed', Boolean(this.icon)); if (this.icon) this.setAttribute('icon', this.icon); }
-    this.$('.typed').style.setProperty('--n', this.letters());
+    this.$('.typed').style.setProperty('--n', this.letters()); this.$('.line').classList.toggle('front', this.front);
     // What moves it stands at its name, where it takes no room from the line.
     const state = this.$('.state'), [place, next] = this.bare || !this.label ? ['.line', '.typed'] : ['.label', '.dot'];
     if (state.parentNode !== this.$(place)) this.$(next).before(state);
@@ -754,7 +762,7 @@ export class ProField extends ValueElement {
   static focuses = true;
   static passes = true;
   static props = {
-    ...ValueElement.props, min: -Infinity, max: Infinity, bare: false, short: '', speed: null, travel: null, axis: 'both',
+    ...ValueElement.props, min: -Infinity, max: Infinity, bare: false, short: '', note: '', speed: null, travel: null, axis: 'both',
     steps: false, whileTyping: false, controlled: false, allowed: '', chars: null, readonly: false, inherited: '', own: false, leaves: false, keyframe: '', keyframeEnds: '', keyframeClear: false, placeholder: '', wrong: '', state: '',
   };
   static says = 'Holds a number that is typed, or dragged like a knob.';
@@ -764,28 +772,31 @@ export class ProField extends ValueElement {
   };
   static css = sheet(`${row}${stateCss}${keysCss}
     :host { align-items: start; } .label { align-self: start; height: var(--pro-row); }
-    :host([label]:not([bare])) { grid-template-columns: minmax(0, var(--pro-label)) minmax(min-content, 1fr); }
+    :host([label]:not([bare])) { grid-template-columns: minmax(0, var(--pro-label)) minmax(min-content, 1fr); --in-row: 72u; } :host([label][steps]:not([bare])) { --in-row: 112u; }
+    /* Beside a name its box begins where every control begins, and is as wide as the others and not as its row. Without that it fills what it stands in: a length is no number to grow by, so a box with a room does not. */ :host { --room: var(--pro-field-room, var(--in-row)); }
     .side { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--pro-gap); min-width: 0; }
-    .box { position: relative; isolation: isolate; --beyond: calc((var(--pro-row) - var(--pro-grip)) / 2 - 1px) 0; flex: 1; max-width: var(--pro-field-room, none); margin-inline-start: auto; display: flex; align-items: center; height: var(--pro-row); background: var(--pro-field); border: 1px solid var(--pro-edge); border-radius: var(--pro-radius); touch-action: pan-y; cursor: ns-resize; } .box::before { content: ""; position: absolute; z-index: -1; inset: var(--beyond); } .box.x { cursor: ew-resize; } .box.y { touch-action: pan-x; }
+    .box { position: relative; isolation: isolate; --beyond: calc((var(--pro-row) - var(--pro-grip)) / 2 - 1px) 0; flex: 1 1 auto; flex-grow: var(--room, 1); min-width: min(var(--room, 0px), 100%); max-width: 100%; display: flex; align-items: center; height: var(--pro-row); background: var(--pro-field); border: 1px solid var(--pro-edge); border-radius: var(--pro-radius); touch-action: pan-y; cursor: ns-resize; } .box::before { content: ""; position: absolute; z-index: -1; inset: var(--beyond); } .box.x { cursor: ew-resize; } .box.y { touch-action: pan-x; }
     @hover { .box:hover { border-color: var(--pro-text); } } .box:has(input:focus) { border-color: var(--pro-accent); box-shadow: 0 0 0 1px var(--pro-accent); }
     .short { flex: none; padding-left: 6u; font-size: var(--pro-label-size); color: var(--pro-muted); } .short:empty { display: none; } .state { padding-left: 6u; }
-    input { flex: 1; width: 0; min-width: calc(var(--m) * 1ch + 12u); height: 100%; padding: 0 6u; border: 0; background: none; text-align: right; font: var(--pro-number-size)/var(--pro-leading) var(--pro-figures); font-variant-numeric: tabular-nums; cursor: inherit; touch-action: inherit; outline: none; text-overflow: ellipsis; }
-    .unit { flex: none; margin-left: -6u; padding: 0 6u 0 .35em; font: var(--pro-number-size)/var(--pro-leading) var(--pro-figures); } .unit.tight { padding-left: 0; } .unit:empty { display: none; } .unit:has(+ .action:not([hidden]), + .action + .step:not([hidden])) { padding-right: 2u; }
+    /* The figures begin at the front and what they are a number of follows them, so the field to type in is as wide as what stands in it: the same words, not seen, hold its room. */ .num { flex: 0 1 auto; display: grid; min-width: 0; height: 100%; align-items: center; font: var(--pro-number-size)/var(--pro-leading) var(--pro-figures); font-variant-numeric: tabular-nums; } .num > * { grid-area: 1 / 1; } .as { min-width: calc(1ch + 13u); padding: 0 7u 0 6u; overflow: hidden; white-space: pre; visibility: hidden; }
+    input { width: 0; min-width: 100%; height: 100%; padding: 0 6u; border: 0; background: none; text-align: start; font: inherit; font-variant-numeric: inherit; letter-spacing: inherit; cursor: inherit; touch-action: inherit; outline: none; text-overflow: ellipsis; }
+    .unit { flex: none; margin-left: -7u; padding: 0 6u 0 .35em; font: var(--pro-number-size)/var(--pro-leading) var(--pro-figures); } .unit.tight { padding-left: 0; } .unit:empty { display: none; } .unit:has(+ .action:not([hidden]), + .action + .step:not([hidden])) { padding-right: 2u; }
     /* The room beside a box that is as wide as its figures is the page's: a press and a pointer there are not the number's. */ :host(:state(fits)) { pointer-events: none; } :host(:state(fits)) :is(.label, .side > *) { pointer-events: auto; }
-    .fits { flex: none; margin-inline-start: 0; } .fits input { flex: none; min-width: 0; width: calc(var(--chars) * 1.05ch + 12u); }
-    :host([editing]) .box, .box.unset { cursor: text; } :host([editing]) input { -webkit-user-select: text; user-select: text; touch-action: auto; font-size: max(var(--pro-number-size), var(--pro-type-size)); }
+    .fits { flex: none; min-width: calc(var(--chars) * 1.05ch + 14u); font: var(--pro-number-size)/var(--pro-leading) var(--pro-figures); font-variant-numeric: tabular-nums; }
+    :host([editing]) .box, .box.unset { cursor: text; } :host([editing]) input { -webkit-user-select: text; user-select: text; touch-action: auto; } :host([editing]) .num { font-size: max(var(--pro-number-size), var(--pro-type-size)); }
     :host(:not([editing])) .sign { display: none; } .sign { flex: none; border-right: 1px solid var(--pro-line); }
-    input:focus-visible { outline: none; } input::selection { background: var(--pro-accent); color: var(--pro-on-accent); } input::placeholder { color: var(--pro-muted); opacity: 1; } input:placeholder-shown:not([placeholder=""]) ~ .unit { display: none; }
+    input:focus-visible { outline: none; } input::selection { background: var(--pro-accent); color: var(--pro-on-accent); } input::placeholder { color: var(--pro-muted); opacity: 1; } .num:has(input:placeholder-shown:not([placeholder=""])) + .unit { display: none; }
     .less { border-right: 1px solid var(--pro-line); } .more { border-left: 1px solid var(--pro-line); } .less, .sign { border-start-end-radius: 0; border-end-end-radius: 0; } .more { border-start-start-radius: 0; border-end-start-radius: 0; }
     .sets { flex: none; display: grid; place-items: center; width: var(--pro-grip); height: 100%; } .sets:not([hidden]) ~ .short { padding-left: 0; } .sets i { display: grid; place-items: center; width: 14u; height: 14u; border-radius: 3u; box-shadow: inset 0 0 0 1px var(--pro-edge); color: var(--pro-on-accent); } .sets .icon { width: 10u; height: 10u; stroke-width: 2.5; } .sets[aria-checked=true] i { background: var(--pro-accent); box-shadow: none; } @hover { .sets[aria-checked=false]:hover i { box-shadow: inset 0 0 0 1px var(--pro-text); } }
-    :host([steps]) input:has(+ .unit:empty) { text-align: center; } :host([steps]) .unit { padding-right: 6u; }
-    .action { flex: none; display: flex; align-items: center; } .under { flex: 1 0 100%; display: grid; grid-template-columns: var(--pro-icon) minmax(0, 1fr); gap: var(--pro-gap); padding: 3u 0; font-size: var(--pro-label-size); line-height: var(--pro-leading); color: var(--pro-muted); } .under:empty { display: none; } .under.bad { color: var(--pro-danger); }
+    :host([steps]) :is(.num, .unit) { margin-inline: auto; } :host([steps]) .num:has(+ .unit:not(:empty)) { margin-inline-end: 0; } :host([steps]) .unit { margin-inline-start: -7u; padding-right: 6u; }
+    .note { flex: 0 1 auto; min-width: 0; padding-inline-start: 3u; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--pro-label-size); color: var(--pro-muted); } .note:empty { display: none; }
+    .action { flex: none; margin-inline-start: auto; display: flex; align-items: center; } .under { flex: 1 0 100%; display: grid; grid-template-columns: var(--pro-icon) minmax(0, 1fr); gap: var(--pro-gap); padding: 3u 0; font-size: var(--pro-label-size); line-height: var(--pro-leading); color: var(--pro-muted); } .under:empty { display: none; } .under.bad { color: var(--pro-danger); }
     :host(:state(driven):not([held], [editing], [mixed])) .box:not(.wrong) input { color: var(--pro-automation); }
-    .lent input { font-style: italic; color: var(--pro-muted); } :host([mixed]:not([editing])) input { color: var(--pro-muted); }
+    .lent .num { font-style: italic; } .lent input { color: var(--pro-muted); } :host([mixed]:not([editing])) input { color: var(--pro-muted); }
     .box.wrong, .box.wrong:has(input:focus) { border-color: var(--pro-danger); box-shadow: 0 0 0 1px var(--pro-danger); } .wrong input { color: var(--pro-danger); }
     .box.held, :host([held]:not([editing])) .box:not(.wrong) { border-color: var(--pro-accent); } :host([held]:not([editing])) input { font-weight: 600; }
     :host([readonly]) .box { background: none; border-color: transparent; cursor: text; } :host([readonly]) input { -webkit-user-select: text; user-select: text; }
-    :host([disabled]) { color: var(--pro-off); } :host([disabled]) .box { border-color: var(--pro-line); background: none; cursor: default; } :host([disabled]) :is(.unit, .short, input) { color: var(--pro-off); }
+    :host([disabled]) { color: var(--pro-off); } :host([disabled]) .box { border-color: var(--pro-line); background: none; cursor: default; } :host([disabled]) :is(.unit, .short, .note, input) { color: var(--pro-off); }
     :host([disabled]) .sets i { box-shadow: inset 0 0 0 1px var(--pro-line); } :host([disabled]) .sets[aria-checked=true] i { background: var(--pro-line); color: var(--pro-muted); }
     /* It is reached to be read, also where it cannot be set. */ :host(:is([readonly], [disabled])) .box:has(input:focus) { border-color: var(--pro-accent); }
   `);
@@ -831,16 +842,16 @@ export class ProField extends ValueElement {
   done(back) { const lent = this.follows && this._from === null; super.done(back); if (back && lent) { this.mixed = false; this.own = false; } }
 
   build() {
-    this.shadowRoot.innerHTML = `${labelHtml}<div class="side"><div class="box" part="box"><button class="sets" role="checkbox"><i>${icon('check')}</i></button><button class="step less" tabindex="-1" aria-label="Less">${icon('minus')}</button><span class="short"></span><span class="state"></span><input type="text" enterkeyhint="done" autocomplete="off" spellcheck="false" role="spinbutton"><span class="unit"></span><span class="action" hidden><slot name="action"></slot></span><button class="step more" tabindex="-1" aria-label="More">${icon('plus')}</button></div>
+    this.shadowRoot.innerHTML = `${labelHtml}<div class="side"><div class="box" part="box"><button class="sets" role="checkbox"><i>${icon('check')}</i></button><button class="step less" tabindex="-1" aria-label="Less">${icon('minus')}</button><span class="short"></span><span class="state"></span><span class="num"><span class="as" aria-hidden="true"></span><input type="text" enterkeyhint="done" autocomplete="off" spellcheck="false" role="spinbutton"></span><span class="unit"></span><span class="action" hidden><slot name="action"></slot></span><button class="step more" tabindex="-1" aria-label="More">${icon('plus')}</button></div><span class="note"></span>
       ${keysHtml}<div class="under" role="alert"></div></div>`;
     const input = this.$('input'), box = this.$('.box'), inBox = (g, sel) => g.path.some((n) => n.matches?.(sel));
-    input.before(signFor(input));
+    this.$('.num').before(signFor(input));
     const wrong = (is) => { box.classList.toggle('wrong', is); input.setAttribute('aria-invalid', is); };
     const shown = () => (this.mixed ? '' : this.parts[0].replace('−', '-'));
     const open = () => {
       if (this.disabled || this.readonly) return;
       this.editing = true; this.toggleAttribute('editing', true);
-      input._was = input.value = shown(); input.select();
+      input._was = input.value = shown(); this.room(); input.select();
     };
     const close = (keep) => {
       if (!this.editing) return false;
@@ -879,11 +890,15 @@ export class ProField extends ValueElement {
     });
     for (const [sel, n] of [['.less', -1], ['.more', 1]]) this.presses(this.$(sel), n, input);
     // The press must not put the cursor in: only a click that was no drag does.
-    box.addEventListener('mousedown', (e) => { if (!this.editing && !this.readonly && !this.unset) e.preventDefault(); });
+    // Beside the figures the box is still the field: a press there leaves the cursor in, at their end.
+    box.addEventListener('mousedown', (e) => {
+      if (!this.editing) { if (!this.readonly && !this.unset) e.preventDefault(); return; }
+      if (e.target.matches('.box, .unit, .short')) { e.preventDefault(); const end = e.target.matches('.short') ? 0 : input.value.length; input.setSelectionRange(end, end); }
+    });
     input.addEventListener('focus', open);
     input.addEventListener('blur', () => close(true));
     input.addEventListener('input', (e) => {
-      e.stopPropagation();
+      e.stopPropagation(); this.room();
       // Out of its range it is marked and not told. Where one letter more may bring it in, as
       // in 1 of 120, that waits until the hand rests, and what is wrong with it does too.
       const v = this.parse(input.value), own = Number.isNaN(v) ? v : this.taken(input.value), why = typeof own === 'string' ? own : this.end(v), soon = why && (typeof own === 'string' || (v < 0 ? v > this.max : v < this.min));
@@ -962,6 +977,8 @@ export class ProField extends ValueElement {
   get stride() { return this.step || 1; }
   get pace() { const step = this.step || 1; return this.speed ?? (this.travel ? this.travel * step / (this.max - this.min) || 2 : paceOf(step, this.min, this.max)); }
 
+  // The words that hold the room of what stands in the field.
+  room() { const as = this.$('.as'), { value, placeholder } = this.$('input'), text = value || placeholder; if (as.textContent !== text) as.textContent = text; }
   draw() {
     const input = this.$('input'), box = this.$('.box'), [number, unit] = this.parts;
     // What was not taken is over once another number stands here, as after an undo.
@@ -973,12 +990,12 @@ export class ProField extends ValueElement {
       input._was = text; if (other) { input.value = text; if (this.editing) input.select(); }
     }
     this.toggleAttribute('editing', Boolean(this.editing));
-    input.inputMode = padFor(this); input.placeholder = this.placeholder;
+    input.inputMode = padFor(this); input.placeholder = this.placeholder; this.room();
     const u = this.$('.unit'); if (u.textContent !== unit) u.textContent = unit; u.classList.toggle('tight', /^[%°×]$/.test(unit));
-    this.$('.short').textContent = this.short;
+    this.$('.short').textContent = this.short; this.$('.note').textContent = this.note;
     this.$('.sign').hidden = this.min >= 0;
     box.classList.toggle('lent', this.lent); box.classList.toggle('unset', this.unset); box.classList.toggle('fits', this.chars !== null); inState(this, 'fits', this.chars !== null); box.classList.toggle('x', this.axis === 'x'); box.classList.toggle('y', this.axis === 'y');
-    box.style.setProperty('--chars', this.chars ?? 0); box.style.setProperty('--m', Math.max(2, broad(number)));
+    box.style.setProperty('--chars', (this.chars ?? 0) + unit.length);
     for (const [sel, end] of [['.less', this.min], ['.more', this.max]]) { const b = this.$(sel); b.hidden = !this.steps || this.readonly; b.setAttribute('aria-disabled', this.disabled || (!this.mixed && this.value === end)); }
     drawLabel(this); drawState(this); drawKeys(this);
     const sets = this.$('.sets'); sets.hidden = !this.leaves; sets.setAttribute('aria-checked', this.own); sets.firstElementChild.firstElementChild.style.visibility = this.own ? '' : 'hidden'; sets.setAttribute('aria-label', `Set ${this.label}`); this.standing(sets); sets.dataset.proTip = this.own ? `Set|This sets it. A press leaves it as it is.` : 'Left as it is|A press sets it.';

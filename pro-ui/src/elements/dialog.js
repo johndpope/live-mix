@@ -9,8 +9,8 @@ import { clamp } from '../core/value.js';
 import { typing } from '../core/keys.js';
 import { alone, openIn } from '../core/over.js';
 import { cameBy, keeps, refocus, opener, softly } from '../core/press.js';
-import { byId, inside } from '../core/tree.js';
-import { stops, firstStop, focusIn, says } from './helpers.js';
+import { byId, inside, up } from '../core/tree.js';
+import { stops, stopsAt, within, firstStop, focusIn, says } from './helpers.js';
 import './progress.js';
 import './press.js';
 import { signOf } from './lines.js';
@@ -18,11 +18,19 @@ import { stateWord } from './state.js';
 
 // Where the focus goes back to: what opened it, or what stood next to that when it
 // is no longer there. Where nothing had it, nothing gets it: the next Enter would press that.
+// What stands around it is remembered as it opens and looked through only when it closes on something that has gone: to
+// ask a whole page what takes a key costs more than to open the dialog.
 function wayBack(from = opener()) {
   if (!from || from === document.body) return () => {};
-  const all = stops(document.body), i = all.findIndex((n) => n === from || from?.contains?.(n) || from?.shadowRoot?.contains(n));
-  const near = i < 0 ? [from] : [all[i], ...all.slice(i + 1), ...all.slice(0, i).reverse()], came = cameBy();
-  return () => { const to = near.find((n) => n?.isConnected && n.checkVisibility()); if (to) { refocus(to); came(); } };
+  const came = cameBy(), path = [...up(from)], around = path.slice(1).map((el, i) => { const all = within(el), at = all.indexOf(path[i]); return { el, after: all.slice(at + 1), before: all.slice(0, Math.max(0, at)).reverse() }; });
+  const there = (n) => n.isConnected && n.checkVisibility(), one = (n) => (n.isConnected ? stopsAt(n) : []);
+  // What comes after it, from near to far, and then what came before it, which what it stood in did too.
+  const next = () => {
+    for (const { after } of around) for (const n of after) { const to = one(n)[0]; if (to) return to; }
+    for (const { el, before } of around) { for (const n of before) { const to = one(n).at(-1); if (to) return to; } if (one(el)[0] === el) return el; }
+    return null;
+  };
+  return () => { const to = there(from) ? one(from)[0] ?? from : next(); if (to) { refocus(to); came(); } };
 }
 
 export class ProDialog extends ProElement {
@@ -160,7 +168,7 @@ export class ProDialog extends ProElement {
       // Who has gone on with the work beside it stays there.
       const now = deepActive(), back = box.open || !now || now === document.body || box.matches(':focus-within');
       this.raise_(false);
-      if (back) this._back?.(); this.emit('closed', this._ended ?? { how: 'button', value: null }, { bubbles: false }); this._ended = null;
+      if (back) this._back?.(); this._back = null; this.emit('closed', this._ended ?? { how: 'button', value: null }, { bubbles: false }); this._ended = null;
     } else if (is && this.isModal !== box.matches(':modal')) {
       // It goes beside the work, or over it, while it is open.
       const now = deepActive(); this.raise_(true); if (inside(now, this)) now.focus(softly);
