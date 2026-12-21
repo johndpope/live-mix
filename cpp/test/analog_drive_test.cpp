@@ -9,6 +9,7 @@
 #include <limits>
 
 #include "../devices/analog-drive/analog_drive.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 using namespace testkit;
@@ -24,30 +25,6 @@ static const int kLatency = AnalogDrive::kLatency;
 enum Circuit : int { kTape = 0, kConsole, kTransformer, kTriode, kPentode, kCircuits };
 static const char* kNames[kCircuits] = {"Tape preamp", "Console", "Transformer", "Triode", "Pentode"};
 
-static void fft(std::vector<std::complex<double>>& a) {
-  const size_t n = a.size();
-  for (size_t i = 1, j = 0; i < n; ++i) {
-    size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) std::swap(a[i], a[j]);
-  }
-  for (size_t length = 2; length <= n; length <<= 1) {
-    const double angle = -2.0 * kPi / static_cast<double>(length);
-    const std::complex<double> step(std::cos(angle), std::sin(angle));
-    for (size_t i = 0; i < n; i += length) {
-      std::complex<double> w(1.0, 0.0);
-      for (size_t k = 0; k < length / 2; ++k) {
-        const std::complex<double> u = a[i + k];
-        const std::complex<double> v = a[i + k + length / 2] * w;
-        a[i + k] = u + v;
-        a[i + k + length / 2] = u - v;
-        w *= step;
-      }
-    }
-  }
-}
-
 // Hann-windowed magnitude spectrum in dBFS of 65536 samples from `offset`.
 static std::vector<double> spectrum_db(const std::vector<float>& x, size_t offset) {
   const size_t n = 65536;
@@ -56,7 +33,7 @@ static std::vector<double> spectrum_db(const std::vector<float>& x, size_t offse
     const double window = 0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(n));
     a[i] = (offset + i < x.size() ? x[offset + i] : 0.0) * window;
   }
-  fft(a);
+  fourier_transform(a);
   std::vector<double> out(n / 2);
   for (size_t i = 0; i < n / 2; ++i) out[i] = db(std::abs(a[i]) * 4.0 / static_cast<double>(n));
   return out;

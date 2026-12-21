@@ -9,8 +9,10 @@
 // here is a number.
 
 #include "../devices/prepared-piano/prepared_piano.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
+#include <complex>
 #include <cstring>
 
 using namespace testkit;
@@ -168,40 +170,16 @@ static double spectrum_rms(const std::vector<float>& x, double rate, double lo, 
   to = std::min(to, x.size());
   size_t n = 1;
   while (static_cast<double>(n) < 0.085 * rate) n <<= 1;
-  std::vector<double> re(n), im(n);
+  std::vector<std::complex<double>> bins(n);
   double power = 0.0;
   int frames = 0;
   for (size_t start = from; start + n <= to; start += n / 2) {
     for (size_t i = 0; i < n; ++i) {
-      re[i] = x[start + i] * (0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(n)));
-      im[i] = 0.0;
+      bins[i] = x[start + i] * (0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(n)));
     }
-    for (size_t i = 1, j = 0; i < n; ++i) {  // bit reversal
-      size_t bit = n >> 1;
-      for (; j & bit; bit >>= 1) j ^= bit;
-      j ^= bit;
-      if (i < j) {
-        std::swap(re[i], re[j]);
-        std::swap(im[i], im[j]);
-      }
-    }
-    for (size_t len = 2; len <= n; len <<= 1) {
-      const double angle = -2.0 * kPi / static_cast<double>(len);
-      for (size_t i = 0; i < n; i += len) {
-        for (size_t k = 0; k < len / 2; ++k) {
-          const double wr = std::cos(angle * static_cast<double>(k)), wi = std::sin(angle * static_cast<double>(k));
-          const double ur = re[i + k], ui = im[i + k];
-          const double vr = re[i + k + len / 2] * wr - im[i + k + len / 2] * wi;
-          const double vi = re[i + k + len / 2] * wi + im[i + k + len / 2] * wr;
-          re[i + k] = ur + vr;
-          im[i + k] = ui + vi;
-          re[i + k + len / 2] = ur - vr;
-          im[i + k + len / 2] = ui - vi;
-        }
-      }
-    }
+    fourier_transform(bins);
     for (size_t k = static_cast<size_t>(lo * n / rate); k <= static_cast<size_t>(hi * n / rate) && k < n / 2; ++k) {
-      power += 2.0 * (re[k] * re[k] + im[k] * im[k]);
+      power += 2.0 * std::norm(bins[k]);
     }
     ++frames;
   }

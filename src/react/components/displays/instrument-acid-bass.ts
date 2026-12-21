@@ -13,6 +13,7 @@
 // note alone: the keys are played through again, the way the header plays
 // them, and the line is what that leaves.
 
+import { Fft } from '../../../core/devices/native/cleanup/fft'
 import {
   INK,
   clamp,
@@ -240,46 +241,10 @@ export function acidDrive(drive: number): { pre: number; post: number } {
 /** The samples one cycle is kept in, and the harmonics read off it. */
 const ACID_CYCLE = 512
 export const ACID_PARTIALS = 128
-/** The cosine at each point around the circle; the sine is the same three quarters of a turn on. */
-const ACID_TURN = Float64Array.from({ length: ACID_CYCLE }, (_, i) =>
-  Math.cos((2 * Math.PI * i) / ACID_CYCLE),
-)
+/** One cycle, or the two parts of every harmonic of it: the transform takes the one to the other in place. */
 const acidRe = new Float64Array(ACID_CYCLE)
 const acidIm = new Float64Array(ACID_CYCLE)
-
-/** The two parts of every harmonic of the cycle in `re` and `im`, by halves; they hold them afterwards. */
-function acidTransform(re: Float64Array, im: Float64Array): void {
-  const n = ACID_CYCLE
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j ^= bit
-    if (i < j) {
-      const keepRe = re[i]
-      re[i] = re[j]
-      re[j] = keepRe
-      const keepIm = im[i]
-      im[i] = im[j]
-      im[j] = keepIm
-    }
-  }
-  for (let size = 2; size <= n; size *= 2) {
-    const stride = n / size
-    for (let k = 0; k < size / 2; k++) {
-      const cos = ACID_TURN[k * stride]
-      const sin = ACID_TURN[(k * stride + (3 * n) / 4) % n]
-      for (let a = k; a < n; a += size) {
-        const b = a + size / 2
-        const turnedRe = re[b] * cos + im[b] * sin
-        const turnedIm = im[b] * cos - re[b] * sin
-        re[b] = re[a] - turnedRe
-        im[b] = im[a] - turnedIm
-        re[a] += turnedRe
-        im[a] += turnedIm
-      }
-    }
-  }
-}
+const acidTransform = new Fft(ACID_CYCLE)
 
 /** `WaveOsc::next` and the gains `AcidBass::process` gives it: harmonic `n` of the oscillator, every one of a sawtooth or the odd ones of a square at 0.55 of it. */
 function acidMade(square: boolean, n: number): number {
@@ -320,7 +285,7 @@ function acidLoopPassed(
     acidRe[ACID_CYCLE - n] = acidRe[n]
     acidIm[ACID_CYCLE - n] = -acidIm[n]
   }
-  acidTransform(acidRe, acidIm)
+  acidTransform.forward(acidRe, acidIm)
   let passed = 0
   let stood = 0
   for (let i = 0; i < ACID_CYCLE; i++) {
@@ -406,12 +371,12 @@ export function acidPartials(
     acidRe[ACID_CYCLE - n] = acidRe[n]
     acidIm[ACID_CYCLE - n] = -acidIm[n]
   }
-  acidTransform(acidRe, acidIm)
+  acidTransform.forward(acidRe, acidIm)
   for (let i = 0; i < ACID_CYCLE; i++) {
     acidRe[i] = acidSaturate(acidRe[i])
     acidIm[i] = 0
   }
-  acidTransform(acidRe, acidIm)
+  acidTransform.forward(acidRe, acidIm)
   partials.fill(0)
   for (let n = 1; n <= most; n++)
     partials[n] = (post * 2 * Math.hypot(acidRe[n], acidIm[n])) / ACID_CYCLE

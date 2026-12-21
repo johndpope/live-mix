@@ -7,7 +7,10 @@
 // The model's constants are written out again here, not read from the
 // device, so that a change to the device has to answer to them.
 
+#include <complex>
+
 #include "../devices/ice/ice.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 using namespace testkit;
@@ -166,33 +169,14 @@ static std::vector<double> power_spectrum(const std::vector<float>& x, size_t fr
   const size_t length = to - from;
   size_t n = 1;
   while (n < pad * length) n <<= 1;
-  std::vector<double> re(n, 0.0), im(n, 0.0);
+  std::vector<std::complex<double>> bins(n);
   for (size_t i = 0; i < length; ++i) {
     const double w = hann ? 0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(length)) : 1.0;
-    re[i] = w * x[from + i];
+    bins[i] = w * x[from + i];
   }
-  for (size_t i = 1, j = 0; i < n; ++i) {
-    size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) std::swap(re[i], re[j]);
-  }
-  for (size_t span = 2; span <= n; span <<= 1) {
-    const double angle = -2.0 * kPi / static_cast<double>(span);
-    for (size_t start = 0; start < n; start += span) {
-      for (size_t k = 0; k < span / 2; ++k) {
-        const double c = std::cos(angle * static_cast<double>(k)), sn = std::sin(angle * static_cast<double>(k));
-        const size_t a = start + k, b = a + span / 2;
-        const double tr = re[b] * c - im[b] * sn, ti = re[b] * sn + im[b] * c;
-        re[b] = re[a] - tr;
-        im[b] = im[a] - ti;
-        re[a] += tr;
-        im[a] += ti;
-      }
-    }
-  }
+  fourier_transform(bins);
   std::vector<double> power(n / 2);
-  for (size_t k = 0; k < n / 2; ++k) power[k] = re[k] * re[k] + im[k] * im[k];
+  for (size_t k = 0; k < n / 2; ++k) power[k] = std::norm(bins[k]);
   return power;
 }
 

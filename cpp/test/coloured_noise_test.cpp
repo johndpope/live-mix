@@ -7,9 +7,11 @@
 // was moved. The noise itself (the generator and the colour filter) is proved
 // in cpp/test/colour_test.cpp.
 
+#include <complex>
 #include <ctime>
 
 #include "../devices/coloured-noise/coloured_noise.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 using namespace testkit;
@@ -48,43 +50,12 @@ static double apart(const Stereo& a, const Stereo& b) {
   return worst;
 }
 
-static void fft(std::vector<double>& re, std::vector<double>& im) {
-  const size_t n = re.size();
-  for (size_t i = 1, j = 0; i < n; ++i) {
-    size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) {
-      std::swap(re[i], re[j]);
-      std::swap(im[i], im[j]);
-    }
-  }
-  for (size_t size = 2; size <= n; size <<= 1) {
-    const double angle = -2.0 * kPi / static_cast<double>(size);
-    const double wr = std::cos(angle), wi = std::sin(angle);
-    for (size_t start = 0; start < n; start += size) {
-      double cr = 1.0, ci = 0.0;
-      for (size_t k = 0; k < size / 2; ++k) {
-        const size_t a = start + k, b = a + size / 2;
-        const double tr = re[b] * cr - im[b] * ci;
-        const double ti = re[b] * ci + im[b] * cr;
-        re[b] = re[a] - tr;
-        im[b] = im[a] - ti;
-        re[a] += tr;
-        im[a] += ti;
-        const double next = cr * wr - ci * wi;
-        ci = cr * wi + ci * wr;
-        cr = next;
-      }
-    }
-  }
-}
-
 // The power of `x` from `from` on, bin by bin: Hann frames of `size` half
 // overlapped and averaged, scaled so that the bins of a band add up to the
 // mean square the signal has in that band, whatever the size and the rate.
 static std::vector<double> spectrum(const std::vector<float>& x, size_t from = 0, size_t size = 16384) {
-  std::vector<double> power(size / 2, 0.0), re(size), im(size), window(size);
+  std::vector<double> power(size / 2, 0.0), window(size);
+  std::vector<std::complex<double>> bins(size);
   double window_power = 0.0;
   for (size_t i = 0; i < size; ++i) {
     window[i] = 0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(size));
@@ -92,12 +63,9 @@ static std::vector<double> spectrum(const std::vector<float>& x, size_t from = 0
   }
   size_t frames = 0;
   for (size_t start = from; start + size <= x.size(); start += size / 2) {
-    for (size_t i = 0; i < size; ++i) {
-      re[i] = window[i] * x[start + i];
-      im[i] = 0.0;
-    }
-    fft(re, im);
-    for (size_t k = 1; k < size / 2; ++k) power[k] += re[k] * re[k] + im[k] * im[k];
+    for (size_t i = 0; i < size; ++i) bins[i] = window[i] * x[start + i];
+    fourier_transform(bins);
+    for (size_t k = 1; k < size / 2; ++k) power[k] += std::norm(bins[k]);
     ++frames;
   }
   const double scale = frames > 0 ? 2.0 / (static_cast<double>(frames) * static_cast<double>(size) * window_power) : 0.0;

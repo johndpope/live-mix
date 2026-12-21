@@ -8,6 +8,7 @@
 #include <cstdlib>
 
 #include "../devices/vintage-digital/vintage_digital.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 using namespace testkit;
@@ -96,29 +97,6 @@ static double tone_to_rest(const std::vector<float>& x, double hz, double sample
   return db(std::sqrt(0.5 * (a * a + b * b)) / std::max(rest, 1.0e-12));
 }
 
-static void fft(std::vector<std::complex<double>>& a) {
-  const size_t n = a.size();
-  for (size_t i = 1, j = 0; i < n; ++i) {
-    size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) std::swap(a[i], a[j]);
-  }
-  for (size_t length = 2; length <= n; length <<= 1) {
-    const double angle = -2.0 * kPi / static_cast<double>(length);
-    const std::complex<double> turn(std::cos(angle), std::sin(angle));
-    for (size_t i = 0; i < n; i += length) {
-      std::complex<double> w(1.0);
-      for (size_t k = 0; k < length / 2; ++k) {
-        const std::complex<double> u = a[i + k], v = a[i + k + length / 2] * w;
-        a[i + k] = u + v;
-        a[i + k + length / 2] = u - v;
-        w *= turn;
-      }
-    }
-  }
-}
-
 struct Line {
   double hz, level;
 };
@@ -137,7 +115,7 @@ static std::vector<Line> lines(const std::vector<float>& x, size_t from, size_t 
     a[i] = w * x[from + i];
     window_sum += w;
   }
-  fft(a);
+  fourier_transform(a);
   std::vector<double> magnitude(n / 2);
   for (size_t i = 0; i < n / 2; ++i) magnitude[i] = 2.0 * std::abs(a[i]) / window_sum;
   std::vector<Line> out;

@@ -7,6 +7,7 @@
 #include <complex>
 
 #include "../devices/auto-filter/auto_filter.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 using namespace testkit;
@@ -31,30 +32,6 @@ static void setup(int type, int slope, float cutoff, float q, float rate = kRate
   device.set_param(p::kResonance, q);
 }
 
-static void fft(std::vector<std::complex<double>>& a) {
-  const size_t n = a.size();
-  for (size_t i = 1, j = 0; i < n; ++i) {
-    size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) std::swap(a[i], a[j]);
-  }
-  for (size_t length = 2; length <= n; length <<= 1) {
-    const double angle = -2.0 * kPi / static_cast<double>(length);
-    const std::complex<double> step(std::cos(angle), std::sin(angle));
-    for (size_t i = 0; i < n; i += length) {
-      std::complex<double> w(1.0, 0.0);
-      for (size_t k = 0; k < length / 2; ++k) {
-        const std::complex<double> u = a[i + k];
-        const std::complex<double> v = a[i + k + length / 2] * w;
-        a[i + k] = u + v;
-        a[i + k + length / 2] = u - v;
-        w *= step;
-      }
-    }
-  }
-}
-
 static const size_t kIrSize = 65536;
 static const double kBin = kRate / static_cast<double>(kIrSize);
 
@@ -65,7 +42,7 @@ static std::vector<double> response_db() {
   Stereo ir = run(device, click);
   std::vector<std::complex<double>> a(kIrSize);
   for (size_t i = 0; i < kIrSize; ++i) a[i] = ir.left[i];
-  fft(a);
+  fourier_transform(a);
   std::vector<double> out(kIrSize / 2);
   for (size_t i = 0; i < out.size(); ++i) out[i] = db(std::abs(a[i]));
   return out;

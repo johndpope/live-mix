@@ -10,6 +10,7 @@
 #include <string>
 
 #include "../devices/seasons/seasons.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 using namespace testkit;
@@ -26,29 +27,6 @@ static const char* const kSeasonName[4] = {"spring", "summer", "autumn", "winter
 
 // --- measuring ------------------------------------------------------------------------------
 
-static void fft(std::vector<std::complex<double>>& a) {
-  const size_t n = a.size();
-  for (size_t i = 1, j = 0; i < n; ++i) {
-    size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) std::swap(a[i], a[j]);
-  }
-  for (size_t len = 2; len <= n; len <<= 1) {
-    const double angle = -2.0 * kPi / static_cast<double>(len);
-    const std::complex<double> root(std::cos(angle), std::sin(angle));
-    for (size_t i = 0; i < n; i += len) {
-      std::complex<double> w(1.0);
-      for (size_t k = 0; k < len / 2; ++k) {
-        const std::complex<double> u = a[i + k], v = a[i + k + len / 2] * w;
-        a[i + k] = u + v;
-        a[i + k + len / 2] = u - v;
-        w *= root;
-      }
-    }
-  }
-}
-
 // Mean power spectrum over Hann frames of 4096 samples in [from, to).
 static std::vector<double> spectrum(const std::vector<float>& x, size_t from, size_t to) {
   const size_t frame = 4096;
@@ -60,7 +38,7 @@ static std::vector<double> spectrum(const std::vector<float>& x, size_t from, si
     for (size_t i = 0; i < frame; ++i) {
       a[i] = x[s + i] * (0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / frame));
     }
-    fft(a);
+    fourier_transform(a);
     for (size_t k = 0; k <= frame / 2; ++k) power[k] += std::norm(a[k]);
     ++frames;
   }

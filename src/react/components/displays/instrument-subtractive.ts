@@ -6,6 +6,7 @@
 // note does to it is in the accent, for as long as the device's own envelope
 // says the note sounds.
 
+import { Fft } from '../../../core/devices/native/cleanup/fft'
 import {
   INK,
   clamp,
@@ -2044,10 +2045,6 @@ const fastTanh = (x: number): number => {
 const BASS_SAMPLES = 512
 const BASS_PARTIALS = 128
 
-/** The cosine at each of twice as many points around the circle: the partials are read with it. */
-const BASS_COS = Float64Array.from({ length: 2 * BASS_SAMPLES }, (_, i) =>
-  Math.cos((Math.PI * i) / BASS_SAMPLES),
-)
 /**
  * The places the second oscillator is tried at against the first, evenly over
  * half a cycle: as far behind is the same wave as as far ahead, begun later.
@@ -2058,40 +2055,10 @@ const BASS_PLACES = BASS_PARTIALS / 4 + 1
 /** The share of a cycle the sub is moved on from one place to the next: no two places find it where another did. */
 const BASS_SUB_TURN = 0.6180339887
 
+/** The wave in `bassRe`, and afterwards the two parts of every partial of it. */
 const bassRe = new Float64Array(BASS_SAMPLES)
 const bassIm = new Float64Array(BASS_SAMPLES)
-
-/** The two parts of every partial of the wave in `re`, by halves: `re` and `im` hold them afterwards. */
-function bassTransform(re: Float64Array, im: Float64Array): void {
-  const n = BASS_SAMPLES
-  im.fill(0)
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j ^= bit
-    if (i < j) {
-      const keep = re[i]
-      re[i] = re[j]
-      re[j] = keep
-    }
-  }
-  for (let size = 2; size <= n; size *= 2) {
-    const stride = (2 * n) / size
-    for (let k = 0; k < size / 2; k++) {
-      const cos = BASS_COS[k * stride]
-      const sin = BASS_COS[(k * stride + 3 * (n / 2)) % (2 * n)]
-      for (let a = k; a < n; a += size) {
-        const b = a + size / 2
-        const turnedRe = re[b] * cos + im[b] * sin
-        const turnedIm = im[b] * cos - re[b] * sin
-        re[b] = re[a] - turnedRe
-        im[b] = im[a] - turnedIm
-        re[a] += turnedRe
-        im[a] += turnedIm
-      }
-    }
-  }
-}
+const bassTransform = new Fft(BASS_SAMPLES)
 
 /**
  * `LadderBass::process`: how strong each partial of the sub's pitch is in what
@@ -2126,7 +2093,8 @@ export function bassPartials(
         BASS_SUB_GAIN * sub * Math.sin(2 * Math.PI * (q + under))
       bassRe[i] = fastTanh(mixed * gain)
     }
-    bassTransform(bassRe, bassIm)
+    bassIm.fill(0)
+    bassTransform.forward(bassRe, bassIm)
     for (let k = 1; k <= BASS_PARTIALS; k++)
       partials[k] += bassRe[k] * bassRe[k] + bassIm[k] * bassIm[k]
   }

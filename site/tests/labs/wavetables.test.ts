@@ -17,6 +17,7 @@ import {
   rms,
   seconds,
   silence,
+  transform,
 } from './support.ts'
 
 // Nothing goes in: the lab plays one key itself. The key goes down 10 ms into the loop.
@@ -43,40 +44,6 @@ function played(table: Lab, name: string, over: Record<string, number> = {}): Re
   if (!set) throw new Error(`The lesson has no set called ${name}`)
   const { values } = resolveSet(table.description, set)
   return table.render(nothing(), { ...values, ...over })
-}
-
-/** A transform in place: `re` and `im` are as long as a power of two. */
-function transform(re: Float64Array, im: Float64Array) {
-  const n = re.length
-  for (let i = 1, j = 0; i < n; i += 1) {
-    let bit = n >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j ^= bit
-    if (i < j) {
-      const [r, m] = [re[i]!, im[i]!]
-      re[i] = re[j]!
-      im[i] = im[j]!
-      re[j] = r
-      im[j] = m
-    }
-  }
-  for (let size = 2; size <= n; size <<= 1) {
-    const half = size >> 1
-    const step = (-2 * Math.PI) / size
-    for (let k = 0; k < half; k += 1) {
-      const c = Math.cos(step * k)
-      const s = Math.sin(step * k)
-      for (let a = k; a < n; a += size) {
-        const b = a + half
-        const tr = re[b]! * c - im[b]! * s
-        const ti = re[b]! * s + im[b]! * c
-        re[b] = re[a]! - tr
-        im[b] = im[a]! - ti
-        re[a] = re[a]! + tr
-        im[a] = im[a]! + ti
-      }
-    }
-  }
 }
 
 /** The bins either side of each harmonic that count as the note itself. */
