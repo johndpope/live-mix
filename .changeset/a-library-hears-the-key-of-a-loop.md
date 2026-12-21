@@ -1,9 +1,12 @@
 ---
-'@kieranklaassen/live-mix': patch
+'@kieranklaassen/live-mix': minor
 ---
 
-A person's own library hears better what is in a loop, and whatever a stranger put in a folder no
-longer holds it up.
+The key of a loop with several notes is told right more often, and one that was only heard moves a
+loop to the key of a piece only where it is told without a `perhaps`. So a piece that is made again
+with such a loop can sound different. The first time a folder is named after this version, all in it
+is read and heard again. **Breaking:** where a loop's name gives only a letter and neither major nor
+minor was heard, `key` is `null` and no longer that major key, and `keyRoot` has the root.
 
 The key of a loop with several notes is right more often: it goes by how much of what sounds lies in
 the scale as well, and by how often its root is the lowest note. Of 18 loops that the package renders

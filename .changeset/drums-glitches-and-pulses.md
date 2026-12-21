@@ -20,7 +20,7 @@ Drums, glitches and loops that keep time:
   every tempo. `FACTORY_TEMPO_RANGE` is what a tempo is kept inside.
 - 76 such loops in the bank, numbers 301 to 394, of whole bars at 120: 32 on
   the Drum Kit, 20 on the Glitch Kit, 24 pitched pulses on the stock
-  instruments. The bank is 176 sounds and 740 presets.
+  instruments.
 - `FactorySound.kit`: a sound played on a kit keeps its notes when the key
   moves (`transposeFactorySound` tunes the kit instead), and a variant of it
   takes no chord, drawn or named. A variant of a sound that keeps time moves a

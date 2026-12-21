@@ -95,7 +95,7 @@ Each preset has an in and an out of its own. `src/motion/presets.ts` holds the n
 - **A slide is named by the way it travels.** `slideUp` arrives from below and leaves upward. A slide across travels the same number of pixels as a slide down: a share of the height.
 - **Opacity leads.** The time a layer takes to become solid is a share of its entrance (0.12 of 0.45 s for a pop), so it stays ahead of the landing when the length is changed.
 - **A preset never plays for more than half the layer**, so an entrance and an exit never overlap.
-- **A side with no preset fades**, for `fade.in` or `fade.out` seconds, 0.2 by default, on Easy Ease both ways. It is not the `fade` preset, which eases out as it arrives and in as it leaves. A layer that wants no fade either names `none`.
+- **A side with no preset fades**, for `fade.in` or `fade.out` seconds, 0.2 by default, on `easyEase` both ways. It is not the `fade` preset, which eases out as it arrives and in as it leaves. A layer that wants no fade either names `none`.
 - **`typeOn` needs text.** `motionIssues` refuses it on a layer that has none.
 
 Why the numbers are what they are: an out is about half its in; nothing arrives in under 0.30 s or over 0.50 s; arriving decelerates and leaving accelerates; opacity leads so the landing is seen solid; a slide is small.
@@ -128,7 +128,7 @@ Links: [Material motion tokens](https://github.com/material-components/material-
 
 An easing is how a value travels from one point to the next. As stored it is one of:
 
-- **A name.** `linear`, `hold` (stays at the first value until the end), `easyEase` (After Effects' Easy Ease, `3p² − 2p³`), the CSS keywords (`ease`, `easeIn`, `easeOut`, `easeInOut`), the sine, quad, cubic, quart, quint, expo, circ and back families in their `easeIn…`, `easeOut…` and `easeInOut…` forms, and Material's `standard`, `decelerate` and `accelerate`. `EASING_NAMES` lists them.
+- **A name.** `linear`, `hold` (stays at the first value until the end), `easyEase` (`3p² − 2p³`), the CSS keywords (`ease`, `easeIn`, `easeOut`, `easeInOut`), the sine, quad, cubic, quart, quint, expo, circ and back families in their `easeIn…`, `easeOut…` and `easeInOut…` forms, and Material's `standard`, `decelerate` and `accelerate`. `EASING_NAMES` lists them.
 - **A bezier.** `{ "bezier": [x1, y1, x2, y2] }`, as CSS `cubic-bezier()`. Each x is from 0 to 1. A y outside 0 to 1 makes the value pass its end and come back.
 - **A spring.** `{ "spring": { "bounce": 0.2 } }`, or `{ "spring": { "stiffness", "damping", "mass" } }`, each above 0.
 

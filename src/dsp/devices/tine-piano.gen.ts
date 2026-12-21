@@ -68,8 +68,7 @@ export const TINE_PIANO_PARAMS = {
     default: 0.3,
     taper: 'linear',
     unit: '',
-    description:
-      "Depth of the suitcase amplifier's tremolo. Loudness stays the same as the depth goes up.",
+    description: "Depth of the amplifier's tremolo. Loudness stays the same as the depth goes up.",
   },
   tremoloRate: {
     id: 6,
@@ -140,7 +139,7 @@ export const TINE_PIANO_DESCRIPTOR = wasmDeviceDescriptor(TINE_PIANO_DEVICE, {
   name: 'Tine',
   category: 'instrument',
   description:
-    'Modelled tine electric piano: struck tines and tone bars read by a pickup that barks when played hard, through a suitcase amplifier with stereo tremolo.',
+    'Modelled tine electric piano: struck tines and tone bars read by a pickup that barks when played hard, through an amplifier with stereo tremolo.',
   presets: {
     'Soft suitcase': {
       bell: 0.45,
@@ -327,7 +326,7 @@ export const TINE_PIANO_DESCRIPTOR = wasmDeviceDescriptor(TINE_PIANO_DEVICE, {
 
 export type TinePiano = WasmDevice<typeof TINE_PIANO_PARAMS>
 
-/** Modelled tine electric piano: struck tines and tone bars read by a pickup that barks when played hard, through a suitcase amplifier with stereo tremolo. Play it through `NoteDevice`: `noteOn(id, frequency, gain)` / `noteOff(id)`. */
+/** Modelled tine electric piano: struck tines and tone bars read by a pickup that barks when played hard, through an amplifier with stereo tremolo. Play it through `NoteDevice`: `noteOn(id, frequency, gain)` / `noteOff(id)`. */
 export function createTinePiano(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof TINE_PIANO_PARAMS> = {},

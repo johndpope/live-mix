@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The report of a piece and its check for wrong notes were read once more by somebody who looked for what is not so, and they are right in more places.
+The report of a piece and its check for wrong notes are right in more places. A wrong note that lasts for one beat is told wherever it stands, and low thirds are judged by the height that is heard where an instrument is tuned by an octave. A clap and a kick that are both a person's own recordings no longer count as one voice, so a clap that the kick covers is told. A change to a piece of a recording is offered only where it can be made, and `read_notes` writes out strokes that fit no usual step.
 
 **A note is read as it sounds.** Low thirds and a pedal that blurs are judged by the height that is heard, where an instrument is tuned by an octave. A wrong note that lasts for one beat is told wherever it stands, and no longer in some bars alone. The overtones of a low note that dies away are as loud beside it as they are. A sound that slides into its note is not said to be out of tune before the render.
 

@@ -158,7 +158,7 @@ export const SWARM_REVERB_DESCRIPTOR = wasmDeviceDescriptor(SWARM_REVERB_DEVICE,
   name: 'Swarm Reverb',
   category: 'reverb',
   description:
-    'A cavern built from a swarm of short echoes instead of a smooth tail, with a Stretch control that resizes the whole cave and bends everything in it in pitch.',
+    'A cave made of many short, separate echoes instead of a smooth tail, with a Stretch control that resizes it and bends everything in it in pitch.',
   presets: {
     Cavern: {},
     Pattering: { length: 0.35, blur: 0, feedback: 0.35, highCut: 8000, modulation: 0.1, mix: 0.35 },
@@ -231,7 +231,7 @@ export const SWARM_REVERB_DESCRIPTOR = wasmDeviceDescriptor(SWARM_REVERB_DEVICE,
 
 export type SwarmReverb = WasmDevice<typeof SWARM_REVERB_PARAMS>
 
-/** A cavern built from a swarm of short echoes instead of a smooth tail, with a Stretch control that resizes the whole cave and bends everything in it in pitch. */
+/** A cave made of many short, separate echoes instead of a smooth tail, with a Stretch control that resizes it and bends everything in it in pitch. */
 export function createSwarmReverb(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof SWARM_REVERB_PARAMS> = {},

@@ -31,7 +31,7 @@ Add the spec device `chord-harp` ("Chord Harp") to live-mix with eight parameter
 ### Problem Frame
 
 The owner asked for fifteen instruments ambient music uses that the app lacks, each grounded in research, "super simple" and at "the highest quality".
-The research (`synths.md` section 7, the Suzuki Omnichord family) finds one thing nothing in the app does: turning a held chord into a glissando.
+The research (`synths.md` section 7, the electronic chord harps made since 1981) finds one thing nothing in the app does: turning a held chord into a glissando.
 It also names what makes an imitation sound fake: a strum that is perfectly even, or one that plays a note outside the held chord.
 The app sends notes, not chord buttons, so the keys held have to be the chord.
 

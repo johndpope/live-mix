@@ -145,7 +145,8 @@
 
 /*
  * The grid themes (`graphite`, `paper`, `water`, `dusk`, `night`, `sand`,
- * `groovebox`, `chalk`, `mist` in tokens.ts): a 40 px column by 20 px row module, square controls, a Futura-style sans in regular weight.
+ * `groovebox`, `chalk`, `mist` in tokens.ts): a 40 px column by 20 px row
+ * module, square controls, a geometric sans in regular weight.
  * Load Jost and JetBrains Mono yourself; the stacks fall back to system fonts.
  */
 

@@ -10,10 +10,13 @@ export interface MotionBlur {
   frameDuration: number
 }
 
-/** A 180 degree shutter, as film cameras and After Effects use. */
+/** A 180 degree shutter, as film cameras use. */
 export const DEFAULT_SHUTTER = 0.5
 
-/** Enough moments that a fast title's samples run together, at half After Effects' cost. */
+/**
+ * Enough moments that a fast title's samples run together. Each one is a
+ * drawing, so twice as many take twice the work.
+ */
 export const DEFAULT_SAMPLES = 8
 
 /**

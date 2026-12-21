@@ -25,9 +25,9 @@
 //   and come out 6 dB hot; softened, noise gains under 4 dB at the extreme
 //   and steady tones nothing.
 // - Smear turns each bin's phase by a random angle of up to ±Smear × 180°
-//   every frame: at 1 that is fresh random phase per frame, which is how
-//   Paul's Extreme Sound Stretch gets its diffuse sound. Random phase spreads
-//   a frame's energy evenly under the synthesis window instead of under the
+//   every frame: at 1 that is fresh random phase per frame, which makes the
+//   sound diffuse (Nasca Octavian Paul's method). Random phase spreads a
+//   frame's energy evenly under the synthesis window instead of under the
 //   product of both windows, which costs up to 6 dB; the magnitudes are
 //   raised by exactly that.
 // - Freeze stops the magnitudes where they are and ignores the input. Held

@@ -172,7 +172,7 @@ export const SETTING_GLASS_PARAMS = {
     taper: 'log',
     unit: 's',
     description:
-      'How long the glass is out of the fire between two visits. It is silent in its effect when Remelt is at zero.',
+      'How long the glass is out of the fire between two visits. It does nothing while Remelt is at zero.',
   },
   ring: {
     id: 15,

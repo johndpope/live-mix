@@ -1778,7 +1778,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     name: 'Bar line in the foot',
     category: 'keys',
     description:
-      'A quarter of the pedal on a warm overdriven suitcase with an even tremolo, muffled by an old sampler and slowly chorused.',
+      'A quarter of the pedal on a warm overdriven tine piano with an even tremolo, muffled by an old sampler and slowly chorused.',
     preview: CLEARED_ONCE,
     instrument: {
       deviceId: 'tine-piano',

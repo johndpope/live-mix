@@ -310,6 +310,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. A Bode-style single-sideband shifter (Hilbert pair times a quadrature carrier) with the delayed, filtered feedback path of the later rack shifters; not a model of any one unit."
+    "note": "Written for live-mix on cpp/kit. A single-sideband shifter (Hilbert pair times a quadrature carrier) with a delayed, filtered feedback path; not a model of any unit."
   }
 }

@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-A track can loop at a length of its own, so loops of unequal length slide against each other.
+A track can loop at a length of its own (`loopLengthSec`), so loops of unequal length slide against each other, and a lane can run on such a clock too. Playback also changes without it. From the second pass of a loop on, a start or a seek into the tail of a clip that runs over the loop's end plays that tail, and a playhead that a shortened loop moves plays the clips it lands in. Both were silent until those clips began again. A `LaneWriter` on a loop of 35.765 s no longer freezes the page.
 
 - `Transport.elapsed()`: how far the timeline has run since its origin, in timeline seconds, with every pass of the loop counted in. A pause keeps it, a `seek` moves it by as much as the position, `stop()` puts it back to 0. `seekElapsed(sec)` goes to a point on the whole run and `contextTimeAtElapsed(sec)` says when one is reached. `Math.floor(elapsed() / loop.lengthSec)` is a count of passes that survives a pause and a seek.
 - `Cycle`: a loop of any length on the transport's timeline (`elapsed() % lengthSec`), as a `Timebase`, the slice of `Transport` the scheduler and the lane writers read. Its passes are numbered and never reused, like the transport's.

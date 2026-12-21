@@ -2,8 +2,11 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-What is written of a sound, of its notes and of what is looked for is what comes, and where it cannot
-be, that is said.
+A layer that comes many times and louder each time no longer ends in an error, a search that says
+"without x, y or z" refuses all three, and a part that finds no note of a chord within its range is
+told. Some things sound different once they are made again. A `hold` beside notes that are written
+in `steps` counts now, so a piece that has one plays the shorter notes that it asks for, and a later
+variation of a sound with several takes is as loud at its loudest moment as the first.
 
 A layer that comes many times and louder each time holds a sound to its end, where it ended in an
 error or in no numbers. One that sinks or climbs step by step asks for no more memory than its sound

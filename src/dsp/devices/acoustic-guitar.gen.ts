@@ -92,7 +92,7 @@ export const ACOUSTIC_GUITAR_PARAMS = {
     taper: 'linear',
     unit: 'Hz',
     description:
-      'How fast each note slowly beats against itself, as a real string does. On twelve strings it is how far the paired strings are out of tune.',
+      'How fast each note beats against itself as it rings, as a real string does. On twelve strings it is how far the paired strings are out of tune.',
   },
   strum: {
     id: 8,

@@ -2,6 +2,13 @@
 '@kieranklaassen/live-mix': minor
 ---
 
+What a person said of a piece counts for that very piece, also where another folder has one of the
+same title. Where a title without a version is that of two kinds of thing, such as a piece and a
+sound effect, `keep_verdict` now keeps nothing and asks which one they heard. A verdict has a mark
+of the folder that the piece is made in, so `make_music` tells apart what they said of a piece of
+that title in another folder, and a no to what a report says holds only in the piece they said it
+of.
+
 What a person said of a piece counts for that piece, also where another folder has one of the same
 title. What they say is kept for them in one place, and what is made in the folder it is made in. A
 verdict now has a mark of that folder, twelve signs that do not say where it is. So `make_music`

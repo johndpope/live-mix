@@ -1,9 +1,8 @@
 #pragma once
 
 // Bloom: a reverb whose tail changes pitch as it ages. kkfonie's Bloom plugin
-// (Bloom/Source/PluginProcessor.cpp) rebuilt on the kit around the two DSP
-// classes live-mix already carries unchanged, SpectralDrifter and
-// StereoWidener.
+// (Bloom/Source/PluginProcessor.cpp) rebuilt on the kit around two DSP
+// classes that live-mix already carries, SpectralDrifter and StereoWidener.
 //
 //   in ─► mono ─► 4 diffusers ─►(+)─► damping ─► DC block ─► 8 modulated lines ─┐
 //                                ▲                                              │

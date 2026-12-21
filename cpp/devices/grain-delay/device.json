@@ -325,6 +325,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit (kit::GrainPool over a delay line). In the family of granular pitch delays (the 'crystals' of rack harmonizers and the grain delays of DAWs); not a model of any unit."
+    "note": "Written for live-mix on cpp/kit (kit::GrainPool over a delay line). A granular pitch delay: every repeat is made of grains and shifted again. Not a model of any unit."
   }
 }

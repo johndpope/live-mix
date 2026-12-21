@@ -2,12 +2,12 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Ambient devices, built as spec devices on `cpp/kit` and registered by `registerStockWasmDevices()`. Each has a native harness in the repository, under `cpp/test`, and presets in its `device.json`.
+Twenty-eight devices for ambient music, registered by `registerStockWasmDevices()`, each with presets of its own. Seven are instruments: `ember`, `thesis`, `grain-synth`, `sampler`, `fm-glass`, `tine-piano` and `organ`. The effects are reverbs (`shimmer`, `expanse`, `spring-reverb`, `bloom-reverb`, `sympathetic`), delays (`tape-loop`, `reverse-delay`, `grain-delay`), modulation (`chorus`, `flanger`, `phaser`, `tremolo`, `rotary`) and others, such as `saturator`, `tape` and `grain-cloud`.
 
 Ported from the kkfonie DSP (each manifest records the source commit and every deviation from it):
 
 - Instruments: `ember` (16-voice subtractive pad synth) and `thesis` (chords of resonant noise bands, mirrored around a centre note within a scale).
-- Effects: `chorus`, `flanger`, `phaser`, `saturator`, `auto-filter`, `lattice` (scale-aware four-voice harmonizer), `sympathetic` (strings tuned to a scale that ring with the input) and `bloom-reverb` (a tail read through reversed, pitch-shifted grains).
+- Effects: `chorus`, `flanger`, `phaser`, `saturator`, `auto-filter`, `lattice` (up to four voices of harmony on a scale), `sympathetic` (strings tuned to a scale that ring with the input) and `bloom-reverb` (a tail read through reversed, pitch-shifted grains).
 
 New:
 

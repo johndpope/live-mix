@@ -13,7 +13,7 @@
 //   so it never reaches the write point. That sets a floor under Time of
 //   |ratio - 1| x Size / 2 forwards and (1 + ratio) x Size / 2 reversed.
 // - Pitch is the grain's read speed, so it goes round the feedback loop:
-//   every repeat is shifted again (the rising or falling "crystals").
+//   every repeat is shifted again, so the repeats climb or fall.
 // - Level. When every grain reads the same audio at the same speed (Pitch 0,
 //   no sprays, no reverse) the windows add in amplitude and the device is a
 //   plain delay at unity. Otherwise grains are unrelated and add in power.

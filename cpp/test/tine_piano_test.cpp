@@ -2,7 +2,7 @@
 // covers silence, determinism, voice stealing and parameter abuse; the rest
 // measures the instrument: pitch, the bell on the attack, how the pickup
 // turns touch into harmonics, how long notes last across the keyboard, the
-// damper, and the suitcase tremolo.
+// damper, and the stereo tremolo.
 
 #include "../devices/tine-piano/tine_piano.h"
 #include "fourier.h"

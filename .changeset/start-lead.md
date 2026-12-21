@@ -1,8 +1,8 @@
 ---
-'@kieranklaassen/live-mix': patch
+'@kieranklaassen/live-mix': minor
 ---
 
-On a device, Play and a seek while playing start what is due there on the frame it was written for.
+Play, and a seek while playing, start what is due there on the frame it was written for, where a looped sound could begin with a step. For this the transport of an `Engine` on a device starts and seeks a moment after the call: 10.7 ms at 48 kHz on a 128-frame buffer. **Breaking:** a caller that seeks to put the transport in step with another clock has to aim `transport.startLeadSec` further along, since the place it asks for is reached only then. `start(at)` is left where it was asked for.
 
 The audio clock runs on while the page hands a start over: a browser renders a whole device buffer of blocks in one burst, and the page reads the clock as the last block left it. A transport pinned at the clock as it was read was therefore already behind by the time its first voices reached the audio thread. A voice due at the anchor then began a block into its sound with nothing to ease it, or under a come-up that was already part of the way up, and a voice entered partway came up the same way. Either is a step: in ambient-live about one Play in ten of a looped sound, and one jump of the playhead in fifty.
 

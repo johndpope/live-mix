@@ -7,10 +7,9 @@ namespace kit {
 
 // Delay-line pitch shifter: two read heads half a window apart sweep through
 // the last `window` samples at (1 - ratio) samples per sample and crossfade
-// with raised-cosine gains that always sum to one. The H910 principle. It
-// smears transients over the window, which is what a shimmer loop or a
-// detune wants; a harmonizer on exposed material wants the pitch-synchronous
-// shifter instead.
+// with raised-cosine gains that always sum to one. It smears transients over
+// the window, which is what a shimmer loop or a detune wants; a harmony voice
+// on exposed material wants the pitch-synchronous shifter instead.
 template <int Size>
 class DelayPitchShifter {
  public:

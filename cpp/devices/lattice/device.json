@@ -2,7 +2,7 @@
   "id": "lattice",
   "name": "Lattice",
   "category": "pitch",
-  "description": "Scale-aware harmonizer: tracks a single line and adds up to four voices on the steps of a scale, by interval or by Thesis voicing around a centre note, each with its own delay, feedback, level and pan.",
+  "description": "Adds harmony that stays on a scale: tracks a single line and plays up to four more voices on the steps of the scale, by interval or by Thesis voicing around a centre note, each with its own delay, feedback, level and pan.",
   "class": "Lattice",
   "header": "lattice.h",
   "vector": true,

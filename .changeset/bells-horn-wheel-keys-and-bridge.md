@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': minor
 ---
 
-Five devices: three instruments and two effects. Each is a spec device on `cpp/kit` with a native test that measures what it claims, twenty-four presets of its own, a description of every control, and a plate of its own colour with a display that draws the device's own law. The bank gains twenty-four presets for each instrument, ten chains for Silent Keys and eleven for Buzzing Bridge, which makes 1,408 presets and 385 chains.
+Five devices: three instruments and two effects. Each is a spec device on `cpp/kit` with a native test that measures what it claims, twenty-four presets of its own, a description of every control, and a plate of its own colour with a display that draws the device's own law. The bank gains twenty-four presets for each instrument, ten chains for Silent Keys and eleven for Buzzing Bridge.
 
 Instruments:
 

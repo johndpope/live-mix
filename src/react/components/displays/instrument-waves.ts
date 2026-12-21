@@ -987,7 +987,7 @@ export function westCoastIndex(fm: number, ratio: number, hz: number): number {
 
 /**
  * `WestCoast::aim`: where a voice at `hz` stands on the folder with its gate
- * at `vactrol` (Timbre Env pushes Fold up by as much as the gate is open).
+ * at `photocell` (Timbre Env pushes Fold up by as much as the gate is open).
  * `lean` is what Chance and Drift add to Fold. The fundamental and the
  * make-up are worked out as `build_tables` does, at the level itself and not
  * between two entries of a table.
@@ -995,10 +995,14 @@ export function westCoastIndex(fm: number, ratio: number, hz: number): number {
 export function westCoastPoint(
   timbre: WestCoastTimbre,
   hz: number,
-  vactrol: number,
+  photocell: number,
   lean = 0,
 ): FoldPoint {
-  const amount = clamp(timbre.fold + lean + timbre.timbreEnv * WC_TIMBRE_ENV_RANGE * vactrol, 0, 1)
+  const amount = clamp(
+    timbre.fold + lean + timbre.timbreEnv * WC_TIMBRE_ENV_RANGE * photocell,
+    0,
+    1,
+  )
   const level = WC_START_LEVEL + amount * Math.sqrt(amount) * westCoastSpan(timbre, hz)
   const offset = timbre.symmetry * (WC_SYMMETRY_BASE + WC_SYMMETRY_SLOPE * level)
   let first = 0
@@ -1041,9 +1045,9 @@ export const westCoastStrike = (gain: number): number =>
 export const westCoastAmp = (gain: number): number => 0.45 + 0.55 * clamp(gain, 0, 1)
 
 /**
- * `WestCoast::render`: a closing vactrol. From `from` towards `to` it falls
- * at Decay's rate, slower the further it has closed (a quarter of the rate
- * when shut). In closed form: (v − to) / (0.25 + 0.75 v) falls by a steady
+ * `WestCoast::render`: a photocell that goes dark. From `from` towards `to` it
+ * falls at Decay's rate, slower the darker it is (a quarter of the rate when
+ * dark). In closed form: (v − to) / (0.25 + 0.75 v) falls by a steady
  * ratio.
  */
 function wcFall(from: number, to: number, decay: number, seconds: number): number {
@@ -1055,7 +1059,7 @@ function wcFall(from: number, to: number, decay: number, seconds: number): numbe
   return (to + a * w) / (1 - b * w)
 }
 
-/** The seconds a vactrol takes to close from `from` to `to` with the key up. */
+/** The seconds the photocell takes to fall from `from` to `to` with the key up. */
 function wcFallSeconds(from: number, to: number, decay: number): number {
   const a = WC_SLOW_SHARE
   const b = 1 - WC_SLOW_SHARE
@@ -1078,7 +1082,7 @@ export interface WestCoastGate {
  * already up, and the gate falls back to where a held key keeps it (0.7 of
  * the strike, times Sustain). A longer Attack is a swell straight to that
  * level, and a key let go lets the gate fall from wherever it is. The
- * vactrol's own rise, 0.7 ms, is left out.
+ * photocell's own rise, 0.7 ms, is left out.
  */
 export function westCoastGate(
   seconds: number,
@@ -1114,14 +1118,14 @@ export function westCoastCutoff(
   hz: number,
   colour: number,
   gain: number,
-  vactrol: number,
+  photocell: number,
   sampleRate: number,
 ): number {
   const strike = westCoastStrike(gain)
   const dark = clamp(WC_DARK_RATIO * hz, WC_DARK_FLOOR_HZ, WC_DARK_CEILING_HZ)
   const struck = strike / (WC_CUTOFF_IN_STEP + (1 - WC_CUTOFF_IN_STEP) * strike)
   const open = dark * Math.pow(WC_GATE_CEILING_HZ / dark, clamp(colour, 0, 1)) * struck
-  const opening = vactrol * (WC_CUTOFF_IN_STEP + (1 - WC_CUTOFF_IN_STEP) * vactrol)
+  const opening = photocell * (WC_CUTOFF_IN_STEP + (1 - WC_CUTOFF_IN_STEP) * photocell)
   return Math.min(hz + open * opening, WC_GATE_LIMIT * 2 * sampleRate)
 }
 
@@ -1473,8 +1477,8 @@ const westCoast = plateDisplay<WestCoastState>({
     for (let at = sounding.length - 1; at >= 0; at--) {
       const note = notes[sounding[at]]
       const heldFor = note.released === null ? null : note.age - note.released
-      const vactrol = westCoastGate(note.age, heldFor, note.gain, gate)
-      const level = vactrol * westCoastAmp(note.gain)
+      const photocell = westCoastGate(note.age, heldFor, note.gain, gate)
+      const level = photocell * westCoastAmp(note.gain)
       const x = wcXOfTime(note.age, box)
       const y = wcYOfLevel(level, box)
       ctx.beginPath()
@@ -1484,13 +1488,13 @@ const westCoast = plateDisplay<WestCoastState>({
       dot(ctx, x, y, 2, colours.accent)
       if (at < sounding.length - 1) continue
       const noteHz = wcPitch(note.frequency, rate)
-      const lit = westCoastPoint(timbre, noteHz, vactrol)
+      const lit = westCoastPoint(timbre, noteHz, photocell)
       westCoastWave(
         state.lit,
         timbre,
         noteHz,
         lit,
-        westCoastCutoff(noteHz, colour, note.gain, vactrol, rate),
+        westCoastCutoff(noteHz, colour, note.gain, photocell, rate),
       )
       ctx.beginPath()
       wcWavePath(ctx, state.lit, wave, litShare(level, WC_GATE_DB))

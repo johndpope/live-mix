@@ -2,7 +2,7 @@
 
 // The oscillator of Dusk: sawtooth, pulse and sub-octave square read from ONE
 // phase, the way a counter-reset ramp, a comparator on that ramp and a
-// flip-flop on its reset do in the instruments it follows. kit::BlepOsc keeps
+// flip-flop on its reset do in a synthesizer of this kind. kit::BlepOsc keeps
 // a phase per call, so three calls would be three oscillators; here the three
 // waves cannot drift or beat against each other by construction.
 //

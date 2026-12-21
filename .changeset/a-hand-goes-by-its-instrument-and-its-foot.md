@@ -2,8 +2,13 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-A hand that performs a part strikes every note of it on the instruments that make something else of
-their keys. A pedal steel, a chord harp and a bent blade take what comes within a few hundredths of
+A hand that performs a part strikes every note of it, also on the instruments that slide between two
+held keys or take keys struck together for one chord. Where one slides from a key still held, as `acid-bass` and `pedal-steel` do, no note is
+held into the next. On `pedal-steel`, `chord-harp` and `bent-blade` a rolled chord lies close enough
+to be one chord, where a pedal steel bent away its top note, which is the tune. A piece with
+`performing` is another take when it is rendered again. One that nobody performs is what it was.
+
+A pedal steel, a chord harp and a bent blade take what comes within a few hundredths of
 a second for one chord, and a chord lies within six tenths of that now. A pedal steel used to bend
 the top note of a rolled chord away, and that is the tune. Some instruments slide from a key that is
 still held to the next one: the basses of one voice, a pedal steel, a hand horn on Solo, an ember on

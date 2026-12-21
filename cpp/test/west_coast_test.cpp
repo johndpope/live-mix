@@ -247,7 +247,7 @@ static void check_gate() {
     NOTE("gate: Decay %.2f s -> -20 dB after %.3f s, -60 dB after %.3f s\n", decay, t20, t60);
     EXPECT(t60 > 0.75 * decay && t60 < 1.25 * decay, "a note takes about Decay to fall 60 dB");
     // A plain exponential spends a third of the time on the first 20 dB;
-    // the vactrol lets go fast and then lingers.
+    // the photocell lets go fast and then lingers.
     EXPECT(t20 > 0.0 && t20 < 0.3 * t60, "the decay starts fast and ends slow");
     EXPECT(peak(out.left, out.size() - 4800) == 0.0, "the voice ends in true silence");
   }

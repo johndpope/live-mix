@@ -49,9 +49,9 @@ timeline: where the transport has run `elapsed()` seconds, the cycle is at
 is given a loop length:
 
 ```ts
-const a = engine.addAudioTrack('a', { loopLengthSec: 23.5 })
-const b = engine.addAudioTrack('b', { loopLengthSec: 25.9 })
-b.loopLengthSec = 29.9 // while playing: moves over at once
+const a = engine.addAudioTrack('a', { loopLengthSec: 21 })
+const b = engine.addAudioTrack('b', { loopLengthSec: 25 })
+b.loopLengthSec = 29 // while playing: moves over at once
 b.loopLengthSec = null // back on the transport's loop
 ```
 
@@ -60,9 +60,9 @@ run, whether or not the transport loops: a clip at `startSec` sounds at
 `startSec`, one length later, and so on. Tracks of different lengths start
 together at the origin (`elapsed() === 0`, where `stop()` and
 `seekElapsed(0)` put the transport), slide apart, and are all at their starts
-again when the elapsed time is a multiple of every length. That is how tape
-loops of unequal length are made (Brian Eno describes loops of about 23.5,
-25.9 and 29.9 s on _Music for Airports_).
+again when the elapsed time is a multiple of every length. Tape loops of
+unequal length do the same: three of 21, 25 and 29 s are all at their starts
+again only after 15,225 s, nearly four hours and a quarter.
 
 A cycle is the slice of `Transport` the scheduler reads (`Timebase`:
 `position`, `anchor`, `loop`, `contextTimeAt`) and keeps no clock of its own,

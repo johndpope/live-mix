@@ -1094,7 +1094,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     ],
   },
 
-  // Chord harp: a strum plate from the toy shelf
+  // Chord harp: a sweep across small plucked strings
   {
     id: 'far-north-sweep-with-reversals',
     name: 'Sweep with reversals',

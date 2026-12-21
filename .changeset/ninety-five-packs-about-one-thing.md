@@ -2,8 +2,10 @@
 '@kieranklaassen/live-mix': minor
 ---
 
-Ninety-five packs about one thing in music, a hundred presets each: 9,500
-presets beside the 2,500 of the packs there were, none of which changed.
+Ninety-five packs about one thing in music, a hundred presets each: 9,500 presets beside the 2,500
+of the packs there were, none of which changed. **Breaking:** the `preview` of a `FactoryPreset` can
+be a phrase written out (`Phrase`), where it was always the name of one. Read it with
+`previewPhrase(preset)`, which takes both, in place of looking it up in `FACTORY_PHRASES`.
 
 - `FactoryPack.shelf` says which shelf a pack stands on: `scenes` (the packs
   there were), `harmony`, `melody`, `time` and `hands`. The type is

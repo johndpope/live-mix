@@ -9,9 +9,9 @@ namespace lattice
 {
 
 /**
- * Time-domain pitch shifter in the H910/H949 lineage: two grains alternately
- * read a ring buffer at `ratio` speed and are crossfaded with complementary
- * Hann envelopes (a grain is spawned every H samples and lives 2H samples).
+ * Time-domain pitch shifter: two grains alternately read a ring buffer at
+ * `ratio` speed and are crossfaded with complementary Hann envelopes (a grain
+ * is spawned every H samples and lives 2H samples).
  *
  * De-glitch: when the caller supplies a confident input period, each new grain
  * is spawned an integer number of periods away from the grain that is currently

@@ -726,7 +726,7 @@ function Shell() {
 
 The grid themes and the pieces a paint-style arranger needs. The grid themes
 put the kit on a strict module, `--lm-col` × `--lm-row` (40 × 20 px): square
-controls, 28 px knobs that fill one column, a Futura-style sans in a regular
+controls, 28 px knobs that fill one column, a geometric sans in a regular
 weight (`Jost` first in the stack; load it yourself). They share that geometry
 and differ only in colour:
 

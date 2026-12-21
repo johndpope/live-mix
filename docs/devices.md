@@ -50,19 +50,22 @@ of the same modules.
 
 ## Catalogue
 
+Where a source column on this page says "kkfonie", the DSP is a port from another
+repository of Kieran Klaassen, one of plug-ins, which is private.
+
 | Device id           | Source                                                                        | Kind         | Params                                                                                                                                                             | `.wasm`  | Native cost                                                 | wasm cost (Node)                                            | Flag             |
 | ------------------- | ----------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------------------------------------------------------- | ----------------------------------------------------------- | ---------------- |
 | `buzzing-bridge`    | Buzzing Bridge                                                                | live-mix     | texture                                                                                                                                                            | 14       | 41,868 B                                                    | 52.8 µs, 1.98 %                                             | 46.8 µs, 1.75 %  | 0   | 4   |
 | `ether-reverb`      | kkfonie Ether (Freeverb as `juce::dsp::Reverb`, pre-delay, decay law, freeze) | reverb       | mix, decay, damping, predelayMs, size, freeze                                                                                                                      | 7,718 B  | 6.8 µs / block, 0.25 %                                      | 8.4 µs / block, 0.32 %                                      |                  |
 | `fdn-reverb`        | kkfonie Tides (8-line FDN, breathing gate)                                    | reverb       | mix, decay, damping, predelayMs, size, breathRate, breathDepth                                                                                                     | 14,369 B | —                                                           | 31.7 µs / block, 1.19 %                                     |                  |
-| `felt-piano`        | kkfonie Felt (modal felt piano; ten DSP sources byte-identical)               | instrument   | felt, hardness, detune, stiffness, thump, action, pedalNoise, grit, resonance, damper, reverbMix, reverbSize, width, outputDb, sustain, sostenuto, soft, polyphony | 49,438 B | typical 152 µs / block, 5.7 %; worst 340 µs / block, 12.7 % | typical 218 µs / block, 8.2 %; worst 512 µs / block, 19.2 % | **experimental** |
+| `felt-piano`        | kkfonie Felt (modal felt piano; ten of its DSP sources)                       | instrument   | felt, hardness, detune, stiffness, thump, action, pedalNoise, grit, resonance, damper, reverbMix, reverbSize, width, outputDb, sustain, sostenuto, soft, polyphony | 49,438 B | typical 152 µs / block, 5.7 %; worst 340 µs / block, 12.7 % | typical 218 µs / block, 8.2 %; worst 512 µs / block, 19.2 % | **experimental** |
 | `fet-limiter`       | Faust                                                                         | dynamics     | inputGain, outputGain                                                                                                                                              | 7,668 B  | —                                                           | 4.9 µs / block, 0.18 %                                      |                  |
 | `hall-reverb`       | Faust `re.zita_rev1_stereo`                                                   | reverb       | see `src/dsp/devices/faust/hall-reverb.ts`                                                                                                                         | 18,357 B | —                                                           | 7.8 µs / block, 0.29 %                                      |                  |
 | `hand-horn`         | Hand Horn                                                                     | live-mix     | instrument                                                                                                                                                         | 16       | 45,946 B                                                    | 35.5 µs, 1.33 %                                             | 22.7 µs, 0.85 %  | 0   | 4   |
 | `plate-reverb`      | ambient-live's plate (Dattorro 1997)                                          | reverb       | mix, decay, damping, predelayMs                                                                                                                                    | 10,383 B | —                                                           | 7.5 µs / block, 0.28 %                                      |                  |
 | `silent-keys`       | Silent Keys                                                                   | live-mix     | reverb                                                                                                                                                             | 38       | 29,996 B                                                    | 25.9 µs, 0.97 %                                             | 22.1 µs, 0.83 %  | 0   | 4   |
 | `spectral-drifter`  | kkfonie Bloom `SpectralDrifter` (de-JUCEd)                                    | other        | mix, bloom, direction, season, seed, interval, decay, ageMode, age                                                                                                 | 12,930 B | 18.5 µs / block, 0.69 %                                     | 43.4 µs / block, 1.63 % (Atonal/Scatter, bloom 1)           |                  |
-| `stereo-widener`    | kkfonie StereoWidener (byte-identical)                                        | spatial      | width                                                                                                                                                              | 3,878 B  | —                                                           | 3.8 µs / block, 0.14 %                                      |                  |
+| `stereo-widener`    | kkfonie StereoWidener                                                         | spatial      | width                                                                                                                                                              | 3,878 B  | —                                                           | 3.8 µs / block, 0.14 %                                      |                  |
 | `tierce-bells`      | Tierce Bells                                                                  | live-mix     | instrument                                                                                                                                                         | 18       | 40,014 B                                                    | 47.0 µs, 1.76 %                                             | 32.4 µs, 1.22 %  | 0   | 4   |
 | `true-peak-limiter` | live-mix (BS.1770 true-peak brickwall)                                        | master stage | ceilingDb, releaseMs, inputGainDb                                                                                                                                  | 5,813 B  | —                                                           | 6.3 µs / block, 0.23 %                                      |                  |
 | `wheel-and-dog`     | Wheel and Dog                                                                 | live-mix     | instrument                                                                                                                                                         | 20       | 36,101 B                                                    | 58.1 µs, 2.18 %                                             | 38.7 µs, 1.45 %  | 0   | 4   |
@@ -77,9 +80,9 @@ The devices below are spec devices: a `cpp/devices/<id>/device.json`, one C++
 class on `cpp/kit` and a native harness, with everything else generated (see
 the [recipe](./recipes/adding-a-spec-device.md)). Their parameters and presets
 are listed in [devices-generated.md](./devices-generated.md); this table
-records what each costs. "kkfonie" in the source column means the DSP is a
-port, and the manifest's `origin` block records the commit, the file hashes
-and every deviation from the source.
+records what each costs. For a port from "kkfonie" in this table the manifest's
+`origin` block records the commit, the file hashes and every deviation from the
+source.
 
 Costs are for 128-frame stereo blocks at 48 kHz on the same VM as above, with
 nothing else running: the native figure is the first load the harness prints
@@ -860,12 +863,8 @@ which adds what is missing and never changes a row that is there.
 
 A saved score names the presets it loads, so a preset that is renamed keeps
 its old name in the device's `formerPresets` (old name to the name of today),
-which `resolvePreset` and `hasPreset` follow. Five were renamed here. Three
-carried a product's name: tape-echo "Space echo" is "Warm repeats", swell
-"Slow gear" is "Slow attack", tremolo "Brownface shimmer" is "Harmonic
-shimmer". Two leaned on a record's title: tape-echo "Discreet" is "Short and
-soft", tape "Disintegrating loop" is "Worn thin". The factory sounds name the
-new ones.
+which `resolvePreset` and `hasPreset` follow. The factory sounds name the new
+ones.
 
 **A shipped device keeps answering to its id.** A saved score, patch or
 preset names a device by its id, so a device that is renamed lists the id it
@@ -877,11 +876,11 @@ old id validates and renders as it is; `parseScore(input, { devices })` and
 that keys anything of its own by device id, and leave instance ids alone.
 `describeStockWasmDevice(id)` is the same lookup over the stock WASM devices
 with no registry, which is what `renderPatch` uses. Three devices were renamed
-here, because each carried a maker's or a product's name: `dattorro` is
-`plate-reverb`, `zita-rev1` is `hall-reverb`, `limiter-1176` is `fet-limiter`.
-Their sources and exports follow the new ids, and the three `.wasm` files are
-byte for byte what they were. The rows of `shipped-presets.json` under the old
-ids stay as they are and are still checked, through the former id.
+here: `dattorro` is `plate-reverb`, `zita-rev1` is `hall-reverb`,
+`limiter-1176` is `fet-limiter`. Their sources and exports follow the new ids,
+and the three `.wasm` files are byte for byte what they were. The rows of
+`shipped-presets.json` under the old ids stay as they are and are still
+checked, through the former id.
 
 The bench the presets were written at prints a line per preset:
 
@@ -1132,17 +1131,17 @@ kkfonie's Felt (`Felt/Source/*` at `0c4ae88`): a physically modelled felt
 piano with no samples. Per note, `ModeTable::buildNote` fills a `ModalBank` of
 up to 200 complex one-pole resonators (inharmonic partials from measured
 Fletcher/Young tables, Weinreich double decay via one to three detuned unison
-strings per partial, longitudinal-mode precursors below C4, the measured
-Steinway body curve); `HammerExciter` strikes it with a half-sine force pulse
-whose duration is the Askenfelt/Jansson contact time shaped by velocity,
+strings per partial, longitudinal-mode precursors below C4, a body curve
+measured on a grand piano); `HammerExciter` strikes it with a half-sine force
+pulse whose duration is the Askenfelt/Jansson contact time shaped by velocity,
 hardness and the felt strip; `VelvetBurst` adds hammer thump, strike splash,
 key action and damper felt; a `GhostPool` fades stolen voices; on the bus a
 `SympatheticBank` of twelve Karplus-Strong strings blooms under the pedal, then
 grit, `StereoWidener` width, `FeltReverb` (the Bloom/Tides 8-line FDN) and a
-soft limiter. Those ten sources are byte-identical to kkfonie (`device.json`
-lists every SHA-256); `felt_voice.h`, `felt_synth.h` and `felt_piano_device.*`
-are live-mix's JUCE-free `FeltVoice`, `juce::Synthesiser` and
-`PluginProcessor::processBlock`.
+soft limiter. Those ten sources are kkfonie's (`device.json` lists every
+SHA-256 and what was changed); `felt_voice.h`, `felt_synth.h` and
+`felt_piano_device.*` are live-mix's JUCE-free `FeltVoice`,
+`juce::Synthesiser` and `PluginProcessor::processBlock`.
 
 Notes and pedals. The worklet host's `noteOn(id, frequency, gain)` becomes a
 key press: the frequency rounds to the nearest key (A0..C8; `feltPianoKeyFor`

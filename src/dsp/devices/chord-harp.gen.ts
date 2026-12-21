@@ -109,7 +109,7 @@ export const CHORD_HARP_DESCRIPTOR = wasmDeviceDescriptor(CHORD_HARP_DEVICE, {
   name: 'Chord Harp',
   category: 'instrument',
   description:
-    'Electronic chord harp in the style of the eighties strum-plate instruments: the keys you hold are the chord, and each press sweeps it across several octaves of soft plucked strings.',
+    'Electronic chord harp: the keys you hold are the chord, and each press sweeps it across several octaves of soft plucked strings.',
   presets: {
     'Evening strum': {
       strum: 40,
@@ -238,7 +238,7 @@ export const CHORD_HARP_DESCRIPTOR = wasmDeviceDescriptor(CHORD_HARP_DEVICE, {
 
 export type ChordHarp = WasmDevice<typeof CHORD_HARP_PARAMS>
 
-/** Electronic chord harp in the style of the eighties strum-plate instruments: the keys you hold are the chord, and each press sweeps it across several octaves of soft plucked strings. Play it through `NoteDevice`: `noteOn(id, frequency, gain)` / `noteOff(id)`. */
+/** Electronic chord harp: the keys you hold are the chord, and each press sweeps it across several octaves of soft plucked strings. Play it through `NoteDevice`: `noteOn(id, frequency, gain)` / `noteOff(id)`. */
 export function createChordHarp(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof CHORD_HARP_PARAMS> = {},

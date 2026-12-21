@@ -2,9 +2,13 @@
 '@kieranklaassen/live-mix': minor
 ---
 
-One call makes an instrument out of recordings. The tool `make_instrument` takes the drums of a
-kit, the keys of an instrument with notes, or one recording in which somebody plays single notes,
-and a piece plays what it makes by its name. The recordings can have any names and lie in any
+One call makes an instrument out of recordings. The tool `make_instrument` takes the drums of a kit,
+the keys of an instrument with notes, or one recording in which somebody plays single notes, and a
+piece plays what it makes by its name. An `.sfz`, an `.adg` and an `.exs` can say which of their
+drums end which, as a closed hat ends the open one, and that is read now. A kit whose file says so
+sounds different from before, once its folder was looked through again.
+
+The recordings can have any names and lie in any
 folders of the library. They stay where they are and as they are: what is made is an `.sfz` in
 `~/.live-mix/instruments` that names each of them by its id. Tuning, levels, a late start and an
 end that was cut are put right by themselves, and that is told. So is what only another recording

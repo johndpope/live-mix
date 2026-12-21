@@ -630,8 +630,8 @@ piece that a sound is for. What it reads in `text`:
   name that has every word that was asked for comes before what is only more surely of that kind.
 - **The thing first**: what stands before `with`, `for`, `of` or `like` is what is asked for. A
   `snare with a short room` is a snare, and no short one.
-- **A single stroke**: a kick, a snare, an 808 or a sub is meant to be struck once, and a loop of
-  one comes after that, unless `loop`, `roll`, `build`, `fill` or a tempo is said.
+- **A single stroke**: a kick, a snare, an `808` or a sub is meant to be struck once, and a loop of one
+  comes after that, unless `loop`, `roll`, `build`, `fill` or a tempo is said.
 - **A whole loop** comes before its parts, such as its top, its fill or its hats alone, unless one
   of those is asked for, or no kick is wanted, which a top has none of.
 - **What goes on** without a beat is found with `kind=loop` too: an ambience, a texture or a noise

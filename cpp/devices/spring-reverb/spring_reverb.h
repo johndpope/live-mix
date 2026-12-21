@@ -33,9 +33,9 @@
 // - The reflection inverts (negative loop gain), the pickup sits half way
 //   round, and the loop is damped a little more in the treble than Decay
 //   asks, as steel is.
-// - Drip is the treble-heavy feed of the classic outboard units: more of the
-//   band where the chirp is longest goes into the springs, so attacks
-//   splash. Drive saturates what the input transformer would.
+// - Drip feeds the springs extra treble: more of the band where the chirp is
+//   longest goes in, so attacks splash. Drive saturates what the input
+//   transformer would.
 // - The end of each line is read through an allpass interpolator whose
 //   fraction drifts by a third of a sample: no two trips are quite alike,
 //   which keeps the tail from ringing like a comb.

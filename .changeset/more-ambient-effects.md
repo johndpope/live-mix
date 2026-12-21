@@ -35,7 +35,7 @@ Delay and reverb:
 - `analog-delay` (Analog Delay): bucket-brigade repeats that dull as the time gets longer, with chorus and a stepped clock.
 - `shaped-reverb` (Shaped Reverb): a reverb whose level follows a drawn shape instead of dying away (Gate, Reverse, Bloom, Fall, Pulse).
 - `vowel-reverb` (Vowel Reverb): a hall whose tail is shaped by the formants of a sung vowel.
-- `swarm-reverb` (Swarm Reverb): a cavern of short echoes, with a Stretch control that resizes it and bends everything in it in pitch.
+- `swarm-reverb` (Swarm Reverb): a cave made of many short echoes, with a Stretch control that resizes it and bends everything in it in pitch.
 
 Instruments:
 

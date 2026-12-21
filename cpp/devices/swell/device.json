@@ -2,7 +2,7 @@
   "id": "swell",
   "name": "Swell",
   "category": "dynamics",
-  "description": "Removes the attack of whatever is played so every note fades in, like bowing a guitar with a volume pedal.",
+  "description": "Removes the attack of whatever is played so every note fades in, like a guitar played with a volume pedal.",
   "class": "Swell",
   "header": "swell.h",
   "sources": [],
@@ -178,6 +178,6 @@
   "formerPresets": { "Slow gear": "Slow attack" },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. The idea of the Boss SG-1 Slow Gear (a gate that opens slowly on every picked note) with a lookahead delay so the pick itself is caught; not a model of that circuit."
+    "note": "Written for live-mix on cpp/kit. A gate that opens slowly on every picked note, with a lookahead delay so the pick itself is caught. Not a model of any circuit."
   }
 }

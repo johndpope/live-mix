@@ -1,8 +1,8 @@
 ---
-'@kieranklaassen/live-mix': patch
+'@kieranklaassen/live-mix': minor
 ---
 
-Plate displays, a fresh look by reviewers who did not build them.
+Many displays on the plates show a device at work only as far as Mix lets it be heard, and a swipe across a plate, by wheel or by finger, scrolls the chain and turns no knob. **Breaking:** a panel or a plate takes a parameter of a device of your own for a list of choices only where its `ParamSpec` has `choices`, or `step: 1` and no unit. A small range of whole numbers without either was taken for one, and is a continuous knob now.
 
 - **The wheel over a display's point** goes by the size of the turn (a notch of 100 px is one step, as before; a trackpad's small events add up to the same), is one undo step for the whole gesture, and leaves a swipe that goes more across than up or down to the chain. A knob or an upright fader does the same: a wheel swipe more across than up or down turns nothing and scrolls on (with Shift held a sideways delta is still a fine turn).
 - **`ParamSpec.step`** (new, optional): `1` for a count or whole semitones. A parameter is a list of choices only when it has `choices`, or `step: 1` and no unit; the guess from a whole-number range is gone, so the eleven knobs that run -1 to 1 (and the vowel) set and show what is between. `device.json` takes `"step": 1`; `Filter.type` and the Spectral Drifter's five lists carry their `choices`.

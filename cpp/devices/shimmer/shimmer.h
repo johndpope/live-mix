@@ -27,9 +27,9 @@
 //   splice rate; these, followed by two allpasses and then the tank itself,
 //   do not. The two shifters use different window lengths so their splices
 //   never line up.
-// - The shifted signal is low-passed before it re-enters (as the original
-//   patch rolled off the highs) and band-limited before the shifter so that
-//   reading at two to four times speed does not alias. Each pass moves the
+// - The shifted signal is low-passed before it re-enters, so every pass is
+//   darker, and band-limited before the shifter so that reading at two to
+//   four times speed does not alias. Each pass moves the
 //   sound one interval further up until it leaves through that low-pass, or
 //   down until it leaves through the high-pass.
 // - Lines are read with linear interpolation: its response never exceeds

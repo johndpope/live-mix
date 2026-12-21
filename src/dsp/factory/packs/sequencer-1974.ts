@@ -1001,7 +1001,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     ],
   },
 
-  // atmosphere: noise through a swept filter, the wind and surf of the period
+  // atmosphere: noise through a swept filter, as wind and surf
   {
     id: 'sequencer-1974-swept-noise-wind',
     name: 'Swept noise wind',

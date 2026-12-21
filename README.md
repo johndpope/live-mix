@@ -907,4 +907,9 @@ are pinned).
 [MIT](./LICENSE). Some parts come from other people's code. An app that ships
 Live Mix has to carry this licence and [their notices](./THIRD-PARTY-NOTICES.md).
 
+Many comments and notes name `kkfonie` as the place that a device's code comes
+from. It is another repository of Kieran Klaassen, who owns this one, and it is
+private. What came from there is here under the licence above. Where it follows
+code of others, the notices say so.
+
 [![Every Frontier. Made by Every's Frontier team. Subscribe to Every](https://frontier.every.to/badge/v2/strip.svg)](https://every.to/subscribe?utm_source=frontier&utm_medium=readme&utm_content=live-mix_footer)

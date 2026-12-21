@@ -2,7 +2,7 @@
   "id": "rotary",
   "name": "Rotary",
   "category": "modulation",
-  "description": "A Leslie cabinet: a horn and a bass drum that spin at their own speeds, heard through two microphones, with the slow run-up between chorale and tremolo.",
+  "description": "A rotating speaker cabinet: a horn for the highs and a drum for the lows that spin at their own speeds, heard through two microphones, with the slow run-up between chorale and tremolo.",
   "class": "Rotary",
   "header": "rotary.h",
   "vector": true,
@@ -235,6 +235,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. The speeds, crossover and run-up times are those of a Leslie 122 in outline; the cabinet is a geometric sketch (path length, facing and a few reflections per microphone), not a measured model."
+    "note": "Written for live-mix on cpp/kit. The speeds, crossover and run-up times are those of a two-speed rotating cabinet for organs in outline; the cabinet is a geometric sketch (path length, facing and a few reflections per microphone), not a measured model."
   }
 }

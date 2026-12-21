@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-`engine.stats` reports real figures, and a disposed WASM device stops taking processor time.
+`engine.stats` reports real figures: where the browser has no `AudioContext.renderCapacity` and the page is cross-origin isolated, the engine measures its own worklet processors, and `loadSource` says which figure it is. A disposed WASM device stops taking processor time. A processor of your own (`definition.processor`) is now sent `{ type: 'dispose' }`: answer it by returning `false` from `process`, or that device goes on being rendered after `dispose()`.
 
 - **Load.** `AudioContext.renderCapacity`, which `EngineStats` relied on, is in no shipping browser, so `supported` was false everywhere. Where it is missing and the page is cross-origin isolated, the engine now measures its own worklet processors (every WASM device and the plug-in bridge): each marks the time it works in a shared cell, and a worker (`worklets/load-sampler.js`) looks at that cell at random moments. `averageLoad` is their share of real time over the last interval, `peakLoad` the busiest of the last ten intervals, and `loadSource` says which figure it is (`'render-capacity'`, `'devices'`, or null: none). On a page that is not isolated there is no way to measure (the audio thread's only clock ticks in milliseconds, in step with the audio callbacks) and `supported` stays false. The browser's own nodes are not in the figure. Sampling runs only while something is subscribed.
 - **Devices.** `snapshot().devices` lists the worklet devices by kind, costliest first: how many, their load (devices source) and the memory their instances hold. The memory is there on every page.

@@ -328,6 +328,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on kit::GrainPool. In the family of Mutable Instruments Clouds and the Hologram Microcosm (a live buffer replayed as a grain cloud, with freeze), not a port of either."
+    "note": "Written for live-mix on kit::GrainPool. A live buffer replayed as a grain cloud, with freeze. Not a port of other code."
   }
 }

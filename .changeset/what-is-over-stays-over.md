@@ -2,7 +2,11 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The sound of a game and the engine without a browser do what their pages say in more cases.
+In a game a held sound ends again also where its id is a number or left out, and a piece that leaves
+plays up to its end, where it fell silent about a second before it. In the engine without a browser,
+`new Pool({ threads })` now throws a `RangeError` for less than one thread, a `channelCount` outside
+of 1 to 32 throws a `NotSupportedError`, and so does `bounceScore` for a source that has only a
+`url`, whose samples are to be handed in through `sources`.
 
 In a game a sound that is held by a number, or with no id, ends again. A piece that leaves plays up
 to its end and no longer falls silent about a second before it. Music that is wished for is loaded

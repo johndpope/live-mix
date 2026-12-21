@@ -474,7 +474,7 @@ export function encodeOscPacket(packet: OscPacket): Uint8Array {
  * The control events one OSC message yields: one per numeric or boolean
  * argument (`{ kind: 'osc', address, arg }`), a bang for a message without
  * arguments or with an impulse. Numeric arguments pass through unscaled; the
- * mapping's `input` range normalises them (default 0..1, TouchOSC's default).
+ * mapping's `input` range normalises them (default 0..1).
  */
 export function controlEventsFromOsc(message: OscMessage): ControlEvent[] {
   const events: ControlEvent[] = []

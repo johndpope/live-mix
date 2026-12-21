@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-A linear clip with no fade of its own no longer clicks where it starts or ends, and a looped sound that follows itself is still unbroken.
+A linear clip with no fade of its own no longer clicks where it starts or ends. Where its end would be a step, a clip that is cut partway through its sound, or ends with a sound made to loop, now sounds on for 5 ms past its end, fading; `voice.endTime` is still the clip's end. A sound made to loop comes up over 5 ms at its start, and one that just stops partway through a wave fades over its last 5 ms. A looped sound that follows itself is still unbroken.
 
 A clip with no fade-out used to end with a hard stop, and one with no fade-in to start at full level. For a sound that starts on its attack and dies away that is right. A sound made to loop starts and ends partway through a wave, so it stepped from silence onto its first frame and from its last to silence, and a clip cut partway through any sound stepped where it was cut: a click, on every pass when the clip ends where the loop does.
 

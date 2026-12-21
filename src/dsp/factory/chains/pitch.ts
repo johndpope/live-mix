@@ -1,4 +1,4 @@
-// Pitch: shimmer, harmonizer, frequency shifting.
+// Pitch: shimmer, harmony, frequency shifting.
 
 import { type FactoryChain } from '../types'
 

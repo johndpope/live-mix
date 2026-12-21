@@ -130,7 +130,7 @@ export const AURORA_DESCRIPTOR = wasmDeviceDescriptor(AURORA_DEVICE, {
   name: 'Aurora',
   category: 'instrument',
   description:
-    'Dual-layer brass and string pad in the style of the two-channel polysynths of the late seventies: notes start dark, speak with a filter overshoot and keep swelling while held.',
+    'Dual-layer brass and string pad of the late seventies: notes start dark, speak with a filter overshoot and keep swelling while held.',
   presets: {
     'Slow brass': {
       brilliance: 1100,
@@ -302,7 +302,7 @@ export const AURORA_DESCRIPTOR = wasmDeviceDescriptor(AURORA_DEVICE, {
 
 export type Aurora = WasmDevice<typeof AURORA_PARAMS>
 
-/** Dual-layer brass and string pad in the style of the two-channel polysynths of the late seventies: notes start dark, speak with a filter overshoot and keep swelling while held. Play it through `NoteDevice`: `noteOn(id, frequency, gain)` / `noteOff(id)`. */
+/** Dual-layer brass and string pad of the late seventies: notes start dark, speak with a filter overshoot and keep swelling while held. Play it through `NoteDevice`: `noteOn(id, frequency, gain)` / `noteOff(id)`. */
 export function createAurora(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof AURORA_PARAMS> = {},

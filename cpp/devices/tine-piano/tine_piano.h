@@ -44,7 +44,7 @@
 // - The swing is limited per key so that the harmonics the pickup makes above
 //   Nyquist stay under -60 dB; the top octaves are therefore nearly pure,
 //   which is also true of the instrument.
-// - Tremolo is the suitcase amplifier's: one sine LFO on both channels, the
+// - Tremolo is the amplifier's: one sine LFO on both channels, the
 //   right one Pan × 180° behind. Pan 0 is plain amplitude tremolo, Pan 1 a
 //   full auto-pan. Its gain is scaled so depth does not change loudness.
 //

@@ -9,8 +9,8 @@
 //
 //   Smooth   two Hann heads half a window apart. Each new head starts where
 //            the ring best matches what the old head is playing
-//            (normalised cross-correlation over one search range), the
-//            de-glitched splice of the studio harmonizers: a single note
+//            (normalised cross-correlation over one search range), so
+//            that a splice is not heard as a glitch: a single note
 //            comes out as a steady tone, and a chord gets the closest
 //            agreement its notes allow. Where the two heads still disagree
 //            the pair is lifted to constant power.

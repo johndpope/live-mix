@@ -1,11 +1,17 @@
 ---
-'@kieranklaassen/live-mix': patch
+'@kieranklaassen/live-mix': minor
 ---
 
 The kit that `make_instrument` hands over out of a drum loop has far fewer drums in it that are not
-what they are called. Each stroke is asked by itself what it is, once it is cut out. Out of 70 loops
-that were computed for it, 129 of 133 strokes are the drum by itself that they are called, where it was
-121 of 176. A hat is left out more often than before. Drums that somebody struck differ more from each
+what they are called: each stroke is asked by itself what it is, once it is cut out. **Breaking:** a
+long recording of drums in which a few strokes have a tone is refused, where it could become an
+instrument of a few keys, and the answer has the call that makes a kit out of it. It can still
+become one where it is called a bass, a guitar or another instrument that has notes. A `ToolLibrary`
+of your own that has `newlyOlder` has to answer with the folders at once and no longer with a
+promise.
+
+Out of 70 loops that were computed for this, 129 of 133 strokes in the kits are the drum by itself that
+they are called, where it was 121 of 176. A hat is left out more often than before. Drums that somebody struck differ more from each
 other than computed ones, so listen to the kit before it is used. A hand drum or a stick on the rim
 can still be taken for a snare, and the answer says that where the kit has one.
 

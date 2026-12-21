@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-A render starts every strip where it is set. A track muted, soloed, turned down, trimmed or panned before a render begins is so from the first sample of the file, and so is the master's level.
+A render starts every strip where it is set. A track muted, soloed, turned down, trimmed or panned before a render begins is so from the first sample of the file, and so is the master's level, where a muted track was heard for about the first 60 ms. In a test, the `scheduleSnapshot()` of such a render has `setValueAtTime(value, 0)` in the place of `setTargetAtTime`, so a stored one differs. A live engine is as it was.
 
 A strip approaches a new level, pan, input gain, mute or solo over 5 ms, so that a move made while sound passes is never a step. A render made the same approach, from its first sample: a muted track was heard for about the first 60 ms of a bounce, a track at half level began at full, a soloed track's neighbours leaked in at the head, and every stem of `renderStems` and `renderScoreStems` began with the other tracks in it. Before a render begins no sound passes, so there is nothing for a step to click in. On an `OfflineAudioContext` that has not started rendering, `ChannelStrip` (`setLevel`, `setPan`, `setInputGain`, `setMute`, `setSolo`, `setRide`, and the gates a solo closes) and `Bus.setLevel` now write the value for the first sample (`setValueAtTime(value, 0)`), and a shadow of the strip, which a track that shares its room sends through, starts with it. That covers `renderScore`, `renderScoreStems`, `renderOffline`, `renderStems` and an engine a host makes on an offline context itself.
 

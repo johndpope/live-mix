@@ -15,10 +15,7 @@
 // can be either, and `?` before a row says that it seldom is this one.
 //
 // Some words began as somebody's number or name, and have become what people
-// call a sound: "808" is a long sub bass, "909" the drums of a club, "reese" a
-// bass that beats against itself, a "hang drum" a steel pan that is played by
-// hand, "vhs" a worn video tape. They are read as such words. No product is
-// meant by them, and none is named here.
+// call a sound. They are read as such words, and no product is meant by them.
 
 import { HEARD } from './synonyms-effects'
 import { PLAYED } from './synonyms-music'

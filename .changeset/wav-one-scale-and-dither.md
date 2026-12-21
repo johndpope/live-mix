@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The WAV writer and reader use one scale, and the writer can dither.
+A 16 or 24 bit WAV file that the engine wrote is the same file, byte for byte, once it is read and written again at its depth, since `encodeWav` and `decodeWav` now go by one scale. So each such file differs from the one that was written before, by at most one step in a sample, and a sample of exactly 1 is written one step low. A 32 bit float file has the same bytes as before. With the new option `dither: { seed }` a 16 or 24 bit file is dithered, and the same sound and seed give the same file.
 
 `encodeWav` multiplies a sample by 32,768 at 16 bits and by 8,388,608 at 24, the counts `decodeWav` divides by, where it used to multiply by 32,767 and 8,388,607. A 16 or 24 bit file read and written again at its depth is now the same file, byte for byte. The highest number a file holds is one step under full scale and the lowest is full scale itself, and a sample past either is held there, so a sample of exactly 1 is written one step low.
 

@@ -3,7 +3,7 @@
 #include <cmath>
 
 /**
- * StereoWidener - Waves S1 inspired stereo enhancement
+ * StereoWidener - stereo enhancement in three stages
  *
  * Techniques used (progressively applied as width increases):
  *

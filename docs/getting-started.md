@@ -18,7 +18,7 @@ npm install --save-exact @kieranklaassen/live-mix@latest
 ```
 
 Before the first release is out npm answers with a 404. A release is built already: an
-install of one fetches 34 MB, builds nothing and takes 140 MB on the disk. `--save-exact`
+install of one fetches 31 MB, builds nothing and takes 140 MB on the disk. `--save-exact`
 pins it, for while the package is `0.x` a minor version may break something. Without
 `@latest` npm stays with the repository where the project has the package from there. How a
 release goes out is in [contributing](./contributing.md#releasing).

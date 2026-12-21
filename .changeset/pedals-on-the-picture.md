@@ -1,8 +1,11 @@
 ---
-'@kieranklaassen/live-mix': patch
+'@kieranklaassen/live-mix': minor
 ---
 
-`./visuals`: pedals laid on the picture.
+Devices of the piece can lie on the picture (`./visuals`) as pedals, each with its place, its size
+and its turn. `layPedal`, `movePedal` and `liftPedal` change which lie where, and drawing them as
+plates is the host's. **Breaking:** `pedals` is a field that every `VisualSet` has, so a set that a
+host builds by hand needs `pedals: []`.
 
 - A `VisualSet` gains `pedals`: the piece's devices that lie on the picture as
   their own plates, as gear lies on a table that is filmed from above. A

@@ -635,7 +635,7 @@ export const SOUNDS: readonly FactorySound[] = packSounds('stairwell-choir', 250
     name: 'String in thirds {G}',
     kind: 'pad',
     description:
-      'A string held singing on {G} with {B} added above and below it by a harmonizer, in a hall.',
+      'A string held singing on {G} with {B} added above and below it from the scale, in a hall.',
     preset: 'stairwell-choir-string-in-thirds',
     effects: [
       {

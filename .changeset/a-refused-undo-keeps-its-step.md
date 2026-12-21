@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Undo and the agent layer: a refused undo that moved its step to the other stack, schemas that refused a looping clip, and an undo that hid the call it had put back.
+Undo, and what an agent writes: an undo that is refused, since its operation no longer fits the score, leaves its step where it was, so redo offers only what was undone. The schemas that hold an agent's operations take a clip's loop and warp markers and a track's `stretch`, which were refused with `invalid_args`. An undo of the agent that was itself undone no longer hides the call that it had named, and `withVersionCheckpoints` keeps the hooks of a session that is an instance of a class.
 
 - `ScoreDocument.undo`, `redo`: a step whose operation no longer fits the score (its track removed with `history: false`, say) threw as it should, but had left its stack first. A refused undo lay on the redo stack with nothing undone, so redo offered what was never undone and the next undo took back the step before it. The operation is applied before the step leaves its stack, and a refused step stays where it was.
 - The agent's operation schemas (`clip_add`, `clip_update`, `clip_replace_from`, `track_add`, `slot_add`, `score_replace`): a clip's `loopStartSec`, `loopEndSec` and `warp` markers and a track's `stretch` were not in them, so a looping or warped clip, and any stretch track, was refused with `invalid_args` before it reached the score that holds it. They are there now, held to what the score's own validator takes.

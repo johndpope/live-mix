@@ -118,7 +118,7 @@ export const SWELL_DESCRIPTOR = wasmDeviceDescriptor(SWELL_DEVICE, {
   name: 'Swell',
   category: 'dynamics',
   description:
-    'Removes the attack of whatever is played so every note fades in, like bowing a guitar with a volume pedal.',
+    'Removes the attack of whatever is played so every note fades in, like a guitar played with a volume pedal.',
   presets: {
     Bowed: {
       attack: 400,
@@ -204,7 +204,7 @@ export const SWELL_DESCRIPTOR = wasmDeviceDescriptor(SWELL_DEVICE, {
 
 export type Swell = WasmDevice<typeof SWELL_PARAMS>
 
-/** Removes the attack of whatever is played so every note fades in, like bowing a guitar with a volume pedal. */
+/** Removes the attack of whatever is played so every note fades in, like a guitar played with a volume pedal. */
 export function createSwell(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof SWELL_PARAMS> = {},

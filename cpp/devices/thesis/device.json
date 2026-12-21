@@ -462,7 +462,7 @@
         "path": "Thesis/Source/StereoWidener.h",
         "sha256": "b036257a740d265654d02660a447df06ce18e8eb4bdb71f2c67bbf4f9f5858ed",
         "portedTo": "../stereo-widener/StereoWidener.h",
-        "deviations": []
+        "deviations": ["one line of the comment at the top is our own; the rest is the source's"]
       },
       {
         "path": "Thesis/Source/StereoWidener.cpp",
@@ -488,6 +488,6 @@
         ]
       }
     ],
-    "note": "Port of the Thesis plugin: every note becomes up to six resonant noise bands tuned by ThesisTransform. The transform header is copied into the device directory; StereoWidener is the file already ported for the stereo-widener device (byte-identical to Thesis/Source/StereoWidener.{h,cpp}) and is compiled in unchanged. Known limits kept from the plugin: the voices sum to mono before the widener, so Width only changes the level up to 75 (+3 dB at 0, -3 dB at 75, above 200 Hz) and turns stereo above it; Resonance above 50 has no effect; Gravity settles every partial a fifth above its pitch within a few milliseconds; level rises 3 dB per octave of pitch."
+    "note": "Port of the Thesis plugin: every note becomes up to six resonant noise bands tuned by ThesisTransform. The transform header is copied into the device directory; StereoWidener is the file already ported for the stereo-widener device (Thesis/Source/StereoWidener.{h,cpp}, with the changes that its device.json lists) and is compiled in as it is there. Known limits kept from the plugin: the voices sum to mono before the widener, so Width only changes the level up to 75 (+3 dB at 0, -3 dB at 75, above 200 Hz) and turns stereo above it; Resonance above 50 has no effect; Gravity settles every partial a fifth above its pitch within a few milliseconds; level rises 3 dB per octave of pitch."
   }
 }

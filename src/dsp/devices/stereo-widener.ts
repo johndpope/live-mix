@@ -1,7 +1,6 @@
 // Parameter table for the StereoWidener device (cpp/devices/stereo-widener):
-// kkfonie's S1-style widener, source copied unchanged from Felt/Bloom/
-// Sympathetic/Thesis. Ids must match StereoWidenerParam in
-// stereo_widener_device.h.
+// kkfonie's widener, its source copied from Felt/Bloom/Sympathetic/Thesis. Ids
+// must match StereoWidenerParam in stereo_widener_device.h.
 //
 // Width law (bass below 200 Hz is kept narrower throughout):
 //   0.00-0.50  mono -> normal stereo (side gain 0 -> 1)
@@ -39,7 +38,7 @@ export const STEREO_WIDENER_DEVICE = defineWasmDevice({
 export type StereoWidener = WasmDevice<typeof STEREO_WIDENER_PARAMS>
 
 /**
- * kkfonie's S1-style stereo widener as a stereo insert. `width` 0 is mono,
+ * kkfonie's stereo widener as a stereo insert. `width` 0 is mono,
  * 0.5 is the untouched stereo image, 1 is the full M/S boost plus allpass
  * decorrelation and micro-Haas; bass below 200 Hz stays narrow throughout.
  */

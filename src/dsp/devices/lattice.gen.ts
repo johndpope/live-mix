@@ -712,7 +712,7 @@ export const LATTICE_DESCRIPTOR = wasmDeviceDescriptor(LATTICE_DEVICE, {
   name: 'Lattice',
   category: 'pitch',
   description:
-    'Scale-aware harmonizer: tracks a single line and adds up to four voices on the steps of a scale, by interval or by Thesis voicing around a centre note, each with its own delay, feedback, level and pan.',
+    'Adds harmony that stays on a scale: tracks a single line and plays up to four more voices on the steps of the scale, by interval or by Thesis voicing around a centre note, each with its own delay, feedback, level and pan.',
   presets: {
     'Thesis voicing': {
       root: 0,
@@ -1034,7 +1034,7 @@ export const LATTICE_DESCRIPTOR = wasmDeviceDescriptor(LATTICE_DEVICE, {
 
 export type Lattice = WasmDevice<typeof LATTICE_PARAMS>
 
-/** Scale-aware harmonizer: tracks a single line and adds up to four voices on the steps of a scale, by interval or by Thesis voicing around a centre note, each with its own delay, feedback, level and pan. */
+/** Adds harmony that stays on a scale: tracks a single line and plays up to four more voices on the steps of the scale, by interval or by Thesis voicing around a centre note, each with its own delay, feedback, level and pan. */
 export function createLattice(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof LATTICE_PARAMS> = {},

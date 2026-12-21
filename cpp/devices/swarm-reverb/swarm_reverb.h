@@ -1,6 +1,6 @@
 #pragma once
 
-// Swarm Reverb: a cavern made of a swarm of short echoes, on a delay line
+// Swarm Reverb: a cave made of many short, separate echoes, on a delay line
 // whose clock speed can be changed.
 //
 //   in ─►(+)─► high cut ─► low cut ─► 4 allpasses ─► line ─┬─ 14 taps ─► width ─► wet

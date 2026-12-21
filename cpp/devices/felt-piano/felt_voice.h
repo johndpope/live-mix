@@ -15,8 +15,9 @@ namespace livemix {
 
 // kkfonie Felt's FeltVoice (Felt/Source/FeltVoice.{h,cpp} at 0c4ae88) made
 // JUCE-free. The physics (ModalBank, ModeTable, HammerExciter, VelvetBurst,
-// GhostPool) is the unchanged Felt source next to this file; this class is
-// the voice logic with juce::SynthesiserVoice's bookkeeping inlined:
+// GhostPool) is Felt's source next to this file (device.json has what was
+// changed); this class is the voice logic with juce::SynthesiserVoice's
+// bookkeeping inlined:
 // currentlyPlayingNote (-1 = free), keyIsDown, sustainPedalDown,
 // sostenutoPedalDown and the sample rate, which FeltSynth drives exactly as
 // juce::Synthesiser does. Deviations: juce::AudioBuffer -> two float

@@ -494,7 +494,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     preview: 'chord',
   },
 
-  // String machine: the easy-listening strings the reels were cut from.
+  // String machine: strings as on old reels of light music.
   {
     id: 'oxide-elevator-strings',
     name: 'Elevator strings',

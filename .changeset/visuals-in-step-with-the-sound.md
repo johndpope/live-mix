@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The visuals come in with the sound, and how far apart the two are can be measured (`./visuals`).
+The visuals (`./visuals`) come in with the sound. A level that the picture follows comes up in about 30 ms, where it took 120, and a style that is placed for a stretch of beats is all there an eighth of a beat after its start, where it came in over a whole beat. So a picture is no longer the same frame for frame as before: it rises sooner, and a style on a stretch is there at its start. `SyncScope` measures how far the picture is behind the sound.
 
 - A level the picture follows (each kind of sound, the mix, the sixteen bands, the live input) comes up to what it reads in about 30 ms and falls back in about 120 ms. It rose and fell in 120 ms alike, so a sound was a fifth of a second in before its picture was most of the way there. It also follows by the time that really went by: a frame longer than a tenth of a second was taken for a tenth, so a page that painted seldom followed the music slower still. `time` and `travel` still take no frame to be longer than that.
 - A style placed for a stretch of beats is all there an eighth of a beat after the stretch starts, where it came in over a whole beat: half a second at 120 beats a minute, a second at 60. It still goes out over its last beat, and a bend is still eased over a beat at either end.

@@ -351,7 +351,7 @@ describe('the west coast’s figures', () => {
     expect(westCoastIndex(0.25, 1, 220)).toBeCloseTo(4 * 0.125, 9)
   })
 
-  /** `WestCoast::render`, one sample at a time: the key's drive and the vactrol that follows it. */
+  /** `WestCoast::render`, one sample at a time: the key's drive and the photocell that follows it. */
   function rendered(
     seconds: number,
     heldFor: number | null,
@@ -371,7 +371,7 @@ describe('the west coast’s figures', () => {
     let keyDown = true
     let ramp = 0
     let holdLeft = 0
-    let vactrol = 0
+    let photocell = 0
     for (let n = 0; n < Math.round(seconds * sampleRate); n++) {
       if (keyDown && heldFor !== null && n >= Math.round(heldFor * sampleRate)) {
         keyDown = false
@@ -391,10 +391,10 @@ describe('the west coast’s figures', () => {
         control = rampTo
         if (--holdLeft <= 0) stage = keyDown ? 'sustain' : 'release'
       }
-      if (control > vactrol) vactrol += (control - vactrol) * rise
-      else vactrol -= (vactrol - control) * fall * (0.25 + 0.75 * vactrol)
+      if (control > photocell) photocell += (control - photocell) * rise
+      else photocell -= (photocell - control) * fall * (0.25 + 0.75 * photocell)
     }
-    return vactrol
+    return photocell
   }
 
   it('opens and closes its gate as `render` does sample by sample', () => {
@@ -411,7 +411,7 @@ describe('the west coast’s figures', () => {
       for (const seconds of [0.02, 0.1, 0.3, 0.6, 1.2, 2]) {
         const device = rendered(seconds, heldFor, gain, gate)
         const drawn = westCoastGate(seconds, heldFor, gain, gate)
-        // The vactrol's own rise of 0.7 ms is left out of the drawing: within a twentieth, or 60 dB down.
+        // The photocell's own rise of 0.7 ms is left out of the drawing: within a twentieth, or 60 dB down.
         expect(Math.abs(drawn - device)).toBeLessThan(Math.max(0.05 * device, 0.001))
       }
     }

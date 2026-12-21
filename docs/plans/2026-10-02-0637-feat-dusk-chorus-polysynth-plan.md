@@ -25,7 +25,7 @@ execution: code
 
 ### Summary
 
-Add the instrument `dusk` ("Dusk") to live-mix: an eighties chorus polysynth in the style of the Juno-60, voiced for ambient pads.
+Add the instrument `dusk` ("Dusk") to live-mix: an eighties polysynth with one oscillator a voice and a stereo chorus, voiced for ambient pads.
 It ships with its `.wasm`, a harness that measures the traits a listener knows the instrument by, at least five device presets, a description on every parameter and five factory presets.
 
 ### Problem Frame

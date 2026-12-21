@@ -129,7 +129,7 @@ export const ROTARY_DESCRIPTOR = wasmDeviceDescriptor(ROTARY_DEVICE, {
   name: 'Rotary',
   category: 'modulation',
   description:
-    'A Leslie cabinet: a horn and a bass drum that spin at their own speeds, heard through two microphones, with the slow run-up between chorale and tremolo.',
+    'A rotating speaker cabinet: a horn for the highs and a drum for the lows that spin at their own speeds, heard through two microphones, with the slow run-up between chorale and tremolo.',
   presets: {
     Chorale: {
       speed: 0,
@@ -265,7 +265,7 @@ export const ROTARY_DESCRIPTOR = wasmDeviceDescriptor(ROTARY_DEVICE, {
 
 export type Rotary = WasmDevice<typeof ROTARY_PARAMS>
 
-/** A Leslie cabinet: a horn and a bass drum that spin at their own speeds, heard through two microphones, with the slow run-up between chorale and tremolo. */
+/** A rotating speaker cabinet: a horn for the highs and a drum for the lows that spin at their own speeds, heard through two microphones, with the slow run-up between chorale and tremolo. */
 export function createRotary(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof ROTARY_PARAMS> = {},

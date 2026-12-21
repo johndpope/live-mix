@@ -2,7 +2,7 @@
   "id": "swarm-reverb",
   "name": "Swarm Reverb",
   "category": "reverb",
-  "description": "A cavern built from a swarm of short echoes instead of a smooth tail, with a Stretch control that resizes the whole cave and bends everything in it in pitch.",
+  "description": "A cave made of many short, separate echoes instead of a smooth tail, with a Stretch control that resizes it and bends everything in it in pitch.",
   "class": "SwarmReverb",
   "header": "swarm_reverb.h",
   "sources": [],

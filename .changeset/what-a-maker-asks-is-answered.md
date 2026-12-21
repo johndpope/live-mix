@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-What somebody who makes a piece with the tools could not ask, or was answered wrongly.
+`make_music` with `"check": true` and the name of a piece in `"from"` reads that piece again with what the program knows today, where it gave back the report that was kept with it, and `make_sound`, `make_instrument` and `rehearse_game_audio` do the same. A `live-mix` command that names no tool lists the tools. `find_sounds` says from which note to which a sound effect plays, and a report has how far a hat or a shaker peaks over the rest.
 
 - **`check` beside the name of something that was made checks it anew.** `make_music {"from": "rain@9", "check": true}` gave back the report that was kept with version 9. It now reads the document again, with what the program knows today, and begins with `rain@9 was checked anew`. So do `make_sound`, `rehearse_game_audio` and `make_instrument`. Where a kept report is answered and another version of the program wrote it, the answer says which, and what makes it anew, in `measure_audio` too.
 - **A command that names no tool lists the tools.** `live-mix tool help`, `live-mix tool` and `live-mix help {}` print the help, `help` can stand behind the name of a tool, and a word that is near no tool is answered with all of them, a line each. An option that is typed wrongly is answered with the one that was meant.

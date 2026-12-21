@@ -237,7 +237,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     name: 'Chord next door',
     category: 'keys',
     description:
-      'A plain suitcase tine piano heard through a wall, dark and narrow, then put on a slowly wavering reel.',
+      'A plain tine piano heard through a wall, dark and narrow, then put on a slowly wavering reel.',
     preview: THREE_PURE,
     instrument: {
       deviceId: 'tine-piano',

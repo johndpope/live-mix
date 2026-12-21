@@ -586,7 +586,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     category: 'keys',
     preview: CHANGES,
     description:
-      'A suitcase piano under a full-depth throb in mono, worn and wobbling on cassette tape.',
+      'A tine piano under a full-depth throb in mono, worn and wobbling on cassette tape.',
     instrument: {
       deviceId: 'tine-piano',
       preset: 'Deep throb',

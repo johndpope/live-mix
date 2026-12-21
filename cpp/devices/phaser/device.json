@@ -2,7 +2,7 @@
   "id": "phaser",
   "name": "Phaser",
   "category": "modulation",
-  "description": "Four to twelve swept allpass stages with staggered tuning, positive or negative feedback, six LFO shapes and a stereo phase offset: slow swirls, vibe and stepped filter patterns.",
+  "description": "Four to twelve swept allpass stages with staggered tuning, positive or negative feedback, six LFO shapes and a stereo phase offset: slow swirls, throbs and stepped filter patterns.",
   "class": "Phaser",
   "header": "phaser.h",
   "sources": [],

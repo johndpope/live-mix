@@ -7,7 +7,7 @@
 // offer: a feedback gain above 4, so the loop keeps singing against its own
 // saturation instead of dying away at exactly 4; a caller-supplied
 // coefficient, so the cutoff can glide between control ticks; and a caller
-// that keeps the drive low, because the originals' filter is a clean one.
+// that keeps the drive low, because the filter it follows is a clean one.
 
 #include "../../kit/filters.h"
 

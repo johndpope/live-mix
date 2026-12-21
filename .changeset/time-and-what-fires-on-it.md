@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Time and what fires on it: edges of the transport, the session grid, lanes, modulators and the performer.
+`Transport` now throws a `RangeError` for `start(NaN)`, `setPass(Infinity)` and a loop with `lengthSec: undefined`, each of which used to leave it with no usable position, length or elapsed time. On a `Session`, `stopSlot`, `stopTrack` and `stopAll` no longer start a transport that is not playing, and a stop ends every launch of its slot. An `EnvelopeFollower` passes over a level that is no number, and a `Performer` tells a bar or beat right after a start exactly once.
 
 - `Transport`: `start(NaN)`, a loop with `lengthSec: undefined` (which a partial loop lets a host write) and `setPass(Infinity)` throw a `RangeError` before anything is changed. The first left a position that is no number, the second a transport that says it plays with no anchor and no length, the last an elapsed time without end, on which a `Performer` told beats for ever.
 - `ClockLaneWriter`: a lane edited while it was overridden keeps the value its `release` set. The next tick cancelled from the same time on and took that value with it, so the ramp that followed started from where the override had left the parameter.

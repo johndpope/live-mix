@@ -216,7 +216,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     name: 'Dorian at three hertz',
     category: 'keys',
     description:
-      'A soft suitcase piano with a tremolo at three cycles a second, its lows cut away, a few steps back in a small room.',
+      'A soft tine piano with a tremolo at three cycles a second, its lows cut away, a few steps back in a small room.',
     preview: DORIAN,
     instrument: {
       deviceId: 'tine-piano',

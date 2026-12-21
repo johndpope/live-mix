@@ -2,7 +2,7 @@
   "id": "tine-piano",
   "name": "Tine",
   "category": "instrument",
-  "description": "Modelled tine electric piano: struck tines and tone bars read by a pickup that barks when played hard, through a suitcase amplifier with stereo tremolo.",
+  "description": "Modelled tine electric piano: struck tines and tone bars read by a pickup that barks when played hard, through an amplifier with stereo tremolo.",
   "class": "TinePiano",
   "header": "tine_piano.h",
   "vector": true,
@@ -57,7 +57,7 @@
       "min": 0,
       "max": 1,
       "default": 0.3,
-      "description": "Depth of the suitcase amplifier's tremolo. Loudness stays the same as the depth goes up."
+      "description": "Depth of the amplifier's tremolo. Loudness stays the same as the depth goes up."
     },
     {
       "key": "tremoloRate",
@@ -287,6 +287,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. A signal model in the manner of the tine electric pianos of the seventies (a struck tine with a short inharmonic second mode, a tone bar that carries the sustain, an electromagnetic pickup modelled as the rate of change of a bell-shaped flux curve, a suitcase-style stereo tremolo); it uses no samples and is not a circuit model of any one instrument."
+    "note": "Written for live-mix on cpp/kit. A signal model in the manner of the tine electric pianos of the seventies (a struck tine with a short inharmonic second mode, a tone bar that carries the sustain, an electromagnetic pickup modelled as the rate of change of a bell-shaped flux curve, an amplifier with a stereo tremolo); it uses no samples and is not a circuit model of any one instrument."
   }
 }

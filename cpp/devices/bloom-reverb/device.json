@@ -297,7 +297,7 @@
         "path": "Bloom/Source/StereoWidener.h",
         "sha256": "b036257a740d265654d02660a447df06ce18e8eb4bdb71f2c67bbf4f9f5858ed",
         "portedTo": "../stereo-widener/StereoWidener.h",
-        "deviations": []
+        "deviations": ["one line of the comment at the top is our own; the rest is the source's"]
       },
       {
         "path": "Bloom/Source/StereoWidener.cpp",

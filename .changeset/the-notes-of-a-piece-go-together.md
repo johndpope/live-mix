@@ -2,6 +2,14 @@
 '@kieranklaassen/live-mix': minor
 ---
 
+The report of a piece tells where its notes do not go together and what to change, as where two
+parts lie a half step apart (`clash`) or a chord rings on over the next one (`chord_rings_on`). The
+new tool `read_notes` writes out what is played in a piece or a recording. A part that follows the
+chords no longer has two low notes a half step apart where the chord can be set out without them, so
+a piece in which it did has other notes there now, and can have others in the chords after it.
+**Breaking:** in a page, `./headless` needs a browser with WASM SIMD (Safari 16.4 or later) for every
+piece, since it listens to the notes of what it renders.
+
 An agent is told where the notes of a piece do not go together, and it gets those notes to work
 from. The report hears each part of a finished piece by itself, as loud as it is in the mix, and
 says where two parts are a half step apart and nothing in the music asks for it (`clash`), where

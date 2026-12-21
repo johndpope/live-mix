@@ -1,8 +1,8 @@
 ---
-'@kieranklaassen/live-mix': patch
+'@kieranklaassen/live-mix': minor
 ---
 
-The score layer: operations that took what the validator refuses, and a renderer that stayed stuck after one device failed to load.
+An operation that would leave a score that `validateScore` refuses throws a `ScoreOperationError` and changes nothing, where it was taken and every later render failed. A device that cannot be loaded no longer takes the inserts after it off the strip. **Breaking:** in a `batch` a record has to come after what it names, so a `return.add` before the `track.add` that sends to it. `clip.replaceFrom` needs a finite `fromSec`. A stored log or version chain stops at an operation that is refused now.
 
 An operation the document takes has to leave a score `validateScore` accepts: the renderer validates every score it is handed and a saved piece is validated when it is read. These took something it refuses, so every render after threw and the piece, once saved, could not be read back. Each now fails with a `ScoreOperationError` and changes nothing.
 

@@ -1,6 +1,6 @@
 #pragma once
 
-// Rotary: a Leslie cabinet heard through two microphones.
+// Rotary: a rotating speaker cabinet heard through two microphones.
 //
 //   in (summed to mono) ─► tube drive ─► split 800 Hz ─┬─► horn  (highs) ─┐
 //                                                      └─► drum  (lows) ──┴─► left, right
