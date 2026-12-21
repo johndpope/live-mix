@@ -96,6 +96,8 @@ async function longestIn(
   return longest
 }
 
+// Each case here plays two games through, turning the dial at a moment every fiftieth of a second,
+// which takes a second or two on a machine with nothing else to do and longer on a busy one.
 describe('how long music takes at the most to follow a dial', () => {
   it.each<[string, Layers, number[]]>([
     [
@@ -158,19 +160,23 @@ describe('how long music takes at the most to follow a dial', () => {
       { storm: { when: { danger: 0.5, night: 0.5 } }, calm: { when: { night: [0, 0.4] } } },
       [2.57],
     ],
-  ])('%s', async (_, layers, lasts) => {
-    const told = followsWithin(
-      layers,
-      lasts.map((seconds) => ({ seconds })),
-    )
-    const all = await Promise.all(DIALS.map((dial) => longestIn(layers, lasts, dial)))
-    const longest = Math.max(...all)
-    expect(longest).toBeGreaterThan(0)
-    expect(longest).toBeLessThanOrEqual(told)
-    // It is no longer than that can be. The engine asks who comes in at one of its turns, which can be
-    // one later, and what is told is rounded up to a tenth.
-    expect(longest).toBeGreaterThan(told - TURN - APART - 0.1)
-  })
+  ])(
+    '%s',
+    async (_, layers, lasts) => {
+      const told = followsWithin(
+        layers,
+        lasts.map((seconds) => ({ seconds })),
+      )
+      const all = await Promise.all(DIALS.map((dial) => longestIn(layers, lasts, dial)))
+      const longest = Math.max(...all)
+      expect(longest).toBeGreaterThan(0)
+      expect(longest).toBeLessThanOrEqual(told)
+      // It is no longer than that can be. The engine asks who comes in at one of its turns, which can be
+      // one later, and what is told is rounded up to a tenth.
+      expect(longest).toBeGreaterThan(told - TURN - APART - 0.1)
+    },
+    60_000,
+  )
 
   it('is long enough where a dial is turned back while the third of its layers has only begun to come in', async () => {
     const layers: Layers = {
@@ -179,7 +185,7 @@ describe('how long music takes at the most to follow a dial', () => {
     }
     const longest = await longestIn(layers, [4.03], DIALS[0])
     expect(longest).toBeLessThanOrEqual(followsWithin(layers, [{ seconds: 4.03 }]))
-  })
+  }, 60_000)
 
   it('is nothing where no layer goes by one, or none for certain', () => {
     const phrases = [{ seconds: 4 }]

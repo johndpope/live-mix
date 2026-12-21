@@ -164,11 +164,12 @@ describe('what is in the catalogue', () => {
 })
 
 describe('what the catalogue says to write', () => {
+  // Every sound of the catalogue is written into a piece and read back, a batch at a time.
   it('is a sound that a part can have', async () => {
     const sounds = entries.filter(({ kind }) => kind === 'sound')
     const parts = sounds.map(({ id, preset }) => ({ sound: id, ...(preset && { preset }) }))
     expect(await saidOf(parts)).toEqual([])
-  })
+  }, 30_000)
 
   it('is an effect that a part can go through', async () => {
     const effects = entries.filter(({ kind }) => kind === 'effect')

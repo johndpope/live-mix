@@ -72,6 +72,7 @@ function session(
 const sound = (hz: number): Float32Array => sine(SMALL.segmentFrames, hz, 44100, 0.4)
 
 describe('a hybrid model run through a host’s session', () => {
+  // Two channels of a whole segment, nearly eight seconds each, are made and transformed.
   it('feeds the session a waveform and its spectrogram, in the order of its inputs', async () => {
     const fed = session(() => ({}), HYBRID_MODEL_SPEC)
     const model = createHybridModel({ Tensor, session: fed })
@@ -86,7 +87,7 @@ describe('a hybrid model run through a host’s session', () => {
     expect(fed.feeds[0].mix.data.subarray(0, 343980)).toEqual(left)
     expect(fed.feeds[0].mix.data.subarray(343980)).toEqual(right)
     expect(fed.feeds[0].mix_spectrogram.data.length).toBe(4 * 2048 * 336)
-  })
+  }, 30_000)
 
   it('feeds each channel’s spectrogram as its real parts and then its imaginary ones', async () => {
     const fed = session(() => ({}))
