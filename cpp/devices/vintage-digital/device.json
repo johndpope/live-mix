@@ -2,7 +2,7 @@
   "id": "vintage-digital",
   "name": "Vintage Digital",
   "category": "texture",
-  "description": "The converters of an early sampler: a sample rate reducer and bit crusher with true aliasing, hold images, companding and clock jitter, from a soft twelve-bit glaze to folded metal.",
+  "description": "The converters of an early sampler: a sample rate reducer and bit crusher with true aliasing, companding, clock jitter and the ringing copies of the sound that its steps leave above it, from a soft twelve-bit glaze to folded metal.",
   "class": "VintageDigital",
   "header": "vintage_digital.h",
   "vector": true,

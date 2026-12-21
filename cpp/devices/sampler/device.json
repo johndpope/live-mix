@@ -306,6 +306,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. A Mellotron in spirit only: one recording per instance, transposed by the key, with a loop the tape machines never had."
+    "note": "Written for live-mix on cpp/kit. One recording per instance, transposed by the key, with a loop."
   }
 }

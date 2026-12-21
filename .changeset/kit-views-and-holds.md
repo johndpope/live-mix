@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The React kit's views: a timeline that hung the page, holds that were never let go, and eleven smaller faults.
+`TimelineView` no longer hangs the page when a loop is switched on over a timeline with no end; it draws no loop there. With an arbiter, a fader or a parameter in hand is let go when its view is given another strip or device or leaves the page, where it stayed held against every agent write. `TransportBar` prints the counted pass of the loop, and no longer a number that grew with every start and seek. `VersionList` calls `onRestore` only for a restore that was applied or waits.
 
 - `TimelineView`: a loop switched on over a timeline with no end (a new engine's, by the transport bar's Loop button) made the canvas infinitely long and the ruler never came to its last tick, so the page stood still. Such a loop is drawn as no loop, and `rulerTicks` gives a length that is not finite no ticks.
 - `TimelineView`: a clip's waveform is drawn when its sound is decoded after the clip is on the lane, and taken away when the store lets the sound go. Before, a lane read the store once as it rendered.

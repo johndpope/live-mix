@@ -9,23 +9,21 @@ enum class StereoWidenerParam : int {
   kWidth = 0,  // 0..1  0 = mono, 0.5 = normal stereo, 1 = super wide; default 0.5
 };
 
-// kkfonie's StereoWidener (Felt/Bloom/Sympathetic/Thesis, copied unchanged as
-// StereoWidener.h/.cpp) behind the device ABI. Width arrives unsmoothed and is
-// ramped here over 5 ms per sample, the way Bloom drives it with
-// juce::SmoothedValue, so knob moves stay click-free. Statically allocated;
-// process() is allocation-free.
+// kkfonie's StereoWidener (Felt/Bloom/Sympathetic/Thesis, copied as
+// StereoWidener.h/.cpp; device.json has what was changed) behind the device
+// ABI. Width arrives unsmoothed and is ramped here over 5 ms per sample, the
+// way Bloom drives it with juce::SmoothedValue, so knob moves stay
+// click-free. Statically allocated; process() is allocation-free.
 class StereoWidenerDevice {
  public:
   static constexpr int kMaxBlockFrames = 2048;
   static constexpr float kDefaultWidth = 0.5f;
   static constexpr float kWidthRampSeconds = 0.005f;
   // After this much exact digital silence the widener's own reset() is called
-  // once. Its bass one-pole lowpass has no denormal guard (the source is kept
-  // identical to kkfonie), and multiplying a denormal by its 0.97 coefficient
-  // rounds back to itself, so without this the state would sit at ~2.7e-44
-  // forever and every block would run denormal-speed math. By 100 ms the
-  // decayed state is far below that floor and every FIR buffer (512 samples)
-  // holds only zeros, so the reset is exact apart from the denormal residue.
+  // once. By 100 ms the bass low-pass has let its two states go (nothing under
+  // 1e-30 is kept: settle_to_zero in StereoWidener.cpp) and every FIR buffer
+  // (512 samples) holds only zeros, so the reset changes nothing that could be
+  // heard.
   //
   // From that reset until the next sound, and once a width ramp has landed,
   // a block changes nothing and comes out as zeros: process() writes them

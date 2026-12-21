@@ -1137,7 +1137,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     ],
   },
 
-  // Chord harp: the strum-plate toy, slow and dull.
+  // Chord harp: a slow, dull sweep.
   {
     id: 'four-track-strum-plate-at-night',
     name: 'Strum plate at night',

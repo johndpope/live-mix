@@ -105,7 +105,7 @@ export const DUSK_PARAMS = {
     unit: '',
     choices: ['Off', 'I', 'II', 'I + II'],
     description:
-      'The stereo chorus. I is slow and calm, II is faster and deeper, I + II is a fast shimmer in the centre. Off is plain and mono.',
+      'The stereo chorus. I is slow and calm, II is faster and bends the pitch further, I + II is a fast shimmer in the centre. Off is plain and mono.',
   },
   volume: {
     id: 9,

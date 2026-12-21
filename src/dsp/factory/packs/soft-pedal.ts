@@ -272,7 +272,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     ],
   },
 
-  // Tine piano: the electric piano of the same records, with chorus, phaser and the long room.
+  // Tine piano: an electric piano with chorus, phaser and the long room.
   {
     id: 'soft-pedal-electric-piano-haze',
     name: 'Electric piano haze',

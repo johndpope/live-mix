@@ -102,7 +102,7 @@ const client = await NativeHostClient.connect(address)
 await scanNativeDevices(client, { registry: engine.devices }) // registers what it finds
 
 // From here on a plug-in is a registry device:
-const reverb = await engine.devices.create('native:VST3-ValhallaVintageVerb-…', context)
+const reverb = await engine.devices.create('native:VST3-Bloom-…', context)
 engine.master.addInsert(reverb)
 ```
 
@@ -170,7 +170,7 @@ registration without the scan. Each plug-in registers as:
 | `kind`        | `'native'`                                                              |
 | `category`    | `'plugin'` (listed as "Plug-ins"), or `'instrument'` for an instrument  |
 | `params`      | `{}` with `dynamicParams: true`: the table is only known once loaded    |
-| `description` | `"VST3 plug-in by Valhalla DSP (Fx, Reverb)."`                          |
+| `description` | `"VST3 plug-in by KKFonie (Fx)."`                                       |
 
 `NativeDevice.create(context, client, pluginId, options)` is the direct route
 when there is no registry.

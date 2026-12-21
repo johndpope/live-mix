@@ -65,8 +65,8 @@ export interface PackPalette {
    */
   tails: readonly Head[]
   /**
-   * Nouns of the lexicon this pack's names never use, lower case: a word
-   * that in this pack would name a work of the musician it takes after.
+   * Nouns of the lexicon this pack's names never use, lower case: the naming
+   * rule of the packs keeps them out (docs/factory.md).
    */
   avoid?: readonly string[]
 }

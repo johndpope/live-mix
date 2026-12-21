@@ -111,7 +111,7 @@ export const VINTAGE_DIGITAL_DESCRIPTOR = wasmDeviceDescriptor(VINTAGE_DIGITAL_D
   name: 'Vintage Digital',
   category: 'texture',
   description:
-    'The converters of an early sampler: a sample rate reducer and bit crusher with true aliasing, hold images, companding and clock jitter, from a soft twelve-bit glaze to folded metal.',
+    'The converters of an early sampler: a sample rate reducer and bit crusher with true aliasing, companding, clock jitter and the ringing copies of the sound that its steps leave above it, from a soft twelve-bit glaze to folded metal.',
   presets: {
     Sampler: {
       rate: 9000,
@@ -174,7 +174,7 @@ export const VINTAGE_DIGITAL_DESCRIPTOR = wasmDeviceDescriptor(VINTAGE_DIGITAL_D
 
 export type VintageDigital = WasmDevice<typeof VINTAGE_DIGITAL_PARAMS>
 
-/** The converters of an early sampler: a sample rate reducer and bit crusher with true aliasing, hold images, companding and clock jitter, from a soft twelve-bit glaze to folded metal. */
+/** The converters of an early sampler: a sample rate reducer and bit crusher with true aliasing, companding, clock jitter and the ringing copies of the sound that its steps leave above it, from a soft twelve-bit glaze to folded metal. */
 export function createVintageDigital(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof VINTAGE_DIGITAL_PARAMS> = {},

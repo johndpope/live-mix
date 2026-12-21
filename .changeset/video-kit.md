@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The video kit (`./react`): what a timeline of picture and sound, a panel, a sheet and a note are drawn with, for an app that edits video on the grid themes. Cutroom's editor is built from it.
+`./react` has a video kit: a timeline of picture and sound, panels, sheets, controls and notes, for an app that edits video on the grid themes. It brings thirteen new tokens, which every theme of the package has: `stage`, `scrim`, `removed`, `record`, `note`, `note-soft`, `note-mark`, `mark-edge`, `bar-height`, `panel-width`, `lane-head-width`, `read-size` and `handle-size`. A host that uses the kit and sets every token itself has to add them, each as `--lm-` and its name in CSS.
 
 - Timeline: `TimeRuler`, `Playhead`, `Lane`, `LaneHead`, `VideoStroke` (a `Stroke` for a picture: a strip of the clip's frames, click ticks, a speed ramp as the automation line, linked and missing states), `TimelineItem` (plate, envelope and span, for what is not media), `LinkMark`, `RangeSelection`, `CutSeam`, `CutNotch`, `TransitionMark` and `Overview`. The arithmetic is exported: `rulerScale`, `rulerLabels`, `zoomAround`, `fitPxPerSecond`, `pageScroll`, `clampPxPerSecond`.
 - Panels and controls: `Panel`, `PanelHead`, `Tabs`, `SectionLabel`, `PropRow`, `TextButton`, `Input`, `Select`, `Segmented`, `Check`, `Menu`, `MenuItem`, `Sheet`, `InlineNote`, `Progress`, `StateMark`, `WhoMark`, `JobRow`, `LogRow`, `TranscriptWord`, and `Glyph` with 32 kinds drawn by `SoundIcon`'s rules.

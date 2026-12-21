@@ -2,6 +2,12 @@
 '@kieranklaassen/live-mix': minor
 ---
 
+A change to a piece keeps what it does not name, and the answer says what becomes of it. A text
+where an object can stand is one field of that object, so `"tune": "flute"` gives the part that
+sound, and its level, its sends and its effects stay. **Breaking:** such a text used to take the
+place of all that was said there, so the same change can give another piece than before. What is to
+go has to be named, with `null`.
+
 A change to a piece keeps what it does not name, and what becomes of it is said. `"tune": "flute"` in
 a change gives the part that sound, and its level, its sends and its effects stay: a text where an
 object can stand is one field of that object. So it is for a space, a `duck`, a `pedal`, a hand that

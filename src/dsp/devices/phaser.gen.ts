@@ -128,7 +128,7 @@ export const PHASER_DESCRIPTOR = wasmDeviceDescriptor(PHASER_DEVICE, {
   name: 'Phaser',
   category: 'modulation',
   description:
-    'Four to twelve swept allpass stages with staggered tuning, positive or negative feedback, six LFO shapes and a stereo phase offset: slow swirls, vibe and stepped filter patterns.',
+    'Four to twelve swept allpass stages with staggered tuning, positive or negative feedback, six LFO shapes and a stereo phase offset: slow swirls, throbs and stepped filter patterns.',
   presets: {
     'Warm six-stage': {
       stages: 1,
@@ -329,7 +329,7 @@ export const PHASER_DESCRIPTOR = wasmDeviceDescriptor(PHASER_DEVICE, {
 
 export type Phaser = WasmDevice<typeof PHASER_PARAMS>
 
-/** Four to twelve swept allpass stages with staggered tuning, positive or negative feedback, six LFO shapes and a stereo phase offset: slow swirls, vibe and stepped filter patterns. */
+/** Four to twelve swept allpass stages with staggered tuning, positive or negative feedback, six LFO shapes and a stereo phase offset: slow swirls, throbs and stepped filter patterns. */
 export function createPhaser(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof PHASER_PARAMS> = {},

@@ -458,7 +458,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     name: 'Outer fingers walk',
     category: 'keys',
     description:
-      'Suitcase tines with more bark, thickened by a three-voice chorus and a small bright plate.',
+      'Tines with more bark, thickened by a three-voice chorus and a small bright plate.',
     preview: WALKING,
     instrument: {
       deviceId: 'tine-piano',

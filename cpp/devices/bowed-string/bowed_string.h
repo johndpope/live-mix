@@ -2,11 +2,11 @@
 
 // Bow: one string, three ways to play it.
 //
-//                    ┌──────── nut side delay ◄───────┐
-//                    ▼ (-1)                           │
-//   exciter ──► junction (pick / ebow / bow point) ──(+)──┐
-//                    ▲ (-g · damping)                     │
-//                    └────── bridge side delay ◄──────────┴──► string out
+//                    ┌──────── nut side delay ◄────────────┐
+//                    ▼ (-1)                                │
+//   exciter ──► junction (pick / sustainer / bow point) ──(+)──┐
+//                    ▲ (-g · damping)                          │
+//                    └────── bridge side delay ◄───────────────┴──► string out
 //
 //   strings (two per note, detuned) ─► swell ─► body modes ─► volume ─► out
 //
@@ -17,14 +17,14 @@
 //   fundamental is subtracted from the delay lines and its loss there is
 //   given back by the loop gain, so pitch and `decay` hold at any brightness.
 // - Pluck injects an impulse and one period of shaped noise.
-// - Ebow and Bow are one driver. It measures the string's own fundamental
+// - Sustainer and Bow are one driver. It measures the string's own fundamental
 //   at the junction (against a phasor at the note's frequency, averaged down
 //   to the control rate: a lock-in) and feeds back a unit-amplitude copy in
 //   phase, scaled by how far the string is from the level the attack
 //   envelope asks for: the string blooms from a -68 dB seed and then holds.
 //   So the pitch is the string's, not an oscillator's.
 // - The upper partials are driven from a table read at the string's phase,
-//   drawn for what each mode wants at the bridge: the ebow adds a little
+//   drawn for what each mode wants at the bridge: the sustainer adds a little
 //   twelfth and, pressed hard, hands the level to the octave; the bow draws
 //   the ramp of a slipping string (partials as h^-s, steeper for a light
 //   bow), with rosin noise let in during the slip. That drive is open loop,
@@ -48,7 +48,7 @@ namespace livemix {
 class BowedString : public kit::DeviceBase<bowed_string::kNumParams> {
  public:
   static constexpr int kMaxVoices = 12;
-  enum Mode : int { kPluck = 0, kEbow = 1, kBow = 2 };
+  enum Mode : int { kPluck = 0, kSustainer = 1, kBow = 2 };
 
   void init(float sample_rate) {
     using namespace bowed_string;
@@ -188,7 +188,7 @@ class BowedString : public kit::DeviceBase<bowed_string::kNumParams> {
     float nut_step = 0.0f, bridge_step = 0.0f;
     float damp_lag = 0.0f;    // the low-pass's phase delay at the fundamental, samples
     float ratio = 1.0f;       // detune
-    // The driver (ebow and bow). A phasor turns at the note's frequency; the
+    // The driver (sustainer and bow). A phasor turns at the note's frequency; the
     // junction's velocity against it, averaged down to the control rate and
     // low-passed there, is the string's fundamental as a slow complex number.
     float ref_phase = 0.0f, ref_step = 0.0f;       // cycles
@@ -228,7 +228,7 @@ class BowedString : public kit::DeviceBase<bowed_string::kNumParams> {
 
   struct Voice {
     String strings[2];
-    kit::Adsr env;            // attack: ebow level, bow speed, pluck swell
+    kit::Adsr env;            // attack: sustainer level, bow speed, pluck swell
     kit::Rng rng;
     kit::OnePole pick[2];     // pluck burst shaping
     kit::OnePole rosin;       // bow noise shaping
@@ -236,7 +236,7 @@ class BowedString : public kit::DeviceBase<bowed_string::kNumParams> {
     float frequency = 220.0f;
     float strength = 0.0f;    // from velocity
     float loop_gain = 0.99f, damp_coeff = 0.0f;
-    float bow_on = 0.0f;      // 1 while the bow or ebow touches the string
+    float bow_on = 0.0f;      // 1 while the bow or sustainer touches the string
     float follow = 0.0f, chunk_peak = 0.0f;
     float vib_phase = 0.0f, vib_fade = 0.0f;
     float age = 0.0f;         // seconds since note-on
@@ -290,14 +290,14 @@ class BowedString : public kit::DeviceBase<bowed_string::kNumParams> {
   static constexpr float kDriveGain = 20.0f;
   static constexpr float kDriveLoop = 0.6f;
   static constexpr float kDriveDirect = 0.3f;
-  static constexpr float kEbowTwelfth = 0.45f;
-  static constexpr float kSeedLevel = 0.0004f;  // the pick that starts an ebowed or bowed string
+  static constexpr float kSustainerTwelfth = 0.45f;
+  static constexpr float kSeedLevel = 0.0004f;  // the pick that starts a driven or bowed string
   // The partials' envelope trails the fundamental by two lags of this many
   // periods.
   static constexpr float kPartialLag = 3.0f;
   // Levels: string amplitude at full velocity, before Volume.
   static constexpr float kPluckLevel = 0.8f;
-  static constexpr float kEbowLevel = 0.3f;
+  static constexpr float kSustainerLevel = 0.3f;
   static constexpr float kBowLevel = 0.2f;
   // Body: five modes per channel, a little apart left and right (two
   // microphone positions over one soundboard), Q rising with frequency.
@@ -407,7 +407,7 @@ class BowedString : public kit::DeviceBase<bowed_string::kNumParams> {
         }
       }
     }
-    // A knob moved under a held ebow or bow: redraw one voice's table per
+    // A knob moved under a held sustainer or bow: redraw one voice's table per
     // tick (it costs about as much as a few samples) and crossfade to it.
     for (int tried = 0; tried < kMaxVoices; ++tried) {
       Voice& voice = pool_.voices[redraw_next_];
@@ -459,7 +459,7 @@ class BowedString : public kit::DeviceBase<bowed_string::kNumParams> {
     const float w0 = kit::kTwoPi * f0 / sr;
     const float fundamental = std::exp(-kSixtyDb / (f0 * ring));
     voice.loop_gain = kit::min(fundamental / damp_gain(p, w0), 0.9999f);
-    // Under the ebow or bow the string is not left quite as free as it rings:
+    // Under the sustainer or bow the string is not left quite as free as it rings:
     // the upper partials are driven open loop, and a resonance sharper than
     // this would make their level hang on the last fraction of a cent.
     if (voice.mode != kPluck && !voice.released) voice.loop_gain = kit::min(voice.loop_gain, 1.0f - kDrivenLoss);
@@ -598,11 +598,11 @@ class BowedString : public kit::DeviceBase<bowed_string::kNumParams> {
     string.turn_im = kit::SineTable::lookup(string.ref_phase);
   }
 
-  // Ebow: Pressure moves the level from the fundamental to the octave.
+  // Sustainer: Pressure moves the level from the fundamental to the octave.
   static float octave_share(float pressure) { return 0.85f * pressure * pressure; }
 
   float fundamental_level(const Voice& voice, float pressure) const {
-    if (voice.mode == kEbow) return kEbowLevel * voice.strength * (1.0f - octave_share(pressure));
+    if (voice.mode == kSustainer) return kSustainerLevel * voice.strength * (1.0f - octave_share(pressure));
     return kBowLevel * voice.strength;
   }
 
@@ -624,7 +624,7 @@ class BowedString : public kit::DeviceBase<bowed_string::kNumParams> {
     const float bridge = kit::clamp(param(kPosition) * total, 2.0f, static_cast<float>(kBridgeSize - 8));
     const float nut = total - bridge;
     const int harmonics = kit::clamp_int(static_cast<int>(0.42f * kit::kTwoPi / w), 1, kMaxHarmonics);
-    const float level = (voice.mode == kEbow ? kEbowLevel : kBowLevel) * voice.strength;
+    const float level = (voice.mode == kSustainer ? kSustainerLevel : kBowLevel) * voice.strength;
     const float octave = octave_share(pressure);
     const float slope = kBowSlopeLight + (kBowSlopeHeavy - kBowSlopeLight) * pressure;
     const float tilt_hz = kBowTiltHz * std::pow(kBowTiltSpan, brightness);
@@ -636,9 +636,9 @@ class BowedString : public kit::DeviceBase<bowed_string::kNumParams> {
       const float harmonic = static_cast<float>(h);
       const float wh = harmonic * w;
       float asked = 0.0f;
-      if (voice.mode == kEbow) {
+      if (voice.mode == kSustainer) {
         if (h == 2) asked = level * octave;
-        if (h == 3) asked = level * (1.0f - octave) * (0.05f + kEbowTwelfth * brightness);
+        if (h == 3) asked = level * (1.0f - octave) * (0.05f + kSustainerTwelfth * brightness);
         if (h > 3) break;
       } else {
         const float over = harmonic * voice.frequency / tilt_hz;

@@ -23,7 +23,7 @@ export const SOUND_FAMILIES = {
   kit: 'drums',
   bass: 'tuned',
   piano: 'tuned',
-  /** Electric piano, harpsichord, clavinet, accordion and what else has keys. */
+  /** Electric piano, harpsichord, accordion and what else has keys. */
   keys: 'tuned',
   organ: 'tuned',
   guitar: 'tuned',

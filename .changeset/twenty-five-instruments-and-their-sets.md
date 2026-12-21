@@ -9,8 +9,7 @@ Twenty-five instruments, with five hundred presets each:
   Slow Accord, Deep Roots, Rose Window, Clock Room, Bent Blade, Ridge Lines,
   Chord Clock, Setting Glass, Standing Water, Ringing Order, Spun Wire, Flame
   Organ, Wire Lantern and Singing Sand. Each has a plate with a display of its
-  own, sixteen presets and twenty in the bank, which is 1,908 presets on 89
-  instruments.
+  own, sixteen presets and twenty in the bank.
 - A set: five hundred presets of one instrument in ten directions of fifty,
   listed in `FACTORY_PACKS` on the new shelf `instruments` with the
   instrument it is of (`FactoryPack.instrument`) and its directions

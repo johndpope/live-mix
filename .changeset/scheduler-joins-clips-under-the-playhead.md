@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': minor
 ---
 
-What is under the playhead sounds. Until now the `Scheduler` only handed over clips whose start fell inside the lookahead window, so pressing Play in the middle of a clip, or seeking into one while playing, left that clip silent until its start came round again (in ambient-live: up to a whole 32-second pass).
+What is under the playhead sounds. Until now the `Scheduler` only handed over clips whose start fell inside the lookahead window, so Play in the middle of a clip, or a seek into one while playing, left that clip silent until its start came round again. A clip with equal-power fades still waits for its start. An offline render that starts partway into a score now includes the clips already in progress there, so it sounds different from before.
 
 - A schedulable can say it `joinsLate` (`AudioTrack` and `StretchTrack` playback and `SampleRetainer` do). On the first pass after a `start` or a `seek` it is also handed every clip the anchor is already inside, with the clock time that clip's start had, and enters it partway. `Schedulable.schedule` gets a third argument, `joining`, for that case; `AudioTrack` then eases the voice in over `JOIN_EASE_SECONDS` (5 ms) through the new `ClipVoiceOptions.easeInSec`, because there is no silence before a join to hide a cut. Equal-power clips are not entered partway.
 - A start such a schedulable declined (the sample had not decoded) is no longer lost once the window has moved past it: it is offered again, as a join, until it is taken or its clip is over. That is what `schedule`'s contract already promised.

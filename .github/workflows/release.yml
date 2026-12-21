@@ -4,9 +4,9 @@ name: Release
 #
 # Every push to main:
 # - `next` opens the pull request of the next version, or brings it up to date:
-#   the version number, and the release texts of .changeset/ moved into
-#   CHANGELOG.md (needs the repository setting "Allow GitHub Actions to create and
-#   approve pull requests");
+#   the version number, and in CHANGELOG.md the first paragraph of each text of
+#   .changeset/ (scripts/changelog.mjs). It needs the repository setting "Allow
+#   GitHub Actions to create and approve pull requests";
 # - `pack` asks npm whether it has the version that package.json names. Where it
 #   has not, as after that pull request was merged, the package is built, installed
 #   in an empty folder and played there, and `publish` publishes that very file.

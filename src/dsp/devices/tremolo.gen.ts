@@ -128,7 +128,7 @@ export const TREMOLO_DESCRIPTOR = wasmDeviceDescriptor(TREMOLO_DEVICE, {
   name: 'Tremolo',
   category: 'modulation',
   description:
-    'Amplitude movement four ways: amp tremolo, auto-pan, the brownface harmonic tremolo that shimmers instead of pulsing, and pitch vibrato.',
+    'Amplitude movement four ways: amp tremolo, auto-pan, a harmonic tremolo that shimmers instead of pulsing, and pitch vibrato.',
   presets: {
     'Amp tremolo': {
       mode: 0,
@@ -217,7 +217,7 @@ export const TREMOLO_DESCRIPTOR = wasmDeviceDescriptor(TREMOLO_DEVICE, {
 
 export type Tremolo = WasmDevice<typeof TREMOLO_PARAMS>
 
-/** Amplitude movement four ways: amp tremolo, auto-pan, the brownface harmonic tremolo that shimmers instead of pulsing, and pitch vibrato. */
+/** Amplitude movement four ways: amp tremolo, auto-pan, a harmonic tremolo that shimmers instead of pulsing, and pitch vibrato. */
 export function createTremolo(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof TREMOLO_PARAMS> = {},

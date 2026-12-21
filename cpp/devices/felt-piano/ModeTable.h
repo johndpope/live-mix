@@ -8,7 +8,8 @@
 // allocation). Fills a ModalBank with mode coefficients, gains, and expiry times.
 //
 // Calibrated against MEASURED piano data (deep-research pass, June 2026):
-// - Inharmonicity B: Fletcher 1964 / Young / Pianoteq measured-grand tables.
+// - Inharmonicity B: Fletcher 1964 / Young / a piano program's tables, measured
+//   on grands.
 //   Grand anchors: A0~2.9e-4, C4~3.1e-4 (near-flat through the bass break),
 //   A4~6e-4, C6~2.1e-3, C8~1.4e-2. A4 partial-2 stretch ~2 cents. Bell
 //   character begins around B>2e-3 mid-register — the original curve was
@@ -61,9 +62,10 @@ inline float strikePositionForNote(int midiNote) noexcept
     return 0.125f - 0.058f * static_cast<float>(midiNote - 21) / 87.0f;
 }
 
-// Soundboard body gain, MEASURED from the Logic Steinway factory library:
-// median per-partial residual (after removing each note's smooth trend) across
-// 235 sampled notes / 2002 partials, binned on a log grid 27.5 Hz .. 18 kHz.
+// Soundboard body gain, MEASURED from recordings of a grand piano in the
+// factory library of a music program: median per-partial residual (after removing each
+// note's smooth trend) across 235 sampled notes / 2002 partials, binned on a
+// log grid 27.5 Hz .. 18 kHz.
 // Carries the real instrument's fixed-frequency features (the ~100 Hz body
 // bump, the ~350 Hz radiation peak, the ~420 Hz notch).
 constexpr float kBodyCurveDb[40] = {
@@ -95,7 +97,7 @@ inline float inharmonicityForNote(int midiNote) noexcept
 }
 
 // Aftersound (slow-phase) T60 per note in seconds. Decay constant softened to
-// 0.031 after measuring the Steinway library's mid-register fundamentals
+// 0.031 after measuring the same grand's mid-register fundamentals
 // (~8-11 s around A4 vs the literature model's 5.7). Anchors: A0~36 s,
 // C4~10.7 s, A4~8.1 s, C7~2.0 s, C8~0.7 s.
 inline float baseT60ForNote(int midiNote) noexcept
@@ -160,7 +162,7 @@ inline void buildNote(ModalBank& bank, int midiNote,
         float t60 = baseT60 / (nf * sqrtN);
         if (t60 < 0.035f)
             t60 = 0.035f;
-        // MEASURED on the Steinway refs: aftersound T60 is nearly FLAT across
+        // MEASURED on the same grand: aftersound T60 is nearly FLAT across
         // partials (C3: p1 6.0s vs p12 4.9s; C4: 5.0 vs 5.2) — the steep
         // n-dependence belongs to the prompt phase only. Slight n decline plus
         // air absorption at absolute frequency fits all four reference notes.
@@ -180,7 +182,7 @@ inline void buildNote(ModalBank& bank, int midiNote,
         // fundamentals are a synthesizer tell.
         amp *= fn / std::sqrt(fn * fn + 90.0f * 90.0f);
 
-        // Soundboard coloration: the MEASURED Steinway body curve (fixed in
+        // Soundboard coloration: the MEASURED body curve of the grand (fixed in
         // absolute frequency) plus a gentle synthetic fine-ripple for the
         // mode density the 40-bin measurement can't resolve. The combination
         // breaks the smooth mathematical envelope that reads as "synthetic"

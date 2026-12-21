@@ -63,13 +63,13 @@ describe('the named curves', () => {
   })
 })
 
-describe('Easy Ease', () => {
+describe('easyEase', () => {
   it('is the look’s smoothstep, to the bit', () => {
     for (const progress of [0.05, 0.25, 0.5, 0.75, 0.95])
       expect(curveOf('easyEase')(progress)).toBe(smoothstep(progress))
   })
 
-  it('is After Effects’ Easy Ease: the bezier with a third of influence each side', () => {
+  it('is the bezier whose handles reach a third of the way from each end', () => {
     const bezier = cubicBezier(1 / 3, 0, 2 / 3, 1)
 
     for (const progress of [0.1, 0.25, 0.5, 0.75, 0.9])

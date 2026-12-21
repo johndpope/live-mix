@@ -3,12 +3,11 @@
 // A five-cell parallel wavefolder with first-order antiderivative
 // anti-aliasing.
 //
-// The structure is the one of the classic "timbre" circuit of west coast
-// oscillators: five dead-zone amplifiers side by side, each silent until the
-// input passes its threshold, summed with alternating signs with the input
-// itself. Every threshold the input crosses turns the transfer curve around
-// once more, so a sine fed in at a growing level folds over itself up to
-// five times each way:
+// The structure is the one of the wavefolders in west coast oscillators: five
+// dead-zone amplifiers side by side, each silent until the input passes its
+// threshold, summed with alternating signs with the input itself. Every
+// threshold the input crosses turns the transfer curve around once more, so a
+// sine fed in at a growing level folds over itself up to five times each way:
 //
 //   out = x + Σ c[k] · deadzone(x, T[k])
 //

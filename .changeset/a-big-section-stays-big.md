@@ -2,7 +2,14 @@
 '@kieranklaassen/live-mix': minor
 ---
 
-A big section stays big in a piece that is made loud. The last limiter of a piece held a whole loud
+A big section stays big in a piece that is made loud: the last limiter turns down for about a tenth
+of a second at each peak, where it held a whole loud passage down. In a piece whose loudest two
+seconds stand 5.6 dB over the rest, -14 LUFS takes 0.5 dB of that, where it took 1.6. A piece that
+was made before and whose peaks have to be held sounds different when it is made again: its loudest
+places are louder beside the rest, and the whole is mostly a little nearer to the loudness asked
+for.
+
+The last limiter of a piece held a whole loud
 passage down and not only its peaks, so what was loud no longer stood as far over what was soft. The
 whole piece is there before the limiter begins, so it now works out beforehand where to turn down and
 by how much. It does so for about a tenth of a second at each peak, and cuts off the little that is

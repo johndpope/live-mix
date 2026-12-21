@@ -3,18 +3,25 @@
 // from a workflow, and what has to go along. A release is rare, so a mistake here
 // would be found on the day of one.
 
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// @ts-expect-error a script, which has no types
+import lines, { inShort as untyped } from '../../scripts/changelog.mjs'
 
 const root = new URL('../../', import.meta.url)
 const read = (path: string) => readFile(new URL(path, root), 'utf8')
 const script = fileURLToPath(new URL('scripts/release-due.mjs', root))
+const inShort = untyped as (
+  change: { id: string; commit?: string; summary: string },
+  repo: string,
+  from: string,
+) => string
 /** What the MIT licence says: what is granted, what is to be kept, and that nothing is promised. */
 const MIT_LICENCE = (await read('LICENSE'))
   .split('\n\n')
@@ -168,8 +175,8 @@ describe('who may publish', () => {
     const { name } = JSON.parse(await read('package.json'))
     const environment = found(/^ {4}environment: (.+)$/m, (await workflow()).jobs.get('publish'))
     const page = await read('docs/contributing.md')
-    const lines = found(/^### The first version\n[\s\S]*?^```sh\n([\s\S]*?)^```/m, page)
-    expect(lines.trim().split('\n')).toEqual([
+    const lines = found(/^### The first version\n[\s\S]*?^ *```sh\n([\s\S]*?)^ *```/m, page)
+    expect(lines.trim().split(/\n */)).toEqual([
       `npx -y npm@12 config delete ${name.split('/')[0]}:registry`,
       'npx -y npm@12 login',
       `npx -y npm@12 publish --allow-git=all --ignore-scripts=false github:${name.slice(1)}#<commit>`,
@@ -206,6 +213,86 @@ describe('who may publish', () => {
     // Other jobs write to the cache, so what is published takes nothing out of it.
     expect(jobs.get('pack')).not.toMatch(/\bcache\b/)
     expect(jobs.get('announce')).toContain('needs: [pack, publish]\n')
+  })
+})
+
+describe('the changelog', () => {
+  const said = (summary: string, commit?: string) =>
+    inShort({ id: 'a-tap', commit, summary }, 'try/mix', 'c0ffee')
+  const link = '[The whole text](https://github.com/try/mix/blob/c0ffee/.changeset/a-tap.md).'
+
+  it('has the first paragraph of a change, and a link to the whole text', () => {
+    const text = 'A tap drips.\nIt did not.\n\nWhy it does.\n'
+    expect(said(text, 'added')).toBe(`A tap drips.\nIt did not. ${link}`)
+    expect(said(text.replaceAll('\n', '\r\n'), 'added')).toBe(said(text, 'added'))
+  })
+
+  it('has a text of one paragraph as it is', () => {
+    expect(said('A tap drips: at last.\n', 'added')).toBe('A tap drips: at last.')
+  })
+
+  it('takes the list or the code along that a colon announces, whole, with the link under it', () => {
+    for (const shown of [
+      'Two taps drip:\n\n- the left one\n- the right one',
+      'Two taps drip:\n\n- the left one\n\n- the right one\n\n  and the pipe behind it',
+      'A tap drips:\n\n```ts\ntap.open()\n\ntap.drip()\n```',
+    ]) {
+      expect(said(shown, 'added')).toBe(shown)
+      expect(said(`${shown}\n\nWhy they do.`, 'added')).toBe(`${shown}\n\n${link}`)
+    }
+    const tight = 'Two taps drip:\n- the left one\n- the right one'
+    expect(said(`${tight}\n\nWhy they do.`, 'added')).toBe(`${tight}\n\n${link}`)
+  })
+
+  it('has a text whole that is in no commit yet, since no link leads to it', () => {
+    const text = 'A tap drips.\n\nWhy it does.'
+    expect(said(text)).toBe(text)
+  })
+
+  it('has in the line of a change the short text, and the link into the commit of now', async () => {
+    const commit = { commitUrl: 'https://github.com/try/mix/commit/added', author: null }
+    vi.stubEnv('GITHUB_TOKEN', 'made up')
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ data: { repo__0: { commit__added: commit } } }),
+    )
+    try {
+      const tap = {
+        id: 'a-tap',
+        commit: 'added',
+        summary: 'A tap drips.\n\nWhy it does.',
+        releases: [],
+      }
+      const line = await lines.getReleaseLine(tap, 'patch', { repo: 'try/mix' })
+      const now = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' })
+      expect(line).toContain(`A tap drips. ${link.replace('c0ffee', now.trim())}`)
+      expect(line).not.toContain('Why it does')
+    } finally {
+      vi.unstubAllEnvs()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('is written by scripts/changelog.mjs, and its links name this repository', async () => {
+    const [file, { repo }] = JSON.parse(await read('.changeset/config.json')).changelog
+    // The path counts from the folder of the texts.
+    expect(new URL(file, new URL('.changeset/', root))).toEqual(
+      new URL('scripts/changelog.mjs', root),
+    )
+    expect(Object.keys(lines).sort()).toEqual(['getDependencyReleaseLine', 'getReleaseLine'])
+    expect(`@${repo}`).toBe(JSON.parse(await read('package.json')).name)
+  })
+
+  it('shows that a change breaks something, and such a change has a minor bump while the version is 0.x', async () => {
+    const files = await readdir(new URL('.changeset/', root))
+    const early = JSON.parse(await read('package.json')).version.startsWith('0.')
+    for (const file of files.filter((name) => name.endsWith('.md') && name !== 'README.md')) {
+      const whole = (await read(`.changeset/${file}`)).replaceAll('\r\n', '\n')
+      const [, bump, ...text] = whole.split('---\n')
+      // In any writing, so that one that is not written as asked for is found too.
+      if (!/\bbreaking\b[*,]|\bbreaking:/i.test(text.join())) continue
+      expect(said(text.join('---\n'), 'added'), file).toContain('**Breaking:**')
+      expect(bump, file).toMatch(early ? /: minor$/m : /: major$/m)
+    }
   })
 })
 

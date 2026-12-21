@@ -115,7 +115,7 @@ int main() {
     EXPECT(out.left == tone && out.right == tone, "Mix 0 passes the input through bit for bit");
   }
 
-  // Mosaic stacks the slice at x1, x2 and x4: a 220 Hz burst comes back with
+  // Stack loops the slice at x1, x2 and x4: a 220 Hz burst comes back with
   // 440 and 880 Hz in it when High is up, and with 110 Hz when Low is up.
   {
     const std::vector<float> burst = tone_burst(220.0f, 0.3f, 3.0f);
@@ -129,7 +129,7 @@ int main() {
     device.set_param(p::kLow, 1.0f);
     Stereo low = run(device, burst);
     const double root = tone_level(base.left, 220.0, kRate, from, to);
-    std::printf("mosaic, 220 Hz burst: 220 %.1f dB; High 0: 440 %.1f, 880 %.1f; High 1: 440 %.1f, 880 %.1f; "
+    std::printf("stack, 220 Hz burst: 220 %.1f dB; High 0: 440 %.1f, 880 %.1f; High 1: 440 %.1f, 880 %.1f; "
                 "Low 0: 110 %.1f, Low 1: 110 %.1f\n",
                 db(root), db(tone_level(base.left, 440.0, kRate, from, to)),
                 db(tone_level(base.left, 880.0, kRate, from, to)),
@@ -137,14 +137,14 @@ int main() {
                 db(tone_level(high.left, 880.0, kRate, from, to)),
                 db(tone_level(base.left, 110.0, kRate, from, to)),
                 db(tone_level(low.left, 110.0, kRate, from, to)));
-    EXPECT(root > 0.02, "Mosaic: the slice comes back at its own pitch");
-    EXPECT(tone_level(high.left, 440.0, kRate, from, to) > 0.3 * root, "Mosaic, High: an octave up is there");
-    EXPECT(tone_level(high.left, 880.0, kRate, from, to) > 0.15 * root, "Mosaic, High: two octaves up is there");
+    EXPECT(root > 0.02, "Stack: the slice comes back at its own pitch");
+    EXPECT(tone_level(high.left, 440.0, kRate, from, to) > 0.3 * root, "Stack, High: an octave up is there");
+    EXPECT(tone_level(high.left, 880.0, kRate, from, to) > 0.15 * root, "Stack, High: two octaves up is there");
     EXPECT(tone_level(base.left, 440.0, kRate, from, to) < 0.01 * root &&
                tone_level(base.left, 880.0, kRate, from, to) < 0.01 * root,
-           "Mosaic, High 0: nothing above the played pitch");
-    EXPECT(tone_level(low.left, 110.0, kRate, from, to) > 0.3 * root, "Mosaic, Low: an octave down is there");
-    EXPECT(tone_level(base.left, 110.0, kRate, from, to) < 0.01 * root, "Mosaic, Low 0: nothing below");
+           "Stack, High 0: nothing above the played pitch");
+    EXPECT(tone_level(low.left, 110.0, kRate, from, to) > 0.3 * root, "Stack, Low: an octave down is there");
+    EXPECT(tone_level(base.left, 110.0, kRate, from, to) < 0.01 * root, "Stack, Low 0: nothing below");
   }
 
   // Octaves and fifths adds x3/2 and x3: 330 and 660 Hz from a 220 Hz burst.
@@ -297,7 +297,7 @@ int main() {
     }
   }
 
-  // Strum: the start of the slice is struck once per repeat, and the gaps
+  // Restrike: the start of the slice is struck once per repeat, and the gaps
   // between strokes shrink from Time / 2 to Time / 8 in equal ratios.
   {
     plain(device);
@@ -312,7 +312,7 @@ int main() {
     for (size_t i = 1; i < e.size(); ++i) {
       if (e[i] > 1.0e-3 && e[i - 1] <= 1.0e-3) starts.push_back(static_cast<double>(i));
     }
-    std::printf("strum: %zu strokes, gaps", starts.size());
+    std::printf("restrike: %zu strokes, gaps", starts.size());
     const double expected[4] = {200.0, 126.0, 79.4, 50.0};
     double worst = 0.0;
     for (size_t i = 1; i < starts.size() && i <= 4; ++i) {
@@ -320,14 +320,14 @@ int main() {
       worst = std::max(worst, std::fabs(starts[i] - starts[i - 1] - expected[i - 1]));
     }
     std::printf(" ms (expected 200 126 79 50)\n");
-    EXPECT(starts.size() == 5, "Strum: one stroke per repeat");
-    EXPECT(starts.size() == 5 && worst < 3.0, "Strum: the gaps shrink geometrically from Time / 2 to Time / 8");
+    EXPECT(starts.size() == 5, "Restrike: one stroke per repeat");
+    EXPECT(starts.size() == 5 && worst < 3.0, "Restrike: the gaps shrink geometrically from Time / 2 to Time / 8");
   }
 
   // A note played while another still sounds cuts the slot: it is captured
-  // from its own attack, so in Strum it is its start that is struck, first
-  // one Time after it was played and then at the strum's gaps (every other
-  // slice strums the other way round, slowing down).
+  // from its own attack, so in Restrike it is its start that is struck, first
+  // one Time after it was played and then at the run's gaps (every other
+  // slice goes the other way round, slowing down).
   {
     plain(device);
     device.set_param(p::kPattern, 1.0f);
@@ -348,15 +348,15 @@ int main() {
     std::printf("onset: a second note at 250 ms is struck again at");
     for (double start : starts) std::printf(" %.0f", start);
     std::printf(" ms (expected 650 700 779 905 1105)\n");
-    EXPECT(starts.size() == 5, "the second note gets its own strum");
-    // The second slice strums the other way: the gaps grow from Time / 8 to Time / 2.
+    EXPECT(starts.size() == 5, "the second note gets its own run of strokes");
+    // The second slice goes the other way: the gaps grow from Time / 8 to Time / 2.
     const double expected[5] = {650.0, 700.0, 779.4, 905.4, 1105.4};
     double worst = 0.0;
     for (size_t i = 0; i < starts.size() && i < 5; ++i) worst = std::max(worst, std::fabs(starts[i] - expected[i]));
-    EXPECT(starts.size() == 5 && worst < 8.0, "its strokes start one Time after it and follow the strum's gaps");
+    EXPECT(starts.size() == 5 && worst < 8.0, "its strokes start one Time after it and follow the run's gaps");
   }
 
-  // Tunnel: one piece of the note looped into a drone that keeps its pitch,
+  // Drone: one piece of the note looped into a drone that keeps its pitch,
   // has no gaps between passes (under a full swell), and gets darker.
   {
     std::vector<float> note(static_cast<size_t>(5.0f * kRate), 0.0f);
@@ -374,11 +374,11 @@ int main() {
       lowest = std::min(lowest, level);
       highest = std::max(highest, level);
     }
-    std::printf("tunnel: pitch %.1f Hz; level from 0.45 to 3.4 s stays between %.1f and %.1f dB; ends at %.2f s\n",
+    std::printf("drone: pitch %.1f Hz; level from 0.45 to 3.4 s stays between %.1f and %.1f dB; ends at %.2f s\n",
                 hz, lowest, highest, last_sound(out));
-    EXPECT_NEAR(hz, 220.0, 4.4, "Tunnel: the drone keeps the note's pitch");
-    EXPECT(highest - lowest < 6.0, "Tunnel: no gaps between passes under a full swell");
-    EXPECT(last_sound(out) > 3.2 && last_sound(out) < 0.4 * 9.0 + 0.5, "Tunnel: lasts Repeats x Time");
+    EXPECT_NEAR(hz, 220.0, 4.4, "Drone: the drone keeps the note's pitch");
+    EXPECT(highest - lowest < 6.0, "Drone: no gaps between passes under a full swell");
+    EXPECT(last_sound(out) > 3.2 && last_sound(out) < 0.4 * 9.0 + 0.5, "Drone: lasts Repeats x Time");
 
     plain(device);
     device.set_param(p::kPattern, 2.0f);
@@ -391,12 +391,12 @@ int main() {
                          tone_level(dark.left, 220.0, kRate, 24000, 48000);
     const double late = tone_level(dark.left, 1100.0, kRate, 120000, 144000) /
                         tone_level(dark.left, 220.0, kRate, 120000, 144000);
-    std::printf("tunnel, Decay 0.3: fifth harmonic against the fundamental %.1f dB at 0.5 s, %.1f dB at 2.5 s\n",
+    std::printf("drone, Decay 0.3: fifth harmonic against the fundamental %.1f dB at 0.5 s, %.1f dB at 2.5 s\n",
                 db(early), db(late));
-    EXPECT(late < 0.4 * early, "Tunnel: the drone gets darker");
+    EXPECT(late < 0.4 * early, "Drone: the drone gets darker");
   }
 
-  // Tunnel on sound with no pitch to cut on. Noise does not repeat, so the
+  // Drone on sound with no pitch to cut on. Noise does not repeat, so the
   // two voices that hand the loop to each other are unrelated where they
   // cross; with gains that add up to one the drone would dip 3 dB at every
   // crossing (a flutter at twice the loop rate). The crossing bends towards
@@ -445,10 +445,10 @@ int main() {
     const double noise_own = steadiness(hiss, 0.1, 0.85);
     const double noise_drone = steadiness(drone(hiss), 1.4, 7.0);
     const double tone_drone = steadiness(drone(sine(220.0f, 1.0f, kRate, 0.25f)), 1.4, 7.0);
-    std::printf("tunnel on noise: the drone's level in 20 ms windows varies by %.2f dB (the noise itself: %.2f dB); "
+    std::printf("drone on noise: the drone's level in 20 ms windows varies by %.2f dB (the noise itself: %.2f dB); "
                 "on a 220 Hz tone: %.2f dB\n", noise_drone, noise_own, tone_drone);
-    EXPECT(noise_drone < 0.95, "Tunnel: a drone of noise does not flutter where the loop crosses over");
-    EXPECT(tone_drone < 0.3, "Tunnel: a drone of a tone is steady");
+    EXPECT(noise_drone < 0.95, "Drone: a drone of noise does not flutter where the loop crosses over");
+    EXPECT(tone_drone < 0.3, "Drone: a drone of a tone is steady");
   }
 
   // No clicks. A held 110 Hz sine through the x1 loops only: the steepest
@@ -657,7 +657,7 @@ int main() {
   }
 
   // The same audio whatever the block size, with every source of chance in
-  // play (reverse, the Tunnel's search, stealing), and the same again after a
+  // play (reverse, the Drone's search, stealing), and the same again after a
   // second init.
   {
     std::vector<float> phrase(static_cast<size_t>(3.0f * kRate), 0.0f);
@@ -773,7 +773,7 @@ int main() {
   device.set_param(p::kHigh, 1.0f);
   device.set_param(p::kLow, 1.0f);
   device.set_param(p::kTime, 60.0f);
-  report_cost("cascade (Tunnel at 60 ms, 16 repeats)", 10.0f, kRate, [&] { run(device, input); });
+  report_cost("cascade (Drone at 60 ms, 16 repeats)", 10.0f, kRate, [&] { run(device, input); });
 
   return finish("cascade");
 }

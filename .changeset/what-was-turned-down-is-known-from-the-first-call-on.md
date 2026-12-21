@@ -1,10 +1,11 @@
 ---
-'@kieranklaassen/live-mix': patch
+'@kieranklaassen/live-mix': minor
 ---
 
-What a person turned down is known from the first call of a program on. Where nothing had asked for
-their library yet, `keep_verdict` said of a rejected sound of it that they liked in a trial that a
-part can play it, and `make_music` named it among what they liked. Neither does so any more.
+What a person turned down is known from the first call of a program on: `keep_verdict` no longer
+says of a rejected sound of their library that a part can play it, and `make_music` no longer names
+it among what they liked. **Breaking:** `label_sound` takes a tempo of 20 to 300 BPM and refuses a
+faster one, where it took up to 400. Send one within that, or `null` for a sound that has none.
 
 What was turned down in a folder and cannot be kept with the place it has now, as on a full disk, is
 told by `add_sounds` and `fetch_sounds`, with why and with the call that keeps it once that is

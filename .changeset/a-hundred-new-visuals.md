@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-A hundred new visual styles, a hundred and forty-one in all, each with two variations.
+A hundred new visual styles, each with two variations.
 
 `VISUAL_STYLES` has a hundred more entries and `VISUAL_GROUPS` five more groups: `paint` (Paint and ink), `made` (Cloth, paper, glass), `light` (Light and shadow), `form` (Shapes and rooms) and `rule` (Lines and patterns). `VisualGroupId` names them. The styles there were keep their ids, their pictures and their order. A style's shader is still a script of its own that is loaded the first time the style is drawn, so a page that draws one loads one.
 

@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Plate displays, family by family.
+The stereo effects, the EQs and filters, the drives, the modulation effects and the dynamics have a display on their plates. These 19 devices show what they do to the sound, such as a response over its spectrum, the curve that it is bent by or what is being taken off its level, and most have points to drag. None of them sounds different.
 
 - Stereo: the Stereo Widener, the Utility and the Stereo Detune show the stereo field: the fan the width makes, the lean of the pan, the two detuned copies where the device has them, over a cloud of the sound itself with its correlation and the two levels. Width and pan can be dragged. Stereo Detune reports where its two copies are for its display; its sound is unchanged.
 - EQ and filters: the Filter, the three-band EQ, the Ambient EQ and the Auto Filter draw their response from 20 Hz to 20 kHz over the spectrum of what comes out, with a point to drag for each band or cutoff. The Ambient EQ shows the cut its resonance control is making now, band by band, and the Auto Filter where its cutoff is at this moment. Both report those readings for the display; their sound is unchanged.

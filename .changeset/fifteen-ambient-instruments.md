@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Fifteen instruments ambient music is made with. Each is a spec device on `cpp/kit` with a native test that measures what it claims, six or more presets of its own, five factory presets, and a description of every knob. None is a sample or circuit emulation, and none has been listened to: every trait is held by a measurement.
+Fifteen more instruments, and a mended release in ten that were there, `organ`, `choir` and `sampler` among them: a key struck again while every voice is busy now releases as Release says, where it was cut off fast. The new ones are `dusk`, `aurora`, `ladder-bass`, `chord-harp`, `guitar`, `acoustic-guitar`, `pedal-steel`, `harp`, `chamber-strings`, `tanpura`, `flute`, `clarinet`, `horns`, `mallets` and `handpan`. None has been listened to: every trait is held by a measurement.
 
 - `dusk` (Dusk): an eighties chorus polysynth. One oscillator a key with a locked sub octave, a four-pole filter that can sing, and a two-line stereo chorus (I, II, I + II).
 - `aurora` (Aurora): a dual-layer brass and string pad that starts dark, overshoots and keeps swelling while held, with a ring modulator sweep at the onset.

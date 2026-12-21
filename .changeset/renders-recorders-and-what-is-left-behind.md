@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Renders that fail, recorders stopped twice or disposed, and what the engine left running behind it.
+A render that fails (`renderOffline`, `renderStems`) disposes the engine it made and throws what went wrong in it. Every `stop()` of a recorder is answered, also where another `stop()` or a `dispose()` comes meanwhile, which left the first one waiting for ever, and `dispose()` stops what was recording. `ElementSource.unlock` and `Engine.activateOutput` leave an element that is playing alone, where they muted and paused it.
 
 - `renderOffline`, `renderStems`: a render that failed (in the build, the alignment, the scheduling or the rendering) left the engine it had made, with every device on it, where nobody could reach it; `renderStems` also left the stems already rendered. Both dispose what they made and throw the render's own failure.
 - `WorkletRecorder`, `MediaStreamRecorder`: a `stop()` made while another waited took its answer and left the first waiting for ever, and so did `dispose()`. Disposed while recording, the capture processor and the browser's `MediaRecorder` went on. Every `stop()` is answered, and `dispose()` stops what was recording. A `MediaRecorder` that refuses to start leaves the recorder idle.

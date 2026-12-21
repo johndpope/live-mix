@@ -1,6 +1,7 @@
 // Native harness for Lattice (cpp/devices/lattice). The conformance pass
 // covers stability, silence when idle, block-size independence and parameter
-// abuse; the rest asserts what makes it a scale-aware harmonizer.
+// abuse; the rest asserts that it finds the note being played and that its
+// voices land on the steps of the scale, delayed, fed back and placed as set.
 //
 // LATTICE_VERBOSE=1 in the environment prints every measured value.
 

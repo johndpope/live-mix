@@ -1166,7 +1166,7 @@ to come round too: a whole number of cycles in the loop's length.
 
 A sound stays on the white keys in everything that sounds, not only in the
 notes of its phrase: the partials of a bell, the strings of a tanpura, a
-chord mode, a shimmer or a harmonizer add pitches of their own. A major
+chord mode, a shimmer or added voices bring pitches of their own. A major
 third over D, E, A or B is a black key, a minor third over C, F or G, a fifth
 over B. Every note the name or description mentions is in braces in `words`,
 so the sound is named where the key of a piece puts it.
@@ -1492,9 +1492,9 @@ PACK_BENCH=<pack id> pnpm vitest run src/dsp/factory/packs/__tests__/bench.test.
 cat tmp/bench/<pack id>.txt
 ```
 
-A pack may take after a way of making music; it never says whose. Names,
-descriptions and ids hold no artist, record, track, label or maker's name:
-they hint by sound, place, weather and hour. Each preset is written by hand
+A pack is one way of making music. Names, descriptions and ids hold no
+artist, record, track, label or maker's name: they say a sound, a place, the
+weather or an hour. Each preset is written by hand
 as a designed sound, starting from the instrument and not only from its
 effects, and a description says only what its chain and its measurements
 bear out.
@@ -1804,10 +1804,9 @@ them all, which is how a pack is checked before it ships.
 | Across | No id shared with anything in the bank or the packs; no name twice among all chains; no two chains on the same effects and presets, or set exactly alike |
 | Kept   | A chain that has shipped keeps its id, its name and every value (`__tests__/shipped/<pack id>.json`, added to with `UPDATE_SHIPPED_CHAINS=1`)            |
 
-The naming rule of the packs holds here too: a palette's words hint by place,
-material, weather and hour, and where a noun of the lexicon would in one pack
-name a work of the musician it takes after, that pack's palette lists it under
-`avoid`.
+The naming rule of the packs holds here too: a palette's words say a place, a
+material, the weather or an hour. The nouns of the lexicon that a pack's names
+never use stand in its palette under `avoid`.
 
 ## What the bench found in the devices
 

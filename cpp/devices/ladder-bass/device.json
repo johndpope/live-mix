@@ -2,7 +2,7 @@
   "id": "ladder-bass",
   "name": "Ladder Bass",
   "category": "instrument",
-  "description": "One-voice bass in the style of seventies ladder-filter synthesizers: two beating oscillators and a sub through an overdriven four-pole filter, for sequences, pedal drones and sub tones.",
+  "description": "One-voice bass of the seventies: two beating oscillators and a sub through an overdriven four-pole ladder filter, for sequences, pedal drones and sub tones.",
   "class": "LadderBass",
   "header": "ladder_bass.h",
   "sources": [],
@@ -48,7 +48,7 @@
       "min": 0,
       "max": 1,
       "default": 0.3,
-      "description": "Resonance at the cutoff: a nasal, whistling peak. As on the original filters, more of it makes the bass thinner and quieter."
+      "description": "Resonance at the cutoff: a nasal, whistling peak. More of it makes the bass thinner and quieter."
     },
     {
       "key": "contour",
@@ -278,6 +278,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit, grounded in the project's synthesizer research (section 9: the Minimoog Model D, the Moog Taurus bass pedals and the modular sequencer bass of the Berlin school). Modelled in outline: two detuned oscillators that beat, a tone an octave down, a mixer that overdrives a four-pole 24 dB ladder filter (kit::Ladder, run at four times the sample rate) whose resonance takes level from the bass and is not compensated, one contour for filter and loudness with release tied to decay, glide, and one voice with last-note priority. Simplified: one contour instead of two, a pure sine for the sub, saturation in the filter loop only and not in each stage, and at full Emphasis the filter rings at the cutoff when excited but does not start oscillating by itself. Choices of this device, not measurements of an original: the 2 ms strike, release capped at 0.8 s, five octaves of contour, 24 dB of drive with half given back after the filter, the filter following the keyboard by half from C2, drift of under a cent, a 2 Hz DC blocker, and every new key striking a decaying contour again (the originals strike once per legato phrase). The research's figures are from general knowledge and were not checked against a schematic or a recording. Not a circuit or sample emulation, and tuned by measurement only: nobody has listened to it."
+    "note": "Written for live-mix on cpp/kit, grounded in the project's synthesizer research (section 9: one-voice synthesizers with a ladder filter, bass pedals, and basses played by a modular sequencer). Modelled in outline: two detuned oscillators that beat, a tone an octave down, a mixer that overdrives a four-pole 24 dB ladder filter (kit::Ladder, run at four times the sample rate) whose resonance takes level from the bass and is not compensated, one contour for filter and loudness with release tied to decay, glide, and one voice with last-note priority. Simplified: one contour instead of two, a pure sine for the sub, saturation in the filter loop only and not in each stage, and at full Emphasis the filter rings at the cutoff when excited but does not start oscillating by itself. Choices of this device, not measurements of an instrument: the 2 ms strike, release capped at 0.8 s, five octaves of contour, 24 dB of drive with half given back after the filter, the filter following the keyboard by half from C2, drift of under a cent, a 2 Hz DC blocker, and every new key striking a decaying contour again (such synthesizers strike once per legato phrase). The research's figures are from general knowledge and were not checked against a schematic or a recording. Not a circuit or sample emulation, and tuned by measurement only: nobody has listened to it."
   }
 }

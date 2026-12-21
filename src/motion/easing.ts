@@ -56,8 +56,8 @@ const BEZIERS = {
 
 /**
  * `linear` is the progress itself. `hold` stays at the first value until the
- * very end. `easyEase` is After Effects' Easy Ease, the bezier
- * (1/3, 0, 2/3, 1), which is the polynomial 3p² − 2p³.
+ * very end. `easyEase` is the bezier (1/3, 0, 2/3, 1), which is the
+ * polynomial 3p² − 2p³.
  */
 export type EasingName = 'linear' | 'hold' | 'easyEase' | keyof typeof BEZIERS
 

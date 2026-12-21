@@ -83,7 +83,7 @@ const lane = new ParamLane({
 })
 engine.automation.add(lane, wamDeviceParam(verb, 'mix')) // lanes → wam-automation events inside the lookahead
 
-const synth = await WamDevice.create(engine.context, 'https://…/obxd/index.js')
+const synth = await WamDevice.create(engine.context, 'https://…/synth/index.js')
 engine.addInstrumentTrack('synth', { device: synth }) // WamDevice is a NoteDevice: notes → MIDI events
 ```
 

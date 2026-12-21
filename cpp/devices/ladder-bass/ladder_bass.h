@@ -1,7 +1,7 @@
 #pragma once
 
-// Ladder Bass: a one-voice bass in the style of the seventies ladder-filter
-// mono synths and bass pedals.
+// Ladder Bass: a one-voice bass of the seventies through an overdriven ladder
+// filter, for sequences, pedal drones and sub tones.
 //
 //   osc A (saw..square, -Beat/2) ─┐
 //   osc B (saw..square, +Beat/2) ─┼─► × Drive ─► four-pole ladder ─► ÷ rate ─► contour ─► out

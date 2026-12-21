@@ -2,7 +2,7 @@
   "id": "chord-harp",
   "name": "Chord Harp",
   "category": "instrument",
-  "description": "Electronic chord harp in the style of the eighties strum-plate instruments: the keys you hold are the chord, and each press sweeps it across several octaves of soft plucked strings.",
+  "description": "Electronic chord harp: the keys you hold are the chord, and each press sweeps it across several octaves of soft plucked strings.",
   "class": "ChordHarp",
   "header": "chord_harp.h",
   "sources": [],
@@ -228,6 +228,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. It follows the behaviour of the Suzuki Omnichord family (1981 on): chord buttons choose a chord, and a touch strip plays only that chord's notes, low to high over about four octaves, as soft electronic plucks with a sustain control over a held organ-like chord. Here the keys held are the chord. Left out: chord buttons, auto bass and the rhythm unit. The voice (a band-limited 30 % pulse with a quieter sine an octave up that dies three times as fast, a two-pole low-pass that follows the key a little, a 2 ms attack and one exponential decay), the unevenness of the strum (gaps within 15 %, levels within 1.5 dB), the 30 ms in which keys pressed together join one sweep and the top edge of the plate at 4.3 kHz are choices, not measurements of the original: the research (synths.md, section 7) marks its waveform, filter and decay figures as unsure. It is not a circuit or sample emulation."
+    "note": "Written for live-mix on cpp/kit. It follows the behaviour of the electronic chord harps made since 1981: chord buttons choose a chord, and a touch strip plays only that chord's notes, low to high over about four octaves, as soft electronic plucks with a sustain control over a held organ-like chord. Here the keys held are the chord. Left out: chord buttons, auto bass and the rhythm unit. The voice (a band-limited 30 % pulse with a quieter sine an octave up that dies three times as fast, a two-pole low-pass that follows the key a little, a 2 ms attack and one exponential decay), the unevenness of the strum (gaps within 15 %, levels within 1.5 dB), the 30 ms in which keys pressed together join one sweep and the top edge of the plate at 4.3 kHz are choices, not measurements of an instrument: the research (synths.md, section 7) marks the waveform, filter and decay figures as unsure. It is not a circuit or sample emulation."
   }
 }

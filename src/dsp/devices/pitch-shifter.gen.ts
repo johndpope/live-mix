@@ -60,7 +60,7 @@ export const PITCH_SHIFTER_PARAMS = {
     unit: '',
     choices: ['Smooth', 'Grain', 'Vintage', 'Chords'],
     description:
-      'The character of the shift. Smooth is clean on single notes, Grain is grainy, Vintage flutters like an early digital unit, Chords stays clean on chords but answers late.',
+      'The character of the shift. Smooth is clean on single notes, Grain is grainy, Vintage flutters where its pieces join, Chords stays clean on chords but answers late.',
   },
   size: {
     id: 5,

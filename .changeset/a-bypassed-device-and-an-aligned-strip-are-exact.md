@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-A bypassed device and an aligned strip are exact over a whole render.
+A device the score marks bypassed passes its input from the first sample of a bounce, where it was still working or crossing over, if its factory reads the new `bypass` of `DeviceCreateOptions`. Those of a rack, a plug-in, `convolver-reverb` and `ducker` do not. A strip that `engine.alignLatency()` delays plays to the last sample of its sound, whose end could be missing. In a test, the `scheduleSnapshot()` of a score with a bypassed node device lacks its two ramps, so a stored one differs.
 
 A device the score marks bypassed is made bypassed, where it used to be made working and then switched. `DeviceCreateOptions` has a new `bypass`, which `ScoreRenderer` passes for such a device and `registry.create(id, context, { bypass: true })` hands to the factory. A node device (`NodeDeviceOptions.bypass`) has its dry gain at 1 and its wet gain at 0 as it is made, with no ramp. A WASM device (`WasmDeviceOptions.bypass`), the gate (`WorkletGateOptions.bypass`) and the cleanup devices (`WorkletCleanupOptions.bypass`) are told in their processor options (`bypassed`), so nothing waits on a message. Such a device passes its input, as late as it reports, from the first sample of a render. Before, a node device crossed over 5 ms at the head of a bounce, and a device in a worklet stayed working until the `bypass` message reached it, which in an offline render could be after its first blocks or after its last. A bypass changed later still crosses over 5 ms.
 

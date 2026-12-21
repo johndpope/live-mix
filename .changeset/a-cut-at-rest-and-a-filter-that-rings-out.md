@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Two more places where a clip cut in two was not the clip, on a track that joins its clips (`joinClips`).
+On a track that joins its clips (`joinClips`), a clip cut in two where its sound is at rest no longer dips to silence at the cut when the second piece comes up over 5 ms. A track's `release(key, seconds)` leaves a voice that is in its tail to finish it, where an edit of the clips in the 5 ms after a clip's end cut that tail dead. A placed voice (`pan`, `lowpassHz` or `spaceDb`) in two channels keeps what its low-pass still rings with when its source ends, which was lost.
 
 A first piece cut where its sound is at rest was left square whatever came after it. A piece after it that comes up by itself there (a piece of a looped sound, entered partway on a frame that is a step from silence) came up over 5 ms, so the two dipped to silence at the cut and back. The first now tails where the clip after it comes up on the frame its sound goes on to, and that clip comes up under the tail, as at any other join: the two are the sound. A first cut at rest before a clip that enters square is left square, as it was, and so is one that runs on over the end of the loop, where no clip after it is played. By hand the same holds for a voice played with `followedBy`. This tail alone does not stand by itself, since it begins on the step the next comes up for: with a next that is muted, moved or taken away after the first's voice was made, the first plays 5 ms of what the sound goes on to, fading, that one time.
 

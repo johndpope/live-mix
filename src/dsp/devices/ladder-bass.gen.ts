@@ -57,7 +57,7 @@ export const LADDER_BASS_PARAMS = {
     taper: 'linear',
     unit: '',
     description:
-      'Resonance at the cutoff: a nasal, whistling peak. As on the original filters, more of it makes the bass thinner and quieter.',
+      'Resonance at the cutoff: a nasal, whistling peak. More of it makes the bass thinner and quieter.',
   },
   contour: {
     id: 5,
@@ -129,7 +129,7 @@ export const LADDER_BASS_DESCRIPTOR = wasmDeviceDescriptor(LADDER_BASS_DEVICE, {
   name: 'Ladder Bass',
   category: 'instrument',
   description:
-    'One-voice bass in the style of seventies ladder-filter synthesizers: two beating oscillators and a sub through an overdriven four-pole filter, for sequences, pedal drones and sub tones.',
+    'One-voice bass of the seventies: two beating oscillators and a sub through an overdriven four-pole ladder filter, for sequences, pedal drones and sub tones.',
   presets: {
     'Sequence bass': {
       wave: 0,
@@ -315,7 +315,7 @@ export const LADDER_BASS_DESCRIPTOR = wasmDeviceDescriptor(LADDER_BASS_DEVICE, {
 
 export type LadderBass = WasmDevice<typeof LADDER_BASS_PARAMS>
 
-/** One-voice bass in the style of seventies ladder-filter synthesizers: two beating oscillators and a sub through an overdriven four-pole filter, for sequences, pedal drones and sub tones. Play it through `NoteDevice`: `noteOn(id, frequency, gain)` / `noteOff(id)`. */
+/** One-voice bass of the seventies: two beating oscillators and a sub through an overdriven four-pole ladder filter, for sequences, pedal drones and sub tones. Play it through `NoteDevice`: `noteOn(id, frequency, gain)` / `noteOff(id)`. */
 export function createLadderBass(
   context: BaseAudioContext,
   options: WasmDeviceOptions<typeof LADDER_BASS_PARAMS> = {},

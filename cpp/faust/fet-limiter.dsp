@@ -1,7 +1,7 @@
 // FET-style peak limiter (Faust's `co.limiter_1176_R4_stereo`: 4:1, -6 dB threshold,
 // 0.8 ms attack, 0.5 s release, level detected on |L|+|R|) as a live-mix
-// device. Input gain drives the fixed threshold like the hardware's INPUT knob;
-// output gain is the make-up stage.
+// device. Input gain drives the sound into the fixed threshold; output gain is
+// the make-up stage.
 //
 // The compressor alone is a levelling stage: its attack lets a transient
 // through at whatever height the input gain gave it (a click at -6 dBFS left

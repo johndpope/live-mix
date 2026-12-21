@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Hosted plug-ins, racks and Link Audio: what is let go of when something is given up, and a few names and values that were taken for what they are not.
+A chain or a preset keeps the values it holds for a hosted plug-in. They were refused (`has no parameter "p7"`) or dropped, since a plug-in's parameters are only known once it is loaded. What cannot be made is taken down whole and no longer stays connected: a hosted device in an offline render whose host does not open audio in time, a connection whose `hello` fails, a rack from a preset that names a missing device. A disposed `LinkAudioSender` or `LinkAudioReceiver` stays closed.
 
 - `NativeDevice.create` in an offline render: a device whose host did not open audio in time was given up half taken down. It went on listening to the host client, which outlives the render, and its bridge worklet was never told to stop. It is disposed whole.
 - `NativeDevice.create`: a saved value under `constructor` or `toString` was taken for one of the plug-in's parameters, because every object has those names, and sent to the host with no index, which the host takes for the plug-in's first parameter: that knob went to zero. Only the plug-in's own names are sent. `ScoreRenderer` asked the same way in three places (the values put back after a state has landed, a hand over a lane-bound control, a lane removed) and now asks for the table's own names there too.

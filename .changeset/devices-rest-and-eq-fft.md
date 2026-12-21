@@ -1,8 +1,8 @@
 ---
-'@kieranklaassen/live-mix': patch
+'@kieranklaassen/live-mix': minor
 ---
 
-Devices that cost less: nine more rest when there is nothing left to hear, and the mixer EQ's analysis takes a third of the time.
+Devices that cost less: nine more rest when there is nothing left to hear, and the mixer EQ's analysis takes a third of the time. `spectral-drifter` and `felt-piano` wake where their drift stopped, so a render with a rest in it can differ from before. **Breaking:** a Faust device of your own, built on `cpp/faust/common/faust_device.h`, has to say after how many seconds of silence it rests, as the second argument of `FaustDevice<Dsp, IdleHoldSeconds>`; with one argument it no longer compiles.
 
 - **Nine devices sleep.** `plate-reverb`, `fdn-reverb`, `ether-reverb`, `stereo-widener`, `true-peak-limiter`, `spectral-drifter`, `felt-piano`, `hall-reverb` and `fet-limiter` ran their whole DSP on silence for as long as they lived. Each now rests behind `kit::IdleGate` once its input is silent and its own tail is over, and wakes on input, a note or a parameter. At rest the nine together cost 2.8 µs a block where they cost 124 µs (`node scripts/bench-devices.mjs`, 128 frames at 48 kHz).
   - `plate-reverb`, `fdn-reverb`, `ether-reverb`, `stereo-widener` and `true-peak-limiter` render the same bits as before, after a sleep too: the reverbs keep their modulators turning while they sleep, and a held freeze never sleeps.

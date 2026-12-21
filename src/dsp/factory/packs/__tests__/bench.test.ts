@@ -15,6 +15,7 @@ import { join } from 'node:path'
 
 import { describe, it } from 'vitest'
 
+import { namedAfter } from '../../../../__tests__/own-words'
 import {
   measureAudio,
   printDistance,
@@ -58,10 +59,6 @@ const rounded = (print: SoundPrint): SoundPrint => ({
 })
 const read = (file: string): Prints =>
   existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Prints) : {}
-
-/** Words that name a maker, a product, a player or a record: none is in a name or a line of the library. */
-const NAMED =
-  /\b(roland|moog|yamaha|korg|rhodes|wurlitzer|steinway|fender|gibson|juno|jupiter|prophet|oberheim|mellotron|hammond|leslie|buchla|eventide|lexicon|strymon|boss|ableton|suzuki|omnichord|solina|casio|akai|technics|bosendorfer|bechstein|bluthner|neumann|neve|ssl|marshall|vox|eno|budd|reich|satie|debussy|ravel|bach|chopin|coltrane|coleman|evans|messiaen|feldman|ligeti|cage|takemitsu|schubert|purcell|monteverdi|machaut|dufay|ockeghem|bartok|kodaly|riley|oliveros|radigue|partch|harrison|tallis|byrd|dowland|couperin|rameau|scriabin|stravinsky|wagner|beatles|radiohead|aphex|burial|grouper|basinski|hecker|sakamoto|frahm|arnalds)\b/i
 
 describe('pack bench', () => {
   it.skipIf(asked !== 'library')(
@@ -113,7 +110,7 @@ describe('pack bench', () => {
       for (const preset of PRESETS) {
         const problems = presetProblems(asked, preset)
         counts.words += problems.length > 0 ? 1 : 0
-        if (NAMED.test(`${preset.name} ${preset.description}`)) problems.push('NAMED')
+        if (namedAfter(`${preset.name}. ${preset.description}`)) problems.push('NAMED')
         const first = taken.get(preset.name.toLowerCase())
         if (first) {
           problems.push(`TAKEN by ${first}`)

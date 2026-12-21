@@ -68,8 +68,7 @@ export const SPRING_REVERB_PARAMS = {
     default: 0.4,
     taper: 'linear',
     unit: '',
-    description:
-      'Feeds extra treble into the springs so attacks splash, as on the classic outboard units.',
+    description: 'Feeds extra treble into the springs so attacks splash.',
   },
   predelay: {
     id: 6,

@@ -1,8 +1,8 @@
 #pragma once
 
-// Lattice: a scale-aware harmonizer for a single melodic line. A pitch
-// tracker names the note being played, the note is placed on a scale, and up
-// to four voices are pitch-shifted to other steps of that scale.
+// Lattice: harmony on a scale for a single melodic line. A pitch tracker
+// names the note being played, the note is placed on a scale, and up to four
+// voices are pitch-shifted to other steps of that scale.
 //
 //   in ─┬──────────────────────────────────────────────────── dry ─┐
 //       │                                                          ▼

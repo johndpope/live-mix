@@ -1,7 +1,7 @@
 // Native harness for Bow (cpp/devices/bowed-string). The conformance pass
 // covers silence, voice stealing, parameter abuse and other sample rates;
 // the rest asserts what makes it a string: tuning in every mode, the decay
-// and damping of a plucked string, the pick-point comb, the ebow's bloom and
+// and damping of a plucked string, the pick-point comb, the sustainer's bloom and
 // hold, the bow's pressure, vibrato, detune and release.
 
 #include "../devices/bowed-string/bowed_string.h"
@@ -80,7 +80,7 @@ static double ring_time(const std::vector<float>& x, double rate, double hz, dou
   return b < a ? 60.0 * (t1 - t0) / (db(a) - db(b)) : 1.0e9;
 }
 
-static const char* kModeNames[3] = {"Pluck", "Ebow", "Bow"};
+static const char* kModeNames[3] = {"Pluck", "Sustain", "Bow"};
 
 int main() {
   Conformance spec;
@@ -216,23 +216,23 @@ int main() {
     EXPECT(rms(swell.left, 72000, 81600) > 0.6 * rms(picked.left, 72000, 81600), "and arrives at the string's own level");
   }
 
-  // Ebow: from silence, up over `attack`, then held with no decay for as
+  // Sustainer: from silence, up over `attack`, then held with no decay for as
   // long as the key is down.
   {
-    plain(device, BowedString::kEbow);
+    plain(device, BowedString::kSustainer);
     device.set_param(p::kAttack, 2.0f);
     device.note_on(1, 220.0f, 0.8f);
     Stereo out = render(device, 12.0f, kRate);
     const double full = rms(out.left, 3 * 48000, 4 * 48000);
     const double late = rms(out.left, 11 * 48000, 12 * 48000);
-    std::printf("ebow: rms %.4f at 0.1 s, %.4f at 1 s, %.4f at 3 s, %.4f at 11 s\n", rms(out.left, 2400, 7200),
+    std::printf("sustainer: rms %.4f at 0.1 s, %.4f at 1 s, %.4f at 3 s, %.4f at 11 s\n", rms(out.left, 2400, 7200),
                 rms(out.left, 45600, 50400), full, late);
-    EXPECT(peak(out.left, 0, 480) < 0.01 * full, "the ebow starts from (near) silence");
+    EXPECT(peak(out.left, 0, 480) < 0.01 * full, "the sustainer starts from (near) silence");
     EXPECT(rms(out.left, 9600, 14400) < 0.3 * full, "a 2 s attack is still quiet at 0.25 s");
     EXPECT(rms(out.left, 45600, 50400) > 0.4 * full && rms(out.left, 45600, 50400) < 0.85 * full,
            "is on its way at 1 s");
     EXPECT(rms(out.left, 100800, 110400) > 0.93 * full, "and has arrived just after 2 s");
-    EXPECT(std::fabs(late - full) < 0.01 * full, "the ebow holds its level for 10 s without decay");
+    EXPECT(std::fabs(late - full) < 0.01 * full, "the sustainer holds its level for 10 s without decay");
     double lo = 1.0e9, hi = 0.0;
     for (size_t from = 3 * 48000; from + 4800 <= out.size(); from += 4800) {
       const double level = rms(out.left, from, from + 4800);
@@ -243,18 +243,18 @@ int main() {
   }
   // A short attack is as fast as the string allows: tens of periods.
   {
-    plain(device, BowedString::kEbow);
+    plain(device, BowedString::kSustainer);
     device.note_on(1, 220.0f, 0.8f);
     Stereo out = render(device, 2.0f, kRate);
-    EXPECT(rms(out.left, 14400, 19200) > 0.9 * rms(out.left, 72000, 96000), "at the shortest attack the ebow is up within 0.3 s");
+    EXPECT(rms(out.left, 14400, 19200) > 0.9 * rms(out.left, 72000, 96000), "at the shortest attack the sustainer is up within 0.3 s");
   }
 
-  // Ebow against Bow: the ebow sings with few upper partials, the bow is a
-  // full ramp. Pressed hard the ebow tips into the octave.
+  // Sustainer against Bow: the sustainer sings with few upper partials, the bow is a
+  // full ramp. Pressed hard the sustainer tips into the octave.
   {
     double upper[3] = {0.0, 0.0, 0.0}, first[3], second[3];
     for (int which = 0; which < 3; ++which) {
-      plain(device, which == 2 ? BowedString::kBow : BowedString::kEbow);
+      plain(device, which == 2 ? BowedString::kBow : BowedString::kSustainer);
       device.set_param(p::kPressure, which == 1 ? 1.0f : 0.4f);
       device.note_on(1, 220.0f, 0.8f);
       Stereo out = render(device, 5.0f, kRate);
@@ -266,21 +266,21 @@ int main() {
       }
       upper[which] = std::sqrt(upper[which]);
     }
-    std::printf("partials 4 to 20 re the fundamental: ebow %.0f dB, bow %.0f dB; ebow octave re fundamental %.0f dB, pressed hard %+.0f dB\n",
+    std::printf("partials 4 to 20 re the fundamental: sustainer %.0f dB, bow %.0f dB; sustainer octave re fundamental %.0f dB, pressed hard %+.0f dB\n",
                 db(upper[0] / first[0]), db(upper[2] / first[2]), db(second[0] / first[0]), db(second[1] / first[1]));
-    EXPECT(upper[0] < 0.01 * first[0], "the ebow's partials above the third are 40 dB under its fundamental");
+    EXPECT(upper[0] < 0.01 * first[0], "the sustainer's partials above the third are 40 dB under its fundamental");
     EXPECT(upper[2] > 0.1 * first[2], "the bow's are within 20 dB of it");
-    EXPECT(second[0] < 0.25 * first[0], "at normal drive the ebow sits on the fundamental");
+    EXPECT(second[0] < 0.25 * first[0], "at normal drive the sustainer sits on the fundamental");
     EXPECT(second[1] > 3.0 * first[1], "driven hard it tips into the octave");
   }
 
   // The driven partials are set open loop from a model of the string, so the
   // model has to hold where the string is at its most resonant: high notes,
   // longest decay, brightest setting. The same recipe must come out at every
-  // pitch (bow: partial 2 at 2^-0.85 = -5.1 dB; ebow pressed hard: +15 dB).
+  // pitch (bow: partial 2 at 2^-0.85 = -5.1 dB; sustainer pressed hard: +15 dB).
   {
     const float pitches[3] = {110.0f, 440.0f, 1760.0f};
-    for (int mode = BowedString::kEbow; mode <= BowedString::kBow; ++mode) {
+    for (int mode = BowedString::kSustainer; mode <= BowedString::kBow; ++mode) {
       for (float pitch : pitches) {
         plain(device, mode);
         device.set_param(p::kPressure, 1.0f);
@@ -296,7 +296,7 @@ int main() {
         if (mode == BowedString::kBow) {
           EXPECT(ratio > -7.5 && ratio < -3.0, "the bow's second partial is where the recipe puts it at every pitch");
         } else {
-          EXPECT(ratio > 12.0 && ratio < 18.0, "the hard-driven ebow's octave is where the recipe puts it at every pitch");
+          EXPECT(ratio > 12.0 && ratio < 18.0, "the hard-driven sustainer's octave is where the recipe puts it at every pitch");
         }
       }
     }
@@ -379,11 +379,11 @@ int main() {
   // Detune: a second string a few cents away, so the note beats with itself
   // at the rate the cents say, and spreads left and right.
   {
-    plain(device, BowedString::kEbow);
+    plain(device, BowedString::kSustainer);
     device.note_on(1, 480.0f, 0.8f);
     Stereo one = render(device, 4.0f, kRate);
     EXPECT(one.left == one.right, "one string and no body: mono");
-    plain(device, BowedString::kEbow);
+    plain(device, BowedString::kSustainer);
     device.set_param(p::kDetune, 10.0f);
     device.note_on(1, 480.0f, 0.8f);
     Stereo two = render(device, 6.0f, kRate);
@@ -538,14 +538,14 @@ int main() {
     double level[2];
     Stereo with_body;
     for (int pass = 0; pass < 2; ++pass) {
-      plain(device, BowedString::kEbow);
+      plain(device, BowedString::kSustainer);
       device.set_param(p::kBody, pass == 0 ? 0.0f : 1.0f);
       device.note_on(1, 196.0f, 0.8f);
       Stereo out = render(device, 3.0f, kRate);
       level[pass] = bin_level(out.left, kRate, 196.0, 96000, 48000);
       if (pass == 1) with_body = out;
     }
-    plain(device, BowedString::kEbow);
+    plain(device, BowedString::kSustainer);
     device.set_param(p::kBody, 1.0f);
     device.note_on(1, 150.0f, 0.8f);
     Stereo between = render(device, 3.0f, kRate);

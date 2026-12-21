@@ -8,7 +8,7 @@
 // for the commit and the deviations: JUCE constants replaced by plain C++,
 // denormals flushed in the integrators, a cheaper way to the same tanh).
 //
-// Topology-preserving-transform state variable filter (Zavalishin; the Simper/Cytomic
+// Topology-preserving-transform state variable filter (Zavalishin; in Andrew Simper's
 // arrangement). One stage yields low/band/high simultaneously; notch and peak are linear
 // combinations. Coefficients are separate from the state so a modulated cutoff costs one
 // tan() per sample and both channels share it. `magnitude()` is the analog prototype

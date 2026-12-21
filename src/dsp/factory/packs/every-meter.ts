@@ -1285,7 +1285,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     name: 'Soft tines leaning late',
     category: 'keys',
     description:
-      'A soft suitcase of tines with no bell and no tremolo, each held chord starting straight and swaying later, in a small dark booth.',
+      'Soft tines with no bell and no tremolo, each held chord starting straight and swaying later, in a small dark booth.',
     preview: TILES_SEVEN,
     instrument: {
       deviceId: 'tine-piano',

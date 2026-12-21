@@ -50,7 +50,7 @@
       "name": "Mode",
       "choices": ["Smooth", "Grain", "Vintage", "Chords"],
       "default": 3,
-      "description": "The character of the shift. Smooth is clean on single notes, Grain is grainy, Vintage flutters like an early digital unit, Chords stays clean on chords but answers late."
+      "description": "The character of the shift. Smooth is clean on single notes, Grain is grainy, Vintage flutters where its pieces join, Chords stays clean on chords but answers late."
     },
     {
       "key": "size",
@@ -326,6 +326,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. Models the delay-line pitch changers and harmonizers of early digital studio gear and the grain shifters that followed, in outline, not any one unit: two voices on a shared ring of recent input, with a delay and feedback so that repeats are shifted again. Smooth, Grain and Vintage read the ring with moving heads. Smooth starts each new head where the ring best matches what the old head is playing (normalised cross-correlation), a waveform-similarity splice after the approach of W. Verhelst and M. Roelands, 'An overlap-add technique based on waveform similarity (WSOLA) for high quality time-scale modification of speech'. Vintage is the plain delay-line shifter, two crossfaded heads with no alignment. Grain is overlap-add of windowed grains read at the shifted rate with scattered onsets, after the approach of R. Bencina, 'Implementing real-time granular synthesis'. Chords is a phase vocoder that moves each spectral peak together with the bins around it, after the approach of J. Laroche and M. Dolson, 'New phase-vocoder techniques for pitch-shifting, harmonizing and other exotic effects', run on two window lengths, a long one for the low partials and a short one above, so that close chords resolve. The sources were not open while this was written: no constants or details are taken from them."
+    "note": "Written for live-mix on cpp/kit. Models the delay-line pitch shifters of early digital studio gear and the grain shifters that followed, in outline, not any one unit: two voices on a shared ring of recent input, with a delay and feedback so that repeats are shifted again. Smooth, Grain and Vintage read the ring with moving heads. Smooth starts each new head where the ring best matches what the old head is playing (normalised cross-correlation), a waveform-similarity splice after the approach of W. Verhelst and M. Roelands, 'An overlap-add technique based on waveform similarity (WSOLA) for high quality time-scale modification of speech'. Vintage is the plain delay-line shifter, two crossfaded heads with no alignment. Grain is overlap-add of windowed grains read at the shifted rate with scattered onsets, after the approach of R. Bencina, 'Implementing real-time granular synthesis'. Chords is a phase vocoder that moves each spectral peak together with the bins around it, after the approach of J. Laroche and M. Dolson, 'New phase-vocoder techniques for pitch-shifting, harmonizing and other exotic effects', run on two window lengths, a long one for the low partials and a short one above, so that close chords resolve. The sources were not open while this was written: no constants or details are taken from them."
   }
 }

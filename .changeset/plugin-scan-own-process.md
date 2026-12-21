@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The plug-in host scans in a process of its own.
+The plug-in host scans in a process of its own, so a crash in a scan leaves the host, and what is loaded in it, running, and the scan goes on. A plug-in that crashes, that waits for 10 seconds without using the processor (`idle`) or that takes longer than 120 seconds (`timeout`) is left out and listed in `crashed`. A scan with `rescan: true` tries it again.
 
 A plug-in that crashed while it was scanned took the host down with it, and everything loaded in the host and Link too; the next start scanned from nothing and met the next one. The host now starts its own binary a second time for the scan (`--scan-worker`), reads what it finds as it goes, and starts another after a plug-in that ended it.
 

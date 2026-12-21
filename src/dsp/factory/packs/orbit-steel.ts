@@ -1093,7 +1093,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     effects: [{ deviceId: 'shimmer', preset: 'Rising choir', params: { mix: 0.4 } }],
   },
 
-  // Chord harp: the strum-plate toy that turns up on these records, slow and soft.
+  // Chord harp: a chord swept slowly over a soft pad of the same notes.
   {
     id: 'orbit-steel-swept-chord-tremolo',
     name: 'Swept chord, tremolo',

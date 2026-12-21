@@ -49,7 +49,7 @@ describe('a layer with no motion', () => {
     expect(layerMotionAt(undefined, 2, { length: 4 })).toEqual(restValues(ORIGIN))
   })
 
-  it('fades in and out over 0.2 s on Easy Ease', () => {
+  it('fades in and out over 0.2 s on easyEase', () => {
     const at = (time: number) => layerMotionAt(undefined, time, { length: 4 })
 
     expect(DEFAULT_FADE).toBe(0.2)

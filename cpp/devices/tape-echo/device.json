@@ -287,6 +287,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. Models a Roland RE-201 style machine in outline (one record head, up to three playback heads on one loop, speed drift, band-limited recirculation), not a circuit emulation of any unit."
+    "note": "Written for live-mix on cpp/kit. Models a tape echo in outline (one record head, up to three playback heads on one loop, speed drift, band-limited recirculation), not a circuit emulation of any unit."
   }
 }

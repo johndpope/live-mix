@@ -153,7 +153,7 @@
       "default": 2.6,
       "taper": "log",
       "unit": "s",
-      "description": "How long the glass is out of the fire between two visits. It is silent in its effect when Remelt is at zero."
+      "description": "How long the glass is out of the fire between two visits. It does nothing while Remelt is at zero."
     },
     {
       "key": "ring",

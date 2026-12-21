@@ -258,6 +258,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on kit::Fft. A real-time relative of Paul's Extreme Sound Stretch (held magnitudes, random phase per frame) with a phase-vocoder path for the unsmeared sound; not a port of either."
+    "note": "Written for live-mix on kit::Fft. After the method that Nasca Octavian Paul published for extreme time stretching (held magnitudes, random phase per frame), in real time and with no stretching, with a phase-vocoder path for the unsmeared sound. Not a port of a program."
   }
 }

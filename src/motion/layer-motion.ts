@@ -91,7 +91,7 @@ export interface ResolvedMotion {
 const EASY_EASE = curveOf('easyEase')
 
 /**
- * The fade of a layer that has no preset on a side: Easy Ease, the same in
+ * The fade of a layer that has no preset on a side: `easyEase`, the same in
  * as out.
  */
 const plainFade = (side: MotionSide): ResolvedSide['pose'] =>

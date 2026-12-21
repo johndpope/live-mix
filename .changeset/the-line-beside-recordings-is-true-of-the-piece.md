@@ -3,12 +3,13 @@
 ---
 
 What a report says beside a person's own recordings is said of the piece, and what it says to do
-moves what it is about. The codes of that line come first now, as in
-`too_peaky and lopsided beside those 3 recordings: outside in air +6.9, …`, so a program that looks
-for a line that begins with "beside" does not find it where there is one. For the highs it names
-`presence` only where the upper mids lie outside on the same side, and else a `parametric-eq` at
-6500 Hz. Where `presence` would take the highs away from the recordings, it names both, and says by
-how many dB to turn the second. It says what to do about the sub, the low mids and the upper mids
+moves what it is about. **Breaking:** the codes of that line come first now, as in
+`too_peaky and lopsided beside those 3 recordings: outside in air +6.9, …`. A program that looks for
+a line that begins with "beside" has to let `too_peaky`, `lopsided`, `dark` or `narrow` stand in
+front of that word. The word alone is not enough, since the line on the balance has it too. For the
+highs it names `presence` only where the upper mids lie outside on the same side, and else a
+`parametric-eq` at 6500 Hz. Where `presence` would take the highs away from the recordings, it names
+both, and says by how many dB to turn the second. It says what to do about the sub, the low mids and the upper mids
 as well, and at what place a `spread` has to stand, or how many times what it is where one is on
 the mix. For more than 10 dB too much sub that is a `lowCut` at 80, and for as much too little a
 lower part. Where such a cut takes too much, it says how far down that has to go. A knob that moves

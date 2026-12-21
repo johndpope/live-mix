@@ -1,9 +1,9 @@
 #pragma once
 
-// Tape Loop: the long two-deck tape delay of Frippertronics and Discreet
-// Music. The record deck writes; a loop length later the tape reaches the
-// playback deck, and what it plays goes back to the record deck quieter and
-// a little more worn, so layers pile up and slowly fade.
+// Tape Loop: the long delay that two tape decks make when one tape runs
+// through both. The record deck writes; a loop length later the tape reaches
+// the playback deck, and what it plays goes back to the record deck quieter
+// and a little more worn, so layers pile up and slowly fade.
 //
 //   in ─► record gate ─► ping pong ─(+)─► limit ─► tape ─┬─► play head ─► wear ─► low cut ─► wet
 //                                    ▲                   │   (varispeed, either way)

@@ -2,8 +2,14 @@
 '@kieranklaassen/live-mix': patch
 ---
 
+A number over 1 and up to 2, for a control that ends at 1, is brought to 1, where it was read as
+percent. So a piece that has such a number sounds different when it is made again: `1.2` meant 1.2
+percent, and now means all of it. For 1.2 percent write `0.012`. A note of a chord can say for
+itself how hard it is struck, as in `[C4@50 E4 G4@100]:2`, a row of steps takes groups, as in
+`(x...)*4`, and a setting of names can move over a whole piece.
+
 More of what is written in a piece is read as it was meant, and what is not is told. A number a
-little over 1, for a control that ends there, is brought to 1 and no longer read as one percent. A
+little over 1, for a control that ends there, is brought to 1 and no longer read as percent. A
 setting of names moves over a whole piece too, each name can stand until the beat of the next with
 `"curve": "steps"`, and the check says on which beat one changes. A note of a chord can say for
 itself how hard it is struck, as in `[C4@50 E4 G4@100]:2`, and a row of steps takes groups, as in

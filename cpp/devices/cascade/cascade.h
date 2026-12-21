@@ -26,9 +26,9 @@
 //   reads one stored sample per output sample and what it shifts up was
 //   band-limited first.
 // - Patterns differ only in the passes they schedule (start_pass and the
-//   functions after it): Mosaic loops the slice at every speed at once, Strum
-//   strikes its start in a quickening or slowing run, Tunnel loops a piece
-//   of it into a drone, Steps plays each repeat at the next speed.
+//   functions after it): Stack loops the slice at every speed at once,
+//   Restrike strikes its start in a quickening or slowing run, Drone loops a
+//   piece of it into one long tone, Steps plays each repeat at the next speed.
 // - The capture is mono (the sum of the inputs); the width comes from where
 //   the voices are placed. The half-speed voice stays in the centre.
 // - When the pool is full the quietest voice fades out over 10 ms.
@@ -190,7 +190,7 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
   static constexpr float kOnsetFloor = 0.003f;
 
   enum Role : int { kRoleMain = 0, kRoleHigh, kRoleLow, kNumRoles };
-  enum Pattern : int { kMosaic = 0, kStrum, kTunnel, kSteps };
+  enum Pattern : int { kStack = 0, kRestrike, kDrone, kSteps };
 
   struct Voice {
     bool active = false;
@@ -227,7 +227,7 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
     float inv_attack = 2.0f;
     float inv_release = 2.0f;
     float shape = 0.5f;
-    // Tunnel: how unlike each other the two voices are where this pass fades
+    // Drone: how unlike each other the two voices are where this pass fades
     // in and where it fades out (0 = the same sound, 1 = unrelated).
     float unlike_in = 0.0f;
     float unlike_out = 0.0f;
@@ -379,12 +379,12 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
     int direction = 0;
     float swell = 0.5f;
     switch (voice.pattern) {
-      case kStrum:
-        if (!strum_pass(voice, &speed, &length, &grid, &pan)) return false;
+      case kRestrike:
+        if (!restrike_pass(voice, &speed, &length, &grid, &pan)) return false;
         age = static_cast<float>(k);
         break;
-      case kTunnel:
-        if (!tunnel_pass(voice, &speed, &offset, &length, &grid, &pan, &direction, &swell)) return false;
+      case kDrone:
+        if (!drone_pass(voice, &speed, &offset, &length, &grid, &pan, &direction, &swell)) return false;
         extra_dark = 0.3f;
         break;
       case kSteps:
@@ -399,9 +399,9 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
           if (speed > 1.0f) pan = ((step & 1) ? 1.0f : -1.0f) * (0.4f + 0.6f * (speed - 1.0f) / 3.0f);
         }
         break;
-      case kMosaic:
+      case kStack:
       default:
-        if (!mosaic_pass(voice, &speed, &grid, &accent, &pan)) return false;
+        if (!stack_pass(voice, &speed, &grid, &accent, &pan)) return false;
         break;
     }
     const float run = length / speed;
@@ -455,10 +455,10 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
     return true;
   }
 
-  // Mosaic: every part loops the whole slice at its own speed, back to back,
+  // Stack: every part loops the whole slice at its own speed, back to back,
   // so a x2 part comes round twice and a x4 part four times in one Time.
   // Parts: 0 = x1, 1 = x2, 2 = x4, 3 = x1/2, 4 = x3/2, 5 = x3.
-  static constexpr float kMosaicSpeed[6] = {1.0f, 2.0f, 4.0f, 0.5f, 1.5f, 3.0f};
+  static constexpr float kStackSpeed[6] = {1.0f, 2.0f, 4.0f, 0.5f, 1.5f, 3.0f};
   static constexpr float kPanFour[4] = {-0.9f, 0.5f, -0.5f, 0.9f};
   static constexpr float kAccentFour[4] = {0.8f, 1.15f, 0.95f, 1.1f};
   static constexpr float kPanThree[3] = {0.65f, -0.65f, 0.0f};
@@ -466,9 +466,9 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
   static constexpr float kStepsOctaves[4] = {1.0f, 2.0f, 4.0f, 2.0f};
   static constexpr float kStepsFifths[8] = {1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 3.0f, 2.0f, 1.5f};
 
-  bool mosaic_pass(const Voice& voice, float* speed, float* grid, float* accent, float* pan) const {
+  bool stack_pass(const Voice& voice, float* speed, float* grid, float* accent, float* pan) const {
     const int k = voice.pass;
-    *speed = kMosaicSpeed[voice.part];
+    *speed = kStackSpeed[voice.part];
     *grid = voice.period / *speed;
     const int passes = voice.part == 3 ? (voice.repeats + 1) / 2
                                        : static_cast<int>(static_cast<float>(voice.repeats) * *speed + 0.5f);
@@ -499,11 +499,11 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
     return true;
   }
 
-  // Strum: the first part of the slice, struck once per repeat. The gaps
+  // Restrike: the first part of the slice, struck once per repeat. The gaps
   // between strokes form a geometric series from Time / 2 down to Time / 8
   // (a bouncing ball) or, for every other slice, the same series backwards.
   // A stroke is cut to the gap it has. Parts: 0 = x1, 1 = above, 2 = x1/2.
-  bool strum_pass(const Voice& voice, float* speed, float* length, float* grid, float* pan) const {
+  bool restrike_pass(const Voice& voice, float* speed, float* length, float* grid, float* pan) const {
     const float sr = sample_rate();
     const int k = voice.pass;
     const int strokes = voice.repeats;
@@ -604,23 +604,23 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
     return static_cast<float>(4 * best4 - 9 + best) + fraction;
   }
 
-  // Tunnel: a piece of the slice, past its attack, looped until Repeats x
+  // Drone: a piece of the slice, past its attack, looped until Repeats x
   // Time has gone by, each pass 12 % of the first piece longer. Parts 0 and 1
   // play the same piece half a pass apart, and the piece is cut to a whole
   // number of the slice's cycles on each side of its middle, so wherever the
   // two overlap they are playing the same phase of the sound: under a full
   // swell they join into one unbroken drone instead of beating against each
   // other. Parts 2 (above) and 3 (x1/2) loop the same piece alone.
-  float tunnel_start(const Voice& voice) const {
+  float drone_start(const Voice& voice) const {
     return kit::min(0.1f * voice.slice_len, 0.02f * sample_rate());
   }
 
   // Half the length of pass k's piece in input samples: the wanted length as
   // a whole number of cycles, then moved a few samples to where the slice
   // repeats best.
-  int tunnel_half(const Voice& voice, int k, float* unlike = nullptr) const {
+  int drone_half(const Voice& voice, int k, float* unlike = nullptr) const {
     const float sr = sample_rate();
-    const float start = tunnel_start(voice);
+    const float start = drone_start(voice);
     const float most = 0.5f * (voice.slice_len - start) - 8.0f;
     const float wanted = kit::min(
         kit::max(0.125f * voice.period, 0.015f * sr) * (1.0f + 0.12f * static_cast<float>(k)), most);
@@ -651,7 +651,7 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
     return best < 16 ? 16 : best;
   }
 
-  bool tunnel_pass(Voice& voice, float* speed, float* offset, float* length, float* grid,
+  bool drone_pass(Voice& voice, float* speed, float* offset, float* length, float* grid,
                    float* pan, int* direction, float* swell) const {
     const int k = voice.pass;
     if (voice.elapsed >= static_cast<float>(voice.repeats) * voice.period) return false;
@@ -662,17 +662,17 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
     // bent towards equal power by how unlike they are (see render).
     float unlike = voice.next_unlike;
     const float half = static_cast<float>(voice.part == 1 && k > 0 ? voice.next_half
-                                                                   : tunnel_half(voice, k, &unlike));
+                                                                   : drone_half(voice, k, &unlike));
     if (voice.part <= 1) {
       voice.unlike_in = (voice.part == 0 && k > 0) ? voice.unlike_out : unlike;
       voice.unlike_out = unlike;
     }
-    *offset = tunnel_start(voice);
+    *offset = drone_start(voice);
     *speed = voice.part == 3 ? 0.5f : (voice.part == 2 ? (voice.fifths ? 1.5f : 2.0f) : 1.0f);
     if (voice.part == 1) {
       // From the middle of part 0's pass k to the middle of its pass k + 1
       // (whose half this voice needs again for its own next pass).
-      voice.next_half = tunnel_half(voice, k + 1, &voice.next_unlike);
+      voice.next_half = drone_half(voice, k + 1, &voice.next_unlike);
       const float next = static_cast<float>(voice.next_half);
       *length = half + next;
       *swell = half / (half + next);
@@ -753,25 +753,25 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
     const bool low = param(kLow) > 0.001f;
     const double at = static_cast<double>(start);
     Voice probe;
-    if (pattern == kTunnel) {
+    if (pattern == kDrone) {
       probe.slice_start = at;
       probe.slice_len = length;
       probe.period = period;
-      const float start = tunnel_start(probe);
+      const float start = drone_start(probe);
       cycle_ = find_cycle(at + start, length - start);
       probe.cycle = cycle_;
     }
-    // In Mosaic the loop at the played speed sits 1.4 dB under the ones above
+    // In Stack the loop at the played speed sits 1.4 dB under the ones above
     // it at full High, so they are what is heard first.
-    add(pattern, 0, at, length, period, pattern == kMosaic ? 0.85f : 1.0f, 0);
+    add(pattern, 0, at, length, period, pattern == kStack ? 0.85f : 1.0f, 0);
     switch (pattern) {
-      case kStrum:
+      case kRestrike:
         if (high) add(pattern, 1, at, length, period, 1.0f, 0);
         if (low) add(pattern, 2, at, length, period, 1.0f, 0);
         break;
-      case kTunnel: {
+      case kDrone: {
         // Part 1 starts in the middle of part 0's first pass.
-        add(pattern, 1, at, length, period, 1.0f, tunnel_half(probe, 0));
+        add(pattern, 1, at, length, period, 1.0f, drone_half(probe, 0));
         if (high) add(pattern, 2, at, length, period, 1.0f, 0);
         if (low) add(pattern, 3, at, length, period, 1.0f, 0);
         break;
@@ -814,14 +814,14 @@ class Cascade : public kit::DeviceBase<cascade::kNumParams> {
     const float high = param(kHigh) * param(kHigh);
     const float low = param(kLow) * param(kLow);
     float parts;
-    // Strum and Steps leave gaps, so they play a little hotter.
+    // Restrike and Steps leave gaps, so they play a little hotter.
     float level = 1.0f;
     switch (kit::clamp_int(static_cast<int>(param(kPattern) + 0.5f), 0, 3)) {
-      case kStrum:
+      case kRestrike:
         parts = 0.3f * (1.0f + 0.5f * high + low);
         level = 1.3f;
         break;
-      case kTunnel:
+      case kDrone:
         parts = 2.0f + high + low;
         break;
       case kSteps:

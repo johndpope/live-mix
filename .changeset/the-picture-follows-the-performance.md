@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The picture follows a performance, with nothing to set up (`./visuals`).
+The visuals (`./visuals`) follow a performance, once a host hands it to the desk as `perform` in its `DeskReading`. With fewer sounds in, the visuals that paint for the whole piece leave one after another and the palette is calmer. The Tone dial filters the finished picture, the Space dial lets its light stay and spread, and the picture gets there together with the sound. Without `perform` every frame is the one it was.
 
 - A `DeskReading` takes `perform`, a `PerformReading`: how much of the sounds that can leave the Energy dial lets through (`ladder`), how much of those the rides leave in (`rides`), and how long the last move takes (`overSec`). Left out or `null`, the desk makes the frame it made.
 - With fewer sounds in, the visuals that paint for the whole piece leave one after another, the last drawn first and the first never. Every visual that paints shows less and stands further off, the palette is calmer, and the `energy` a style or a knob follows is the lower of the dial and the fullness. A visual linked to a stroke or drawn for a stretch is not thinned out.

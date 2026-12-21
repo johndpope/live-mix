@@ -2,6 +2,8 @@
 '@kieranklaassen/live-mix': patch
 ---
 
+A wind, a singer and a lone string player who perform a part (`performing`) sound one note at a time, also where what plays them is a recording: a note ends where the next one is struck, where both were heard for about a fifth of a second. A piece in which one of them performs on recordings is made again, once, and sounds different there. `"performing": { "hand": "strings", "solo": true }` says that one player plays the part, and `"solo": false` that several do.
+
 A wind, a singer and a lone string player sound one note at a time, also where what plays them is a
 recording. A note used to ring on under the next one for as long as its instrument takes to let go,
 so that both were heard for about a fifth of a second at every join. Now a note ends where the next

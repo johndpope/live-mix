@@ -8,8 +8,8 @@
 //
 // - Each key plays three sawtooths an octave apart. The 8' is always there;
 //   Cello adds the 16' and Violin the 4'.
-// - All keys share one low-pass (Tone) and a fixed 90 Hz high-pass, as the
-//   paraphonic originals did.
+// - All keys share one low-pass (Tone) and a fixed 90 Hz high-pass, as on
+//   the string machines of the 1970s.
 // - The ensemble is three short modulated delay lines whose LFOs sit 120
 //   degrees apart, each the sum of a slow (0.6 Hz) and a fast (6 Hz) sine.
 //   Left takes lines 1 and 2, right lines 3 and 2, which is where the width

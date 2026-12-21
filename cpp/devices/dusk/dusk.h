@@ -99,7 +99,7 @@ class Dusk : public kit::DeviceBase<dusk::kNumParams> {
     bool stolen = false;
     Voice& voice = pool_.voices[pool_.note_on(note_id, &stolen)];
     voice.next_frequency = frequency;
-    // The originals have no velocity: gain moves the level only, and gently.
+    // The synthesizers it follows have no velocity: gain moves the level only, and gently.
     voice.next_gain = 0.5f + 0.5f * gain;
     if (stolen) {
       // The voice fades out first and starts the new note from silence.

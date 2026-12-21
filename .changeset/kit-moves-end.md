@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The React kit: a move always ends, a held mark comes down, and five smaller faults.
+A move on a `Knob` or a `Fader` always ends: `onChangeEnd` is now called once also where the control leaves the page, is disabled or loses the pointer in the middle of a move. Before, a host kept hold of the parameter. The held mark of a `Meter` with `source` comes down in silence. A display whose drawing throws no longer stops every other on the page, and a chain that is changed during a carry no longer has another device moved. On a panel, Shift and an arrow move a list by a whole choice.
 
 - `useParamControl` (`Knob`, `Fader`): a control that left the page in the middle of a move never called `onChangeEnd`, so a host that took hold of a parameter at `onChangeStart` kept it. The move now ends once on every way out: the control taken off the page, switched off under the pointer (`disabled`), or the pointer taken from it (`lostpointercapture`, which a control taken out of the page and put in again gets in place of the pointer going up). The handlers gained `onLostPointerCapture`.
 - `PlateDisplayLayer`: the same for a handle of a display in hand: `onDragEnd` is called when the display leaves the page or loses the pointer.

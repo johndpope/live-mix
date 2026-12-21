@@ -24,7 +24,8 @@
       {
         "path": "Felt/Source/ModeTable.h",
         "copiedTo": "ModeTable.h",
-        "sha256": "30d855b6a6d1bfe622c31417070070dfed218585c1004e34eebd1f2d7e681910"
+        "sha256": "30d855b6a6d1bfe622c31417070070dfed218585c1004e34eebd1f2d7e681910",
+        "deviations": ["comments only; the code is the source's"]
       },
       {
         "path": "Felt/Source/HammerExciter.h",
@@ -57,20 +58,23 @@
       {
         "path": "Felt/Source/FeltReverb.h",
         "copiedTo": "FeltReverb.h",
-        "sha256": "9a702cc5363195cd1180708b78b1b75bc48bf3478117badea1b812c5246c9088"
+        "sha256": "9a702cc5363195cd1180708b78b1b75bc48bf3478117badea1b812c5246c9088",
+        "deviations": ["the two gains of the mix are kept until the mix moves"]
       },
       {
         "path": "Felt/Source/FeltReverb.cpp",
         "copiedTo": "FeltReverb.cpp",
         "sha256": "0f1a06a91570e71445a9675ca79d61fde2b6b9eb3fdeaf02ca786ac3eef8b3ad",
         "deviations": [
-          "the input allpasses, the delay reads, the damping and the DC blockers let what rings down go under 1e-15 (flush_denormal), as WASM has no flush-to-zero"
+          "the input allpasses, the delay reads, the damping and the DC blockers let what rings down go under 1e-15 (flush_denormal), as WASM has no flush-to-zero",
+          "the sines of the eight LFOs are worked out together (sin_turn_8)",
+          "the two gains of the mix are kept until the mix moves"
         ]
       },
       {
         "path": "Felt/Source/StereoWidener.h",
         "usedFrom": "../stereo-widener/StereoWidener.h",
-        "note": "byte-identical copy already in the repo"
+        "note": "the copy already in the repo, with one line of the comment at its top our own"
       },
       {
         "path": "Felt/Source/StereoWidener.cpp",
@@ -110,6 +114,6 @@
         ]
       }
     ],
-    "note": "Ten DSP sources are byte-identical to kkfonie Felt; felt_voice.h / felt_synth.h / felt_piano_device.* are live-mix's JUCE-free voice, synthesiser and processor, device_api.cpp the ABI shim with device_note_on/off."
+    "note": "Ten DSP sources are kkfonie Felt's, changed only where their entries say so; felt_voice.h / felt_synth.h / felt_piano_device.* are live-mix's JUCE-free voice, synthesiser and processor, device_api.cpp the ABI shim with device_note_on/off."
   }
 }

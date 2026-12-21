@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Fixes from a sweep of the core for orders of events.
+A listener that moves the `Transport` while it is told of a change no longer mixes up the order for the others: each hears of the first change before the second, so a host that keeps `change.state` is not left showing "playing" on a paused transport. A start pinned ahead keeps its moment through `setPass`, and `Performer` tells no beat twice after a loop change. While looping, `seek(Infinity)` and `seekElapsed(Infinity)` throw a `RangeError`, where they left the position `NaN`.
 
 `Transport` tells its changes in the order they happened. A listener that moves the transport while it is being told of a change (the scheduler pausing a start at the end of a timeline whose loop is off) had its change told first to the listeners after it, so a host that keeps `change.state` was left showing "playing" on a paused transport. A change made inside a listener now waits until every listener has heard the one before it.
 

@@ -253,6 +253,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. In the family of the very large modulated reverbs (Eventide Blackhole, Valhalla Supermassive) in outline only: allpass diffusion inside four long feedback delay lines with lossless mixing; not a model of either."
+    "note": "Written for live-mix on cpp/kit. A very large modulated reverb: allpass diffusion inside four long feedback delay lines with lossless mixing. Not a model of any unit."
   }
 }

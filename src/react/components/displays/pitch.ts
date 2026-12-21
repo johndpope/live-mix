@@ -3,7 +3,7 @@
 // the input at 0; the octave voices stand in their octaves as five bars;
 // a slowed sound is a stretch of tape with the heads moving through it; a
 // frequency shifter has a scale in hertz, because that is what it moves by;
-// a harmonizer has the lattice of its scale.
+// Lattice has the steps of its scale.
 
 import {
   INK,

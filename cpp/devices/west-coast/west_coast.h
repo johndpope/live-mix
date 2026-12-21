@@ -5,7 +5,7 @@
 //   modulator ──FM──► sine ─► wavefolder ─► low-pass gate ─► pan ─┐
 //   (Ratio × note)   (the note)  (Fold, Symmetry)   ▲             ├─► ÷2 ─► Volume ─► soft clip
 //                                                   │             │
-//   key ─► strike / swell ─► vactrol (fast up, slow down)   (up to 8 voices, at 2× rate)
+//   key ─► strike / swell ─► photocell (fast up, slow down)   (up to 8 voices, at 2× rate)
 //
 // Oscillator. A sine at the note, its frequency pushed up and down by a
 // second sine at Ratio times the note: linear FM through zero (when the
@@ -20,12 +20,12 @@
 // taken out again (a table knows how much there is), and the sum is scaled
 // to the same loudness at every setting.
 //
-// Low-pass gate. A vactrol, the lamp and photocell at the heart of such
-// gates, follows the key: up in a millisecond, down fast at first and
-// slower the further it has closed. It sets the gain of the voice and the
-// cutoff of a two-pole low-pass, which Colour opens up to 18 kHz and which
-// never closes below the note itself. The cutoff falls faster than the gain
-// (half with the vactrol, half with its square), so a note is struck
+// Low-pass gate. A lamp and a photocell are at the heart of such gates, and
+// here the photocell follows the key: up in a millisecond, down fast at first
+// and slower the darker it is. It sets the gain of the voice and the cutoff of
+// a two-pole low-pass, which Colour opens up to 18 kHz and which never closes
+// below the note itself. The cutoff falls faster than the gain
+// (half with the photocell, half with its square), so a note is struck
 // bright, dulls as it fades and rings on as a bare sine. Decay is the time
 // it takes to fall 60 dB. Sustain is where the gate stays while a key is held;
 // Attack ramps the key's drive instead of striking.
@@ -88,7 +88,7 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
     timbre_env_.set_time(kSmoothingSeconds, sr);
     sustain_.set_time(kSmoothingSeconds, sr);
     volume_.set_time(kSmoothingSeconds, sr);
-    rise_coeff_ = 1.0f - kit::time_to_coeff(kVactrolRiseSeconds, sr);
+    rise_coeff_ = 1.0f - kit::time_to_coeff(kPhotocellRiseSeconds, sr);
     open_coeff_ = 1.0f - kit::time_to_coeff(kSmoothingSeconds, sr / kSlowPeriod);
     hold_samples_ = static_cast<int>(kStrikeHoldSeconds * sr) + 1;
     colour_coeff_ = 1.0f - kit::time_to_coeff(kColourSeconds, sr / kControlPeriod);
@@ -147,7 +147,7 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
       voice.dc = 0.0f;
       voice.ic1 = 0.0f;
       voice.ic2 = 0.0f;
-      voice.vactrol = 0.0f;
+      voice.photocell = 0.0f;
       voice.last_gain = 0.0f;
     }
     voice.frequency = frequency;
@@ -191,7 +191,7 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
     voice.quick = attack <= kQuickAttackSeconds;
     voice.ramp = 0.0f;
     voice.ramp_step = 1.0f / kit::max(1.0f, attack * sample_rate());
-    voice.ramp_from = voice.vactrol;
+    voice.ramp_from = voice.photocell;
     voice.key_down = true;
     voice.stage = kStageStrike;
     tune(voice);
@@ -271,13 +271,13 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
     float offset = 0.0f, offset_step = 0.0f;
     float fundamental = 0.42f, fundamental_step = 0.0f;
     float makeup = 1.0f, makeup_step = 0.0f;
-    // The gate's control: where the key drives it and where the vactrol is.
+    // The gate's control: where the key drives it and where the photocell is.
     int stage = kStageOff;
     float ramp = 0.0f;
     float ramp_step = 1.0f;
     float ramp_from = 0.0f;
     int hold_left = 0;
-    float vactrol = 0.0f;
+    float photocell = 0.0f;
     float fall = 0.001f;
     // The key: a short strike finishes even if the key has already gone up.
     bool key_down = false;
@@ -304,7 +304,7 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
 
     bool active() const { return stage != kStageOff; }
     bool releasing() const { return !key_down; }
-    float level() const { return vactrol; }
+    float level() const { return photocell; }
   };
 
   // One struck note at gain 0.7 peaks near -20 dBFS at the default volume.
@@ -339,15 +339,15 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
   static constexpr float kPhaseScatter = 7.6180339f;
 
   // Low-pass gate.
-  static constexpr float kVactrolRiseSeconds = 0.0007f;
+  static constexpr float kPhotocellRiseSeconds = 0.0007f;
   static constexpr float kStrikeHoldSeconds = 0.002f;
-  // A closing vactrol slows down: its time constant when nearly shut is
-  // 1 / kSlowShare times the one it starts with.
+  // The photocell slows down as it goes dark: its time constant when nearly
+  // dark is 1 / kSlowShare times the one it starts with.
   static constexpr float kSlowShare = 0.25f;
-  // Sets the vactrol's fall rate so that Decay is the time a mid-keyboard
+  // Sets the photocell's fall rate so that Decay is the time a mid-keyboard
   // note takes to fall 60 dB.
   static constexpr float kDecayScale = 21.0f;
-  // How the cutoff follows the vactrol: this share of it in step with the
+  // How the cutoff follows the photocell: this share of it in step with the
   // gain, the rest with the square. All square and a pluck's overtones are
   // over in a third of the time its level takes to fall 20 dB (a click
   // and then a sine); all in step and the tone no longer dulls as it fades.
@@ -445,9 +445,9 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
   };
 
   FoldPoint aim(const Voice& voice, float fold, float symmetry, float index, float timbre_env,
-                float vactrol) const {
+                float photocell) const {
     const float amount = kit::clamp(
-        fold + voice.fold_chance + voice.fold_drift + timbre_env * kTimbreEnvRange * vactrol, 0.0f, 1.0f);
+        fold + voice.fold_chance + voice.fold_drift + timbre_env * kTimbreEnvRange * photocell, 0.0f, 1.0f);
     // What the folder adds reaches as far up as the note is high, the sine
     // is driven hard and FM swings its frequency: the level Fold 1 stands
     // for shrinks with the first and the last, so high notes and deep FM
@@ -480,7 +480,7 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
   void snap(Voice& voice) {
     const float fm = fm_.value;
     const FoldPoint point =
-        aim(voice, fold_.value, symmetry_.value, kMaxIndex * fm * std::sqrt(fm), timbre_env_.value, voice.vactrol);
+        aim(voice, fold_.value, symmetry_.value, kMaxIndex * fm * std::sqrt(fm), timbre_env_.value, voice.photocell);
     voice.drive = point.level;
     voice.offset = point.offset;
     voice.fundamental = point.fundamental;
@@ -504,7 +504,7 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
     int hold_left = voice.hold_left;
     int steer_in = voice.steer_in;
     float ramp = voice.ramp;
-    float vactrol = voice.vactrol;
+    float photocell = voice.photocell;
     float drive = voice.drive, drive_step = voice.drive_step;
     float offset = voice.offset, offset_step = voice.offset_step;
     float fundamental = voice.fundamental, fundamental_step = voice.fundamental_step;
@@ -546,21 +546,21 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
         control = ramp_to;
         if (--hold_left <= 0) stage = voice.key_down ? kStageSustain : kStageRelease;
       }
-      // The vactrol follows: up in a millisecond, down fast at first and
-      // slower the further it has closed.
-      if (control > vactrol) {
-        vactrol += (control - vactrol) * rise_coeff_;
+      // The photocell follows: up in a millisecond, down fast at first and
+      // slower the darker it is.
+      if (control > photocell) {
+        photocell += (control - photocell) * rise_coeff_;
       } else {
-        vactrol -= (vactrol - control) * fall * (kSlowShare + (1.0f - kSlowShare) * vactrol);
+        photocell -= (photocell - control) * fall * (kSlowShare + (1.0f - kSlowShare) * photocell);
       }
-      if (vactrol < kOffLevel && control < kOffLevel && stage >= kStageSustain) {
+      if (photocell < kOffLevel && control < kOffLevel && stage >= kStageSustain) {
         stage = kStageOff;
         voice.key_down = false;
         break;
       }
 
       if (steer_in <= 0) {
-        const FoldPoint point = aim(voice, fold_buf_[i], symmetry_buf_[i], index_buf_[i], timbre_buf_[i], vactrol);
+        const FoldPoint point = aim(voice, fold_buf_[i], symmetry_buf_[i], index_buf_[i], timbre_buf_[i], photocell);
         const float per_sample = 1.0f / kSlowPeriod;
         drive_step = (point.level - drive) * per_sample;
         offset_step = (point.offset - offset) * per_sample;
@@ -578,11 +578,11 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
       fundamental += fundamental_step;
       makeup += makeup_step;
 
-      // The gate: the vactrol sets how far the low-pass is open (its cutoff
+      // The gate: the photocell sets how far the low-pass is open (its cutoff
       // falls faster than the gain, so the tone dulls as it fades) and the
       // gain. A trapezoidal state-variable low-pass, its tangent by the
       // same Padé form as kit::tan_prewarp, with one division for all of it.
-      const float opening = vactrol * (kCutoffInStep + (1.0f - kCutoffInStep) * vactrol);
+      const float opening = photocell * (kCutoffInStep + (1.0f - kCutoffInStep) * photocell);
       const float w = w_scale * kit::min(floor_hz + open_hz * opening, gate_limit);
       const float w2 = w * w;
       const float n = w * (15.0f - w2);
@@ -592,7 +592,7 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
       const float a2 = n * d * scale;
       const float a3 = n * n * scale;
       // (Less kOffLevel, so a voice lands on silence when it stops.)
-      const float gain = kit::max(0.0f, vactrol - kOffLevel) * makeup;
+      const float gain = kit::max(0.0f, photocell - kOffLevel) * makeup;
 
       const float deviation = kit::min(index_buf_[i] * fm_scale, fm_limit);
       const float level_step = 0.5f * (drive - last_drive);
@@ -641,7 +641,7 @@ class WestCoast : public kit::DeviceBase<west_coast::kNumParams> {
     voice.hold_left = hold_left;
     voice.steer_in = steer_in;
     voice.ramp = ramp;
-    voice.vactrol = vactrol;
+    voice.photocell = photocell;
     voice.drive = drive;
     voice.drive_step = drive_step;
     voice.offset = offset;

@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Plate displays, the second batch, and the plate itself.
+The pitch, texture, delay, loop and wear effects have a display on their plates: 27 more devices show what they do to the sound, many with points to drag, and none sounds different. The plates look a little different: one with a strip is at least 280 px wide, five print a short name, and beside a preset picker of the app's own the tools stand in the column at the right. A display stands still after eight seconds of silence until the next sound.
 
 - Pitch: the Pitch Shifter and the Spectral Drifter draw a ruler in semitones with their voices or grains on it, the Octaves five bars to drag, the Half Speed the cycle it holds and where it is read, the Frequency Shifter a scale in hertz with the partials of a tone moved by the shift, and the Lattice its scale with the note played and where each voice is sent. The Octaves, Half Speed, Frequency Shifter and Lattice report readings for the display; their sound is unchanged.
 - Texture: the Sustainer and the Pad Follower draw the last eight seconds of what is played and what they hold of it, the Cloud its grains over the sound it keeps, the Glitch its slices and what each does, the Blur the spectrum that hangs on with its tone, and the Cascade the score of its replays. All six report readings for the display; their sound is unchanged.

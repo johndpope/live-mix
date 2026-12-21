@@ -2,7 +2,7 @@
   "id": "tremolo",
   "name": "Tremolo",
   "category": "modulation",
-  "description": "Amplitude movement four ways: amp tremolo, auto-pan, the brownface harmonic tremolo that shimmers instead of pulsing, and pitch vibrato.",
+  "description": "Amplitude movement four ways: amp tremolo, auto-pan, a harmonic tremolo that shimmers instead of pulsing, and pitch vibrato.",
   "class": "Tremolo",
   "header": "tremolo.h",
   "sources": [],
@@ -251,6 +251,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. The harmonic mode follows the idea of the early-sixties Fender brownface circuit (a low and a high band modulated in opposite phase), not its schematic."
+    "note": "Written for live-mix on cpp/kit. The harmonic mode follows the idea of the harmonic tremolo in guitar amplifiers of the early 1960s (a low and a high band modulated in opposite phase), not a schematic."
   }
 }

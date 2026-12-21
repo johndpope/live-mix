@@ -40,8 +40,8 @@ enum class FeltPianoParam : int {
 // kkfonie Felt (Felt/Source/PluginProcessor.cpp at 0c4ae88) as a WASM
 // instrument on the device ABI plus device_note_on/off. The modal piano,
 // hammer, velvet mechanics, ghost pool, sympathetic bank and room are Felt's
-// unchanged sources in this directory (SHA-256 in device.json); the
-// StereoWidener is the byte-identical copy in ../stereo-widener. This class is
+// sources in this directory (device.json has their SHA-256 and what was
+// changed); the StereoWidener is the copy in ../stereo-widener. This class is
 // PluginProcessor::processBlock (:186-290) and updateVoiceParameters (:156-184)
 // with juce::Synthesiser replaced by FeltSynth and MIDI CCs by params.
 //

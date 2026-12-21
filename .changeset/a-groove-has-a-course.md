@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': minor
 ---
 
-An agent that writes a groove knows what comes when in it, from the first bar to the last. The pages are those of the skill files, and `music_guide` answers with the same.
+The skill `make-music` has a new page, `arranging`: what comes when in a groove, from the first bar to the last, with one whole piece of two minutes as its example. Its pages `grooves`, `layers`, `styles`, `checking` and `mastering` say more of a groove too, such as how the drums lie, who holds a tone over the bass, and how far the biggest section stands over the others. `music_guide` answers with the same pages.
 
 - **`arranging` is a new page of the skill `make-music`.** Its example is one whole piece of two minutes. It opens in steps, its tune comes after 14 seconds and rests for eight bars in which another sound answers, its break keeps the low middle, its return strikes on the one with the tune, its last third has an event of its own, and its end takes one part away after another. What was measured of its sections stands under it.
 - **`grooves` says what gives the figure a face** and how the drums lie: hats in two strengths and how those are written, a clap that is not the same each time, a kick on the first beat of every bar, and which cymbal to take for a ride and for an arrival. Where the bass has the figure it says what a hand still plays.

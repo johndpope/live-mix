@@ -2,16 +2,17 @@
 '@kieranklaassen/live-mix': minor
 ---
 
-Real-audio browser golden (`browser-tests/`, `pnpm test:browser`,
-`scripts/ci-local.sh --browser`, `browser` CI job): headless Chrome with a real
-`AudioContext` renders a scripted session through the real engine, worklets
-and WASM on an `OfflineAudioContext`, plays it live and captures the master
-through the recorder worklet; asserts the real offline schedule equals the mock
-golden, and the live capture matches the render within loudness and spectral
-tolerance; plus a playground smoke.
+An automation ramp no longer jumps in a browser. A ramp that is handed to the graph after its
+segment has begun is rendered as a jump to the interpolated value, so `LaneWriter` and
+`ClockLaneWriter` now hand a segment over whole as soon as the write window reaches into it. The
+events are the same and come earlier, and `writtenUntilSec` stands at the end of a segment, which
+can lie past the write window.
 
-Fix it found: `LaneWriter` and `ClockLaneWriter` now hand a segment to the
-graph whole as soon as the write window reaches into it (Chrome renders a ramp
-issued after its segment began as a jump to the interpolated value). Same
-events, issued earlier; `writtenUntilSec` now lands on segment ends.
+A new test in a browser found this (`browser-tests/`, `pnpm test:browser`,
+`scripts/ci-local.sh --browser`, the CI job `browser`). Headless Chrome renders a scripted session
+through the real engine, its worklets and its WASM on an `OfflineAudioContext`, then plays it live
+and takes the master down through the recorder worklet. The real schedule has to equal the one that
+the tests in Node hold, and what was played live has to match the render in loudness and spectrum.
+The playground is opened there as well.
+
 `segmentEndAfter(lane, sec)` is exported from `ParamLane`.

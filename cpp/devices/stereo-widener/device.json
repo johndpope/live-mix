@@ -10,7 +10,8 @@
       {
         "path": "Felt/Source/StereoWidener.h",
         "copiedTo": "StereoWidener.h",
-        "sha256": "b036257a740d265654d02660a447df06ce18e8eb4bdb71f2c67bbf4f9f5858ed"
+        "sha256": "b036257a740d265654d02660a447df06ce18e8eb4bdb71f2c67bbf4f9f5858ed",
+        "deviations": ["one line of the comment at the top is our own; the rest is the source's"]
       },
       {
         "path": "Felt/Source/StereoWidener.cpp",
@@ -22,6 +23,6 @@
       }
     ],
     "identicalCopiesIn": ["Bloom/Source", "Sympathetic/Source", "Thesis/Source"],
-    "note": "StereoWidener.h is byte-identical to kkfonie, and StereoWidener.cpp but for what lets its states go. stereo_widener_device.* and device_api.cpp are live-mix host code (width ramp, silence reset, ABI)."
+    "note": "StereoWidener.h is kkfonie's but for one line of the comment at its top, and StereoWidener.cpp but for what lets its states go. stereo_widener_device.* and device_api.cpp are live-mix host code (width ramp, silence reset, ABI)."
   }
 }

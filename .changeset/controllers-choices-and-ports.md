@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The control layer: a controller on a list of choices, a target that changes hands, and ports and sockets that come and go.
+A controller mapped to a parameter that is a list of choices writes one of the choices; it wrote a place between two (`type: 1.488`) into the device and the score. A target that is mapped to another source starts afresh, so the first press of a new button works and a fader with pickup does not jump. A MIDI port that is pulled out and plugged in again is heard, and `OscInput.open()` settles when the input is closed while it connects. In an OSC pattern a character class no longer matches a `/`.
 
 - `ControlSurface`, `resolveBinding`: a controller mapped to a parameter that is a list of choices (`ParamSpec.choices`) wrote the place between two of them (`type: 1.488`) into the device and, through `arbitratedControlWriter`, into the score. It writes the whole choice the devices already round to. A relative encoder and soft takeover on such a parameter go by where the controller stands, which the new optional `ControlBinding.hold` keeps.
 - `resolveBinding`: a device parameter named as every object answers (`constructor`, `toString`) was taken for one the device has and wrote `NaN`; through the arbiter the write threw. Only the device's own parameters bind.

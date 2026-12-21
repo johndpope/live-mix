@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-The agent layer: a batch whose children went unchecked, a write that waited and was nobody's to undo, and the lookups that every object answers.
+Each call in an agent's batch is held to the schema of its tool, and a batch with a wrong one fails with `invalid_args` and its place (`ops[1].value`). Before, a level of `null` was set as 0 and answered ok, and a `strip.set` with no `value` made all later moves of that fader fail. With an `Arbiter`, a write that waited behind a hold and landed is undone with its call, and `undo` refuses that call while the write waits. `validateSchema` refuses what JSON cannot carry, which passed for `null`.
 
 - `validateSchema`: a `required` key that every object answers to (`constructor`, `valueOf`) counted as given when it was not. The value's own keys are asked.
 - `validateSchema`: a list with a place that holds nothing (`[1, , 3]`) went past its `items`; every place is checked.

@@ -2,9 +2,11 @@
 '@kieranklaassen/live-mix': minor
 ---
 
-A computer key can be a mapping source and something the host does a target,
-so a page can offer a key map next to its MIDI map over one
-`ControlSurface`.
+A computer key can be a mapping source and something the host does a target, so a page can offer a
+key map next to its MIDI map over one `ControlSurface`. `surface.registerAction(id, run)` says what
+such a target does. **Breaking:** a `ControlResolver` that you write whole, for `resolveBinding`,
+needs the new lookup `action(id)`. It answers with the function to run, or with `undefined` where
+nothing has that id.
 
 - `ControlSource` gains `{ kind: 'key', code }`, a key named by its
   `KeyboardEvent.code`. `describeSource` prints `Key 1`; `keyCodeLabel(code)`

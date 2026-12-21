@@ -455,7 +455,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     preview: 'line',
   },
 
-  // aurora: two-layer brass and strings, the big polysynth of the period
+  // aurora: two-layer brass and strings
   {
     id: 'nature-film-documentary-brass',
     name: 'Documentary brass',
@@ -1254,7 +1254,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     ],
   },
 
-  // chord-harp: the strum-plate toy of the period
+  // chord-harp: a held chord, swept string by string
   {
     id: 'nature-film-strum-plate-lullaby',
     name: 'Strum plate lullaby',

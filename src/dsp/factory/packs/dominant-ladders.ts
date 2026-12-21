@@ -462,7 +462,7 @@ export const PRESETS: readonly FactoryPreset[] = [
     category: 'keys',
     preview: DECEPTIVE,
     description:
-      'Plain suitcase tines doubled by a deep three-voice chorus on a slow sweep, their amplifier left clean.',
+      'Plain tines doubled by a deep three-voice chorus on a slow sweep, their amplifier left clean.',
     instrument: {
       deviceId: 'tine-piano',
       preset: 'Soft suitcase',

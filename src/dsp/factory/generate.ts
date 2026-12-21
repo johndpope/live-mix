@@ -808,7 +808,7 @@ const ONE_SHOTS: readonly Voice[] = [
   ),
   oneShot(
     'Electric piano',
-    (note) => `One ${note} on a tine piano, soft and round, through its suitcase amplifier.`,
+    (note) => `One ${note} on a tine piano, soft and round, through its own amplifier.`,
     52,
     5,
     0.3,
