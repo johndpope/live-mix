@@ -65,7 +65,7 @@ export class ProButton extends ProElement {
     @hover { button:hover { --e: var(--pro-text); } .quiet:hover { background: ${QUIET_OVER}; --e: transparent; } .quiet:where(:not(.only)):hover { --e: ${inBar('text')}; } .first:not([aria-disabled=true]):hover { box-shadow: 0 0 0 1px var(--pro-text); } }
     .quiet { background: none; --e: transparent; } .quiet:where(:not(.only)) { background: ${inBar('raised')}; --e: ${inBar('edge')}; }
     button:active, [aria-expanded=true] { background: var(--pro-sunken); } .quiet:active { background: ${pressed()}; } .quiet:where(:not(.only)):active { background: ${inBar('sunken', pressed())}; } [aria-expanded=true]:not(.quiet) { --e: var(--pro-text); } .quiet[aria-expanded=true]:not(.on) { background: ${QUIET_OVER}; } .quiet:where(:not(.only, .on))[aria-expanded=true] { --e: ${inBar('text')}; }
-    .first { --fill: var(--pro-accent); height: var(--pro-first); padding: 0 16u; font-size: calc(var(--pro-text-size) + 1px); font-weight: 600; background: ${JOINT}, var(--fill); color: var(--pro-on-accent); --e: transparent; } .first.only { width: var(--pro-first); padding: 0; }
+    .first { --fill: var(--pro-accent); height: var(--pro-first); padding: 0 var(--pro-first-side, 16u); font-size: calc(var(--pro-text-size) + 1px); font-weight: 600; background: ${JOINT}, var(--fill); color: var(--pro-on-accent); --e: transparent; } .first.only { width: var(--pro-first); padding: 0; }
     .danger, .asks { color: var(--pro-danger); } .asks, .failed { --e: var(--pro-danger) !important; } /* Without its colour the cross would be the one that closes. */ .failed:not(.on, .first, .glow, [aria-disabled=true]) .i { color: var(--pro-danger); }
     .danger.did:not(.on) { color: var(--pro-text); } .first.asks { --fill: var(--pro-danger); color: var(--pro-on-danger); }
     .cell.only { width: 100%; } .cell { height: 100%; min-height: var(--pro-row); border-radius: 0; --e: transparent; } :host([kind=cell]) { display: flex; width: 100%; height: 100%; }
@@ -493,12 +493,13 @@ const spanOf = (el) => { const r = document.createRange(); r.selectNodeContents(
 export class ProSelect extends ChoiceElement {
   static says = 'One of a list.';
   static help = { mouse: [['Click', 'Opens the list'], ['Press, drag, let go', 'Chooses in one movement'], ['⌥ ↑ ↓', 'The next one, without opening']], finger: [['Tap', 'Opens the list']] };
-  static props = { ...ChoiceElement.props, placeholder: 'Choose', steps: false, showCount: false, changed: false, search: 'auto', actions: false, native: false, busy: false };
+  static props = { ...ChoiceElement.props, placeholder: 'Choose', quiet: false, steps: false, showCount: false, changed: false, search: 'auto', actions: false, native: false, busy: false };
   static css = [signCss, listCss, sheet(`${rowCss}
     .box { --v: calc((var(--pro-row) - var(--pro-grip)) / 2 - 1px); --beyond: var(--v) 0; position: relative; display: flex; align-items: stretch; min-width: 0; height: var(--pro-row); background: var(--pro-raised); border: 1px solid var(--pro-edge); border-radius: var(--pro-corners, var(--pro-radius)); }
     @hover { .box:hover { border-color: var(--pro-text); } .step:hover, .dot2:hover { color: var(--pro-text); } }
     .open { flex: 1; display: flex; align-items: center; gap: 6u; min-width: 0; padding: 0 3u 0 7u; text-align: left; } .open > .icon { margin-left: auto; flex: none; color: var(--pro-muted); } .open .turn { margin: 0 2u 0 auto; }
     .open:focus-visible { outline: none; } .box:has(.open:focus-visible) { outline: 2px solid var(--pro-accent); outline-offset: var(--pro-ring-offset, 1px); }
+    :host([quiet]:not([open])) .box { background: none; } :host([quiet]:not([open])) :is(.box:not(:hover), .step) { border-color: transparent; }
     :host([open]) .box { background: var(--pro-sunken); border-color: var(--pro-text); }
     .open .lead:has(+ [hidden]) { flex: 0 1 auto; grid-template-columns: minmax(0, auto); min-width: 0; white-space: nowrap; } .open ::slotted(*) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .shown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .shown.not { color: var(--pro-muted); } .of { flex: none; color: var(--pro-muted); font-size: var(--pro-hint-size); }
     .missing .box { border-style: dashed; }

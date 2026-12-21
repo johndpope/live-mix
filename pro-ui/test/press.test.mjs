@@ -69,6 +69,7 @@ test('off with a reason a button is reached and says why, without one it is pass
 test('in a narrow place an app brings the edges of a button nearer to its words', async () => {
   await t.put('<pro-button id="a">Cut</pro-button><div style="--pro-press-side: 4px"><pro-button id="b">Cut</pro-button><pro-button id="c" icon="play" label="Play"></pro-button></div>');
   near((await t.at('#b')).w, (await t.at('#a')).w - 8); near((await t.at('#c')).w, 24);
+  await t.put('<pro-button id="a" kind="first">Send</pro-button><div style="--pro-press-side: 4px; --pro-first-side: 10px"><pro-button id="b" kind="first">Send</pro-button></div>'); near((await t.at('#b')).w, (await t.at('#a')).w - 12);
 });
 test('a button that is on has an edge under the pointer, and none where an app that fills it with no colour says so', async () => {
   await t.put('<pro-button id="a" kind="quiet" toggle on>Wide</pro-button><div style="--on: transparent; --pro-on-edge: transparent"><pro-button id="b" kind="quiet" toggle on>Wide</pro-button></div>');
@@ -232,6 +233,13 @@ test('its figures are of one width where its page writes them so, and why it is 
   await t.set('#x', { wrong: 'Line 2 is not a time and a title, so the chapters are as they were.' }); await t.wait(20);
   eq(await part('#x', '.wrong-why', (el, host) => [getComputedStyle(el).fontSize === getComputedStyle(host).fontSize, el.scrollWidth <= el.clientWidth, el.offsetHeight > 30]), [true, true, true]);
 });
+test('code is written in letters of one width with a space as wide, and why it is wrong in those of the page', async () => {
+  const wide = () => part('#x', '.in', (el) => { const c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(el).font; return ['iiii', 'wwww'].map((words) => Math.round(c.measureText(words).width)); });
+  await t.put('<pro-text id="x" lines="3" value="a { b: c }" style="word-spacing:3px"></pro-text>'); const [i, w] = await wide(); is(i < w, true);
+  await t.set('#x', { code: true, wrong: 'A bracket is missing.' }); await t.wait(20); const [one, other] = await wide(); is(one, other);
+  is(await part('#x', '.in', (el) => getComputedStyle(el).wordSpacing), '0px');
+  is(await part('#x', '.wrong-why', (el, host) => getComputedStyle(el).fontFamily === getComputedStyle(host).fontFamily), true);
+});
 test('Enter sends a question, and the button stops the answer', async () => {
   await t.put('<pro-text id="x" label="Ask" bare enter="send"></pro-text>'); await hear('send', 'stop', 'change', 'click'); await typeIn('#x', 'Make'); await t.key('Shift+Enter'); await t.page.keyboard.type('it'); await t.key('Enter'); eq(await told(), [{ type: 'send', on: 'x', value: 'Make\nit' }]); is(await t.get('#x', 'value'), ''); await t.key('Enter'); is((await told()).length, 1); is(await attr('#x', '.go', 'aria-label'), 'Send');
   await t.set('#x', { busy: true }); await t.wait(20); is(await attr('#x', '.go', 'aria-label'), 'Stop'); await t.click('#x', '.go'); is((await told('stop')).length, 1); await t.set('#x', { busy: false }); await t.run(() => document.querySelector('#x').addEventListener('send', (e) => e.preventDefault())); await t.focus('#x'); await t.page.keyboard.type('Keep me'); await t.click('#x', '.go'); is(await t.get('#x', 'value'), 'Keep me'); is((await told('change')).length, 0);
@@ -275,6 +283,12 @@ test('chips are one stop, and what follows one that goes has the focus', async (
 });
 test('what is proposed is kept by Enter and dropped by Delete', async () => {
   await t.put('<pro-chip id="p" proposed value="cut">Cut the pause</pro-chip>'); await hear('keep', 'drop-it', 'change'); await t.focus('#p'); await t.key('Enter', 'Delete'); eq((await told()).map((x) => [x.type, x.value]), [['keep', 'cut'], ['drop-it', 'cut']]); await t.click('#p', '.keep'); await t.click('#p', '.x'); is((await told()).length, 4); await t.click('#p', '.main'); is((await told()).length, 4);
+});
+test('a chip that was cut has its whole name again when what it stands in grows', async () => {
+  const says = () => t.run(() => document.querySelector('#p').shadowRoot.querySelector('.n').textContent);
+  await t.put('<div id="r" style="display:flex;width:400px"><pro-chip id="p" inline>Interview.screenstudio</pro-chip></div>'); is(await says(), 'Interview.screenstudio');
+  await t.run(() => { document.querySelector('#r').style.width = '100px'; }); await t.wait(60); assert.match(await says(), /…/);
+  await t.run(() => { document.querySelector('#r').style.width = '400px'; }); await t.wait(60); is(await says(), 'Interview.screenstudio');
 });
 test('a chip in a line of text makes the line no taller, and one can be carried', async () => {
   await t.put('<p style="font:14px/21px sans-serif;width:400px;margin:0">Take out <pro-chip id="p" inline icon="camera" data-pro-drag="clip" value="7">Take 2</pro-chip> now</p><div id="z" style="width:200px;height:80px"></div>'); near(await t.run(() => document.querySelector('p').offsetHeight), 21); await t.run(() => ui.dropZone(document.querySelector('#z'), { accepts: 'clip' })); await hear('place', 'click'); await t.drag(await t.at('#p'), await t.at('#z')); const o = await told(); eq(o.map((x) => [x.type, x.kind, x.items]), [['place', 'clip', ['7']]]);
@@ -474,6 +488,12 @@ test('a finger held on a tool lends it to the other hand', async () => {
   const send = await touchPage(); await t.put(`${TOOLS}<div style="height:40px"></div><pro-slider id="v" label="Level" value="50" style="width:300px"></pro-slider>`); const c = { ...await t.at('#s', '.set button:nth-child(2)'), id: 0 }, v = { ...await t.at('#v', '.body, .track, [role=slider]'), id: 1 };
   await send('Start', c); await t.wait(460); is(await t.get('#s', 'value'), 'razor'); await send('Start', c, v); for (let i = 1; i <= 10; i += 1) await send('Move', c, { ...v, x: v.x + i * 6 }); assert.ok(await t.get('#v', 'value') > 55, `the other finger moves it: ${await t.get('#v', 'value')}`); is(await t.get('#s', 'value'), 'razor'); await send('End', c); await t.wait(20); await send('End'); is(await t.get('#s', 'value'), 'select'); eq((await t.said('change')).map((x) => x.from), [50]);
   await send('Start', c); await send('End'); await t.wait(20); is(await t.get('#s', 'value'), 'razor');
+});
+test('a quiet select has no box until it is pointed at or open, and its list has the ground of any list', async () => {
+  await t.put(`<div style="display:flex;gap:20px">${['quiet ', ''].map((q, i) => `<pro-select id="${i ? 'b' : 'q'}" ${q}bare label="Rate" value="48" style="width:120px"><option value="44">44.1 kHz</option><option value="48">48 kHz</option></pro-select>`).join('')}</div>`); await t.page.mouse.move(600, 500); await t.wait(30);
+  const look = (id, sel) => part(id, sel, (el) => { const s = getComputedStyle(el); return [s.backgroundColor, s.borderTopColor]; }), none = 'rgba(0, 0, 0, 0)'; eq(await look('#q', '.box'), [none, none]); assert.notEqual((await look('#b', '.box'))[0], none); is((await t.at('#q')).h, (await t.at('#b')).h);
+  const p = await t.at('#q'); await t.page.mouse.move(p.x, p.y); await t.wait(30); assert.notEqual((await look('#q', '.box'))[1], none, 'its edge shows under the pointer');
+  const grounds = []; for (const id of ['#q', '#b']) { await t.click(id, '.open'); await t.wait(60); grounds.push(await look(id, '.float')); assert.notEqual((await look(id, '.box'))[0], none, `${id} is seen to be open`); await t.key('Escape'); await t.wait(60); } eq(grounds[0], grounds[1]); assert.notEqual(grounds[0][0], none);
 });
 test('a long name is cut in its middle, on a select, a segment and a tab', async () => {
   const long = 'Interview with Anna in the kitchen, the second day, camera'; await t.put(`<div style="width:300px"><pro-select id="s" bare label="File" value="b" steps show-count><option value="a">${long} 1</option><option value="b">${long} 2</option></pro-select><pro-segment id="g" bare label="File" value="b"><option value="a">${long} 1</option><option value="b">${long} 2</option></pro-segment></div><pro-tabs id="p" value="b" style="width:700px"><div tab="a" data-label="${long} 1"></div><div tab="b" data-label="${long} 2"></div></pro-tabs>`); await t.wait(40);

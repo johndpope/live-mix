@@ -126,6 +126,16 @@ test('what a page says of a control by ARIA is said of the control inside, and f
   // Why it is off is said before what the page has as its tip.
   await t.set('pro-button', { disabled: true, why: 'No clip' }); await t.run(() => { document.querySelector('pro-button').title = 'All of it'; }); await t.wait(20); is(await part('pro-button', 'button', (el) => el.title), 'No clip');
 });
+test('a list of the page stands by a field, and the line that is chosen in it is read from the field', async () => {
+  await t.put('<ul id="all" role="listbox"><li id="one" role="option">One</li><li id="two" role="option">Two</li></ul><pro-text id="f" label="Ask" enter="line" aria-autocomplete="list" aria-controls="all" aria-activedescendant="one"></pro-text>');
+  const reads = () => part('#f', '.in', (el) => [el.getAttribute('aria-autocomplete'), el.ariaControlsElements?.map((x) => x.id) ?? null, el.ariaActiveDescendantElement?.id ?? null]); eq(await reads(), ['list', ['all'], 'one']);
+  await t.run(() => document.querySelector('#f').setAttribute('aria-activedescendant', 'two')); await t.wait(20); eq(await reads(), ['list', ['all'], 'two']);
+  await t.run(() => { const el = document.querySelector('#f'); el.removeAttribute('aria-activedescendant'); el.removeAttribute('aria-controls'); }); await t.wait(20); eq(await reads(), ['list', null, null]);
+});
+test('a page that draws a frame round a field and what goes with it takes the field its own', async () => {
+  await t.put('<style>#f::part(frame) { border-color: transparent; background: none; box-shadow: none; }</style><pro-text id="f" label="Ask" enter="line"></pro-text>'); await t.focus('#f'); await t.wait(20);
+  eq(await part('#f', '.frame', (el) => { const s = getComputedStyle(el); return [s.borderTopColor, s.backgroundColor, s.boxShadow]; }), ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'none']);
+});
 test('a title that the page takes away is said no more', async () => {
   await t.put('<div style="padding:60px"><pro-text id="x" label="Title" title="All of it"></pro-text><pro-check id="c" label="Captions" title="All of it"></pro-check><pro-segment id="s" label="Fit" value="a" title="All of it"><option value="a">A</option></pro-segment></div>');
   for (const [id, inside] of [['x', '.in'], ['c', 'button'], ['s', '.set button']]) { ok((await restsOn(`#${id}`, inside)).startsWith('All of it'), id); await t.run((i) => document.querySelector(`#${i}`).removeAttribute('title'), id); await t.wait(20); is(await restsOn(`#${id}`, inside), '', id); }

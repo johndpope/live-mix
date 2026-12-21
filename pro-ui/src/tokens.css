@@ -157,8 +157,9 @@
      `--pro-removed` for words that are cut out, `--pro-grid` for the lines of the bars behind
      clips, `--pro-focus` for the ring round what has the focus, `--pro-clip-round` for the
      corners of a clip, `--pro-column` for the width of a knob with its name,
-     `--pro-press-side` for the room at either side of a button's words and `--pro-on-edge` for
-     the edge of a button that is on, under the pointer. */
+     `--pro-press-side` for the room at either side of a button's words, `--pro-first-side` for
+     that of the one button a bar leads to, and `--pro-on-edge` for the edge of a button that is
+     on, under the pointer. */
   :root, [data-pro-scheme="own"], [data-pro-scheme="graphite"] {
     color-scheme: dark;
     --pro-ground: #171b1a;
