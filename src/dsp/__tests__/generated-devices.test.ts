@@ -46,9 +46,14 @@ const ZONE_EXPORT_NAMES = [
 ] as const
 
 describe('generated device files', () => {
-  it.skipIf(Boolean(only))('are what scripts/gen-devices.mjs writes today', async () => {
-    expect(await (staleOutputs as () => Promise<string[]>)()).toEqual([])
-  })
+  // Every generated file is written again and compared with the one in the repository.
+  it.skipIf(Boolean(only))(
+    'are what scripts/gen-devices.mjs writes today',
+    async () => {
+      expect(await (staleOutputs as () => Promise<string[]>)()).toEqual([])
+    },
+    30_000,
+  )
 
   it('are all part of the stock registry list, with unique ids', () => {
     const ids = STOCK_WASM_DEVICES.map((descriptor) => descriptor.id)

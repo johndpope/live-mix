@@ -5,7 +5,7 @@
 // side of a file is the other one upside down. And it is held here what counts
 // as a place that somebody put a sound at, and what is no more than a name.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
@@ -17,6 +17,10 @@ import { readRecipe } from '../sound'
 import { hiss, recording, take, tone } from './piece-support'
 import { type Made, Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
+
+// Most cases here make sounds and have the report measure both of their sides, which takes a second
+// or two on a machine with nothing else to do and longer on a busy one.
+vi.setConfig({ testTimeout: 30_000 })
 
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
