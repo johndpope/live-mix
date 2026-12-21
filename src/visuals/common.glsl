@@ -24,9 +24,12 @@ out vec4 fragColor;
 #define TAU 6.28318531
 #define sat(x) clamp(x, 0.0, 1.0)
 
+// Some functions here and in the styles follow published ones. THIRD-PARTY-NOTICES.md says which, whose, and under what licence.
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 float hash11(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+// The three numbers are our own: of four hundred sets tried, the one that did best over whole places, halves, tenths and
+// pixels together. `osHash` in oil-slide.glsl and `hash21` in src/react/components/studio-face.ts hold the same ones.
+float hash21(vec2 p) { p = fract(p * vec2(105.354, 406.228)); p += dot(p, p + 47.04); return fract(p.x * p.y); }
 vec2 hash22(vec2 p) { float n = hash21(p); return vec2(n, hash21(p + n + 17.3)); }
 float hash31(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float noise(vec2 p) {

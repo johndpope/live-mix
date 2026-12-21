@@ -160,11 +160,11 @@ vec3 ouLawn(vec2 p) {
  tree = q.z > 24. && !pap;
  vec2 s2 = rd.xy/max(rd.z, .1), o2 = s2 - vec2(ouL.x/ouL.z, .08);
  vec3 air = mix(vec3(.30,.38,.36), vec3(1.3,.95,.5), exp(-ouSq(o2.x*1.4)))*dot(ouSun, vec3(.2)) + ouSky*.15;
- // four noises, read as paper, as grass or as trees
+ // four noises, read as paper, as grass or as trees; 139 and 24 are places of the noise where the wood shows its thin strips of light
  float n0 = noise(tree ? s2*vec2(6.,9.) + 3. : pap ? ouX.xy*3. + float(ouI) : q.xz*vec2(2.4,1.5));
  float n1 = noise(tree ? s2*vec2(34.,28.) : pap ? vec2(ouBar*46., ouR*8.) : q.xz*vec2(52.,9.));
- float n2 = noise(tree ? vec2(s2.x*23. + .5*n0,1. + s2.y) : pap ? rot(1.1)*ouX.xy*vec2(34.,11.) : q.xz*vec2(24.,5.) + 9.);
- float n3 = noise(tree ? vec2(s2.x*61.,5.) : pap ? vec2(ouX.x*46., ouX.y*5. + float(ouI)) : q.xz*.45 + 2.);
+ float n2 = noise(tree ? vec2(s2.x*23. + .5*n0 + 139.,1. + s2.y) : pap ? rot(1.1)*ouX.xy*vec2(34.,11.) : q.xz*vec2(24.,5.) + 9.);
+ float n3 = noise(tree ? vec2(s2.x*61. + 24.,5.) : pap ? vec2(ouX.x*46., ouX.y*5. + float(ouI)) : q.xz*.45 + 2.);
  vec3 sh = ouShade(P, pap ? ouI + 1 : 0, pap ? ouI + 6 : ouN), g = vec3(.0), pc = g;
  if (!pap || ouCov < 1. || ouX.y < .1) {
  // grass

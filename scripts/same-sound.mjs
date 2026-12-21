@@ -37,9 +37,10 @@ const SECONDS = 6
 function inputAt(frame) {
   const t = frame / RATE
   if (t > 2.6 && t < 3.3) return [0, 0]
-  let s = (Math.imul(frame | 0, 374761393) + 668265263) >>> 0
-  s = Math.imul(s ^ (s >>> 13), 1274126177) >>> 0
-  const hiss = (((s ^ (s >>> 16)) >>> 0) / 4294967295 - 0.5) * 0.1
+  // The last step of MurmurHash3, which leaves nothing of the frame's order.
+  let s = Math.imul((frame + 1) ^ ((frame + 1) >>> 16), 0x85ebca6b)
+  s = Math.imul(s ^ (s >>> 13), 0xc2b2ae35)
+  const hiss = (((s ^ (s >>> 16)) >>> 0) / 4294967296 - 0.5) * 0.1
   const swell = 0.5 - 0.5 * Math.cos(t * 2.1)
   const left =
     0.35 * Math.sin(2 * Math.PI * 220 * t) + 0.3 * swell * Math.sin(2 * Math.PI * 587 * t) + hiss

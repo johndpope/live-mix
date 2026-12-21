@@ -35,11 +35,14 @@ vec3 chKey, chFar, chKeyC, chFarC;
 bool chGeo;
 const float chG = 4.5;
 
+// A random number at each corner of a grid, blended in between (x), and its slope (yzw). The three numbers the place is
+// multiplied by are our own: of three hundred sets tried, the best for an even spread and for corners near each other
+// being unlike. 2410657274 is the sum of the first two.
 vec4 chNoiseD(vec3 p) {
 vec3 i = floor(p), f = p - i, d = 6.0 * f * (1.0 - f); f = f * f * (3.0 - 2.0 * f);
-uvec3 k = uvec3(ivec3(i)) * uvec3(1597334677u, 3812015801u, 2798796415u);
+uvec3 k = uvec3(ivec3(i)) * uvec3(3930817631u, 2774806939u, 4146164039u);
 uint n = k.x + k.y + k.z;
-uvec4 a = uvec4(0u, 1597334677u, 3812015801u, 1114383182u) + n, b = a + 2798796415u;
+uvec4 a = uvec4(0u, 3930817631u, 2774806939u, 2410657274u) + n, b = a + 4146164039u;
 a = (a ^ (a >> 15)) * 742121581u; b = (b ^ (b >> 15)) * 742121581u;
 vec4 A = vec4(ivec4(a >> 8)), B = vec4(ivec4(b >> 8)) - A, h = A + B * f.z;
 vec2 g = mix(h.xz, h.yw, f.x), z = mix(B.xz, B.yw, f.x);
@@ -366,10 +369,12 @@ if (cov > .95) break;
 float tEnd = cov > .5 ? T0 : T1, haze = .6 + .8 * uSpace;
 if (!chGeo) {
 col += chFarC * chAir(ro, rd, tEnd, chFar) * .0045 * haze + chKeyC * chAir(ro, rd, tEnd, chKey) * .0006 * haze;
-float fz = 14.0 - ro.z; vec2 fp = ro.xy + rd.xy / rd.z * fz - vec2(-2.65, -1.7);
+// A small figure stands at z = 14. A ray sent back by water behind the figure is followed the way it came, to where it
+// passed the figure.
+float fz = 14.0 - ro.z; vec2 fp = ro.xy + vec2(rd.x, sign(fz) * rd.y) / rd.z * fz - vec2(-2.65, -1.7);
 if (tEnd * rd.z > fz && max(abs(fp.x), abs(fp.y)) < .8) {
  float fd = min(min(length(fp - vec2(.015, .55)) - .085, .12 * length(vec2(fp.x, fp.y - .18) / vec2(.13, .32)) - .12), max(abs(abs(fp.x + .01) - .055) - .042, abs(fp.y + .2) - .3));
- col *= .2 + .8 * smoothstep(-.5, .5, fd * uRes.y / fz);
+ col *= .2 + .8 * smoothstep(-.5, .5, fd * uRes.y / abs(fz));
 }
 }
 if (CHWET > 0.0 && mirror < 1.0) col = mix(uKind[0] * uKind[0] * .02, col, mirror);

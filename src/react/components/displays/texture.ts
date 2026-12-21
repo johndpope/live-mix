@@ -14,6 +14,7 @@ import {
   clipped,
   dbGrid,
   dbOfY,
+  dice,
   dot,
   fillBetween,
   fillRect,
@@ -687,13 +688,6 @@ export function cloudWindow(phase: number, texture: number): number {
   if (phase < edge) return 0.5 - 0.5 * Math.cos((Math.PI * phase) / edge)
   if (phase > 1 - edge) return 0.5 - 0.5 * Math.cos((Math.PI * (1 - phase)) / edge)
   return 1
-}
-
-/** A number in 0..1 that is the same every time for the same piece and draw: the worked examples' dice. */
-function dice(index: number, draw: number): number {
-  let h = Math.imul(index + 1, 374761393) ^ Math.imul(draw + 1, 668265263)
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
 const semitonesOf = (rate: number): number => 12 * Math.log2(Math.max(1e-3, Math.abs(rate)))

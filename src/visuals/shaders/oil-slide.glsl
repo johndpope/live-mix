@@ -268,7 +268,7 @@ vec3 osOils(vec2 p) {
 }
 // A swing to and fro, once a turn.
 vec4 osSway(vec4 x) { x = abs(fract(x) * 2.0 - 1.0); return x * x * (6.0 - 4.0 * x) - 1.0; }
-vec4 osHash(vec4 x, vec4 y) { x = fract(x * 123.34); y = fract(y * 456.21); vec4 d = x * (x + 45.32) + y * (y + 45.32); return fract((x + d) * (y + d)); }
+vec4 osHash(vec4 x, vec4 y) { x = fract(x * 105.354); y = fract(y * 406.228); vec4 d = x * (x + 47.04) + y * (y + 47.04); return fract((x + d) * (y + d)); }
 vec3 osFoam(vec2 p) {
   vec2 mid = vec2(-0.12, 0.2); float R = 0.71;
   float grow = 1.0 + 1.3 * oFill; R *= grow;

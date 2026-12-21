@@ -26,6 +26,7 @@ import {
   INK,
   clamp,
   clipped,
+  dice,
   dot,
   fillBetween,
   gainToDb,
@@ -243,13 +244,6 @@ function fallingColumn(
 /** How wide a piece is drawn: its share of the room right of now follows the Size knob. */
 const wideOf = (lay: FallingLayout, at: number): number =>
   lay.reach * lerp(SIZE_LEAST, SIZE_MOST, clamp(at, 0, 1))
-
-/** A number in 0..1 that is the same every time for the same piece and draw: the worked example's dice. */
-function dice(index: number, draw: number): number {
-  let h = Math.imul(index + 1, 374761393) ^ Math.imul(draw + 1, 668265263)
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
-}
 
 interface Piece {
   /** When it started, by the device's time as kept here; never, for an empty place. */

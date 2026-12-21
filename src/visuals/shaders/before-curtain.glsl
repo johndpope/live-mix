@@ -369,7 +369,10 @@ vec3 bcSky(vec2 p, float hor) {
   float leaf = 0.016 * noise(w * 70.0) + 0.02 * noise(w * 26.0);
   float tree = min(length((w - vec2(0.0, 0.165)) * vec2(1.0, 0.8)) - 0.042, length((w - vec2(-0.035, 0.12)) * vec2(0.8, 1.2)) - 0.034);
   tree = min(tree, length((w - vec2(0.045, 0.115)) * vec2(0.8, 1.2)) - 0.036) + leaf - 0.012;
-  tree = min(tree, max(abs(w.x + 0.004 * sin(w.y * 60.0)) - 0.005 - 0.004 * bcDn(0.02, 0.06, w.y), abs(w.y - 0.06) - 0.05));
+  // the trunk goes up into the crown and holds a limb to each side of it, so that no bunch of leaves hangs by itself
+  tree = min(tree, max(abs(w.x + 0.004 * sin(w.y * 60.0)) - 0.005 - 0.004 * bcDn(0.02, 0.06, w.y), abs(w.y - 0.08) - 0.07));
+  vec2 limb = vec2(abs(w.x - 0.005), w.y - 0.075);
+  tree = min(tree, length(limb - vec2(0.04, 0.042) * clamp(dot(limb, vec2(0.04, 0.042)) / 0.003364, 0.0, 1.0)) - 0.0025);
   if (uOwn[7] > 0.0) { // a boat under sail
     float boat = max(max(abs(w.x) - 0.085 - 0.5 * (w.y - 0.05), abs(w.y - 0.027) - 0.026), -10.0);
     boat = min(boat, max(max(abs(w.x + 0.002) - 0.0025, w.y - 0.235), 0.04 - w.y));

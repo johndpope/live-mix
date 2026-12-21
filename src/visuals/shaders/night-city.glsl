@@ -250,11 +250,12 @@ vec3 sky(vec3 rd) {
 }
 
 // b: six-sided columns standing close. Returns the place inside the column (xy) and the column's middle (zw).
+// The middles lie on two grids of oblongs, one moved half an oblong both ways from the other. The nearer middle is the column's.
 vec4 hexAt(vec2 p) {
-  const vec2 s = vec2(1.0, 1.7320508);
-  vec4 c = floor(vec4(p, p - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
-  vec4 h = vec4(p - c.xy * s, p - (c.zw + 0.5) * s);
-  return dot(h.xy, h.xy) < dot(h.zw, h.zw) ? vec4(h.xy, c.xy * s) : vec4(h.zw, (c.zw + 0.5) * s);
+  const vec2 oblong = vec2(1.0, 1.7320508);
+  vec2 one = (floor(p / oblong) + 0.5) * oblong, other = floor(p / oblong + 0.5) * oblong;
+  vec2 mid = dot(p - one, p - one) < dot(p - other, p - other) ? one : other;
+  return vec4(p - mid, mid);
 }
 float hexDist(vec2 p) { p = abs(p); return max(dot(p, vec2(0.5, 0.8660254)), p.x); }
 float columnH(vec2 mid, out float lv, out float bx) {

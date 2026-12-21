@@ -147,7 +147,7 @@ vec3 flSkyAt(vec2 p,float horizon) {
   if (uOwn[5]!=0.) c=mix(c,flAir(p,y),abs(uOwn[5]));
   return c;
 }
-// One tree against the sky: a trunk, two limbs and flat clumps of leaves with ragged edges and a little sky between them.
+// One tree against the sky: a trunk, two limbs, two twigs to clumps that no limb reaches, and flat clumps of leaves with ragged edges and a little sky between them.
 float flSeg(vec2 q,vec2 a,vec2 b) { vec2 pa=q-a,ba=b-a; return length(pa-ba*sat(dot(pa,ba)/dot(ba,ba))); }
 float flTree(vec2 p,vec2 foot,float tall,float flip) {
   vec2 q=(p-foot)/tall;
@@ -156,6 +156,8 @@ float flTree(vec2 p,vec2 foot,float tall,float flip) {
   float wood=flSeg(q,vec2(0.,-.05),vec2(.03,.56))-.034+.03*q.y;
   wood=min(wood,flSeg(q,vec2(.02,.47),vec2(-.26,.72))-.013);
   wood=min(wood,flSeg(q,vec2(.03,.54),vec2(.3,.8))-.013);
+  wood=min(wood,flSeg(q,vec2(.16,.665),vec2(.5,.68))-.008);
+  wood=min(wood,flSeg(q,vec2(-.1,.577),vec2(-.06,.68))-.008);
   const vec2 e=vec2(1.,1.5);
   float d=length((q-vec2(-.28,.74))*e)-.2;
   d=min(d,length((q-vec2(.02,.92))*e)-.25);

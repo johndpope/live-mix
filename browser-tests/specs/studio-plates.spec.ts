@@ -30,9 +30,9 @@ interface Seen {
   /** The paint the photograph says it was taken in, and what is under the plate's name. */
   paint: number[] | null
   foot: number[]
-  /** How many different colours lie along a line through the first knob, and along one under the name. */
-  acrossKnob: number
-  acrossFoot: number
+  /** How many different colours lie in a square of 30 px on the first knob, and in one under the name. */
+  onKnob: number
+  onPaint: number
 }
 
 test.describe('the studio look', () => {
@@ -74,11 +74,13 @@ test.describe('the studio look', () => {
           ]
         }
         const ctx = face.getContext('2d')!
-        const colours = (x: number, y: number, wide: number): number => {
-          const row = ctx.getImageData(Math.round(x - wide / 2), y, Math.round(wide), 1).data
+        const colours = (x: number, y: number): number => {
+          const wide = Math.round(30 * k)
+          const from = [Math.round(x - wide / 2), Math.round(y - wide / 2)]
+          const square = ctx.getImageData(from[0], from[1], wide, wide).data
           const found = new Set<number>()
-          for (let i = 0; i < row.length; i += 4) {
-            found.add(((row[i] >> 3) << 10) | ((row[i + 1] >> 3) << 5) | (row[i + 2] >> 3))
+          for (let i = 0; i < square.length; i += 4) {
+            found.add(((square[i] >> 3) << 10) | ((square[i + 1] >> 3) << 5) | (square[i + 2] >> 3))
           }
           return found.size
         }
@@ -92,8 +94,8 @@ test.describe('the studio look', () => {
           look: plate.getAttribute('data-lm-look'),
           paint: paint ? paint.slice(1).map(Number) : null,
           foot: [...ctx.getImageData(nx, ny, 1, 1).data],
-          acrossKnob: colours(kx, ky, 30 * k),
-          acrossFoot: colours(nx, ny, 30 * k),
+          onKnob: colours(kx, ky),
+          onPaint: colours(nx, ny),
         }
       }),
     )
@@ -109,9 +111,10 @@ test.describe('the studio look', () => {
           `${where} paint, channel ${index}`,
         ).toBeLessThan(48)
       })
-      // A knob is a turned and lit thing: far more colours cross it than cross bare paint.
-      expect(plate.acrossKnob, `${where} has a knob drawn`).toBeGreaterThan(12)
-      expect(plate.acrossKnob, `${where} knob against its paint`).toBeGreaterThan(plate.acrossFoot)
+      // A knob is a turned and lit thing, so far more colours lie on it than on bare paint: 93 or
+      // more here. A knob drawn flat has 68 at most, and where none is drawn there are 7 at most.
+      expect(plate.onKnob, `${where} has a lit knob drawn`).toBeGreaterThan(75)
+      expect(plate.onKnob, `${where} knob against its paint`).toBeGreaterThan(plate.onPaint)
     }
     expect(errors).toEqual([])
   })
