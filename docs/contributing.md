@@ -311,7 +311,9 @@ missing, GitHub makes it at the first release, with no rule at all.
 
 Then four lines in one sitting, for a login at npm lasts two hours. They are typed in a
 folder that is no project, with Node 22.22.2, 24.15, 26 or later, which npm 12 needs.
-`<commit>` in the third is the newest commit of `main` on which CI has passed:
+`<commit>` in the third is the first ten characters of the newest commit of `main` on
+which CI has passed. With all forty npm 12.2.3 stops: "GitFetcher requires an Arborist
+constructor to pack a tarball".
 
 ```sh
 npx -y npm@12 config delete @kieranklaassen:registry
