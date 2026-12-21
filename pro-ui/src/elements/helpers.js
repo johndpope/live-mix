@@ -23,7 +23,8 @@ export const kept = {
 // Everything inside, in the order it is seen: through shadow roots and slots.
 const within = (n) => (n.localName === 'slot' && n.assignedElements({ flatten: true }).length ? n.assignedElements({ flatten: true }) : [...(n.shadowRoot ?? n).children]);
 export const stops = (root) => within(root).flatMap((n) => {
-  if (n.inert || !n.checkVisibility({ visibilityProperty: true })) return n.localName === 'slot' ? stops(n) : [];
+  // What has no box of its own (a slot, and `display: contents`) is seen by what stands in it.
+  if (n.inert || !n.checkVisibility({ visibilityProperty: true })) return n.localName === 'slot' || !n.inert && getComputedStyle(n).display === 'contents' ? stops(n) : [];
   const own = n.tabIndex >= 0 && !n.disabled && !n.shadowRoot?.delegatesFocus && (n.localName !== 'input' || n.type !== 'hidden');
   return [...(own ? [n] : []), ...stops(n)];
 });

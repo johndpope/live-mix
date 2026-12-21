@@ -325,14 +325,14 @@ export const elements = {
     },
     properties: { tiles: ['ProTiles | null', 'What it stands in.'], film: ['HTMLElement | undefined', 'What plays in it.'] },
     events: { star: ['{ value: string; on: boolean }', 'Its star was pressed.'], change: ["{ from: { star: boolean }; to: { star: boolean }; prop: 'star' }", 'The same, for an undo.'], play: ['{ value: string }', 'The pointer rests on it, so what stands in the slot `live` may begin.'], rest: ['{ value: string }', 'It has left.'], refused: WHY },
-    slots: { default: 'What is drawn in place of a picture.', live: 'A canvas that the app paints while the pointer is on it.', tools: 'Buttons over its corner.' }, inside: 'moves comes fit plays stops',
+    slots: { default: 'What is drawn in place of a picture.', live: 'A canvas that the app paints while the pointer is on it.', tools: 'Buttons over its corner.' }, inside: 'moves comes fit long plays stops',
   },
   'pro-tiles': {
     example: '<pro-tiles label="Look" value="warm" size="96"><pro-tile value="warm" label="Warm"></pro-tile><pro-tile value="cold" label="Cold"></pro-tile></pro-tiles>',
-    attributes: { value: 'The one that is chosen. With `many` they are parted by commas.', size: 'How wide a tile is, in points.', many: 'Several can be chosen.', view: ['grid | list | row', 'In rows, as lines, or one row that scrolls.'], showSize: 'Has a slider for the size.', ratio: 'How wide to how high the pictures are.', stars: 'Each has a star.', arrowsChoose: 'The arrows choose too. Without it they only go there, and Space chooses.' },
+    attributes: { value: 'The one that is chosen. With `many` they are parted by commas.', size: 'How wide a tile is, in points.', most: 'As many as stand beside each other at the most: they grow with the room and take the next line. 0 for as many as fit.', many: 'Several can be chosen.', adds: 'With `many`: each press adds one or takes it away, for things that go together.', view: ['grid | list | row', 'In rows, as lines, or one row that scrolls.'], showSize: 'Has a slider for the size.', ratio: 'How wide to how high the pictures are.', stars: 'Each has a star.', arrowsChoose: 'The arrows choose too. Without it they only go there, and Space chooses.' },
     properties: { all: ['ProTile[]', 'Every tile in it.'], shown: ['ProTile[]', 'Those that a search or a fold leaves.'], chosen: ['string[]', 'The values of the chosen ones.'], columns: ['number', 'How many stand beside each other now.'] },
     methods: { 'pick(values: string[]): void': 'Chooses these, as a person does.', ...back('string') },
-    events: { refused: WHY, input: '{ value: string }', change: '{ from: string; to: string }', use: ['{ value: string }', 'One was pressed twice, or Enter was.'], size: ['{ value: number }', 'The slider of `show-size` was let go of.'], fold: [FOLD, 'A heading in it was folded.'] },
+    events: { refused: WHY, beforechange: '{ from: string; to: string }', input: '{ value: string }', change: '{ from: string; to: string }', use: ['{ value: string }', 'One was pressed twice, or Enter was.'], size: ['{ value: number }', 'The slider of `show-size` was let go of.'], fold: [FOLD, 'A heading in it was folded.'] },
     slots: { default: 'A `pro-tile` for each, and a `pro-list-head` before those that fold.', empty: 'What is said while there are none.', none: 'What is said when a search finds none.', busy: 'What is said while they are being read.' }, inside: 'heads stops look fold folds along sorted runs press reach',
   },
   'pro-swatch': {

@@ -66,7 +66,8 @@ export class ProDialog extends ProElement {
     for (const type of ['pointerdown', 'keydown', 'beforeinput']) this.addEventListener(type, () => { if (box.dataset.held === undefined) { box.style.setProperty('--held', `${box.getBoundingClientRect().top}px`); box.dataset.held = ''; } }, true);
     // What Tab leads to is seen whole, and not only the line its caret is in.
     box.addEventListener('focusin', (e) => { if (this._tabs) e.target.scrollIntoView({ block: 'nearest' }); });
-    box.addEventListener('focusin', () => { const el = deepActive(); if (typing(el) && this._typed?.el !== el) this._typed = { el, was: el.value }; });
+    // A field of this library takes back what was typed in it on its own, and knows what the app has set since.
+    box.addEventListener('focusin', () => { const el = deepActive(); if (typing(el) && this._typed?.el !== el && !el.getRootNode().host?.localName.startsWith('pro-')) this._typed = { el, was: el.value }; });
     box.addEventListener('keydown', (e) => this.key(e));
     // A field gives the focus to nobody when Escape takes back what was typed. Then it is the dialog's, so that the next one closes it.
     // And while the key is told the browser does not close it on its own: `leave_` does, if nothing in it had a use for the key.

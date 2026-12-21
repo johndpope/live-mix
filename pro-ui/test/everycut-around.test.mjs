@@ -30,6 +30,11 @@ test('a dialog of words alone begins at its first button and not at its cross', 
 test('what Enter kept in a dialog is not taken back by the next Escape, which closes it', async () => {
   await show(); await t.page.keyboard.type('Second'); await t.key('Enter', 'Escape'); await t.wait(60); eq([await t.get('#n', 'value'), await t.get('#d', 'open')], ['Second', false]); clean();
 });
+test('Escape in a number of a dialog leaves what the app set while the focus was in it', async () => {
+  await t.put('<pro-dialog id="d" heading="Style" width="400"><pro-field id="n" label="Duration" value="1" step="0.1" min="0.1"></pro-field></pro-dialog>'); await t.set('#d', { open: true }); await t.wait(60);
+  await t.focus('#n'); await t.page.keyboard.type('1.4'); await t.key('Enter'); assert.equal(await t.get('#n', 'value'), 1.4); await t.set('#n', { value: 1 });
+  await t.key('Escape'); await t.wait(60); eq([await t.get('#n', 'value'), await part('#n', 'input', (el) => el.value), await t.get('#d', 'open')], [1, '1.0', false]); clean();
+});
 test('the edge of a dialog at the side is taken from both sides, is seen, says its size and is sized by keys', async () => {
   await sharp(); await show('kind="side" size="small"'); const wide = async () => (await t.at('#d', 'dialog')).w, e = await t.at('#d', '.edge'), was = await wide();
   await t.dragBy({ x: e.x - 4, y: e.y }, -80, 0, { hold: true }); near(await wide(), was + 80, 4); assert.ok(alike((await t.colours([[(await t.at('#d', '.edge')).x, 60]], 1, 1))[0], await t.colour('accent')), 'it is lit while it is held'); await t.page.mouse.up();

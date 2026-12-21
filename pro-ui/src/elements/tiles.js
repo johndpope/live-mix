@@ -11,7 +11,7 @@ import { reveal, scrollerOf, sideways, sideCss } from '../core/scroll.js';
 import { middleCut } from '../core/text.js';
 import { kept, filled, pressed, pressedPicture } from '../core/tint.js';
 import { clamp } from '../core/value.js';
-import { signCss, signOf, setText, overCss, overHtml, drawOver } from './lines.js';
+import { signCss, signOf, setText, overCss, overHtml, drawOver, may } from './lines.js';
 import './numbers.js';
 import { stateName, stateWord } from './state.js';
 
@@ -19,7 +19,9 @@ const NEAR = '400px'; // How far outside the view a picture is asked for.
 const REST = 200; // Milliseconds the pointer rests on a tile before it plays.
 let near = null, playing = null;
 // One observer for all tiles, since there may be thousands.
-const watch = () => (near ??= new IntersectionObserver((list) => { for (const { target, isIntersecting } of list) if (isIntersecting) { near.unobserve(target); target.comes(); } }, { rootMargin: NEAR, scrollMargin: NEAR }));
+const watch = () => (near ??= new IntersectionObserver((list) => { const all = list.filter((e) => e.isIntersecting).map((e) => e.target); for (const x of all) { near.unobserve(x); x.comes(); } fitAll(all); }, { rootMargin: NEAR, scrollMargin: NEAR }));
+// All names are written first and read after, or the page is laid out anew for each tile.
+const fitAll = (all) => { for (const x of all) setText(x.$('.n'), x.label); for (const x of all.filter((x) => x.long)) x.fit(); };
 
 const SAYS = /^(waiting|busy|failed|missing)$/; // The states that stand over its picture.
 
@@ -30,7 +32,7 @@ export class ProTile extends ProElement {
   // what is in slot live when to.
   static props = { value: '', label: '', note: '', keys: '', picture: '', ratio: '', disabled: false, why: '', video: '', scrub: false, length: '', used: '', live: false, stateLabel: '', edgeColor: '', nameOn: false, progress: null, state: '', star: false, selected: false };
   static css = [signCss, sheet(`
-    :host { display: block; min-width: 0; outline: none; cursor: default; touch-action: manipulation; }
+    :host { display: block; min-width: 0; outline: none !important; cursor: default; touch-action: manipulation; }
     .tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3u 4u; }
     .shot { grid-area: 1 / 1 / 2 / 3; position: relative; width: 100%; aspect-ratio: var(--own, var(--ratio, 16 / 9)); overflow: hidden; border-radius: var(--pro-radius); background: var(--pro-sunken); box-shadow: 0 0 0 1px var(--pro-line); }
     .shot :is(img, video), ::slotted(:not([slot=tools])) { position: absolute; inset: 0; display: block; width: 100% !important; height: 100% !important; object-fit: cover; }
@@ -40,8 +42,9 @@ export class ProTile extends ProElement {
     :host([selected]) .edged::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--e); }
     :host(:focus-visible) .shot { outline: 2px solid var(--ring, var(--pro-text)); outline-offset: 1px; } :host([selected]:focus-visible) .shot { outline-offset: 3px; }
     .live, .video { position: absolute; inset: 0; visibility: hidden; } :host([playing]) :is(.live, .video) { visibility: visible; }
-    .line { grid-column: 1 / 3; display: flex; gap: 6u; align-items: baseline; min-width: 0; } .n { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .note { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--pro-label-size); color: var(--pro-muted); }
-    .at { grid-area: 1 / 1 / 2 / 3; z-index: 1; display: flex; gap: 4u; align-items: center; margin: 4u; pointer-events: none; } .top { place-self: start; } .low { place-self: end start; } .end { place-self: end; }
+    /* The name keeps its room: a note that has none beside it goes to a second line, which is not seen. */
+    .line { grid-column: 1 / 3; display: flex; flex-wrap: wrap; column-gap: 6u; height: 1lh; overflow: hidden; align-items: baseline; min-width: 0; } .n { flex: 1 1 auto; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } :host([list]) .line { flex-wrap: nowrap; height: auto; } :host([list]) .n { flex: 1; } .note { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--pro-label-size); color: var(--pro-muted); }
+    .at { grid-area: 1 / 1 / 2 / 3; z-index: 1; display: flex; gap: 4u; align-items: center; margin: 4u; pointer-events: none; } .top { place-self: var(--pro-tile-mark, start); } .low { place-self: end start; } .end { place-self: end; }
     .at > * { display: flex; align-items: center; gap: 3u; height: 16u; white-space: nowrap; padding: 0 5u; border-radius: 2px; background: color-mix(in srgb, var(--pro-over-edge) 72%, transparent); color: var(--pro-over); font: var(--pro-hint-size)/1 var(--pro-font); } .at .number { font-family: var(--pro-figures); } .at .icon { width: 12u; height: 12u; }
     .at .tick { padding: 0; width: 16u; justify-content: center; background: var(--pro-accent); color: var(--pro-on-accent); } .now::before { content: ""; width: 6u; height: 6u; border-radius: 50%; background: var(--pro-record); }
     .key:not([hidden]) { display: var(--pro-keys); line-height: 16u; } :host([list][selected]) .key { display: none; }
@@ -75,7 +78,8 @@ export class ProTile extends ProElement {
   connectedCallback() { super.connectedCallback(); this._key(); if (!this._near) watch().observe(this); }
   disconnectedCallback() { super.disconnectedCallback(); this._key(); near?.unobserve(this); this.stops(); }
   // It is nearly in view: now its picture is asked for.
-  comes() { this._near = true; this.draw(); }
+  comes() { this._comes = this._near = true; this.draw(); this._comes = false; }
+  get long() { const n = this.$('.n'); return n.scrollWidth > n.clientWidth; }
   fit() { if (this._near) middleCut(this.$('.n'), this.label); }
 
   get film() { return this.video ? this.$('.video') : [...this.children].find((c) => c.slot === 'live'); }
@@ -105,22 +109,23 @@ export class ProTile extends ProElement {
     this.setAttribute('aria-selected', this.selected); this.setAttribute('aria-disabled', this.disabled || this.hasAttribute('off'));
     this.setAttribute('aria-label', [this.label || this.value, this.live && 'live', this.stateLabel, this.used, this.length, this.note, this.star && 'starred', state].filter(Boolean).join(', '));
     describe(this, why);
-    if (this._near) this.fit(); else setText(this.$('.n'), this.label);
+    if (this._near && !this._comes) this.fit(); else setText(this.$('.n'), this.label);
     if (this.dataset.proDrag !== undefined && !this._carried) { this._carried = true; carry(this, { data: (g) => (this.dataset.proDrag === undefined || this.disabled || g.path.some((n) => n.localName?.endsWith('button')) ? null : { kind: this.dataset.proDrag, items: this.selected ? this.tiles?.chosen ?? [this.value] : [this.value], text: this.selected && this.tiles?.chosen.length > 1 ? `${this.tiles.chosen.length} things` : this.label, picture: this.picture, icon: 'picture', from: this }) }); }
     this._key();
   }
 }
 
 // The arrows go among the tiles and a press or Space chooses, so that going along
-// costs nothing. With `arrows-choose` the arrows choose too. A pro-list-head among them folds the tiles after it.
+// costs nothing. With `arrows-choose` the arrows choose too, and with `controlled` a press only asks. With `many` and
+// `adds` they go together, and each press adds one or takes it away. A pro-list-head among them folds the tiles after it.
 export class ProTiles extends ProElement {
   static formAssociated = true;
   static says = 'Pictures to choose from.';
   static help = { mouse: [['Click', 'Chooses it'], ['Double-click', 'Uses it'], ['⇧ click', 'Up to there, where several may be'], ['⌘ click', 'One more or less'], ['Point', 'Plays it']], finger: [['Tap', 'Chooses it'], ['Double-tap', 'Uses it']] };
-  static props = { label: '', name: '', value: '', size: 120, many: false, view: 'grid', showSize: false, ratio: '16/9', stars: false, busy: false, arrowsChoose: false, disabled: false, why: '' };
+  static props = { label: '', name: '', value: '', size: 120, most: 0, many: false, adds: false, view: 'grid', showSize: false, ratio: '16/9', stars: false, busy: false, arrowsChoose: false, controlled: false, disabled: false, why: '' };
   static css = [signCss, sideCss, sheet(`
     /* The ring of one that is off is as full as any other. */ :host { display: block; min-width: 0; --ring: var(--pro-text); } ${overCss} .why { padding-bottom: 6u; } :host([disabled]) .in { --pro-text: var(--pro-off); --pro-muted: var(--pro-off); }
-    .in { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--size) * var(--pro-u))), 1fr)); gap: var(--pro-space); padding: 2px; } .in.list { grid-template-columns: minmax(0, 1fr); gap: 2u; padding: 0; } ::slotted(pro-list-head) { grid-column: 1 / -1; } .in:not(.list) ::slotted(pro-list-head) { box-shadow: -2px 0 var(--pro-panel), 2px 0 var(--pro-panel); } ::slotted([data-folded]) { display: none !important; }
+    .in { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(calc(var(--size) * var(--pro-u)), var(--share, 0px))), 1fr)); gap: var(--pro-space); padding: 2px; } .in.list { grid-template-columns: minmax(0, 1fr); gap: 2u; padding: 0; } ::slotted(pro-list-head) { grid-column: 1 / -1; } .in:not(.list) ::slotted(pro-list-head) { box-shadow: -2px 0 var(--pro-panel), 2px 0 var(--pro-panel); } ::slotted([data-folded]) { display: none !important; }
     :host([data-row]) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 2u; } :host([data-row]) > :not(.in, .go) { grid-column: 1 / -1; } :host([data-row]) .label { padding-bottom: 6u; } .side { grid-area: 2 / 2; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: calc(var(--size) * var(--pro-u)); } .back { grid-area: 2 / 1; } .on { grid-area: 2 / 3; }
     .foot { display: flex; justify-content: flex-end; padding-top: var(--pro-space); } .foot pro-slider { width: 160u; max-width: 100%; }
     .say { display: grid; justify-items: center; gap: 4u; padding: 16u 8u; color: var(--pro-muted); text-align: center; }
@@ -151,8 +156,8 @@ export class ProTiles extends ProElement {
       const two = last?.x === x && e.timeStamp - last.t < 400 && !e.shiftKey && !e.metaKey && !e.ctrlKey;
       last = two ? null : { x, t: e.timeStamp };
       if (two) { this.emit('use', { value: x.value }); return; }
-      // A finger has no key to hold, so where several may be each tap adds one.
-      if (this.many && e.shiftKey) this.reach(x); else this.press(x, this.many && (e.metaKey || e.ctrlKey || byFinger()));
+      // A finger has no key to hold, so where several may be each tap adds one. With `adds` each press does.
+      if (this.many && e.shiftKey) this.reach(x); else this.press(x, this.many && (this.adds || e.metaKey || e.ctrlKey || byFinger()));
       if (still()) x.plays();
     });
     this.addEventListener('mousedown', (e) => { if (e.shiftKey && on(e)) e.preventDefault(); });
@@ -199,7 +204,7 @@ export class ProTiles extends ProElement {
 
   sorted(list) { return this.all.map((x) => x.value).filter((v) => list.includes(v)).join(','); }
   pick(list, run) {
-    const from = this.value, to = this.sorted(list); if (from === to) return;
+    const from = this.value, to = this.sorted(list); if (from === to || !may(this, from, to)) return;
     if (run) this.run(from, (was) => { if (was !== this.value) this.emit('change', { from: was, to: this.value }); });
     this.restore(to); if (!run) this.emit('change', { from, to });
   }
@@ -214,7 +219,7 @@ export class ProTiles extends ProElement {
     const { all, chosen } = this, stops = this.stops, list = this.view === 'list', grid = this.$('.in');
     this.setAttribute('role', 'listbox'); this.setAttribute('aria-disabled', this.disabled); this.setAttribute('aria-multiselectable', this.many); this.setAttribute('aria-busy', Boolean(this.busy)); if (this.label) this.setAttribute('aria-label', this.label);
     drawOver(this);
-    grid.style.setProperty('--size', this.size); this.style.setProperty('--ratio', this.ratio.replace(':', '/')); grid.classList.toggle('list', list);
+    grid.style.setProperty('--size', this.size); grid.style.setProperty('--share', this.most > 0 ? `calc((100% - ${this.most - 1} * var(--pro-space)) / ${this.most} - 1px)` : '0px'); this.style.setProperty('--ratio', this.ratio.replace(':', '/')); grid.classList.toggle('list', list);
     for (const x of all) { x.selected = chosen.includes(x.value); for (const [name, is] of [['list', list], ['off', this.disabled]]) if (x.hasAttribute(name) !== is) { x.toggleAttribute(name, is); x.touch?.(); } if (!stops.includes(x)) x.tabIndex = -1; }
     const some = all.some((x) => !x.hidden) || this.heads.some((h) => !h.hidden);
     const wait = this.$('.wait'); wait.textContent = wordsOf(this.busy); wait.hidden = !wait.textContent; this.$('slot[name=busy]').hidden = !this.busy; grid.hidden = !some && !this.busy;

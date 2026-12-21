@@ -972,13 +972,16 @@ has a canvas in its slot `live`, and is told when to begin by `play`.
 | `name` | words |  | What a form sends it under. |
 | `value` | words |  | The one that is chosen. With `many` they are parted by commas. |
 | `size` | a number | `120` | How wide a tile is, in points. |
+| `most` | a number | `0` | As many as stand beside each other at the most: they grow with the room and take the next line. 0 for as many as fit. |
 | `many` | yes or no |  | Several can be chosen. |
+| `adds` | yes or no |  | With `many`: each press adds one or takes it away, for things that go together. |
 | `view` | `grid`, `list`, `row` | `grid` | In rows, as lines, or one row that scrolls. |
 | `show-size` | yes or no |  | Has a slider for the size. |
 | `ratio` | words | `16/9` | How wide to how high the pictures are. |
 | `stars` | yes or no |  | Each has a star. |
 | `busy` | yes, or the words for it |  | It works on something. A text says what: `busy="Reading the disk"`. |
 | `arrows-choose` | yes or no |  | The arrows choose too. Without it they only go there, and Space chooses. |
+| `controlled` | yes or no |  | The app sets it: a press tells `beforechange` and changes nothing. |
 | `disabled` | yes or no |  | It is off. |
 | `why` | words |  | Why it is off. It is then still reached by Tab, and says so. A knob, a fader, a slider and a mixer strip show it in the place of their number where it fits, so keep it to a few words. |
 
@@ -997,6 +1000,7 @@ has a canvas in its slot `live`, and is told when to begin by `play`.
 | Event | `detail` | When |
 | --- | --- | --- |
 | `refused` | `{ why: string }` | It is off and was pressed. `why` is the reason, if it has one. |
+| `beforechange` | `{ from: string; to: string }` | Before it changes. `preventDefault()` keeps it as it is. |
 | `input` | `{ value: string }` | As it changes. |
 | `change` | `{ from: string; to: string }` | Once, when it is done. |
 | `use` | `{ value: string }` | One was pressed twice, or Enter was. |

@@ -2,7 +2,7 @@
 
 Controls for professional software, as web components: knobs and faders, a timeline, a
 mixer, a picture to work on, and the panels, menus and lists around them. There are
-104 elements, 438 KB gzipped for all of them, or [the parts](#the-parts) you use. They
+104 elements, 439 KB gzipped for all of them, or [the parts](#the-parts) you use. They
 need nothing else. The same markup works in a Rails view, in React and in plain HTML,
 with a mouse, with keys and with fingers.
 

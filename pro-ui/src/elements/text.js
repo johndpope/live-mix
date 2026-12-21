@@ -32,6 +32,9 @@ function placeOf(field, at) {
   return { x: left, y: top, left, right: left, top, bottom, width: 0, height: bottom - top };
 }
 
+// Whether the browser makes a field as high as its words.
+const SIZES = Boolean(globalThis.CSS?.supports?.('field-sizing', 'content'));
+
 // Typing tells `input` at each letter and `change` once, when it is kept: by Enter,
 // or ⌘Enter where Enter is a new line, and by leaving. Escape drops it. What the app
 // sets while a person writes waits, and only comes in if nothing was written. With `controlled`
@@ -58,6 +61,7 @@ export class ProText extends ProElement {
     .in { flex: 1; display: block; min-width: 0; width: 0; height: calc(var(--pro-row) - 2px); margin: 0; border: 0; padding: 0 6u; background: none; color: inherit; font: var(--pro-text-size)/var(--pro-leading) var(--pro-font); font-style: inherit; font-variant-numeric: inherit; word-spacing: inherit; outline: none; text-overflow: ellipsis; resize: none; -webkit-user-select: text; user-select: text; touch-action: auto; }
     :host([code]) .in { font-family: var(--pro-code); word-spacing: normal; }
     textarea.in { border-radius: inherit; padding: calc((var(--pro-row) - var(--pro-leading)) / 2 - 1px) 6u; height: auto; }
+    @supports (field-sizing: content) { textarea.in { --pad: calc(var(--pro-row) - var(--pro-leading) - 2px); field-sizing: content; min-height: calc(var(--lines, 1) * var(--pro-leading) + var(--pad)); max-height: calc(var(--most, 1) * var(--pro-leading) + var(--pad)); overflow-y: auto; } }
     .in:focus { font-size: max(var(--pro-text-size), var(--pro-type-size)); text-overflow: clip; } .in::placeholder { color: var(--pro-muted); opacity: 1; } .in::selection { background: var(--pro-accent); color: var(--pro-on-accent); }
     .end { flex: none; display: flex; align-items: center; justify-content: center; gap: 2u; min-width: var(--pro-row); height: var(--pro-row); margin: -1px; color: var(--pro-muted); --pro-ring-offset: -3px; } .end.said { color: var(--pro-good); padding: 0 6u 0 4u; font-size: var(--pro-label-size); }
     .end:not(.go) { --beyond: calc((var(--pro-row) - 6px - var(--pro-grip)) / 2); border: 3px solid transparent; background-clip: padding-box; border-radius: calc(var(--pro-radius) + 1px); } .end:not(.go, .said):active { background-color: ${pressed()}; }
@@ -206,6 +210,8 @@ export class ProText extends ProElement {
   grow() {
     const f = this.field, frame = this.$('.frame');
     if (f.localName !== 'textarea') return;
+    // A browser that sizes a field by its words does it with the rest of the page: measured here, forty of them had it laid out eighty times.
+    if (SIZES) { f.style.setProperty('--lines', this.lines); f.style.setProperty('--most', Math.max(this.lines, this.most)); return; }
     const s = getComputedStyle(f), pad = parseFloat(s.paddingTop) * 2, line = parseFloat(s.lineHeight);
     // While it is measured its frame stays as high as it is: what scrolls around it would else be shorter for a moment, and jump.
     frame.style.height = `${frame.offsetHeight}px`; f.style.height = 'auto';
@@ -214,7 +220,7 @@ export class ProText extends ProElement {
   }
   // Where a short word would have no room, how many there are and what is said beside it are left out, and then the drawing before it.
   fit() {
-    const box = this.$('.frame'), more = [...box.querySelectorAll('.count, .glass, .doing')].some((el) => !el.hidden), few = () => this.field.clientWidth < 3 * parseFloat(getComputedStyle(this.field).lineHeight);
+    const box = this.$('.frame'), more = [...box.querySelectorAll('.count, .glass, .doing')].some((el) => !el.closest('[hidden]')), few = () => this.field.clientWidth < 3 * parseFloat(getComputedStyle(this.field).lineHeight);
     box.classList.remove('few', 'bare'); if (more && box.clientWidth && few()) { box.classList.add('few'); if (few()) box.classList.add('bare'); }
   }
   // What is wrong is said once the person has left it, and from then on at each letter.
