@@ -571,6 +571,34 @@ test('a finger that lies still marks words, one that swipes scrolls them', async
 // Tiles --------------------------------------------------------------------
 const GRID = (more = '') => `<div style="width:470px"><pro-tiles id="g" label="Media" size="100" ${more}><pro-list-head id="h1" label="Cameras" count="5"></pro-list-head>${['a', 'b', 'c', 'd', 'e'].map((v) => `<pro-tile value="${v}" label="Take ${v}"></pro-tile>`).join('')}<pro-list-head id="h2" label="Stills" count="2"></pro-list-head><pro-tile value="f" label="Logo"></pro-tile><pro-tile value="g" label="Card"></pro-tile></pro-tiles></div>`;
 const sits = () => t.run(() => document.activeElement.value || document.activeElement.id);
+test('tiles whose app chooses only ask', async () => {
+  await t.put('<pro-tiles id="g" controlled value="a" size="100"><pro-tile value="a" label="A"></pro-tile><pro-tile value="b" label="B"></pro-tile></pro-tiles>'); await hear('beforechange', 'change', 'input');
+  await t.page.keyboard.press('Tab'); await t.page.keyboard.press('ArrowRight'); await t.page.keyboard.press('Space'); await t.click('pro-tile[value=b]');
+  assert.equal(await t.get('#g', 'value'), 'a'); assert.deepEqual((await t.run(() => window.said)).filter((x) => /change|input/.test(x.type)).map((x) => [x.type, x.full?.from, x.full?.to]), [['beforechange', 'a', 'b'], ['beforechange', 'a', 'b']]); noErrors();
+  await t.run(() => { document.querySelector('#g').value = 'b'; }); await t.wait(30); assert.equal(await t.get('pro-tile[value=b]', 'selected'), true);
+});
+test('tiles that go together: each press adds one or takes it away', async () => {
+  await t.put(`<pro-tiles id="g" many adds value="a" size="80" style="width:300px">${['a', 'b', 'c'].map((v) => `<pro-tile value="${v}" label="${v}"></pro-tile>`).join('')}</pro-tiles>`);
+  await t.page.keyboard.press('Tab'); await t.page.keyboard.press('Space'); assert.equal(await t.get('#g', 'value'), ''); await t.page.keyboard.press('Space');
+  await t.click('pro-tile[value=c]'); assert.equal(await t.get('#g', 'value'), 'a,c'); await t.click('pro-tile[value=a]'); assert.equal(await t.get('#g', 'value'), 'c'); noErrors();
+});
+test('a note stands beside the name of a tile, and leaves it the room where there is none for both', async () => {
+  await t.put('<div style="width:112px"><pro-tiles id="g" size="100"><pro-tile value="a" label="Sea" note="changed"></pro-tile><pro-tile value="b" label="Night shift two" note="changed"></pro-tile><pro-tile value="c" label="A name too long for any tile of this size" note="changed"></pro-tile></pro-tiles></div>');
+  const all = await t.run(() => [...document.querySelectorAll('pro-tile')].map((x) => { const [line, name, note] = ['.line', '.n', '.note'].map((s) => x.shadowRoot.querySelector(s)), at = line.getBoundingClientRect(), its = note.getBoundingClientRect(); return { seen: its.top < at.bottom - 2, whole: name.scrollWidth <= name.clientWidth && name.textContent === x.label, high: Math.round(at.height), says: x.getAttribute('aria-label') }; }));
+  assert.deepEqual(all.map((x) => x.seen), [true, false, false]); assert.deepEqual(all.map((x) => x.whole), [true, true, false]); assert.equal(new Set(all.map((x) => x.high)).size, 1); assert.equal(all[1].says, 'Night shift two, changed'); noErrors();
+});
+test('the mark of the chosen tile stands where its page has room for it', async () => {
+  const side = async () => t.run(() => { const at = document.querySelector('pro-tile').getBoundingClientRect(), mark = document.querySelector('pro-tile').shadowRoot.querySelector('.tick').getBoundingClientRect(); return mark.left + mark.width / 2 < at.left + at.width / 2 ? 'left' : 'right'; });
+  await t.put('<pro-tiles id="g" value="a" size="100"><pro-tile value="a" label="A"></pro-tile></pro-tiles>'); assert.equal(await side(), 'left');
+  await t.run(() => document.querySelector('#g').style.setProperty('--pro-tile-mark', 'start end')); assert.equal(await side(), 'right');
+});
+test('no more tiles stand beside each other than were asked for, and they take the room', async () => {
+  const four = '<div id="r" style="width: 900px"><pro-tiles id="g" size="100" MOST>' + [...'abcd'].map((v) => `<pro-tile value="${v}" label="${v}"></pro-tile>`).join('') + '</pro-tiles></div>', wide = async () => (await t.at('[value=a]')).w;
+  await t.put(four.replace('MOST', '')); assert.equal(await t.get('#g', 'columns'), 4);
+  await t.put(four.replace('MOST', 'most="2"')); assert.equal(await t.get('#g', 'columns'), 2); assert.ok(await wide() > 400);
+  // Where not even two of the least size fit, one stands by itself.
+  await t.run(() => { document.querySelector('#r').style.width = '180px'; }); await t.wait(60); assert.equal(await t.get('#g', 'columns'), 1); noErrors();
+});
 test('tiles stand under headings that fold, by a press and by keys', async () => {
   await t.put(GRID()); const seen = () => t.run(() => document.querySelector('#g').shown.map((x) => x.value).join('')), head = await t.at('#h1'), grid = await t.at('#g'); assert.ok(head.w > grid.w - 8);
   await t.click('#h1'); assert.equal(await seen(), 'fg'); const f = await t.said('fold'); assert.equal(f.length, 1); assert.equal(f[0].open, false); assert.equal(await t.style('[value=a]', null, 'display'), 'none');
@@ -739,4 +767,11 @@ test('under a finger a handle and a ruler are 44 across, and a handle with less 
 test('⌥ click puts the line between two pictures in the middle, and one that is off says why', async () => {
   await COMPARE('value="30"'); const p = await t.at('pro-compare', '.line'); await t.page.keyboard.down('Alt'); await t.page.mouse.click(p.x, p.y); await t.page.keyboard.up('Alt'); assert.equal(await t.get('pro-compare', 'value'), 50);
   await t.wait(500); await COMPARE('value="30" disabled why="Nothing to compare"'); const q = await t.at('pro-compare', '.line'); await t.dragBy(q, 60, 0); assert.equal(await t.get('pro-compare', 'value'), 30); assert.deepEqual(await t.said('refused'), [{ type: 'refused', why: 'Nothing to compare' }]); noErrors();
+});
+test('many tiles that come in view lay the page out a few times and not once each, and a long name is still cut in its middle', async () => {
+  const look = await t.page.context().newCDPSession(t.page); await look.send('Performance.enable'); const laid = async () => (await look.send('Performance.getMetrics')).metrics.find((m) => m.name === 'LayoutCount').value;
+  await t.put('<div id="w" style="width:900px"></div>'); await t.wait(80); const was = await laid();
+  await t.run(() => { document.querySelector('#w').innerHTML = `<pro-tiles size="60">${Array.from({ length: 80 }, (_, i) => `<pro-tile value="${i}" label="${i % 20 ? `Take ${i}` : `Rooftop interview, camera ${i} left`}"></pro-tile>`).join('')}</pro-tiles>`; });
+  await t.wait(200); const more = (await laid()) - was; assert.ok(more < 40, `laid out ${more} times`);
+  const names = await t.run(() => [...document.querySelectorAll('pro-tile')].map((x) => x.shadowRoot.querySelector('.n').textContent)); assert.equal(names[1], 'Take 1'); assert.match(names[20], /….*left$/); noErrors(); await look.detach();
 });

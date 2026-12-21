@@ -42,6 +42,26 @@ test('what is said beside a text is left out where the text has no room, and its
   for (const [id, part] of [['a', '.copy .icon'], ['b', '.turn']]) { const sign = await t.at(`#${id}`, part), frame = await t.at(`#${id}`, '.frame'); ok(sign.w > 0 && sign.r < frame.r, `${id}: ${sign.r} in ${frame.r}`); eq((await t.at(`#${id}`, '.doing')).w, 0); ok((await t.at(`#${id}`, '.in')).w > 40, id); }
   clean();
 });
+test('a text with nothing said beside it is drawn without the page being laid out for it', async () => {
+  const asked = (html) => t.run((h) => {
+    const real = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth'); let n = 0;
+    Object.defineProperty(Element.prototype, 'clientWidth', { ...real, get() { n += 1; return real.get.call(this); } });
+    document.body.innerHTML = h; document.querySelector('#a').draw?.(); Object.defineProperty(Element.prototype, 'clientWidth', real); return n;
+  }, html);
+  eq(await asked('<pro-text id="a" bare label="Title" value="First cut"></pro-text>'), 0); ok(await asked('<pro-text id="a" bare label="Title" value="First cut" busy="Saving it"></pro-text>') > 0); clean();
+});
+test('a field of several lines is drawn without the page being laid out for it, and is as high as its words from its fewest lines to its most', async () => {
+  const LINE = 'One line. '.repeat(3);
+  eq(await t.run((h) => {
+    const real = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight'); let n = 0;
+    Object.defineProperty(Element.prototype, 'scrollHeight', { ...real, get() { n += 1; return real.get.call(this); } });
+    document.body.innerHTML = h; document.querySelector('#a').draw?.(); Object.defineProperty(Element.prototype, 'scrollHeight', real); return n;
+  }, `<pro-text id="a" bare lines="1" enter="line" most="4" label="Words" value="${LINE}" style="width:400px"></pro-text>`), 0);
+  const high = async () => (await t.at('#a', '.in')).h, one = await high(), leading = parseFloat(await t.style('#a', '.in', 'lineHeight'));
+  const more = []; for (const lines of [2, 4, 9]) { await t.set('#a', { value: Array(lines).fill('A').join('\n') }); await t.wait(30); more.push(Math.round((await high() - one) / leading)); }
+  eq(more, [1, 3, 3]); ok(await inside('#a', (root) => root.querySelector('.in').scrollHeight > root.querySelector('.in').clientHeight));
+  await t.set('#a', { value: '', lines: 3 }); await t.wait(30); eq(Math.round((await high() - one) / leading), 2); clean();
+});
 test('a finger has 44 points of a field and of each button in it', async () => {
   await finger(true); await t.put('<div style="padding:60px;width:260px;display:grid;gap:60px"><pro-text id="a" label="Title"></pro-text><pro-text id="b" label="Key" copy value="sk-1"></pro-text><pro-search id="c" value="anna"></pro-search></div>'); await t.wait(60);
   const tall = await t.run(() => [['a', '.frame'], ['b', '.copy'], ['c', '.clear']].map(([id, part]) => { const el = document.getElementById(id), p = el.shadowRoot.querySelector(part), r = p.getBoundingClientRect(); let n = 0; for (let y = r.top - 10; y < r.bottom + 10; y += 0.5) if (p.contains(el.shadowRoot.elementFromPoint(r.left + r.width / 2, y))) n += 0.5; return n; }));
@@ -136,6 +156,10 @@ test('a tile that is off and says why keeps its picture in sight, and tiles that
   await sharp('paper'); await t.put(`<div style="padding:20px;width:400px"><pro-tiles id="t" label="Looks" size="100"><pro-tile id="a" value="a" label="One" picture="${picture}" disabled why="Not in this plan"></pro-tile><pro-tile id="b" value="b" label="Two" disabled why="Not in this plan"></pro-tile></pro-tiles></div>`); await t.wait(200);
   const at = await t.at('#a', '.shot'), [seen] = await t.colours([[at.l + 6, at.t + 6]]); ok(seen[2] - seen[0] > 40, String(seen)); eq([await t.style('#a', '.off .icon', 'display'), await t.style('#b', '.off .icon', 'display')], ['none', 'block']);
   await t.put(`<pro-tiles id="t" label="Looks" size="100" disabled why="Pick a clip first"><pro-tile id="a" value="a" label="One" picture="${picture}"></pro-tile></pro-tiles>`); await t.wait(100); await t.key('Tab'); eq((await t.style('#a', '.shot', 'outlineColor')).match(/\d+/g).map(Number), await t.colour('text')); clean();
+});
+test('the picture of a tile has the ring of the focus, and a page that draws one round all that has it draws no second round the tile', async () => {
+  await sharp(); await t.put(`<style>#page :focus-visible { outline: 1px solid red; }</style><div id="page">${TILES()}</div>`); await t.wait(100); await t.key('Tab'); eq(await t.focused(), 'pro-tile#b');
+  eq([await t.style('#b', null, 'outlineStyle'), await t.style('#b', '.shot', 'outlineStyle')], ['none', 'solid']); clean();
 });
 test('a hand that is down on a tile is seen, and not on one that is off', async () => {
   await sharp(); await t.put(TILES('', { c: 'disabled' })); await t.wait(100);

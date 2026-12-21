@@ -533,6 +533,10 @@ test('a dialog that shows more or less by a press in it keeps its head where it 
   await t.click('#m'); await t.wait(20); const more = await at(); near(more[0][0], was[0][0], .5); near(more[1][0], was[1][0], .5); assert.ok(more[0][1] > was[0][1] + 100);
   await t.key('Enter'); await t.wait(20); near((await at())[0][0], was[0][0], .5); near((await at())[0][1], was[0][1], .5); clean();
 });
+test('Tab in a dialog comes round to a button that stands in a job at its top', async () => {
+  await t.put('<pro-dialog id="d" heading="A copy" hides-close><pro-progress label="Copying" value="40" stop=""><pro-button slot="action" id="stop">Cancel</pro-button></pro-progress><button id="more">More</button><pro-button slot="foot" id="done">Done</pro-button></pro-dialog>');
+  await t.set('#d', { open: true }); await t.wait(200); await t.focus('#done'); await t.key('Tab'); assert.equal(await t.focused(), 'pro-button#stop'); await t.key('Shift+Tab'); assert.equal(await t.focused(), 'pro-button#done'); clean();
+});
 test('Tab shows the whole of what it leads to in a dialog, and a letter written at its end moves nothing in it', async () => {
   const tall = '<div style="height:400px"></div>'; await t.put(`<pro-dialog id="d" heading="Title"><pro-text id="a" value="One"></pro-text>${tall}<pro-text id="b" lines="12" value="Two"></pro-text><pro-text id="c" lines="4" most="12" value="${'Three\n'.repeat(12)}"></pro-text></pro-dialog>`); await t.run(() => document.querySelector('#d').show()); await t.wait(20);
   const whole = (id) => t.run((i) => { const r = document.querySelector(i).getBoundingClientRect(), b = document.querySelector('#d').shadowRoot.querySelector('.body').getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }, id), at = () => t.run(() => document.querySelector('#d').shadowRoot.querySelector('.body').scrollTop);
