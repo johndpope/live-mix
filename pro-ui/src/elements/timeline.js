@@ -17,7 +17,7 @@ import { readout } from '../core/readout.js';
 import { timeOf, ticks, gridOf, giveWay, withFrames } from './timeline-time.js';
 import { crowded } from './mark.js';
 import { strip, stripCss } from './lane.js';
-import { ProClip as Clip, wideNumber } from './clip.js';
+import { ProClip as Clip, spaced, wideNumber } from './clip.js';
 import { hands, hover, hintsOf, stateOf, setState, elOf, landing, TOOLS } from './timeline-hands.js';
 import { seams } from './timeline-seams.js';
 import { keys, rulerKeys, handleKeys, ask } from './timeline-keys.js';
@@ -484,7 +484,7 @@ export class ProTimeline extends ProElement {
     if (!this._built) return;
     const s = this.$('.scroll'), p = this.$('.probe'), small = getComputedStyle(p.firstChild), font = getComputedStyle(p), head = this.$('.now').offsetWidth;
     if (!s.clientWidth) return;
-    const was = this.view; this._tall = null;
+    const was = this.view; this._tall = null; spaced(parseFloat(font.wordSpacing) || 0);
     this.leading = p.offsetHeight;
     this.view = { head, wide: Math.max(1, s.clientWidth - head), tall: s.clientHeight - this.$('.top').offsetHeight, u: p.offsetWidth / 100, end: p.firstChild.offsetWidth, grip: parseFloat(small.marginLeft), row: p.firstChild.offsetHeight, lines: p.offsetHeight + 1.3 * parseFloat(small.fontSize), font: `${font.fontSize} ${font.fontFamily}`, small: `${small.fontSize} ${small.fontFamily}` };
     this.$('.grid div').style.cssText = `width:${this.view.wide}px;height:${this.view.tall}px`; this.$('.now').classList.toggle('slim', head < 72 * this.view.u);

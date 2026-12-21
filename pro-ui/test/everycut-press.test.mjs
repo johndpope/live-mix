@@ -391,6 +391,8 @@ test('a segment that has to stay on one line cuts what has no room, the longest 
     for (const [id, n] of [['a', 1], ['b', 2], ['c', 3]]) { const a = await t.at(`#${id} kbd`), b = await t.at('#s', `.set button:nth-child(${n})`); ok(a.w > 0 && a.r <= b.r + 0.5 && a.l >= b.l, `${id}: ${JSON.stringify([a, b])}`); }
     is(await t.run(() => { const el = document.querySelector('#a > span'); return el.scrollWidth <= el.clientWidth; }), true); const w = await part('#w', '.set', (el) => [...el.querySelectorAll('.w > span')].map((x) => x.textContent)); is(w[0], 'All of it'); ok(/^The.*….*2$/.test(w[1]), w[1]);
   }
+  // The ring lies inside a choice that is cut, so on the chosen one it is in the colour of the words there.
+  await t.key('Tab'); const [ring, words, ground] = await part('#s', '.is-on', (el) => { const s = getComputedStyle(el); return [el.matches(':focus-visible') && s.outlineColor, s.color, s.backgroundColor]; }); is(ring, words); ok(ring !== ground);
   // Where there is no room at all it still has no second line.
   const wide = (width) => t.run((w) => { document.querySelector('#s').parentElement.style.width = w; }, width); await wide('24px'); await t.wait(60); is((await t.at('#w', '.set')).h, 24);
   // With room for them all it is as any other.

@@ -307,7 +307,7 @@ than their sum. Load the whole or the parts, and not both, or the page pays twic
 | Part | KB gzipped | What is in it |
 | --- | --- | --- |
 | [Numbers](docs/elements/numbers.md) `pro-ui/numbers` | 87 | `pro-knob` `pro-fader` `pro-slider` `pro-field` `pro-pad` `pro-icon` |
-| [Press](docs/elements/press.md) `pro-ui/press` | 136 | `pro-button` `pro-switch` `pro-segment` `pro-select` `pro-item` `pro-menu` `pro-tap` `pro-jog` `pro-group` `pro-text` `pro-search` `pro-check` `pro-option` `pro-options` `pro-chip` `pro-tile` `pro-tiles` `pro-swatch` `pro-colour` `pro-picker` |
+| [Press](docs/elements/press.md) `pro-ui/press` | 137 | `pro-button` `pro-switch` `pro-segment` `pro-select` `pro-item` `pro-menu` `pro-tap` `pro-jog` `pro-group` `pro-text` `pro-search` `pro-check` `pro-option` `pro-options` `pro-chip` `pro-tile` `pro-tiles` `pro-swatch` `pro-colour` `pro-picker` |
 | [Time](docs/elements/time.md) `pro-ui/time` | 189 | `pro-timeline` `pro-lane` `pro-clip` `pro-transition` `pro-mark` `pro-ruler` `pro-overview` `pro-zoom` `pro-automation` `pro-keyframe` `pro-time` `pro-transport` |
 | [Music](docs/elements/music.md) `pro-ui/music` | 185 | `pro-keyboard` `pro-display` `pro-trace` `pro-pad-button` `pro-launch` `pro-device` `pro-chain` `pro-lfo` `pro-mod` `pro-note` `pro-cells` `pro-strip` `pro-mixer` `pro-map` `pro-band` `pro-eq` `pro-dynamics` `pro-envelope` `pro-bars` |
 | [Picture](docs/elements/picture.md) `pro-ui/picture` | 181 | `pro-stage` `pro-box` `pro-path` `pro-curve` `pro-scrub` `pro-wave` `pro-scopes` `pro-word` `pro-speaker` `pro-words` `pro-compare` `pro-viewer` |

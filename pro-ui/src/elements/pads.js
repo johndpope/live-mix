@@ -140,8 +140,8 @@ export class ProPadButton extends ProElement {
   // The largest size at which no word is cut and its lines are enough. What does not fit then is cut with dots.
   fit() {
     if (!this._room || !this.label) return;
-    const { font } = getComputedStyle(this); ruler ??= document.createElement('canvas').getContext('2d'); if (ruler.font !== font) ruler.font = font;
-    const wide = this.label.split(/\s+/).map((w) => ruler.measureText(w).width), gap = ruler.measureText(' ').width, lines = this.slot ? 1 : 2;
+    const { font, wordSpacing } = getComputedStyle(this); ruler ??= document.createElement('canvas').getContext('2d'); if (ruler.font !== font) ruler.font = font;
+    const wide = this.label.split(/\s+/).map((w) => ruler.measureText(w).width), gap = ruler.measureText(' ').width + (parseFloat(wordSpacing) || 0), lines = this.slot ? 1 : 2;
     const fits = (k) => { const room = this._room / k + 0.5; let n = 1, x = 0; for (const w of wide) { if (w > room) return false; if (x && x + gap + w > room) { n += 1; x = w; } else x += (x && gap) + w; } return n <= lines; };
     this.$('.name').style.fontSize = `calc(var(--pro-text-size) * ${SIZES.find(fits) ?? SIZES.at(-1)})`;
   }

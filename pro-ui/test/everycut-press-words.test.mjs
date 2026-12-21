@@ -47,6 +47,18 @@ test('a finger has 44 points of a field and of each button in it', async () => {
   const tall = await t.run(() => [['a', '.frame'], ['b', '.copy'], ['c', '.clear']].map(([id, part]) => { const el = document.getElementById(id), p = el.shadowRoot.querySelector(part), r = p.getBoundingClientRect(); let n = 0; for (let y = r.top - 10; y < r.bottom + 10; y += 0.5) if (p.contains(el.shadowRoot.elementFromPoint(r.left + r.width / 2, y))) n += 0.5; return n; }));
   await finger(false); ok(Math.min(...tall) >= 43.5, String(tall)); clean();
 });
+test('the space that a page gives between its words is in what is pressed, chosen and written in as it is in its text', async () => {
+  const parts = { b: 'button', g: 'button', s: 'button', c: 'button', t: '.in', n: '.in', q: '.in' };
+  await t.put(`<div style="word-spacing:3px;width:300px"><p id="p">Cut to it</p><pro-button id="b">Cut to it</pro-button><pro-segment id="g" label="View"><pro-item value="a">Cut to it</pro-item><pro-item value="b">Both</pro-item></pro-segment>
+    <pro-select id="s" label="Track" value="a"><pro-item value="a">The first one</pro-item></pro-select><pro-check id="c">Keep the sound</pro-check><pro-text id="t" bare label="Title" value="The first cut"></pro-text><pro-text id="n" bare label="Notes" lines="2" value="The first cut"></pro-text><pro-search id="q" value="anna walks"></pro-search></div>`);
+  for (const [id, part] of Object.entries(parts)) { const said = await t.run(([i, s]) => { const at = document.getElementById(i), el = at.shadowRoot.querySelector(s) ?? at; return getComputedStyle(el).wordSpacing; }, [id, part]); eq(said, '3px', id); }
+  clean();
+});
+test('a name that is cut in its middle has room for the space that the page gives between its words', async () => {
+  await t.put('<div style="word-spacing:6px"><pro-chip id="a" style="width:150px" label="An interview in the old town with Anna B.mov"></pro-chip></div>'); await t.wait(60);
+  const [text, over] = await t.run(() => { const all = [...document.querySelector('#a').shadowRoot.querySelectorAll('*')], el = all.find((x) => !x.children.length && x.textContent.includes('…')); return [el?.textContent, el ? el.scrollWidth - el.clientWidth : null]; });
+  ok(text?.endsWith('.mov'), String(text)); ok(over <= 0, `${text}: ${over} too wide`); clean();
+});
 
 // Something searched.
 const MEDIA = `<pro-list id="l" label="Media">${['Interview with Anna', 'Kitchen', 'Anna alone', 'Street'].map((x, i) => `<pro-line value="v${i}" label="${x}"></pro-line>`).join('')}</pro-list>`, left = () => t.run(() => [...document.querySelectorAll('pro-line')].filter((x) => !x.hidden).length);

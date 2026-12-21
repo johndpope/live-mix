@@ -16,13 +16,15 @@ export function cutName(text, room, wide, last = TAIL) {
   let lo = 0, hi = at; while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (wide(`${text.slice(0, m).trimEnd()}…${text.slice(at)}`) <= room) lo = m; else hi = m - 1; }
   return lo > 1 ? `${text.slice(0, lo).trimEnd()}…${text.slice(at)}` : text;
 }
+// What a page adds between the words of a line (`word-spacing`), which no pen knows of.
+export const between = (text, space) => (text.split(' ').length - 1) * space;
 export function middleCut(el, text, last) {
   el.textContent = text; delete el.dataset.proTip;
   if (el.scrollWidth <= el.clientWidth || !el.clientWidth) return;
   el.dataset.proTip = text.replaceAll('|', '/');
   ruler ??= document.createElement('canvas').getContext('2d');
   const s = getComputedStyle(el); ruler.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; // With figures of one width `font` says nothing.
-  el.textContent = cutName(text, el.clientWidth - 1, (s) => ruler.measureText(s).width, last);
+  const space = parseFloat(s.wordSpacing) || 0; el.textContent = cutName(text, el.clientWidth - 1, (s) => ruler.measureText(s).width + between(s, space), last);
 }
 // Says something to a screen reader, and shows nothing.
 let live = null;

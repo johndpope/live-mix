@@ -24,7 +24,7 @@ const misses = (v, type, pattern) => {
 // Where the letter at this place of a field stands on the screen.
 function placeOf(field, at) {
   const s = getComputedStyle(field), r = field.getBoundingClientRect(), many = field.localName === 'textarea', box = document.createElement('div'), end = document.createElement('span');
-  box.style.cssText = `position:fixed;visibility:hidden;left:${r.left}px;top:${r.top}px;width:${r.width}px;white-space:${many ? 'pre-wrap' : 'pre'};overflow-wrap:break-word;font:${s.font};letter-spacing:${s.letterSpacing};padding:${s.padding}`;
+  box.style.cssText = `position:fixed;visibility:hidden;left:${r.left}px;top:${r.top}px;width:${r.width}px;white-space:${many ? 'pre-wrap' : 'pre'};overflow-wrap:break-word;font:${s.font};letter-spacing:${s.letterSpacing};word-spacing:${s.wordSpacing};padding:${s.padding}`;
   end.textContent = '\u200b'; box.append(field.value.slice(0, at), end);
   field.parentNode.append(box);
   const p = end.getBoundingClientRect(); box.remove();
@@ -55,7 +55,7 @@ export class ProText extends ProElement {
     /* A finger may come down as far beside it as beside a button. */ .frame { isolation: isolate; } .frame::before { content: ""; position: absolute; z-index: -1; inset: calc((var(--pro-row) - var(--pro-grip)) / 2 - 1px) -1px; }
     /* The ring is round what has the focus: the field, or one of the buttons in it. */
     .frame:has(> .in:focus) { --e: var(--pro-accent); box-shadow: 0 0 0 1px var(--e); } .frame.bad, .frame.bad:has(> .in:focus) { --e: var(--pro-danger); }
-    .in { flex: 1; display: block; min-width: 0; width: 0; height: calc(var(--pro-row) - 2px); margin: 0; border: 0; padding: 0 6u; background: none; color: inherit; font: var(--pro-text-size)/var(--pro-leading) var(--pro-font); font-style: inherit; font-variant-numeric: inherit; outline: none; text-overflow: ellipsis; resize: none; -webkit-user-select: text; user-select: text; touch-action: auto; }
+    .in { flex: 1; display: block; min-width: 0; width: 0; height: calc(var(--pro-row) - 2px); margin: 0; border: 0; padding: 0 6u; background: none; color: inherit; font: var(--pro-text-size)/var(--pro-leading) var(--pro-font); font-style: inherit; font-variant-numeric: inherit; word-spacing: inherit; outline: none; text-overflow: ellipsis; resize: none; -webkit-user-select: text; user-select: text; touch-action: auto; }
     textarea.in { border-radius: inherit; padding: calc((var(--pro-row) - var(--pro-leading)) / 2 - 1px) 6u; height: auto; }
     .in:focus { font-size: max(var(--pro-text-size), var(--pro-type-size)); text-overflow: clip; } .in::placeholder { color: var(--pro-muted); opacity: 1; } .in::selection { background: var(--pro-accent); color: var(--pro-on-accent); }
     .end { flex: none; display: flex; align-items: center; justify-content: center; gap: 2u; min-width: var(--pro-row); height: var(--pro-row); margin: -1px; color: var(--pro-muted); --pro-ring-offset: -3px; } .end.said { color: var(--pro-good); padding: 0 6u 0 4u; font-size: var(--pro-label-size); }

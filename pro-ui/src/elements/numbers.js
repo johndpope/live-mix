@@ -974,7 +974,7 @@ export class ProField extends ValueElement {
     }
     this.toggleAttribute('editing', Boolean(this.editing));
     input.inputMode = padFor(this); input.placeholder = this.placeholder;
-    const u = this.$('.unit'); u.textContent = unit; u.classList.toggle('tight', /^[%°×]$/.test(unit));
+    const u = this.$('.unit'); if (u.textContent !== unit) u.textContent = unit; u.classList.toggle('tight', /^[%°×]$/.test(unit));
     this.$('.short').textContent = this.short;
     this.$('.sign').hidden = this.min >= 0;
     box.classList.toggle('lent', this.lent); box.classList.toggle('unset', this.unset); box.classList.toggle('fits', this.chars !== null); inState(this, 'fits', this.chars !== null); box.classList.toggle('x', this.axis === 'x'); box.classList.toggle('y', this.axis === 'y');

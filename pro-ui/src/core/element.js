@@ -57,7 +57,7 @@ export const base = sheet(`
   *, *::before, *::after { box-sizing: border-box; }
   /* These are as high as what is in them, but WebKit makes a grid that stretches its rows as high as the window. */
   :where([popover], dialog), :host(:where([popover])) { align-content: start; }
-  button, input { font: inherit; color: inherit; margin: 0; }
+  button, input { font: inherit; word-spacing: inherit; color: inherit; margin: 0; }
   button { border: 0; background: none; padding: 0; cursor: default; touch-action: manipulation; }
   /* Under a finger a button is taken a little beside what is drawn, so that one stands every 44 points. */
   :where(button, [role=button]) { position: relative; isolation: isolate; } :where(button, [role=button])::after { content: ""; position: absolute; z-index: -1; inset: var(--beyond, calc((var(--pro-row) - var(--pro-grip)) / 2)); }
@@ -121,13 +121,14 @@ export function reach(host, el) {
 }
 // What a hand sets. With `controlled` it counts while it is told, and stays only where the app
 // sets it too, then or later: until that it is what the app said last. The app draws first.
+// That it stands for several that differ is said apart from its value, so it is over once the app says so.
 export function offer(host, v, tell) {
   const { value, mixed } = host._p, waits = host._queued, { controlled } = host;
   if (controlled) host._queued = true;
   if (mixed) host.mixed = false;
-  host.sets(v); host._set = false; tell();
+  host.sets(v); host._set = false; host._mixes = mixed; tell();
   if (!controlled) return;
-  host._queued = waits; if (!host._set) { host._p.value = value; if (mixed) host.mixed = true; }
+  host._queued = waits; if (!host._set) host._p.value = value; if (host._mixes) host.mixed = true;
   host.touch();
 }
 
@@ -167,7 +168,7 @@ export class ProElement extends (browser ? HTMLElement : class {}) {
         set(v) {
           if (kind === 'number' && v !== null) { v = Number(v); if (Number.isNaN(v)) return; }
           if (kind === 'boolean') v = WORDED.has(prop) && typeof v === 'string' && v ? v : Boolean(v);
-          if (prop === 'value') this._set = true; // Also where it is that already.
+          if (prop === 'value') this._set = true; else if (prop === 'mixed') this._mixes = v; // Also where it is that already.
           if (Object.is(this._p[prop], v) || this.keepsAside?.(prop, v)) return;
           if (prop === 'disabled' && v) letGo(this); // Switched off in the hand, it stops there.
           this._p[prop] = v;
@@ -344,7 +345,8 @@ export class ValueElement extends ProElement {
   }
 
   get rest() { return this.default ?? this._first ?? this.min; }
-  get changed() { return this.default !== null && !this.mixed && Math.abs(this.value - this.default) > this.step / 1000; }
+  // Several that differ are not all the usual one, so the way back to it is there for them too.
+  get changed() { return this.default !== null && (this.mixed || Math.abs(this.value - this.default) > this.step / 1000); }
   get position() { return toPosition(this.value, this); }
   // Any value of it, in its own words.
   as(v) { return this.format ? this.format(v) : say(v, this); }

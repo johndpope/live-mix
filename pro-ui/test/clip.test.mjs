@@ -73,6 +73,10 @@ test('a long name of a clip loses its middle, and its tip has the whole', async 
   assert.ok(await t.run(() => { const c = document.querySelector('#a'), n = c.$('.name'); return n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().right <= c.getBoundingClientRect().right; }));
   await t.set('#a', { end: 7.9, start: 0 }); await t.run(() => document.querySelector('#tl').zoomTo(60, 0)); await frames(); assert.equal((await head('#a')).name, a);
 });
+test('a name on a clip has room for the space that the page gives between its words', async () => {
+  await put(line(lane('<pro-clip id="a" label="A day in the old town with Anna, take 2" start="0" end="7"></pro-clip>'), '', 'word-spacing:6px')); await frames();
+  const [name, over, space] = await t.run(() => { const n = document.querySelector('#a').$('.name'); return [n.textContent, n.scrollWidth - n.clientWidth, getComputedStyle(n).wordSpacing]; }); assert.equal(space, '6px'); assert.match(name, /….*take 2$/); assert.ok(over <= 1, `${name}: ${over} too wide`);
+});
 test('a long name of a lane loses its middle too, and comes back whole when the head is wider', async () => {
   await put(line('<pro-lane id="l" label="Rooftop interview, camera 2 left"></pro-lane><pro-lane id="r" label="Rooftop interview, camera 2 right"></pro-lane>', 'head="136"')); await frames();
   const of = (s) => t.run((q) => { const n = document.querySelector(q).$('.name'); return [n.textContent, n.scrollWidth <= n.clientWidth + 1, n.title || n.dataset.proTip || '']; }, s), a = await of('#l'), b = await of('#r');

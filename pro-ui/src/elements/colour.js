@@ -109,7 +109,7 @@ export class ProColour extends ProElement {
   get lent() { return Boolean(this.inherited) && !this.own; }
   get told() { return this.mixed || this.lent ? null : this.value; }
   get rest() { return readColour(this.default) ?? this._lent ?? this.value; }
-  get changed() { return this.inherited ? this.own : Boolean(this.default) && !this.mixed && this.value !== readColour(this.default); }
+  get changed() { return this.inherited ? this.own : Boolean(this.default) && (this.mixed || this.value !== readColour(this.default)); }
   reset() {
     if (this.disabled || (this.inherited && !this.own)) return;
     this.begin(); this.puts(this.rest); if (this.inherited) this.own = false; this.done();
