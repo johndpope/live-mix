@@ -39,13 +39,15 @@ export PATH="$PWD/node_modules/.bin:$PATH"
 live-mix --version
 ```
 
-The last line prints the version and which build of it this is, as `0.1.0+1a2b3c4d`. The
+The last line prints the version and which build of it this is, as `0.2.1+1a2b3c4d`. The
 third one fetches the repository and builds the package on the spot, which takes a
 minute or two and 2 GB of memory. npm 12 takes a package from a repository only when it
 is told to, as `--allow-git=root` does. It may warn at the end that a script of the
-package was blocked: that script has run by then. This is the way that works today: the
-package is not on the public npm registry, and `npx live-mix` would ask there for a name
-that is not this one.
+package was blocked: that script has run by then.
+
+A release from npm comes built, so `npm install @kieranklaassen/live-mix@latest` in place
+of the third line needs neither the wait nor the 2 GB, from the first release on.
+`npx live-mix`, without the scope, would ask npm for a name that is not this program's.
 
 `export PATH` holds for the terminal it is typed in. Without it the program is
 `./node_modules/.bin/live-mix`.
@@ -1334,6 +1336,6 @@ push the added lines, the names of files and the messages of commits were held a
 list of words that is kept outside the repository, so that nothing private gets into it:
 last on 20 December 2026, and nothing private was in them.
 
-Also run on an Apple M4 with 32 GB and Node 26. Not tried: Windows, a computer
-with less than 14 GB of memory, the package from a registry. Nobody has listened
-to the pieces on this page.
+Also run on an Apple M4 with 32 GB and Node 26. The package was installed from a registry
+as well, from one on the same Linux machine and not from npm. Not tried: Windows, a
+computer with less than 14 GB of memory. Nobody has listened to the pieces on this page.

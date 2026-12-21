@@ -250,21 +250,110 @@ Versioning uses [changesets](../.changeset/README.md): add one with each change
 that a user of the package sees (`pnpm changeset`). While the package is `0.x`,
 a **minor** bump means breaking and a **patch** bump means everything else;
 both consumer apps pin exact versions and migrate one at a time per breaking
-bump (KTD14). On every push to `main` the release workflow publishes to
-GitHub Packages with the workflow's own `GITHUB_TOKEN`:
+bump (KTD14).
 
-- pending changesets → a `next` snapshot (`0.0.0-next-<timestamp>`, dist-tag
-  `next`) and the "Version Packages" PR;
-- merging that PR → the versioned release (dist-tag `latest`).
+Releases go to the public npm registry, and only releases do. On every push to
+`main` the workflow `.github/workflows/release.yml` does two things:
 
-One-time repository setting (Kieran): Settings → Actions → General → **Allow
-GitHub Actions to create and approve pull requests** (otherwise the version
-PR cannot be opened; the branch `changeset-release/main` is still pushed and
-can be turned into a PR by hand). Until then, version PRs are made by hand
-(`pnpm changeset version`). Nothing is on the registry yet
-([status](./status.md)), so consumers pin a commit of `main`,
-`github:kieranklaassen/live-mix#<sha>`, and a merge reaches one only when its pin
-moves.
+- It opens the pull request "chore: version packages (merging it publishes to npm)", or
+  brings it up to date: the next version number, and the texts of `.changeset/` moved
+  into `CHANGELOG.md`.
+- It asks npm whether it has the version that `package.json` names. Where it has not,
+  as after that pull request was merged, the package is built, installed in an empty
+  folder and played there (`scripts/check-pack.mjs`). Once the run is approved, that very
+  file goes to npm, and the commit gets its tag and its release on GitHub.
+
+So a release is the merge of one pull request and the approval of the run after it, and
+both are Kieran's. The workflow does not run the tests. The checks of that pull request, CI
+and Site, wait on its page until somebody with write access approves them, since a workflow
+opened it: let them run, and merge once they have passed.
+
+While a run waits for its approval, the run of the newest push waits behind it, and GitHub
+cancels those of the pushes between: the newest does their work. A run that nobody approves
+within 30 days fails.
+
+Where the job `announce` fails, "Re-run failed jobs" makes the tag and the release that are
+missing. "Re-run all jobs" does not: it finds the version at npm and is content. In two
+cases no re-run helps, and it is done by hand, with
+`gh release create v<version> --target <commit>`:
+
+- npm took the version and its answer was lost on the way. `publish` fails then each time,
+  since npm refuses the number the second time.
+- `main` changed a file under `.github/workflows` while the run waited. GitHub refuses that
+  tag to a workflow, and asks a person for the scope `workflow`
+  (`gh auth refresh -s workflow`).
+
+No npm token is stored anywhere. npm is told once that this workflow, in the environment
+`npm` of this repository, may publish the package
+([trusted publishing](https://docs.npmjs.com/trusted-publishers)), and GitHub gives the
+job that publishes a short-lived proof of which workflow it is.
+
+Consumers can pin a release, or a commit of `main` as both apps do today
+(`github:kieranklaassen/live-mix#<sha>`). A merge reaches one only when its pin moves.
+
+One repository setting has to be on (Settings → Actions → General): **Allow GitHub
+Actions to create and approve pull requests**. Without it the branch
+`changeset-release/main` is pushed, and the pull request is opened by hand.
+
+### The first version
+
+npm takes a release from a workflow only for a package that it has already. So the
+first version is published by hand, once, by the npm account `kieranklaassen`, with
+two-factor authentication on.
+
+At GitHub the environment `npm` comes first. It is made in the
+[settings of the repository](https://github.com/kieranklaassen/live-mix/settings/environments/new),
+with two rules: `main` as the only branch, and Kieran as the reviewer who approves.
+"Prevent self-review" beside it stays off, since the run comes from Kieran's own merge. npm
+looks at the repository and at the name of the workflow's file, and not at the branch, so
+without these rules whoever can push a branch can publish. Where the environment is
+missing, GitHub makes it at the first release, with no rule at all.
+
+Then four lines in one sitting, for a login at npm lasts two hours. They are typed in a
+folder that is no project, with Node 22.22.2, 24.15, 26 or later, which npm 12 needs.
+`<commit>` in the third is the newest commit of `main` on which CI has passed:
+
+```sh
+npx -y npm@12 config delete @kieranklaassen:registry
+npx -y npm@12 login
+npx -y npm@12 publish --allow-git=all --ignore-scripts=false github:kieranklaassen/live-mix#<commit>
+npx -y npm@12 trust github @kieranklaassen/live-mix --repo kieranklaassen/live-mix --file release.yml --env npm --allow-publish
+```
+
+The first takes a line out of `.npmrc` that this package asked for until December 2026, and
+that would send npm to GitHub Packages. The third fetches that commit, builds it, which
+takes a minute or two and 2 GB of memory, and publishes the version that `package.json` names
+there. Before it asks for the approval in the browser it prints what goes out: about 3,260
+files, 31.2 MB packed. Where it counts far fewer, the build did not run, and that is the
+moment to stop. It warns twice that it found no `dist/node/cli.js`: it looked into the
+repository, where nothing is built yet, and the list has it. (With `--allow-git=root`, which
+is enough for an install, npm 12 refuses to publish from a repository.)
+
+The fourth tells npm which workflow publishes from then on. npm looks at nothing of it when
+it is saved, and lets it expire when no release came through it within two days, so merge
+the version pull request and approve its run in that time. Where the job `publish` ends with
+`ENEEDAUTH`, the entry has expired or names something else. Log in again with the second
+line. Then `npx -y npm@12 trust list @kieranklaassen/live-mix` shows the entry,
+`npx -y npm@12 trust revoke @kieranklaassen/live-mix --id <id>` takes it away, the fourth
+line makes it anew, and "Re-run failed jobs" goes on. The same entry can be made on
+the package's page at npm (Settings → Trusted publisher), with the environment `npm` and
+with `npm publish` among what it allows.
+
+It is version 0.2.1, since a test version with the number 0.2.0 lies at GitHub Packages.
+npm takes a number once and never again: what is wrong in a version is mended in the next.
+This first one has no workflow that tags its commit, so that is done by hand, as above, on
+the commit of the third line. `npm view @kieranklaassen/live-mix@0.2.1 gitHead` prints it.
+
+Until npm has the package the workflow publishes nothing and says so, and it fails when
+the version pull request is merged before.
+
+Once the first version is out, and before the version pull request is merged, the lines
+that install the program from the repository are changed to
+`npm install @kieranklaassen/live-mix@latest`. Without `@latest` npm stays with the
+repository in a folder that has the program from there. They are in the README, in
+`docs/headless.md` and `docs/game-audio.md`, in every `SKILL.md`, and in two places that a
+test holds together: `src/headless/tools/say-game-code.ts` and
+`skills/make-game-audio/references/game-code.md`. Then run `node scripts/gen-guide.mjs`.
 
 ## Never
 

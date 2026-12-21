@@ -20,7 +20,7 @@
         ]
       },
       {
-        "path": "juce::Reverb (JUCE 8, modules/juce_audio_basics/effects/juce_Reverb.h)",
+        "path": "juce::Reverb (JUCE 7.0.12, under the ISC licence, modules/juce_audio_basics/utilities/juce_Reverb.h; the same code in JUCE 8)",
         "portedTo": "freeverb.h",
         "deviations": [
           "JUCE_UNDENORMALISE (x += 0.1f; x -= 0.1f) -> livemix::flush_denormal: the 0.1f quantisation leaves the comb loop in a -116 dBFS limit cycle after every tail; flushing at 1e-15 lets it reach exact zero",

@@ -18,6 +18,7 @@ float i=floor(s),f=s-i,a=liH(i+seed),b=liH(i+1.+seed);
 return vec2(mix(a,b,f),b-a);
 }
 // Upright blocks. x how far from the nearest edge, y how far along v to a wall, z which wall, w the block.
+// The edges are found as in Inigo Quilez's "Voronoi - distances".
 vec4 liBlocks(vec2 x,vec2 v){
 vec2 i0=floor(x),f=x-i0,mr=vec2(.0),mg=vec2(.0);float md=9.;
 for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){

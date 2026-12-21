@@ -37,7 +37,7 @@ export function rain(seconds: number, seed = 1): Float32Array {
   return out
 }
 
-/** Pink-ish noise (Paul Kellet's economy filter): wind, a creek. */
+/** Pink-ish noise (Paul Kellett's economy filter): wind, a creek. */
 export function pinkNoise(seconds: number, seed = 1): Float32Array {
   const out = whiteNoise(seconds, seed, 1)
   let b0 = 0

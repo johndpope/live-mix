@@ -89,7 +89,7 @@ static double thd_percent(const std::vector<float>& x, double hz, double rate, s
   return fundamental > 0.0 ? 100.0 * std::sqrt(harmonics) / fundamental : 0.0;
 }
 
-// Pink noise (Paul Kellet's filter), scaled to `rms_level`.
+// Pink noise (Paul Kellett's filter), scaled to `rms_level`.
 static std::vector<float> pink(float seconds, float rate, float rms_level, uint32_t seed = 0xA5A5F00Du) {
   rng_state() = seed;
   std::vector<float> out(static_cast<size_t>(seconds * rate));

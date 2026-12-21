@@ -27,7 +27,7 @@ What is too long for a line goes into a file as JSON: `live-mix make-music piece
 
 A long piece or a whole game takes minutes to make, so give such a command ten of them, or let it run in the background. Where it is ended before it is done, nothing that you wrote is lost: `live-mix make-music from=first-light@draft` goes on from a piece called "First light", and the same bake sent again makes only the rest.
 
-If neither is there, ask the person whether you may install it, and where. It runs on their computer and needs Node 22. Today it is built from its repository, which takes a minute or two and 2 GB of memory, in a folder of its own, outside of any project:
+If neither is there, ask the person whether you may install it, and where. It runs on their computer and needs Node 22. The second line builds it from its repository, which takes a minute or two and 2 GB of memory. Give it a folder of its own, outside of any project:
 
 ```sh install
 mkdir live-mix-program && cd live-mix-program && npm init -y
@@ -35,7 +35,7 @@ npm install --allow-git=root github:kieranklaassen/live-mix
 ./node_modules/.bin/live-mix --version
 ```
 
-If npm says that a script of it was blocked, leave that so: it has run by then. From then on type the command with its place, as in the last line, and not `npx live-mix`, which is another package. If they would rather not, say that you cannot make any sound without it, and stop there.
+If npm says that a script of it was blocked, leave that so: it has run by then. From then on type the command with its place, as in the last line, and not `npx live-mix`, which asks npm for a name that is not this program's. If they would rather not, say that you cannot make any sound without it, and stop there.
 
 <!-- /getting the tools -->
 

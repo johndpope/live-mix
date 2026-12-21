@@ -1,5 +1,11 @@
 # @kieranklaassen/live-mix
 
+## 0.2.1
+
+The first version on npm, published by hand from `main`. What it has over 0.1.0 is told
+under the next version, beside what came after it. There is no release 0.2.0: a test
+version with that number went to GitHub Packages on 8 December 2026.
+
 ## 0.1.0
 
 ### Minor Changes

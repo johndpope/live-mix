@@ -69,7 +69,7 @@ static std::vector<float> impulse_response(float rate = kRate, float seconds = 1
   return h;
 }
 
-// Pink noise (Paul Kellet's filter) at a given RMS.
+// Pink noise (Paul Kellett's filter) at a given RMS.
 static std::vector<float> pink(float seconds, float rate, float level) {
   std::vector<float> out(static_cast<size_t>(seconds * rate));
   double b[7] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};

@@ -1025,10 +1025,8 @@ describe('public entries', () => {
 })
 
 describe('version', () => {
-  it('LIVE_MIX_VERSION matches package.json', async () => {
-    const pkg = JSON.parse(
-      await readFile(new URL('../../package.json', import.meta.url), 'utf8'),
-    ) as { version: string }
-    expect(core.LIVE_MIX_VERSION).toBe(pkg.version)
+  // scripts/check-install.mjs holds that the packed library has the number of package.json.
+  it('LIVE_MIX_VERSION has no number in the sources: the build puts it in', () => {
+    expect(core.LIVE_MIX_VERSION).toBe('0.0.0-source')
   })
 })

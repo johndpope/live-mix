@@ -38,7 +38,8 @@ static std::vector<float> cosine(float hz, float seconds, float sr, float gain) 
   return out;
 }
 
-// Noise that falls about 3 dB an octave (three poles and a little white).
+// Noise that falls about 3 dB an octave (Paul Kellett's three poles and a
+// little white).
 // Only its shape matters here: every reading is a ratio of two renders of
 // the same noise.
 static std::vector<float> pink(float seconds, float sr, float gain, uint32_t seed) {

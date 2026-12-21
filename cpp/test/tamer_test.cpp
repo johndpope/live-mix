@@ -31,7 +31,7 @@ static void measured(const char* what, double value, const char* unit, const cha
   std::printf("  %-66s %9.3f %-3s (%s)\n", what, value, unit, target);
 }
 
-// Pink noise: the test kit's white noise through Paul Kellet's refined
+// Pink noise: the test kit's white noise through Paul Kellett's refined
 // filter (six one-poles and a one-sample delay), scaled to `level` RMS. The
 // first second warms the filter up and is thrown away.
 static std::vector<float> pink(float seconds, float rate, double level, uint32_t seed) {

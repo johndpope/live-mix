@@ -122,6 +122,7 @@ void gbCloud(vec2 p, inout float dens, inout float coarse) {
 }
 
 // A bent stroke from A over B to C: x is how far aside (its sign is the side), y how far along. Near enough close to it, cheap far off.
+// After Nehab and Hoppe, "Random-Access Rendering of General Vector Graphics", 2008.
 vec2 gbBend(vec2 p, vec2 A, vec2 B, vec2 C, float far, out vec2 T) {
   A -= p; B -= p; C -= p;
   float a = gbX(A, C), b = 2.0 * gbX(B, A), d = 2.0 * gbX(C, B), f = b * d - a * a;

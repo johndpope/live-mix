@@ -49,7 +49,7 @@ void wfLaid(vec2 w) {
   } else if (a > N && uOwn[0] > 0.0) {   // squares
     id = floor(w / 1.3); u = w / 1.3 - id; size = vec2(1.3);
     wfMid = (id + 0.5) * 1.3; wfK = 2.0 * mod(id.x + id.y, 2.0);
-  } else if (a > N) {                    // broken slabs
+  } else if (a > N) {                    // broken slabs, their edges found as in Inigo Quilez's "Voronoi - distances"
     vec2 p = w / 1.25, c = floor(p), off = vec2(0.0);
     float near = 9.0;
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {

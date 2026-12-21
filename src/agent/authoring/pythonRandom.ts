@@ -3,7 +3,8 @@
 // (`init_by_array` over the integer's 32-bit words), `getrandbits(k)` for
 // k ≤ 32, and `_randbelow_with_getrandbits`. With it a TypeScript run of the
 // selector picks the same tracks as the Python run for the same seed, which
-// is what the parity goldens assert.
+// is what the parity goldens assert. The generator is Takuji Nishimura's and
+// Makoto Matsumoto's: their notice is in THIRD-PARTY-NOTICES.md.
 
 const N = 624
 const M = 397
@@ -64,13 +65,17 @@ export class PythonRandom {
     return k === 32 ? this.nextUint32() : this.nextUint32() >>> (32 - k)
   }
 
-  /** `random._randbelow(n)`: a uniform integer in `[0, n)`, rejection-sampled like CPython. */
+  /**
+   * `random._randbelow(n)`: a whole number in `[0, n)`, for n up to 2**32 - 1. It draws as many
+   * bits as n has, and draws again while the number is n or more.
+   */
   randbelow(n: number): number {
     if (!Number.isInteger(n) || n <= 0) throw new RangeError('live-mix: randbelow needs n ≥ 1')
-    const k = bitLength(n)
-    let r = this.getrandbits(k)
-    while (r >= n) r = this.getrandbits(k)
-    return r
+    const bits = bitLength(n)
+    for (;;) {
+      const drawn = this.getrandbits(bits)
+      if (drawn < n) return drawn
+    }
   }
 
   /** `random.choice(seq)`. */

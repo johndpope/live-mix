@@ -1,9 +1,20 @@
 // Run by check-pack.mjs in an empty folder where the packed library is all
-// that is installed: a patch on a thread and a score around it, in plain Node.
+// that is installed: the version it says it is, a patch on a thread and a score
+// around it, in plain Node.
 
-import { createScore, defaultStrip, masterDestination } from '@kieranklaassen/live-mix'
+import {
+  LIVE_MIX_VERSION,
+  createScore,
+  defaultStrip,
+  masterDestination,
+} from '@kieranklaassen/live-mix'
 import { bounceScore } from '@kieranklaassen/live-mix/headless'
 import { Pool } from '@kieranklaassen/live-mix/node'
+import released from '@kieranklaassen/live-mix/package.json' with { type: 'json' }
+
+if (LIVE_MIX_VERSION !== released.version) {
+  throw new Error(`version ${released.version} says that it is ${LIVE_MIX_VERSION}`)
+}
 
 const piano = await new Pool().run('patch', {
   patch: {

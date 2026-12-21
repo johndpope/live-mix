@@ -192,7 +192,8 @@ void others(float lv[5]) {
     gB[k] = vec4(gS[k].xyz + vec3(0.0, 0.5 * (b - a) * w, 0.0), (0.25 * (a + b) * (a + b) + gAcross[i] * gAcross[i]) * w * w);
   }
 }
-// How much of the light a ball lets by: soft, and softer the farther its shadow has fallen.
+// How much of the light a ball lets by: soft, and softer the farther its shadow has fallen. After Inigo Quilez's
+// "Sphere - soft shadow".
 float shade(vec3 ro, vec3 rd, vec4 s, float k) {
   vec3 oc = ro - s.xyz; float b = dot(oc, rd), h = b * b - dot(oc, oc) + s.w * s.w;
   float d = sqrt(max(0.0, s.w * s.w - h)) - s.w, t = -b - sqrt(max(h, 0.0));

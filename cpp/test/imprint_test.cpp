@@ -141,8 +141,8 @@ static double loudness_db(const std::vector<float>& x, size_t from = 0, size_t t
 
 // --- sounds -------------------------------------------------------------------------------
 
-// Pink noise: white through three one-pole sections (within half a dB of
-// -3 dB per octave from 40 Hz to 16 kHz).
+// Pink noise: white through Paul Kellett's three one-pole sections (within
+// half a dB of -3 dB per octave from 40 Hz to 16 kHz).
 static std::vector<float> pink(float seconds, float rate, float gain) {
   std::vector<float> out(static_cast<size_t>(seconds * rate));
   double b0 = 0.0, b1 = 0.0, b2 = 0.0;

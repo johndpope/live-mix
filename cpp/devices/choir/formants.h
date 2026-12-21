@@ -28,11 +28,12 @@ struct FormantSet {
 // about 1.25 to 1.4 times, which is what Voice is scaled in.
 //
 // Bandwidths are those commonly tabulated for a tenor singing the same five
-// vowels (the formant table of the Csound manual, after Rodet's CHANT): 80
-// to 140 Hz on Ah, a little less on the others. One departure: that table
-// gives Ee, Oh and Oo a first formant 40 Hz wide, which is a closed glottis;
-// here they are 60 to 70 Hz. A soft sung voice damps its first formant, and
-// a narrower one whistles whenever a harmonic lands on it.
+// vowels (the table of Gerald Bennett and Xavier Rodet): 80 to 140 Hz on Ah,
+// a little less on the others. That table gives Ee, Oh and Oo a first
+// formant 40 Hz wide, which is a closed glottis; here they are 60 to 70 Hz.
+// A soft sung voice damps its first formant, and a narrower one whistles
+// whenever a harmonic lands on it. The second formant of Oo is 70 Hz wide
+// here and 60 there.
 inline constexpr FormantSet kVowelTable[kVowels] = {
     {{730.0f, 1090.0f, 2440.0f, 3500.0f, 4500.0f}, {80.0f, 90.0f, 120.0f, 130.0f, 140.0f}},  // Ah
     {{530.0f, 1840.0f, 2480.0f, 3500.0f, 4500.0f}, {70.0f, 80.0f, 100.0f, 120.0f, 120.0f}},  // Eh

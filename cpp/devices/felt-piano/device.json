@@ -89,7 +89,7 @@
         ]
       },
       {
-        "path": "juce::Synthesiser (JUCE 8) + Felt/Source/FeltVoice.cpp FeltSynth::findVoiceToSteal",
+        "path": "juce::Synthesiser (JUCE 7.0.12, under the ISC licence; the same code in JUCE 8) + Felt/Source/FeltVoice.cpp FeltSynth::findVoiceToSteal",
         "portedTo": "felt_synth.h",
         "deviations": [
           "single MIDI channel; note-off by host note id",

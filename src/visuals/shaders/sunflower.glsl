@@ -20,6 +20,7 @@ vec3 seedAt(float i, float cone) {
 }
 // The seed nearest to p. phi is p's angle round the middle, ic the seed number that would sit at its distance out,
 // and q says how many seeds go round there for each one going out (it picks which two spirals to walk along).
+// After "Inverse Spherical Fibonacci", published by Inigo Quilez, after Keinert and others.
 float seedNear(vec3 p, float phi, float ic, float q, float last, float cone, out vec3 at) {
   float k = max(2.0, floor(log(sqrt(5.0) * max(q, 1.0)) / log(GOLD * GOLD)));
   float Fk = pow(GOLD, k) / sqrt(5.0);

@@ -8,6 +8,26 @@
 // integrated = gated (−70 LUFS absolute, −10 LU relative) over 400 ms blocks
 // stepping 100 ms, per the spec; true peak is the Annex 2 four-phase FIR.
 
+/*! The weighting filter, worked out for any rate, follows ebur128_init_filter of libebur128:
+ *
+ * Copyright (c) 2011 Jan Kokemüller
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+ * and associated documentation files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+ * BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
 /** Absolute gate: 400 ms blocks below this are ignored for integrated loudness. */
 export const ABSOLUTE_GATE_LUFS = -70
 /** Relative gate: blocks more than this below the ungated mean are ignored. */
@@ -41,7 +61,8 @@ export interface KWeighting {
 
 // Analog prototypes behind the coefficients the spec tabulates at 48 kHz; the
 // bilinear transform below reproduces those tables to ~1e-14 and gives the
-// filter for any other rate (the libebur128 derivation).
+// filter for any other rate. The derivation and the numbers are libebur128's,
+// whose notice stands at the head of this file.
 const SHELF_F0 = 1681.974450955533
 const SHELF_GAIN_DB = 3.999843853973347
 const SHELF_Q = 0.7071752369554196

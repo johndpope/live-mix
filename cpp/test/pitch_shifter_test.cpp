@@ -833,6 +833,7 @@ static void check_chords() {
   }
 }
 
+// Pink noise by Paul Kellett's filter of three poles.
 static std::vector<float> pink_noise(float seconds, float rate, float gain) {
   std::vector<float> x = noise(seconds, rate, gain);
   double b0 = 0.0, b1 = 0.0, b2 = 0.0;

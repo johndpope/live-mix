@@ -1,7 +1,7 @@
 // The compressor. The standard fixes its static curve and leaves the rest to
 // the browser: how it looks ahead, how fast it lets go, how its gain is
-// smoothed. Every browser in use carries one design, written for WebKit and
-// kept in Chromium, and this follows it, step for step, in double precision.
+// smoothed. This follows the design that was written for WebKit and is kept
+// in Chromium, step for step, in double precision.
 
 /*! The compressor of the offline context follows the DynamicsCompressor of WebKit and Chromium:
  *

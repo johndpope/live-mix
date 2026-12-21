@@ -59,6 +59,7 @@ void syHit(float t, float m, int id, vec3 n, vec3 q) {
   if (abs(m) < t * syPx * 1.2) syNear = min(syNear, t);
   if (m > 0.0 && t < syT) { syT = t; syId = id; syN = n; syQ = q; }
 }
+// Where the ray meets a box, and on which side: after Inigo Quilez's "Box - occlusion".
 void syBox(vec3 ro, vec3 rd, vec3 at, vec3 half_) {
   vec3 m = 1.0 / (rd + vec3(1e-5)), n = m * (ro - at), k = abs(m) * half_, t1 = -n - k, t2 = -n + k;
   float tN = max(max(t1.x, t1.y), t1.z), tF = min(min(t2.x, t2.y), t2.z);

@@ -29,6 +29,7 @@ import {
 
 // --- Ids ---------------------------------------------------------------------------------
 
+// Both numbers, and the step they are used in, are those of the published specification of xxHash, by Yann Collet.
 const MIX_A = 0x9e3779b1
 const MIX_B = 0x85ebca77
 

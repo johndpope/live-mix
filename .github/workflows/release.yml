@@ -1,15 +1,21 @@
 name: Release
 
-# Distribution: GitHub Packages (npm.pkg.github.com), private, scoped
-# @kieranklaassen. Publishing authenticates with the workflow's own
-# GITHUB_TOKEN (packages: write) — no long-lived secret in this repo.
+# Releases of the package go to the public npm registry, and only releases do.
 #
 # Every push to main:
-# - with pending changesets: publishes a `next` snapshot
-#   (0.0.0-next-<timestamp>) so adoption PRs in the apps can pin a build, and
-#   opens/updates the "Version Packages" PR (needs the repo setting
-#   "Allow GitHub Actions to create and approve pull requests");
-# - after that PR merges: publishes the versioned release with the `latest` tag.
+# - `next` opens the pull request of the next version, or brings it up to date:
+#   the version number, and the release texts of .changeset/ moved into
+#   CHANGELOG.md (needs the repository setting "Allow GitHub Actions to create and
+#   approve pull requests");
+# - `pack` asks npm whether it has the version that package.json names. Where it
+#   has not, as after that pull request was merged, the package is built, installed
+#   in an empty folder and played there, and `publish` publishes that very file.
+#
+# No npm token is stored anywhere. npm is told once that this file of this repository
+# may publish the package out of the environment `npm`, and `publish` shows npm the
+# short-lived proof of who it is that GitHub gives a job with `id-token: write`. It is
+# the only job with that right, and it runs nothing of this repository and none of its
+# packages. How npm is told, and the first version: docs/contributing.md, "Releasing".
 
 on:
   push:
@@ -18,13 +24,15 @@ on:
 concurrency: release-${{ github.ref }}
 
 permissions:
-  contents: write
-  pull-requests: write
-  packages: write
+  contents: read
 
 jobs:
-  release:
+  next:
+    name: Pull request of the next version
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,32 +44,102 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          registry-url: https://npm.pkg.github.com
-          scope: '@kieranklaassen'
 
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # setup-node writes the registry auth for npm; pnpm publish (what
-      # `changeset publish` runs under a pnpm packageManager) reads ~/.npmrc.
-      - name: Authenticate pnpm against GitHub Packages
-        run: echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Version or publish
-        id: changesets
+      # It opens the pull request and does no more: the job `publish` publishes. Its
+      # `publish` is the shell's `true`, which does nothing. With none the action writes
+      # into the pull request that one has to publish to npm by hand after the merge.
+      - name: Open the pull request, or bring it up to date
         uses: changesets/action@v1
         with:
-          publish: pnpm release
-          title: 'chore: version packages'
+          title: 'chore: version packages (merging it publishes to npm)'
           commit: 'chore: version packages'
+          publish: 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish next snapshot
-        if: steps.changesets.outputs.published != 'true' && steps.changesets.outputs.hasChangesets == 'true'
-        run: pnpm release:snapshot
+  pack:
+    name: Pack a version that npm has not
+    runs-on: ubuntu-latest
+    outputs:
+      due: ${{ steps.release.outputs.due }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      # What this job builds is published, so it takes nothing out of a cache that
+      # other jobs write to.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Ask npm for this version
+        id: release
+        run: node scripts/release-due.mjs
+
+      - name: Install
+        if: steps.release.outputs.due == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck and build
+        if: steps.release.outputs.due == 'true'
+        run: pnpm typecheck && pnpm build
+
+      - name: Pack it, and try it in an empty folder
+        if: steps.release.outputs.due == 'true'
+        run: pnpm pack:check --to tmp/package
+
+      - uses: actions/upload-artifact@v4
+        if: steps.release.outputs.due == 'true'
+        with:
+          name: package
+          path: tmp/package/*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: Publish it to npm
+    needs: pack
+    if: needs.pack.outputs.due == 'true'
+    runs-on: ubuntu-latest
+    # npm looks at the repository and at the name of this file, and not at the branch.
+    # The environment is what keeps another branch from publishing: its rules, which are
+    # settings of the repository, let only `main` in, and ask for an approval.
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+
+      # The npm that comes with Node 22 is too old to show npm that proof.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Publish
+        run: npm publish ./*.tgz
+
+  announce:
+    name: Tag it and make the release on GitHub
+    needs: [pack, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # The release texts stay where they are: those of one version can be several
+      # times as long as the text of a release on GitHub may be.
+      - name: Tag and release
+        run: |
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes "
+          \`npm install @kieranklaassen/live-mix@$VERSION\`
+
+          [What changed]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/CHANGELOG.md)"
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.pack.outputs.version }}

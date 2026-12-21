@@ -7,6 +7,6 @@
     "faust": "2.88.0",
     "generator": "scripts/build-faust.sh",
     "libraries": ["reverbs.lib zita_rev1_stereo (Julius O. Smith III, STK-4.3)"],
-    "algorithm": "hall-reverb by Fons Adriaensen"
+    "algorithm": "zita-rev1 by Fons Adriaensen"
   }
 }

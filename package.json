@@ -1,6 +1,6 @@
 {
   "name": "@kieranklaassen/live-mix",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "A mixing engine on raw Web Audio with tracks, sends, a transport, clips, live input and WASM devices, and a program that makes music and sound effects in Node with no browser.",
   "type": "module",
   "license": "MIT",
@@ -37,11 +37,13 @@
     "dist",
     "!dist/.made-of",
     "cpp",
+    "!cpp/test",
     "native",
     "pro-ui/README.md",
     "pro-ui/docs",
     "skills",
-    "README.md"
+    "README.md",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "bin": {
     "live-mix": "dist/node/cli.js"
@@ -174,9 +176,7 @@
     "docs:api": "typedoc",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm pack:check",
     "changeset": "changeset",
-    "version-packages": "changeset version",
-    "release": "pnpm typecheck && pnpm build && changeset publish",
-    "release:snapshot": "pnpm typecheck && changeset version --snapshot next && pnpm build && changeset publish --tag next --no-git-tag"
+    "version-packages": "changeset version"
   },
   "peerDependencies": {
     "@webaudiomodules/api": "2.0.0-alpha.6",
@@ -237,7 +237,8 @@
   },
   "packageManager": "pnpm@10.33.3",
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "access": "restricted"
+    "@kieranklaassen:registry": "https://registry.npmjs.org",
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
   }
 }

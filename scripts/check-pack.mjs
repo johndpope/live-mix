@@ -3,17 +3,22 @@
 // `files`/`exports` mistakes that `npm link` hides. Then installs the tarball in
 // an empty folder and makes sound with it there, from a script and with the program,
 // which also reads a folder of sounds into a library and answers a call as a server.
+//
+// `--to <folder>` leaves the tarball in that folder once all of it holds, so that
+// what a release publishes is the very file that was tried here.
 
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { parseArgs } from 'node:util'
 
 import { rolldown } from 'rolldown'
 
+const { to } = parseArgs({ options: { to: { type: 'string' } } }).values
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 const dir = mkdtempSync(join(tmpdir(), 'live-mix-pack-'))
 
@@ -254,6 +259,10 @@ try {
   const found = await answerOf(command, place, asked)
   if (!found.includes('"try@1"')) throw new Error(`check-pack: live-mix mcp says ${found}`)
 
+  if (to !== undefined) {
+    mkdirSync(to, { recursive: true })
+    copyFileSync(tarball, join(to, basename(tarball)))
+  }
   console.log(
     `check-pack: ${files.size} files, ${targets.length} targets of exports and bin resolve, ` +
       `${located} files found from where the scripts look for them, ` +

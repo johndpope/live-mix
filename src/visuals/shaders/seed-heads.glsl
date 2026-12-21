@@ -44,7 +44,8 @@ vec2 shPar(vec2 q, float k, float c, float L, float b, float n, float seed, bool
 }
 
 // One half of a head (side 1 is the near one): the parasols standing on a ball, found by the numbering of a sunflower's seeds.
-// The ball has radius 1; b is the softness, gone how bare one side is, m turns it.
+// The ball has radius 1; b is the softness, gone how bare one side is, m turns it. The search is after
+// "Inverse Spherical Fibonacci", published by Inigo Quilez, after Keinert and others.
 vec4 shHalf(vec2 q, float side, mat3 m, float b, float gone) {
  const float D = 4.5, RL = 0.93, RA = 0.83, PHI = 1.61803399;
  vec3 rd = normalize(vec3(q, -D));

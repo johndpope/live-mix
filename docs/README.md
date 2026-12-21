@@ -5,8 +5,8 @@ generated from the fourteen public entries and lives in CI, not in git.
 
 ## Start
 
-- [Getting started](./getting-started.md) — install (`github:#sha` today,
-  GitHub Packages once published), Vite, worklet/`.wasm` asset resolution,
+- [Getting started](./getting-started.md) — install (a release from
+  npm, or any commit from the repository), Vite, worklet/`.wasm` asset resolution,
   a first engine, iOS output activation, headless tests. The
   [README](../README.md#quick-start) has the shortest path: a hello mix and
   six type-checked examples.

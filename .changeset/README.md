@@ -5,5 +5,6 @@ While the package is `0.x`, a **minor** bump means breaking and a **patch** bump
 means everything else; both consumer apps pin exact versions and migrate one at a
 time per breaking bump.
 
-Merging the "Version Packages" PR that the release workflow opens publishes to
-GitHub Packages with the workflow's own `GITHUB_TOKEN`.
+Merging the pull request "chore: version packages (merging it publishes to npm)", which
+the release workflow opens, does what its title says once the run after it is approved:
+[Releasing](../docs/contributing.md#releasing).

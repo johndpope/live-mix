@@ -148,7 +148,7 @@ static double largest_difference(const Stereo& a, const Stereo& b) {
 
 // --- material --------------------------------------------------------------------------------
 
-// Pink-ish noise at an RMS of `gain`.
+// Pink-ish noise (Paul Kellett's filter of three poles) at an RMS of `gain`.
 static std::vector<float> pink(float seconds, float gain) {
   std::vector<float> out(static_cast<size_t>(seconds * kRate));
   double b0 = 0, b1 = 0, b2 = 0;
