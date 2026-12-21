@@ -141,7 +141,8 @@ class Sift : public kit::DeviceBase<sift::kNumParams> {
     return magnitude;
   }
 
-  // The middle of nine values: 19 exchanges, no branch.
+  // The middle of nine values: 19 exchanges, no branch. Their order is that
+  // of opt_med9 by Nicolas Devillard, which is in the public domain.
   template <typename T>
   static T median9(T a, T b, T c, T d, T e, T f, T g, T h, T i) {
     order(b, c), order(e, f), order(h, i);

@@ -1,5 +1,5 @@
 // Colours moved as the eye sees them: a hue turned, a colour made paler or more vivid, with how light it is kept. The
-// numbers are OKLab's, a space in which equal steps look equal.
+// numbers are those of OKLab, by Björn Ottosson, a space in which equal steps look equal.
 //
 // Pure: no React, no DOM, no audio.
 

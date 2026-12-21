@@ -108,7 +108,7 @@ static double worst_difference(const Stereo& a, const Stereo& b, size_t from = 0
   return worst;
 }
 
-// Noise whose power falls 3 dB an octave, as music's does (Paul Kellet's filter).
+// Noise whose power falls 3 dB an octave, as music's does (Paul Kellett's filter).
 static std::vector<float> pink(float seconds, float gain) {
   std::vector<float> out(static_cast<size_t>(seconds * kRate));
   double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;

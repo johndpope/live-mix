@@ -4,8 +4,9 @@
 
 namespace livemix {
 
-// juce::Synthesiser's note/pedal bookkeeping (JUCE 8,
-// juce_audio_basics/synthesisers/juce_Synthesiser.cpp) for one MIDI channel,
+// juce::Synthesiser's note/pedal bookkeeping (JUCE 7.0.12, under the ISC
+// licence, juce_audio_basics/synthesisers/juce_Synthesiser.cpp; the notice is
+// in THIRD-PARTY-NOTICES.md) for one MIDI channel,
 // plus Felt's FeltSynth::findVoiceToSteal (FeltVoice.cpp:218-257). Written
 // JUCE-free so the same voice logic runs behind the device ABI:
 // - noteOn: voices already playing the same note are released with tail-off,

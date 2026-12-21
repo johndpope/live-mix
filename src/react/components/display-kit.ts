@@ -54,6 +54,20 @@ export const lerp = (from: number, to: number, t: number): number => from + (to 
 export const crisp = (value: number): number => Math.floor(value) + 0.5
 
 /**
+ * A number from 0 up to 1 that looks thrown and is the same every time for the
+ * same two whole numbers: where a plate strews its marks, and what the worked
+ * example of a display draws. The two are put into one number, the index above
+ * and the draw below, and the last step of MurmurHash3 mixes it. It repeats
+ * after 65,536 indexes.
+ */
+export function dice(index: number, draw = 0): number {
+  let h = ((index + 1) << 16) ^ (draw + 1)
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+
+/**
  * The ground of a display, over the whole canvas: the plate with its finish
  * hushed, a shade nearer its ink, and a line around it. Returns the box to draw in, `pad` pixels inside
  * the line (default 3).

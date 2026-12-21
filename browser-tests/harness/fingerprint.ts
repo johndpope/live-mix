@@ -4,6 +4,8 @@
 // same session are aligned to within a render quantum, so what must agree is
 // the energy envelope and the spectral balance, not individual samples.
 
+import { Fft } from '../../src/core/devices/native/cleanup/fft'
+
 export interface Fingerprint {
   sampleRate: number
   frames: number
@@ -72,12 +74,13 @@ export function fingerprint(
   const window = hann(fftSize)
   const re = new Float64Array(fftSize)
   const im = new Float64Array(fftSize)
+  const transform = new Fft(fftSize)
   for (let start = 0; start + fftSize <= left.length; start += fftSize / 2) {
     for (let i = 0; i < fftSize; i += 1) {
       re[i] = left[start + i] * window[i]
       im[i] = 0
     }
-    fft(re, im)
+    transform.forward(re, im)
     for (let bin = 1; bin < fftSize / 2; bin += 1) {
       const hz = (bin * sampleRate) / fftSize
       const band = bandFor(hz, edges)
@@ -118,42 +121,6 @@ function hann(size: number): Float64Array {
   const window = new Float64Array(size)
   for (let i = 0; i < size; i += 1) window[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (size - 1))
   return window
-}
-
-/** In-place radix-2 FFT (size must be a power of two). */
-export function fft(re: Float64Array, im: Float64Array): void {
-  const n = re.length
-  for (let i = 1, j = 0; i < n; i += 1) {
-    let bit = n >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j ^= bit
-    if (i < j) {
-      ;[re[i], re[j]] = [re[j], re[i]]
-      ;[im[i], im[j]] = [im[j], im[i]]
-    }
-  }
-  for (let size = 2; size <= n; size <<= 1) {
-    const angle = (-2 * Math.PI) / size
-    const wr = Math.cos(angle)
-    const wi = Math.sin(angle)
-    for (let start = 0; start < n; start += size) {
-      let cr = 1
-      let ci = 0
-      for (let k = 0; k < size / 2; k += 1) {
-        const a = start + k
-        const b = a + size / 2
-        const tr = re[b] * cr - im[b] * ci
-        const ti = re[b] * ci + im[b] * cr
-        re[b] = re[a] - tr
-        im[b] = im[a] - ti
-        re[a] += tr
-        im[a] += ti
-        const next = cr * wr - ci * wi
-        ci = cr * wi + ci * wr
-        cr = next
-      }
-    }
-  }
 }
 
 export interface FingerprintDiff {

@@ -14,7 +14,9 @@
 // all-pass branches (the closed form for its poles, as a series in the nome
 // of the transition width), moved a quarter of the rate up the band: the two
 // branches then pass everything and differ by a quarter turn where the
-// low-pass passed or stopped. Four sections a chain keep the pair within two
+// low-pass passed or stopped. They are worked out as in PolyphaseIir2Designer
+// of HIIR, by Laurent de Soras (2005), which is under the WTFPL, version 2.
+// Four sections a chain keep the pair within two
 // degrees of the quarter turn from 20 Hz to the same distance under half the
 // rate (measured: 1.0 degree at 44.1 and 48 kHz, 1.6 at 96 kHz; the device's
 // harness holds it).

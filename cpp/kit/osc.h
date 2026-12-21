@@ -94,7 +94,7 @@ struct SineOsc {
   }
 };
 
-// Noise colours. Pink is Paul Kellet's economy filter (±0.5 dB of 1/f from
+// Noise colours. Pink is Paul Kellett's economy filter (±0.5 dB of 1/f from
 // 40 Hz to Nyquist at 44.1 kHz), scaled to an RMS near 0.2 so its peaks stay
 // inside full scale; brown is a leaky integrator.
 struct Noise {

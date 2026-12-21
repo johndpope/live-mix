@@ -2,9 +2,10 @@
 // track. The track is cut into segments that overlap by a quarter, each is
 // handed to the model, and the answers are added back together with the most
 // weight on the middle of each, where a model is surest. The cutting and the
-// weights are the model's reference implementation's, since a model answers
-// best to what it was trained on, and so is the bringing of the track to a
-// mean of 0 and a deviation of 1 first. A model that was trained on sound as
+// weights are the model's reference implementation's (its notice is in
+// THIRD-PARTY-NOTICES.md), since a model answers best to what it was trained
+// on, and so is the bringing of the track to a mean of 0 and a deviation of 1
+// first. A model that was trained on sound as
 // it is says so, and is handed the track's own values. The runner knows
 // nothing else about the model: one of another kind takes its place by
 // answering `run`.

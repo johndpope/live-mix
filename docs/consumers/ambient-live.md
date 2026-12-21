@@ -91,8 +91,8 @@ the host's two test plug-ins.
   native harness. The library never builds `.wasm` inside a consumer's
   install — this is the app's own artefact.
 - CI (`.github/workflows/ci.yml`): Actions run on this public repo;
-  `lint`/`scan_ruby` are green, the Node jobs need `LIVE_MIX_NPM_TOKEN` to
-  `npm ci` the private dependency (an open item for Kieran).
+  `lint`/`scan_ruby` are green. The Node jobs needed `LIVE_MIX_NPM_TOKEN` to
+  `npm ci` the dependency while it was private; now that it is public they need no token.
 - Verification per the plan: `npm ci && npm run check && npm test`,
   `bin/rails db:test:prepare test && bin/rails test:system`, `bin/vite
 build` and a manual `bin/dev` — the worklet and `.wasm` load in dev, build,

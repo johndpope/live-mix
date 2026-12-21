@@ -11,6 +11,7 @@
 // device takes them: of several held keys the comb stands on the one the
 // voice plays, and it slides there as the voice does.
 
+import { Fft } from '../../../core/devices/native/cleanup/fft'
 import {
   INK,
   clamp,
@@ -233,12 +234,12 @@ const FM_BASS_POINTS = 1024
 const FM_BASS_SIDEBANDS = 240
 /** The highest partial there can be, in halves of the key: the last sideband at Ratio 7. */
 const FM_BASS_HALVES = 2 + FM_BASS_SIDEBANDS * FM_BASS_STEPS[FM_BASS_STEPS.length - 1]
-const FM_BASS_COS = Float64Array.from({ length: FM_BASS_POINTS }, (_, k) =>
-  Math.cos((TAU * k) / FM_BASS_POINTS),
-)
-const FM_BASS_SIN = Float64Array.from({ length: FM_BASS_POINTS }, (_, k) =>
-  Math.sin((TAU * k) / FM_BASS_POINTS),
-)
+/**
+ * The partials are read off a transform: a sum taken sideband by sideband costs a
+ * hundred times as much, and the comb of a sounding note is worked out again on
+ * every frame of its Bite.
+ */
+const fmBassTransform = new Fft(FM_BASS_POINTS)
 
 /** What the partials are worked out on: one cycle of the modulator, the carrier's turn under it, and the partials as they add up. */
 export interface FmBassBench {
@@ -300,45 +301,6 @@ function fmBassWave(bench: FmBassBench, beta: number, perCycle: number): Float32
 }
 
 /**
- * A Fourier transform of `FM_BASS_POINTS` complex points in place, by halves:
- * point n becomes the sum of every point k turned back by n k of a cycle. A
- * sum taken sideband by sideband costs a hundred times as much, and the comb
- * of a sounding note is worked out again on every frame of its Bite.
- */
-function fmBassTransform(re: Float64Array, im: Float64Array): void {
-  const points = FM_BASS_POINTS
-  for (let i = 1, j = 0; i < points; i++) {
-    let bit = points >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j ^= bit
-    if (i >= j) continue
-    const keptRe = re[i]
-    const keptIm = im[i]
-    re[i] = re[j]
-    im[i] = im[j]
-    re[j] = keptRe
-    im[j] = keptIm
-  }
-  for (let size = 2; size <= points; size <<= 1) {
-    const stride = points / size
-    for (let start = 0; start < points; start += size) {
-      for (let k = 0; k < size / 2; k++) {
-        const cos = FM_BASS_COS[k * stride]
-        const sin = -FM_BASS_SIN[k * stride]
-        const a = start + k
-        const b = a + size / 2
-        const turnedRe = re[b] * cos - im[b] * sin
-        const turnedIm = re[b] * sin + im[b] * cos
-        re[b] = re[a] - turnedRe
-        im[b] = im[a] - turnedIm
-        re[a] += turnedRe
-        im[a] += turnedIm
-      }
-    }
-  }
-}
-
-/**
  * `FmBass::process` taken apart: the carrier at the key, its phase moved
  * `index` radians by a modulator at `step` halves of the key, and the sub.
  * A sideband stands `step` halves from the next; the ones that fall under
@@ -376,7 +338,7 @@ export function fmBassPartials(
     turnRe[k] = Math.cos(turn)
     turnIm[k] = Math.sin(turn)
   }
-  fmBassTransform(turnRe, turnIm)
+  fmBassTransform.forward(turnRe, turnIm)
   // Under a sine no sideband past the device's fit is above -60 dB. The fit is not asked about a
   // modulator that bends itself: it says where the device caps the index, and the sidebands of
   // such a modulator in the bass reach several times as far above the comb's floor.

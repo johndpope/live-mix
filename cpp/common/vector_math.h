@@ -1,5 +1,17 @@
 #pragma once
 
+// The sines and the hyperbolic tangents below are written after k_sinf.c, k_cosf.c,
+// s_sinf.c, s_expm1f.c and s_tanhf.c of FreeBSD, by way of musl, and keep their notice:
+//
+// ====================================================
+// Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+//
+// Developed at SunPro, a Sun Microsystems, Inc. business.
+// Permission to use, copy, modify, and distribute this
+// software is freely granted, provided that this notice
+// is preserved.
+// ====================================================
+
 #include <cmath>
 
 #if defined(__wasm_simd128__)

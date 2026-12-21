@@ -12,6 +12,7 @@
 #include <cstdlib>
 
 #include "../devices/horns/horns.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 using namespace testkit;
@@ -170,24 +171,7 @@ static std::vector<double> spectrum(const std::vector<float>& x, size_t from) {
     a[i] = from + i < x.size() ? w * x[from + i] : 0.0;
     window_sum += w;
   }
-  for (size_t i = 1, j = 0; i < n; ++i) {
-    size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) std::swap(a[i], a[j]);
-  }
-  for (size_t len = 2; len <= n; len <<= 1) {
-    const std::complex<double> root = std::polar(1.0, -2.0 * kPi / static_cast<double>(len));
-    for (size_t i = 0; i < n; i += len) {
-      std::complex<double> w = 1.0;
-      for (size_t k = 0; k < len / 2; ++k) {
-        const std::complex<double> u = a[i + k], v = a[i + k + len / 2] * w;
-        a[i + k] = u + v;
-        a[i + k + len / 2] = u - v;
-        w *= root;
-      }
-    }
-  }
+  fourier_transform(a);
   std::vector<double> out(n / 2);
   for (size_t k = 0; k < n / 2; ++k) out[k] = 2.0 * std::abs(a[k]) / window_sum;
   return out;

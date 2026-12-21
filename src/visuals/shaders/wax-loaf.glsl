@@ -205,7 +205,7 @@ vec4 wlSlab(vec3 ro, vec3 rd, vec3 c, vec3 n, vec3 e1, vec3 e2, float th, out fl
   edge = d1 > 0. && d2 < d1 ? 1. : 0.;
   return t < 0. ? vec4(q, 9., 1e4) : vec4(q, min(d1, d2), t);
 }
-// The soft shadow of an upright box.
+// The soft shadow of an upright box, after Inigo Quilez's "Box - fake soft shadow".
 float wlBoxShade(vec3 o, vec3 h) {
   vec3 a = -o / wlL - h / abs(wlL), b = -o / wlL + h / abs(wlL);
   float tN = max(max(a.x, a.y), a.z), tF = min(min(b.x, b.y), b.z);

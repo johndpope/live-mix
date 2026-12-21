@@ -94,7 +94,7 @@ void psLattice(vec2 p, vec2 c, vec2 o, float thin, float thick, float per) {
   if (uOwn[2] > 0.0) { p = rot(0.7853982 * uOwn[2]) * p; thick = mix(thick, thin * 1.5, uOwn[2]); }
   psId = floor((p - o) / c);
   thin *= exp2(-0.5 * uOwn[0]); thick *= exp2(-0.3 * uOwn[0]);
-  if (uOwn[2] < 0.0) {                  // panes of every shape: the nearest of points strewn about the middles of the panes
+  if (uOwn[2] < 0.0) {                  // panes of every shape: the nearest of points strewn about the middles of the panes, the edges found as in Inigo Quilez's "Voronoi - distances"
     vec2 at = (p - o) / c, from = vec2(0.0), id = psId, best = vec2(9.0);
     float j = -uOwn[2], e = 9.0;
     for (int n = 0; n < 9; n++) {

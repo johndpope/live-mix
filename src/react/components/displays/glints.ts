@@ -13,6 +13,7 @@ import {
   INK,
   clamp,
   clipped,
+  dice,
   dot,
   fillRect,
   follow,
@@ -254,13 +255,6 @@ export function glintsSpark(reading: number): GlintsSpark | null {
     late: ((code >> 9) & 4095) * GLINTS_LATE_STEP_SEC,
     loud: (code >> 21) & 7,
   }
-}
-
-/** A number in 0..1 that is the same every time for the same spark and draw: the worked example's dice. */
-function dice(index: number, draw: number): number {
-  let h = Math.imul(index + 1, 374761393) ^ Math.imul(draw + 1, 668265263)
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
 /** The gain Mix gives the sparks: `kit::equal_power`, the sine of Mix quarter turns. */

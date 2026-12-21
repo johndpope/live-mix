@@ -25,6 +25,7 @@ float fsBox(vec3 p, float s) {
 float fsHill(float x) { x = abs(fract(x) - 0.5) * 2.0; return x * x * (3.0 - 2.0 * x); }
 // Fold into one corner, turn a little, treble, pierce: four times over. What is left is a box.
 // a is one block; b repeats it without end, so its holes join into streets.
+// The fold is after Menger.frag of Fragmentarium Web, by Mikael Hvidtfeldt Christensen.
 float mapd(vec3 p) {
   vec3 w = p;
   if (uVar > 0.5) p = mod(p + 1.0, 2.0) - 1.0;

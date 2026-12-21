@@ -6,6 +6,7 @@
 // folds back at the top of the keyboard.
 
 #include "../devices/fm-glass/fm_glass.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 #include <complex>
@@ -68,24 +69,7 @@ static std::vector<double> power_spectrum(const std::vector<float>& x, size_t fr
     const double w = 0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(n));
     a[i] = from + i < x.size() ? w * x[from + i] : 0.0;
   }
-  for (size_t i = 1, j = 0; i < n; ++i) {
-    size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) std::swap(a[i], a[j]);
-  }
-  for (size_t len = 2; len <= n; len <<= 1) {
-    const std::complex<double> step = std::polar(1.0, -2.0 * kPi / static_cast<double>(len));
-    for (size_t i = 0; i < n; i += len) {
-      std::complex<double> w = 1.0;
-      for (size_t k = 0; k < len / 2; ++k) {
-        const std::complex<double> u = a[i + k], v = a[i + k + len / 2] * w;
-        a[i + k] = u + v;
-        a[i + k + len / 2] = u - v;
-        w *= step;
-      }
-    }
-  }
+  fourier_transform(a);
   std::vector<double> power(n / 2);
   for (size_t i = 0; i < n / 2; ++i) power[i] = std::norm(a[i]);
   return power;

@@ -1611,7 +1611,7 @@ describe('the compiled devices against what is drawn of them', () => {
     const device = await loadWasmDevice('tamer', RATE)
     const params = stock.get('tamer')?.params ?? {}
     for (const [name, value] of Object.entries(values)) device.set(params[name], value)
-    // White noise through three one-pole filters whose sum falls 3 dB an octave.
+    // White noise through three one-pole filters whose sum falls 3 dB an octave (Paul Kellett's).
     const white = noiseSource()
     const bed = new Float32Array(RATE * 3)
     let b0 = 0

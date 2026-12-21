@@ -7,7 +7,17 @@
  * @module live-mix
  */
 
-export const LIVE_MIX_VERSION = '0.1.0'
+/** The version in package.json, which scripts/build.mjs puts here. */
+declare const LIVE_MIX_RELEASE: string
+
+/**
+ * The version of the package. Where the sources run as they are, as in a test,
+ * nobody has put it here. (package.json itself is not imported: the browser tests
+ * load these sources in Node, which takes a JSON file only with an attribute, and
+ * with one the whole file would be in every page that imports this entry.)
+ */
+export const LIVE_MIX_VERSION: string =
+  typeof LIVE_MIX_RELEASE === 'undefined' ? '0.0.0-source' : LIVE_MIX_RELEASE
 
 export * from './core/clips'
 export * from './core/automation'

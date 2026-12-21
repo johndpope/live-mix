@@ -15,6 +15,7 @@ import {
   type Values,
 } from '../../src/lab/runner.ts'
 import { benchSource, silence } from '../../src/lib/still.ts'
+import { Fft } from '../../../src/core/devices/native/cleanup/fft.ts'
 
 const LABS = fileURLToPath(new URL('../../public/labs/', import.meta.url))
 
@@ -177,6 +178,11 @@ export function mean(x: Float32Array, from = 0, to = x.length): number {
   let sum = 0
   for (let i = from; i < to; i += 1) sum += x[i]!
   return sum / Math.max(1, to - from)
+}
+
+/** The spectrum of `re` and `im` in place: as many points as a power of two. */
+export function transform(re: Float64Array, im: Float64Array) {
+  new Fft(re.length).forward(re, im)
 }
 
 /**

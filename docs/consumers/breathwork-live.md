@@ -61,8 +61,8 @@ the session hooks (`setMusicVolume` so its dip stays its own, `steer` or
   (`config/deploy.yml` `builder.secrets`; `.kamal/secrets` must set
   `LIVE_MIX_TOKEN=$KAMAL_REGISTRY_PASSWORD` before the next `bin/kamal build`
   — an open item for Kieran) rewriting `github.com` URLs for the `github:`
-  dependency. Switches to the `.npmrc` + `NPM_TOKEN` path once the registry
-  publish exists ([getting started §1](../getting-started.md#1-install)).
+  dependency. Neither is needed any more: the repository is public, and a release on
+  npm needs no token either ([getting started §1](../getting-started.md#1-install)).
 - CI (`.github/workflows/ci.yml`): `LIVE_MIX_NPM_TOKEN` (classic PAT, `repo`
   - `read:packages`) authenticates git for `npm ci`. Actions on this private
     repo are billing-blocked at the time of writing.

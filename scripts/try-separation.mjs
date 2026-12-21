@@ -141,31 +141,29 @@ function centroidHz(channels, sampleRate) {
   return total > 0 ? weighted / total : 0
 }
 
-/** An in-place radix-2 transform, enough for a measure. */
+/**
+ * The spectrum of `re` and `im` in place, enough for a measure: as many points as a
+ * power of two. Every `apart`-th point is a row, and bin `k` of row `r` is kept at
+ * `k * apart + r`. Each pass joins the rows in pairs, the second of a pair turned by
+ * how much later it begins, until one row is left, in order.
+ */
 function fft(re, im) {
-  const n = re.length
-  for (let i = 1, j = 0; i < n; i += 1) {
-    let bit = n >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j ^= bit
-    if (i < j) {
-      ;[re[i], re[j]] = [re[j], re[i]]
-      ;[im[i], im[j]] = [im[j], im[i]]
-    }
-  }
-  for (let half = 1; half < n; half *= 2) {
-    for (let k = 0; k < half; k += 1) {
-      const angle = (-Math.PI * k) / half
-      const wr = Math.cos(angle)
-      const wi = Math.sin(angle)
-      for (let a = k; a < n; a += 2 * half) {
-        const b = a + half
-        const tr = re[b] * wr - im[b] * wi
-        const ti = re[b] * wi + im[b] * wr
-        re[b] = re[a] - tr
-        im[b] = im[a] - ti
-        re[a] += tr
-        im[a] += ti
+  const half = re.length / 2
+  for (let apart = half; apart >= 1; apart /= 2) {
+    const [wasRe, wasIm] = [re.slice(), im.slice()]
+    for (let k = 0; k * apart < half; k += 1) {
+      const angle = (-Math.PI * k * apart) / half
+      const [wr, wi] = [Math.cos(angle), Math.sin(angle)]
+      for (let row = 0; row < apart; row += 1) {
+        const first = 2 * k * apart + row
+        const second = first + apart
+        const tr = wasRe[second] * wr - wasIm[second] * wi
+        const ti = wasRe[second] * wi + wasIm[second] * wr
+        const bin = k * apart + row
+        re[bin] = wasRe[first] + tr
+        im[bin] = wasIm[first] + ti
+        re[bin + half] = wasRe[first] - tr
+        im[bin + half] = wasIm[first] - ti
       }
     }
   }

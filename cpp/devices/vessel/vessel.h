@@ -459,7 +459,7 @@ class Vessel : public kit::DeviceBase<vessel::kNumParams> {
     return average;
   }
 
-  // Air's noise: equal power in every octave (Paul Kellet's three-pole
+  // Air's noise: equal power in every octave (Paul Kellett's three-pole
   // filter on white noise), so that as much of it passes a large body as a
   // small one. Its poles are fractions of the sample rate, which leaves the
   // power in each octave the same at every rate. Scaled to the RMS of the

@@ -5,6 +5,7 @@
 // the bands that glide, the shadow and the land lie over all, and the whole is
 // brought to one loudness.
 
+import { Fft } from '../../../core/devices/native/cleanup/fft'
 import { clamp } from '../display-kit'
 import {
   RIDGE_POINTS,
@@ -111,29 +112,8 @@ export const ridgeShadow = (sun: number): { dark: number; length: number } => ({
   length: 0.012 + 0.488 * sun ** 1.5,
 })
 
-/** A transform of `re` and `im` in place; the points are a power of two. */
-function transform(re: Float64Array, im: Float64Array): void {
-  const n = re.length
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j |= bit
-    if (i < j) [re[i], re[j], im[i], im[j]] = [re[j], re[i], im[j], im[i]]
-  }
-  for (let size = 2; size <= n; size *= 2) {
-    for (let k = 0; k < size / 2; k++) {
-      const [c, s] = [Math.cos((-2 * Math.PI * k) / size), Math.sin((-2 * Math.PI * k) / size)]
-      for (let a = k; a < n; a += size) {
-        const b = a + size / 2
-        const [x, y] = [re[b] * c - im[b] * s, re[b] * s + im[b] * c]
-        re[b] = re[a] - x
-        im[b] = im[a] - y
-        re[a] += x
-        im[a] += y
-      }
-    }
-  }
-}
+/** Turns one cycle of a row into its harmonics, in place. */
+const ridgeTransform = new Fft(RIDGE_POINTS)
 
 /** The note that is drawn: what it was played with, and where it and its rows are now. */
 export interface RidgeNote {
@@ -172,8 +152,8 @@ export function ridgeStill(ask: Ask, kept: RidgeStill | null): RidgeStill {
   const nearIm = new Float64Array(RIDGE_POINTS)
   const grainRe = Float64Array.from(ridgeGrain()[0])
   const grainIm = new Float64Array(RIDGE_POINTS)
-  transform(nearRe, nearIm)
-  transform(grainRe, grainIm)
+  ridgeTransform.forward(nearRe, nearIm)
+  ridgeTransform.forward(grainRe, grainIm)
   for (let h = 1; h <= HARMONICS; h++) {
     const mask = gainOf(nearMatter(ridgeNear(ask), h))
     const rough = ridgeRock(ask) * (1 - Math.min(1, mask))
@@ -223,7 +203,7 @@ export function ridgeOvertones(
   const behindRow = (row: 0 | 1) => {
     const re = Float64Array.from(row === 0 ? sight[0].middleSeen : sight[0].farSeen)
     const im = Float64Array.from(row === 0 ? sight[1].middleSeen : sight[1].farSeen)
-    transform(re, im)
+    ridgeTransform.forward(re, im)
     const bands = [1, -1].map((side) => {
       const turn = note.turns[row] + side * eyes.lag
       const at = ridgeBand(ask, hz, row, turn)

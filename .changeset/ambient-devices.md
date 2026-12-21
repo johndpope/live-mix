@@ -2,7 +2,7 @@
 '@kieranklaassen/live-mix': patch
 ---
 
-Ambient devices, built as spec devices on `cpp/kit` and registered by `registerStockWasmDevices()`. Each has a native harness under `cpp/test` and presets in its `device.json`.
+Ambient devices, built as spec devices on `cpp/kit` and registered by `registerStockWasmDevices()`. Each has a native harness in the repository, under `cpp/test`, and presets in its `device.json`.
 
 Ported from the kkfonie DSP (each manifest records the source commit and every deviation from it):
 

@@ -3,6 +3,7 @@
 // the rest asserts what makes it a tail that climbs without arriving.
 
 #include "../devices/spiral/spiral.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 #include <complex>
@@ -151,36 +152,13 @@ static std::vector<float> chord(float seconds, float gain) {
   return out;
 }
 
-// A plain FFT (in place, a power of two) for the spectrum checks.
-static void fft(std::vector<std::complex<double>>& a) {
-  const size_t n = a.size();
-  for (size_t i = 1, j = 0; i < n; ++i) {
-    size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) std::swap(a[i], a[j]);
-  }
-  for (size_t len = 2; len <= n; len <<= 1) {
-    const std::complex<double> turn(std::cos(-2.0 * kPi / len), std::sin(-2.0 * kPi / len));
-    for (size_t i = 0; i < n; i += len) {
-      std::complex<double> w(1.0, 0.0);
-      for (size_t k = 0; k < len / 2; ++k) {
-        const std::complex<double> u = a[i + k], v = a[i + k + len / 2] * w;
-        a[i + k] = u + v;
-        a[i + k + len / 2] = u - v;
-        w *= turn;
-      }
-    }
-  }
-}
-
 // The power in each bin of `n` samples of `x` from `from`, under a Hann window.
 static std::vector<double> power_of(const std::vector<float>& x, size_t from, size_t n) {
   std::vector<std::complex<double>> a(n);
   for (size_t i = 0; i < n; ++i) {
     a[i] = x[from + i] * (0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(n)));
   }
-  fft(a);
+  fourier_transform(a);
   std::vector<double> out(n / 2);
   for (size_t k = 0; k < n / 2; ++k) out[k] = std::norm(a[k]);
   return out;

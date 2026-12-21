@@ -5,7 +5,7 @@ and processes audio for a page over a WebSocket on the loopback interface. It
 is also the page's way into an Ableton Link session, Link Audio included. A
 desktop shell starts it next to its page; the page talks to it through
 `@kieranklaassen/live-mix/native`. The guides and the protocol are in
-[docs/native.md](../../docs/native.md) and [docs/link.md](../../docs/link.md).
+[docs/native.md](https://github.com/kieranklaassen/live-mix/blob/main/docs/native.md) and [docs/link.md](https://github.com/kieranklaassen/live-mix/blob/main/docs/link.md).
 
 ## Build
 
@@ -114,6 +114,6 @@ test fixtures, not something to ship.
 
 The sources here are MIT like the rest of the repository. A binary built from
 them links JUCE, and falls under JUCE's terms: the AGPLv3, or the JUCE licence
-you hold. See [docs/native.md](../../docs/native.md#licensing). The default
+you hold. See [docs/native.md](https://github.com/kieranklaassen/live-mix/blob/main/docs/native.md#licensing). The default
 build also links Ableton Link (GPL v2 or later, or Ableton's proprietary
-licence): [docs/link.md](../../docs/link.md#licensing).
+licence): [docs/link.md](https://github.com/kieranklaassen/live-mix/blob/main/docs/link.md#licensing).

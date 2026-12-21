@@ -18,10 +18,10 @@ DAW-like tools all end up building half a mixer — this is the whole one,
 with zero runtime dependencies, import-safe under SSR and testable headless in
 Node.
 
-> **Status:** `0.x`, pre-release, public repository. Install a pinned commit
-> with `github:kieranklaassen/live-mix#<sha>` today; the npm registry
-> release (GitHub Packages, `@kieranklaassen` scope) is pending. The API
-> changes in minor versions. Details in [docs/status.md](./docs/status.md).
+> **Status:** `0.x`, public repository. Releases go to npm as
+> `@kieranklaassen/live-mix`. Until the first one is out, and for a commit between
+> two of them, install `github:kieranklaassen/live-mix#<sha>`. The API changes in
+> minor versions. Details in [docs/status.md](./docs/status.md).
 
 ![Ten stock effects drawn as pedals, each with its own colour, knobs and display: Shimmer, Tape Echo, Underwater, Seasons, Constellation, Prism, Rotary, Fog, Howl and Octaves](./docs/images/stomp-boxes.jpg)
 
@@ -48,7 +48,9 @@ The third line builds the package on the spot, which takes a minute or two and
 2 GB of memory. npm 12 takes a package from a repository only when it is told
 to, as `--allow-git=root` does. It may warn at the end that a script of the package
 was blocked: that script has run by then. The same line again, later on, brings the
-newest. Then this makes four bars of piano and bass:
+newest. Once the first release is on npm, `npm install @kieranklaassen/live-mix@latest`
+in place of the third line brings it built, without the wait and the 2 GB. Then this
+makes four bars of piano and bass:
 
 <!-- example: examples/readme/four-chords.json -->
 
@@ -112,8 +114,8 @@ npx skills add kieranklaassen/live-mix --global --agent claude-code --skill '*' 
 `gh skill install kieranklaassen/live-mix` is the same with GitHub's own tool, and was not
 tried. An agent that has the tools and no skills reads the same pages with `music_guide`.
 
-Once the package is on the public npm registry, Claude Code takes the program and the
-skills together, as a plug-in that starts `npx -y @kieranklaassen/live-mix mcp`:
+From the first release on npm on, Claude Code takes the program and the skills together,
+as a plug-in that starts `npx -y @kieranklaassen/live-mix mcp`:
 
 ```sh
 claude plugin marketplace add kieranklaassen/live-mix
@@ -273,8 +275,11 @@ run in Node with no DOM shim.
 ### Install
 
 ```sh
-# Today: a pinned commit from the public repository. No token; the prepare
-# script builds dist/ with Node alone (the .wasm artefacts are committed).
+# A release, built already. Before the first one is out npm finds no such package.
+npm install --save-exact @kieranklaassen/live-mix@latest
+
+# Or any commit of the public repository. No token; the prepare script builds
+# dist/ with Node alone (the .wasm artefacts are committed).
 npm install --allow-git=root github:kieranklaassen/live-mix#<sha>
 ```
 
@@ -287,11 +292,9 @@ otherwise: with `--allow-git=root` on the command, or, for `npm ci` as well, wit
 the line `allow-git=root` in the project's `.npmrc`. The same command with another
 `<sha>` moves the pin. Without one npm 12 refuses it where a commit is pinned already.
 
-Once published, the same package comes from GitHub Packages
-(`@kieranklaassen:registry=https://npm.pkg.github.com` in `.npmrc`, then
-`npm install @kieranklaassen/live-mix`). Node ≥ 22 for the build. `react`,
-`@webaudiomodules/sdk` + `api` and `signalsmith-stretch` are optional peers,
-used only by `./react`, `./wam` and warping.
+Node ≥ 22 for the build. `react`, `@webaudiomodules/sdk` + `api` and
+`signalsmith-stretch` are optional peers, used only by `./react`, `./wam` and
+warping. More on both ways: [getting started](./docs/getting-started.md#1-install).
 
 ### Vite
 
@@ -826,19 +829,17 @@ recorded by hand when a consumer ships them.
 
 ## Documentation
 
-| Read                                                                 | For                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Getting started](./docs/getting-started.md)                         | Install, Vite, asset resolution, a first engine, iOS activation, headless tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| [Concepts](./docs/README.md#concepts)                                | Time · the mixer · devices and the registry · automation · the score · agent control and rails · the session grid · control surfaces · live input · memory · rendering · beats and pulses                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| [Recipes](./docs/README.md#recipes)                                  | An adaptive music session, a live instrument with MIDI, an offline bounce, adding a C++/Faust device, adding a WAM                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [React](./docs/react.md)                                             | Hooks, the kit, the playground                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Music and sound effects without a browser                            | [the program, the code and the tools](./docs/headless.md) · [pieces](./docs/pieces.md) · [sound recipes](./docs/sound-recipes.md) · [the report on a piece](./docs/report.md) · [a person's own sounds](./docs/sound-library.md) · [the sound of a game](./docs/game-audio.md) · [the command line and the MCP server](./docs/mcp.md)                                                                                                                                                                                                                                                                                                                      |
-| Reference                                                            | [score](./docs/score.md) · [agent API](./docs/agent-api.md) · [arbitration](./docs/arbitration.md) · [versions](./docs/versions.md) · [agent-authored scores](./docs/agent-authored-scores.md) · [session grid](./docs/session.md) · [control surface](./docs/control-surface.md) · [devices](./docs/devices.md) · [Faust](./docs/faust-devices.md) · [WAM](./docs/wam.md) · [hosted plug-ins](./docs/native.md) · [Ableton Link](./docs/link.md) · [motion](./docs/motion.md) · [visuals](./docs/visuals.md) · [stem separation](./docs/separation.md) · [measuring](./docs/analysis.md) · [iPhone checklist](./docs/iphone-memory-and-element-source.md) |
-| API reference                                                        | `pnpm docs:api` → `docs/api/` (TypeDoc over the fourteen entries; the `api-reference` artefact of every CI run; not committed)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| [The site](./docs/site.md)                                           | Lessons on the signal processing the engine uses, the docs as pages, a page for every device; how it is built and published                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| [Consumers](./docs/README.md#consumers)                              | What the apps that ship on the library use today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| [Status](./docs/status.md) · [Decisions log](./docs/decisions.md)    | What is stable and what is experimental; the product and technical decisions behind the design                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| [Contributing](./docs/contributing.md) · [CHANGELOG](./CHANGELOG.md) | Commands, layout, conventions, CI, releasing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+- [Getting started](./docs/getting-started.md): install, Vite, asset resolution, a first engine, iOS activation, headless tests
+- [Concepts](./docs/README.md#concepts): time · the mixer · devices and the registry · automation · the score · agent control and rails · the session grid · control surfaces · live input · memory · rendering · beats and pulses
+- [Recipes](./docs/README.md#recipes): an adaptive music session, a live instrument with MIDI, an offline bounce, adding a C++/Faust device, adding a WAM
+- [React](./docs/react.md): hooks, the kit, the playground
+- Music and sound effects without a browser: [the program, the code and the tools](./docs/headless.md) · [pieces](./docs/pieces.md) · [sound recipes](./docs/sound-recipes.md) · [the report on a piece](./docs/report.md) · [a person's own sounds](./docs/sound-library.md) · [the sound of a game](./docs/game-audio.md) · [the command line and the MCP server](./docs/mcp.md)
+- Reference: [score](./docs/score.md) · [agent API](./docs/agent-api.md) · [arbitration](./docs/arbitration.md) · [versions](./docs/versions.md) · [agent-authored scores](./docs/agent-authored-scores.md) · [session grid](./docs/session.md) · [control surface](./docs/control-surface.md) · [devices](./docs/devices.md) · [Faust](./docs/faust-devices.md) · [WAM](./docs/wam.md) · [hosted plug-ins](./docs/native.md) · [Ableton Link](./docs/link.md) · [motion](./docs/motion.md) · [visuals](./docs/visuals.md) · [stem separation](./docs/separation.md) · [measuring](./docs/analysis.md) · [iPhone checklist](./docs/iphone-memory-and-element-source.md)
+- API reference: `pnpm docs:api` → `docs/api/` (TypeDoc over the fourteen entries; the `api-reference` artefact of every CI run; not committed)
+- [The site](./docs/site.md): lessons on the signal processing the engine uses, the docs as pages, a page for every device; how it is built and published
+- [Consumers](./docs/README.md#consumers): what the apps that ship on the library use today
+- [Status](./docs/status.md) · [Decisions log](./docs/decisions.md): what is stable and what is experimental; the product and technical decisions behind the design
+- [Contributing](./docs/contributing.md) · [CHANGELOG](./CHANGELOG.md): commands, layout, conventions, CI, releasing
 
 ## Playground
 
@@ -884,9 +885,8 @@ never-list are in [docs/contributing.md](./docs/contributing.md).
 
 Stable core (engine, mixer, transport, clips, devices, score, agent API,
 render); the Felt piano is `experimental` until its CPU cost is measured on
-an iPhone; the WAM host is lightly used; the npm registry release is
-pending. The area-by-area table and the build history are in
-[docs/status.md](./docs/status.md).
+an iPhone; the WAM host is lightly used. The area-by-area table and the build
+history are in [docs/status.md](./docs/status.md).
 
 ## Used by
 
@@ -904,6 +904,7 @@ are pinned).
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](./LICENSE). Some parts come from other people's code. An app that ships
+Live Mix has to carry this licence and [their notices](./THIRD-PARTY-NOTICES.md).
 
 [![Every Frontier. Made by Every's Frontier team. Subscribe to Every](https://frontier.every.to/badge/v2/strip.svg)](https://every.to/subscribe?utm_source=frontier&utm_medium=readme&utm_content=live-mix_footer)

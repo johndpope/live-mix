@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  dice,
   History,
   biquad,
   biquadDb,
@@ -79,6 +80,47 @@ describe('scales', () => {
     ])
     expect(dbText(3)).toMatch(/^\+3/)
     expect(dbText(-4.5)).toMatch(/^[−-]4\.5/)
+  })
+})
+
+describe('dice', () => {
+  /** How alike two rows of numbers run, from -1 to 1. */
+  const likeness = (a: readonly number[], b: readonly number[]): number => {
+    const mean = (row: readonly number[]) => row.reduce((sum, one) => sum + one, 0) / row.length
+    const [ma, mb] = [mean(a), mean(b)]
+    const of = (x: readonly number[], mx: number, y: readonly number[], my: number) =>
+      x.reduce((sum, one, i) => sum + (one - mx) * (y[i] - my), 0)
+    return of(a, ma, b, mb) / Math.sqrt(of(a, ma, a, ma) * of(b, mb, b, mb))
+  }
+
+  it('fall the same every time and fill 0 to 1 evenly', () => {
+    const thrown = Array.from({ length: 4000 }, (_, i) => dice(i % 200, Math.floor(i / 200)))
+    expect(dice(3, 7)).toBe(thrown[7 * 200 + 3])
+    for (let tenth = 0; tenth < 10; tenth += 1) {
+      const held = thrown.filter((one) => Math.floor(one * 10) === tenth).length
+      expect(held, `the tenth from ${tenth / 10}`).toBeGreaterThan(320)
+      expect(held, `the tenth from ${tenth / 10}`).toBeLessThan(480)
+    }
+  })
+
+  it('have nothing to do with their neighbours', () => {
+    const row = (from: number, draw: number) =>
+      Array.from({ length: 2000 }, (_, i) => dice(from + i, draw))
+    expect(Math.abs(likeness(row(0, 0), row(1, 0)))).toBeLessThan(0.08)
+    expect(Math.abs(likeness(row(0, 0), row(0, 1)))).toBeLessThan(0.08)
+    expect(Math.abs(likeness(row(0, 90), row(0, 91)))).toBeLessThan(0.08)
+  })
+
+  it('say nothing of the ones further on either', () => {
+    const row = (from: number, draw: number) =>
+      Array.from({ length: 2000 }, (_, i) => dice(from + i, draw))
+    for (const draw of [0, 30, 42, 61, 85, 121]) {
+      const first = row(0, draw)
+      for (let on = 1; on <= 60; on += 1) {
+        const alike = Math.abs(likeness(first, row(on, draw)))
+        expect(alike, `draw ${draw}, ${on} on`).toBeLessThan(0.12)
+      }
+    }
   })
 })
 

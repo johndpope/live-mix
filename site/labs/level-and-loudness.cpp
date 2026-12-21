@@ -31,7 +31,8 @@
 //   engine's C++. The library measures loudness in TypeScript only
 //   (src/core/analysis/loudness.ts). They are written here for the lesson
 //   ("lesson"): the filters are the kit's own biquad with the coefficients
-//   that file works out, and the blocks and the gate are that file's sums.
+//   that file works out after libebur128 (THIRD-PARTY-NOTICES.md), and the
+//   blocks and the gate are that file's sums.
 //   The lab's test holds each of them to that file on the same sound.
 // - The whole-loop numbers (the checks) are lab.h's own peak and rms.
 //

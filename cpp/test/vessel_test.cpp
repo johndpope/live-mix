@@ -50,7 +50,7 @@ static void inside(Vessel& d, float rate, int body) {
   d.set_param(p::kWidth, 0.0f);
 }
 
-// Equal power in every octave (Kellet's filter on white noise), RMS `gain`.
+// Equal power in every octave (Kellett's filter on white noise), RMS `gain`.
 static std::vector<float> pink(float seconds, float rate, float gain) {
   std::vector<float> out(static_cast<size_t>(seconds * rate));
   double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;

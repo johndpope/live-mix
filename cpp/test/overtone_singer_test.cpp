@@ -35,7 +35,7 @@ static void setup(OvertoneSinger& d, float rate, Settings settings) {
   for (const auto& setting : settings) d.set_param(setting.first, setting.second);
 }
 
-// Pink noise (Kellet's filter), about `gain` in peak.
+// Pink noise (Kellett's filter), about `gain` in peak.
 static std::vector<float> pink(float seconds, float rate, float gain) {
   std::vector<float> out(static_cast<size_t>(seconds * rate));
   double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;

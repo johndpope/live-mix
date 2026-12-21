@@ -38,7 +38,7 @@ vec3 worldColour(vec3 c, vec2 p) {
 }
 // The page's colour choice lies over every visual alike. uCalm takes the vividness down (1 is black and white); uPull folds
 // the whole colour wheel onto one arc of it, uArcMid its middle and uArcWide half its width, so every colour lands in that
-// family and still differs from its neighbours.
+// family and still differs from its neighbours. The way to the hue and back is Sam Hocevar's.
 vec3 gradeToHsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
   vec4 q = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));

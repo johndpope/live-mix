@@ -92,6 +92,7 @@ async function scripts({ anew, from }) {
   await rm(madeOf, { force: true })
   if (anew) await rm(dist, { recursive: true, force: true })
 
+  const { version: release } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   const written = new Set()
   const bundle = async (options) => {
     const { metafile } = await build({ ...script, ...options })
@@ -107,8 +108,12 @@ async function scripts({ anew, from }) {
     // portal, and a peer that is not named here is bundled whole. Node's own
     // modules are reached by `./node` alone (scripts/check-pack.mjs).
     external: ['react', 'react-dom', '@webaudiomodules/sdk', '@webaudiomodules/api', 'node:*'],
-    // The program says which build it is (src/node/version.ts).
-    define: { LIVE_MIX_BUILD: JSON.stringify(from.slice(0, 8)) },
+    // The package says which version it is (src/index.ts), and the program
+    // which build of it (src/node/version.ts).
+    define: {
+      LIVE_MIX_RELEASE: JSON.stringify(release),
+      LIVE_MIX_BUILD: JSON.stringify(from.slice(0, 8)),
+    },
     splitting: true,
     sourcemap: true,
     outdir: 'dist',

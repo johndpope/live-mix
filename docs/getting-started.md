@@ -7,41 +7,28 @@ hello mix and six type-checked examples — and this page fills in the rest.
 
 ## 1. Install
 
-The repository is **public** and the package is published to GitHub Packages
-under the `@kieranklaassen` scope (registry publishing pending). Until the
-first registry publish lands, the apps built on the library use the `github:`
-fallback, which needs no token; both paths are below.
+The package is `@kieranklaassen/live-mix`. It is public and brings no dependencies of its
+own. A release comes from npm, and any commit of `main` from the repository. Neither way
+needs a token.
 
-### Registry (preferred once published)
-
-Commit an `.npmrc` next to the consumer's `package.json` — no token in it:
-
-```ini
-@kieranklaassen:registry=https://npm.pkg.github.com
-```
-
-Then pin an exact version:
+### A release, from npm
 
 ```sh
-npm install @kieranklaassen/live-mix@0.1.0   # releases (dist-tag latest)
-npm install @kieranklaassen/live-mix@next    # snapshot of main with pending changesets
+npm install --save-exact @kieranklaassen/live-mix@latest
 ```
 
-Authentication, per environment:
+Before the first release is out npm answers with a 404. A release is built already: an
+install of one fetches 34 MB, builds nothing and takes 140 MB on the disk. `--save-exact`
+pins it, for while the package is `0.x` a minor version may break something. Without
+`@latest` npm stays with the repository where the project has the package from there. How a
+release goes out is in [contributing](./contributing.md#releasing).
 
-| Where                   | How                                                                                                                                                                                                                                                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A developer machine     | `npm login --registry=https://npm.pkg.github.com --scope=@kieranklaassen` once (your GitHub username, password = a PAT with `read:packages`). Lands in `~/.npmrc`.                                                                                                                                    |
-| Consumer GitHub Actions | `actions/setup-node` with `registry-url: https://npm.pkg.github.com`, `scope: '@kieranklaassen'` and `NODE_AUTH_TOKEN: ${{ secrets.LIVE_MIX_NPM_TOKEN }}` — a classic PAT with `read:packages` stored as a repository secret. A repo's own `GITHUB_TOKEN` cannot read another repo's private package. |
-| Kamal / Docker build    | Kamal `builder.secrets: [NPM_TOKEN]` (value from `.kamal/secrets`, e.g. the same token as `KAMAL_REGISTRY_PASSWORD`, which already needs `packages` scope) and, in the Dockerfile build stage, the snippet below.                                                                                     |
+An `.npmrc` with the line `@kieranklaassen:registry=https://npm.pkg.github.com`, which this
+page asked for until December 2026, sends npm to GitHub Packages. The newest there is a test
+version of 8 December 2026 with the number 0.2.0, and nothing comes after it. Take the line
+out.
 
-```dockerfile
-RUN --mount=type=secret,id=NPM_TOKEN,required=true \
-    echo "//npm.pkg.github.com/:_authToken=$(cat /run/secrets/NPM_TOKEN)" > /root/.npmrc && \
-    npm ci && rm -f /root/.npmrc
-```
-
-### Fallback: `github:` dependency (what the consumer apps use today)
+### Any commit, from the repository (what the consumer apps use today)
 
 ```json
 "@kieranklaassen/live-mix": "github:kieranklaassen/live-mix#<sha>"
@@ -49,11 +36,9 @@ RUN --mount=type=secret,id=NPM_TOKEN,required=true \
 
 `prepare` builds `dist/` with nothing but Node and the `.wasm` artefacts are
 committed, so no Emscripten is needed in the consumer. The repo is public, so
-`npm ci` needs no git credentials wherever it runs (while the repo was private
-this took a PAT with `repo` scope through a `url.<...>.insteadOf` rewrite); it
-does re-run the library build on every consumer install. CI proves this path
-on every run (`git-fallback` job, anonymous clone); the registry is the
-destination.
+`npm ci` needs no git credentials wherever it runs; it does re-run the library
+build on every consumer install, which takes 2 GB of memory. CI proves this path on
+every run (`git-fallback` job, anonymous clone).
 
 npm 12 refuses a dependency that comes from a repository until it is told
 otherwise: with `--allow-git=root` on the command, or, for `npm ci` as well, with

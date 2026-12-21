@@ -2,10 +2,12 @@
 // stability, silence when idle, block-size independence and parameter abuse;
 // the rest asserts what makes it a table of singing bowls.
 
+#include <complex>
 #include <cstdlib>
 #include <utility>
 
 #include "../devices/bowls/bowls.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 using namespace testkit;
@@ -167,47 +169,16 @@ static double peak_near(const std::vector<float>& x, double hz, double rate, siz
   return best_hz;
 }
 
-// A plain radix-2 transform, in place (the size a power of two).
-static void transform(std::vector<double>& re, std::vector<double>& im) {
-  const size_t n = re.size();
-  for (size_t i = 1, j = 0; i < n; ++i) {
-    size_t bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) {
-      std::swap(re[i], re[j]);
-      std::swap(im[i], im[j]);
-    }
-  }
-  for (size_t len = 2; len <= n; len <<= 1) {
-    const double wr = std::cos(-2.0 * kPi / static_cast<double>(len)), wi = std::sin(-2.0 * kPi / static_cast<double>(len));
-    for (size_t i = 0; i < n; i += len) {
-      double xr = 1.0, xi = 0.0;
-      for (size_t k = 0; k < len / 2; ++k) {
-        const size_t a = i + k, b = a + len / 2;
-        const double vr = re[b] * xr - im[b] * xi, vi = re[b] * xi + im[b] * xr;
-        re[b] = re[a] - vr;
-        im[b] = im[a] - vi;
-        re[a] += vr;
-        im[a] += vi;
-        const double next = xr * wr - xi * wi;
-        xi = xr * wi + xi * wr;
-        xr = next;
-      }
-    }
-  }
-}
-
 // What in a sound is not a bowl: the power, in dB against the whole, that
 // lies further than 12 Hz from every partial of every bowl of `notes`, over
 // 5.5 s from `from`. Whatever the soft clip makes of the bowls is there.
 static double not_a_bowl(const std::vector<float>& x, size_t from, const std::vector<int>& notes, double rate) {
   const size_t n = size_t{1} << 18;
-  std::vector<double> re(n), im(n, 0.0);
+  std::vector<std::complex<double>> bins(n);
   for (size_t i = 0; i < n; ++i) {
-    re[i] = x[from + i] * (0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(n)));
+    bins[i] = x[from + i] * (0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / static_cast<double>(n)));
   }
-  transform(re, im);
+  fourier_transform(bins);
   std::vector<char> own(n / 2, 0);
   for (int note : notes) {
     for (double ratio : Bowls::kRatio) {
@@ -220,7 +191,7 @@ static double not_a_bowl(const std::vector<float>& x, size_t from, const std::ve
     }
   }
   double in = 0.0, out = 0.0;
-  for (size_t b = 1; b < n / 2; ++b) (own[b] ? in : out) += re[b] * re[b] + im[b] * im[b];
+  for (size_t b = 1; b < n / 2; ++b) (own[b] ? in : out) += std::norm(bins[b]);
   return 10.0 * std::log10(std::max(out, 1e-30) / std::max(in + out, 1e-30));
 }
 

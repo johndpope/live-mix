@@ -522,8 +522,8 @@ const bandOf = (hz: number): number => {
 }
 
 const scratch = () => ({
-  re: new Float32Array(2048),
-  im: new Float32Array(2048),
+  re: new Float64Array(2048),
+  im: new Float64Array(2048),
   measured: new Float32Array(SPREAD_BANDS),
   power: new Float32Array(SPREAD_BANDS),
 })

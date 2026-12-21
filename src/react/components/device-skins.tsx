@@ -11,6 +11,7 @@
 import { type ReactNode } from 'react'
 
 import { type Device, isEditorDevice } from '../../core/devices/Device'
+import { dice } from './display-kit'
 import { type KnobCap } from './Knob'
 import { PLATE_FACES } from './displays'
 import { type PlateDisplay } from './plate-display'
@@ -97,13 +98,6 @@ const path = (points: readonly (readonly [number, number])[]): string =>
   points.map(([x, y], index) => `${index ? 'L' : 'M'}${r1(x)} ${r1(y)}`).join('')
 const range = (count: number): number[] => Array.from({ length: Math.max(0, count) }, (_, i) => i)
 const lerp = (from: number, to: number, t: number): number => from + (to - from) * t
-
-/** The same scatter every time: a number in 0..1 from two integers. */
-function scatter(a: number, b = 0): number {
-  let s = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) >>> 0
-  s = Math.imul(s ^ (s >>> 13), 1274126177) >>> 0
-  return ((s ^ (s >>> 16)) >>> 0) / 4294967295
-}
 
 /** Rings of a hall, from the far corner: Decay adds rings, Size spreads them. */
 const tides: PlatePicture = {
@@ -219,11 +213,11 @@ const cloud: PlatePicture = {
     return range(grains).map((k) => (
       <circle
         key={k}
-        cx={r1(128 + (scatter(k, 1) + scatter(k, 2) + scatter(k, 3) - 1.5) * spread)}
-        cy={r1(102 + (scatter(k, 4) + scatter(k, 5) - 1) * 44)}
-        r={r1((0.7 + 1.9 * scatter(k, 6)) * size)}
+        cx={r1(128 + (dice(k, 1) + dice(k, 2) + dice(k, 3) - 1.5) * spread)}
+        cy={r1(102 + (dice(k, 4) + dice(k, 5) - 1) * 44)}
+        r={r1((0.7 + 1.9 * dice(k, 6)) * size)}
         fill={k % 5 === 0 ? ACCENT : INK}
-        opacity={r1(0.3 + 0.6 * scatter(k, 7))}
+        opacity={r1(0.3 + 0.6 * dice(k, 7))}
       />
     ))
   },
@@ -276,7 +270,7 @@ const shimmer: PlatePicture = {
       `M${x} ${r1(y - r)}L${r1(x + r)} ${r1(y)}L${x} ${r1(y + r)}L${r1(x - r)} ${r1(y)}Z`
     return range(14).map((k) => {
       const x = 18 + k * 16
-      const top = 126 - (10 + k * 3.6 + 8 * scatter(k, 9)) * lift
+      const top = 126 - (10 + k * 3.6 + 8 * dice(k, 9)) * lift
       return (
         <g key={k}>
           <path d={`M${x} 138V${r1(top)}`} stroke={INK} strokeWidth={1} opacity={0.6} />
@@ -483,7 +477,7 @@ const spectralBlur: PlatePicture = {
     const even = at('smear')
     return range(24).map((k) => {
       const x = 10 + k * 9.4
-      const own = 12 + 46 * scatter(k, 21) * (0.5 + 0.5 * Math.sin((k / 24) * Math.PI))
+      const own = 12 + 46 * dice(k, 21) * (0.5 + 0.5 * Math.sin((k / 24) * Math.PI))
       const height = lerp(own, 34, even * 0.8)
       const colour = k % 6 === 2 ? ACCENT : INK
       const band = (half: number, opacity: number) => (
@@ -516,7 +510,7 @@ const bloom: PlatePicture = {
       <>
         {range(18).map((k) => {
           const angle = (k / 18) * Math.PI * 2
-          const reach = (22 + 18 * scatter(k, 31)) * open
+          const reach = (22 + 18 * dice(k, 31)) * open
           const x = 176 + reach * Math.cos(angle)
           const y = 104 + reach * Math.sin(angle) * 0.85
           return (
@@ -778,9 +772,9 @@ const echoMemory: PlatePicture = lifted({
     return (
       <>
         {range(memories).map((k) => {
-          const x = 44 + scatter(k, 51) * 150
-          const y = 76 + scatter(k, 52) * 16
-          const turned = scatter(k, 53) < 0.4 ? -1 : 1
+          const x = 44 + dice(k, 51) * 150
+          const y = 76 + dice(k, 52) * 16
+          const turned = dice(k, 53) < 0.4 ? -1 : 1
           return (
             <path
               key={k}
@@ -792,7 +786,7 @@ const echoMemory: PlatePicture = lifted({
               fill="none"
               stroke={ACCENT}
               strokeWidth={1.2}
-              opacity={r1(0.35 + 0.5 * scatter(k, 54))}
+              opacity={r1(0.35 + 0.5 * dice(k, 54))}
             />
           )
         })}
@@ -822,10 +816,10 @@ const glitch: PlatePicture = lifted({
     const chance = 0.08 + at('chance') * 0.8
     const again = at('repeat')
     return range(slices).map((k) => {
-      const off = k > 0 && scatter(k, 61) < chance
+      const off = k > 0 && dice(k, 61) < chance
       // A slice that sticks plays the one before it again.
-      const from = off && scatter(k, 62) < again ? k - 1 : k
-      const shift = off ? (scatter(k, 63) < 0.5 ? -9 : 9) : 0
+      const from = off && dice(k, 62) < again ? k - 1 : k
+      const shift = off ? (dice(k, 63) < 0.5 ? -9 : 9) : 0
       const left = 8 + k * width
       return (
         <g key={k}>
@@ -899,12 +893,12 @@ const lowBitrate: PlatePicture = lifted({
     const dropped = at('dropouts') * 0.5
     return range(24).map((column) => {
       const x = r1(10 + column * 9.2)
-      if (scatter(column, 71) < dropped)
+      if (dice(column, 71) < dropped)
         return <rect key={column} x={x} y={117} width={7.2} height={2} fill={ACCENT} />
       return (
         <g key={column}>
           {range(6).map((row) =>
-            scatter(column, 80 + row) < 0.04 + loss * (0.25 + 0.14 * row) ? null : (
+            dice(column, 80 + row) < 0.04 + loss * (0.25 + 0.14 * row) ? null : (
               <rect
                 key={row}
                 x={x}
@@ -988,16 +982,16 @@ const noiseFloor: PlatePicture = lifted({
     return (
       <>
         {range(specks).map((k) => {
-          const x = 8 + scatter(k, 91) * 224
+          const x = 8 + dice(k, 91) * 224
           const lift = 1 - swell * 0.6 * (0.5 + 0.5 * Math.sin((x / 240) * Math.PI * 5))
           return (
             <circle
               key={k}
               cx={r1(x)}
-              cy={r1(118 - scatter(k, 92) ** 1.6 * depth * lift)}
-              r={r1(0.6 + 0.9 * scatter(k, 93))}
+              cy={r1(118 - dice(k, 92) ** 1.6 * depth * lift)}
+              r={r1(0.6 + 0.9 * dice(k, 93))}
               fill={k % 8 === 0 ? ACCENT : INK}
-              opacity={r1(0.45 + 0.5 * scatter(k, 94))}
+              opacity={r1(0.45 + 0.5 * dice(k, 94))}
             />
           )
         })}
@@ -1094,8 +1088,8 @@ const patina: PlatePicture = lifted({
         {range(specks).map((k) => (
           <circle
             key={k}
-            cx={r1(58 + scatter(k, 101) * 172)}
-            cy={r1(98 + (scatter(k, 102) * 2 - 1) * (band - 2))}
+            cx={r1(58 + dice(k, 101) * 172)}
+            cy={r1(98 + (dice(k, 102) * 2 - 1) * (band - 2))}
             r={0.9}
             fill={INK}
             opacity={0.6}
@@ -1165,8 +1159,8 @@ const radio: PlatePicture = lifted({
         {range(specks).map((k) => (
           <circle
             key={k}
-            cx={r1(12 + scatter(k, 111) * 216)}
-            cy={r1(74 + scatter(k, 112) * 32)}
+            cx={r1(12 + dice(k, 111) * 216)}
+            cy={r1(74 + dice(k, 112) * 32)}
             r={0.9}
             fill={INK}
             opacity={0.7}
@@ -1338,9 +1332,9 @@ const swarmReverb: PlatePicture = lifted({
     const smear = lerp(1, 3.4, at('blur'))
     const lean = (at('stretch') - 0.5) * 16
     return range(64).map((k) => {
-      const far = scatter(k, 121) ** 1.3
+      const far = dice(k, 121) ** 1.3
       const x = 14 + far * deep
-      const height = (8 + 36 * scatter(k, 122)) * (1 - far * 0.8)
+      const height = (8 + 36 * dice(k, 122)) * (1 - far * 0.8)
       return (
         <path
           key={k}
@@ -1409,9 +1403,9 @@ const vinyl: PlatePicture = lifted({
           strokeWidth={1.2}
         />
         {range(ticks).map((k) => {
-          const x = 12 + scatter(k, 131) * 118
+          const x = 12 + dice(k, 131) * 118
           const y = 98 + bend * 1.6 * Math.sin(x / 18)
-          const height = 3 + 11 * scatter(k, 132) ** 2
+          const height = 3 + 11 * dice(k, 132) ** 2
           return (
             <path
               key={k}

@@ -3,10 +3,12 @@
 // abuse; the rest asserts what makes it an imprint: what is captured is what
 // is stamped, and the stamp does what each control says.
 
+#include <complex>
 #include <cstdlib>
 #include <limits>
 
 #include "../devices/imprint/imprint.h"
+#include "fourier.h"
 #include "support/test_kit.h"
 
 using namespace testkit;
@@ -21,53 +23,18 @@ static const int kLatency = Imprint::kLatency;
 
 // --- measuring ----------------------------------------------------------------------------
 
-// In place, any power of two.
-static void fft(std::vector<double>& re, std::vector<double>& im) {
-  const int size_all = static_cast<int>(re.size());
-  for (int i = 1, j = 0; i < size_all; ++i) {
-    int bit = size_all >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) {
-      std::swap(re[i], re[j]);
-      std::swap(im[i], im[j]);
-    }
-  }
-  for (int size = 2; size <= size_all; size <<= 1) {
-    const double angle = -2.0 * kPi / size;
-    const double step_r = std::cos(angle), step_i = std::sin(angle);
-    for (int s = 0; s < size_all; s += size) {
-      double wr = 1.0, wi = 0.0;
-      for (int k = 0; k < size / 2; ++k) {
-        const int a = s + k, b = s + k + size / 2;
-        const double xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr;
-        re[b] = re[a] - xr;
-        im[b] = im[a] - xi;
-        re[a] += xr;
-        im[a] += xi;
-        const double next = wr * step_r - wi * step_i;
-        wi = wr * step_i + wi * step_r;
-        wr = next;
-      }
-    }
-  }
-}
-
 // The mean power in every bin of `x` over [from, to): 8192-point Hann frames
 // half a frame apart (Welch). Bin i lies at i × rate / 8192.
 static const int kFft = 8192;
 static std::vector<double> spectrum(const std::vector<float>& x, size_t from, size_t to) {
   to = std::min(to, x.size());
   std::vector<double> power(kFft / 2 + 1, 0.0);
-  std::vector<double> re(kFft), im(kFft);
+  std::vector<std::complex<double>> bins(kFft);
   int frames = 0;
   for (size_t start = from; start + kFft <= to; start += kFft / 2) {
-    for (int n = 0; n < kFft; ++n) {
-      re[n] = x[start + n] * (0.5 - 0.5 * std::cos(2.0 * kPi * n / kFft));
-      im[n] = 0.0;
-    }
-    fft(re, im);
-    for (int k = 0; k <= kFft / 2; ++k) power[k] += re[k] * re[k] + im[k] * im[k];
+    for (int n = 0; n < kFft; ++n) bins[n] = x[start + n] * (0.5 - 0.5 * std::cos(2.0 * kPi * n / kFft));
+    fourier_transform(bins);
+    for (int k = 0; k <= kFft / 2; ++k) power[k] += std::norm(bins[k]);
     ++frames;
   }
   for (double& value : power) value /= std::max(1, frames);
@@ -141,8 +108,8 @@ static double loudness_db(const std::vector<float>& x, size_t from = 0, size_t t
 
 // --- sounds -------------------------------------------------------------------------------
 
-// Pink noise: white through three one-pole sections (within half a dB of
-// -3 dB per octave from 40 Hz to 16 kHz).
+// Pink noise: white through Paul Kellett's three one-pole sections (within
+// half a dB of -3 dB per octave from 40 Hz to 16 kHz).
 static std::vector<float> pink(float seconds, float rate, float gain) {
   std::vector<float> out(static_cast<size_t>(seconds * rate));
   double b0 = 0.0, b1 = 0.0, b2 = 0.0;
@@ -217,16 +184,16 @@ static std::vector<float> many_tones(const std::vector<double>& hz, float second
 static std::vector<double> tone_levels(const std::vector<float>& x, size_t from, const std::vector<double>& hz,
                                        double rate) {
   const int size = rate > 60000.0 ? 131072 : 65536;
-  std::vector<double> re(size, 0.0), im(size, 0.0);
+  std::vector<std::complex<double>> bins(size);
   for (int n = 0; n < size && from + n < x.size(); ++n) {
-    re[n] = x[from + n] * (0.5 - 0.5 * std::cos(2.0 * kPi * n / size));
+    bins[n] = x[from + n] * (0.5 - 0.5 * std::cos(2.0 * kPi * n / size));
   }
-  fft(re, im);
+  fourier_transform(bins);
   std::vector<double> out;
   for (double f : hz) {
     const int bin = static_cast<int>(f * size / rate + 0.5);
     double sum = 0.0;
-    for (int k = bin - 2; k <= bin + 2; ++k) sum += re[k] * re[k] + im[k] * im[k];
+    for (int k = bin - 2; k <= bin + 2; ++k) sum += std::norm(bins[k]);
     out.push_back(10.0 * std::log10(std::max(sum, 1.0e-30)));
   }
   return out;

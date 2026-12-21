@@ -58,7 +58,7 @@ vec3 rrLand(vec2 m) {
     vec3 a = vec3(e * 0.6 - 0.032, 0.6 * v / e * sl), b = vec3(e2 * 0.5 - 0.018, 0.5 * v2 / e2 * (n2.yz * vec2(2.6, 1.7) + (n2.y + n2.z) * 1.82 * w.yz) * 2.1);
     h = mix(h, -rrJoin(-a, -b, 0.02), -uOwn[6]); amp *= 1.0 + 0.86 * uOwn[6];
   }
-  vec3 n = rrNoise(m * fr + 11.3);
+  vec3 n = rrNoise(m * fr + vec2(162.3, 290.3)); // a place of the noise that leaves water round both islands while own 2 and own 6 rest
   h += vec3(n.x - 0.5, n.yz * fr) * amp;
   // the river, winding down to its mouth
   float y = m.y, c = -0.13 + 0.16 * y + 0.10 * sin(4.6 * y + 0.4) + 0.028 * sin(13.0 * y + 1.0), dc = 0.16 + 0.46 * cos(4.6 * y + 0.4) + 0.364 * cos(13.0 * y + 1.0);

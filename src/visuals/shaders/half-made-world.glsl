@@ -16,7 +16,7 @@ float hmLn(float d, float w, float e) { return min(1.0, 2.0 * w / e) * sat((max(
 float hmGlow(vec2 p, float k) { return exp(-k * dot(p, p)); }
 float hmIn(float d, float e) { return sat(d / e + .5); }
 vec3 hmRich(vec3 c, float k) { return clamp(mix(vec3(dot(c, vec3(.3, .59, .11))), c, k), 0.0, 1.0); }
-// Noise in space, with the way it rises.
+// Noise in space, with the way it rises: Inigo Quilez's "Noise - Value - 3D - Deriv".
 vec4 hmN(vec3 x) {
  vec3 i = floor(x), f = x - i, u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
  float a = hash31(i), b = hash31(i + vec3(1, 0, 0)), c = hash31(i + vec3(0, 1, 0)), d = hash31(i + vec3(1, 1, 0));

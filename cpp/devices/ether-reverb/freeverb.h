@@ -9,7 +9,8 @@ namespace livemix {
 // Freeverb (Jezar at Dreampoint, public domain) exactly as juce::Reverb
 // configures it, which is the whole of kkfonie Ether's reverb
 // (Ether/Source/PluginProcessor.h:44 `juce::dsp::Reverb reverb`). Written
-// JUCE-free for live-mix from the published algorithm; every constant is
+// JUCE-free for live-mix after the class of JUCE 7.0.12, which is under the ISC
+// licence (the notice is in THIRD-PARTY-NOTICES.md); every constant is
 // Freeverb's: eight parallel comb filters and four series allpasses per
 // channel, tuned {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617} and
 // {556, 441, 341, 225} samples at 44.1 kHz with the right channel 23 samples

@@ -84,7 +84,7 @@ function pass(signal: Float32Array, kind: 'high' | 'low', hz: number, sampleRate
 
 /**
  * Pink noise held between 40 Hz and 12 kHz: white noise through a filter that
- * falls 3 dB an octave, then twice through a high-pass at 40 Hz and twice
+ * falls 3 dB an octave (Paul Kellett's), then twice through a high-pass at 40 Hz and twice
  * through a low-pass at 12 kHz, so next to none of it lies under 20 Hz or
  * over 20 kHz.
  */

@@ -121,8 +121,9 @@ static std::vector<float> hiss(float seconds, float rate, double dbfs, uint32_t 
   return noise(seconds, rate, static_cast<float>(std::pow(10.0, dbfs / 20.0) / 0.57735));
 }
 
-// A room: noise falling towards the top, a rumble, mains hum at 50, 100 and
-// 150 Hz, wandering slowly; its rms `dbfs`.
+// A room: noise falling towards the top (by Paul Kellett's filter of three
+// poles), a rumble, mains hum at 50, 100 and 150 Hz, wandering slowly; its
+// rms `dbfs`.
 static std::vector<float> room_tone(float seconds, float rate, double dbfs, uint32_t seed) {
   rng_state() = seed;
   std::vector<float> x(static_cast<size_t>(seconds * rate));

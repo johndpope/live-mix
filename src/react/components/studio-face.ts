@@ -362,6 +362,7 @@ const vec2 SOFT = vec2(230.0, 190.0);
 float gAA;
 vec3 gEye;
 float aa(float d) { return clamp(d * gAA + 0.5, 0.0, 1.0); }
+// The rounded box and the way its outline faces are after Inigo Quilez, as the hexagon below is.
 float sdBox(vec2 p, vec2 hs, float r) {
   vec2 q = abs(p) - hs + r;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
@@ -375,6 +376,7 @@ vec2 gradBox(vec2 p, vec2 hs, float r) {
 }
 float sdRect(vec2 p, vec4 r, float rad) { return sdBox(p - r.xy - r.zw * 0.5, r.zw * 0.5, rad); }
 vec2 gradRect(vec2 p, vec4 r, float rad) { return gradBox(p - r.xy - r.zw * 0.5, r.zw * 0.5, rad); }
+// Inigo Quilez's sdHexagon.
 float sdHex(vec2 p, float r) {
   const vec3 k = vec3(-0.866025404, 0.5, 0.577350269);
   p = abs(p);
@@ -383,8 +385,8 @@ float sdHex(vec2 p, float r) {
   return length(p) * sign(p.y);
 }
 float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
+  p = fract(p * vec2(105.354, 406.228));
+  p += dot(p, p + 47.04);
   return fract(p.x * p.y);
 }
 float vnoise(vec2 p) {

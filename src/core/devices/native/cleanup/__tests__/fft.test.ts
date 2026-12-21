@@ -56,6 +56,25 @@ describe('Fft', () => {
     },
   )
 
+  it('is the sum that it stands for, in every bin', () => {
+    const size = 64
+    const re = noise(size, 3)
+    const im = noise(size, 5)
+    const there = [re.slice(), im.slice()]
+    new Fft(size).forward(there[0], there[1])
+    for (let bin = 0; bin < size; bin += 1) {
+      let sumRe = 0
+      let sumIm = 0
+      for (let n = 0; n < size; n += 1) {
+        const turn = (-2 * Math.PI * bin * n) / size
+        sumRe += re[n] * Math.cos(turn) - im[n] * Math.sin(turn)
+        sumIm += re[n] * Math.sin(turn) + im[n] * Math.cos(turn)
+      }
+      expect(there[0][bin]).toBeCloseTo(sumRe, 11)
+      expect(there[1][bin]).toBeCloseTo(sumIm, 11)
+    }
+  })
+
   it('comes back from its inverse', () => {
     const re = noise(256, 3)
     const im = noise(256, 5)

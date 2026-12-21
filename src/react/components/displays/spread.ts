@@ -7,6 +7,7 @@
 // two sides the plate hears. Three points set the regions' widths and two set
 // the splits.
 
+import { Fft } from '../../../core/devices/native/cleanup/fft'
 import {
   INK,
   clamp,
@@ -155,8 +156,8 @@ export function spreadBand(n: number): [number, number] {
 /** What the display keeps between frames. */
 interface SpreadState {
   /** Work space for the transform: the middle in the real part, the sides in the imaginary. */
-  re: Float32Array
-  im: Float32Array
+  re: Float64Array
+  im: Float64Array
   /** Each band's width as drawn, and how strongly: its level against the loudest band (0 to 1). */
   width: Float32Array
   lit: Float32Array
@@ -168,45 +169,9 @@ interface SpreadState {
   power: Float32Array
 }
 
-/** An in-place radix-2 transform of `re + i·im`, `re.length` a power of two. */
-function transform(re: Float32Array, im: Float32Array): void {
-  const size = re.length
-  for (let i = 1, j = 0; i < size; i++) {
-    let bit = size >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j ^= bit
-    if (i < j) {
-      const r = re[i]
-      re[i] = re[j]
-      re[j] = r
-      const m = im[i]
-      im[i] = im[j]
-      im[j] = m
-    }
-  }
-  for (let span = 2; span <= size; span <<= 1) {
-    const turn = (-2 * Math.PI) / span
-    const stepRe = Math.cos(turn)
-    const stepIm = Math.sin(turn)
-    for (let start = 0; start < size; start += span) {
-      let wRe = 1
-      let wIm = 0
-      for (let k = 0; k < span >> 1; k++) {
-        const a = start + k
-        const b = a + (span >> 1)
-        const tRe = re[b] * wRe - im[b] * wIm
-        const tIm = re[b] * wIm + im[b] * wRe
-        re[b] = re[a] - tRe
-        im[b] = im[a] - tIm
-        re[a] += tRe
-        im[a] += tIm
-        const next = wRe * stepRe - wIm * stepIm
-        wIm = wRe * stepIm + wIm * stepRe
-        wRe = next
-      }
-    }
-  }
-}
+/** The samples of one window of sound, and the transform that takes it apart. */
+const SPREAD_POINTS = 2048
+const spreadTransform = new Fft(SPREAD_POINTS)
 
 /**
  * The sides against the middle in each band of one window of sound: `width[n]`
@@ -223,7 +188,7 @@ export function spreadWidths(
   state: Pick<SpreadState, 're' | 'im' | 'measured' | 'power'>,
 ): void {
   const { re, im, measured, power } = state
-  const size = re.length
+  const size = SPREAD_POINTS
   // The newest `size` samples; a shorter window is followed by silence.
   const have = Math.min(left.length, right.length)
   const from = Math.max(0, have - size)
@@ -234,7 +199,7 @@ export function spreadWidths(
     re[i] = hann * 0.5 * (l + r)
     im[i] = hann * 0.5 * (l - r)
   }
-  transform(re, im)
+  spreadTransform.forward(re, im)
   // A full-scale tone on a bin reads size/4 there and half that beside it: 1 as a power.
   const scale = 16 / (1.5 * size * size)
   const binHz = sampleRate / size
@@ -467,8 +432,8 @@ const spread = plateDisplay<SpreadState>({
   live: { meters: true, stereo: true },
   info: 'Frequency runs across, width up. The line is the width each part of the sound is given; bars are how wide what comes out is, sides against middle, fainter where quiet. Drag a point up or down for a region, across for a split; the wheel there sets Slope. Dashed: what Make adds. Thin: Safe holding.',
   init: () => ({
-    re: new Float32Array(2048),
-    im: new Float32Array(2048),
+    re: new Float64Array(SPREAD_POINTS),
+    im: new Float64Array(SPREAD_POINTS),
     width: new Float32Array(SPREAD_BANDS),
     lit: new Float32Array(SPREAD_BANDS),
     middle: new Float32Array(SPREAD_BANDS),

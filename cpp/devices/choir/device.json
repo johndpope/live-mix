@@ -321,6 +321,6 @@
   },
   "origin": {
     "kind": "new",
-    "note": "Written for live-mix on cpp/kit. A paraphonic formant voice in the manner of the seventies choir machines, with the source and tract of a formant speech synthesiser: KLGLOTT88 glottal pulses (Klatt and Klatt 1990) into five formant resonators in parallel, weighted to equal their cascade. Formant frequencies F1 to F3 are the male averages of Peterson and Barney (1952); F4 and F5 are the 3500 and 4500 Hz of a uniform 17.5 cm tract; bandwidths are those commonly tabulated for a sung tenor, with the first formant of Ee, Oh and Oo widened from 40 Hz to 60-70 Hz. It is not a model of any one instrument or singer."
+    "note": "Written for live-mix on cpp/kit. A paraphonic formant voice in the manner of the seventies choir machines, with the source and tract of a formant speech synthesiser: KLGLOTT88 glottal pulses (Klatt and Klatt 1990) into five formant resonators in parallel, weighted to equal their cascade. Formant frequencies F1 to F3 are the male averages of Peterson and Barney (1952); F4 and F5 are the 3500 and 4500 Hz of a uniform 17.5 cm tract; bandwidths are those commonly tabulated for a sung tenor, with the first formant of Ee, Oh and Oo widened from 40 Hz to 60-70 Hz, and the second of Oo from 60 to 70 Hz. It is not a model of any one instrument or singer."
   }
 }
