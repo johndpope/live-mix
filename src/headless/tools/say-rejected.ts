@@ -734,7 +734,9 @@ async function linesOf(
       return `- ${handleSaid(each)}${about}: ${why === '' ? NO_REASON : JSON.stringify(why)}${whenSaid(each)}${but}`
     }),
   )
-  return [...lines, ...(all.length > TOLD ? [`- and ${all.length - TOLD} more${since}`] : [])]
+  // Two of them can say the same: one of them lay where the other one is now.
+  const more = all.length > TOLD ? [`- and ${all.length - TOLD} more${since}`] : []
+  return [...new Set(lines), ...more]
 }
 
 /** That something made is not what has its name here, or that nothing has. Nothing of what is here, or of which nobody knows. */

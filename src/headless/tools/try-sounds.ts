@@ -387,12 +387,10 @@ const stillMaking = (name: string, { done, said }: HowFar): ToolAnswer => ({
 // --- The call --------------------------------------------------------------------------------------
 
 async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolAnswer> {
-  const { workers, held, works, making, library } = host
+  const { workers, held, works, making } = host
   const piece = pieceNamed(asked)
   if (typeof piece === 'string') return refused(piece)
   const key = asked.key === undefined ? undefined : readKey(asked.key)
-  // Where the library cannot be opened, all else is found without it.
-  await library?.refresh().catch(() => undefined)
   const [finder, rejected] = [soundFinder(host), await rejectedIn(host)]
   const looking = { host, finder, role: asked.as, rejected }
   const found = await Promise.all(

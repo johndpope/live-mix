@@ -2196,13 +2196,14 @@ that they heard, where that has such a drum. In a kit of their own a drum is a
 recording, and that goes alone. Where they heard kits of both kinds that have such
 a drum, nothing is rejected, and the answer names both. An answer writes a series
 with a sign for its number, such as `Kick #`, and it is meant by that too, with
-the path of its folder before it or with `whole`. Only a sound that is called
-just that comes first, and a folder that has just that path. Where `whole` can
-mean nothing of one of the names, nothing is rejected, and the answer has the two
-calls to send in place of the one. Nor is anything rejected where a sound that is
-in `liked` would go with it. Then `allow` in the same call keeps that sound, also
-by the name that all of it has. This rejects dusk but for the preset that they
-heard:
+the path of its folder before it or with `whole`. Only a sound that is called just
+that comes first, and a folder that has just that path. Of a sound that lies in
+several folders `whole` means the one that its path names, and by its name, its id
+or a number the first of them. The answer says which. Where `whole` can mean
+nothing of one of the names, nothing is rejected, and the answer has the two calls
+to send in place of the one. Nor is anything rejected where a sound that is in
+`liked` would go with it. Then `allow` in the same call keeps that sound, also by
+the name that all of it has. This rejects dusk but for the preset that they heard:
 
 ```json
 { "of": "night-walk@1", "reject": ["dusk"], "whole": "instrument", "allow": ["dusk"] }
@@ -2445,29 +2446,71 @@ number in a trial that one made, do not know what the sound was made from. They 
 for every sound of that name, as they did, until it is allowed, or rejected again. From
 then on it is that one alone which is rejected, and the answer says so.
 
-A folder goes by the one that was named to the library and the way from there. So
-of two packs that each have a folder `Kicks` one can be rejected and the other
-not. A sound that lies in both is still offered from the other. It stays rejected
-where the folder over the one that was named, or one in it, is named in the place
-of that. Where the folder that was named is moved on the disk and named to the
-library again, what was rejected in it stays so, also where it was taken out of
-the library before, was put into another one that had been named, or has another
-name by then. A folder in it that gets another name or another place is another
-folder, and what is in it is offered again.
+A folder goes by the one that was named to the library and the way from there. So of
+two packs that each have a folder `Kicks` one can be rejected and the other not. A
+sound that lies in both is still offered from the other. It stays rejected where the
+folder over the one that was named, or one in it, is named in the place of that. For
+as long as it is where it was, all that is put into it is out too.
 
-It is known again by what lay in it. Up to eight of those sounds are kept with the
-rejection, and more than half of them have to lie at the same way in the folder that
-was named. Under its old name that is enough. Under another name, or with fewer of
-them left, most of what is there now has to be of them too. So a larger folder of
-another name that has copies of all of them, such as a whole pack in the place of a
-few of its sounds, is another one and is offered. What they allowed in it is known
-again by its own sounds, and counts for nothing where the rest is looked for. So the
-one good folder of a rejected pack stays on offer where only that is kept, or it and
-the folder around it, and the rest stays out wherever that goes. Whenever a folder is
-named to the library or taken out of it, each rejection is brought up to date with
-where its folder lies then and what is in it. So it is known again after the next
-change as well. Where that cannot be written, the answer says so and why, since what
-was rejected there may be offered again then.
+It stays rejected as well wherever it goes on the disk, and whatever it is called
+there: at another place in the folder that was named, in another one that was, or in
+one that is named to the library later, also where the old one was taken out before.
+It is known again by what lay in it. Up to 32 of those sounds are kept with the
+rejection, some of each folder in it as far as they go round, each with the way to it
+and with how many it stands for. A folder that is called as the rejected one was is
+taken for it where most of what is left of that lies together, or half of it, and where
+most of all that lies there is of it. One with another name must have nearly all that
+was in it, or at least half of that and hardly anything else, and what lay together in
+it must lie together there still. Where two such folders lie in one another it is the
+one with more of it and less of anything else. So a pack that is put among all their
+music stays out, and nothing else goes with it.
+
+The library sees that a folder was moved once the one that it was in is named again, or
+is taken out. Until then the rejected one is where it was, and is on offer at its new
+place. Where something was put into it or thrown away as well, and it has another name
+there, name the folder that it was in before the new one. The other way round it is taken
+for a copy, and stays on offer.
+
+For as long as something of it is at its place, that is where it is. What was taken out
+of it is on offer where it lies now, also once the rest is thrown away. A sound that
+lies in a folder of their own as well says nothing of where the rejected one is, unless
+nearly all of it has such a copy. So the few that they put aside for themselves stay on
+offer when the pack is taken out of the library, and a copy of the whole pack does not.
+
+What is poured out among as many other sounds as it has itself, or more, is no
+folder any more and is offered again. So is one that is parted in two halves, and
+one whose files are put right into the folder over it. An earlier live-mix did not
+keep how many there were. Where it kept eight of them, the folder must have its old
+name, or lie in one that the library itself knows again at its new place.
+
+Where nobody can look at the place that it had before, since that was taken out of the
+library or is on a disk that is away, that place is kept with it too. A copy that
+still lies there is out as well, once that is named again. One that was moved from
+there in the meantime is not known again. What is put in the place of a folder that was
+moved is out until that one is found where it lies now, and on offer from then on. Where
+one folder of a rejected pack is named to the library by itself, or goes elsewhere under
+its own name while nobody sees the rest, it is out too, unless it has a single sound in
+it. What they allow of it is allowed of that alone: the rest of the pack stays out, once
+it comes in sight again. What went elsewhere is on offer from then on, as all is that was
+taken out of the pack.
+
+The same folder can lie in two places. Each of the two is rejected by itself, and
+allowed by itself. Where they allow one of them, that one stays on offer and the other
+one stays out, wherever either goes. While the one that they allowed is out of sight and
+the other one is not where it was, nobody can tell which of the two a folder with the
+same sounds is. It is on offer until the one that they allowed is in sight again. One
+that gets the very name of the one that they allowed is taken for that. What they reject
+last counts: the one that they had allowed is out from then on, also where it was moved
+since.
+
+What they allowed in it is known again by its own sounds, and counts for nothing
+where the rest is looked for. So the one good folder of a rejected pack stays on
+offer where only that is kept, or it and the folder around it, and the rest stays
+out wherever that goes. Whenever a folder is named to the library or taken out of
+it, each rejection is brought up to date with where its folder lies then and what is
+in it. So it is known again after the next change as well. Where that cannot be
+written, the answer says so and why, since what was rejected there may be offered
+again then.
 
 An instrument that was not made here goes by the recordings that it plays, and one
 with a file of its own, such as an `.sfz`, by its name and the kind of that file as

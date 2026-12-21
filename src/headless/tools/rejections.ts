@@ -5,12 +5,26 @@
 import { type JsonObject } from '../../core/json'
 import { type LibraryEntry } from '../../library/types'
 import { quoted } from '../say'
-import { type Allowed, allowing, isLeftOut, type Lifting, lifting, tookPartOf } from './allowed'
+import {
+  type Allowed,
+  allowing,
+  besideCopies,
+  copiesIn,
+  type CopiesOf,
+  isLeftOut,
+  type Lifting,
+  lifting,
+  olderCopiesIn,
+  tookPartOf,
+  wholeWith,
+} from './allowed'
 import { heardIn } from './heard-there'
 import { type ToolHost } from './host'
+import { asItLies } from './kept-anew'
 import { entriesIn, type ToolLibrary } from './library'
+import { lyingOf } from './lying'
 import { digestHere } from './made-here'
-import { asItLies } from './moved'
+import { layingAt } from './moved'
 import {
   isHeardAs,
   isOfAll,
@@ -35,8 +49,10 @@ import {
   type Rejection,
   type Unit,
   type WhatIsOut,
+  wordOn,
 } from './rejection'
-import { keepRejection, keptRejections, labelledIn, uncounted } from './rejections-kept'
+import { keptApart } from './rejections-follow'
+import { isToldBy, keepRejection, keptRejections, labelledIn, uncounted } from './rejections-kept'
 import { rootsOf } from './roots'
 import { unitSaid } from './say-rejected'
 import {
@@ -166,7 +182,9 @@ function newly(
               ...{ why: why || (earlier?.why ?? ''), when },
               ...(of && notIn === undefined && { of: of.name }),
             }
-      fresh.set(ofWhat(unit), { ...unit, ...word })
+      // Another copy of it that they allowed is no part of it, and stays allowed.
+      const twins = before.flatMap((each) => (isSame(each, unit) ? (each.twins ?? []) : []))
+      fresh.set(ofWhat(unit), { ...unit, ...word, ...(twins.length > 0 && { twins }) })
     }
   }
   return [...fresh.values()]
@@ -178,8 +196,13 @@ function withNew(
   said: SaidOfSounds,
   before: readonly Rejection[],
   isBefore: IsBefore,
+  copiesFor: CopiesOf,
 ): { readonly fresh: readonly Rejection[]; readonly both: readonly Rejection[] } {
-  const fresh = newly(things, said, before, isBefore)
+  // What they allowed of another one, or beside it, can be a copy of this one too.
+  const theirs = before.flatMap(({ except = [], twins = [] }) => [...except, ...twins])
+  const fresh = newly(things, said, before, isBefore).map((each) =>
+    besideCopies(each, theirs, copiesFor),
+  )
   const left = before.filter((each) => !fresh.some((other) => isBefore(each, other)))
   return { fresh, both: [...left, ...fresh] }
 }
@@ -259,12 +282,15 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   const named = await Promise.all(reject.map((asked) => rejecting(asked, whole, known)))
   const things = named.flatMap((each) => (isWrong(each) ? [] : each))
   const isBefore = await beforeIn(things, before, works)
-  const { fresh, both } = withNew(things, said, before, isBefore)
+  const lying = lazily(() => library && lyingOf(library, entries, rootsOf(library)))
+  const { fresh, both } = withNew(things, said, before, isBefore, olderCopiesIn(lying))
   const isFresh = (unit: Unit): boolean => fresh.some((each) => isSame(each, unit))
   // What is allowed is read against what the same call rejects: a folder can be out but for one of its sounds.
   const lifts = await Promise.all(allow.map((asked) => lifting(asked, both, known, isFresh)))
   const allowed = lifts.flatMap((each) => ('allowed' in each ? each.allowed : []))
-  const { all, over } = allowing(allowed, both, { library, entries })
+  const offered = lifts.flatMap((each) => ('offered' in each ? each.offered : []))
+  const shelf = { library, entries }
+  const { all, over, beside } = allowing({ allowed, offered }, both, shelf, copiesIn(lying))
   const outcome: Outcome = { all, rejected: rejectedBy(all, library), library, entries, works }
 
   const inBoth = allowed
@@ -315,7 +341,10 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
     ...(await Promise.all(rejects)),
     ...reasonSaid(said, things, all),
     ...lifts.flatMap((each, index) => {
-      if ('offered' in each) return notRejectedSaid(allow[index], each, outcome)
+      if ('offered' in each) {
+        const isKept = each.offered.some((its) => beside.includes(its))
+        return notRejectedSaid(allow[index], each, outcome, isKept)
+      }
       if (isWrong(each)) return []
       return each.allowed.map((its) => {
         // What is rejected in the same call says itself what it leaves in.
@@ -330,17 +359,18 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
       untilReadSaid(unitSaid(unit), why, `"allow":${JSON.stringify([asked])}`),
     ),
   ]
-  const offered = lifts.flatMap((each) => ('offered' in each ? each.offered : []))
   // What this call writes in its place can be read from then on.
   const written = all.filter((each) => !before.includes(each))
   const unread = uncounted(missed, host, [...written, ...lost.map(({ unit }) => unit)])
   // Where nothing is rejected or lifted nothing is written, so it takes no turn and begins no folder.
-  const isChanged = things.length + allowed.length > 0
+  const isChanged = things.length + allowed.length + beside.length > 0
   return {
     said: [...unreadSaid('rejections', unread), ...new Set(lines)],
     keep: isChanged
       ? () =>
-          inTurn(records, () => keepRejections({ said, things, allowed, entries }, records, host))
+          inTurn(records, () =>
+            keepRejections({ said, things, allowed, offered, entries }, records, host),
+          )
       : nothingToKeep,
     again: [...allowed, ...offered].map(({ unit }) => unit),
   }
@@ -351,32 +381,62 @@ interface Read {
   readonly said: SaidOfSounds
   readonly things: readonly Rejecting[]
   readonly allowed: readonly Allowed[]
+  /** What they allowed that was on offer all the time. */
+  readonly offered: readonly Allowed[]
   /** All that the library has. */
   readonly entries: readonly LibraryEntry[]
 }
 
 /** Keeps it with all that is kept by now: one call can have been kept since another was read. */
 async function keepRejections(
-  { said, things, allowed, entries }: Read,
+  { said, things, allowed, offered, entries }: Read,
   records: Records,
   host: ToolHost,
 ): Promise<readonly string[]> {
   const { library, works } = host
-  const kept = await keptRejections(host)
+  const kept = await keptApart(host, records)
   const before = kept.map(({ rejection }) => rejection)
   const isBefore = await beforeIn(things, before, works)
-  const { fresh, both } = withNew(things, said, before, isBefore)
-  const { all } = allowing(allowed, both, { library, entries })
+  const lying = lazily(() => library && lyingOf(library, entries, rootsOf(library)))
+  const { fresh, both } = withNew(things, said, before, isBefore, olderCopiesIn(lying))
+  const { all } = allowing({ allowed, offered }, both, { library, entries }, copiesIn(lying))
   const names = new Set<string>()
-  const roots = lazily(() => rootsOf(library))
-  for (const each of all.filter((rejection) => !before.includes(rejection))) {
-    names.add(ofWhat(each))
-    const its = each.within === undefined ? each : asItLies(each, entries, roots())
-    await keepRejection(records, ofWhat(each), its)
+  const asItIs = (its: Rejection): Rejection => {
+    const there = its.within === undefined ? undefined : lying()
+    return there ? asItLies(its, there) : its
   }
-  for (const { name, rejection } of kept) {
-    if (name === undefined || all.includes(rejection) || names.has(name)) continue
-    await records.drop('rejections', name)
+  const isOfPart = (its: Rejection): boolean =>
+    kept.some(({ rejection, whole }) => whole && wordOn(rejection) === wordOn(its))
+  // Where a folder lay before a copy of it can be still. Another word on it counts for that as well.
+  const layBefore = (unit: Rejection): readonly WhatIsOut[] =>
+    kept
+      .filter(({ rejection }) => isSame(rejection, unit))
+      .flatMap(({ rejection, also = [] }) => [rejection, ...also.map((each) => each.rejection)])
+      .flatMap(({ lay = [] }) => lay)
+  for (const each of all.filter((rejection) => !before.includes(rejection))) {
+    const isFresh = fresh.some((one) => isSame(one, each))
+    // What was allowed of a part is kept with the whole of it.
+    if (!isFresh && isOfPart(each)) continue
+    names.add(ofWhat(each))
+    const isLaid = isFresh && each.within !== undefined
+    const its = isLaid ? layingAt(each, eachOnce(layBefore(each))) : each
+    await keepRejection(records, ofWhat(each), asItIs(its))
+  }
+  for (const each of kept) {
+    if (all.includes(each.rejection)) continue
+    const isAllowed = allowed.some(({ unit }) => countsFor(each.rejection, unit))
+    // Where only something in it was allowed, the rest is as it was said, wherever another copy lies.
+    const its = all.find((other) => wordOn(other) === wordOn(each.rejection))
+    for (const other of [each, ...(each.also ?? [])]) {
+      const { name, rejection, whole } = other
+      if (name === undefined || names.has(name)) continue
+      if (whole) {
+        const now = wholeWith(whole, rejection, isAllowed ? undefined : (its ?? rejection))
+        if (now !== whole) await keepRejection(records, name, asItIs(now))
+      } else if (other === each || !its || isToldBy(other, its)) {
+        await records.drop('rejections', name)
+      }
+    }
   }
   // The library tells it of its own sounds, wherever one of them is spoken of.
   const lifted = before.filter((each) => !all.some((other) => isSame(other, each)))

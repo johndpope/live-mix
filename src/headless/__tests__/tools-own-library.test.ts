@@ -130,6 +130,17 @@ describe('a library of a program itself', () => {
     expect(away).not.toContain('can be played')
   })
 
+  it.each(CALLS)('is opened before it is asked for %s', async (_, tool, args) => {
+    const host = await hostWith((plain) => plain)
+    // Nothing is known of it until then.
+    const library = { ...libraryOf(FILES, []), instruments: NONE_MADE }
+    const refresh = async (): Promise<void> => {
+      for (const folder of Object.keys(FILES)) await library.add(folder)
+    }
+    const answer = await callTool(tool, args, { ...host, library: { ...library, refresh } })
+    expect(answer).toEqual(await callTool(tool, args, await hostWith((plain) => plain)))
+  })
+
   it.each(CALLS)('need not say what was rejected in it for %s', async (_, tool, args) => {
     const host = await hostWith(({ rejected: _rejected, ...before }) => before)
     const answer = await callTool(tool, args, host)

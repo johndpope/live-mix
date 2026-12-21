@@ -7,6 +7,7 @@ import { listed, plainName } from '../names'
 import { idAndName, quoted } from '../say'
 import { playedBy, type ToolLibrary } from './library'
 import { composed, JUST_SO, likenessTo } from './likeness'
+import { copiesOf, hasGoneFrom, type Lying } from './lying'
 import { digestHere, isOfOne } from './made-here'
 import { saidWhole } from './memory-works'
 import { entriesNamed } from './named'
@@ -31,6 +32,7 @@ import {
 import { byAll, isOfLibrary, outByAlone, type Rejected, rejectedBy } from './rejected'
 import { offeredAs } from './rejected-parts'
 import { countsFor, eachOnce, isSame, type Rejection, type Unit, type WhatIsOut } from './rejection'
+import { isOneText } from './roots'
 import { handleOf } from './say-rejected'
 import { type IsOut, type Meant, type Offered } from './sound-names'
 import { type Works } from './works'
@@ -64,12 +66,16 @@ const onceEach = (all: readonly Allowed[]): readonly Allowed[] =>
 
 /** What a rejection is of by its name, without what was said of it. */
 function unitOf(rejection: WhatIsOut): WhatIsOut {
-  const { what, id, name, within, folder, holds, preset, series, files, plays } = rejection
+  const { what, id, name, within, folder, holds, ways, counts, elsewhere } = rejection
+  const { preset, series, files, plays } = rejection
   return {
     ...{ what, id, name },
     ...(within !== undefined && { within }),
     ...(folder !== undefined && { folder }),
     ...(holds !== undefined && { holds }),
+    ...(ways !== undefined && { ways }),
+    ...(counts !== undefined && { counts }),
+    ...(elsewhere !== undefined && { elsewhere }),
     ...(preset !== undefined && { preset }),
     ...(series !== undefined && { series }),
     ...(files !== undefined && { files }),
@@ -227,7 +233,10 @@ export async function lifting(
   const inOthers = lying.filter(
     (unit) => (unit.what === 'folder' || !isOwn) && rejected.over(unit).length > 0,
   )
-  const together = (wide.length > 0 ? wide.map(unitOf) : inOthers).map((unit) => ({ unit }))
+  // Two words can be on one folder: that of a copy leads there once the copy is gone.
+  const together = onceEach(
+    (wide.length > 0 ? wide.map(unitOf) : inOthers).map((unit) => ({ unit })),
+  )
   // The path of a folder means the folder, whatever else is written like it. A series that is goes
   // by the same path, so that is lifted where nothing keeps the folder out.
   const isFolder = isPath(name) && lying[0]?.what === 'folder'
@@ -350,17 +359,81 @@ function widerThan({ unit, its }: Allowed, rejected: Rejected): readonly Rejecti
 
 /** A rejection that no more leaves in what is rejected by itself now. */
 function closed(rejection: Rejection, isRejected: (unit: Unit) => boolean): Rejection {
-  const { except = [], ...its } = rejection
-  const left = except.filter((unit) => !isRejected(unit))
-  if (left.length === except.length) return rejection
-  return { ...its, ...(left.length > 0 && { except: left }) }
+  const { except = [], twins = [], ...its } = rejection
+  const [left, others] = [except, twins].map((all) => all.filter((unit) => !isRejected(unit)))
+  if (left.length + others.length === except.length + twins.length) return rejection
+  return {
+    ...its,
+    ...(left.length > 0 && { except: left }),
+    ...(others.length > 0 && { twins: others }),
+  }
 }
 
-/** A rejection that leaves some more in. */
-function leaving(rejection: Rejection, units: readonly WhatIsOut[]): Rejection {
+/** A rejection that leaves some more in: what is a part of it, or another one with the same in it. */
+function leaving(
+  rejection: Rejection,
+  units: readonly WhatIsOut[],
+  as: 'except' | 'twins' = 'except',
+): Rejection {
   if (units.length === 0) return rejection
   // One thing can be allowed by two of its names.
-  return { ...rejection, except: eachOnce([...(rejection.except ?? []), ...units]) }
+  return { ...rejection, [as]: eachOnce([...(rejection[as] ?? []), ...units]) }
+}
+
+/** Answers with the copies of a rejected folder that lie in one which they allowed, or are that. */
+export type CopiesOf = (unit: WhatIsOut, rejection: Rejection) => readonly WhatIsOut[]
+
+export const copiesIn =
+  (lying: () => Lying | undefined): CopiesOf =>
+  (unit, rejection) => {
+    const isWide = unit.within !== undefined && rejection.within !== undefined
+    const there = isWide ? lying() : undefined
+    return there ? copiesOf(unit, rejection, there) : []
+  }
+
+/**
+ * The same for something that is rejected after they allowed that. What is called
+ * as it is and has gone from where it lay is no copy of it: it was moved, and is
+ * this very one. The later word counts.
+ */
+export const olderCopiesIn =
+  (lying: () => Lying | undefined): CopiesOf =>
+  (unit, rejection) =>
+    copiesIn(lying)(unit, rejection).filter((copy) => {
+      const there = isOneText(copy.name, rejection.name) ? lying() : undefined
+      return !there || !hasGoneFrom(copy, there)
+    })
+
+/**
+ * A rejection beside each copy of it that they allowed somewhere else. It is
+ * known by what lies in it once it is not there any more, and that leads to the
+ * one that they allowed as well.
+ */
+export function besideCopies(
+  rejection: Rejection,
+  allowed: readonly WhatIsOut[],
+  copiesFor: CopiesOf,
+): Rejection {
+  const { twins = [] } = rejection
+  const copies = allowed.flatMap((unit) => copiesFor(unit, rejection))
+  const more = copies.filter((unit) => !twins.some((each) => isSame(each, unit)))
+  return leaving(rejection, more, 'twins')
+}
+
+/**
+ * The whole of a folder, once something was said of the part of it that is known
+ * to be somewhere. `now` is what stays rejected of that part, and is absent where
+ * all of it was allowed. The rest stays as it was said.
+ */
+export function wholeWith(
+  whole: Rejection,
+  part: Rejection,
+  now: Rejection | undefined,
+): Rejection {
+  if (!now) return leaving(whole, [unitOf(part)])
+  const more = (as: 'except' | 'twins'): readonly WhatIsOut[] =>
+    (now[as] ?? []).filter((unit) => !(part[as] ?? []).some((each) => isSame(each, unit)))
+  return leaving(leaving(whole, more('except')), more('twins'), 'twins')
 }
 
 /** What is so once some things are allowed. */
@@ -369,13 +442,19 @@ export interface Allowing {
   readonly all: readonly Rejection[]
   /** Those of them that each is an exception to. */
   readonly over: ReadonlyMap<Allowed, readonly Rejection[]>
+  /** What was on offer all the time, and is kept from now on beside one that is a copy of it. */
+  readonly beside: readonly Allowed[]
 }
 
-/** Takes away what was allowed, and leaves it in where something wider would keep it out. */
+/**
+ * Takes away what was allowed, and leaves it in where something wider would keep
+ * it out. `offered` is what they allowed that nothing keeps out.
+ */
 export function allowing(
-  allowed: readonly Allowed[],
+  { allowed, offered }: Readonly<Record<'allowed' | 'offered', readonly Allowed[]>>,
   rejections: readonly Rejection[],
   shelf: Shelf,
+  copiesFor: CopiesOf,
 ): Allowing {
   const left = rejections.filter((each) => !allowed.some(({ unit }) => countsFor(each, unit)))
   const isRejected = (unit: Unit): boolean => left.some((each) => isSame(each, unit))
@@ -397,14 +476,24 @@ export function allowing(
   }
   const wider = leftIn(still, widerThan)
   // Something can still be out then, with all that plays in it, or a part of that.
-  const { all, numbers } = leftIn(wider.all, ({ its }, rejected) => {
+  const { all: around, numbers } = leftIn(wider.all, ({ its }, rejected) => {
     if (!its) return []
     const through = byAll(rejected.through(its.entry ?? its))
     return through.length > 0 ? through : tookAlong(its, rejected, shelf)
   })
+  const beside = (each: Rejection, theirs: readonly Allowed[]): Rejection =>
+    besideCopies(
+      each,
+      theirs.map(({ unit }) => unit),
+      copiesFor,
+    )
+  const all = around.map((each) => beside(each, [...allowed, ...offered]))
   const over = allowed.map(
     (each, at) =>
       [each, [...wider.numbers[at], ...numbers[at]].map((number) => all[number])] as const,
   )
-  return { all, over: new Map(over) }
+  return {
+    ...{ all, over: new Map(over) },
+    beside: offered.filter((its) => around.some((each) => beside(each, [its]) !== each)),
+  }
 }

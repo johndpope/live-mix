@@ -291,23 +291,28 @@ export function allowedSaid(
   ].join(' ')
 }
 
-/** That what is called so was not rejected, and what of it is, where it is more than one sound. */
+/**
+ * That what is called so was not rejected, and what of it is, where it is more
+ * than one sound. `isKept` where that they allowed it is kept all the same, with
+ * what was rejected of the same sounds.
+ */
 export function notRejectedSaid(
   asked: string,
   { offered, others = [] }: Offering,
   outcome: Outcome,
+  isKept = false,
 ): readonly string[] {
   const lying = offered.filter(({ its }) => its === undefined)
   if (lying.length > 1) {
     const isFolder = ({ unit }: Allowed): boolean => unit.what === 'folder'
     const kind = lying.every(isFolder) ? 'folders' : lying.some(isFolder) ? 'things' : 'series'
     return [
-      `${quoted(asked)} is the name of ${lying.length} ${kind}, and none of them is rejected, so nothing was changed.`,
+      `${quoted(asked)} is the name of ${lying.length} ${kind}, and none of them is rejected${isKept ? '. All of them stay on offer' : ', so nothing was changed'}.`,
     ]
   }
   const said = offered.map(({ unit, its }) =>
     [
-      `${its ? calledBy(its) : asStart(wholePath(unit))} is not rejected, so nothing was changed.`,
+      `${its ? calledBy(its) : asStart(wholePath(unit))} is not rejected, ${isKept ? 'and stays on offer' : 'so nothing was changed'}.`,
       ...stillSaid(unit, outcome),
     ].join(' '),
   )

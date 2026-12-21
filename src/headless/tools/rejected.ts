@@ -134,10 +134,11 @@ export const outByAlone = (units: readonly WhatIsOut[], library?: ToolLibrary): 
 export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibrary): Rejected {
   const its = countingFrom(rejections)
 
-  /** What each leaves in, an instrument with all that it plays. */
+  /** What each leaves in, an instrument with all that it plays. Another copy of a folder can have come to the very place of the one that is out. */
   const exceptions = new Map(
     rejections.flatMap((each) => {
-      const units = (each.except ?? []).flatMap((unit): readonly Unit[] => [
+      const left = [...(each.except ?? []), ...(each.twins ?? [])]
+      const units = left.flatMap((unit): readonly Unit[] => [
         allowedAs(unit, library),
         ...(unit.what === 'instrument' && isOfLibrary(unit)
           ? recordingsOf(unit, library).map((id) => ({ what: 'sound' as const, id }))

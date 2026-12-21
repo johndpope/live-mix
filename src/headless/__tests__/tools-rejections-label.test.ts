@@ -170,6 +170,18 @@ describe.each(WHO)('an instrument that %s turned down by a label', (_, who, by) 
     expect(await listed()).not.toContain('like a toy')
   })
 
+  it('is taken back whole where a change that was broken off left it under two ids', async () => {
+    await no()
+    const [before] = await keptIn(host)
+    const now = await withAnother()
+    const again = { ...before, id: now } as unknown as JsonObject
+    await host.records?.keep('rejections', `instrument "${now}"`, again)
+    expect(await keptIn(host)).toHaveLength(2)
+    await label({ sound: now, rejected: null, ...who })
+    expect(await keptIn(host)).toEqual([])
+    expect(await offered()).toEqual([now])
+  })
+
   it('leaves in what of it the person allowed, whatever is said against it again, and says so', async () => {
     expect(await no()).not.toContain('still offered')
     await say(host, { allow: [FIRST] })
