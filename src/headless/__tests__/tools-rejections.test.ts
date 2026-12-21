@@ -299,6 +299,37 @@ describe('all that goes with a sound', () => {
     expect(await say(its, asked)).not.toContain('still offered')
   })
 
+  it.each([
+    ['its file', `${MORE}/Kicks/Kick 1.wav`, MORE, 'Kicks'],
+    ['its name there', `${MORE}/Kicks/Kick 1`, MORE, 'Kicks'],
+    ['the end of that', 'More Packs/Kicks/Kick 1', MORE, 'Kicks'],
+    ['a folder further up', 'more packs/kick 1.wav', MORE, 'Kicks'],
+    ['another name of its file', `${MORE}/Loose/Thump 7.wav`, MORE, 'Loose'],
+    ['the first of them', `${PACKS}/Kicks/Kick 1.wav`, PACKS, 'Kicks'],
+    ['its name alone', 'Kick 1', PACKS, 'Kicks'],
+    ['its id', madeId(1), PACKS, 'Kicks'],
+  ])('is where a path leads, for a sound in several folders: %s', async (_, asked, within, id) => {
+    const kick = { number: 1, seconds: 0.4 }
+    const more = [...kicks('Kicks', ['1'], 1), listed('Loose/Thump 7.wav', kick)]
+    const library = libraryOf({ [PACKS]: kicks('Kicks', ['1', '2'], 1), [MORE]: more })
+    for (const whole of ['folder', 'series'] as const) {
+      const its = hostWith({ library })
+      await say(its, { reject: [asked], whole })
+      expect(await keptIn(its)).toMatchObject([{ what: whole, within, id }])
+    }
+  })
+
+  it.each([
+    ['its number in a trial, which another file of it has for a name', '1'],
+    ['that with a slash in what was said of it, which is no path', '1: boomy/dull'],
+  ])('is the first of several folders that a sound lies in, by %s', async (_, asked) => {
+    const there = listed('Loose/1.wav', { number: 1, seconds: 0.4 })
+    const library = libraryOf({ [PACKS]: kicks('Kicks', ['1', '2'], 1), [MORE]: [there] })
+    const its = hostWith({ library })
+    await say(its, { of: trialOf([[madeId(1), 'Kick 1']]), reject: [asked], whole: 'folder' })
+    expect(await keptIn(its)).toMatchObject([{ within: PACKS, id: 'Kicks' }])
+  })
+
   it('is what "reject" names, and says nothing of what is in "allow"', async () => {
     await say(host, { reject: ['felt-piano'] })
     await say(host, { reject: ['Kick 1'], whole: 'folder', allow: ['felt-piano'] })
@@ -1172,6 +1203,11 @@ describe('a record that cannot be read', () => {
     ['is of a series that is not said', { ...WHOLE, what: 'series', within: PACKS }],
     ['says what it plays in no list', { ...WHOLE, plays: 12 }],
     ['says what lay in it in no list', { ...WHOLE, holds: 'much' }],
+    ['says the way to one of those in no text', { ...WHOLE, ways: ['Old', 1] }],
+    ['says where a copy of it lay in no list', { ...WHOLE, elsewhere: '/home/me/Other' }],
+    ['says which one in it was found in no text', { ...WHOLE, part: ['/home/me/Other'] }],
+    ['says how many each stands for in no list', { ...WHOLE, counts: 3 }],
+    ['says how many each stands for in no number', { ...WHOLE, counts: ['3'] }],
   ])('stops no search, which says that it does not count: it %s', async (_, record) => {
     const before = await searched(host, { text: 'felt piano' })
     await host.records?.keep('rejections', 'by hand', record)
@@ -1185,14 +1221,28 @@ describe('a record that cannot be read', () => {
     expect((await searched(host, { text: 'felt piano' })).builtIn).not.toContain('felt-piano')
   })
 
-  it.each<[string, JsonValue]>([
-    ['one of four', [null, 'felt-piano', { ...WHOLE, id: 7 }, LEFT]],
-    ['none', 'much'],
-  ])('leaves in what can be read of its exceptions: %s', async (_, except) => {
-    await host.records?.keep('rejections', 'by hand', { ...WHOLE, except })
+  it.each(
+    ['except', 'twins'].flatMap((field): [string, string, JsonValue][] => [
+      ['one of four', field, [null, 'felt-piano', { ...WHOLE, id: 7 }, LEFT]],
+      ['none', field, 'much'],
+    ]),
+  )('leaves in what can be read of what they allowed: %s in "%s"', async (_, field, all) => {
+    await host.records?.keep('rejections', 'by hand', { ...WHOLE, [field]: all })
     const { builtIn } = await searched(host, { text: 'felt piano', limit: 40 })
     const left = builtIn.filter((name) => name.split(':')[0] === 'felt-piano')
-    expect(left).toEqual(Array.isArray(except) ? ['felt-piano: Hall'] : [])
+    expect(left).toEqual(Array.isArray(all) ? ['felt-piano: Hall'] : [])
+  })
+
+  it.each<[string, JsonValue]>([
+    ['one of three', [null, '/home/me/Other', LEFT]],
+    ['none', '/home/me/Other'],
+  ])('counts without what cannot be read of where it lay before: %s', async (_, lay) => {
+    const before = await searched(host, { text: 'felt piano' })
+    await host.records?.keep('rejections', 'by hand', { ...WHOLE, lay })
+    const { builtIn, text } = await searched(host, { text: 'felt piano' })
+    expect(before.builtIn).toContain('felt-piano')
+    expect(builtIn).not.toContain('felt-piano')
+    expect(text).not.toContain('by hand')
   })
 
   it('is taken away under whatever name it was kept', async () => {

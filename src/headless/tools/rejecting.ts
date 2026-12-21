@@ -103,7 +103,7 @@ function withAll(
 ): readonly Rejecting[] | Wrong {
   const all = things.map((thing) => ({
     thing,
-    units: whole === undefined ? [thing.alone] : wholeOf(thing, whole, known),
+    units: whole === undefined ? [thing.alone] : wholeOf(asked, thing, whole, known),
   }))
   const right = all.flatMap(({ thing, units }) =>
     isRight(units) ? [{ ...thing, asked, units }] : [],

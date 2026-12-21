@@ -27,11 +27,12 @@ import { problemsOf, soundProblems } from './problems'
 import { remarksOf, soundRemarks } from './remarks'
 import { aroundOf, roomsSaid } from './rooms'
 import { hasRounds } from './rounds'
-import { rounded, roundedOr } from './say'
+import { type PartRows, withItsSpaces } from './rows'
+import { isHeard, rounded, roundedOr } from './say'
 import { pieceSides, soundSides } from './sides'
 import { triedIn } from './smaller-rooms'
 import { toldIn, UNTOLD } from './told'
-import { type PieceReport, type Remark, type Report, REPORT_FORMAT } from './types'
+import { type PartReport, type PieceReport, type Remark, type Report, REPORT_FORMAT } from './types'
 import { unseenOf } from './unseen'
 import { wetSaid } from './wet'
 import { stretchesOf, wholeOf } from './whole'
@@ -238,6 +239,14 @@ export function creditsOf(sounds: Iterable<{ readonly credit?: string }>): Pick<
   return credits.length > 0 ? { credits } : {}
 }
 
+/** How loud a part is with its spaces, where it is heard beside the `whole` through those alone. */
+function throughSpaces(rows: PartRows, whole: number | null): Pick<PartReport, 'withSpaces'> {
+  const withSpaces = loudnessOf(withItsSpaces(rows).power)
+  const isHeardByItself = isHeard(roundedOr(loudnessOf(rows.power)), whole)
+  if (isHeardByItself || !isHeard(roundedOr(withSpaces), whole)) return {}
+  return { withSpaces: rounded(withSpaces) }
+}
+
 function pieceOf(
   heard: HeardPiece,
   inside: readonly (number | undefined)[],
@@ -277,6 +286,7 @@ function pieceOf(
     parts: outline.parts.map((part, index) => ({
       ...part,
       loudness: roundedOr(loudnessOf(masking.parts[index].power)),
+      ...throughSpaces(masking.parts[index], roundedOr(measures.whole.integratedLufs)),
       heard: rounded(clearnessOf(crowds, index)),
       ...(peaks[index] && { peaks: peaks[index] }),
       ...(kicks[index] && { kick: kicks[index] }),

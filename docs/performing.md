@@ -575,6 +575,14 @@ much that no rule here knows.
   writes it.
 - It knows nothing of harmony. A note that rubs is struck like one that does
   not.
+- It does not know which part of a piece has the tune. Each part has a line of
+  its own, so broken chords that accompany a tune in another part are struck
+  harder as they climb, as a tune is: on a felt piano the highest of eight came
+  out 5 dB louder than the lowest. A `contour` of 0 takes that away from such a
+  part. It strikes them nearly alike then: the document says which stand out.
+- Where both hands stand in one part, the highest note is taken for the tune,
+  also where the left hand has it. A tune down there leads once it is written
+  much harder than what lies over it, or has a part of its own.
 - In 6/8, which is counted as three beats, pianists make every third eighth 15
   to 25% longer. It does not.
 - A chord that the left hand strikes while the tune of the same part rests

@@ -392,6 +392,8 @@ export interface PedalOutline {
 export interface PartReport extends PartOutline {
   /** How loud it is in the finished piece, but for what its last limiter holds down. */
   readonly loudness: number | null
+  /** The same with what its spaces give back of it. Left out unless it is heard through those alone. */
+  readonly withSpaces?: number
   /**
    * How clear it is beside everything else, together with the parts that go
    * along with it: 1 is as little as is heard among so many, and from 3.5 on

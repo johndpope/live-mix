@@ -494,8 +494,11 @@ function kickSaid(kick: NonNullable<PartReport['kick']>): string {
 }
 
 /** How loud a part is, and where its ticks stand out of all else, which that does not say. */
-const loudAs = ({ loudness, peaks }: PartReport): string =>
-  `${lufs(loudness)}${peaks ? `, peaks ${peaks.over} dB over the rest in ${short(peaks.section)}` : ''}`
+function loudAs({ loudness, withSpaces, peaks }: PartReport): string {
+  const inAll = withSpaces === undefined ? '' : `, ${lufs(withSpaces)} with its spaces`
+  const ticks = peaks ? `, peaks ${peaks.over} dB over the rest in ${short(peaks.section)}` : ''
+  return `${lufs(loudness)}${inAll}${ticks}`
+}
 
 /**
  * What a part plays, by the name under which that alone is turned down and
@@ -507,8 +510,8 @@ const soundSaid = ({ sound, preset }: PartOutline): string =>
   preset && STOCK_DEVICES.describe(sound)?.category === 'instrument' ? `${sound}: ${preset}` : sound
 
 /** How clear a part is beside the others. */
-function heardAs({ loudness, heard }: PartReport, whole: number | null): string {
-  if (!isHeard(loudness, whole)) return 'not'
+function heardAs({ loudness, withSpaces, heard }: PartReport, whole: number | null): string {
+  if (!isHeard(withSpaces ?? loudness, whole)) return 'not'
   return heard >= CLEAR ? 'clear' : heard >= BEHIND ? 'behind' : 'faint'
 }
 

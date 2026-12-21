@@ -41,7 +41,9 @@ export interface Versions {
 export interface WrittenApart {
   /** In words. */
   readonly said: readonly string[]
-  /** The parts, the groups and the spaces that this is told of. */
+  /** The parts that play something else, or the same in another way. */
+  readonly players: readonly string[]
+  /** The parts, the groups and the spaces that the rest is told of. */
   readonly of: ReadonlySet<string>
   /** Whether that tells of a field which is another, or it says what it did in other words. */
   readonly isTold: (its: OtherField) => boolean
@@ -86,7 +88,8 @@ export function writtenApart(
       ...told(`${moves[0]}:`, placed(moved.first)),
       ...told('moves in another way:', placed(moved.other)),
     ],
-    of: new Set([...players, ...[...all, ...ranges].map(({ of }) => of)]),
+    players,
+    of: new Set([...all, ...ranges].map(({ of }) => of)),
     isTold({ kind, of, field, each = '', only }) {
       const inSection = kind === 'sections'
       switch (field) {

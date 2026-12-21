@@ -11,6 +11,7 @@ import { USUAL_MIX } from '../piece'
 import {
   compareReports,
   type GameReport,
+  type PartReport,
   type ProblemCode,
   PROBLEMS,
   type Remark,
@@ -19,7 +20,7 @@ import {
   type Report,
   reportSound,
 } from '../report'
-import { SAID_FROM } from '../report/compare'
+import { type Compared, SAID_FROM } from '../report/compare'
 import { REPORT_FORMAT } from '../report/types'
 import { hiss, recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'
@@ -77,6 +78,43 @@ const NOTHING_ASKED: GameReport = {
   ...{ missing: [], silent: [], unasked: [] },
   groups: { music: null, ambience: null, effects: null, voice: null, rooms: null },
 }
+/** What each part is in the mix, how loud it came out, and what else its report has. */
+type Placed = Readonly<
+  Record<
+    string,
+    readonly [role: PartReport['role'], loudness: number | null, more?: Partial<PartReport>]
+  >
+>
+/** What is said of the piece above with these parts in place of its own, beside the same with those. */
+async function ofParts(was: Placed, is: Placed, how?: Compared): Promise<readonly string[]> {
+  const { report } = await reporter.of(THREE)
+  const { piece } = report
+  if (!piece) throw new Error('there is no piece in the report')
+  const [before, after] = [was, is].map((parts): Report => {
+    const its = Object.entries(parts).map(([name, [role, loudness, more]]) => ({
+      ...{ ...piece.parts[0], name, role, loudness },
+      ...more,
+    }))
+    return { ...report, piece: { ...piece, parts: its } }
+  })
+  return compareReports(before, after, how)
+}
+/** The same piece with parts that are a bass and a lead, and what puts a second lead into it. */
+const ONE_LEAD: JsonObject = {
+  ...THREE,
+  parts: {
+    low: { sound: 'low', role: 'bass' },
+    high: { sound: 'high', role: 'lead' },
+    wind: 'wind',
+  },
+}
+const ANOTHER: JsonObject = {
+  parts: { more: { sound: 'wind', role: 'lead' } },
+  sections: { A: { play: { more: { hold: true } } } },
+}
+/** What is said of the parts that are louder or softer in the second of two. */
+const moved = (was: Report, is: Report): readonly string[] =>
+  compareReports(was, is).filter((each) => each.includes('against the rest'))
 /** What is said to be different after a change to it. */
 const since = async (change: JsonObject): Promise<string[]> => {
   const before = await reporter.of(THREE)
@@ -286,6 +324,180 @@ describe('two versions of a piece', () => {
     // Where no part is in both there is no rest.
     const other = { ...report, piece: { ...piece, parts: [wind] } }
     expect(compareReports(two, other)).toEqual(['"wind" new', '"low" and "high" gone'])
+  })
+
+  it('say why a part moved that nobody touched, where another one came into the place of its role or left it', async () => {
+    const first = await reporter.of(ONE_LEAD)
+    const second = await reporter.changed(first.document, ANOTHER)
+    const third = await reporter.changed(second.document, { parts: { more: { role: 'pad' } } })
+    // Two that are as loud as each other all along are 3 dB over one of them, and lie where one would.
+    const came = '"high" -3.0 dB against the rest, since "more" shares the place of its role'
+    const left =
+      '"high" +3.0 dB against the rest, since "more" no longer shares the place of its role'
+    expect(moved(first.report, second.report)).toEqual([came])
+    expect(moved(second.report, first.report)).toEqual([left])
+    // The one that was changed itself is told by that, and first.
+    expect(moved(second.report, third.report)).toEqual(['"more" -4.0 dB against the rest', left])
+    expect(moved(third.report, second.report)).toEqual(['"more" +4.0 dB against the rest', came])
+  })
+
+  it('say so too of one that plays something else, by which it does not move', async () => {
+    const { document, report } = await reporter.of(ONE_LEAD)
+    // It rests in B, and is as loud as before by all that it still plays.
+    const alone = await reporter.changed(document, { sections: { B: { play: { high: null } } } })
+    const both = await reporter.changed(alone.document, ANOTHER)
+    expect(compareReports(report, alone.report)).toContain('"high" plays something else')
+    expect(moved(report, alone.report)).toEqual([])
+    expect(compareReports(report, both.report)).toContain('"high" plays something else')
+    expect(moved(report, both.report)).toEqual([
+      '"high" -2.5 dB against the rest, since "more" shares the place of its role',
+    ])
+  })
+
+  it('say that once for all that moved for it, and name all that came or went', async () => {
+    const bass: Placed = { bass: ['bass', -20] }
+    const one: Placed = { ...bass, tune: ['lead', -16] }
+    const two: Placed = { ...bass, tune: ['lead', -19], answer: ['lead', -19] }
+    const three: Placed = {
+      ...{ ...bass, tune: ['lead', -20.8], answer: ['lead', -20.8] },
+      third: ['lead', -20.8],
+    }
+    expect(await ofParts(two, three)).toEqual([
+      '"third" new',
+      '"tune" -1.8 dB and "answer" -1.8 dB against the rest, since "third" shares the place of their role',
+    ])
+    expect(await ofParts(three, two)).toEqual([
+      '"third" gone',
+      '"tune" +1.8 dB and "answer" +1.8 dB against the rest, since "third" no longer shares the place of their role',
+    ])
+    expect(await ofParts(one, three)).toEqual([
+      '"answer" and "third" new',
+      '"tune" -4.8 dB against the rest, since "answer" and "third" share the place of its role',
+    ])
+    expect(await ofParts(three, one)).toEqual([
+      '"answer" and "third" gone',
+      '"tune" +4.8 dB against the rest, since "answer" and "third" no longer share the place of its role',
+    ])
+    // Of one that came and one that went it is the one that moves the others that way.
+    const other: Placed = { ...bass, tune: ['lead', -18], third: ['lead', -18] }
+    expect(await ofParts(two, other)).toEqual([
+      ...['"third" new', '"answer" gone'],
+      '"tune" +1.0 dB against the rest, since "answer" no longer shares the place of its role',
+    ])
+    expect(await ofParts(other, two)).toEqual([
+      ...['"answer" new', '"third" gone'],
+      '"tune" -1.0 dB against the rest, since "answer" shares the place of its role',
+    ])
+    // One that goes from the tunes to the chords is a reason in both places.
+    const chords: Placed = { keys: ['chords', -20] }
+    const back: Placed = { answer: ['chords', -23], keys: ['chords', -23] }
+    expect(await ofParts({ ...two, ...chords }, { ...one, ...back })).toEqual([
+      '"answer" -4.0 dB against the rest',
+      '"tune" +3.0 dB against the rest, since "answer" no longer shares the place of its role',
+      '"keys" -3.0 dB against the rest, since "answer" shares the place of its role',
+    ])
+  })
+
+  it('name the first of many that moved for one reason, and the first of many that are it', async () => {
+    const names = Array.from({ length: 18 }, (_, n) => `"tune ${n + 1}"`)
+    const leads = (many: number, loudness: number): Placed => ({
+      ...Object.fromEntries(
+        names.slice(0, many).map((name) => [name.replaceAll('"', ''), ['lead', loudness]]),
+      ),
+      bass: ['bass', -20],
+    })
+    const came = names.slice(10, 16).join(', ')
+    const eight = names.slice(0, 8).map((name) => `${name} -2.6 dB`)
+    expect(await ofParts(leads(10, -20), leads(18, -22.6))).toEqual([
+      `${came} and 2 more new`,
+      `${eight.join(', ')} and 2 more against the rest, since ${came} and 2 more share the place of their role`,
+    ])
+  })
+
+  it('are set beside the parts whose place is as it was, though most of the others have one that is shared anew', async () => {
+    // All drums share one place, whichever of them they are.
+    const drums = (loudness: number): Placed => ({
+      kick: ['kick', loudness],
+      ...{ snare: ['snare', loudness - 2], shaker: ['percussion', loudness - 8] },
+    })
+    const bass: Placed = { bass: ['bass', -20] }
+    const clap: Placed = { clap: ['snare', -19.4] }
+    const all = (by: string): string => `"kick" ${by} dB, "snare" ${by} dB and "shaker" ${by} dB`
+    expect(
+      await ofParts({ ...drums(-16), ...bass }, { ...drums(-17.4), ...bass, ...clap }),
+    ).toEqual([
+      '"clap" new',
+      `${all('-1.4')} against the rest, since "clap" shares the place of their role`,
+    ])
+    expect(
+      await ofParts({ ...drums(-17.4), ...bass, ...clap }, { ...drums(-16), ...bass }),
+    ).toEqual([
+      '"clap" gone',
+      `${all('+1.4')} against the rest, since "clap" no longer shares the place of their role`,
+    ])
+    // Where there is no other that is heard, they are the rest themselves.
+    const silent: Placed = { air: ['texture', null] }
+    for (const others of [{}, silent]) {
+      expect(
+        await ofParts({ ...drums(-16), ...others }, { ...drums(-17.4), ...others, ...clap }),
+      ).toEqual(['"clap" new', 'the rest -1.4 dB against the whole'])
+    }
+  })
+
+  it('are set beside the parts that nobody touched before those that play something else', async () => {
+    const was: Placed = { tune: ['lead', -16], keys: ['chords', -20], pad: ['pad', -23] }
+    const other = { notes: 99 }
+    const pad: Placed = { pad: ['pad', -23, other] }
+    // The whole was brought back to where it was, which took the tune further than the others.
+    expect(
+      await ofParts(was, { tune: ['lead', -18], keys: ['chords', -19.6, other], ...pad }),
+    ).toEqual([
+      '"keys" and "pad" play something else',
+      '"keys" +2.4 dB and "pad" +2.0 dB against the rest',
+      'the rest -2.0 dB against the whole',
+    ])
+    // Where the tune shares its place with another one, those have theirs as it was.
+    const two: Placed = { tune: ['lead', -19], answer: ['lead', -19] }
+    expect(await ofParts(was, { ...two, keys: ['chords', -20, other], ...pad })).toEqual([
+      ...['"answer" new', '"keys" and "pad" play something else'],
+      '"tune" -3.0 dB against the rest, since "answer" shares the place of its role',
+    ])
+    // Those that were turned down themselves are no measure for it.
+    const down = { level: -6 }
+    expect(
+      await ofParts(was, { ...two, keys: ['chords', -26, down], pad: ['pad', -29, down] }),
+    ).toEqual([
+      '"answer" new',
+      '"keys" -3.0 dB and "pad" -3.0 dB against the rest',
+      'the rest -3.0 dB against the whole',
+    ])
+  })
+
+  it('give no reason for a part that moved the other way, that was changed itself or whose place is as it was', async () => {
+    const bass: Placed = { bass: ['bass', -20] }
+    const tune = (loudness: number, more: Partial<PartReport> = {}): Placed => ({
+      tune: ['lead', loudness, more],
+    })
+    const said = async (is: Placed, was: Placed = tune(-18)): Promise<string> => {
+      const all = await ofParts({ ...bass, ...was }, { ...bass, ...is })
+      return all.filter((each) => each.includes('against the rest')).join()
+    }
+    const third: Placed = { third: ['lead', -19] }
+    const plain = (by: string): string => `"tune" ${by} dB against the rest`
+    const reason = 'since "third" shares the place of its role'
+    expect(await said({ ...tune(-19), ...third })).toBe(`${plain('-1.0')}, ${reason}`)
+    expect(await said({ ...tune(-17), ...third })).toBe(plain('+1.0'))
+    expect(await said(tune(-19), { ...tune(-18), ...third })).toBe(plain('-1.0'))
+    // Nobody came into its place, or nobody but one that is of another role.
+    expect(await said(tune(-19))).toBe(plain('-1.0'))
+    expect(await said({ ...tune(-19), third: ['pad', -27] })).toBe(plain('-1.0'))
+    // It has another level, another sound, another preset or another role.
+    for (const more of [{ level: -1 }, { sound: 'other' }, { preset: 'Warm' }]) {
+      const was = tune(-18, { level: 0, sound: 'one', preset: 'Soft' })
+      const is = tune(-19, { level: 0, sound: 'one', preset: 'Soft', ...more })
+      expect(await said({ ...is, ...third }, was), JSON.stringify(more)).toBe(plain('-1.0'))
+    }
+    expect(await said({ ...tune(-19), ...third }, { tune: ['voice', -18] })).toBe(plain('-1.0'))
   })
 
   it('have nothing to tell of a part or a section that is silent in both', async () => {
@@ -879,6 +1091,22 @@ describe('two sounds that are no versions of one', () => {
     // What has no word for before and after is said of both in the same way.
     const louder = { ...report, whole: { ...whole, loudness: -10, width: whole.width } }
     expect(compareReports(report, louder, 'beside')).toEqual(compareReports(report, louder))
+  })
+})
+
+describe('a part of two that are no versions of one', () => {
+  it('lies lower in the one in which another shares the place of its role, which is there or here', async () => {
+    const bass: Placed = { bass: ['bass', -20] }
+    const alone: Placed = { ...bass, tune: ['lead', -16] }
+    const both: Placed = { ...bass, tune: ['lead', -19], answer: ['lead', -19] }
+    expect(await ofParts(alone, both, 'beside')).toEqual([
+      '"answer" here alone',
+      '"tune" -3.0 dB against the rest, since "answer" here shares the place of its role',
+    ])
+    expect(await ofParts(both, alone, 'beside')).toEqual([
+      '"answer" there alone',
+      '"tune" +3.0 dB against the rest, since "answer" there shares the place of its role',
+    ])
   })
 })
 

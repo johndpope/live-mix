@@ -27,7 +27,7 @@ import { type Rows } from './masking'
 import { isSilence, isSilent, type SoundMeasures } from './measure'
 import { endAt, holding, joined, type Spot, tenthFrom, type Wrong } from './moments'
 import { onlyLeads } from './only-leads'
-import { leftOf, type PartRows } from './rows'
+import { leftOf, type PartRows, withItsSpaces } from './rows'
 import { isHeard, NOT_HEARD, rounded, roundedOr } from './say'
 import { type Problem } from './types'
 import { longSaid, moveOf } from './uncover'
@@ -122,7 +122,7 @@ const silent: Wrong = {
 function softParts(heard: HeardPiece, unheard: ReadonlySet<string>): Wrong[] {
   const { document, masking, rendered, measures } = heard
   const whole = roundedOr(measures.whole.integratedLufs)
-  return masking.parts.flatMap((rows): Wrong[] => {
+  return masking.parts.map(withItsSpaces).flatMap((rows): Wrong[] => {
     const { part } = rows.part
     if (unheard.has(part.name)) return []
     const parts = [part.name]
@@ -468,7 +468,8 @@ function takersIn(
   { place: { section }, from, to }: Hole,
 ): string[] {
   const whole = roundedOr(measures.whole.integratedLufs)
-  return masking.parts.flatMap(({ part: { part, within }, power, levelAt, groupAt, mixAt }) => {
+  const parts = masking.parts.map(withItsSpaces)
+  return parts.flatMap(({ part: { part, within }, power, levelAt, groupAt, mixAt }) => {
     if (!section.lines.has(part.name)) return []
     const group = within?.group
     const moved = [

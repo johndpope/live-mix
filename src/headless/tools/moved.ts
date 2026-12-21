@@ -1,275 +1,451 @@
-// Where something that was rejected in a folder of a library lies by now. It is
-// kept by the path that the folder had then: that of the one that was named to
-// the library, and the way from there. All of that can change since: a folder is
-// moved, it is taken out and named again, or another one is named in its place.
-// So some of what lies in it is kept as well, and it is known again by that.
+// Where something that was rejected in a folder of a library lies by now. What
+// leads there says where it can be. How many there were in it says whether a folder
+// is this one, or a larger one that has all of them by now. Two copies of a folder
+// can both be rejected, and what they allowed of one goes along with that. Where it
+// lay before is kept for as long as nobody can look there: some of it can be there
+// still, or a copy.
 
-import { type LibraryEntry, type SoundPlace } from '../../library/types'
-import { entriesIn, type ToolLibrary } from './library'
-import { composed } from './likeness'
-import { liesIn, upFrom } from './named'
-import { type Rejection, type WhatIsOut } from './rejection'
-import { folderAt, isUnder, nameOfFolder, pathOf, type Roots } from './roots'
-import { namedAt, seriesOf } from './series'
+import { countIn, countOf, idsOf, type Lying } from './lying'
+import { type Rejection, type WhatIsOut, wholePath } from './rejection'
+import { isBeside, isOneText, isUnder, nameOfFolder, pathOf, wayFrom } from './roots'
+import {
+  type Asked,
+  isCalledAs,
+  isMost,
+  isNearly,
+  type Lead,
+  type Place,
+  sameEnd,
+  stepsIn,
+  type Trail,
+  trailOf,
+} from './trail'
 
-/** How many of the sounds in a folder are kept with it. Some of them can be taken out of it later. */
-const HELD = 8
-
-const isMost = (count: number, all: number): boolean => 2 * count > all
-
-const idsOf = (entries: readonly LibraryEntry[]): readonly string[] => entries.map(({ id }) => id)
-
-/** The way from a folder to one that lies in it. */
-const wayFrom = (over: string, path: string): string =>
-  path.split('/').slice(over.split('/').length).join('/')
-
-/** What lies in a folder now, or is of a series in it. What is away counts where nothing else is left of it. */
-function lyingIn(
-  { what, id, within = '', series = '', files }: WhatIsOut,
-  entries: readonly LibraryEntry[],
-  roots: Roots,
-): readonly LibraryEntry[] {
-  const path = pathOf(within, id)
-  const isIn = (entry: LibraryEntry, place: SoundPlace): boolean => {
-    const folder = folderAt(roots, place)
-    if (what !== 'series') return isUnder(folder, path)
-    const name = seriesOf(files ? namedAt(entry, place) : entry.name)
-    return composed(folder) === composed(path) && composed(name) === composed(series)
-  }
-  const all = entries.filter((entry) => liesIn(entry.places).some((place) => isIn(entry, place)))
-  const here = all.filter(({ places }) => places.some(({ away }) => !away))
-  return here.length > 0 ? here : all
-}
-
-/** The ids of what they allowed of something that was rejected: all that lies in a folder, and what an instrument plays. */
-const idsLeftIn = (
-  except: readonly WhatIsOut[],
-  entries: readonly LibraryEntry[],
-  roots: Roots,
-): ReadonlySet<string> =>
-  new Set(
-    except.flatMap((unit) => {
-      const { id, plays = [], holds = [] } = unit
-      if (unit.within !== undefined) return [...holds, ...idsOf(lyingIn(unit, entries, roots))]
-      const its = entries.find((each) => each.id === id)
-      return [
-        ...[id, ...plays],
-        ...(its?.type === 'instrument' ? its.zones.map(({ sound }) => sound) : []),
-      ]
-    }),
-  )
-
-/** Some of what lies in it now. What they allowed of it is not among that: it can go another way. */
-function someOf(
-  unit: WhatIsOut,
-  except: readonly WhatIsOut[],
-  entries: readonly LibraryEntry[],
-  roots: Roots,
-): readonly string[] {
-  const left = idsLeftIn(except, entries, roots)
-  return idsOf(lyingIn(unit, entries, roots))
-    .filter((id) => !left.has(id))
-    .slice(0, HELD)
-}
-
-// --- Known again ----------------------------------------------------------------------------------
-
-/** A folder, and each that it lies in. */
-const waysUp = (path: string): readonly string[] =>
-  path === '' ? [] : [path, ...waysUp(upFrom(path))]
-
-const isCalledAs = (path: string, other: string): boolean =>
-  composed(nameOfFolder(path)) === composed(nameOfFolder(other))
+/** So many of its sounds are enough to say that a folder is somewhere. Fewer can be copies among others. */
+const ENOUGH = 3
 
 /** Something that was rejected or allowed in a folder, by where that lies now. */
-const placed = <Its extends WhatIsOut>(unit: Its, within: string | undefined, id = unit.id): Its =>
-  within === undefined
-    ? unit
-    : {
-        ...{ ...unit, within, id },
-        // The folder that was named goes by the end of its own path.
-        ...(unit.what === 'folder' && { name: nameOfFolder(pathOf(within, id)) }),
-      }
+export const placed = <Its extends WhatIsOut>(unit: Its, within: string, id = ''): Its => ({
+  ...{ ...unit, within, id },
+  // A folder is called by the end of its path.
+  ...(unit.what === 'folder' && { name: nameOfFolder(wholePath({ within, id })) }),
+})
+
+/** Whether most of all that something was known by is in a folder which is called as it was. */
+export const isCalledSo = ({ held }: Trail, { count, end }: Lead): boolean =>
+  end > 0 && isMost(count, held)
+
+/** What most of a folder says of where something is. */
+interface Weight {
+  /** How many more of what lies in it were in that than were not. */
+  readonly more: number
+  /** Whether that is this folder by now. */
+  readonly isIt: boolean
+}
 
 /**
- * What they allowed, in a folder that the rest has come to: at its way there, and
- * where nothing of it is there in the folder of its name that has most of it. A
- * series is wherever its sounds are.
+ * Weighs a folder that something can be. Undefined where most of what lies in it
+ * was not in that, so that it is another one. Of what was kept before their number
+ * was, nobody knows how many there were, and it goes by what it is called. A part
+ * of it is known by a few of its sounds, or by two where they are most of what lies
+ * there. One alone can be what somebody took out of it.
  */
-function foundIn(unit: WhatIsOut, path: string, library: ToolLibrary, roots: Roots): WhatIsOut {
-  const { what, id, within = '', holds = [] } = unit
-  const itself = pathOf(within, id)
-  const lies = holds.map((each) =>
-    (library.get(each)?.places ?? []).flatMap((place) =>
-      place.away ? [] : [folderAt(roots, place)],
-    ),
+function weightOf(
+  trail: Trail,
+  lead: Lead,
+  allowed: readonly WhatIsOut[],
+  lying: Lying,
+): Weight | undefined {
+  if (countOf(trail.unit) === undefined) {
+    return isCalledSo(trail, lead) ? { more: 0, isIt: true } : undefined
+  }
+  const there = countIn(placed(trail.unit, lead.path), allowed, lying)
+  const known = trail.knownAt(lead.path).length
+  const isSure = lead.inner === '' || known >= ENOUGH || (known > 1 && isMost(known, there))
+  if (there === 0 || !isSure || !isMost(lead.count, there)) return undefined
+  const isIt = isCalledAs(lead) || isNearly(lead.own, lead.had) || isNearly(lead.count, there)
+  return { more: 2 * lead.count - there, isIt }
+}
+
+/** Whether something is a folder that leads to it, by what else is in there. */
+export const isItAt = (
+  trail: Trail,
+  lead: Lead,
+  allowed: readonly WhatIsOut[],
+  lying: Lying,
+): boolean => weightOf(trail, lead, allowed, lying)?.isIt ?? false
+
+/**
+ * The likeliest of some folders that something can be. Of those that lie in one
+ * another it is the one with the most of it, and where nothing says that this one is
+ * it the others are not either. One that is called as it was gives way only to
+ * another one that is it, and not to a part of it.
+ */
+function likeliest(
+  leads: readonly Lead[],
+  weightIn: (lead: Lead) => Weight | undefined,
+): Lead | undefined {
+  const all = leads.flatMap((lead) => {
+    const weight = weightIn(lead)
+    return weight ? [{ lead, ...weight }] : []
+  })
+  return all.find(({ lead, more, isIt }) => {
+    const heavier = all.filter((each) => each.more > more && !isBeside(each.lead.path, lead.path))
+    const isLess = isCalledAs(lead)
+      ? heavier.some((each) => each.isIt && each.lead.inner.length <= lead.inner.length)
+      : heavier.length > 0
+    return isIt && !isLess
+  })?.lead
+}
+
+/**
+ * Answers what they allowed of something, for a place that the rest of it can be
+ * at. It is there with that, also with nothing left in it, or where it went by
+ * itself. With `isOver` that can be a folder which has the rest in it by now.
+ * Elsewhere it is only where the library itself has followed it to: what has the
+ * same sounds can be another one, and this one be back where it was.
+ */
+function allowedAt(
+  { except = [] }: Rejection,
+  trail: Trail,
+  trails: readonly (Trail | undefined)[],
+): (place: Place, isOver?: boolean) => readonly WhatIsOut[] {
+  // It can have been named to the library by itself, and go another way than the rest.
+  const own = except.map((each, index) => {
+    const its = trails[index]
+    const lead = its?.isThere ? undefined : its?.followed
+    return lead ? placed(each, lead.path) : each
+  })
+  return ({ path, inner }, isOver = false) =>
+    own.map((each, index) => {
+      const its = trails[index]
+      if (!its || each !== except[index]) return each
+      const wasIn = isUnder(its.itself, trail.itself)
+      if (!wasIn && its.isThere) return each
+      const way = wasIn ? wayFrom(trail.itself, its.itself) : undefined
+      // Where no more than a part of the rest is there, this can be in another one.
+      const rest =
+        way === undefined || inner === ''
+          ? way
+          : isUnder(way, inner)
+            ? wayFrom(inner, way)
+            : undefined
+      const there = rest === undefined ? undefined : pathOf(path, rest)
+      const canBe = (one: Lead): boolean =>
+        isUnder(one.path, path) &&
+        (isMost(one.justSo, its.held) || isCalledSo(its, one)) &&
+        (isOver || each.what === 'series' || !isUnder(there ?? path, one.path))
+      const lies =
+        there !== undefined && its.countAt(there) > 0
+          ? there
+          : (its.leads().find(canBe)?.path ?? there ?? its.itself)
+      return isOneText(lies, its.itself) ? each : placed(each, path, wayFrom(path, lies))
+    })
+}
+
+/** How many steps of the path that something had it has there still, where a folder in it leads to that. */
+const oldSteps = ({ inner, end }: Lead): number => end - stepsIn(inner)
+
+/**
+ * How many steps on the way to a place are other ones than what leads there had.
+ * What lies in a folder of which it knows nothing has more of them than that folder.
+ */
+const newSteps = ({ path, end, justSo }: Lead, at = path): number =>
+  stepsIn(justSo === 0 && isUnder(at, path) ? at : path) - end
+
+/**
+ * Whether another one with the same sounds can be what leads to a place.
+ * Something says that it is there or around it, what it is called or how what is
+ * in it lies, as much of this one lies in it, and no more of the path is new for
+ * it than for this one. One that is known to be somewhere can have been moved
+ * since anybody looked there, and less of the path is new for that then.
+ */
+function canBeAt(other: Trail, trail: Trail, its: Lead, lying: Lying): boolean {
+  const isSaid = ({ end, justSo }: Lead): boolean => end > 0 || justSo > 0
+  const all = [...other.leads(), ...other.standIns()].filter(
+    (lead) => (isSaid(lead) || !isSaid(its)) && isItAt(other, lead, [], lying),
   )
-  const countAt = (folder: string): number =>
-    lies.filter((folders) => folders.some((each) => isUnder(each, folder))).length
-  if (countAt(itself) > 0) return unit
-  const all = what === 'series' ? lies.flat() : lies.flat().flatMap(waysUp)
-  const found = all.find(
-    (each) =>
-      isUnder(each, path) &&
-      (what === 'series' || isCalledAs(each, itself)) &&
-      isMost(countAt(each), holds.length),
+  const most = Math.max(...all.map(oldSteps))
+  const less = other.sure === undefined ? 0 : 1
+  return all.some(
+    (lead) =>
+      oldSteps(lead) === most &&
+      newSteps(lead) + less <= newSteps(its, lead.path) &&
+      !isBeside(lead.path, its.path) &&
+      trail.countAt(lead.path) >= its.count,
   )
-  return found === undefined ? unit : placed(unit, path, wayFrom(path, found))
+}
+
+/**
+ * A rejection by which what they allowed beside it is another one with the same
+ * sounds, and no part of it. Where the two were not in sight at once nobody saw
+ * that when it was allowed.
+ */
+function withTwins(rejection: Rejection, asked: Asked): Rejection {
+  const { except = [], twins = [] } = rejection
+  const itself = wholePath(rejection)
+  const more = except.filter((unit) => {
+    const its = trailOf(unit, asked)
+    return its.isThere && isBeside(its.itself, itself) && its.knownAt(itself).length > 0
+  })
+  if (more.length === 0) return rejection
+  const left = except.filter((unit) => !more.includes(unit))
+  return {
+    ...rejection,
+    except: left.length > 0 ? left : undefined,
+    twins: [...twins, ...more],
+  }
+}
+
+/** A rejection with the places that it lay at before, where there are any. */
+export const layingAt = (its: Rejection, lay: readonly WhatIsOut[]): Rejection => ({
+  ...its,
+  lay: lay.length > 0 ? lay : undefined,
+})
+
+/** What is left of it for a place that it has gone from: what it is, and what it was known by there. */
+export const knownAs = (unit: WhatIsOut): WhatIsOut => {
+  const { what, id, name, within, holds, ways, counts, series, files } = unit
+  return { what, id, name, within, holds, ways, counts, series, files }
+}
+
+/** What was rejected in a folder, by where that lies now. */
+export interface Found {
+  readonly rejection: Rejection
+  /** The same word on each copy of it that lies where it lay before. */
+  readonly copies: readonly Rejection[]
+  /**
+   * The whole of it, as it stays kept, where no more than a part is known to be
+   * there: one of the folders in it. The rest can be anywhere.
+   */
+  readonly whole?: Rejection
+  /** Whether it has left the place that it was kept by for good. */
+  readonly hasLeft?: boolean
+  /** Whether that is no more than a copy which stands in for it. Where it is itself nobody knows. */
+  readonly isStoodIn?: boolean
+  /** Whether it is out of sight, and another one that was rejected has come to where it lay. */
+  readonly isReplaced?: boolean
+}
+
+/** A rejection, and where that is by now. */
+interface Taken {
+  readonly kept: Rejection
+  readonly now: Rejection
+}
+
+/** Something that was rejected or allowed, with the part of it that was found by itself. */
+type WithPart = WhatIsOut & Pick<Rejection, 'part'>
+
+const isPartOf = (its: WhatIsOut, { part }: WithPart): boolean =>
+  part !== undefined && isOneText(part, wholePath(its))
+
+/**
+ * Those of them that are other things than this, by where they are: it is not
+ * there. One that lay in it or around it is no other thing, nor is the part of
+ * one that was found by itself. And one that says that it lay there is this very
+ * one, and was kept again since.
+ */
+function takenFrom(
+  its: WithPart,
+  taken: readonly Taken[],
+): readonly Pick<Trail, 'unit' | 'sure'>[] {
+  const isOther = ({ kept }: Taken): boolean =>
+    isBeside(wholePath(kept), wholePath(its)) &&
+    !isPartOf(kept, its) &&
+    !isPartOf(its, kept) &&
+    !kept.lay?.some((each) => isOneText(wholePath(each), wholePath(its)))
+  return taken.filter(isOther).map(({ now }) => ({ unit: now, sure: wholePath(now) }))
+}
+
+/** What was found of a rejection, and by what. */
+interface Placed extends Found {
+  readonly lead?: Lead
+  /** Whether that is the word of the library. */
+  readonly isFollowed?: boolean
+  /** Whether somebody has looked where it was, and it is not there. */
+  readonly isGone?: boolean
 }
 
 /**
  * A rejection and each thing that they allowed of it, by where the folders lie
- * now that were named to the library. It stays as it is where the path that was
- * kept still says it, and where nothing here is known to be it.
+ * now. It stays as it is where the path that was kept still says it, and where
+ * nothing here is known to be it. `taken` are others that were rejected.
  */
-export async function asItIsFound(
-  rejection: Rejection,
-  library: ToolLibrary,
-  roots: Roots,
-): Promise<Rejection> {
-  const { within, holds = [], except = [] } = rejection
-  if (within === undefined) return rejection
-  // One that was kept before can have some of what they allowed among the rest.
-  const alone = except.flatMap(({ id }) => library.get(id) ?? [])
-  const left = idsLeftIn(except, alone, roots)
-  const rest = holds.filter((each) => !left.has(each))
-  const own = await Promise.all(
-    except.map(async (each) =>
-      each.within === within
-        ? each
-        : placed(each, await movedTo(each, library, roots, each.what === 'folder' ? rest : [])),
+async function asItIsFound(
+  kept: Rejection,
+  asked: Asked,
+  taken: readonly Taken[],
+): Promise<Placed> {
+  const { library, roots, isLooked } = asked
+  if (kept.within === undefined) return { rejection: kept, copies: [] }
+  const rejection = withTwins(kept, asked)
+  const { what, except = [], twins = [], lay = [], part } = rejection
+  const more = taken.filter((each) => each.kept !== kept)
+  const trailFor = (unit: WhatIsOut): Trail =>
+    trailOf(unit, asked, new Set(), takenFrom(unit, more))
+  const others = twins.map(trailFor)
+  const allowed = new Set(except.flatMap((each) => idsOf(each, library)))
+  const notIts = [...others, ...takenFrom(rejection, taken)]
+  const trail = trailOf(rejection, asked, allowed, notIts)
+  const laid = lay.map((each) => trailOf(each, asked, allowed, notIts))
+  const trails = except.map((each) => (each.within === undefined ? undefined : trailFor(each)))
+  /** Whether what they allowed is where it was, or nobody knows of another place that would say more. */
+  const isSettled = (its: Trail | undefined): boolean =>
+    !its || its.isThere || !its.leads().some(({ path }) => isUnder(path, trail.itself))
+  /**
+   * Tells of another one that has left its place whether it can be at a lead
+   * while this one is at a path. Of what was kept before it was known where copies
+   * of it lay that is told by its name.
+   */
+  const canGo =
+    (its: Trail, at: string) =>
+    (lead: Lead): boolean =>
+      isLooked(its.itself) &&
+      (its.unit.elsewhere !== undefined || isCalledSo(its, lead)) &&
+      isBeside(lead.path, at)
+  const hasPlace = (its: Trail): boolean =>
+    its.isThere || !its.leads().some(canGo(its, trail.itself))
+  /** Whether that can be at a former place still: nobody has looked there, or it has a word of its own there. */
+  const canLie = (its: WhatIsOut): boolean =>
+    !isLooked(wholePath(its)) ||
+    taken.some((each) => isOneText(wholePath(each.kept), wholePath(its)))
+  const isAllThere = trail.isThere && trails.every(isSettled) && others.every(hasPlace)
+  if (isAllThere && laid.every((its) => its.knownAt(its.itself).length === 0)) {
+    return { rejection: layingAt(rejection, lay.filter(canLie)), copies: [] }
+  }
+
+  const lying = await asked.lying()
+  const leftAt = allowedAt(rejection, trail, trails)
+  // What was put into a folder that they allowed does not make that one of this. And another one
+  // that they allowed can be there.
+  const isLeftIn = (lead: Lead, its = trail): boolean =>
+    leftAt(lead, true).some(
+      (each) => each.what === what && isOneText(lead.path, wholePath(each)),
+    ) || others.some((other) => canBeAt(other, its, lead, lying))
+  const canBe = (leads: readonly Lead[]): readonly Lead[] => leads.filter((lead) => !isLeftIn(lead))
+  const { followed, isThere } = trail
+  const isFollowed =
+    !isThere && followed !== undefined && isItAt(trail, followed, leftAt(followed), lying)
+  const moved = isFollowed
+    ? followed
+    : likeliest(isThere ? [] : canBe(trail.leads()), (lead) =>
+        weightOf(trail, lead, leftAt(lead), lying),
+      )
+  // While nobody knows where it is a copy of nearly all of it that has nothing else in it stands in for it.
+  const isAlike = (lead: Lead): boolean =>
+    isNearly(lead.count, countIn(placed(rejection, lead.path), leftAt(lead), lying))
+  const found = moved ?? canBe(isThere ? [] : trail.standIns()).find(isAlike)
+  const at: Place = found ?? { path: trail.itself, inner: '' }
+
+  // A part that is somewhere says nothing of the rest: the whole of it stays kept where it was.
+  const keptAt = at.inner === '' ? at.path : trail.itself
+  const before = [...laid, trail].filter(({ itself }) => !isOneText(itself, keptAt))
+  // What lies in the one that was found, or around it, is that one itself.
+  const isCopy = (its: Trail): boolean => {
+    const { itself: path } = its
+    const count = its.countAt(path)
+    const lead = { path, inner: '', justSo: 0, count, own: count, had: its.held, end: 1 }
+    return isBeside(path, at.path) && !isLeftIn(lead, its) && isItAt(its, lead, leftAt(lead), lying)
+  }
+  const copied = before.filter(isCopy)
+  const left = before
+    .filter((its) => !copied.includes(its) && canLie(its.unit))
+    .map(({ unit }) => knownAs(unit))
+  // While this one is in sight, or a part of it, what is called as another one and is all of that is not this.
+  const isInSight =
+    found !== undefined || [trail.itself, part].some((path) => path && trail.countAt(path) > 0)
+  const twinsNow = twins.map((each, index) => {
+    const its = others[index]
+    const all = isInSight ? its.leads().filter(canGo(its, at.path)) : []
+    // What is called as the one that was rejected is likelier that one.
+    const own = all.filter((one) => sameEnd(one.path, trail.itself) <= one.end)
+    const [lead] = [own, all].flatMap(
+      (some) => likeliest(some, (one) => weightOf(its, one, [], lying)) ?? [],
+    )
+    const path = its.sure ?? lead?.path ?? its.itself
+    return isOneText(path, its.itself) ? each : placed(each, path)
+  })
+  const withLeft = (its: Rejection, place: Place): Rejection => ({
+    ...its,
+    ...(rejection.except && { except: leftAt(place) }),
+    ...(rejection.twins && { twins: twinsNow }),
+  })
+  const its = withLeft(found ? placed(rejection, found.path) : rejection, at)
+  // What lies at a former place can be this very one that has gone back, for all that anybody knows
+  // as long as this one is where it was. So that one says where this one lay.
+  const lies = isThere ? [knownAs(its)] : []
+  const copies = copied.map(({ itself: path, unit }) =>
+    layingAt(withLeft({ ...rejection, ...knownAs(unit) }, { path, inner: '' }), lies),
+  )
+  const isGone = isLooked(trail.itself)
+  if (at.inner !== '') {
+    // What they allowed is told with the part that it is in, and stays kept with the whole.
+    const inIt = its.except?.filter(
+      (each) => each.within === undefined || isUnder(wholePath(each), at.path),
+    )
+    // It is where it was found first for as long as nobody has looked there and it was gone.
+    const partAt = part === undefined || isLooked(part) ? at.path : part
+    const whole = {
+      ...{ ...rejection, part: partAt },
+      ...(rejection.twins && { twins: twinsNow }),
+    }
+    const now = { ...layingAt(its, []), except: inIt }
+    return { rejection: now, copies, whole: layingAt(whole, left), lead: found, isGone }
+  }
+  // It has gone for good once somebody has looked where it was, or nobody can any more. On a disk
+  // that is away it can be there still.
+  const isNamed = [...roots.values()].some((each) => isUnder(trail.itself, each))
+  const hasLeft = moved !== undefined && (isFollowed || isGone || !isNamed)
+  const isStoodIn = found !== undefined && moved === undefined
+  return {
+    ...{ rejection: layingAt(its, left), copies, hasLeft, isStoodIn },
+    ...{ lead: found, isFollowed, isGone },
+  }
+}
+
+/**
+ * All that was rejected in folders, by where each of them lies now. Two copies
+ * of one folder can both be rejected, and one be out of sight: what lies in the
+ * other says nothing of it then. So no folder is two of them. The one that more
+ * speaks for has it, and the other one is elsewhere, or stays where it was kept.
+ */
+export async function asTheyAreFound(
+  kept: readonly Rejection[],
+  asked: Asked,
+): Promise<readonly Found[]> {
+  const trails = kept.map((each) => (each.within === undefined ? undefined : trailOf(each, asked)))
+  const isAt = (its: Trail | undefined, path: string): boolean =>
+    its !== undefined && its.knownAt(path).length > 0
+  const seen = new Set(kept.filter((each, index) => isAt(trails[index], wholePath(each))))
+  const there = [...seen].map((each) => ({ kept: each, now: each }))
+  // Most of them are where they were, and have nothing with them that can be anywhere else.
+  const isAlone = ({ except, twins, lay }: Rejection): boolean => !except && !twins && !lay
+  const found = await Promise.all(
+    kept.map(async (each): Promise<Placed> =>
+      seen.has(each) && isAlone(each)
+        ? { rejection: each, copies: [] }
+        : asItIsFound(each, asked, there),
     ),
   )
-  /** What they allowed, where the rest is in this folder: there with it, also with nothing left in it, or where it went by itself. */
-  const leftAt = (path: string): readonly WhatIsOut[] =>
-    own.map((each, index) => {
-      const { within: its } = each
-      return each !== except[index] || its === undefined || !isUnder(its, within)
-        ? each
-        : foundIn(placed(each, pathOf(path, wayFrom(within, its))), path, library, roots)
-    })
-  const now = await movedTo({ ...rejection, holds: rest }, library, roots, [], leftAt)
-  return {
-    ...placed(rejection, now),
-    ...(rejection.except && { except: now === undefined ? own : leftAt(now) }),
+  const gone = found.flatMap(({ lead, isFollowed = false, isGone = false }, index) =>
+    lead ? [{ index, lead, isFollowed, isGone }] : [],
+  )
+  gone.sort(
+    (one, other) =>
+      Number(other.isFollowed) - Number(one.isFollowed) ||
+      Number(other.isGone) - Number(one.isGone) ||
+      other.lead.end - one.lead.end ||
+      other.lead.count - one.lead.count,
+  )
+  const taken: Taken[] = []
+  for (const { index } of gone) {
+    const its = kept[index]
+    const path = wholePath(found[index].rejection)
+    const isFree = takenFrom(its, taken).every(({ sure = '' }) => isBeside(sure, path))
+    if (!isFree) found[index] = await asItIsFound(its, asked, [...there, ...taken])
+    taken.push({ kept: its, now: found[index].rejection })
   }
-}
-
-/**
- * Where the folder that was named to the library lies now, for one of them.
- * Undefined where the path that was kept still says it, and where nothing here is
- * known to be it. `rest` is what lay beside a folder that they allowed, and
- * `leftAt` what they allowed of a rejected one, where that is in this folder.
- */
-async function movedTo(
-  unit: WhatIsOut,
-  library: ToolLibrary,
-  roots: Roots,
-  rest: readonly string[] = [],
-  leftAt: (path: string) => readonly WhatIsOut[] = () => [],
-): Promise<string | undefined> {
-  const { id, folder = '', within, holds = [] } = unit
-  if (within === undefined) return undefined
-  const lay = holds.map((each) => library.get(each)?.places ?? [])
-  const here = lay.map((places) => places.filter(({ away }) => !away))
-  // What was thrown away since says nothing of where the rest is, unless all of it is out of reach.
-  const lies = (here.some((places) => places.length > 0) ? here : lay).filter(
-    (places) => places.length > 0,
-  )
-  const thrownAway = lay.filter((places) => places.length > 0).length - lies.length
-  const isAt = (path: string, place: SoundPlace): boolean =>
-    isUnder(folderAt(roots, place), pathOf(path, id))
-  const countAt = (path: string): number =>
-    lies.filter((places) => places.some((place) => isAt(path, place))).length
-  // As long as something of it is there it is that folder, whatever was taken out of it.
-  if (lies.length === 0 || countAt(within) > 0) return undefined
-
-  // An id alone says little: an older live-mix gave that of a folder which was taken out to the
-  // next one that was named.
-  const now = roots.get(folder)
-  if (now !== undefined && isMost(countAt(now), holds.length - thrownAway)) return now
-
-  // Under another id it goes by its name. One that was moved into a folder that was named has no
-  // id of its own any more, and its files have left their place. Those of a copy have not.
-  const isCalledSo = (path: string): boolean => isCalledAs(path, within)
-  const hasLeft = lay.some((places) => places.some((place) => place.away && isAt(within, place)))
-  const inOthers = hasLeft
-    ? lies.flatMap((places) => places.flatMap((place) => waysUp(folderAt(roots, place))))
-    : []
-  // What was put into a folder that they allowed does not make that one of this.
-  const isLeftIn = (path: string): boolean =>
-    leftAt(path).some(
-      ({ what, within: over = '', id: way }) =>
-        what === 'folder' && isUnder(pathOf(path, id), pathOf(over, way)),
-    )
-  const others = [...roots.values(), ...inOthers.filter(isCalledSo)].filter(
-    (path) => !isLeftIn(path),
-  )
-  const called = others.filter((path) => isCalledSo(path) && isMost(countAt(path), holds.length))
-  // The one that it lies in by now can be called so as well.
-  const isIn = (one: string, over: string): boolean =>
-    composed(one) !== composed(over) && isUnder(one, over)
-  const inmost = called.find((path) => !called.some((each) => isIn(each, path)))
-  if (inmost !== undefined) return inmost
-
-  // Under another name as well, or with little of it left, it is known by having little else in it.
-  // A larger folder can have copies of all that lay there, beside what nobody rejected. And where
-  // the rest is as well, it lies in that folder.
-  const restAt = (path: string): number =>
-    rest.filter((each) =>
-      library.get(each)?.places.some((place) => !place.away && isAt(path, place)),
-    ).length
-  const like = others.filter(
-    (path) => isMost(countAt(path), lies.length) && !isMost(restAt(path), rest.length),
-  )
-  if (like.length === 0) return undefined
-  const entries = await entriesIn(library)
-  return like.find((path) => {
-    const some = someOf({ ...unit, within: path }, leftAt(path), entries, roots)
-    return isMost(some.filter((each) => holds.includes(each)).length, some.length)
-  })
-}
-
-// --- Kept anew -------------------------------------------------------------------------------------
-
-/**
- * A rejection as it is kept: each folder in it by the nearest one over it that
- * is named to the library now, and with some of what lies there now. The same
- * one where all of that is so already. `before` is where the folders lay when it
- * was kept.
- */
-export function asItLies(
-  rejection: Rejection,
-  entries: readonly LibraryEntry[],
-  roots: Roots,
-  before: Roots = roots,
-): Rejection {
-  function now<Its extends WhatIsOut>(unit: Its, allowed: readonly WhatIsOut[] = []): Its {
-    const { id, folder = '', holds = [] } = unit
-    if (unit.within === undefined) return unit
-    // One that the library itself has found at its new place takes along what lies in it.
-    const isFollowed = unit.within === before.get(folder)
-    const within = (isFollowed ? roots.get(folder) : undefined) ?? unit.within
-    const path = pathOf(within, id)
-    // Where one that lies in it was named in its place none of them is over it.
-    const [root = unit.folder, over = within] =
-      [...roots]
-        .filter(([, each]) => isUnder(path, each))
-        .sort(([, one], [, other]) => other.length - one.length)
-        .at(0) ?? []
-    const some = someOf(unit, allowed, entries, roots)
-    const isSo =
-      some.length === 0 ||
-      (some.length === holds.length && some.every((each) => holds.includes(each)))
-    if (root === unit.folder && over === unit.within && isSo) return unit
-    return {
-      ...{ ...unit, within: over, ...(root !== undefined && { folder: root }) },
-      id: wayFrom(over, path),
-      holds: isSo ? holds : some,
-    }
-  }
-  const { except = [] } = rejection
-  const left = except.map((unit) => now(unit))
-  const its = now(rejection, left)
-  return left.every((unit, index) => unit === except[index]) ? its : { ...its, except: left }
+  const isReplaced = (each: Rejection): boolean =>
+    each.within !== undefined && !seen.has(each) && trails.some((its) => isAt(its, wholePath(each)))
+  return found.map((its, index) => ({ ...its, isReplaced: isReplaced(kept[index]) }))
 }

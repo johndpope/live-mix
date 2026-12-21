@@ -23,6 +23,12 @@ export interface WhatIsOut {
   readonly folder?: string
   /** Some of what lies there. A folder is known again by it that was moved, or taken out of the library and named again. */
   readonly holds?: readonly string[]
+  /** The way from there to the folder that each of those lies in, in the same order. Absent for what was kept before these were. */
+  readonly ways?: readonly string[]
+  /** For how many of all that were there each of those stands, in the same order, without what they allowed. A larger folder can have all of them by now, and is another one. */
+  readonly counts?: readonly number[]
+  /** The folders elsewhere, by whole paths, that had some of these as well while it lay in its place. A copy is told by that from the folder itself, once that has gone. Absent for what was kept before these were. */
+  readonly elsewhere?: readonly string[]
   /** The preset, for one of an instrument: its name, or its id where it has one. Absent for an instrument as it comes that is none of its presets. */
   readonly preset?: string
   /** What one with an id of its own is without its effects: another preset of the instrument. The packs are not opened to find that out again. */
@@ -50,7 +56,17 @@ export interface Rejection extends WhatIsOut {
   readonly when: string
   /** What of it was allowed by itself, and is offered all the same. */
   readonly except?: readonly WhatIsOut[]
+  /** What was allowed elsewhere and has some of the same sounds in it, as another copy of a folder has. Where that lies this one does not. */
+  readonly twins?: readonly WhatIsOut[]
+  /** The same folder at each place that it lay at before, with what it was known by there. Some of it, or a copy, can lie there still, for as long as nobody has looked or a word of its own is kept there. */
+  readonly lay?: readonly WhatIsOut[]
+  /** The folder in it, by its whole path, that was found by itself where nobody knows where the rest is. One with the same sounds that comes later is a copy of that. */
+  readonly part?: string
 }
+
+/** The whole path of the folder that something was rejected or allowed in. */
+export const wholePath = ({ within = '', id }: Pick<WhatIsOut, 'within' | 'id'>): string =>
+  pathOf(within, id)
 
 // --- What a rejection is of --------------------------------------------------------------------
 
@@ -75,6 +91,12 @@ export function ofWhat({ what, id, digest, within, preset, series }: Unit): stri
 /** Whether two are of the same thing. */
 export const isSame = (a: Unit, b: Unit): boolean => ofWhat(a) === ofWhat(b)
 
+/** What was said of a thing and of what, as one text. */
+export const wordOn = (rejection: Rejection): string => {
+  const { why, by = '', of = '', when } = rejection
+  return JSON.stringify([ofWhat(rejection), why, by, of, when])
+}
+
 /** Each thing once, as it was named last. */
 export const eachOnce = (units: readonly WhatIsOut[]): readonly WhatIsOut[] => [
   ...new Map(units.map((unit) => [ofWhat(unit), unit])).values(),
@@ -97,20 +119,21 @@ export const isOneRecipe = (said: Unit, its: Unit): boolean =>
 export const countsFor = (said: Unit, its: Unit): boolean =>
   isOneRecipe(said, its) || (nameOf(said) === nameOf(its) && isOfOne(said, its))
 
-/** Answers which of some count for a thing. Of two that are of the same the last one does. */
+/** Answers which of some count for a thing. More than one word can be on it: on a folder, and on a larger one of which no more than that is left. */
 export function countingFrom<Its extends Unit>(
   all: readonly Its[],
 ): (unit: Unit) => readonly Its[] {
-  const named = new Map<string, Map<string | undefined, Its>>()
+  const named = new Map<string, Its[]>()
   const made = new Map(all.map((each) => [recipeOf(each), each]))
   made.delete(undefined)
   for (const each of all) {
     const name = nameOf(each)
-    named.set(name, (named.get(name) ?? new Map<string | undefined, Its>()).set(each.digest, each))
+    const its = named.get(name)
+    if (its) its.push(each)
+    else named.set(name, [each])
   }
   return (unit) => {
-    const called = named.get(nameOf(unit))
-    const found = called ? [...called.values()].filter((each) => isOfOne(each, unit)) : []
+    const found = (named.get(nameOf(unit)) ?? []).filter((each) => isOfOne(each, unit))
     const again = made.get(recipeOf(unit))
     return again && !found.includes(again) ? [again, ...found] : found
   }
@@ -125,28 +148,37 @@ const NEEDS: Readonly<Record<RejectedUnit, readonly ('within' | 'series')[]>> = 
 const isKind = (what: unknown): what is RejectedUnit =>
   typeof what === 'string' && Object.hasOwn(NEEDS, what)
 
+const isText = (value: JsonValue): boolean => typeof value === 'string'
+
 /** Whether a record still says what it is of. One that was changed by hand, or is of a later version, may not. */
 function saysWhat(record: JsonValue): boolean {
   if (!isJsonObject(record)) return false
-  const { what, digest = '', preset = '', dry = '', plays = [], holds = [] } = record
+  const { what, digest = '', preset = '', dry = '', plays = [], holds = [], ways = [] } = record
+  const { counts = [], elsewhere = [], part = '' } = record
   return (
     isKind(what) &&
-    [digest, preset, dry].every((text) => typeof text === 'string') &&
-    ['id', 'name', ...NEEDS[what]].every((field) => typeof record[field] === 'string') &&
-    [plays, holds].every(Array.isArray)
+    [digest, preset, dry, part].every(isText) &&
+    ['id', 'name', ...NEEDS[what]].every((field) => isText(record[field])) &&
+    [plays, holds, ways, elsewhere].every((list) => Array.isArray(list) && list.every(isText)) &&
+    Array.isArray(counts) &&
+    counts.every((each) => typeof each === 'number')
   )
 }
 
 /** A record as a rejection. Undefined for one that says none any more. */
 export function asRejection(record: JsonObject): Rejection | undefined {
-  const { except, of, when, by, ...its } = record
+  const { except, twins, lay, of, when, by, ...its } = record
   if (!saysWhat(its) || typeof its.why !== 'string') return undefined
-  const left = Array.isArray(except) ? except.filter(saysWhat) : []
+  const [left, others, before] = [except, twins, lay].map((all) =>
+    Array.isArray(all) ? all.filter(saysWhat) : [],
+  )
   return {
     ...its,
     ...(typeof of === 'string' && { of }),
     ...(by === 'model' && { by }),
     when: typeof when === 'string' ? when : '',
     ...(left.length > 0 && { except: left }),
+    ...(others.length > 0 && { twins: others }),
+    ...(before.length > 0 && { lay: before }),
   } as unknown as Rejection
 }

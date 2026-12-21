@@ -1119,12 +1119,16 @@ An instrument is named with the preset it plays, as in `ladder-bass: Sequence ba
 where that is the one it comes with: by that name [a person's no](./report.md#left-out-of-every-search)
 turns down that one alone, and by `ladder-bass` all of its presets.
 
+How loud a part is has a second figure where it is heard [through its spaces
+alone](./report.md#when-it-is-heard): `-57.6, -33.9 with its spaces`.
+
 `bars` of a part ends with `2-bar figure` where its rhythm goes round, whatever its notes
 are ([what counts as one](./report.md#whether-the-chords-go-round)).
 
 `since` names whatever is another in what was written: the parts that have another sound or
 play something else, a pedal, a range and a move, and every other field by its key. It tells
 each figure that moved by more than a little, and the problems and remarks that came or went.
+Of a part that moved because another came into the place of its role, or left it, it says so.
 Of a note it tells where it is heard for more or less of the time, and of a problem between
 notes that is still there how much of it is left. It ends with `no other figure moved by much`
 ([from how much on each is told](./report.md#what-is-different-since-the-version-before)).
@@ -1135,7 +1139,7 @@ and where there is one a change that answers it:
 | Code              | What is wrong                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------- |
 | `silent`          | Nothing is heard in it at all                                                         |
-| `silent_part`     | A part plays and is not heard: it lies more than 35 dB under the whole                |
+| `silent_part`     | A part plays and is not heard: with its spaces it lies over 35 dB under the whole     |
 | `hidden_part`     | A part is covered by others that play in its place at the same time                   |
 | `far_part`        | Moves or stepping back take 15 dB or more from a part most of the time                |
 | `crowded_low_end` | A part is as strong as the bass, down where the bass is                               |

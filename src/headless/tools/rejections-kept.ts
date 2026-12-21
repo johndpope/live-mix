@@ -9,21 +9,25 @@ import { type LibraryInstrument } from '../../library/types'
 import { type ToolHost } from './host'
 import { entriesIn, playedBy, type ToolLibrary } from './library'
 import { composed } from './likeness'
+import { lyingOf } from './lying'
 import { madeFrom } from './made-here'
-import { asItIsFound } from './moved'
+import { asTheyAreFound, type Found } from './moved'
 import { type Records, type Unread } from './records'
-import { isMadeHere, isOfLibrary, type Rejected, rejectedBy } from './rejected'
+import { isMadeHere, isOfLibrary, lazily, type Rejected, rejectedBy } from './rejected'
 import { allOut } from './rejected-parts'
 import {
   asRejection,
   eachOnce,
+  isSame,
   ofWhat,
   type Rejection,
   type Unit,
   type WhatIsOut,
+  wordOn,
 } from './rejection'
-import { type Roots, rootsOf } from './roots'
+import { lookedAtIn, type Roots, rootsOf } from './roots'
 import { filesIn } from './series'
+import { type Asked } from './trail'
 import { asRead, type AsRead } from './unread'
 import { type FoundWork, type Works } from './works'
 
@@ -64,10 +68,63 @@ export async function namesLeft(
 /** A rejection, and where it is kept. */
 export interface KeptRejection {
   readonly rejection: Rejection
-  /** What its record is called. One that was written by hand can have any name. Absent where only the library says it. */
+  /** What its record is called. One that was written by hand can have any name. Absent where only the library says it, and for a copy that was found where the folder lay before. */
   readonly name?: string
+  /** What that record says. */
+  readonly record?: JsonObject
   /** The id that it was kept with, where what it is of has another one by now. */
   readonly was?: string
+  /** The whole of it as it is kept, where no more than a part is known to be anywhere. */
+  readonly whole?: Rejection
+  /** Whether the library knows that it is not where it was kept by any more. */
+  readonly hasLeft?: boolean
+  /** Whether no more than a copy of it was found, which stands in for it as long as nobody knows where it is. */
+  readonly isStoodIn?: boolean
+  /** Whether another one that was rejected lies where it was kept by, and it is not known by what is there. */
+  readonly isReplaced?: boolean
+  /** The same word on the same folder once more, each with its record where it has one. A change that was broken off leaves one, and so does a word on a larger folder of which only this is in sight. */
+  readonly also?: readonly KeptRejection[]
+}
+
+/** Whether a record says nothing that another one of the same word does not. One is left so where a change was broken off. */
+export const isToldBy = ({ rejection, whole }: KeptRejection, its: Rejection): boolean =>
+  !whole &&
+  (rejection.lay ?? []).every((each) => (its.lay ?? []).some((other) => isSame(each, other)))
+
+/** A rejection with what they allowed of any of some more that say the same. What it says itself of one thing counts. */
+function leftInAny(its: Rejection, others: readonly KeptRejection[]): Rejection {
+  const all = [...others.map(({ rejection }) => rejection), its]
+  const except = all.flatMap((each) => each.except ?? [])
+  return except.length > 0 ? { ...its, except: eachOnce(except) } : its
+}
+
+/**
+ * Each word on what lies in a folder once: the one that is kept by where that
+ * lies now, where there is one. What they allowed of any of them is allowed.
+ * One of a larger folder says the same of a part of that, and more. And one that
+ * lay there before what lies there now is a word on something else.
+ */
+function eachWordOnce(kept: readonly KeptRejection[]): readonly KeptRejection[] {
+  const wordOf = ({ rejection, isReplaced = false }: KeptRejection): string =>
+    JSON.stringify([wordOn(rejection), isReplaced])
+  const words = new Map<string, readonly KeptRejection[]>()
+  for (const each of kept) {
+    const word = wordOf(each)
+    words.set(word, [...(words.get(word) ?? []), each])
+  }
+  return kept.flatMap((each) => {
+    // What lies in no folder is taken back by each record of it, under whatever id that was kept.
+    if (each.rejection.within === undefined) return [each]
+    const same = words.get(wordOf(each)) ?? []
+    const own = same.filter(({ whole }) => !whole)
+    const all = own.length > 0 ? own : same
+    // A copy that has no record yet comes before the one that it is a copy of.
+    const its = all.find(({ name, rejection }) => name === ofWhat(rejection)) ?? all.at(-1)
+    if (each !== its) return []
+    if (same.length === 1) return [each]
+    const also = same.filter((other) => other !== its)
+    return [{ ...each, rejection: leftInAny(each.rejection, also), also }]
+  })
 }
 
 /**
@@ -102,15 +159,21 @@ function nowOf(
 async function asItIsNow(
   kept: readonly Rejection[],
   library: ToolLibrary | undefined,
-): Promise<readonly Rejection[]> {
+): Promise<readonly Found[]> {
   const units = kept.flatMap((each) => [each, ...(each.except ?? [])])
-  if (!library || units.length === 0) return kept
+  if (!library || units.length === 0) {
+    return kept.map((rejection) => ({ rejection, copies: [] }))
+  }
   const isOlder = ({ what, files }: WhatIsOut): boolean => what === 'series' && !files
   const roots: Roots = units.some((unit) => unit.folder !== undefined || isOlder(unit))
     ? rootsOf(library)
     : new Map()
   const hasFiles =
     units.some(isOlder) && roots.size > 0 ? await filesIn(library, roots) : () => false
+  const asked: Asked = {
+    ...{ library, roots, isLooked: lookedAtIn(library) },
+    lying: lazily(async () => lyingOf(library, await entriesIn(library), roots)),
+  }
   const isGone = ({ id, plays }: WhatIsOut): boolean => plays !== undefined && !library.get(id)
   const entries = units.some(isGone) ? await entriesIn(library, 'instrument') : []
   const instruments = entries.flatMap((entry) => (entry.type === 'instrument' ? [entry] : []))
@@ -132,13 +195,15 @@ async function asItIsNow(
     const its = name === undefined ? undefined : own.named(name)
     return its && 'entry' in its ? { ...unit, id: its.entry.id } : unit
   }
-  return Promise.all(
-    kept.map(async (each) => {
-      const found = await asItIsFound(each, library, roots)
-      const except = found.except?.map((unit) => newest(renewed(unit)))
-      return { ...renewed(found), ...(except && { except: eachOnce(except) }) }
-    }),
-  )
+  function byNow(rejection: Rejection): Rejection {
+    const except = rejection.except?.map((unit) => newest(renewed(unit)))
+    return { ...renewed(rejection), ...(except && { except: eachOnce(except) }) }
+  }
+  const found = await asTheyAreFound(kept, asked)
+  return found.map(({ rejection, copies, whole, hasLeft, isStoodIn, isReplaced }) => ({
+    ...{ whole, hasLeft, isStoodIn, isReplaced },
+    ...{ rejection: byNow(rejection), copies: copies.map(byNow) },
+  }))
 }
 
 /** What the library itself says is not to be used again. It knows neither when that was said nor what it was heard in. */
@@ -170,7 +235,7 @@ export async function keptRejections(
   const labelled = new Map(labelledIn(library).map((each) => [ofWhat(each), each]))
   const kept = ((await records?.all('rejections', unread)) ?? []).flatMap(({ name, record }) => {
     const rejection = asRejection(record)
-    if (rejection) return [{ name, rejection }]
+    if (rejection) return [{ name, record, rejection }]
     unread?.({ path: records?.where?.('rejections', name) ?? name, why: 'broken' })
     return []
   })
@@ -178,13 +243,20 @@ export async function keptRejections(
     kept.map(({ rejection }) => rejection),
     library,
   )
-  const known = kept.map(({ name, rejection: { id: was } }, index) => ({
-    name,
-    ...(was !== now[index].id && { was }),
-    rejection: withLabel(now[index], labelled.get(ofWhat(now[index]))),
-  }))
+  const known = kept.flatMap(
+    ({ name, record, rejection: { id: was, within } }, index): readonly KeptRejection[] => {
+      const { rejection, copies, whole, hasLeft, isStoodIn, isReplaced } = now[index]
+      const its = {
+        ...{ name, record, whole, hasLeft, isStoodIn, isReplaced },
+        ...(was !== rejection.id && within === undefined && { was }),
+        rejection: withLabel(rejection, labelled.get(ofWhat(rejection))),
+      }
+      // A copy gets a record of its own before this one no longer tells of the place that it is at.
+      return [...copies.map((copy) => ({ rejection: copy })), its]
+    },
+  )
   for (const { rejection } of known) labelled.delete(ofWhat(rejection))
-  return [...known, ...[...labelled.values()].map((rejection) => ({ rejection }))]
+  return [...eachWordOnce(known), ...[...labelled.values()].map((rejection) => ({ rejection }))]
 }
 
 export const keepRejection = (records: Records, name: string, its: Rejection): Promise<void> =>

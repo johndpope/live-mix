@@ -443,7 +443,7 @@ What one hears in front is played by the person's own recorded instruments, each
 - **A climb** is made of players and height: a new one every two bars, the light ones first, then horns, then drums. Long notes become eighths. It grows by 5 dB and still lies 4 under what comes, and a beat of rest at its end lets the hall ring. So \`top\` is 5 dB louder than the bars before it, on a phone too. With the climb at its full level it was 1.
 - **Hold back** what makes the top: the lowest note, the crash, the tune in two octaves. The second octave gave 1 dB of the step on a phone.
 - **A light low end.** With \`low\` and \`drum\` at their own level the top was 1 dB softer on a phone, and at -14 half as much again had to be held.
-- **A tune that several play has one leader.** The others take another octave and stay behind. At the same pitch and as loud they only thicken it. The report counts parts and not voices: it may call each of them hidden while the tune is clear.
+- **A tune that several play has one leader.** The others take another octave and stay behind. At the same pitch, as loud, some notes are softer than from one alone. The report counts parts: it may call each hidden while the tune is clear.
 - **Bows and horns speak late**, by half a second and more as they come. A short \`attack\` lets them play a line, and \`"late": -50\` sends them ahead: the first stroke of the top came out 2 dB louder on a phone. It has a strength of its own too, \`@120\`.
 - **Seats** stay where they are: high strings on the left, low ones on the right, horns behind. One hall of two seconds holds them all, and who sits further back sends more into it.
 - **The end.** When all stopped at once, the hall was empty after a second and a half. So the horns hold on, which a phone plays too, and all falls together.
@@ -2065,9 +2065,9 @@ Write the notes alone, and set it on the piece, or on each part that a hand play
 }
 \`\`\`
 
-That sound is a clean electric piano that opens up where it is struck harder, over a quiet felt piano. Any that answers to a hand will do.
+Any sound that answers to a hand will do.
 
-Both hands of one player are one part, as two texts of its list: so the tune is known. A left hand in a part of its own is another player. Give that one a lower \`level\` and \`"feel": { "late": 18 }\`. A sound in unison is a second part with the same text and hand, at a lower \`level\`, and with \`loose\` and \`touch\` at 0 in both.
+Both hands of one player are one part, as two texts of its list: so the tune is known. A left hand in a part of its own is another player. Give that one a lower \`level\` and \`"feel": { "late": 18 }\`. Chords that only accompany another part's tune are struck as a tune is, harder as they climb: set their \`contour\` to 0, with an \`@\` where one stands out. A sound in unison is a second part with the same text and hand, at a lower \`level\`, and with \`loose\` and \`touch\` at 0 in both.
 
 Whose hand it is comes from the sound: its instrument, or what a recording was heard to be, its name and its tags. \`"performing": "piano"\` names one for all but the drums (\`keys\`, \`strings\`, \`winds\`, \`guitar\`, \`plucked\`, \`drums\`), and \`false\` leaves a part to its \`feel\`: a machine needs \`loose\`, \`touch\` and \`shape\` at 0 there as well.
 
@@ -2077,7 +2077,7 @@ Whose hand it is comes from the sound: its instrument, or what a recording was h
 - **What is under it** is struck 14 softer, and a little more the lower it lies.
 - **Each step is heard**: one of 127 is a third of a dB on a piano and a quarter on most others, about twice what they give by themselves.
 
-So a tune that climbs to its goal, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others, 2 to 3 in a bass. One that stays put goes about two thirds as far.
+So a tune that climbs to its goal, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others, 2 to 3 in a bass. One that stays put goes two thirds as far.
 
 What you do write is where the hand sets out from. A phrase you write to grow by 50 of 127 stays as it is. One that grows less can be levelled by what the hand adds: write more, or set \`contour\` to 0.
 
@@ -2124,7 +2124,7 @@ Leave out \`roll\` and how hard each note is struck: the hand adds its own. Writ
 
 The report says \`one_touch\` of a part that strikes all its notes about as hard: with a hand on it a tune that stays put, never a bass with a hand or drums. Over drums it asks only whether the strokes of a figure are alike within 1.5 dB.
 
-It writes no music and no topic "pedal", and leaves nothing to chance.`,
+It writes no topic "pedal".`,
   },
   {
     topic: 'mixing',

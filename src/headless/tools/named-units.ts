@@ -28,7 +28,7 @@ import {
 } from './heard-there'
 import { type ToolHost } from './host'
 import { playedBy, type ToolLibrary } from './library'
-import { JUST_SO, likenessTo, stepsIn, surest } from './likeness'
+import { JUST_SO, likenessTo, stepsIn, surest, WITH_GAPS } from './likeness'
 import { WELL } from './look'
 import { noSound, type Nowhere, saidWhole } from './memory-works'
 import {
@@ -41,13 +41,14 @@ import {
   namesIn,
   placesOf,
   upFrom,
+  withNoEnding,
 } from './named'
 import { inSentences } from './named-audio'
 import { type MadeThere, type PlayedAt } from './played'
 import { isMadeHere, lazily } from './rejected'
 import { ofWhat, type WhatIsOut } from './rejection'
 import { type SaidOfSounds } from './rejections'
-import { folderAt, nameOfFolder, pathOf, rootsOf } from './roots'
+import { folderAt, nameOfFolder, pathOf, type Roots, rootsOf } from './roots'
 import { calledBy } from './say-bank'
 import { handleOf } from './say-rejected'
 import { namedAt, seriesOf } from './series'
@@ -750,20 +751,23 @@ export const seriesCalled = (asked: string, known: Known): readonly WhatIsOut[] 
   calledThis(asked, seriesIn(asked, known))
 
 /**
- * The names on every way to something from the top of its disk, and its own name
- * alone. A sound can lie in several folders, and is called by its file there too.
+ * The names on the way to something that lies here, from the top of its disk. It
+ * is called by its file too.
  */
+function waysAt(roots: Roots, name: string, place: SoundPlace): readonly (readonly string[])[] {
+  const folders = stepsIn(folderAt(roots, place))
+  return [name, ...stepsIn(place.path).slice(-1)].map((its) => [...folders, its])
+}
+
+/** The names on every way to something, and its own name alone. A sound can lie in several folders. */
 function waysIn({ host }: Known): (unit: WhatIsOut) => readonly (readonly string[])[] {
   // Each folder is looked for on its disk, and all in it is counted, whenever it is asked which there are.
   const roots = lazily(() => rootsOf(host.library))
   return (unit) => {
     if (unit.within !== undefined) return [wayTo(unit)]
     const entry = host.library?.get(unit.id)
-    const lies = (entry ? placesIn(entry, host) : []).flatMap((place) => {
-      const folders = stepsIn(folderAt(roots(), place))
-      return [unit.name, ...stepsIn(place.path).slice(-1)].map((name) => [...folders, name])
-    })
-    return [[unit.name], ...lies]
+    const places = entry ? placesIn(entry, host) : []
+    return [[unit.name], ...places.flatMap((place) => waysAt(roots(), unit.name, place))]
   }
 }
 
@@ -839,8 +843,20 @@ export const foldersLike = (asked: string, known: Known): readonly string[] =>
     JSON.stringify(pathOf(within, id)),
   )
 
+/** Where a sound lies that this led to: at the end of a path, and else at the first of its places. */
+function placeMeant(asked: string, entry: LibraryEntry, { host }: Known): SoundPlace {
+  const places = placesIn(entry, host)
+  if (!isPath(asked)) return places[0]
+  const roots = rootsOf(host.library)
+  const sureOf = likenessTo(stepsIn(asked).map(withNoEnding), JUST_SO, WITH_GAPS)
+  const sureAt = (place: SoundPlace): number =>
+    Math.max(...waysAt(roots, entry.name, place).map((way) => sureOf(way.map(withNoEnding))))
+  return surest(places, sureAt).at(0) ?? places[0]
+}
+
 /** All that goes with a sound, or why nothing does. Several instruments can play one recording. */
 export function wholeOf(
+  asked: string,
   { its, alone }: Thing,
   whole: Whole,
   known: Known,
@@ -862,7 +878,7 @@ export function wholeOf(
   }
   if (isMadeHere(entry))
     return { wrong: `${called} was made here and lies in no folder.`, ...ALONE }
-  const [place] = placesIn(entry, host)
+  const place = placeMeant(asked, entry, known)
   const { folder } = place
   const [within, way] = [rootsOf(host.library).get(folder) ?? folder, upFrom(place.path)]
   const lies = folderUnit(folder, within, way)

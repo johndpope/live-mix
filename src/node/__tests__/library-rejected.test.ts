@@ -207,7 +207,7 @@ describe('a library on a disk', () => {
   )
 
   it.each(['Drums/Old', ''])(
-    'leaves what was rejected at "%s" to no larger folder that has a copy of it, once it was taken out',
+    'keeps what was rejected at "%s" rejected in a larger folder that has it, once it was taken out',
     async (way) => {
       const kicks = { 'Drums/Old/Kick 1.wav': 40, 'Drums/Old/Kick 2.wav': 43 }
       const at = (top: string): Record<string, number> =>
@@ -219,10 +219,8 @@ describe('a library on a disk', () => {
       await say(host, { reject: [join(base, 'One', way)], whole: 'folder', said: 'too soft' })
       await library.forget(join(base, 'One'))
       await library.add(join(base, 'Backup'))
-      expect(await offered('kick')).toEqual([
-        ...['Drums/Old/Kick 4.wav', 'Loose/Kick 3.wav'],
-        ...['One/Drums/Old/Kick 1.wav', 'One/Drums/Old/Kick 2.wav'],
-      ])
+      // A copy looks as the folder itself would that was moved there. Nothing else in it goes with that.
+      expect(await offered('kick')).toEqual(['Drums/Old/Kick 4.wav', 'Loose/Kick 3.wav'])
     },
   )
 
