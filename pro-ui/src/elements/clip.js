@@ -6,7 +6,7 @@ import { clamp, say, toPosition } from '../core/value.js';
 import { canvas } from '../core/canvas.js';
 import { peaks as asPeaks, drawPeaks } from '../core/peaks.js';
 import { icon } from '../core/icons.js';
-import { cutName } from '../core/text.js';
+import { between, cutName } from '../core/text.js';
 import { down, inkFor, tint } from '../core/tint.js';
 import { signOf } from './lines.js';
 import { stateWord } from './state.js';
@@ -20,10 +20,12 @@ const bend = (how, p) => (curve[how] ?? curve.equal)(p);
 
 // How wide words are, asked once for each.
 const widths = new Map();
-let pen = null;
+let pen = null, space = 0;
+// The timeline says how much the page adds between two words.
+export const spaced = (px) => { if (space !== px) { space = px; widths.clear(); } };
 export function wide(text, font) {
   const key = `${font}|${text}`;
-  if (!widths.has(key)) { if (widths.size > 4000) widths.clear(); pen ??= document.createElement('canvas').getContext('2d'); pen.font = font; widths.set(key, pen.measureText(text).width); }
+  if (!widths.has(key)) { if (widths.size > 4000) widths.clear(); pen ??= document.createElement('canvas').getContext('2d'); pen.font = font; widths.set(key, pen.measureText(text).width + between(text, space)); }
   return widths.get(key);
 }
 // In figures every one has the same width, which the pen does not know: it measures each as a 0.

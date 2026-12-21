@@ -183,3 +183,24 @@ test('the room beside a number as wide as its figures is the page’s: a press t
   await t.click('#a', '.box'); eq(await t.run(() => document.activeElement.id), 'a'); await t.key('ControlOrMeta+a'); await t.page.keyboard.type('nine'); await t.key('Enter'); await t.wait(60); near((await t.at('#a', '.under')).r, host.r); eq(await under(host.r - 4, (await t.at('#a', '.under')).y), 'a');
   const wide = await t.at('#b', '.box'); eq(await under(wide.r - 4, wide.y), 'b'); clean();
 });
+test('a number that changes leaves the unit behind it alone, so the box is not measured anew at every step of a drag', async () => {
+  await t.put('<pro-field id="a" label="Width" min="0" max="2000" value="40" unit="%"></pro-field><pro-field id="b" label="Cut" min="20" max="20000" value="900" unit="Hz"></pro-field>');
+  const same = (id, v) => t.run(async ([id, v]) => { const el = document.getElementById(id), unit = el.shadowRoot.querySelector('.unit'), node = unit.firstChild; el.value = v; await new Promise(requestAnimationFrame); return [unit.firstChild === node, unit.textContent]; }, [id, v]);
+  eq(await same('a', 60), [true, '%']); eq(await same('b', 1500), [false, 'kHz']); clean();
+});
+
+test('the arrow that puts a number back stands beside several that differ, and gives them all the usual one', async () => {
+  await t.put('<pro-field id="a" label="Width" value="50" default="50" mixed></pro-field><pro-slider id="b" label="Opacity" value="30" default="100" mixed></pro-slider><pro-field id="c" label="Left" value="50" mixed></pro-field>');
+  const dot = (id) => t.run((s) => getComputedStyle(document.querySelector(s).shadowRoot.querySelector('.dot')).visibility, id);
+  eq([await dot('#a'), await dot('#b'), await dot('#c')], ['visible', 'visible', 'hidden']);
+  for (const id of ['#a', '#b']) await t.run((s) => document.querySelector(s).shadowRoot.querySelector('.dot').click(), id);
+  eq([await t.get('#a', 'mixed'), await t.get('#a', 'value'), await t.get('#b', 'mixed'), await t.get('#b', 'value')], [false, 50, false, 100]);
+  eq((await t.said('change')).map(({ from, to }) => ({ from, to })), [{ from: null, to: 50 }, { from: null, to: 100 }]); clean();
+});
+
+test('several that differ are one once the app says so, also at the number that was shown, and stay several until it does', async () => {
+  await t.put('<pro-field id="a" label="Width" value="50" mixed controlled></pro-field><pro-field id="b" label="Width" value="50" mixed controlled></pro-field>');
+  await t.run(() => { document.querySelector('#a').addEventListener('change', (e) => { e.currentTarget.mixed = false; }); document.querySelector('#b').addEventListener('change', (e) => { e.currentTarget.value = e.detail.to; }); });
+  const type = async (id, text) => { await t.focus(id); await t.page.keyboard.type(text); await t.key('Enter'); await t.wait(30); return t.run((s) => { const { value, mixed } = document.querySelector(s); return [value, mixed]; }, id); };
+  eq(await type('#a', '50'), [50, false]); eq(await type('#b', '70'), [70, true]); clean();
+});
