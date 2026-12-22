@@ -249,6 +249,13 @@ test('a new line and a question are the page\'s to keep too', async () => {
   await t.put('<pro-text id="x" label="Note" lines="2"></pro-text><pro-text id="q" label="Ask" enter="send"></pro-text>'); await t.run(() => { for (const el of document.querySelectorAll('pro-text')) el.addEventListener('key', (e) => { if (!e.detail.event.shiftKey) e.preventDefault(); }); });
   await typeIn('#x', 'a'); await t.key('Enter'); is(await t.get('#x', 'value'), 'a'); await t.key('Shift+Enter'); is(await t.get('#x', 'value'), 'a\n'); await typeIn('#q', 'a'); await t.key('Enter'); is(await t.get('#q', 'value'), 'a'); eq(await t.said('send'), []);
 });
+test('a field of lines is as high as its words once the letters of the page have come', async () => {
+  await t.put('<div style="width:220px"><pro-text id="x" label="Notes" lines="2" most="9" value="What is said here fills two lines of the field."></pro-text></div>'); await t.wait(60);
+  const high = () => t.run(() => document.querySelector('#x').shadowRoot.querySelector('textarea').offsetHeight), before = await high();
+  // Wider letters in place of the first: a page's own have come, or a person chose others.
+  await t.run(() => document.querySelector('#x').style.setProperty('--pro-font', 'monospace')); await t.wait(80); assert.ok(await high() > before + 10, `${await high()} after ${before}`);
+  await t.run(() => document.querySelector('#x').style.removeProperty('--pro-font')); await t.wait(80); assert.equal(await high(), before);
+});
 test('a field that keeps by Enter grows by a line with Shift and Enter', async () => {
   await t.put('<form id="f"><pro-text id="x" label="Note" enter="keep"></pro-text><button>Go</button></form>'); await t.run(() => { window.sent = 0; document.querySelector('#f').addEventListener('submit', (e) => { e.preventDefault(); window.sent += 1; }); });
   const high = () => part('#x', '.in', (el) => el.clientHeight), one = await high(); is(await part('#x', '.go', (el) => el.hidden), true); is(await part('#x', '.in', (el) => el.enterKeyHint), 'done');

@@ -714,6 +714,7 @@ One channel of a mixer: its effects, its place, its level.
 | `pan` | a number | `0` | Where it stands, from −100 to 100. |
 | `min` | a number | `-60` | The least of its fader, in dB. |
 | `max` | a number | `6` | The most of its fader, in dB. |
+| `least` | a number |  | The lowest its level is set to, where its scale goes on below that. |
 | `muted` | yes or no |  | It is not heard. |
 | `solo` | yes or no |  | Only this one is heard. |
 | `armed` | yes or no |  | It is ready to record. |

@@ -18,7 +18,8 @@ else.
 ## pro-fader
 
 Give it a height, and it is as high as that. `limit` is for a level that another one holds down: the
-cap stops there, and `limit-why` is what a person is told.
+cap stops there, and `limit-why` is what a person is told. `least` is its other end: the scale goes on
+below it for the meter beside it, and the fader's own line ends there.
 
 ## pro-pad
 

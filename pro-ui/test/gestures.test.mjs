@@ -218,4 +218,14 @@ test('an attribute that says false is off, and a server can read the file', asyn
   await put('<pro-switch label="S" on="false"></pro-switch><pro-meter flat="false"></pro-meter><pro-panel heading="P" open="false"></pro-panel>'); assert.equal(await get('pro-switch', 'on'), false); assert.equal(await page.evaluate(() => document.querySelector('pro-meter').hasAttribute('flat')), false); assert.equal(await get('pro-panel', 'open'), false);
   const { names } = await import('../dist/pro-ui.js'); assert.ok(Object.keys(names).length >= 31);
 });
+test('what is drawn into another window is dragged by the hand that is in that window', async () => {
+  const other = page.waitForEvent('popup');
+  await page.evaluate(() => {
+    const { document: there } = window.open('', '', 'width=300,height=200'); const el = there.body.appendChild(there.createElement('div')); el.style.cssText = 'position:fixed;left:20px;top:20px;width:80px;height:60px;background:gray';
+    window.hand = []; window.ui.drag(el, { move: (g) => window.hand.push(['move', g.dx]), end: (g) => window.hand.push(['end', g.dx]), cancel: () => window.hand.push(['back']) });
+  });
+  const floats = await other, hand = () => page.evaluate(() => window.hand.splice(0).at(-1));
+  await floats.mouse.move(40, 40); await floats.mouse.down(); await floats.mouse.move(44, 40); await floats.mouse.move(94, 40, { steps: 5 }); await floats.mouse.up(); assert.deepEqual(await hand(), ['end', 50]);
+  await floats.mouse.move(40, 40); await floats.mouse.down(); await floats.mouse.move(90, 40, { steps: 5 }); await floats.keyboard.press('Escape'); assert.deepEqual(await hand(), ['back']); await floats.mouse.up(); await floats.close();
+});
 test('nothing went wrong on the way', async () => { await put(`${KNOB}${FIELD}${LINE}${STAGE}`); assert.deepEqual(errors, []); });

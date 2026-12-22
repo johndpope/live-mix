@@ -111,6 +111,12 @@ test('a fader stops at its limit and says why', async () => {
   await t.put('<pro-fader id="f" label="Level" value="-20" limit="0" limit-why="The master is full"></pro-fader>'); await t.focus('#f'); await t.key('End'); is(await t.get('#f', 'value'), 0);
   await t.set('#f', { value: -20 }); await t.wait(30); await t.dragBy(await t.at('#f', '.cap'), 0, -300); is(await t.get('#f', 'value'), 0); eq([await attr('#f', '.body', 'aria-valuemax'), await attr('#f', '.limit', 'data-pro-tip')], ['0', '0.0 dB is the most|The master is full']);
 });
+test('a fader ends at its least, and the meter beside it goes on below that', async () => {
+  await t.put('<pro-fader id="f" label="Level" value="0" least="-12"><pro-meter slot="meter" level="-30"></pro-meter></pro-fader>'); await t.focus('#f'); await t.key('Home'); is(await t.get('#f', 'value'), -12); is(await attr('#f', '.body', 'aria-valuemin'), '-12');
+  await t.set('#f', { value: 0 }); await t.wait(30); const s = await t.at('#f', '.slot'); await t.dragBy(await t.at('#f', '.cap'), 0, 300); is(await t.get('#f', 'value'), -12);
+  const c = await t.at('#f', '.cap'), cut = await t.run(() => parseFloat(getComputedStyle(document.querySelector('#f').shadowRoot.querySelector('.slot')).clipPath.split(' ')[2])); near(c.y, s.b - (s.b - s.t) * cut / 100, 1.5); is(await t.run(() => document.querySelector('#f pro-meter').min), -60);
+  await t.set('#f', { flat: true }); await t.wait(30); assert.match(await t.run(() => document.querySelector('#f').shadowRoot.querySelector('.slot').style.clipPath), /^inset\(0(px)? 0(px)? 0(px)? \d/);
+});
 test('the marks of a fader never stand on each other', async () => {
   await t.put('<div id="h"><pro-fader id="f" style="height:100%"></pro-fader></div>'); let most = 0;
   for (let high = 24; high <= 300; high += 12) {
