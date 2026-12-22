@@ -606,6 +606,12 @@ test('what a key and an element both name is found once, with the key and the se
   await t.put('<pro-palette keys-from="page"></pro-palette><pro-keys-sheet></pro-keys-sheet><pro-help></pro-help>'); const [x, ...more] = (await help('find', 'keys')).filter((f) => f.label === 'Keys'); eq(more, []); is(x.keys, '?'); ok(x.how.startsWith('Every key of the page')); clean();
 });
 
+test('a field that the page puts the focus in says nothing of itself, and one that a key goes to does', async () => {
+  await t.put('<button id="b">Go</button><pro-text id="f" label="" aria-label="Message to the team" placeholder="Write…"></pro-text><pro-help></pro-help>'); await over('body');
+  await t.click('#b'); await t.run(() => document.querySelector('#f').focus()); await t.wait(900); is(await card(), null, 'the page took it there');
+  await t.run(() => document.activeElement.blur()); await t.click('#b'); await t.key('Tab'); await t.wait(900); ok((await card()).text.startsWith('Message to the team')); clean();
+});
+
 test('pro-info and pro-hints read the book', async () => {
   await book(); await t.put(`${PAGE}<pro-info><p>Point</p></pro-info><pro-hints></pro-hints>`); await over('#split'); await t.wait(320); const text = (sel, part) => t.run(([s, p]) => document.querySelector(s).shadowRoot.querySelector(p).innerText.replace(/\s+/g, ' ').trim(), [sel, part]); ok((await text('pro-info', '.card')).startsWith('Split Cuts the clip at the playhead in two. Press S.')); ok((await text('pro-hints', '.in')).startsWith('Split Cuts the clip at the playhead in two.')); clean();
 });

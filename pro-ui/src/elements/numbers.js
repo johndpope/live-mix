@@ -324,7 +324,7 @@ const sign = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
 export class ProFader extends Turned {
   static props = {
     ...ValueElement.props, min: -60, max: 6, step: 0.1, default: 0, unit: 'dB', taper: 'db', floor: '−∞', signed: true, marks: '6 0 -6 -12 -24 -40',
-    look: 'cap', flat: false, narrow: false, press: 'take', origin: null, limit: null, limitWhy: '', ends: '', state: '', controlled: false, byStep: false, wrong: '',
+    look: 'cap', flat: false, narrow: false, press: 'take', origin: null, least: null, limit: null, limitWhy: '', ends: '', state: '', controlled: false, byStep: false, wrong: '',
   };
   static says = 'Holds a level. Its cap is moved along a line.';
   static help = { mouse: [['Drag', 'Moves the cap'], ...byMouse], finger: [['Drag', 'Moves the cap'], ['Pull away from it', 'Slower'], ...byFinger] };
@@ -380,7 +380,7 @@ export class ProFader extends Turned {
   // What the meter beside it goes along: the fader's own scale. One that turns a little up and down, as for
   // one clip, has no place for what is quiet, so its meter has the whole way of a level.
   get heard() { const few = this.taper === 'db' && this.min > -40; return { min: few ? -60 : this.min, max: few ? 6 : this.max, taper: this.taper }; }
-  clean(v, how) { const to = super.clean(v, how); return this.limit === null ? to : Math.min(to, Math.max(this.min, this.limit)); }
+  clean(v, how) { const to = Math.max(super.clean(v, how), this.least ?? this.min); return this.limit === null ? to : Math.min(to, Math.max(this.min, this.limit)); }
 
   build() {
     this.shadowRoot.innerHTML = `<span class="head"><span class="label"></span></span><span class="end a"></span><div class="main"><div class="body" role="slider"><div class="slot"><i class="fill"></i></div><i class="limit"></i><i class="rest"></i><div class="marks"></div><div class="cap"></div></div><div class="meter" hidden><slot name="meter"></slot></div></div><span class="end b"></span>${typedHtml}<span class="state"></span>`;
@@ -449,6 +449,8 @@ export class ProFader extends Turned {
     limit.hidden = this.limit === null || this.limit >= this.max;
     const most = !limit.hidden && [`${say(this.limit, this)} is the most`, this.limitWhy];
     if (most) { limit.style.setProperty('--p', at(this.limit)); limit.dataset.proTip = most.join('|'); }
+    // Where its scale goes on below what a hand sets, its line ends there.
+    const end = this.least === null ? 0 : (this.scale(this.least) * 100).toFixed(2); this.$('.slot').style.clipPath = +end ? `inset(0 0 ${this.flat ? `0 ${end}%` : `${end}% 0`} round calc(2 * var(--pro-u)))` : '';
     cap.style.setProperty('--p', this.mixed ? 0.5 : at(this.value));
     for (const [k, v] of [['--a', Math.min(p, o)], ['--b', Math.max(p, o)]]) this.$('.fill').style.setProperty(k, v.toFixed(4));
     this.$('.typed').style.setProperty('--n', this.flat ? fixed(this, true) : 0);
@@ -462,7 +464,7 @@ export class ProFader extends Turned {
     if (this._scale !== scale) { this._scale = scale; this.level(); }
     body.setAttribute('aria-orientation', this.flat ? 'horizontal' : 'vertical');
     this.aria(body); if (this.wrong) body.setAttribute('aria-invalid', 'true'); else body.removeAttribute('aria-invalid'); this.$('.typed').classList.toggle('wrong', Boolean(this.wrong)); describe(body, [this.wrong, notes(this), ...(most || [])].filter(Boolean).join('. '));
-    if (this.limit !== null) body.setAttribute('aria-valuemax', Math.min(this.limit, this.max));
+    if (this.limit !== null) body.setAttribute('aria-valuemax', Math.min(this.limit, this.max)); if (this.least !== null) body.setAttribute('aria-valuemin', Math.max(this.least, this.min));
   }
 }
 

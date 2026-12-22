@@ -29,7 +29,7 @@ let current = null, doubled = null, aside = null;
 export const dragging = (host) => current !== null && (!host || host.contains(current.el) || Boolean(host.shadowRoot?.contains(current.el)));
 // The click a browser sends after a drag presses nothing. After one that was put back
 // the button is still down, so it comes when that is let go of.
-export const noClick = (down) => {
+export const noClick = (down, window = globalThis.window) => {
   const once = { capture: true, once: true }, off = () => window.removeEventListener('click', no, true);
   const no = (e) => { if (!e.detail) return; off(); e.preventDefault(); e.stopImmediatePropagation(); };
   window.addEventListener('click', no, true);
@@ -38,13 +38,13 @@ export const noClick = (down) => {
 };
 // What a tap did may have put another button under the finger, and the click a browser
 // sends after it is not meant for that one.
-const strange = (path) => {
+const strange = (path, window) => {
   const own = new Set(path), off = () => window.removeEventListener('click', no, true);
   const no = (e) => { off(); if (!e.composedPath().some((n) => n.matches?.('button, a, input, [role=button]') && !own.has(n))) return; e.preventDefault(); e.stopImmediatePropagation(); };
   window.addEventListener('click', no, true); window.addEventListener('pointerdown', off, { capture: true, once: true }); setTimeout(off, TWICE);
 };
 // Nor does the right button that put a drag back open a menu.
-const noMenu = () => {
+const noMenu = (window) => {
   const no = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
   window.addEventListener('contextmenu', no, true);
   window.addEventListener('pointerup', () => setTimeout(() => window.removeEventListener('contextmenu', no, true)), { capture: true, once: true });
@@ -78,6 +78,8 @@ export function drag(el, { start, move, end, cancel, click, double, option, take
     const part = partOf(e);
     // What a double click took away has left another thing under the pointer.
     if (doubled && e.timeStamp - doubled.t < 500 && Math.hypot(e.clientX - doubled.x, e.clientY - doubled.y) < 4 && part !== doubled.part) return;
+    // An app may draw a part of itself into another window, a floating one, and that one hears the hand that is in it.
+    const window = el.ownerDocument.defaultView, { document } = window;
     const g = {
       event: e, path: e.composedPath(), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY,
       dx: 0, dy: 0, stepX: 0, stepY: 0, moved: false, fine: e.shiftKey, free: e.metaKey || e.ctrlKey, copy: e.altKey,
@@ -108,7 +110,7 @@ export function drag(el, { start, move, end, cancel, click, double, option, take
     const onMove = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
       // A mouse tells its second button as a movement. It puts everything back.
-      if (ev.pointerType === 'mouse' && ev.button > 0 && ev.isTrusted) { noMenu(); lost(); return; }
+      if (ev.pointerType === 'mouse' && ev.button > 0 && ev.isTrusted) { noMenu(window); lost(); return; }
       g.event = ev;
       g.free = ev.metaKey || ev.ctrlKey; g.copy = ev.altKey;
       if (!g.moved) {
@@ -140,15 +142,15 @@ export function drag(el, { start, move, end, cancel, click, double, option, take
       off();
       if (was) return;
       if (how === 'up' && !g.moved && el.isConnected) {
-        if (g.touch && ev?.isTrusted) strange(g.path);
+        if (g.touch && ev?.isTrusted) strange(g.path, window);
         click?.(g); who?.leave();
         if (g.held) return menuAt(g);
         const last = clicks.get(el), two = (g.event.altKey && double && (option?.(g) ?? true)) || last?.part === part && last.button === button && e.timeStamp - last.t < TWICE && Math.hypot(g.x0 - last.x, g.y0 - last.y) < near * 3 + 3;
         clicks.set(el, two ? null : { t: e.timeStamp, x: g.x0, y: g.y0, part, button });
         if (two) { doubled = { ...g, t: e.timeStamp, x: g.x0, y: g.y0, part }; double?.(g); }
-      } else if (how === 'up' && g.moved) { if (ev?.isTrusted) noClick(); end?.(g); who?.leave(); }
+      } else if (how === 'up' && g.moved) { if (ev?.isTrusted) noClick(false, window); end?.(g); who?.leave(); }
       // What its own `start` took away was neither clicked nor moved.
-      else { if (!ev) noClick(true); (cancel ?? end)?.(g); who?.leave(); }
+      else { if (!ev) noClick(true, window); (cancel ?? end)?.(g); who?.leave(); }
     };
     const onKey = (ev) => {
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); stop('cancel')(); }

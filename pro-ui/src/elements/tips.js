@@ -311,14 +311,15 @@ function start() {
   const hear = (type, fn) => window.addEventListener(type, fn, { capture: true, passive: true, signal }), free = () => !desk.mode && !near.up?.kept;
   here(overs, (path, e) => { standBar(); over(path, e); });
   document.addEventListener('pointerout', (e) => { if (e.relatedTarget) return; at = null; unrest(); unwait(); if (near.up?.by === 'pointer' && !near.up.kept) near.hide(); }, { signal });
-  // A finger explains what it taps, and not where the focus happens to be. A press that gives the focus asks nothing.
-  here(focuses, (path) => { standBar(); if (ours(path)) return; describe(path); if (!down && path[0].matches(':focus-visible') && !(desk.mode && finger)) meet({ path, by: 'focus' }); });
+  // A finger explains what it taps, and not where the focus happens to be. A press that gives the focus asks nothing, nor does a page that puts it in a field, which has its ring however the focus came.
+  let keysLast = false;
+  here(focuses, (path) => { standBar(); if (ours(path)) return; describe(path); if (!down && path[0].matches(':focus-visible') && (keysLast || !typing(path[0])) && !(desk.mode && finger)) meet({ path, by: 'focus' }); });
   for (const t of ['close', 'closed']) hear(t, () => { if (desk.mode) setTimeout(standBar); });
   hear('focusout', () => { unsay?.(); unsay = null; if (free() || (near.up?.by === 'focus' && !near.up.kept)) stopTip(); });
   hear('wheel', () => { if (free()) stopTip(); });
   for (const t of ['scroll', 'resize']) hear(t, () => { for (const c of [near, shown]) if (c.up) c.place(); standBar(); });
   // A card that is kept goes with a press that is neither on it nor on its thing.
-  hear('pointerdown', (e) => { const path = e.composedPath(); heard(e); down = true; began = new WeakRef(path[0]); beganAt = performance.now(); if (ours(path)) return; clearTimeout(alone); alt = false; if (!near.up?.kept || !(near.up.down || path.includes(near.up.it.el))) stopTip(); });
+  hear('pointerdown', (e) => { const path = e.composedPath(); heard(e); down = true; keysLast = false; began = new WeakRef(path[0]); beganAt = performance.now(); if (ours(path)) return; clearTimeout(alone); alt = false; if (!near.up?.kept || !(near.up.down || path.includes(near.up.it.el))) stopTip(); });
   for (const t of ['pointerup', 'pointercancel']) hear(t, (e) => { heard(e); down = false; });
 
   // ⌥ by itself: any other key, or a press, is something else.
@@ -329,7 +330,7 @@ function start() {
       if (!up) { unrest(); alone = setTimeout(() => { if (explain({ grown: true })) known(1); }, HELD); return; }
       e.preventDefault(); if (cardAt(up, { grown: true, tip: up })) known(1); return;
     }
-    alt = false; began = null; if (e.key === 'Tab') finger = false; clearTimeout(alone); const kept = [shown, near].find((c) => c.stands?.kept);
+    alt = false; began = null; keysLast = true; if (e.key === 'Tab') finger = false; clearTimeout(alone); const kept = [shown, near].find((c) => c.stands?.kept);
     if (kept && e.key === 'Tab') { kept.tab(e); return; }
     // One Tab after Show me goes to what it shows, and from there on as always.
     if (e.key === 'Tab' && !e.shiftKey && shown.up && !shown.up.been) { shown.up.been = true; const { el } = shown.up.it, was = deepActive(); if (!pathOf(was).includes(el)) (stops(el)[0] ?? el).focus(); if (deepActive() !== was) { e.preventDefault(); e.stopImmediatePropagation(); return; } }

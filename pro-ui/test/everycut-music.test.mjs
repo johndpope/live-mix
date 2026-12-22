@@ -23,6 +23,15 @@ test('a meter of one channel or two stands inside its strip, whatever its width,
   }
   clean();
 });
+test('a mixer that is put away and shown again stands as it stood, and draws none of its strips anew', async () => {
+  await t.put(`<div id="p" style="width:900px;height:480px"><pro-mixer style="height:100%">${[1, 2, 3].map((n) => `<pro-strip label="Voice ${n}" db="-3"></pro-strip>`).join('')}<pro-strip kind="master" label="Master"></pro-strip></pro-mixer></div>`); await t.wait(150);
+  await t.run(() => { window.said = 0; const eye = new MutationObserver((all) => { window.said += all.filter((m) => m.target.className !== 'to' && (m.type === 'attributes' || [...m.addedNodes].some((n) => n.localName))).length; }); for (const s of document.querySelectorAll('pro-mixer, pro-strip')) { eye.observe(s, { attributes: true }); eye.observe(s.shadowRoot, { attributes: true, childList: true, characterData: true, subtree: true }); } });
+  const how = () => t.run(() => [...document.querySelectorAll('pro-strip')].map((s) => s.shadowRoot.querySelector('.fade').getBoundingClientRect().height)), was = await how(); ok(was.every((h) => h > 100), was.join());
+  for (const away of ['none', '', 'none', '']) { await t.run((d) => { document.querySelector('#p').style.display = d; }, away); await t.wait(80); }
+  eq(await how(), was); eq(await t.run(() => window.said), 0);
+  await t.run(() => { document.querySelector('#p').style.display = 'none'; }); await t.wait(60); await t.run(() => { const p = document.querySelector('#p'); p.style.height = '240px'; p.style.display = ''; }); await t.wait(120); ok((await how()).every((h, i) => h < was[i]), 'one that comes back lower is measured anew');
+  clean();
+});
 test('the figures of a strip with M and S are lines under them, and each keeps its word', async () => {
   await t.put('<pro-strip id="s" label="Master" kind="master" style="height:440px"></pro-strip>'); await t.set('#s', { figures: [{ label: 'Now', value: -14.2 }, { label: 'Short', value: -15 }, { label: 'Whole', value: -16 }] }); await t.wait(80);
   const m = await box('#s', '[data-k=muted]'), f = await box('#s', '.figures'); ok(f.t >= m.b, 'under the buttons'); ok(m.w > 30, 'M is as wide as it was');

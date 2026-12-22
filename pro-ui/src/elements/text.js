@@ -59,7 +59,8 @@ export class ProText extends ProElement {
     /* The ring is round what has the focus: the field, or one of the buttons in it. */
     .frame:has(> .in:focus) { --e: var(--pro-accent); box-shadow: 0 0 0 1px var(--e); } .frame.bad, .frame.bad:has(> .in:focus) { --e: var(--pro-danger); }
     .in { flex: 1; display: block; min-width: 0; width: 0; height: calc(var(--pro-row) - 2px); margin: 0; border: 0; padding: 0 6u; background: none; color: inherit; font: var(--pro-text-size)/var(--pro-leading) var(--pro-font); font-style: inherit; font-variant-numeric: inherit; word-spacing: inherit; outline: none; text-overflow: ellipsis; resize: none; -webkit-user-select: text; user-select: text; touch-action: auto; }
-    :host([code]) .in { font-family: var(--pro-code); word-spacing: normal; }
+    .ruler { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; font: var(--pro-text-size)/var(--pro-leading) var(--pro-font); letter-spacing: inherit; white-space: pre; } .ruler i { display: inline-block; font-style: inherit; }
+    :host([code]) :is(.in, .ruler) { font-family: var(--pro-code); word-spacing: normal; }
     textarea.in { border-radius: inherit; padding: calc((var(--pro-row) - var(--pro-leading)) / 2 - 1px) 6u; height: auto; }
     @supports (field-sizing: content) { textarea.in { --pad: calc(var(--pro-row) - var(--pro-leading) - 2px); field-sizing: content; min-height: calc(var(--lines, 1) * var(--pro-leading) + var(--pad)); max-height: calc(var(--most, 1) * var(--pro-leading) + var(--pad)); overflow-y: auto; } }
     .in:focus { font-size: max(var(--pro-text-size), var(--pro-type-size)); text-overflow: clip; } .in::placeholder { color: var(--pro-muted); opacity: 1; } .in::selection { background: var(--pro-accent); color: var(--pro-on-accent); }
@@ -82,7 +83,7 @@ export class ProText extends ProElement {
   get suggest() { return this._suggest; } set suggest(fn) { this._suggest = fn; this.touch(); }
 
   build() {
-    this.shadowRoot.innerHTML = `${labelHtml}<div class="col"><div class="frame" part="frame"><span class="glass">${icon('search')}</span><span class="count number"></span><span class="work">${TURN}<span class="doing"></span></span><button type="button" class="end clear" tabindex="-1" aria-label="Clear">${icon('close')}</button><button type="button" class="end eye" aria-label="Show what is written"></button><button type="button" class="end copy" aria-label="Copy"></button><button type="button" class="end go"></button></div><div class="wrong-why" id="why" role="alert"></div></div>`;
+    this.shadowRoot.innerHTML = `${labelHtml}<div class="col"><div class="frame" part="frame"><span class="ruler" aria-hidden="true"><i>The width of its letters</i></span><span class="glass">${icon('search')}</span><span class="count number"></span><span class="work">${TURN}<span class="doing"></span></span><button type="button" class="end clear" tabindex="-1" aria-label="Clear">${icon('close')}</button><button type="button" class="end eye" aria-label="Show what is written"></button><button type="button" class="end copy" aria-label="Copy"></button><button type="button" class="end go"></button></div><div class="wrong-why" id="why" role="alert"></div></div>`;
     this.$('.label .dot').insertAdjacentHTML('beforebegin', '<span class="star" aria-hidden="true">*</span>');
     this.make();
     const frame = this.$('.frame');
@@ -96,7 +97,8 @@ export class ProText extends ProElement {
     this.$('.copy').addEventListener('click', () => this.toClipboard());
     this.$('.go').addEventListener('click', () => { if (this.busy) this.emit('stop', { value: this.value }); else this.send(); this.field.focus(); });
     this.addEventListener('invalid', (e) => { e.preventDefault(); this._left = true; this.draw(); this.field.focus(); });
-    sized(frame, () => { this.fit(); this.grow(); });
+    // Its letters may become others while its frame stays: a page's own come after the words, and a person chooses wider ones. As many lines as they need now.
+    sized([frame, this.$('.ruler i')], () => { this.fit(); this.grow(); });
   }
   get many() { return this.lines > 1 || this.enter !== ''; }
   // Enter keeps it, as in one line.

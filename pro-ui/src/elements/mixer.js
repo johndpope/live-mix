@@ -57,7 +57,7 @@ export class ProStrip extends ProElement {
   static says = 'One channel of a mixer: its effects, its place, its level.';
   static help = { mouse: [...presses('Click'), ['⌥ click S', 'Only this one', solos], ['Drag the top', 'Puts it in another place', (el) => !headless(el)], ['Drag the name', 'Puts it in another place', headless], ['F2', 'Gives it a name', (el) => el.renames]], finger: [...presses('Tap'), ['Hold the top', 'Takes it to another place', (el) => !headless(el)], ['Hold the name', 'Takes it to another place', headless]] };
   // kind: track, group, return, master. The app knows it by its `id`.
-  static props = { label: '', detail: '', number: '', icon: '', color: '8', kind: 'track', value: 0, pan: 0, min: -60, max: 6, muted: false, solo: false, armed: false, silent: false, soloSafe: false, selected: false, narrow: false, wide: false, flat: false, apart: false, parts: 'inserts sends pan fader buttons arm name', renames: true, byStep: false, wrong: '', group: '', disabled: false, why: '' };
+  static props = { label: '', detail: '', number: '', icon: '', color: '8', kind: 'track', value: 0, pan: 0, min: -60, max: 6, least: null, muted: false, solo: false, armed: false, silent: false, soloSafe: false, selected: false, narrow: false, wide: false, flat: false, apart: false, parts: 'inserts sends pan fader buttons arm name', renames: true, byStep: false, wrong: '', group: '', disabled: false, why: '' };
   static css = sheet(`
     :host { position: relative; display: flex; flex-direction: column; flex: none; --w: 76u; width: var(--w); min-height: 0; background: var(--pro-panel); border: 1px solid var(--pro-line); border-radius: var(--pro-radius); --pro-knob: calc(28 * var(--pro-u)); --half: 35u; /* From its middle to the end of its meter. */ --ring: var(--pro-focus, var(--pro-accent)); } :host([data-alone]) { min-height: min-content; } :host([narrow]) { --w: 48u; --half: 21u; } :host([wide]) { --w: 120u; --pro-hint-size: var(--pro-number-size); /* It has room for what is read. */ } :host([data-kind=master]) { width: calc(var(--w) + 3px); border-left: 4px double var(--pro-edge); }
     :host([selected])::after { content: ""; position: absolute; inset: -1px; border: 2px solid var(--pro-accent); border-radius: inherit; pointer-events: none; z-index: 4; } :host(:focus-visible) { outline: 2px solid var(--pro-accent); outline-offset: 1px; z-index: 5; }
@@ -130,7 +130,9 @@ export class ProStrip extends ProElement {
   }
   connectedCallback() { super.connectedCallback(); this._size = sized(['.fade', '.name', '.name span', '[name=inserts]', '[name=sends]'].map((c) => this.$(c)), () => this.fit()); }
   disconnectedCallback() { super.disconnectedCallback(); this._size(); this._rows?.(); this._rows = this._lines = null; }
+  // Out of sight, as in a panel that is put away, a strip and its mixer keep how they stood: they are measured when they show.
   fit() {
+    if (!this.offsetHeight) return;
     const f = this.$('.fade'), h = f.clientHeight, u = units(this, 1), room = Math.round(h / u - 40), over = `${stack(this)} ${u} ${JSON.stringify(this.asks())}`;
     if (this._over !== over) { this._over = over; this.mixer?.touch(); }
     if (this._fx !== this.fx.length) this.touch(); if (this.disabled) this.$('pro-fader').touch(); this.toggleAttribute('data-short', this.flat && f.clientWidth < 130 * u); if (Math.abs(room - (this._room ?? 0)) > 2) { this._room = room; this.touch(); } if (this._why !== reason(this)) this.touch(); this.cut();
@@ -217,7 +219,7 @@ export class ProStrip extends ProElement {
     put('.reading', tight < 3 && this.querySelector(':scope > [slot=reading]'), tight < 3 && all?.has('reading'));
     this.hand(this.$('.pan'), lies ? 'pro-slider' : 'pro-knob', 'pan', { label: 'Pan', unit: 'pan', min: -100, max: 100, default: 0, bare: true });
     const db = { label: 'Level', min: this.min, max: this.max, step: 0.1, default: 0, taper: 'db', floor: '−∞', signed: true, unit: (this.narrow && !flat) || headless(this) ? '' : 'dB' };
-    const fader = this.hand(this.$('.fade > div'), 'pro-fader', 'value', { ...db, label: '', byStep: this.byStep, flat, narrow: this.narrow && !flat, marks: this.narrow || flat ? '' : this.marks() }); fader.read = this.read; fader.wrong = this.wrong; fader.setAttribute('aria-label', 'Level'); fader._wide = () => [this.clientWidth - 6]; fader._told = this.detail === this.why; // It says for the whole strip why that is off, in all of its width.
+    const fader = this.hand(this.$('.fade > div'), 'pro-fader', 'value', { ...db, label: '', least: this.least, byStep: this.byStep, flat, narrow: this.narrow && !flat, marks: this.narrow || flat ? '' : this.marks() }); fader.read = this.read; fader.wrong = this.wrong; fader.setAttribute('aria-label', 'Level'); fader._wide = () => [this.clientWidth - 6]; fader._told = this.detail === this.why; // It says for the whole strip why that is off, in all of its width.
     Object.assign(this.$('pro-meter'), { min: fader.heard.min, max: fader.heard.max, flat, size: this.wide && !flat ? 11 : 8, label: `Level of ${name}` });
     for (const b of this.$('.set').querySelectorAll('button')) { const { k } = b.dataset; b.setAttribute('aria-pressed', this[k]); b.setAttribute('aria-label', `${KEYS[k][1]} ${name}`); const hushed = k === 'muted' && this.silent && !this.muted; b.classList.toggle('hushed', hushed && !why); b.title = `${hushed ? `Silent, another is solo${mixer?._by ? `: ${mixer._by}` : ''}. ` : ''}${KEYS[k][1]}`; this.standing(b); }
     if (this._shape !== shape(this)) { this._shape = shape(this); setHtml(this.$('.figures'), this.figures.map((f) => `<div><dt>${esc(f.label)}</dt><dd>–${f.unit ? `<span> ${esc(f.unit)}</span>` : ''}</dd></div>`).join('')); } this.counted(); this.$('.set').style.setProperty('--n', [...this.$('.set').querySelectorAll('button')].filter((b) => !b.hidden).length || 1);
@@ -362,6 +364,7 @@ export class ProMixer extends ProElement {
 
   // A low mixer leaves out rows, the same ones for every strip.
   fit() {
+    if (!this.offsetHeight) return;
     const u = parseFloat(getComputedStyle(this.$('.groups')).width) || this.unit(), h = this.clientHeight / u, tight = this.asRows ? 0 : h < 260 ? 3 : h < 340 ? 2 : h < 420 ? 1 : 0;
     // Where a head would hold no more than a sign, and a wide strip has room for that beside the name, the lowest mixer has
     // none. One that keeps a line of its lists has none at any height: the fader has that room, and nothing changes its

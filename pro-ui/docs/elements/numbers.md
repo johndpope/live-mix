@@ -136,7 +136,8 @@ Holds a level. Its cap is moved along a line.
 ```
 
 Give it a height, and it is as high as that. `limit` is for a level that another one holds down: the
-cap stops there, and `limit-why` is what a person is told.
+cap stops there, and `limit-why` is what a person is told. `least` is its other end: the scale goes on
+below it for the meter beside it, and the fader's own line ends there.
 
 | Attribute | Takes | At first | What it does |
 | --- | --- | --- | --- |
@@ -146,6 +147,7 @@ cap stops there, and `limit-why` is what a person is told.
 | `narrow` | yes or no |  | Without its scale, for a strip that is thin. |
 | `press` | `take`, `jump` | `take` | What a press beside the cap does: nothing until it is dragged, or the cap goes there. |
 | `origin` | a number |  | Where its fill begins. Without it that is 0, or the least where there is no 0. |
+| `least` | a number |  | The lowest it is set to, where its scale goes on below that. Its line ends there. |
 | `limit` | a number |  | It goes no further than this. |
 | `limit-why` | words |  | Why not. |
 | `ends` | words |  | Words at the two ends of a flat one, such as `A,B`. |
